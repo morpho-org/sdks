@@ -63,7 +63,7 @@ Cross-layer leaks (entities encoding calldata, actions reading state, helpers de
 
 Per root §5, unit tests are colocated as `src/**/*.test.ts`. Fork and integration tests are named `*.integration.test.ts` and live under `packages/morpho-sdk/test/`; test-only helper units stay beside their helper there. Use parameterized fixtures (`randomMarket(...)`); never weaken assertions to make a test pass.
 
-Security invariants are tests (root §5): deposit routing, inflation-attack guard, LLTV buffer, bounded slippage, `chainId` validation, authorization, accounting, and bounded referral fees each keep an `[INV-NN]`-tagged test that fails if the invariant is removed. [`SECURITY.md`](../../SECURITY.md) holds the table.
+Security invariants are tests (root §5): deposit routing, inflation-attack guard, LLTV buffer, bounded slippage, `chainId` validation, authorization, accounting, bounded referral fees, and the Midnight maturity buffer each keep an `[INV-NN]`-tagged test that fails if the invariant is removed. [`SECURITY.md`](../../SECURITY.md) holds the table.
 
 ## Glossary
 
@@ -97,6 +97,7 @@ Protocol terms used across this package's docs and JSDoc:
 - **WAD** — fixed-point scale `1e18`. Used for rates, slippage tolerances, LTVs.
 - **`ORACLE_PRICE_SCALE`** — `1e36`, the scale Morpho uses for `price * collateral / WAD = collateralValueInLoanToken`.
 - **LLTV / LLTV buffer** — Liquidation-LTV. The hardcoded `DEFAULT_LLTV_BUFFER` (0.5%) is subtracted from each market or collateral LLTV before validating combined BlueBundlesV1 borrow, withdrawal, and migration legs and the Midnight flows (`takeBorrow`, `supplyCollateralTakeBorrow`, `takeRepayWithdrawCollateral`, `repayWithdrawCollateral`, `withdrawCollateral`, and `withdrawCollateralBatch`). Midnight `makeBorrow` and `supplyCollateralMakeBorrow` intentionally skip it because debt only appears when someone fills the offer. Pure Blue collateral supply and repay disable the onchain LTV cap.
+- **Maturity buffer** — `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours): the Midnight `takeBorrow` and `supplyCollateralTakeBorrow` entity flows and TransactionPlan preparers reject a borrow prepared at or before maturity whose deadline is less than this before it, because unpaid debt becomes liquidatable at maturity. The check ignores the position's credit, because these sells are not reduce-only; credit-only sales use `takeWithdraw`. Maker borrow offers and raw builders skip it.
 - **`minSharePrice` / `maxSharePrice`** — slippage bounds used by vault deposits and the destination
   leg of Vault V1-to-V2 migration. VaultBundlesV1 enforces the
   deposit-side maximum directly. The high-level Blue write methods do not accept share-price bounds

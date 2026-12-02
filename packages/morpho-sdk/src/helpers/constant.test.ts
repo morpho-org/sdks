@@ -8,6 +8,7 @@ import {
   MAX_ABSOLUTE_SHARE_PRICE,
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
+  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
 } from "./constant.js";
 
 describe("morpho-sdk helper constants", () => {
@@ -19,6 +20,10 @@ describe("morpho-sdk helper constants", () => {
   test("DEFAULT_LLTV_BUFFER is 0.5% (WAD/200)", () => {
     expect(DEFAULT_LLTV_BUFFER).toBe(MathLib.WAD / 200n);
     expect(DEFAULT_LLTV_BUFFER).toBe(5_000_000_000_000_000n);
+  });
+
+  test("MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY is two hours", () => {
+    expect(MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY).toBe(7_200n);
   });
 
   test("DEFAULT_CAP_ACCRUAL_BUFFER is two hours", () => {

@@ -37,6 +37,7 @@ import {
   InvalidReallocationSourceTypeError,
   InvalidVaultV2BlueReallocationShapeError,
   MarketIdMismatchError,
+  MidnightBorrowTooCloseToMaturityError,
   type MidnightCollateralTransfer,
   type MidnightRepay,
   MidnightRepayExceedsDebtError,
@@ -62,6 +63,7 @@ import { computeMidnightPostWithdrawalCollateral } from "./computeMidnightPostWi
 import {
   DEFAULT_LLTV_BUFFER,
   MAX_SLIPPAGE_TOLERANCE,
+  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   VAULT_DEPOSIT_MAX_DEADLINE_SECONDS,
 } from "./constant.js";
 import { resolveMaxPenalty } from "./reallocationPenalty.js";
@@ -447,6 +449,34 @@ export const validateMidnightBorrowHealth = (params: {
       params.borrowUnits,
       MathLib.zeroFloorSub(maxSafeDebt, params.debt),
     );
+  }
+};
+
+/**
+ * @internal Rejects a Midnight borrow that could execute less than
+ * `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` before the market's maturity, when unpaid debt becomes
+ * liquidatable. The sell is not reduce-only, so any units beyond the credit left at execution open
+ * debt; credit covering the target when the borrow is prepared does not exempt it. Once `now` is
+ * past maturity the protocol rejects new debt, so the check does not apply, matching the
+ * post-maturity credit cap in `validateMidnightTakeFeasibility`.
+ * Used by the entity and TransactionPlan borrow flows.
+ */
+export const validateMidnightBorrowMaturity = (params: {
+  readonly marketData: MidnightMarket;
+  readonly now: bigint;
+  readonly deadline: bigint;
+}): void => {
+  const { maturity } = params.marketData.params;
+  if (params.now > maturity) {
+    return;
+  }
+  const latestDeadline = maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
+  if (params.deadline > latestDeadline) {
+    throw new MidnightBorrowTooCloseToMaturityError({
+      deadline: params.deadline,
+      maturity,
+      latestDeadline,
+    });
   }
 };
 

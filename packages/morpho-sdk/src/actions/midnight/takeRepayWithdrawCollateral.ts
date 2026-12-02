@@ -175,11 +175,12 @@ export interface ParsedMidnightTakeRepayWithdrawCollateral
 export const parseMidnightTakeRepayWithdrawCollateral = (
   params: MidnightTakeRepayWithdrawCollateralParams,
 ): ParsedMidnightTakeRepayWithdrawCollateral => {
-  if (params.target.type === "assets" && params.target.assets <= 0n) {
-    throw new NonPositiveInputError("target.assets", params.target.assets);
+  const { market, target, takeableOffers } = params;
+  if (target.type === "assets" && target.assets <= 0n) {
+    throw new NonPositiveInputError("target.assets", target.assets);
   }
   // Reject markets from another chain deployment before checking offers against them.
-  validateMidnightMarket({ market: params.market, chainId: params.chainId });
+  validateMidnightMarket({ market, chainId: params.chainId });
   for (const [
     index,
     { collateralIndex, assets },
@@ -193,26 +194,25 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
       );
     }
     // Throws UnknownCollateralIndexError when the index is not configured on the market.
-    MarketUtils.getCollateralByIndex(params.market, collateralIndex);
+    MarketUtils.getCollateralByIndex(market, collateralIndex);
   }
   validateMidnightAddress("collateralReceiver", params.collateralReceiver);
   if (params.collateralWithdrawals.length > 0) {
     // Rejects receivers that would strand the withdrawn collateral in a contract.
     validateMidnightReceiver({
       chainId: params.chainId,
-      market: params.market,
+      market,
       field: "collateralReceiver",
       receiver: params.collateralReceiver,
     });
   }
   const marketId = validateTakeableOffers({
-    market: params.market,
-    takeableOffers: params.takeableOffers,
+    market,
+    takeableOffers,
     expectedBuy: false,
   });
-  validateMidnightTakeableOfferBounds(params.takeableOffers);
+  validateMidnightTakeableOfferBounds(takeableOffers);
 
-  const { target } = params;
   switch (target.type) {
     case "assets": {
       // Validation only; rejects non-positive amounts.
@@ -255,25 +255,31 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
     // Rejects fee recipients that would strand the fee in a contract.
     validateMidnightReceiver({
       chainId: params.chainId,
-      market: params.market,
+      market,
       field: "referralFeeRecipient",
       receiver: referralFeeRecipient,
     });
   }
-  const market = MarketUtils.toStruct(params.market);
+  const marketStruct = MarketUtils.toStruct(market);
   const nativeFunding = parseMidnightNativeFunding({
     chainId: params.chainId,
     nativeAmount: params.nativeAmount,
     pulls: [
       {
-        token: market.loanToken,
+        token: marketStruct.loanToken,
         assets:
           target.type === "assets" ? target.assets : target.maxBuyerAssets,
       },
     ],
   });
 
-  const snapshot = snapshotMidnightTakeParams({ ...params, direction: "buy" });
+  const snapshot = snapshotMidnightTakeParams({
+    direction: "buy",
+    market,
+    target,
+    takeableOffers,
+    metadata: params.metadata,
+  });
   return deepFreeze({
     ...snapshot,
     chainId: params.chainId,

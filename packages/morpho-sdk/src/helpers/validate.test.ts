@@ -36,6 +36,7 @@ import {
   InvalidReallocationSourceTypeError,
   InvalidVaultV2BlueReallocationShapeError,
   MarketIdMismatchError,
+  MidnightBorrowTooCloseToMaturityError,
   MissingClientPropertyError,
   MissingMarketPriceError,
   NativeAmountOnNonWNativeAssetError,
@@ -54,6 +55,7 @@ import {
   DEFAULT_LLTV_BUFFER,
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
+  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
 } from "./constant.js";
 import {
   getMidnightMaxSafeDebt,
@@ -61,6 +63,7 @@ import {
   validateChainId,
   validateMarketParamsId,
   validateMidnightBorrowHealth,
+  validateMidnightBorrowMaturity,
   validateMidnightMarketChainId,
   validateMidnightNativeAmount,
   validateMidnightWithdrawHealth,
@@ -266,6 +269,66 @@ describe("getMidnightMaxSafeDebt", () => {
 // ---------------------------------------------------------------------------
 // validateUserAddress
 // ---------------------------------------------------------------------------
+
+describe("validateMidnightBorrowMaturity", () => {
+  const marketData = midnightMarketData();
+  const { maturity } = marketData.params;
+  const latestDeadline = maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
+  const base = { marketData, now: latestDeadline - 3_600n } as const;
+
+  test("default", () => {
+    expect(() =>
+      validateMidnightBorrowMaturity({ ...base, deadline: latestDeadline }),
+    ).not.toThrow();
+  });
+
+  test("behavior: skips the check once now is past maturity", () => {
+    expect(() =>
+      validateMidnightBorrowMaturity({
+        ...base,
+        now: maturity + 1n,
+        deadline: maturity + 3_600n,
+      }),
+    ).not.toThrow();
+  });
+
+  test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when now equals maturity", () => {
+    expect(() =>
+      validateMidnightBorrowMaturity({
+        ...base,
+        now: maturity,
+        deadline: maturity + 3_600n,
+      }),
+    ).toThrow(MidnightBorrowTooCloseToMaturityError);
+  });
+
+  test("[INV-11] error: MidnightBorrowTooCloseToMaturityError", () => {
+    const borrow = () =>
+      validateMidnightBorrowMaturity({
+        ...base,
+        deadline: latestDeadline + 1n,
+      });
+
+    expect(borrow).toThrow(MidnightBorrowTooCloseToMaturityError);
+    expect(borrow).toThrow(
+      expect.objectContaining({
+        deadline: latestDeadline + 1n,
+        maturity,
+        latestDeadline,
+      }),
+    );
+  });
+
+  test("error: MidnightBorrowTooCloseToMaturityError one second before maturity", () => {
+    expect(() =>
+      validateMidnightBorrowMaturity({
+        ...base,
+        now: maturity - 1n,
+        deadline: maturity - 1n,
+      }),
+    ).toThrow(MidnightBorrowTooCloseToMaturityError);
+  });
+});
 
 describe("validateMidnightBorrowHealth", () => {
   const base = {

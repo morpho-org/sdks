@@ -73,6 +73,12 @@
 - Updated dependencies
   - @morpho-org/morpho-ts@4.6.0-next.0
 
+## 8.4.2
+
+### Patch Changes
+
+- Correct SDK JSDoc that describes outdated parameter names and withdrawal limits. Runtime behavior is unchanged.
+
 ## 8.4.1
 
 ### Patch Changes

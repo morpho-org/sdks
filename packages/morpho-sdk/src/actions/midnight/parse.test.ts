@@ -7,6 +7,7 @@ import {
   midnightChainId,
   midnightMarket,
 } from "../../../test/fixtures/midnight.js";
+import type { Metadata } from "../../types/index.js";
 import {
   EmptyMidnightTakeableOffersError,
   InputExceedsMaxError,
@@ -48,64 +49,103 @@ const common = {
 };
 type Overrides = {
   readonly takeableOffers?: readonly MidnightTakeableOffer[];
+  readonly metadata?: Metadata;
+  readonly wrap?: <T extends object>(params: T) => T;
   readonly deadline?: bigint;
   readonly referralFeePct?: bigint;
   readonly referralFeeRecipient?: Address;
 };
+const asIs = <T extends object>(params: T): T => params;
+const withPrototypeGetters = <T extends object>(params: T): T =>
+  Object.create(
+    Object.defineProperties(
+      {},
+      Object.fromEntries(
+        Object.entries(params).map(([key, value]) => [
+          key,
+          { get: () => value },
+        ]),
+      ),
+    ),
+  );
+const countReads =
+  (reads: Record<string, number>) =>
+  <T extends object>(params: T): T => {
+    const counted = { ...params };
+    for (const key of Object.keys(reads)) {
+      Object.defineProperty(counted, key, {
+        get: () => {
+          reads[key] = (reads[key] ?? 0) + 1;
+          return Reflect.get(params, key);
+        },
+      });
+    }
+    return counted;
+  };
 const cases = [
   {
     name: "takeLend",
-    parse: (amount: bigint, overrides: Overrides = {}) =>
-      parseMidnightTakeLend({
-        ...common,
-        target: { type: "assets", assets: amount, minUnits: amount },
-        takeableOffers: [midnightApiTake()],
-        ...overrides,
-      }),
+    parse: (amount: bigint, { wrap = asIs, ...overrides }: Overrides = {}) =>
+      parseMidnightTakeLend(
+        wrap({
+          ...common,
+          target: { type: "assets", assets: amount, minUnits: amount },
+          takeableOffers: [midnightApiTake()],
+          ...overrides,
+        }),
+      ),
   },
   {
     name: "takeBorrow",
-    parse: (amount: bigint, overrides: Overrides = {}) =>
-      parseMidnightTakeBorrow({
-        ...common,
-        target: { type: "assets", assets: amount, maxUnits: amount },
-        takeableOffers: [midnightApiTake({ buy: true })],
-        ...overrides,
-      }),
+    parse: (amount: bigint, { wrap = asIs, ...overrides }: Overrides = {}) =>
+      parseMidnightTakeBorrow(
+        wrap({
+          ...common,
+          target: { type: "assets", assets: amount, maxUnits: amount },
+          takeableOffers: [midnightApiTake({ buy: true })],
+          ...overrides,
+        }),
+      ),
   },
   {
     name: "takeWithdraw",
-    parse: (amount: bigint, overrides: Overrides = {}) =>
-      parseMidnightTakeWithdraw({
-        ...common,
-        target: { type: "assets", assets: amount, maxUnits: amount },
-        takeableOffers: [midnightApiTake({ buy: true })],
-        ...overrides,
-      }),
+    parse: (amount: bigint, { wrap = asIs, ...overrides }: Overrides = {}) =>
+      parseMidnightTakeWithdraw(
+        wrap({
+          ...common,
+          target: { type: "assets", assets: amount, maxUnits: amount },
+          takeableOffers: [midnightApiTake({ buy: true })],
+          ...overrides,
+        }),
+      ),
   },
   {
     name: "supplyCollateralTakeBorrow",
-    parse: (amount: bigint, overrides: Overrides = {}) =>
-      parseMidnightSupplyCollateralTakeBorrow({
-        ...common,
-        collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
-        target: { type: "assets", assets: amount, maxUnits: amount },
-        takeableOffers: [midnightApiTake({ buy: true })],
-        ...overrides,
-      }),
+    parse: (amount: bigint, { wrap = asIs, ...overrides }: Overrides = {}) =>
+      parseMidnightSupplyCollateralTakeBorrow(
+        wrap({
+          ...common,
+          collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
+          target: { type: "assets", assets: amount, maxUnits: amount },
+          takeableOffers: [midnightApiTake({ buy: true })],
+          ...overrides,
+        }),
+      ),
   },
   {
     name: "takeRepayWithdrawCollateral",
-    parse: (amount: bigint, overrides: Overrides = {}) =>
-      parseMidnightTakeRepayWithdrawCollateral({
-        ...common,
-        repayEnabled: true,
-        collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-        collateralReceiver: midnightAddresses.taker,
-        target: { type: "assets", assets: amount, minUnits: amount },
-        takeableOffers: [midnightApiTake()],
-        ...overrides,
-      }),
+    parse: (amount: bigint, { wrap = asIs, ...overrides }: Overrides = {}) =>
+      parseMidnightTakeRepayWithdrawCollateral(
+        wrap({
+          ...common,
+          repayEnabled: true,
+          collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
+          collateralReceiver: midnightAddresses.taker,
+          target: { type: "assets", assets: amount, minUnits: amount },
+          takeableOffers: [midnightApiTake()],
+          ...overrides,
+        }),
+      ),
   },
 ];
 
@@ -234,6 +274,24 @@ test("snapshot owns signed offer bytes, nested markets, target and metadata", ()
   expect(snapshot.market.loanToken).toBe(midnightAddresses.loanToken);
   expect(snapshot.metadata?.origin).toBe("a1b2c3d4");
   expect(Object.isFrozen(offer.offer.market)).toBe(false);
+});
+
+test.each(cases)("$name snapshots inputs exposed as getters", ({ parse }) => {
+  const parsed = parse(1n, {
+    metadata: { origin: "a1b2c3d4" },
+    wrap: withPrototypeGetters,
+  });
+  expect(parsed.target).toMatchObject({ type: "assets", assets: 1n });
+  expect(parsed.takeableOffers).toHaveLength(1);
+  expect(parsed.market.loanToken).toBe(midnightAddresses.loanToken);
+  expect(parsed.metadata).toEqual({ origin: "a1b2c3d4" });
+});
+
+test.each(cases)("$name reads market, target and offers once", ({ parse }) => {
+  const reads = { market: 0, target: 0, takeableOffers: 0 };
+  const parsed = parse(1n, { wrap: countReads(reads) });
+  expect(reads).toEqual({ market: 1, target: 1, takeableOffers: 1 });
+  expect(parsed.target).toMatchObject({ type: "assets", assets: 1n });
 });
 
 describe("caller-owned context on structurally extended inputs", () => {

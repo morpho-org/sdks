@@ -1,5 +1,26 @@
 # @morpho-org/morpho-sdk
 
+## 10.5.0
+
+### Minor Changes
+
+- Blue withdrawal plans snapshot reallocations before validation and no longer replace cached market parameters while building. The stored source market type now exposes the five ABI tuple fields; derive the market ID from that tuple if needed. Collateral withdrawal plans honor getter-backed options, and combined repay-and-withdraw plans validate the same position they quote.
+- Midnight `takeBorrow` and `supplyCollateralTakeBorrow`, and the experimental `prepareMidnightTakeBorrow` and `prepareMidnightSupplyCollateralTakeBorrow`, now throw `MidnightBorrowTooCloseToMaturityError` when a borrow prepared at or before maturity has a deadline less than two hours before the market's maturity. Debt still open at maturity becomes liquidatable, so these borrows could be liquidated soon after they execute. The check applies even when the position's credit covers the target, because these sells are not reduce-only; use `takeWithdraw` to sell credit only inside that window, and `supplyCollateral` separately if needed. The two-hour window is exported as `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY`.
+- TransactionPlan now appends `calldataOrigin` only to the action transaction. ERC-20 approval, Morpho authorization and Midnight authorization steps build without it, matching the entity path. Integrators that relied on the origin suffix on approval or authorization calldata will no longer see it there. Plans saved with a `calldataOrigin` before this release rebuild with the same operation calldata and untagged approval and authorization calldata; the stored format version is unchanged.
+
+### Patch Changes
+
+- Correct SDK JSDoc that describes outdated parameter names and withdrawal limits. Runtime behavior is unchanged.
+- The standalone Midnight taker builders (`midnightTakeLend`, `midnightTakeBorrow`, `midnightTakeWithdraw`, `midnightTakeRepayWithdrawCollateral` and `midnightSupplyCollateralTakeBorrow`) now read the top-level `market`, `target` and `takeableOffers` fields once and validate and encode those same objects, and read `metadata` directly. A params object that exposes these fields as getters, such as a class instance, no longer throws a `TypeError` or silently drops `metadata`. Entity take methods already passed plain objects and are unchanged.
+- Every Blue and Vault TransactionPlan now writes its header as `version`,
+  `chainId`, `account`, `expiresAt`, and Blue repay and repay-withdraw-collateral
+  plans omit `calldataOrigin` when none was given instead of carrying it as
+  `undefined`. Serialized plans from the 8 account-first preparers change key
+  order; parsing, built transactions and signatures are unchanged. Plans parsed
+  from storage keep the key order they were saved with.
+- Updated dependencies
+  - @morpho-org/blue-sdk@8.4.2
+
 ## 10.5.0-next.0
 
 ### Minor Changes

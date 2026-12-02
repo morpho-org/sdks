@@ -3,6 +3,7 @@ import {
   AccrualPosition,
   MAX_TICK,
   Market,
+  MarketParams,
   midnightAbi,
   midnightBundlesV2Abi,
   UnknownCollateralIndexError,
@@ -45,6 +46,7 @@ import {
   InvalidBigIntInputError,
   InvalidTransactionPlanError,
   MarketIdMismatchError,
+  MidnightBorrowTooCloseToMaturityError,
   MidnightCalldataEncodingError,
   MidnightContractReceiverError,
   MidnightOfferSideMismatchError,
@@ -65,8 +67,12 @@ import {
 const chainId = base.id;
 const account = midnightAddresses.taker;
 const bundle = getChainAddress(chainId, "midnightBundlesV2");
+const borrowMarket = new MarketParams({
+  ...midnightMarket,
+  maturity: 1_000n + 3n * 3_600n,
+});
 const marketData = new Market({
-  params: midnightMarket,
+  params: borrowMarket,
   totalUnits: 0n,
   lossFactor: 0n,
   withdrawable: 0n,
@@ -97,7 +103,11 @@ function position({
   );
 }
 
-const fill = midnightApiTake({ buy: true, tick: MAX_TICK });
+const fill = midnightApiTake({
+  market: borrowMarket,
+  buy: true,
+  tick: MAX_TICK,
+});
 const params = {
   chainId,
   account,
@@ -113,8 +123,8 @@ const params = {
 describe("prepareMidnightSupplyCollateralTakeBorrow", () => {
   const token = getChainAddress(chainId, "wNative");
   const market = {
-    ...midnightMarket,
-    collateralParams: midnightMarket.collateralParams.map((collateral) => ({
+    ...borrowMarket,
+    collateralParams: borrowMarket.collateralParams.map((collateral) => ({
       ...collateral,
       token,
     })),
@@ -223,11 +233,35 @@ describe("prepareMidnightSupplyCollateralTakeBorrow", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  test("[INV-11] error: rejects a funded borrow whose expiry is within two hours of maturity", async () => {
+    const { client, request } = createMockClient(base);
+    const nearMarket = { ...market, maturity: midnightMarket.maturity };
+    const nearMaturity = new Market({ ...marketData, params: nearMarket });
+    await expect(
+      prepareMidnightSupplyCollateralTakeBorrow(client, {
+        ...combined,
+        marketData: nearMaturity,
+        positionData: new AccrualPosition(
+          {
+            ...position({ market: nearMaturity }),
+            collateralBitmap: 0n,
+            collateral: [0n],
+          },
+          nearMaturity,
+        ),
+        takeableOffers: [
+          midnightApiTake({ market: nearMarket, buy: true, tick: MAX_TICK }),
+        ],
+      }),
+    ).rejects.toBeInstanceOf(MidnightBorrowTooCloseToMaturityError);
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test("stores the collateral token approval with the market's checksummed address", async () => {
     const checksummed = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" as const;
     const mixedMarket = {
-      ...midnightMarket,
-      collateralParams: midnightMarket.collateralParams.map((collateral) => ({
+      ...borrowMarket,
+      collateralParams: borrowMarket.collateralParams.map((collateral) => ({
         ...collateral,
         token: checksummed,
       })),
@@ -892,7 +926,12 @@ describe("prepareMidnightTakeBorrow", () => {
     [
       {
         takeableOffers: [
-          midnightApiTake({ buy: true, tick: MAX_TICK, expiry: 999n }),
+          midnightApiTake({
+            market: borrowMarket,
+            buy: true,
+            tick: MAX_TICK,
+            expiry: 999n,
+          }),
         ],
       },
       MidnightTakeableOffersNotFillableError,
@@ -956,6 +995,20 @@ describe("prepareMidnightTakeBorrow", () => {
       constructor: InvalidBigIntInputError,
       field: "now",
     });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test("[INV-11] error: rejects a borrow whose expiry is within two hours of maturity", async () => {
+    const { client, request } = createMockClient(base);
+    const nearMaturity = new Market({ ...marketData, params: midnightMarket });
+    await expect(
+      prepareMidnightTakeBorrow(client, {
+        ...params,
+        marketData: nearMaturity,
+        positionData: position({ market: nearMaturity }),
+        takeableOffers: [midnightApiTake({ buy: true, tick: MAX_TICK })],
+      }),
+    ).rejects.toBeInstanceOf(MidnightBorrowTooCloseToMaturityError);
     expect(request).not.toHaveBeenCalled();
   });
 

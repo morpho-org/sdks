@@ -44,6 +44,7 @@ import {
 } from "../../helpers/index.js";
 import { resolveTransactionMetadata } from "../../helpers/metadata.js";
 import { parseMidnightNativeCollateralAmount } from "../../helpers/parseMidnight.js";
+import { validateMidnightBorrowMaturity } from "../../helpers/validate.js";
 import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
 import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
 import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
@@ -530,6 +531,9 @@ export class MorphoMidnight {
    *   withdrawal.
    * @throws {MidnightTakeTargetUnreachableError} when the live offers cannot hold the target, or
    *   its bounds cannot hold at any fill.
+   * @throws {MidnightBorrowTooCloseToMaturityError} when `now` is not past maturity and `deadline` is less
+   *   than `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the
+   *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
    * import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
@@ -588,12 +592,13 @@ export class MorphoMidnight {
         );
       }
     }
+    const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
-      now: params.now ?? Time.timestamp(),
+      now,
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
@@ -604,6 +609,11 @@ export class MorphoMidnight {
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
+    });
+    validateMidnightBorrowMaturity({
+      marketData: params.marketData,
+      now,
+      deadline: parsed.deadline,
     });
     if (takeableOffers !== parsed.takeableOffers) {
       tx = encodeMidnightTakeBorrow(
@@ -807,6 +817,9 @@ export class MorphoMidnight {
    *   withdrawal.
    * @throws {MidnightTakeTargetUnreachableError} when the live offers cannot hold the target, or
    *   its bounds cannot hold at any fill.
+   * @throws {MidnightBorrowTooCloseToMaturityError} when `now` is not past maturity and `deadline` is less
+   *   than `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the
+   *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
    * const output = midnight.supplyCollateralTakeBorrow({
@@ -864,12 +877,13 @@ export class MorphoMidnight {
         );
       }
     }
+    const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
-      now: params.now ?? Time.timestamp(),
+      now,
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
@@ -880,6 +894,11 @@ export class MorphoMidnight {
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
+    });
+    validateMidnightBorrowMaturity({
+      marketData: params.marketData,
+      now,
+      deadline: parsed.deadline,
     });
     if (takeableOffers !== parsed.takeableOffers) {
       tx = encodeMidnightSupplyCollateralTakeBorrow(

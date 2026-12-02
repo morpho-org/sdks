@@ -21,7 +21,7 @@ export const market = {
       oracle: maker,
     },
   ],
-  maturity: deadline,
+  maturity: deadline + 7_200n,
   rcfThreshold: 0n,
   enterGate: zeroAddress,
   liquidatorGate: zeroAddress,

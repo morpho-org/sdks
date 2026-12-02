@@ -1,5 +1,6 @@
 import { MarketUtils } from "@morpho-org/midnight-sdk";
 import {
+  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   midnightRedeem,
   midnightRepayWithdrawCollateral,
   midnightSupplyCollateral,
@@ -264,6 +265,61 @@ it.each([
       field: "offers",
     }),
   );
+});
+
+it("verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff", () => {
+  const fixture = cases.find(
+    (row) => row.intent.action === "midnight.withdraw",
+  );
+  if (fixture === undefined) throw new Error("Missing fixture: withdraw");
+  const { intent, tx } = fixture;
+  const call = sdkCall(tx);
+  const abi = midnightBundlesV2Abi;
+  const { functionName, args: decodedArgs } = decodeFunctionData({
+    abi,
+    data: call.data,
+  });
+  if (
+    functionName !== "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
+  ) {
+    throw new Error(`Unexpected function: ${functionName}`);
+  }
+  const [
+    bundleMarket,
+    target,
+    bound,
+    reduceOnly,
+    receiver,
+    supplies,
+    fills,
+    pct,
+    recipient,
+    originalDeadline,
+    ...rest
+  ] = decodedArgs;
+  const lateDeadline = bundleMarket.maturity - 1n;
+  expect(lateDeadline).toBeGreaterThan(originalDeadline);
+  expect(lateDeadline).toBeGreaterThan(
+    bundleMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
+  );
+  const data = encodeFunctionData({
+    abi,
+    functionName,
+    args: [
+      bundleMarket,
+      target,
+      bound,
+      reduceOnly,
+      receiver,
+      supplies,
+      fills,
+      pct,
+      recipient,
+      lateDeadline,
+      ...rest,
+    ],
+  });
+  expect(verifyCalldata(intent, [{ ...call, data }])).toHaveLength(1);
 });
 
 it.each(cases)(
