@@ -49,6 +49,7 @@ in a minor release under the experimental TransactionPlan policy; the stored for
 
 ## References
 
+- Retained calldata for the prerequisite steps of plans that carry a calldata origin superseded by ADR-2026-11-27-transaction-plan-calldata-origin-action-only.
 - ADR-2026-11-04-transaction-plan-format: supersedes its stored-signature verification and
   restored-header validation rules, not its integrator-intent boundary.
 - ADR-2026-11-17-transaction-plan-format-v2: retained persisted shape and supported version.

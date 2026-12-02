@@ -59,6 +59,7 @@ import {
   vaultV2Abi,
   vaultV2FactoryAbi,
 } from "../../abis.js";
+import { QUERY_ADDRESS } from "../../deployless.js";
 import { MarketParamsIdMismatchError } from "../../error.js";
 import { abi as marketQueryAbi } from "../../queries/GetMarket.js";
 import { abi as vaultQueryAbi } from "../../queries/GetVault.js";
@@ -725,8 +726,12 @@ describe("fetchVaultV2", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("propagates deployless UnknownOfFactory reverts", async () => {
@@ -1024,8 +1029,12 @@ describe("individual adapter fetchers", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoVaultV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
@@ -1212,8 +1221,12 @@ describe("individual adapter fetchers", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoMarketV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
@@ -1386,8 +1399,12 @@ describe("individual adapter fetchers", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoMarketV1AdapterV2 propagates deployless UnknownOfFactory reverts", async () => {
@@ -1769,6 +1786,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockDeploylessReads(handle, [
       // GetAccrualVaultV2 single-call query fails, forcing the sequential fallback.
       "0x",
+      "0x",
       encodeReadResult(vaultV2QueryAbi, "query", {
         ...vaultV2Result,
         adapters: [],
@@ -1791,7 +1809,8 @@ describe("fetchAccrualVaultV2 deployless path", () => {
       ),
     ).toHaveLength(1);
     const blockTags = getEthCallBlockTags(handle);
-    const sequentialBlockTags = blockTags.slice(1);
+    expect(blockTags.slice(0, 2)).toStrictEqual(["latest", "latest"]);
+    const sequentialBlockTags = blockTags.slice(2);
     expect(sequentialBlockTags.length).toBeGreaterThan(0);
     expect(sequentialBlockTags.every((blockTag) => blockTag === "0x64")).toBe(
       true,
@@ -1806,6 +1825,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
       // GetAccrualVaultV2 single-call query fails, forcing the sequential fallback.
+      "0x",
       "0x",
       encodeReadResult(vaultV2QueryAbi, "query", {
         ...vaultV2Result,
@@ -1958,12 +1978,14 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     const fallbackCalls = handle.request.mock.calls.filter(([call]) => {
       if (call.method !== "eth_call") return false;
       const [tx] = (call.params ?? []) as [{ to?: Address }];
-      return tx?.to != null;
+      return (
+        tx?.to != null && tx.to.toLowerCase() !== QUERY_ADDRESS.toLowerCase()
+      );
     });
     expect(fallbackCalls).toHaveLength(0);
     expect(
       handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
   test("rethrows a deterministic UnknownOfFactory revert without falling back", async () => {
@@ -2651,6 +2673,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
         },
       }),
       // The re-query at the pinned block fails, forcing the sequential path.
+      "0x",
       "0x",
       encodeReadResult(vaultV2QueryAbi, "query", {
         ...vaultV2Result,

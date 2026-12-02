@@ -10,7 +10,11 @@ import {
   createAnvilFailureCleanupError,
 } from "./errors.js";
 import { isolateForkCache } from "./forkCache.js";
-import { type ForkProxy, startForkProxy } from "./forkProxy.js";
+import {
+  type createForkBootstrapBlock,
+  type ForkProxy,
+  startForkProxy,
+} from "./forkProxy.js";
 
 type ForkCache = Awaited<ReturnType<typeof isolateForkCache>>;
 
@@ -242,7 +246,7 @@ export interface AnvilArgs {
   /**
    * Disable opportunistic BAL post-state prefill of the remote fork cache, including on reset.
    * This does not disable BAL RPC methods or change local block execution.
-   * The default requires an Anvil that supports `--no-bal` (CI uses Foundry v1.10.0).
+   * The default requires an Anvil that supports `--no-bal` (CI uses Foundry v1.10.1).
    * Set `noBal: false` to avoid the flag on older Anvil versions and retain Foundry's prefill.
    *
    * @defaultValue true for forks
@@ -315,7 +319,7 @@ export interface AnvilArgs {
 /**
  * Converts an object of options to an array of command line arguments.
  *
- * @param options The options object.
+ * @param obj The options object.
  * @returns The command line arguments.
  */
 function toArgs(obj: AnvilArgs) {
@@ -372,6 +376,10 @@ function toArgs(obj: AnvilArgs) {
 export interface SpawnAnvilOptions {
   /** Cancels startup when aborted. */
   readonly signal?: AbortSignal | undefined;
+  /** @internal A historical block cache scoped to one upstream and Vitest fixture. */
+  readonly bootstrapBlock?:
+    | ReturnType<typeof createForkBootstrapBlock>
+    | undefined;
   /**
    * Maximum time in milliseconds to wait for Anvil to start listening.
    *
@@ -1028,7 +1036,7 @@ export const spawnAnvil = async (
       /^https?:/i.test(upstreamUrl) &&
       !EGRESS_PROXY_VARIABLES.some((name) => process.env[name])
     ) {
-      forkProxy = await startForkProxy(upstreamUrl);
+      forkProxy = await startForkProxy(upstreamUrl, options.bootstrapBlock);
     }
     if (upstreamUrl !== undefined && !anvilArgs.noStorageCaching) {
       const blockSuffix = forkUrlParts?.[2];
@@ -1074,6 +1082,7 @@ export const spawnAnvil = async (
       diagnostics,
       lifecycle,
     });
+    forkProxy?.finishStartup();
     return {
       rpcUrl: `http://localhost:${listeningPort}`,
       stop: lifecycle.stop,

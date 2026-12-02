@@ -690,7 +690,7 @@ export class Market implements IMarket {
 
   /**
    * Converts a given amount of supply loan assets into supply shares.
-   * @param shares The amount of assets to convert.
+   * @param assets The amount of assets to convert.
    * @param rounding The rounding direction to use (defaults to "Up").
    */
   public toSupplyShares(assets: bigint, rounding?: RoundingDirection) {
@@ -708,7 +708,7 @@ export class Market implements IMarket {
 
   /**
    * Converts a given amount of borrow loan assets into borrow shares.
-   * @param shares The amount of assets to convert.
+   * @param assets The amount of assets to convert.
    * @param rounding The rounding direction to use (defaults to "Down").
    */
   public toBorrowShares(assets: bigint, rounding?: RoundingDirection) {
@@ -951,7 +951,8 @@ export class Market implements IMarket {
   /**
    * Returns the maximum amount of loan assets that can be repaid given a certain borrow position
    * and a balance of loan assets, and the reason for the limit.
-   * @param position The borrow position to consider.
+   * @param borrowShares The position's outstanding borrow shares.
+   * @param loanTokenBalance The balance of loan assets available for repayment.
    */
   public getRepayCapacityLimit(
     borrowShares: bigint,
@@ -974,7 +975,7 @@ export class Market implements IMarket {
 
   /**
    * Returns the maximum amount of loan assets that can be withdrawn given a certain supply position
-   * and a balance of loan assets, and the reason for the limit.
+   * and the market's available liquidity, and the reason for the limit.
    * @param position The supply position to consider.
    */
   public getWithdrawCapacityLimit({

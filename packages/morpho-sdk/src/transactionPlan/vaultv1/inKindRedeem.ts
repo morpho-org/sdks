@@ -3,33 +3,23 @@ import type {
   InputMarketParams,
   MarketParams,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { type Client, maxUint256 } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
+import { Time } from "@morpho-org/morpho-ts";
+import type { Client } from "viem";
 import { vaultV1InKindRedeem } from "../../actions/vaultV1/inKindRedeem.js";
 import { getVaultV1InKindRedeemRequirements } from "../../entities/requirements/getVaultV1InKindRedeemRequirements.js";
 import { computeVaultV1InKindRedeemQuote } from "../../entities/vaultV1/inKindRedeemQuote.js";
 import { validateChainId } from "../../helpers/validate.js";
-import {
-  isRequirementApproval,
-  type ReferenceTimestampParams,
-  type Transaction,
-  UnsupportedRequirementSignatureError,
-  type VaultV1InKindRedeemAction,
-} from "../../types/index.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getVaultPermit } from "../permit.js";
-import {
-  buildApprovalStep,
-  buildPermitSignatureRequest,
-} from "../requirements.js";
 import type {
-  Action,
-  SignatureRequest,
-  Step,
-  TransactionPlan,
-} from "../types.js";
+  ReferenceTimestampParams,
+  Transaction,
+  VaultV1InKindRedeemAction,
+} from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
+import { type IntentParams, resolveIntent } from "../intent.js";
+import { selectVaultPermit } from "../permit.js";
+import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 import { getPlanObject, validatePlanFields } from "../validation.js";
+import { vaultRequirementSteps } from "../vaultRequirements.js";
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -155,34 +145,15 @@ export async function prepareVaultV1InKindRedeem(
     now,
     amount: params.assets,
   });
-  const approvals: Step[] = [];
-  const signatureRequests: SignatureRequest[] = [];
-  const id = "vaultV1InKindRedeem:tokenPermit";
-  for (const requirement of requirements) {
-    if (isRequirementApproval(requirement)) {
-      approvals.push(
-        buildApprovalStep(requirement, {
-          id: "vaultV1InKindRedeem:approval",
-          chainId,
-          account,
-          denomination: "shares",
-        }),
-      );
-    } else if (requirement.action.type === "permit") {
-      signatureRequests.push(
-        buildPermitSignatureRequest({ action: requirement.action }, id),
-      );
-    } else {
-      throw new UnsupportedRequirementSignatureError(requirement.action.type);
-    }
-  }
-  return deepFreeze(
-    structuredClone({
-      version: 2,
+  const { approvals, signatureRequests, signatureRequestIds } =
+    vaultRequirementSteps(requirements, {
+      id: "vaultV1InKindRedeem",
       chainId,
       account,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    });
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
@@ -198,14 +169,13 @@ export async function prepareVaultV1InKindRedeem(
               deadline: inputs.deadline,
               marketParamsList: inputs.marketParamsList,
             },
-            signatureRequestIds: signatureRequests.length
-              ? { tokenPermit: id }
-              : {},
+            signatureRequestIds,
           },
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -215,19 +185,7 @@ export function buildVaultV1InKindRedeem(
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1InKindRedeemAction>> {
   const { chainId, account, vault, assets, ...args } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultExitBundlesV1"),
-      amount: maxUint256,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV1InKindRedeem({
     vault: { chainId, address: vault },
     args: {

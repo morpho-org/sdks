@@ -413,10 +413,11 @@ export namespace RateRatifierV1 {
    *
    * @param leaves - Rate-bounded offer leaves in leaf order.
    * @returns RateRatifierV1 tree descriptor.
-   * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`).
-   * @throws {InvalidTreeError} when the leaf list is empty, contains duplicate leaf hashes, or mixes ratifier addresses.
    * @throws {InvalidRateRatifierV1RateError} when a leaf rate is negative.
    * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}.
+   * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
+   * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`).
+   * @throws {InvalidTreeError} when the leaf list is empty, contains duplicate leaf hashes, or mixes ratifier addresses.
    * @throws {InvalidTreeHeightError} when the padded tree exceeds supported ratifier typehashes.
    * @example
    * ```ts
@@ -498,11 +499,12 @@ export namespace RateRatifierV1 {
    * @param params.tree - RateRatifierV1 tree descriptor or raw leaf input.
    * @param params.leafIndex - Leaf index to prove.
    * @returns Proof descriptor.
+   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
+   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`). For raw leaf input only.
    * @throws {InvalidTreeError} when the tree is invalid or the leaf index is out of range.
    * @throws {InvalidTreeHeightError} when the tree exceeds the supported height.
-   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
-   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
    * @example
    * ```ts
    * import { RateRatifierV1, type IOffer } from "@morpho-org/midnight-sdk";
@@ -617,6 +619,8 @@ export namespace RateRatifierV1 {
    * Consumers can query those values at their own block context after local
    * proof verification.
    *
+   * This verifies the existing commitment without applying tree-construction checks.
+   *
    * @param params.offer - Offer carried by the payload item.
    * @param params.ratifierData - ABI-encoded RateRatifierV1 ratifier data.
    * @param params.taker - Optional taker to check against the leaf's allowed taker.
@@ -672,11 +676,12 @@ export namespace RateRatifierV1 {
    * @param params.tree - RateRatifierV1 tree descriptor or raw leaf input.
    * @param params.leafIndex - Leaf index to prove.
    * @returns ABI-encoded RateRatifierV1 data.
+   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
+   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`). For raw leaf input only.
    * @throws {InvalidTreeError} when the tree is invalid, the leaf index is outside the tree, or the tree contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when the tree exceeds the supported height.
-   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
-   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
    * @example
    * ```ts
    * import { RateRatifierV1, type IOffer } from "@morpho-org/midnight-sdk";
@@ -716,11 +721,12 @@ export namespace RateRatifierV1 {
    *
    * @param params.tree - RateRatifierV1 tree descriptor or raw leaf input whose root has already been ratified onchain.
    * @returns Items containing each non-padding offer and its ratifier data.
+   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
+   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`). For raw leaf input only.
    * @throws {InvalidTreeError} when the tree is invalid or contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when the tree exceeds the supported height.
-   * @throws {InvalidRateRatifierV1RateError} when a raw leaf carries a negative rate.
-   * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}, including inside a caller-supplied descriptor.
    * @example
    * ```ts
    * import { RateRatifierV1, type IOffer } from "@morpho-org/midnight-sdk";

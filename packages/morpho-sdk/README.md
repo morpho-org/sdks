@@ -7,16 +7,7 @@
 
 > 📖 **Full documentation → [docs.morpho.org/developers/sdks/morpho-sdk](https://docs.morpho.org/developers/sdks/morpho-sdk/)**
 
-Build transactions for Morpho's **VaultV1** (MetaMorpho), **VaultV2**, **Blue**, and **Midnight** fixed-rate markets on chains with the required protocol and periphery deployments. Custom deployments can be added with `registerCustomAddresses` from `@morpho-org/morpho-sdk/addresses`.
-
-## Removed in v6
-
-Vault V1 PublicAllocator APIs, low-level Bundler3 composition, migration adapters, and legacy
-MORPHO wrapping were removed. Use Vault V2 BluePublicAllocator APIs:
-`getVaultV2BlueReallocationData()` fetches the state and `getVaultV2BlueReallocations()` prepares a
-plan for a Blue action.
-
-General Vault V1 operations remain supported.
+Build transactions for Morpho's **Midnight** fixed-rate markets, **Blue** markets, **VaultV2**, and **VaultV1** (MetaMorpho) on chains with the required protocol and periphery deployments. Custom deployments can be added with `registerCustomAddresses` from `@morpho-org/morpho-sdk/addresses`.
 
 ## Installation
 
@@ -28,41 +19,33 @@ Read [Dead-share validators](./DEAD-SHARE-PROTECTION.md) for the exported checks
 enforce the dead-deposit rule; integrators should validate their snapshot before building.
 Snapshot-free Blue `supply` remains deprecated.
 
-Upgrading from v9? Read the [v9 → v10 migration guide](./MIGRATION-v9-to-v10.md) for the direct
-Midnight `cancelOffers` route.
-
-Upgrading from v8? Read the [v8 → v9 migration guide](./MIGRATION-v8-to-v9.md) for the approval
-API removals and the new unlimited-approval behavior.
-
-Upgrading from v6? Read the [v6 → v7 migration guide](./MIGRATION-v6-to-v7.md) before updating
-Midnight maker integrations. Upgrading from v7? Read the
-[v7 → v8 migration guide](./MIGRATION-v7-to-v8.md) before relying on fail-closed token metadata or
-permit requirement errors. The guide also covers wrong-chain RPC checks (`eth_chainId`)
-on entity reads and requirement resolvers. It also covers missing-contract checks. Upgrading from
-v5? Read the
-[v5 → v6 migration guide](./MIGRATION-v5-to-v6.md) before updating vault deposit or Blue write
-integrations.
+Upgrading? Read the [v9 → v10 migration guide](./MIGRATION-v9-to-v10.md). Older guides:
+[v8 → v9](./MIGRATION-v8-to-v9.md), [v7 → v8](./MIGRATION-v7-to-v8.md),
+[v6 → v7](./MIGRATION-v6-to-v7.md), [v5 → v6](./MIGRATION-v5-to-v6.md).
 
 ## Actions
 
-Each entity exposes a set of actions. Common vault writes call VaultBundlesV1, Blue writes call
-BlueBundlesV1, and the remaining rows identify their destination.
+Each entity exposes a set of actions. Midnight takes and makes call MidnightBundlesV2, Blue writes
+call BlueBundlesV1, common vault writes call VaultBundlesV1, and the remaining rows identify their
+destination.
 
 | Entity | Actions | Route |
 | --- | --- | --- |
-| **VaultV1** (MetaMorpho) | `deposit`, `withdraw`, `redeem`, `migrateToV2` | VaultBundlesV1 |
-| | `inKindRedeem` | VaultExitBundlesV1 |
+| **Midnight** | `takeLend`, `takeBorrow`, `supplyCollateralTakeBorrow`, `takeRepayWithdrawCollateral`, `repayWithdrawCollateral`, `takeWithdraw` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
+| | `supplyCollateral` | Midnight Core; ERC-20 only, no wrapping |
+| | `supplyCollateralWithNative` | MidnightBundlesV2 `midnightBundlesV2CancelAndMake`; wraps a positive `nativeAmount` into registered wNative (unavailable on chains without one, such as Alpen), requires a `deadline`, and uses bundle approval and Midnight authorization |
+| | `withdrawCollateral`, `redeem` | Direct Midnight call |
+| | `supplyCollateralBatch`, `withdrawCollateralBatch` | Midnight multicall |
+| | `cancelOffers` | Direct call for one group (`setConsumed`), Midnight multicall for several; every Midnight chain |
+| | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
+| **Blue** | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1 |
+| | `withdrawBuyCallback` | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner) |
 | **VaultV2** | `deposit`, `withdraw`, `redeem` | VaultBundlesV1 |
 | | `forceWithdraw` | VaultExitBundlesV1 |
 | | `forceRedeem` | Vault multicall |
 | | `inKindRedeem` | VaultExitBundlesV1 |
-| **Blue** | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1 |
-| **Blue** | `withdrawBuyCallback` | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner) |
-| **Midnight** | `takeLend`, `takeBorrow`, `supplyCollateralTakeBorrow`, `takeRepayWithdrawCollateral`, `repayWithdrawCollateral`, `takeWithdraw` | MidnightBundlesV2 (Ethereum, Base, Arbitrum, Arc, Robinhood, Tempo) |
-| | `supplyCollateral`, `withdrawCollateral`, `redeem` | Direct call |
-| | `supplyCollateralBatch`, `withdrawCollateralBatch` | Midnight multicall |
-| | `cancelOffers` | Direct call for one group (`setConsumed`), Midnight multicall for several; every Midnight chain |
-| | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend` | MidnightBundlesV2 (Ethereum, Base, Arbitrum, Arc, Robinhood, Tempo) |
+| **VaultV1** (MetaMorpho) | `deposit`, `withdraw`, `redeem`, `migrateToV2` | VaultBundlesV1 |
+| | `inKindRedeem` | VaultExitBundlesV1 |
 
 `makeBorrow` publishes without collateral; `supplyCollateralMakeBorrow` requires collateral and
 supplies it in the same transaction.
@@ -155,14 +138,14 @@ const walletClient = createWalletClient({
 
 Create an entity — every factory takes a chain ID as its last argument:
 
-- `client.morpho.vaultV1(address, chainId)` / `client.morpho.vaultV2(address, chainId)`
-- `client.morpho.blue(marketParams, chainId)`
 - `client.morpho.midnight(chainId)`
+- `client.morpho.blue(marketParams, chainId)`
+- `client.morpho.vaultV2(address, chainId)` / `client.morpho.vaultV1(address, chainId)`
 
 ### Vault deposit / withdraw
 
 Deposit calls VaultBundlesV1 and may require an approval or permit. ERC-20 approvals and ERC-2612
-permits authorize VaultBundlesV1. The SDK no longer requests Permit2 funding.
+permits authorize VaultBundlesV1.
 
 ```typescript
 const vault = client.morpho.vaultV2("0xVault...", 1);
@@ -230,6 +213,81 @@ async function withdrawUsdc(provider: EIP1193Provider, supportSignature = false)
 For wNative vaults, pass `nativeAmount` instead of `amount`. The transaction sends that amount as
 `tx.value` to VaultBundlesV1, which wraps it internally; native deposits require no token permit.
 
+### Midnight: take a fixed-rate offer
+
+```typescript
+const midnight = client.morpho.midnight(8453);
+const marketData = await midnight.getMarketData(marketId);
+
+const output = midnight.takeLend({
+  accountAddress: lender,
+  marketData,
+  target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
+  takeableOffers: quote.data.takeableOffers,
+  maxContinuousFee: maxUint256,
+  deadline,
+});
+
+const requirements = await output.getRequirements();
+const tx = output.buildTx();
+```
+
+### Midnight: collateral batches
+
+`supplyCollateralBatch` and `withdrawCollateralBatch` move several collaterals of one position in
+one transaction: a Midnight core `multicall` of direct `supplyCollateral` or `withdrawCollateral`
+calls that reverts as a whole. Pass one entry per collateral index; duplicates throw
+`DuplicateMidnightCollateralIndexError`, unlike the bundle flows, which sum them.
+
+A supply batch returns one unlimited Midnight approval per collateral token whose allowance is
+below that token's total:
+
+```typescript
+const supply = midnight.supplyCollateralBatch({
+  accountAddress: user,
+  marketData,
+  collateralSupplies: [
+    { collateralIndex: 0n, assets: 1_000_000n },
+    { collateralIndex: 1n, assets: 2_000_000_000_000_000_000n },
+  ],
+});
+
+for (const approval of await supply.getRequirements()) {
+  const hash = await walletClient.sendTransaction({ ...approval, account: user });
+  await client.waitForTransactionReceipt({ hash });
+}
+await walletClient.sendTransaction({ ...supply.buildTx(), account: user });
+```
+
+A withdraw batch checks every entry against `positionData` and, when the position has debt, checks
+the remaining collateral against the LLTV buffer using `collateralPrices`. `maxUint256` withdraws
+that index's whole balance. It needs no requirements:
+
+```typescript
+import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
+import { maxUint256 } from "viem";
+
+const positionData = await midnight.getPositionData({ marketId, accountAddress: user });
+const collateralPrices = await Promise.all(
+  marketData.params.collateralParams.map(({ oracle }) =>
+    client.readContract({ address: oracle, abi: blueOracleAbi, functionName: "price" }),
+  ),
+);
+
+const withdrawal = midnight.withdrawCollateralBatch({
+  accountAddress: user,
+  marketData,
+  positionData,
+  collateralPrices,
+  collateralWithdrawals: [
+    { collateralIndex: 0n, assets: 500_000n },
+    { collateralIndex: 1n, assets: maxUint256 },
+  ],
+  receiver: user,
+});
+await walletClient.sendTransaction({ ...withdrawal.buildTx(), account: user });
+```
+
 ### Blue: BlueBundlesV1 writes
 
 ```typescript
@@ -271,24 +329,20 @@ borrowing. That path may also require Morpho authorization for BlueBundlesV1. Op
 instant liquidation. Blue writes do not accept `slippageTolerance`, `minSharePrice`, or
 `maxSharePrice` because BlueBundlesV1 has no share-price-bound inputs.
 
-> High-level Blue writes and shared-liquidity planning use Vault V2 only. Vault V1 allocator and
-> low-level composition surfaces were removed in v6; direct Vault V1 flows remain.
-
 ### TransactionPlan: sign and verify permits
 
 > **Beta:** TransactionPlan is experimental; breaking changes may ship in minor releases.
 > Existing entity flows remain the recommended stable path during the shadow-mode rollout.
 
-Preparers emit stored format `version: 2`. Version 1 (including SDK 9.7.0 plans) is rejected with
-`UnsupportedTransactionPlanVersionError`; migrate trusted saved plans' fields and version before
-restoring them. There is no legacy parser.
+Preparers emit stored format `version: 2`. Parsing rejects a version that is missing or not a safe integer
+with `InvalidTransactionPlanError` and any other safe-integer version with `UnsupportedTransactionPlanVersionError`.
 
 Prepare a Vault V2 deposit, withdrawal, force-withdraw or exact-share redemption plan, or a Vault V1 deposit or withdrawal plan with
 `prepareVaultV1Deposit` or `prepareVaultV1Withdraw` and a `fetchAccrualVault` snapshot, then sign its pending requests with your wallet.
 Deposit and withdrawal preparers take `assets`; redemption takes `shares`. Stored operation inputs
 use the same names, except native-funded deposits store `nativeAssets` instead of `assets`.
 Stored ERC-20 approval inputs likewise use `assets` for underlying-token approvals or `shares`
-for vault-share approvals. See the [TransactionPlan format and migration notes](./src/transactionPlan/README.md).
+for vault-share approvals. See the [TransactionPlan format notes](./src/transactionPlan/README.md).
 Pass the caller-fetched `AccrualVault` (V1) or `AccrualVaultV2` (V2) once as `vault` for deposits,
 and the matching snapshot as `vault` for withdrawals;
 the contract address comes from `vault.address`. Only deposit preparation accepts `deployless`.
@@ -326,21 +380,53 @@ including requests with existing signatures. It allows extra keys. Malformed JSO
 references throw `InvalidTransactionPlanError` with a JSON `path` and `reason`; unsupported versions
 and action types retain their dedicated errors. Serialization remains unchecked. Parsing verifies
 stored signatures against their expected signers offline and rejects signatures from the wrong
-signer. It uses no clock or RPC and does not check expiry, live state or action-layer business
-constraints. A successful parse does not prove intent or protect unsigned fields, so integrators
-must still protect stored plans.
+signer. Midnight maker publications, `midnightSupplyCollateralTakeBorrow` and
+`midnightTakeRepayWithdrawCollateral` also rerun their builders' static input checks on restore, so
+a stored recipe that fails those checks throws `InvalidTransactionPlanError` there. Building can
+still fail on a restored plan: deployment lookups such as the Midnight bundle address run only in
+`buildTransactions`. Parsing uses no clock or RPC and does not check expiry, live state or other
+action-layer business constraints. A successful parse does not prove intent or protect unsigned
+fields, so integrators must still protect stored plans.
 
 Supported action types are `erc20Approval`, `morphoAuthorization`, `blueSupply`,
-`blueSupplyCollateral`, `blueSupplyCollateralBorrow`, `vaultV1Deposit`, `vaultV1Withdraw`,
+`blueSupplyCollateral`, `blueBorrow`, `blueSupplyCollateralBorrow`, `blueRepay`, `blueWithdraw`,
+`blueWithdrawCollateral`, `blueWithdrawBuyCallback`, `blueRepayWithdrawCollateral`, `blueRefinance`, `vaultV1Deposit`, `vaultV1Withdraw`,
 `vaultV1Redeem`, `vaultV1InKindRedeem`, `vaultV1MigrateToV2`,
 `vaultV2Deposit`, `vaultV2Withdraw`, `vaultV2Redeem`,
-`vaultV2ForceWithdraw`, `vaultV2ForceRedeem` and `vaultV2InKindRedeem`. Builders return plain `Readonly<Transaction>` objects without step metadata.
+`vaultV2ForceWithdraw`, `vaultV2ForceRedeem`, `vaultV2InKindRedeem`, `midnightAuthorization`,
+`midnightTakeLend`, `midnightTakeBorrow`, `midnightSupplyCollateralTakeBorrow`, `midnightTakeWithdraw`, `midnightTakeRepayWithdrawCollateral`, `midnightSupplyCollateral`, `midnightSupplyCollateralWithNative`, `midnightSupplyCollateralBatch`, `midnightWithdrawCollateral`, `midnightWithdrawCollateralBatch`, `midnightRedeem`, `midnightCancelOffers`, `midnightRepayWithdrawCollateral`, `midnightMakeBorrow`, `midnightMakeLend`, `midnightMakeWithdraw`, `midnightMakeRepay`, `midnightSupplyCollateralMakeBorrow` and `midnightSupplyBlueMakeLend`. Builders return plain `Readonly<Transaction>` objects without step metadata.
 
 | Prepare function | Operation |
 | --- | --- |
 | `prepareBlueSupply` | Supply loan assets to a Blue market |
 | `prepareBlueSupplyCollateral` | Supply collateral to a Blue market without borrowing |
+| `prepareBlueBorrow` | Borrow from a Blue market against existing collateral |
 | `prepareBlueSupplyCollateralBorrow` | Supply collateral, borrow, or perform both atomically on Blue |
+| `prepareBlueRepay` | Repay Blue debt by assets or shares |
+| `prepareBlueWithdraw` | Withdraw supplied loan assets from a Blue market |
+| `prepareBlueWithdrawCollateral` | Withdraw collateral from a Blue market |
+| `prepareBlueWithdrawBuyCallback` | Withdraw a BlueBuyCallback's whole supply position to its owner |
+| `prepareBlueRepayWithdrawCollateral` | Repay, withdraw collateral, or perform both atomically on Blue |
+| `prepareBlueRefinance` | Move a Blue borrow position to another market |
+| `prepareMidnightTakeLend` | Lend at a fixed rate on Midnight by taking caller-quoted borrow offers |
+| `prepareMidnightSupplyCollateral` | Supply the selected collateral directly to a Midnight market |
+| `prepareMidnightSupplyCollateralBatch` | Supply several collaterals atomically to a Midnight market |
+| `prepareMidnightSupplyCollateralWithNative` | Supply wNative collateral to a Midnight market, funded partly or fully with native ETH |
+| `prepareMidnightRedeem` | Redeem credit from a caller-fetched Midnight position |
+| `prepareMidnightWithdrawCollateral` | Withdraw one collateral directly from a caller-fetched Midnight position |
+| `prepareMidnightWithdrawCollateralBatch` | Withdraw several collaterals atomically from a caller-fetched Midnight position |
+| `prepareMidnightTakeBorrow` | Borrow from lend-side Midnight offers against an existing position |
+| `prepareMidnightSupplyCollateralTakeBorrow` | Supply collateral and borrow from lend-side Midnight offers atomically |
+| `prepareMidnightMakeBorrow` | Publish resting Midnight borrow offers without supplying collateral |
+| `prepareMidnightSupplyCollateralMakeBorrow` | Supply collateral and publish resting Midnight borrow offers atomically |
+| `prepareMidnightMakeLend` | Publish resting Midnight lend offers funded by the maker when filled |
+| `prepareMidnightSupplyBlueMakeLend` | Supply loan assets to the maker's BlueBuyCallback and publish resting Midnight lend offers atomically |
+| `prepareMidnightMakeWithdraw` | Publish resting Midnight reduce-only sell offers against existing credit |
+| `prepareMidnightMakeRepay` | Publish resting Midnight reduce-only buy offers against existing debt |
+| `prepareMidnightTakeWithdraw` | Withdraw Midnight credit using lend-side offers without opening debt |
+| `prepareMidnightTakeRepayWithdrawCollateral` | Repay Midnight debt by taking borrow offers, optionally repaying the rest directly and withdrawing collateral |
+| `prepareMidnightCancelOffers` | Cancel Midnight offer groups in full with a direct Midnight call |
+| `prepareMidnightRepayWithdrawCollateral` | Repay Midnight debt directly or withdraw collateral without filling offers |
 | `prepareVaultV2Deposit` | Deposit assets into Vault V2 |
 | `prepareVaultV2Withdraw` | Withdraw assets from Vault V2 |
 | `prepareVaultV2Redeem` | Redeem an exact number of Vault V2 shares |
@@ -364,6 +450,145 @@ records the native funding as `nativeAssets`.
 With insufficient ERC-20 allowance, it requests an unlimited approval or an exact-amount ERC-2612
 permit for BlueBundlesV1. Native funding is available only for wNative collateral, needs neither
 approval nor permit, and stores `nativeAssets` equal to `collateralAssets`.
+
+`prepareMidnightSupplyCollateralBatch` supplies a nonempty ordered list of `collateralSupplies`, one
+per index, in one Midnight core multicall. For each token whose allowance is below that token's total,
+it adds the approval steps to Midnight core that the token requires (usually one unlimited approval,
+possibly a reset to zero first or a capped amount). It needs no authorization or signature request;
+`expiresAt` is not an on-chain deadline.
+
+`prepareMidnightSupplyCollateralWithNative` supplies `collateralAssets` of the wNative collateral at
+`collateralIndex` through MidnightBundlesV2. A positive `nativeAmount`, at most `collateralAssets`, is
+sent as transaction value and wrapped to the account; the bundle then pulls the full
+`collateralAssets` as wNative, so the wallet's own wNative balance covers only
+`collateralAssets - nativeAmount`. It adds an unlimited wNative approval to MidnightBundlesV2 when the
+allowance is below `collateralAssets`, and a Midnight authorization of the bundle when it is missing.
+Unlike the entity, it takes no `reservedCollateralAssets`, so the allowance check keeps no reserve
+for a later maker operation. Simulate the whole sequence before asking the wallet for either
+permission. It needs no signature requests, and `expiresAt` is the on-chain bundle deadline.
+
+`prepareBlueWithdrawBuyCallback` takes the callback's market and position snapshots and
+`callbackAddress`; `account` must be the callback's owner. It fixes every supply share in the
+snapshot on one `blueWithdrawBuyCallback` step, a direct Morpho Blue `withdraw` with no approval,
+authorization or signature request. Preparation rejects a callback the registered factory did not
+create, another owner, or a revoked Blue authorization. It takes no referral fee, `supportSignature`
+or `deployless`, and `expiresAt` is plan metadata only. Those checks run only at preparation:
+`parseTransactionPlan` and `buildTransactions` are offline, and the built `withdraw` pays
+`plan.account`. Restore only plans from a trusted source, send only from `plan.account` (reject a
+plan whose `account` is not the connected wallet), and simulate before sending. The step withdraws
+the snapshot's share count, not the position at send time: shares added later stay in the callback,
+and a smaller position makes the withdrawal revert.
+
+`prepareMidnightRedeem` takes a caller-fetched `positionData: AccrualPosition` bound to the
+plan account and market. It fixes explicit `units` or defaults to the accrued face value.
+`receiver` defaults to the account. This direct withdrawal needs no approvals or signature
+requests, and `expiresAt` is plan metadata, not an on-chain deadline.
+
+`prepareMidnightWithdrawCollateral` takes the sender's market and position snapshots from one
+block, plus `collateralPrices` when the position has debt. It applies the entity
+`withdrawCollateral` checks: `assets: maxUint256` withdraws the snapshot balance at
+`collateralIndex`, and the remaining collateral must cover the debt at LLTV minus
+`DEFAULT_LLTV_BUFFER`. `receiver` defaults to the account. The direct Midnight call needs no
+approvals, authorizations or signature requests, and `expiresAt` is not an on-chain deadline.
+`prepareMidnightWithdrawCollateralBatch` does the same for a nonempty ordered list of
+`collateralWithdrawals`, one per index, in one Midnight core multicall to a shared `receiver`.
+
+To withdraw credit into lend offers instead, fetch the owner-bound position at the reference
+block and request a quote on the bid side. Pass the offers from `quote.data.takeableOffers`;
+if the quote is empty, preparation throws `EmptyMidnightTakeableOffersError`.
+
+```ts
+import { buildTransactions, prepareMidnightTakeWithdraw, type TransactionPlan } from "@morpho-org/morpho-sdk";
+import { fetchMidnightAccrualPosition } from "@morpho-org/morpho-sdk/fetch";
+import { MidnightApi } from "@morpho-org/morpho-sdk/midnight-api";
+import { type Address, type Hash, createPublicClient, http } from "viem";
+import { base } from "viem/chains";
+
+async function prepareWithdrawal(account: Address, marketId: Hash) {
+  const client = createPublicClient({ chain: base, transport: http() });
+  const block = await client.getBlock();
+  const positionData = await fetchMidnightAccrualPosition(client, {
+    marketId,
+    user: account,
+    blockNumber: block.number,
+  });
+  const marketData = positionData.market;
+  const assets = 1_000_000n;
+  const maxUnits = 1_100_000n;
+  // Quote the unit ceiling: fees come out of the proceeds, so fills sized to the net
+  // assets could not deliver them.
+  const quote = await new MidnightApi().fetchBookQuote({
+    marketId,
+    side: "bids",
+    units: maxUnits,
+    taker: account,
+  });
+  const plan: TransactionPlan = await prepareMidnightTakeWithdraw(client, {
+    chainId: base.id,
+    account,
+    marketData,
+    positionData,
+    now: block.timestamp,
+    target: { type: "assets", assets, maxUnits },
+    takeableOffers: quote.data.takeableOffers,
+  });
+  // Simulate, then send in order from plan.account on plan.chainId.
+  return buildTransactions(plan);
+}
+```
+
+`prepareMidnightMakeBorrow` publishes caller-created PriceRatifierV1 or RateRatifierV1 sell offers
+without supplying collateral or borrowing immediately. It needs no token approval or root
+signature. See the [TransactionPlan guide](src/transactionPlan/README.md#midnight-maker-borrow-offers)
+for a tree example, offline restoration, and which authorizations persist.
+
+`prepareMidnightMakeLend` publishes caller-created buy offers without moving loan tokens.
+Midnight core pulls the maker's tokens when someone fills the offers, so the plan may add a
+core token approval for the offered and reserved budget. It never approves the bundle to spend
+tokens or uses native ETH. See the [TransactionPlan guide](src/transactionPlan/README.md#midnight-maker-lend-offers)
+for a tree example and the lifetime of the approval and grants.
+
+`prepareMidnightMakeWithdraw` publishes caller-created PriceRatifierV1 or RateRatifierV1
+reduce-only sell offers against existing maker credit. It does not withdraw funds or
+decrease credit on publication. See the [TransactionPlan guide](src/transactionPlan/README.md#midnight-maker-withdrawal-offers)
+for a tree example, offline restoration, and which authorizations persist.
+
+`prepareMidnightMakeRepay` publishes caller-created PriceRatifierV1 or RateRatifierV1
+reduce-only buy offers against existing maker debt. It may add a core token approval for
+later fills but does not repay debt or move tokens on publication. See the
+[TransactionPlan guide](src/transactionPlan/README.md#midnight-maker-repayment-offers)
+for a tree example, offline restoration, and which approvals and authorizations persist.
+
+`prepareMidnightSupplyCollateralMakeBorrow` supplies collateral and activates the maker's
+PriceRatifierV1 or RateRatifierV1 sell-offer root in one bundle. It does not fill an offer,
+create debt, or disburse loan assets. Collateral indexes are zero-based positions
+in ascending collateral token address order. See the [TransactionPlan guide](src/transactionPlan/README.md#midnight-collateral-backed-maker-borrow-offers)
+for a tree example, wrapped-native funding, and which approvals and authorizations persist.
+
+`prepareMidnightSupplyBlueMakeLend` parks loan assets on Blue for the maker's BlueBuyCallback
+and activates the maker's lend-offer root in the same bundle, without filling an offer. See
+the [TransactionPlan guide](src/transactionPlan/README.md#midnight-blue-backed-maker-lend-offers)
+for the callback-bound tree, offline restoration, and persistent approvals and authorizations.
+
+`prepareMidnightRepayWithdrawCollateral` takes the sender's market and position snapshots from
+the same block.
+Use `repay: { type: "assets", assets }` for an exact repayment (zero for a collateral-only
+withdrawal), or `repay: { type: "full", maxBuyerAssets }` to close the debt under a finite cap.
+Both amounts are in the loan token's smallest units. Withdrawals are optional and go to the
+sender unless you set `collateralReceiver`. There are no offer fills, referral fees, or signature
+requests. The bundle requires allowance for the full pull even if you provide `nativeAmount`
+in wei for a wrapped-native loan, plus a standalone authorization if not already granted.
+If allowance is insufficient, the plan requests an unlimited (`maxUint256`, subject to
+`MAX_TOKEN_APPROVALS`) ERC-20 approval to MidnightBundlesV2. Once granted, the approval does
+not expire with the plan.
+See the [TransactionPlan guide](src/transactionPlan/README.md#midnight-repayment-and-collateral-withdrawal)
+for a repayment example, collateral indexes, oracle prices, and expiry defaults.
+
+`prepareMidnightCancelOffers` takes `account` and a nonempty list of distinct 32-byte `groups`,
+fixed on one `midnightCancelOffers` step with no approvals, authorization or signature requests.
+One group builds a bare Midnight `setConsumed(group, maxUint128, account)`; two or more build one
+Midnight core `multicall`. It never targets MidnightBundlesV2, and `account` or a Midnight-authorized
+operator must send it. `expiresAt` is plan metadata only, not an onchain deadline.
 
 `prepareVaultV2ForceRedeem` takes `vaultAddress` and top-level `shares`, with no snapshot.
 Caller-supplied `deallocations[].assets` and `shares` are fixed on one `vaultV2ForceRedeem` step
@@ -446,84 +671,9 @@ intent. Empty signature input still validates all requests and returns the origi
 IDs retain their existing signatures. Supplied IDs can replace invalid stored signatures, but every
 replacement is verified.
 
-### Midnight: take a fixed-rate offer
+### Import paths
 
 Protocol-specific names are qualified in shared facades, for example `fetchBluePosition` and `fetchMidnightPosition` from `@morpho-org/morpho-sdk/fetch`. Canonical raw upstream names remain available under `/blue/{abis,addresses,constants,entities,errors,fetch,types,utils}` and `/midnight/{abis,constants,entities,errors,fetch,types,utils}`.
-
-Morpho-ts registers MidnightBundlesV2 on Ethereum, Base, Arbitrum, Arc, Robinhood, and Tempo.
-
-```typescript
-const midnight = client.morpho.midnight(8453);
-const marketData = await midnight.getMarketData(marketId);
-
-const output = midnight.takeLend({
-  accountAddress: lender,
-  marketData,
-  target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
-  takeableOffers: quote.data.takeableOffers,
-  maxContinuousFee: maxUint256,
-  deadline,
-});
-
-const requirements = await output.getRequirements();
-const tx = output.buildTx();
-```
-
-### Midnight: collateral batches
-
-`supplyCollateralBatch` and `withdrawCollateralBatch` move several collaterals of one position in
-one transaction: a Midnight core `multicall` of direct `supplyCollateral` or `withdrawCollateral`
-calls that reverts as a whole. Pass one entry per collateral index; duplicates throw
-`DuplicateMidnightCollateralIndexError`, unlike the bundle flows, which sum them.
-
-A supply batch returns one unlimited Midnight approval per collateral token whose allowance is
-below that token's total:
-
-```typescript
-const supply = midnight.supplyCollateralBatch({
-  accountAddress: user,
-  marketData,
-  collateralSupplies: [
-    { collateralIndex: 0n, assets: 1_000_000n },
-    { collateralIndex: 1n, assets: 2_000_000_000_000_000_000n },
-  ],
-});
-
-for (const approval of await supply.getRequirements()) {
-  const hash = await walletClient.sendTransaction({ ...approval, account: user });
-  await client.waitForTransactionReceipt({ hash });
-}
-await walletClient.sendTransaction({ ...supply.buildTx(), account: user });
-```
-
-A withdraw batch checks every entry against `positionData` and, when the position has debt, checks
-the remaining collateral against the LLTV buffer using `collateralPrices`. `maxUint256` withdraws
-that index's whole balance. It needs no requirements:
-
-```typescript
-import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
-import { maxUint256 } from "viem";
-
-const positionData = await midnight.getPositionData({ marketId, accountAddress: user });
-const collateralPrices = await Promise.all(
-  marketData.params.collateralParams.map(({ oracle }) =>
-    client.readContract({ address: oracle, abi: blueOracleAbi, functionName: "price" }),
-  ),
-);
-
-const withdrawal = midnight.withdrawCollateralBatch({
-  accountAddress: user,
-  marketData,
-  positionData,
-  collateralPrices,
-  collateralWithdrawals: [
-    { collateralIndex: 0n, assets: 500_000n },
-    { collateralIndex: 1n, assets: maxUint256 },
-  ],
-  receiver: user,
-});
-await walletClient.sendTransaction({ ...withdrawal.buildTx(), account: user });
-```
 
 See the [documentation](https://docs.morpho.org/developers/sdks/morpho-sdk/) for the full API:
 native wrapping, Vault V2 BluePublicAllocator reallocations, borrow-position migration, vault V1 →
@@ -535,10 +685,10 @@ V2 migration, force withdraw/redeem, and Midnight maker flows.
 graph LR
     MC["client.morpho<br/>(morphoViemExtension)"]
 
-    MC -->|.vaultV1| MV1
-    MC -->|.vaultV2| MV2
-    MC -->|.blue| MM1
     MC -->|.midnight| MN1
+    MC -->|.blue| MM1
+    MC -->|.vaultV2| MV2
+    MC -->|.vaultV1| MV1
 
     subgraph VaultV1 Flow
         MV1[MorphoVaultV1]
@@ -572,6 +722,22 @@ graph LR
         V2FR -->|multicall| V2C[VaultV2 Contract]
     end
 
+    subgraph Midnight Flow
+        MN1[MorphoMidnight]
+        MN1 --> MNT[fixed-rate taker actions]
+        MN1 --> MNM[maker offer submission]
+        MN1 --> MNR[repayWithdrawCollateral]
+        MN1 --> MNP[ERC-20 collateral supply / redeem]
+        MN1 --> MNS[native collateral supply]
+        MN1 --> MNCB[collateral batches]
+        MNT --> MNB2[MidnightBundlesV2]
+        MNM --> MNB2
+        MNR --> MNB2
+        MNS --> MNB2
+        MNP --> MNC[Midnight]
+        MNCB -->|multicall| MNC
+    end
+
     subgraph Blue Flow
         MM1[MorphoBlue]
         MM1 --> M1S[supply]
@@ -583,6 +749,7 @@ graph LR
         MM1 --> M1RW[repayWithdrawCollateral]
         MM1 --> M1W[withdraw]
         MM1 --> M1M[refinance]
+        MM1 --> M1WBC[withdrawBuyCallback]
 
         M1S --> BBV1[BlueBundlesV1]
         M1SC --> BBV1
@@ -594,21 +761,8 @@ graph LR
         M1W --> BBV1
         M1M --> BBV1
 
+        M1WBC -->|direct call| MB[Morpho Blue]
         BBV1 -.->|reallocate / allocateFromIdle| BPA[Blue Public Allocator]
-    end
-
-    subgraph Midnight Flow
-        MN1[MorphoMidnight]
-        MN1 --> MNT[fixed-rate taker actions]
-        MN1 --> MNM[maker offer submission]
-        MN1 --> MNR[repayWithdrawCollateral]
-        MN1 --> MNP[collateral supply / redeem]
-        MN1 --> MNCB[collateral batches]
-        MNT --> MNB2[MidnightBundlesV2]
-        MNM --> MNB2
-        MNR --> MNB2
-        MNP --> MNC[Midnight]
-        MNCB -->|multicall| MNC
     end
 
 

@@ -3,17 +3,16 @@ import {
   type MarketId,
   MarketParams,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import { type Client, maxUint256 } from "viem";
-import {
-  getBlueBundlesV1ReferralFeeAssets,
-  validateBlueBundlesV1NativeFunding,
-} from "../../actions/blue/common.js";
+import { getBlueBundlesV1ReferralFeeAssets } from "../../actions/blue/common.js";
 import { blueRepay } from "../../actions/blue/repay.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
+import { parseNativeFunding } from "../../helpers/parse.js";
 import { quoteBlueRepayFunding } from "../../helpers/quoteBlueRepay.js";
 import { validateReferralFee } from "../../helpers/validate.js";
 import { NonPositiveInputError } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -27,6 +26,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  signatureRoles,
+  validateStoredBlueMarketParams,
+} from "./stored.js";
 
 /**
  * Intent for repaying Blue debt using caller-fetched market and position snapshots.
@@ -61,12 +65,11 @@ export interface BlueRepayPlanParams extends IntentParams {
  * @throws {NonPositiveInputError} If expiry, repayment, or derived funding is not positive.
  * @throws {ExpiredDeadlineError} If expiry is at or before `now`.
  * @throws {NegativeInputError} If `referralFee.bps` is negative.
- * @throws {InputExceedsMaxError} If a share-mode expiry exceeds the quote horizon, the referral fee exceeds 10,000 bps, or an encoded amount exceeds uint256.
+ * @throws {InputExceedsMaxError} If a share-mode expiry exceeds the quote horizon, the referral fee exceeds 1,000 bps, or an encoded amount exceeds uint256.
  * @throws {InvalidCalldataOriginError} If attribution bytes are empty, malformed, or have an odd number of hex digits.
  * @throws {BlueSnapshotChainMismatchError} If either snapshot describes another chain.
  * @throws {MarketIdMismatchError} If either snapshot's market ID disagrees with `marketId` or its market tuple.
  * @throws {AccrualPositionUserMismatchError} If the position belongs to another account.
- * @throws {ReferralFeePctExceededError} If the referral fee equals 10,000 bps; the normalized fee must be below WAD.
  * @throws {ReferralFeeRecipientMissingError} If a positive referral fee has no recipient or a zero recipient.
  * @throws {RepayExceedsDebtError} If an asset repayment exceeds the snapshot's borrow assets.
  * @throws {RepaySharesExceedDebtError} If a non-saturated share repayment exceeds the snapshot's borrow shares.
@@ -177,7 +180,7 @@ export async function prepareBlueRepay(
       },
       args: { ...inputs, nativeAmount, userAddress: inputs.account },
     });
-    const native = validateBlueBundlesV1NativeFunding({
+    const native = parseNativeFunding({
       chainId: inputs.chainId,
       token: inputs.marketParams.loanToken,
       fundedAmount: maxRepayAssets,
@@ -200,13 +203,12 @@ export async function prepareBlueRepay(
       reason: "expected resolved repayment inputs",
     });
   }
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId: params.chainId,
-      account: params.account,
-      expiresAt: resolvedIntent.expiresAt,
-      calldataOrigin: resolvedIntent.calldataOrigin,
+  return freezePlan(
+    {
+      ...planHeader(
+        { chainId: params.chainId, account: params.account },
+        resolvedIntent,
+      ),
       steps: [
         ...steps,
         {
@@ -215,14 +217,15 @@ export async function prepareBlueRepay(
           action: {
             type: "blueRepay",
             inputs,
-            signatureRequestIds: signatureRequests.length
-              ? { tokenPermit: signatureRequests[0]?.id }
-              : {},
+            signatureRequestIds: signatureRoles({
+              tokenPermit: signatureRequests[0]?.id,
+            }),
           },
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -279,9 +282,7 @@ export function validateBlueRepayPlanAction(
       repayAssets: "uint256 bigint",
       repayShares: "uint256 bigint",
       maxRepayAssets: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
   if (inputs.nativeAssets !== undefined) {
@@ -290,19 +291,9 @@ export function validateBlueRepayPlanAction(
       fields: { nativeAssets: "uint256 bigint" },
     });
   }
-  const market = getPlanObject(
+  validateStoredBlueMarketParams(
     inputs.marketParams,
     `${path}.inputs.marketParams`,
   );
-  validatePlanFields(market, {
-    path: `${path}.inputs.marketParams`,
-    fields: {
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
-    },
-  });
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
 }

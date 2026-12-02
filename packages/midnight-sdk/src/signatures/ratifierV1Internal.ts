@@ -12,6 +12,7 @@ import {
   type OfferStruct,
   OfferUtils,
 } from "../offers/index.js";
+import { assertNonzeroSellReceiver } from "../offers/offerReceiverInternal.js";
 import { GroupUtils } from "./GroupUtils.js";
 import { isZeroAddress } from "./offerStructInternal.js";
 import { TreeUtils } from "./TreeUtils.js";
@@ -35,6 +36,8 @@ export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
   const buckets = new Map<string, number[]>();
 
   for (const [index, leaf] of leaves.entries()) {
+    // Check implicitly grouped offers too, before the explicit group checks.
+    assertNonzeroSellReceiver(leaf.offer);
     if (!leaf.offer.hasExplicitGroup) {
       continue;
     }

@@ -1,26 +1,28 @@
+import { MathLib } from "@morpho-org/blue-sdk";
+import type { AccrualPosition, MarketInput } from "@morpho-org/midnight-sdk";
+import { deepFreeze } from "@morpho-org/morpho-ts";
+import { type Address, isAddressEqual } from "viem";
 import {
-  type MarketInput,
-  MarketUtils,
-  midnightAbi,
-} from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress } from "viem";
-import {
-  encodeMidnightCalldata,
-  encodeMidnightMarketId,
-} from "../../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
+  type MidnightMarket,
+  parseMidnightAddress,
+  parseMidnightMarket,
+  parseMidnightOwner,
+  parseMidnightPositiveAmount,
+} from "../../helpers/parseMidnight.js";
 import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightUint128Field } from "../../helpers/validateMidnightBounds.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
 import { validateMidnightReceiver } from "../../helpers/validateMidnightReceiver.js";
 import {
+  AccrualPositionUserMismatchError,
+  InsufficientMidnightWithdrawableLiquidityError,
   type Metadata,
   type MidnightRedeemAction,
-  MidnightZeroOnBehalfError,
-  NonPositiveInputError,
+  MidnightRedeemExceedsCreditError,
+  MissingAccrualPositionError,
+  NoMidnightCreditToRedeemError,
   type Transaction,
 } from "../../types/index.js";
+import { encodeMidnightRedeem } from "./encode.js";
+import { snapshotMidnightMetadata } from "./parse.js";
 
 /** Parameters for encoding a direct Midnight credit redemption. */
 export interface MidnightRedeemParams {
@@ -74,59 +76,121 @@ export interface MidnightRedeemParams {
  */
 export const midnightRedeem = (
   params: MidnightRedeemParams,
-): Readonly<Transaction<MidnightRedeemAction>> => {
-  // Reject a malformed account before comparing it with the zero address.
-  validateMidnightAddress("onBehalf", params.onBehalf);
-  if (params.units <= 0n) {
-    throw new NonPositiveInputError("units", params.units);
-  }
-  validateMidnightUint128Field("units", params.units);
-  if (isAddressEqual(params.onBehalf, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("onBehalf");
-  }
+): Readonly<Transaction<MidnightRedeemAction>> =>
+  encodeMidnightRedeem(parseMidnightRedeem(params));
+
+const parsedRedeem = Symbol();
+
+/** Owned inputs for the redeem encoder. @internal */
+export interface ParsedMidnightRedeem
+  extends Omit<MidnightRedeemParams, "market"> {
+  readonly market: MidnightMarket;
+  readonly units: bigint;
+  readonly onBehalf: Address;
+  readonly receiver: Address;
+  readonly [parsedRedeem]: true;
+}
+
+/** Parses static redeem constraints using the existing error order. @internal */
+export const parseMidnightRedeem = (
+  params: MidnightRedeemParams,
+): ParsedMidnightRedeem => {
+  const address = parseMidnightAddress("onBehalf", params.onBehalf);
+  const units = parseMidnightPositiveAmount("units", params.units);
+  const onBehalf = parseMidnightOwner(address);
 
   // Reject markets from another chain deployment before encoding the call.
-  validateMidnightMarket({ market: params.market, chainId: params.chainId });
-  const marketId = encodeMidnightMarketId(params.market);
-  const midnight = getChainAddress(params.chainId, "midnight");
+  const market = parseMidnightMarket(params.market, params.chainId);
+
   const receiver = params.receiver ?? params.onBehalf;
   // Rejects receivers that would strand the redeemed assets in a contract.
   validateMidnightReceiver({
     chainId: params.chainId,
-    market: params.market,
+    market: market.struct,
     field: "receiver",
     receiver,
   });
 
-  let tx = {
-    to: midnight,
-    value: 0n,
-    data: encodeMidnightCalldata({
-      abi: midnightAbi,
-      functionName: "withdraw",
-      args: [
-        MarketUtils.toStruct(params.market),
-        params.units,
-        params.onBehalf,
-        receiver,
-      ],
-    }),
-  };
-
-  if (params.metadata) {
-    tx = addTransactionMetadata(tx, params.metadata);
-  }
-
   return deepFreeze({
-    ...tx,
-    action: {
-      type: "midnightRedeem",
-      args: {
-        market: marketId,
-        units: params.units,
-        onBehalf: params.onBehalf,
-        receiver,
-      },
-    },
+    chainId: params.chainId,
+    market,
+    onBehalf,
+    units,
+    receiver,
+    metadata: snapshotMidnightMetadata(params.metadata),
+    [parsedRedeem]: true as const,
+  });
+};
+
+/** Owner-bound position snapshot and optional amounts for a redemption. @internal */
+export interface MidnightRedeemPreparationParams {
+  readonly chainId: number;
+  readonly accountAddress: Address;
+  readonly positionData: AccrualPosition;
+  readonly units?: bigint;
+  readonly receiver?: Address;
+  readonly now: bigint;
+  readonly metadata?: Metadata;
+}
+
+/**
+ * Owns redemption defaults and snapshot-dependent amount constraints in the same order as the
+ * entity `redeem`, then mints the complete redeem contract. Used by TransactionPlan preparation;
+ * the entity keeps its own copy of these checks.
+ * @internal
+ */
+export const parseMidnightRedeemPreparation = (
+  params: MidnightRedeemPreparationParams,
+): ParsedMidnightRedeem => {
+  const address = parseMidnightAddress("accountAddress", params.accountAddress);
+  if (!params.positionData) {
+    throw new MissingAccrualPositionError();
+  }
+  if (params.positionData.user != null) {
+    validateMidnightAddress("positionData.user", params.positionData.user);
+  }
+  if (
+    params.positionData.user == null ||
+    !isAddressEqual(params.positionData.user, address)
+  ) {
+    throw new AccrualPositionUserMismatchError(
+      params.positionData.user ?? "unbound",
+      address,
+    );
+  }
+  const marketData = params.positionData.market;
+  // Reject market/deployment errors before snapshot accrual and amount checks.
+  const market = parseMidnightMarket(marketData, params.chainId);
+  const accrued = params.positionData.accrueInterest(
+    MathLib.max(params.now, params.positionData.lastAccrual),
+  );
+  const units = params.units ?? accrued.faceValue;
+  if (params.units === undefined && units <= 0n) {
+    throw new NoMidnightCreditToRedeemError(marketData.id);
+  }
+  // Bound the resolved amount before checking credit and liquidity.
+  parseMidnightPositiveAmount("units", units);
+  if (accrued.credit < units) {
+    throw new MidnightRedeemExceedsCreditError({
+      market: marketData.id,
+      units,
+      credit: accrued.credit,
+    });
+  }
+  if (marketData.withdrawable < units) {
+    throw new InsufficientMidnightWithdrawableLiquidityError({
+      market: marketData.id,
+      units,
+      withdrawable: marketData.withdrawable,
+    });
+  }
+  // The owning action constructor mints the complete contract only after snapshot checks.
+  return parseMidnightRedeem({
+    chainId: params.chainId,
+    market: market.struct,
+    units,
+    onBehalf: address,
+    receiver: params.receiver ?? address,
+    metadata: params.metadata,
   });
 };

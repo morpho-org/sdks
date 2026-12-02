@@ -46,6 +46,7 @@ import {
   whitelistControllerAggregatorV2Abi,
   wrappedBackedTokenAbi,
 } from "../abis.js";
+import { QUERY_ADDRESS } from "../deployless.js";
 import { fetchHolding } from "./Holding.js";
 import { fetchMarket } from "./Market.js";
 import { fetchPreLiquidationPosition } from "./Position.js";
@@ -1063,7 +1064,9 @@ describe("chaos: deployless transport failures", () => {
       expect(ethCalls[0]?.params?.[0]).toMatchObject({
         data: expect.any(String),
       });
-      expect(ethCalls[0]?.params?.[0]).not.toHaveProperty("to");
+      expect(ethCalls[0]?.params?.[0]).toMatchObject({
+        to: expect.stringMatching(new RegExp(`^${QUERY_ADDRESS}$`, "i")),
+      });
       expect(
         rpc.calls.filter(({ method }) => method === "eth_getBlockByNumber"),
       ).toHaveLength(0);

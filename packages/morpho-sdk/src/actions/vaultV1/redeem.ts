@@ -1,7 +1,7 @@
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { type Address, encodeFunctionData } from "viem";
 import { vaultBundlesV1Abi } from "../../abis.js";
-import { validateUint256Field } from "../../helpers/validate.js";
+import { parseUint256 } from "../../helpers/parse.js";
 import {
   type Erc2612RequirementSignature,
   type Metadata,
@@ -11,8 +11,8 @@ import {
 } from "../../types/index.js";
 import {
   finalizeVaultBundlesV1Transaction,
-  getBundlesSharesPermit,
-  normalizeBundlesCommonParams,
+  getParsedBundlesSharesPermit,
+  normalizeBundlesCommonParams as parseBundlesCommon,
 } from "../bundles/common.js";
 
 /** Parameters for {@link vaultV1Redeem}. */
@@ -34,7 +34,7 @@ export interface VaultV1RedeemParams {
     readonly onBehalf?: never;
     /** Optional ERC-2612 vault-share permit for the redeemed shares. */
     readonly requirementSignature?: Erc2612RequirementSignature;
-    /** Optional WAD-scaled fee in [0, 1e18), defaulting to zero. */
+    /** Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero. */
     readonly referralFeePct?: bigint;
     /** Optional fee recipient; a nonzero address is required when `referralFeePct > 0n`. */
     readonly referralFeeRecipient?: Address;
@@ -44,6 +44,23 @@ export interface VaultV1RedeemParams {
   /** Optional analytics metadata appended to the transaction calldata. */
   readonly metadata?: Metadata;
 }
+
+declare const parsedVaultV1Redeem: unique symbol;
+/** Validated redeem inputs, independent of signatures. @internal */
+export type VaultV1RedeemInput = {
+  readonly vault: Readonly<VaultV1RedeemParams["vault"]>;
+  readonly args: Omit<
+    VaultV1RedeemParams["args"],
+    "requirementSignature" | "shares" | "deadline"
+  > & {
+    readonly shares: bigint;
+    readonly deadline: ReturnType<typeof parseBundlesCommon>["deadline"];
+  };
+  readonly common: ReturnType<typeof parseBundlesCommon>;
+  readonly metadata?: Metadata;
+  readonly requirementSignature?: VaultV1RedeemParams["args"]["requirementSignature"];
+  readonly [parsedVaultV1Redeem]: true;
+};
 
 /**
  * Encodes an exact-shares Vault V1 redemption through VaultBundlesV1.
@@ -56,7 +73,7 @@ export interface VaultV1RedeemParams {
  * @param params.args.onBehalf - Unsupported; VaultBundlesV1 always burns the transaction sender's shares.
  * @param params.args.requirementSignature - Optional ERC-2612 vault-share permit for `userAddress`
  *   and the registered VaultBundlesV1 spender. Omit when the share allowance is already set.
- * @param params.args.referralFeePct - Optional WAD-scaled fee in [0, 1e18), defaulting to zero.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero.
  *   The fee is rounded down and deducted from the gross redeemed assets.
  * @param params.args.referralFeeRecipient - Optional fee recipient; a nonzero address is required
  *   when `referralFeePct > 0n`.
@@ -70,6 +87,7 @@ export interface VaultV1RedeemParams {
  * @throws {InputExceedsMaxError} when `shares` or `deadline` exceeds uint256.
  * @throws {NegativeInputError} when `referralFeePct` is negative.
  * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no non-zero recipient.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {UnknownAddressError} when VaultBundlesV1 is not registered on the target chain.
@@ -88,18 +106,49 @@ export interface VaultV1RedeemParams {
  */
 export const vaultV1Redeem = (
   params: VaultV1RedeemParams,
-): Readonly<Transaction<VaultV1RedeemAction>> => {
+): Readonly<Transaction<VaultV1RedeemAction>> =>
+  buildVaultV1Redeem(parseVaultV1Redeem(params));
+
+/** Parses the amount and common fields in standalone order. @internal */
+export const parseVaultV1Redeem = (
+  params: VaultV1RedeemParams,
+): VaultV1RedeemInput => {
   if (params.args.shares <= 0n) {
     throw new NonPositiveInputError("shares", params.args.shares);
   }
-  // Reject ABI overflow with SDK errors before calldata encoding.
-  validateUint256Field("shares", params.args.shares);
-  const common = normalizeBundlesCommonParams(params.args);
+  const shares = parseUint256("shares", params.args.shares);
+  const common = parseBundlesCommon(params.args);
+
+  return {
+    vault: { chainId: params.vault.chainId, address: params.vault.address },
+    args: { shares, userAddress: params.args.userAddress, ...common },
+    common,
+    metadata: params.metadata,
+    requirementSignature: params.args.requirementSignature,
+  } as VaultV1RedeemInput;
+};
+
+/** Encodes parsed inputs and validates a fresh share signature. @internal */
+export const buildVaultV1Redeem = (
+  parsed: VaultV1RedeemInput,
+  signatures: Pick<
+    VaultV1RedeemParams["args"],
+    "requirementSignature"
+  > = parsed,
+): Readonly<Transaction<VaultV1RedeemAction>> => {
+  const { common } = parsed;
+  const params = {
+    ...parsed,
+    args: {
+      ...parsed.args,
+      requirementSignature: signatures.requirementSignature,
+    },
+  };
   const spender = getChainAddress(
     params.vault.chainId,
     "bundles.vaultBundlesV1",
   );
-  const sharesPermit = getBundlesSharesPermit({
+  const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
     owner: params.args.userAddress,

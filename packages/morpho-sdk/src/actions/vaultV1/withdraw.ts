@@ -1,7 +1,7 @@
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { type Address, encodeFunctionData } from "viem";
 import { vaultBundlesV1Abi } from "../../abis.js";
-import { validateUint256Field } from "../../helpers/validate.js";
+import { parseUint256 } from "../../helpers/parse.js";
 import {
   type Erc2612RequirementSignature,
   type Metadata,
@@ -12,8 +12,8 @@ import {
 import {
   finalizeVaultBundlesV1Transaction,
   getBundlesReferralFeeAssets,
-  getBundlesSharesPermit,
-  normalizeBundlesCommonParams,
+  getParsedBundlesSharesPermit,
+  normalizeBundlesCommonParams as parseBundlesCommon,
 } from "../bundles/common.js";
 
 /** Parameters for {@link vaultV1Withdraw}. */
@@ -32,6 +32,23 @@ export interface VaultV1WithdrawParams {
   readonly metadata?: Metadata;
 }
 
+declare const parsedVaultV1Withdraw: unique symbol;
+/** Validated withdraw inputs, independent of signatures. @internal */
+export type VaultV1WithdrawInput = {
+  readonly vault: Readonly<VaultV1WithdrawParams["vault"]>;
+  readonly args: Omit<
+    VaultV1WithdrawParams["args"],
+    "requirementSignature" | "amount" | "deadline"
+  > & {
+    readonly amount: bigint;
+    readonly deadline: ReturnType<typeof parseBundlesCommon>["deadline"];
+  };
+  readonly common: ReturnType<typeof parseBundlesCommon>;
+  readonly metadata?: Metadata;
+  readonly requirementSignature?: VaultV1WithdrawParams["args"]["requirementSignature"];
+  readonly [parsedVaultV1Withdraw]: true;
+};
+
 /**
  * Encodes an exact-assets Vault V1 withdrawal through VaultBundlesV1.
  *
@@ -46,7 +63,7 @@ export interface VaultV1WithdrawParams {
  * @param params.args.onBehalf - Unsupported; VaultBundlesV1 always burns the transaction sender's shares.
  * @param params.args.requirementSignature - Optional ERC-2612 vault-share permit for `userAddress`
  *   and the registered VaultBundlesV1 spender. Omit when the share allowance meets the required amount.
- * @param params.args.referralFeePct - Optional WAD-scaled fee in [0, 1e18), defaulting to zero.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero.
  *   The fee is rounded down and deducted from the gross withdrawn assets.
  * @param params.args.referralFeeRecipient - Optional fee recipient; a nonzero address is required
  *   when `referralFeePct > 0n`.
@@ -61,6 +78,7 @@ export interface VaultV1WithdrawParams {
  * @throws {InputExceedsMaxError} when `amount` or `deadline` exceeds uint256.
  * @throws {NegativeInputError} when `referralFeePct` is negative.
  * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no nonzero recipient.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {UnknownAddressError} when VaultBundlesV1 is not registered on the target chain.
@@ -86,18 +104,49 @@ export interface VaultV1WithdrawParams {
  */
 export const vaultV1Withdraw = (
   params: VaultV1WithdrawParams,
-): Readonly<Transaction<VaultV1WithdrawAction>> => {
+): Readonly<Transaction<VaultV1WithdrawAction>> =>
+  buildVaultV1Withdraw(parseVaultV1Withdraw(params));
+
+/** Parses the amount and common fields in standalone order. @internal */
+export const parseVaultV1Withdraw = (
+  params: VaultV1WithdrawParams,
+): VaultV1WithdrawInput => {
   if (params.args.amount <= 0n) {
     throw new NonPositiveInputError("amount", params.args.amount);
   }
-  // Validate the ABI bound before encoding to preserve the SDK's typed errors.
-  validateUint256Field("amount", params.args.amount);
-  const common = normalizeBundlesCommonParams(params.args);
+  const amount = parseUint256("amount", params.args.amount);
+  const common = parseBundlesCommon(params.args);
+
+  return {
+    vault: { chainId: params.vault.chainId, address: params.vault.address },
+    args: { amount, userAddress: params.args.userAddress, ...common },
+    common,
+    metadata: params.metadata,
+    requirementSignature: params.args.requirementSignature,
+  } as VaultV1WithdrawInput;
+};
+
+/** Encodes parsed inputs and validates a fresh share signature. @internal */
+export const buildVaultV1Withdraw = (
+  parsed: VaultV1WithdrawInput,
+  signatures: Pick<
+    VaultV1WithdrawParams["args"],
+    "requirementSignature"
+  > = parsed,
+): Readonly<Transaction<VaultV1WithdrawAction>> => {
+  const { common } = parsed;
+  const params = {
+    ...parsed,
+    args: {
+      ...parsed.args,
+      requirementSignature: signatures.requirementSignature,
+    },
+  };
   const spender = getChainAddress(
     params.vault.chainId,
     "bundles.vaultBundlesV1",
   );
-  const sharesPermit = getBundlesSharesPermit({
+  const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
     owner: params.args.userAddress,

@@ -1,8 +1,11 @@
 import {
   AccrualPosition,
+  BlueErrors,
   getChainAddresses,
+  type InputMarketParams,
   Market,
   MarketParams,
+  MarketUtils,
   MathLib,
   ORACLE_PRICE_SCALE,
   UnsupportedMarketIrmError,
@@ -13,6 +16,7 @@ import { expectFailClosed } from "@morpho-org/test/chaos";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
 import {
   type Address,
+  decodeFunctionData,
   erc20Abi,
   getTypesForEIP712Domain,
   hashDomain,
@@ -27,6 +31,19 @@ import {
   signerWalletClient,
 } from "../../../test/helpers/signer.js";
 import { withChainTimestamp } from "../../../test/helpers/time.js";
+import { blueBundlesV1Abi } from "../../abis.js";
+import {
+  blueBorrow,
+  blueRefinance,
+  blueRepay,
+  blueRepayWithdrawCollateral,
+  blueSupply,
+  blueSupplyCollateral,
+  blueSupplyCollateralBorrow,
+  blueWithdraw,
+  blueWithdrawBuyCallback,
+  blueWithdrawCollateral,
+} from "../../actions/blue/index.js";
 import { morphoViemExtension } from "../../client/index.js";
 import {
   DEFAULT_LLTV_BUFFER,
@@ -48,10 +65,12 @@ import {
   MissingAccrualPositionError,
   MissingContractCodeError,
   NegativeInputError,
+  NonPositiveInputError,
   ReferralFeePctExceededError,
   ReferralFeeRecipientMissingError,
   RepayExceedsDebtError,
   RepaySharesExceedDebtError,
+  type RequirementSignature,
   type VaultV2BlueReallocation,
   WithdrawExceedsCollateralError,
   WithdrawExceedsSupplyError,
@@ -114,6 +133,89 @@ const makePosition = (
   );
 
 const supplyMarketData = makePosition(marketParams).market;
+
+describe("native requirements served chain validation", () => {
+  test.each([
+    "supply",
+    "supplyCollateral",
+    "supplyCollateralBorrow",
+    "repay",
+    "repayWithdrawCollateral",
+    "supplyCollateralBorrow with authorization",
+    "repayWithdrawCollateral with authorization",
+  ] as const)(
+    "[INV-05] %s validates the served chain exactly once",
+    async (flow) => {
+      for (const servedChain of ["0x2105", "0x1"]) {
+        const handle = createMockClient(mainnet);
+        handle.request.mockImplementation(async ({ method }) => {
+          if (method === "eth_chainId") return servedChain;
+          if (method === "eth_getCode") return "0x6000";
+          if (method === "eth_call") return `0x${"0".repeat(64)}`;
+          throw new Error(`unexpected ${method}`);
+        });
+        const nativeMarketParams = new MarketParams({
+          ...marketParams,
+          loanToken: getChainAddress(mainnet.id, "wNative"),
+          collateralToken: getChainAddress(mainnet.id, "wNative"),
+        });
+        const entity = handle.client
+          .extend(morphoViemExtension({ supportSignature: false }))
+          .morpho.blue(nativeMarketParams, mainnet.id);
+        const common = { userAddress, nativeAmount: 1n, deadline: maxUint256 };
+        const positionData = makePosition(nativeMarketParams);
+        const action = (() => {
+          switch (flow) {
+            case "supply":
+              return entity.supply({
+                ...common,
+                assets: 1n,
+                marketData: positionData.market,
+              });
+            case "supplyCollateral":
+              return entity.supplyCollateral({
+                ...common,
+                collateralAssets: 1n,
+              });
+            case "supplyCollateralBorrow":
+            case "supplyCollateralBorrow with authorization":
+              return entity.supplyCollateralBorrow({
+                ...common,
+                positionData,
+                collateralAssets: 1n,
+                borrowAssets: flow.endsWith("authorization") ? 1n : 0n,
+              });
+            case "repay":
+              return entity.repay({ ...common, positionData, repayAssets: 1n });
+            case "repayWithdrawCollateral":
+            case "repayWithdrawCollateral with authorization":
+              return entity.repayWithdrawCollateral({
+                ...common,
+                positionData,
+                repayAssets: 1n,
+                collateralAssets: flow.endsWith("authorization") ? 1n : 0n,
+              });
+          }
+        })();
+        if (servedChain === "0x1") {
+          const requirements = await action.getRequirements();
+          expect(requirements).toHaveLength(
+            flow.endsWith("authorization") ? 1 : 0,
+          );
+        } else {
+          await expect(action.getRequirements()).rejects.toBeInstanceOf(
+            ChainIdMismatchError,
+          );
+        }
+        expect(
+          handle.request.mock.calls.filter(
+            ([call]) => call.method === "eth_chainId",
+          ),
+        ).toHaveLength(1);
+      }
+    },
+  );
+});
 
 describe.sequential("clock skew reproduction", () => {
   test.each([
@@ -200,6 +302,63 @@ describe.sequential("clock skew reproduction", () => {
       );
     },
   );
+  test("preserves reference time and metadata across whole-operation constructors", () => {
+    const now = 1_800_000_000n;
+    const entity = createMockClient(mainnet)
+      .client.extend(
+        morphoViemExtension({
+          metadata: { origin: "deadbeef", timestamp: true },
+        }),
+      )
+      .morpho.blue(marketParams, mainnet.id);
+    const common = { userAddress, deadline: now + 1_200n, now };
+    const positionData = makePosition(marketParams);
+    const calls = [
+      ...getCommonWriteCalls(entity, common),
+      [
+        "supplyCollateral",
+        () => entity.supplyCollateral({ ...common, collateralAssets: 1n }),
+      ],
+      [
+        "borrow",
+        () => entity.borrow({ ...common, positionData, borrowAssets: 1n }),
+      ],
+      [
+        "repay",
+        () => entity.repay({ ...common, positionData, repayAssets: 1n }),
+      ],
+      [
+        "withdrawCollateral",
+        () =>
+          entity.withdrawCollateral({
+            ...common,
+            positionData,
+            collateralAssets: 1n,
+          }),
+      ],
+      [
+        "withdrawBuyCallback",
+        () =>
+          entity.withdrawBuyCallback({
+            ...common,
+            callbackAddress: otherUserAddress,
+            positionData: makePosition(marketParams, {
+              user: otherUserAddress,
+              supplyShares: 10n,
+              borrowShares: 0n,
+            }),
+          }),
+      ],
+    ] as const;
+    for (const [name, create] of calls) {
+      const tx = withChainTimestamp(now + 10_800n, () => create().buildTx());
+      expect(`0x${tx.data.slice(-16, -8)}`, name).toBe(
+        numberToHex(now, { size: 4 }),
+      );
+      expect(tx.data.slice(-8), name).toBe("deadbeef");
+      expect(Object.isFrozen(tx), name).toBe(true);
+    }
+  });
   test("explicit reference time survives requirement re-checks while omission preserves expiry", async () => {
     const now = 1_800_000_000n;
     const handle = createMockClient(mainnet);
@@ -295,10 +454,91 @@ const makeEntity = (entityChainId: number = mainnet.id) =>
     .client.extend(morphoViemExtension())
     .morpho.blue(marketParams, entityChainId);
 
+describe("MorphoBlue reallocation penalty bounds", () => {
+  test.each(["borrow", "combined", "withdraw", "refinance"] as const)(
+    "behavior: %s rejects unapproved penalties before returning a handle",
+    (kind) => {
+      const entity = makeEntity();
+      const positionData = makePosition(marketParams, { supplyShares: 100n });
+      const run = (penalty: bigint, maxPenalty?: bigint) => {
+        const params = {
+          userAddress,
+          positionData,
+          deadline: maxUint256,
+          maxPenalty,
+          reallocations: [
+            {
+              vault: otherUserAddress,
+              from: { type: "idle" },
+              to: { adapter: otherUserAddress },
+              assets: 10n,
+              penalty,
+            } satisfies VaultV2BlueReallocation,
+          ],
+        };
+        switch (kind) {
+          case "borrow":
+            return entity.borrow({ ...params, borrowAssets: 10n });
+          case "combined":
+            return entity.supplyCollateralBorrow({
+              ...params,
+              collateralAssets: 1n,
+              borrowAssets: 10n,
+            });
+          case "withdraw":
+            return entity.withdraw({ ...params, assets: 10n });
+          case "refinance":
+            return entity.refinance({
+              ...params,
+              destination: {
+                marketParams: destinationMarketParams,
+                positionData: makePosition(destinationMarketParams, {
+                  borrowShares: 0n,
+                  collateral: 0n,
+                }),
+              },
+            });
+        }
+      };
+      expect(() => run(1n)).toThrow(InputExceedsMaxError);
+      expect(() => run(2n, 1n)).toThrow(InputExceedsMaxError);
+      expect(() => run(0n, -1n)).toThrow(NegativeInputError);
+      expect(() => run(0n, MathLib.WAD + 1n)).toThrow(InputExceedsMaxError);
+      expect(run(1n, 1n).buildTx().action.args.reallocationPenaltyAssets).toBe(
+        1n,
+      );
+    },
+  );
+
+  test("behavior: snapshots the explicit penalty bound before lazy build", () => {
+    const params = {
+      userAddress,
+      positionData: makePosition(marketParams),
+      borrowAssets: 10n,
+      deadline: maxUint256,
+      maxPenalty: 1n,
+      reallocations: [
+        {
+          vault: otherUserAddress,
+          from: { type: "idle" },
+          to: { adapter: otherUserAddress },
+          assets: 10n,
+          penalty: 1n,
+        } satisfies VaultV2BlueReallocation,
+      ],
+    };
+    const handle = makeEntity().borrow(params);
+    const expected = handle.buildTx();
+    params.maxPenalty = 0n;
+    expect(handle.buildTx()).toEqual(expected);
+  });
+});
+
 const getCommonWriteCalls = (
   entity: ReturnType<typeof makeEntity>,
   common: {
     deadline: bigint;
+    now?: bigint;
     referralFeePct?: bigint;
     referralFeeRecipient?: Address;
   } = { deadline: maxUint256 },
@@ -933,6 +1173,112 @@ describe("MorphoBlue observed chain guards", () => {
 });
 
 describe("MorphoBlue position validation", () => {
+  test.each(["withdrawCollateral", "repayWithdrawCollateral"] as const)(
+    "behavior: debt-free %s skips deadline accrual but validates collateral amounts",
+    (method) => {
+      const now = 1_800_000_000n;
+      const deadline = now + Time.s.from.d(7n);
+      const maxTotal = (1n << 128n) - 1n;
+      const snapshot = makePosition(marketParams, {
+        borrowShares: 0n,
+        lastUpdate: now,
+        rateAtTarget: 100_000_000_000_000n,
+      });
+      const positionData = new AccrualPosition(
+        snapshot,
+        new Market({
+          ...snapshot.market,
+          totalSupplyAssets: maxTotal / 2n,
+          totalSupplyShares: maxTotal / 2n,
+          totalBorrowAssets: maxTotal / 4n,
+          totalBorrowShares: maxTotal / 4n,
+        }),
+      );
+      expect(() => positionData.accrueInterest(now + 7200n)).not.toThrow();
+      expect(() => positionData.accrueInterest(deadline)).toThrow(
+        BlueErrors.TotalOverflow,
+      );
+      const entity = makeEntity();
+      const params = { now, deadline, userAddress, positionData };
+      const build = (collateralAssets: bigint) =>
+        method === "withdrawCollateral"
+          ? entity.withdrawCollateral({ ...params, collateralAssets })
+          : entity.repayWithdrawCollateral({
+              ...params,
+              repayAssets: 0n,
+              collateralAssets,
+            });
+      expect(
+        build(positionData.collateral).buildTx().action.args,
+      ).toMatchObject({
+        collateralAssets: positionData.collateral,
+        maxRepayAssets: 0n,
+        maxLtv: marketParams.lltv - DEFAULT_LLTV_BUFFER,
+        deadline,
+      });
+      expect(() => build(positionData.collateral + 1n)).toThrow(
+        WithdrawExceedsCollateralError,
+      );
+      expect(() => build(0n)).toThrow(NonPositiveInputError);
+      expect(positionData.market.lastUpdate).toBe(now);
+    },
+  );
+
+  test("behavior: repay-only funding does not accrue to a multi-day health deadline", () => {
+    const now = 1_800_000_000n;
+    const deadline = now + Time.s.from.d(7n);
+    const maxTotal = (1n << 128n) - 1n;
+    const snapshot = makePosition(marketParams, {
+      lastUpdate: now,
+      rateAtTarget: 100_000_000_000_000n,
+    });
+    const positionData = new AccrualPosition(
+      snapshot,
+      new Market({
+        ...snapshot.market,
+        totalSupplyAssets: maxTotal / 2n,
+        totalSupplyShares: maxTotal / 2n,
+        totalBorrowAssets: maxTotal / 4n,
+        totalBorrowShares: maxTotal / 4n,
+      }),
+    );
+    expect(() => positionData.accrueInterest(now + 7200n)).not.toThrow();
+    expect(() => positionData.accrueInterest(deadline)).toThrow(
+      BlueErrors.TotalOverflow,
+    );
+    const entity = makeEntity();
+    const params = {
+      now,
+      deadline,
+      userAddress,
+      positionData,
+      repayAssets: 1n,
+    };
+    for (const action of [
+      entity.repay(params),
+      entity.repayWithdrawCollateral({ ...params, collateralAssets: 0n }),
+    ]) {
+      expect(action.buildTx().action.args).toMatchObject({
+        repayAssets: 1n,
+        maxRepayAssets: 1n,
+        maxLtv: maxUint256,
+        deadline,
+      });
+    }
+    expect(() =>
+      entity.repayWithdrawCollateral({ ...params, collateralAssets: 1n }),
+    ).toThrow(BlueErrors.TotalOverflow);
+    expect(() =>
+      entity.repay({
+        now,
+        deadline,
+        userAddress,
+        positionData,
+        repayShares: 1n,
+      }),
+    ).toThrow(InputExceedsMaxError);
+  });
+
   test("error: UnsupportedMarketIrmError for exact-asset repayment", () => {
     const entity = makeEntity();
     const position = makePosition(marketParams);
@@ -1082,8 +1428,12 @@ describe("MorphoBlue position validation", () => {
       }),
     ).toThrow(BorrowExceedsSafeLtvError);
 
+    const now = 1_700_000_000n;
     const sourcePosition = makePosition(marketParams, {
-      collateral: 2n * 10n ** 18n,
+      collateral:
+        (getMinimumSafeCollateral(makePosition(marketParams).borrowAssets) *
+          105n) /
+        100n,
     });
     const destinationPosition = makePosition(destinationMarketParams, {
       borrowShares: 0n,
@@ -1097,6 +1447,7 @@ describe("MorphoBlue position validation", () => {
           marketParams: destinationMarketParams,
           positionData: destinationPosition,
         },
+        now,
         deadline: maxUint256,
       }),
     ).not.toThrow();
@@ -1108,8 +1459,9 @@ describe("MorphoBlue position validation", () => {
           marketParams: destinationMarketParams,
           positionData: destinationPosition,
         },
+        now,
         deadline: maxUint256,
-        referralFeePct: MathLib.WAD / 2n,
+        referralFeePct: MathLib.WAD / 10n,
         referralFeeRecipient: otherUserAddress,
       }),
     ).toThrow(BorrowExceedsSafeLtvError);
@@ -1143,6 +1495,7 @@ describe("MorphoBlue position validation", () => {
           positionData: destinationPosition,
         },
         reallocations: [reallocation],
+        maxPenalty: MathLib.WAD,
         deadline: maxUint256,
       }),
     ).not.toThrow();
@@ -1161,6 +1514,246 @@ describe("MorphoBlue position validation", () => {
       }),
     ).toThrow(WithdrawMakesPositionUnhealthyError);
   });
+
+  test.each([
+    { horizon: 1_800n, safeHorizon: 3_600n, accepted: true },
+    { horizon: 7_200n, safeHorizon: 3_600n, accepted: false },
+    { horizon: 86_400n, safeHorizon: 10_800n, accepted: false },
+  ])(
+    "refinance health uses deadline +$horizon seconds",
+    ({ horizon, safeHorizon, accepted }) => {
+      const now = 1_800_000_000n;
+      const deadline = now + horizon;
+      const marketOverrides = {
+        lastUpdate: now,
+        rateAtTarget: 100_000_000_000_000n,
+      };
+      const baseSource = makePosition(marketParams, marketOverrides);
+      const destination = makePosition(destinationMarketParams, {
+        ...marketOverrides,
+        collateral: 0n,
+      });
+      const collateral = getMinimumSafeCollateral(
+        baseSource.accrueInterest(now + safeHorizon).borrowAssets +
+          destination.accrueInterest(now + safeHorizon).borrowAssets,
+      );
+      const positionData = makePosition(marketParams, {
+        ...marketOverrides,
+        collateral,
+      });
+      const validateAt = (timestamp: bigint) =>
+        validatePositionHealth({
+          positionData: destination.accrueInterest(timestamp),
+          additionalCollateral: collateral,
+          borrowAmount: positionData.accrueInterest(timestamp).borrowAssets,
+          marketId: destinationMarketParams.id,
+          lltv: destinationMarketParams.lltv,
+        });
+      if (accepted) {
+        expect(() => validateAt(deadline)).not.toThrow();
+        expect(() => validateAt(now + 7_200n)).toThrow(
+          BorrowExceedsSafeLtvError,
+        );
+      } else if (horizon > 7_200n) {
+        expect(() => validateAt(now + 7_200n)).not.toThrow();
+        expect(() => validateAt(deadline)).toThrow(BorrowExceedsSafeLtvError);
+      } else {
+        expect(() => validateAt(now + 3_601n)).toThrow(
+          BorrowExceedsSafeLtvError,
+        );
+      }
+      const build = () =>
+        makeEntity().refinance({
+          now,
+          userAddress,
+          positionData,
+          destination: {
+            marketParams: destinationMarketParams,
+            positionData: destination,
+          },
+          deadline,
+        });
+      if (accepted) {
+        const args = build().buildTx().action.args;
+        expect(args.deadline).toBe(deadline);
+        expect(args.maxLtv).toBe(marketParams.lltv - DEFAULT_LLTV_BUFFER);
+      } else {
+        expect(build).toThrow(BorrowExceedsSafeLtvError);
+      }
+    },
+  );
+
+  test.each([
+    "borrow",
+    "supplyCollateralBorrow",
+    "withdrawCollateral",
+    "repayWithdrawCollateral",
+    "refinance",
+  ] as const)(
+    "%s health supports finite deadlines and unlimited sentinels",
+    (method) => {
+      const now = 1_800_000_000n;
+      const marketOverrides = {
+        lastUpdate: now,
+        rateAtTarget: 100_000_000_000_000n,
+      };
+      const basePosition = makePosition(marketParams, marketOverrides);
+      const destination = makePosition(destinationMarketParams, {
+        ...marketOverrides,
+        collateral: 0n,
+      });
+      const borrowAssets = 10n ** 17n;
+      const collateralAssets = 10n ** 17n;
+      const isBorrow =
+        method === "borrow" || method === "supplyCollateralBorrow";
+      const positionData = makePosition(marketParams, {
+        ...marketOverrides,
+        collateral:
+          getMinimumSafeCollateral(
+            basePosition.accrueInterest(now + 10_800n).borrowAssets +
+              (method === "refinance"
+                ? destination.accrueInterest(now + 10_800n).borrowAssets
+                : isBorrow
+                  ? borrowAssets
+                  : 0n),
+          ) + (isBorrow || method === "refinance" ? 0n : collateralAssets),
+      });
+      const build = (deadline: bigint) => {
+        const common = { now, userAddress, positionData, deadline };
+        const entity = makeEntity();
+        switch (method) {
+          case "borrow":
+            return entity.borrow({ ...common, borrowAssets });
+          case "supplyCollateralBorrow":
+            return entity.supplyCollateralBorrow({
+              ...common,
+              borrowAssets,
+              collateralAssets: 1n,
+            });
+          case "withdrawCollateral":
+            return entity.withdrawCollateral({ ...common, collateralAssets });
+          case "repayWithdrawCollateral":
+            return entity.repayWithdrawCollateral({
+              ...common,
+              collateralAssets,
+              repayAssets: 1n,
+            });
+          case "refinance":
+            return entity.refinance({
+              ...common,
+              destination: {
+                marketParams: destinationMarketParams,
+                positionData: destination,
+              },
+            });
+        }
+      };
+      const legacyMaxLtv = build(now + 7_200n).buildTx().action.args.maxLtv;
+      for (const deadline of [
+        now + 1_800n,
+        now + 7_200n,
+        maxUint256,
+        (1n << 48n) - 1n,
+      ]) {
+        const args = build(deadline).buildTx().action.args;
+        expect(args.deadline).toBe(deadline);
+        expect(args.maxLtv).toBe(legacyMaxLtv);
+        expect(args.maxLtv).toBe(marketParams.lltv - DEFAULT_LLTV_BUFFER);
+      }
+      expect(() => build(now + 86_400n)).toThrow(
+        isBorrow || method === "refinance"
+          ? BorrowExceedsSafeLtvError
+          : WithdrawMakesPositionUnhealthyError,
+      );
+    },
+  );
+
+  test.each([0n, 3_600n])(
+    "health sentinel boundary uses max(now, lastUpdate) with snapshot offset %s",
+    (offset) => {
+      const now = 1_800_000_000n;
+      const minTimestamp = now + offset;
+      const boundary = minTimestamp + Time.s.from.d(365n);
+      const basePosition = makePosition(marketParams, {
+        lastUpdate: minTimestamp,
+        rateAtTarget: 3_170_979_198n,
+      });
+      const borrowAssets = 1n;
+      const positionData = makePosition(marketParams, {
+        lastUpdate: minTimestamp,
+        rateAtTarget: basePosition.market.rateAtTarget,
+        collateral: getMinimumSafeCollateral(
+          basePosition.accrueInterest(minTimestamp + 10_800n).borrowAssets +
+            borrowAssets,
+        ),
+      });
+      const build = (deadline: bigint) =>
+        makeEntity().borrow({
+          now,
+          userAddress,
+          positionData,
+          borrowAssets,
+          deadline,
+        });
+      expect(() => build(minTimestamp + 7_200n)).not.toThrow();
+      expect(() => build(boundary)).toThrow(BorrowExceedsSafeLtvError);
+      expect(() => build(boundary + 1n)).not.toThrow();
+    },
+  );
+
+  test.each([3_600n, 7_200n])(
+    "behavior: deadline health horizon never precedes either market snapshot (source offset %s)",
+    (sourceOffset) => {
+      const now = 1_800_000_000n;
+      const source = makePosition(marketParams, {
+        lastUpdate: now + sourceOffset,
+        rateAtTarget: 100_000_000_000_000n,
+      });
+      const destination = makePosition(destinationMarketParams, {
+        lastUpdate: now + 10_800n - sourceOffset,
+        rateAtTarget: 100_000_000_000_000n,
+        collateral: 0n,
+      });
+      const positionData = makePosition(marketParams, {
+        lastUpdate: source.market.lastUpdate,
+        rateAtTarget: source.market.rateAtTarget,
+        collateral: getMinimumSafeCollateral(
+          source.borrowAssets + destination.borrowAssets + 1n,
+        ),
+      });
+      const validationParams = {
+        additionalCollateral: positionData.collateral,
+        marketId: destinationMarketParams.id,
+        lltv: destinationMarketParams.lltv,
+      };
+      expect(() =>
+        validatePositionHealth({
+          ...validationParams,
+          positionData: destination,
+          borrowAmount: positionData.borrowAssets,
+        }),
+      ).not.toThrow();
+      expect(() =>
+        validatePositionHealth({
+          ...validationParams,
+          positionData: destination.accrueInterest(now + 7_200n),
+          borrowAmount: positionData.accrueInterest(now + 7_200n).borrowAssets,
+        }),
+      ).toThrow(BorrowExceedsSafeLtvError);
+      expect(() =>
+        makeEntity().refinance({
+          now,
+          userAddress,
+          deadline: now + 1_800n,
+          positionData,
+          destination: {
+            marketParams: destinationMarketParams,
+            positionData: destination,
+          },
+        }),
+      ).toThrow(BorrowExceedsSafeLtvError);
+    },
+  );
 
   test("error: collateral-withdraw health uses forward-accrued debt", () => {
     const now = 1_800_000_000n;
@@ -1721,6 +2314,90 @@ describe("MorphoBlue position validation", () => {
 });
 
 describe("MorphoBlue missing contract code", () => {
+  test("nested approval and authorization requirements share only an invocation-local preflight", async () => {
+    const handle = createMockClient(mainnet);
+    const defaultImpl = handle.request.getMockImplementation();
+    handle.request.mockImplementation(async ({ method, params }) => {
+      if (method === "eth_call") return `0x${"0".repeat(64)}`;
+      return defaultImpl?.({ method, params });
+    });
+    const entity = handle.client
+      .extend(morphoViemExtension({ supportSignature: false }))
+      .morpho.blue(marketParams, mainnet.id);
+    const createOperation = () =>
+      entity.supplyCollateralBorrow({
+        userAddress,
+        collateralAssets: 1n,
+        borrowAssets: 1n,
+        positionData: makePosition(marketParams, {
+          borrowShares: 0n,
+          lastUpdate: Time.timestamp(),
+        }),
+        deadline: maxUint256,
+      });
+    const operation = createOperation();
+    const first = await operation.getRequirements();
+    expect(first.map(({ action }) => action.type)).toEqual([
+      "erc20Approval",
+      "blueAuthorization",
+    ]);
+    const methods = () =>
+      handle.request.mock.calls.map(([{ method }]) => method);
+    expect(methods()).toEqual([
+      "eth_getCode",
+      "eth_getCode",
+      "eth_chainId",
+      "eth_call",
+      "eth_call",
+    ]);
+    handle.request.mockClear();
+    const second = await operation.getRequirements();
+    expect(second.map(({ action }) => action)).toEqual(
+      first.map(({ action }) => action),
+    );
+    expect(methods().filter((method) => method === "eth_chainId")).toHaveLength(
+      1,
+    );
+    handle.request.mockClear();
+    const concurrent = await Promise.all([
+      createOperation().getRequirements(),
+      createOperation().getRequirements(),
+    ]);
+    expect(
+      concurrent.map((requirements) =>
+        requirements.map(({ action }) => action),
+      ),
+    ).toEqual([
+      first.map(({ action }) => action),
+      first.map(({ action }) => action),
+    ]);
+    // Independent invocations have separate checks; viem may dedupe in-flight probes.
+    const concurrentProbes = methods().filter(
+      (method) => method === "eth_chainId",
+    ).length;
+    expect(concurrentProbes).toBeGreaterThanOrEqual(1);
+    expect(concurrentProbes).toBeLessThanOrEqual(2);
+    handle.request.mockClear();
+    const afterSettlement = await operation.getRequirements();
+    expect(afterSettlement.map(({ action }) => action)).toEqual(
+      first.map(({ action }) => action),
+    );
+    expect(methods().filter((method) => method === "eth_chainId")).toHaveLength(
+      1,
+    );
+    handle.request.mockClear();
+    handle.request.mockImplementation(async ({ method, params }) => {
+      if (method === "eth_chainId") return "0x2105";
+      return defaultImpl?.({ method, params });
+    });
+    await expect(operation.getRequirements()).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    const probeIndex = methods().indexOf("eth_chainId");
+    expect(probeIndex).toBeGreaterThanOrEqual(0);
+    expect(methods().slice(probeIndex)).toEqual(["eth_chainId"]);
+  });
+
   test("error: supply fails closed on a code-less target before any downstream read", async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method }) => {
@@ -1958,5 +2635,673 @@ describe("MorphoBlue supply snapshot checks", () => {
       }),
     ).toThrow(error);
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("Blue parse-once handles", () => {
+  test("all write handles retain owned source, destination and reallocation market snapshots", () => {
+    const now = 1_800_000_000n;
+    withChainTimestamp(now, () => {
+      const source = new MarketParams({ ...marketParams });
+      const destination = new MarketParams({ ...destinationMarketParams });
+      const reallocationSource = new MarketParams({
+        ...marketParams,
+        oracle: "0x0000000000000000000000000000000000000093",
+      });
+      const entity = createMockClient(mainnet)
+        .client.extend(morphoViemExtension())
+        .morpho.blue(source, mainnet.id);
+      const common = { userAddress, deadline: now + 3_600n };
+      const positionData = makePosition(source, {
+        lastUpdate: now,
+        supplyShares: 100n,
+      });
+      const destinationPosition = makePosition(destination, {
+        lastUpdate: now,
+        borrowShares: 0n,
+        collateral: 0n,
+      });
+      const reallocations = [
+        {
+          vault: "0x0000000000000000000000000000000000000041",
+          from: {
+            type: "market",
+            adapter: "0x0000000000000000000000000000000000000042",
+            marketParams: reallocationSource,
+          },
+          to: { adapter: "0x0000000000000000000000000000000000000043" },
+          assets: 1n,
+          penalty: 0n,
+        },
+      ] as const satisfies readonly VaultV2BlueReallocation[];
+      const handles = [
+        entity.supply({ ...common, assets: 1n }),
+        entity.withdraw({ ...common, positionData, assets: 1n, reallocations }),
+        entity.supplyCollateral({ ...common, collateralAssets: 1n }),
+        entity.borrow({
+          ...common,
+          positionData,
+          borrowAssets: 1n,
+          reallocations,
+        }),
+        entity.supplyCollateralBorrow({
+          ...common,
+          positionData,
+          collateralAssets: 1n,
+          borrowAssets: 1n,
+          reallocations,
+        }),
+        entity.repay({ ...common, positionData, repayAssets: 1n }),
+        entity.withdrawCollateral({
+          ...common,
+          positionData,
+          collateralAssets: 1n,
+        }),
+        entity.repayWithdrawCollateral({
+          ...common,
+          positionData,
+          repayAssets: 1n,
+          collateralAssets: 1n,
+        }),
+        entity.refinance({
+          ...common,
+          positionData,
+          destination: {
+            marketParams: destination,
+            positionData: destinationPosition,
+          },
+          reallocations,
+        }),
+      ];
+      const callback = entity.withdrawBuyCallback({
+        userAddress,
+        callbackAddress: otherUserAddress,
+        positionData: makePosition(source, {
+          user: otherUserAddress,
+          supplyShares: 1n,
+          lastUpdate: now,
+        }),
+      });
+      const expected = handles.map((handle) => handle.buildTx());
+      const expectedCallback = callback.buildTx();
+      for (const market of [source, destination, reallocationSource]) {
+        expect(Object.isFrozen(market)).toBe(false);
+        Object.assign(market, {
+          oracle: "0x0000000000000000000000000000000000000099",
+        });
+      }
+      for (const [index, handle] of handles.entries()) {
+        const tx = handle.buildTx();
+        expect(tx).toEqual(expected[index]);
+        const decoded = decodeFunctionData({
+          abi: blueBundlesV1Abi,
+          data: tx.data,
+        });
+        const encodedSource = decoded.args?.[0] as InputMarketParams;
+        expect(encodedSource.oracle).not.toBe(source.oracle);
+        const sourceId = MarketUtils.getMarketId(encodedSource);
+        if (tx.action.type === "blueRefinance") {
+          expect(tx.action.args.sourceMarket).toBe(sourceId);
+          expect(decoded.functionName).toBe(
+            "blueBundlesV1MigrateBorrowPosition",
+          );
+          if (decoded.functionName === "blueBundlesV1MigrateBorrowPosition") {
+            expect(tx.action.args.destinationMarket).toBe(
+              MarketUtils.getMarketId(decoded.args[1]),
+            );
+            expect(decoded.args[1].oracle).not.toBe(destination.oracle);
+          }
+        } else expect(tx.action.args.market).toBe(sourceId);
+        const allocations =
+          decoded.functionName === "blueBundlesV1Withdraw" ||
+          decoded.functionName === "blueBundlesV1MigrateBorrowPosition"
+            ? decoded.args[4]
+            : decoded.functionName === "blueBundlesV1SupplyCollateralAndBorrow"
+              ? decoded.args[6]
+              : [];
+        for (const allocation of allocations) {
+          expect(MarketUtils.getMarketId(allocation.marketParams)).toBe(
+            tx.action.type === "blueRefinance"
+              ? tx.action.args.destinationMarket
+              : sourceId,
+          );
+          expect(MarketUtils.getMarketId(allocation.sourceMarketParams)).toBe(
+            reallocationSource.id,
+          );
+          expect(allocation.sourceMarketParams.oracle).not.toBe(
+            reallocationSource.oracle,
+          );
+        }
+      }
+      const callbackTx = callback.buildTx();
+      expect(callbackTx).toEqual(expectedCallback);
+      const decodedCallback = decodeFunctionData({
+        abi: blueAbi,
+        data: callbackTx.data,
+      });
+      expect(decodedCallback.functionName).toBe("withdraw");
+      if (decodedCallback.functionName === "withdraw")
+        expect(callbackTx.action.args.market).toBe(
+          MarketUtils.getMarketId(decodedCallback.args[0]),
+        );
+      for (const market of [source, destination, reallocationSource])
+        expect(Object.isFrozen(market)).toBe(false);
+    });
+  });
+
+  test("token requirements retain the snapshotted asset after caller market mutation", async () => {
+    const source = new MarketParams({ ...marketParams });
+    const mock = createMockClient(mainnet);
+    mockRead(mock, {
+      address: source.loanToken,
+      abi: erc20Abi,
+      functionName: "allowance",
+      result: 0n,
+    });
+    const entity = mock.client
+      .extend(morphoViemExtension({ supportSignature: false }))
+      .morpho.blue(source, mainnet.id);
+    const handle = entity.supply({
+      userAddress,
+      assets: 1n,
+      deadline: maxUint256,
+    });
+    const originalToken = source.loanToken;
+    Object.assign(source, {
+      loanToken: "0x0000000000000000000000000000000000000099",
+    });
+    const requirements = await handle.getRequirements();
+    expect(requirements).toMatchObject([
+      { to: originalToken, action: { type: "erc20Approval" } },
+    ]);
+  });
+
+  test.each(["user", "market"] as const)(
+    "callback %s mismatch precedes its zero-share error",
+    (mismatch) => {
+      const entity = makeEntity();
+      const positionData = makePosition(
+        mismatch === "market" ? destinationMarketParams : marketParams,
+        {
+          user: mismatch === "user" ? userAddress : otherUserAddress,
+          supplyShares: 0n,
+        },
+      );
+      expect(() =>
+        entity.withdrawBuyCallback({
+          userAddress,
+          callbackAddress: otherUserAddress,
+          positionData,
+        }),
+      ).toThrow(
+        mismatch === "user"
+          ? AccrualPositionUserMismatchError
+          : MarketIdMismatchError,
+      );
+    },
+  );
+
+  test("callback snapshot validation precedes registry address lookups", () => {
+    const chain = { ...mainnet, id: 999999 };
+    const entity = createMockClient(chain)
+      .client.extend(morphoViemExtension())
+      .morpho.blue(marketParams, chain.id);
+    expect(() =>
+      entity.withdrawBuyCallback({
+        userAddress,
+        callbackAddress: otherUserAddress,
+        positionData: makePosition(marketParams, {
+          user: userAddress,
+          supplyShares: 0n,
+        }),
+      }),
+    ).toThrow(AccrualPositionUserMismatchError);
+  });
+
+  test("stale destination id precedes a missing refinance source snapshot", () => {
+    const destination = new MarketParams({ ...destinationMarketParams });
+    Object.assign(destination, {
+      oracle: "0x0000000000000000000000000000000000000099",
+    });
+    expect(() =>
+      makeEntity().refinance({
+        userAddress,
+        deadline: maxUint256,
+        positionData: undefined as unknown as AccrualPosition,
+        destination: {
+          marketParams: destination,
+          positionData: makePosition(destinationMarketParams),
+        },
+      }),
+    ).toThrow(MarketIdMismatchError);
+  });
+
+  test("all Blue operations match their standalone builders", () => {
+    const now = 1_800_000_000n;
+    withChainTimestamp(now, () => {
+      const deadline = now + 3_600n;
+      const entity = makeEntity();
+      const positionData = makePosition(marketParams, {
+        lastUpdate: now,
+        supplyShares: 100n,
+      });
+      const destinationPositionData = makePosition(destinationMarketParams, {
+        lastUpdate: now,
+        borrowShares: 0n,
+        collateral: 0n,
+      });
+      const market = { chainId: mainnet.id, marketParams };
+      const args = { userAddress, deadline };
+      const maxLtv = marketParams.lltv - DEFAULT_LLTV_BUFFER;
+      const pairs = [
+        [
+          entity.supply({ ...args, assets: 1n }).buildTx(),
+          blueSupply({ market, args: { ...args, assets: 1n } }),
+        ],
+        [
+          entity.withdraw({ ...args, positionData, assets: 1n }).buildTx(),
+          blueWithdraw({
+            market,
+            args: { ...args, withdrawAssets: 1n, withdrawShares: 0n },
+          }),
+        ],
+        [
+          entity.supplyCollateral({ ...args, collateralAssets: 1n }).buildTx(),
+          blueSupplyCollateral({
+            market,
+            args: { ...args, collateralAssets: 1n },
+          }),
+        ],
+        [
+          entity.borrow({ ...args, positionData, borrowAssets: 1n }).buildTx(),
+          blueBorrow({ market, args: { ...args, borrowAssets: 1n, maxLtv } }),
+        ],
+        [
+          entity
+            .supplyCollateralBorrow({
+              ...args,
+              positionData,
+              collateralAssets: 1n,
+              borrowAssets: 1n,
+            })
+            .buildTx(),
+          blueSupplyCollateralBorrow({
+            market,
+            args: { ...args, collateralAssets: 1n, borrowAssets: 1n, maxLtv },
+          }),
+        ],
+        [
+          entity.repay({ ...args, positionData, repayAssets: 1n }).buildTx(),
+          blueRepay({
+            market,
+            args: {
+              ...args,
+              repayAssets: 1n,
+              repayShares: 0n,
+              maxRepayAssets: 1n,
+            },
+          }),
+        ],
+        [
+          entity
+            .withdrawCollateral({ ...args, positionData, collateralAssets: 1n })
+            .buildTx(),
+          blueWithdrawCollateral({
+            market,
+            args: { ...args, collateralAssets: 1n, maxLtv },
+          }),
+        ],
+        [
+          entity
+            .repayWithdrawCollateral({
+              ...args,
+              positionData,
+              repayAssets: 1n,
+              collateralAssets: 1n,
+            })
+            .buildTx(),
+          blueRepayWithdrawCollateral({
+            market,
+            args: {
+              ...args,
+              repayAssets: 1n,
+              repayShares: 0n,
+              maxRepayAssets: 1n,
+              collateralAssets: 1n,
+              maxLtv,
+            },
+          }),
+        ],
+        [
+          entity
+            .refinance({
+              ...args,
+              positionData,
+              destination: {
+                marketParams: destinationMarketParams,
+                positionData: destinationPositionData,
+              },
+            })
+            .buildTx(),
+          blueRefinance({
+            market: {
+              chainId: mainnet.id,
+              sourceMarketParams: marketParams,
+              destinationMarketParams,
+            },
+            args: { ...args, maxLtv },
+          }),
+        ],
+        [
+          entity
+            .withdrawBuyCallback({
+              userAddress,
+              callbackAddress: otherUserAddress,
+              positionData: makePosition(marketParams, {
+                user: otherUserAddress,
+                supplyShares: 1n,
+                lastUpdate: now,
+              }),
+            })
+            .buildTx(),
+          blueWithdrawBuyCallback({
+            market,
+            args: {
+              userAddress,
+              callbackAddress: otherUserAddress,
+              shares: 1n,
+            },
+          }),
+        ],
+      ] as const;
+      for (const [actual, expected] of pairs) {
+        expect(actual).toEqual(expected);
+        expect(Object.isFrozen(actual)).toBe(true);
+        expect(Object.isFrozen(actual.action.args)).toBe(true);
+      }
+    });
+  });
+
+  test("common referral parsing precedes amount and snapshot errors as on main", () => {
+    const entity = makeEntity();
+    const common = { userAddress, deadline: maxUint256, referralFeePct: 1n };
+    expect(() => entity.supply({ ...common, assets: 0n })).toThrow(
+      ReferralFeeRecipientMissingError,
+    );
+    expect(() =>
+      entity.supplyCollateral({ ...common, collateralAssets: -1n }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.supplyCollateralBorrow({
+        ...common,
+        collateralAssets: -1n,
+        borrowAssets: 0n,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.borrow({
+        ...common,
+        borrowAssets: -1n,
+        positionData: undefined as unknown as AccrualPosition,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.withdraw({
+        ...common,
+        assets: -1n,
+        positionData: undefined as unknown as AccrualPosition,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.repay({
+        ...common,
+        repayAssets: -1n,
+        positionData: undefined as unknown as AccrualPosition,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.withdrawCollateral({
+        ...common,
+        collateralAssets: -1n,
+        positionData: undefined as unknown as AccrualPosition,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+    expect(() =>
+      entity.repayWithdrawCollateral({
+        ...common,
+        repayAssets: -1n,
+        collateralAssets: 0n,
+        positionData: undefined as unknown as AccrualPosition,
+      }),
+    ).toThrow(ReferralFeeRecipientMissingError);
+  });
+
+  test("refinance and callback snapshot errors precede deferred raw checks as on main", () => {
+    expect(() =>
+      makeEntity().refinance({
+        userAddress,
+        deadline: maxUint256,
+        positionData: undefined as unknown as AccrualPosition,
+        destination: {
+          marketParams,
+          positionData: undefined as unknown as AccrualPosition,
+        },
+      }),
+    ).toThrow(MissingAccrualPositionError);
+    expect(() =>
+      makeEntity().withdrawBuyCallback({
+        userAddress,
+        callbackAddress: otherUserAddress,
+        positionData: makePosition(marketParams, { supplyShares: -1n }),
+      }),
+    ).toThrow(AccrualPositionUserMismatchError);
+  });
+
+  test("withdraw preserves entity amount field names", () => {
+    const positionData = makePosition(marketParams);
+    for (const [amounts, ErrorClass, field] of [
+      [{ assets: -1n }, NegativeInputError, "assets"],
+      [{ shares: -1n }, NegativeInputError, "shares"],
+      [{ assets: 0n }, NonPositiveInputError, "assets or shares"],
+      [{ shares: 0n }, NonPositiveInputError, "assets or shares"],
+    ] as const) {
+      expect(() =>
+        makeEntity().withdraw({
+          userAddress,
+          positionData,
+          deadline: maxUint256,
+          ...amounts,
+        }),
+      ).toThrow(expect.objectContaining({ constructor: ErrorClass, field }));
+    }
+  });
+
+  test("ABI-bound supply errors now occur at handle construction", () => {
+    const entity = makeEntity();
+    const common = { userAddress, deadline: maxUint256 };
+    expect(() => entity.supply({ ...common, assets: maxUint256 + 1n })).toThrow(
+      InputExceedsMaxError,
+    );
+    expect(() =>
+      entity.supplyCollateral({ ...common, collateralAssets: maxUint256 + 1n }),
+    ).toThrow(InputExceedsMaxError);
+    expect(() =>
+      entity.supplyCollateralBorrow({
+        ...common,
+        collateralAssets: maxUint256 + 1n,
+        borrowAssets: 0n,
+      }),
+    ).toThrow(InputExceedsMaxError);
+  });
+
+  test("clock and negative amount checks retain entity precedence before eager ABI bounds", () => {
+    expect(() =>
+      makeEntity().supply({
+        userAddress,
+        assets: maxUint256 + 1n,
+        deadline: 0n,
+      }),
+    ).toThrow(ExpiredDeadlineError);
+    expect(() =>
+      makeEntity().supplyCollateralBorrow({
+        userAddress,
+        collateralAssets: maxUint256 + 1n,
+        borrowAssets: -1n,
+        deadline: maxUint256,
+      }),
+    ).toThrow(NegativeInputError);
+  });
+
+  test("ABI-bound borrow, repay, and withdrawal errors now occur at handle construction", () => {
+    const now = 1_800_000_000n;
+    withChainTimestamp(now, () => {
+      const entity = makeEntity();
+      const common = { userAddress, deadline: now + 3_600n };
+      const amount = maxUint256 + 1n;
+      const positionData = makePosition(marketParams, {
+        collateral: amount * 100n,
+        borrowShares: amount * 2n,
+        supplyShares: amount * 2n,
+        lastUpdate: now,
+      });
+      expect(() =>
+        entity.borrow({ ...common, positionData, borrowAssets: amount }),
+      ).toThrow(InputExceedsMaxError);
+      expect(() =>
+        entity.repay({ ...common, positionData, repayAssets: amount }),
+      ).toThrow(InputExceedsMaxError);
+      expect(() =>
+        entity.withdraw({ ...common, positionData, shares: amount }),
+      ).toThrow(InputExceedsMaxError);
+      const noDebtPosition = makePosition(marketParams, {
+        collateral: amount * 2n,
+        borrowShares: 0n,
+        lastUpdate: now,
+      });
+      expect(() =>
+        entity.withdrawCollateral({
+          ...common,
+          positionData: noDebtPosition,
+          collateralAssets: amount,
+        }),
+      ).toThrow(InputExceedsMaxError);
+      expect(() =>
+        entity.repayWithdrawCollateral({
+          ...common,
+          positionData: noDebtPosition,
+          repayAssets: 0n,
+          collateralAssets: amount,
+        }),
+      ).toThrow(InputExceedsMaxError);
+    });
+  });
+
+  test("eager ABI errors precede unused signatures first supplied in a later buildTx call", () => {
+    const now = 1_800_000_000n;
+    withChainTimestamp(now, () => {
+      const entity = makeEntity();
+      const common = { userAddress, deadline: now + 3_600n };
+      const amount = maxUint256 + 1n;
+      const positionData = makePosition(marketParams, {
+        collateral: amount * 100n,
+        borrowShares: amount * 2n,
+        supplyShares: amount * 2n,
+        lastUpdate: now,
+      });
+      const noDebtPosition = makePosition(marketParams, {
+        collateral: amount * 2n,
+        borrowShares: 0n,
+        lastUpdate: now,
+      });
+      for (const [create, field, signatureKind] of [
+        [
+          () => entity.supply({ ...common, assets: amount }),
+          "assets",
+          "authorization",
+        ],
+        [
+          () => entity.withdraw({ ...common, positionData, assets: amount }),
+          "withdrawAssets",
+          "permit",
+        ],
+        [
+          () =>
+            entity.supplyCollateral({ ...common, collateralAssets: amount }),
+          "collateralAssets",
+          "authorization",
+        ],
+        [
+          () =>
+            entity.borrow({ ...common, positionData, borrowAssets: amount }),
+          "borrowAssets",
+          "permit",
+        ],
+        [
+          () => entity.repay({ ...common, positionData, repayAssets: amount }),
+          "repayAssets",
+          "authorization",
+        ],
+        [
+          () =>
+            entity.withdrawCollateral({
+              ...common,
+              positionData: noDebtPosition,
+              collateralAssets: amount,
+            }),
+          "collateralAssets",
+          "permit",
+        ],
+      ] as const) {
+        const signatures = vi.fn(() => [
+          {
+            action: { type: signatureKind },
+          } as unknown as RequirementSignature,
+        ]);
+        expect(() => create().buildTx(signatures())).toThrow(
+          expect.objectContaining({ constructor: InputExceedsMaxError, field }),
+        );
+        expect(signatures).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  test("ABI-bound callback withdrawal errors now occur at handle construction", () => {
+    const callbackAddress = "0x0000000000000000000000000000000000000042";
+    const position = makePosition(marketParams);
+    for (const shares of [-1n, maxUint256 + 1n]) {
+      const positionData = new AccrualPosition(
+        {
+          user: callbackAddress,
+          supplyShares: shares,
+          borrowShares: 0n,
+          collateral: 0n,
+        },
+        new Market({ ...position.market, totalSupplyShares: maxUint256 * 2n }),
+      );
+      expect(() =>
+        makeEntity().withdrawBuyCallback({
+          userAddress,
+          callbackAddress,
+          positionData,
+        }),
+      ).toThrow(shares < 0n ? NegativeInputError : InputExceedsMaxError);
+    }
+  });
+
+  test("full repay with no debt fails in the shared funding stage at construction", () => {
+    const now = 1_800_000_000n;
+    withChainTimestamp(now, () => {
+      expect(() =>
+        makeEntity().repay({
+          userAddress,
+          positionData: makePosition(marketParams, {
+            borrowShares: 0n,
+            lastUpdate: now,
+          }),
+          repayShares: maxUint256,
+          deadline: now + 3_600n,
+        }),
+      ).toThrow(NonPositiveInputError);
+    });
   });
 });

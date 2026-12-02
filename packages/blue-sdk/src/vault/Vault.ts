@@ -643,7 +643,6 @@ export class AccrualVault extends Vault implements IAccrualVault {
   public accrueInterest(timestamp?: BigIntish) {
     const vault = new AccrualVault(
       this,
-      // Keep withdraw queue order.
       this.withdrawQueue.map((marketId) => {
         const allocation = this.allocations.get(marketId);
         // Fail loudly rather than silently dropping the market: a stale

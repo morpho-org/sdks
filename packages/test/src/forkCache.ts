@@ -76,34 +76,27 @@ const compatibleMeta = (left: Cache, right: Cache) =>
     isDeepStrictEqual(left.meta[key], right.meta[key]),
   );
 
+// Snapshots of one pinned block can disagree on a key Anvil wrote locally (such as an EIP-4788
+// beacon root). Keep the shared value for that key and still merge the snapshot's other keys.
 const union = (
   left: Record<string, unknown>,
   right: Record<string, unknown>,
-) => {
-  for (const [key, value] of Object.entries(right)) {
-    if (Object.hasOwn(left, key) && !isDeepStrictEqual(left[key], value)) {
-      return undefined;
-    }
-  }
-  return { ...left, ...right };
-};
+) => ({
+  ...right,
+  ...left,
+});
 
-function mergeCache(existing: Cache, incoming: Cache): Cache | undefined {
-  const accounts = union(existing.accounts, incoming.accounts);
-  const blockHashes = union(existing.block_hashes, incoming.block_hashes);
-  if (!accounts || !blockHashes) {
-    return undefined;
-  }
-
+function mergeCache(existing: Cache, incoming: Cache): Cache {
   const storage = { ...existing.storage };
   for (const [address, slots] of Object.entries(incoming.storage)) {
-    const combined = union(storage[address] ?? {}, slots);
-    if (!combined) {
-      return undefined;
-    }
-    storage[address] = combined;
+    storage[address] = union(storage[address] ?? {}, slots);
   }
-  return { ...existing, accounts, storage, block_hashes: blockHashes };
+  return {
+    ...existing,
+    accounts: union(existing.accounts, incoming.accounts),
+    storage,
+    block_hashes: union(existing.block_hashes, incoming.block_hashes),
+  };
 }
 
 const directoryEntries = (root: string) =>
@@ -275,9 +268,6 @@ export const isolateForkCache = async (
                   continue;
                 }
                 const merged = mergeCache(existing, incoming);
-                if (!merged) {
-                  continue;
-                }
                 temporary = `${target}.${randomUUID()}.tmp`;
                 await writeFile(
                   temporary,

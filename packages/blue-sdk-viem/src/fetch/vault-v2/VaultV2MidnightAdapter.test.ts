@@ -25,6 +25,7 @@ import {
   mockDeploylessReads,
 } from "../../__test__/viem.js";
 import { midnightAdapterAbi, midnightAdapterFactoryAbi } from "../../abis.js";
+import { QUERY_ADDRESS } from "../../deployless.js";
 import { UnresolvedBlockNumberError } from "../../error.js";
 import { abi as queryAbi } from "../../queries/vault-v2/GetVaultV2MidnightAdapter.js";
 import {
@@ -298,7 +299,9 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       ([call]) => {
         if (call.method !== "eth_call") return false;
         const [tx] = (call.params ?? []) as [{ to?: Address }];
-        return tx?.to == null;
+        return (
+          tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase()
+        );
       },
     );
     expect(baseDeploylessCalls).toHaveLength(1);
@@ -319,7 +322,9 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       ([call]) => {
         if (call.method !== "eth_call") return false;
         const [tx] = (call.params ?? []) as [{ to?: Address }];
-        return tx?.to == null;
+        return (
+          tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase()
+        );
       },
     );
     expect(accrualDeploylessCalls).toHaveLength(1);
@@ -482,8 +487,12 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("maps accrual deployless UnknownOfFactory reverts", async () => {
@@ -509,8 +518,12 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       }),
     ).rejects.toThrow();
     expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("requires a registered Midnight adapter factory", async () => {

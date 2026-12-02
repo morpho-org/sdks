@@ -6,7 +6,7 @@
         <img src="https://img.shields.io/npm/v/@morpho-org/test?colorA=f6f8fa&colorB=f6f8fa&style=flat" alt="Version">
     </picture>
 </a>
-<a href="https://github.com/morpho-org/test/blob/main/LICENSE">
+<a href="https://github.com/morpho-org/sdks/blob/main/LICENSE">
     <picture>
         <source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/npm/l/@morpho-org/test?colorA=21262d&colorB=21262d&style=flat">
         <img src="https://img.shields.io/npm/l/@morpho-org/test?colorA=f6f8fa&colorB=f6f8fa&style=flat" alt="MIT License">
@@ -40,7 +40,7 @@ yarn add @morpho-org/test
 ## Usage
 
 Forks disable opportunistic block access list cache prefill by default. This
-requires an Anvil that supports `--no-bal` (CI uses Foundry v1.10.0). Set
+requires an Anvil that supports `--no-bal` (CI uses Foundry v1.10.1). Set
 `noBal: false` in the fork arguments to avoid the flag on older Anvil versions
 and retain Foundry's prefill.
 

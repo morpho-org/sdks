@@ -121,7 +121,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
   maxDeposit(data: Hex, assets: BigIntish): CapacityLimit;
   /**
    * Returns the maximum amount of assets that can be withdrawn from this adapter.
-   * @param shares The maximum amount of shares to redeem.
+   * @param data Adapter-specific routing data.
    */
   maxWithdraw(data: Hex): CapacityLimit;
 }

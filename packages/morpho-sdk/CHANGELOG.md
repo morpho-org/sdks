@@ -1,5 +1,166 @@
 # @morpho-org/morpho-sdk
 
+## 10.4.0
+
+### Minor Changes
+
+- Add experimental `prepareMidnightCancelOffers` to prepare a serializable plan that cancels Midnight offer groups through a direct Midnight call, with no authorization or signature request.
+- Add the experimental `prepareMidnightMakeBorrow` API for publishing PriceRatifierV1 or RateRatifierV1 borrow offers without adding collateral. Save and restore the resulting TransactionPlan to build the publication offline without a root signature.
+
+  The bundle deadline defaults to two hours after preparation or one second before the earliest offer expiry, whichever comes first. Explicit deadlines must also precede every offer expiry.
+
+  Preparation rejects a malformed cancellation (a group that is not bytes32 hex, a repeated group, a `maxConsumed` outside uint128, or a group in the new tree) before any RPC or API call. Entity outputs and errors are unchanged.
+
+- Add experimental `prepareMidnightMakeLend` to publish resting Midnight lend offers
+  from a serializable TransactionPlan. The plan checks loan-token allowance to Midnight
+  core for the offered and reserved assets and publishes without moving the maker's funds.
+  Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightMakeRepay` to publish resting reduce-only buy
+  offers from a serializable TransactionPlan. The maker needs existing Midnight
+  debt and loan-token allowance to Midnight core for later fills. Publication does
+  not repay debt or move tokens. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightMakeWithdraw` to publish resting reduce-only sell
+  offers from a serializable TransactionPlan. The maker needs existing Midnight
+  credit, but publication does not reduce that credit or move loan tokens.
+  Entity outputs and errors are unchanged.
+- Add experimental Midnight redemption transaction plans. Prepare a direct redemption from an accrued position snapshot, then serialize and rebuild the transaction without RPC. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightRepayWithdrawCollateral` for direct Midnight repayment and optional collateral withdrawal, including wrapped-native funding. Restore and build a saved plan offline with token approval and standalone bundle authorization only when needed. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightSupplyBlueMakeLend` plans to supply Blue liquidity to a maker's callback and publish resting Midnight lend offers atomically. The plan runs the entity `supplyBlueMakeLend` checks through its own plan-side constructor, rejects callback, loan-token and native funding errors and deadlines already past at `now` before any RPC read or mempool API call, checks the deadline again against the pinned block's timestamp after reading that block and before the mempool API call, and reads the Blue market for the parking-share preview at the block of the offer-state reads. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightSupplyCollateralBatch` plans that supply several collaterals atomically to a Midnight market in one Midnight core multicall, adding, for each collateral token whose allowance is below its total, the approval steps that token requires (usually one unlimited approval, possibly a reset to zero first or a capped amount). Run every returned step in order. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightSupplyCollateralMakeBorrow` to supply collateral
+  and publish Midnight borrow offers atomically without filling them. It applies the
+  entity `supplyCollateralMakeBorrow` checks through its own plan-side constructor, and
+  rejects market, collateral and native funding errors before any RPC read or mempool
+  API call. The saved TransactionPlan includes any necessary token approvals and bundle
+  authorization; it can be built offline without signatures. Midnight maker
+  TransactionPlan preparers also reject a deadline already reached at the pinned block
+  before any contract read while every offer is still live. When an offer has also
+  expired, they skip that early check and read Midnight state, then validate the offers in
+  tree order, so an earlier offer's error can be thrown before `MidnightOfferExpiredError`.
+  Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightSupplyCollateral` plans that deposit collateral directly into Midnight and include a separate ERC-20 approval to Midnight core when needed.
+- Add experimental TransactionPlan preparation for supplying collateral and borrowing from a Midnight quote in one bundle. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightSupplyCollateralWithNative` plans that supply wNative collateral to a Midnight market through MidnightBundlesV2, funded partly or fully with native currency, adding the wNative approval and bundle authorization only when missing. Entity outputs and errors are unchanged.
+- Add the experimental `prepareMidnightTakeBorrow` API to prepare, serialize, and build fixed-rate Midnight borrows with standalone bundle authorization when needed and no signature requests. Entity outputs and errors are unchanged.
+- Add the experimental `prepareMidnightTakeLend` API to prepare, serialize, and build fixed-rate Midnight lends from a `marketData` snapshot with ordinary token approvals and bundle authorization, without signing requests. Preparation validates inputs and fill feasibility like the entity `takeLend`, and also rejects a malformed takeable-offer field (an address, `uint256`, `group`, `callbackData`, `ratifierData`, `reduceOnly` or fill `units`) before any read with a `MidnightCalldataEncodingError` whose `input` names the field, such as `takeableOffers[0].offer.maker`. Entity outputs and errors are unchanged.
+- Add experimental TransactionPlan preparation for repaying Midnight debt through borrow offers, optionally repaying the remainder directly and withdrawing collateral in the same bundle. The plan uses the same buy-budget check as the entity `takeRepayWithdrawCollateral`. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightTakeWithdraw` for reduce-only withdrawals of Midnight credit into lend offers. Build a saved plan offline with standalone bundle authorization when needed and no signature requests. It throws the new experimental `MidnightTakeCreditInsufficientError` when the target needs more units than the position's accrued credit. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightWithdrawCollateralBatch` plans that withdraw several collaterals atomically from a Midnight position in one Midnight core multicall, checked against a caller-supplied position snapshot. Entity outputs and errors are unchanged.
+- Add experimental `prepareMidnightWithdrawCollateral` plans that withdraw one collateral directly from a Midnight position, checked against a caller-supplied position snapshot. Entity outputs and errors are unchanged.
+- Expose midnight-sdk's `getBlueBuyCallbackAddress` from `@morpho-org/morpho-sdk/midnight/utils`. `getMidnightBlueBuyCallbackAddress` now delegates to it and returns the same addresses.
+- Add `prepareBlueWithdrawBuyCallback`, the TransactionPlan counterpart of `client.morpho.blue(...).withdrawBuyCallback`. It prepares one `blueWithdrawBuyCallback` step: a direct Morpho Blue `withdraw` of a BlueBuyCallback's whole supply position to its owner, after checking the factory, the callback's owner and its Blue authorization.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/midnight-sdk@2.10.0
+
+## 10.3.1
+
+### Patch Changes
+
+- Register the Optimism (10), Polygon (137), World Chain (480), Unichain (130),
+  Katana (747474), Monad (143), and Stable (988) Midnight deployments from
+  morpho-org/deployments address-book.json at commit 2ab1800: `midnight`,
+  `midnightBundlesV2`, `midnightBlueBuyCallbackFactory`, `midnightMempool`,
+  `ecrecoverAuthorizer`, `priceRatifierV1`, and `rateRatifierV1`, each with its
+  deployment block in the registry. Addresses and deployment blocks were
+  verified on-chain.
+- Register the Alpen (29032) Midnight deployment: `midnight`,
+  `midnightBundlesV2`, `midnightBlueBuyCallbackFactory`, `midnightMempool`,
+  `ecrecoverAuthorizer`, `priceRatifierV1`, and `rateRatifierV1`, each with
+  its deployment block in the registry. Addresses and deployment blocks were
+  verified on-chain.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.5.1
+  - @morpho-org/blue-sdk@8.4.1
+  - @morpho-org/midnight-sdk@2.9.1
+
+## 10.3.0
+
+### Minor Changes
+
+- Export the bundle token permit kinds and payload ABI parameters from `@morpho-org/morpho-sdk/abis`.
+
+## 10.2.0
+
+### Minor Changes
+
+- Cap Vault and Blue referral fees at 10%, matching Midnight. Exactly 10% is accepted. Action builders, refinance planning, and `grossFromNetAssets` now throw `MidnightReferralFeePctExceededError` for WAD-scaled fees above 10% but below 100%. TransactionPlan preparation rejects fees above 1,000 basis points with `InputExceedsMaxError` before making RPC calls. `ReferralFeePctExceededError`, still thrown for fees of 100% or more, now reports `max` as the 10% cap (`WAD / 10n`) instead of `WAD - 1n`.
+
+  If your integration configures larger referral fees, lower them to 10% or less before upgrading and recreate any stored plans with fees above the cap before building transactions from them.
+
+- Require explicit consent to positive Vault V2 reallocation penalties on Blue borrow, collateral-supply-and-borrow, loan-asset withdrawal, and refinance actions, including their TransactionPlan preparers and stored-plan builders. These actions now reject penalties above `maxPenalty`, which defaults to zero only when omitted and accepts bigint WAD-scaled values from zero through WAD. Planning and fresh-action preparation/building share runtime type and range validation; non-bigint bounds throw `InvalidBigIntInputError`, including through WDK borrow options. `parseTransactionPlan` rejects serialized `maxPenalty` values that fail the uint256 schema with `InvalidTransactionPlanError`. In-memory plans passed directly to `buildTransaction` or `buildTransactions` use the shared validator: non-bigint bounds throw `InvalidBigIntInputError`, negative bounds throw `NegativeInputError`, and bounds above WAD throw `InputExceedsMaxError`. A parsed uint256 bound above WAD also throws `InputExceedsMaxError` when built. Pass the same explicit `maxPenalty` used to plan paid reallocations when building the action. TransactionPlans preserve this bound through serialization and rebuilding. WDK borrow options also forward this bound. Format-2 TransactionPlans saved by an earlier release do not carry `maxPenalty`, so a saved plan with a positive-penalty reallocation now throws `InputExceedsMaxError` from `buildTransaction`; re-prepare such plans, or rebuild them with an explicit `maxPenalty` from a trusted source.
+- Reject vault deposit and V1-to-V2 migration deadlines more than seven days after the reference time with `InputExceedsMaxError`, including TransactionPlan preparation. A reference time `now` that is not a bigint is rejected with `InvalidBigIntInputError` before the window is computed. Export `VAULT_DEPOSIT_MAX_DEADLINE_SECONDS` from the package root and `/constants` so callers can select a supported expiry. This bounds the forward accrual used for maximum share-price protection; the default two-hour expiry is unchanged.
+
+### Patch Changes
+
+- Accrue BlueBundlesV1 position-health checks through realistic finite action deadlines instead of a fixed two-hour horizon, consistently across entity builders and TransactionPlan preparers. Deadlines more than 365 days beyond the current time or market snapshot are treated as unlimited sentinels and retain the legacy two-hour projection, avoiding interest-accrual overflow for maxUint256-style callers. Borrow, collateral withdrawal, and refinance checks retain the LLTV buffer and never accrue backwards. Repay-only calls do not use the withdrawal-health projection, and debt-free withdrawals skip market-interest projection while retaining collateral-amount validation. Share-repay funding keeps its existing two-hour deadline limit. Long finite deadlines can make health quotes for borrows, collateral withdrawals with debt, and refinances throw `TotalOverflow` on markets near the uint128 limit before any transaction is built; a shorter deadline avoids this overflow.
+- Updated dependencies
+  - @morpho-org/blue-sdk-viem@7.6.0
+  - @morpho-org/midnight-sdk@2.9.0
+
+## 10.1.0
+
+### Minor Changes
+
+- Add experimental Blue borrow transaction plans from market and position snapshots, with Morpho authorization and optional Vault V2 public allocations.
+- Add experimental Blue collateral withdrawal transaction plans with snapshot-based health checks and Morpho authorization prerequisites.
+- Add experimental `prepareBlueRefinance` to prepare and resume a full Blue borrow-position migration from caller-fetched snapshots, with optional Vault V2 reallocations and Morpho authorization.
+- Add experimental Blue repayment TransactionPlans for asset, share and full repayments with direct approvals, ERC-2612 permits and native funding.
+- Add experimental `prepareBlueSupplyCollateral` to prepare a serializable Morpho Blue collateral supply plan from a caller-fetched market snapshot.
+- Add experimental Blue loan-asset supply transaction plans with direct approvals, ERC-2612 permits, native funding, and serializable build inputs.
+- Add experimental Blue snapshot inputs, `validateBlueMarketSnapshot`, and a direct `morphoAuthorization` step that calls `setAuthorization` in TransactionPlan. This also adds the `morphoAuthorization` signature request and its validation. Signed authorization becomes usable once a Blue operation references the request; this release does not add a Blue lending operation.
+
+  `SignatureRequest` is now a discriminated union on `kind`; consumers must narrow to `kind === "permit"` before reading permit-specific `args`.
+
+  Collateral withdrawal health validation now accepts market IDs that differ only in hex casing.
+
+- Add experimental Blue withdrawal transaction plans with assets or shares inputs, Morpho authorization prerequisites, and optional Vault V2 public reallocations.
+- Fix Blue withdrawal plans to quote share proceeds from the position snapshot and ignore unknown stored fields when encoding collateral-only withdrawals. Combined repay-withdraw plans can withdraw collateral from debt-free positions without projecting an unsupported interest-rate model and report `NonPositiveInputError` when a full repayment has no debt to repay.
+- Add experimental TransactionPlan preparation for atomic Blue collateral supply and borrow, with ERC-2612 permits, Morpho authorization, native funding and Vault V2 public allocations.
+- Standard Ecrecover and Setter trees reject standalone offers from the same maker that repeat an explicit group ID instead of silently giving each its own cap. Pass a `Group.create` result as one tree entry to share a cap.
+- Midnight offer, group, and tree builders now reject sell offers that direct proceeds to the zero address. Set a non-zero sell receiver or omit it when creating an offer to use the maker's address. Buy offers still require the zero address in the unused maker receiver field.
+
+  Ratifier helpers that rebuild a tree from raw leaves or offers also reject zero sell receivers. Previously saved tree snapshots can still be resumed, and existing proofs can still be verified.
+
+  In `@morpho-org/morpho-sdk`, maker flows reject a sell offer with a zero receiver in a tree creation request with `MidnightOfferSellerReceiverMismatchError` if the maker matches the account. This check now runs before offer-side validation, so it can take precedence over `MidnightOfferSideMismatchError` for an invalid sell offer passed to a buy-side flow such as `makeRepay`.
+
+- Use `supplyCollateralWithNative` to wrap part or all of a Midnight collateral deposit in one transaction without borrowing. This method requires a positive `nativeAmount` and a `deadline`, and credits the sender's position. `supplyCollateral` still deposits ERC-20 collateral directly through Midnight. Simulation verifies indexed collateral credit and total payment for both routes.
+
+  Existing Midnight builders `midnightCancelAndMake`, `midnightTakeLend`, `midnightSupplyCollateralTakeBorrow`, `midnightRepayWithdrawCollateral`, and `midnightTakeRepayWithdrawCollateral` now reject non-bigint `nativeAmount` with `InvalidMidnightNativeAmountTypeError`. To disable native funding in those builders, pass `0n` or omit the field.
+
+  The standalone native builder and entity also reject non-bigint collateral amounts with `InvalidBigIntInputError`, identifying the field as `assets` or `collateralAssets`, respectively. The entity also rejects non-bigint `reservedCollateralAssets` with the same error before computing the allowance threshold.
+
+- Add experimental Blue repayWithdrawCollateral TransactionPlan preparation with embedded token permits and Morpho authorization signatures. Native funding uses `funding: { type: "native" }` and automatically covers the computed repayment cap.
+- Quote experimental Blue repayWithdrawCollateral TransactionPlans from the position snapshot's embedded market, matching `MorphoBlue.repayWithdrawCollateral`, and reject a market snapshot whose state differs from it with the new `BlueSnapshotStateMismatchError`.
+- Reverify stored TransactionPlan signatures offline and share header, deadline and single-use request validation across parsing, inspection and transaction building. Clarify the integrator's responsibility to protect unsigned plan fields.
+
+### Patch Changes
+
+- Parse each Blue operation's complete raw parameter object once and share internal encoders between entity handles and standalone actions. Public types and valid transaction outputs are unchanged. Operation-specific constructors own normalization, defaults, field context, and cross-field constraints while preserving each public call's established input and signature error precedence. Entity ABI-bound errors and derived zero-debt repay funding failures are reported eagerly; these may precede errors available only from later clock, RPC, requirement checks, or signatures first supplied to `buildTx()`.
+
+  Named validated inputs retain immutable market snapshots, so later mutations of caller-owned markets do not change an existing handle's reads, reallocation planning, requirements or calldata. Reallocation-bearing Blue actions throw `MarketIdMismatchError` when a source market's supplied ID is stale or inconsistent with its tuple fields, as well as when the target market's ID is inconsistent. Internal collateral-supply, borrow, repay and collateral-withdrawal inputs also encode their inactive legs as literal zero types, preventing prepared consumers from accepting combined or sibling operation inputs.
+
+  Declared referral fields are read directly, including inherited or non-enumerable values. Zero-leg collateral-and-borrow calls fail before touching reallocations, and shared reallocation errors precede refinance-plan format validation.
+
+- Check distinct deployment targets concurrently and report failures in target order without waiting for stalled later reads. Observe every read's rejection immediately, including reads that fail after an earlier error is returned. Missing code still triggers one diagnostic chain-id probe: a wrong-chain error takes precedence, while an unavailable probe preserves the missing-code error.
+- Share one lazy `validateClientChainId` preflight within each public entity read or requirements invocation, without reusing the check across invocations. Downstream fetchers retain their own chain-ID lookups.
+- Parse Midnight maker publication and cancellation inputs once and share internal encoders between entity handles and standalone builders. Preserve publication state checks, root payloads and delegated activation signatures.
+- Construct complete validated Midnight operation params from raw public inputs, including defaults, field context and cross-field constraints. Direct, taker, maker and cancellation entity bodies consume the complete result rather than assembling individually branded fields or stages. Preserve owned market and offer snapshots, standalone validation, typed-error ordering, dynamic state checks and shared synchronous encoders.
+- Compare slippage quote guards on the API's fee-excluded tick-price surface so valid positive-settlement-fee quotes are not rejected. Preserve fee-adjusted absolute guards and bid settlement-fee validation. Document how to include settlement fees when deriving bundle spend and proceeds limits from slippage quotes.
+- Validate the RPC chain when resolving native-funded Blue and vault deposit requirements, even when no token approval or authorization is needed.
+- Parse Vault V1 and Vault V2 builder inputs once when creating entity handles and share internal encoders with standalone builders. Keep signature validation at build time.
+
+  Invalid static inputs previously checked by `buildTx()` may now fail when the entity handle is created. Force-redeem reads each deallocation once and uses that snapshot for both calldata and action metadata.
+
+- Centralize requirement-resolver validation and defaults in complete-operation constructors, with checked internal approval and permit encoders. Preserve public validation, error precedence, explicit reference timestamps, legacy Permit2 compatibility, and existing RPC scheduling without requesting new Permit2 funding. Entity handles still enter the public requirement resolvers; this does not remove every repeated SDK check.
+
+  Capture declared params fields, including inherited properties and prototype getters, before validation so internal encoders retain the checked values.
+
+- Updated dependencies
+  - @morpho-org/midnight-sdk@2.8.0
+
 ## 10.1.0-next.0
 
 ### Minor Changes

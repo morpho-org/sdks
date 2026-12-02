@@ -1,9 +1,7 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
 import { vaultV2Redeem } from "../../actions/vaultV2/redeem.js";
 import type { Transaction, VaultV2RedeemAction } from "../../types/index.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import { prepareVaultRedeem, type RedeemPlanParams } from "../redeem.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 
@@ -40,12 +38,12 @@ export interface VaultV2RedeemPlanParams extends RedeemPlanParams {}
  * @param params.chainId - Chain containing the vault and registered VaultBundlesV1 contract.
  * @param params.account - Non-zero share owner, permit signer and transaction sender; receives the net assets.
  * @param params.shares - Positive exact shares to burn, in share base units; use the account's balance for full redemption.
- * @param params.referralFee.bps - Optional integer fee in basis points of gross redeemed assets; defaults to zero and must be below 10,000.
+ * @param params.referralFee.bps - Optional integer fee in basis points of gross redeemed assets; defaults to zero and must be at most 1,000.
  * @param params.referralFee.recipient - Optional fee recipient; must be non-zero when the fee is positive.
  * @param params.supportSignature - Optional ERC-2612 share-permit preference; defaults to `false` for direct approval.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h` (device clock when `now` is omitted).
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A deep-frozen, serializable `TransactionPlan` with version, chain, account, expiry,
  * ordered approval/redeem steps and signature requests. Any required share approval or permit is unlimited.
  * @throws {ZeroAccountError} when `account` is the zero address.
@@ -53,10 +51,9 @@ export interface VaultV2RedeemPlanParams extends RedeemPlanParams {}
  * @throws {NonPositiveInputError} when `expiresAt` or `shares` is not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is not in the future.
  * @throws {NegativeInputError} when `referralFee.bps` is negative.
- * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 10,000 or `shares` exceeds uint256.
+ * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 1,000 or `shares` exceeds uint256.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.
- * @throws {ReferralFeePctExceededError} when `referralFee.bps` equals 10,000; the normalized fee must be below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no non-zero recipient.
  * @throws {ChainIdMismatchError} when the declared or RPC chain differs from `chainId`.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
@@ -96,19 +93,7 @@ export function buildVaultV2Redeem(
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2RedeemAction>> {
   const { chainId, account, vault, shares, ...common } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: shares,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV2Redeem({
     vault: { chainId, address: vault },
     args: {

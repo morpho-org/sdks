@@ -1,130 +1,103 @@
-import {
-  MarketUtils as BlueMarketUtils,
-  MathLib,
-  UnsupportedMarketIrmError,
-} from "@morpho-org/blue-sdk";
-import { fetchMarket as fetchBlueMarket } from "@morpho-org/blue-sdk-viem";
+import { MathLib } from "@morpho-org/blue-sdk";
 import {
   type AccrualPosition,
   fetchAccrualPosition,
   fetchMarket,
   type Market,
-  MarketParams,
   MarketUtils,
   type MidnightFetchParams,
-  Payload,
-  PriceRatifierV1,
-  RateRatifierV1,
-  Tree,
 } from "@morpho-org/midnight-sdk";
-import { _try, getChainAddress, Time } from "@morpho-org/morpho-ts";
+import { getChainAddress, Time } from "@morpho-org/morpho-ts";
+import { type Address, type Hex, maxUint256 } from "viem";
+import { getBlock } from "viem/actions";
+import { encodeMidnightCancelOffers } from "../../actions/midnight/cancelOffers.js";
 import {
-  type Address,
-  type Hex,
-  isAddress,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
+  encodeMidnightCancelAndMake,
+  encodeMidnightRedeem,
+  encodeMidnightRepayWithdrawCollateral,
+  encodeMidnightSupplyCollateral,
+  encodeMidnightSupplyCollateralBatch,
+  encodeMidnightSupplyCollateralTakeBorrow,
+  encodeMidnightTakeBorrow,
+  encodeMidnightTakeLend,
+  encodeMidnightTakeRepayWithdrawCollateral,
+  encodeMidnightTakeWithdraw,
+  encodeMidnightWithdrawCollateral,
+  encodeMidnightWithdrawCollateralBatch,
+} from "../../actions/midnight/encode.js";
+import { prepareMidnightSupplyCollateralWithNative } from "../../actions/midnight/supplyCollateralWithNative.js";
 import {
-  midnightCancelAndMake,
-  midnightCancelOffers,
-  midnightRedeem,
-  midnightRepayWithdrawCollateral,
-  midnightSupplyCollateral,
-  midnightSupplyCollateralBatch,
-  midnightSupplyCollateralTakeBorrow,
-  midnightTakeBorrow,
-  midnightTakeLend,
-  midnightTakeRepayWithdrawCollateral,
-  midnightTakeWithdraw,
-  midnightWithdrawCollateral,
-  midnightWithdrawCollateralBatch,
-} from "../../actions/midnight/index.js";
+  type ChainCheck,
+  createChainCheck,
+} from "../../actions/requirements/chainCheck.js";
 import {
-  getMidnightApprovalRequirements,
-  getMidnightAuthorizationRequirement,
-} from "../../actions/requirements/index.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
+  getParsedMidnightApprovalRequirements,
+  parseMidnightApprovalRequirements,
+} from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
 import {
-  getMidnightBlueBuyCallbackAddress,
-  getMidnightBlueBuyCallbackData,
-} from "../../helpers/callback.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import {
-  encodeMidnightMarketId,
-  wrapMidnightEncoding,
-} from "../../helpers/encodeMidnightCalldata.js";
+  getParsedMidnightAuthorizationRequirement,
+  parseMidnightAuthorizationRequirement,
+} from "../../actions/requirements/midnight/getMidnightAuthorizationRequirement.js";
 import {
   getMidnightMaxSafeDebt,
   validateChainId,
 } from "../../helpers/index.js";
 import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import {
-  validateMidnightAccount,
-  validateMidnightAddress,
-} from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightUint128Field } from "../../helpers/validateMidnightBounds.js";
-import { validateMidnightCollateralBatch } from "../../helpers/validateMidnightCollateralBatch.js";
+import { parseMidnightNativeCollateralAmount } from "../../helpers/parseMidnight.js";
+import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
 import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
-import { validateMidnightBytes32 } from "../../helpers/validateMidnightPublication.js";
 import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
-import { validateOfferSides } from "../../helpers/validateOfferSides.js";
 import type { MorphoClientType } from "../../types/client.js";
 import {
-  AccrualPositionUserMismatchError,
   type ActionRequirement,
   BorrowExceedsSafeLtvError,
-  EmptyBlueParkingMarketError,
-  EmptyMidnightCollateralSuppliesError,
-  EmptyMidnightCollateralWithdrawalsError,
-  InsufficientMidnightWithdrawableLiquidityError,
-  MarketIdMismatchError,
+  InvalidBigIntInputError,
   type MidnightCancelOffersAction,
-  MidnightInvalidAccountAddressError,
-  MidnightOfferCallbackDataMismatchError,
-  MidnightOfferCallbackMismatchError,
-  MidnightOfferContinuousFeeCapError,
-  MidnightOfferMakerMismatchError,
-  MidnightOfferMarketAddressMismatchError,
-  MidnightOfferMarketChainMismatchError,
-  MidnightOfferMarketLoanTokenMismatchError,
-  MidnightOfferNotReduceOnlyError,
-  MidnightOfferRatifierMismatchError,
-  MidnightOfferReduceOnlyError,
-  MidnightOfferSellerReceiverMismatchError,
   type MidnightRedeemAction,
-  MidnightRedeemExceedsCreditError,
   MidnightRepayExceedsDebtError,
   type MidnightRepayWithdrawCollateralAction,
   type MidnightSupplyCollateralAction,
   type MidnightSupplyCollateralBatchAction,
   type MidnightSupplyCollateralTakeBorrowAction,
+  type MidnightSupplyCollateralWithNativeAction,
   type MidnightTakeBorrowAction,
-  MidnightTakeDeadlineTooFarError,
   type MidnightTakeLendAction,
   type MidnightTakeRepayWithdrawCollateralAction,
   MidnightTakeTargetUnreachableError,
   type MidnightTakeWithdrawAction,
   type MidnightWithdrawCollateralAction,
   type MidnightWithdrawCollateralBatchAction,
-  MidnightZeroOnBehalfError,
-  MissingAccrualPositionError,
   NegativeInputError,
-  NoMidnightCreditToRedeemError,
-  NonPositiveInputError,
   type ReferenceTimestampParams,
   WithdrawExceedsCollateralError,
   WithdrawMakesPositionUnhealthyError,
-  ZeroBlueParkingSharesError,
 } from "../../types/index.js";
 import { validateMidnightDeadline } from "./deadline.js";
 import {
-  fetchMidnightMakerOfferStates,
-  offerMarketParams,
-  validateMidnightMakerOfferCallbacks,
-  validateMidnightMakerOfferStates,
-} from "./publication.js";
+  parseCancelOffersParams,
+  parseRedeemParams,
+  parseRepayWithdrawCollateralParams,
+  parseSupplyCollateralBatchParams,
+  parseSupplyCollateralParams,
+  parseSupplyCollateralTakeBorrowParams,
+  parseTakeBorrowParams,
+  parseTakeLendParams,
+  parseTakeRepayWithdrawCollateralParams,
+  parseTakeWithdrawParams,
+  parseWithdrawCollateralBatchParams,
+  parseWithdrawCollateralParams,
+  validatePositionBinding,
+} from "./parse.js";
+import {
+  getOffersDataInternal,
+  parseGetOffersDataParams,
+  parseMakeBorrowParams,
+  parseMakeLendParams,
+  parseMakeRepayParams,
+  parseMakeWithdrawParams,
+  parseSupplyBlueMakeLendParams,
+  parseSupplyCollateralMakeBorrowParams,
+} from "./prepare.js";
 import type {
   GetOffersDataParams,
   GetPositionDataParams,
@@ -141,6 +114,7 @@ import type {
   SupplyCollateralMakeBorrowParams,
   SupplyCollateralParams,
   SupplyCollateralTakeBorrowParams,
+  SupplyCollateralWithNativeParams,
   TakeBorrowParams,
   TakeLendParams,
   TakeRepayWithdrawCollateralParams,
@@ -148,39 +122,6 @@ import type {
   WithdrawCollateralBatchParams,
   WithdrawCollateralParams,
 } from "./types.js";
-
-const validatePositionBinding = (params: {
-  readonly positionData: AccrualPosition;
-  readonly accountAddress: Address;
-  readonly marketData: Market;
-}): void => {
-  if (params.positionData.marketId !== params.marketData.id) {
-    throw new MarketIdMismatchError(
-      params.positionData.marketId,
-      params.marketData.id,
-    );
-  }
-  // Reject a malformed address before viem compares it.
-  validateMidnightAddress("positionData.user", params.positionData.user);
-  if (!isAddressEqual(params.positionData.user, params.accountAddress)) {
-    throw new AccrualPositionUserMismatchError(
-      params.positionData.user,
-      params.accountAddress,
-    );
-  }
-};
-
-const validateTakeDeadlineWindow = (
-  deadline: bigint,
-  now = Time.timestamp(),
-): void => {
-  // Throws when the deadline is at or before now.
-  validateMidnightDeadline(deadline, now);
-  const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
-  if (deadline > maxDeadline) {
-    throw new MidnightTakeDeadlineTooFarError({ deadline, maxDeadline });
-  }
-};
 
 /**
  * Entity methods exposed by `client.morpho.midnight(chainId)`.
@@ -192,9 +133,6 @@ const validateTakeDeadlineWindow = (
  *
  * @example
  * ```ts
- * import { Time } from "@morpho-org/morpho-ts";
- * import { maxUint256 } from "viem";
- *
  * const midnight = client.morpho.midnight(8453);
  * const marketData = await midnight.getMarketData(marketId);
  * const output = midnight.takeLend({
@@ -202,7 +140,7 @@ const validateTakeDeadlineWindow = (
  *   marketData,
  *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
  *   takeableOffers: quote.data.takeableOffers,
- *   maxContinuousFee: maxUint256,
+ *   maxContinuousFee: BigInt(marketData.continuousFee),
  *   now: (await client.getBlock()).timestamp,
  *   deadline: (await client.getBlock()).timestamp + 600n,
  * });
@@ -221,6 +159,7 @@ export type MidnightActions = Pick<
   | "supplyCollateralTakeBorrow"
   | "takeRepayWithdrawCollateral"
   | "supplyCollateral"
+  | "supplyCollateralWithNative"
   | "supplyCollateralBatch"
   | "withdrawCollateral"
   | "withdrawCollateralBatch"
@@ -234,181 +173,6 @@ export type MidnightActions = Pick<
   | "repayWithdrawCollateral"
   | "cancelOffers"
 >;
-
-const assertNonNegativeAmount = (label: string, amount: bigint) => {
-  if (amount < 0n) {
-    throw new NegativeInputError(label, amount);
-  }
-};
-
-const assertPositiveAmount = (label: string, amount: bigint) => {
-  if (amount <= 0n) {
-    throw new NonPositiveInputError(label, amount);
-  }
-};
-
-const rejectReduceOnlyOffers = (
-  offers: readonly { readonly reduceOnly: boolean }[],
-) => {
-  offers.forEach((offer, index) => {
-    if (offer.reduceOnly) {
-      throw new MidnightOfferReduceOnlyError({ index });
-    }
-  });
-};
-
-const getOffersDataInternal = async ({
-  client,
-  chainId,
-  params,
-  marketCreationTime = "expiry",
-}: {
-  readonly client: MorphoClientType;
-  readonly chainId: number;
-  readonly params: GetOffersDataParams;
-  readonly marketCreationTime?: "expiry" | "now";
-}): Promise<OffersData> => {
-  validateChainId(client.viemClient.chain?.id, chainId);
-  // Reject a malformed or zero maker before comparing offers against it.
-  validateMidnightAccount("accountAddress", params.accountAddress);
-  const tree: OffersData["tree"] = wrapMidnightEncoding("offers", () =>
-    Tree.from(params.offers),
-  );
-  const midnight = getChainAddress(chainId, "midnight");
-  tree.offers.forEach((offer, index) => {
-    if (!isAddressEqual(offer.maker, params.accountAddress)) {
-      throw new MidnightOfferMakerMismatchError({
-        index,
-        expectedMaker: params.accountAddress,
-        actualMaker: offer.maker,
-      });
-    }
-    if (offer.continuousFeeCap !== 0n) {
-      throw new MidnightOfferContinuousFeeCapError({
-        index,
-        continuousFeeCap: offer.continuousFeeCap,
-      });
-    }
-    if (
-      !offer.buy &&
-      !isAddressEqual(offer.receiverIfMakerIsSeller, offer.maker)
-    ) {
-      throw new MidnightOfferSellerReceiverMismatchError({
-        index,
-        expectedReceiver: offer.maker,
-        actualReceiver: offer.receiverIfMakerIsSeller,
-      });
-    }
-    const market = offerMarketParams(offer);
-    if (market.chainId !== BigInt(chainId)) {
-      throw new MidnightOfferMarketChainMismatchError({
-        index,
-        expectedChainId: chainId,
-        actualChainId: market.chainId,
-      });
-    }
-    if (!isAddressEqual(market.midnight, midnight)) {
-      throw new MidnightOfferMarketAddressMismatchError({
-        index,
-        expectedMidnight: midnight,
-        actualMidnight: market.midnight,
-      });
-    }
-  });
-  const ratifierType = tree.type;
-  const ratifier = getChainAddress(
-    chainId,
-    ratifierType === "priceV1" ? "priceRatifierV1" : "rateRatifierV1",
-  );
-  tree.offers.forEach((offer, index) => {
-    if (!isAddressEqual(offer.ratifier, ratifier)) {
-      throw new MidnightOfferRatifierMismatchError({
-        index,
-        expectedRatifier: ratifier,
-        actualRatifier: offer.ratifier,
-      });
-    }
-  });
-
-  const { states, now } = await fetchMidnightMakerOfferStates({
-    client: client.viemClient,
-    chainId,
-    tree,
-  });
-  validateMidnightMakerOfferStates({
-    tree,
-    states,
-    now,
-    marketCreationTime,
-  });
-
-  const groups: Hex[] = [];
-  const seenGroups = new Set<string>();
-  for (const offer of tree.offers) {
-    const group = offer.group;
-    const key = group.toLowerCase();
-    if (!seenGroups.has(key)) {
-      seenGroups.add(key);
-      groups.push(group);
-    }
-  }
-
-  if (params.validation !== false) {
-    await tree.mempoolValidate({
-      ...params.validation,
-      chainId,
-    });
-  }
-
-  const items =
-    tree.type === "priceV1"
-      ? PriceRatifierV1.ratify({ tree })
-      : RateRatifierV1.ratify({ tree });
-
-  return {
-    accountAddress: params.accountAddress,
-    groups,
-    tree,
-    ratifierType,
-    ratifier,
-    payload: await Payload.encode(items),
-  };
-};
-
-const getPostWithdrawalCollateral = (
-  params: TakeRepayWithdrawCollateralParams | RepayWithdrawCollateralParams,
-) => {
-  const market = params.marketData.params;
-  const collateralWithdrawals = params.collateralWithdrawals ?? [];
-  const postCollateral = Array.from(
-    { length: market.collateralParams.length },
-    (_, index) => params.positionData.collateral[index] ?? 0n,
-  );
-  let withdrawAmount = 0n;
-  for (const withdrawal of collateralWithdrawals) {
-    // Reject unconfigured collateral indexes before updating postCollateral.
-    MarketUtils.getCollateralByIndex(market, withdrawal.collateralIndex);
-    const index = Number(withdrawal.collateralIndex);
-    const available = postCollateral[index] ?? 0n;
-    const amount =
-      withdrawal.assets === maxUint256 ? available : withdrawal.assets;
-    if (amount > available) {
-      throw new WithdrawExceedsCollateralError({
-        withdrawAmount: amount,
-        available,
-        market: params.marketData.id,
-      });
-    }
-    postCollateral[index] = available - amount;
-    withdrawAmount += amount;
-  }
-  return { postCollateral, withdrawAmount };
-};
-
-const validateMarketData = (market: Market, chainId: number) => {
-  // Reject snapshots from another chain deployment before exposing requirements.
-  validateMidnightMarket({ market, chainId });
-};
 
 /**
  * Entity facade for Midnight fixed-rate action flows.
@@ -461,7 +225,7 @@ export class MorphoMidnight {
     marketId: Hex,
     parameters?: MidnightFetchParams,
   ): Promise<Market> {
-    await validateClientChainId(this.client.viemClient, this.chainId);
+    await createChainCheck(this.client.viemClient, this.chainId)();
 
     return await fetchMarket(this.client.viemClient, {
       ...parameters,
@@ -494,7 +258,7 @@ export class MorphoMidnight {
   async getPositionData(
     params: GetPositionDataParams,
   ): Promise<AccrualPosition> {
-    await validateClientChainId(this.client.viemClient, this.chainId);
+    await createChainCheck(this.client.viemClient, this.chainId)();
 
     return fetchAccrualPosition(this.client.viemClient, {
       ...params.parameters,
@@ -553,11 +317,11 @@ export class MorphoMidnight {
    * ```
    */
   async getOffersData(params: GetOffersDataParams): Promise<OffersData> {
-    return getOffersDataInternal({
-      client: this.client,
-      chainId: this.chainId,
-      params,
-    });
+    const context = { client: this.client, chainId: this.chainId };
+    return getOffersDataInternal(
+      parseGetOffersDataParams(params, context),
+      context,
+    );
   }
 
   /**
@@ -566,22 +330,22 @@ export class MorphoMidnight {
    * On an assets target, sell offers whose tick is out of range or whose buyer price is zero or
    * above one are dropped from the transaction because one of them would revert the whole bundle.
    *
-   * @param params - Lender, market snapshot, buy target, offers, fee cap, deadline, and optional referral fee.
-   * @param params.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw - Lender, market snapshot, buy target, offers, fee cap, deadline, and optional referral fee.
+   * @param raw.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.takeableOffers - Borrow-side offers returned by the Midnight API.
-   * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
+   * @param raw.takeableOffers - Borrow-side offers returned by the Midnight API.
+   * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -599,6 +363,7 @@ export class MorphoMidnight {
    * @throws {NonPositiveInputError} when the target amount, `minUnits` or `maxBuyerAssets` is not positive.
    * @throws {NegativeInputError} when a takeable offer cap, `maxContinuousFee`,
    *   `referralFeePct` or `nativeAmount` is negative.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `marketData.params.loanToken` is not wNative.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
@@ -628,72 +393,66 @@ export class MorphoMidnight {
    *   marketData,
    *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
    *   takeableOffers: quote.data.takeableOffers,
-   *   maxContinuousFee: maxUint256,
+   *   maxContinuousFee: BigInt(marketData.continuousFee),
    *   now: (await client.getBlock()).timestamp,
    *   deadline: (await client.getBlock()).timestamp + 600n,
    * });
    * ```
    */
-  takeLend(
-    params: TakeLendParams,
-  ): MidnightActionOutput<MidnightTakeLendAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    const now = params.now ?? Time.timestamp();
-    validateTakeDeadlineWindow(params.deadline, now);
-    const market = params.marketData.params;
-    const rawParams = {
+  takeLend(raw: TakeLendParams): MidnightActionOutput<MidnightTakeLendAction> {
+    const params = parseTakeLendParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market,
-      target: params.target,
-      nativeAmount: params.nativeAmount,
-      takeableOffers: params.takeableOffers,
-      maxContinuousFee: params.maxContinuousFee,
-      deadline: params.deadline,
-      referralFeePct: params.referralFeePct,
-      referralFeeRecipient: params.referralFeeRecipient,
-      metadata,
-    };
-    let tx = midnightTakeLend(rawParams);
+    });
+    const parsed = params;
+    const { accountAddress } = params;
+    const market = parsed.market;
+    let tx = encodeMidnightTakeLend(parsed);
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "buy",
-      takeableOffers: params.takeableOffers,
-      accountAddress: params.accountAddress,
+      takeableOffers: parsed.takeableOffers,
+      accountAddress: accountAddress,
       marketData: params.marketData,
       now: params.now ?? Time.timestamp(),
-      deadline: params.deadline,
-      referralFeePct: tx.action.args.referralFeePct,
+      deadline: parsed.deadline,
+      referralFeePct: parsed.referralFeePct,
       fallbackUnits: 0n,
-      target: params.target,
-      maxContinuousFee: params.maxContinuousFee,
+      target: parsed.target,
+      maxContinuousFee: parsed.maxContinuousFee,
     });
-    if (takeableOffers !== params.takeableOffers) {
-      tx = midnightTakeLend({ ...rawParams, takeableOffers });
+    if (takeableOffers !== parsed.takeableOffers) {
+      tx = encodeMidnightTakeLend(
+        parsed,
+        takeableOffers.map((offer) => parsed.takeableOffers.indexOf(offer)),
+      );
     }
     const pulledAssets =
-      params.target.type === "assets"
-        ? params.target.assets
-        : params.target.maxBuyerAssets;
+      parsed.target.type === "assets"
+        ? parsed.target.assets
+        : parsed.target.maxBuyerAssets;
 
     return {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        const approvals = await getMidnightApprovalRequirements({
-          viemClient: this.client.viemClient,
-          chainId: this.chainId,
-          token: market.loanToken,
-          owner: params.accountAddress,
-          spender: tx.to,
-          amount: pulledAssets,
-        });
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        const approvals = await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token: market.loanToken,
+            owner: accountAddress,
+            spender: tx.to,
+            amount: pulledAssets,
+          }),
+          chainCheck,
+        );
         const authorization = await this.getBundlesV2AuthorizationRequirements(
-          params.accountAddress,
+          accountAddress,
+          chainCheck,
         );
         return [...approvals, ...authorization];
       },
@@ -711,26 +470,26 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. A price is required for every held or supplied collateral
    *   index, because debt after a borrow is always positive.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bounded bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy `MidnightBundlesV2` authorization requirement and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -797,38 +556,24 @@ export class MorphoMidnight {
    * ```
    */
   takeBorrow(
-    params: TakeBorrowParams,
+    raw: TakeBorrowParams,
   ): MidnightActionOutput<MidnightTakeBorrowAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    const now = params.now ?? Time.timestamp();
-    validateTakeDeadlineWindow(params.deadline, now);
-    const rawParams = {
+    const params = parseTakeBorrowParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market: params.marketData.params,
-      target: params.target,
-      receiver: params.receiver ?? params.accountAddress,
-      takeableOffers: params.takeableOffers,
-      deadline: params.deadline,
-      referralFeePct: params.referralFeePct,
-      referralFeeRecipient: params.referralFeeRecipient,
-      metadata,
-    };
-    let tx = midnightTakeBorrow(rawParams);
+    });
+    const parsed = params;
+    const { accountAddress } = params;
+    let tx = encodeMidnightTakeBorrow(parsed);
     validatePositionBinding({
       positionData: params.positionData,
-      accountAddress: params.accountAddress,
+      accountAddress: accountAddress,
       marketData: params.marketData,
     });
     const requestedUnits =
-      params.target.type === "units"
-        ? params.target.units
-        : params.target.maxUnits;
+      parsed.target.type === "units"
+        ? parsed.target.units
+        : parsed.target.maxUnits;
     const postDebt = params.positionData.debt + requestedUnits;
     if (postDebt > 0n) {
       const maxSafeDebt = getMidnightMaxSafeDebt({
@@ -845,28 +590,31 @@ export class MorphoMidnight {
     }
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
-      takeableOffers: params.takeableOffers,
-      accountAddress: params.accountAddress,
+      takeableOffers: parsed.takeableOffers,
+      accountAddress: accountAddress,
       marketData: params.marketData,
-      now,
-      deadline: params.deadline,
-      referralFeePct: tx.action.args.referralFeePct,
+      now: params.now ?? Time.timestamp(),
+      deadline: parsed.deadline,
+      referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
       fallbackUnits: MathLib.min(
         params.positionData.credit,
         params.marketData.withdrawable,
       ),
       credit: params.positionData.credit,
-      target: params.target,
+      target: parsed.target,
       increasesDebt: true,
     });
-    if (takeableOffers !== params.takeableOffers) {
-      tx = midnightTakeBorrow({ ...rawParams, takeableOffers });
+    if (takeableOffers !== parsed.takeableOffers) {
+      tx = encodeMidnightTakeBorrow(
+        parsed,
+        takeableOffers.map((offer) => parsed.takeableOffers.indexOf(offer)),
+      );
     }
 
     return {
       getRequirements: () =>
-        this.getBundlesV2AuthorizationRequirements(params.accountAddress),
+        this.getBundlesV2AuthorizationRequirements(accountAddress),
       buildTx: () => tx,
     };
   }
@@ -882,17 +630,17 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Lender, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw - Lender, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy `MidnightBundlesV2` authorization requirement and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -941,49 +689,38 @@ export class MorphoMidnight {
    * ```
    */
   takeWithdraw(
-    params: TakeWithdrawParams,
+    raw: TakeWithdrawParams,
   ): MidnightActionOutput<MidnightTakeWithdrawAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    const now = params.now ?? Time.timestamp();
-    validateTakeDeadlineWindow(params.deadline, now);
-    const rawParams = {
+    const params = parseTakeWithdrawParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market: params.marketData.params,
-      target: params.target,
-      receiver: params.receiver ?? params.accountAddress,
-      takeableOffers: params.takeableOffers,
-      deadline: params.deadline,
-      referralFeePct: params.referralFeePct,
-      referralFeeRecipient: params.referralFeeRecipient,
-      metadata,
-    };
-    let tx = midnightTakeWithdraw(rawParams);
+    });
+    const parsed = params;
+    const { accountAddress } = params;
+    let tx = encodeMidnightTakeWithdraw(parsed);
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
-      takeableOffers: params.takeableOffers,
-      accountAddress: params.accountAddress,
+      takeableOffers: parsed.takeableOffers,
+      accountAddress: accountAddress,
       marketData: params.marketData,
       now: params.now ?? Time.timestamp(),
-      deadline: params.deadline,
-      referralFeePct: tx.action.args.referralFeePct,
+      deadline: parsed.deadline,
+      referralFeePct: parsed.referralFeePct,
       // The bundle redeems credit first, up to the market's withdrawable liquidity.
       fallbackUnits: params.marketData.withdrawable,
-      target: params.target,
+      target: parsed.target,
       increasesDebt: false,
     });
-    if (takeableOffers !== params.takeableOffers) {
-      tx = midnightTakeWithdraw({ ...rawParams, takeableOffers });
+    if (takeableOffers !== parsed.takeableOffers) {
+      tx = encodeMidnightTakeWithdraw(
+        parsed,
+        takeableOffers.map((offer) => parsed.takeableOffers.indexOf(offer)),
+      );
     }
 
     return {
       getRequirements: () =>
-        this.getBundlesV2AuthorizationRequirements(params.accountAddress),
+        this.getBundlesV2AuthorizationRequirements(accountAddress),
       buildTx: () => tx,
     };
   }
@@ -998,32 +735,32 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, collateral supplies, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, collateral supplies, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. A price is required for every held or supplied collateral
    *   index, because debt after a borrow is always positive.
-   * @param params.collateralSupplies - Collateral index and assets per supply; must not be empty.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.collateralSupplies - Collateral index and assets per supply; must not be empty.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bounded bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy collateral approvals and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -1047,6 +784,7 @@ export class MorphoMidnight {
    * @throws {NonPositiveInputError} when a supply amount, the target amount, `maxUnits` or `minSellerAssets` is not positive.
    * @throws {NegativeInputError} when a takeable offer cap, `referralFeePct` or `nativeAmount`
    *   is negative.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
    * @throws {UnboundedMidnightTakeInputError} when `target.units` or
@@ -1085,51 +823,33 @@ export class MorphoMidnight {
    * ```
    */
   supplyCollateralTakeBorrow(
-    params: SupplyCollateralTakeBorrowParams,
+    raw: SupplyCollateralTakeBorrowParams,
   ): MidnightActionOutput<MidnightSupplyCollateralTakeBorrowAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    const now = params.now ?? Time.timestamp();
-    validateTakeDeadlineWindow(params.deadline, now);
-    const market = params.marketData.params;
-    const rawParams = {
+    const params = parseSupplyCollateralTakeBorrowParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market,
-      collateralSupplies: params.collateralSupplies,
-      nativeAmount: params.nativeAmount,
-      target: params.target,
-      receiver: params.receiver ?? params.accountAddress,
-      takeableOffers: params.takeableOffers,
-      deadline: params.deadline,
-      referralFeePct: params.referralFeePct,
-      referralFeeRecipient: params.referralFeeRecipient,
-      metadata,
-    };
-    let tx = midnightSupplyCollateralTakeBorrow(rawParams);
+    });
+    const parsed = params;
+    const { accountAddress } = params;
+    const market = parsed.market;
+    let tx = encodeMidnightSupplyCollateralTakeBorrow(parsed);
     validatePositionBinding({
       positionData: params.positionData,
-      accountAddress: params.accountAddress,
+      accountAddress: accountAddress,
       marketData: params.marketData,
     });
     const postCollateral = Array.from(
       { length: market.collateralParams.length },
       (_, index) => params.positionData.collateral[index] ?? 0n,
     );
-    for (const { collateralIndex, assets } of params.collateralSupplies) {
-      // Reject unconfigured collateral indexes before updating postCollateral.
-      MarketUtils.getCollateralByIndex(market, collateralIndex);
+    for (const { collateralIndex, assets } of parsed.collateralSupplies) {
       const index = Number(collateralIndex);
       postCollateral[index] = (postCollateral[index] ?? 0n) + assets;
     }
     const requestedUnits =
-      params.target.type === "units"
-        ? params.target.units
-        : params.target.maxUnits;
+      parsed.target.type === "units"
+        ? parsed.target.units
+        : parsed.target.maxUnits;
     const postDebt = params.positionData.debt + requestedUnits;
     if (postDebt > 0n) {
       const maxSafeDebt = getMidnightMaxSafeDebt({
@@ -1146,32 +866,30 @@ export class MorphoMidnight {
     }
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
-      takeableOffers: params.takeableOffers,
-      accountAddress: params.accountAddress,
+      takeableOffers: parsed.takeableOffers,
+      accountAddress: accountAddress,
       marketData: params.marketData,
-      now,
-      deadline: params.deadline,
-      referralFeePct: tx.action.args.referralFeePct,
+      now: params.now ?? Time.timestamp(),
+      deadline: parsed.deadline,
+      referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
       fallbackUnits: MathLib.min(
         params.positionData.credit,
         params.marketData.withdrawable,
       ),
       credit: params.positionData.credit,
-      target: params.target,
+      target: parsed.target,
       increasesDebt: true,
     });
-    if (takeableOffers !== params.takeableOffers) {
-      tx = midnightSupplyCollateralTakeBorrow({ ...rawParams, takeableOffers });
+    if (takeableOffers !== parsed.takeableOffers) {
+      tx = encodeMidnightSupplyCollateralTakeBorrow(
+        parsed,
+        takeableOffers.map((offer) => parsed.takeableOffers.indexOf(offer)),
+      );
     }
     // Sum per token so a token supplied at several indices gets one approval.
     const collateralAmounts = new Map<Address, bigint>();
-    for (const { collateralIndex, assets } of tx.action.args
-      .collateralSupplies) {
-      const { token } = MarketUtils.getCollateralByIndex(
-        market,
-        collateralIndex,
-      );
+    for (const { token, assets } of parsed.collateralSupplies) {
       collateralAmounts.set(
         token,
         (collateralAmounts.get(token) ?? 0n) + assets,
@@ -1182,20 +900,28 @@ export class MorphoMidnight {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
         const approvals = await Promise.all(
-          [...collateralAmounts].map(([token, amount]) =>
-            getMidnightApprovalRequirements({
-              viemClient: this.client.viemClient,
-              chainId: this.chainId,
-              token,
-              owner: params.accountAddress,
-              spender: tx.to,
-              amount,
-            }),
+          [...collateralAmounts].map(async ([token, amount]) =>
+            getParsedMidnightApprovalRequirements(
+              parseMidnightApprovalRequirements({
+                viemClient: this.client.viemClient,
+                chainId: this.chainId,
+                token,
+                owner: accountAddress,
+                spender: tx.to,
+                amount,
+              }),
+              chainCheck,
+            ),
           ),
         );
         const authorization = await this.getBundlesV2AuthorizationRequirements(
-          params.accountAddress,
+          accountAddress,
+          chainCheck,
         );
         return [...approvals.flat(), ...authorization];
       },
@@ -1212,37 +938,37 @@ export class MorphoMidnight {
    * On an assets target, sell offers whose tick is out of range or whose buyer price is zero or
    * above one are dropped from the transaction because one of them would revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, buy target, offers, repay fallback, withdrawals, fee cap, deadline and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, buy target, offers, repay fallback, withdrawals, fee cap, deadline and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. An empty array is safe only when
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a units
    *   `target` covering `positionData.debt`, or an assets target whose `minUnits` covers it.
-   * @param params.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.takeableOffers - Borrow-side offers returned by the Midnight API.
-   * @param params.repayEnabled - Whether the unfilled remainder is repaid directly to Midnight.
-   * @param params.collateralWithdrawals - Optional collateral withdrawals; `maxUint256` assets withdraws the whole balance.
-   * @param params.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
+   * @param raw.takeableOffers - Borrow-side offers returned by the Midnight API.
+   * @param raw.repayEnabled - Whether the unfilled remainder is repaid directly to Midnight.
+   * @param raw.collateralWithdrawals - Optional collateral withdrawals; `maxUint256` assets withdraws the whole balance.
+   * @param raw.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
    *   must be non-zero and not a Midnight protocol or market token contract when
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
-   * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
+   * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
@@ -1262,6 +988,7 @@ export class MorphoMidnight {
    *   bundle accepts `uint256`, but a higher ceiling gives no slippage protection); when
    *   `maxContinuousFee` exceeds `uint256`; or when `nativeAmount` exceeds the maximum wNative
    *   amount this call can pull, including zero for a withdraw-only call.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `marketData.params.loanToken` is not wNative.
    * @throws {UnknownCollateralIndexError} when a withdrawal targets a collateral index not configured on the market.
@@ -1305,53 +1032,53 @@ export class MorphoMidnight {
    *   takeableOffers: quote.data.takeableOffers,
    *   repayEnabled: true,
    *   collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-   *   maxContinuousFee: maxUint256,
+   *   maxContinuousFee: BigInt(marketData.continuousFee),
    *   now: (await client.getBlock()).timestamp,
    *   deadline: (await client.getBlock()).timestamp + 600n,
    * });
    * ```
    */
   takeRepayWithdrawCollateral(
-    params: TakeRepayWithdrawCollateralParams,
+    raw: TakeRepayWithdrawCollateralParams,
   ): MidnightActionOutput<MidnightTakeRepayWithdrawCollateralAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    const now = params.now ?? Time.timestamp();
-    validateTakeDeadlineWindow(params.deadline, now);
-    const market = params.marketData.params;
-    const rawParams = {
+    const params = parseTakeRepayWithdrawCollateralParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market,
-      target: params.target,
-      nativeAmount: params.nativeAmount,
-      takeableOffers: params.takeableOffers,
-      repayEnabled: params.repayEnabled,
-      collateralWithdrawals: params.collateralWithdrawals ?? [],
-      collateralReceiver: params.collateralReceiver ?? params.accountAddress,
-      maxContinuousFee: params.maxContinuousFee,
-      deadline: params.deadline,
-      referralFeePct: params.referralFeePct,
-      referralFeeRecipient: params.referralFeeRecipient,
-      metadata,
-    };
-    let tx = midnightTakeRepayWithdrawCollateral(rawParams);
+    });
+    const parsed = params;
+    const { accountAddress } = params;
+    const market = parsed.market;
+    let tx = encodeMidnightTakeRepayWithdrawCollateral(parsed);
     validatePositionBinding({
       positionData: params.positionData,
-      accountAddress: params.accountAddress,
+      accountAddress: accountAddress,
       marketData: params.marketData,
     });
-    const collateralWithdrawals = params.collateralWithdrawals ?? [];
-    const { postCollateral, withdrawAmount } =
-      getPostWithdrawalCollateral(params);
+    const collateralWithdrawals = parsed.collateralWithdrawals;
+    const postCollateral = Array.from(
+      { length: market.collateralParams.length },
+      (_, index) => params.positionData.collateral[index] ?? 0n,
+    );
+    let withdrawAmount = 0n;
+    for (const withdrawal of collateralWithdrawals) {
+      const index = Number(withdrawal.collateralIndex);
+      const available = postCollateral[index] ?? 0n;
+      const amount =
+        withdrawal.assets === maxUint256 ? available : withdrawal.assets;
+      if (amount > available) {
+        throw new WithdrawExceedsCollateralError({
+          withdrawAmount: amount,
+          available,
+          market: params.marketData.id,
+        });
+      }
+      postCollateral[index] = available - amount;
+      withdrawAmount += amount;
+    }
     const debtReduction =
-      params.target.type === "units"
-        ? params.target.units
-        : params.target.minUnits;
+      parsed.target.type === "units"
+        ? parsed.target.units
+        : parsed.target.minUnits;
     const postDebt =
       debtReduction >= params.positionData.debt
         ? 0n
@@ -1372,43 +1099,51 @@ export class MorphoMidnight {
     }
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "buy",
-      takeableOffers: params.takeableOffers,
-      accountAddress: params.accountAddress,
+      takeableOffers: parsed.takeableOffers,
+      accountAddress: accountAddress,
       marketData: params.marketData,
       now: params.now ?? Time.timestamp(),
-      deadline: params.deadline,
-      referralFeePct: tx.action.args.referralFeePct,
+      deadline: parsed.deadline,
+      referralFeePct: parsed.referralFeePct,
       // With repayEnabled the bundle repays the unfilled debt directly, at par.
-      fallbackUnits: params.repayEnabled ? params.positionData.debt : 0n,
-      target: params.target,
-      maxContinuousFee: params.maxContinuousFee,
+      fallbackUnits: parsed.repayEnabled ? params.positionData.debt : 0n,
+      target: parsed.target,
+      maxContinuousFee: parsed.maxContinuousFee,
       debt: params.positionData.debt,
     });
-    if (takeableOffers !== params.takeableOffers) {
-      tx = midnightTakeRepayWithdrawCollateral({
-        ...rawParams,
-        takeableOffers,
-      });
+    if (takeableOffers !== parsed.takeableOffers) {
+      tx = encodeMidnightTakeRepayWithdrawCollateral(
+        parsed,
+        takeableOffers.map((offer) => parsed.takeableOffers.indexOf(offer)),
+      );
     }
     const pulledAssets =
-      params.target.type === "assets"
-        ? params.target.assets
-        : params.target.maxBuyerAssets;
+      parsed.target.type === "assets"
+        ? parsed.target.assets
+        : parsed.target.maxBuyerAssets;
 
     return {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        const approvals = await getMidnightApprovalRequirements({
-          viemClient: this.client.viemClient,
-          chainId: this.chainId,
-          token: market.loanToken,
-          owner: params.accountAddress,
-          spender: tx.to,
-          amount: pulledAssets,
-        });
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        const approvals = await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token: market.loanToken,
+            owner: accountAddress,
+            spender: tx.to,
+            amount: pulledAssets,
+          }),
+          chainCheck,
+        );
         const authorization = await this.getBundlesV2AuthorizationRequirements(
-          params.accountAddress,
+          accountAddress,
+          chainCheck,
         );
         return [...approvals, ...authorization];
       },
@@ -1422,18 +1157,18 @@ export class MorphoMidnight {
    * Uses the supplied position snapshot to resolve maxUint256 and check collateral health.
    * No requirements or RPC reads are needed. The signing account must be accountAddress.
    *
-   * @param params - Market, owner-bound position, collateral prices and withdrawal amount.
-   * @param params.accountAddress - Collateral owner. This account must send the transaction.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by getPositionData.
-   * @param params.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
+   * @param raw - Market, owner-bound position, collateral prices and withdrawal amount.
+   * @param raw.accountAddress - Collateral owner. This account must send the transaction.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by getPositionData.
+   * @param raw.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
    *   ORACLE_PRICE_SCALE; required when the position has debt, otherwise an empty array is safe.
-   * @param params.collateralIndex - Optional collateral index; defaults to 0n. Indexes follow the
+   * @param raw.collateralIndex - Optional collateral index; defaults to 0n. Indexes follow the
    *   market's collateral parameters, which Midnight sorts by token address, not the order they were
    *   listed in when the market was built; check marketData.getCollateralByIndex(index).token.
-   * @param params.assets - Collateral assets to withdraw. maxUint256 resolves the whole balance of
+   * @param raw.assets - Collateral assets to withdraw. maxUint256 resolves the whole balance of
    *   the selected collateral from positionData before building the transaction.
-   * @param params.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
+   * @param raw.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
    * @returns Lazy handles for a direct Midnight withdrawal.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightCalldataEncodingError} when accountAddress is malformed or an input cannot be ABI-encoded.
@@ -1462,32 +1197,16 @@ export class MorphoMidnight {
    * ```
    */
   withdrawCollateral(
-    params: WithdrawCollateralParams,
+    raw: WithdrawCollateralParams,
   ): MidnightActionOutput<MidnightWithdrawCollateralAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject invalid owners before preparing the direct call.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    validateMarketData(params.marketData, this.chainId);
-    validatePositionBinding(params);
-    const collateralIndex = params.collateralIndex ?? 0n;
-    // Reject unconfigured indexes before reading the position balance.
-    MarketUtils.getCollateralByIndex(params.marketData.params, collateralIndex);
-    const index = Number(collateralIndex);
-    const available = params.positionData.collateral[index] ?? 0n;
-    const assets = params.assets === maxUint256 ? available : params.assets;
-    const tx = midnightWithdrawCollateral({
+    const params = parseWithdrawCollateralParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market: params.marketData.params,
-      collateralIndex,
-      assets,
-      onBehalf: params.accountAddress,
-      receiver: params.receiver ?? params.accountAddress,
-      metadata,
     });
+    const parsed = params;
+    const { assets, available, collateralIndex } = params;
+    const index = Number(collateralIndex);
+    const tx = encodeMidnightWithdrawCollateral(parsed);
     if (assets > available) {
       throw new WithdrawExceedsCollateralError({
         withdrawAmount: assets,
@@ -1524,15 +1243,15 @@ export class MorphoMidnight {
    * Duplicates are rejected, unlike bundle flows which sum them.
    * No requirements or RPC reads are needed. The signing account must be accountAddress.
    *
-   * @param params - Market, owner-bound position, collateral prices and withdrawal amount.
-   * @param params.accountAddress - Collateral owner. This account must send the transaction.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by getPositionData.
-   * @param params.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
+   * @param raw - Market, owner-bound position, collateral prices and withdrawal amount.
+   * @param raw.accountAddress - Collateral owner. This account must send the transaction.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by getPositionData.
+   * @param raw.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
    *   ORACLE_PRICE_SCALE; required when the position has debt, otherwise an empty array is safe.
-   * @param params.collateralWithdrawals - Nonempty ordered withdrawals, one per index.
+   * @param raw.collateralWithdrawals - Nonempty ordered withdrawals, one per index.
    *   maxUint256 resolves that index's full snapshot balance.
-   * @param params.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
+   * @param raw.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
    * @returns Lazy handles for a direct Midnight withdrawal.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightCalldataEncodingError} when accountAddress is malformed or an input cannot be ABI-encoded.
@@ -1563,46 +1282,15 @@ export class MorphoMidnight {
    * ```
    */
   withdrawCollateralBatch(
-    params: WithdrawCollateralBatchParams,
+    raw: WithdrawCollateralBatchParams,
   ): MidnightActionOutput<MidnightWithdrawCollateralBatchAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject invalid owners before preparing the direct call.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    validateMarketData(params.marketData, this.chainId);
-    validatePositionBinding(params);
-    // Direct batches reject duplicates instead of summing them.
-    validateMidnightCollateralBatch(
-      params.collateralWithdrawals,
-      new EmptyMidnightCollateralWithdrawalsError(),
-    );
-    const collateralWithdrawals = params.collateralWithdrawals.map(
-      ({ collateralIndex, assets }) => {
-        // Reject unconfigured indexes before reading the position balance.
-        MarketUtils.getCollateralByIndex(
-          params.marketData.params,
-          collateralIndex,
-        );
-        return {
-          collateralIndex,
-          assets:
-            assets === maxUint256
-              ? (params.positionData.collateral[Number(collateralIndex)] ?? 0n)
-              : assets,
-        };
-      },
-    );
-    const tx = midnightWithdrawCollateralBatch({
+    const params = parseWithdrawCollateralBatchParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market: params.marketData.params,
-      collateralWithdrawals,
-      onBehalf: params.accountAddress,
-      receiver: params.receiver ?? params.accountAddress,
-      metadata,
     });
+    const { collateralWithdrawals } = params;
+    // Withdrawal batches historically encode eagerly, before balance and health checks.
+    const tx = encodeMidnightWithdrawCollateralBatch(params);
     const collateral = Array.from(
       { length: params.marketData.params.collateralParams.length },
       (_, i) => params.positionData.collateral[i] ?? 0n,
@@ -1642,31 +1330,35 @@ export class MorphoMidnight {
   /**
    * Prepares a direct collateral supply using a caller-provided market snapshot.
    *
-   * @param params - Supplier, market snapshot, collateral amount, reserve, and optional collateral index.
-   * @param params.accountAddress - Account receiving the supplied collateral position. It must send
+   * @param raw.accountAddress - Account receiving the supplied collateral position. It must send
    *   the transaction: Midnight pulls the collateral from `msg.sender` and only lets the position owner
    *   or its operators supply for it, and the approval requirements are resolved for this account.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.collateralAssets - Collateral assets supplied in this transaction.
-   * @param params.reservedCollateralAssets - Existing collateral reserved by other open maker groups.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.collateralAssets - Collateral assets supplied in this transaction.
+   * @param raw.reservedCollateralAssets - Existing collateral reserved by other open maker groups.
    *   Only raises the approval requirement so those groups keep their allowance; the transaction
    *   transfers only `collateralAssets`.
-   * @param params.collateralIndex - Optional collateral index; defaults to `0n`. Indexes follow the
+   * @param raw.collateralIndex - Optional collateral index; defaults to `0n`. Indexes follow the
    *   market's collateral parameters, which Midnight sorts by token address, not the order they were
    *   listed in when the market was built; check `marketData.getCollateralByIndex(index).token`.
+   * @param raw.now - Optional reference timestamp in seconds; used for metadata only when the
+   *   client sets `metadata.timestamp: true`.
    * @returns Lazy token-approval requirements and a synchronous transaction builder.
+   * @throws {NegativeInputError} when the resolved metadata timestamp is negative, or the reserve is negative.
+   * @throws {InputExceedsMaxError} when the resolved metadata timestamp exceeds `uint32`, the
+   *   collateral exceeds `uint128`, or the collateral plus reserve exceeds `uint256` in `getRequirements()`.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
    * @throws {MidnightCalldataEncodingError} when an input cannot be ABI-encoded, such as a malformed `bytes32` or an out-of-range integer.
-   * @throws {viem.BaseError} from `getRequirements()` when an `eth_chainId` request or requirement
-   *   RPC read fails.
+   * @throws {UnsupportedChainIdError} when the chain has no address registry.
+   * @throws {UnknownAddressError} when Midnight is not registered on the chain.
    * @throws {MidnightMarketAddressMismatchError} when market data targets another Midnight deployment.
    * @throws {NonPositiveInputError} when `collateralAssets` is non-positive.
-   * @throws {InputExceedsMaxError} when `collateralAssets` exceeds `uint128`.
-   * @throws {NegativeInputError} when `reservedCollateralAssets` is negative.
+   * @throws {UnknownCollateralIndexError} when the selected collateral is not configured.
    * @throws {MidnightZeroOnBehalfError} from `getRequirements()` and `buildTx()` when `accountAddress`
    *   is the zero address.
-   * @throws {UnknownCollateralIndexError} when the selected collateral is not configured.
+   * @throws {viem.BaseError} from `getRequirements()` when an `eth_chainId` request or requirement
+   *   RPC read fails.
    * @example
    * ```ts
    * const output = midnight.supplyCollateral({
@@ -1677,55 +1369,209 @@ export class MorphoMidnight {
    * ```
    */
   supplyCollateral(
-    params: SupplyCollateralParams,
+    raw: SupplyCollateralParams,
   ): MidnightActionOutput<MidnightSupplyCollateralAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject a malformed account here; the builder rejects the zero account.
-    validateMidnightAddress("accountAddress", params.accountAddress);
-    validateMarketData(params.marketData, this.chainId);
-    assertPositiveAmount("collateralAssets", params.collateralAssets);
-    validateMidnightUint128Field("collateralAssets", params.collateralAssets);
-    assertNonNegativeAmount(
-      "reservedCollateralAssets",
-      params.reservedCollateralAssets ?? 0n,
-    );
-
-    const market = params.marketData;
-    const collateralIndex = params.collateralIndex ?? 0n;
-    const collateral = market.getCollateralByIndex(collateralIndex);
+    const params = parseSupplyCollateralParams(raw, {
+      client: this.client,
+      chainId: this.chainId,
+    });
+    if ("error" in params) {
+      const { error } = params;
+      return {
+        getRequirements: async () => {
+          throw error;
+        },
+        buildTx: () => {
+          throw error;
+        },
+      };
+    }
+    const { assets, onBehalf, reservedCollateralAssets } = params;
     const midnight = getChainAddress(this.chainId, "midnight");
 
     return {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        // Match buildTx(): the requirement helper would report a zero owner with another class.
-        if (isAddressEqual(params.accountAddress, zeroAddress)) {
-          throw new MidnightZeroOnBehalfError("onBehalf");
-        }
-        return await getMidnightApprovalRequirements({
-          viemClient: this.client.viemClient,
-          chainId: this.chainId,
-          token: collateral.token,
-          owner: params.accountAddress,
-          spender: midnight,
-          amount:
-            params.collateralAssets + (params.reservedCollateralAssets ?? 0n),
-        });
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        return await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token: params.token,
+            owner: onBehalf,
+            spender: midnight,
+            amount: assets + reservedCollateralAssets,
+          }),
+          chainCheck,
+        );
       },
-      buildTx: () =>
-        midnightSupplyCollateral({
-          chainId: this.chainId,
-          market: market.params,
-          collateralIndex,
-          assets: params.collateralAssets,
-          onBehalf: params.accountAddress,
-          metadata,
-        }),
+      buildTx: () => encodeMidnightSupplyCollateral(params),
+    };
+  }
+
+  /**
+   * Wraps a positive native amount and supplies the full wNative collateral in one bundle.
+   * `accountAddress` must send the transaction; the bundle credits the sender.
+   * The approval covers the full collateral plus the reserve, even with full native funding.
+   * Requirements recheck a finite deadline against the latest block before reading permissions.
+   *
+   * Validation checks metadata, then the chain, account address, market, and collateral amount
+   * and reserve. It resolves the collateral index before the builder checks for a zero account,
+   * validates native funding, and checks the deadline's bounds. The entity then checks expiry.
+   *
+   * @param params.accountAddress - Transaction sender and collateral beneficiary.
+   * @param params.marketData - Hydrated Midnight market receiving the collateral.
+   * @param params.collateralAssets - Total collateral to supply, in wNative base units.
+   * @param params.reservedCollateralAssets - Optional extra wNative included in the allowance check.
+   * @param params.collateralIndex - Optional index of the registered wNative collateral; defaults to `0n`.
+   * @param params.nativeAmount - Positive amount to wrap in wei, at most `collateralAssets`.
+   * @param params.deadline - Unix timestamp in seconds after the reference time.
+   * @param params.now - Optional reference timestamp in seconds for the deadline, independent of
+   *   metadata. It also supplies the metadata timestamp when the client sets `metadata.timestamp: true`.
+   * @returns Lazy bundle approval and authorization requirements and a synchronous transaction builder.
+   * @throws {NegativeInputError} when the resolved metadata timestamp or reserve is negative,
+   *   or when funding validation after index resolution finds a negative `nativeAmount`.
+   * @throws {InputExceedsMaxError} when the resolved metadata timestamp exceeds `uint32` or
+   *   `collateralAssets` exceeds `uint128`; after index resolution, when `nativeAmount` exceeds
+   *   `collateralAssets` or `deadline` exceeds `uint256`; or in `getRequirements()` when
+   *   collateral plus reserve exceeds `uint256`.
+   * @throws {ChainIdMismatchError} when the client or market targets another chain, or when
+   *   the RPC reports another chain from `getRequirements()`.
+   * @throws {MidnightCalldataEncodingError} when an address is malformed or a market or bundle argument cannot be ABI-encoded.
+   * @throws {UnsupportedChainIdError} when the chain has no address registry.
+   * @throws {UnknownAddressError} when Midnight or MidnightBundlesV2 is not registered on the chain.
+   * @throws {MidnightMarketAddressMismatchError} when the market targets another Midnight deployment.
+   * @throws {InvalidBigIntInputError} when `collateralAssets` or `reservedCollateralAssets` is not a bigint.
+   * @throws {NonPositiveInputError} when `collateralAssets` is not positive; after index resolution,
+   *   when `nativeAmount` is zero or `deadline` is not positive.
+   * @throws {UnknownCollateralIndexError} when `collateralIndex` is not configured on the market.
+   * @throws {MidnightZeroOnBehalfError} when `accountAddress` is the zero address.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
+   * @throws {ChainWNativeMissingError} when the chain has no wrapped-native asset.
+   * @throws {NativeAmountOnNonWNativeAssetError} when the selected collateral is not wNative.
+   * @throws {ExpiredDeadlineError} when the deadline is at or before the reference time,
+   *   or at or before the latest block's timestamp when resolving requirements.
+   * @throws {viem.BaseError} from `getRequirements()` when a chain id, block, allowance or authorization read fails.
+   * @example
+   * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { type Address, type Hex, createPublicClient, http, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * export async function supplyWithNative(
+   *   marketId: Hex,
+   *   accountAddress: Address,
+   *   collateralIndex: bigint,
+   *   sendAndConfirm: (tx: { to: Address; data: Hex; value: bigint }) => Promise<Hex>,
+   * ) {
+   *   const client = createPublicClient({ chain: base, transport: http() }).extend(morphoViemExtension());
+   *   const midnight = client.morpho.midnight(base.id);
+   *   const marketData = await midnight.getMarketData(marketId);
+   *   const { getRequirements, buildTx } = midnight.supplyCollateralWithNative({
+   *     marketData, accountAddress, collateralIndex,
+   *     collateralAssets: 1_000_000_000_000_000n,
+   *     nativeAmount: 1_000_000_000_000_000n,
+   *     deadline: maxUint256,
+   *   });
+   *   // Use the wallet for accountAddress and confirm each prerequisite before supplying.
+   *   for (const requirement of await getRequirements()) {
+   *     if (!("sign" in requirement)) await sendAndConfirm(requirement);
+   *   }
+   *   return await sendAndConfirm(buildTx()); // Transaction hash (Hex)
+   * }
+   * ```
+   */
+  supplyCollateralWithNative(
+    params: SupplyCollateralWithNativeParams,
+  ): MidnightActionOutput<MidnightSupplyCollateralWithNativeAction> {
+    const metadata = resolveTransactionMetadata(
+      this.client.options.metadata,
+      params.now,
+    );
+    validateChainId(this.client.viemClient.chain?.id, this.chainId);
+    validateMidnightAddress("accountAddress", params.accountAddress);
+    validateMidnightMarket({
+      market: params.marketData,
+      chainId: this.chainId,
+    });
+    const collateralAssets = parseMidnightNativeCollateralAmount(
+      "collateralAssets",
+      params.collateralAssets,
+    );
+    const reservedCollateralAssets = params.reservedCollateralAssets ?? 0n;
+    if (typeof reservedCollateralAssets !== "bigint") {
+      throw new InvalidBigIntInputError(
+        "reservedCollateralAssets",
+        reservedCollateralAssets,
+      );
+    }
+    if (reservedCollateralAssets < 0n) {
+      throw new NegativeInputError(
+        "reservedCollateralAssets",
+        reservedCollateralAssets,
+      );
+    }
+
+    const market = params.marketData.params;
+    const collateralIndex = params.collateralIndex ?? 0n;
+    // Validate the index before the builder checks for a zero account.
+    MarketUtils.getCollateralByIndex(market, collateralIndex);
+    const { accountAddress, nativeAmount, deadline } = params;
+    const approvalAmount = collateralAssets + reservedCollateralAssets;
+    const { tx, token } = prepareMidnightSupplyCollateralWithNative({
+      chainId: this.chainId,
+      market,
+      collateralIndex,
+      assets: collateralAssets,
+      accountAddress,
+      nativeAmount,
+      deadline,
+      metadata,
+    });
+    validateMidnightDeadline(deadline, params.now);
+
+    return {
+      getRequirements: async (
+        _requirementsParams?: MidnightRequirementsParams,
+      ) => {
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        if (deadline !== maxUint256) {
+          await chainCheck();
+          const { timestamp } = await getBlock(this.client.viemClient, {
+            blockTag: "latest",
+          });
+          validateMidnightDeadline(deadline, timestamp);
+        }
+        const approval = await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token,
+            owner: accountAddress,
+            spender: tx.to,
+            amount: approvalAmount,
+          }),
+          chainCheck,
+        );
+        const authorization = await getParsedMidnightAuthorizationRequirement(
+          parseMidnightAuthorizationRequirement({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            owner: accountAddress,
+            authorized: tx.to,
+          }),
+          chainCheck,
+        );
+        return authorization ? [...approval, authorization] : approval;
+      },
+      buildTx: () => tx,
     };
   }
 
@@ -1733,9 +1579,9 @@ export class MorphoMidnight {
    * Prepares ordered direct collateral supplies in one Midnight multicall.
    * Pass one entry per index: duplicates are rejected, unlike bundle flows which sum them.
    *
-   * @param params.accountAddress - Sender and collateral beneficiary.
-   * @param params.marketData - Snapshot of the target market.
-   * @param params.collateralSupplies - Ordered supplies with optional reserved allowance amounts.
+   * @param raw.accountAddress - Sender and collateral beneficiary.
+   * @param raw.marketData - Snapshot of the target market.
+   * @param raw.collateralSupplies - Ordered supplies with optional reserved allowance amounts.
    * @returns A lazy approval resolver and synchronous stateless transaction builder.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightMarketAddressMismatchError} when the deployment differs.
@@ -1757,75 +1603,55 @@ export class MorphoMidnight {
    * ```
    */
   supplyCollateralBatch(
-    params: SupplyCollateralBatchParams,
+    raw: SupplyCollateralBatchParams,
   ): MidnightActionOutput<MidnightSupplyCollateralBatchAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject malformed accounts before resolving token requirements.
-    validateMidnightAddress("accountAddress", params.accountAddress);
-    validateMarketData(params.marketData, this.chainId);
-    // Reject empty and duplicate-index batches before resolving allowance thresholds.
-    validateMidnightCollateralBatch(
-      params.collateralSupplies,
-      new EmptyMidnightCollateralSuppliesError(),
-    );
-    for (const supply of params.collateralSupplies) {
-      assertPositiveAmount("assets", supply.assets);
-      validateMidnightUint128Field("assets", supply.assets);
-      assertNonNegativeAmount(
-        "reservedCollateralAssets",
-        supply.reservedCollateralAssets ?? 0n,
-      );
-      // Fail eagerly for collateral absent from the supplied snapshot.
-      params.marketData.getCollateralByIndex(supply.collateralIndex);
+    const params = parseSupplyCollateralBatchParams(raw, {
+      client: this.client,
+      chainId: this.chainId,
+    });
+    if ("error" in params) {
+      const { error } = params;
+      return {
+        getRequirements: async () => {
+          throw error;
+        },
+        buildTx: () => {
+          throw error;
+        },
+      };
     }
     const midnight = getChainAddress(this.chainId, "midnight");
     return {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        if (isAddressEqual(params.accountAddress, zeroAddress)) {
-          throw new MidnightZeroOnBehalfError("onBehalf");
-        }
-        const amounts = new Map<Address, bigint>();
-        for (const supply of params.collateralSupplies) {
-          const token = params.marketData.getCollateralByIndex(
-            supply.collateralIndex,
-          ).token;
-          amounts.set(
-            token,
-            (amounts.get(token) ?? 0n) +
-              supply.assets +
-              (supply.reservedCollateralAssets ?? 0n),
-          );
-        }
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
         const requirements = await Promise.all(
-          [...amounts].map(([token, amount]) =>
-            getMidnightApprovalRequirements({
-              viemClient: this.client.viemClient,
-              chainId: this.chainId,
-              token,
-              owner: params.accountAddress,
-              spender: midnight,
-              amount,
-            }),
+          params.approvals.map(async ({ token, amount }) =>
+            getParsedMidnightApprovalRequirements(
+              parseMidnightApprovalRequirements({
+                viemClient: this.client.viemClient,
+                chainId: this.chainId,
+                token,
+                owner: params.onBehalf,
+                spender: midnight,
+                amount,
+              }),
+              chainCheck,
+            ),
           ),
         );
         return requirements.flat();
       },
-      buildTx: () =>
-        midnightSupplyCollateralBatch({
-          chainId: this.chainId,
-          market: params.marketData.params,
-          collateralSupplies: params.collateralSupplies.map(
-            ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-          ),
-          onBehalf: params.accountAddress,
-          metadata,
-        }),
+      buildTx: () => {
+        if ("error" in params.action) {
+          throw params.action.error;
+        }
+        return encodeMidnightSupplyCollateralBatch(params.action);
+      },
     };
   }
 
@@ -1899,15 +1725,12 @@ export class MorphoMidnight {
    * ```
    */
   async makeLend(params: MakeLendParams): Promise<MakeOffersOutput> {
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    rejectReduceOnlyOffers(tree.offers);
-    return this.prepareLendOffers({ ...params, offers: tree });
+    return this.prepareLendOffers(
+      await parseMakeLendParams(params, {
+        client: this.client,
+        chainId: this.chainId,
+      }),
+    );
   }
 
   /**
@@ -1972,65 +1795,24 @@ export class MorphoMidnight {
    * ```
    */
   async makeBorrow(params: MakeOffersParams): Promise<MakeOffersOutput> {
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    rejectReduceOnlyOffers(tree.offers);
-    return this.prepareBorrowOffers({ ...params, offers: tree });
+    return this.prepareBorrowOffers(
+      await parseMakeBorrowParams(params, {
+        client: this.client,
+        chainId: this.chainId,
+      }),
+    );
   }
 
   /**
    * Prepares lend-side offers for publication.
    */
   private async prepareLendOffers(
-    params: MakeLendParams,
+    params:
+      | Awaited<ReturnType<typeof parseMakeLendParams>>
+      | Awaited<ReturnType<typeof parseMakeRepayParams>>,
   ): Promise<MakeOffersOutput> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    // Reject a malformed address before viem compares offer markets with it.
-    validateMidnightAddress("loanToken", params.loanToken);
-    assertPositiveAmount("loanAssets", params.loanAssets);
-    assertNonNegativeAmount(
-      "reservedLoanAssets",
-      params.reservedLoanAssets ?? 0n,
-    );
-
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    validateOfferSides(tree.offers, true);
-    validateMidnightMakerOfferCallbacks(tree.offers);
-    const data = await getOffersDataInternal({
-      client: this.client,
-      chainId: this.chainId,
-      params: { ...params, offers: tree },
-    });
-    data.tree.offers.forEach((offer, index) => {
-      const market = offerMarketParams(offer);
-      if (!isAddressEqual(market.loanToken, params.loanToken)) {
-        throw new MidnightOfferMarketLoanTokenMismatchError({
-          index,
-          expectedLoanToken: params.loanToken,
-          actualLoanToken: market.loanToken,
-        });
-      }
-    });
-    const tx = midnightCancelAndMake({
-      chainId: this.chainId,
-      cancellations: params.cancellations ?? [],
-      deadline: params.deadline,
-      metadata,
-      publication: {
-        ratifier: data.ratifier,
-        root: data.tree.root,
-        groups: data.groups,
-        payload: data.payload,
-      },
-    });
+    const { data } = params;
+    const tx = encodeMidnightCancelAndMake(params.action);
     const midnight = getChainAddress(this.chainId, "midnight");
 
     return {
@@ -2040,16 +1822,24 @@ export class MorphoMidnight {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        const approvals = await getMidnightApprovalRequirements({
-          viemClient: this.client.viemClient,
-          chainId: this.chainId,
-          token: params.loanToken,
-          owner: data.accountAddress,
-          spender: midnight,
-          amount: params.loanAssets + (params.reservedLoanAssets ?? 0n),
-        });
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        const approvals = await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token: params.loanToken,
+            owner: data.accountAddress,
+            spender: midnight,
+            amount: params.approvalAmount,
+          }),
+          chainCheck,
+        );
         const authorization = await this.getBundlesV2AuthorizationRequirements(
           data.accountAddress,
+          chainCheck,
         );
         return [...approvals, ...authorization];
       },
@@ -2112,6 +1902,7 @@ export class MorphoMidnight {
    * @throws {NegativeInputError} when a `maxConsumed` ceiling or `nativeAmount` is negative.
    * @throws {InputExceedsMaxError} when a `maxConsumed` ceiling exceeds `uint128`, `deadline` exceeds
    *   `uint256`, or `nativeAmount` exceeds `assetsToPark` when `blueMarket.loanToken` is wNative.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `blueMarket.loanToken` is not wNative.
    * @throws {InvalidTreeError} when the input does not form a non-empty valid tree.
@@ -2166,104 +1957,12 @@ export class MorphoMidnight {
   async supplyBlueMakeLend(
     params: SupplyBlueMakeLendParams,
   ): Promise<MakeOffersOutput> {
-    const suppliedNow = params.now;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Reject wrong-sized salts before callback derivation pads them or any read occurs.
-    validateMidnightBytes32("callbackSalt", params.callbackSalt);
-    assertPositiveAmount("assetsToPark", params.assetsToPark);
-    validateMidnightUint128Field("assetsToPark", params.assetsToPark);
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    validateOfferSides(tree.offers, true);
-    rejectReduceOnlyOffers(tree.offers);
-    await validateClientChainId(this.client.viemClient, this.chainId);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = suppliedNow ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const { callbackSalt } = params;
-    // Encode the whole Blue market first so a malformed field fails typed, before the RPC read.
-    const callbackData = wrapMidnightEncoding("blueMarket", () =>
-      getMidnightBlueBuyCallbackData(params.blueMarket),
-    );
-    const blueMarketId = BlueMarketUtils.getMarketId(params.blueMarket);
-    const callback = getMidnightBlueBuyCallbackAddress({
+    const parsed = await parseSupplyBlueMakeLendParams(params, {
+      client: this.client,
       chainId: this.chainId,
-      owner: params.accountAddress,
-      salt: callbackSalt,
     });
-    const [data, fetched] = await Promise.all([
-      getOffersDataInternal({
-        client: this.client,
-        chainId: this.chainId,
-        params: { ...params, offers: tree },
-      }),
-      fetchBlueMarket(blueMarketId, this.client.viemClient, {
-        deployless: this.client.options.supportDeployless,
-      }),
-    ]);
-    const market =
-      _try(
-        () =>
-          fetched.accrueInterest(
-            MathLib.max(suppliedNow ?? Time.timestamp(), fetched.lastUpdate),
-          ),
-        UnsupportedMarketIrmError,
-      ) ?? fetched;
-    if (market.totalSupplyShares === 0n) {
-      throw new EmptyBlueParkingMarketError({ marketId: blueMarketId });
-    }
-    if (market.toSupplyShares(params.assetsToPark, "Down") === 0n) {
-      throw new ZeroBlueParkingSharesError({
-        marketId: blueMarketId,
-        assets: params.assetsToPark,
-      });
-    }
-    data.tree.offers.forEach((offer, index) => {
-      const offerMarket = offerMarketParams(offer);
-      if (!isAddressEqual(offerMarket.loanToken, params.blueMarket.loanToken)) {
-        throw new MidnightOfferMarketLoanTokenMismatchError({
-          index,
-          expectedLoanToken: params.blueMarket.loanToken,
-          actualLoanToken: offerMarket.loanToken,
-        });
-      }
-      if (!isAddressEqual(offer.callback, callback)) {
-        throw new MidnightOfferCallbackMismatchError({
-          index,
-          expectedCallback: callback,
-          actualCallback: offer.callback,
-        });
-      }
-      if (offer.callbackData.toLowerCase() !== callbackData.toLowerCase()) {
-        throw new MidnightOfferCallbackDataMismatchError({
-          index,
-          expectedCallbackData: callbackData,
-          actualCallbackData: offer.callbackData,
-        });
-      }
-    });
-    const tx = midnightCancelAndMake({
-      chainId: this.chainId,
-      publication: {
-        ratifier: data.ratifier,
-        root: data.tree.root,
-        groups: data.groups,
-        payload: data.payload,
-        blueSupply: {
-          market: params.blueMarket,
-          assets: params.assetsToPark,
-          callbackSalt,
-        },
-      },
-      nativeAmount: params.nativeAmount,
-      cancellations: params.cancellations ?? [],
-      deadline: params.deadline,
-      metadata,
-    });
+    const { data } = parsed;
+    const tx = encodeMidnightCancelAndMake(parsed.action);
 
     return {
       groups: data.groups,
@@ -2272,16 +1971,24 @@ export class MorphoMidnight {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
-        const approvals = await getMidnightApprovalRequirements({
-          viemClient: this.client.viemClient,
-          chainId: this.chainId,
-          token: params.blueMarket.loanToken,
-          owner: data.accountAddress,
-          spender: getChainAddress(this.chainId, "midnightBundlesV2"),
-          amount: params.assetsToPark,
-        });
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
+        const approvals = await getParsedMidnightApprovalRequirements(
+          parseMidnightApprovalRequirements({
+            viemClient: this.client.viemClient,
+            chainId: this.chainId,
+            token: parsed.loanToken,
+            owner: data.accountAddress,
+            spender: getChainAddress(this.chainId, "midnightBundlesV2"),
+            amount: parsed.approvalAmount,
+          }),
+          chainCheck,
+        );
         const authorization = await this.getBundlesV2AuthorizationRequirements(
           data.accountAddress,
+          chainCheck,
         );
         return [...approvals, ...authorization];
       },
@@ -2293,32 +2000,12 @@ export class MorphoMidnight {
    * Prepares borrow-side offers for publication.
    */
   private async prepareBorrowOffers(
-    params: MakeOffersParams,
+    params:
+      | Awaited<ReturnType<typeof parseMakeBorrowParams>>
+      | Awaited<ReturnType<typeof parseMakeWithdrawParams>>,
   ): Promise<MakeOffersOutput> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    validateOfferSides(tree.offers, false);
-    validateMidnightMakerOfferCallbacks(tree.offers);
-    const data = await getOffersDataInternal({
-      client: this.client,
-      chainId: this.chainId,
-      params: { ...params, offers: tree },
-    });
-    const tx = midnightCancelAndMake({
-      chainId: this.chainId,
-      cancellations: params.cancellations ?? [],
-      deadline: params.deadline,
-      metadata,
-      publication: {
-        ratifier: data.ratifier,
-        root: data.tree.root,
-        groups: data.groups,
-        payload: data.payload,
-      },
-    });
+    const { data } = params;
+    const tx = encodeMidnightCancelAndMake(params.action);
 
     return {
       groups: data.groups,
@@ -2397,21 +2084,12 @@ export class MorphoMidnight {
    * ```
    */
   async makeWithdraw(params: MakeOffersParams): Promise<MakeOffersOutput> {
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    // Reject the wrong exit intent before calling the mempool validation API.
-    validateOfferSides(tree.offers, false);
-    for (const [index, offer] of tree.offers.entries()) {
-      if (!offer.reduceOnly) {
-        throw new MidnightOfferNotReduceOnlyError({ index });
-      }
-    }
-    return this.prepareBorrowOffers({ ...params, offers: tree });
+    return this.prepareBorrowOffers(
+      await parseMakeWithdrawParams(params, {
+        client: this.client,
+        chainId: this.chainId,
+      }),
+    );
   }
 
   /**
@@ -2490,21 +2168,12 @@ export class MorphoMidnight {
    * ```
    */
   async makeRepay(params: MakeLendParams): Promise<MakeOffersOutput> {
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    // Reject the wrong exit intent before calling the mempool validation API.
-    validateOfferSides(tree.offers, true);
-    for (const [index, offer] of tree.offers.entries()) {
-      if (!offer.reduceOnly) {
-        throw new MidnightOfferNotReduceOnlyError({ index });
-      }
-    }
-    return this.prepareLendOffers({ ...params, offers: tree });
+    return this.prepareLendOffers(
+      await parseMakeRepayParams(params, {
+        client: this.client,
+        chainId: this.chainId,
+      }),
+    );
   }
 
   /**
@@ -2543,6 +2212,7 @@ export class MorphoMidnight {
    * @throws {InputExceedsMaxError} when a `maxConsumed` ceiling, a collateral supply amount or a
    *   per-index sum exceeds `uint128`, `deadline` exceeds `uint256`, or `nativeAmount` exceeds the
    *   maximum wNative collateral amount this call can pull.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when no collateral pull uses wNative.
    * @throws {InvalidTreeError} when the input does not form a non-empty valid tree.
@@ -2592,67 +2262,18 @@ export class MorphoMidnight {
   async supplyCollateralMakeBorrow(
     params: SupplyCollateralMakeBorrowParams,
   ): Promise<MakeOffersOutput> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const market =
-      params.collateral.market instanceof MarketParams
-        ? params.collateral.market
-        : MarketParams.from(params.collateral.market);
-
-    const tree = wrapMidnightEncoding("offers", () => Tree.from(params.offers));
-    validateOfferSides(tree.offers, false);
-    validateMidnightMakerOfferCallbacks(tree.offers);
-    rejectReduceOnlyOffers(tree.offers);
-    const data = await getOffersDataInternal({
+    const paramsParsed = await parseSupplyCollateralMakeBorrowParams(params, {
       client: this.client,
       chainId: this.chainId,
-      params: { ...params, offers: tree },
-      marketCreationTime: "now",
     });
-    const marketId = encodeMidnightMarketId(market);
-    for (const offer of data.tree.offers) {
-      const offerMarketId = encodeMidnightMarketId(offer.market);
-      if (offerMarketId.toLowerCase() !== marketId.toLowerCase()) {
-        throw new MarketIdMismatchError(offerMarketId, marketId);
-      }
-    }
-
-    const tx = midnightCancelAndMake({
-      chainId: this.chainId,
-      nativeAmount: params.nativeAmount,
-      cancellations: params.cancellations ?? [],
-      deadline: params.deadline,
-      metadata,
-      publication: {
-        ratifier: data.ratifier,
-        root: data.tree.root,
-        groups: data.groups,
-        payload: data.payload,
-        collateral: {
-          market,
-          supplies: params.collateral.supplies,
-        },
-      },
-    });
+    const { data, action: parsed } = paramsParsed;
+    const tx = encodeMidnightCancelAndMake(parsed);
     const midnightBundlesV2 = getChainAddress(
       this.chainId,
       "midnightBundlesV2",
     );
     const collateralAmounts = new Map<Address, bigint>();
-    for (const { collateralIndex, assets } of tx.action.args
-      .collateralSupplies) {
-      const { token } = MarketUtils.getCollateralByIndex(
-        market,
-        collateralIndex,
-      );
+    for (const { token, assets } of parsed.collateralPulls) {
       collateralAmounts.set(
         token,
         (collateralAmounts.get(token) ?? 0n) + assets,
@@ -2666,22 +2287,30 @@ export class MorphoMidnight {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
         const approvals = await Promise.all(
-          [...collateralAmounts].map(([token, amount]) =>
-            getMidnightApprovalRequirements({
-              viemClient: this.client.viemClient,
-              chainId: this.chainId,
-              token,
-              owner: data.accountAddress,
-              spender: midnightBundlesV2,
-              amount,
-            }),
+          [...collateralAmounts].map(async ([token, amount]) =>
+            getParsedMidnightApprovalRequirements(
+              parseMidnightApprovalRequirements({
+                viemClient: this.client.viemClient,
+                chainId: this.chainId,
+                token,
+                owner: data.accountAddress,
+                spender: midnightBundlesV2,
+                amount,
+              }),
+              chainCheck,
+            ),
           ),
         );
         return [
           ...approvals.flat(),
           ...(await this.getBundlesV2AuthorizationRequirements(
             data.accountAddress,
+            chainCheck,
           )),
         ];
       },
@@ -2692,14 +2321,14 @@ export class MorphoMidnight {
   /**
    * Prepares redemption of accrued Midnight credit from a position snapshot.
    *
-   * @param params - Position owner, accrued position, optional unit amount, and receiver.
-   * @param params.accountAddress - Position owner whose credit is redeemed. It must send the
+   * @param raw - Position owner, accrued position, optional unit amount, and receiver.
+   * @param raw.accountAddress - Position owner whose credit is redeemed. It must send the
    *   transaction (or authorize the sender): Midnight reverts `Unauthorized()` otherwise, which
    *   `getRequirements()` cannot detect because it does not know the sender.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`.
-   * @param params.receiver - Optional credit receiver; defaults to the position owner.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`.
+   * @param raw.receiver - Optional credit receiver; defaults to the position owner.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.units - Optional credit units to redeem; defaults to the position face value.
+   * @param raw.units - Optional credit units to redeem; defaults to the position face value.
    *   Credit is checked after applying the realized losses and continuous fees that Midnight
    *   charges before a withdrawal, accrued up to now. Fees keep accruing until maturity, so `units` close to the accrued
    *   credit can still revert when the transaction lands later. The default face value does not
@@ -2734,71 +2363,13 @@ export class MorphoMidnight {
    * });
    * ```
    */
-  redeem(params: RedeemParams): MidnightActionOutput<MidnightRedeemAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject a malformed account here; the builder rejects the zero account.
-    validateMidnightAddress("accountAddress", params.accountAddress);
-    if (!params.positionData) {
-      throw new MissingAccrualPositionError();
-    }
-    if (params.positionData.user != null) {
-      validateMidnightAddress("positionData.user", params.positionData.user);
-    }
-    if (
-      params.positionData.user == null ||
-      !isAddressEqual(params.positionData.user, params.accountAddress)
-    ) {
-      throw new AccrualPositionUserMismatchError(
-        params.positionData.user ?? "unbound",
-        params.accountAddress,
-      );
-    }
-
-    const market = params.positionData.market;
-    validateMarketData(market, this.chainId);
-    // Apply realized losses and continuous fees the way `Midnight._updatePosition` does before a
-    // withdrawal; never accrue to before the snapshot's `lastAccrual`.
-    const now = params.now ?? Time.timestamp();
-    const accrued = params.positionData.accrueInterest(
-      MathLib.max(now, params.positionData.lastAccrual),
-    );
-    const units = params.units ?? accrued.faceValue;
-    if (params.units !== undefined && units <= 0n) {
-      throw new NonPositiveInputError("units", units);
-    }
-    if (units <= 0n) {
-      throw new NoMidnightCreditToRedeemError(market.id);
-    }
-    validateMidnightUint128Field("units", units);
-    if (accrued.credit < units) {
-      throw new MidnightRedeemExceedsCreditError({
-        market: market.id,
-        units,
-        credit: accrued.credit,
-      });
-    }
-    if (market.withdrawable < units) {
-      throw new InsufficientMidnightWithdrawableLiquidityError({
-        market: market.id,
-        units,
-        withdrawable: market.withdrawable,
-      });
-    }
-
-    // Build eagerly so the receiver guard throws on this call like the other flows.
-    const tx = midnightRedeem({
+  redeem(raw: RedeemParams): MidnightActionOutput<MidnightRedeemAction> {
+    const parsed = parseRedeemParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market: market.params,
-      units,
-      onBehalf: params.accountAddress,
-      receiver: params.receiver,
-      metadata,
     });
 
+    const tx = encodeMidnightRedeem(parsed);
     return {
       getRequirements: async () => [],
       buildTx: () => tx,
@@ -2808,30 +2379,30 @@ export class MorphoMidnight {
   /**
    * Prepares a direct `MidnightBundlesV2` repayment, collateral withdrawal, or both, for `accountAddress`.
    *
-   * @param params - Account, market snapshot, `repay` mode, collateral withdrawals, optional collateral receiver, and deadline.
-   * @param params.accountAddress - Position owner and transaction sender.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Account, market snapshot, `repay` mode, collateral withdrawals, optional collateral receiver, and deadline.
+   * @param raw.accountAddress - Position owner and transaction sender.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. An empty array is safe only when
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a `full`
    *   repay, or `repay.assets` covering `positionData.debt`.
-   * @param params.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`; a loan-token approval to `MidnightBundlesV2` is required when the allowance is below the pulled amount (unlimited: `maxUint256`, capped per token by `MAX_TOKEN_APPROVALS`), and any unused part is refunded.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`; a loan-token approval to `MidnightBundlesV2` is required when the allowance is below the pulled amount (unlimited: `maxUint256`, capped per token by `MAX_TOKEN_APPROVALS`), and any unused part is refunded.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.collateralWithdrawals - Optional withdrawals; `assets: maxUint256` withdraws the full balance.
-   * @param params.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
+   * @param raw.collateralWithdrawals - Optional withdrawals; `assets: maxUint256` withdraws the full balance.
+   * @param raw.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
    *   must be non-zero and not a Midnight protocol or market token contract when
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
-   * @param params.deadline - Bundle execution deadline timestamp. Unlike taker builders,
+   * @param raw.deadline - Bundle execution deadline timestamp. Unlike taker builders,
    *   `maxUint256` is accepted because no offers are filled; the pull remains bounded by
    *   `repay.assets` or `repay.maxBuyerAssets`.
    * @returns Lazy loan approval/authorization requirements and a synchronous transaction builder.
@@ -2852,6 +2423,7 @@ export class MorphoMidnight {
    * @throws {InputExceedsMaxError} when `repay.assets` or `repay.maxBuyerAssets` is at least
    *   `maxUint256`, a withdrawal amount or `deadline` exceeds uint256, or `nativeAmount` exceeds
    *   the maximum wNative amount this call can pull, including zero for a withdraw-only call.
+   * @throws {InvalidMidnightNativeAmountTypeError} when `nativeAmount` is supplied as a non-bigint.
    * @throws {ChainWNativeMissingError} when wNative is not configured for the chain.
    * @throws {NativeAmountOnNonWNativeAssetError} when `marketData.params.loanToken` is not wNative.
    * @throws {UnknownAddressError} when the chain has no `midnightBundlesV2` deployment.
@@ -2879,37 +2451,41 @@ export class MorphoMidnight {
    * ```
    */
   repayWithdrawCollateral(
-    params: RepayWithdrawCollateralParams,
+    raw: RepayWithdrawCollateralParams,
   ): MidnightActionOutput<MidnightRepayWithdrawCollateralAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    // Reject the zero account before preparing anything for it.
-    validateMidnightAccount("accountAddress", params.accountAddress);
-    // Fails before any API read or build when the deadline has already passed.
-    const now = params.now ?? Time.timestamp();
-    validateMidnightDeadline(params.deadline, now);
-    const market = params.marketData.params;
-    const tx = midnightRepayWithdrawCollateral({
+    const params = parseRepayWithdrawCollateralParams(raw, {
+      client: this.client,
       chainId: this.chainId,
-      market,
-      repay: params.repay,
-      nativeAmount: params.nativeAmount,
-      collateralWithdrawals: params.collateralWithdrawals ?? [],
-      collateralReceiver: params.collateralReceiver ?? params.accountAddress,
-      deadline: params.deadline,
-      metadata,
     });
+    const parsed = params;
+    const market = params.market.struct;
+    const tx = encodeMidnightRepayWithdrawCollateral(parsed);
     validatePositionBinding({
       positionData: params.positionData,
       accountAddress: params.accountAddress,
       marketData: params.marketData,
     });
-    const collateralWithdrawals = params.collateralWithdrawals ?? [];
-    const { postCollateral, withdrawAmount } =
-      getPostWithdrawalCollateral(params);
+    const collateralWithdrawals = parsed.collateralWithdrawals;
+    const postCollateral = Array.from(
+      { length: market.collateralParams.length },
+      (_, index) => params.positionData.collateral[index] ?? 0n,
+    );
+    let withdrawAmount = 0n;
+    for (const withdrawal of collateralWithdrawals) {
+      const index = Number(withdrawal.collateralIndex);
+      const available = postCollateral[index] ?? 0n;
+      const amount =
+        withdrawal.assets === maxUint256 ? available : withdrawal.assets;
+      if (amount > available) {
+        throw new WithdrawExceedsCollateralError({
+          withdrawAmount: amount,
+          available,
+          market: params.marketData.id,
+        });
+      }
+      postCollateral[index] = available - amount;
+      withdrawAmount += amount;
+    }
     // The bundle must fill the whole assets target and the direct repay is capped at the debt, so a repay above it reverts `OutOfOffers()`.
     if (
       params.repay.type === "assets" &&
@@ -2962,19 +2538,27 @@ export class MorphoMidnight {
       getRequirements: async (
         _requirementsParams?: MidnightRequirementsParams,
       ) => {
+        const chainCheck = createChainCheck(
+          this.client.viemClient,
+          this.chainId,
+        );
         const approvals =
           pulledAssets > 0n
-            ? await getMidnightApprovalRequirements({
-                viemClient: this.client.viemClient,
-                chainId: this.chainId,
-                token: market.loanToken,
-                owner: params.accountAddress,
-                spender: tx.to,
-                amount: pulledAssets,
-              })
+            ? await getParsedMidnightApprovalRequirements(
+                parseMidnightApprovalRequirements({
+                  viemClient: this.client.viemClient,
+                  chainId: this.chainId,
+                  token: market.loanToken,
+                  owner: params.accountAddress,
+                  spender: tx.to,
+                  amount: pulledAssets,
+                }),
+                chainCheck,
+              )
             : [];
         const authorization = await this.getBundlesV2AuthorizationRequirements(
           params.accountAddress,
+          chainCheck,
         );
         return [...approvals, ...authorization];
       },
@@ -2983,28 +2567,20 @@ export class MorphoMidnight {
   }
 
   /**
-   * Prepares a full cancellation of one or more maker offer groups as a direct call to Midnight.
+   * Prepares direct cancellation of maker offer groups on Midnight.
    *
-   * One group builds a bare `setConsumed(group, maxUint128, accountAddress)`. Two or more groups
-   * build one Midnight `multicall` of such calls, in list order, which cancels every group or
-   * none. Only the single-group transaction is matchable by a wallet policy that allows
-   * `setConsumed` by method name; cancel one group per transaction when the signer's policy names
-   * `setConsumed`.
+   * One group stays a bare `setConsumed(group, maxUint128, accountAddress)` so a wallet policy
+   * can match it by method name. Two or more groups encode one atomic Midnight `multicall`.
+   * This never targets MidnightBundlesV2 and requires no approval, authorization or deadline.
+   * Cancellation does not unratify roots or revoke existing authorizations.
    *
-   * Nothing is required before sending: no Midnight authorization, approval, signature or
-   * deadline. Cancellation is per group and always full; it does not unratify roots or revoke
-   * authorizations, and cancelling a group again succeeds.
-   *
-   * @param params - Maker account and the offer groups to cancel.
-   * @param params.accountAddress - Maker whose groups are cancelled. The maker, or an operator it
-   *   authorized on Midnight, must send the transaction; a transaction from any other account
-   *   reverts `Unauthorized()` and changes no group.
-   * @param params.groups - Nonempty list of distinct 32-byte offer groups to cancel.
-   * @param params.now - Optional reference timestamp used to resolve `metadata.timestamp: true`.
-   * @returns A handle whose `getRequirements()` resolves to an empty list without reading the
-   *   chain, and whose synchronous `buildTx()` returns the transaction targeting `Midnight`.
+   * @param params - Maker account and nonempty ordered list of distinct offer groups.
+   * @param params.accountAddress - Maker that must send the transaction, or authorize its sender on Midnight.
+   * @param params.groups - Distinct 32-byte groups to cancel completely, regardless of prior consumption.
+   * @returns An empty requirements list and a synchronous direct-cancellation builder.
    * @throws {ChainIdMismatchError} when the client targets another chain.
    * @throws {MidnightInvalidAccountAddressError} when `accountAddress` is malformed or zero.
+   * @throws {MidnightCalldataEncodingError} when an address cannot be ABI-encoded.
    * @throws {EmptyMidnightGroupCancellationsError} when no groups are provided.
    * @throws {InvalidMidnightHexInputError} when a group is not 32-byte hex.
    * @throws {DuplicateMidnightGroupCancellationError} when a group appears more than once.
@@ -3022,9 +2598,10 @@ export class MorphoMidnight {
    *   morphoViemExtension(),
    * );
    * const midnight = client.morpho.midnight(base.id);
-   * const output = midnight.cancelOffers({ accountAddress: maker, groups: [group] });
-   * await output.getRequirements(); // => []
-   * const tx = output.buildTx(); // calldata: setConsumed(group, maxUint128, maker)
+   * const output = midnight.cancelOffers({
+   *   accountAddress: maker,
+   *   groups: [group],
+   * });
    * ```
    */
   cancelOffers(
@@ -3033,26 +2610,11 @@ export class MorphoMidnight {
       readonly groups: readonly Hex[];
     } & ReferenceTimestampParams,
   ): MidnightActionOutput<MidnightCancelOffersAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
-    validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    const { accountAddress } = params;
-    if (
-      !isAddress(accountAddress) ||
-      isAddressEqual(accountAddress, zeroAddress)
-    ) {
-      throw new MidnightInvalidAccountAddressError(accountAddress);
-    }
-
-    const tx = midnightCancelOffers({
+    const parsed = parseCancelOffersParams(params, {
+      client: this.client,
       chainId: this.chainId,
-      groups: params.groups,
-      onBehalf: accountAddress,
-      metadata,
     });
-
+    const tx = encodeMidnightCancelOffers(parsed);
     return {
       getRequirements: async () => [],
       buildTx: () => tx,
@@ -3061,13 +2623,20 @@ export class MorphoMidnight {
 
   private async getBundlesV2AuthorizationRequirements(
     owner: Address,
+    chainCheck: ChainCheck = createChainCheck(
+      this.client.viemClient,
+      this.chainId,
+    ),
   ): Promise<readonly ActionRequirement[]> {
-    const authorization = await getMidnightAuthorizationRequirement({
-      viemClient: this.client.viemClient,
-      chainId: this.chainId,
-      owner,
-      authorized: getChainAddress(this.chainId, "midnightBundlesV2"),
-    });
+    const authorization = await getParsedMidnightAuthorizationRequirement(
+      parseMidnightAuthorizationRequirement({
+        viemClient: this.client.viemClient,
+        chainId: this.chainId,
+        owner,
+        authorized: getChainAddress(this.chainId, "midnightBundlesV2"),
+      }),
+      chainCheck,
+    );
     return authorization ? [authorization] : [];
   }
 }

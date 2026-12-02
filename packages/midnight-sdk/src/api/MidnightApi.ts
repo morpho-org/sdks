@@ -50,11 +50,27 @@ import type {
 interface QuoteSettlement {
   readonly side: MidnightApiBookSide;
   readonly settlementFee: bigint;
+  readonly rawGuard: boolean;
   readonly takeableOffers: readonly MidnightApiTake[];
 }
 
+function requirePositiveQuoteTarget(
+  value: NonNullable<FetchBookQuoteParams["units"]>,
+): bigint {
+  let target: bigint;
+  try {
+    target = BigInt(value);
+  } catch (cause) {
+    throw new InvalidMidnightApiQuoteTargetError({ cause });
+  }
+  if (target <= 0n) {
+    throw new InvalidMidnightApiQuoteTargetError();
+  }
+  return target;
+}
+
 function computeQuoteFillByUnits(
-  { side, settlementFee, takeableOffers }: QuoteSettlement,
+  { side, settlementFee, rawGuard, takeableOffers }: QuoteSettlement,
   units: bigint,
 ) {
   let remainingUnits = units;
@@ -64,10 +80,10 @@ function computeQuoteFillByUnits(
     if (remainingUnits === 0n) {
       break;
     }
-    const { buyerPrice, sellerPrice } = TakeAmountsLib.prices({
-      offer: take.offer,
-      settlementFee,
-    });
+    const { buyerPrice, sellerPrice } = quoteGuardPrices(
+      { offer: take.offer, settlementFee },
+      rawGuard,
+    );
     const price = side === "asks" ? buyerPrice : sellerPrice;
     const filled = take.units < remainingUnits ? take.units : remainingUnits;
     filledUnits += filled;
@@ -83,7 +99,7 @@ function computeQuoteFillByUnits(
 }
 
 function computeQuoteFillByAssets(
-  { side, settlementFee, takeableOffers }: QuoteSettlement,
+  { side, settlementFee, rawGuard, takeableOffers }: QuoteSettlement,
   assets: bigint,
 ) {
   let remainingAssets = assets;
@@ -93,10 +109,10 @@ function computeQuoteFillByAssets(
     if (remainingAssets === 0n) {
       break;
     }
-    const { buyerPrice, sellerPrice } = TakeAmountsLib.prices({
-      offer: take.offer,
-      settlementFee,
-    });
+    const { buyerPrice, sellerPrice } = quoteGuardPrices(
+      { offer: take.offer, settlementFee },
+      rawGuard,
+    );
     const makerPrice = side === "asks" ? sellerPrice : buyerPrice;
     const settlementPrice = side === "asks" ? buyerPrice : sellerPrice;
     const takeMakerAssets =
@@ -170,6 +186,14 @@ export type {
   ValidateMempoolPayloadParams,
 } from "./types.js";
 export { MempoolPayloadValidationRule } from "./types.js";
+
+function quoteGuardPrices(
+  params: Parameters<typeof TakeAmountsLib.prices>[0],
+  raw: boolean,
+) {
+  const prices = TakeAmountsLib.prices(params);
+  return raw ? TakeAmountsLib.prices({ ...params, settlementFee: 0n }) : prices;
+}
 
 /**
  * Midnight API client and stateless helper surface for books and mempool data.
@@ -437,26 +461,27 @@ export class MidnightApi {
    * @param params.side - Book side to quote.
    * @param params.assets - Optional maker-side target assets amount. Mutually exclusive with `params.units`.
    * @param params.units - Optional target unit amount. Mutually exclusive with `params.assets`.
-   * @param params.averageWorstPrice - Optional WAD-scaled average worst price guard. Mutually exclusive with `params.slippage`.
-   * @param params.slippage - Optional slippage percentage used to derive the guard. Mutually exclusive with `params.averageWorstPrice`.
+   * @param params.averageWorstPrice - Optional WAD-scaled fee-adjusted guard: asks use buyer price including fee, bids use seller price net of fee. Mutually exclusive with `params.slippage`.
+   * @param params.slippage - Optional slippage percentage deriving a raw tick-price (fee-excluded) guard from the API. Mutually exclusive with `params.averageWorstPrice`.
    * @param params.taker - Account that will execute the take (the `taker` passed to Midnight `take`).
    *   The API leaves out offers made by this account, since Midnight rejects self-takes.
    * @param params.limit - Optional maximum number of offers the API walks to build the quote (1 to 10,000, API default 10,000).
-   * @param params.settlementFee - Optional current WAD-scaled settlement fee used for local guard validation. Defaults to zero.
+   * @param params.settlementFee - Optional current WAD-scaled settlement fee for absolute guard pricing and bid fee validation in both modes. Slippage guard pricing excludes it. Defaults to zero.
    * @param params.baseUrl - Optional Midnight API base URL override.
    * @param params.fetch - Optional fetch implementation override.
    * @param params.request - Optional fetch options forwarded to this request.
    * @returns Quote and ABI-ready take caps. `averageWorstPrice` equals the caller's guard when provided,
-   *   otherwise the API's guard. Offers are returned as the API sends them. An `asks` quote by
+   *   otherwise the API's raw tick-price (fee-excluded) guard. `averageBestPrice` is also raw from the API.
+   *   Offers are returned as the API sends them. An `asks` quote by
    *   `assets` can include a sell offer whose buyer price (offer price plus the market's settlement
    *   fee) exceeds one asset per unit, such as a `MAX_TICK` ask when the fee is positive. The
    *   `MidnightBundlesV2` assets-target buy reverts on such an offer before its per-offer error
    *   handling, so the whole bundle fails. Drop these offers before building an assets-target buy,
    *   or use a `units` target.
-   * @throws {InvalidMidnightApiQuoteTargetError} when the runtime input does not set exactly one of `units` or `assets`.
+   * @throws {InvalidMidnightApiQuoteTargetError} when the runtime input does not set exactly one positive target in `units` or `assets`.
    * @throws {NegativeValueError} when `settlementFee` is negative.
    * @throws {MidnightApiError} when the API returns a non-2xx response.
-   * @throws {InvalidMidnightApiResponseError} when the API success response is not JSON or its envelope or quote aggregates are malformed, when a returned offer cannot be mapped (malformed numeric or hex fields), when its `market_id` does not match, or cannot be derived from, its embedded market, when it falls outside the requested filters, when an offer's maker matches the requested `taker`, when its `receiverIfMakerIsSeller` is not a well-formed address or is the zero address on a sell offer, when its caps or buy-side receiver are not executable, when its units exceed its offer `maxUnits`, or when the returned offers imply a rounded aggregate settlement price outside the effective average-worst-price guard.
+   * @throws {InvalidMidnightApiResponseError} when the API success response is not JSON or its envelope or quote aggregates are malformed, when a returned offer cannot be mapped (malformed numeric or hex fields), when its `market_id` does not match, or cannot be derived from, its embedded market, when it falls outside the requested filters, when an offer's maker matches the requested `taker`, when its `receiverIfMakerIsSeller` is not a well-formed address or is the zero address on a sell offer, when its caps or buy-side receiver are not executable, when its units exceed its offer `maxUnits`, or when the returned offers imply a rounded aggregate price outside the guard on its raw (slippage) or fee-adjusted (absolute) surface.
    * @throws {SettlementFeeExceedsPriceError} when a bid's settlement fee exceeds its offer price.
    * @example
    * ```ts
@@ -478,6 +503,10 @@ export class MidnightApi {
     if ((input.units == null) === (input.assets == null)) {
       throw new InvalidMidnightApiQuoteTargetError();
     }
+    const targetKind = input.units == null ? "assets" : "units";
+    const target = requirePositiveQuoteTarget(
+      input.units ?? input.assets ?? 0n,
+    );
     const settlementFee = BigInt(input.settlementFee ?? 0n);
     assertNonNegative("settlementFee", settlementFee);
     const response = await requestMidnightApi<ApiQuoteResponse>({
@@ -491,8 +520,7 @@ export class MidnightApi {
       query: {
         average_worst_price: input.averageWorstPrice,
         slippage: input.slippage,
-        units: input.units,
-        assets: input.assets,
+        [targetKind]: target,
         taker: input.taker,
         limit: input.limit,
       },
@@ -529,12 +557,18 @@ export class MidnightApi {
     } else if ("slippage" in input && input.slippage != null) {
       guard = BigInt(responseAverageWorstPrice);
     }
+    const rawGuard = input.averageWorstPrice == null && input.slippage != null;
     if (guard != null) {
-      const settlement = { side: input.side, settlementFee, takeableOffers };
+      const settlement = {
+        side: input.side,
+        settlementFee,
+        rawGuard,
+        takeableOffers,
+      };
       const { filledUnits, filledAssets } =
-        "units" in input && input.units != null
-          ? computeQuoteFillByUnits(settlement, BigInt(input.units))
-          : computeQuoteFillByAssets(settlement, BigInt(input.assets));
+        targetKind === "units"
+          ? computeQuoteFillByUnits(settlement, target)
+          : computeQuoteFillByAssets(settlement, target);
       if (filledUnits > 0n) {
         const averagePrice = MathLib.mulDiv(
           filledAssets,
@@ -879,23 +913,24 @@ export class MidnightApi {
    * @param params.side - Book side to quote.
    * @param params.assets - Optional maker-side target assets amount. Mutually exclusive with `params.units`.
    * @param params.units - Optional target unit amount. Mutually exclusive with `params.assets`.
-   * @param params.averageWorstPrice - Optional WAD-scaled average worst price guard. Mutually exclusive with `params.slippage`.
-   * @param params.slippage - Optional slippage percentage used to derive the guard. Mutually exclusive with `params.averageWorstPrice`.
+   * @param params.averageWorstPrice - Optional WAD-scaled fee-adjusted guard: asks use buyer price including fee, bids use seller price net of fee. Mutually exclusive with `params.slippage`.
+   * @param params.slippage - Optional slippage percentage deriving a raw tick-price (fee-excluded) guard from the API. Mutually exclusive with `params.averageWorstPrice`.
    * @param params.taker - Account that will execute the take (the `taker` passed to Midnight `take`).
    *   The API leaves out offers made by this account, since Midnight rejects self-takes.
    * @param params.limit - Optional maximum number of offers the API walks to build the quote (1 to 10,000, API default 10,000).
-   * @param params.settlementFee - Optional current WAD-scaled settlement fee used for local guard validation. Defaults to zero.
+   * @param params.settlementFee - Optional current WAD-scaled settlement fee for absolute guard pricing and bid fee validation in both modes. Slippage guard pricing excludes it. Defaults to zero.
    * @returns Quote and ABI-ready take caps. `averageWorstPrice` equals the caller's guard when provided,
-   *   otherwise the API's guard. Offers are returned as the API sends them. An `asks` quote by
+   *   otherwise the API's raw tick-price (fee-excluded) guard. `averageBestPrice` is also raw from the API.
+   *   Offers are returned as the API sends them. An `asks` quote by
    *   `assets` can include a sell offer whose buyer price (offer price plus the market's settlement
    *   fee) exceeds one asset per unit, such as a `MAX_TICK` ask when the fee is positive. The
    *   `MidnightBundlesV2` assets-target buy reverts on such an offer before its per-offer error
    *   handling, so the whole bundle fails. Drop these offers before building an assets-target buy,
    *   or use a `units` target.
-   * @throws {InvalidMidnightApiQuoteTargetError} when the runtime input does not set exactly one of `units` or `assets`.
+   * @throws {InvalidMidnightApiQuoteTargetError} when the runtime input does not set exactly one positive target in `units` or `assets`.
    * @throws {NegativeValueError} when `settlementFee` is negative.
    * @throws {MidnightApiError} when the API returns a non-2xx response.
-   * @throws {InvalidMidnightApiResponseError} when the API success response is not JSON or its envelope or quote aggregates are malformed, when a returned offer cannot be mapped (malformed numeric or hex fields), when its `market_id` does not match, or cannot be derived from, its embedded market, when it falls outside the requested filters, when an offer's maker matches the requested `taker`, when its `receiverIfMakerIsSeller` is not a well-formed address or is the zero address on a sell offer, when its caps or buy-side receiver are not executable, when its units exceed its offer `maxUnits`, or when the returned offers imply a rounded aggregate settlement price outside the effective average-worst-price guard.
+   * @throws {InvalidMidnightApiResponseError} when the API success response is not JSON or its envelope or quote aggregates are malformed, when a returned offer cannot be mapped (malformed numeric or hex fields), when its `market_id` does not match, or cannot be derived from, its embedded market, when it falls outside the requested filters, when an offer's maker matches the requested `taker`, when its `receiverIfMakerIsSeller` is not a well-formed address or is the zero address on a sell offer, when its caps or buy-side receiver are not executable, when its units exceed its offer `maxUnits`, or when the returned offers imply a rounded aggregate price outside the guard on its raw (slippage) or fee-adjusted (absolute) surface.
    * @throws {SettlementFeeExceedsPriceError} when a bid's settlement fee exceeds its offer price.
    * @example
    * ```ts

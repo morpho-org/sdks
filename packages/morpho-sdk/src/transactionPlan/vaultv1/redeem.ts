@@ -1,9 +1,7 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
 import { vaultV1Redeem } from "../../actions/vaultV1/redeem.js";
 import type { Transaction, VaultV1RedeemAction } from "../../types/index.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import { prepareVaultRedeem, type RedeemPlanParams } from "../redeem.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 
@@ -42,10 +40,9 @@ export interface VaultV1RedeemPlanParams extends RedeemPlanParams {}
  * @throws {NonPositiveInputError} when `expiresAt` or `shares` is not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is not in the future.
  * @throws {NegativeInputError} when `referralFee.bps` is negative.
- * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 10,000 or `shares` exceeds uint256.
+ * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 1,000 or `shares` exceeds uint256.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.
- * @throws {ReferralFeePctExceededError} when `referralFee.bps` equals 10,000; the normalized fee must be below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient or a zero recipient.
  * @throws {ChainIdMismatchError} when the client targets another chain.
  * @throws {MissingContractCodeError} when VaultBundlesV1 is absent.
@@ -81,19 +78,7 @@ export function buildVaultV1Redeem(
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1RedeemAction>> {
   const { chainId, account, ...args } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: action.inputs.vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: action.inputs.shares,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV1Redeem({
     vault: { chainId, address: action.inputs.vault },
     args: {

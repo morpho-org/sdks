@@ -320,7 +320,6 @@ export function deriveQuote(
     return limit;
   }
   const draft = createQuoteDraft(limit, state);
-  // The matching branch fills the draft from the before-state.
   switch (limit.type) {
     case "vaultV1MigrateToV2":
     case "vaultV1Deposit":

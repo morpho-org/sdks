@@ -34,6 +34,7 @@ import {
   Offer,
   type OfferStruct,
 } from "./Offer.js";
+import { assertNonzeroSellReceiver } from "./offerReceiverInternal.js";
 
 const takeOfferParam = getAbiItem({ abi: midnightAbi, name: "take" }).inputs[0];
 
@@ -623,9 +624,9 @@ export namespace OfferUtils {
    *
    * @param params.buy - Whether the maker buys loan assets.
    * @param params.maker - Maker address used as the default sell-side receiver.
-   * @param params.receiverIfMakerIsSeller - Optional receiver used when maker is seller.
+   * @param params.receiverIfMakerIsSeller - Sell proceeds receiver; defaults to the maker on sells and the zero address on buys.
    * @returns Receiver address to put on the offer.
-   * @throws {InvalidOfferParameterError} when a buy offer sets a non-zero maker-seller receiver.
+   * @throws {InvalidOfferParameterError} when a buy offer sets a non-zero receiver or a sell offer resolves to the zero address.
    * @example
    * ```ts
    * import { OfferUtils } from "@morpho-org/midnight-sdk";
@@ -654,6 +655,8 @@ export namespace OfferUtils {
       });
     }
 
+    // Reject sell offers that would route proceeds to the zero address.
+    assertNonzeroSellReceiver({ buy: params.buy, receiverIfMakerIsSeller });
     return receiverIfMakerIsSeller;
   }
 
@@ -673,7 +676,7 @@ export namespace OfferUtils {
    * @param params.continuousFeeCap - Optional maximum market continuous fee accepted by this offer; defaults to zero.
    * @param params.start - Optional offer start timestamp; defaults to zero.
    * @param params.expiry - Offer expiry timestamp.
-   * @param params.receiverIfMakerIsSeller - Optional receiver used when maker is seller.
+   * @param params.receiverIfMakerIsSeller - Sell proceeds receiver; defaults to the maker on sells and the zero address on buys.
    * @returns Normalized deterministic offer parameters.
    * @throws {InvalidOfferParameterError} when a deterministic offer parameter cannot satisfy protocol rules.
    * @example
@@ -744,6 +747,7 @@ export namespace OfferUtils {
    * @param params.offers - Offers to validate as one protocol consumption group.
    * @returns Normalized offers in the same order as the input entries.
    * @throws {InvalidOfferGroupError} when the group violates protocol mechanics.
+   * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @example
    * ```ts
    * import { Offer, OfferUtils } from "@morpho-org/midnight-sdk";
@@ -861,6 +865,8 @@ export namespace OfferUtils {
           "Buy offers must use the zero address as receiverIfMakerIsSeller.",
         );
       }
+      // Reject sell offers that would route proceeds to the zero address.
+      assertNonzeroSellReceiver(offer);
     }
 
     return [...offers];

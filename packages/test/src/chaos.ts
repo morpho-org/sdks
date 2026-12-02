@@ -984,6 +984,8 @@ const ERROR_CATEGORY_RULES: readonly {
   { name: "ConsumerLimitViolationError", category: "revert" },
   { name: "MissingContractCodeError", category: "config" },
   { name: "SimulationValidationError", category: "config" },
+  { name: "InvalidBigIntInputError", category: "config" },
+  { name: "InvalidMidnightNativeAmountTypeError", category: "config" },
   { name: "UnsupportedChainError", category: "config" },
   { name: "RpcTransportError", category: "infra" },
   { name: "HttpRequestError", category: "infra" },

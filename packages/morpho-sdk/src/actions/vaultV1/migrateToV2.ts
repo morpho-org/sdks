@@ -1,7 +1,7 @@
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { type Address, encodeFunctionData, isAddressEqual } from "viem";
 import { vaultBundlesV1Abi } from "../../abis.js";
-import { validateUint256Field } from "../../helpers/validate.js";
+import { parseUint256 } from "../../helpers/parse.js";
 import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
 import {
   AmountAndSharesExclusiveError,
@@ -16,8 +16,8 @@ import {
 import {
   finalizeVaultBundlesV1Transaction,
   getBundlesReferralFeeAssets,
-  getBundlesSharesPermit,
-  normalizeBundlesCommonParams,
+  getParsedBundlesSharesPermit,
+  normalizeBundlesCommonParams as parseBundlesCommon,
 } from "../bundles/common.js";
 
 /** Parameters for {@link vaultV1MigrateToV2}. */
@@ -45,7 +45,7 @@ export interface VaultV1MigrateToV2Params {
     readonly minSharePriceVaultV1?: never;
     /** Optional ERC-2612 vault-share permit for the migrated source shares. */
     readonly requirementSignature?: Erc2612RequirementSignature;
-    /** Optional WAD-scaled fee in [0, 1e18), defaulting to zero. */
+    /** Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero. */
     readonly referralFeePct?: bigint;
     /** Optional fee recipient; a nonzero address is required when `referralFeePct > 0n`. */
     readonly referralFeeRecipient?: Address;
@@ -74,7 +74,7 @@ export interface VaultV1MigrateToV2Params {
  *   share-price bound.
  * @param params.args.requirementSignature - Optional ERC-2612 vault-share permit for `userAddress`
  *   and the registered VaultBundlesV1 spender. Omit when the share allowance is already set.
- * @param params.args.referralFeePct - Optional WAD-scaled fee in [0, 1e18), defaulting to zero.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero.
  *   The fee is rounded down and deducted from gross assets before depositing.
  * @param params.args.referralFeeRecipient - Optional fee recipient; a nonzero address is required
  *   when `referralFeePct > 0n`.
@@ -91,6 +91,7 @@ export interface VaultV1MigrateToV2Params {
  * @throws {InputExceedsMaxError} when the selected amount, `maxSharePriceVaultV2`, or `deadline` exceeds uint256.
  * @throws {NegativeInputError} when `referralFeePct` is negative.
  * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no non-zero recipient.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {UnknownAddressError} when VaultBundlesV1 is not registered on the target chain.
@@ -127,7 +128,32 @@ export interface VaultV1MigrateToV2Params {
  */
 export const vaultV1MigrateToV2 = (
   params: VaultV1MigrateToV2Params,
-): Readonly<Transaction<VaultV1MigrateToV2Action>> => {
+): Readonly<Transaction<VaultV1MigrateToV2Action>> =>
+  buildVaultV1MigrateToV2(parseVaultV1MigrateToV2(params));
+
+declare const vaultV1MigrateToV2Input: unique symbol;
+/** Checked source exit and destination deposit fields; signatures remain untrusted. @internal */
+export type VaultV1MigrateToV2Input = {
+  readonly vault: Readonly<VaultV1MigrateToV2Params["vault"]>;
+  readonly args: Omit<
+    VaultV1MigrateToV2Params["args"],
+    "requirementSignature" | "assets" | "shares" | "maxSharePriceVaultV2"
+  >;
+  readonly bounds: {
+    readonly assets?: bigint;
+    readonly shares?: bigint;
+    readonly maxSharePriceVaultV2: bigint;
+  };
+  readonly common: ReturnType<typeof parseBundlesCommon>;
+  readonly metadata?: Metadata;
+  readonly requirementSignature?: VaultV1MigrateToV2Params["args"]["requirementSignature"];
+  readonly [vaultV1MigrateToV2Input]: true;
+};
+
+/** Parses standalone migration fields in their original validation order. @internal */
+export const parseVaultV1MigrateToV2 = (
+  params: VaultV1MigrateToV2Params,
+): VaultV1MigrateToV2Input => {
   if (!isAddressEqual(params.vault.asset, params.args.targetAsset)) {
     throw new VaultAssetMismatchError(
       params.vault.asset,
@@ -142,27 +168,72 @@ export const vaultV1MigrateToV2 = (
   if ((assets == null) === (shares == null)) {
     throw new AmountAndSharesExclusiveError();
   }
-  const selectedAmount = assets ?? shares ?? 0n;
+  const selected = assets ?? shares ?? 0n;
   const amountField = assets == null ? "shares" : "assets";
   // Validation only; rejects non-positive migration amounts.
-  validatePositiveInput(amountField, selectedAmount);
-  // Validation only; rejects non-positive share-price bounds.
+  validatePositiveInput(amountField, selected);
+  // Validation only; rejects non-positive share-price bounds before either ABI bound.
   validatePositiveInput(
     "maxSharePriceVaultV2",
     params.args.maxSharePriceVaultV2,
   );
-  // Reject ABI overflow with SDK errors before calldata encoding.
-  validateUint256Field(amountField, selectedAmount);
-  validateUint256Field(
-    "maxSharePriceVaultV2",
-    params.args.maxSharePriceVaultV2,
-  );
-  const common = normalizeBundlesCommonParams(params.args);
+  // ABI bounds follow both positive-only guards, preserving first-error order.
+  parseUint256(assets == null ? "shares" : "assets", selected);
+  const bounds = {
+    assets,
+    shares,
+    maxSharePriceVaultV2: parseUint256(
+      "maxSharePriceVaultV2",
+      params.args.maxSharePriceVaultV2,
+    ),
+  };
+  const common = parseBundlesCommon(params.args);
+
+  const input: Omit<VaultV1MigrateToV2Input, typeof vaultV1MigrateToV2Input> = {
+    vault: {
+      chainId: params.vault.chainId,
+      address: params.vault.address,
+      asset: params.vault.asset,
+    },
+    args: {
+      targetVault: params.args.targetVault,
+      targetAsset: params.args.targetAsset,
+      userAddress: params.args.userAddress,
+      ...common,
+    },
+    bounds,
+    common,
+    metadata: params.metadata,
+    requirementSignature: params.args.requirementSignature,
+  };
+  return input as VaultV1MigrateToV2Input;
+};
+
+/** Encodes parsed migration inputs and validates a fresh share permit. @internal */
+export const buildVaultV1MigrateToV2 = (
+  parsed: VaultV1MigrateToV2Input,
+  signatures: Pick<
+    VaultV1MigrateToV2Params["args"],
+    "requirementSignature"
+  > = parsed,
+): Readonly<Transaction<VaultV1MigrateToV2Action>> => {
+  const {
+    common,
+    bounds: { assets, shares },
+  } = parsed;
+  const params = {
+    ...parsed,
+    args: {
+      ...parsed.args,
+      ...parsed.bounds,
+      requirementSignature: signatures.requirementSignature,
+    },
+  };
   const spender = getChainAddress(
     params.vault.chainId,
     "bundles.vaultBundlesV1",
   );
-  const sharesPermit = getBundlesSharesPermit({
+  const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
     owner: params.args.userAddress,

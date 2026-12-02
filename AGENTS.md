@@ -6,7 +6,7 @@ Where present, `CLAUDE.md` is a symlink to `AGENTS.md` at every level — same c
 
 Every PR is measured against the rules below. A change that violates an architectural principle doesn't land — we question the change before we question the principle.
 
-> **Enforcement note.** The Biome formatter, knip, the fork harness in `@morpho-org/test`, and Changesets generation enforce some rules below. Biome's `noExcessiveCognitiveComplexity` (maximum 50), `noExcessiveLinesPerFunction` (maximum 120, skipping blank lines), `noNestedTernary`, `useCollapsedElseIf`, `noNegationElse`, `useBlockStatements`, `noNonNullAssertion`, `noExplicitAny` and `noTsIgnore` are errors in non-test source for `morpho-sdk`, `morpho-ts`, `evm-simulation`, `blue-sdk`, `blue-sdk-viem`, `midnight-sdk`, `wdk-protocol-lending-morpho-evm` and `morpho-test`, and `test`. They warn in other packages' non-test source.
+> **Enforcement note.** The Biome formatter, knip, the fork harness in `@morpho-org/test`, and Changesets generation enforce some rules below. Biome's `noExcessiveCognitiveComplexity` (maximum 50), `noExcessiveLinesPerFunction` (maximum 120, skipping blank lines), `noNestedTernary`, `useCollapsedElseIf`, `noNegationElse`, `useBlockStatements`, `noNonNullAssertion`, `noExplicitAny` and `noTsIgnore` are errors in every package's `src/`, except in `*.test.ts` files and anything under a `test/` directory within `src/`.
 >
 > Most rules are **review-time conventions**, including JSDoc on every export, §2 patterns not covered by Biome (such as `as unknown as`, framework imports, and mocked viem clients on RPC paths), changeset requirements, and full coverage thresholds. Treat them as binding even when tooling does not enforce them.
 
@@ -17,6 +17,8 @@ Every PR is measured against the rules below. A change that violates an architec
 ## 1. Architecture
 
 Repo-wide principles. The `Client → Entity → Action` layering of `morpho-sdk`, its stateless entity flows and its frozen `Transaction` outputs are specified in [`packages/morpho-sdk/AGENTS.md`](./packages/morpho-sdk/AGENTS.md#architecture).
+
+**New or modified actions require both `evm-simulation` and `calldata-verifier` (decoder) updates in the same PR.** When adding or modifying an action — including any Actions API action, SDK action, or transaction builder — implement or update the corresponding support in both [`packages/evm-simulation`](./packages/evm-simulation) (as specified in its [`AGENTS.md`](./packages/evm-simulation/AGENTS.md)) and [`packages/calldata-verifier`](./packages/calldata-verifier) (as specified in its [`AGENTS.md`](./packages/calldata-verifier/AGENTS.md)).
 
 ### Modularity
 
@@ -105,6 +107,7 @@ A scannable list of patterns reviewers reject. Reviewers cite this section by nu
 - **Property-based tests.** New and refactored property tests use `test.prop`/`it.prop` from `@fast-check/vitest` for protocol math (MathLib, share/asset conversions, accrual, liquidation, and Midnight math) and calldata builders. The suite's seed and default `numRuns` live only in `vitest.fast-check.setup.ts`; the seed changes every two days (UTC), so the suite keeps exploring new inputs. No committed per-test seeds or environment variables. To reproduce a failure, temporarily pass the printed `{ seed, path }` to the failing property locally (never commit it), then pin the counter-example with `examples`. The rotating seed runs in blocking CI, so a run that turns red only because the seed rotated is fixed the same way: pin the counter-example with `examples`; if it is an SDK divergence, also file it and keep the property as an expected failure (`test.fails.prop`), so it keeps failing after the seed rotates. Set `numRuns` per property by cost: 1,000 for pure bigint math, 200 for calldata build-and-decode, and 10–20 for fork properties against on-chain results in `*-fork` projects. Keep total property-test time to about one minute in CI. Properties encode Solidity protocol invariants (rounding direction, bounds, and formulas); track SDK divergence as a separate issue instead of bending the property.
 - **Security invariants are tests.** Each invariant in [`SECURITY.md`](./SECURITY.md) has a test that fails if the invariant is removed; the `morpho-sdk` list is in [`packages/morpho-sdk/AGENTS.md`](./packages/morpho-sdk/AGENTS.md#tests).
 - **Test runner:** Vitest. Fork tests use the harness from `@morpho-org/test` (`createViemTest`, `createAnvilTestClient`) and pin to a known block per chain.
+- **Fork test failures:** Read the failing test or job logs before rerunning. Retry only to verify a specific fix or when the logs point to a transient failure. Rerun the smallest failing scope, at most twice for the same failure, even across pushes. If there's a PR, record attempts there with CI links or redacted local results. Remove fork URLs and credentials from any shared diagnostic text; do not paste raw logs. A skipped or missing fork case does not verify a fix. Never weaken a test or assertion to make it pass. If you can't diagnose the failure, or it fails a third time, stop and escalate with the failing test or job, the redacted error, and what you tried.
 - **Test structure** (target shape; adopted as new and refactored tests are written):
   ```ts
   describe("functionName", () => {
@@ -121,12 +124,13 @@ A scannable list of patterns reviewers reject. Reviewers cite this section by nu
 - **Mocked viem clients** are limited to unit tests through `createMockClient` from `@morpho-org/test/mock`; §2 rule 6 sets the boundary. Pure-function tests need neither Anvil nor a viem client.
 - **Shared test helpers** live in `morpho-test` and `test` — never in published runtime paths of feature packages.
 
-> Applied by personas: [`test-coverage`](./.agents/pr-review-engine/agents/test-coverage.md) (test presence, placement, and naming), [`morpho-protocol`](./.agents/pr-review-engine/agents/morpho-protocol.md) (protocol invariant semantics), [`web3-security`](./.agents/pr-review-engine/agents/web3-security.md) (security invariants — chainId validation, authorization, accounting).
+> Applied by personas: [`test-coverage`](./.agents/pr-review-engine/agents/test-coverage.md) (test presence, placement, naming, and evidence for fork test fixes), [`morpho-protocol`](./.agents/pr-review-engine/agents/morpho-protocol.md) (protocol invariant semantics), [`web3-security`](./.agents/pr-review-engine/agents/web3-security.md) (security invariants — chainId validation, authorization, accounting).
 
 ---
 
 ## 6. Documentation
 
+- **Inline comments explain why.** Delete comments that restate names, types or adjacent logic; the code is the source of truth. Explain what the code cannot express, such as protocol invariants, rounding or units, approximations, workarounds, on-chain behavior or non-obvious side effects. Keep directives, §1 call-site comments, and comments another repository rule requires (e.g. positional contract-parameter labels).
 - **JSDoc is required on every exported symbol** — class, function, type, constant. Review-only today (Biome doesn't enforce); contributors and reviewing agents apply this. Internal locals and test helpers don't need JSDoc.
 - **Canonical shape and copy-pasteable template:** [`docs/jsdoc-style.md`](./docs/jsdoc-style.md). Coverage burndown: `bun run jsdoc:coverage`.
 - **Required tags** on exported functions and methods:
@@ -135,13 +139,14 @@ A scannable list of patterns reviewers reject. Reviewers cite this section by nu
   - `@returns` describing the return shape.
   - `@throws` for each typed error class an integrator may pattern-match on.
   - One `@example` block with realistic working code: imports, client setup, the call, expected return.
+- **JSDoc tags must match the code.** Fix stale tags; for example, `@param` must name the actual parameter.
 - **AI-legibility is first-class.** Identical signatures across V1/V2 where protocols overlap, and deterministic outputs verifiable byte-for-byte. Protocol-specific terms (`LLTV buffer`, `wNative`, `BlueBundlesV1`, `BluePublicAllocator`, `MetaMorpho`, `Permit2`, `WAD`) live in the [`packages/morpho-sdk/AGENTS.md`](./packages/morpho-sdk/AGENTS.md) glossary.
 - **Technical decisions are ADRs.** A hard-to-revert decision or a new technical standard is recorded as an Architectural Decision Record under [`docs/adrs/`](./docs/adrs/) from [`docs/templates/ADR.md`](./docs/templates/ADR.md), accepted by merging its own PR and frozen after merge; ADRs carry no Status field. Planning content (milestones, acceptance criteria, owners, file paths) lives in the Linear Technical Project Plan, not the ADR. See [`docs/DEVELOPMENT-LIFECYCLE.md`](./docs/DEVELOPMENT-LIFECYCLE.md).
 - **Accepted ADRs are historical records.** Do not rewrite a record already present on the target branch to follow later code, symbol, or path changes. Keep its implementation-time names and examples intact. The only permitted edits to an accepted record are a References bullet naming its successor (`Superseded by <stem>.` or `<part> superseded by <stem>.`), its filename, or a link path whose target was renamed; a changed decision gets a new superseding ADR that lists the old record in its References. Only an ADR introduced for the current implementation may be kept in sync with that implementation before it lands.
 - **TypeDoc-generated reference** published per release.
 - **Feedback loop:** if the same question is asked twice, the answer goes into the JSDoc on the export it concerns, or into the relevant `AGENTS.md` when it meets the admission rule in §9.
 
-> Applied by persona: [`documentation`](./.agents/pr-review-engine/agents/documentation.md) (also covers Markdown doc accuracy and pointer integrity across the repo, not just JSDoc).
+> Applied by persona: [`documentation`](./.agents/pr-review-engine/agents/documentation.md) (inline comments, JSDoc, Markdown doc accuracy and pointer integrity).
 
 ---
 
@@ -179,6 +184,7 @@ The tooling decision is recorded in [ADR-2026-11-18](./docs/adrs/ADR-2026-11-18-
   It also includes `prepareBlueWithdrawCollateral` and `BlueWithdrawCollateralPlanParams`.
   This includes `prepareBlueRepayWithdrawCollateral` and `BlueRepayWithdrawCollateralPlanParams`.
   The Blue refinance exports `prepareBlueRefinance` and `BlueRefinancePlanParams` are also covered.
+  It also includes `prepareBlueWithdrawBuyCallback` and `BlueWithdrawBuyCallbackPlanParams`.
 - **`evm-simulation` 9.0 `simulate` retype.** Only the successor, deprecation and coexistence-minor steps are waived, for `simulate` in `@morpho-org/evm-simulation` 9.0.0: its return type, its client-first signature, and the removal of `params.chainId`, `SimulationConfig`, `ChainSimulationConfig` and `InvalidChainIdError`, plus 8.9.0's `ChainSimulationClientConfig` and `ChainSimulationConfigEntry` and 8.8.0's `findings` and `SimulationRejectedError` name; the major changeset, migration guide and dependent audit remain required (see [docs/EXCEPTIONS.md](./docs/EXCEPTIONS.md#evm-simulation-report-returning-simulate)).
 - **Cantina audit on every major release**, with the public report linked from the CHANGELOG entry. Critical CVEs trigger out-of-band patches.
 - **Pre-release dogfood on every minor:** at least one internal app and one external partner before the `latest` tag flips.
@@ -193,6 +199,7 @@ The tooling decision is recorded in [ADR-2026-11-18](./docs/adrs/ADR-2026-11-18-
 - Bun 1.4.5 + Node ≥26. Root checks: `bun run lint` and `bun run test`.
 - Knip gates unused files, dependencies, and exports in `bun run lint`; public barrel exports aren't flagged (entry files).
 - Biome owns style: 2-space indent, organized imports, no unused imports or variables.
+- Oxlint checks address checksums. Run `bun run lint:address --fix` to correct them.
 - NodeNext module resolution; relative imports include `.js` (`export * from "./market/index.js"`).
 - Type-only imports where possible (`import type { Address } from "viem"`).
 - Never push a working branch with `--no-verify`. Fix what the hook flags, or report the hook if it is broken.
@@ -238,7 +245,7 @@ Baseline personas (always fire):
 | [`web3-security`](./.agents/pr-review-engine/agents/web3-security.md) | [`morpho-sdk` Architecture](./packages/morpho-sdk/AGENTS.md#architecture) (Action layer), §1, §2, §5 (security invariants), §10 (review integrity rules) | Contract interactions, transaction params, permit flows, race conditions. Severity defaults to critical/high. |
 | [`silent-failure-hunter`](./.agents/pr-review-engine/agents/silent-failure-hunter.md) | §1 (promise caching), §2 (handling depth for rule 2 — see persona body), §10 (review integrity rules) | Swallowed errors, cached promises, missing error states, dead code paths. |
 | [`style-conventions`](./.agents/pr-review-engine/agents/style-conventions.md) | §7, §8 | Biome compliance, import discipline, changeset relevance. |
-| [`documentation`](./.agents/pr-review-engine/agents/documentation.md) | §6 | JSDoc on exports, Markdown doc accuracy, pointer integrity, AGENTS.md ↔ persona backlink consistency. |
+| [`documentation`](./.agents/pr-review-engine/agents/documentation.md) | §6 | Inline comments, JSDoc on exports, Markdown doc accuracy, pointer integrity, AGENTS.md ↔ persona backlink consistency. |
 | [`test-coverage`](./.agents/pr-review-engine/agents/test-coverage.md) | §5, §2 (rule 6), [`morpho-sdk` Architecture](./packages/morpho-sdk/AGENTS.md#architecture) (cross-handle statelessness tests) | Missing tests for new code paths and onchain interactions. |
 
 Conditional personas (fire only when their trigger flag is true):
@@ -303,7 +310,10 @@ GitHub's rules, not an additional automated-review evidence gate.
 - **Fail closed.** Absent, malformed, stale or partial configuration, an
   unreachable dependency and a skipped check must keep the strict behavior. A
   path that silently falls back to a weaker guarantee is a finding even when
-  it is off by default.
+  it is off by default. A `docs/EXCEPTIONS.md` entry removes the finding only
+  when it already allows that exact path on the base branch, was accepted
+  through its own earlier PR, and the change meets every condition the entry
+  states; an entry added or changed in the same PR does not.
 - **Large diffs get the same depth.** Size never lowers review depth. In a PR
   over about 1,000 changed lines, or one where most of the diff is tests, docs,
   formatting or moved code, first list every hunk that touches addresses,

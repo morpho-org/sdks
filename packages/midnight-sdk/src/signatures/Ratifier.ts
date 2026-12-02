@@ -215,8 +215,10 @@ export namespace Ratifier {
    * @param params.tree - Tree-like object or raw offer/group input.
    * @param params.label - Ratifier label used in validation errors.
    * @returns Normalized tree-like data and its shared ratifier.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree fields disagree, the tree is empty, or it contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when the tree height is unsupported.
+   * @throws {InvalidOfferGroupError} when standalone offers from one maker repeat an explicit group id.
    * @example
    * ```ts
    * import { Offer, Ratifier } from "@morpho-org/midnight-sdk";

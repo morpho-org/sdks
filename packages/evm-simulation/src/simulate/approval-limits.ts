@@ -224,7 +224,6 @@ function resolveMidnightApprovals(
   };
 
   if (limit.type === "midnightSupplyCollateralBatch") {
-    // Append one approval per distinct collateral token.
     for (const token of new Set(
       (operation.midnightApprovalTokens ?? []).map(
         (approvalToken) => approvalToken.toLowerCase() as Address,

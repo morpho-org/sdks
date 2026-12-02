@@ -1,10 +1,5 @@
 import type { MarketParams } from "@morpho-org/blue-sdk";
-import { type Address, encodeFunctionData } from "viem";
-import { blueBundlesV1Abi } from "../../abis.js";
-import {
-  validateMarketParamsId,
-  validateUint256Field,
-} from "../../helpers/validate.js";
+import type { Address } from "viem";
 import type {
   AuthorizationRequirementSignature,
   BlueRefinanceAction,
@@ -12,15 +7,8 @@ import type {
   Transaction,
   VaultV2BlueReallocation,
 } from "../../types/index.js";
-import {
-  type BlueBundlesV1CommonParams,
-  finalizeBlueBundlesV1Transaction,
-  getBlueBundlesV1PenaltyAssets,
-  getBlueBundlesV1PublicAllocations,
-  getBlueBundlesV1SignedAuthorization,
-  normalizeBlueBundlesV1CommonParams,
-} from "./common.js";
-import { validateBlueRefinanceMarkets } from "./refinanceValidation.js";
+import { encodeBlueRefinance } from "./encode.js";
+import { parseBlueRefinance } from "./refinance.internal.js";
 
 /** Parameters for {@link blueRefinance}. */
 export interface BlueRefinanceParams {
@@ -42,9 +30,11 @@ export interface BlueRefinanceParams {
     readonly maxLtv: bigint;
     /** Optional Vault V2 reallocations into the destination market. */
     readonly reallocations?: Iterable<VaultV2BlueReallocation>;
+    /** Maximum WAD-scaled penalty rate per reallocation, defaulting to zero; it does not bound the total penalty added to destination debt. */
+    readonly maxPenalty?: bigint;
     /** Final call deadline in Unix seconds. */
     readonly deadline: bigint;
-    /** Optional WAD-scaled referral fee, strictly below 100%. */
+    /** Optional WAD-scaled referral fee, at most 10%. */
     readonly referralFeePct?: bigint;
     /** Recipient required when `referralFeePct` is positive. */
     readonly referralFeeRecipient?: Address;
@@ -71,20 +61,27 @@ export interface BlueRefinanceParams {
  *   BlueBundlesV1 always migrates `msg.sender`.
  * @param params.args.maxLtv - Maximum destination LTV.
  * @param params.args.reallocations - Vault V2 reallocations into the destination.
+ * @param params.args.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound the total penalty added to destination debt.
  * @param params.args.deadline - Final call deadline in Unix seconds.
- * @param params.args.referralFeePct - Optional WAD-scaled fee below 100%.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.
  * @param params.args.authorizationSignature - Optional Blue authorization signature.
  * @param params.metadata - Optional transaction metadata.
  * @returns A deep-frozen `Readonly<Transaction<BlueRefinanceAction>>` whose
  *   `to` address is BlueBundlesV1 and whose `action` records the normalized migration inputs.
- * @throws {MarketIdMismatchError} when either market's `id` does not hash from its tuple fields.
+ * @throws {MarketIdMismatchError} when the migration source, destination, or a reallocation
+ *   source market has an `id` that does not hash from its tuple fields.
  * @throws {RefinanceSameMarketError} when source and destination IDs match.
+ * @throws {InvalidBigIntInputError} when a supplied maxPenalty is not a bigint.
  * @throws {RefinanceTokenMismatchError} when their loan or collateral tokens differ.
  * @throws {NegativeInputError} when `maxLtv`, a referral fee, or a reallocation penalty is negative.
+ *   Also thrown when maxPenalty is negative.
  * @throws {NonPositiveInputError} when the deadline or a reallocation amount is not positive.
- * @throws {InputExceedsMaxError} when a fee, reallocation amount, or penalty exceeds its ABI bound.
+ * @throws {InputExceedsMaxError} when a reallocation amount or penalty exceeds its ABI bound.
+ *   Also thrown when maxPenalty exceeds WAD or a penalty exceeds maxPenalty (zero by default).
  * @throws {ReferralFeeRecipientMissingError} when a positive fee has no recipient.
+ * @throws {ReferralFeePctExceededError} when the referral fee is at least WAD.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {InvalidReallocationAddressError} when a vault or adapter address is malformed.
  * @throws {InvalidVaultV2BlueReallocationShapeError} when a reallocation entry is not a valid Vault V2 reallocation.
  * @throws {InvalidReallocationSourceTypeError} when a reallocation source is malformed.
@@ -115,70 +112,8 @@ export interface BlueRefinanceParams {
  * // tx satisfies Readonly<Transaction<BlueRefinanceAction>>
  * ```
  */
+
 export const blueRefinance = (
   params: BlueRefinanceParams,
-): Readonly<Transaction<BlueRefinanceAction>> => {
-  const { chainId, sourceMarketParams, destinationMarketParams } =
-    params.market;
-  validateMarketParamsId(sourceMarketParams);
-  validateMarketParamsId(destinationMarketParams);
-  const { userAddress, maxLtv, authorizationSignature } = params.args;
-  // Reject same-market migrations and token mismatches before encoding.
-  validateBlueRefinanceMarkets(sourceMarketParams, destinationMarketParams);
-  validateUint256Field("maxLtv", maxLtv);
-
-  const common: BlueBundlesV1CommonParams = {
-    chainId,
-    userAddress,
-    deadline: params.args.deadline,
-    referralFeePct: params.args.referralFeePct,
-    referralFeeRecipient: params.args.referralFeeRecipient,
-    metadata: params.metadata,
-  };
-  const { referralFeePct, referralFeeRecipient } =
-    normalizeBlueBundlesV1CommonParams(common);
-  const signedAuthorization = getBlueBundlesV1SignedAuthorization({
-    chainId,
-    userAddress,
-    authorizationSignature,
-  });
-  const publicAllocations = getBlueBundlesV1PublicAllocations(
-    [...(params.args.reallocations ?? [])],
-    destinationMarketParams,
-  );
-  const reallocationPenaltyAssets =
-    getBlueBundlesV1PenaltyAssets(publicAllocations);
-
-  return finalizeBlueBundlesV1Transaction({
-    common,
-    value: 0n,
-    data: encodeFunctionData({
-      abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1MigrateBorrowPosition",
-      args: [
-        sourceMarketParams,
-        destinationMarketParams,
-        maxLtv,
-        signedAuthorization,
-        publicAllocations,
-        referralFeePct,
-        referralFeeRecipient,
-        params.args.deadline,
-      ],
-    }),
-    action: {
-      type: "blueRefinance",
-      args: {
-        sourceMarket: sourceMarketParams.id,
-        destinationMarket: destinationMarketParams.id,
-        maxLtv,
-        onBehalf: userAddress,
-        reallocations: publicAllocations.length,
-        reallocationPenaltyAssets,
-        referralFeePct,
-        referralFeeRecipient,
-        deadline: params.args.deadline,
-      },
-    },
-  });
-};
+): Readonly<Transaction<BlueRefinanceAction>> =>
+  encodeBlueRefinance(parseBlueRefinance(params));

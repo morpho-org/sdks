@@ -1,25 +1,12 @@
 import type { MarketParams } from "@morpho-org/blue-sdk";
-import { type Address, encodeFunctionData } from "viem";
-import { blueBundlesV1Abi } from "../../abis.js";
-import {
-  validateMarketParamsId,
-  validateUint256Field,
-} from "../../helpers/validate.js";
+import type { Address } from "viem";
 import type {
   BlueSupplyAction,
   BundlesTokenRequirementSignature,
   Metadata,
   Transaction,
 } from "../../types/index.js";
-import { NonPositiveInputError } from "../../types/index.js";
-import { getBundlesReferralFeeAssets } from "../bundles/common.js";
-import {
-  type BlueBundlesV1CommonParams,
-  finalizeBlueBundlesV1Transaction,
-  getBlueBundlesV1TokenPermit,
-  normalizeBlueBundlesV1CommonParams,
-  validateBlueBundlesV1NativeFunding,
-} from "./common.js";
+import { encodeBlueSupply, parseBlueSupply } from "./supply.internal.js";
 
 /** Parameters for {@link blueSupply}. */
 export interface BlueSupplyParams {
@@ -38,7 +25,7 @@ export interface BlueSupplyParams {
     readonly nativeAmount?: bigint;
     /** Final call deadline in Unix seconds. */
     readonly deadline: bigint;
-    /** Optional WAD-scaled referral fee, strictly below 100%. */
+    /** Optional WAD-scaled referral fee, at most 10%. */
     readonly referralFeePct?: bigint;
     /** Recipient required when `referralFeePct` is positive. */
     readonly referralFeeRecipient?: Address;
@@ -62,7 +49,7 @@ export interface BlueSupplyParams {
  * @param params.args.assets - Gross loan-token funding amount.
  * @param params.args.nativeAmount - Exclusive native funding; must equal `assets`.
  * @param params.args.deadline - Final call deadline in Unix seconds.
- * @param params.args.referralFeePct - Optional WAD-scaled fee below 100%.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.
  * @param params.args.requirementSignature - Optional ERC-2612 or Permit2 SignatureTransfer result.
  * @param params.metadata - Optional transaction metadata.
@@ -71,8 +58,10 @@ export interface BlueSupplyParams {
  * @throws {MarketIdMismatchError} when `marketParams.id` does not hash from its tuple fields.
  * @throws {NonPositiveInputError} when `assets` or `deadline` is not positive.
  * @throws {NegativeInputError} when `nativeAmount` or `referralFeePct` is negative.
- * @throws {InputExceedsMaxError} when `assets` exceeds `uint256` or `referralFeePct` is at least WAD.
+ * @throws {InputExceedsMaxError} when `assets` exceeds `uint256`.
  * @throws {ReferralFeeRecipientMissingError} when a positive fee has no recipient.
+ * @throws {ReferralFeePctExceededError} when the referral fee is at least WAD.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {NativeFundingAmountMismatchError} when native funding does not equal `assets`.
  * @throws {ChainWNativeMissingError} when native funding is requested on a chain without wNative.
  * @throws {NativeAmountOnNonWNativeAssetError} when native funding targets another token.
@@ -105,67 +94,5 @@ export interface BlueSupplyParams {
  */
 export const blueSupply = (
   params: BlueSupplyParams,
-): Readonly<Transaction<BlueSupplyAction>> => {
-  const { chainId, marketParams } = params.market;
-  validateMarketParamsId(marketParams);
-  const { assets, userAddress, requirementSignature } = params.args;
-  if (assets <= 0n) {
-    throw new NonPositiveInputError("assets", assets);
-  }
-  validateUint256Field("assets", assets);
-
-  const common: BlueBundlesV1CommonParams = {
-    chainId,
-    userAddress,
-    deadline: params.args.deadline,
-    referralFeePct: params.args.referralFeePct,
-    referralFeeRecipient: params.args.referralFeeRecipient,
-    metadata: params.metadata,
-  };
-  const { referralFeePct, referralFeeRecipient } =
-    normalizeBlueBundlesV1CommonParams(common);
-  const value = validateBlueBundlesV1NativeFunding({
-    chainId,
-    token: marketParams.loanToken,
-    fundedAmount: assets,
-    nativeAmount: params.args.nativeAmount,
-    requirementSignature,
-  });
-  const tokenPermit = getBlueBundlesV1TokenPermit({
-    chainId,
-    userAddress,
-    token: marketParams.loanToken,
-    amount: assets,
-    requirementSignature,
-  });
-
-  return finalizeBlueBundlesV1Transaction({
-    common,
-    value,
-    data: encodeFunctionData({
-      abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1Supply",
-      args: [
-        marketParams,
-        assets,
-        tokenPermit,
-        referralFeePct,
-        referralFeeRecipient,
-        params.args.deadline,
-      ],
-    }),
-    action: {
-      type: "blueSupply",
-      args: {
-        market: marketParams.id,
-        assets,
-        onBehalf: userAddress,
-        nativeAmount: value > 0n ? value : undefined,
-        referralFeePct,
-        referralFeeRecipient,
-        referralFeeAssets: getBundlesReferralFeeAssets(assets, referralFeePct),
-        deadline: params.args.deadline,
-      },
-    },
-  });
-};
+): Readonly<Transaction<BlueSupplyAction>> =>
+  encodeBlueSupply(parseBlueSupply(params));

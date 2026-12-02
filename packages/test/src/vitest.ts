@@ -1,20 +1,30 @@
 import { setTimeout } from "node:timers/promises";
 import {
   type Chain,
-  http,
+  type Hash,
+  type Hex,
   maxUint128,
+  numberToHex,
   type SendTransactionParameters,
   zeroAddress,
 } from "viem";
 import { afterAll, type TestAPI, type TestContext, test } from "vitest";
 import { type AnvilArgs, spawnAnvil } from "./anvil.js";
+import {
+  type AnvilLease,
+  createAnvilTransport,
+  createLeasedClient,
+} from "./anvilLease.js";
 import { type AnvilTestClient, createAnvilTestClient } from "./client.js";
+import { getErpcForkUrl } from "./erpc.js";
 import {
   AnvilCleanupError,
+  type AnvilLeaseClosedError,
   AnvilProcessError,
   AnvilStartupError,
   createAnvilFailureCleanupError,
 } from "./errors.js";
+import { createForkBootstrapBlock } from "./forkProxy.js";
 
 // Vitest needs to serialize BigInts to JSON, so we need to add a toJSON method to BigInt.prototype.
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt#use_within_json
@@ -29,7 +39,31 @@ export interface ViemTestContext<chain extends Chain = Chain> {
   readonly client: AnvilTestClient<chain>;
 }
 
+/** Options for {@link createViemTest}. */
+export interface ViemTestOptions {
+  /**
+   * Reuses one idle Anvil process across this test API's tests instead of starting one per test.
+   * After each test the fixture reverts the process to the snapshot taken after setup and checks
+   * the latest block is unchanged. A test whose client calls a JSON-RPC method `evm_revert` does
+   * not undo, reads the client's RPC URL, leaves a request in flight or fails stops its process
+   * instead, and a test that starts while the process is busy gets a fresh one. Calls made through
+   * the client after its test finishes reject with {@link AnvilLeaseClosedError}. Applies only to
+   * forks pinned with `forkBlockNumber`; interval mining (`blockTime`), random accounts
+   * (`mnemonicRandom`), a fixed `port`, `ipc`, `configOut`, a loaded state file (`loadState`) and
+   * state persistence (`dumpState`, `state`, `stateInterval`) keep one process per test. A custom
+   * `gasLimit`, which a revert drops, is set again after each revert. Defaults to `false`.
+   */
+  readonly reuseAnvil?: boolean;
+}
+
 type StopAnvil = () => Promise<boolean>;
+type Fixture<chain extends Chain> = {
+  readonly client: AnvilTestClient<chain>;
+  readonly rpcUrl: string;
+  readonly stopAndWait: StopAnvil;
+  readonly checkpoint?: { snapshot: Hex; readonly blockHash: Hash };
+};
+type AnvilPool<chain extends Chain> = ReturnType<typeof createAnvilPool<chain>>;
 type FixtureFailure = {
   readonly attempt: number;
   readonly failure: unknown;
@@ -53,6 +87,45 @@ function getAnvilParameters(chain: Chain, parameters: AnvilArgs): AnvilArgs {
     gasPrice: parameters.gasPrice ?? 0n,
     blockBaseFeePerGas: parameters.blockBaseFeePerGas ?? 0n,
   };
+}
+
+function getBootstrapBlock({
+  forkBlockNumber,
+  forkChainId,
+  forkUrl,
+  forkHeader,
+  noStorageCaching,
+}: AnvilArgs) {
+  // Only reuse pinned blocks from the archive endpoint, not mutable/custom forks.
+  return forkBlockNumber !== undefined &&
+    forkBlockNumber >= 0 &&
+    forkUrl !== undefined &&
+    forkChainId !== undefined &&
+    forkUrl === getErpcForkUrl(forkChainId, process.env.ERPC_SECRET) &&
+    forkHeader === undefined &&
+    !noStorageCaching
+    ? createForkBootstrapBlock(forkBlockNumber)
+    : undefined;
+}
+
+/**
+ * Whether a process started with these parameters can be reverted and lent to another test. Interval
+ * mining moves an idle process past its checkpoint, random accounts and loaded state files are only
+ * read at startup, and fixed endpoints or state files expose the process outside the client's lease.
+ */
+function canReuseAnvil(parameters: AnvilArgs): boolean {
+  return (
+    parameters.forkBlockNumber !== undefined &&
+    parameters.blockTime === undefined &&
+    !parameters.mnemonicRandom &&
+    parameters.loadState === undefined &&
+    parameters.port === undefined &&
+    parameters.ipc === undefined &&
+    parameters.configOut === undefined &&
+    parameters.dumpState === undefined &&
+    parameters.state === undefined &&
+    parameters.stateInterval === undefined
+  );
 }
 
 function createFixtureLifecycle() {
@@ -106,6 +179,124 @@ function createFixtureLifecycle() {
       }
     },
   };
+}
+
+function createAnvilPool<chain extends Chain>(
+  lifecycle: FixtureLifecycle,
+  gasLimit: bigint | undefined,
+) {
+  let idle:
+    | {
+        readonly fixture: Fixture<chain>;
+        readonly owner: FixtureTask;
+        readonly untrackCleanup: () => void;
+      }
+    | undefined;
+
+  return {
+    /** Lends the idle process if its test passed and it still serves its checkpoint; otherwise stops it. */
+    async take() {
+      const parked = idle;
+      idle = undefined;
+      if (parked === undefined) {
+        return undefined;
+      }
+      const { fixture, owner, untrackCleanup } = parked;
+      // Vitest runs finished hooks after fixture teardown, so wait until the owner's run ended in a pass.
+      if (finishedPassing(owner)) {
+        // A parked process can exit while idle; the test then gets a fresh one.
+        const hash = await fixture.client.getBlock().then(
+          (block) => block.hash,
+          () => undefined,
+        );
+        if (hash !== undefined && hash === fixture.checkpoint?.blockHash) {
+          return fixture;
+        }
+      }
+      untrackCleanup();
+      await fixture.stopAndWait().catch((error: unknown) => {
+        // Only an observed exit is safe to replace; an unconfirmed stop may leave Anvil running.
+        if (!(error instanceof AnvilProcessError)) {
+          throw error;
+        }
+        console.warn(
+          "An idle Anvil process stopped serving its checkpoint, so the next test starts a fresh one.",
+          error,
+        );
+      });
+      return undefined;
+    },
+    clear() {
+      idle = undefined;
+    },
+    /** Reverts a finished test's process and keeps it for the next test, if that is safe. */
+    async park(
+      fixture: Fixture<chain>,
+      {
+        lease,
+        owner,
+      }: { readonly lease: AnvilLease; readonly owner: FixtureTask },
+    ) {
+      const { checkpoint, client } = fixture;
+      if (
+        checkpoint === undefined ||
+        !lease.reusable ||
+        lease.inFlight > 0 ||
+        idle !== undefined
+      ) {
+        return false;
+      }
+      // A process that cannot be reset is stopped instead, so its state never reaches another test.
+      try {
+        const reverted: unknown = await client.request({
+          method: "evm_revert",
+          params: [checkpoint.snapshot],
+        });
+        if (reverted !== true) {
+          return false;
+        }
+        const { hash } = await client.getBlock();
+        if (hash !== checkpoint.blockHash) {
+          return false;
+        }
+        // A revert replaces a custom gas limit with the forked block's.
+        if (
+          gasLimit !== undefined &&
+          !(await restoreGasLimit(client, gasLimit))
+        ) {
+          return false;
+        }
+        checkpoint.snapshot = await client.snapshot();
+      } catch {
+        return false;
+      }
+      // Another test may have parked its process while this one was reverting.
+      if (idle !== undefined) {
+        return false;
+      }
+      idle = {
+        fixture,
+        owner,
+        untrackCleanup: lifecycle.trackCleanup(fixture.stopAndWait),
+      };
+      return true;
+    },
+  };
+}
+
+async function restoreGasLimit<chain extends Chain>(
+  client: AnvilTestClient<chain>,
+  gasLimit: bigint,
+) {
+  const restored: unknown = await client.request({
+    method: "evm_setBlockGasLimit",
+    params: [numberToHex(gasLimit)],
+  });
+  if (restored !== true) {
+    return false;
+  }
+  const pending = await client.getBlock({ blockTag: "pending" });
+  return pending.gasLimit === gasLimit;
 }
 
 async function configureFixtureClient<chain extends Chain>(
@@ -211,24 +402,42 @@ async function initializeFixture<chain extends Chain>(
   {
     anvilParameters,
     signal,
+    bootstrapBlock,
+    checkpoint,
   }: {
     readonly anvilParameters: AnvilArgs;
     readonly signal: AbortSignal | undefined;
+    readonly bootstrapBlock: ReturnType<typeof getBootstrapBlock>;
+    readonly checkpoint: boolean;
   },
-) {
+): Promise<Fixture<chain>> {
   const maxAttempts = process.env.CI ? 3 : 1;
   let setupFailure: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let stopAndWait: StopAnvil | undefined;
     try {
-      const anvil = await spawnAnvil(anvilParameters, { signal });
+      const anvil = await spawnAnvil(anvilParameters, {
+        signal,
+        bootstrapBlock,
+      });
       stopAndWait = anvil.stopAndWait;
       const client = createAnvilTestClient(
-        http(anvil.rpcUrl, { retryCount: 0, timeout: 30_000 }),
+        createAnvilTransport(anvil.rpcUrl),
         chain,
       );
       await configureFixtureClient(client);
-      return { client, stopAndWait };
+      if (!checkpoint) {
+        return { client, rpcUrl: anvil.rpcUrl, stopAndWait };
+      }
+      return {
+        client,
+        rpcUrl: anvil.rpcUrl,
+        stopAndWait,
+        checkpoint: {
+          snapshot: await client.snapshot(),
+          blockHash: (await client.getBlock()).hash,
+        },
+      };
     } catch (error) {
       setupFailure =
         stopAndWait === undefined
@@ -273,6 +482,16 @@ function registerFixtureResult(
   return cleanupState;
 }
 
+/** Whether the task's whole run, finished hooks included, has ended in a pass. */
+function finishedPassing(task: FixtureTask) {
+  const { result } = task;
+  return (
+    result?.duration !== undefined &&
+    result.state === "pass" &&
+    !result.errors?.length
+  );
+}
+
 function deferFixtureFailure(task: FixtureTask) {
   return (
     ("pending" in task && task.pending === true) ||
@@ -284,31 +503,52 @@ function deferFixtureFailure(task: FixtureTask) {
 }
 
 async function useFixture<chain extends Chain>(
-  { client, stopAndWait }: Awaited<ReturnType<typeof initializeFixture<chain>>>,
+  fixture: Fixture<chain>,
   {
     use,
     task,
     onTestFinished,
     lifecycle,
+    pool,
   }: Pick<TestContext, "task" | "onTestFinished"> & {
     readonly use: (client: AnvilTestClient<chain>) => Promise<void>;
     readonly lifecycle: FixtureLifecycle;
+    readonly pool: AnvilPool<chain> | undefined;
   },
 ) {
+  const { stopAndWait } = fixture;
   const untrackCleanup = lifecycle.trackCleanup(stopAndWait);
   const cleanupState = registerFixtureResult(
     { task, onTestFinished },
     lifecycle,
   );
+  const lease: AnvilLease = { open: true, inFlight: 0, reusable: true };
   try {
-    await use(client);
+    await use(
+      pool === undefined
+        ? fixture.client
+        : createLeasedClient(fixture.client.chain, {
+            rpcUrl: fixture.rpcUrl,
+            lease,
+          }),
+    );
   } catch (error) {
     cleanupState.failed = true;
     cleanupState.failure = error;
   } finally {
     untrackCleanup();
+    // Close the lease first, so no call from this test can reach the process once it is reset.
+    lease.open = false;
+    const parked =
+      pool !== undefined &&
+      !cleanupState.failed &&
+      !task.result?.errors?.length &&
+      !deferFixtureFailure(task) &&
+      (await pool.park(fixture, { lease, owner: task }));
     try {
-      await stopAndWait();
+      if (!parked) {
+        await stopAndWait();
+      }
     } catch (error) {
       cleanupState.failure = cleanupState.failed
         ? createAnvilFailureCleanupError({
@@ -335,6 +575,7 @@ async function useFixture<chain extends Chain>(
  *
  * @param chain - Chain used to configure the viem client and default fork.
  * @param parameters - Optional Anvil startup and fork parameters.
+ * @param options - Optional fixture behavior, such as {@link ViemTestOptions.reuseAnvil}.
  * @returns A Vitest test API with an Anvil-backed `client` fixture.
  * @throws {AnvilStartupError} When the fixture cannot start Anvil.
  * @throws {AnvilProcessError} When Anvil exits unexpectedly.
@@ -352,22 +593,47 @@ async function useFixture<chain extends Chain>(
  * });
  * ```
  */
+// biome-ignore lint/complexity/useMaxParams: Keep fixture options separate from Anvil startup arguments.
 export const createViemTest = <chain extends Chain>(
   chain: chain,
   parameters: AnvilArgs = {},
+  { reuseAnvil = false }: ViemTestOptions = {},
 ): TestAPI<ViemTestContext<chain>> => {
   const anvilParameters = getAnvilParameters(chain, parameters);
+  const bootstrapBlock = getBootstrapBlock(anvilParameters);
   const lifecycle = createFixtureLifecycle();
+  const pool =
+    reuseAnvil && canReuseAnvil(anvilParameters)
+      ? createAnvilPool<chain>(
+          lifecycle,
+          anvilParameters.gasLimit === undefined
+            ? undefined
+            : BigInt(anvilParameters.gasLimit),
+        )
+      : undefined;
 
-  afterAll(lifecycle.cleanup, Number.POSITIVE_INFINITY);
+  afterAll(() => {
+    pool?.clear();
+    return lifecycle.cleanup();
+  }, Number.POSITIVE_INFINITY);
 
   return test.extend<ViemTestContext<chain>>({
     client: async ({ signal, onTestFinished, task }, use) => {
-      const fixture = await initializeFixture(chain, {
-        anvilParameters,
-        signal,
+      const fixture =
+        (await pool?.take()) ??
+        (await initializeFixture(chain, {
+          anvilParameters,
+          signal,
+          bootstrapBlock,
+          checkpoint: pool !== undefined,
+        }));
+      await useFixture(fixture, {
+        use,
+        task,
+        onTestFinished,
+        lifecycle,
+        pool,
       });
-      await useFixture(fixture, { use, task, onTestFinished, lifecycle });
     },
   });
 };

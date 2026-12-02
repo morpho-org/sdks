@@ -12,6 +12,7 @@ import { midnightCoreReadAbi } from "@morpho-org/morpho-ts/abis/midnight";
 import type { Address, Client } from "viem";
 import { getBlock, getChainId, readContract } from "viem/actions";
 import { midnightAdapterAbi, midnightAdapterFactoryAbi } from "../../abis.js";
+import { readDeploylessContract } from "../../deployless.js";
 import {
   isUnknownOfFactoryError,
   UnresolvedBlockNumberError,
@@ -19,6 +20,7 @@ import {
 import {
   abi as queryAbi,
   code as queryCode,
+  deployedCode as queryDeployedCode,
 } from "../../queries/vault-v2/GetVaultV2MidnightAdapter.js";
 import type {
   DeploylessFetchParameters,
@@ -184,10 +186,11 @@ export async function fetchVaultV2MidnightAdapter(
 
   if (deployless) {
     try {
-      const response = await readContract(client, {
+      const response = await readDeploylessContract(client, {
         ...parameters,
         abi: queryAbi,
         code: queryCode,
+        deployedCode: queryDeployedCode,
         functionName: "query",
         args: [address, midnightAdapterFactory],
       });
@@ -343,10 +346,11 @@ export async function fetchAccrualVaultV2MidnightAdapter(
 
   if (deployless) {
     try {
-      const response = await readContract(client, {
+      const response = await readDeploylessContract(client, {
         ...parameters,
         abi: queryAbi,
         code: queryCode,
+        deployedCode: queryDeployedCode,
         functionName: "query",
         args: [address, midnightAdapterFactory],
       });

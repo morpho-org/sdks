@@ -1,10 +1,8 @@
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { type Address, encodeFunctionData } from "viem";
 import { vaultBundlesV1Abi } from "../../abis.js";
-import {
-  validateNativeVaultAsset,
-  validateUint256Field,
-} from "../../helpers/validate.js";
+import { parseUint256 } from "../../helpers/parse.js";
+import { validateNativeVaultAsset } from "../../helpers/validate.js";
 import {
   type BundlesFundingArgs,
   type BundlesTokenRequirementSignature,
@@ -41,6 +39,19 @@ export interface VaultV1DepositParams {
   readonly metadata?: Metadata;
 }
 
+declare const vaultV1DepositInput: unique symbol;
+/** Validated deposit values without a carried signature. @internal */
+export interface VaultV1DepositInput {
+  readonly vault: Readonly<VaultV1DepositParams["vault"]>;
+  readonly userAddress: Address;
+  readonly funding: { readonly assets: bigint; readonly value: bigint };
+  readonly maxSharePrice: bigint;
+  readonly common: ReturnType<typeof normalizeBundlesCommonParams>;
+  readonly metadata?: Metadata;
+  readonly requirementSignature?: VaultV1DepositParams["args"]["requirementSignature"];
+  readonly [vaultV1DepositInput]: true;
+}
+
 /**
  * Encodes a Vault V1 deposit through the registered VaultBundlesV1 contract.
  *
@@ -56,7 +67,7 @@ export interface VaultV1DepositParams {
  * @param params.args.recipient - Unsupported; shares are always minted to the transaction sender.
  * @param params.args.requirementSignature - Optional ERC-2612 or Permit2 SignatureTransfer signature
  *   for the gross amount, vault asset, `userAddress`, and VaultBundlesV1 spender.
- * @param params.args.referralFeePct - Optional WAD-scaled fee in [0, 1e18), defaulting to zero.
+ * @param params.args.referralFeePct - Optional WAD-scaled fee from 0% to 10%, inclusive, defaulting to zero.
  *   The fee is rounded down and deducted from gross assets before depositing.
  * @param params.args.referralFeeRecipient - Optional fee recipient; a nonzero address is required
  *   when `referralFeePct > 0n`.
@@ -74,6 +85,7 @@ export interface VaultV1DepositParams {
  * @throws {NativeAmountOnNonWNativeVaultError} when native funding targets a non-wNative vault.
  * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD; it extends
  *   {@link InputExceedsMaxError}, so either class catches it.
+ * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
  * @throws {ReferralFeeRecipientMissingError} when a positive `referralFeePct` has no recipient.
  * @throws {UnexpectedRequirementSignatureError} when native funding carries a token permit.
  * @throws {InputExceedsMaxError} when funding, `maxSharePrice`, or `deadline` exceeds uint256.
@@ -108,27 +120,74 @@ export interface VaultV1DepositParams {
  */
 export const vaultV1Deposit = (
   params: VaultV1DepositParams,
-): Readonly<Transaction<VaultV1DepositAction>> => {
+): Readonly<Transaction<VaultV1DepositAction>> =>
+  buildVaultV1Deposit(parseVaultV1DepositInput(params));
+
+/** Constructs the complete standalone deposit from raw funding and bounds. @internal */
+export const parseVaultV1DepositInput = (
+  params: VaultV1DepositParams,
+): VaultV1DepositInput => {
   const funding = resolveBundlesFunding(params.args);
   if (params.args.maxSharePrice <= 0n) {
     throw new NonPositiveInputError("maxSharePrice", params.args.maxSharePrice);
   }
-  // Reject ABI overflow with SDK errors before calldata encoding.
-  validateUint256Field(
-    funding.value > 0n ? "nativeAmount" : "amount",
-    funding.assets,
+  // Check ABI bounds after both positive-only checks, preserving first-error order.
+  parseUint256(funding.value > 0n ? "nativeAmount" : "amount", funding.assets);
+  const maxSharePrice = parseUint256(
+    "maxSharePrice",
+    params.args.maxSharePrice,
   );
-  validateUint256Field("maxSharePrice", params.args.maxSharePrice);
   if (funding.value > 0n) {
-    // Reject native funding unless the vault accepts the chain's wrapped-native asset.
+    // Native deposits must wrap the vault's underlying asset.
     validateNativeVaultAsset(params.vault.chainId, params.vault.asset);
-    if (params.args.requirementSignature != null) {
-      throw new UnexpectedRequirementSignatureError(
-        params.args.requirementSignature.action.type,
-      );
-    }
+  }
+  // Standalone native/signature exclusivity precedes common-field validation.
+  if (funding.value > 0n && params.args.requirementSignature != null) {
+    throw new UnexpectedRequirementSignatureError(
+      params.args.requirementSignature.action.type,
+    );
   }
   const common = normalizeBundlesCommonParams(params.args);
+  return {
+    vault: {
+      chainId: params.vault.chainId,
+      address: params.vault.address,
+      asset: params.vault.asset,
+    },
+    userAddress: params.args.userAddress,
+    funding,
+    maxSharePrice,
+    common,
+    metadata: params.metadata,
+    requirementSignature: params.args.requirementSignature,
+  } as VaultV1DepositInput;
+};
+
+/** Encodes parsed funding and binds the supplied token signature. @internal */
+export const buildVaultV1Deposit = (
+  parsed: VaultV1DepositInput,
+  signatures: Pick<
+    VaultV1DepositParams["args"],
+    "requirementSignature"
+  > = parsed,
+): Readonly<Transaction<VaultV1DepositAction>> => {
+  const { funding, common, maxSharePrice, vault, userAddress, metadata } =
+    parsed;
+  const params = {
+    vault,
+    args: {
+      maxSharePrice,
+      userAddress,
+      requirementSignature: signatures.requirementSignature,
+    },
+    metadata,
+  };
+  // Signatures are supplied independently of parsed funding.
+  if (funding.value > 0n && signatures.requirementSignature != null) {
+    throw new UnexpectedRequirementSignatureError(
+      signatures.requirementSignature.action.type,
+    );
+  }
   const referralFeeAssets = getBundlesReferralFeeAssets(
     funding.assets,
     common.referralFeePct,

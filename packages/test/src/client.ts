@@ -229,15 +229,18 @@ function createReceiptWaiter<chain extends Chain>(
 
     const poll = async () => {
       if (afterBlockNumber !== undefined) {
+        // Automine usually lands the block a few ms after the send returns,
+        // and `eth_blockNumber` never leaves Anvil, so start at 1 ms and
+        // double up to the polling interval.
+        let delay = 1;
         while (
           (await client.getBlockNumber({ cacheTime: 0 })) <= afterBlockNumber
         ) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, client.pollingInterval),
-          );
+          await new Promise((resolve) => setTimeout(resolve, delay));
           if (timedOut) {
             throw new WaitForTransactionReceiptTimeoutError({ hash });
           }
+          delay = Math.min(delay * 2, client.pollingInterval);
         }
       }
 
@@ -485,9 +488,10 @@ function createSendActions<chain extends Chain>(
  * receipt lookup for a transaction still in Anvil's pool returns null without
  * reaching Anvil, which would forward it to the fork RPC. Under
  * automine, `sendTransaction`, `sendRawTransaction` and `writeContract` wait
- * for the local block to advance, then for the receipt, before returning the
- * hash. Each send reads the node's current automine setting, including changes
- * made through another client. With automine disabled, sends return while pending.
+ * for the local block to advance, polling from 1 ms and doubling up to 50 ms,
+ * then for the receipt, before returning the hash. Each send reads the node's
+ * current automine setting, including changes made through another client.
+ * With automine disabled, sends return while pending.
  *
  * @param transport - HTTP transport to the Anvil node.
  * @param chain - The chain the node forks.

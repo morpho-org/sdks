@@ -13,8 +13,6 @@ export interface InputAllocation {
 
 /** Encoders for MetaMorpho administrative, management, and ERC-4626 calls. */
 export namespace MetaMorphoAction {
-  /* CONFIGURATION */
-
   /**
    * Encodes a call to a MetaMorpho vault to set the curator.
    * @param newCurator The address of the new curator.
@@ -121,8 +119,6 @@ export namespace MetaMorphoAction {
     });
   }
 
-  /* TIMELOCK */
-
   /**
    * Encodes a call to a MetaMorpho vault to submit a new timelock.
    * @param newTimelock The new timelock (in seconds).
@@ -175,8 +171,6 @@ export namespace MetaMorphoAction {
       functionName: "revokePendingTimelock",
     });
   }
-
-  /* SUPPLY CAP */
 
   /**
    * Encodes a call to a MetaMorpho vault to submit a new supply cap.
@@ -263,8 +257,6 @@ export namespace MetaMorphoAction {
     });
   }
 
-  /* FORCED MARKET REMOVAL */
-
   /**
    * Encodes a call to a MetaMorpho vault to submit a market removal.
    * @param marketParams The market params of the market to remove.
@@ -318,8 +310,6 @@ export namespace MetaMorphoAction {
       args: [id],
     });
   }
-
-  /* GUARDIAN */
 
   /**
    * Encodes a call to a MetaMorpho vault to submit a new guardian.
@@ -375,8 +365,6 @@ export namespace MetaMorphoAction {
       functionName: "revokePendingGuardian",
     });
   }
-
-  /* MANAGEMENT */
 
   /**
    * Encodes a call to a MetaMorpho vault to skim ERC20 tokens.
@@ -467,8 +455,6 @@ export namespace MetaMorphoAction {
       args: [allocations],
     });
   }
-
-  /* ERC4626 */
 
   /**
    * Encodes a call to a MetaMorpho vault to mint shares.

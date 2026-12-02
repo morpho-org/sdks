@@ -1,4 +1,4 @@
-import { Token } from "@morpho-org/blue-sdk";
+import { MathLib, Token } from "@morpho-org/blue-sdk";
 import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { type Address, maxUint256, toHex, zeroAddress } from "viem";
@@ -10,6 +10,7 @@ import {
   IN_KIND_VAULT,
 } from "../../test/fixtures/inKindRedeem.js";
 import { vaultV2Deposit } from "../actions/vaultV2/deposit.js";
+import { MidnightReferralFeePctExceededError } from "../types/error.js";
 import type { Transaction } from "../types/index.js";
 import {
   IncompleteTransactionPlanError,
@@ -20,6 +21,7 @@ import {
   applySignatures,
   buildTransaction,
   buildTransactions,
+  CALLDATA_ORIGIN_ROLE,
   getPendingSignatureRequests,
 } from "./plan.js";
 import { parseTransactionPlan, serializeTransactionPlan } from "./serde.js";
@@ -164,15 +166,57 @@ describe("buildTransaction", () => {
     }
   });
 
-  test("behavior: appends the plan's calldata origin to every built transaction", () => {
+  test("behavior: appends the plan's calldata origin to the action transaction only", () => {
     const origin = "0xdeadbeef";
     const [approval, deposit] = buildTransactions({
       ...completePlan,
       calldataOrigin: origin,
     });
-    expect(approval?.data.endsWith(origin.slice(2))).toBe(true);
+    expect(approval).toEqual(buildTransaction(completePlan, approveStep));
     expect(deposit?.data).toBe(`${expectedDeposit.data}${origin.slice(2)}`);
     expect(deposit?.action).toEqual(expectedDeposit.action);
+  });
+
+  test("behavior: only approval and authorization steps build without the calldata origin", () => {
+    expect(
+      Object.entries(CALLDATA_ORIGIN_ROLE)
+        .filter(([, role]) => role === "prerequisite")
+        .map(([type]) => type)
+        .sort(),
+    ).toEqual([
+      "erc20Approval",
+      "midnightAuthorization",
+      "morphoAuthorization",
+    ]);
+  });
+
+  test("behavior: the origin rule follows the step type, not its position", () => {
+    const origin = "0xdeadbeef";
+    expect(
+      buildTransaction(
+        { ...completePlan, steps: [approveStep], calldataOrigin: origin },
+        approveStep,
+      ),
+    ).toEqual(buildTransaction(completePlan, approveStep));
+    expect(
+      buildTransaction(
+        {
+          ...completePlan,
+          steps: [depositStep, approveStep],
+          calldataOrigin: origin,
+        },
+        depositStep,
+      ).data,
+    ).toBe(`${expectedDeposit.data}${origin.slice(2)}`);
+  });
+
+  test("behavior: appends a long mixed-case origin byte for byte", () => {
+    const origin = "0xDeadBeefCafe01";
+    const deposit = buildTransaction(
+      { ...completePlan, calldataOrigin: origin },
+      depositStep,
+    );
+    expect(deposit.data).toBe(`${expectedDeposit.data}DeadBeefCafe01`);
   });
 
   test("behavior: returns plain SDK transactions for every step", () => {
@@ -295,6 +339,29 @@ describe("buildTransaction", () => {
       }),
     ).toThrow(
       new TransactionPlanSignatureMismatchError("tokenPermit", "reference"),
+    );
+  });
+
+  test("rejects a saved deposit with a referral fee of 1,001 bps at build time", () => {
+    const saved = serializeTransactionPlan({
+      ...completePlan,
+      steps: [
+        {
+          ...depositStep,
+          action: {
+            ...depositStep.action,
+            inputs: {
+              ...inputs,
+              referralFeePct: (1_001n * MathLib.WAD) / 10_000n,
+              referralFeeRecipient: IN_KIND_USER,
+            },
+          },
+        },
+      ],
+    });
+    const restored = parseTransactionPlan(saved);
+    expect(() => buildTransaction(restored, restored.steps[0]!)).toThrow(
+      MidnightReferralFeePctExceededError,
     );
   });
 

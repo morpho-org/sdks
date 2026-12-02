@@ -30,6 +30,8 @@ import {
   ExcessiveSlippageToleranceError,
   InconsistentReallocationPenaltyError,
   InputExceedsMaxError,
+  InvalidBigIntInputError,
+  InvalidMidnightNativeAmountTypeError,
   InvalidReallocationAddressError,
   InvalidReallocationSourceTypeError,
   InvalidVaultV2BlueReallocationShapeError,
@@ -58,8 +60,10 @@ import {
   validateAccrualPosition,
   validateChainId,
   validateMarketParamsId,
+  validateMidnightBorrowHealth,
   validateMidnightMarketChainId,
   validateMidnightNativeAmount,
+  validateMidnightWithdrawHealth,
   validateNativeAsset,
   validatePositionHealth,
   validatePositionHealthAfterWithdraw,
@@ -262,6 +266,79 @@ describe("getMidnightMaxSafeDebt", () => {
 // ---------------------------------------------------------------------------
 // validateUserAddress
 // ---------------------------------------------------------------------------
+
+describe("validateMidnightBorrowHealth", () => {
+  const base = {
+    market: midnightMarketData(),
+    collateral: [1_000n],
+    collateralPrices: [ORACLE_PRICE_SCALE],
+    debt: 700n,
+  };
+
+  test("behavior: accepts post-borrow debt exactly at the buffered capacity", () => {
+    expect(() =>
+      validateMidnightBorrowHealth({ ...base, borrowUnits: 65n }),
+    ).not.toThrow();
+  });
+
+  test("error: rejects post-borrow debt above the buffered capacity with the remaining headroom", () => {
+    const borrow = () =>
+      validateMidnightBorrowHealth({ ...base, borrowUnits: 66n });
+
+    expect(borrow).toThrow(BorrowExceedsSafeLtvError);
+    expect(borrow).toThrow(new BorrowExceedsSafeLtvError(66n, 65n).message);
+  });
+
+  test("behavior: skips prices when the post-borrow debt is zero", () => {
+    expect(() =>
+      validateMidnightBorrowHealth({
+        ...base,
+        collateralPrices: [],
+        debt: 0n,
+        borrowUnits: 0n,
+      }),
+    ).not.toThrow();
+  });
+});
+
+describe("validateMidnightWithdrawHealth", () => {
+  const base = {
+    market: midnightMarketData(),
+    collateral: [1_000n],
+    collateralPrices: [ORACLE_PRICE_SCALE],
+    withdrawAmount: 10n,
+  };
+
+  test("behavior: accepts post-withdraw debt exactly at the buffered capacity", () => {
+    expect(() =>
+      validateMidnightWithdrawHealth({ ...base, debt: 765n }),
+    ).not.toThrow();
+  });
+
+  test("error: rejects post-withdraw debt above the buffered capacity", () => {
+    const withdraw = () =>
+      validateMidnightWithdrawHealth({ ...base, debt: 766n });
+
+    expect(withdraw).toThrow(WithdrawMakesPositionUnhealthyError);
+    expect(withdraw).toThrow(
+      new WithdrawMakesPositionUnhealthyError({
+        withdrawAmount: 10n,
+        borrowAssets: 766n,
+        maxSafeBorrow: 765n,
+      }).message,
+    );
+  });
+
+  test("behavior: skips prices when the position has no debt", () => {
+    expect(() =>
+      validateMidnightWithdrawHealth({
+        ...base,
+        collateralPrices: [],
+        debt: 0n,
+      }),
+    ).not.toThrow();
+  });
+});
 
 describe("validateUserAddress", () => {
   test("should pass when addresses match", () => {
@@ -558,6 +635,14 @@ describe("validateMidnightNativeAmount", () => {
         pulls: [{ token: wNative, assets: 1_000n }],
       }),
     ).toEqual({ value: 0n, wrappedNative: zeroAddress });
+  });
+
+  test.each([0, "1"])("rejects non-bigint amounts %j", (nativeAmount) => {
+    expect(() =>
+      Reflect.apply(validateMidnightNativeAmount, undefined, [
+        { chainId: mainnet.id, nativeAmount, pulls: [] },
+      ]),
+    ).toThrow(InvalidMidnightNativeAmountTypeError);
   });
 
   test("rejects negative amounts", () => {
@@ -884,12 +969,30 @@ describe("reallocation validation", () => {
 
   test("behavior: accepts a valid Blue Public Allocator idle reallocation", () => {
     expect(() =>
-      validateVaultV2BlueReallocations(
-        [validBluePublicAllocatorReallocation],
+      validateVaultV2BlueReallocations([validBluePublicAllocatorReallocation], {
         targetMarketId,
-      ),
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).not.toThrow();
   });
+
+  test.each([1, "1", null])(
+    "rejects a non-bigint maxPenalty %s even without reallocations",
+    (value) => {
+      const maxPenalty = value as unknown as bigint;
+      for (const reallocations of [
+        [],
+        [validBluePublicAllocatorReallocation],
+      ]) {
+        expect(() =>
+          validateVaultV2BlueReallocations(reallocations, {
+            targetMarketId,
+            maxPenalty,
+          }),
+        ).toThrow(InvalidBigIntInputError);
+      }
+    },
+  );
 
   test.each([
     {
@@ -930,7 +1033,10 @@ describe("reallocation validation", () => {
     "error: rejects Blue Public Allocator $name",
     ({ reallocation, ErrorClass }) => {
       expect(() =>
-        validateVaultV2BlueReallocations([reallocation], targetMarketId),
+        validateVaultV2BlueReallocations([reallocation], {
+          targetMarketId,
+          maxPenalty: MAX_REALLOCATION_PENALTY,
+        }),
       ).toThrow(ErrorClass);
     },
   );
@@ -942,7 +1048,7 @@ describe("reallocation validation", () => {
           { ...validBluePublicAllocatorReallocation, penalty: 5n },
           { ...validBluePublicAllocatorReallocation, penalty: 11n },
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).toThrow(InconsistentReallocationPenaltyError);
   });
@@ -956,7 +1062,7 @@ describe("reallocation validation", () => {
             assets: maxUint128,
           },
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).not.toThrow();
   });
@@ -970,7 +1076,7 @@ describe("reallocation validation", () => {
             penalty: MAX_REALLOCATION_PENALTY,
           },
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).not.toThrow();
   });
@@ -986,7 +1092,7 @@ describe("reallocation validation", () => {
             penalty: 11n,
           },
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).not.toThrow();
   });
@@ -1004,7 +1110,7 @@ describe("reallocation validation", () => {
             },
           } satisfies VaultV2BlueReallocation,
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).toThrow(ReallocationWithdrawalOnTargetMarketError);
   });
@@ -1022,7 +1128,7 @@ describe("reallocation validation", () => {
             },
           } satisfies VaultV2BlueReallocation,
         ],
-        targetMarketId,
+        { targetMarketId, maxPenalty: MAX_REALLOCATION_PENALTY },
       ),
     ).toThrow(ReallocationWithdrawalOnTargetMarketError);
   });
@@ -1045,7 +1151,10 @@ describe("reallocation validation", () => {
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
-      validateVaultV2BlueReallocations([reallocation], targetMarketId),
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).toThrow(ReallocationWithdrawalOnTargetMarketError);
   });
 
@@ -1063,7 +1172,10 @@ describe("reallocation validation", () => {
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
-      validateVaultV2BlueReallocations([reallocation], targetMarketId),
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).toThrow(InvalidReallocationAddressError);
   });
 
@@ -1074,7 +1186,10 @@ describe("reallocation validation", () => {
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
-      validateVaultV2BlueReallocations([reallocation], targetMarketId),
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).toThrow(InvalidReallocationSourceTypeError);
   });
 
@@ -1092,7 +1207,10 @@ describe("reallocation validation", () => {
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
-      validateVaultV2BlueReallocations([reallocation], targetMarketId),
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).toThrow(InvalidReallocationSourceTypeError);
   });
 
@@ -1103,7 +1221,10 @@ describe("reallocation validation", () => {
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
-      validateVaultV2BlueReallocations([reallocation], targetMarketId),
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
     ).toThrow(InvalidReallocationAddressError);
   });
 
@@ -1139,7 +1260,10 @@ describe("reallocation validation", () => {
     "error: InvalidVaultV2BlueReallocationShapeError for $name",
     ({ reallocation }) => {
       expect(() =>
-        validateVaultV2BlueReallocations([reallocation], targetMarketId),
+        validateVaultV2BlueReallocations([reallocation], {
+          targetMarketId,
+          maxPenalty: MAX_REALLOCATION_PENALTY,
+        }),
       ).toThrow(InvalidVaultV2BlueReallocationShapeError);
     },
   );

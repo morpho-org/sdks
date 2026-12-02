@@ -1,9 +1,9 @@
 import {
   AccrualPosition,
+  type InputMarketParams,
   type MarketId,
-  MarketParams,
+  MarketUtils,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
 import { type Client, zeroAddress } from "viem";
 import { getBlueBundlesV1PenaltyAssets } from "../../actions/blue/common.js";
 import { blueWithdraw } from "../../actions/blue/withdraw.js";
@@ -20,11 +20,12 @@ import type {
 } from "../../types/index.js";
 import {
   InputExceedsMaxError,
+  InvalidVaultV2BlueReallocationShapeError,
   MissingAccrualPositionError,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   IncompleteTransactionPlanError,
-  InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
 } from "../error.js";
 import type { IntentParams } from "../intent.js";
@@ -45,6 +46,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  validateStoredBlueMarketParams,
+  validateStoredReallocations,
+} from "./stored.js";
 
 /**
  * Caller intent for withdrawing supplied Blue loan assets. Penalties and referral fees reduce proceeds.
@@ -76,6 +82,8 @@ export type BlueWithdrawPlanParams = IntentParams &
     /** Caller-fetched position used to validate the available supply balance. */
     readonly positionData: BluePositionSnapshot;
     readonly reallocations?: readonly VaultV2BlueReallocation[];
+    /** Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost. */
+    readonly maxPenalty?: bigint;
     readonly now?: bigint;
   };
 
@@ -88,12 +96,13 @@ export type BlueWithdrawPlanParams = IntentParams &
  * @param params.account - Non-zero account whose supply position is withdrawn and which sends every plan transaction.
  * @param params.marketId - Market ID matching the caller-fetched snapshot and its market tuple.
  * @param params.marketData.chainId - Chain on which the market snapshot was fetched; must equal `chainId`.
- * @param params.marketData.market - Caller-fetched `Market` snapshot, used to fix the market tuple and quote share-mode penalty coverage; never stored in the plan.
+ * @param params.marketData.market - Caller-fetched `Market` snapshot used to fix the market tuple; never stored in the plan.
  * @param params.positionData.chainId - Position snapshot's chain; must match `chainId`.
- * @param params.positionData.position - Caller-fetched `AccrualPosition` belonging to `account` and `marketId`; validates the withdrawal against supplied assets or shares.
+ * @param params.positionData.position - Caller-fetched `AccrualPosition` belonging to `account` and `marketId`; validates the withdrawal against supplied assets or shares and quotes share-mode penalty coverage.
  * @param params.assets - Exact positive gross loan assets withdrawn in base units; exclusive with `shares`.
  * @param params.shares - Exact positive supply shares burned; exclusive with `assets`, with no full-close sentinel or minimum-proceeds guarantee.
  * @param params.reallocations - Optional ordered Vault V2 BluePublicAllocator inputs; defaults to an empty list. Penalties reduce withdrawal proceeds.
+ * @param params.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
  * @param params.reallocations[].vault - Vault whose liquidity the allocator moves.
  * @param params.reallocations[].from.type - Source discriminator: `market` or `idle`.
  * @param params.reallocations[].from.adapter - Source adapter, required only for a `market` source.
@@ -105,14 +114,15 @@ export type BlueWithdrawPlanParams = IntentParams &
  * @param params.reallocations[].to.adapter - Target adapter supplying the enclosing withdrawal market.
  * @param params.reallocations[].assets - Positive reallocated assets in loan-token base units, bounded by uint128.
  * @param params.reallocations[].penalty - Vault-configured WAD-scaled penalty, bounded by uint64 and applied with upward rounding per allocation.
- * @param params.referralFee.bps - Optional integer referral fee in basis points of gross proceeds after allocator penalties; defaults to zero and must be below 10,000.
+ * @param params.referralFee.bps - Optional integer referral fee in basis points of gross proceeds after allocator penalties; defaults to zero and must be at most 1,000.
  * @param params.referralFee.recipient - Optional fee recipient; required and non-zero when `referralFee.bps` is positive.
  * @param params.supportSignature - Optional Morpho authorization signature preference; defaults to `false`, selecting a direct authorization transaction when needed. Neither mode requests a token allowance or Permit2 signature.
  * @param params.now - Optional reference timestamp in seconds, normally the latest block timestamp; defaults to the device clock.
  * @param params.expiresAt - Optional Unix expiry in safe-integer seconds, later than `now`; defaults to `now + 2h`.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to every built transaction; omitted by default.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata, not to approval or authorization steps; omitted by default.
  * @param params.deployless - Optional shared intent field; unused because withdrawal reads no token metadata.
  * @returns A deep-frozen, data-only `{ version, chainId, account, expiresAt, steps, signatureRequests, calldataOrigin? }` plan with a withdrawal step. Direct Morpho authorization is a preceding step; signed authorization is consumed inline by the withdrawal. Attach signatures before building.
+ * @throws {InvalidBigIntInputError} when a supplied maxPenalty is not a bigint.
  * @throws {ChainIdMismatchError} when the client declares or its transport serves another chain.
  * @throws {UnsupportedChainIdError} when `chainId` is absent from the registry.
  * @throws {UnknownAddressError} when Blue or BlueBundlesV1 is not registered on `chainId`.
@@ -123,8 +133,9 @@ export type BlueWithdrawPlanParams = IntentParams &
  * @throws {NonIntegerInputError} when `expiresAt` or `referralFee.bps` is not a safe integer.
  * @throws {NonPositiveInputError} when expiry, the selected withdrawal amount, or a reallocation amount is not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is at or before `now`.
- * @throws {NegativeInputError} when the referral fee, a withdrawal amount, or a reallocation penalty is negative.
- * @throws {InputExceedsMaxError} when referral basis points exceed 10,000, an encoded amount or penalty exceeds its ABI bound, or aggregate allocator penalties exceed withdrawn assets (the snapshot's downward-rounded asset quote in shares mode).
+ * @throws {NegativeInputError} when the referral fee, a withdrawal amount, maxPenalty, or a reallocation penalty is negative.
+ * @throws {InputExceedsMaxError} when referral basis points exceed 1,000, an encoded amount or penalty exceeds its ABI bound, or aggregate allocator penalties exceed withdrawn assets (the snapshot's downward-rounded asset quote in shares mode).
+ * Also thrown when maxPenalty exceeds WAD or a penalty exceeds maxPenalty (zero by default).
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidVaultV2BlueReallocationShapeError} when a reallocation entry is not an object or has a legacy Vault V1 shape.
  * @throws {InvalidReallocationAddressError} when a reallocation vault or adapter address is malformed.
@@ -132,7 +143,6 @@ export type BlueWithdrawPlanParams = IntentParams &
  * @throws {InconsistentReallocationPenaltyError} when allocations from one vault specify different penalties.
  * @throws {ReallocationWithdrawalOnTargetMarketError} when a reallocation source is the withdrawal market.
  * @throws {MutuallyExclusiveWithdrawAmountsError} when both withdrawal modes are nonzero.
- * @throws {ReferralFeePctExceededError} when `referralFee.bps` equals 10,000.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no non-zero recipient.
  * @throws {ReallocationLoanTokenMismatchError} when a source market uses another loan token.
  * @throws {MissingAccrualPositionError} when the required position snapshot is missing.
@@ -140,7 +150,6 @@ export type BlueWithdrawPlanParams = IntentParams &
  * @throws {WithdrawSharesExceedSupplyError} when `shares` exceeds the position's supply shares.
  * @throws {MissingContractCodeError} when registered BlueBundlesV1 or Blue has no deployed code.
  * @throws {viem.BaseError} when a chain, bytecode, authorization or nonce RPC read fails, or ABI encoding rejects malformed input.
- * @throws {UnexpectedRequirementSignatureError} when an authorization requirement returns a nonce that is not a bigint.
  * @throws {TransactionPlanSignatureMismatchError} when the authorization requirement does not match the prepared account, chain, nonce or deadline.
  * @example
  * ```ts
@@ -160,7 +169,7 @@ export type BlueWithdrawPlanParams = IntentParams &
  *   positionData: { chainId: mainnet.id, position },
  *   now: (await client.getBlock()).timestamp,
  * });
- * // plan: { version: 1, chainId, account, expiresAt, steps, signatureRequests }
+ * // plan: { version: 2, chainId, account, expiresAt, steps, signatureRequests }
  * // Sign any pending Morpho authorization request, then build and submit each step in order.
  * ```
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -169,30 +178,68 @@ export async function prepareBlueWithdraw(
   client: Client,
   params: BlueWithdrawPlanParams,
 ): Promise<TransactionPlan> {
-  await validateClientChainId(client, params.chainId);
+  const { maxPenalty, chainId, account } = params;
+  const supplied = params.reallocations ?? [];
+  let reallocations: readonly VaultV2BlueReallocation[];
+  try {
+    reallocations = structuredClone(
+      Array.isArray(supplied)
+        ? supplied.map((entry: unknown) => {
+            if (
+              entry === null ||
+              typeof entry !== "object" ||
+              "withdrawals" in entry ||
+              "fee" in entry
+            ) {
+              return entry as VaultV2BlueReallocation;
+            }
+            const { vault, from, to, assets, penalty } =
+              entry as VaultV2BlueReallocation;
+            return { vault, from, to, assets, penalty };
+          })
+        : supplied,
+    );
+  } catch (cause) {
+    throw new InvalidVaultV2BlueReallocationShapeError({ cause });
+  }
+  await validateClientChainId(client, chainId);
   const { positionData: snapshot } = params;
   if (snapshot == null) {
     throw new MissingAccrualPositionError(params.marketId);
   }
   const withdrawals: Step<Extract<Action, { type: "blueWithdraw" }>>[] = [];
+  const captured = {
+    chainId,
+    account,
+    marketId: params.marketId,
+    marketData: params.marketData,
+    positionData: snapshot,
+    now: params.now,
+    expiresAt: params.expiresAt,
+    supportSignature: params.supportSignature,
+    referralFee: params.referralFee,
+    calldataOrigin: params.calldataOrigin,
+    deployless: params.deployless,
+  };
   const {
     intent: resolvedIntent,
     steps,
     signatureRequests,
-  } = await prepareBlue({ client, params }, (intent) => {
+  } = await prepareBlue({ client, params: captured }, (intent) => {
     const inputs = {
-      chainId: params.chainId,
-      account: params.account,
+      chainId,
+      account,
       marketParams: {
-        loanToken: params.marketData.market.params.loanToken,
-        collateralToken: params.marketData.market.params.collateralToken,
-        oracle: params.marketData.market.params.oracle,
-        irm: params.marketData.market.params.irm,
-        lltv: params.marketData.market.params.lltv,
+        loanToken: captured.marketData.market.params.loanToken,
+        collateralToken: captured.marketData.market.params.collateralToken,
+        oracle: captured.marketData.market.params.oracle,
+        irm: captured.marketData.market.params.irm,
+        lltv: captured.marketData.market.params.lltv,
       },
       withdrawAssets: "assets" in params ? (params.assets ?? 0n) : 0n,
       withdrawShares: "shares" in params ? (params.shares ?? 0n) : 0n,
-      reallocations: params.reallocations ?? [],
+      reallocations,
+      ...(maxPenalty !== undefined && { maxPenalty }),
       deadline: intent.deadline,
       referralFeePct: intent.referralFeePct,
       referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
@@ -206,7 +253,7 @@ export async function prepareBlueWithdraw(
     const max =
       inputs.withdrawAssets > 0n
         ? inputs.withdrawAssets
-        : params.marketData.market.toSupplyAssets(
+        : snapshot.position.market.toSupplyAssets(
             inputs.withdrawShares,
             "Down",
           );
@@ -231,7 +278,7 @@ export async function prepareBlueWithdraw(
       positionData,
       withdrawShares: inputs.withdrawShares,
       withdrawAssets: inputs.withdrawAssets,
-      marketId: params.marketId,
+      marketId: captured.marketId,
     });
     withdrawals.push({
       id: "blueWithdraw",
@@ -240,15 +287,9 @@ export async function prepareBlueWithdraw(
     });
     return { id: "blueWithdraw", needsAuthorization: true };
   });
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId: params.chainId,
-      account: params.account,
-      expiresAt: resolvedIntent.expiresAt,
-      ...(resolvedIntent.calldataOrigin && {
-        calldataOrigin: resolvedIntent.calldataOrigin,
-      }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, resolvedIntent),
       steps: [
         ...steps,
         ...withdrawals.map((step) => {
@@ -273,7 +314,8 @@ export async function prepareBlueWithdraw(
         }),
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -297,7 +339,13 @@ export function validateBlueWithdrawAuthorizationRequest(
   });
 }
 
-/** @internal Encodes the self-contained withdrawal recipe and its inline authorization, if requested. */
+/**
+ * @internal Encodes the self-contained withdrawal recipe and its inline authorization, if requested.
+ * @param action - Withdrawal recipe with optional WAD-scaled maxPenalty in [0, WAD], defaulting to zero.
+ * @param requests - Available authorization signatures.
+ * @throws {NegativeInputError} when maxPenalty is negative.
+ * @throws {InputExceedsMaxError} when maxPenalty exceeds WAD or a penalty exceeds maxPenalty (zero by default).
+ */
 export function buildBlueWithdraw(
   action: Extract<Action, { type: "blueWithdraw" }>,
   requests: readonly SignatureRequest[] = [],
@@ -338,16 +386,19 @@ export function buildBlueWithdraw(
       },
     };
   }
-  const targetMarketParams = new MarketParams(marketParams);
+  const targetMarketParams = toEncoderMarketParams(marketParams);
   // Reject malformed entries with typed errors before reading their source fields.
-  validateVaultV2BlueReallocations(args.reallocations, targetMarketParams.id);
+  validateVaultV2BlueReallocations(args.reallocations, {
+    targetMarketId: targetMarketParams.id,
+    maxPenalty: args.maxPenalty,
+  });
   const reallocations = args.reallocations.map((entry) => ({
     ...entry,
     from:
       entry.from.type === "market"
         ? {
             ...entry.from,
-            marketParams: new MarketParams(entry.from.marketParams),
+            marketParams: toEncoderMarketParams(entry.from.marketParams),
           }
         : entry.from,
   }));
@@ -362,12 +413,29 @@ export function buildBlueWithdraw(
   });
 }
 
+function toEncoderMarketParams(marketParams: InputMarketParams) {
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketParams;
+  const tuple = { loanToken, collateralToken, oracle, irm, lltv };
+  return {
+    ...tuple,
+    id: MarketUtils.getMarketId(tuple),
+    liquidationIncentiveFactor:
+      MarketUtils.getLiquidationIncentiveFactor(tuple),
+  };
+}
+
 /** @internal Validates stored withdrawal scalars and allocator input shapes. */
 export function validateBlueWithdrawPlanAction(
   action: Record<string, unknown>,
   path: string,
 ): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
+  if (inputs.maxPenalty !== undefined) {
+    validatePlanField(inputs.maxPenalty, {
+      path: `${path}.inputs.maxPenalty`,
+      type: "uint256 bigint",
+    });
+  }
   const roles = getPlanObject(
     action.signatureRequestIds,
     `${path}.signatureRequestIds`,
@@ -387,66 +455,16 @@ export function validateBlueWithdrawPlanAction(
     fields: {
       withdrawAssets: "uint256 bigint",
       withdrawShares: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
       reallocations: "array",
     },
   });
-  validatePlanFields(
-    getPlanObject(inputs.marketParams, `${path}.inputs.marketParams`),
-    {
-      path: `${path}.inputs.marketParams`,
-      fields: {
-        loanToken: "address",
-        collateralToken: "address",
-        oracle: "address",
-        irm: "address",
-        lltv: "uint256 bigint",
-      },
-    },
+  validateStoredBlueMarketParams(
+    inputs.marketParams,
+    `${path}.inputs.marketParams`,
   );
-  for (const [index, value] of (inputs.reallocations as unknown[]).entries()) {
-    const entryPath = `${path}.inputs.reallocations[${index}]`;
-    const entry = getPlanObject(value, entryPath);
-    validatePlanFields(entry, {
-      path: entryPath,
-      fields: {
-        vault: "address",
-        assets: "uint256 bigint",
-        penalty: "uint256 bigint",
-      },
-    });
-    validatePlanFields(getPlanObject(entry.to, `${entryPath}.to`), {
-      path: `${entryPath}.to`,
-      fields: { adapter: "address" },
-    });
-    const from = getPlanObject(entry.from, `${entryPath}.from`);
-    if (from.type === "idle") {
-      continue;
-    }
-    if (from.type !== "market") {
-      throw new InvalidTransactionPlanError({
-        path: `${entryPath}.from.type`,
-        reason: "expected market or idle",
-      });
-    }
-    validatePlanFields(from, {
-      path: `${entryPath}.from`,
-      fields: { adapter: "address" },
-    });
-    validatePlanFields(
-      getPlanObject(from.marketParams, `${entryPath}.from.marketParams`),
-      {
-        path: `${entryPath}.from.marketParams`,
-        fields: {
-          loanToken: "address",
-          collateralToken: "address",
-          oracle: "address",
-          irm: "address",
-          lltv: "uint256 bigint",
-        },
-      },
-    );
-  }
+  validateStoredReallocations(inputs.reallocations as unknown[], {
+    path: `${path}.inputs.reallocations`,
+    marketParams: validateStoredBlueMarketParams,
+  });
 }

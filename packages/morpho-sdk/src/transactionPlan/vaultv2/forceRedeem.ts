@@ -1,5 +1,5 @@
 import { MarketUtils } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import type { Address, Client } from "viem";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
 import { vaultV2ForceRedeem } from "../../actions/vaultV2/forceRedeem.js";
@@ -8,6 +8,7 @@ import type {
   Transaction,
   VaultV2ForceRedeemAction,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import { type IntentParams, resolveIntent } from "../intent.js";
 import type { Action, TransactionPlan } from "../types.js";
 import { getPlanObject, validatePlanFields } from "../validation.js";
@@ -92,7 +93,7 @@ export interface VaultV2ForceRedeemPlanParams
  * @param params.deallocations - Non-empty, ordered deallocations with positive `assets` in asset base units, including any penalty buffer.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h` and is plan metadata only.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A deep-frozen `TransactionPlan` containing one `vaultV2ForceRedeem` step and no signature requests.
  * @throws {ChainIdMismatchError} If the client targets another chain.
  * @throws {EmptyDeallocationsError} If `deallocations` is empty.
@@ -130,11 +131,7 @@ export async function prepareVaultV2ForceRedeem(
   const now = params.now ?? Time.timestamp();
   const intent = resolveIntent(params, now);
   const plan = structuredClone({
-    version: 2,
-    account: params.account,
-    chainId: params.chainId,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+    ...planHeader({ chainId: params.chainId, account: params.account }, intent),
     steps: [
       {
         id: "vaultV2ForceRedeem",
@@ -170,7 +167,7 @@ export async function prepareVaultV2ForceRedeem(
   // Validate the cloned inputs with the action encoder before returning a plan.
   buildVaultV2ForceRedeem(plan.steps[0].action);
   await validateClientChainId(client, params.chainId);
-  return deepFreeze(plan);
+  return freezePlan(plan, { detach: false });
 }
 
 /** @internal Encodes the fixed multicall through the same action as the forceRedeem handle. */

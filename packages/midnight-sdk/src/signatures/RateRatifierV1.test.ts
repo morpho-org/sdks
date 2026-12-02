@@ -148,12 +148,9 @@ describe("RateRatifierV1.hashLeaf", () => {
   test("behavior: matches HashLib vector", () => {
     const rate = 920000000000000000n;
     const allowed = "0x0000000000000000000000000000000000009999" as const;
-    const restricted = RateRatifierV1.buildDescriptor([
-      { offer: deterministicOffer, rate, allowedTaker: allowed },
-    ]).entries[0]!;
-    const unrestricted = RateRatifierV1.buildDescriptor([
-      { offer: deterministicOffer, rate },
-    ]).entries[0]!;
+    const offer = OfferUtils.toStruct({ offer: deterministicOffer });
+    const restricted = { offer, rate, allowedTaker: allowed };
+    const unrestricted = { offer, rate, allowedTaker: zeroAddress };
 
     expect(RateRatifierV1.hashLeaf(restricted)).toBe(
       "0xff5284f177648bada55149e7bf5ea4d1adaa541f3cb2f25cc43781eabec436ee",

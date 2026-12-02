@@ -4,11 +4,12 @@ import {
   MarketParams,
   MathLib,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import { blueWithdrawCollateral } from "../../actions/blue/withdrawCollateral.js";
 import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
 import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
   validatePositionHealthAfterWithdraw,
   validateUint256Field,
@@ -17,6 +18,7 @@ import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   IncompleteTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -34,6 +36,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  signatureRoles,
+  validateStoredBlueMarketParams,
+} from "./stored.js";
 
 /**
  * Represents caller intent and caller-fetched snapshots for a Blue collateral withdrawal.
@@ -64,7 +71,8 @@ export interface BlueWithdrawCollateralPlanParams
 
 /**
  * Prepares a BlueBundlesV1 collateral withdrawal with direct or inline signed Morpho authorization.
- * Health is checked with the same two-hour accrual horizon and LLTV buffer as the entity handle.
+ * Health uses the expiry floored at max(now, lastUpdate), with the entity's LLTV buffer.
+ * Expiries more than 365 days out retain the legacy +2h projection for unlimited sentinels.
  * No token allowance or Permit2 prerequisite is read or produced.
  * @param client - Viem client used for registered contract-code and Morpho authorization reads.
  * @param params - Intent and matching market and account position snapshots.
@@ -74,14 +82,14 @@ export interface BlueWithdrawCollateralPlanParams
  * @param params.marketData.chainId - Chain from which the market snapshot was fetched; must equal `chainId`.
  * @param params.marketData.market - Caller-fetched `Market` providing the market tuple and LLTV.
  * @param params.positionData.chainId - Chain from which the position snapshot was fetched; must equal `chainId`.
- * @param params.positionData.position - Caller-fetched `AccrualPosition` for `account` and `marketId`, used for the two-hour accrued health check.
+ * @param params.positionData.position - Caller-fetched `AccrualPosition` for `account` and `marketId`, used for the deadline-accrued health check.
  * @param params.collateralAssets - Positive collateral withdrawal in token base units, not exceeding the position's collateral.
- * @param params.referralFee.bps - Optional integer referral fee in basis points; defaults to zero and must be below 10,000.
+ * @param params.referralFee.bps - Optional integer referral fee in basis points; defaults to zero and must be at most 1,000.
  * @param params.referralFee.recipient - Non-zero fee recipient required when the optional fee is positive.
  * @param params.supportSignature - Optional Morpho authorization signature preference, defaulting to `false`; otherwise prepares a direct authorization transaction when needed.
  * @param params.now - Optional reference timestamp in Unix seconds, normally the latest block timestamp; defaults to the device clock.
  * @param params.expiresAt - Optional safe-integer Unix expiry later than `now`; defaults to `now + 2h` and governs every deadline.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended verbatim to every built transaction.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended verbatim to the action transaction's calldata; approval and authorization steps carry none.
  * @param params.deployless - Optional shared intent field; unused because this operation reads no token metadata or allowances.
  * @returns A deep-frozen, data-only `TransactionPlan` with chain, account, expiry, withdrawal step,
  *   and any preceding Morpho authorization step and signature request. The caller signs; the SDK never does.
@@ -93,9 +101,8 @@ export interface BlueWithdrawCollateralPlanParams
  * @throws {NonPositiveInputError} when `expiresAt` or `collateralAssets` is not positive.
  * @throws {ExpiredDeadlineError} when `expiresAt` is at or before `now`.
  * @throws {NegativeInputError} when `referralFee.bps` is negative.
- * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 10,000 or `collateralAssets` exceeds uint256.
+ * @throws {InputExceedsMaxError} when `referralFee.bps` exceeds 1,000 or `collateralAssets` exceeds uint256.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
- * @throws {ReferralFeePctExceededError} when `referralFee.bps` equals 10,000.
  * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no non-zero recipient.
  * @throws {UnsupportedMarketIrmError} when projecting an indebted position requires an unsupported IRM without rate data.
  * @throws {WithdrawExceedsCollateralError} when `collateralAssets` exceeds the position's collateral.
@@ -108,7 +115,6 @@ export interface BlueWithdrawCollateralPlanParams
  * @throws {viem.BaseError} when a contract-code, chain ID, authorization or nonce RPC read fails.
  * @example
  * ```ts
- * import assert from "node:assert/strict";
  * import { markets } from "@morpho-org/morpho-test";
  * import { fetchAccrualPosition } from "@morpho-org/morpho-sdk/blue/fetch";
  * import {
@@ -123,7 +129,7 @@ export interface BlueWithdrawCollateralPlanParams
  * if (!ethereum) throw new Error("Install an Ethereum wallet to continue.");
  * const wallet = createWalletClient({ chain: mainnet, transport: custom(ethereum) });
  * const [account] = await wallet.requestAddresses();
- * assert(account, "Connect a wallet holding collateral in this market.");
+ * if (!account) throw new Error("Connect a wallet holding collateral in this market.");
  * const market = markets[mainnet.id].usdc_wbtc;
  * const position = await fetchAccrualPosition(account, market.id, client);
  * const plan = await prepareBlueWithdrawCollateral(client, {
@@ -147,13 +153,40 @@ export async function prepareBlueWithdrawCollateral(
   params: BlueWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const now = params.now ?? Time.timestamp();
-  const { chainId, account, collateralAssets, marketId } = params;
+  const {
+    chainId,
+    account,
+    collateralAssets,
+    marketId,
+    marketData,
+    positionData,
+    expiresAt,
+    supportSignature,
+    referralFee,
+    calldataOrigin,
+    deployless,
+  } = params;
   const { loanToken, collateralToken, oracle, irm, lltv } =
-    params.marketData.market.params;
+    marketData.market.params;
   const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
   const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
     await prepareBlue(
-      { client, params: { ...params, now } },
+      {
+        client,
+        params: {
+          chainId,
+          account,
+          marketId,
+          marketData,
+          positionData,
+          now,
+          expiresAt,
+          supportSignature,
+          referralFee,
+          calldataOrigin,
+          deployless,
+        },
+      },
       (resolvedIntent) => {
         // Reject invalid fees and deadlines before authorization reads.
         normalizeBundlesCommonParams(resolvedIntent);
@@ -162,15 +195,18 @@ export async function prepareBlueWithdrawCollateral(
         }
         // Reject amounts outside the ABI range before reading authorization state.
         validateUint256Field("collateralAssets", collateralAssets);
-        const position = params.positionData.position;
+        const { position } = positionData;
         // Validate health against the same accrual horizon used by the existing handle.
         validatePositionHealthAfterWithdraw({
           positionData:
             position.borrowShares === 0n
               ? new AccrualPosition(position, position.market)
               : position.accrueInterest(
-                  MathLib.max(now, position.market.lastUpdate) +
-                    Time.s.from.h(2n),
+                  getBlueBundlesV1QuoteTimestamp({
+                    lastUpdate: position.market.lastUpdate,
+                    now,
+                    deadline: resolvedIntent.deadline,
+                  }),
                 ),
           withdrawAmount: collateralAssets,
           lltv,
@@ -179,43 +215,41 @@ export async function prepareBlueWithdrawCollateral(
         return { id: "blueWithdrawCollateral", needsAuthorization: true };
       },
     );
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...steps,
-      {
-        id: "blueWithdrawCollateral",
-        label: "Withdraw Blue collateral",
-        action: {
-          type: "blueWithdrawCollateral",
-          signatureRequestIds:
-            morphoAuthorizationRequestId === undefined
-              ? {}
-              : { morphoAuthorization: morphoAuthorizationRequestId },
-          inputs: {
-            chainId,
-            account,
-            collateralAssets,
-            ...(morphoAuthorizationRequestId === undefined
-              ? {}
-              : {
-                  authorizationNonce: signatureRequests.find(
-                    ({ id }) => id === morphoAuthorizationRequestId,
-                  )?.args.nonce,
-                }),
-            marketParams,
-            maxLtv: MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER),
-            ...normalizeBundlesCommonParams(intent),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
+      steps: [
+        ...steps,
+        {
+          id: "blueWithdrawCollateral",
+          label: "Withdraw Blue collateral",
+          action: {
+            type: "blueWithdrawCollateral",
+            signatureRequestIds: signatureRoles({
+              morphoAuthorization: morphoAuthorizationRequestId,
+            }),
+            inputs: {
+              chainId,
+              account,
+              collateralAssets,
+              ...(morphoAuthorizationRequestId === undefined
+                ? {}
+                : {
+                    authorizationNonce: signatureRequests.find(
+                      ({ id }) => id === morphoAuthorizationRequestId,
+                    )?.args.nonce,
+                  }),
+              marketParams,
+              maxLtv: MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER),
+              ...normalizeBundlesCommonParams(intent),
+            },
           },
         },
-      },
-    ],
-    signatureRequests,
-  });
+      ],
+      signatureRequests,
+    },
+    { detach: false },
+  );
 }
 
 /** @internal Binds an inline authorization to the collateral withdrawal that consumes it. */
@@ -245,8 +279,11 @@ export function buildBlueWithdrawCollateral(
     chainId,
     account,
     marketParams,
-    authorizationNonce: _authorizationNonce,
-    ...args
+    collateralAssets,
+    maxLtv,
+    deadline,
+    referralFeePct,
+    referralFeeRecipient,
   } = action.inputs;
   const id = action.signatureRequestIds.morphoAuthorization;
   const request =
@@ -265,7 +302,11 @@ export function buildBlueWithdrawCollateral(
   return blueWithdrawCollateral({
     market: { chainId, marketParams: new MarketParams(marketParams) },
     args: {
-      ...args,
+      collateralAssets,
+      maxLtv,
+      deadline,
+      referralFeePct,
+      referralFeeRecipient,
       userAddress: account,
       authorizationSignature:
         request?.kind === "morphoAuthorization" &&
@@ -316,22 +357,11 @@ export function validateBlueWithdrawCollateralPlanAction(
     fields: {
       collateralAssets: "uint256 bigint",
       maxLtv: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
-  validatePlanFields(
-    getPlanObject(inputs.marketParams, `${path}.inputs.marketParams`),
-    {
-      path: `${path}.inputs.marketParams`,
-      fields: {
-        loanToken: "address",
-        collateralToken: "address",
-        oracle: "address",
-        irm: "address",
-        lltv: "uint256 bigint",
-      },
-    },
+  validateStoredBlueMarketParams(
+    inputs.marketParams,
+    `${path}.inputs.marketParams`,
   );
 }

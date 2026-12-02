@@ -169,3 +169,4 @@ by this decision.
 - optional `limits`, required `slippageTolerance`, single-side sufficiency, tolerance range including `1e18`, absence of a default bound, and the quote-field table superseded by [ADR-2026-10-15](./ADR-2026-10-15-evm-simulation-fail-closed-limits.md).
 - for the input-based form, caller-supplied-only, no-fetched-quote/default-bound and unquoted-no-state-read rules superseded by ADR-2026-10-22-evm-simulation-limits-from-user-inputs.
 - permission-check exclusion superseded by ADR-2026-10-22-evm-simulation-approval-allowlist.
+- The never-decodes-calldata rule and its invariant, for the ZeroExLeverageBundlesV1 call's arguments and the leverage swap's AllowanceHolder `exec` and Settler `execute` only, superseded by [`ADR-2026-11-25-zero-ex-leverage-sdk-actions`](./ADR-2026-11-25-zero-ex-leverage-sdk-actions.md).

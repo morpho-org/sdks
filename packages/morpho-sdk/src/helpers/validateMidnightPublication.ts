@@ -6,7 +6,7 @@ import type { MidnightCancelAndMakeParams } from "../types/midnightCancelAndMake
 /** @internal */
 export const snapshotMidnightCancelAndMakeParams = (
   params: MidnightCancelAndMakeParams,
-): MidnightCancelAndMakeParams => {
+) => {
   const {
     chainId,
     cancellations: inputCancellations,
@@ -25,7 +25,21 @@ export const snapshotMidnightCancelAndMakeParams = (
     metadata = { origin, ...(timestamp !== undefined && { timestamp }) };
   }
 
-  let publication: MidnightCancelAndMakeParams["publication"];
+  let publication:
+    | (Omit<
+        NonNullable<MidnightCancelAndMakeParams["publication"]>,
+        "collateral"
+      > & {
+        readonly collateral?: {
+          readonly market: ReturnType<typeof MarketUtils.toStruct>;
+          readonly supplies: NonNullable<
+            NonNullable<
+              MidnightCancelAndMakeParams["publication"]
+            >["collateral"]
+          >["supplies"];
+        };
+      })
+    | undefined;
   if (inputPublication != null) {
     const {
       ratifier,
@@ -60,9 +74,7 @@ export const snapshotMidnightCancelAndMakeParams = (
         callbackSalt,
       };
     }
-    let collateral: NonNullable<
-      MidnightCancelAndMakeParams["publication"]
-    >["collateral"];
+    let collateral: NonNullable<typeof publication>["collateral"];
     if (inputCollateral != null) {
       const { market: inputMarket, supplies: inputSupplies } = inputCollateral;
       const supplies = inputSupplies.map(({ collateralIndex, assets }) => ({
@@ -195,6 +207,25 @@ const validateHexInput = (
       field,
       value,
       reason: "tooLong",
+    });
+  }
+};
+
+/**
+ * @internal
+ * Validates every cancelled group as 32-byte hex, in input order, with the same checks and error
+ * labels as {@link validateMidnightPublication}. Used by TransactionPlan maker constructors before
+ * any state read; entity flows keep the check inside the bundle parser.
+ *
+ * @param cancellations - Groups to cancel with their consumption ceilings.
+ * @throws {InvalidMidnightHexInputError} when a cancellation group is not 32-byte hex.
+ */
+export const validateMidnightCancellationGroups = (
+  cancellations: MidnightCancelAndMakeParams["cancellations"],
+): void => {
+  for (const [index, { group }] of cancellations.entries()) {
+    validateHexInput(group, `cancellations[${index}].group`, {
+      exactBytes: 32,
     });
   }
 };

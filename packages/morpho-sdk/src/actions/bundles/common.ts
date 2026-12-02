@@ -12,7 +12,9 @@ import {
   size,
   zeroHash,
 } from "viem";
+import { BundlesPermitKind, bundlesPermitParameters } from "../../abis.js";
 import { addTransactionMetadata } from "../../helpers/index.js";
+import { parseDeadline } from "../../helpers/parse.js";
 import {
   validateDeadline,
   validateReferralFee,
@@ -42,16 +44,7 @@ import {
   UnsupportedRequirementSignatureError,
 } from "../../types/index.js";
 
-/** Numeric permit kinds consumed by `TokenLib.pullToken`. */
-export const BundlesPermitKind = {
-  None: 0,
-  ERC2612: 1,
-  Permit2: 2,
-} as const;
-
-/** A numeric permit kind consumed by `TokenLib.pullToken`. */
-export type BundlesPermitKind =
-  (typeof BundlesPermitKind)[keyof typeof BundlesPermitKind];
+export { BundlesPermitKind } from "../../abis.js";
 
 /** ABI-ready token permit consumed by fixed bundles deposit and funding entrypoints. */
 export interface BundlesTokenPermit {
@@ -118,10 +111,11 @@ const EMPTY_TOKEN_PERMIT: BundlesTokenPermit = {
 export const normalizeBundlesCommonParams = (
   params: BundlesCommonParams,
 ): NormalizedBundlesCommonParams => {
-  validateDeadline(params.deadline);
+  const { deadline } = params;
+  validateDeadline(deadline);
   const { referralFeePct, referralFeeRecipient } = validateReferralFee(params);
   return {
-    deadline: params.deadline,
+    deadline,
     referralFeePct,
     referralFeeRecipient,
   };
@@ -270,11 +264,7 @@ export const getBundlesTokenPermit = (params: {
     return {
       kind: BundlesPermitKind.Permit2,
       data: encodeAbiParameters(
-        [
-          { type: "uint256", name: "nonce" },
-          { type: "uint256", name: "deadline" },
-          { type: "bytes", name: "signature" },
-        ],
+        bundlesPermitParameters[BundlesPermitKind.Permit2],
         [
           requirementSignature.args.nonce,
           requirementSignature.args.deadline,
@@ -301,12 +291,7 @@ export const getBundlesTokenPermit = (params: {
   return {
     kind: BundlesPermitKind.ERC2612,
     data: encodeAbiParameters(
-      [
-        { type: "uint256", name: "deadline" },
-        { type: "uint8", name: "v" },
-        { type: "bytes32", name: "r" },
-        { type: "bytes32", name: "s" },
-      ],
+      bundlesPermitParameters[BundlesPermitKind.ERC2612],
       [
         requirementSignature.args.deadline,
         signature.v,
@@ -412,9 +397,26 @@ export const getBundlesSharesPermit = (params: {
   readonly amount?: bigint;
   readonly requirementSignature?: PermitRequirementSignature;
 }): BundleSharesPermit => {
+  return getParsedBundlesSharesPermit({
+    deadline: parseDeadline(params.deadline),
+    vault: params.vault,
+    owner: params.owner,
+    spender: params.spender,
+    amount: params.amount,
+    requirementSignature: params.requirementSignature,
+  });
+};
+
+/** Binds a fresh share signature to a complete operation's checked fallback deadline. @internal */
+export const getParsedBundlesSharesPermit = (params: {
+  readonly vault: Address;
+  readonly deadline: bigint;
+  readonly owner?: Address;
+  readonly spender?: Address;
+  readonly amount?: bigint;
+  readonly requirementSignature?: PermitRequirementSignature;
+}): BundleSharesPermit => {
   const { requirementSignature } = params;
-  // Require a positive uint256 for the fallback permit deadline.
-  validateDeadline(params.deadline);
   if (requirementSignature == null) {
     return {
       value: 0n,

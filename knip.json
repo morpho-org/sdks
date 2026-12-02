@@ -1,8 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["genhtml"],
+  "ignoreBinaries": ["genhtml", "pgrep"],
   "ignoreIssues": {
     "packages/blue-sdk-viem/src/MetaMorphoAction.ts": ["duplicates"],
+    "packages/calldata-verifier/src/version.ts": ["files"],
     "packages/morpho-ts/src/addresses.ts": ["duplicates"]
   },
   "workspaces": {

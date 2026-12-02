@@ -7,7 +7,6 @@ const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 
 describe("normalizeAssetToken", () => {
   test("default", () => {
-    // A real token address is checksummed regardless of input casing.
     expect(normalizeAssetToken(USDC.toLowerCase() as Address)).toBe(USDC);
   });
 
@@ -27,13 +26,11 @@ describe("normalizeAssetToken", () => {
 
 describe("groupAssetChanges", () => {
   test("default", () => {
-    // One USDC transfer: sender debited, receiver credited.
     const result = groupAssetChanges([
       { account: USER, token: USDC, diff: -100n },
       { account: VAULT, token: USDC, diff: 100n },
     ]);
 
-    // Sorted by account: USER (0x111…) before VAULT (0x222…).
     expect(result).toEqual([
       { account: USER, changes: [{ token: USDC, diff: -100n }] },
       { account: VAULT, changes: [{ token: USDC, diff: 100n }] },

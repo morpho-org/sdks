@@ -10,9 +10,11 @@ import {
 import type { Address, Client, Hash } from "viem";
 import { getChainId, readContract } from "viem/actions";
 import { vaultV2Abi, vaultV2BluePublicAllocatorAbi } from "../../abis.js";
+import { readDeploylessContract } from "../../deployless.js";
 import {
   abi,
   code,
+  deployedCode,
 } from "../../queries/vault-v2/GetVaultV2BluePublicAllocatorConfig.js";
 import type {
   DeploylessFetchParameters,
@@ -185,7 +187,6 @@ export async function fetchVaultV2BluePublicAllocatorData(
       if (deployless === "force" || isTransportError(error)) {
         throw error;
       }
-      // Fall back to direct reads for non-transport deployless failures.
     }
   }
 
@@ -301,10 +302,11 @@ async function fetchPublicAllocatorDataWithQuery(
     readonly parameters: FetchParameters;
   },
 ) {
-  const result = await readContract(client, {
+  const result = await readDeploylessContract(client, {
     ...parameters,
     abi,
     code,
+    deployedCode,
     functionName: "query",
     args: [allocator, address, adapterList, marketRequests, allocationIdList],
   });

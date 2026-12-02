@@ -5,6 +5,7 @@ import {
   Token,
 } from "@morpho-org/blue-sdk";
 import { blueAbi, getPermitTypedData } from "@morpho-org/blue-sdk-viem";
+import { randomMarket } from "@morpho-org/morpho-test";
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
 import {
@@ -19,7 +20,9 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base, mainnet } from "viem/chains";
 import { assert, describe, expect, test } from "vitest";
 import { blueBundlesV1Abi } from "../../abis.js";
+import { DEFAULT_LLTV_BUFFER } from "../../helpers/index.js";
 import {
+  BorrowExceedsSafeLtvError,
   ChainIdMismatchError,
   MissingContractCodeError,
   NativeAmountOnNonWNativeAssetError,
@@ -528,5 +531,94 @@ describe("prepareBlueSupplyCollateralBorrow", () => {
       }),
     ).rejects.toBeInstanceOf(NativeAmountOnNonWNativeAssetError);
     expect(handle.request).not.toHaveBeenCalled();
+  });
+});
+
+describe("[INV-03] LLTV buffer", () => {
+  const lltv = 800000000000000000n;
+  const bufferMarket = new Market({
+    ...market,
+    params: randomMarket({
+      collateralToken: getChainAddress(1, "wNative"),
+      lltv,
+    }),
+    price: 10n ** 36n,
+  });
+  const prepare = ({
+    existing,
+    supplied,
+    borrowAssets,
+  }: {
+    existing: bigint;
+    supplied: bigint;
+    borrowAssets: bigint;
+  }) => {
+    const mock = createMockClient(mainnet);
+    mockRead(mock, {
+      address: getChainAddress(1, "blue"),
+      abi: blueAbi,
+      functionName: "isAuthorized",
+      result: true,
+    });
+    return prepareBlueSupplyCollateralBorrow(mock.client, {
+      ...params,
+      marketId: bufferMarket.id,
+      marketData: { chainId: 1, market: bufferMarket },
+      positionData: {
+        chainId: 1,
+        position: new AccrualPosition(
+          {
+            user: params.account,
+            collateral: existing,
+            borrowShares: 0n,
+            supplyShares: 0n,
+          },
+          bufferMarket,
+        ),
+      },
+      collateralAssets: supplied,
+      borrowAssets,
+      ...(supplied > 0n && { funding: { type: "native" } as const }),
+    });
+  };
+
+  const collateralSplits = [
+    { existing: 0n, supplied: 1_000_000n },
+    { existing: 400_000n, supplied: 600_000n },
+  ];
+
+  test.each(
+    collateralSplits.flatMap((split) =>
+      [795_000n, 799_998n].map((borrowAssets) => ({ ...split, borrowAssets })),
+    ),
+  )(
+    "error: BorrowExceedsSafeLtvError for $borrowAssets, at or above the 795000 buffered ceiling, counting supplied collateral (existing $existing)",
+    async (input) => {
+      await expect(prepare(input)).rejects.toBeInstanceOf(
+        BorrowExceedsSafeLtvError,
+      );
+    },
+  );
+
+  test.each(collateralSplits)(
+    "behavior: accepts 794999, one unit under the buffered ceiling because the health check rounds debt up, counting supplied collateral (existing $existing)",
+    async ({ existing, supplied }) => {
+      const plan = await prepare({
+        existing,
+        supplied,
+        borrowAssets: 794_999n,
+      });
+      expect(plan.steps.at(-1)?.action.inputs).toMatchObject({
+        collateralAssets: supplied,
+        borrowAssets: 794_999n,
+        maxLtv: lltv - DEFAULT_LLTV_BUFFER,
+      });
+    },
+  );
+
+  test("error: BorrowExceedsSafeLtvError for the same borrow when the collateral is not supplied", async () => {
+    await expect(
+      prepare({ existing: 400_000n, supplied: 0n, borrowAssets: 794_999n }),
+    ).rejects.toBeInstanceOf(BorrowExceedsSafeLtvError);
   });
 });

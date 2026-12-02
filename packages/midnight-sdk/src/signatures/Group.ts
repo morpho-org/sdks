@@ -114,6 +114,7 @@ export class Group implements IGroup {
    * @param entry - Group object or standalone offer.
    * @returns Group instance.
    * @throws {InvalidOfferGroupError} when group mechanics are invalid.
+   * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @example
    * ```ts
    * import { Group, Offer } from "@morpho-org/midnight-sdk";
@@ -171,6 +172,7 @@ export class Group implements IGroup {
    * @param offers - Iterable of offers to group.
    * @returns Group instance.
    * @throws {InvalidOfferGroupError} when group mechanics are invalid.
+   * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @example
    * ```ts
    * import { Group, Offer } from "@morpho-org/midnight-sdk";

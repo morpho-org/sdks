@@ -526,8 +526,10 @@ export namespace EcrecoverRatifierUtils {
    * @param params.tree - Ecrecover-ratified offer tree-like input to sign.
    * @param params.chainId - EIP-155 chain id included in the EIP-712 domain.
    * @returns EIP-712 typed-data descriptor.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree is invalid or contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when the tree height is unsupported.
+   * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @example
    * ```ts
    * import { EcrecoverRatifierUtils, Tree } from "@morpho-org/midnight-sdk";
@@ -600,8 +602,10 @@ export namespace EcrecoverRatifierUtils {
    * @param params.tree - Ecrecover-ratified offer tree-like input to hash.
    * @param params.chainId - EIP-155 chain id included in the EIP-712 domain.
    * @returns EIP-712 digest.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when height exceeds 20.
+   * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @example
    * ```ts
    * import { EcrecoverRatifierUtils, Tree } from "@morpho-org/midnight-sdk";
@@ -839,8 +843,10 @@ export namespace EcrecoverRatifierUtils {
    * @param params.client - Viem client whose transport signs the tree typed data.
    * @param params.account - Account used to sign the tree typed data.
    * @returns Signature returned by the client.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree is invalid, contains multiple ratifiers, or spans multiple chain ids.
    * @throws {InvalidTreeHeightError} when the tree height is unsupported.
+   * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @throws {ChainIdMismatchError} when `params.client.chain?.id` does not match the tree offer chain id.
    * @throws {InvalidTypedDataSignatureError} when the returned signature does not recover to `params.account`.
    * @example
@@ -1097,7 +1103,9 @@ export namespace EcrecoverRatifierUtils {
    * @param params.leafIndex - Leaf index to prove.
    * @param params.signature - Ecrecover signature for the tree root.
    * @returns ABI-encoded EcrecoverRatifier data.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the leaf index is outside the tree or the tree contains multiple ratifiers.
+   * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @throws {InvalidEcrecoverSignatureError} when the supplied serialized signature cannot be parsed.
    * @example
    * ```ts
@@ -1164,8 +1172,10 @@ export namespace EcrecoverRatifierUtils {
    * @param params.account - Optional account used to sign typed data built from `params.tree`.
    * @param params.signature - Optional precomputed signature for `params.tree`.
    * @returns Items containing each offer and its ratifier data.
+   * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree is invalid or contains multiple ratifiers.
    * @throws {InvalidTreeHeightError} when the tree height is unsupported.
+   * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @throws {InvalidTypedDataSignatureError} when verification fails after signing or after parsing a precomputed signature, including a signer mismatch.
    * @throws {InvalidEcrecoverSignatureError} when a precomputed serialized signature cannot be parsed.
    * @example

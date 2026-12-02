@@ -211,7 +211,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       const vault = handle.client
         .extend(morphoViemExtension())
         .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
-      vi.spyOn(vault, "getData").mockResolvedValue(vaultData);
+      vi.spyOn(
+        vault as unknown as { getDataWithChainCheck: typeof vault.getData },
+        "getDataWithChainCheck",
+      ).mockResolvedValue(vaultData);
       const shares = vaultData.toShares(80n);
       mockRead(handle, {
         address: IN_KIND_VAULT,
@@ -246,7 +249,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       inKindVaultV2Data({ assetBalance: 50n }),
       { liquidity: true },
     );
-    vi.spyOn(vault, "getData").mockResolvedValue(vaultData);
+    vi.spyOn(
+      vault as unknown as { getDataWithChainCheck: typeof vault.getData },
+      "getDataWithChainCheck",
+    ).mockResolvedValue(vaultData);
     const shares = vaultData.toShares(51n, "Up");
 
     await expect(
@@ -273,7 +279,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     const shares = vaultData.toShares(51n, "Up");
     expect(vaultData.liquidityAdapter).toBe(IN_KIND_ADAPTER);
     expect(vaultData.toAssets(shares)).toBeGreaterThan(vaultData.assetBalance);
-    vi.spyOn(vault, "getData").mockResolvedValue(vaultData);
+    vi.spyOn(
+      vault as unknown as { getDataWithChainCheck: typeof vault.getData },
+      "getDataWithChainCheck",
+    ).mockResolvedValue(vaultData);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
@@ -307,7 +316,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
           inKindVaultV2Data({ assetBalance }),
           { liquidity: true },
         );
-        vi.spyOn(vault, "getData").mockResolvedValue(vaultData);
+        vi.spyOn(
+          vault as unknown as { getDataWithChainCheck: typeof vault.getData },
+          "getDataWithChainCheck",
+        ).mockResolvedValue(vaultData);
         return vault
           .redeem({ shares, userAddress: IN_KIND_USER })
           .getRequirements();
@@ -343,7 +355,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       const vaultData = withMidnightAdapter(stale, { liquidity: true });
       const { vault: accrued } = vaultData.accrueInterest(Time.timestamp());
       const vault = vaultFor();
-      vi.spyOn(vault, "getData").mockResolvedValue(vaultData);
+      vi.spyOn(
+        vault as unknown as { getDataWithChainCheck: typeof vault.getData },
+        "getDataWithChainCheck",
+      ).mockResolvedValue(vaultData);
       const shares = vaultData.toShares(50n);
 
       expect(vaultData.toAssets(shares)).toBeLessThanOrEqual(50n);
