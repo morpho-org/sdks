@@ -13,6 +13,7 @@ import { mainnet } from "viem/chains";
 import { assert, expect, test } from "vitest";
 import { blueWithdraw } from "../../actions/blue/withdraw.js";
 import {
+  AccrualPositionUserMismatchError,
   InputExceedsMaxError,
   InvalidReallocationSourceTypeError,
   InvalidVaultV2BlueReallocationShapeError,
@@ -195,6 +196,166 @@ test.each([
     expect(options.maxPenalty).toBe(mutated);
   },
 );
+
+test("rejects an owner mismatch in a prototype position getter before contract reads", async () => {
+  const foreignPosition = new AccrualPosition(
+    { ...position, user: zeroAddress },
+    market,
+  );
+  const { positionData: _positionData, ...operation } = params;
+  const options = Object.assign(
+    new (class {
+      get positionData() {
+        return { chainId: 1, position: foreignPosition };
+      }
+    })(),
+    { ...operation, assets: 1n },
+  );
+  const handle = client();
+  await expect(
+    prepareBlueWithdraw(handle.client, options),
+  ).rejects.toBeInstanceOf(AccrualPositionUserMismatchError);
+  expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
+    "eth_chainId",
+  ]);
+});
+
+test("preserves intent options exposed by prototype getters", async () => {
+  const { expiresAt, ...withdrawal } = params;
+  const options = Object.assign(
+    new (class {
+      get expiresAt() {
+        return expiresAt;
+      }
+      get supportSignature() {
+        return true;
+      }
+      get referralFee() {
+        return { bps: 100, recipient: owner.address };
+      }
+      get calldataOrigin() {
+        return "0xabcd" as const;
+      }
+    })(),
+    { ...withdrawal, assets: 1n },
+  );
+  const plan = await prepareBlueWithdraw(client(false).client, options);
+  expect(plan.expiresAt).toBe(expiresAt);
+  expect(plan.signatureRequests.map(({ kind }) => kind)).toEqual([
+    "morphoAuthorization",
+  ]);
+  expect(plan.steps[0]?.action.inputs).toMatchObject({
+    referralFeePct: 10n ** 16n,
+    referralFeeRecipient: owner.address,
+  });
+  expect(plan).toMatchObject({ calldataOrigin: "0xabcd" });
+});
+
+test("stores the reallocation snapshot validated before RPC", async () => {
+  const handle = client();
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  handle.request.mockImplementationOnce(async () => {
+    started.resolve();
+    await gate.promise;
+    return toHex(mainnet.id);
+  });
+  const entry = {
+    vault: owner.address,
+    from: { type: "idle" as const },
+    to: { adapter: owner.address },
+    assets: 1n,
+    penalty: 10n ** 18n,
+  };
+  const pending = prepareBlueWithdraw(handle.client, {
+    ...params,
+    shares: 1_500_000n,
+    maxPenalty: entry.penalty,
+    reallocations: [entry],
+  });
+  await started.promise;
+  expect(handle.request.mock.calls[0]?.[0].method).toBe("eth_chainId");
+  entry.assets = 2n;
+  entry.to.adapter = "0x0000000000000000000000000000000000001003";
+  gate.resolve();
+  const [step] = (await pending).steps;
+  assert(step?.action.type === "blueWithdraw");
+  expect(step.action.inputs.reallocations).toMatchObject([
+    { assets: 1n, to: { adapter: owner.address } },
+  ]);
+});
+
+test("stores the chain and account validated before RPC in the plan header", async () => {
+  const handle = client();
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const respond = handle.request.getMockImplementation();
+  assert(respond);
+  handle.request.mockImplementation(async (args) => {
+    if (args.method === "eth_getCode") {
+      started.resolve();
+      await gate.promise;
+    }
+    return respond(args);
+  });
+  const input = { ...params, assets: 1n };
+  const pending = prepareBlueWithdraw(handle.client, input);
+  await started.promise;
+  input.account = zeroAddress;
+  gate.resolve();
+  const plan = await pending;
+  const [step] = plan.steps;
+  assert(step?.action.type === "blueWithdraw");
+  expect(plan.account).toBe(owner.address);
+  expect(step.action.inputs.account).toBe(owner.address);
+  expect(buildTransactions(plan)).toHaveLength(1);
+});
+
+test("round trips five-field reallocation markets without replacing cached params", async () => {
+  const source = new MarketParams({
+    ...market.params,
+    collateralToken: owner.address,
+  });
+  const { id: _id, liquidationIncentiveFactor: _factor, ...tuple } = source;
+  const target = MarketParams.get(market.id);
+  const prepared = await prepareBlueWithdraw(client().client, {
+    ...params,
+    assets: 1n,
+  });
+  const [step] = prepared.steps;
+  assert(step?.action.type === "blueWithdraw");
+  const plan = {
+    ...prepared,
+    steps: [
+      {
+        ...step,
+        action: {
+          ...step.action,
+          inputs: {
+            ...step.action.inputs,
+            reallocations: [
+              {
+                vault: owner.address,
+                from: {
+                  type: "market" as const,
+                  adapter: owner.address,
+                  marketParams: tuple,
+                },
+                to: { adapter: owner.address },
+                assets: 1n,
+                penalty: 0n,
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
+  const restored = parseTransactionPlan(serializeTransactionPlan(plan));
+  expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
+  expect(MarketParams.get(market.id)).toBe(target);
+  expect(MarketParams.get(source.id)).toBe(source);
+});
 
 test.each([
   [{ assets: position.supplyAssets + 1n }, WithdrawExceedsSupplyError],
@@ -477,6 +638,19 @@ test("error: aggregate penalty exceeds proceeds", async () => {
 
 test.each([
   [null, InvalidVaultV2BlueReallocationShapeError],
+  [() => undefined, InvalidVaultV2BlueReallocationShapeError],
+  [
+    {
+      vault: owner.address,
+      from: { type: "idle" },
+      to: { adapter: owner.address },
+      assets: 1n,
+      penalty: 0n,
+      withdrawals: [],
+      fee: 0n,
+    },
+    InvalidVaultV2BlueReallocationShapeError,
+  ],
   [
     {
       vault: owner.address,
@@ -508,6 +682,74 @@ test.each([
   expect(
     handle.request.mock.calls.some(([args]) => args.method === "eth_call"),
   ).toBe(false);
+});
+
+test("behavior: keeps reallocation fields exposed by prototype getters", async () => {
+  const entry = new (class {
+    get vault() {
+      return owner.address;
+    }
+    get from() {
+      return { type: "idle" as const };
+    }
+    get to() {
+      return { adapter: owner.address };
+    }
+    get assets() {
+      return 1n;
+    }
+    get penalty() {
+      return 0n;
+    }
+  })();
+  const plan = await prepareBlueWithdraw(client().client, {
+    ...params,
+    shares: 1_500_000n,
+    reallocations: [entry],
+  });
+  const [step] = plan.steps;
+  assert(step?.action.type === "blueWithdraw");
+  expect(step.action.inputs.reallocations).toEqual([
+    {
+      vault: owner.address,
+      from: { type: "idle" },
+      to: { adapter: owner.address },
+      assets: 1n,
+      penalty: 0n,
+    },
+  ]);
+});
+
+test("error: an uncloneable reallocation keeps the copy failure as its cause", async () => {
+  const preparation = prepareBlueWithdraw(client().client, {
+    ...params,
+    assets: 10n,
+    reallocations: [
+      () => undefined,
+    ] as unknown as readonly VaultV2BlueReallocation[],
+  });
+  await expect(preparation).rejects.toBeInstanceOf(
+    InvalidVaultV2BlueReallocationShapeError,
+  );
+  await expect(preparation).rejects.toMatchObject({
+    cause: expect.objectContaining({ name: "DataCloneError" }),
+  });
+});
+
+test("error: a throwing reallocations getter reaches the caller unchanged", async () => {
+  const failure = new Error("getter failed");
+  const options = Object.defineProperty(
+    { ...params, assets: 10n },
+    "reallocations",
+    {
+      get() {
+        throw failure;
+      },
+    },
+  );
+  await expect(prepareBlueWithdraw(client().client, options)).rejects.toBe(
+    failure,
+  );
 });
 
 test.each([

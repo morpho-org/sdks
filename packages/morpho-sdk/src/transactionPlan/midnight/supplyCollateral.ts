@@ -66,7 +66,7 @@ export interface MidnightSupplyCollateralPlanParams
  * @param params.collateralAssets - Positive collateral quantity in token base units.
  * @param params.now - Reference Unix timestamp in seconds; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Plan expiry in Unix seconds; defaults to two hours after `now`. Midnight does not enforce it onchain.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan whose steps must be submitted in order from `params.account`.
  * @throws {InvalidBigIntInputError} when a supplied non-null `now`, the collateral amount or the index
  * is not a bigint.

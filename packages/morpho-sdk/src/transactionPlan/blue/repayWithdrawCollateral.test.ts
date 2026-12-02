@@ -6,10 +6,22 @@ import {
   ORACLE_PRICE_SCALE,
   Token,
 } from "@morpho-org/blue-sdk";
-import { blueAbi, getPermitTypedData } from "@morpho-org/blue-sdk-viem";
+import {
+  blueAbi,
+  erc2612Abi,
+  erc5267Abi,
+  getPermitTypedData,
+} from "@morpho-org/blue-sdk-viem";
 import { getChainAddress } from "@morpho-org/morpho-ts";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi, maxUint256, toHex } from "viem";
+import {
+  erc20Abi,
+  getTypesForEIP712Domain,
+  hashDomain,
+  maxUint256,
+  type TypedData,
+  toHex,
+} from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
 import { assert, expect, test } from "vitest";
@@ -17,6 +29,7 @@ import { CbbtcUsdcBlue, WstethWethBlue } from "../../../test/fixtures/blue.js";
 import { blueRepayWithdrawCollateral } from "../../actions/blue/repayWithdrawCollateral.js";
 import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
 import {
+  AccrualPositionUserMismatchError,
   ChainIdMismatchError,
   MissingContractCodeError,
   MutuallyExclusiveRepayAmountsError,
@@ -261,6 +274,48 @@ test.each(["bundles.blueBundlesV1", "blue"] as const)(
     ).rejects.toEqual(new MissingContractCodeError(address, 1, role));
   },
 );
+
+test("rejects an owner mismatch in a prototype position getter before RPC", async () => {
+  const foreignPosition = new AccrualPosition(
+    { ...position, user: getChainAddress(1, "blue") },
+    market,
+  );
+  const { positionData: _positionData, ...operation } = params;
+  const options = Object.assign(
+    new (class {
+      get positionData() {
+        return { chainId: 1, position: foreignPosition };
+      }
+    })(),
+    operation,
+  );
+  const handle = createMockClient(mainnet);
+  await expect(
+    prepareBlueRepayWithdrawCollateral(handle.client, options),
+  ).rejects.toBeInstanceOf(AccrualPositionUserMismatchError);
+  expect(handle.request).not.toHaveBeenCalled();
+});
+
+test("quotes the same getter-backed position that passed validation", async () => {
+  let reads = 0;
+  const { positionData, ...operation } = params;
+  const options = Object.assign(
+    new (class {
+      get positionData() {
+        reads++;
+        return positionData;
+      }
+    })(),
+    operation,
+  );
+  const plan = await prepareBlueRepayWithdrawCollateral(client(), options);
+  expect(reads).toBe(1);
+  expect(buildTransactions(plan)).toEqual(
+    buildTransactions(
+      await prepareBlueRepayWithdrawCollateral(client(), params),
+    ),
+  );
+});
 
 function client(authorized = true, allowance = maxUint256) {
   const handle = createMockClient(mainnet);
@@ -533,6 +588,72 @@ test("error: no authorization prompt without a withdrawal leg", async () => {
   expect(() => getPendingSignatureRequests(unused)).toThrow(
     TransactionPlanSignatureMismatchError,
   );
+});
+
+test("behavior: deployless false reads permit token metadata with targeted calls", async () => {
+  const handle = createMockClient(mainnet);
+  const token = CbbtcUsdcBlue.loanToken;
+  mockRead(handle, {
+    address: token,
+    abi: erc20Abi,
+    functionName: "allowance",
+    result: 0n,
+  });
+  mockRead(handle, {
+    address: getChainAddress(1, "blue"),
+    abi: blueAbi,
+    functionName: "isAuthorized",
+    result: true,
+  });
+  mockRead(handle, {
+    address: token,
+    abi: erc2612Abi,
+    functionName: "nonces",
+    result: 0n,
+  });
+  for (const [functionName, result] of [
+    ["name", "USD Coin"],
+    ["symbol", "USDC"],
+    ["decimals", 6],
+  ] as const) {
+    mockRead(handle, { address: token, abi: erc20Abi, functionName, result });
+  }
+  const domain = {
+    name: "USD Coin",
+    version: "2",
+    chainId: 1,
+    verifyingContract: token,
+  };
+  mockRead(handle, {
+    address: token,
+    abi: erc5267Abi,
+    functionName: "eip712Domain",
+    result: ["0x0f", "USD Coin", "2", 1n, token, toHex(0n, { size: 32 }), []],
+  });
+  mockRead(handle, {
+    address: token,
+    abi: erc2612Abi,
+    functionName: "DOMAIN_SEPARATOR",
+    result: hashDomain<TypedData>({
+      domain,
+      types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
+    }),
+  });
+  const plan = await prepareBlueRepayWithdrawCollateral(handle.client, {
+    ...params,
+    supportSignature: true,
+    deployless: false,
+  });
+  expect(getPendingSignatureRequests(plan).map(({ kind }) => kind)).toEqual([
+    "permit",
+  ]);
+  const calls = handle.request.mock.calls
+    .map(([call]) => call)
+    .filter(({ method }) => method === "eth_call");
+  expect(calls.length).toBeGreaterThan(0);
+  for (const { params: callParams } of calls) {
+    expect((callParams as [{ to?: string }])[0].to).toBeTypeOf("string");
+  }
 });
 
 test("error: no permit prompt for a native repayment", async () => {

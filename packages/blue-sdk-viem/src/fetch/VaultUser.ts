@@ -81,7 +81,6 @@ export async function fetchVaultUser(
       if (deployless === "force" || isTransportError(error)) {
         throw error;
       }
-      // Fallback to multicall if deployless call fails.
     }
   }
 

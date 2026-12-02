@@ -44,6 +44,7 @@ import {
 } from "../../helpers/index.js";
 import { resolveTransactionMetadata } from "../../helpers/metadata.js";
 import { parseMidnightNativeCollateralAmount } from "../../helpers/parseMidnight.js";
+import { validateMidnightBorrowMaturity } from "../../helpers/validate.js";
 import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
 import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
 import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
@@ -133,9 +134,6 @@ import type {
  *
  * @example
  * ```ts
- * import { Time } from "@morpho-org/morpho-ts";
- * import { maxUint256 } from "viem";
- *
  * const midnight = client.morpho.midnight(8453);
  * const marketData = await midnight.getMarketData(marketId);
  * const output = midnight.takeLend({
@@ -143,7 +141,7 @@ import type {
  *   marketData,
  *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
  *   takeableOffers: quote.data.takeableOffers,
- *   maxContinuousFee: maxUint256,
+ *   maxContinuousFee: BigInt(marketData.continuousFee),
  *   now: (await client.getBlock()).timestamp,
  *   deadline: (await client.getBlock()).timestamp + 600n,
  * });
@@ -333,22 +331,22 @@ export class MorphoMidnight {
    * On an assets target, sell offers whose tick is out of range or whose buyer price is zero or
    * above one are dropped from the transaction because one of them would revert the whole bundle.
    *
-   * @param params - Lender, market snapshot, buy target, offers, fee cap, deadline, and optional referral fee.
-   * @param params.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw - Lender, market snapshot, buy target, offers, fee cap, deadline, and optional referral fee.
+   * @param raw.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.takeableOffers - Borrow-side offers returned by the Midnight API.
-   * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
+   * @param raw.takeableOffers - Borrow-side offers returned by the Midnight API.
+   * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -396,7 +394,7 @@ export class MorphoMidnight {
    *   marketData,
    *   target: { type: "assets", assets: 1_000_000n, minUnits: 900_000n },
    *   takeableOffers: quote.data.takeableOffers,
-   *   maxContinuousFee: maxUint256,
+   *   maxContinuousFee: BigInt(marketData.continuousFee),
    *   now: (await client.getBlock()).timestamp,
    *   deadline: (await client.getBlock()).timestamp + 600n,
    * });
@@ -473,26 +471,26 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. A price is required for every held or supplied collateral
    *   index, because debt after a borrow is always positive.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bounded bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy `MidnightBundlesV2` authorization requirement and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -533,6 +531,9 @@ export class MorphoMidnight {
    *   withdrawal.
    * @throws {MidnightTakeTargetUnreachableError} when the live offers cannot hold the target, or
    *   its bounds cannot hold at any fill.
+   * @throws {MidnightBorrowTooCloseToMaturityError} when `now` is not past maturity and `deadline` is less
+   *   than `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the
+   *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
    * import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
@@ -591,12 +592,13 @@ export class MorphoMidnight {
         );
       }
     }
+    const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
-      now: params.now ?? Time.timestamp(),
+      now,
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
@@ -607,6 +609,11 @@ export class MorphoMidnight {
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
+    });
+    validateMidnightBorrowMaturity({
+      marketData: params.marketData,
+      now,
+      deadline: parsed.deadline,
     });
     if (takeableOffers !== parsed.takeableOffers) {
       tx = encodeMidnightTakeBorrow(
@@ -633,17 +640,17 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Lender, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw - Lender, market snapshot, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy `MidnightBundlesV2` authorization requirement and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -738,32 +745,32 @@ export class MorphoMidnight {
    * settlement fee until `deadline` (at or below it on an assets target) are dropped from the transaction because one of them would
    * revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, collateral supplies, sell target, offers, deadline, receiver, and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, collateral supplies, sell target, offers, deadline, receiver, and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. A price is required for every held or supplied collateral
    *   index, because debt after a borrow is always positive.
-   * @param params.collateralSupplies - Collateral index and assets per supply; must not be empty.
-   * @param params.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.collateralSupplies - Collateral index and assets per supply; must not be empty.
+   * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
+   * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param params.deadline - Bounded bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
+   * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
+   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy collateral approvals and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -810,6 +817,9 @@ export class MorphoMidnight {
    *   withdrawal.
    * @throws {MidnightTakeTargetUnreachableError} when the live offers cannot hold the target, or
    *   its bounds cannot hold at any fill.
+   * @throws {MidnightBorrowTooCloseToMaturityError} when `now` is not past maturity and `deadline` is less
+   *   than `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the
+   *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
    * const output = midnight.supplyCollateralTakeBorrow({
@@ -867,12 +877,13 @@ export class MorphoMidnight {
         );
       }
     }
+    const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
       side: "sell",
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
-      now: params.now ?? Time.timestamp(),
+      now,
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
@@ -883,6 +894,11 @@ export class MorphoMidnight {
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
+    });
+    validateMidnightBorrowMaturity({
+      marketData: params.marketData,
+      now,
+      deadline: parsed.deadline,
     });
     if (takeableOffers !== parsed.takeableOffers) {
       tx = encodeMidnightSupplyCollateralTakeBorrow(
@@ -941,37 +957,37 @@ export class MorphoMidnight {
    * On an assets target, sell offers whose tick is out of range or whose buyer price is zero or
    * above one are dropped from the transaction because one of them would revert the whole bundle.
    *
-   * @param params - Borrower, market snapshot, buy target, offers, repay fallback, withdrawals, fee cap, deadline and optional referral fee.
-   * @param params.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Borrower, market snapshot, buy target, offers, repay fallback, withdrawals, fee cap, deadline and optional referral fee.
+   * @param raw.accountAddress - Borrower; must send the transaction, since V2 acts for `msg.sender`.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. An empty array is safe only when
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a units
    *   `target` covering `positionData.debt`, or an assets target whose `minUnits` covers it.
-   * @param params.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.takeableOffers - Borrow-side offers returned by the Midnight API.
-   * @param params.repayEnabled - Whether the unfilled remainder is repaid directly to Midnight.
-   * @param params.collateralWithdrawals - Optional collateral withdrawals; `maxUint256` assets withdraws the whole balance.
-   * @param params.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
+   * @param raw.takeableOffers - Borrow-side offers returned by the Midnight API.
+   * @param raw.repayEnabled - Whether the unfilled remainder is repaid directly to Midnight.
+   * @param raw.collateralWithdrawals - Optional collateral withdrawals; `maxUint256` assets withdraws the whole balance.
+   * @param raw.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
    *   must be non-zero and not a Midnight protocol or market token contract when
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
-   * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
+   * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param params.deadline - Bundle execution deadline timestamp.
-   * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
-   * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
+   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
+   * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
    * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
    * @throws {ChainIdMismatchError} when client or market data targets another chain, or from
@@ -1035,7 +1051,7 @@ export class MorphoMidnight {
    *   takeableOffers: quote.data.takeableOffers,
    *   repayEnabled: true,
    *   collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
-   *   maxContinuousFee: maxUint256,
+   *   maxContinuousFee: BigInt(marketData.continuousFee),
    *   now: (await client.getBlock()).timestamp,
    *   deadline: (await client.getBlock()).timestamp + 600n,
    * });
@@ -1160,18 +1176,18 @@ export class MorphoMidnight {
    * Uses the supplied position snapshot to resolve maxUint256 and check collateral health.
    * No requirements or RPC reads are needed. The signing account must be accountAddress.
    *
-   * @param params - Market, owner-bound position, collateral prices and withdrawal amount.
-   * @param params.accountAddress - Collateral owner. This account must send the transaction.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by getPositionData.
-   * @param params.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
+   * @param raw - Market, owner-bound position, collateral prices and withdrawal amount.
+   * @param raw.accountAddress - Collateral owner. This account must send the transaction.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by getPositionData.
+   * @param raw.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
    *   ORACLE_PRICE_SCALE; required when the position has debt, otherwise an empty array is safe.
-   * @param params.collateralIndex - Optional collateral index; defaults to 0n. Indexes follow the
+   * @param raw.collateralIndex - Optional collateral index; defaults to 0n. Indexes follow the
    *   market's collateral parameters, which Midnight sorts by token address, not the order they were
    *   listed in when the market was built; check marketData.getCollateralByIndex(index).token.
-   * @param params.assets - Collateral assets to withdraw. maxUint256 resolves the whole balance of
+   * @param raw.assets - Collateral assets to withdraw. maxUint256 resolves the whole balance of
    *   the selected collateral from positionData before building the transaction.
-   * @param params.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
+   * @param raw.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
    * @returns Lazy handles for a direct Midnight withdrawal.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightCalldataEncodingError} when accountAddress is malformed or an input cannot be ABI-encoded.
@@ -1246,15 +1262,15 @@ export class MorphoMidnight {
    * Duplicates are rejected, unlike bundle flows which sum them.
    * No requirements or RPC reads are needed. The signing account must be accountAddress.
    *
-   * @param params - Market, owner-bound position, collateral prices and withdrawal amount.
-   * @param params.accountAddress - Collateral owner. This account must send the transaction.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by getPositionData.
-   * @param params.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
+   * @param raw - Market, owner-bound position, collateral prices and withdrawal amount.
+   * @param raw.accountAddress - Collateral owner. This account must send the transaction.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by getPositionData.
+   * @param raw.collateralPrices - Oracle prices indexed like positionData.collateral and scaled by
    *   ORACLE_PRICE_SCALE; required when the position has debt, otherwise an empty array is safe.
-   * @param params.collateralWithdrawals - Nonempty ordered withdrawals, one per index.
+   * @param raw.collateralWithdrawals - Nonempty ordered withdrawals, one per index.
    *   maxUint256 resolves that index's full snapshot balance.
-   * @param params.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
+   * @param raw.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
    * @returns Lazy handles for a direct Midnight withdrawal.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightCalldataEncodingError} when accountAddress is malformed or an input cannot be ABI-encoded.
@@ -1333,18 +1349,18 @@ export class MorphoMidnight {
   /**
    * Prepares a direct collateral supply using a caller-provided market snapshot.
    *
-   * @param params.accountAddress - Account receiving the supplied collateral position. It must send
+   * @param raw.accountAddress - Account receiving the supplied collateral position. It must send
    *   the transaction: Midnight pulls the collateral from `msg.sender` and only lets the position owner
    *   or its operators supply for it, and the approval requirements are resolved for this account.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.collateralAssets - Collateral assets supplied in this transaction.
-   * @param params.reservedCollateralAssets - Existing collateral reserved by other open maker groups.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.collateralAssets - Collateral assets supplied in this transaction.
+   * @param raw.reservedCollateralAssets - Existing collateral reserved by other open maker groups.
    *   Only raises the approval requirement so those groups keep their allowance; the transaction
    *   transfers only `collateralAssets`.
-   * @param params.collateralIndex - Optional collateral index; defaults to `0n`. Indexes follow the
+   * @param raw.collateralIndex - Optional collateral index; defaults to `0n`. Indexes follow the
    *   market's collateral parameters, which Midnight sorts by token address, not the order they were
    *   listed in when the market was built; check `marketData.getCollateralByIndex(index).token`.
-   * @param params.now - Optional reference timestamp in seconds; used for metadata only when the
+   * @param raw.now - Optional reference timestamp in seconds; used for metadata only when the
    *   client sets `metadata.timestamp: true`.
    * @returns Lazy token-approval requirements and a synchronous transaction builder.
    * @throws {NegativeInputError} when the resolved metadata timestamp is negative, or the reserve is negative.
@@ -1582,9 +1598,9 @@ export class MorphoMidnight {
    * Prepares ordered direct collateral supplies in one Midnight multicall.
    * Pass one entry per index: duplicates are rejected, unlike bundle flows which sum them.
    *
-   * @param params.accountAddress - Sender and collateral beneficiary.
-   * @param params.marketData - Snapshot of the target market.
-   * @param params.collateralSupplies - Ordered supplies with optional reserved allowance amounts.
+   * @param raw.accountAddress - Sender and collateral beneficiary.
+   * @param raw.marketData - Snapshot of the target market.
+   * @param raw.collateralSupplies - Ordered supplies with optional reserved allowance amounts.
    * @returns A lazy approval resolver and synchronous stateless transaction builder.
    * @throws {ChainIdMismatchError} when the client or market targets another chain.
    * @throws {MidnightMarketAddressMismatchError} when the deployment differs.
@@ -2324,14 +2340,14 @@ export class MorphoMidnight {
   /**
    * Prepares redemption of accrued Midnight credit from a position snapshot.
    *
-   * @param params - Position owner, accrued position, optional unit amount, and receiver.
-   * @param params.accountAddress - Position owner whose credit is redeemed. It must send the
+   * @param raw - Position owner, accrued position, optional unit amount, and receiver.
+   * @param raw.accountAddress - Position owner whose credit is redeemed. It must send the
    *   transaction (or authorize the sender): Midnight reverts `Unauthorized()` otherwise, which
    *   `getRequirements()` cannot detect because it does not know the sender.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`.
-   * @param params.receiver - Optional credit receiver; defaults to the position owner.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`.
+   * @param raw.receiver - Optional credit receiver; defaults to the position owner.
    *   Midnight protocol and market token contracts are rejected.
-   * @param params.units - Optional credit units to redeem; defaults to the position face value.
+   * @param raw.units - Optional credit units to redeem; defaults to the position face value.
    *   Credit is checked after applying the realized losses and continuous fees that Midnight
    *   charges before a withdrawal, accrued up to now. Fees keep accruing until maturity, so `units` close to the accrued
    *   credit can still revert when the transaction lands later. The default face value does not
@@ -2382,30 +2398,30 @@ export class MorphoMidnight {
   /**
    * Prepares a direct `MidnightBundlesV2` repayment, collateral withdrawal, or both, for `accountAddress`.
    *
-   * @param params - Account, market snapshot, `repay` mode, collateral withdrawals, optional collateral receiver, and deadline.
-   * @param params.accountAddress - Position owner and transaction sender.
-   * @param params.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param params.positionData - Owner-bound position snapshot returned by `getPositionData`. The
+   * @param raw - Account, market snapshot, `repay` mode, collateral withdrawals, optional collateral receiver, and deadline.
+   * @param raw.accountAddress - Position owner and transaction sender.
+   * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
+   * @param raw.positionData - Owner-bound position snapshot returned by `getPositionData`. The
    *   `DEFAULT_LLTV_BUFFER` check is only as current as this snapshot and `collateralPrices`: it
    *   does not see transactions mined or prices moved since, so two transactions built from one
    *   snapshot can together end inside the buffer. Midnight still rejects any position above
    *   LLTV onchain. Midnight debt and collateral do not accrue, so the check needs no accrual.
-   * @param params.collateralPrices - Values from `price()` on each
+   * @param raw.collateralPrices - Values from `price()` on each
    *   `marketData.params.collateralParams[i].oracle`, indexed like `positionData.collateral` and
    *   scaled by `ORACLE_PRICE_SCALE`. An empty array is safe only when
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a `full`
    *   repay, or `repay.assets` covering `positionData.debt`.
-   * @param params.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`; a loan-token approval to `MidnightBundlesV2` is required when the allowance is below the pulled amount (unlimited: `maxUint256`, capped per token by `MAX_TOKEN_APPROVALS`), and any unused part is refunded.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`; a loan-token approval to `MidnightBundlesV2` is required when the allowance is below the pulled amount (unlimited: `maxUint256`, capped per token by `MAX_TOKEN_APPROVALS`), and any unused part is refunded.
+   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
    *   required for the full pulled amount.
-   * @param params.collateralWithdrawals - Optional withdrawals; `assets: maxUint256` withdraws the full balance.
-   * @param params.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
+   * @param raw.collateralWithdrawals - Optional withdrawals; `assets: maxUint256` withdraws the full balance.
+   * @param raw.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
    *   must be non-zero and not a Midnight protocol or market token contract when
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
-   * @param params.deadline - Bundle execution deadline timestamp. Unlike taker builders,
+   * @param raw.deadline - Bundle execution deadline timestamp. Unlike taker builders,
    *   `maxUint256` is accepted because no offers are filled; the pull remains bounded by
    *   `repay.assets` or `repay.maxBuyerAssets`.
    * @returns Lazy loan approval/authorization requirements and a synchronous transaction builder.

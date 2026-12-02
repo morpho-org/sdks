@@ -3,6 +3,7 @@ import {
   midnightAbi,
   midnightBundlesV2Abi,
 } from "@morpho-org/midnight-sdk";
+import { MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY } from "@morpho-org/morpho-sdk";
 import { getChainAddresses } from "@morpho-org/morpho-ts";
 import {
   decodeFunctionData,
@@ -59,6 +60,52 @@ describe("verifyCalldata on Midnight markets", () => {
       expect(() =>
         verifyCalldata({ ...intent, market: zeroHash }, calls),
       ).toThrow(CalldataTargetError);
+    },
+  );
+
+  it.each([midnightCases.borrow_exactAssets, midnightCases.borrow_exactUnits])(
+    "rejects a $intent.action deadline less than two hours before maturity",
+    ({ intent, calls }) => {
+      const call = lastCall(calls);
+      const decoded = decodeFunctionData({
+        abi: midnightBundlesV2Abi,
+        data: call.data,
+      });
+      if (
+        decoded.functionName !==
+          "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget" &&
+        decoded.functionName !==
+          "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
+      ) {
+        throw new Error("Expected a borrow sell");
+      }
+      const withDeadline = (deadline: bigint) => {
+        const args: unknown[] = [...decoded.args];
+        args[9] = deadline;
+        return [
+          ...calls.slice(0, -1),
+          {
+            ...call,
+            data: encodeFunctionData({
+              abi: midnightBundlesV2Abi,
+              functionName: decoded.functionName,
+              args,
+            } as Parameters<typeof encodeFunctionData>[0]),
+          },
+        ];
+      };
+      const cutoff =
+        decoded.args[0].maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
+      expect(verifyCalldata(intent, withDeadline(cutoff))).toHaveLength(
+        calls.length,
+      );
+      expect(() => verifyCalldata(intent, withDeadline(cutoff + 1n))).toThrow(
+        expect.objectContaining({
+          constructor: CalldataAmountError,
+          field: "deadline",
+          callId: call.id,
+        }),
+      );
     },
   );
 

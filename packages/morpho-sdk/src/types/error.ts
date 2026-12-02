@@ -1314,9 +1314,11 @@ export class ReallocationWithdrawalOnTargetMarketError extends Error {
  * ```
  */
 export class InvalidVaultV2BlueReallocationShapeError extends Error {
-  public constructor() {
+  /** @param options - Optional underlying failure, kept as `cause`. */
+  public constructor(options?: ErrorOptions) {
     super(
       "Reallocation entry is not a valid Vault V2 reallocation. High-level Blue writes accept only VaultV2BlueReallocation entries (e.g. from getVaultV2BlueReallocations()). Use morpho-sdk v5 if Vault V1 reallocations are required.",
+      options,
     );
     this.name = "InvalidVaultV2BlueReallocationShapeError";
   }
@@ -2117,6 +2119,41 @@ export class MidnightTakeDeadlineTooFarError extends Error {
     this.deadline = params.deadline;
     this.maxDeadline = params.maxDeadline;
     this.name = "MidnightTakeDeadlineTooFarError";
+  }
+}
+
+/**
+ * Thrown when a Midnight borrow prepared at or before maturity could execute less than
+ * `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, when unpaid debt becomes liquidatable.
+ * Credit covering the target at preparation does not exempt the borrow, because the sell is not
+ * reduce-only; sell credit only inside the window with `takeWithdraw`.
+ */
+export class MidnightBorrowTooCloseToMaturityError extends Error {
+  /** Deadline supplied by the caller. */
+  public readonly deadline: bigint;
+  /** Market maturity timestamp. */
+  public readonly maturity: bigint;
+  /** Latest accepted deadline for this maturity. */
+  public readonly latestDeadline: bigint;
+
+  /**
+   * @param params - Supplied deadline, market maturity and latest accepted deadline.
+   * @param params.deadline - Deadline supplied by the caller.
+   * @param params.maturity - Market maturity timestamp.
+   * @param params.latestDeadline - Latest accepted deadline for this maturity.
+   */
+  public constructor(params: {
+    readonly deadline: bigint;
+    readonly maturity: bigint;
+    readonly latestDeadline: bigint;
+  }) {
+    super(
+      `Midnight borrow deadline "${params.deadline}" is less than two hours before market maturity "${params.maturity}", when unpaid debt becomes liquidatable. Borrow on a later maturity, sell credit only with takeWithdraw, or, while "${params.latestDeadline}" is still in the future, use a deadline no later than it.`,
+    );
+    this.deadline = params.deadline;
+    this.maturity = params.maturity;
+    this.latestDeadline = params.latestDeadline;
+    this.name = "MidnightBorrowTooCloseToMaturityError";
   }
 }
 

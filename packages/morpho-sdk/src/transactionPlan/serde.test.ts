@@ -163,7 +163,7 @@ describe("serializeTransactionPlan and parseTransactionPlan", () => {
     ).toEqual([
       {
         to: "0x0000000000000000000000000000000000001001",
-        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffcafe",
+        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         value: 0n,
       },
       {
@@ -462,7 +462,7 @@ describe("serializeTransactionPlan and parseTransactionPlan", () => {
     ).toEqual([
       {
         to: "0x0000000000000000000000000000000000001001",
-        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffcafe",
+        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         value: 0n,
       },
       {
@@ -499,7 +499,7 @@ describe("serializeTransactionPlan and parseTransactionPlan", () => {
     ).toEqual([
       {
         to: "0x0000000000000000000000000000000000001001",
-        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffcafe",
+        data: "0x095ea7b3000000000000000000000000af85af286637a033be7d59ed8cc566afa3309b02ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         value: 0n,
       },
       {

@@ -866,6 +866,19 @@ describe("verifyCalldata on Blue", () => {
         },
       ]);
     expect(verify([idle, market])).toHaveLength(2);
+    const repeated = [market, idle, { ...market, assets: 456n }];
+    const [, verifiedBorrow] = verify(repeated);
+    if (!verifiedBorrow) throw new Error("Missing verified borrow");
+    const decoded = decodeFunctionData({ abi, data: verifiedBorrow.call.data });
+    if (decoded.functionName !== functionName)
+      throw new Error("Expected borrow");
+    expect(decoded.args[6]).toEqual(repeated);
+    expect(() => verify([market, { ...market, penalty: 1n }])).toThrow(
+      CalldataFeeError,
+    );
+    expect(() => verify([market, { ...market, assets: 0n }])).toThrow(
+      CalldataCallError,
+    );
     expect(() =>
       verify([{ ...idle, marketParams: market.sourceMarketParams }]),
     ).toThrow(CalldataCallError);

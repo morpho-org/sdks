@@ -45,7 +45,7 @@ export interface IntentParams {
   readonly supportSignature?: boolean;
   /** Unix seconds. Defaults to two hours from now. */
   readonly expiresAt?: number;
-  /** Optional attribution bytes (at most 1 MiB) appended verbatim to every built transaction's calldata. */
+  /** Optional attribution bytes (at most 1 MiB) appended verbatim to the action transaction's calldata; ERC-20 approval, Morpho authorization and Midnight authorization steps carry none. */
   readonly calldataOrigin?: Hex;
   /** Whether token metadata reads for permits may use deployless aggregation. */
   readonly deployless?: boolean;

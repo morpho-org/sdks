@@ -1,6 +1,21 @@
-import { isAddress } from "viem";
-import { describe, expect, test } from "vitest";
+import { isAddress, zeroAddress } from "viem";
+import { describe, expect, test, vi } from "vitest";
 import { randomAddress, testAccount } from "./fixtures.js";
+
+const derivedIndices = vi.hoisted(() => [] as (number | undefined)[]);
+
+vi.mock("viem/accounts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem/accounts")>();
+  return {
+    ...actual,
+    mnemonicToAccount: (
+      ...args: Parameters<typeof actual.mnemonicToAccount>
+    ) => {
+      derivedIndices.push(args[1]?.addressIndex);
+      return actual.mnemonicToAccount(...args);
+    },
+  };
+});
 
 describe("randomAddress", () => {
   test("returns a valid checksummed Ethereum address", () => {
@@ -42,6 +57,51 @@ describe("testAccount", () => {
     const a1 = testAccount(0);
     const a2 = testAccount(0);
     expect(a1.address).toBe(a2.address);
+  });
+
+  test("behavior: changing a returned account does not change the next one", () => {
+    for (const account of [testAccount(3), testAccount(3)]) {
+      Object.assign(account, { address: zeroAddress });
+    }
+    expect(testAccount(3).address).toBe(
+      "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+    );
+  });
+
+  // These tests share the module registry and the derivation log, so they never run concurrently.
+  describe.sequential("with a fresh module", () => {
+    // A fresh module per call gives each test, and each CI retry, an empty cache and count.
+    const isolatedFixtures = async () => {
+      vi.resetModules();
+      derivedIndices.length = 0;
+      const fixtures = await import("./fixtures.js");
+      const derivations = (addressIndex: number) =>
+        derivedIndices.filter((index) => index === addressIndex).length;
+      return { freshTestAccount: fixtures.testAccount, derivations };
+    };
+
+    test("behavior: derives each index once across calls", async () => {
+      const { freshTestAccount, derivations } = await isolatedFixtures();
+      const first = freshTestAccount(7);
+      const second = freshTestAccount(7);
+      expect(second.address).toBe(first.address);
+      expect(derivations(7)).toBe(1);
+    });
+
+    test("behavior: a fresh module derives again", async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { freshTestAccount, derivations } = await isolatedFixtures();
+        freshTestAccount(7);
+        expect(derivations(7)).toBe(1);
+      }
+    });
+
+    test("error: an invalid index throws and caches nothing", async () => {
+      const { freshTestAccount, derivations } = await isolatedFixtures();
+      expect(() => freshTestAccount(-1)).toThrow();
+      expect(() => freshTestAccount(-1)).toThrow();
+      expect(derivations(-1)).toBe(2);
+    });
   });
 
   test("different indices yield different addresses", () => {

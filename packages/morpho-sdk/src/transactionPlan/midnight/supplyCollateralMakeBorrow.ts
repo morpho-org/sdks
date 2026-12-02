@@ -55,7 +55,7 @@ export interface MidnightSupplyCollateralMakeBorrowPlanParams
  * @param params.nativeAmount - Optional native ETH in wei, capped by the wrapped-native collateral pull.
  * @param params.now - Reference Unix timestamp in seconds for plan expiry; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Unix seconds. The default is the earlier of now + 2 hours and the first offer expiry minus one second.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan that builds offline from saved steps and opaque offer payload bytes.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, a cancellation ceiling, or a collateral
  *   index or amount is not a bigint; checked before any request.

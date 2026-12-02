@@ -249,9 +249,7 @@ export const createGetValue =
 export const keys = <T>(o?: T) =>
   Object.keys(o ?? {}) as (T extends ArrayLike<unknown>
     ? `${number}` // keyof Array == number | "length" | "toString" | ...
-    :
-        | `${Extract<keyof T, number>}` // number keys are converted to strings
-        | Extract<keyof T, string>)[];
+    : `${Extract<keyof T, number>}` | Extract<keyof T, string>)[];
 
 /**
  * Returns object values with a typed value union.
@@ -568,7 +566,6 @@ export function assertNonNegative(field: string, value: bigint) {
  */
 export function deepFreeze<T>(obj: T): T {
   if (obj === null || obj === undefined) {
-    // null or undefined are already immutable
     return obj;
   }
 

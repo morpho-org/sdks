@@ -191,7 +191,6 @@ export async function fetchToken(
       if (deployless === "force") {
         throw error;
       }
-      // Fallback to multicall if deployless call fails.
       return undefined;
     });
 

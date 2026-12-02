@@ -306,10 +306,10 @@ type ApprovalEventFailure =
 
 /**
  * Find disallowed approvals and authorizations in log order.
- * @param logs - Logs from every preparation and transaction call.
- * @param owner - The simulation sender.
- * @param allowed - Operation-derived and caller-supplied limits.
- * @param addresses - Registered Permit2 and Morpho contracts for the chain.
+ * @param params.logs - Logs from every preparation and transaction call.
+ * @param params.owner - The simulation sender.
+ * @param params.allowed - Operation-derived and caller-supplied limits.
+ * @param params.addresses - Registered Permit2 and Morpho contracts for the chain.
  * @internal
  */
 export function findApprovalEventFailures(

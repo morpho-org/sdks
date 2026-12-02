@@ -1,9 +1,7 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
 import { vaultV2Redeem } from "../../actions/vaultV2/redeem.js";
 import type { Transaction, VaultV2RedeemAction } from "../../types/index.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import { prepareVaultRedeem, type RedeemPlanParams } from "../redeem.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 
@@ -45,7 +43,7 @@ export interface VaultV2RedeemPlanParams extends RedeemPlanParams {}
  * @param params.supportSignature - Optional ERC-2612 share-permit preference; defaults to `false` for direct approval.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h` (device clock when `now` is omitted).
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A deep-frozen, serializable `TransactionPlan` with version, chain, account, expiry,
  * ordered approval/redeem steps and signature requests. Any required share approval or permit is unlimited.
  * @throws {ZeroAccountError} when `account` is the zero address.
@@ -95,19 +93,7 @@ export function buildVaultV2Redeem(
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2RedeemAction>> {
   const { chainId, account, vault, shares, ...common } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: shares,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV2Redeem({
     vault: { chainId, address: vault },
     args: {

@@ -1,6 +1,5 @@
 import type { Address, Chain, Client, Hex, Transport } from "viem";
 
-// ─── Client and options ──────────────────────────────────────────────────────
 // What the caller passes into `simulate()` besides the request.
 
 /**
@@ -70,7 +69,6 @@ export interface SimulationLogger {
   error(message: string, data?: Record<string, unknown>): void;
 }
 
-// ─── Call-site data ────────────────────────────────────────────────────────────
 // Shapes the caller passes per-call or receives back.
 
 /**
@@ -222,8 +220,6 @@ export interface SimulationResult {
   /** Net per-asset balance changes, grouped by account, over the whole bundle. */
   readonly assetChanges: readonly AccountAssetChanges[];
 }
-
-// ─── Internal (consumed by backend / pipeline) ───────────────────────────────
 
 /**
  * Normalized EVM log emitted by a single simulated call. The shape is the

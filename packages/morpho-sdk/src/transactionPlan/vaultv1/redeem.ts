@@ -1,9 +1,7 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
 import { vaultV1Redeem } from "../../actions/vaultV1/redeem.js";
 import type { Transaction, VaultV1RedeemAction } from "../../types/index.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import { prepareVaultRedeem, type RedeemPlanParams } from "../redeem.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 
@@ -80,19 +78,7 @@ export function buildVaultV1Redeem(
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1RedeemAction>> {
   const { chainId, account, ...args } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: action.inputs.vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: action.inputs.shares,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV1Redeem({
     vault: { chainId, address: action.inputs.vault },
     args: {

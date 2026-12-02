@@ -36,6 +36,9 @@ import type {
 
 type Intent = MidnightMarketIntent | MidnightTakeIntent;
 
+/** Mirrors morpho-sdk's `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY`; a test keeps them equal. */
+const MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY = 7_200n;
+
 type Context = {
   readonly intent: Intent;
   readonly chain: ChainAddresses;
@@ -646,7 +649,7 @@ function checkSell(
     fills,
     pct,
     recipient,
-    ,
+    deadline,
     wrappedNative,
   ] = decoded.args;
   requireMarket(market, context);
@@ -657,6 +660,14 @@ function checkSell(
     intent.amount?.unit === "all"
   ) {
     throw new CalldataCallError("offers", call.id);
+  }
+  // Without a clock, a borrow deadline past this cutoff can't be told apart from a pre-maturity
+  // borrow that the SDK rejects, so it fails closed.
+  if (
+    !withdraw &&
+    deadline > market.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY
+  ) {
+    throw new CalldataAmountError("deadline", call.id);
   }
   const unit =
     decoded.functionName ===

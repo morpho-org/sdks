@@ -150,30 +150,29 @@ function requireReallocations(
   { params, call }: { params: MarketParams; call: CalldataCall },
 ) {
   const expected = marketId(params);
-  const used = new Set<string>();
+  const idleDestinations = new Set<string>();
   for (const entry of entries) {
-    const source = marketId(entry.sourceMarketParams);
     const destination = `${entry.vault}:${entry.adapter}`;
-    const route = entry.fromIdle
-      ? destination
-      : `${destination}:${entry.sourceAdapter}:${source}`;
     if (entry.penalty !== 0n) {
       throw new CalldataFeeError("reallocations.penalty", call.id);
     }
     if (
       entry.assets === 0n ||
-      used.has(route) ||
       sameAddress(entry.vault, zeroAddress) ||
       sameAddress(entry.adapter, zeroAddress) ||
       marketId(entry.marketParams) !== expected ||
       !sameAddress(entry.sourceMarketParams.loanToken, params.loanToken) ||
       (entry.fromIdle
-        ? !sameAddress(entry.sourceAdapter, zeroAddress)
-        : sameAddress(entry.sourceAdapter, zeroAddress) || source === expected)
+        ? !sameAddress(entry.sourceAdapter, zeroAddress) ||
+          idleDestinations.has(destination)
+        : sameAddress(entry.sourceAdapter, zeroAddress) ||
+          marketId(entry.sourceMarketParams) === expected)
     ) {
       throw new CalldataCallError("reallocations", call.id);
     }
-    used.add(route);
+    if (entry.fromIdle) {
+      idleDestinations.add(destination);
+    }
   }
 }
 

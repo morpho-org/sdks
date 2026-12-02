@@ -1,5 +1,4 @@
 import { type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
 import { type Client, zeroAddress } from "viem";
 import { blueSupplyCollateral } from "../../actions/blue/supplyCollateral.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
@@ -14,6 +13,7 @@ import {
   type ReferenceTimestampParams,
   type Transaction,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -23,6 +23,7 @@ import { getSignedTokenPermit, validateTokenPermitRequest } from "../permit.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 import { getPlanObject, validatePlanFields } from "../validation.js";
 import { type BlueMarketSnapshot, prepareBlue } from "./prepare.js";
+import { BUNDLES_COMMON_FIELDS, signatureRoles } from "./stored.js";
 
 type SupplyCollateralAction = Extract<Action, { type: "blueSupplyCollateral" }>;
 const actionId = "blueSupplyCollateral";
@@ -68,7 +69,7 @@ export interface BlueSupplyCollateralPlanParams
  * @param params.supportSignature - Prefer an ERC-2612 permit where available; defaults to false.
  * @param params.now - Reference Unix timestamp in seconds; defaults to the device clock.
  * @param params.expiresAt - Expiry in Unix seconds, later than `now`; defaults to `now + 2h`.
- * @param params.calldataOrigin - Optional non-empty hex bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional non-empty hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @param params.deployless - Whether permit metadata reads may use deployless aggregation.
  * @returns A frozen plan containing the collateral supply step and any token prerequisites.
  * @throws {BlueSnapshotChainMismatchError} when the snapshot comes from another chain.
@@ -140,13 +141,9 @@ export async function prepareBlueSupplyCollateral(
     await validateClientChainId(client, chainId);
   }
   const tokenPermit = signatureRequests.find(({ kind }) => kind === "permit");
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId,
-      account,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...steps,
         {
@@ -164,14 +161,15 @@ export async function prepareBlueSupplyCollateral(
               referralFeePct: intent.referralFeePct,
               referralFeeRecipient: intent.referralFeeRecipient ?? zeroAddress,
             },
-            signatureRequestIds: tokenPermit
-              ? { tokenPermit: tokenPermit.id }
-              : {},
+            signatureRequestIds: signatureRoles({
+              tokenPermit: tokenPermit?.id,
+            }),
           },
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -186,9 +184,7 @@ export function validateSupplyCollateralPlanAction(
     path: inputsPath,
     fields: {
       collateralAssets: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
   const marketPath = `${inputsPath}.marketParams`;

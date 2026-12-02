@@ -175,6 +175,28 @@ describe("prepareMidnightTakeLend", () => {
     });
   });
 
+  test("behavior: calldataOrigin tags the take but not the approval or Midnight authorization, like the entity flow", async () => {
+    const { calldataOrigin: _, ...untagged } = await prepareMidnightTakeLend(
+      clientWithState({ allowance: 0n, authorized: false }),
+      params,
+    );
+    const plan = await prepareMidnightTakeLend(
+      clientWithState({ allowance: 0n, authorized: false }),
+      { ...params, calldataOrigin: "0xdeadbeef" },
+    );
+    expect(plan.calldataOrigin).toBe("0xdeadbeef");
+    const [approval, authorization, lend] = buildTransactions(
+      parseTransactionPlan(serializeTransactionPlan(plan)),
+    );
+    const [plainApproval, plainAuthorization, plainLend] =
+      buildTransactions(untagged);
+    assert(lend && plainLend);
+    expect(approval).toEqual(plainApproval);
+    expect(authorization).toEqual(plainAuthorization);
+    expect(authorization?.action.type).toBe("midnightAuthorization");
+    expect(lend.data).toBe(`${plainLend.data}deadbeef`);
+  });
+
   test.each([99n, 100n])(
     "behavior: native input requires the full wNative allowance (allowance %s)",
     async (allowance) => {

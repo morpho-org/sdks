@@ -1,10 +1,10 @@
 import { type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import { blueSupply } from "../../actions/blue/supply.js";
 import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
 import type { ReferenceTimestampParams } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import { InvalidTransactionPlanError } from "../error.js";
 import type { Funding, IntentParams } from "../intent.js";
 import { getVaultPermit, validateTokenPermitRequest } from "../permit.js";
@@ -15,6 +15,10 @@ import {
   validatePlanFields,
 } from "../validation.js";
 import { type BlueMarketSnapshot, prepareBlue } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  validateStoredBlueMarketParams,
+} from "./stored.js";
 
 /**
  * Intent for supplying gross loan assets to a Blue market. The snapshot is validated but not stored.
@@ -104,9 +108,7 @@ export function validateBlueSupplyPlanAction(
     path: `${path}.inputs`,
     fields: {
       assets: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
   if (inputs.nativeAssets !== undefined) {
@@ -116,20 +118,10 @@ export function validateBlueSupplyPlanAction(
     });
     validateNativeAssets(inputs, `${path}.inputs.nativeAssets`);
   }
-  const market = getPlanObject(
+  validateStoredBlueMarketParams(
     inputs.marketParams,
     `${path}.inputs.marketParams`,
   );
-  validatePlanFields(market, {
-    path: `${path}.inputs.marketParams`,
-    fields: {
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
-    },
-  });
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
 }
 
@@ -249,13 +241,9 @@ export async function prepareBlueSupply(
   });
   await validateClientChainId(client, chainId);
   const { intent, steps, signatureRequests } = prepared;
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId,
-      account,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...steps,
         {
@@ -278,7 +266,8 @@ export async function prepareBlueSupply(
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 

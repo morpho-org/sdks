@@ -1,11 +1,9 @@
 import type { AccrualVault } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesTokenRequirementSignature } from "../../actions/bundles/common.js";
 import { vaultV1Deposit } from "../../actions/vaultV1/deposit.js";
 import type { Transaction, VaultV1DepositAction } from "../../types/index.js";
 import { type DepositPlanParams, prepareVaultDeposit } from "../deposit.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 
 /**
@@ -53,7 +51,7 @@ export interface VaultV1DepositPlanParams
  * @param params.supportSignature - Optional ERC-2612 preference, defaulting to `false`; when enabled, falls back to direct approval if no permit is available.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h`.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @param params.deployless - Optional permission to use deployless aggregation for token permit metadata reads.
  * @returns A plan with approvals, concrete signature requests and the deposit step.
  * @throws {InvalidBigIntInputError} when `now` is not a bigint.
@@ -107,19 +105,7 @@ export function buildVaultV1Deposit(
 ): Readonly<Transaction<VaultV1DepositAction>> {
   const { asset, chainId, account, assets, nativeAssets, ...args } =
     action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset,
-    owner: account,
-  });
-  const requirementSignature = selectBundlesTokenRequirementSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: assets ?? nativeAssets,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const requirementSignature = selectVaultPermit(action, requests);
   return vaultV1Deposit({
     vault: { chainId, address: action.inputs.vault, asset },
     args: {

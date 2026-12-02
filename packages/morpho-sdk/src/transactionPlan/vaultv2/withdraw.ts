@@ -1,10 +1,8 @@
 import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
 import { vaultV2Withdraw } from "../../actions/vaultV2/withdraw.js";
 import type { Transaction, VaultV2WithdrawAction } from "../../types/index.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 import { prepareVaultWithdraw, type WithdrawPlanParams } from "../withdraw.js";
 
@@ -34,7 +32,7 @@ export interface VaultV2WithdrawPlanParams
  * @param params.supportSignature - Optional unlimited share-permit preference, defaulting to `false`; otherwise uses unlimited direct share approval when allowance is insufficient.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h` (device clock when `now` is omitted).
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A plan with the withdrawal step and any required share approval or signature request.
  * @throws {ZeroAccountError} when `account` is the zero address.
  * @throws {NonIntegerInputError} when `expiresAt` or `referralFee.bps` is not a safe integer.
@@ -79,19 +77,7 @@ export function buildVaultV2Withdraw(
 ): Readonly<Transaction<VaultV2WithdrawAction>> {
   const { requiredShareAllowance, chainId, account, assets, ...args } =
     action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: action.inputs.vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: requiredShareAllowance,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV2Withdraw({
     vault: { chainId, address: action.inputs.vault },
     args: {

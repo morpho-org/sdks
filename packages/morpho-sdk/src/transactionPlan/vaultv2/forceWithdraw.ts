@@ -1,33 +1,23 @@
 import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { type Address, type Client, maxUint256 } from "viem";
-import { selectBundlesSharesPermitSignature } from "../../actions/bundles/common.js";
+import { Time } from "@morpho-org/morpho-ts";
+import type { Address, Client } from "viem";
 import { vaultV2ForceWithdraw } from "../../actions/vaultV2/forceWithdraw.js";
 import { getVaultV2ForceWithdrawRequirements } from "../../entities/requirements/getVaultV2ForceWithdrawRequirements.js";
 import { computeVaultV2ForceWithdrawQuote } from "../../entities/vaultV2/forceWithdrawQuote.js";
 import { validateChainId } from "../../helpers/validate.js";
 import {
-  isRequirementApproval,
   NonPositiveInputError,
   type ReferenceTimestampParams,
   type Transaction,
-  UnsupportedRequirementSignatureError,
   type VaultV2ForceWithdrawAction,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import { InvalidTransactionPlanError } from "../error.js";
 import { type IntentParams, resolveIntent } from "../intent.js";
-import { getVaultPermit } from "../permit.js";
-import {
-  buildApprovalStep,
-  buildPermitSignatureRequest,
-} from "../requirements.js";
-import type {
-  Action,
-  SignatureRequest,
-  Step,
-  TransactionPlan,
-} from "../types.js";
+import { selectVaultPermit } from "../permit.js";
+import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 import { validatePlanFields, validateVaultPlanAction } from "../validation.js";
+import { vaultRequirementSteps } from "../vaultRequirements.js";
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -73,7 +63,7 @@ export interface VaultV2ForceWithdrawPlanParams
  * @param params.supportSignature - Optional ERC-2612 preference, defaulting to `false`; insufficient allowance produces an unlimited direct share approval, or an unlimited share permit when `true`.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now` and within the fee-projection horizon; defaults to `now + 2h`.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A deep-frozen plan containing ordered share approvals, if needed, followed by the forced exit and its concrete permit request, if needed.
  * @throws {ZeroAccountError} when `account` is the zero address.
  * @throws {NonIntegerInputError} when `expiresAt` or `referralFee.bps` is not a safe integer.
@@ -165,37 +155,15 @@ export async function prepareVaultV2ForceWithdraw(
     supportSignature: intent.supportSignature,
     now,
   });
-  const approvals: Step[] = [];
-  const signatureRequests: SignatureRequest[] = [];
-  const tokenPermitRequestId = "vaultV2ForceWithdraw:tokenPermit";
-  for (const requirement of requirements) {
-    if (isRequirementApproval(requirement)) {
-      approvals.push(
-        buildApprovalStep(requirement, {
-          id: "vaultV2ForceWithdraw:approval",
-          chainId,
-          account,
-          denomination: "shares",
-        }),
-      );
-    } else if (requirement.action.type === "permit") {
-      signatureRequests.push(
-        buildPermitSignatureRequest(
-          { action: requirement.action },
-          tokenPermitRequestId,
-        ),
-      );
-    } else {
-      throw new UnsupportedRequirementSignatureError(requirement.action.type);
-    }
-  }
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      account,
+  const { approvals, signatureRequests, signatureRequestIds } =
+    vaultRequirementSteps(requirements, {
+      id: "vaultV2ForceWithdraw",
       chainId,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+      account,
+    });
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
@@ -204,15 +172,13 @@ export async function prepareVaultV2ForceWithdraw(
           action: {
             type: "vaultV2ForceWithdraw",
             inputs: { ...inputs, assets, chainId, account },
-            signatureRequestIds:
-              signatureRequests.length > 0
-                ? { tokenPermit: tokenPermitRequestId }
-                : {},
+            signatureRequestIds,
           },
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -225,19 +191,7 @@ export function buildVaultV2ForceWithdraw(
   if (args.minSharePriceE27 <= 0n) {
     throw new NonPositiveInputError("minSharePriceE27", args.minSharePriceE27);
   }
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: action.inputs.vault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultExitBundlesV1"),
-      amount: maxUint256,
-      deadline: action.inputs.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV2ForceWithdraw({
     vault: { chainId, address: action.inputs.vault },
     args: {

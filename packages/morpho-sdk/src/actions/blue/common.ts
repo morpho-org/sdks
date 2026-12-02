@@ -1,5 +1,5 @@
 import {
-  MarketParams,
+  MarketUtils,
   MathLib,
   VaultV2BluePublicAllocatorConfigUtils,
 } from "@morpho-org/blue-sdk";
@@ -220,11 +220,18 @@ export const parseBlueAllocations = (
     targetMarketId: targetMarketParams.id,
     maxPenalty,
   });
-  // Hoisted out of the map: idle sources all reference the same synthetic idle market, whose
-  // construction eagerly hashes the market id — computing it once per call instead of per entry.
-  const idleMarketParams = parseBlueMarket(
-    MarketParams.idle(targetMarketParams.loanToken),
-  );
+  const idle = {
+    loanToken: targetMarketParams.loanToken,
+    collateralToken: zeroAddress,
+    oracle: zeroAddress,
+    irm: zeroAddress,
+    lltv: 0n,
+  };
+  const idleMarketParams = parseBlueMarket({
+    ...idle,
+    id: MarketUtils.getMarketId(idle),
+    liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(idle),
+  });
   const publicAllocations: BlueAllocations["publicAllocations"] = snapshots.map(
     (reallocation) => {
       if (

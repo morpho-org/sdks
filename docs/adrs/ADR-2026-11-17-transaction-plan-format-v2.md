@@ -51,4 +51,5 @@ break ships with a minor changeset describing that migration.
 
 ## References
 
+- Fixed transaction bytes for the prerequisite steps of stored plans that carry a calldata origin superseded by ADR-2026-11-27-transaction-plan-calldata-origin-action-only.
 - ADR-2026-11-04-transaction-plan-format: prior persisted format and retained security boundaries.

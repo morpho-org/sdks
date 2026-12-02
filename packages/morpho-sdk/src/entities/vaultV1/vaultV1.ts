@@ -820,7 +820,6 @@ export class MorphoVaultV1 implements VaultV1Actions {
     if (amount <= 0n) {
       throw new NonPositiveInputError("amount", amount);
     }
-    // Reject values outside the ABI range before resolving any requirements.
     const parsedAmount = parseUint256("amount", amount);
     const createdAt = suppliedNow ?? Time.timestamp();
     const deadline = params.deadline ?? createdAt + Time.s.from.h(2n);

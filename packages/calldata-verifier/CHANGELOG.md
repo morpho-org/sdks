@@ -1,5 +1,17 @@
 # @morpho-org/calldata-verifier
 
+## 0.4.0
+
+### Minor Changes
+
+- `verifyCalldata` now rejects Midnight `midnight.borrow`, `midnight.take_borrow` and `midnight.supply_collateral_take_borrow` calls whose encoded deadline is later than two hours before the market's maturity, with `CalldataAmountError` on the `deadline` field. This matches the SDK's maturity buffer. The verifier has no clock, so post-maturity borrow sells are rejected too; use `midnight.withdraw` to sell credit.
+
+### Patch Changes
+
+- Accept Blue reallocations that draw from the same market-funded route more than once. Each leg is still checked independently, and duplicate idle-funded legs are still rejected.
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.5.0
+
 ## 0.3.0
 
 ### Minor Changes

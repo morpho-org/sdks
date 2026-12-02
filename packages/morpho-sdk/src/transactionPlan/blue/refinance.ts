@@ -3,7 +3,7 @@ import {
   type MarketParams,
   MathLib,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import {
   parseBlueAllocations,
@@ -23,6 +23,7 @@ import type {
   Transaction,
   VaultV2BlueReallocation,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   IncompleteTransactionPlanError,
   InvalidTransactionPlanError,
@@ -40,6 +41,7 @@ import {
   prepareBlue,
 } from "./prepare.js";
 import { validateBlueRefinanceDestination } from "./refinanceValidation.js";
+import { BUNDLES_COMMON_FIELDS, signatureRoles } from "./stored.js";
 
 type RefinanceAction = Extract<Action, { type: "blueRefinance" }>;
 
@@ -244,22 +246,20 @@ export async function prepareBlueRefinance(
       ...(maxPenalty !== undefined && { maxPenalty }),
       ...(request && { authorizationNonce: request.args.nonce }),
     },
-    signatureRequestIds:
-      request === undefined ? {} : { morphoAuthorization: request.id },
+    signatureRequestIds: signatureRoles({
+      morphoAuthorization: request?.id,
+    }),
   };
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      account,
-      chainId,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...steps,
         { id, label: "Refinance Blue borrow position", action },
       ],
       signatureRequests,
-    } satisfies TransactionPlan),
+    } satisfies TransactionPlan,
+    { detach: true },
   );
 }
 
@@ -349,9 +349,7 @@ export function validateRefinancePlanAction(
     path: `${path}.inputs`,
     fields: {
       maxLtv: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
       reallocations: "array",
     },
   });

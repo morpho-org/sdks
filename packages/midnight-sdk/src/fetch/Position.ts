@@ -92,7 +92,6 @@ export async function fetchPosition(
       if (params.deployless === "force") {
         throw error;
       }
-      // Fallback to direct reads if deployless execution is unavailable.
     }
   }
 

@@ -1,5 +1,11 @@
 # @morpho-org/test
 
+## 2.15.1
+
+### Patch Changes
+
+- `testAccount` derives each address index of the test mnemonic once and returns a copy of that account on later calls, instead of re-running the key derivation for every fork fixture.
+
 ## 2.15.0
 
 ### Minor Changes

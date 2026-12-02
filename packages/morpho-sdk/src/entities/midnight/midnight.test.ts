@@ -83,6 +83,7 @@ import {
 } from "../../helpers/callback.js";
 import {
   DEFAULT_LLTV_BUFFER,
+  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   MIN_DEAD_SHARES,
 } from "../../helpers/constant.js";
 import type { MorphoClientType } from "../../types/client.js";
@@ -103,6 +104,7 @@ import {
   InvalidBigIntInputError,
   InvalidMidnightHexInputError,
   MarketIdMismatchError,
+  MidnightBorrowTooCloseToMaturityError,
   MidnightCalldataEncodingError,
   MidnightContinuousFeeAboveMaxError,
   MidnightContractReceiverError,
@@ -316,14 +318,25 @@ const rateTree = (...offers: readonly Offer[]): MidnightMakerTreeInput =>
     entries: offers.map((offer) => ({ offer, rate: 1_000_000_000n })),
   });
 
+const borrowMarket = new MarketParams({
+  ...midnightMarket,
+  maturity: fixtureNow + 3n * 3_600n,
+});
+
+const borrowWNativeCollateralMarket = new MarketParams({
+  ...wNativeCollateralMarket,
+  maturity: borrowMarket.maturity,
+});
+
 const marketData = (
   overrides: {
+    readonly params?: MarketParams;
     readonly withdrawable?: bigint;
     readonly continuousFee?: number;
   } = {},
 ) =>
   new Market({
-    params: midnightMarket,
+    params: overrides.params ?? midnightMarket,
     totalUnits: 1_000n,
     lossFactor: 0n,
     withdrawable: overrides.withdrawable ?? 1_000n,
@@ -466,6 +479,7 @@ type TakeableOffers = readonly ReturnType<typeof midnightApiTake>[];
 
 const takeFlowCases: readonly {
   readonly name: string;
+  readonly market: MarketParams;
   readonly expectedBuy: boolean;
   readonly createOutput: (
     takeableOffers: TakeableOffers,
@@ -474,6 +488,7 @@ const takeFlowCases: readonly {
 }[] = [
   {
     name: "takeLend",
+    market: midnightMarket,
     expectedBuy: false,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeLend({
@@ -487,11 +502,12 @@ const takeFlowCases: readonly {
   },
   {
     name: "takeBorrow",
+    market: borrowMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeBorrow({
-        marketData: marketData(),
-        ...positionHealthParams(marketData()),
+        marketData: marketData({ params: borrowMarket }),
+        ...positionHealthParams(marketData({ params: borrowMarket })),
         accountAddress: midnightAddresses.taker,
         target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
         takeableOffers,
@@ -500,11 +516,12 @@ const takeFlowCases: readonly {
   },
   {
     name: "supplyCollateralTakeBorrow",
+    market: borrowMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().supplyCollateralTakeBorrow({
-        marketData: marketData(),
-        ...positionHealthParams(marketData()),
+        marketData: marketData({ params: borrowMarket }),
+        ...positionHealthParams(marketData({ params: borrowMarket })),
         accountAddress: midnightAddresses.taker,
         collateralSupplies: [{ collateralIndex: 0n, assets: 2_000n }],
         target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
@@ -514,6 +531,7 @@ const takeFlowCases: readonly {
   },
   {
     name: "takeWithdraw",
+    market: midnightMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeWithdraw({
@@ -526,6 +544,7 @@ const takeFlowCases: readonly {
   },
   {
     name: "takeRepayWithdrawCollateral",
+    market: midnightMarket,
     expectedBuy: false,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeRepayWithdrawCollateral({
@@ -543,7 +562,9 @@ const takeFlowCases: readonly {
 
 describe.each(takeFlowCases)("deadline window: $name", (takeFlow) => {
   const now = fixtureNow;
-  const offers = [midnightApiTake({ buy: takeFlow.expectedBuy })];
+  const offers = [
+    midnightApiTake({ market: takeFlow.market, buy: takeFlow.expectedBuy }),
+  ];
 
   afterEach(() => {
     vi.useRealTimers();
@@ -822,7 +843,10 @@ describe("MorphoMidnight", () => {
     test("error: MidnightOfferSideMismatchError", () => {
       expect(() =>
         takeFlow.createOutput([
-          midnightApiTake({ buy: !takeFlow.expectedBuy }),
+          midnightApiTake({
+            market: takeFlow.market,
+            buy: !takeFlow.expectedBuy,
+          }),
         ]),
       ).toThrow(MidnightOfferSideMismatchError);
     });
@@ -843,7 +867,10 @@ describe("MorphoMidnight", () => {
       () => {
         expect(() =>
           takeFlow.createOutput([
-            midnightApiTake({ receiverIfMakerIsSeller: zeroAddress }),
+            midnightApiTake({
+              market: takeFlow.market,
+              receiverIfMakerIsSeller: zeroAddress,
+            }),
           ]),
         ).toThrow(MidnightTakeableOfferZeroSellerReceiverError);
       },
@@ -1134,11 +1161,11 @@ describe("MorphoMidnight", () => {
 
   describe("takeBorrow", () => {
     const params = {
-      marketData: marketData(),
-      ...positionHealthParams(marketData()),
+      marketData: marketData({ params: borrowMarket }),
+      ...positionHealthParams(marketData({ params: borrowMarket })),
       accountAddress: midnightAddresses.taker,
       target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-      takeableOffers: [midnightApiTake({ buy: true })],
+      takeableOffers: [midnightApiTake({ market: borrowMarket, buy: true })],
       deadline: Time.timestamp() + 600n,
     } as const;
 
@@ -1211,6 +1238,56 @@ describe("MorphoMidnight", () => {
       });
     });
 
+    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity", () => {
+      const nearMaturity = {
+        ...params,
+        marketData: marketData(),
+        ...positionHealthParams(marketData()),
+        takeableOffers: [midnightApiTake({ buy: true })],
+      };
+      const borrow = () => midnight().takeBorrow(nearMaturity);
+
+      expect(borrow).toThrow(MidnightBorrowTooCloseToMaturityError);
+      expect(borrow).toThrow(
+        expect.objectContaining({
+          deadline: params.deadline,
+          maturity: midnightMarket.maturity,
+          latestDeadline:
+            midnightMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
+        }),
+      );
+    });
+
+    test("[INV-11] behavior: accepts a deadline exactly two hours before maturity and rejects one second later", () => {
+      const cutoff =
+        borrowMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
+      expect(() =>
+        midnight().takeBorrow({ ...params, deadline: cutoff }),
+      ).not.toThrow();
+      expect(() =>
+        midnight().takeBorrow({
+          ...params,
+          now: fixtureNow + 1n,
+          deadline: cutoff + 1n,
+        }),
+      ).toThrow(MidnightBorrowTooCloseToMaturityError);
+    });
+
+    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError even when stored credit covers the target", () => {
+      const market = marketData({ withdrawable: 1_100n });
+      expect(() =>
+        midnight().takeBorrow({
+          ...params,
+          marketData: market,
+          positionData: positionData(market, {
+            credit: 1_100n,
+            collateral: [10_000n],
+          }),
+          takeableOffers: [midnightApiTake({ buy: true })],
+        }),
+      ).toThrow(MidnightBorrowTooCloseToMaturityError);
+    });
+
     test("behavior: returns no requirements when authorization is satisfied", async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, true);
@@ -1236,7 +1313,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("error: invalid amount is rejected before the health check", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
 
       expect(() =>
         midnight().takeBorrow({
@@ -1264,7 +1341,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("[INV-03] behavior: requires the buffered maximum debt", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
       });
@@ -1282,7 +1359,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: error reports requested borrow and remaining safe room", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       let error: unknown;
 
       try {
@@ -1307,7 +1384,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: floors remaining safe room at zero", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       let error: unknown;
 
       try {
@@ -1332,7 +1409,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: assets target respects maxUnits at buffered LLTV", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
       });
@@ -1349,7 +1426,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("error: MissingMarketPriceError", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
 
       expect(() =>
         midnight().takeBorrow({
@@ -1381,7 +1458,10 @@ describe("MorphoMidnight", () => {
             params: midnightOtherMarket,
           }),
           takeableOffers: [
-            midnightApiTake({ buy: true, market: midnightOtherMarket }),
+            midnightApiTake({
+              buy: true,
+              market: midnightOtherMarket,
+            }),
           ],
         }),
       ).toThrow(MarketIdMismatchError);
@@ -1477,12 +1557,12 @@ describe("MorphoMidnight", () => {
 
   describe("supplyCollateralTakeBorrow", () => {
     const params = {
-      marketData: marketData(),
-      ...positionHealthParams(marketData()),
+      marketData: marketData({ params: borrowMarket }),
+      ...positionHealthParams(marketData({ params: borrowMarket })),
       accountAddress: midnightAddresses.taker,
       collateralSupplies: [{ collateralIndex: 0n, assets: 2_000n }],
       target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-      takeableOffers: [midnightApiTake({ buy: true })],
+      takeableOffers: [midnightApiTake({ market: borrowMarket, buy: true })],
       deadline: Time.timestamp() + 600n,
     } as const;
 
@@ -1541,15 +1621,21 @@ describe("MorphoMidnight", () => {
         }).supplyCollateralTakeBorrow({
           ...params,
           marketData: new Market({
-            ...marketData(),
-            params: wNativeCollateralMarket,
+            ...marketData({ params: borrowMarket }),
+            params: borrowWNativeCollateralMarket,
           }),
           ...positionHealthParams(
-            new Market({ ...marketData(), params: wNativeCollateralMarket }),
+            new Market({
+              ...marketData({ params: borrowMarket }),
+              params: borrowWNativeCollateralMarket,
+            }),
           ),
           collateralSupplies: [{ collateralIndex: 0n, assets: 2_000n }],
           takeableOffers: [
-            midnightApiTake({ buy: true, market: wNativeCollateralMarket }),
+            midnightApiTake({
+              buy: true,
+              market: borrowWNativeCollateralMarket,
+            }),
           ],
           nativeAmount,
         });
@@ -1611,7 +1697,7 @@ describe("MorphoMidnight", () => {
         "0x0000000000000000000000000000000000007100",
       );
       const collateralMarket = new MarketParams({
-        ...midnightMarket,
+        ...borrowMarket,
         collateralParams: [
           ...midnightMarket.collateralParams,
           {
@@ -1621,7 +1707,7 @@ describe("MorphoMidnight", () => {
         ],
       });
       const collateralMarketData = new Market({
-        ...marketData(),
+        ...marketData({ params: borrowMarket }),
         params: collateralMarket,
       });
       const handle = createMockClient(midnightTestChain);
@@ -1644,7 +1730,10 @@ describe("MorphoMidnight", () => {
           { collateralIndex: 1n, assets: 3_000n },
         ],
         takeableOffers: [
-          midnightApiTake({ buy: true, market: collateralMarket }),
+          midnightApiTake({
+            buy: true,
+            market: collateralMarket,
+          }),
         ],
       });
 
@@ -1688,6 +1777,17 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
+    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity", () => {
+      expect(() =>
+        midnight().supplyCollateralTakeBorrow({
+          ...params,
+          marketData: marketData(),
+          ...positionHealthParams(marketData()),
+          takeableOffers: [midnightApiTake({ buy: true })],
+        }),
+      ).toThrow(MidnightBorrowTooCloseToMaturityError);
+    });
+
     test("behavior: returns no requirements when approval and authorization are satisfied", async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
@@ -1726,7 +1826,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("error: invalid collateral is rejected before the health check", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
 
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
@@ -1755,7 +1855,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: accounts for supplied collateral at buffered LLTV", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [500n],
       });
@@ -1773,7 +1873,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: error reports requested borrow and remaining safe room", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       let error: unknown;
 
       try {
@@ -1799,7 +1899,7 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: assets target respects maxUnits at buffered LLTV", () => {
-      const market = marketData();
+      const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
       });
@@ -1817,7 +1917,13 @@ describe("MorphoMidnight", () => {
     });
 
     test("behavior: sparse collateral snapshots are densified before health checks", () => {
-      const market = marketWithTwoCollaterals();
+      const market = new Market({
+        ...marketWithTwoCollaterals(),
+        params: new MarketParams({
+          ...marketWithTwoCollaterals().params,
+          maturity: borrowMarket.maturity,
+        }),
+      });
       const output = midnight().supplyCollateralTakeBorrow({
         ...params,
         marketData: market,
@@ -1825,7 +1931,12 @@ describe("MorphoMidnight", () => {
         collateralPrices: [ORACLE_PRICE_SCALE, ORACLE_PRICE_SCALE],
         collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
         target: { type: "units", units: 1n, minSellerAssets: 1n },
-        takeableOffers: [midnightApiTake({ buy: true, market: market.params })],
+        takeableOffers: [
+          midnightApiTake({
+            buy: true,
+            market: market.params,
+          }),
+        ],
       });
 
       expect(() => output.buildTx()).not.toThrow();
@@ -1848,7 +1959,10 @@ describe("MorphoMidnight", () => {
             params: midnightOtherMarket,
           }),
           takeableOffers: [
-            midnightApiTake({ buy: true, market: midnightOtherMarket }),
+            midnightApiTake({
+              buy: true,
+              market: midnightOtherMarket,
+            }),
           ],
         }),
       ).toThrow(MarketIdMismatchError);
@@ -6226,15 +6340,17 @@ describe("approval thresholds", () => {
       ) =>
         midnightWithHandle(handle)
           .supplyCollateralTakeBorrow({
-            marketData: marketData(),
-            ...positionHealthParams(marketData()),
+            marketData: marketData({ params: borrowMarket }),
+            ...positionHealthParams(marketData({ params: borrowMarket })),
             accountAddress: midnightAddresses.taker,
             collateralSupplies: [
               { collateralIndex: 0n, assets: 2_000n },
               { collateralIndex: 0n, assets: 500n },
             ],
             target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-            takeableOffers: [midnightApiTake({ buy: true })],
+            takeableOffers: [
+              midnightApiTake({ market: borrowMarket, buy: true }),
+            ],
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
@@ -6363,8 +6479,8 @@ describe("MorphoMidnight observed chain", () => {
 });
 
 describe("take feasibility fallbacks", () => {
-  const selfTake = () =>
-    midnightApiTake({ buy: true, maker: midnightAddresses.taker });
+  const selfTake = (market: MarketParams = midnightMarket) =>
+    midnightApiTake({ market, buy: true, maker: midnightAddresses.taker });
   const afterMaturity = <T>(run: () => T): T => {
     vi.setSystemTime(2_050_000);
     try {
@@ -6373,18 +6489,21 @@ describe("take feasibility fallbacks", () => {
       useFixtureClock();
     }
   };
-  const sellParams = (withdrawable: bigint, credit: bigint) => {
-    const market = marketData({ withdrawable });
-    return {
-      marketData: market,
-      positionData: positionData(market, { credit, collateral: [10_000n] }),
-      collateralPrices: [ORACLE_PRICE_SCALE],
-      accountAddress: midnightAddresses.taker,
-      target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-      takeableOffers: [selfTake()] as ReturnType<typeof selfTake>[],
-      deadline: 2_090n,
-    } as const;
-  };
+  const sellParamsOn =
+    (params: MarketParams) => (withdrawable: bigint, credit: bigint) => {
+      const market = marketData({ withdrawable, params });
+      return {
+        marketData: market,
+        positionData: positionData(market, { credit, collateral: [10_000n] }),
+        collateralPrices: [ORACLE_PRICE_SCALE],
+        accountAddress: midnightAddresses.taker,
+        target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+        takeableOffers: [selfTake(params)] as ReturnType<typeof selfTake>[],
+        deadline: 2_090n,
+      } as const;
+    };
+  const sellParams = sellParamsOn(midnightMarket);
+  const borrowSellParams = sellParamsOn(borrowMarket);
   const borrowFlows = [
     {
       name: "takeBorrow",
@@ -6417,19 +6536,43 @@ describe("take feasibility fallbacks", () => {
     });
 
     test("behavior: a zero-price buy offer is dropped from the transaction", () => {
-      const live = { ...midnightApiTake({ buy: true }), units: 2_000n };
+      const market = borrowMarket;
+      const live = { ...midnightApiTake({ market, buy: true }), units: 2_000n };
       const zeroPrice = {
-        ...midnightApiTake({ buy: true, tick: 0n }),
+        ...midnightApiTake({ market, buy: true, tick: 0n }),
         units: 2_000n,
       };
       expect(
-        build({ ...sellParams(0n, 0n), takeableOffers: [zeroPrice, live] })
-          .data,
-      ).toBe(build({ ...sellParams(0n, 0n), takeableOffers: [live] }).data);
+        build({
+          ...borrowSellParams(0n, 1_100n),
+          takeableOffers: [zeroPrice, live],
+        }).data,
+      ).toBe(
+        build({ ...borrowSellParams(0n, 1_100n), takeableOffers: [live] }).data,
+      );
     });
 
     test("behavior: credit within withdrawable fills dead offers", () => {
-      expect(build(sellParams(2_000n, 2_000n)).to).toBe(midnightBundlesV2);
+      expect(build(borrowSellParams(2_000n, 2_000n)).to).toBe(
+        midnightBundlesV2,
+      );
+    });
+
+    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the clock reaches maturity during preparation", () => {
+      const { maturity } = midnightMarket;
+      const clock = vi
+        .spyOn(Time, "timestamp")
+        .mockReturnValueOnce(maturity)
+        .mockReturnValueOnce(maturity)
+        .mockReturnValue(maturity + 1n);
+      const live = { ...midnightApiTake({ buy: true }), units: 2_000n };
+      try {
+        expect(() =>
+          build({ ...sellParams(2_000n, 0n), takeableOffers: [live] }),
+        ).toThrow(MidnightBorrowTooCloseToMaturityError);
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     test("behavior: after maturity, credit is sold to live offers", () => {
@@ -6659,7 +6802,7 @@ describe.each([
           sdk: MorphoMidnight,
           offers: readonly MidnightTakeableOffer[],
         ) => {
-          const market = marketData();
+          const market = marketData({ params: borrowMarket });
           return sdk.takeLend({
             accountAddress: midnightAddresses.taker,
             marketData: market,
@@ -6673,7 +6816,7 @@ describe.each([
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
           midnightTakeLend({
             chainId: midnightChainId,
-            market: midnightMarket,
+            market: borrowMarket,
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
@@ -6687,7 +6830,7 @@ describe.each([
           sdk: MorphoMidnight,
           offers: readonly MidnightTakeableOffer[],
         ) => {
-          const market = marketData();
+          const market = marketData({ params: borrowMarket });
           return sdk.takeBorrow({
             accountAddress: midnightAddresses.taker,
             marketData: market,
@@ -6701,7 +6844,7 @@ describe.each([
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
           midnightTakeBorrow({
             chainId: midnightChainId,
-            market: midnightMarket,
+            market: borrowMarket,
             target: sellTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
@@ -6715,7 +6858,7 @@ describe.each([
           sdk: MorphoMidnight,
           offers: readonly MidnightTakeableOffer[],
         ) => {
-          const market = marketData();
+          const market = marketData({ params: borrowMarket });
           return sdk.takeWithdraw({
             accountAddress: midnightAddresses.taker,
             marketData: market,
@@ -6729,7 +6872,7 @@ describe.each([
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
           midnightTakeWithdraw({
             chainId: midnightChainId,
-            market: midnightMarket,
+            market: borrowMarket,
             target: sellTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
@@ -6743,7 +6886,7 @@ describe.each([
           sdk: MorphoMidnight,
           offers: readonly MidnightTakeableOffer[],
         ) => {
-          const market = marketData();
+          const market = marketData({ params: borrowMarket });
           return sdk.supplyCollateralTakeBorrow({
             accountAddress: midnightAddresses.taker,
             marketData: market,
@@ -6758,7 +6901,7 @@ describe.each([
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
           midnightSupplyCollateralTakeBorrow({
             chainId: midnightChainId,
-            market: midnightMarket,
+            market: borrowMarket,
             target: sellTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
@@ -6773,7 +6916,7 @@ describe.each([
           sdk: MorphoMidnight,
           offers: readonly MidnightTakeableOffer[],
         ) => {
-          const market = marketData();
+          const market = marketData({ params: borrowMarket });
           return sdk.takeRepayWithdrawCollateral({
             accountAddress: midnightAddresses.taker,
             marketData: market,
@@ -6790,7 +6933,7 @@ describe.each([
         standalone: (offers: readonly MidnightTakeableOffer[]) =>
           midnightTakeRepayWithdrawCollateral({
             chainId: midnightChainId,
-            market: midnightMarket,
+            market: borrowMarket,
             target: buyTarget,
             takeableOffers: offers,
             deadline: Time.timestamp() + 600n,
@@ -6804,7 +6947,7 @@ describe.each([
     test.each(cases)(
       "$name preserves signed offers across standalone and fresh handles",
       async ({ buy, prepare, standalone }) => {
-        const offers = [midnightApiTake({ buy: !buy })];
+        const offers = [midnightApiTake({ market: borrowMarket, buy: !buy })];
         Object.assign(offers[0]!, { ratifierData: "0x1122334455667788" });
         const handleA = createMockClient(midnightTestChain);
         mockAllowance({
@@ -6849,9 +6992,12 @@ describe.each([
       test.each(cases)(
         "$name encodes a filtered subset without altering signed payloads",
         async ({ buy, prepare, standalone }) => {
-          const valid = midnightApiTake({ buy: !buy });
+          const valid = midnightApiTake({ market: borrowMarket, buy: !buy });
           Object.assign(valid, { ratifierData: "0xaabbccddeeff" });
-          const offers = [midnightApiTake({ buy: !buy, tick: 0n }), valid];
+          const offers = [
+            midnightApiTake({ market: borrowMarket, buy: !buy, tick: 0n }),
+            valid,
+          ];
           const handleA = createMockClient(midnightTestChain);
           mockAllowance({
             handle: handleA,

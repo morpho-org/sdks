@@ -179,7 +179,6 @@ describe.sequential("addTransactionMetadata", () => {
   test("appends a raw-hex origin (no 0x prefix)", () => {
     const tx = { to: TO, value: 0n, data: "0xdeadbeef" as Hex };
     const result = addTransactionMetadata(tx, { origin: "cafe" });
-    // No timestamp, just origin. data + "cafe" appended.
     expect(result.data).toBe("0xdeadbeefcafe");
   });
 

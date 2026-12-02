@@ -80,7 +80,7 @@ export interface MidnightSupplyCollateralWithNativePlanParams
  * @param params.nativeAmount - Positive native funding in wei, at most `collateralAssets`; any rest is pulled as wNative.
  * @param params.now - Reference Unix timestamp in seconds; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Bundle execution deadline in Unix seconds; defaults to two hours after `now`.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan whose steps must be submitted in order from `params.account`.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, the collateral amount or the index is not a bigint; checked before any request.
  * @throws {ZeroAccountError} If the account is the zero address.

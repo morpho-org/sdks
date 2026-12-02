@@ -19,6 +19,7 @@ import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
 import { validateMidnightPositionBinding } from "../../helpers/parseMidnight.js";
 import {
   validateMidnightBorrowHealth,
+  validateMidnightBorrowMaturity,
   validateReferenceTime,
 } from "../../helpers/validate.js";
 import { validateMidnightTakeableOfferFields } from "../../helpers/validateMidnightTakeableOfferFields.js";
@@ -93,7 +94,7 @@ export interface MidnightTakeBorrowPlanParams
  * @param params.referralFee.recipient - Recipient required for a positive referral fee.
  * @param params.now - Reference Unix timestamp in seconds; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Onchain deadline in Unix seconds; defaults to, and may not exceed, one hour after `now`.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with a standalone authorization step if needed and no signature requests.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, or a target amount, is not a bigint;
  *   checked before any request.
@@ -130,6 +131,8 @@ export interface MidnightTakeBorrowPlanParams
  * @throws {InvalidMidnightPositionAccrualStateError} If the position's credit and fee snapshot cannot be accrued.
  * @throws {MidnightTakeableOffersNotFillableError} If the supplied offers cannot be used.
  * @throws {MidnightTakeTargetUnreachableError} If the supplied target and bounds cannot be met.
+ * @throws {MidnightBorrowTooCloseToMaturityError} If `now` is not past maturity and expiry is less than
+ *   `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the target.
  * @throws {MissingContractCodeError} If either registered Midnight target has no deployed code.
  * @throws {viem.BaseError} If an `eth_chainId` request or the authorization read fails.
  * @example
@@ -234,7 +237,7 @@ export interface MidnightSupplyCollateralTakeBorrowPlanParams
  * @param params.referralFee.recipient - Recipient required for a positive referral fee.
  * @param params.now - Reference Unix timestamp in seconds; defaults to the device clock.
  * @param params.expiresAt - Onchain deadline in Unix seconds; defaults to, and may not exceed, one hour after `now`.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with any necessary approvals and authorization, without signature requests.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, a target amount or a collateral index
  *   is not a bigint; checked before any request.
@@ -277,6 +280,8 @@ export interface MidnightSupplyCollateralTakeBorrowPlanParams
  *   last loss factor; fetch the market and position at the same block.
  * @throws {InvalidMidnightPositionAccrualStateError} If the position's credit and fee snapshot cannot be accrued.
  * @throws {MidnightTakeableOffersNotFillableError} If the supplied offers cannot be used.
+ * @throws {MidnightBorrowTooCloseToMaturityError} If `now` is not past maturity and expiry is less than
+ *   `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY` (2 hours) before it, even when credit covers the target.
  * @throws {MissingContractCodeError} If either registered Midnight target has no deployed code.
  * @throws {viem.BaseError} If an `eth_chainId` request, an allowance read or the authorization read fails.
  * @example
@@ -461,7 +466,7 @@ async function prepareBorrow(
     positionData,
     marketData,
   ).accrueInterest(MathLib.max(now, positionData.lastAccrual));
-  const takeableOffers = validateMidnightTakeFeasibility({
+  const feasibility = {
     side: "sell",
     takeableOffers: parsed.takeableOffers,
     accountAddress: account,
@@ -473,7 +478,9 @@ async function prepareBorrow(
     credit,
     target: parsed.target,
     increasesDebt: true,
-  });
+  } as const;
+  const takeableOffers = validateMidnightTakeFeasibility(feasibility);
+  validateMidnightBorrowMaturity(feasibility);
 
   const requirement = { chainId, account, bundle, pulls };
   const [approvals, authorization] = await prepareBorrowRequirements(

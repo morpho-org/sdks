@@ -146,8 +146,6 @@ export interface ParsedRequest {
     | "none";
 }
 
-// ─── Scalar validators ────────────────────────────────────────────────────────
-
 // `input` is the typed public request, but JS callers can still pass wrong
 // values: every scalar is checked at runtime and reports into `fieldErrors`.
 
@@ -159,8 +157,6 @@ const isRecord = (value: unknown): value is object =>
 
 // "pending" is rejected: only canonical (mined) blocks can be pinned.
 const BLOCK_TAGS = ["latest", "earliest", "safe", "finalized"] as const;
-
-// ─── Typed-data field lists ───────────────────────────────────────
 
 const ERC2612_PERMIT_FIELDS = [
   { name: "owner", type: "address" },
@@ -189,8 +185,6 @@ const BLUE_AUTHORIZATION_FIELDS = [
   { name: "nonce", type: "uint256" },
   { name: "deadline", type: "uint256" },
 ] as const;
-
-// ─── Request validators ───────────────────────────────────────────
 
 interface FieldChecks {
   readonly errors: string[];
@@ -1979,8 +1973,6 @@ function checkRepaymentLegs(
   }
 }
 
-// ─── Limits ───────────────────────────────────────────────────────────────────
-
 /** Union of every field name carried by any {@link OperationLimit} variant. */
 type LimitKey<L = OperationLimit> = L extends unknown ? keyof L : never;
 
@@ -2308,7 +2300,6 @@ export function parseRequest(
     input.transactions,
   );
 
-  // mode
   const rawMode = input.mode;
   let mode: SimulationMode = "final";
   if (rawMode !== undefined) {
@@ -2449,7 +2440,6 @@ function parseBlockSelection(
     }
   }
 
-  // block
   const rawBlock = input.block;
   let block: StateBlock | undefined;
   if (rawBlock !== undefined) {

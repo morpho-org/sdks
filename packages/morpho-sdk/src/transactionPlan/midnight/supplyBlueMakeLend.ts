@@ -70,7 +70,7 @@ export interface MidnightSupplyBlueMakeLendPlanParams
  * @param params.now - Reference Unix timestamp in seconds for plan expiry; omitting it uses the device clock (an untyped JavaScript `null` does too).
  *   The share preview uses the pinned block's timestamp instead.
  * @param params.expiresAt - Unix seconds. Defaults to the earlier of now + 2 hours and one second before the first offer expiry.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with opaque publication bytes, buildable without the tree or API.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now` is not a bigint; checked first.
  * @throws {ZeroAccountError} If the submitting account is zero.

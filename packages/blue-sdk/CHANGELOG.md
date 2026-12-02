@@ -1,5 +1,11 @@
 # @morpho-org/blue-sdk
 
+## 8.4.2
+
+### Patch Changes
+
+- Correct SDK JSDoc that describes outdated parameter names and withdrawal limits. Runtime behavior is unchanged.
+
 ## 8.4.1
 
 ### Patch Changes

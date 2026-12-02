@@ -36,7 +36,7 @@ export type MidnightMakeBorrowPlanParams = MidnightMakerPublicationPlanParams;
  *   Omitting it cancels nothing (an untyped JavaScript `null` does too).
  * @param params.now - Reference Unix timestamp in seconds for plan expiry; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Unix seconds. Defaults to the earlier of `now + 2h` and the first offer expiry minus one second.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with persisted publication data that can be restored and built offline.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now` or a cancellation ceiling is not a bigint; checked before any request.
  * @throws {ZeroAccountError} If the submitting account is zero.

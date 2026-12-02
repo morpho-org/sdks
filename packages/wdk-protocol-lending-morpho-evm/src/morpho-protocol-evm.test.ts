@@ -508,7 +508,6 @@ describe.sequential("MorphoProtocolEvm", () => {
         supportDeployless: undefined,
         metadata: undefined,
       });
-      // The viem client is extended with the morpho namespace via morphoViemExtension's output.
       expect(morphoExtendMock).toHaveBeenCalledWith("morpho-extension");
       expect(vaultV2Mock).toHaveBeenCalledWith(VAULT, 1);
       expect(vaultV2Entity.deposit).toHaveBeenCalledWith({

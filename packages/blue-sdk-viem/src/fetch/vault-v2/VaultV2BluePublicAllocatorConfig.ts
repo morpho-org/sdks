@@ -187,7 +187,6 @@ export async function fetchVaultV2BluePublicAllocatorData(
       if (deployless === "force" || isTransportError(error)) {
         throw error;
       }
-      // Fall back to direct reads for non-transport deployless failures.
     }
   }
 

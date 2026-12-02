@@ -113,7 +113,7 @@ export interface MidnightRepayWithdrawCollateralPlanParams
  * @param params.now - Reference time in Unix seconds, normally the latest block's timestamp.
  *   omitting it uses the device clock (an untyped JavaScript `null` does too); that fallback is deprecated.
  * @param params.expiresAt - Bundle execution deadline in Unix seconds. Defaults to two hours after `now`.
- * @param params.calldataOrigin - Optional attribution bytes (at most 1 MiB) appended to each transaction's calldata.
+ * @param params.calldataOrigin - Optional attribution bytes (at most 1 MiB) appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with prerequisite calls first and no signature requests.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, the active repayment amount or a withdrawal's `collateralIndex` or `assets` is not a bigint; checked before any request.
  * @throws {MarketIdMismatchError} If the position belongs to another market.

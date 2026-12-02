@@ -9,6 +9,14 @@ export const VAULT_DEPOSIT_MAX_DEADLINE_SECONDS = 604_800n;
 export const MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS = 3600n;
 
 /**
+ * Minimum time between a Midnight borrow's deadline and its market maturity, in seconds (2 hours).
+ * Debt still open at maturity becomes liquidatable, so entity and TransactionPlan borrows prepared at
+ * or before maturity that could execute closer to it are rejected. Credit covering the target at
+ * preparation does not exempt a borrow; sell credit only inside the window with `takeWithdraw`.
+ */
+export const MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY = Time.s.from.h(2n);
+
+/**
  * Matches MAX_SLIPPAGE_TOLERANCE, the SDK's other ceiling on a WAD share of user funds; higher fees are rejected as likely unit mistakes.
  * @internal
  */

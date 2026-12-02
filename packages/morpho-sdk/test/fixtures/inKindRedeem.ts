@@ -57,6 +57,8 @@ export const inKindVaultV1Data = (params?: {
   readonly additionalMarket?: boolean;
   readonly fee?: bigint;
   readonly lastTotalAssets?: bigint;
+  /** Vault share supply. Defaults to the vault's total assets for a 1:1 share price. */
+  readonly totalSupply?: bigint;
 }) => {
   const market = new Market({
     params: inKindMarketParams,
@@ -100,7 +102,7 @@ export const inKindVaultV1Data = (params?: {
       pendingOwner: IN_KIND_USER,
       timelock: 0n,
       supplyQueue: markets.map(({ id }) => id),
-      totalSupply: totalAssets,
+      totalSupply: params?.totalSupply ?? totalAssets,
       lastTotalAssets: params?.lastTotalAssets ?? totalAssets,
       deadShares: params?.deadShares ?? MIN_DEAD_SHARES,
     },

@@ -133,24 +133,24 @@ export interface ParsedMidnightTakeBorrow
 export const parseMidnightTakeBorrow = (
   params: MidnightTakeBorrowParams,
 ): ParsedMidnightTakeBorrow => {
+  const { market, target, takeableOffers } = params;
   // Reject markets from another chain deployment before checking offers against them.
-  validateMidnightMarket({ market: params.market, chainId: params.chainId });
+  validateMidnightMarket({ market, chainId: params.chainId });
   const marketId = validateTakeableOffers({
-    market: params.market,
-    takeableOffers: params.takeableOffers,
+    market,
+    takeableOffers,
     expectedBuy: true,
   });
-  validateMidnightTakeableOfferBounds(params.takeableOffers);
+  validateMidnightTakeableOfferBounds(takeableOffers);
 
   // Rejects receivers that would strand the borrowed assets in a contract.
   validateMidnightReceiver({
     chainId: params.chainId,
-    market: params.market,
+    market,
     field: "receiver",
     receiver: params.receiver,
   });
 
-  const { target } = params;
   switch (target.type) {
     case "assets": {
       // Validation only; rejects non-positive amounts.
@@ -196,13 +196,19 @@ export const parseMidnightTakeBorrow = (
     // Rejects fee recipients that would strand the fee in a contract.
     validateMidnightReceiver({
       chainId: params.chainId,
-      market: params.market,
+      market,
       field: "referralFeeRecipient",
       receiver: referralFeeRecipient,
     });
   }
 
-  const snapshot = snapshotMidnightTakeParams({ ...params, direction: "sell" });
+  const snapshot = snapshotMidnightTakeParams({
+    direction: "sell",
+    market,
+    target,
+    takeableOffers,
+    metadata: params.metadata,
+  });
   return deepFreeze({
     ...snapshot,
     chainId: params.chainId,

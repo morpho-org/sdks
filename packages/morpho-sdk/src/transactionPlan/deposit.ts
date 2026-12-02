@@ -3,7 +3,7 @@ import {
   type AccrualVaultV2,
   DEFAULT_SLIPPAGE_TOLERANCE,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
+import { getChainAddress, Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import {
   getBundlesReferralFeeAssets,
@@ -23,6 +23,7 @@ import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
 } from "../types/index.js";
+import { freezePlan, planHeader } from "./assemble.js";
 import { InvalidTransactionPlanError } from "./error.js";
 import { type Funding, type IntentParams, resolveIntent } from "./intent.js";
 import { getTokenRequirements } from "./requirements.js";
@@ -156,13 +157,9 @@ export async function prepareVaultDeposit<
   const approvals = requirements?.approvals ?? [];
   const signatureRequests =
     requirements?.permit === undefined ? [] : [requirements.permit];
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      account,
-      chainId,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
@@ -187,6 +184,7 @@ export async function prepareVaultDeposit<
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }

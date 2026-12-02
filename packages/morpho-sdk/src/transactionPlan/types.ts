@@ -9,6 +9,7 @@ import type { MidnightTakeBorrowParams } from "../actions/midnight/takeBorrow.js
 import type { MidnightTakeLendParams } from "../actions/midnight/takeLend.js";
 import type { MidnightTakeRepayWithdrawCollateralParams } from "../actions/midnight/takeRepayWithdrawCollateral.js";
 import type { MidnightTakeableOffer } from "../actions/midnight/types.js";
+import type { BlueReallocationInput } from "../helpers/validate.js";
 import type {
   MidnightBlueSupply,
   MidnightCollateralTransfer,
@@ -336,15 +337,12 @@ export type Action =
   | {
       readonly type: "blueWithdraw";
       readonly inputs: ActionInputs & {
-        readonly marketParams: Pick<
-          MarketParams,
-          "loanToken" | "collateralToken" | "oracle" | "irm" | "lltv"
-        >;
+        readonly marketParams: Readonly<InputMarketParams>;
         readonly withdrawAssets: bigint;
         readonly withdrawShares: bigint;
         /** Maximum WAD-scaled penalty rate per reallocation, defaulting to zero; it does not bound total proceeds lost. */
         readonly maxPenalty?: bigint;
-        readonly reallocations: readonly VaultV2BlueReallocation[];
+        readonly reallocations: readonly BlueReallocationInput[];
         readonly deadline: bigint;
         readonly referralFeePct: bigint;
         readonly referralFeeRecipient: Address;
@@ -569,7 +567,7 @@ export interface TransactionPlan {
   readonly account: Address;
   /** Unix seconds. One expiry governs every step deadline and signature deadline. */
   readonly expiresAt: number;
-  /** Appended verbatim to every built transaction's calldata. */
+  /** Appended verbatim to the action transaction's calldata; ERC-20 approval, Morpho authorization and Midnight authorization steps carry none. */
   readonly calldataOrigin?: Hex;
   readonly steps: readonly Step[];
   readonly signatureRequests: readonly SignatureRequest[];

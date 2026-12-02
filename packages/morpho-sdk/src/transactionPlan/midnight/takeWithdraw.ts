@@ -72,7 +72,7 @@ export interface MidnightTakeWithdrawPlanParams
  * @param params.referralFee.recipient - Recipient required for a positive referral fee.
  * @param params.now - Reference Unix timestamp in seconds; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Onchain deadline in Unix seconds; defaults to, and may not exceed, one hour after `now`.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan with a standalone authorization step if needed and no signature requests.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now` or a target amount is not a
  *   bigint; checked before any request.

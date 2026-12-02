@@ -1,5 +1,5 @@
 import { type MarketId, MathLib } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import { type Client, maxUint256 } from "viem";
 import { blueSupplyCollateralBorrow } from "../../actions/blue/supplyCollateralBorrow.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
@@ -15,6 +15,7 @@ import {
   type ReferenceTimestampParams,
   type VaultV2BlueReallocation,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   IncompleteTransactionPlanError,
   InvalidTransactionPlanError,
@@ -34,6 +35,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  signatureRoles,
+  validateStoredBlueMarket,
+  validateStoredReallocations,
+} from "./stored.js";
 
 /**
  * Intent and caller-fetched snapshots for an atomic Blue collateral supply and borrow.
@@ -217,15 +223,9 @@ export async function prepareBlueSupplyCollateralBorrow(
   const permit = prepared.signatureRequests.find(
     (request) => request.kind === "permit",
   );
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId,
-      account,
-      expiresAt: prepared.intent.expiresAt,
-      ...(prepared.intent.calldataOrigin && {
-        calldataOrigin: prepared.intent.calldataOrigin,
-      }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, prepared.intent),
       steps: [
         ...prepared.steps,
         {
@@ -262,15 +262,16 @@ export async function prepareBlueSupplyCollateralBorrow(
                 authorizationNonce: authorization.args.nonce,
               }),
             },
-            signatureRequestIds: {
-              ...(permit && { tokenPermit: permit.id }),
-              ...(authorization && { morphoAuthorization: authorization.id }),
-            },
+            signatureRequestIds: signatureRoles({
+              tokenPermit: permit?.id,
+              morphoAuthorization: authorization?.id,
+            }),
           },
         },
       ],
       signatureRequests: prepared.signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -400,27 +401,6 @@ export function buildBlueSupplyCollateralBorrow(
   });
 }
 
-function validateMarket(value: unknown, path: string): void {
-  const market = getPlanObject(value, path);
-  validatePlanFields(market, {
-    path,
-    fields: {
-      id: "hex",
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
-    },
-  });
-  if (typeof market.id !== "string" || market.id.length !== 66) {
-    throw new InvalidTransactionPlanError({
-      path: `${path}.id`,
-      reason: "expected a 32-byte market ID",
-    });
-  }
-}
-
 /** @internal Validates the complete stored input and reallocation shape. */
 export function validateSupplyCollateralBorrowPlanAction(
   action: Record<string, unknown>,
@@ -456,7 +436,7 @@ export function validateSupplyCollateralBorrowPlanAction(
       type: "address",
     });
   }
-  validateMarket(inputs.marketParams, `${path}.inputs.marketParams`);
+  validateStoredBlueMarket(inputs.marketParams, `${path}.inputs.marketParams`);
   const ids = getPlanObject(
     action.signatureRequestIds,
     `${path}.signatureRequestIds`,
@@ -488,33 +468,8 @@ export function validateSupplyCollateralBorrowPlanAction(
       type: "uint256 bigint",
     });
   }
-  for (const [index, value] of (inputs.reallocations as unknown[]).entries()) {
-    const entryPath = `${path}.inputs.reallocations[${index}]`;
-    const entry = getPlanObject(value, entryPath);
-    validatePlanFields(entry, {
-      path: entryPath,
-      fields: {
-        vault: "address",
-        assets: "uint256 bigint",
-        penalty: "uint256 bigint",
-      },
-    });
-    validatePlanFields(getPlanObject(entry.to, `${entryPath}.to`), {
-      path: `${entryPath}.to`,
-      fields: { adapter: "address" },
-    });
-    const from = getPlanObject(entry.from, `${entryPath}.from`);
-    if (from.type === "market") {
-      validatePlanFields(from, {
-        path: `${entryPath}.from`,
-        fields: { adapter: "address" },
-      });
-      validateMarket(from.marketParams, `${entryPath}.from.marketParams`);
-    } else if (from.type !== "idle") {
-      throw new InvalidTransactionPlanError({
-        path: `${entryPath}.from.type`,
-        reason: "expected market or idle",
-      });
-    }
-  }
+  validateStoredReallocations(inputs.reallocations as unknown[], {
+    path: `${path}.inputs.reallocations`,
+    marketParams: validateStoredBlueMarket,
+  });
 }

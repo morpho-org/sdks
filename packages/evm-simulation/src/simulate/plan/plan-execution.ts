@@ -51,11 +51,12 @@ export interface ExecutionPlan {
  * Preparation calls, state reads and assertion reads run `from` the owner and
  * never receive a public `txIdx`.
  *
- * @param request - The parsed request.
- * @param owner - The bundle owner; sender of preparation calls, state reads, derivation reads and assertion reads.
- * @param preparations - Ordered authorization preparations to simulate.
- * @param reads - The full state-read list, replayed at `before` and `after`.
- * @param afterOnlyReadIds - Read IDs that are only needed after user transactions.
+ * @param params.request - The parsed request.
+ * @param params.owner - The bundle owner; sender of preparation calls, state reads, derivation reads and assertion reads.
+ * @param params.preparations - Ordered authorization preparations to simulate.
+ * @param params.reads - State reads scheduled in both phases unless their IDs are in `afterOnlyReadIds`.
+ * @param params.afterOnlyReadIds - Read IDs to skip in the `before` phase.
+ * @param params.derivationReads - Reads scheduled only in the `before` phase, ahead of `reads`, unless skipped by `afterOnlyReadIds`.
  * @returns A deep-frozen {@link ExecutionPlan}; pure — equal inputs produce
  *   structurally equal plans.
  * @internal

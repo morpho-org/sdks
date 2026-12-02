@@ -4,7 +4,7 @@ import {
   MarketParams,
   MathLib,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import { blueWithdrawCollateral } from "../../actions/blue/withdrawCollateral.js";
 import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
@@ -18,6 +18,7 @@ import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   IncompleteTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -35,6 +36,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  signatureRoles,
+  validateStoredBlueMarketParams,
+} from "./stored.js";
 
 /**
  * Represents caller intent and caller-fetched snapshots for a Blue collateral withdrawal.
@@ -83,7 +89,7 @@ export interface BlueWithdrawCollateralPlanParams
  * @param params.supportSignature - Optional Morpho authorization signature preference, defaulting to `false`; otherwise prepares a direct authorization transaction when needed.
  * @param params.now - Optional reference timestamp in Unix seconds, normally the latest block timestamp; defaults to the device clock.
  * @param params.expiresAt - Optional safe-integer Unix expiry later than `now`; defaults to `now + 2h` and governs every deadline.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended verbatim to every built transaction.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended verbatim to the action transaction's calldata; approval and authorization steps carry none.
  * @param params.deployless - Optional shared intent field; unused because this operation reads no token metadata or allowances.
  * @returns A deep-frozen, data-only `TransactionPlan` with chain, account, expiry, withdrawal step,
  *   and any preceding Morpho authorization step and signature request. The caller signs; the SDK never does.
@@ -109,7 +115,6 @@ export interface BlueWithdrawCollateralPlanParams
  * @throws {viem.BaseError} when a contract-code, chain ID, authorization or nonce RPC read fails.
  * @example
  * ```ts
- * import assert from "node:assert/strict";
  * import { markets } from "@morpho-org/morpho-test";
  * import { fetchAccrualPosition } from "@morpho-org/morpho-sdk/blue/fetch";
  * import {
@@ -124,7 +129,7 @@ export interface BlueWithdrawCollateralPlanParams
  * if (!ethereum) throw new Error("Install an Ethereum wallet to continue.");
  * const wallet = createWalletClient({ chain: mainnet, transport: custom(ethereum) });
  * const [account] = await wallet.requestAddresses();
- * assert(account, "Connect a wallet holding collateral in this market.");
+ * if (!account) throw new Error("Connect a wallet holding collateral in this market.");
  * const market = markets[mainnet.id].usdc_wbtc;
  * const position = await fetchAccrualPosition(account, market.id, client);
  * const plan = await prepareBlueWithdrawCollateral(client, {
@@ -148,13 +153,40 @@ export async function prepareBlueWithdrawCollateral(
   params: BlueWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const now = params.now ?? Time.timestamp();
-  const { chainId, account, collateralAssets, marketId } = params;
+  const {
+    chainId,
+    account,
+    collateralAssets,
+    marketId,
+    marketData,
+    positionData,
+    expiresAt,
+    supportSignature,
+    referralFee,
+    calldataOrigin,
+    deployless,
+  } = params;
   const { loanToken, collateralToken, oracle, irm, lltv } =
-    params.marketData.market.params;
+    marketData.market.params;
   const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
   const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
     await prepareBlue(
-      { client, params: { ...params, now } },
+      {
+        client,
+        params: {
+          chainId,
+          account,
+          marketId,
+          marketData,
+          positionData,
+          now,
+          expiresAt,
+          supportSignature,
+          referralFee,
+          calldataOrigin,
+          deployless,
+        },
+      },
       (resolvedIntent) => {
         // Reject invalid fees and deadlines before authorization reads.
         normalizeBundlesCommonParams(resolvedIntent);
@@ -163,7 +195,7 @@ export async function prepareBlueWithdrawCollateral(
         }
         // Reject amounts outside the ABI range before reading authorization state.
         validateUint256Field("collateralAssets", collateralAssets);
-        const position = params.positionData.position;
+        const { position } = positionData;
         // Validate health against the same accrual horizon used by the existing handle.
         validatePositionHealthAfterWithdraw({
           positionData:
@@ -183,43 +215,41 @@ export async function prepareBlueWithdrawCollateral(
         return { id: "blueWithdrawCollateral", needsAuthorization: true };
       },
     );
-  return deepFreeze({
-    version: 2,
-    chainId,
-    account,
-    expiresAt: intent.expiresAt,
-    ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
-    steps: [
-      ...steps,
-      {
-        id: "blueWithdrawCollateral",
-        label: "Withdraw Blue collateral",
-        action: {
-          type: "blueWithdrawCollateral",
-          signatureRequestIds:
-            morphoAuthorizationRequestId === undefined
-              ? {}
-              : { morphoAuthorization: morphoAuthorizationRequestId },
-          inputs: {
-            chainId,
-            account,
-            collateralAssets,
-            ...(morphoAuthorizationRequestId === undefined
-              ? {}
-              : {
-                  authorizationNonce: signatureRequests.find(
-                    ({ id }) => id === morphoAuthorizationRequestId,
-                  )?.args.nonce,
-                }),
-            marketParams,
-            maxLtv: MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER),
-            ...normalizeBundlesCommonParams(intent),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
+      steps: [
+        ...steps,
+        {
+          id: "blueWithdrawCollateral",
+          label: "Withdraw Blue collateral",
+          action: {
+            type: "blueWithdrawCollateral",
+            signatureRequestIds: signatureRoles({
+              morphoAuthorization: morphoAuthorizationRequestId,
+            }),
+            inputs: {
+              chainId,
+              account,
+              collateralAssets,
+              ...(morphoAuthorizationRequestId === undefined
+                ? {}
+                : {
+                    authorizationNonce: signatureRequests.find(
+                      ({ id }) => id === morphoAuthorizationRequestId,
+                    )?.args.nonce,
+                  }),
+              marketParams,
+              maxLtv: MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER),
+              ...normalizeBundlesCommonParams(intent),
+            },
           },
         },
-      },
-    ],
-    signatureRequests,
-  });
+      ],
+      signatureRequests,
+    },
+    { detach: false },
+  );
 }
 
 /** @internal Binds an inline authorization to the collateral withdrawal that consumes it. */
@@ -327,22 +357,11 @@ export function validateBlueWithdrawCollateralPlanAction(
     fields: {
       collateralAssets: "uint256 bigint",
       maxLtv: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
-  validatePlanFields(
-    getPlanObject(inputs.marketParams, `${path}.inputs.marketParams`),
-    {
-      path: `${path}.inputs.marketParams`,
-      fields: {
-        loanToken: "address",
-        collateralToken: "address",
-        oracle: "address",
-        irm: "address",
-        lltv: "uint256 bigint",
-      },
-    },
+  validateStoredBlueMarketParams(
+    inputs.marketParams,
+    `${path}.inputs.marketParams`,
   );
 }

@@ -138,7 +138,6 @@ export namespace AdaptiveCurveIrmLib {
       const linearAdaptation = speed * elapsed;
 
       if (linearAdaptation === 0n) {
-        // If linearAdaptation == 0, avgRateAtTarget = endRateAtTarget = startRateAtTarget;
         avgRateAtTarget = startRateAtTarget;
         endRateAtTarget = startRateAtTarget;
       } else {

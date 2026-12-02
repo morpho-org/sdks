@@ -1,5 +1,5 @@
 import type { Token } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import { normalizeBundlesCommonParams } from "../actions/bundles/common.js";
 import { validateUint256Field } from "../helpers/validate.js";
@@ -7,6 +7,7 @@ import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
 } from "../types/index.js";
+import { freezePlan, planHeader } from "./assemble.js";
 import { type IntentParams, resolveIntent } from "./intent.js";
 import { getVaultShareSpendingRequirements } from "./shareSpending.js";
 import type { TransactionPlan } from "./types.js";
@@ -49,13 +50,9 @@ export async function prepareVaultRedeem(
       supportSignature: intent.supportSignature,
       now,
     });
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      account,
-      chainId,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
@@ -72,7 +69,8 @@ export async function prepareVaultRedeem(
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 

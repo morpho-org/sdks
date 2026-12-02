@@ -1,8 +1,15 @@
 import { Token } from "@morpho-org/blue-sdk";
 import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
 import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256 } from "viem";
-import type { Erc2612RequirementSignature } from "../types/index.js";
+import type { Address } from "viem";
+import {
+  selectBundlesSharesPermitSignature,
+  selectBundlesTokenRequirementSignature,
+} from "../actions/bundles/common.js";
+import type {
+  BundlesTokenRequirementSignature,
+  Erc2612RequirementSignature,
+} from "../types/index.js";
 import {
   IncompleteTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -14,6 +21,11 @@ import {
   validatePlanField,
   validatePlanFields,
 } from "./validation.js";
+import {
+  getVaultPermitBinding,
+  isVaultPermitAction,
+  type VaultPermitAction,
+} from "./vaultBinding.js";
 
 /** @internal Validates the stored ERC-2612 request shape without verifying its signature. */
 export function validatePermitPlanRequest(
@@ -94,72 +106,10 @@ export function validateVaultPermitRequest(
   request: SignatureRequest,
   action: Action,
 ): void {
-  if (request.kind !== "permit") {
+  if (request.kind !== "permit" || !isVaultPermitAction(action)) {
     throw new TransactionPlanSignatureMismatchError(request.id, "reference");
   }
-  let spenderKey: "bundles.vaultBundlesV1" | "bundles.vaultExitBundlesV1";
-  let asset: Address;
-  let amount: bigint | undefined;
-  let exact = false;
-  switch (action.type) {
-    case "vaultV2Deposit":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.asset;
-      amount = action.inputs.assets;
-      exact = true;
-      break;
-    case "vaultV1Deposit":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.asset;
-      amount = action.inputs.assets;
-      exact = true;
-      break;
-    case "vaultV1Withdraw":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.vault;
-      amount = action.inputs.requiredShareAllowance;
-      break;
-    case "vaultV2Withdraw":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.vault;
-      amount = action.inputs.requiredShareAllowance;
-      break;
-    case "vaultV2Redeem":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.vault;
-      amount = action.inputs.shares;
-      break;
-    case "vaultV1Redeem":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.vault;
-      amount = action.inputs.shares;
-      break;
-    case "vaultV2ForceWithdraw":
-      spenderKey = "bundles.vaultExitBundlesV1";
-      asset = action.inputs.vault;
-      amount = maxUint256;
-      exact = true;
-      break;
-    case "vaultV1MigrateToV2":
-      spenderKey = "bundles.vaultBundlesV1";
-      asset = action.inputs.sourceVault;
-      amount = action.inputs.requiredShareAllowance;
-      break;
-    case "vaultV2InKindRedeem":
-      spenderKey = "bundles.vaultExitBundlesV1";
-      asset = action.inputs.vault;
-      amount = maxUint256;
-      exact = true;
-      break;
-    case "vaultV1InKindRedeem":
-      spenderKey = "bundles.vaultExitBundlesV1";
-      asset = action.inputs.vault;
-      amount = maxUint256;
-      exact = true;
-      break;
-    default:
-      throw new TransactionPlanSignatureMismatchError(request.id, "reference");
-  }
+  const { bundler, asset, restore } = getVaultPermitBinding(action);
   if (action.signatureRequestIds.tokenPermit !== request.id) {
     throw new TransactionPlanSignatureMismatchError(request.id, "reference");
   }
@@ -167,10 +117,10 @@ export function validateVaultPermitRequest(
     chainId: action.inputs.chainId,
     account: action.inputs.account,
     deadline: action.inputs.deadline,
-    bundler: spenderKey,
+    bundler,
     asset,
-    amount,
-    exact,
+    amount: restore.amount,
+    exact: restore.exact,
   });
 }
 
@@ -286,6 +236,48 @@ export function getSignedTokenPermit(
       signature: request.signature,
     },
   };
+}
+
+/**
+ * @internal Selects the vault action's signed token permit for its bundle pull, as its builder encodes it.
+ * @throws {IncompleteTransactionPlanError} If the referenced request is missing or unsigned.
+ * @throws {TransactionPlanSignatureMismatchError} If the referenced request is not a permit.
+ * @throws {BundlesPermitMismatchError} If the permit does not match the pull's spender, amount or deadline.
+ */
+export function selectVaultPermit(
+  action: Extract<
+    VaultPermitAction,
+    { readonly type: "vaultV1Deposit" | "vaultV2Deposit" }
+  >,
+  requests: readonly SignatureRequest[],
+): BundlesTokenRequirementSignature | undefined;
+export function selectVaultPermit(
+  action: Exclude<
+    VaultPermitAction,
+    { readonly type: "vaultV1Deposit" | "vaultV2Deposit" }
+  >,
+  requests: readonly SignatureRequest[],
+): Erc2612RequirementSignature | undefined;
+export function selectVaultPermit(
+  action: VaultPermitAction,
+  requests: readonly SignatureRequest[],
+): BundlesTokenRequirementSignature | Erc2612RequirementSignature | undefined {
+  const { chainId, account, deadline } = action.inputs;
+  const { bundler, asset, build } = getVaultPermitBinding(action);
+  const signature = getSignedTokenPermit(requests, {
+    id: action.signatureRequestIds.tokenPermit,
+    asset,
+    owner: account,
+  });
+  const signatures = signature ? [signature] : [];
+  const expected = {
+    spender: getChainAddress(chainId, bundler),
+    amount: build.amount,
+    deadline,
+  };
+  return build.pull === "token"
+    ? selectBundlesTokenRequirementSignature(signatures, expected)
+    : selectBundlesSharesPermitSignature(signatures, expected);
 }
 
 /** @internal Alias for existing Vault V2 plan builders. */

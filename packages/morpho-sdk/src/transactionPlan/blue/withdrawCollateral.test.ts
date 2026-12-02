@@ -89,6 +89,36 @@ test("default: already authorized withdrawal has no token prerequisites and roun
   expect(buildTransactions(restored)).toEqual(buildTransactions(other));
 });
 
+test("preserves intent options exposed by prototype getters", async () => {
+  const { expiresAt, ...withdrawal } = params;
+  const options = Object.assign(
+    new (class {
+      get expiresAt() {
+        return expiresAt;
+      }
+      get supportSignature() {
+        return true;
+      }
+      get referralFee() {
+        return { bps: 100, recipient: owner.address };
+      }
+    })(),
+    withdrawal,
+  );
+  const plan = await prepareBlueWithdrawCollateral(client(false), options);
+  expect(plan.expiresAt).toBe(expiresAt);
+  expect(plan.signatureRequests.map(({ kind }) => kind)).toEqual([
+    "morphoAuthorization",
+  ]);
+  expect(plan.steps.map(({ action }) => action.type)).toEqual([
+    "blueWithdrawCollateral",
+  ]);
+  expect(plan.steps[0]?.action.inputs).toMatchObject({
+    referralFeePct: 10n ** 16n,
+    referralFeeRecipient: owner.address,
+  });
+});
+
 test("restored withdrawal ignores an authorization outside requests", async () => {
   const plan = await prepareBlueWithdrawCollateral(client(true), params);
   const extra = structuredClone(plan);

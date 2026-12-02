@@ -25,6 +25,7 @@ import {
   CalldataCallError,
   CalldataChainError,
   CalldataDecodeError,
+  CalldataFeeError,
   CalldataTargetError,
   verifyCalldata,
 } from "./index.js";
@@ -233,6 +234,69 @@ it("rejects changing only the shares on an SDK-built exact-share repay", () => {
   expect(() => verifyCalldata(intent, [{ ...call, data }])).toThrow(
     CalldataAmountError,
   );
+});
+
+it("verifies an SDK-built Blue withdraw with an idle reallocation and rejects a tampered one", () => {
+  const call = sdkCall(
+    blueWithdraw({
+      market,
+      args: {
+        ...args,
+        withdrawAssets: 100n,
+        withdrawShares: 0n,
+        reallocations: [
+          {
+            vault: other,
+            from: { type: "idle" },
+            to: { adapter: account },
+            assets: 50n,
+            penalty: 0n,
+          },
+        ],
+      },
+    }),
+  );
+  const intent = {
+    ...base,
+    amount: funded.amount,
+    action: "blue.withdraw",
+  } as const;
+  expect(verifyCalldata(intent, [call])).toHaveLength(1);
+  const abi = blueBundlesV1Abi;
+  const decoded = decodeFunctionData({ abi, data: call.data });
+  if (decoded.functionName !== "blueBundlesV1Withdraw") {
+    throw new Error("Expected withdraw");
+  }
+  const [encodedMarket, assets, shares, auth, [idle], ...rest] = decoded.args;
+  if (idle === undefined) throw new Error("Expected one reallocation");
+  expect(idle).toMatchObject({
+    fromIdle: true,
+    sourceMarketParams: { loanToken: params.loanToken, lltv: 0n },
+  });
+  const tampered = (reallocation: typeof idle) => ({
+    ...call,
+    data: encodeFunctionData({
+      abi,
+      functionName: decoded.functionName,
+      args: [encodedMarket, assets, shares, auth, [reallocation], ...rest],
+    }),
+  });
+  expect(() =>
+    verifyCalldata(intent, [
+      tampered({
+        ...idle,
+        sourceMarketParams: { ...idle.sourceMarketParams, loanToken: other },
+      }),
+    ]),
+  ).toThrow(
+    expect.objectContaining({
+      constructor: CalldataCallError,
+      field: "reallocations",
+    }),
+  );
+  expect(() =>
+    verifyCalldata(intent, [tampered({ ...idle, penalty: 1n })]),
+  ).toThrow(CalldataFeeError);
 });
 
 const cases = [

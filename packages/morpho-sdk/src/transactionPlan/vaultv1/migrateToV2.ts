@@ -5,12 +5,9 @@ import {
   Eip5267Domain,
   Token,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import { type Address, type Client, isAddressEqual } from "viem";
-import {
-  normalizeBundlesCommonParams,
-  selectBundlesSharesPermitSignature,
-} from "../../actions/bundles/common.js";
+import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
 import { vaultV1MigrateToV2 } from "../../actions/vaultV1/migrateToV2.js";
 import { computeVaultV1MigrateToV2Quote } from "../../entities/vaultV1/migrateToV2Quote.js";
 import {
@@ -29,9 +26,10 @@ import {
   type VaultV1MigrateToV2Action,
   type VaultV1MigrateToV2AmountArgs,
 } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import { InvalidTransactionPlanError } from "../error.js";
 import { type IntentParams, resolveIntent } from "../intent.js";
-import { getVaultPermit } from "../permit.js";
+import { selectVaultPermit } from "../permit.js";
 import { getVaultShareSpendingRequirements } from "../shareSpending.js";
 import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
 import {
@@ -123,7 +121,7 @@ export type VaultV1MigrateToV2PlanParams = Omit<IntentParams, "deployless"> &
  * @param params.supportSignature - Optional unlimited ERC-2612 share-permit preference, defaulting to `false`; otherwise uses unlimited direct share approval when allowance is insufficient. Vault V1 shares support ERC-2612; no Permit2 is used.
  * @param params.now - Reference timestamp in seconds, normally the latest block's `timestamp`; uses the device clock when omitted.
  * @param params.expiresAt - Optional Unix timestamp in seconds as a safe integer, later than `now`; defaults to `now + 2h`.
- * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to each built transaction's calldata.
+ * @param params.calldataOrigin - Optional non-empty, even-length hex bytes appended to the action transaction's calldata; approval and authorization steps carry none.
  * @returns A static migration plan with any required source share approval or permit.
  * @throws {InvalidBigIntInputError} when `now` is not a bigint.
  * @throws {VaultAssetMismatchError} If the vault assets differ.
@@ -230,13 +228,9 @@ export async function prepareVaultV1MigrateToV2(
       supportSignature: intent.supportSignature,
       now,
     });
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      account,
-      chainId,
-      expiresAt: intent.expiresAt,
-      ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
+  return freezePlan(
+    {
+      ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
@@ -264,7 +258,8 @@ export async function prepareVaultV1MigrateToV2(
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -283,19 +278,7 @@ export function buildVaultV1MigrateToV2(
     account,
     ...args
   } = action.inputs;
-  const signature = getVaultPermit(requests, {
-    id: action.signatureRequestIds.tokenPermit,
-    asset: sourceVault,
-    owner: account,
-  });
-  const permit = selectBundlesSharesPermitSignature(
-    signature ? [signature] : [],
-    {
-      spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
-      amount: requiredShareAllowance,
-      deadline: args.deadline,
-    },
-  );
+  const permit = selectVaultPermit(action, requests);
   return vaultV1MigrateToV2({
     vault: { chainId, address: sourceVault, asset },
     args: {

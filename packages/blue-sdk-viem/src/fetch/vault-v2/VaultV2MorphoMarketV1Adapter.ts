@@ -98,7 +98,6 @@ export async function fetchVaultV2MorphoMarketV1Adapter(
       if (isUnknownOfFactoryError(error)) {
         throw error;
       }
-      // Fallback to multicall if deployless call fails.
     }
   }
 

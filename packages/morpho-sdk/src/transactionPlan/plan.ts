@@ -73,6 +73,7 @@ import type {
 } from "./types.js";
 import { validateTransactionPlanActions } from "./validateActions.js";
 import { validateTransactionPlanHeader } from "./validation.js";
+import { isVaultPermitAction } from "./vaultBinding.js";
 import { buildVaultV1Deposit } from "./vaultv1/deposit.js";
 import { buildVaultV1InKindRedeem } from "./vaultv1/inKindRedeem.js";
 import { buildVaultV1MigrateToV2 } from "./vaultv1/migrateToV2.js";
@@ -319,19 +320,7 @@ function validateSignatureRequest(request: SignatureRequest, action: Action) {
       nonce: action.inputs.authorizationNonce,
     });
   }
-  if (
-    request.kind === "permit" &&
-    (action.type === "vaultV2Deposit" ||
-      action.type === "vaultV1Deposit" ||
-      action.type === "vaultV1Withdraw" ||
-      action.type === "vaultV2Withdraw" ||
-      action.type === "vaultV2Redeem" ||
-      action.type === "vaultV1Redeem" ||
-      action.type === "vaultV2ForceWithdraw" ||
-      action.type === "vaultV1MigrateToV2" ||
-      action.type === "vaultV2InKindRedeem" ||
-      action.type === "vaultV1InKindRedeem")
-  ) {
+  if (request.kind === "permit" && isVaultPermitAction(action)) {
     validateVaultPermitRequest(request, action);
     return;
   }
@@ -487,6 +476,57 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
 }
 
 /**
+ * @internal Whether a step's transaction carries the plan's `calldataOrigin`. Operation steps do;
+ * approval and authorization prerequisites never do, matching the entity path. Every action type
+ * must be listed, so a new type does not compile until its role is chosen.
+ */
+export const CALLDATA_ORIGIN_ROLE = {
+  blueBorrow: "operation",
+  blueRefinance: "operation",
+  blueRepay: "operation",
+  blueRepayWithdrawCollateral: "operation",
+  blueSupply: "operation",
+  blueSupplyCollateral: "operation",
+  blueSupplyCollateralBorrow: "operation",
+  blueWithdraw: "operation",
+  blueWithdrawBuyCallback: "operation",
+  blueWithdrawCollateral: "operation",
+  erc20Approval: "prerequisite",
+  midnightAuthorization: "prerequisite",
+  midnightCancelOffers: "operation",
+  midnightMakeBorrow: "operation",
+  midnightMakeLend: "operation",
+  midnightMakeRepay: "operation",
+  midnightMakeWithdraw: "operation",
+  midnightRedeem: "operation",
+  midnightRepayWithdrawCollateral: "operation",
+  midnightSupplyBlueMakeLend: "operation",
+  midnightSupplyCollateral: "operation",
+  midnightSupplyCollateralBatch: "operation",
+  midnightSupplyCollateralMakeBorrow: "operation",
+  midnightSupplyCollateralTakeBorrow: "operation",
+  midnightSupplyCollateralWithNative: "operation",
+  midnightTakeBorrow: "operation",
+  midnightTakeLend: "operation",
+  midnightTakeRepayWithdrawCollateral: "operation",
+  midnightTakeWithdraw: "operation",
+  midnightWithdrawCollateral: "operation",
+  midnightWithdrawCollateralBatch: "operation",
+  morphoAuthorization: "prerequisite",
+  vaultV1Deposit: "operation",
+  vaultV1InKindRedeem: "operation",
+  vaultV1MigrateToV2: "operation",
+  vaultV1Redeem: "operation",
+  vaultV1Withdraw: "operation",
+  vaultV2Deposit: "operation",
+  vaultV2ForceRedeem: "operation",
+  vaultV2ForceWithdraw: "operation",
+  vaultV2InKindRedeem: "operation",
+  vaultV2Redeem: "operation",
+  vaultV2Withdraw: "operation",
+} as const satisfies Record<Action["type"], "prerequisite" | "operation">;
+
+/**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Builds one transaction from a step, its fixed inputs and the signatures its action names.
  * Plans are trusted as given, whether restored or supplied directly. Signature checks establish
@@ -497,7 +537,7 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
  * not operation amounts, market parameters or referral fees/recipients. Protect those unsigned fields.
  * @param plan - Plan supplying referenced signature requests and the calldata origin; chain and account come from the action inputs.
  * @param step - Recipe to encode; missing signatures on unrelated supported steps do not block it.
- * @returns A frozen `{ to, data, value, action }`, ready to simulate or submit. `data` ends with the plan's `calldataOrigin` when one was set.
+ * @returns A frozen `{ to, data, value, action }`, ready to simulate or submit. `data` ends with the plan's `calldataOrigin` when one was set, except for ERC-20 approval, Morpho authorization and Midnight authorization prerequisite steps.
  * @throws {InvalidTransactionPlanError} If the plan header, action context, IDs or deadlines are inconsistent, a Midnight repayment type is unsupported, a Midnight market lists its collateral out of ascending token order, a Midnight single-collateral step has no bigint `collateralIndex`, or a Midnight collateral batch's list is not an array or holds a non-object entry (path under `$.inputs`).
  * @throws {InvalidBigIntInputError} If a supplied Blue maxPenalty, or a Midnight collateral batch entry's `collateralIndex` or `assets`, is not a bigint; uint256 schema validation is performed by parseTransactionPlan, not this builder.
  * @throws {InvalidSignatureError} If a stored signature has high s, cannot recover a public key or does not match the request owner.
@@ -615,7 +655,8 @@ export function buildTransaction(
     to,
     value,
     data:
-      plan.calldataOrigin === undefined
+      plan.calldataOrigin === undefined ||
+      CALLDATA_ORIGIN_ROLE[step.action.type] === "prerequisite"
         ? data
         : concatHex([data, plan.calldataOrigin]),
     action,

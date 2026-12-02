@@ -3,7 +3,7 @@ import {
   type MarketId,
   MarketParams,
 } from "@morpho-org/blue-sdk";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
+import { Time } from "@morpho-org/morpho-ts";
 import { type Client, maxUint256 } from "viem";
 import { getBlueBundlesV1ReferralFeeAssets } from "../../actions/blue/common.js";
 import { blueRepay } from "../../actions/blue/repay.js";
@@ -12,6 +12,7 @@ import { parseNativeFunding } from "../../helpers/parse.js";
 import { quoteBlueRepayFunding } from "../../helpers/quoteBlueRepay.js";
 import { validateReferralFee } from "../../helpers/validate.js";
 import { NonPositiveInputError } from "../../types/index.js";
+import { freezePlan, planHeader } from "../assemble.js";
 import {
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
@@ -25,6 +26,11 @@ import {
   type BluePositionSnapshot,
   prepareBlue,
 } from "./prepare.js";
+import {
+  BUNDLES_COMMON_FIELDS,
+  signatureRoles,
+  validateStoredBlueMarketParams,
+} from "./stored.js";
 
 /**
  * Intent for repaying Blue debt using caller-fetched market and position snapshots.
@@ -197,13 +203,12 @@ export async function prepareBlueRepay(
       reason: "expected resolved repayment inputs",
     });
   }
-  return deepFreeze(
-    structuredClone({
-      version: 2,
-      chainId: params.chainId,
-      account: params.account,
-      expiresAt: resolvedIntent.expiresAt,
-      calldataOrigin: resolvedIntent.calldataOrigin,
+  return freezePlan(
+    {
+      ...planHeader(
+        { chainId: params.chainId, account: params.account },
+        resolvedIntent,
+      ),
       steps: [
         ...steps,
         {
@@ -212,14 +217,15 @@ export async function prepareBlueRepay(
           action: {
             type: "blueRepay",
             inputs,
-            signatureRequestIds: signatureRequests.length
-              ? { tokenPermit: signatureRequests[0]?.id }
-              : {},
+            signatureRequestIds: signatureRoles({
+              tokenPermit: signatureRequests[0]?.id,
+            }),
           },
         },
       ],
       signatureRequests,
-    }),
+    },
+    { detach: true },
   );
 }
 
@@ -276,9 +282,7 @@ export function validateBlueRepayPlanAction(
       repayAssets: "uint256 bigint",
       repayShares: "uint256 bigint",
       maxRepayAssets: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      ...BUNDLES_COMMON_FIELDS,
     },
   });
   if (inputs.nativeAssets !== undefined) {
@@ -287,19 +291,9 @@ export function validateBlueRepayPlanAction(
       fields: { nativeAssets: "uint256 bigint" },
     });
   }
-  const market = getPlanObject(
+  validateStoredBlueMarketParams(
     inputs.marketParams,
     `${path}.inputs.marketParams`,
   );
-  validatePlanFields(market, {
-    path: `${path}.inputs.marketParams`,
-    fields: {
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
-    },
-  });
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
 }

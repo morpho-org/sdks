@@ -88,7 +88,7 @@ export interface MidnightSupplyCollateralBatchPlanParams
  * @param params.collateralSupplies - Nonempty ordered supplies, one per collateral index.
  * @param params.now - Reference Unix timestamp in seconds; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Plan expiry in Unix seconds; defaults to two hours after `now`. Midnight does not enforce it onchain.
- * @param params.calldataOrigin - Optional attribution bytes appended to each built transaction.
+ * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.
  * @returns A frozen plan whose approval steps, if any, precede the multicall step; send them in order from `params.account`.
  * @throws {InvalidBigIntInputError} If a supplied non-null `now`, or a supply's `collateralIndex` or `assets`, is not a bigint; checked before any request.
  * @throws {ZeroAccountError} If the account is the zero address.
