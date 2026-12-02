@@ -1,7 +1,7 @@
 {
   "name": "@morpho-org/evm-simulation",
   "description": "EVM simulation engine for Morpho transactions.",
-  "version": "9.2.2",
+  "version": "9.2.3-next.0",
   "author": "Morpho Association <contact@morpho.org>",
   "repository": {
     "type": "git",

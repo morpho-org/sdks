@@ -1,5 +1,16 @@
 # @morpho-org/calldata-verifier
 
+## 0.3.1-next.0
+
+### Patch Changes
+
+- Accept Blue reallocations that draw from the same market-funded route more than once. Each leg is still checked independently, and duplicate idle-funded legs are still rejected.
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.5.0-next.0
+  - @morpho-org/blue-sdk-viem@7.7.0-next.0
+  - @morpho-org/midnight-sdk@2.11.0-next.0
+  - @morpho-org/morpho-ts@4.6.0-next.1
+
 ## 0.3.0
 
 ### Minor Changes
