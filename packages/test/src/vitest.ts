@@ -51,7 +51,9 @@ export interface ViemTestOptions {
    * forks pinned with `forkBlockNumber`; interval mining (`blockTime`), random accounts
    * (`mnemonicRandom`), a fixed `port`, `ipc`, `configOut`, a loaded state file (`loadState`) and
    * state persistence (`dumpState`, `state`, `stateInterval`) keep one process per test. A custom
-   * `gasLimit`, which a revert drops, is set again after each revert. Defaults to `false`.
+   * `gasLimit`, which a revert drops, is set again after each revert. Defaults to `true` when the
+   * `MORPHO_TEST_REUSE_ANVIL` environment variable is `"1"`, as in this repository's fork test
+   * projects, and to `false` otherwise.
    */
   readonly reuseAnvil?: boolean;
 }
@@ -597,7 +599,9 @@ async function useFixture<chain extends Chain>(
 export const createViemTest = <chain extends Chain>(
   chain: chain,
   parameters: AnvilArgs = {},
-  { reuseAnvil = false }: ViemTestOptions = {},
+  {
+    reuseAnvil = process.env.MORPHO_TEST_REUSE_ANVIL === "1",
+  }: ViemTestOptions = {},
 ): TestAPI<ViemTestContext<chain>> => {
   const anvilParameters = getAnvilParameters(chain, parameters);
   const bootstrapBlock = getBootstrapBlock(anvilParameters);

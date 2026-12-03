@@ -26,6 +26,7 @@ import {
   decodeFunctionData,
   type Hash,
   isAddressEqual,
+  maxUint128,
   zeroAddress,
   zeroHash,
 } from "viem";
@@ -2694,6 +2695,19 @@ describe("VaultV2BlueReallocationData.computeVaultV2BlueReallocations", () => {
       result.data.getAllocation(VAULT, targetAdapterMarketCapId).allocation,
     ).toBe(450n);
     expect(result.data.getVault(VAULT)._totalAssets).toBe(900n);
+    // The public estimate takes the 50% relative cap on the 900 left after the loss, and on the recorded 1_000 just
+    // before the vault's lastUpdate.
+    expect(
+      data.getPublicReallocationLiquidity(targetParams.id, {
+        capAccrualBuffer: 0n,
+      }),
+    ).toBe(450n);
+    expect(
+      data.getPublicReallocationLiquidity(targetParams.id, {
+        timestamp: TIMESTAMP - 1n,
+        capAccrualBuffer: 0n,
+      }),
+    ).toBe(500n);
   });
 
   test("behavior: reuses firstTotalAssets across two reallocations for one vault", () => {
@@ -4071,6 +4085,459 @@ describe("VaultV2BlueReallocationData.computeVaultV2BlueReallocations operation"
         { maxPenalty: penalty },
       ),
     ).toBe(9_000n);
+  });
+
+  test.each([
+    { source: "market", canPullFromIdle: false, sourceSupply: 10_000n },
+    { source: "idle", canPullFromIdle: true, sourceSupply: 0n },
+  ] as const)(
+    "behavior: accepts a $source leg that fills the target's supply assets exactly to uint128, and returns one that overflows instead of throwing",
+    ({ source, canPullFromIdle, sourceSupply }) => {
+      const penalty = MathLib.WAD / 1_000n;
+      const fixture = (
+        targetSupply: bigint,
+        targetTotalSupplyShares?: bigint,
+      ) =>
+        makeFixture({
+          sourceMarketParams: new MarketParams({
+            ...sourceParams,
+            collateralToken: targetParams.collateralToken,
+          }),
+          sourceSupply,
+          targetSupply,
+          targetTotalSupplyShares,
+          targetBorrow: 900n,
+          targetPositionAssets: 0n,
+          firstTotalAssets: 19_998n,
+          idle: 9_998n,
+          canPullFromIdle,
+          vaultLastUpdate: TIMESTAMP - 1n,
+          maxRate: MathLib.WAD,
+          penalty,
+        }).data;
+      const { reallocations } = fixture(1_000n).computeVaultV2BlueReallocations(
+        targetParams.id,
+        { maxPenalty: penalty, operation: { type: "borrow", amount: 200n } },
+      );
+      const [leg] = reallocations;
+      expect(leg?.from.type).toBe(source);
+      const atHeadroom = fixture(MathLib.MAX_UINT_128 - leg!.assets, 1_000n);
+      const full = fixture(MathLib.MAX_UINT_128 - leg!.assets + 1n, 1_000n);
+
+      expect(
+        atHeadroom.findVaultV2BlueReallocationOutsideCaps({
+          marketId: targetParams.id,
+          reallocations: [leg!],
+        }),
+      ).toBeUndefined();
+      expect(
+        atHeadroom.findVaultV2BlueReallocationFittingAssets({
+          marketId: targetParams.id,
+          reallocations: [],
+          reallocation: leg!,
+          amounts: [leg!.assets],
+        }),
+      ).toBe(leg!.assets);
+      expect(
+        full.findVaultV2BlueReallocationOutsideCaps({
+          marketId: targetParams.id,
+          reallocations: [leg!],
+        }),
+      ).toBe(leg);
+      expect(
+        full.findVaultV2BlueReallocationFittingAssets({
+          marketId: targetParams.id,
+          reallocations: [],
+          reallocation: leg!,
+          amounts: [leg!.assets],
+        }),
+      ).toBeUndefined();
+    },
+  );
+
+  test("behavior: finds a leg cut below a shared-cap lower bound outside its caps", () => {
+    const penalty = MathLib.WAD / 1_000n;
+    const { data } = makeFixture({
+      sourceMarketParams: new MarketParams({
+        ...sourceParams,
+        collateralToken: targetParams.collateralToken,
+      }),
+      sourceSupply: 10_000n,
+      targetSupply: 1_000n,
+      targetBorrow: 900n,
+      targetPositionAssets: 0n,
+      firstTotalAssets: 19_998n,
+      idle: 9_998n,
+      canPullFromIdle: false,
+      vaultLastUpdate: TIMESTAMP - 1n,
+      maxRate: MathLib.WAD,
+      penalty,
+      targetCaps: [
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD },
+      ],
+    });
+    const { reallocations } = data.computeVaultV2BlueReallocations(
+      targetParams.id,
+      { maxPenalty: penalty, operation: { type: "borrow", amount: 200n } },
+    );
+    const [leg] = reallocations;
+    const cut = { ...leg!, assets: 200n };
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations,
+      }),
+    ).toBeUndefined();
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [cut],
+      }),
+    ).toBe(cut);
+
+    function* upTo(end: bigint) {
+      for (let assets = cut.assets; assets <= end; assets++) {
+        yield assets;
+      }
+    }
+    const smallest = [...upTo(leg!.assets)].find(
+      (assets) =>
+        data.findVaultV2BlueReallocationOutsideCaps({
+          marketId: targetParams.id,
+          reallocations: [{ ...leg!, assets }],
+        }) == null,
+    );
+    expect(smallest).toBeGreaterThan(cut.assets);
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [],
+        reallocation: cut,
+        amounts: upTo(leg!.assets),
+      }),
+    ).toBe(smallest);
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [cut],
+        reallocation: leg!,
+        amounts: [leg!.assets],
+      }),
+    ).toBeUndefined();
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [],
+        reallocation: leg!,
+        amounts: [0n, -1n, maxUint128 + 1n, leg!.assets],
+      }),
+    ).toBe(leg!.assets);
+  });
+
+  test("behavior: a leg's fitting amount accounts for the cap room the earlier legs use", () => {
+    const { data } = makeFixture({
+      sourceSupply: 2_000n,
+      idle: 2_000n,
+      firstTotalAssets: 4_000n,
+      targetCaps: [
+        { absoluteCap: 1_000n, relativeCap: MathLib.WAD },
+        { absoluteCap: 1_000n, relativeCap: MathLib.WAD },
+        { absoluteCap: 1_000n, relativeCap: MathLib.WAD },
+      ],
+    });
+    const fromIdle: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: { type: "idle" },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 600n,
+      penalty: 0n,
+    };
+    const fromMarket: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: {
+        type: "market",
+        adapter: SOURCE_ADAPTER,
+        marketParams: sourceParams,
+      },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 900n,
+      penalty: 0n,
+    };
+    const fitting = (reallocations: readonly VaultV2BlueReallocation[]) =>
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations,
+        reallocation: fromMarket,
+        amounts: [900n, 400n],
+      });
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromIdle],
+      }),
+    ).toBeUndefined();
+    expect(fitting([])).toBe(900n);
+    expect(fitting([fromIdle])).toBe(400n);
+  });
+
+  test("behavior: a market leg its source market can no longer fund is returned, not thrown", () => {
+    const { data } = makeFixture({
+      sourceSupply: 2_000n,
+      idle: 2_000n,
+      firstTotalAssets: 4_000n,
+    });
+    const fromMarket: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: {
+        type: "market",
+        adapter: SOURCE_ADAPTER,
+        marketParams: sourceParams,
+      },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 1_000_000n,
+      penalty: 0n,
+    };
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromMarket],
+      }),
+    ).toBe(fromMarket);
+  });
+
+  test("behavior: a market leg within liquidity but above the source adapter's supply is returned, not thrown", () => {
+    // One supply share worth 1_000 assets: withdrawing 999 would burn more shares than the market has.
+    const { data } = makeFixture({
+      sourceSupply: 1_000n,
+      sourceTotalSupplyShares: 1n,
+      sourcePositionShares: 1n,
+      firstTotalAssets: 1_000n,
+    });
+    const fromMarket: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: {
+        type: "market",
+        adapter: SOURCE_ADAPTER,
+        marketParams: sourceParams,
+      },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 999n,
+      penalty: 0n,
+    };
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromMarket],
+      }),
+    ).toBe(fromMarket);
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [],
+        reallocation: fromMarket,
+        amounts: [999n],
+      }),
+    ).toBeUndefined();
+  });
+
+  test("behavior: an idle candidate above the vault's idle balance left by the earlier legs does not fit", () => {
+    const { data } = makeFixture({
+      sourceSupply: 2_000n,
+      idle: 2_000n,
+      firstTotalAssets: 4_000n,
+    });
+    const fromIdle = (assets: bigint): VaultV2BlueReallocation => ({
+      vault: VAULT,
+      from: { type: "idle" },
+      to: { adapter: TARGET_ADAPTER },
+      assets,
+      penalty: 0n,
+    });
+    const fitting = (
+      reallocations: readonly VaultV2BlueReallocation[],
+      amounts: readonly bigint[],
+    ) =>
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations,
+        reallocation: fromIdle(0n),
+        amounts,
+      });
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromIdle(3_000n)],
+      }),
+    ).toBeUndefined();
+    expect(fitting([], [3_000n, 2_000n])).toBe(2_000n);
+    expect(fitting([fromIdle(1_500n)], [2_000n, 500n])).toBe(500n);
+    expect(fitting([fromIdle(3_000n)], [500n])).toBeUndefined();
+    expect(fitting([fromIdle(0n)], [500n])).toBeUndefined();
+  });
+
+  test("behavior: a zero-sized idle leg is returned, not thrown", () => {
+    const { data } = makeFixture({ idle: 2_000n, firstTotalAssets: 3_000n });
+    const empty: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: { type: "idle" },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 0n,
+      penalty: 0n,
+    };
+
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [empty],
+      }),
+    ).toBe(empty);
+  });
+
+  test("behavior: the replay checks relative caps at the requested timestamp, before vault growth it has not reached", () => {
+    // Stored total 2_000, real assets 3_000: the vault reaches 3_000 only by the markets' lastUpdate.
+    const { data } = makeFixture({
+      sourceSupply: 1_000n,
+      idle: 2_000n,
+      firstTotalAssets: 2_000n,
+      vaultLastUpdate: TIMESTAMP - 1_000n,
+      maxRate: MathLib.WAD / 1_000n,
+      targetCaps: [
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+      ],
+    });
+    const fromIdle: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: { type: "idle" },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 1_200n,
+      penalty: 0n,
+    };
+    const outside = (timestamp: bigint) =>
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromIdle],
+        timestamp,
+        capAccrualBuffer: 0n,
+      });
+
+    expect(outside(TIMESTAMP)).toBeUndefined();
+    expect(outside(TIMESTAMP - 1_000n)).toBe(fromIdle);
+  });
+
+  test("behavior: after a vault loss, a timestamp before the vault's lastUpdate checks caps against its recorded total assets", () => {
+    // Stored total 3_000, real assets 2_000: the loss is recognized from the vault's lastUpdate on.
+    const { data } = makeFixture({
+      sourceSupply: 1_000n,
+      idle: 1_000n,
+      firstTotalAssets: 3_000n,
+      penalty: 0n,
+      targetCaps: [
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+      ],
+    });
+    const fromIdle: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: { type: "idle" },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 1_200n,
+      penalty: 0n,
+    };
+    const outside = (timestamp?: bigint) =>
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: [fromIdle],
+        timestamp,
+        capAccrualBuffer: 0n,
+      });
+
+    // At the default timestamp the 50% relative cap is taken on the 2_000 left after the loss.
+    expect(outside()).toBe(fromIdle);
+    expect(outside(TIMESTAMP)).toBe(fromIdle);
+    // Just before the vault's lastUpdate it is taken on the recorded 3_000, so the same leg fits.
+    expect(outside(TIMESTAMP - 1n)).toBeUndefined();
+  });
+
+  test("behavior: the planner sizes legs to the relative caps at its requested timestamp", () => {
+    const { data } = makeFixture({
+      sourceSupply: 1_000n,
+      idle: 2_000n,
+      firstTotalAssets: 2_000n,
+      vaultLastUpdate: TIMESTAMP - 1_000n,
+      maxRate: MathLib.WAD / 1_000n,
+      targetCaps: [
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+        { absoluteCap: 10_000n, relativeCap: MathLib.WAD / 2n },
+      ],
+    });
+    const plan = (timestamp: bigint) =>
+      data.computeVaultV2BlueReallocations(targetParams.id, {
+        timestamp,
+        capAccrualBuffer: 0n,
+        operation: { type: "borrow", amount: 1_200n },
+      }).reallocations;
+
+    // At the markets' lastUpdate the vault holds 3_000, so the 50% relative cap leaves room for the borrow.
+    const latest = plan(TIMESTAMP);
+    expect(latest.length).toBeGreaterThan(0);
+    expect(
+      data.findVaultV2BlueReallocationOutsideCaps({
+        marketId: targetParams.id,
+        reallocations: latest,
+        timestamp: TIMESTAMP,
+        capAccrualBuffer: 0n,
+      }),
+    ).toBeUndefined();
+    // 1_000 seconds earlier the vault holds 2_000: the same borrow exceeds the cap, so the plan is refused.
+    expect(() => plan(TIMESTAMP - 1_000n)).toThrow(
+      InsufficientSharedLiquidityError,
+    );
+  });
+
+  test("behavior: a market-sourced candidate above the source market's liquidity does not fit", () => {
+    const { data } = makeFixture({
+      sourceSupply: 2_000n,
+      sourceBorrow: 1_500n,
+    });
+    const fromMarket: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: {
+        type: "market",
+        adapter: SOURCE_ADAPTER,
+        marketParams: sourceParams,
+      },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 400n,
+      penalty: 0n,
+    };
+
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [],
+        reallocation: fromMarket,
+        amounts: [900n, 400n],
+      }),
+    ).toBe(400n);
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [{ ...fromMarket, assets: 900n }],
+        reallocation: fromMarket,
+        amounts: [100n],
+      }),
+    ).toBeUndefined();
   });
 
   test("error: validates maxWithdrawalUtilization before an operation early return", () => {
@@ -7398,5 +7865,31 @@ describe("VaultV2BlueReallocationData with a Midnight adapter", () => {
         from.type === "market" ? [from.adapter, to.adapter] : [to.adapter],
       ),
     ).not.toContain(MIDNIGHT_ADAPTER);
+  });
+});
+
+describe("[MOR-898] VaultV2BlueReallocationData cap replay funding", () => {
+  test("behavior: a market leg whose adapter holds no supply on its source market funds nothing and fits no amount", () => {
+    const { data } = makeFixture({ sourceSupply: 2_000n, idle: 0n });
+    const fromUnsuppliedAdapter: VaultV2BlueReallocation = {
+      vault: VAULT,
+      from: {
+        type: "market",
+        adapter: TARGET_ADAPTER,
+        marketParams: sourceParams,
+      },
+      to: { adapter: TARGET_ADAPTER },
+      assets: 100n,
+      penalty: 0n,
+    };
+
+    expect(
+      data.findVaultV2BlueReallocationFittingAssets({
+        marketId: targetParams.id,
+        reallocations: [],
+        reallocation: fromUnsuppliedAdapter,
+        amounts: [1n, 100n],
+      }),
+    ).toBeUndefined();
   });
 });

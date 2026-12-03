@@ -50,7 +50,18 @@ interface AssertNoBundlesRetentionParams {
    * grows above dust fails even when the transfer logs net to zero.
    */
   balances?: BundlesRetentionBalances;
+  /** Leverage swap intermediaries (AllowanceHolder and Settlers), checked like the restricted contracts. */
+  leverage?: LeverageRetention;
 }
+
+/**
+ * 0x swap intermediaries of the request's leverage calls. When `complete` is false, an intermediary is unknown and the
+ * coverage is reported as incomplete.
+ */
+type LeverageRetention = {
+  readonly addresses: readonly Address[];
+  readonly complete: boolean;
+};
 
 /**
  * Resolve the chain's restricted intermediaries: its standalone `bundles`
@@ -61,6 +72,7 @@ interface AssertNoBundlesRetentionParams {
  */
 function getRestrictedAddresses(
   chainId: number,
+  leverage: LeverageRetention | undefined,
 ):
   | { readonly addresses: ReadonlySet<Address> }
   | { readonly skipped: SimulationWarning } {
@@ -91,6 +103,9 @@ function getRestrictedAddresses(
   if (addresses.midnightBundlesV2) {
     restrictedAddresses.add(getAddress(addresses.midnightBundlesV2));
   }
+  for (const address of leverage?.addresses ?? []) {
+    restrictedAddresses.add(getAddress(address));
+  }
   if (restrictedAddresses.size === 0) {
     return {
       skipped: freezeWarning({
@@ -115,17 +130,19 @@ function getRestrictedAddresses(
  * @param params.chainId - Chain whose restricted intermediaries are read.
  * @param params.tokens - ERC-20 tokens the request's operations measure;
  *   duplicates are read once. Native ETH is not an ERC-20 and is skipped.
+ * @param params.leverage - Leverage swap intermediaries also read.
  * @returns The reads, empty when the chain has no restricted intermediary.
  * @throws Any non-`UnsupportedChainIdError` error from `getChainAddresses`.
  */
 export function planBundlesRetentionReads(params: {
   readonly chainId: number;
   readonly tokens: readonly Address[];
+  readonly leverage?: LeverageRetention;
 }): readonly StateRead[] {
   if (params.tokens.length === 0) {
     return [];
   }
-  const restricted = getRestrictedAddresses(params.chainId);
+  const restricted = getRestrictedAddresses(params.chainId, params.leverage);
   if (!("addresses" in restricted)) {
     return [];
   }
@@ -195,9 +212,12 @@ export function planBundlesRetentionReads(params: {
  *   {@link planBundlesRetentionReads}. A pair whose balance grows above dust
  *   is retained even when its logs net to zero; when both sources flag a
  *   pair, the larger amount is reported.
+ * @param params.leverage - Leverage swap intermediaries, restricted like the
+ *   bundles; an incomplete set marks the coverage incomplete.
  * @returns Retention coverage, non-blocking diagnostics and any aggregate
  *   retained-value failure. `incomplete` is set when a planned balance read is
- *   missing in either phase, so that pair went unmeasured.
+ *   missing in either phase, so that pair went unmeasured, or when a leverage
+ *   swap intermediary is unknown.
  */
 export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   readonly status: SimulationReportVerification["retention"];
@@ -205,10 +225,10 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   readonly warnings: readonly SimulationWarning[];
   readonly failures: readonly BlacklistViolationError[];
 } {
-  const { chainId, transfers, assetChanges, balances } = params;
+  const { chainId, transfers, assetChanges, balances, leverage } = params;
   const warnings: SimulationWarning[] = [];
 
-  const restricted = getRestrictedAddresses(chainId);
+  const restricted = getRestrictedAddresses(chainId, leverage);
   if (!("addresses" in restricted)) {
     return {
       status: "skipped-unsupported-chain",
@@ -293,7 +313,7 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
         { ...e },
       ]),
   );
-  let incomplete = false;
+  let incomplete = leverage !== undefined && !leverage.complete;
   for (const read of balances?.reads ?? []) {
     if (read.kind !== "erc20.balance") {
       continue;

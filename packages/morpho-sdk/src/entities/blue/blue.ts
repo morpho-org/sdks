@@ -3,6 +3,7 @@ import {
   type Market,
   MarketParams,
   MathLib,
+  UnknownMarketParamsError,
 } from "@morpho-org/blue-sdk";
 import {
   fetchAccrualPosition,
@@ -11,14 +12,18 @@ import {
   fetchVaultV2BluePublicAllocatorData,
 } from "@morpho-org/blue-sdk-viem";
 import {
+  _try,
   type AddressLabel,
   deepFreeze,
   getChainAddress,
   getChainAddresses,
+  isZeroExLeverageChain,
   Time,
+  ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
+  ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
 } from "@morpho-org/morpho-ts";
 import { type Address, erc20Abi, isAddressEqual, maxUint256 } from "viem";
-import { readContract } from "viem/actions";
+import { getBlock, getCode, readContract } from "viem/actions";
 import {
   blueAbi,
   midnightBlueBuyCallbackAbi,
@@ -26,12 +31,18 @@ import {
 } from "../../abis.js";
 import type { BlueBorrowInput } from "../../actions/blue/borrow.internal.js";
 import {
+  getBlueBundlesV1PenaltyAssets,
   getBlueBundlesV1ReferralFeeAssets,
   parseBlueAllocations,
   parseBlueBundlesV1Common,
   selectBlueBundlesV1RequirementSignatures,
 } from "../../actions/blue/common.js";
 
+import {
+  validateLeverageIntentAmount,
+  validateLeverageQuoteSlippage,
+  validateLeverSlippage,
+} from "../../actions/blue/leverageIntent.js";
 import {
   type BlueRefinanceInput,
   buildBlueRefinance,
@@ -69,6 +80,12 @@ import {
 } from "../../actions/blue/withdrawBuyCallback.internal.js";
 import type { BlueWithdrawCollateralInput } from "../../actions/blue/withdrawCollateral.internal.js";
 import {
+  blueClose,
+  blueDelever,
+  blueLever,
+  getLeverageRequirements,
+} from "../../actions/index.js";
+import {
   getParsedBlueAuthorizationRequirement,
   parseBlueAuthorizationRequirement,
 } from "../../actions/requirements/blue/getBlueAuthorizationRequirement.js";
@@ -76,9 +93,14 @@ import {
   type ChainCheck,
   createChainCheck,
 } from "../../actions/requirements/chainCheck.js";
+import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
 import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
+  computeLeverLimits,
   DEFAULT_LLTV_BUFFER,
+  LEVERAGE_MAX_REALLOCATION_PENALTY,
+  type LeverageLimitsData,
+  type LeverLimitsParams,
   validateAccrualPosition,
   validateChainId,
   validatePositionHealth,
@@ -86,6 +108,8 @@ import {
   validateWithdrawAmount,
   validateWithdrawShares,
 } from "../../helpers/index.js";
+import { leverageDeadline } from "../../helpers/leverage/limits.js";
+import { validateLeveragePositionMarket } from "../../helpers/leverage/positionMarket.js";
 import { resolveTransactionMetadata } from "../../helpers/metadata.js";
 import {
   parseBlueMarket,
@@ -95,6 +119,11 @@ import {
   parseUint256Max,
 } from "../../helpers/parse.js";
 import { quoteBlueRepay } from "../../helpers/quoteBlueRepay.js";
+import {
+  resolveAllocatorCapHeadroom,
+  resolveCapAccrualBuffer,
+  resolveMaxWithdrawalUtilization,
+} from "../../helpers/utilization.js";
 import type { FetchParameters } from "../../types/data.js";
 import {
   type ActionOutput,
@@ -103,6 +132,9 @@ import {
   type BlueBorrowAction,
   BlueBuyCallbackOwnerMismatchError,
   BlueBuyCallbackUnauthorizedError,
+  type BlueCloseAction,
+  type BlueDeleverAction,
+  type BlueLeverAction,
   type BlueRefinanceAction,
   type BlueRepayAction,
   type BlueRepayWithdrawCollateralAction,
@@ -114,17 +146,27 @@ import {
   type BlueWithdrawCollateralAction,
   EmptyBlueSupplyPositionError,
   ExpiredDeadlineError,
+  ExpiredLeverageDeadlineError,
   InputExceedsMaxError,
   InsufficientBlueLiquidityError,
+  InsufficientSharedLiquidityError,
+  InvalidBigIntInputError,
+  type LeverageActionOutput,
+  LeverageReallocationExceedsBorrowError,
+  LeverageReallocationOutsideCapsError,
+  LeverageUnsupportedChainError,
   MarketIdMismatchError,
   MissingAccrualPositionError,
   type MorphoClientType,
+  NegativeInputError,
   NonPositiveInputError,
   NotBlueBuyCallbackError,
   type ReferenceTimestampParams,
   type RequirementSignature,
   type VaultV2BluePublicAllocatorOptions,
   type VaultV2BlueReallocation,
+  type ZeroExQuote,
+  ZeroExQuoteRequiredError,
 } from "../../types/index.js";
 import { assertRegistryTargetsHaveCode } from "../requirements/assertContractCode.js";
 import {
@@ -159,8 +201,41 @@ export interface BlueTokenRequirementsParams {
 }
 
 /**
+ * Morpho Blue market state a leverage action is priced and checked against, read at one block.
+ *
+ * Every field comes from the same block, so the SDK limits and the Actions API attestor recompute the same
+ * result from it. Builders use `block.timestamp` instead of a clock.
+ *
+ * @example
+ * ```ts
+ * import type { BlueLeverageData } from "@morpho-org/morpho-sdk/entities";
+ *
+ * // The position is as stored at the block; accrue it to the block for its current LTV.
+ * const ltvOf = (leverageData: BlueLeverageData) =>
+ *   leverageData.position.accrueInterest(leverageData.block.timestamp).ltv;
+ * ```
+ */
+export interface BlueLeverageData extends LeverageLimitsData {
+  /** Chain the market lives on. */
+  readonly chainId: number;
+  /** Block number every field was read at, and that block's timestamp. */
+  readonly block: { readonly number: bigint; readonly timestamp: bigint };
+  /** ZeroExLeverageBundlesV1 address registered for the chain. */
+  readonly bundle: Address;
+  /** Market as stored at the block, not accrued to `block.timestamp`, with the market oracle's price at the block when the oracle could be read; `market.price` may be absent. */
+  readonly market: Market;
+  /** The user's position on `market`, as stored at the block: accrue a copy to `block.timestamp` for its current debt. */
+  readonly position: AccrualPosition;
+  /** WAD-scaled per-second borrow rate of the market's IRM at `block.timestamp`. */
+  readonly borrowRate: bigint;
+  /** Vault V2 public-allocator flows and penalties toward `market` at the block. */
+  readonly reallocationData: VaultV2BlueReallocationData;
+}
+
+/**
  * Action surface for Morpho Blue reads and writes; writes route through BlueBundlesV1, except
- * `withdrawBuyCallback`, which calls Morpho Blue directly.
+ * `withdrawBuyCallback`, which calls Morpho Blue directly, and `lever`, `delever` and `close`, which call
+ * ZeroExLeverageBundlesV1.
  */
 export interface BlueActions {
   /**
@@ -210,6 +285,430 @@ export interface BlueActions {
     userAddress: Address,
     parameters?: FetchParameters,
   ) => Promise<AccrualPosition>;
+
+  /**
+   * Reads the state a ZeroExLeverageBundlesV1 action on this market is priced and checked against, all at one block.
+   *
+   * Reads the block (latest unless `blockNumber` is given), then at that block number: whether AllowanceHolder has code
+   * (an existence check only: the code is not compared with 0x's AllowanceHolder, whose code hash is pinned by the fork
+   * tests, so the address constant is trusted), the
+   * user's position and the market with its oracle price, and the Vault V2 public-allocator flows and penalties toward this market. The market and position are
+   * returned as stored at that block, not accrued to its timestamp, because Blue accrues once from the stored last update
+   * and the leverage limits project the debt the same way; accrue a copy to `block.timestamp` for the current debt.
+   * `borrowRate` is the IRM rate at the block timestamp, read from such an accrued copy. The chain needs a registered
+   * ZeroExLeverageBundlesV1 address (built in, or added with `registerCustomAddresses`); until then the call throws
+   * `LeverageUnsupportedChainError` before any RPC request.
+   *
+   * Reads are pinned by block number, not block hash, and a replay of the leverage data reads by number too. If the head
+   * block is reorganized while the reads are in flight, they can mix the replaced block and its replacement; read at
+   * a block a few confirmations behind the head when that matters.
+   *
+   * @param params.userAddress - User whose position the action changes.
+   * @param params.vaultAddresses - Vault V2 vaults whose public-allocator flows Lever may use, as any iterable; none
+   *   by default. Repeated addresses, in any casing, are read once. The SDK sets no cap on their number: each vault
+   *   costs its own reads.
+   * @param params.blockNumber - Block to read at; the latest block by default.
+   * @returns The one-block leverage data, including the block number and timestamp it was read at. Its position
+   *   carries no oracle price when the oracle cannot be read; Lever, Delever and a Close with debt then refuse with
+   *   `LeverageOraclePriceUnavailableError`. A Close without debt refuses with `LeverageCloseWithoutDebtError` first.
+   * @throws {ChainIdMismatchError} when the client declares another chain or none, or its RPC reports another chain via `eth_chainId`.
+   * @throws {UnknownBlueMarketParamsError} (from `@morpho-org/morpho-sdk/errors`) when the market does not exist at
+   *   the selected block: Morpho then returns an all-zero market that was never updated.
+   * @throws {LeverageUnsupportedChainError} when the chain has no registered ZeroExLeverageBundlesV1, 0x deploys
+   *   AllowanceHolder elsewhere on it, or AllowanceHolder has no code at the block.
+   * @throws {UnsupportedBlueMarketIrmError} when the market's IRM is neither the zero address nor one the SDK can compute,
+   *   whether or not the market has debt, because `borrowRate` is always computed.
+   * @throws {UnknownBlueOfFactory} when a vault address is not a Vault V2, or another error documented on
+   *   {@link BlueActions.getVaultV2BlueReallocationData}.
+   * @throws {viem.BaseError} when an RPC request fails.
+   * @example
+   * ```ts
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http, zeroAddress, type Address } from "viem";
+   * import { base } from "viem/chains";
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { getChainAddresses, registerCustomAddresses } from "@morpho-org/morpho-sdk/addresses";
+   *
+   * // The ZeroExLeverageBundlesV1 you deployed and verified on Base; no bundle ships for Base in this release.
+   * declare const verifiedBaseLeverageBundle: Address;
+   * registerCustomAddresses({
+   *   addresses: {
+   *     [base.id]: {
+   *       bundles: { ...getChainAddresses(base.id).bundles, zeroExLeverageBundlesV1: verifiedBaseLeverageBundle },
+   *     },
+   *   },
+   * });
+   *
+   * const client = createPublicClient({ chain: base, transport: http() })
+   *   .extend(morphoViemExtension());
+   * const market = client.morpho.blue(markets[base.id].usdc_eth, base.id);
+   * const leverageData = await market.getLeverageData({ userAddress: zeroAddress });
+   * const { borrowAssets } = leverageData.position.accrueInterest(leverageData.block.timestamp);
+   * console.log(leverageData.block.number, borrowAssets);
+   * ```
+   */
+  getLeverageData: (params: {
+    readonly userAddress: Address;
+    readonly vaultAddresses?: Iterable<Address>;
+    readonly blockNumber?: bigint;
+  }) => Promise<BlueLeverageData>;
+
+  /**
+   * Prepares a ZeroExLeverageBundlesV1 Close of the user's position on this market: repays the
+   * whole debt by swapping collateral through 0x, then sends what is left to the user.
+   *
+   * An exact-output quote buys the debt plus the SDK's interest buffer and the unsold collateral
+   * returns to the user. A position without debt has no Close: it refuses with `LeverageCloseWithoutDebtError`, and
+   * `market.withdrawCollateral` (`blueWithdrawCollateral`) withdraws the collateral instead. Builds eagerly with {@link blueClose}, so every refusal throws here, before any read;
+   * see it for the bounds and checks.
+   *
+   * When a Close is refused or 0x is unavailable, exit without a swap with the existing methods:
+   * `repay` or `supplyCollateral` reduce risk, and `repayWithdrawCollateral` leaves the position.
+   *
+   * `getRequirements()` returns the Morpho authorization of the bundle when it is missing (Close
+   * pulls no token, so no approval). The authorization persists after the Close.
+   *
+   * @param params.userAddress - Wallet that owns the position and calls the bundle (`msg.sender`), such as the smart account itself; its position is closed.
+   * @param params.txOrigin - Sender of the outer onchain transaction (its `tx.origin`) when it is not `userAddress`:
+   *   the owner EOA that executes a Safe transaction, or the bundler that submits an ERC-4337 UserOperation, not the
+   *   wallet's signer. Fetch the quote with the same `txOrigin`. Approvals, authorization and the position
+   *   stay `userAddress`'s. Defaults to `userAddress`.
+   * @param params.leverageData - Unmodified `getLeverageData({ userAddress })` result for this market.
+   * @param params.quote - Exact-output 0x quote of kind `closeKeepCollateral` from `fetchZeroExQuote`; required
+   *   with debt. A position without debt refuses with `LeverageCloseWithoutDebtError`, with or without a quote.
+   * @param params.slippage - Caller slippage, WAD-scaled, at most 10%.
+   * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
+   *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
+   *   clock by default. Never pass the leverage data's own timestamp.
+   * @returns Lazy requirements and the synchronous deep-frozen Close.
+   * @throws {ChainIdMismatchError} when the client or the leverage data targets another chain, or from
+   *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
+   * @throws {InvalidBigIntInputError} when `slippage`, `quote.slippage`, a supplied `now` or `leverageData.block.timestamp` is
+   *   not a bigint, or when the position has debt and `leverageData.borrowRate` is missing or not a bigint.
+   * @throws {NegativeInputError} when `now` or `slippage` is negative, or when the position has debt and
+   *   `leverageData.borrowRate` is negative.
+   * @throws {AccrualPositionUserMismatchError} when the leverage data position belongs to another user.
+   * @throws {ExpiredLeverageDeadlineError} (an `ExpiredDeadlineError`) when the Close deadline (data block + 1 hour) has passed, at
+   *   creation or in `getRequirements()`, before any authorization is requested; read a new leverage data
+   *   and quote.
+   * @throws {MarketIdMismatchError} when the leverage data is for another market.
+   * @throws {LeverageCloseEmptyPositionError} when the position has neither debt nor collateral. It has no
+   *   fallback: tell the user there is nothing to close.
+   * @throws {LeverageLimitError} for every other Close refusal, when the Close is outside an SDK bound: the
+   *   quote's amounts, at most 10% slippage, the collateral cap and, with debt, a usable oracle price
+   *   (`LeverageOraclePriceUnavailableError`, whose fallback is a no-swap exit); see {@link blueClose} for each subclass. The SDK
+   *   does not refuse on the quoted price: `action.args.oracleDeviation` reports the worst fill's deviation from the
+   *   oracle, so show it and the most collateral the Close can sell (`maxCollateralIn`) before the user signs.
+   * @throws {ZeroExQuoteError} when the quote or its calldata is unusable.
+   * @throws {MissingContractCodeError} from `getRequirements()` when Morpho Blue has no code, or when a leverage
+   *   bundle registered with `registerCustomAddresses` has none; the shipped bundle's code is not read.
+   * @throws {viem.BaseError} from `getRequirements()` when a read fails.
+   * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address; pass a valid one or omit
+   *   it instead of fetching a new quote.
+   * @example
+   * ```ts
+   * import { createPublicClient, http } from "viem";
+   * import { base } from "viem/chains";
+   * import {
+   *   computeCloseInterestBuffer,
+   *   fetchZeroExQuote,
+   *   leverageDeadline,
+   *   morphoViemExtension,
+   * } from "@morpho-org/morpho-sdk";
+   * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+   *
+   * // Close needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
+   * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
+   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base yet.");
+   *
+   * const client = createPublicClient({ chain: base, transport: http() })
+   *   .extend(morphoViemExtension());
+   * const market = client.morpho.blue(marketParams, base.id);
+   * const leverageData = await market.getLeverageData({ userAddress });
+   * const slippage = 5_000_000_000_000_000n;
+   * // A position without debt has no Close (it refuses with LeverageCloseWithoutDebtError): withdraw its collateral
+   * // with market.withdrawCollateral instead. Check it before fetching a quote, whose amount would be zero.
+   * if (leverageData.position.borrowShares === 0n) {
+   *   throw new Error("No debt: withdraw the collateral with market.withdrawCollateral instead of a Close.");
+   * }
+   * // The debt accrued to the data block, as the builder computes it.
+   * const { borrowAssets } = leverageData.position.accrueInterest(leverageData.block.timestamp);
+   * const quote = await fetchZeroExQuote({
+   *   chainId: base.id,
+   *   kind: "closeKeepCollateral",
+   *   marketParams,
+   *   userAddress,
+   *   amount: borrowAssets + computeCloseInterestBuffer(leverageData),
+   *   slippage,
+   *   deadline: leverageDeadline(leverageData), // the deadline the Close signs
+   *   apiKey,
+   * });
+   * const close = market.close({
+   *   userAddress,
+   *   leverageData,
+   *   quote,
+   *   slippage,
+   * });
+   * const calls = [...(await close.getRequirements()), close.buildTx()];
+   * ```
+   */
+  close: (
+    params: {
+      readonly userAddress: Address;
+      readonly txOrigin?: Address;
+      readonly leverageData: BlueLeverageData;
+      readonly quote?: ZeroExQuote;
+      readonly slippage: bigint;
+    } & ReferenceTimestampParams,
+  ) => LeverageActionOutput<BlueCloseAction>;
+
+  /**
+   * Prepares a ZeroExLeverageBundlesV1 Lever on this market: deposits `collateralAssets` and
+   * `loanAssets`, borrows, and buys at least the quote's `buyAmount` of collateral through 0x, in one
+   * transaction to the chain's registered bundle. An optional `nativeAmount` is sent as the transaction's
+   * `value`; the bundle wraps it into the chain's wNative for the user before pulling the deposits.
+   *
+   * The handle is built eagerly: every guard runs now and throws its typed error unchanged, and the
+   * transaction is encoded by {@link blueLever} from the one-block `leverageData`, never from a clock or
+   * a read. When `leverageData` was read with `vaultAddresses`, the handle plans Vault V2
+   * BluePublicAllocator reallocations for the borrow with `VaultV2BlueReallocationData`, capped at the
+   * 1% penalty rate; a caller cannot pass its own reallocations. The plan only fills the part of the
+   * borrow the market's liquidity leaves uncovered, and is recomputed until the borrow it was sized
+   * for includes its own penalty.
+   *
+   * `getRequirements()` returns an ERC-20 approval for each pulled token whose allowance is short and, when the
+   * Lever borrows, the Blue authorization grant. For the ZeroExLeverageBundlesV1 that morpho-ts ships, each approval
+   * is unlimited (`maxUint256`, capped per token) and persists after the Lever. For a bundle registered with
+   * `registerCustomAddresses`, its code is checked first and each approval is exactly the pulled amount, which the
+   * Lever spends. In both cases the authorization persists after the Lever. With `nativeAmount`, the approval of the
+   * wNative token still covers its whole pull: the user holds the wrapped part only once the Lever runs, and the
+   * bundle pulls it back with the rest. A Safe or ERC-4337 account sends the value from its own balance, as
+   * `msg.sender`, so `txOrigin` is unchanged.
+   *
+   * @param params.userAddress - Wallet that owns the position and calls the bundle (`msg.sender`), such as the smart account itself; its position is levered.
+   * @param params.txOrigin - Sender of the outer onchain transaction (its `tx.origin`) when it is not `userAddress`:
+   *   the owner EOA that executes a Safe transaction, or the bundler that submits an ERC-4337 UserOperation, not the
+   *   wallet's signer. Fetch the quote with the same `txOrigin`. Approvals, authorization and the position
+   *   stay `userAddress`'s. Defaults to `userAddress`.
+   * @param params.leverageData - Unmodified result of {@link BlueActions.getLeverageData} for this user.
+   * @param params.quote - Exact-output 0x quote buying the collateral, from `fetchZeroExQuote` with
+   *   `kind: "lever"` (taker the bundle, txOrigin `txOrigin` or the user).
+   * @param params.slippage - Slippage passed to 0x, WAD-scaled, at most 10%.
+   * @param params.collateralAssets - Collateral the user deposits.
+   * @param params.loanAssets - Loan assets the user deposits.
+   * @param params.nativeAmount - Optional native token sent as `value` and wrapped into wNative before the pulls,
+   *   only when the collateral or loan token is the chain's wNative, and at most that token's pull.
+   * @param params.reallocationOptions - Optional planner controls; `enabled: false` skips
+   *   reallocations, and `maxPenalty` can only lower the 1% ceiling. Planning is pinned to the data block, so
+   *   there is no `timestamp` option.
+   * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
+   *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
+   *   clock by default. Never pass the leverage data's own timestamp.
+   * @returns Lazy requirements and a synchronous deep-frozen Lever transaction.
+   * @throws {ChainIdMismatchError} when the client or the leverage data is on another chain, or from
+   *   `getRequirements()` when the RPC reports another chain.
+   * @throws {MarketIdMismatchError} when the leverage data position belongs to another market, or the
+   *   market tuple does not hash to its cached id.
+   * @throws {NegativeInputError} when an intent amount, `now`, `slippage`, `reallocationOptions.maxPenalty`,
+   *   `capAccrualBuffer`, `allocatorCapHeadroom` or `maxWithdrawalUtilization` is negative.
+   * @throws {ExpiredLeverageDeadlineError} (an `ExpiredDeadlineError`) when the Lever deadline (data block + 1 hour) has passed, at
+   *   creation or in `getRequirements()`, before any allowance or authorization is requested; read a new
+   *   leverage data and quote.
+   * @throws {LeverageOraclePriceUnavailableError} when the leverage data has no usable market oracle price.
+   * @throws {MissingContractCodeError} from `getRequirements()` when Morpho Blue has no code, or when a leverage
+   *   bundle registered with `registerCustomAddresses` has none; the shipped bundle's code is not read.
+   * @throws {viem.BaseError} from `getRequirements()` when the `eth_chainId`, allowance or
+   *   authorization read fails.
+   * @throws {AccrualPositionUserMismatchError} when the leverage data position belongs to another user.
+   * @throws {InsufficientSharedLiquidityError} when the planned reallocations cannot cover the borrow.
+   * @throws {LeverageInsufficientLiquidityError} when the market's liquidity plus the planned
+   *   reallocations still cannot fund the borrow. A Lever that pays a penalty above `loanAssets` also flash-loans
+   *   the difference from Blue, which the SDK does not check, so it can still revert onchain when Blue is short of
+   *   cash.
+   * @throws {LeverageOraclePriceDeviationError} when the quote's worst price is more than 15% above the market's
+   *   oracle price; fetch a new quote.
+   * @throws {LeverageLimitError} when the action is unsafe at current prices or outside a bound;
+   *   see {@link blueLever} for each leaf.
+   * @throws {LeverageReallocationError} when a planned reallocation fails the leverage guard, or when a trimmed leg breaks a vault cap and the smallest amount the caps accept moves more than the borrow (`LeverageReallocationExceedsBorrowError`) or the leg breaks a cap even at its planned amount (`LeverageReallocationOutsideCapsError`).
+   * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address; pass a valid one or omit
+   *   it instead of fetching a new quote.
+   * @throws {ZeroExQuoteError} when the quote or its calldata is unusable: fetch a new quote.
+   * @throws {InvalidBigIntInputError} when an intent amount, `nativeAmount`, `slippage`, `quote.slippage`,
+   *   `reallocationOptions.maxPenalty`, `allocatorCapHeadroom`, `maxWithdrawalUtilization` or `now` is not a bigint,
+   *   or `capAccrualBuffer` is a value `BigInt` cannot convert, as the shared reallocation planner converts it.
+   * @throws {NativeAmountOnNonWNativeAssetError} when `nativeAmount` is positive and neither market token is the
+   *   chain's wNative.
+   * @throws {ChainWNativeMissingError} when `nativeAmount` is positive and the chain registers no wNative.
+   * @throws {InputExceedsMaxError} when an amount exceeds its bound, `nativeAmount` exceeds the wNative pull,
+   *   `reallocationOptions.allocatorCapHeadroom` or
+   *   `maxWithdrawalUtilization` exceeds WAD, or from `getRequirements()`
+   *   when the summed pulls on a market whose loan and collateral tokens are equal exceed `uint256`.
+   *   A token with an approval cap gets an approval at that cap, so a larger pull reverts onchain.
+   * @example
+   * ```ts
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http } from "viem";
+   * import { base } from "viem/chains";
+   * import {
+   *   fetchZeroExQuote,
+   *   leverageDeadline,
+   *   morphoViemExtension,
+   * } from "@morpho-org/morpho-sdk";
+   * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+   *
+   * // Lever needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
+   * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
+   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base yet.");
+   *
+   * const client = createPublicClient({ chain: base, transport: http() })
+   *   .extend(morphoViemExtension());
+   * const marketParams = markets[base.id].usdc_eth;
+   * const market = client.morpho.blue(marketParams, base.id);
+   * const slippage = 5_000_000_000_000_000n;
+   *
+   * const leverageData = await market.getLeverageData({ userAddress });
+   * const quote = await fetchZeroExQuote({
+   *   chainId: base.id,
+   *   kind: "lever",
+   *   marketParams,
+   *   userAddress,
+   *   amount: 2n * 10n ** 18n,
+   *   slippage,
+   *   deadline: leverageDeadline(leverageData), // the deadline the Lever signs
+   *   apiKey,
+   * });
+   * const lever = market.lever({
+   *   userAddress,
+   *   leverageData,
+   *   quote,
+   *   slippage,
+   *   collateralAssets: 10n ** 18n,
+   *   loanAssets: 0n,
+   * });
+   * const batch = [...(await lever.getRequirements()), lever.buildTx()];
+   * ```
+   */
+  lever: (
+    params: {
+      readonly userAddress: Address;
+      readonly txOrigin?: Address;
+      readonly leverageData: BlueLeverageData;
+      readonly quote: ZeroExQuote;
+      readonly slippage: bigint;
+      readonly collateralAssets: bigint;
+      readonly loanAssets: bigint;
+      readonly nativeAmount?: bigint;
+      readonly reallocationOptions?: Omit<
+        VaultV2BluePublicAllocatorOptions,
+        "timestamp"
+      >;
+    } & ReferenceTimestampParams,
+  ) => LeverageActionOutput<BlueLeverAction>;
+
+  /**
+   * Prepares a ZeroExLeverageBundlesV1 Delever ("pay back with collateral"): sell up to `quote.sellAmount` of
+   * the position's collateral through 0x and repay at least the quote's `buyAmount` minus slippage of its debt.
+   *
+   * The transaction is built eagerly and synchronously by {@link blueDelever}, so every guard runs when the
+   * handle is created and a failing one throws instead of returning a handle. `maxLtv` is the position's
+   * LTV with its debt accrued to the deadline (data block plus one hour) at the leverage data price, not the LTV
+   * the position shows now, so a position already past the LLTV buffer can still delever; the build refuses when the
+   * worst fill would raise the LTV. A repay above the debt refuses with `RepayExceedsDebtError`: offer the no-swap
+   * `repayWithdrawCollateral` exit instead.
+   * No reallocation is involved.
+   *
+   * The SDK does not refuse on the quoted price: `action.args.oracleDeviation` reports the worst fill's deviation
+   * from the oracle; show it and `maxCollateralToSell` before the user signs.
+   *
+   * Delever pulls no token from the user. `getRequirements()` returns the Morpho authorization of the bundle
+   * when missing; it persists after the Delever.
+   *
+   * @param params.userAddress - Wallet that owns the position and calls the bundle (`msg.sender`), such as the smart account itself; must own `leverageData.position`.
+   * @param params.txOrigin - Sender of the outer onchain transaction (its `tx.origin`) when it is not `userAddress`:
+   *   the owner EOA that executes a Safe transaction, or the bundler that submits an ERC-4337 UserOperation, not the
+   *   wallet's signer. Fetch the quote with the same `txOrigin`. Approvals, authorization and the position
+   *   stay `userAddress`'s. Defaults to `userAddress`.
+   * @param params.leverageData - Unmodified result of {@link BlueActions.getLeverageData} for this market and chain.
+   * @param params.quote - Exact-input 0x quote from `fetchZeroExQuote` with kind `delever`.
+   * @param params.slippage - Slippage passed to 0x, WAD-scaled, at most 10%.
+   * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
+   *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
+   *   clock by default. Never pass the leverage data's own timestamp.
+   * @returns Lazy requirement resolution and the synchronous deep-frozen transaction.
+   * @throws {ChainIdMismatchError} when the client or the leverage data targets another chain, or from
+   *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
+   * @throws {MarketIdMismatchError} when the leverage data market or the leverage data position is for another market,
+   *   or the position's market tuple does not hash to its cached id or names another market.
+   * @throws {InvalidBigIntInputError} when `slippage`, `quote.slippage` or a supplied `now` is not a bigint.
+   * @throws {NegativeInputError} when `now` or `slippage` is negative.
+   * @throws {ExpiredLeverageDeadlineError} (an `ExpiredDeadlineError`) when the leverage data is more than one hour
+   *   old, at creation or in `getRequirements()`: read the leverage data again, fetch a new quote and rebuild.
+   * @throws {AccrualPositionUserMismatchError} when the leverage data position belongs to another user.
+   * @throws {LeverageOraclePriceUnavailableError} when the leverage data has no usable market oracle price.
+   * @throws {ZeroExQuoteRequiredError} when no quote is given.
+   * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
+   * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when the quote's `minBuyAmount` is zero or below its
+   *   `buyAmount` less `slippage`, rounded down to whole parts per million: fetch a new quote with `slippage`.
+   * @throws {RepayExceedsDebtError} when the repay floor exceeds the debt; offer the no-swap
+   *   `repayWithdrawCollateral` exit instead.
+   * @throws {LeverageLimitError} when the quote, slippage or worst-fill LTV fails a limit
+   *   (see {@link blueDelever}).
+   * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address; pass a valid one or omit
+   *   it instead of fetching a new quote.
+   * @throws {ZeroExQuoteError} when the quote's calldata does not match the Delever (see `validateZeroExQuote`).
+   * @throws {MissingContractCodeError} from `getRequirements()` when Morpho Blue has no code, or when a leverage
+   *   bundle registered with `registerCustomAddresses` has none; the shipped bundle's code is not read.
+   * @throws {viem.BaseError} from `getRequirements()` when the `eth_chainId` or authorization read fails.
+   * @example
+   * ```ts
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { type Address, createPublicClient, http } from "viem";
+   * import { base } from "viem/chains";
+   * import {
+   *   fetchZeroExQuote,
+   *   leverageDeadline,
+   *   morphoViemExtension,
+   * } from "@morpho-org/morpho-sdk";
+   * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+   *
+   * // Delever needs a ZeroExLeverageBundlesV1 registered on the chain; without one the leverage data read
+   * // throws LeverageUnsupportedChainError.
+   * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base yet.");
+   * declare const userAddress: Address; // owner of the position to delever
+   * const marketParams = markets[base.id].usdc_eth;
+   * const client = createPublicClient({ chain: base, transport: http() });
+   * const market = client.extend(morphoViemExtension()).morpho.blue(marketParams, 8453);
+   * const leverageData = await market.getLeverageData({ userAddress });
+   * const quote = await fetchZeroExQuote({
+   *   chainId: 8453,
+   *   kind: "delever",
+   *   marketParams,
+   *   userAddress,
+   *   amount: 10n ** 17n,
+   *   slippage: 5_000_000_000_000_000n,
+   *   deadline: leverageDeadline(leverageData), // the deadline the Delever signs
+   *   apiKey: process.env.ZEROEX_API_KEY!,
+   * });
+   * const action = market.delever({
+   *   userAddress,
+   *   leverageData,
+   *   quote,
+   *   slippage: 5_000_000_000_000_000n,
+   *   now: (await client.getBlock()).timestamp,
+   * });
+   * // Collect the requirements right away; to send them later, read the leverage data and quote again and rebuild.
+   * const calls = [...(await action.getRequirements()), action.buildTx()];
+   * ```
+   */
+  delever: (
+    params: {
+      readonly userAddress: Address;
+      readonly txOrigin?: Address;
+      readonly leverageData: BlueLeverageData;
+      readonly quote: ZeroExQuote;
+      readonly slippage: bigint;
+    } & ReferenceTimestampParams,
+  ) => LeverageActionOutput<BlueDeleverAction>;
 
   /**
    * Prepares a direct BlueBundlesV1 collateral supply.
@@ -1285,6 +1784,292 @@ export interface BlueActions {
   };
 }
 
+/**
+ * Planning rounds of a Lever. A padded plan usually settles in the first round; when the vaults can
+ * fund only the unpadded borrow, each round closes the gap to the self-covering borrow at least
+ * a hundredfold (the penalty rate is at most 1%), so 32 rounds settle any `uint256` borrow.
+ */
+const LEVER_REALLOCATION_PLAN_ROUNDS = 32;
+
+/**
+ * Keeps the leading legs of a plan until they move `budget` assets, trimming the last kept leg. The
+ * planner sizes its free legs toward a 90% utilization target and can move more than the borrow,
+ * which the leverage guard refuses; every plan covers the borrow's shortfall, which never exceeds
+ * the borrow, so the trimmed plan still covers it, and its later, penalized legs shrink first.
+ */
+const capLeverReallocations = (
+  reallocations: readonly VaultV2BlueReallocation[],
+  budget: bigint,
+): readonly VaultV2BlueReallocation[] => {
+  const capped: VaultV2BlueReallocation[] = [];
+  let remaining = budget;
+  for (const reallocation of reallocations) {
+    if (remaining === 0n) {
+      break;
+    }
+    const assets = MathLib.min(reallocation.assets, remaining);
+    capped.push(
+      assets === reallocation.assets
+        ? reallocation
+        : { ...reallocation, assets },
+    );
+    remaining -= assets;
+  }
+  return capped;
+};
+
+/**
+ * Trims a planned Lever to the borrow the market's liquidity leaves uncovered.
+ */
+const trimLeverReallocations = ({
+  planned,
+  borrow,
+  liquidity,
+}: {
+  readonly planned: readonly VaultV2BlueReallocation[];
+  readonly borrow: bigint;
+  readonly liquidity: bigint;
+}): readonly VaultV2BlueReallocation[] =>
+  capLeverReallocations(planned, MathLib.zeroFloorSub(borrow, liquidity));
+
+/**
+ * Base units below the bisected amount that a cap-breaking Lever leg scans for a smaller accepted amount,
+ * the window the planner gives its own shared-cap search.
+ */
+const LEVER_CAP_SEARCH_STEPS = 1_024n;
+
+/**
+ * Checks a trimmed Lever plan against the vaults' caps by replaying it at the data block. A leg
+ * trimmed below the amount the planner chose can break a shared relative cap that a larger move
+ * meets, because the larger move donates a larger penalty and lifts the cap. Each leg that breaks a
+ * cap is raised to an amount that keeps it and every earlier leg within the caps: its planned amount
+ * must, a bisection between the trimmed and planned amounts narrows it to an accepted amount, and a scan of
+ * the `LEVER_CAP_SEARCH_STEPS` amounts below that one takes the smallest the replay accepts, since share
+ * rounding can make a cap accept an amount below one it refuses. The raised plan must still move no more
+ * than the borrow it needs.
+ *
+ * @throws {LeverageReallocationOutsideCapsError} when a leg breaks a cap even at its planned amount.
+ * @throws {LeverageReallocationExceedsBorrowError} when the raised plan moves more than the borrow it needs.
+ */
+const fitLeverReallocationCaps = ({
+  planned,
+  trimmed,
+  getBorrow,
+  findOutsideCaps,
+  findFittingAssets,
+}: {
+  readonly planned: readonly VaultV2BlueReallocation[];
+  readonly trimmed: readonly VaultV2BlueReallocation[];
+  readonly getBorrow: (legs: readonly VaultV2BlueReallocation[]) => bigint;
+  readonly findOutsideCaps: (
+    legs: readonly VaultV2BlueReallocation[],
+  ) => VaultV2BlueReallocation | undefined;
+  readonly findFittingAssets: (search: {
+    readonly reallocations: readonly VaultV2BlueReallocation[];
+    readonly reallocation: VaultV2BlueReallocation;
+    readonly amounts: Iterable<bigint>;
+  }) => bigint | undefined;
+}): readonly VaultV2BlueReallocation[] => {
+  let legs = trimmed;
+  for (
+    let outside = findOutsideCaps(legs);
+    outside != null;
+    outside = findOutsideCaps(legs)
+  ) {
+    const broken = outside;
+    const index = legs.indexOf(broken);
+    const earlier = legs.slice(0, index);
+    const fits = (amounts: Iterable<bigint>) =>
+      findFittingAssets({
+        reallocations: earlier,
+        reallocation: broken,
+        amounts,
+      });
+    /* v8 ignore next: every leg keeps its planned leg's from and to objects, so the lookup always matches. */
+    const plannedAssets =
+      planned.find(({ from, to }) => from === broken.from && to === broken.to)
+        ?.assets ?? broken.assets;
+    if (plannedAssets <= broken.assets || fits([plannedAssets]) == null) {
+      throw new LeverageReallocationOutsideCapsError({
+        vault: broken.vault,
+        assets: broken.assets,
+      });
+    }
+    let low = broken.assets;
+    let high = plannedAssets;
+    while (high - low > 1n) {
+      const middle = (low + high) / 2n;
+      if (fits([middle]) == null) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    // Share rounding can make a shared cap accept an amount below one it refuses, so the bisection
+    // may skip a smaller fit: scan the window below its result upward, in one replay of the earlier legs.
+    const scanFrom = MathLib.max(
+      broken.assets + 1n,
+      high - LEVER_CAP_SEARCH_STEPS,
+    );
+    const window = function* () {
+      for (let assets = scanFrom; assets < high; assets++) {
+        yield assets;
+      }
+    };
+    const assets = fits(window()) ?? high;
+    legs = legs.map((leg, i) => (i === index ? { ...leg, assets } : leg));
+  }
+  const total = legs.reduce((sum, { assets }) => sum + assets, 0n);
+  const maxBorrowAssets = getBorrow(legs);
+  if (total > maxBorrowAssets) {
+    throw new LeverageReallocationExceedsBorrowError({
+      total,
+      maxBorrowAssets,
+    });
+  }
+  return legs;
+};
+
+/**
+ * Plans the Vault V2 BluePublicAllocator reallocations of a Lever with `VaultV2BlueReallocationData`.
+ * The borrow is the penalty-free borrow plus the plan's own penalty. A market whose liquidity covers
+ * the penalty-free borrow needs no reallocation. Otherwise each plan is sized for the borrow plus its
+ * penalty tail at the `maxPenalty` ceiling, or for the unpadded borrow when the vaults cannot fund
+ * that, then trimmed to the part of the borrow the market's liquidity leaves uncovered: trimming
+ * lowers the penalty and so the borrow, until the two agree. A plan that needs more than it was sized for is replanned,
+ * at most 32 rounds; `blueLever` refuses a last plan that leaves the market short of the borrow and
+ * reruns the price and LTV checks on the final plan. The trimmed plan is replayed against the vaults'
+ * caps first: a trimmed leg that breaks one is raised toward its planned amount, to the smallest
+ * amount the replay accepts.
+ */
+const planLeverReallocations = ({
+  marketParams,
+  leverageData,
+  options,
+  limits,
+}: {
+  readonly marketParams: MarketParams;
+  readonly leverageData: BlueLeverageData;
+  readonly options: VaultV2BluePublicAllocatorOptions | undefined;
+  readonly limits: Omit<LeverLimitsParams, "penaltyAssets">;
+}): readonly VaultV2BlueReallocation[] => {
+  if (
+    options?.enabled === false ||
+    Object.keys(leverageData.reallocationData.vaults).length === 0
+  ) {
+    return [];
+  }
+  const maxPenalty = MathLib.min(
+    options?.maxPenalty ?? LEVERAGE_MAX_REALLOCATION_PENALTY,
+    LEVERAGE_MAX_REALLOCATION_PENALTY,
+  );
+  // Every round replans with the same allowlist, so a one-shot iterable is read once.
+  const reallocatableVaults =
+    options?.reallocatableVaults == null
+      ? undefined
+      : [...options.reallocatableVaults];
+  // The price and LTV checks only tighten as the penalty grows, so they run once here on the
+  // penalty-free borrow; `blueLever` reruns them on the final plan. Sizing below is arithmetic: the
+  // borrow is the penalty-free borrow plus the plan's penalty.
+  const borrowWithoutPenalty = computeLeverLimits({
+    ...limits,
+    penaltyAssets: 0n,
+  }).maxBorrowAssets;
+  const getBorrow = (legs: readonly VaultV2BlueReallocation[]) =>
+    borrowWithoutPenalty + getBlueBundlesV1PenaltyAssets(legs);
+  const { liquidity } = leverageData.position.market;
+  const fit = (
+    planned: readonly VaultV2BlueReallocation[],
+    trimmed: readonly VaultV2BlueReallocation[],
+  ) =>
+    fitLeverReallocationCaps({
+      planned,
+      trimmed,
+      getBorrow,
+      findOutsideCaps: (legs) =>
+        leverageData.reallocationData.findVaultV2BlueReallocationOutsideCaps({
+          marketId: marketParams.id,
+          reallocations: legs,
+          timestamp: leverageData.block.timestamp,
+          capAccrualBuffer: options?.capAccrualBuffer,
+        }),
+      findFittingAssets: (search) =>
+        leverageData.reallocationData.findVaultV2BlueReallocationFittingAssets({
+          ...search,
+          marketId: marketParams.id,
+          timestamp: leverageData.block.timestamp,
+          capAccrualBuffer: options?.capAccrualBuffer,
+        }),
+    });
+  const trim = (planned: readonly VaultV2BlueReallocation[], borrow: bigint) =>
+    trimLeverReallocations({
+      planned,
+      borrow,
+      liquidity,
+    });
+  const plan = (data: VaultV2BlueReallocationData) => {
+    if (borrowWithoutPenalty <= liquidity) {
+      return [];
+    }
+    const planBorrow = (amount: bigint) =>
+      data.computeVaultV2BlueReallocations(marketParams.id, {
+        ...options,
+        reallocatableVaults,
+        timestamp: leverageData.block.timestamp,
+        maxPenalty,
+        operation: { type: "borrow", amount },
+      }).reallocations;
+    // Each plan is first sized for the borrow plus its whole penalty tail at the `maxPenalty`
+    // ceiling, then trimmed back down; when the vaults cannot fund that padding, the unpadded
+    // borrow is planned instead.
+    const pad = (borrow: bigint, tail: bigint) =>
+      borrow + MathLib.mulDivUp(tail, maxPenalty, MathLib.WAD - maxPenalty);
+    let unpadded = borrowWithoutPenalty;
+    let target = pad(borrowWithoutPenalty, borrowWithoutPenalty);
+    let planned: readonly VaultV2BlueReallocation[] = [];
+    let reallocations: readonly VaultV2BlueReallocation[] = [];
+    for (let round = 0; round < LEVER_REALLOCATION_PLAN_ROUNDS; round++) {
+      const padded = _try(
+        () => planBorrow(target),
+        InsufficientSharedLiquidityError,
+      );
+      const sizedFor = padded === undefined ? unpadded : target;
+      planned = padded ?? planBorrow(unpadded);
+      // The plan is trimmed for the borrow it was sized for. A smaller borrow lowers the penalty, so
+      // the borrow it needs falls until the plan, trimmed for that borrow, needs exactly that borrow.
+      let borrow = sizedFor;
+      reallocations = trim(planned, borrow);
+      let needed = getBorrow(reallocations);
+      while (needed < borrow) {
+        borrow = needed;
+        reallocations = trim(planned, borrow);
+        needed = getBorrow(reallocations);
+      }
+      if (needed === borrow) {
+        return fit(planned, reallocations);
+      }
+      unpadded = needed;
+      target = pad(needed, needed - sizedFor);
+    }
+    return fit(planned, reallocations);
+  };
+
+  // Lever plans ignore Blue's loan-token balance by choice, so the planner's flash-loan funding check never
+  // refuses a Lever. ZeroExLeverageBundlesV1 still flash-loans `penaltyAssets - loanAssets` from Blue when the
+  // penalty exceeds the deposit, so a Lever that pays a penalty can revert onchain when Blue is short of cash.
+  const { reallocationData } = leverageData;
+  return plan(
+    Object.values(reallocationData.blueBalances).every(
+      (balance) => balance == null,
+    )
+      ? reallocationData
+      : new VaultV2BlueReallocationData({
+          ...reallocationData,
+          blueBalances: {},
+        }),
+  );
+};
+
 /** Binds a viem client to a Morpho Blue market's action builders. */
 export class MorphoBlue implements BlueActions {
   private readonly parsedMarket: ReturnType<typeof parseBlueMarket>;
@@ -1305,9 +2090,37 @@ export class MorphoBlue implements BlueActions {
     this.parsedMarket = parseBlueMarket(marketParams);
   }
 
+  private validateLeverageNow(now: bigint | undefined): void {
+    if (now === undefined) {
+      return;
+    }
+    if (typeof now !== "bigint") {
+      throw new InvalidBigIntInputError("now", now);
+    }
+    if (now < 0n) {
+      throw new NegativeInputError("now", now);
+    }
+  }
+
+  private elapsedLeverageNow(
+    now: bigint | undefined,
+    createdAt: bigint,
+  ): bigint | undefined {
+    return now === undefined ? undefined : now + Time.timestamp() - createdAt;
+  }
+
   private validateDeadline(deadline: bigint, now = Time.timestamp()): void {
     if (deadline <= now) {
       throw new ExpiredDeadlineError(deadline, now);
+    }
+  }
+
+  private validateLeverageDeadline(
+    deadline: bigint,
+    now = Time.timestamp(),
+  ): void {
+    if (deadline <= now) {
+      throw new ExpiredLeverageDeadlineError(deadline, now);
     }
   }
 
@@ -1460,6 +2273,368 @@ export class MorphoBlue implements BlueActions {
         deployless: this.client.options.supportDeployless,
       },
     );
+  }
+
+  /** {@inheritDoc BlueActions.getLeverageData} */
+  async getLeverageData({
+    userAddress,
+    vaultAddresses = [],
+    blockNumber,
+  }: {
+    readonly userAddress: Address;
+    readonly vaultAddresses?: Iterable<Address>;
+    readonly blockNumber?: bigint;
+  }): Promise<BlueLeverageData> {
+    if (!isZeroExLeverageChain(this.chainId)) {
+      throw new LeverageUnsupportedChainError({
+        chainId: this.chainId,
+        reason: ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS.has(this.chainId)
+          ? "noBundle"
+          : "noAllowanceHolder",
+      });
+    }
+    await validateClientChainId(this.client.viemClient, this.chainId);
+    // Read the caller's iterable once, before any parallel read starts, so an iterator that throws leaves
+    // no read without a handler. A repeated vault, in any casing, is read once; a malformed entry is kept for the
+    // reallocation read to refuse with its typed error.
+    const seenVaults = new Set<unknown>();
+    const vaults = [...vaultAddresses].filter((vault) => {
+      const key = typeof vault === "string" ? vault.toLowerCase() : vault;
+      if (seenVaults.has(key)) {
+        return false;
+      }
+      seenVaults.add(key);
+      return true;
+    });
+
+    const client = this.client.viemClient;
+    const { number, timestamp } = await getBlock(
+      client,
+      blockNumber == null ? {} : { blockNumber },
+    );
+    const block = { number, timestamp };
+    const allowanceHolderCode = await getCode(client, {
+      address: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
+      blockNumber: block.number,
+    });
+    if (allowanceHolderCode == null || allowanceHolderCode === "0x") {
+      throw new LeverageUnsupportedChainError({
+        chainId: this.chainId,
+        reason: "noAllowanceHolder",
+      });
+    }
+
+    const [snapshotRead, reallocationRead] = await Promise.allSettled([
+      fetchAccrualPosition(userAddress, this.parsedMarket.id, client, {
+        blockNumber: block.number,
+        deployless: this.client.options.supportDeployless,
+      }),
+      this.getVaultV2BlueReallocationData({
+        vaultAddresses: vaults,
+        block,
+      }),
+    ]);
+    if (snapshotRead.status === "rejected") {
+      throw snapshotRead.reason;
+    }
+    const snapshot = snapshotRead.value;
+    // Morpho returns an all-zero, never-updated market for an id with no market at the block. Its id is the
+    // zero tuple's, which matches only an entity built from the zero tuple, so the last update is checked too.
+    // Checked before the sibling reads' errors, which such a market can also cause.
+    if (
+      snapshot.market.id !== this.parsedMarket.id ||
+      snapshot.market.lastUpdate === 0n
+    ) {
+      throw new UnknownMarketParamsError(this.parsedMarket.id);
+    }
+    if (reallocationRead.status === "rejected") {
+      throw reallocationRead.reason;
+    }
+    const reallocationData = reallocationRead.value;
+
+    return {
+      chainId: this.chainId,
+      block,
+      bundle: getChainAddress(this.chainId, "bundles.zeroExLeverageBundlesV1"),
+      market: snapshot.market,
+      // Left as stored: Blue accrues once from its last update, and the leverage limits do the same.
+      position: snapshot,
+      borrowRate: snapshot.market
+        .accrueInterest(block.timestamp)
+        .getEndBorrowRate(block.timestamp),
+      reallocationData,
+    };
+  }
+
+  /** {@inheritDoc BlueActions.lever} */
+  lever({
+    userAddress,
+    txOrigin,
+    leverageData,
+    quote,
+    slippage,
+    collateralAssets,
+    loanAssets,
+    nativeAmount,
+    reallocationOptions,
+    now,
+  }: {
+    readonly userAddress: Address;
+    readonly txOrigin?: Address;
+    readonly leverageData: BlueLeverageData;
+    readonly quote: ZeroExQuote;
+    readonly slippage: bigint;
+    readonly collateralAssets: bigint;
+    readonly loanAssets: bigint;
+    readonly nativeAmount?: bigint;
+    readonly reallocationOptions?: Omit<
+      VaultV2BluePublicAllocatorOptions,
+      "timestamp"
+    >;
+  } & ReferenceTimestampParams): LeverageActionOutput<BlueLeverAction> {
+    validateChainId(this.client.viemClient.chain?.id, this.chainId);
+    validateChainId(leverageData.chainId, this.chainId);
+    this.validateLeverageNow(now);
+    const createdAt = Time.timestamp();
+    // Expired leverage data fails here first, so the caller is told to read a new one.
+    this.validateLeverageDeadline(leverageDeadline(leverageData), now);
+    // The planner computes limits from the snapshot before `blueLever`, so the snapshot's market and
+    // user and the intent are checked first to throw the same typed error with planning on or off.
+    validateAccrualPosition({
+      positionData: leverageData.position,
+      expectedMarketId: this.parsedMarket.id,
+      expectedUser: userAddress,
+    });
+    // Built from the snapshot, never the caller's object, which the caller can mutate after construction.
+    const marketParams = new MarketParams(this.parsedMarket);
+    validateLeveragePositionMarket(leverageData.position, marketParams);
+    validateLeverageIntentAmount("collateralAssets", collateralAssets);
+    validateLeverageIntentAmount("loanAssets", loanAssets);
+    // Checked before the quote's slippage, so a requote advice never names a slippage the quote fetch refuses.
+    validateLeverSlippage(slippage);
+    if (quote == null) {
+      throw new ZeroExQuoteRequiredError({ operation: "lever" });
+    }
+    validateLeverageQuoteSlippage({
+      operation: "lever",
+      slippage,
+      quoteSlippage: quote.slippage,
+    });
+    const maxPenalty = reallocationOptions?.maxPenalty;
+    if (maxPenalty !== undefined && typeof maxPenalty !== "bigint") {
+      throw new InvalidBigIntInputError(
+        "reallocationOptions.maxPenalty",
+        maxPenalty,
+      );
+    }
+    // Refused here so a bad setting fails on a liquid market too, where planning returns early.
+    if (maxPenalty !== undefined && maxPenalty < 0n) {
+      throw new NegativeInputError(
+        "reallocationOptions.maxPenalty",
+        maxPenalty,
+      );
+    }
+    const { capAccrualBuffer, allocatorCapHeadroom, maxWithdrawalUtilization } =
+      reallocationOptions ?? {};
+    for (const [field, value] of [
+      ["reallocationOptions.allocatorCapHeadroom", allocatorCapHeadroom],
+      [
+        "reallocationOptions.maxWithdrawalUtilization",
+        maxWithdrawalUtilization,
+      ],
+    ] as const) {
+      if (value !== undefined && typeof value !== "bigint") {
+        throw new InvalidBigIntInputError(field, value);
+      }
+    }
+    if (capAccrualBuffer != null) {
+      try {
+        BigInt(capAccrualBuffer);
+      } catch {
+        throw new InvalidBigIntInputError(
+          "reallocationOptions.capAccrualBuffer",
+          capAccrualBuffer,
+        );
+      }
+    }
+    resolveCapAccrualBuffer(reallocationOptions?.capAccrualBuffer);
+    resolveAllocatorCapHeadroom(reallocationOptions?.allocatorCapHeadroom);
+    resolveMaxWithdrawalUtilization(
+      reallocationOptions?.maxWithdrawalUtilization,
+    );
+    const reallocations = planLeverReallocations({
+      marketParams,
+      leverageData,
+      options: reallocationOptions,
+      limits: {
+        intent: { collateralAssets, loanAssets },
+        quote,
+        slippage,
+        leverageData,
+      },
+    });
+    const transaction = blueLever({
+      market: { chainId: this.chainId, marketParams },
+      args: {
+        userAddress,
+        txOrigin,
+        leverageData,
+        quote,
+        slippage,
+        collateralAssets,
+        loanAssets,
+        reallocations,
+        nativeAmount,
+      },
+      metadata: resolveTransactionMetadata(this.client.options.metadata, now),
+    });
+    const { maxBorrowAssets, deadline } = transaction.action.args;
+
+    return {
+      getRequirements: async () => {
+        this.validateLeverageDeadline(
+          deadline,
+          this.elapsedLeverageNow(now, createdAt),
+        );
+        // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
+        // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
+        await assertRegistryTargetsHaveCode(
+          this.client.viemClient,
+          this.chainId,
+          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
+        );
+        return getLeverageRequirements({
+          viemClient: this.client.viemClient,
+          chainId: this.chainId,
+          userAddress,
+          marketParams: this.parsedMarket,
+          operation: {
+            type: "lever",
+            collateralAssets,
+            loanAssets,
+            maxBorrowAssets,
+          },
+        });
+      },
+      buildTx: () => transaction,
+    };
+  }
+
+  /** {@inheritDoc BlueActions.delever} */
+  delever(
+    params: {
+      readonly userAddress: Address;
+      readonly txOrigin?: Address;
+      readonly leverageData: BlueLeverageData;
+      readonly quote: ZeroExQuote;
+      readonly slippage: bigint;
+    } & ReferenceTimestampParams,
+  ): LeverageActionOutput<BlueDeleverAction> {
+    const { userAddress, leverageData, now } = params;
+    validateChainId(this.client.viemClient.chain?.id, this.chainId);
+    validateChainId(leverageData.chainId, this.chainId);
+    if (leverageData.market.id !== this.parsedMarket.id) {
+      throw new MarketIdMismatchError(
+        leverageData.market.id,
+        this.parsedMarket.id,
+      );
+    }
+    this.validateLeverageNow(now);
+    const createdAt = Time.timestamp();
+    // Expired leverage data fails here first, so the caller is told to read a new one.
+    this.validateLeverageDeadline(leverageDeadline(leverageData), now);
+    const tx = blueDelever({
+      market: {
+        chainId: this.chainId,
+        // Built from the snapshot, never the caller's object, which the caller can mutate after construction.
+        marketParams: new MarketParams(this.parsedMarket),
+      },
+      args: {
+        leverageData,
+        userAddress,
+        txOrigin: params.txOrigin,
+        quote: params.quote,
+        slippage: params.slippage,
+      },
+      metadata: resolveTransactionMetadata(this.client.options.metadata, now),
+    });
+    const { deadline } = tx.action.args;
+
+    return {
+      getRequirements: async () => {
+        this.validateLeverageDeadline(
+          deadline,
+          this.elapsedLeverageNow(now, createdAt),
+        );
+        // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
+        // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
+        await assertRegistryTargetsHaveCode(
+          this.client.viemClient,
+          this.chainId,
+          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
+        );
+        return getLeverageRequirements({
+          viemClient: this.client.viemClient,
+          chainId: this.chainId,
+          userAddress,
+          marketParams: this.parsedMarket,
+          operation: { type: "delever" },
+        });
+      },
+      buildTx: () => tx,
+    };
+  }
+
+  /** {@inheritDoc BlueActions.close} */
+  close(
+    params: {
+      readonly userAddress: Address;
+      readonly txOrigin?: Address;
+      readonly leverageData: BlueLeverageData;
+      readonly quote?: ZeroExQuote;
+      readonly slippage: bigint;
+    } & ReferenceTimestampParams,
+  ): LeverageActionOutput<BlueCloseAction> {
+    const { userAddress, leverageData, now } = params;
+    validateChainId(this.client.viemClient.chain?.id, this.chainId);
+    this.validateLeverageNow(now);
+    const createdAt = Time.timestamp();
+    // Expired leverage data fails here first, so the caller is told to read a new one.
+    this.validateLeverageDeadline(leverageDeadline(leverageData), now);
+    const tx = blueClose({
+      market: {
+        chainId: this.chainId,
+        // Built from the snapshot, never the caller's object, which the caller can mutate after construction.
+        marketParams: new MarketParams(this.parsedMarket),
+      },
+      args: params,
+      metadata: resolveTransactionMetadata(this.client.options.metadata, now),
+    });
+    const { deadline } = tx.action.args;
+
+    return {
+      getRequirements: async () => {
+        this.validateLeverageDeadline(
+          deadline,
+          this.elapsedLeverageNow(now, createdAt),
+        );
+        // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
+        // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
+        await assertRegistryTargetsHaveCode(
+          this.client.viemClient,
+          this.chainId,
+          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
+        );
+        return getLeverageRequirements({
+          viemClient: this.client.viemClient,
+          chainId: this.chainId,
+          userAddress,
+          marketParams: this.parsedMarket,
+          operation: { type: "close" },
+        });
+      },
+      buildTx: () => tx,
+    };
   }
 
   /** {@inheritDoc BlueActions.supply} */

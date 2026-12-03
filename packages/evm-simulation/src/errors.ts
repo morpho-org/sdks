@@ -1,7 +1,11 @@
 import type { MarketId } from "@morpho-org/blue-sdk";
 import type { Address, Hex } from "viem";
 import type { SimulationAuthorization } from "./authorizations.js";
-import type { OperationType, SlippageQuote } from "./limits.js";
+import type {
+  LeverageOperationType,
+  OperationType,
+  SlippageQuote,
+} from "./limits.js";
 import type { Assertion, LogAssertion, RawLog } from "./types.js";
 
 /** Stable error codes thrown by this package, part of the public API. */
@@ -30,6 +34,10 @@ export const SIMULATION_ERROR_CODES = [
   "APPROVAL_CHECK_UNAVAILABLE",
   "UNUSED_AUTHORIZATION",
   "SIMULATION_EFFECT_FAILED",
+  "LEVERAGE_ORACLE_DEVIATION",
+  "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
+  "LEVERAGE_OPERATION_MISMATCH",
+  "LEVERAGE_LIMIT_VIOLATION",
 ] as const;
 
 /** Stable string discriminator for log aggregation and external mapping. */
@@ -332,9 +340,154 @@ export class SimulationLogAssertError extends SimulationExecutionError {
   }
 }
 
+/**
+ * A ZeroExLeverageBundlesV1 Lever signs a worst swap price more than the shared leverage maximum (15%) above the
+ * market oracle price at the simulation block: its swap input cap `loanAssets + maxBorrowAssets - penaltyAssets`
+ * per collateral to buy, scaled by `ORACLE_PRICE_SCALE`. The SDK's Lever builder refuses the same deviation; a lower
+ * price, which favours the user, never fails. Not bypassable. Extends {@link SimulationSafetyError}.
+ */
+export class LeverageOracleDeviationError extends SimulationSafetyError {
+  override readonly name = "LeverageOracleDeviationError";
+  readonly code = "LEVERAGE_ORACLE_DEVIATION";
+  /** Zero-based index of the Lever in the caller's transactions. */
+  readonly transactionIndex: number;
+  /** Worst signed price, loan-token units per collateral-token unit scaled by `ORACLE_PRICE_SCALE`, rounded down. */
+  readonly worstPrice: bigint;
+  /** Market oracle price at the simulation block, scaled by `ORACLE_PRICE_SCALE`. */
+  readonly oraclePrice: bigint;
+  /** WAD-scaled deviation of the worst price above the oracle price, rounded up. */
+  readonly deviation: bigint;
+  /** WAD-scaled maximum deviation. */
+  readonly max: bigint;
+
+  /**
+   * @param transactionIndex - Zero-based index of the Lever in the caller's transactions.
+   * @param deviation - The worst signed price, the oracle price, the deviation and the maximum.
+   * @param deviation.worstPrice - Worst signed price, scaled by `ORACLE_PRICE_SCALE`.
+   * @param deviation.oraclePrice - Oracle price at the simulation block, scaled by `ORACLE_PRICE_SCALE`.
+   * @param deviation.deviation - WAD-scaled deviation above the oracle price.
+   * @param deviation.max - WAD-scaled maximum deviation.
+   */
+  constructor(
+    transactionIndex: number,
+    deviation: {
+      readonly worstPrice: bigint;
+      readonly oraclePrice: bigint;
+      readonly deviation: bigint;
+      readonly max: bigint;
+    },
+  ) {
+    super(
+      `Transaction "${transactionIndex}" signs a Lever whose worst swap price "${deviation.worstPrice}" is "${deviation.deviation}" (WAD) above the market oracle price "${deviation.oraclePrice}", more than the maximum "${deviation.max}". Rebuild the Lever from a fresh quote.`,
+    );
+    this.transactionIndex = transactionIndex;
+    this.worstPrice = deviation.worstPrice;
+    this.oraclePrice = deviation.oraclePrice;
+    this.deviation = deviation.deviation;
+    this.max = deviation.max;
+  }
+}
+
+/**
+ * The oracle of a ZeroExLeverageBundlesV1 Lever's market gives no usable price at the simulation block: `price()`
+ * reverts, returns no data or data that does not decode, or returns zero. The Lever's oracle deviation cannot be
+ * checked, so it fails as the SDK's Lever builder does. A read that fails at the transport level is
+ * `RpcTransportError` instead. Not bypassable. Extends {@link SimulationSafetyError}.
+ */
+export class LeverageOraclePriceUnavailableError extends SimulationSafetyError {
+  override readonly name = "LeverageOraclePriceUnavailableError";
+  readonly code = "LEVERAGE_ORACLE_PRICE_UNAVAILABLE";
+
+  /**
+   * @param transactionIndex - Zero-based index of the Lever in the caller's transactions.
+   * @param oracle - The market oracle that gave no usable price.
+   */
+  constructor(
+    readonly transactionIndex: number,
+    readonly oracle: Address,
+  ) {
+    super(
+      `Transaction "${transactionIndex}" signs a Lever whose market oracle "${oracle}" gives no usable price at the simulation block, so its price deviation cannot be checked. Retry once the oracle reports a price.`,
+    );
+  }
+}
+
+/** Why a {@link LeverageOperationMismatchError} was raised. */
+export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
+  "missingCall",
+  "ambiguousCall",
+  "wrongTarget",
+  "calldata",
+  "wrappedNative",
+  "noDebt",
+  "swapEvidence",
+  "debtEvidence",
+  "nativeTransfer",
+] as const;
+
+/**
+ * Reason of a {@link LeverageOperationMismatchError}:
+ * - `missingCall`: no sender call runs the operation's entry point on its market.
+ * - `ambiguousCall`: several sender calls run it.
+ * - `wrongTarget`: the call targets another contract than the chain's registered ZeroExLeverageBundlesV1.
+ * - `calldata`: a signed amount, token, Settler or `msg.value` differs from the typed inputs or the 0x quote.
+ * - `wrappedNative`: a Lever wrapping native value names another wrapper than the chain's registered wNative.
+ * - `noDebt`: a Close runs on a position without debt at the pinned block.
+ * - `swapEvidence`: the call's logs lack the input-token approval to AllowanceHolder or its transfer out of the
+ *   bundle.
+ * - `debtEvidence`: a Morpho Blue `Borrow` or `Repay` log in the bundle does not decode, or the `Borrow` and
+ *   `Repay` shares on the sender's behalf do not add up to its measured borrow-share change, so the debt change is
+ *   unknown.
+ * - `nativeTransfer`: the bundle sends native value other than a Lever's single wrap of `nativeAssets`.
+ */
+export type LeverageOperationMismatchReason =
+  (typeof LEVERAGE_OPERATION_MISMATCH_REASONS)[number];
+
+/**
+ * A ZeroExLeverageBundlesV1 Lever, Delever or Close does not match its operation limit: its call is missing,
+ * ambiguous or sent to another contract, its calldata disagrees with the typed inputs or the 0x quote, or its
+ * execution lacks the swap evidence the quote implies. Not bypassable. Extends {@link SimulationSafetyError}.
+ */
+export class LeverageOperationMismatchError extends SimulationSafetyError {
+  override readonly name = "LeverageOperationMismatchError";
+  readonly code = "LEVERAGE_OPERATION_MISMATCH";
+  /** The leverage operation's limit type. */
+  readonly operationType: LeverageOperationType;
+  /** Why the operation does not match. */
+  readonly reason: LeverageOperationMismatchReason;
+  /** Zero-based index of the matched call in the caller's transactions, when one was matched. */
+  readonly transactionIndex?: number;
+  /** Calldata argument, quote field or log that differs, when one does. */
+  readonly field?: string;
+
+  /**
+   * @param message - Human-readable failure naming the operation and the mismatch.
+   * @param details - The operation type, the reason and, when known, the call and field.
+   * @param details.operationType - The leverage operation's limit type.
+   * @param details.reason - Why the operation does not match.
+   * @param details.transactionIndex - Index of the matched call, when one was matched.
+   * @param details.field - Calldata argument, quote field or log that differs.
+   */
+  constructor(
+    message: string,
+    details: {
+      readonly operationType: LeverageOperationType;
+      readonly reason: LeverageOperationMismatchReason;
+      readonly transactionIndex?: number;
+      readonly field?: string;
+    },
+  ) {
+    super(message);
+    this.operationType = details.operationType;
+    this.reason = details.reason;
+    this.transactionIndex = details.transactionIndex;
+    this.field = details.field;
+  }
+}
+
 /** Per-asset net retained amount keyed by restricted contract and token. */
 export interface RetainedAsset {
-  /** Restricted bundles contract that ended up holding the token. */
+  /** Restricted bundles contract, or 0x leverage swap intermediary, that ended up holding the token. */
   readonly address: Address;
   /** Token retained (native ETH uses viem's `ethAddress`). */
   readonly token: Address;
@@ -344,7 +497,8 @@ export interface RetainedAsset {
 
 /**
  * Thrown when net value above the dust threshold is retained by a restricted bundles contract
- * (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1 or MidnightBundlesV2) after simulation;
+ * (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, ZeroExLeverageBundlesV1 or MidnightBundlesV2), or, for a
+ * transaction carrying a 0x leverage swap, by AllowanceHolder or a 0x Settler, after simulation;
  * pass-through flows and net outflows are allowed. Never bypassable.
  * Extends {@link SimulationSafetyError}.
  */
@@ -841,6 +995,53 @@ export class ConsumerLimitViolationError extends SimulationExecutionError {
   }
 }
 
+/** Structured facts a {@link LeverageLimitViolationError} repeats from its message. */
+export type LeverageLimitViolation = Omit<
+  ConsumerLimitViolation,
+  "operationIndex" | "operationType" | "tolerance"
+> & {
+  /** The leverage operation's limit type. */
+  readonly operationType: LeverageOperationType;
+};
+
+/**
+ * A ZeroExLeverageBundlesV1 Lever, Delever or Close broke a position or wallet bound that its typed inputs and 0x
+ * quote imply. `expected` and `bound` both hold the bound. Extends {@link SimulationExecutionError}.
+ */
+export class LeverageLimitViolationError extends SimulationExecutionError {
+  override readonly name = "LeverageLimitViolationError";
+  readonly code = "LEVERAGE_LIMIT_VIOLATION";
+  /** The leverage operation's limit type. */
+  readonly operationType: LeverageOperationType;
+  /** The position or wallet side that failed. */
+  readonly field: ConsumerLimitField;
+  /** The kind of check that failed. */
+  readonly check: ConsumerLimitCheck;
+  /** The bound the observed change was compared to. */
+  readonly expected: bigint;
+  /** The observed change. */
+  readonly observed: bigint;
+  /** The allowed minimum or maximum. */
+  readonly bound?: bigint;
+  /** The failing token and account for a wallet bound; undefined for position sides. */
+  readonly entry?: ConsumerLimitEntry;
+
+  /**
+   * @param message - Human-readable failure naming the operation, side and values.
+   * @param details - The structured violation facts.
+   */
+  constructor(message: string, details: LeverageLimitViolation) {
+    super(message);
+    this.operationType = details.operationType;
+    this.field = details.field;
+    this.check = details.check;
+    this.expected = details.expected;
+    this.observed = details.observed;
+    this.bound = details.bound;
+    this.entry = details.entry;
+  }
+}
+
 /** The simulation failed for a reason that fits no other code. Extends {@link SimulationInfrastructureError}. */
 export class UnexpectedSimulationError extends SimulationInfrastructureError {
   override readonly name = "UnexpectedSimulationError";
@@ -1060,6 +1261,10 @@ const ERROR_NAME_BY_CODE: Readonly<
   APPROVAL_CHECK_UNAVAILABLE: ["ApprovalCheckUnavailableError"],
   UNUSED_AUTHORIZATION: ["UnusedAuthorizationError"],
   SIMULATION_EFFECT_FAILED: ["SimulationEffectError"],
+  LEVERAGE_ORACLE_DEVIATION: ["LeverageOracleDeviationError"],
+  LEVERAGE_ORACLE_PRICE_UNAVAILABLE: ["LeverageOraclePriceUnavailableError"],
+  LEVERAGE_OPERATION_MISMATCH: ["LeverageOperationMismatchError"],
+  LEVERAGE_LIMIT_VIOLATION: ["LeverageLimitViolationError"],
 });
 
 /**

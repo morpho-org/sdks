@@ -198,6 +198,13 @@ export interface MidnightBuySubject {
   readonly marketId: Hex;
 }
 
+/** Subject of a ZeroExLeverageBundlesV1 operation on a Blue market. */
+export interface LeverageOperationSubject {
+  readonly operation: LeverageOperationType;
+  /** Blue market whose position the operation levers, delevers or closes. */
+  readonly marketId: MarketId;
+}
+
 /** Protocol entity a limit's operation acts on, keyed by `operation`; used by `SimulatedOperation`. */
 export type SimulationOperationSubject =
   | BlueMarketOperationSubject
@@ -210,6 +217,11 @@ export type SimulationOperationSubject =
   | MidnightBuySubject
   | MidnightSellSubject
   | MidnightRepayWithdrawCollateralSubject;
+
+/** Operation subject in an input-based result; adds leverage operations, which only `SimulateInputParams` accepts. */
+export type SimulationInputOperationSubject =
+  | SimulationOperationSubject
+  | LeverageOperationSubject;
 
 /** Caller-quoted net amounts in raw units over the whole bundle.
  * Every operation requires its applicable position side. Midnight Blue parking
@@ -505,6 +517,16 @@ export type CheckedSlippageLimits = Omit<
 /** An operation limit as checked, with per-side checks and the quoted-side tolerance resolved. */
 export type CheckedOperationLimit = OperationLimit & CheckedSlippageLimits;
 
+/**
+ * A leverage operation as checked, with the caller transaction that ran it. Its bounds come from `inputs` and
+ * `zeroExQuote`, so `quote` is empty and `slippageTolerance` is zero.
+ */
+export type CheckedLeverageOperationLimit = LeverageOperationLimit &
+  CheckedSlippageLimits & {
+    /** Zero-based index of the caller transaction that ran the operation. */
+    readonly transactionIndex: number;
+  };
+
 /** An input-based operation with its derived quote and per-side checks resolved. */
 export type CheckedInputOperationLimit = InputOperationLimit &
   CheckedSlippageLimits;
@@ -520,6 +542,7 @@ export interface CheckedSimulationInputLimits {
   readonly operations: readonly (
     | CheckedOperationLimit
     | CheckedInputOperationLimit
+    | CheckedLeverageOperationLimit
   )[];
 }
 
@@ -854,6 +877,97 @@ export interface OperationInputs {
     | { readonly repay?: RepayInputs; readonly collateralAssets: bigint };
 }
 
+/** ZeroExLeverageBundlesV1 operation types, checked against their typed inputs and 0x quote. */
+export const LEVERAGE_OPERATION_TYPES = [
+  "blueLever",
+  "blueDelever",
+  "blueLeverageClose",
+] as const;
+
+/** A ZeroExLeverageBundlesV1 operation type. */
+export type LeverageOperationType = (typeof LEVERAGE_OPERATION_TYPES)[number];
+
+/**
+ * The 0x quote a leverage operation was built from: its Settler, its tokens and its signed amounts. An exact-output
+ * quote (Lever and Close) gives the amount bought and the cap on the amount sold; an exact-input quote (Delever)
+ * gives the amount sold and the floor on the amount bought.
+ */
+export type ZeroExLeverageQuote = {
+  /** 0x Settler the quote's AllowanceHolder `exec` call approves and calls. */
+  readonly settler: Address;
+  /** Token the swap sells. */
+  readonly sellToken: Address;
+  /** Token the swap buys. */
+  readonly buyToken: Address;
+} & (
+  | {
+      readonly mode: "exactOutput";
+      /** Amount bought: the Lever's `minCollateralToBuy` or the Close's `minLoanOut`. */
+      readonly buyAmount: bigint;
+      /** Cap on the amount sold: the Lever's swap input cap or the Close's `maxCollateralIn`. */
+      readonly maxSellAmount: bigint;
+    }
+  | {
+      readonly mode: "exactInput";
+      /** Amount sold: the Delever's `maxCollateralToSell`. */
+      readonly sellAmount: bigint;
+      /** Floor on the amount bought: the Delever's `minRepayAssets`. */
+      readonly minBuyAmount: bigint;
+    }
+);
+
+/**
+ * A ZeroExLeverageBundlesV1 Lever, Delever or Close on a Blue market, for the transaction sender, whose position
+ * and wallet changes `simulate()` derives from the typed inputs, the 0x quote and the position at the pinned block,
+ * never from the calldata.
+ */
+export type LeverageOperationLimit = {
+  /** Blue market whose position is levered, delevered or closed. */
+  readonly marketId: MarketId;
+  /** Leverage operations measure the transaction sender; `account` is rejected. */
+  readonly account?: never;
+  /** Leverage operations pay the transaction sender; `receiver` is rejected. */
+  readonly receiver?: never;
+} & (
+  | {
+      readonly type: "blueLever";
+      /** Deposits the bundle pulls from the sender, and the native value it wraps for the sender, in base units. */
+      readonly inputs: {
+        /** Collateral deposited; may be zero. */
+        readonly collateralAssets: bigint;
+        /** Loan token deposited; may be zero. */
+        readonly loanAssets: bigint;
+        /** Native value sent and wrapped into the sender's wNative before the pulls; zero when omitted. */
+        readonly nativeAssets?: bigint;
+      };
+      /** Exact-output quote buying the collateral with the loan token. */
+      readonly zeroExQuote: Extract<
+        ZeroExLeverageQuote,
+        { mode: "exactOutput" }
+      >;
+      /** Aggregate public-allocator penalty the Lever pays, in loan-token base units; zero when omitted. */
+      readonly reallocationPenalty?: bigint;
+    }
+  | {
+      readonly type: "blueDelever";
+      readonly inputs?: never;
+      /** Exact-input quote selling the collateral for the loan token. */
+      readonly zeroExQuote: Extract<
+        ZeroExLeverageQuote,
+        { mode: "exactInput" }
+      >;
+    }
+  | {
+      readonly type: "blueLeverageClose";
+      readonly inputs?: never;
+      /** Exact-output quote selling the collateral for the loan token; a Close requires debt at the pinned block. */
+      readonly zeroExQuote: Extract<
+        ZeroExLeverageQuote,
+        { mode: "exactOutput" }
+      >;
+    }
+);
+
 /** Input operation types that may declare a reallocation penalty. */
 export type ReallocationPenaltyInputType =
   | "blueBorrow"
@@ -941,7 +1055,11 @@ export interface SimulationLimits {
 
 /** Caller-selected quoted or input-based operations; input sides derive at the pinned block. */
 export interface SimulationInputLimits {
-  readonly operations: readonly (OperationLimit | InputOperationLimit)[];
+  readonly operations: readonly (
+    | OperationLimit
+    | InputOperationLimit
+    | LeverageOperationLimit
+  )[];
   /** Exact transaction effects. Empty operations require at least one validated effect. */
   readonly effects?: readonly SimulationEffect[];
   /**

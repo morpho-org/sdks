@@ -804,6 +804,33 @@ _After the audit_
 
 ## References
 
+- The Close variant of `LeverageWorstFillLtvError` and the Close sentence of S-11 superseded by
+  [`ADR-2026-12-02-leverage-close-no-health-refusal`](./ADR-2026-12-02-leverage-close-no-health-refusal.md).
+- The invariant that validation never depends on which Settler actions the route uses, and the
+  recorded-quote outcomes sentence of S-5 (all ten recorded quotes pass), superseded by
+  [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md).
+- S-3's clause "and so does every recorded exact-input quote" superseded by
+  [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md); S-3's
+  slippage-floor boundary cases stand.
+- The SDK's tolerant decoding of a layer that does not decode for a shipped bundle, and `undecodedLayers`,
+  superseded by [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md):
+  such a layer now refuses for every bundle.
+- The leverage 0x calldata exception this record cites is retired by
+  [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md).
+- S-5's sentence that a route containing an action selector absent from the cited Settler revision
+  passes, for the SDK, superseded by
+  [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md): the SDK
+  refuses such a route, and the calldata verifier still lets it pass.
+- The rejected alternatives "Decode and allowlist the Settler's actions" and "Refuse any 0x calldata
+  that does not decode", reversed by
+  [`ADR-2026-12-02-leverage-amm-only-quotes`](./ADR-2026-12-02-leverage-amm-only-quotes.md) on the
+  product owner's later decision quoted there.
+- The `fetchZeroExQuote` and `validateZeroExQuote` signatures in the Decision's API listing, which
+  gain a required `deadline: bigint` in Unix seconds, superseded by
+  [`ADR-2026-12-02-leverage-0x-quote-deadline`](./ADR-2026-12-02-leverage-0x-quote-deadline.md).
+- The bundles pin, the `collateralToBuy` and `collateralToSell` names, the `"noSwap"` oracle-deviation
+  status and every rule on a Close without debt superseded by
+  [`ADR-2026-12-02-zero-ex-leverage-bundles-3bf5314`](./ADR-2026-12-02-zero-ex-leverage-bundles-3bf5314.md).
 - [`ADR-2026-08-25-blue-bundles-v1-sdk-actions`](./ADR-2026-08-25-blue-bundles-v1-sdk-actions.md): Blue
   method routing and the lazy action shape this extends.
 - [`ADR-2026-09-18-evm-simulation-calldata-verification`](./ADR-2026-09-18-evm-simulation-calldata-verification.md).
@@ -821,6 +848,8 @@ _After the audit_
   ZeroExLeverageBundlesV1 among the covered spenders with its standing authorization, which meets the
   removal condition of the leverage bundle approvals entry, so that entry can be retired.
 - [`ADR-2026-10-22-evm-simulation-limits-from-user-inputs`](./ADR-2026-10-22-evm-simulation-limits-from-user-inputs.md).
+- Its decision that the evm-simulation verifier does not recompute the oracle deviation, and the evm-simulation part of the rejected alternative "Recompute the oracle deviation in the evm-simulation verifier and the Actions API attestor", superseded by ADR-2026-12-02-lever-oracle-deviation-in-simulation.
+- Its Simulation section's debt-free Close exception, its rule of no native transfer from the bundle, one typed error per check, and the `AllowedSlippage` and `txOrigin` checks in the simulation, superseded by ADR-2026-12-02-leverage-operation-types-in-simulation.
 - [ZeroExLeverageBundlesV1 at the reference revision](https://github.com/morpho-org/bundles/blob/12a39e7726b719e4a77d79b3e0be3425a8d0b429/src/leverage/ZeroExLeverageBundlesV1.sol)
 - [0x Settler at the cited revision](https://github.com/0xProject/0x-settler/blob/f7340e6237146b2dfd40a40b3efeea527e4eb689/README.md),
   with the registry and AllowanceHolder addresses.

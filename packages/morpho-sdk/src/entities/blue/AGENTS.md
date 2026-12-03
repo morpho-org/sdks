@@ -11,6 +11,10 @@
 - `AccrualPosition` exposes `maxBorrowAssets`, `ltv`, `isHealthy`, `borrowAssets`, `collateral`,
   `supplyShares`, and derived `supplyAssets`.
 - `getVaultV2BlueReallocationData` is the shared-liquidity planning API.
+- `getLeverageData` reads the ZeroExLeverageBundlesV1 inputs at one block: market and position
+  as Blue stores them (never accrued here: callers accrue a copy for current debt or LTV, and the builders take the
+  stored snapshot unchanged, so a Delever accrues once to the deadline), IRM borrow rate accrued to the block and Vault V2 public-allocator data; it reads no 0x Settler state. It refuses chains without a registered
+  bundle or AllowanceHolder code with `LeverageUnsupportedChainError`.
 
 ## Write surface and routing
 
@@ -26,10 +30,35 @@
 - `repayWithdrawCollateral`
 - `refinance`
 - `withdrawBuyCallback`
+- `lever`
+- `delever` (ZeroExLeverageBundlesV1 pay back with collateral)
+- `close` (ZeroExLeverageBundlesV1 repay the whole debt with collateral)
 
-Each lazy action except `withdrawBuyCallback` delegates to a pure encoder for one direct BlueBundlesV1 call. The entity does not
+`close` is a ZeroExLeverageBundlesV1 action, not a BlueBundlesV1 one: it takes the unmodified
+`getLeverageData()` result, a 0x quote and the slippage, builds eagerly with `blueClose`, refuses leverage data whose deadline has passed, and returns `getRequirements()` (after checking the deadline, the bundle's
+Morpho authorization, which persists after the Close) and `buildTx()`. With debt, Close takes an exact-output quote that buys the debt plus the interest buffer
+and keeps the unsold collateral; it has no other mode. Close's own refusals (the floor, which also
+gives requote advice, the input cap, a buy above the debt plus the buffer, and the missing
+quote) name the
+no-swap exits `repay`, `supplyCollateral` and `repayWithdrawCollateral`; the `close` JSDoc lists
+them for every refusal.
+
+Each lazy action except `withdrawBuyCallback`, `lever`, `delever` and `close` delegates to a pure encoder for one direct BlueBundlesV1 call; `delever` encodes one ZeroExLeverageBundlesV1 call. The entity does not
 offer a route flag or parallel BlueBundlesV1 factory. Blue write inputs do not
 include `slippageTolerance`, `minSharePrice`, or `maxSharePrice`.
+
+`lever` validates eagerly, refuses leverage data whose deadline has passed, plans its Vault V2 reallocations from the leverage data's
+`VaultV2BlueReallocationData` (caller reallocations are not accepted; penalty rate at most 1%; each
+plan trimmed to the part of the borrow the market's liquidity leaves uncovered, so a market that
+covers the borrow gets none; a
+trimmed leg that breaks a vault cap when replayed is raised to the smallest amount the caps accept,
+up to its planned amount, or the build throws), and encodes `blueLever` once, which refuses when the market's
+liquidity plus the plan cannot fund the borrow. Its handle is a `LeverageActionOutput`:
+`getRequirements()` checks the deadline again, then returns approvals for short allowances and the
+authorization grant, and `buildTx()` takes no signatures. For the ZeroExLeverageBundlesV1 that morpho-ts
+ships, the approvals are unlimited (`maxUint256`, capped per token) and persist after the Lever. For a
+bundle registered with `registerCustomAddresses`, each approval is exactly the pulled amount, which the
+Lever spends. In both cases the authorization persists after the Lever.
 
 ## LLTV buffer (safety guard, asserted in tests)
 
@@ -88,6 +117,19 @@ when the corresponding allowance or authorization is already sufficient.
 `buildTx` accepts the collected `readonly RequirementSignature[]`, rejects duplicate or unused
 signature kinds, and reshapes accepted signatures into the direct contract's token-permit and
 signed-authorization structs. It stays synchronous and performs no reads.
+
+- `delever` returns a `LeverageActionOutput`: `getRequirements()` returns the Morpho authorization of ZeroExLeverageBundlesV1 when missing (Delever pulls no token), `buildTx()` takes no signature and
+  returns the transaction built eagerly at handle creation. The authorization persists after the
+  Delever.
+
+## Trusted leverage addresses
+
+The `getRequirements()` of `lever`, `delever` and `close` reads no code at the ZeroExLeverageBundlesV1 that
+morpho-ts ships (`isShippedZeroExLeverageBundle`), under the
+[leverage bundle code-check exception](../../../../../docs/EXCEPTIONS.md#leverage-bundle-registry-code-check).
+A bundle registered with `registerCustomAddresses` keeps the default rules: its code is checked with
+`assertContractCode` before any read. Morpho Blue's code is always checked; the leverage data read checks
+AllowanceHolder's.
 
 ## Reallocations
 

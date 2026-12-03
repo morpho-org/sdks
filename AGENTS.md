@@ -18,7 +18,7 @@ Every PR is measured against the rules below. A change that violates an architec
 
 Repo-wide principles. The `Client → Entity → Action` layering of `morpho-sdk`, its stateless entity flows and its frozen `Transaction` outputs are specified in [`packages/morpho-sdk/AGENTS.md`](./packages/morpho-sdk/AGENTS.md#architecture).
 
-**New or modified actions require both `evm-simulation` and `calldata-verifier` (decoder) updates in the same PR.** When adding or modifying an action — including any Actions API action, SDK action, or transaction builder — implement or update the corresponding support in both [`packages/evm-simulation`](./packages/evm-simulation) (as specified in its [`AGENTS.md`](./packages/evm-simulation/AGENTS.md)) and [`packages/calldata-verifier`](./packages/calldata-verifier) (as specified in its [`AGENTS.md`](./packages/calldata-verifier/AGENTS.md)).
+**New or modified actions require both `evm-simulation` and `calldata-verifier` (decoder) updates in the same PR.** When adding or modifying an action — including any Actions API action, SDK action, or transaction builder — implement or update the corresponding support in both [`packages/evm-simulation`](./packages/evm-simulation) (as specified in its [`AGENTS.md`](./packages/evm-simulation/AGENTS.md)) and [`packages/calldata-verifier`](./packages/calldata-verifier) (as specified in its [`AGENTS.md`](./packages/calldata-verifier/AGENTS.md)). The Blue leverage actions are waived until their support lands: see [this exception](./docs/EXCEPTIONS.md#leverage-actions-without-evm-simulation-and-calldata-verifier-support).
 
 ### Modularity
 

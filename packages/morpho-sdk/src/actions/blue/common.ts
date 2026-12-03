@@ -1,8 +1,4 @@
-import {
-  MarketUtils,
-  MathLib,
-  VaultV2BluePublicAllocatorConfigUtils,
-} from "@morpho-org/blue-sdk";
+import { MarketUtils, MathLib } from "@morpho-org/blue-sdk";
 import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
 import {
   type Address,
@@ -12,6 +8,7 @@ import {
   zeroHash,
 } from "viem";
 import { addTransactionMetadata } from "../../helpers/index.js";
+import { computeLeveragePenaltyAssets } from "../../helpers/leverage/reallocations.js";
 import type { BlueMarket } from "../../helpers/parse.js";
 import {
   parseBlueMarket,
@@ -277,16 +274,7 @@ export const getBlueBundlesV1PenaltyAssets = (
     assets: bigint;
     penalty: bigint;
   }[],
-): bigint =>
-  reallocations.reduce(
-    (total, reallocation) =>
-      total +
-      VaultV2BluePublicAllocatorConfigUtils.getPenaltyAssets(
-        reallocation,
-        reallocation.assets,
-      ),
-    0n,
-  );
+): bigint => computeLeveragePenaltyAssets(reallocations);
 
 /** @internal */
 export const getBlueBundlesV1ReferralFeeAssets = (

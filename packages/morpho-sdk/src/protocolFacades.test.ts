@@ -13,7 +13,10 @@ import {
   midnightPriceRatifierV1Abi,
   midnightRateRatifierV1Abi,
 } from "@morpho-org/morpho-sdk/abis";
-import { addresses } from "@morpho-org/morpho-sdk/addresses";
+import {
+  addresses,
+  isBlueZeroExLeverageChain,
+} from "@morpho-org/morpho-sdk/addresses";
 import {
   erc3643Abi as rawBlueErc3643Abi,
   erc3643IdentityRegistryAbi as rawBlueErc3643IdentityRegistryAbi,
@@ -23,7 +26,10 @@ import {
   midnightAdapterPriceRatifierV1Abi as rawMidnightAdapterPriceRatifierV1Abi,
   midnightAdapterRateRatifierV1Abi as rawMidnightAdapterRateRatifierV1Abi,
 } from "@morpho-org/morpho-sdk/blue/abis";
-import { addresses as rawBlueAddresses } from "@morpho-org/morpho-sdk/blue/addresses";
+import {
+  addresses as rawBlueAddresses,
+  isZeroExLeverageChain as rawIsZeroExLeverageChain,
+} from "@morpho-org/morpho-sdk/blue/addresses";
 import {
   ERC20_ALLOWANCE_RECIPIENTS as rawBlueErc20AllowanceRecipients,
   LIQUIDATION_CURSOR as rawBlueLiquidationCursor,
@@ -294,6 +300,7 @@ describe("protocol facades", () => {
     [erc3643Abi, rawBlueErc3643Abi],
     [erc3643IdentityRegistryAbi, rawBlueErc3643IdentityRegistryAbi],
     [addresses, rawBlueAddresses],
+    [isBlueZeroExLeverageChain, rawIsZeroExLeverageChain],
     [BLUE_LIQUIDATION_CURSOR, rawBlueLiquidationCursor],
     [ERC20_ALLOWANCE_RECIPIENTS, rawBlueErc20AllowanceRecipients],
     [BlueMarket, RawBlueMarket],

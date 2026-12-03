@@ -69,8 +69,8 @@ export interface ResolvedApprovalOperation extends ResolvedSlippageOperation {
   readonly midnightApprovalTokens?: readonly Address[];
 }
 
-/** Use viem's ABI codec with a canonical selector even on older viem peers. */
-function readContract<
+/** Use viem's ABI codec with a canonical selector even on older viem peers. @internal */
+export function readContract<
   const abi extends Abi,
   functionName extends ContractFunctionName<abi, "pure" | "view">,
   const args extends ContractFunctionArgs<abi, "pure" | "view", functionName>,

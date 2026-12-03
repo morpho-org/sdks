@@ -1,4 +1,8 @@
-import { type Address, getChainAddresses } from "@morpho-org/blue-sdk";
+import {
+  type Address,
+  getChainAddresses,
+  isZeroExLeverageChain,
+} from "@morpho-org/blue-sdk";
 import { isAddressEqual } from "viem";
 import { UnsupportedErc20ApprovalSpenderError } from "../types/index.js";
 
@@ -9,7 +13,8 @@ export type RequirementSpenderKey =
   | "midnightBundlesV2"
   | "vaultExitBundlesV1"
   | "vaultBundlesV1"
-  | "blueBundlesV1";
+  | "blueBundlesV1"
+  | "zeroExLeverageBundlesV1";
 
 /**
  * Validates that a requirement encoder spender matches one of the allowed chain addresses.
@@ -48,6 +53,10 @@ export const validateRequirementSpender = (params: {
     vaultExitBundlesV1: bundles?.vaultExitBundlesV1,
     vaultBundlesV1: bundles?.vaultBundlesV1,
     blueBundlesV1: bundles?.blueBundlesV1,
+    // Only a non-zero bundle on a chain with 0x AllowanceHolder may receive approvals.
+    zeroExLeverageBundlesV1: isZeroExLeverageChain(params.chainId)
+      ? bundles?.zeroExLeverageBundlesV1
+      : undefined,
   } satisfies Record<RequirementSpenderKey, Address | undefined>;
   const supportedSpenders = params.allowed.map((key) => addresses[key]);
 

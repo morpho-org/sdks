@@ -1,5 +1,15 @@
 # @morpho-org/calldata-verifier
 
+## 0.4.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.0
+  - @morpho-org/blue-sdk-viem@7.7.0-next.1
+  - @morpho-org/midnight-sdk@2.11.0-next.1
+  - @morpho-org/morpho-ts@4.6.0-next.2
+
 ## 0.4.0
 
 ### Minor Changes

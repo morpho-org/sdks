@@ -571,6 +571,60 @@ describe.sequential("createViemTest compatibility", () => {
     expect(testState.spawnAnvilMock).toHaveBeenCalledTimes(spawns);
   });
   test.each([
+    { name: "reuses when it is 1", env: "1", options: {}, spawns: 1 },
+    {
+      name: "keeps one process per test when unset",
+      env: undefined,
+      options: {},
+      spawns: 2,
+    },
+    {
+      name: "keeps one process per test when it is not 1",
+      env: "true",
+      options: {},
+      spawns: 2,
+    },
+    {
+      name: "yields to an explicit reuseAnvil: false",
+      env: "1",
+      options: { reuseAnvil: false },
+      spawns: 2,
+    },
+  ])(
+    "behavior: MORPHO_TEST_REUSE_ANVIL $name",
+    async ({ env, options, spawns }) => {
+      vi.stubEnv("MORPHO_TEST_REUSE_ANVIL", env);
+      try {
+        const blockHash = `0x${"11".repeat(32)}`;
+        testState.createAnvilTestClientMock.mockImplementation(() => ({
+          ...fakeClient,
+          getBlock: vi.fn().mockResolvedValue({ hash: blockHash }),
+          request: vi.fn().mockResolvedValue(true),
+          snapshot: vi.fn().mockResolvedValue("0x1"),
+          transport: {},
+        }));
+        testState.spawnAnvilMock.mockResolvedValue({
+          rpcUrl: "http://localhost:31001",
+          stop: vi.fn(),
+          stopAndWait: stopAndWaitMock,
+        });
+        createViemTest(
+          mainnet,
+          { forkUrl: "https://rpc.example", forkBlockNumber: 1n },
+          options,
+        );
+        const clientFixture = testState.clientFixture as VitestClientFixture;
+        await clientFixture({ task: finishedPassingTask }, async () => {});
+        testState.finishedHandlers.length = 0;
+
+        await clientFixture({}, async () => {});
+        expect(testState.spawnAnvilMock).toHaveBeenCalledTimes(spawns);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+  test.each([
     {
       name: "behavior: reuse starts a fresh process after the idle one exited",
       stopError: new AnvilProcessError("Anvil exited"),

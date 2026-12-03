@@ -135,6 +135,27 @@ describe("assertNoBundlesRetention", () => {
     ).not.toThrow();
   });
 
+  it("marks coverage incomplete when a leverage swap intermediary is unknown", () => {
+    const leverage = (complete: boolean) =>
+      checkBundlesRetention({
+        chainId: 1,
+        transfers: [],
+        assetChanges: [],
+        leverage: { addresses: [], complete },
+      });
+    expect(leverage(false)).toEqual({
+      status: "checked",
+      incomplete: true,
+      warnings: [],
+      failures: [],
+    });
+    expect(leverage(true)).toEqual({
+      status: "checked",
+      warnings: [],
+      failures: [],
+    });
+  });
+
   it("warns and skips when blue-sdk knows the chain but has no restricted intermediary config", () => {
     const result = checkBundlesRetention({
       chainId: NO_BUNDLES_CHAIN_ID,
@@ -679,6 +700,18 @@ describe("planBundlesRetentionReads", () => {
         decodeFunctionData({ abi: erc20Abi, data: read.data }),
       ).toStrictEqual({ functionName: "balanceOf", args: [MIDNIGHT_BUNDLES] });
     }
+  });
+
+  test("behavior: also reads the leverage swap intermediaries", () => {
+    const SETTLER: Address = "0x5555555555555555555555555555555555555555";
+    const reads = planBundlesRetentionReads({
+      chainId: ONLY_MIDNIGHT_CHAIN_ID,
+      tokens: [USDC],
+      leverage: { addresses: [SETTLER], complete: true },
+    });
+    expect(
+      reads.map((read) => read.kind === "erc20.balance" && read.account),
+    ).toEqual([MIDNIGHT_BUNDLES, SETTLER]);
   });
 
   test("behavior: covers every restricted intermediary of the chain", () => {

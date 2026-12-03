@@ -10,6 +10,11 @@ export {
   DEFAULT_MAX_REALLOCATION_PENALTY,
   DEFAULT_SUPPLY_TARGET_UTILIZATION,
   DEFAULT_WITHDRAWAL_TARGET_UTILIZATION,
+  LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
+  LEVERAGE_DEADLINE_WINDOW,
+  LEVERAGE_MAX_EXECUTION_LOSS,
+  LEVERAGE_MAX_ORACLE_DEVIATION,
+  LEVERAGE_MAX_REALLOCATION_PENALTY,
   MAX_ABSOLUTE_SHARE_PRICE,
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
@@ -25,6 +30,13 @@ export {
   validateVaultV1DeadShares,
   validateVaultV2DeadShares,
 } from "./deadShares.js";
+export * from "./leverage/index.js";
+export {
+  computeLeveragePenaltyAssets,
+  type LeverageAllocatorState,
+  type LeverageReallocation,
+  validateLeverageReallocations,
+} from "./leverage/reallocations.js";
 export { addTransactionMetadata } from "./metadata.js";
 export {
   type PreviewVaultV2ForceWithdrawParams,
@@ -73,3 +85,8 @@ export {
   type VaultV2ForceWithdrawEligibility,
   type VaultV2ForceWithdrawPlan,
 } from "./vaultV2ForceWithdrawPlan.js";
+export {
+  getZeroExSwapRoute,
+  validateZeroExQuote,
+  type ZeroExSwapRoute,
+} from "./zeroExQuote.js";

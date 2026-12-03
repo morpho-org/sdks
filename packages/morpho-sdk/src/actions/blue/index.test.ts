@@ -6,6 +6,9 @@ describe("Blue public exports", () => {
   test("exports only the established standalone builders", () => {
     expect(Object.keys(blue).sort()).toEqual([
       "blueBorrow",
+      "blueClose",
+      "blueDelever",
+      "blueLever",
       "blueRefinance",
       "blueRepay",
       "blueRepayWithdrawCollateral",

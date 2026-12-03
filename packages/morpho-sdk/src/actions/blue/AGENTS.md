@@ -22,9 +22,23 @@ direct calls on the chain's registered BlueBundlesV1 deployment:
 
 There is no second `client.morpho.blueBundlesV1(...)` extension.
 
+`blueLever` is outside this table too: it encodes `zeroExLeverageBundlesV1Lever` on the chain's
+registered ZeroExLeverageBundlesV1, never BlueBundlesV1. Its bounds come from `computeLeverLimits`,
+its reallocations must come from the `VaultV2BlueReallocationData` planner and pass
+`validateLeverageReallocations`, and its quote must pass `validateZeroExQuote`; every refusal
+throws before encoding.
+`delever` is outside this table too: `blueDelever` encodes ZeroExLeverageBundlesV1
+`zeroExLeverageBundlesV1Delever` on the chain's registered leverage bundle. Its bounds come from
+`computeDeleverLimits` and an exact-input 0x quote, which it validates again with
+`validateZeroExQuote`; `maxLtv` is the position's LTV with its debt accrued to the deadline.
+It takes no referral fee, reallocation or signature.
+
 `withdrawBuyCallback` is outside this table: `blueWithdrawBuyCallback` encodes a direct Morpho Blue
 `withdraw(marketParams, 0, shares, callback, owner)` for a BlueBuyCallback's owner, who is
 authorized on Blue by the callback. It takes no deadline, referral fee, reallocation or signature.
+
+`close` is outside this table too: `blueClose` encodes one `zeroExLeverageBundlesV1Close` call on
+the chain's ZeroExLeverageBundlesV1 deployment, which swaps collateral through 0x to repay the debt.
 
 ## Contract-owned composition
 

@@ -410,6 +410,11 @@ export function findUnexpectedPositionChanges(params: {
   readonly refinanceMarketTokens?: readonly RefinanceMarketTokens[];
   readonly morpho: Address;
   readonly midnight?: Address;
+  /** The leverage verifier bounds the Blue borrow and collateral withdrawal its own transaction makes on its market. */
+  readonly leverage?: {
+    readonly marketId: Hex;
+    readonly logs: ReadonlySet<RawLog>;
+  };
 }): UnexpectedPositionChangeError[] {
   const failures: UnexpectedPositionChangeError[] = [];
   const withdrawals: CollateralMovement[] = [];
@@ -474,6 +479,14 @@ export function findUnexpectedPositionChanges(params: {
       continue;
     }
     if (event === "SupplyCollateral") {
+      continue;
+    }
+    if (
+      protocol === "Blue" &&
+      event !== "Withdraw" &&
+      params.leverage?.logs.has(log) === true &&
+      marketId.toLowerCase() === params.leverage.marketId.toLowerCase()
+    ) {
       continue;
     }
     if (

@@ -37,7 +37,8 @@ Pure synchronous transaction builders. Each action returns a deep-frozen `Transa
 2. Encode calldata. **Vault V1 and Vault V2 write paths** encode one registered
    `VaultBundlesV1` entrypoint directly. **Blue write paths**
    encode one registered `BlueBundlesV1` entrypoint directly, except `withdrawBuyCallback`, a
-   direct Morpho Blue `withdraw` for a BlueBuyCallback's owner. **Midnight bundle paths** encode one
+   direct Morpho Blue `withdraw` for a BlueBuyCallback's owner, and `delever`, one
+   ZeroExLeverageBundlesV1 `zeroExLeverageBundlesV1Delever` call. **Midnight bundle paths** encode one
    `MidnightBundlesV2` entrypoint call directly (see
    [MidnightBundlesV2](#midnightbundlesv2-canonical-statement)). Other **direct calls** (Midnight
    collateral supply / withdrawCollateral / redeem / single-group offer cancellation) encode their

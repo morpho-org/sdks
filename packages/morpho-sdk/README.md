@@ -40,6 +40,9 @@ destination.
 | | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
 | **Blue** | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1 |
 | | `withdrawBuyCallback` | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner) |
+| | `lever` | ZeroExLeverageBundlesV1 (borrow and buy collateral through a 0x swap) |
+| | `delever` | ZeroExLeverageBundlesV1 (pay back with collateral through a 0x swap) |
+| | `close` | ZeroExLeverageBundlesV1 (repay the whole debt with collateral through a 0x swap) |
 | **VaultV2** | `deposit`, `withdraw`, `redeem` | VaultBundlesV1 |
 | | `forceWithdraw` | VaultExitBundlesV1 |
 | | `forceRedeem` | Vault multicall |
@@ -64,11 +67,49 @@ Robinhood Chain, Arc, X Layer, and Alpen. Alpen has no registered Vault V1 facto
 token, or Permit2; native-token funding is not enabled there. Custom deployments can still be
 configured with `registerCustomAddresses`.
 
+### Leverage refusals and fallbacks
+
+`lever`, `delever` and `close` refuse before building when a check fails. Check each specific error before
+its base class, in the order of this table.
+
+| Refusal | What to do |
+| --- | --- |
+| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`) | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`. |
+| `ZeroExQuoteNoLiquidityError` | Offer a smaller amount, or a no-swap exit. |
+| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, API key); a new quote alone does not help. |
+| `ZeroExQuoteShortTimeBoundError` | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
+| Any other `ZeroExQuoteError` | Fetch a new 0x quote and rebuild. |
+| `LeverageSlippageAboveLimitError` | Lower the slippage to `error.max` or less, with a new quote if the action swaps. |
+| `LeverageUnsupportedChainError` | Only the no-swap exits are available, where Blue is. |
+| `LeverageCloseEmptyPositionError` | Nothing to close. |
+| `LeverageCloseWithoutDebtError` | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap. |
+| `LeverageOraclePriceUnavailableError` | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit. |
+| `RepayExceedsDebtError` from `delever` | Repay the whole debt with `close`. |
+| Any other `LeverageLimitError` | Offer a smaller action, or a no-swap exit. |
+| `LeverageReallocationError` | Lever with other vaults, or without reallocations (`reallocationOptions`). |
+
+The no-swap exits are the Blue methods `repay` and `supplyCollateral`, which reduce risk, and
+`repayWithdrawCollateral`, which leaves the position.
+
+Send each `lever`, `delever` or `close` in its own transaction: ZeroExLeverageBundlesV1 accepts one call per
+transaction, so a smart-account batch or an ERC-4337 bundle with a second one reverts with `Reentrancy`.
+
+Leverage swaps keep short-lived quotes out: `fetchZeroExQuote` asks 0x to exclude
+`ZERO_EX_LEVERAGE_EXCLUDED_SOURCES`, and `validateZeroExQuote` refuses a quote in which it finds a
+signed-order fill (`ZeroExQuoteSignedOrderActionError`), a time bound before the action's deadline
+(`ZeroExQuoteShortTimeBoundError`), a Settler action it does not accept
+(`ZeroExQuoteUnsupportedActionError`) or calldata that does not decode
+(`ZeroExQuoteUndecodableCalldataError`). Each is a `ZeroExQuoteError`: fetch a new quote, except as the table says for
+`ZeroExQuoteShortTimeBoundError`. A
+`SELECT` that does not decode refuses with `ZeroExQuoteMalformedCalldataError`.
+
 ## How it works
 
 Actions that pull tokens or touch a position return `{ buildTx, getRequirements }`. All Blue
 writes use this lazy shape while still encoding one direct BlueBundlesV1 call, except
-`withdrawBuyCallback`, which encodes one direct Morpho Blue `withdraw`. Vault deposits,
+`withdrawBuyCallback`, which encodes one direct Morpho Blue `withdraw`, and `lever`, `delever` and
+`close`, which each encode one ZeroExLeverageBundlesV1 call; their Morpho authorization of that
+bundle, which `lever` requests only when it borrows, persists after the action. Vault deposits,
 `withdraw`, and `redeem` use the same shape for token or vault-share authorization to
 VaultBundlesV1. Vault `inKindRedeem` and `forceWithdraw` use it so callers can await
 `getRequirements()` to check share authorization to VaultExitBundlesV1 — and, for `inKindRedeem`,
@@ -91,6 +132,8 @@ for quote-based limits. For operations covered by `OperationInputs`, prefer
 independently chosen `inputs` in `simulate()` limits rather than bounds derived
 from action metadata. Refinance, in-kind redeems, force exits and Midnight
 operations still require quotes.
+Leverage actions get no automatic limits: `toSimulationLimits` throws
+`UnsupportedLimitActionError` for `blueLever`, `blueDelever` and `blueClose`.
 
 ```typescript
 const vaultData = await vault.getData();

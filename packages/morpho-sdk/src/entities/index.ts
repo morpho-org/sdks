@@ -131,6 +131,7 @@ export {
 } from "@morpho-org/midnight-sdk";
 export type {
   BlueActions,
+  BlueLeverageData,
   BlueTokenRequirementsParams,
 } from "./blue/index.js";
 export { MorphoBlue } from "./blue/index.js";

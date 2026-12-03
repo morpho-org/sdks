@@ -1,4 +1,7 @@
 export * from "./borrow.js";
+export * from "./close.js";
+export * from "./delever.js";
+export * from "./lever.js";
 export * from "./refinance.js";
 export * from "./repay.js";
 export * from "./repayWithdrawCollateral.js";

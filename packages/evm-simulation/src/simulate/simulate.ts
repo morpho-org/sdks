@@ -34,7 +34,15 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *
  * Parses and normalizes the request → resolves a single pinned block (a
  * supplied `params.block` is verified with one `eth_getBlockByHash`) → asserts
- * every calldata target holds contract code at the pinned hash → resolves quoted- and input-asset
+ * every calldata target holds contract code at the pinned hash → checks the 0x
+ * Settler of a direct ZeroExLeverageBundlesV1 Lever, Delever or Close against
+ * the registry at the pinned block, reporting each doubt as a
+ * `ZERO_EX_SETTLER_UNVERIFIED` warning without blocking (two registry
+ * `eth_call`s per run with such a swap, under any `limits`, `"none"`
+ * included) → fails a direct Lever whose worst swap price is too far above its
+ * market oracle's `price()` at the pinned block, or whose oracle gives no
+ * usable price (one read per distinct oracle, under any `limits`) → resolves
+ * quoted- and input-asset
  * metadata at that hash (`requireCanonical: true` on both reads) → plans derivation reads, state reads and the execution →
  * executes once through `eth_simulateV1` on the caller's client
  * (in-block state reads and transaction assertions → response parsing) →
@@ -285,7 +293,10 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *   as `RpcTransportError`. In addition to that lookup, a simulation without
  *   asset metadata reads makes a single `eth_simulateV1` request plus one
  *   `eth_getCode` per distinct calldata target without a code override (and
- *   a delegate lookup for EIP-7702 targets without overridden delegate code). Cannot be combined with
+ *   a delegate lookup for EIP-7702 targets without overridden delegate code),
+ *   plus the two 0x Settler registry `eth_call`s when a transaction calls a
+ *   ZeroExLeverageBundlesV1 entry point with a swap, and one pinned oracle
+ *   `price()` `eth_call` per distinct market oracle of a direct Lever. Cannot be combined with
  *   `blockNumber`.
  * @param params.stateOverrides - Optional caller-controlled JSON-RPC account
  *   state, applied once before all simulated calls, including checks. None is
@@ -380,7 +391,10 @@ export function simulate(
  *   `ConsumerLimitViolationError` when observed effects violate a bound or
  *   an undeclared Blue counter-side or inactive leg moves adversely, including
  *   with quote overrides. Use combined operations or quote-only limits for
- *   multi-operation bundles with those intended movements; and
+ *   multi-operation bundles with those intended movements;
+ *   `LeverageOperationMismatchError` when a leverage operation's call disagrees
+ *   with its typed inputs or 0x quote, and `LeverageLimitViolationError` when it
+ *   breaks a position or wallet bound they imply; and
  *   `SlippageCheckUnavailableError` when subject or derivation evidence is
  *   missing.
  * @throws {UnexpectedSimulationError} For failures the SDK did not classify.

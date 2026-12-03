@@ -8,6 +8,10 @@ import {
   ConsumerLimitViolationError,
   InvalidSimulationResponseError,
   isSimulationPackageError,
+  LeverageLimitViolationError,
+  LeverageOperationMismatchError,
+  LeverageOracleDeviationError,
+  LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
   MissingExpectedQuoteError,
   RpcTransportError,
@@ -55,6 +59,10 @@ const ERROR_GROUPS = [
 ] as const;
 const ERROR_GROUP_BY_CODE = {
   BLACKLIST_ERROR: SimulationSafetyError,
+  LEVERAGE_ORACLE_DEVIATION: SimulationSafetyError,
+  LEVERAGE_ORACLE_PRICE_UNAVAILABLE: SimulationSafetyError,
+  LEVERAGE_OPERATION_MISMATCH: SimulationSafetyError,
+  LEVERAGE_LIMIT_VIOLATION: SimulationExecutionError,
   SIMULATION_EFFECT_FAILED: SimulationSafetyError,
   UNEXPECTED_TOKEN_APPROVAL: SimulationSafetyError,
   UNEXPECTED_TOKEN_TRANSFER: SimulationSafetyError,
@@ -82,6 +90,9 @@ const ERROR_GROUP_BY_CODE = {
 
 const SEVERITY_BY_CLASS = {
   BlacklistViolationError: "fatal",
+  LeverageOracleDeviationError: "fatal",
+  LeverageOraclePriceUnavailableError: "fatal",
+  LeverageOperationMismatchError: "fatal",
   SimulationEffectError: "fatal",
   UnexpectedTokenApprovalError: "fatal",
   UnexpectedTokenTransferError: "fatal",
@@ -89,6 +100,7 @@ const SEVERITY_BY_CLASS = {
   UnexpectedMorphoAuthorizationError: "fatal",
   UnexpectedMidnightAuthorizationError: "fatal",
   ConsumerLimitViolationError: "warn",
+  LeverageLimitViolationError: "warn",
   SimulationRevertedError: "warn",
   SimulationAssertError: "warn",
   SimulationLogAssertError: "warn",
@@ -151,6 +163,17 @@ const errors = [
     logs: [],
   }),
   new BlacklistViolationError("retained"),
+  new LeverageOracleDeviationError(0, {
+    worstPrice: 2n,
+    oraclePrice: 1n,
+    deviation: 10n ** 18n,
+    max: 15n * 10n ** 16n,
+  }),
+  new LeverageOraclePriceUnavailableError(0, A),
+  new LeverageOperationMismatchError("mismatch", {
+    operationType: "blueLever",
+    reason: "calldata",
+  }),
   new SimulationEffectError(0, {
     effectType: "erc20Approval",
     reason: "expected event missing",
@@ -179,6 +202,14 @@ const errors = [
   }),
   new AuthorizationRequestMismatchError("mismatch"),
   new ConsumerLimitViolationError("limit"),
+  new LeverageLimitViolationError("limit", {
+    operationType: "blueLever",
+    field: "collateral",
+    check: "slippageTolerance",
+    expected: 2n,
+    observed: 1n,
+    bound: 2n,
+  }),
   new UnexpectedSimulationError("unexpected"),
   new LimitAccountMismatchError({ field: "onBehalf", expected: A, actual: A }),
   new MissingExpectedQuoteError({
@@ -324,6 +355,10 @@ describe("SimulationPackageError", () => {
         "APPROVAL_CHECK_UNAVAILABLE",
         "UNUSED_AUTHORIZATION",
         "SIMULATION_EFFECT_FAILED",
+        "LEVERAGE_ORACLE_DEVIATION",
+        "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
+        "LEVERAGE_OPERATION_MISMATCH",
+        "LEVERAGE_LIMIT_VIOLATION",
       ]
     `);
     expectTypeOf<
@@ -366,6 +401,7 @@ describe("SimulationPackageError", () => {
       {
         "SimulationExecutionError": [
           "CONSUMER_LIMIT_VIOLATION",
+          "LEVERAGE_LIMIT_VIOLATION",
           "SIMULATION_ASSERT_FAILED",
           "SIMULATION_REVERTED",
           "UNUSED_AUTHORIZATION",
@@ -389,6 +425,9 @@ describe("SimulationPackageError", () => {
         ],
         "SimulationSafetyError": [
           "BLACKLIST_ERROR",
+          "LEVERAGE_OPERATION_MISMATCH",
+          "LEVERAGE_ORACLE_DEVIATION",
+          "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
           "SIMULATION_EFFECT_FAILED",
           "UNEXPECTED_MIDNIGHT_AUTHORIZATION",
           "UNEXPECTED_MORPHO_AUTHORIZATION",
@@ -591,7 +630,9 @@ describe("severity", () => {
       Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count("fatal"), count("error"), count("warn")]).toEqual([7, 14, 4]);
+    expect([count("fatal"), count("error"), count("warn")]).toEqual([
+      10, 14, 5,
+    ]);
   });
 
   test("behavior: groups set the default and only UnusedAuthorizationError overrides it", () => {

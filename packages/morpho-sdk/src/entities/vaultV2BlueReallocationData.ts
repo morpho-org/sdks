@@ -22,7 +22,7 @@ import {
   VaultV2Utils,
 } from "@morpho-org/blue-sdk";
 import { _try, bigIntComparator } from "@morpho-org/morpho-ts";
-import { type Address, type Hash, isAddressEqual } from "viem";
+import { type Address, type Hash, isAddressEqual, maxUint128 } from "viem";
 import {
   getBlueBundlesV1PenaltyAssets,
   getBlueBundlesV1ReferralFeeAssets,
@@ -1456,6 +1456,290 @@ export class VaultV2BlueReallocationData
         options: { ...options, maxPenalty },
       })
       .reallocations.reduce((total, { assets }) => total + assets, 0n);
+  }
+
+  /**
+   * Replays `reallocations` toward `marketId` in order, as one transaction at `timestamp`, and
+   * returns the first leg that leaves a target cap id over its cap, with the interest reserve the
+   * planner keeps through `timestamp + capAccrualBuffer`, or a market-sourced leg whose source market's
+   * liquidity or source adapter's supply no longer covers its amount (for example, replayed against a newer snapshot). Idle legs are checked against
+   * the caps only. A plan from
+   * `computeVaultV2BlueReallocations` fits; a leg cut below the amount the planner chose may not,
+   * because a shared relative cap can require a larger move whose penalty donation lifts the cap.
+   *
+   * @param params - Replay inputs.
+   * @param params.marketId - Target Blue market id.
+   * @param params.reallocations - Legs to replay, in execution order.
+   * @param params.timestamp - Optional timestamp, as given to the planner.
+   * @param params.capAccrualBuffer - Optional cap-accrual buffer, as given to the planner.
+   * @returns The first leg outside its caps or not funded by its source market, or `undefined` when every
+   *   leg fits.
+   * @throws {UnsupportedBlueMarketIrmError} when a Blue market the replay accrues has positive debt and an unsupported
+   *   IRM: the target, a source, or, on a vault's first allocation, any other market the vault holds.
+   * @throws {NegativeInputError} when `capAccrualBuffer` is negative.
+   * @throws {UnknownReallocationMarketError} when a required market is absent.
+   * @throws {UnknownReallocationVaultError} when configured vault state is absent.
+   * @throws {UnknownReallocationAdapterError} when a leg's adapter is absent.
+   * @throws {UnknownReallocationAllocationError} when a leg's cap or allocation state is absent.
+   * @example
+   * ```ts
+   * // `client` is a mainnet viem client extended with `morphoViemExtension()`, and
+   * // `market = client.morpho.blue(marketParams, mainnet.id)` for a USDC market Keyrock's vault supplies.
+   * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+   * const block = await client.getBlock();
+   * const data = await market.getVaultV2BlueReallocationData({
+   *   vaultAddresses: [keyrockUsdcVaultV2],
+   *   block: { number: block.number, timestamp: block.timestamp },
+   * });
+   * const { reallocations } = data.computeVaultV2BlueReallocations(
+   *   marketParams.id,
+   *   { timestamp: block.timestamp, operation: { type: "borrow", amount: 1_000_000n } },
+   * );
+   * const outside = data.findVaultV2BlueReallocationOutsideCaps({
+   *   marketId: marketParams.id,
+   *   reallocations,
+   *   timestamp: block.timestamp,
+   * });
+   * // outside === undefined: the planner's own plan fits every cap.
+   * ```
+   */
+  public findVaultV2BlueReallocationOutsideCaps({
+    marketId,
+    reallocations,
+    timestamp,
+    capAccrualBuffer,
+  }: Pick<
+    VaultV2BluePublicAllocatorOptions,
+    "timestamp" | "capAccrualBuffer"
+  > & {
+    readonly marketId: MarketId;
+    readonly reallocations: readonly VaultV2BlueReallocation[];
+  }): VaultV2BlueReallocation | undefined {
+    const prepareLeg = this.createCapReplay({
+      marketId,
+      timestamp,
+      capAccrualBuffer,
+    });
+    for (const reallocation of reallocations) {
+      const leg = prepareLeg(reallocation);
+      if (
+        (reallocation.from.type === "market" &&
+          !leg.funds(reallocation.assets)) ||
+        !leg.fits(reallocation.assets)
+      ) {
+        return reallocation;
+      }
+      leg.apply();
+    }
+  }
+
+  /**
+   * Replays `reallocations` toward `marketId` once, as in
+   * `findVaultV2BlueReallocationOutsideCaps`, then returns the first of `amounts` at which
+   * `reallocation`, executed next, stays within its target vault's caps. It checks the vault caps and the interest
+   * reserve only, not the allocator's own max-in, which the planner applies when it sizes a leg, so only try amounts at
+   * or below a planned leg's `assets`. Amounts outside the positive `uint128`
+   * range are skipped, since no reallocation can move them, and so are amounts the leg's source cannot
+   * fund: above the source market's liquidity or the source adapter's supply in it, or, from idle, above the vault's idle balance left by
+   * the earlier legs, not counting their penalty donations, as the planner counts it. Only `reallocation` is probed at
+   * each amount, so a search over many amounts costs one replay of the earlier legs.
+   *
+   * @param params - Search inputs.
+   * @param params.marketId - Target Blue market id.
+   * @param params.reallocations - Earlier legs, in execution order.
+   * @param params.reallocation - Leg to size; its `assets` is ignored.
+   * @param params.amounts - Candidate amounts, tried in order; non-positive or above-`uint128` ones are skipped.
+   * @param params.timestamp - Optional timestamp, as given to the planner.
+   * @param params.capAccrualBuffer - Optional cap-accrual buffer, as given to the planner.
+   * @returns The first amount that fits, or `undefined` when none does or an earlier leg is outside its
+   *   caps, outside the positive `uint128` range, or above what its source can fund.
+   * @throws {UnsupportedBlueMarketIrmError} when a Blue market the replay accrues has positive debt and an unsupported
+   *   IRM: the target, a source, or, on a vault's first allocation, any other market the vault holds.
+   * @throws {NegativeInputError} when `capAccrualBuffer` is negative.
+   * @throws {UnknownReallocationMarketError} when a required market is absent.
+   * @throws {UnknownReallocationVaultError} when configured vault state is absent.
+   * @throws {UnknownReallocationAdapterError} when a leg's adapter is absent.
+   * @throws {UnknownReallocationAllocationError} when a leg's cap or allocation state is absent.
+   * @example
+   * ```ts
+   * // `client` is a mainnet viem client extended with `morphoViemExtension()`, and
+   * // `market = client.morpho.blue(marketParams, mainnet.id)` for a USDC market Keyrock's vault supplies.
+   * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+   * const block = await client.getBlock();
+   * const data = await market.getVaultV2BlueReallocationData({
+   *   vaultAddresses: [keyrockUsdcVaultV2],
+   *   block: { number: block.number, timestamp: block.timestamp },
+   * });
+   * const {
+   *   reallocations: [leg],
+   * } = data.computeVaultV2BlueReallocations(marketParams.id, {
+   *   timestamp: block.timestamp,
+   *   operation: { type: "borrow", amount: 1_000_000n },
+   * });
+   * // No leg: the market funds the borrow without a reallocation, so there is nothing to resize.
+   * if (leg == null) return;
+   * const assets = data.findVaultV2BlueReallocationFittingAssets({
+   *   marketId: marketParams.id,
+   *   reallocations: [],
+   *   reallocation: leg,
+   *   amounts: [leg.assets / 2n, leg.assets],
+   *   timestamp: block.timestamp,
+   * });
+   * // assets === leg.assets / 2n when that smaller move fits the vault caps, else leg.assets.
+   * ```
+   */
+  public findVaultV2BlueReallocationFittingAssets({
+    marketId,
+    reallocations,
+    reallocation,
+    amounts,
+    timestamp,
+    capAccrualBuffer,
+  }: Pick<
+    VaultV2BluePublicAllocatorOptions,
+    "timestamp" | "capAccrualBuffer"
+  > & {
+    readonly marketId: MarketId;
+    readonly reallocations: readonly VaultV2BlueReallocation[];
+    readonly reallocation: VaultV2BlueReallocation;
+    readonly amounts: Iterable<bigint>;
+  }): bigint | undefined {
+    const prepareLeg = this.createCapReplay({
+      marketId,
+      timestamp,
+      capAccrualBuffer,
+    });
+    for (const earlier of reallocations) {
+      const leg = prepareLeg(earlier);
+      if (!(leg.funds(earlier.assets) && leg.fits(earlier.assets))) {
+        return undefined;
+      }
+      leg.apply();
+    }
+    const leg = prepareLeg(reallocation);
+    for (const assets of amounts) {
+      if (!leg.funds(assets)) {
+        continue;
+      }
+      if (leg.fits(assets)) {
+        return assets;
+      }
+    }
+  }
+
+  /**
+   * Starts a cap replay toward `marketId` at `timestamp`. Each call of the returned function prepares
+   * the next leg: `funds(assets)` checks that `assets` is a positive `uint128` its source holds
+   * (market liquidity capped at the source adapter's supply, or idle without penalty donations), `fits(assets)` probes the leg at a positive `assets`, at the replay timestamp, against its target caps and
+   * the planner's interest reserve, and `apply()` executes it at its own amount so later legs see it.
+   */
+  private createCapReplay({
+    marketId,
+    timestamp: inputTimestamp,
+    capAccrualBuffer,
+  }: Pick<
+    VaultV2BluePublicAllocatorOptions,
+    "timestamp" | "capAccrualBuffer"
+  > & { readonly marketId: MarketId }) {
+    const timestamp =
+      inputTimestamp == null
+        ? this.getLatestSnapshotTimestamp()
+        : BigInt(inputTimestamp);
+    const reserves = createCapReserveState(this.mutableMarkets);
+    const adapterIdsCache = new Map<string, AdapterIds>();
+    const { getPair, capReserve } = createCapReserveResolvers({
+      reserves,
+      adapterIdsCache,
+      timestamp,
+      capAccrualBuffer: resolveCapAccrualBuffer(capAccrualBuffer),
+    });
+    let data = this.clone();
+    data.setMarkets([data.getMarket(marketId).accrueInterest(timestamp)]);
+    let context = createSimulationContext();
+    return (reallocation: VaultV2BlueReallocation) => {
+      const { vault, from } = reallocation;
+      const targetMarket = data.getMarket(marketId);
+      const targetPair = getPair(
+        vault,
+        data.getAdapter(vault, reallocation.to.adapter),
+        targetMarket,
+      );
+      let sourcePair: CapReservePair | undefined;
+      let fundable: bigint;
+      if (from.type === "market") {
+        const sourceMarket = data
+          .getMarket(from.marketParams.id)
+          .accrueInterest(timestamp);
+        data.setMarkets([sourceMarket]);
+        const sourceAdapter = data.getAdapter(vault, from.adapter);
+        fundable = MathLib.min(
+          sourceMarket.liquidity,
+          sourceMarket.toSupplyAssets(
+            sourceAdapter.supplyShares[sourceMarket.id] ?? 0n,
+          ),
+        );
+        sourcePair = getPair(vault, sourceAdapter, sourceMarket);
+      } else {
+        const donatedKey = findAddressKey(context.donatedPenaltyAssets, vault);
+        fundable = MathLib.zeroFloorSub(
+          data.getVault(vault).assetBalance,
+          donatedKey == null
+            ? 0n
+            : /* v8 ignore start: findAddressKey returns a key the record holds. */
+              (context.donatedPenaltyAssets[donatedKey] ?? 0n),
+          /* v8 ignore stop */
+        );
+      }
+      const pairs =
+        sourcePair == null ? [targetPair] : [targetPair, sourcePair];
+      const sourceIds = new Set(sourcePair?.ids ?? []);
+      const reserveById = new Map(
+        targetPair.ids.map((id) => [id, capReserve(vault, id, pairs)]),
+      );
+      const applyPublicReallocation = data.applyPublicReallocation.bind(data);
+      const simulationContext = context;
+      const targetSupplyHeadroom = MathLib.zeroFloorSub(
+        MathLib.MAX_UINT_128,
+        targetMarket.totalSupplyAssets,
+      );
+      return {
+        funds: (assets: bigint) =>
+          assets > 0n && assets <= maxUint128 && assets <= fundable,
+        fits: (assets: bigint) =>
+          assets > 0n &&
+          assets <= targetSupplyHeadroom &&
+          probeCandidateReallocation({
+            assets,
+            timestamp,
+            targetMarket,
+            applyPublicReallocation,
+            simulationContext,
+            reallocation,
+            marketId,
+            adapterIdsCache,
+            targetIds: targetPair.ids,
+            sourceIds,
+            reserveById,
+          })?.withinAllCaps === true,
+        apply: () => {
+          const vaultKey = vault.toLowerCase();
+          const touched =
+            reserves.touchedPairs.get(vaultKey) ??
+            new Map<string, CapReservePair>();
+          for (const pair of pairs) {
+            touched.set(pair.key, pair);
+          }
+          reserves.touchedPairs.set(vaultKey, touched);
+          ({ data, context } = data.applyPublicReallocation({
+            context,
+            reallocation,
+            targetMarketId: marketId,
+            timestamp,
+            adapterIdsCache,
+          }));
+        },
+      };
+    };
   }
 
   /**
@@ -2942,8 +3226,17 @@ function fitCandidateCaps(
 
 /** Simulates one candidate amount and tests its reserved target-cap headroom. @internal */
 function probeCandidateReallocation(
-  params: CandidateCapParameters & {
+  params: Pick<
+    CandidateCapParameters,
+    | "targetMarket"
+    | "applyPublicReallocation"
+    | "simulationContext"
+    | "reallocation"
+    | "marketId"
+    | "adapterIdsCache"
+  > & {
     readonly assets: bigint;
+    readonly timestamp?: bigint;
     readonly targetIds: AdapterIds;
     readonly sourceIds: ReadonlySet<Hash>;
     readonly reserveById: ReadonlyMap<Hash, bigint>;
@@ -2951,6 +3244,7 @@ function probeCandidateReallocation(
 ) {
   const {
     assets,
+    timestamp = params.targetMarket.lastUpdate,
     targetMarket,
     applyPublicReallocation,
     simulationContext,
@@ -2976,7 +3270,7 @@ function probeCandidateReallocation(
         context: simulationContext,
         reallocation: { ...reallocation, assets },
         targetMarketId: marketId,
-        timestamp: targetMarket.lastUpdate,
+        timestamp,
         adapterIdsCache,
         probe: true,
       }),

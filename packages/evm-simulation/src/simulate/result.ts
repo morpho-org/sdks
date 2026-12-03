@@ -1,7 +1,7 @@
 import { deepFreeze } from "@morpho-org/morpho-ts";
 import type {
   AuthorizationPreparation,
-  SimulatedOperation,
+  SimulatedInputOperation,
   SimulationInputVerification,
   VerifiedSimulationInputResult,
 } from "../result.js";
@@ -22,7 +22,7 @@ import type { ParsedRequest } from "./request/parse-request.js";
 export function assembleResult(params: {
   readonly ctx: CheckContext;
   readonly request: ParsedRequest;
-  readonly operations: readonly SimulatedOperation[];
+  readonly operations: readonly SimulatedInputOperation[];
   readonly authorizations: readonly AuthorizationPreparation[];
   readonly userCalls: readonly SimulationCall[];
   readonly transfers: readonly Transfer[];

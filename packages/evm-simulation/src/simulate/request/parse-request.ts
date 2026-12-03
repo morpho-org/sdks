@@ -29,6 +29,7 @@ import {
   type ForceExitDeallocationQuote,
   INACTIVE_LEG_CAP,
   type InKindPositionQuote,
+  type LeverageOperationLimit,
   MIDNIGHT_MARKET_INPUT_OPERATION_TYPES,
   type MidnightCollateralAmount,
   type MidnightMarketStruct,
@@ -54,6 +55,10 @@ import {
 } from "../measurement-plan.js";
 import { parseEffects } from "./effects.js";
 import { INPUT_FIELDS, validateOperationInputs } from "./operation-inputs.js";
+import {
+  isLeverageOperationType,
+  parseLeverageLimit,
+} from "./parse-leverage.js";
 
 /** A normalized user transaction: checksummed addresses, `value` defaulted to `0n`.
  * @internal
@@ -142,6 +147,8 @@ export interface ParsedRequest {
   readonly limits:
     | (Omit<SimulationLimits, "operations"> & {
         readonly operations: readonly ParsedOperationLimit[];
+        /** The request's ZeroExLeverageBundlesV1 operation, its only operation when present. */
+        readonly leverage?: LeverageOperationLimit;
       })
     | "none";
 }
@@ -2504,6 +2511,7 @@ function parseLimits(
 ): ParsedRequest["limits"] {
   const fieldErrors = check.errors;
   const operations: ParsedOperationLimit[] = [];
+  const leverage: LeverageOperationLimit[] = [];
   // Assigned on every branch: never defaulting to the opt-out.
   let normalizedLimits: ParsedRequest["limits"];
   if (limits === "none") {
@@ -2523,6 +2531,19 @@ function parseLimits(
       );
     } else {
       for (const [i, operation] of rawOperations.entries()) {
+        if (
+          isRecord(operation) &&
+          isLeverageOperationType(readField(operation, "type"))
+        ) {
+          const parsedLeverage = parseLeverageLimit(check, {
+            operation: operation as Record<string, unknown>,
+            path: `limits.operations[${i}]`,
+          });
+          if (parsedLeverage !== undefined) {
+            leverage.push(parsedLeverage);
+          }
+          continue;
+        }
         const parsedOperation = check.operation(
           operation,
           `limits.operations[${i}]`,
@@ -2530,6 +2551,18 @@ function parseLimits(
         if (parsedOperation !== undefined) {
           operations.push(parsedOperation);
         }
+      }
+      if (
+        rawOperations.length > 1 &&
+        rawOperations.some(
+          (operation) =>
+            isRecord(operation) &&
+            isLeverageOperationType(readField(operation, "type")),
+        )
+      ) {
+        fieldErrors.push(
+          "limits.operations: a leverage operation must be the request's only operation",
+        );
       }
     }
     const rawApprovals = readField(limits, "approvals");
@@ -2552,6 +2585,7 @@ function parseLimits(
     }
     normalizedLimits = {
       operations,
+      ...(leverage[0] !== undefined && { leverage: leverage[0] }),
       ...(effects === undefined ? {} : { effects }),
       ...(approvals === undefined ? {} : { approvals }),
     };
