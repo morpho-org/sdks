@@ -22,7 +22,6 @@ import {
   NegativeInputError,
   type Transaction,
   ZeroExQuoteRequiredError,
-  ZeroExQuoteTypeMismatchError,
 } from "../../types/index.js";
 import type { ZeroExQuote } from "../../types/zeroEx.js";
 import { deepFreeze } from "../../utils.js";
@@ -53,7 +52,10 @@ export interface BlueDeleverParams {
      * quote must have been fetched with the same `txOrigin`. Defaults to `userAddress`.
      */
     readonly txOrigin?: Address;
-    /** Exact-input 0x quote selling the collateral to sell, from `fetchZeroExQuote` with kind `delever`. */
+    /**
+     * 0x quote from `fetchZeroExQuote`: exact input with kind `delever` (its `amount` is the collateral to sell), or
+     * exact output with kind `deleverExactOutput` (its `amount` is the debt to repay).
+     */
     readonly quote: ZeroExQuote;
     /** Slippage passed to 0x, WAD-scaled, at most `LEVERAGE_MAX_EXECUTION_LOSS.delever` (10%). */
     readonly slippage: bigint;
@@ -65,17 +67,25 @@ export interface BlueDeleverParams {
 /**
  * Encodes a ZeroExLeverageBundlesV1 Delever ("pay back with collateral"): the bundle repays
  * `minRepayAssets` of the user's debt, withdraws `maxCollateralToSell`, sells at most that through 0x, supplies
- * any unsold collateral back, repays the remaining debt with any swap output above `minRepayAssets` and sends
+ * back any unsold collateral that returns to it (with an exact-output quote, the Settler pulls all of
+ * `maxCollateralToSell` and refunds what it did not use; the SDK does not check the refund's recipient, INV-14, and
+ * `maxCollateralToSell` still caps the collateral at risk), repays the remaining debt with any swap output above `minRepayAssets` and sends
  * what is left above the debt to the user's wallet, then checks `maxLtv` (ZeroExLeverageBundlesV1.sol:137-156, :310-325 at bundles 3bf5314).
  *
  * Pure and synchronous. Every bound comes from `computeDeleverLimits` and the quote is validated
- * again with `validateZeroExQuote`, so a guard that fails refuses instead of building:
+ * again with `validateZeroExQuote`, so a guard that fails refuses instead of building. The quote's mode picks how
+ * the user sizes the Delever, and `action.args.swapMode` records it; the bundle call and its worst fill are the same:
  *
- * - `maxCollateralToSell` is the quote's `sellAmount` and `minRepayAssets` its `minBuyAmount` as is, refused unless
- *   positive and at least `buyAmount × (1 − slippage)`, with the slippage rounded down to whole parts per
- *   million as 0x rounds it, then the amount rounded down.
- *   A repay above the debt refuses with `RepayExceedsDebtError`: offer the no-swap `repayWithdrawCollateral`
- *   exit instead.
+ * - Exact input (kind `delever`, sized by the collateral to sell): `maxCollateralToSell` is the quote's
+ *   `sellAmount` and `minRepayAssets` its `minBuyAmount` as is, refused unless positive and at least
+ *   `buyAmount × (1 − slippage)`, with the slippage rounded down to whole parts per million as 0x rounds it, then
+ *   the amount rounded down.
+ * - Exact output (kind `deleverExactOutput`, sized by the debt to repay): `minRepayAssets` is the quote's
+ *   `buyAmount` and `maxCollateralToSell` its `maxSellAmount` as is, which already carries the slippage, as for
+ *   Lever and Close; the quote must have been fetched with `slippage`. Exact output is refused between the native and
+ *   wrapped-native token, which 0x does not support.
+ * - A repay above the debt refuses with `RepayExceedsDebtError`: repay the whole debt with Close, or offer the
+ *   no-swap `repayWithdrawCollateral` exit instead.
  * - `maxLtv` is the position's LTV with its debt accrued to the deadline, at the data block's price,
  *   never `type(uint256).max` and never the LLTV buffer, so a position already past LLTV − 0.5% can still
  *   delever. The build refuses when the worst fill (all collateral withdrawn, only `minRepayAssets`
@@ -99,24 +109,25 @@ export interface BlueDeleverParams {
  * @param params.args.txOrigin - Optional sender of the outer onchain transaction (its `tx.origin`) when it is not
  *   `userAddress`, such as a Safe's executing owner or an ERC-4337 bundler. The quote must have been fetched with
  *   the same value. Defaults to `userAddress`.
- * @param params.args.quote - Exact-input 0x quote for the collateral to sell.
+ * @param params.args.quote - 0x quote: exact input for the collateral to sell, or exact output for the debt to repay.
  * @param params.args.slippage - Caller slippage, WAD-scaled, at most 10%.
  * @param params.metadata - Optional transaction metadata.
  * @returns A deep-frozen `Readonly<Transaction<BlueDeleverAction>>` to the leverage bundle with zero value, whose
- *   `action.args` carries the signed bounds, the swap's Settler and the data block.
+ *   `action.args` carries the signed bounds, the quote's swap mode, the swap's Settler and the data block.
  * @throws {MarketIdMismatchError} when `market.marketParams` or the position's market tuple does not hash to
  *   its cached id, the position's `marketId` names another market than that tuple, or the leverage data position is
  *   for another market than `market.marketParams`.
  * @throws {ChainIdMismatchError} when the leverage data was read on another chain than `market.chainId`.
  * @throws {AccrualPositionUserMismatchError} when the leverage data position belongs to another user.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not exact input.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is neither exact input nor exact output.
  * @throws {ZeroExQuoteRequiredError} when no quote is given.
  * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
- * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when the quote's `minBuyAmount` is zero or below
+ * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input quote's `minBuyAmount` is zero or below
  *   `buyAmount × (1 − slippage)`, with the slippage rounded down to whole parts per million, then the amount
  *   rounded down.
- * @throws {RepayExceedsDebtError} when `minRepayAssets` exceeds the debt; offer the no-swap
- *   `repayWithdrawCollateral` exit instead.
+ * @throws {RepayExceedsDebtError} when `minRepayAssets` exceeds the debt; repay the whole debt with Close, or offer
+ *   the no-swap `repayWithdrawCollateral` exit instead.
+ * @throws {ZeroExExactOutputUnsupportedError} when an exact-output quote trades the native and wrapped-native token.
  * @throws {RepaySharesExceedDebtError} when `minRepayAssets` would burn more shares than the position holds.
  * @throws {WithdrawExceedsCollateralError} when `maxCollateralToSell` exceeds the position's collateral.
  * @throws {LeverageWorstFillLtvError} when the worst fill fails Blue's health check (`check: "health"`) or
@@ -124,7 +135,8 @@ export interface BlueDeleverParams {
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.
  * @throws {InvalidBigIntInputError} when `slippage` or `quote.slippage` is missing or not a bigint.
  * @throws {NegativeInputError} when `slippage` is negative.
- * @throws {NonPositiveInputError} when `sellAmount`, `buyAmount` or the deadline is not positive.
+ * @throws {NonPositiveInputError} when the quote's sell amount (`sellAmount`, or `maxSellAmount` for exact output),
+ *   `buyAmount` or the deadline is not positive.
  * @throws {InputExceedsMaxError} when the deadline exceeds `uint256`.
  * @throws {LeverageOraclePriceUnavailableError} when the market's oracle price is unknown or zero.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
@@ -174,6 +186,23 @@ export interface BlueDeleverParams {
  *   },
  * });
  * // tx satisfies Readonly<Transaction<BlueDeleverAction>>
+ *
+ * // Or size the Delever by the debt to repay: an exact-output quote buying exactly 100 USDC.
+ * const repayQuote = await fetchZeroExQuote({
+ *   chainId: 8453,
+ *   kind: "deleverExactOutput",
+ *   marketParams,
+ *   userAddress,
+ *   amount: 100_000_000n,
+ *   slippage: 5_000_000_000_000_000n,
+ *   deadline: leverageDeadline(leverageData),
+ *   apiKey: process.env.ZEROEX_API_KEY!,
+ * });
+ * const repayTx = blueDelever({
+ *   market: { chainId: 8453, marketParams },
+ *   args: { leverageData, userAddress, quote: repayQuote, slippage: 5_000_000_000_000_000n },
+ * });
+ * // repayTx.action.args.minRepayAssets === 100_000_000n; repayTx.action.args.swapMode === "exactOutput"
  * ```
  */
 export const blueDelever = (
@@ -209,12 +238,6 @@ export const blueDelever = (
   if (quote == null) {
     throw new ZeroExQuoteRequiredError({ operation: "delever" });
   }
-  if (quote.mode !== "exactInput") {
-    throw new ZeroExQuoteTypeMismatchError({
-      expected: "exactInput",
-      actual: quote.mode,
-    });
-  }
   validateLeverageQuoteSlippage({
     operation: "delever",
     slippage,
@@ -228,7 +251,7 @@ export const blueDelever = (
   });
   const swap = validateZeroExQuote({
     quote,
-    kind: "delever",
+    kind: quote.mode === "exactOutput" ? "deleverExactOutput" : "delever",
     chainId,
     marketParams,
     userAddress,
@@ -268,6 +291,7 @@ export const blueDelever = (
         minRepayAssets: limits.minRepayAssets,
         maxLtv: limits.maxLtv,
         deadline: limits.deadline,
+        swapMode: quote.mode,
         settler: swap.settler,
         oracleDeviation: { status: "measured", ...limits.oracleDeviation },
         block: {

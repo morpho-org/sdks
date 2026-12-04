@@ -1,5 +1,16 @@
 # @morpho-org/evm-simulation
 
+## 9.3.0-next.2
+
+### Minor Changes
+
+- A `blueDelever` operation limit accepts an exact-output `zeroExQuote` (`buyAmount` and `maxSellAmount`), as `blueDelever` now builds from one. Its signed `maxCollateralToSell` must equal the quote's `maxSellAmount` and its `minRepayAssets` the quote's `buyAmount`; after execution the collateral may fall by at most `maxSellAmount` and the debt must fall by at least `buyAmount`. Exact-input Delever limits are unchanged.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.1
+
 ## 9.3.0-next.1
 
 ### Minor Changes

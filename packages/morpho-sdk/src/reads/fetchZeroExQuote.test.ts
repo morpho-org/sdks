@@ -134,6 +134,33 @@ describe("fetchZeroExQuote", () => {
     });
   });
 
+  test("behavior: kind deleverExactOutput requests exactly the repay amount of loan token, paid in collateral", async () => {
+    const { calls, fetch } = createJsonFetch({
+      ...zeroExExactOutputResponse,
+      sellToken: collateralToken,
+      buyToken: loanToken,
+    });
+
+    const quote = await fetchZeroExQuote({
+      ...leverRequest,
+      kind: "deleverExactOutput",
+      fetch,
+    });
+
+    const [{ url }] = calls as [FetchCall];
+    expect(url.searchParams.get("sellToken")).toBe(collateralToken);
+    expect(url.searchParams.get("buyToken")).toBe(loanToken);
+    expect(url.searchParams.get("buyAmount")).toBe("1000000");
+    expect(url.searchParams.has("sellAmount")).toBe(false);
+    expect(quote).toMatchObject({
+      mode: "exactOutput",
+      sellToken: collateralToken,
+      buyToken: loanToken,
+      buyAmount: 1_000_000n,
+      maxSellAmount: 1_010_000_000n,
+    });
+  });
+
   test("behavior: a smart account's txOrigin goes into the request and the quote, and the taker and recipient stay the bundle", async () => {
     const eoa = "0x00000000000000000000000000000000000000eE";
     const { calls, fetch } = createJsonFetch(zeroExExactOutputResponse);

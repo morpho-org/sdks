@@ -177,9 +177,14 @@ describe("getZeroExSwapRoute", () => {
     });
   });
 
-  test("behavior: exits sell collateral, exact output only for the keep-collateral close", () => {
+  test("behavior: exits sell collateral, exact input only for the Delever sized by its sale", () => {
     expect(getZeroExSwapRoute("delever", marketParams)).toEqual({
       mode: "exactInput",
+      sellToken: collateralToken,
+      buyToken: loanToken,
+    });
+    expect(getZeroExSwapRoute("deleverExactOutput", marketParams)).toEqual({
+      mode: "exactOutput",
       sellToken: collateralToken,
       buyToken: loanToken,
     });

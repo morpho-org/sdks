@@ -40,7 +40,7 @@ export type LeverageOperation = keyof typeof LEVERAGE_MAX_EXECUTION_LOSS;
  * Amounts of a 0x allowance-holder quote that the leverage limits read, in each token's smallest
  * unit; a 0x quote of the same mode satisfies it. `exactInput` quotes (Delever)
  * sell exactly `sellAmount` for an expected `buyAmount`, before slippage, and at least `minBuyAmount` after it. `exactOutput` quotes
- * (Lever, Close) buy exactly `buyAmount` and spend at most `maxSellAmount`, which
+ * (Lever, Close, and a Delever sized by its repay) buy exactly `buyAmount` and spend at most `maxSellAmount`, which
  * already includes the slippage the caller passed to 0x: the Settler pulls that whole amount and
  * refunds the rest, so it is the swap's input cap as is. These amounts carry no slippage of their
  * own, so the limits cannot tell a quote fetched with another tolerance: pass amounts from a quote
@@ -225,7 +225,7 @@ export const leverageDeadline = (leverageData: LeverageLimitsData): bigint => {
  * Validates the caller inputs shared by every leverage action and returns the position accrued to
  * the data block. Slippage must be between zero and the action's
  * `LEVERAGE_MAX_EXECUTION_LOSS`, and the quote must fix the side the action requires with positive
- * amounts.
+ * amounts: exact output for Lever and Close, either side for Delever.
  *
  * @param params - Shared leverage inputs.
  * @param params.operation - Leverage action.
@@ -243,7 +243,8 @@ export const leverageDeadline = (leverageData: LeverageLimitsData): bigint => {
  * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input quote's `minBuyAmount` is zero or below
  *   `buyAmount × (1 − slippage)`, the slippage rounded down to whole parts per million.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote fixes the wrong side.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote fixes the wrong side: a Lever or Close quote that is not exact
+ *   output, or a Delever quote in neither mode, whose `expected` lists both.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @example
@@ -289,12 +290,20 @@ export const validateLeverageInputs = (
   if (slippage > max) {
     throw new LeverageSlippageAboveLimitError({ operation, slippage, max });
   }
-  const expectedQuoteType =
-    operation === "delever" ? "exactInput" : "exactOutput";
-  if (quote.mode !== expectedQuoteType) {
+  // A Delever accepts both modes, so only a Lever or a Close quote can fix the wrong side; a Delever quote of no known
+  // mode is refused with both accepted modes.
+  const { mode } = quote;
+  if (operation === "delever") {
+    if (mode !== "exactInput" && mode !== "exactOutput") {
+      throw new ZeroExQuoteTypeMismatchError({
+        expected: ["exactInput", "exactOutput"],
+        actual: mode,
+      });
+    }
+  } else if (mode !== "exactOutput") {
     throw new ZeroExQuoteTypeMismatchError({
-      expected: expectedQuoteType,
-      actual: quote.mode,
+      expected: "exactOutput",
+      actual: mode,
     });
   }
   const sellCapField =
@@ -661,14 +670,20 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
 };
 
 /**
- * Computes the signed limits of a Delever (pay back with collateral) from an exact-input 0x quote
- * and the caller's slippage.
+ * Computes the signed limits of a Delever (pay back with collateral) from a 0x quote and the caller's slippage.
  *
- * - `maxCollateralToSell` is the quote's `sellAmount`; `minRepayAssets` is the quote's `minBuyAmount` as is, so
- *   0x's floor is the one source of truth and a fill at it passes the bundle's output check. It must be positive
- *   and at least `buyAmount × (1 − slippage)`. That bound uses the whole-ppm slippage sent to 0x, which rounds the
- *   caller's slippage down and so raises the bound in the user's favour, and rounds the amount down as 0x does,
- *   so every quote 0x builds for that slippage passes and one unit less is refused. No oracle enters a bound.
+ * - Exact input: `maxCollateralToSell` is the quote's `sellAmount`; `minRepayAssets` is the quote's `minBuyAmount`
+ *   as is, so 0x's floor is the one source of truth and a fill at it passes the bundle's output check. It must be
+ *   positive and at least `buyAmount × (1 − slippage)`. That bound uses the whole-ppm slippage sent to 0x, which
+ *   rounds the caller's slippage down and so raises the bound in the user's favour, and rounds the amount down as
+ *   0x does, so every quote 0x builds for that slippage passes and one unit less is refused.
+ * - Exact output: `minRepayAssets` is the quote's `buyAmount` and `maxCollateralToSell` its `maxSellAmount` as is,
+ *   which already carries the slippage passed to 0x, as for Lever and Close: the bundle approves exactly that cap
+ *   and the Settler pulls all of it before refunding, so a cap of `estimate × (1 + slippage)` could refuse or revert
+ *   a valid quote. Unsold collateral is supplied back when the Settler's refund returns to the bundle, which the SDK
+ *   does not check (INV-14); `maxCollateralToSell` still caps the collateral the Delever can lose.
+ * - No oracle enters a bound in either mode, and the worst fill below is the same in both: all of
+ *   `maxCollateralToSell` sold, only `minRepayAssets` repaid.
  * - `maxLtv` is the position's LTV with its debt accrued to the deadline, at the data block's
  *   oracle price (rounded up, as Blue's `getLtv`): the LTV of doing nothing until the deadline. A
  *   position already past the LLTV buffer can still delever. The accrual is a projection from the leverage data
@@ -682,11 +697,12 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   oracle price rise or new debt before inclusion can let a poor fill raise the live LTV and still pass it.
  *
  * @param params - Delever inputs.
- * @param params.quote - Exact-input quote amounts; `sellAmount` is the collateral to sell.
+ * @param params.quote - Quote amounts: exact input selling `sellAmount` of collateral, or exact output buying
+ *   `buyAmount` of the debt for at most `maxSellAmount` of collateral.
  * @param params.slippage - Caller slippage, WAD-scaled, at most 10%.
  * @param params.leverageData - One-block leverage data.
  * @returns The Delever's signed limits.
- * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when `quote.minBuyAmount` is zero or below
+ * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input `quote.minBuyAmount` is zero or below
  *   `buyAmount × (1 − slippage)`, the slippage rounded down to whole parts per million: the quote allows more
  *   slippage than the caller's. Fetch a new quote with the caller's slippage.
  * @throws {RepayExceedsDebtError} when `minRepayAssets` exceeds the debt; use Close instead.
@@ -697,13 +713,14 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   when the collateral is worth zero at the market price, which would make `maxLtv` unlimited.
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not exact input.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is neither exact input nor exact output.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
- * @throws {InvalidBigIntInputError} when `slippage`, `quote.buyAmount`, `quote.minBuyAmount`, the quote's sell amount
- *   or the data block timestamp is not a bigint.
+ * @throws {InvalidBigIntInputError} when `slippage`, `quote.buyAmount`, an exact-input `quote.minBuyAmount`, the
+ *   quote's sell amount or the data block timestamp is not a bigint.
  * @throws {NegativeInputError} when `slippage` is negative.
- * @throws {NonPositiveInputError} when `quote.sellAmount`, `quote.buyAmount` or the deadline is not positive.
+ * @throws {NonPositiveInputError} when the quote's sell amount (`sellAmount`, or `maxSellAmount` for exact output),
+ *   `quote.buyAmount` or the deadline is not positive.
  * @throws {InputExceedsMaxError} when the deadline exceeds the uint256 range.
  * @throws {LeverageOraclePriceUnavailableError} when the market's oracle price is unknown or zero; a present price
  *   that is not a bigint throws `InvalidBigIntInputError`.
@@ -735,14 +752,9 @@ export const computeDeleverLimits = (
   });
   const { market } = position;
   const maxCollateralToSell = quoteSellCap(quote);
-  /* v8 ignore next: validateLeverageInputs refuses a Delever quote that is not exact input; this narrows the type. */
-  if (quote.mode !== "exactInput") {
-    throw new ZeroExQuoteTypeMismatchError({
-      expected: "exactInput",
-      actual: quote.mode,
-    });
-  }
-  const minRepayAssets = quote.minBuyAmount;
+  // An exact-output quote buys exactly `buyAmount`; an exact-input quote guarantees only its `minBuyAmount`.
+  const minRepayAssets =
+    quote.mode === "exactOutput" ? quote.buyAmount : quote.minBuyAmount;
   const debt = position.borrowAssets;
   if (minRepayAssets > debt) {
     throw new RepayExceedsDebtError({

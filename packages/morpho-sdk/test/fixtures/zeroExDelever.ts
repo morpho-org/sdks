@@ -5,7 +5,10 @@ import {
 } from "@morpho-org/blue-sdk";
 import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from "@morpho-org/morpho-ts";
 import { zeroAddress } from "viem";
-import type { ZeroExExactInputQuote } from "../../src/types/zeroEx.js";
+import type {
+  ZeroExExactInputQuote,
+  ZeroExExactOutputQuote,
+} from "../../src/types/zeroEx.js";
 import { encodeZeroExSwapData, zeroExFixture } from "./zeroExQuote.js";
 
 /** Delever fixture time: the data block timestamp. */
@@ -119,5 +122,54 @@ export const makeDeleverQuote = (
     sellAmount,
     buyAmount,
     minBuyAmount,
+  };
+};
+
+/**
+ * Builds an exact-output quote buying exactly `buyAmount` USDC for at most `maxSellAmount` cbBTC, quoted for the
+ * fixture bundle and user, with AllowanceHolder pulling `swapInput` (the max sell amount by default). The defaults
+ * carry the same bounds as `makeDeleverQuote()`: 0.01 cbBTC sold at most, 990 USDC repaid.
+ */
+export const makeDeleverExactOutputQuote = (
+  params: {
+    readonly maxSellAmount?: bigint;
+    readonly buyAmount?: bigint;
+    readonly swapInput?: bigint;
+    readonly minAmountOut?: bigint;
+    readonly slippage?: bigint;
+    readonly sellToken?: `0x${string}`;
+    readonly buyToken?: `0x${string}`;
+  } = {},
+): ZeroExExactOutputQuote => {
+  const maxSellAmount = params.maxSellAmount ?? BTC / 100n;
+  const buyAmount = params.buyAmount ?? 990n * USDC;
+  const sellToken = params.sellToken ?? zeroExFixture.collateralToken;
+  const buyToken = params.buyToken ?? zeroExFixture.loanToken;
+  return {
+    chainId: zeroExFixture.chainId,
+    taker: zeroExFixture.bundle,
+    txOrigin: zeroExFixture.user,
+    slippage: params.slippage ?? DELEVER_SLIPPAGE,
+    sellToken,
+    buyToken,
+    blockNumber: 38_123_456n,
+    zid: "0x89abcdef0123456789abcdef",
+    transaction: {
+      to: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
+      data: encodeZeroExSwapData({
+        operator: zeroExFixture.settler,
+        token: sellToken,
+        amount: params.swapInput ?? maxSellAmount,
+        target: zeroExFixture.settler,
+        recipient: zeroExFixture.bundle,
+        buyToken,
+        minAmountOut: params.minAmountOut ?? buyAmount,
+      }),
+      value: 0n,
+    },
+    mode: "exactOutput",
+    buyAmount,
+    maxSellAmount,
+    estimatedNetSellAmount: (maxSellAmount * 99n) / 100n,
   };
 };

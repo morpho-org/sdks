@@ -67,6 +67,17 @@ Robinhood Chain, Arc, X Layer, and Alpen. Alpen has no registered Vault V1 facto
 token, or Permit2; native-token funding is not enabled there. Custom deployments can still be
 configured with `registerCustomAddresses`.
 
+### Sizing a Delever
+
+`delever` takes a 0x quote in either mode. Fetch it with kind `delever` and the collateral to sell as `amount` (exact
+input), or with kind `deleverExactOutput` and the debt to repay as `amount` (exact output). Both build the same
+bundle call and the same worst fill: all of `maxCollateralToSell` sold, only `minRepayAssets` repaid. With exact
+output, `minRepayAssets` is the quote's `buyAmount`, the least the Delever repays (any swap output above it repays
+more debt), and `maxCollateralToSell` its `maxSellAmount`, the signed cap on the collateral sold. The Settler pulls
+all of `maxSellAmount` and refunds the input it did not use; the bundle resupplies that unsold collateral to the
+position when the refund comes back to the bundle, as it does on the recorded route. The SDK does not check the
+refund's recipient inside the Settler actions (INV-14), so do not promise users the resupply for every quote. `action.args.swapMode` records which mode the Delever was built from.
+
 ### Leverage refusals and fallbacks
 
 `lever`, `delever` and `close` refuse before building when a check fails. Check each specific error before

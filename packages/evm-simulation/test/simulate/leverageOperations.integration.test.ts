@@ -382,6 +382,78 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
     ]);
   });
 
+  /**
+   * A Delever as the SDK builds it from an exact-output quote: it withdraws and approves the quote's maxSellAmount,
+   * the swap sells less of it for exactly buyAmount, and the bundle supplies the unsold collateral back.
+   */
+  const exactOutputDelever = async (
+    client: AnvilTestClient<typeof base>,
+    signed: {
+      readonly maxCollateralToSell?: bigint;
+      readonly minRepayAssets?: bigint;
+    } = {},
+  ) => {
+    const { cost } = await openLever(client);
+    const maxSellAmount = parseEther("0.5");
+    const sold = parseEther("0.4");
+    const repaid = cost / 4n;
+    await client.deal({ erc20: USDC, account: SETTLER, amount: repaid });
+    const limit: LeverageOperationLimit = {
+      type: "blueDelever",
+      marketId: market.id,
+      zeroExQuote: {
+        settler: SETTLER,
+        sellToken: WETH,
+        buyToken: USDC,
+        mode: "exactOutput",
+        buyAmount: repaid,
+        maxSellAmount,
+      },
+    };
+    const delever = tx(
+      BUNDLE,
+      encodeFunctionData({
+        abi: zeroExLeverageBundlesV1Abi,
+        functionName: "zeroExLeverageBundlesV1Delever",
+        args: [
+          market,
+          signed.maxCollateralToSell ?? maxSellAmount,
+          signed.minRepayAssets ?? repaid,
+          swapData({
+            sellToken: WETH,
+            buyToken: USDC,
+            allowance: maxSellAmount,
+            amountIn: sold,
+            amountOut: repaid,
+          }),
+          maxUint256,
+          maxUint256,
+        ],
+      }),
+    );
+    return { limit, delever, repaid, maxSellAmount };
+  };
+
+  test("default: a Delever built from an exact-output quote, selling less than maxSellAmount for exactly buyAmount, passes its limit", async ({
+    client,
+  }) => {
+    const { limit, delever } = await exactOutputDelever(client);
+    expect(outcome(await run(client, limit)([delever]))).toEqual([
+      `ok: blueDelever for ${USER}`,
+    ]);
+  });
+
+  test("behavior: an exact-output Delever signing other bounds than its quote's fails before execution", async ({
+    client,
+  }) => {
+    const { limit, delever } = await exactOutputDelever(client, {
+      minRepayAssets: 1n,
+    });
+    expect(outcome(await run(client, limit)([delever]))).toEqual([
+      { code: "LEVERAGE_OPERATION_MISMATCH", reason: "calldata" },
+    ]);
+  });
+
   test("default: a Close repaying all debt and returning the unsold collateral passes its limit", async ({
     client,
   }) => {

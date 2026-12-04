@@ -96,6 +96,18 @@ describe("leverage operation limits", () => {
     });
   });
 
+  test("behavior: parses a Delever with an exact-output quote, as the SDK builds one sized by its repay", () => {
+    const operation = {
+      type: "blueDelever",
+      marketId: MARKET_ID,
+      zeroExQuote: { ...exactOutput, sellToken: COLLATERAL, buyToken: LOAN },
+    };
+    const request = parse([operation]);
+    expect(
+      request.limits === "none" ? undefined : request.limits.leverage,
+    ).toEqual(operation);
+  });
+
   test("behavior: parses a Delever and a Close with their quotes and no inputs", () => {
     for (const operation of [
       { type: "blueDelever", marketId: MARKET_ID, zeroExQuote: exactInput },
@@ -158,6 +170,17 @@ describe("leverage operation limits", () => {
         },
       ],
       'limits.operations[0].zeroExQuote.mode: must be "exactOutput" for "blueLever"',
+    ],
+    [
+      "a Delever quote in neither mode",
+      [
+        {
+          type: "blueDelever",
+          marketId: MARKET_ID,
+          zeroExQuote: { ...exactInput, mode: "exactBoth" },
+        },
+      ],
+      'limits.operations[0].zeroExQuote.mode: must be "exactInput" or "exactOutput" for "blueDelever"',
     ],
     [
       "a zero quote amount",

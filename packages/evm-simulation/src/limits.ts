@@ -889,8 +889,8 @@ export type LeverageOperationType = (typeof LEVERAGE_OPERATION_TYPES)[number];
 
 /**
  * The 0x quote a leverage operation was built from: its Settler, its tokens and its signed amounts. An exact-output
- * quote (Lever and Close) gives the amount bought and the cap on the amount sold; an exact-input quote (Delever)
- * gives the amount sold and the floor on the amount bought.
+ * quote (Lever, Close, and a Delever sized by its repay) gives the amount bought and the cap on the amount sold; an
+ * exact-input quote (a Delever sized by its sale) gives the amount sold and the floor on the amount bought.
  */
 export type ZeroExLeverageQuote = {
   /** 0x Settler the quote's AllowanceHolder `exec` call approves and calls. */
@@ -902,9 +902,12 @@ export type ZeroExLeverageQuote = {
 } & (
   | {
       readonly mode: "exactOutput";
-      /** Amount bought: the Lever's `minCollateralToBuy` or the Close's `minLoanOut`. */
+      /** Amount bought: the Lever's `minCollateralToBuy`, the Close's `minLoanOut` or the Delever's `minRepayAssets`. */
       readonly buyAmount: bigint;
-      /** Cap on the amount sold: the Lever's swap input cap or the Close's `maxCollateralIn`. */
+      /**
+       * Cap on the amount sold: the Lever's swap input cap, the Close's `maxCollateralIn` or the Delever's
+       * `maxCollateralToSell`.
+       */
       readonly maxSellAmount: bigint;
     }
   | {
@@ -951,11 +954,11 @@ export type LeverageOperationLimit = {
   | {
       readonly type: "blueDelever";
       readonly inputs?: never;
-      /** Exact-input quote selling the collateral for the loan token. */
-      readonly zeroExQuote: Extract<
-        ZeroExLeverageQuote,
-        { mode: "exactInput" }
-      >;
+      /**
+       * Quote selling the collateral for the loan token: exact input selling `sellAmount`, or exact output buying
+       * exactly `buyAmount` of the debt for at most `maxSellAmount`.
+       */
+      readonly zeroExQuote: ZeroExLeverageQuote;
     }
   | {
       readonly type: "blueLeverageClose";

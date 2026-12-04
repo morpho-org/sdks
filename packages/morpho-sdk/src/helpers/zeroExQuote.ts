@@ -107,8 +107,8 @@ export interface ZeroExSwapRoute {
  * Returns the tokens and quote mode of the 0x swap a ZeroExLeverageBundlesV1 action needs on a market.
  *
  * Lever buys exactly the collateral with loan tokens (exact output). Delever and Close sell collateral for
- * loan tokens: Delever sells an exact amount (exact input), while Close buys exactly the debt plus its
- * buffer (exact output).
+ * loan tokens: Delever either sells an exact amount (`delever`, exact input) or buys exactly the least debt to repay
+ * (`deleverExactOutput`, exact output), while Close buys exactly the debt plus its buffer (exact output).
  *
  * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L60
  * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L128
@@ -116,7 +116,7 @@ export interface ZeroExSwapRoute {
  * @param kind - Swap the action needs.
  * @param marketParams - Market whose tokens the swap trades.
  * @returns The quote mode and the sell and buy tokens.
- * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the three leverage swap kinds.
+ * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
  * @example
  * ```ts
  * import { getZeroExSwapRoute } from "@morpho-org/morpho-sdk";
@@ -138,6 +138,7 @@ export function getZeroExSwapRoute(
         buyToken: marketParams.collateralToken,
       };
     case "closeKeepCollateral":
+    case "deleverExactOutput":
       return {
         mode: "exactOutput",
         sellToken: marketParams.collateralToken,
@@ -714,7 +715,7 @@ function tryDecodeSettlerExecute(data: Hex) {
  * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address.
  * @throws {ZeroExQuoteNonZeroValueError} when the quote sends native value.
  * @throws {ZeroExQuoteTargetMismatchError} when the quote does not call AllowanceHolder.
- * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the three leverage swap kinds.
+ * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
  * @throws {InvalidBigIntInputError} when `maxSwapInput`, the quote's `buyAmount`, its floor (`minBuyAmount` for an
  *   exact input, `buyAmount` for an exact output) or its sell amount (`sellAmount` for an exact input, `maxSellAmount` for an
  *   exact output) is missing or not a bigint, before any calldata is decoded.

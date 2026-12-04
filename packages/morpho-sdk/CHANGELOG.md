@@ -1,5 +1,11 @@
 # @morpho-org/morpho-sdk
 
+## 10.6.0-next.1
+
+### Minor Changes
+
+- `blueDelever` and `client.morpho.blue(...).delever` accept an exact-output 0x quote, so a Delever can be sized by the debt to repay instead of the collateral to sell. Fetch it with the new `fetchZeroExQuote` kind `deleverExactOutput`, whose `amount` is the loan assets to repay (the quote's `buyAmount`); it uses the same token pair and mode as `closeKeepCollateral`. With an exact-output quote, `minRepayAssets` is the quote's `buyAmount` and `maxCollateralToSell` its `maxSellAmount` as is, which already carries the slippage, as for Lever and Close; the quote must have been fetched with the caller's slippage (`LeverageQuoteSlippageMismatchError`). The bundle call, the worst fill, the health and `maxLtv` checks and every refusal are those of an exact-input Delever, and an exact-output swap between the native and wrapped-native token is refused with `ZeroExExactOutputUnsupportedError`. `BlueDeleverAction` args gain `swapMode`, the quote's mode. Kind `delever` and exact-input Delevers are unchanged.
+
 ## 10.6.0-next.0
 
 ### Minor Changes

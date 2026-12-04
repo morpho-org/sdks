@@ -255,7 +255,8 @@ export class ZeroExQuoteTokenMismatchError extends ZeroExQuoteError {
 /**
  * Thrown when a 0x quote fixes the wrong side of the swap for the leverage action:
  * Lever and Close need an exact-output (`buyAmount`) quote, Delever an exact-input
- * (`sellAmount`) quote.
+ * (`sellAmount`) or an exact-output quote. For a Delever quote in neither mode, `expected` lists
+ * both accepted modes.
  *
  * @example
  * ```ts
@@ -270,23 +271,33 @@ export class ZeroExQuoteTokenMismatchError extends ZeroExQuoteError {
 export class ZeroExQuoteTypeMismatchError extends ZeroExQuoteError {
   /**
    * @param params - Quote type comparison.
-   * @param params.expected - Quote type the action requires.
+   * @param params.expected - Quote type the action requires, or every type it accepts.
    * @param params.actual - Quote type supplied.
    */
   public constructor(params: {
-    readonly expected: "exactInput" | "exactOutput";
+    readonly expected:
+      | "exactInput"
+      | "exactOutput"
+      | readonly ("exactInput" | "exactOutput")[];
     readonly actual: "exactInput" | "exactOutput";
   }) {
+    const expected =
+      typeof params.expected === "string"
+        ? `"${params.expected}"`
+        : params.expected.map((mode) => `"${mode}"`).join(" or ");
     super(
-      `0x quote is "${params.actual}", but the action requires "${params.expected}". Fetch a new 0x quote of that type for this action.`,
+      `0x quote is "${params.actual}", but the action requires ${expected}. Fetch a new 0x quote of that type for this action.`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
     this.name = "ZeroExQuoteTypeMismatchError";
   }
 
-  /** Quote type the action requires. */
-  public readonly expected: "exactInput" | "exactOutput";
+  /** Quote type the action requires, or every type it accepts. */
+  public readonly expected:
+    | "exactInput"
+    | "exactOutput"
+    | readonly ("exactInput" | "exactOutput")[];
   /** Quote type supplied. */
   public readonly actual: "exactInput" | "exactOutput";
 }
@@ -1102,7 +1113,7 @@ export class ZeroExUnknownSwapKindError extends ZeroExQuoteError {
    */
   public constructor(params: { readonly kind: unknown }) {
     super(
-      `Swap kind ${typeof params.kind === "string" ? `"${params.kind}"` : `of type ${typeof params.kind}`} is not a leverage swap kind. Use "lever", "delever" or "closeKeepCollateral".`,
+      `Swap kind ${typeof params.kind === "string" ? `"${params.kind}"` : `of type ${typeof params.kind}`} is not a leverage swap kind. Use "lever", "delever", "deleverExactOutput" or "closeKeepCollateral".`,
     );
     this.kind = params.kind;
     this.name = "ZeroExUnknownSwapKindError";

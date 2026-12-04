@@ -1589,7 +1589,9 @@ const limits: SimulationInputLimits = {
 ```
 
 A Delever takes an `exactInput` quote (`sellAmount` is `maxCollateralToSell`,
-`minBuyAmount` is `minRepayAssets`); a Close takes an `exactOutput` quote
+`minBuyAmount` is `minRepayAssets`) or, when sized by its repay, an
+`exactOutput` quote (`maxSellAmount` is `maxCollateralToSell`, `buyAmount` is
+`minRepayAssets`); a Close takes an `exactOutput` quote
 (`buyAmount` is `minLoanOut`, `maxSellAmount` is `maxCollateralIn`). Every
 operation requires its quote.
 
@@ -1610,7 +1612,8 @@ After execution it measures the sender's position and wallet:
 | Operation | Bounds |
 | --- | --- |
 | `blueLever` | Collateral rises by at least `collateralAssets + buyAmount`; debt rises by at most `maxSellAmount - loanAssets + reallocationPenalty`; the wallet loses at most `collateralAssets` collateral and `loanAssets` loan token, with the wrapped `nativeAssets` netted in the wNative balance. |
-| `blueDelever` | Collateral falls by at most `sellAmount`; debt falls by at least `minBuyAmount`. |
+| `blueDelever` (exact input) | Collateral falls by at most `sellAmount`; debt falls by at least `minBuyAmount`. |
+| `blueDelever` (exact output) | Collateral falls by at most `maxSellAmount`; debt falls by at least `buyAmount`. |
 | `blueLeverageClose` | The position has debt at the pinned block (`reason: "noDebt"` otherwise, reported only when the Close does not revert, since the debt is read with the execution); it ends with no borrow shares and no collateral; the wallet gains at least `buyAmount` minus the debt repaid in loan token, and the collateral the swap may not take. |
 
 Every operation also keeps the sender's supply shares on the market from falling,

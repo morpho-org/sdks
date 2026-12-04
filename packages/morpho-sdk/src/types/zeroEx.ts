@@ -5,6 +5,8 @@ import type { Address, Hex } from "viem";
  *
  * - `lever`: buy exactly the collateral to buy with loan tokens (exact output).
  * - `delever`: sell exactly the collateral to sell for loan tokens (exact input).
+ * - `deleverExactOutput`: buy exactly `amount` of loan token with collateral (exact output), the least the Delever
+ *   repays: the swap of `closeKeepCollateral`, sized to a partial repay.
  * - `closeKeepCollateral`: buy exactly the debt plus its interest buffer with collateral (exact output).
  *
  * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L60
@@ -18,6 +20,7 @@ import type { Address, Hex } from "viem";
 export type ZeroExLeverageSwapKind =
   | "lever"
   | "delever"
+  | "deleverExactOutput"
   | "closeKeepCollateral";
 
 /**

@@ -529,6 +529,30 @@ describe("LeverageOraclePriceDeviationError", () => {
   });
 });
 
+describe("ZeroExQuoteTypeMismatchError", () => {
+  test("default: names the one quote type the action requires", () => {
+    const error = new ZeroExQuoteTypeMismatchError({
+      expected: "exactOutput",
+      actual: "exactInput",
+    });
+    expect(error.expected).toBe("exactOutput");
+    expect(error.message).toBe(
+      '0x quote is "exactInput", but the action requires "exactOutput". Fetch a new 0x quote of that type for this action.',
+    );
+  });
+
+  test("behavior: names every quote type a Delever accepts", () => {
+    const error = new ZeroExQuoteTypeMismatchError({
+      expected: ["exactInput", "exactOutput"],
+      actual: "exactBoth" as "exactInput",
+    });
+    expect(error.expected).toEqual(["exactInput", "exactOutput"]);
+    expect(error.message).toBe(
+      '0x quote is "exactBoth", but the action requires "exactInput" or "exactOutput". Fetch a new 0x quote of that type for this action.',
+    );
+  });
+});
+
 describe("ZeroExSettlerPausedError", () => {
   test("behavior: points to the no-swap exits instead of a new quote", () => {
     const { message } = new ZeroExSettlerPausedError({ registry: bundle });

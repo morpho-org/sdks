@@ -52,21 +52,27 @@ function parseQuote(
     readonly type: LeverageOperationType;
   },
 ): ZeroExLeverageQuote | undefined {
-  const mode = QUOTE_MODE[type];
-  const amounts =
-    mode === "exactOutput"
-      ? (["buyAmount", "maxSellAmount"] as const)
-      : (["sellAmount", "minBuyAmount"] as const);
   if (!isRecord(quote)) {
     check.errors.push(`${path}: must be an object`);
     return undefined;
   }
+  // A Delever is sized either by the collateral it sells (exact input) or by the debt it repays (exact output).
+  const mode =
+    type === "blueDelever" && quote.mode === "exactOutput"
+      ? "exactOutput"
+      : QUOTE_MODE[type];
+  const amounts =
+    mode === "exactOutput"
+      ? (["buyAmount", "maxSellAmount"] as const)
+      : (["sellAmount", "minBuyAmount"] as const);
   check.keys(quote, {
     allow: ["settler", "sellToken", "buyToken", "mode", ...amounts],
     path,
   });
   if (quote.mode !== mode) {
-    check.errors.push(`${path}.mode: must be "${mode}" for "${type}"`);
+    const expected =
+      type === "blueDelever" ? '"exactInput" or "exactOutput"' : `"${mode}"`;
+    check.errors.push(`${path}.mode: must be ${expected} for "${type}"`);
   }
   const settler = check.address(quote.settler, `${path}.settler`);
   const sellToken = check.address(quote.sellToken, `${path}.sellToken`);
@@ -153,7 +159,7 @@ function parseLeverInputs(
 
 /**
  * Validates one ZeroExLeverageBundlesV1 operation limit: its market, its typed inputs (Lever only), its 0x quote in
- * the mode the operation signs (exact output for Lever and Close, exact input for Delever) and,
+ * the mode the operation signs (exact output for Lever and Close, either mode for Delever) and,
  * for a Lever, its reallocation penalty. `account` and `receiver` are rejected, since the bundle acts for the
  * transaction sender.
  *
@@ -219,10 +225,7 @@ export function parseLeverageLimit(
     return {
       type,
       marketId,
-      zeroExQuote: zeroExQuote as Extract<
-        ZeroExLeverageQuote,
-        { mode: "exactInput" }
-      >,
+      zeroExQuote: zeroExQuote as ZeroExLeverageQuote,
     };
   }
   return { type, marketId, zeroExQuote: zeroExQuote as ExactOutputQuote };

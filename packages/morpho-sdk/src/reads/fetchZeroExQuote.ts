@@ -149,8 +149,10 @@ function parseJson(text: string): unknown {
  * Fetches the 0x allowance-holder quote for the swap of a ZeroExLeverageBundlesV1 action.
  *
  * The request is fixed by the action: taker and recipient the chain's leverage bundle, txOrigin the user unless
- * `txOrigin` names the sender of the outer onchain transaction (a Safe's executing owner, an ERC-4337 bundler), `buyAmount` for
- * Lever and the keep-collateral Close, `sellAmount` for Delever, and the caller's
+ * `txOrigin` names the sender of the outer onchain transaction (a Safe's executing owner, an ERC-4337 bundler), the
+ * amount field the kind fixes (`buyAmount` in collateral units for Lever, in loan-token units for the keep-collateral
+ * Close, `sellAmount` in collateral units for kind `delever`, and `buyAmount` in loan-token units, the least debt to
+ * repay, for kind `deleverExactOutput`), and the caller's
  * slippage passed to 0x (rounded down to 0x's parts-per-million) as the tolerance 0x should quote with: a nonzero
  * slippage below one part per million (under 1e12, WAD-scaled) is sent as `slippagePpm` 0 without an error, so 0x
  * quotes it with no tolerance. It always sends {@link ZERO_EX_LEVERAGE_EXCLUDED_SOURCES} as `excludedSources`, the
@@ -198,7 +200,7 @@ function parseJson(text: string): unknown {
  * @throws {NegativeInputError} when `slippage` is negative.
  * @throws {ExcessiveSlippageToleranceError} when `slippage` is above `MAX_SLIPPAGE_TOLERANCE`.
  * @throws {ZeroExExactOutputUnsupportedError} when an exact-output swap trades a native and wrapped-native pair.
- * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the three leverage swap kinds.
+ * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
  * @throws {ZeroExQuoteRequestError} when the request fails, or 0x answers with a non-2xx status. A body that
  *   fails to download, with the failure (such as the caller's abort) as `cause`, reports `status: null` on a 2xx
  *   response and keeps the status, with `code: null`, on a non-2xx one.

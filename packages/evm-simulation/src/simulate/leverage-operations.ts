@@ -664,8 +664,8 @@ const boundChecker =
  * a Lever wraps for the sender), show the swap's input-token approval to AllowanceHolder and a transfer of that token
  * out of the bundle, and send native value only as a Lever's single wrap of `nativeAssets` into the registered
  * wNative. A Lever must add at least `collateralAssets + buyAmount` collateral and at most
- * `maxSellAmount - loanAssets + reallocationPenalty` debt. A Delever must remove at most `sellAmount` collateral and at
- * least `minBuyAmount` debt. A Close must find debt at the pinned block, end with no borrow shares and no
+ * `maxSellAmount - loanAssets + reallocationPenalty` debt. A Delever must remove at most its quote's input (`sellAmount`,
+ * or `maxSellAmount` for exact output) of collateral and at least its output (`minBuyAmount`, or `buyAmount`) of debt. A Close must find debt at the pinned block, end with no borrow shares and no
  * collateral, and pay the sender at least `buyAmount` minus the debt it repaid, and the collateral the swap may not take.
  *
  * @internal

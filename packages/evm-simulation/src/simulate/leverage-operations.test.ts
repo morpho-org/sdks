@@ -181,6 +181,19 @@ const DELEVER: LeverageOperationLimit = {
     minBuyAmount: 400n,
   },
 };
+/** A Delever as the SDK builds it from an exact-output quote: it signs `maxSellAmount` and `buyAmount` as its bounds. */
+const DELEVER_EXACT_OUTPUT: LeverageOperationLimit = {
+  type: "blueDelever",
+  marketId: MARKET_ID,
+  zeroExQuote: {
+    settler: SETTLER,
+    sellToken: COLLATERAL,
+    buyToken: LOAN,
+    mode: "exactOutput",
+    buyAmount: 400n,
+    maxSellAmount: 500n,
+  },
+};
 const CLOSE: LeverageOperationLimit = {
   type: "blueLeverageClose",
   marketId: MARKET_ID,
@@ -256,6 +269,7 @@ describe("matchLeverageCall", () => {
     for (const [limit, data] of [
       [LEVER, leverData()],
       [DELEVER, deleverData()],
+      [DELEVER_EXACT_OUTPUT, deleverData()],
       [CLOSE, closeData()],
     ] as const) {
       expect(match(limit, [tx("0x", { to: OTHER }), tx(data)])).toEqual(
@@ -339,6 +353,16 @@ describe("matchLeverageCall", () => {
       deleverData({ maxCollateralToSell: 501n }),
     ],
     ["minRepayAssets", DELEVER, deleverData({ minRepayAssets: 399n })],
+    [
+      "maxCollateralToSell",
+      DELEVER_EXACT_OUTPUT,
+      deleverData({ maxCollateralToSell: 501n }),
+    ],
+    [
+      "minRepayAssets",
+      DELEVER_EXACT_OUTPUT,
+      deleverData({ minRepayAssets: 399n }),
+    ],
     ["maxCollateralIn", CLOSE, closeData({ maxCollateralIn: 1_501n })],
     ["minLoanOut", CLOSE, closeData({ minLoanOut: 1_099n })],
   ] as const)(
@@ -988,6 +1012,62 @@ describe("verifyLeverageOperation", () => {
         observed: -1n,
         bound: 0n,
         entry: { token: LOAN, account: OWNER },
+      },
+    ]);
+  });
+
+  test("default: an exact-output Delever selling less than maxSellAmount for exactly buyAmount passes, and one repaying less than buyAmount or selling more than maxSellAmount fails", () => {
+    // The bundle withdraws maxSellAmount, the swap sells 450 of it and the unsold 50 is supplied back.
+    const evidence = {
+      logs: [
+        [
+          approval(COLLATERAL, { amount: 500n }),
+          blueLog("Repay", { assets: 400n, shares: 4n }),
+        ],
+      ],
+      transfers: [transfer(COLLATERAL, { amount: 450n })],
+    };
+    expect(
+      verify({
+        limit: DELEVER_EXACT_OUTPUT,
+        positions: [
+          { supplyShares: 0n, borrowShares: 9n, collateral: 2_000n },
+          { supplyShares: 0n, borrowShares: 5n, collateral: 1_550n },
+        ],
+        balances: { [COLLATERAL]: [0n, 0n], [LOAN]: [0n, 0n] },
+        ...evidence,
+      }),
+    ).toEqual([]);
+    expect(
+      verify({
+        limit: DELEVER_EXACT_OUTPUT,
+        positions: [
+          { supplyShares: 0n, borrowShares: 9n, collateral: 2_000n },
+          { supplyShares: 0n, borrowShares: 5n, collateral: 1_499n },
+        ],
+        balances: {},
+        logs: [
+          [
+            approval(COLLATERAL, { amount: 500n }),
+            blueLog("Repay", { assets: 399n, shares: 4n }),
+          ],
+        ],
+        transfers: evidence.transfers,
+      }),
+    ).toEqual([
+      {
+        field: "collateral",
+        check: "derivedBound",
+        observed: 501n,
+        bound: 500n,
+        entry: undefined,
+      },
+      {
+        field: "debt",
+        check: "derivedBound",
+        observed: 399n,
+        bound: 400n,
+        entry: undefined,
       },
     ]);
   });

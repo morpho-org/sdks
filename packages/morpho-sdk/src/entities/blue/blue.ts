@@ -606,8 +606,10 @@ export interface BlueActions {
   ) => LeverageActionOutput<BlueLeverAction>;
 
   /**
-   * Prepares a ZeroExLeverageBundlesV1 Delever ("pay back with collateral"): sell up to `quote.sellAmount` of
-   * the position's collateral through 0x and repay at least the quote's `buyAmount` minus slippage of its debt.
+   * Prepares a ZeroExLeverageBundlesV1 Delever ("pay back with collateral"): sell the position's collateral through
+   * 0x to repay its debt. An exact-input quote sells up to `quote.sellAmount` and repays at least its `buyAmount` minus
+   * slippage; an exact-output quote repays at least its `buyAmount`, the quote's target (any swap output above it
+   * repays more debt), and sells at most its `maxSellAmount`.
    *
    * The transaction is built eagerly and synchronously by {@link blueDelever}, so every guard runs when the
    * handle is created and a failing one throws instead of returning a handle. `maxLtv` is the position's
@@ -629,7 +631,8 @@ export interface BlueActions {
    *   wallet's signer. Fetch the quote with the same `txOrigin`. Approvals, authorization and the position
    *   stay `userAddress`'s. Defaults to `userAddress`.
    * @param params.leverageData - Unmodified result of {@link BlueActions.getLeverageData} for this market and chain.
-   * @param params.quote - Exact-input 0x quote from `fetchZeroExQuote` with kind `delever`.
+   * @param params.quote - 0x quote from `fetchZeroExQuote`: exact input with kind `delever`, or exact output with
+   *   kind `deleverExactOutput`.
    * @param params.slippage - Slippage passed to 0x, WAD-scaled, at most 10%.
    * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
    *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
@@ -647,7 +650,7 @@ export interface BlueActions {
    * @throws {LeverageOraclePriceUnavailableError} when the leverage data has no usable market oracle price.
    * @throws {ZeroExQuoteRequiredError} when no quote is given.
    * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
-   * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when the quote's `minBuyAmount` is zero or below its
+   * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input quote's `minBuyAmount` is zero or below its
    *   `buyAmount` less `slippage`, rounded down to whole parts per million: fetch a new quote with `slippage`.
    * @throws {RepayExceedsDebtError} when the repay floor exceeds the debt; offer the no-swap
    *   `repayWithdrawCollateral` exit instead.

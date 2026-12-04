@@ -850,6 +850,7 @@ _After the audit_
 - [`ADR-2026-10-22-evm-simulation-limits-from-user-inputs`](./ADR-2026-10-22-evm-simulation-limits-from-user-inputs.md).
 - Its decision that the evm-simulation verifier does not recompute the oracle deviation, and the evm-simulation part of the rejected alternative "Recompute the oracle deviation in the evm-simulation verifier and the Actions API attestor", superseded by ADR-2026-12-02-lever-oracle-deviation-in-simulation.
 - Its Simulation section's debt-free Close exception, its rule of no native transfer from the bundle, one typed error per check, and the `AllowedSlippage` and `txOrigin` checks in the simulation, superseded by ADR-2026-12-02-leverage-operation-types-in-simulation.
+- Delever quote mode superseded by ADR-2026-12-03-leverage-delever-exact-output-quotes.
 - [ZeroExLeverageBundlesV1 at the reference revision](https://github.com/morpho-org/bundles/blob/12a39e7726b719e4a77d79b3e0be3425a8d0b429/src/leverage/ZeroExLeverageBundlesV1.sol)
 - [0x Settler at the cited revision](https://github.com/0xProject/0x-settler/blob/f7340e6237146b2dfd40a40b3efeea527e4eb689/README.md),
   with the registry and AllowanceHolder addresses.

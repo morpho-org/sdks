@@ -11,6 +11,7 @@ import {
   UnexpectedRequirementSignatureError,
   UnsupportedRequirementSignatureError,
 } from "./error.js";
+import type { ZeroExQuoteMode } from "./zeroEx.js";
 
 export type {
   CollateralTransfer as MidnightCollateralTransfer,
@@ -802,7 +803,10 @@ export interface BlueDeleverAction
     {
       readonly market: Hex;
       readonly onBehalf: Address;
-      /** Collateral withdrawn: the most the swap may sell; the bundle supplies any unsold part back. */
+      /**
+       * Collateral withdrawn: the most the swap may sell, and so the most the Delever can lose. The bundle supplies
+       * back any unsold part that returns to it; the SDK does not check where an exact-output Settler refunds (INV-14).
+       */
       readonly maxCollateralToSell: bigint;
       /** Exact debt repaid first; the swap's output floor. */
       readonly minRepayAssets: bigint;
@@ -813,6 +817,13 @@ export interface BlueDeleverAction
       readonly maxLtv: bigint;
       /** Unix-seconds deadline: the data block timestamp plus one hour. */
       readonly deadline: bigint;
+      /**
+       * Mode of the 0x quote the bounds come from: `"exactInput"` sold exactly `maxCollateralToSell` with
+       * `minRepayAssets` its output floor, `"exactOutput"` targets `minRepayAssets` (the quote's
+       * `buyAmount`) for at most `maxCollateralToSell`. In both modes `minRepayAssets` is the least repaid: any swap
+       * output above it repays more debt. The bundle call is the same in both modes.
+       */
+      readonly swapMode: ZeroExQuoteMode;
       /** 0x Settler the swap calldata calls. */
       readonly settler: Address;
       /**

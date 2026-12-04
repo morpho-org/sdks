@@ -29,8 +29,8 @@ its reallocations must come from the `VaultV2BlueReallocationData` planner and p
 throws before encoding.
 `delever` is outside this table too: `blueDelever` encodes ZeroExLeverageBundlesV1
 `zeroExLeverageBundlesV1Delever` on the chain's registered leverage bundle. Its bounds come from
-`computeDeleverLimits` and an exact-input 0x quote, which it validates again with
-`validateZeroExQuote`; `maxLtv` is the position's LTV with its debt accrued to the deadline.
+`computeDeleverLimits` and a 0x quote, exact input (kind `delever`) or exact output (kind
+`deleverExactOutput`), which it validates again with `validateZeroExQuote`; `maxLtv` is the position's LTV with its debt accrued to the deadline.
 It takes no referral fee, reallocation or signature.
 
 `withdrawBuyCallback` is outside this table: `blueWithdrawBuyCallback` encodes a direct Morpho Blue

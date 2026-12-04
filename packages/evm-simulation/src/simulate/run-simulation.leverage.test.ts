@@ -26,7 +26,11 @@ import {
   zeroAddress,
 } from "viem";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
-import { type LeverageOperationMismatchError, simulate } from "../index.js";
+import {
+  BlacklistViolationError,
+  type LeverageOperationMismatchError,
+  simulate,
+} from "../index.js";
 import type { LeverageOperationLimit } from "../limits.js";
 import {
   TEST_ZERO_EX_LEVERAGE_BUNDLE as BUNDLE,
@@ -225,11 +229,13 @@ const stubChain = ({
   otherLogs = [],
   leverLogs = LEVER_LOGS,
   walletDebits = { [LOAN.toLowerCase()]: 50n },
+  heldAfter = {},
 }: {
   readonly positions?: readonly [Position, Position];
   readonly otherLogs?: readonly unknown[];
   readonly leverLogs?: readonly unknown[];
   readonly walletDebits?: Readonly<Record<string, bigint>>;
+  readonly heldAfter?: Readonly<Record<string, bigint>>;
 } = {}) => {
   const methods: string[] = [];
   vi.stubGlobal(
@@ -303,7 +309,10 @@ const stubChain = ({
               });
               const owned = args[0].toLowerCase() === OWNER.toLowerCase();
               const debit = walletDebits[call.to.toLowerCase()] ?? 100n;
-              const balance = owned ? 1_000n - (after ? debit : 0n) : 0n;
+              const held = after
+                ? (heldAfter[`${args[0]}:${call.to}`.toLowerCase()] ?? 0n)
+                : 0n;
+              const balance = owned ? 1_000n - (after ? debit : 0n) : held;
               returnData = encodeFunctionResult({
                 abi: [BALANCE_OF],
                 result: balance,
@@ -362,6 +371,27 @@ describe.sequential("simulate: leverage operations", () => {
       ],
     });
   });
+
+  test.each([
+    { label: "collateral", token: COLLATERAL },
+    { label: "loan token", token: LOAN },
+  ] as const)(
+    "behavior: a Settler whose measured $label balance grows fails retention even when the swap logs net to zero",
+    async ({ token }) => {
+      stubChain({
+        heldAfter: { [`${SETTLER}:${token}`.toLowerCase()]: 1_000n },
+      });
+      const report = await run([leverCall()]);
+      expect(report.ok).toBe(false);
+      if (report.ok) return;
+      expect(report.failures).toHaveLength(1);
+      const [failure] = report.failures;
+      expect(failure).toBeInstanceOf(BlacklistViolationError);
+      expect((failure as BlacklistViolationError).assetChanges).toEqual([
+        { address: SETTLER, token, netRetained: 1_000n },
+      ]);
+    },
+  );
 
   test("behavior: a borrow on the leverage market by another transaction is still flagged", async () => {
     stubChain({ otherLogs: [borrow(MARKET_ID, 5n)] });

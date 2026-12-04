@@ -1,5 +1,5 @@
 import { MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
+import { getChainAddress, NATIVE_ADDRESS } from "@morpho-org/morpho-ts";
 import { decodeFunctionData } from "viem";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   DELEVER_TIMESTAMP,
   deleverMarketParams,
   makeDeleverData,
+  makeDeleverExactOutputQuote,
   makeDeleverQuote,
   USDC,
 } from "../../../test/fixtures/zeroExDelever.js";
@@ -29,8 +30,13 @@ import {
   MarketIdMismatchError,
   NegativeInputError,
   RepayExceedsDebtError,
+  RepaySharesExceedDebtError,
+  WithdrawExceedsCollateralError,
+  ZeroExExactOutputUnsupportedError,
   ZeroExQuoteAmountExceedsCapError,
+  ZeroExQuoteMinAmountOutMismatchError,
   ZeroExQuoteRequiredError,
+  ZeroExQuoteSellAmountMismatchError,
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
   ZeroExQuoteUndecodableCalldataError,
@@ -305,18 +311,26 @@ describe("blueDelever", () => {
     );
   });
 
-  test("error: ZeroExQuoteTypeMismatchError for an exact-output quote", () => {
-    const { sellAmount: _, minBuyAmount: __, ...rest } = makeDeleverQuote();
-    const quote: ZeroExQuote = {
-      ...rest,
-      mode: "exactOutput",
-      maxSellAmount: BTC / 100n,
-      estimatedNetSellAmount: BTC / 100n,
-    };
+  test("error: ZeroExQuoteTypeMismatchError for a quote that is neither exact input nor exact output", () => {
+    const quote = {
+      ...makeDeleverQuote(),
+      mode: "exactBoth",
+    } as unknown as ZeroExQuote;
 
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      expect.objectContaining({
+        name: "ZeroExQuoteTypeMismatchError",
+        expected: ["exactInput", "exactOutput"],
+        actual: "exactBoth",
+      }),
+    );
     expect(() => blueDelever(params({ quote }))).toThrow(
       ZeroExQuoteTypeMismatchError,
     );
+  });
+
+  test("behavior: an exact-input Delever records its swap mode as exactInput", () => {
+    expect(blueDelever(params()).action.args.swapMode).toBe("exactInput");
   });
 
   test("error: ZeroExQuoteDeadlineMismatchError when the quote's permit carries 0x's default deadline, not the Delever's", () => {
@@ -519,5 +533,180 @@ describe("blueDelever", () => {
         params({ quote: makeDeleverQuote({ swapInput: BTC / 100n + 1n }) }),
       ),
     ).toThrow(ZeroExQuoteAmountExceedsCapError);
+  });
+});
+
+describe("blueDelever with an exact-output quote", () => {
+  test("default: repays exactly the quote's buyAmount and sells at most its maxSellAmount", () => {
+    const quote = makeDeleverExactOutputQuote({
+      maxSellAmount: BTC / 100n,
+      buyAmount: 980n * USDC,
+    });
+    const input = params({ quote });
+    const tx = blueDelever(input);
+    const debt = input.args.leverageData.position.borrowAssets;
+    const collateralValue = MathLib.mulDivDown(
+      input.args.leverageData.position.collateral,
+      btcPrice(100_000n),
+      10n ** 36n,
+    );
+
+    expect(tx.to).toBe(zeroExFixture.bundle);
+    expect(tx.value).toBe(0n);
+    expect(Object.isFrozen(tx)).toBe(true);
+    const { functionName, args } = decode(tx.data);
+    expect(functionName).toBe("zeroExLeverageBundlesV1Delever");
+    expect(args).toEqual([
+      {
+        loanToken: deleverMarketParams.loanToken,
+        collateralToken: deleverMarketParams.collateralToken,
+        oracle: deleverMarketParams.oracle,
+        irm: deleverMarketParams.irm,
+        lltv: deleverMarketParams.lltv,
+      },
+      BTC / 100n,
+      980n * USDC,
+      quote.transaction.data,
+      MathLib.wDivUp(debt, collateralValue),
+      DELEVER_TIMESTAMP + 3_600n,
+    ]);
+    expect(tx.action).toMatchObject({
+      type: "blueDelever",
+      args: {
+        market: deleverMarketParams.id,
+        onBehalf: zeroExFixture.user,
+        maxCollateralToSell: BTC / 100n,
+        minRepayAssets: 980n * USDC,
+        maxLtv: MathLib.wDivUp(debt, collateralValue),
+        deadline: DELEVER_TIMESTAMP + 3_600n,
+        swapMode: "exactOutput",
+        settler: zeroExFixture.settler,
+        block: { number: 38_123_456n, timestamp: DELEVER_TIMESTAMP },
+      },
+    });
+  });
+
+  test("behavior: signs the same bounds, maxLtv and oracle deviation as an exact-input quote with the same worst fill", () => {
+    // The exact-input default sells 0.01 cbBTC with a 990 USDC floor; the exact-output default buys 990 USDC for at
+    // most 0.01 cbBTC, so the worst fill is the same and only the swap data and the recorded mode differ.
+    const exactInput = blueDelever(params()).action.args;
+    const exactOutput = blueDelever(
+      params({ quote: makeDeleverExactOutputQuote() }),
+    ).action.args;
+
+    expect({ ...exactOutput, swapMode: "exactInput" }).toEqual(exactInput);
+  });
+
+  test("error: LeverageQuoteSlippageMismatchError when the quote was fetched with another slippage", () => {
+    const quote = makeDeleverExactOutputQuote({
+      slippage: DELEVER_SLIPPAGE / 2n,
+    });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      LeverageQuoteSlippageMismatchError,
+    );
+  });
+
+  test("error: LeverageSlippageAboveLimitError above 10%, before the quote's slippage is compared", () => {
+    const slippage = MathLib.WAD / 10n + 1n;
+    const quote = makeDeleverExactOutputQuote({ slippage });
+
+    expect(() => blueDelever(params({ quote, slippage }))).toThrow(
+      LeverageSlippageAboveLimitError,
+    );
+  });
+
+  test("error: [S-14] RepayExceedsDebtError when the quote buys more than the debt", () => {
+    const quote = makeDeleverExactOutputQuote({ buyAmount: 8_001n * USDC });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(RepayExceedsDebtError);
+  });
+
+  test("error: RepaySharesExceedDebtError when the repay rounds to more shares than the position holds", () => {
+    const leverageData = makeDeleverData({
+      collateral: BTC / 10n,
+      debt: 990n * USDC,
+    });
+    const debt = leverageData.position.borrowAssets;
+    const quote = makeDeleverExactOutputQuote({ buyAmount: debt });
+
+    expect(() => blueDelever(params({ leverageData, quote }))).toThrow(
+      RepaySharesExceedDebtError,
+    );
+  });
+
+  test("error: WithdrawExceedsCollateralError when maxSellAmount exceeds the collateral", () => {
+    const quote = makeDeleverExactOutputQuote({
+      maxSellAmount: BTC / 10n + 1n,
+    });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      WithdrawExceedsCollateralError,
+    );
+  });
+
+  test("error: LeverageWorstFillLtvError when selling maxSellAmount for only buyAmount would raise the LTV", () => {
+    // 0.01 cbBTC is worth 1,000 USDC; repaying only 500 USDC for it raises the 80% LTV.
+    const quote = makeDeleverExactOutputQuote({ buyAmount: 500n * USDC });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      expect.objectContaining({
+        name: "LeverageWorstFillLtvError",
+        operation: "delever",
+      }),
+    );
+  });
+
+  test("error: ZeroExQuoteSellAmountMismatchError when the AllowanceHolder amount is not maxSellAmount", () => {
+    const quote = makeDeleverExactOutputQuote({ swapInput: BTC / 100n - 1n });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      ZeroExQuoteSellAmountMismatchError,
+    );
+  });
+
+  test("error: ZeroExQuoteAmountExceedsCapError when the AllowanceHolder amount exceeds maxSellAmount", () => {
+    const quote = makeDeleverExactOutputQuote({ swapInput: BTC / 100n + 1n });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      ZeroExQuoteAmountExceedsCapError,
+    );
+  });
+
+  test("[INV-14] error: ZeroExQuoteMinAmountOutMismatchError when the Settler floor is below buyAmount", () => {
+    const quote = makeDeleverExactOutputQuote({
+      minAmountOut: 990n * USDC - 1n,
+    });
+
+    expect(() => blueDelever(params({ quote }))).toThrow(
+      ZeroExQuoteMinAmountOutMismatchError,
+    );
+  });
+
+  test("error: ZeroExExactOutputUnsupportedError between the native and wrapped-native token", () => {
+    const marketParams = new MarketParams({
+      ...deleverMarketParams,
+      collateralToken: zeroExFixture.wNative,
+      loanToken: NATIVE_ADDRESS,
+    });
+    const leverageData = makeDeleverData({
+      collateral: BTC / 10n,
+      debt: 8_000n * USDC,
+      marketParams,
+    });
+    const quote = makeDeleverExactOutputQuote({
+      sellToken: zeroExFixture.wNative,
+      buyToken: NATIVE_ADDRESS,
+    });
+
+    expect(() =>
+      blueDelever(
+        params({
+          market: { chainId: zeroExFixture.chainId, marketParams },
+          leverageData,
+          quote,
+        }),
+      ),
+    ).toThrow(ZeroExExactOutputUnsupportedError);
   });
 });

@@ -92,3 +92,4 @@ minor.
   in the simulation) are superseded by this record.
 - [`ADR-2026-12-02-lever-oracle-deviation-in-simulation`](./ADR-2026-12-02-lever-oracle-deviation-in-simulation.md):
   the Lever oracle check that runs beside these operations.
+- Delever quote mode superseded by ADR-2026-12-03-leverage-delever-exact-output-quotes.

@@ -1559,18 +1559,69 @@ describe("computeDeleverLimits", () => {
     ).toThrow(LeverageSlippageAboveLimitError);
   });
 
-  test("error: ZeroExQuoteTypeMismatchError on an exact-output quote", () => {
+  test("behavior: an exact-output quote signs its buyAmount and maxSellAmount, with the limits of the exact-input quote of the same worst fill", () => {
+    const exactOutput = computeDeleverLimits(
+      deleverParams({
+        quote: {
+          mode: "exactOutput",
+          maxSellAmount: 10n * WETH,
+          buyAmount: 29_820_150_000n,
+        },
+      }),
+    );
+
+    expect(exactOutput.maxCollateralToSell).toBe(10n * WETH);
+    expect(exactOutput.minRepayAssets).toBe(29_820_150_000n);
+    expect(exactOutput).toEqual(computeDeleverLimits(deleverParams()));
+  });
+
+  test("behavior: an exact-output quote's maxSellAmount is the cap as is, never checked against an estimate", () => {
+    // 0x's maxSellAmount already carries the slippage (0.567% above the estimate on a recorded mainnet quote), so a
+    // cap well above the estimate still signs as quoted.
+    expect(
+      computeDeleverLimits(
+        deleverParams({
+          quote: {
+            mode: "exactOutput",
+            maxSellAmount: 11n * WETH,
+            buyAmount: 29_820_150_000n,
+          },
+        }),
+      ).maxCollateralToSell,
+    ).toBe(11n * WETH);
+  });
+
+  test("error: RepayExceedsDebtError when an exact-output quote buys more than the debt", () => {
     expect(() =>
       computeDeleverLimits(
         deleverParams({
           quote: {
             mode: "exactOutput",
             maxSellAmount: 10n * WETH,
-            buyAmount: 29_970n * USDC,
+            buyAmount: 60_061n * USDC,
           },
         }),
       ),
-    ).toThrow(ZeroExQuoteTypeMismatchError);
+    ).toThrow(RepayExceedsDebtError);
+  });
+
+  test("error: ZeroExQuoteTypeMismatchError on a quote that is neither exact input nor exact output", () => {
+    expect(() =>
+      computeDeleverLimits(
+        deleverParams({
+          quote: {
+            mode: "exactBoth",
+            maxSellAmount: 10n * WETH,
+            buyAmount: 29_970n * USDC,
+          } as unknown as DeleverLimitsParams["quote"],
+        }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: ZeroExQuoteTypeMismatchError,
+        expected: ["exactInput", "exactOutput"],
+      }),
+    );
   });
 });
 
