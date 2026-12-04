@@ -1605,7 +1605,14 @@ when:
 | `missingCall` / `ambiguousCall` | No sender call, or more than one, runs the entry point on the market. |
 | `wrongTarget` | The call is not sent to the chain's registered ZeroExLeverageBundlesV1. |
 | `calldata` | The quote's tokens are not the market's; a signed amount differs from the inputs and the quote; the `swapData` AllowanceHolder `exec` names another Settler (as `operator` or `target`), input token or input amount; or `msg.value` is not `nativeAssets`. |
+| `unsafeMaxLtv` | A Lever signs a `maxLtv` above its market's LLTV minus `DEFAULT_LLTV_BUFFER` (0.5%), `type(uint256).max` included, the bound the SDK builder signs; or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off. Any other Delever `maxLtv` passes, at or above the LLTV included: the SDK signs the position's LTV accrued to the deadline uncapped, and Blue's health check bounds the withdrawal. |
 | `wrappedNative` | A Lever wraps native value with a `wrappedNative` other than the chain's registered wNative. |
+
+The SDK signs a Delever's `maxLtv` as the position's LTV with its debt accrued to
+the deadline, at the leverage data block's oracle price. The simulation does not
+recheck that value: it reads no market totals or IRM state, and an oracle price
+that rises between that block and the pinned block would make a legitimate
+Delever look unsafe. It checks only that the value is not `type(uint256).max`.
 
 After execution it measures the sender's position and wallet:
 

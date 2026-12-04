@@ -1,4 +1,10 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
+import { getChainAddresses, MathLib } from "@morpho-org/blue-sdk";
+import {
+  computeDeleverLimits,
+  computeLeverLimits,
+  DEFAULT_LLTV_BUFFER,
+  morphoViemExtension,
+} from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   blueOracleAbi,
@@ -151,6 +157,13 @@ const loanValue = async (
 const COLLATERAL = parseEther("1");
 const BOUGHT = parseEther("1");
 
+/** The SDK's one-block leverage data for the user's position on the market at the fork head. */
+const leverageDataOf = (client: AnvilTestClient<typeof base>) =>
+  client
+    .extend(morphoViemExtension())
+    .morpho.blue(market, base.id)
+    .getLeverageData({ userAddress: USER });
+
 /** A Lever depositing 1 WETH (of which `native` wrapped from ETH) and buying 1 WETH with borrowed USDC. */
 const leverOf = async (
   client: AnvilTestClient<typeof base>,
@@ -158,13 +171,23 @@ const leverOf = async (
     native = 0n,
     wrappedNative = WETH,
     to = BUNDLE,
+    maxLtv,
   }: {
     readonly native?: bigint;
     readonly wrappedNative?: Address;
     readonly to?: Address;
+    /** Overrides the maxLtv the SDK signs. */
+    readonly maxLtv?: bigint;
   } = {},
 ) => {
   const cost = await loanValue(client, BOUGHT);
+  const signed = computeLeverLimits({
+    intent: { collateralAssets: COLLATERAL, loanAssets: 0n },
+    quote: { mode: "exactOutput", buyAmount: BOUGHT, maxSellAmount: cost },
+    slippage: 0n,
+    penaltyAssets: 0n,
+    leverageData: await leverageDataOf(client),
+  });
   await client.deal({
     erc20: WETH,
     account: USER,
@@ -198,18 +221,18 @@ const leverOf = async (
           market,
           COLLATERAL,
           0n,
-          BOUGHT,
-          cost,
+          signed.minCollateralToBuy,
+          signed.maxBorrowAssets,
           swapData({
             sellToken: USDC,
             buyToken: WETH,
             allowance: cost,
             amountOut: BOUGHT,
           }),
-          maxUint256,
+          maxLtv ?? signed.maxLtv,
           [],
-          0n,
-          maxUint256,
+          signed.penaltyAssets,
+          signed.deadline,
           wrappedNative,
         ],
       }),
@@ -270,6 +293,98 @@ const openLever = async (client: AnvilTestClient<typeof base>) => {
   return { cost, collateral };
 };
 
+/** Supplies 1 WETH and borrows `borrowed` USDC against it directly on Morpho Blue, so the position can sit inside the buffer. */
+const openPosition = async (
+  client: AnvilTestClient<typeof base>,
+  borrowed: bigint,
+) => {
+  await client.deal({ erc20: WETH, account: USER, amount: COLLATERAL });
+  await client.impersonateAccount({ address: USER });
+  for (const { to, data } of [
+    approve(WETH, { spender: MORPHO, amount: COLLATERAL }),
+    tx(
+      MORPHO,
+      encodeFunctionData({
+        abi: blueAbi,
+        functionName: "supplyCollateral",
+        args: [market, COLLATERAL, USER, "0x"],
+      }),
+    ),
+    tx(
+      MORPHO,
+      encodeFunctionData({
+        abi: blueAbi,
+        functionName: "borrow",
+        args: [market, borrowed, 0n, USER, USER],
+      }),
+    ),
+    authorize,
+  ]) {
+    await client.sendTransaction({ account: USER, to, data, chain: base });
+  }
+  await client.stopImpersonatingAccount({ address: USER });
+};
+
+/** A Delever selling `sold` WETH for `repaid` USDC, with the limits the SDK signs for the position at the fork head. */
+const deleverOf = async (
+  client: AnvilTestClient<typeof base>,
+  {
+    sold,
+    repaid,
+    maxLtv,
+  }: {
+    readonly sold: bigint;
+    readonly repaid: bigint;
+    /** Overrides the maxLtv the SDK signs. */
+    readonly maxLtv?: bigint;
+  },
+) => {
+  await client.deal({ erc20: USDC, account: SETTLER, amount: repaid });
+  const signed = computeDeleverLimits({
+    quote: {
+      mode: "exactInput",
+      sellAmount: sold,
+      buyAmount: repaid,
+      minBuyAmount: repaid,
+    },
+    slippage: 0n,
+    leverageData: await leverageDataOf(client),
+  });
+  const limit: LeverageOperationLimit = {
+    type: "blueDelever",
+    marketId: market.id,
+    zeroExQuote: {
+      settler: SETTLER,
+      sellToken: WETH,
+      buyToken: USDC,
+      mode: "exactInput",
+      sellAmount: sold,
+      minBuyAmount: repaid,
+    },
+  };
+  const delever = tx(
+    BUNDLE,
+    encodeFunctionData({
+      abi: zeroExLeverageBundlesV1Abi,
+      functionName: "zeroExLeverageBundlesV1Delever",
+      args: [
+        market,
+        signed.maxCollateralToSell,
+        signed.minRepayAssets,
+        swapData({
+          sellToken: WETH,
+          buyToken: USDC,
+          allowance: sold,
+          amountOut: repaid,
+        }),
+        maxLtv ?? signed.maxLtv,
+        signed.deadline,
+      ],
+    }),
+  );
+  return { limit, signedMaxLtv: signed.maxLtv, transactions: [delever] };
+};
+
 beforeAll(() => {
   registerZeroExLeverageBundle(base.id, BUNDLE);
 });
@@ -311,6 +426,17 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
     ]);
   });
 
+  test("[INV-12] behavior: the SDK-signed Lever with its maxLtv set to uint256 max fails before execution", async ({
+    client,
+  }) => {
+    const { limit, transactions } = await leverOf(client, {
+      maxLtv: maxUint256,
+    });
+    expect(outcome(await run(client, limit)(transactions))).toEqual([
+      { code: "LEVERAGE_OPERATION_MISMATCH", reason: "unsafeMaxLtv" },
+    ]);
+  });
+
   test("behavior: a Lever sent to another copy of the bundle fails", async ({
     client,
   }) => {
@@ -338,46 +464,70 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
     ).toEqual([{ code: "UNEXPECTED_TOKEN_APPROVAL" }]);
   });
 
-  test("default: a Delever selling half the collateral passes its limit", async ({
+  test("default: a Delever selling half the collateral with the limits the SDK signs passes", async ({
     client,
   }) => {
     const { cost } = await openLever(client);
-    const sold = parseEther("0.5");
-    const repaid = cost / 4n;
-    await client.deal({ erc20: USDC, account: SETTLER, amount: repaid });
-    const limit: LeverageOperationLimit = {
-      type: "blueDelever",
-      marketId: market.id,
-      zeroExQuote: {
-        settler: SETTLER,
-        sellToken: WETH,
-        buyToken: USDC,
-        mode: "exactInput",
-        sellAmount: sold,
-        minBuyAmount: repaid,
-      },
-    };
-    const delever = tx(
-      BUNDLE,
-      encodeFunctionData({
-        abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Delever",
-        args: [
-          market,
-          sold,
-          repaid,
-          swapData({
-            sellToken: WETH,
-            buyToken: USDC,
-            allowance: sold,
-            amountOut: repaid,
-          }),
-          maxUint256,
-          maxUint256,
-        ],
-      }),
+    const { limit, transactions } = await deleverOf(client, {
+      sold: parseEther("0.5"),
+      repaid: (cost * 3n) / 10n,
+    });
+    expect(outcome(await run(client, limit)(transactions))).toEqual([
+      `ok: blueDelever for ${USER}`,
+    ]);
+  });
+
+  test("[INV-12] behavior: the SDK-signed Delever with its maxLtv set to uint256 max fails before execution", async ({
+    client,
+  }) => {
+    const { cost } = await openLever(client);
+    const { limit, transactions } = await deleverOf(client, {
+      sold: parseEther("0.5"),
+      repaid: (cost * 3n) / 10n,
+      maxLtv: maxUint256,
+    });
+    expect(outcome(await run(client, limit)(transactions))).toEqual([
+      { code: "LEVERAGE_OPERATION_MISMATCH", reason: "unsafeMaxLtv" },
+    ]);
+  });
+
+  test("[INV-12] behavior: an SDK-built Delever whose signed maxLtv is at or above the LLTV passes", async ({
+    client,
+  }) => {
+    const price = await client.readContract({
+      address: market.oracle,
+      abi: blueOracleAbi,
+      functionName: "price",
+    });
+    const borrowed =
+      MathLib.wMulDown((COLLATERAL * price) / 10n ** 36n, market.lltv) - 10n;
+    await openPosition(client, borrowed);
+    const { limit, signedMaxLtv, transactions } = await deleverOf(client, {
+      sold: parseEther("0.5"),
+      repaid: (borrowed * 6n) / 10n,
+    });
+    expect(signedMaxLtv).toBeGreaterThanOrEqual(market.lltv);
+    expect(outcome(await run(client, limit)(transactions))).toEqual([
+      `ok: blueDelever for ${USER}`,
+    ]);
+  });
+
+  test("[INV-12] behavior: a Delever of a position already inside the LLTV buffer passes with the maxLtv the SDK signs", async ({
+    client,
+  }) => {
+    const value = await loanValue(client, COLLATERAL);
+    const borrowed = MathLib.wMulDown(
+      value,
+      market.lltv - DEFAULT_LLTV_BUFFER / 2n,
     );
-    expect(outcome(await run(client, limit)([delever]))).toEqual([
+    await openPosition(client, borrowed);
+    const { limit, signedMaxLtv, transactions } = await deleverOf(client, {
+      sold: parseEther("0.5"),
+      repaid: (borrowed * 6n) / 10n,
+    });
+    expect(signedMaxLtv).toBeGreaterThan(market.lltv - DEFAULT_LLTV_BUFFER);
+    expect(signedMaxLtv).toBeLessThan(market.lltv);
+    expect(outcome(await run(client, limit)(transactions))).toEqual([
       `ok: blueDelever for ${USER}`,
     ]);
   });
@@ -396,7 +546,12 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
     const { cost } = await openLever(client);
     const maxSellAmount = parseEther("0.5");
     const sold = parseEther("0.4");
-    const repaid = cost / 4n;
+    const repaid = cost / 3n;
+    const limits = computeDeleverLimits({
+      quote: { mode: "exactOutput", buyAmount: repaid, maxSellAmount },
+      slippage: 0n,
+      leverageData: await leverageDataOf(client),
+    });
     await client.deal({ erc20: USDC, account: SETTLER, amount: repaid });
     const limit: LeverageOperationLimit = {
       type: "blueDelever",
@@ -417,8 +572,8 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
         functionName: "zeroExLeverageBundlesV1Delever",
         args: [
           market,
-          signed.maxCollateralToSell ?? maxSellAmount,
-          signed.minRepayAssets ?? repaid,
+          signed.maxCollateralToSell ?? limits.maxCollateralToSell,
+          signed.minRepayAssets ?? limits.minRepayAssets,
           swapData({
             sellToken: WETH,
             buyToken: USDC,
@@ -426,8 +581,8 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
             amountIn: sold,
             amountOut: repaid,
           }),
-          maxUint256,
-          maxUint256,
+          limits.maxLtv,
+          limits.deadline,
         ],
       }),
     );

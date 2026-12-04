@@ -1,8 +1,10 @@
 import {
   type MarketId,
   MarketUtils,
+  MathLib,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from "@morpho-org/blue-sdk";
+import { DEFAULT_LLTV_BUFFER } from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -18,6 +20,7 @@ import {
   getAbiItem,
   type Hex,
   isAddressEqual,
+  maxUint256,
   pad,
   slice,
   toEventSelector,
@@ -183,6 +186,32 @@ function signedAmounts(
   ];
 }
 
+/**
+ * Why a call's signed `maxLtv` leaves the position unprotected, when it does. A Lever may sign at most the LLTV minus
+ * `DEFAULT_LLTV_BUFFER`, as the SDK builder does. A Delever may not sign `type(uint256).max`, which turns the bundle's
+ * LTV check off; any other value passes, because the SDK signs the position's LTV accrued to the deadline uncapped,
+ * which is at or above the LLTV for a position at or past it, and Blue's health check bounds the withdrawal anyway.
+ */
+function unsafeMaxLtv(
+  type: LeverageOperationType,
+  args: SignedArguments,
+): string | undefined {
+  if (type === "blueLeverageClose") {
+    return undefined;
+  }
+  const maxLtv = args.maxLtv as bigint;
+  if (type === "blueLever") {
+    const { lltv } = args.marketParams;
+    const cap = MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER);
+    return maxLtv > cap
+      ? `its signed maxLtv "${maxLtv}" is above the LLTV "${lltv}" minus the ${DEFAULT_LLTV_BUFFER} buffer, "${cap}".`
+      : undefined;
+  }
+  return maxLtv === maxUint256
+    ? `its signed maxLtv is type(uint256).max, which turns the bundle's LTV check off.`
+    : undefined;
+}
+
 /** The first way a call's AllowanceHolder `exec` disagrees with its quote. */
 function swapMismatch(
   quote: ZeroExLeverageQuote,
@@ -225,7 +254,8 @@ function swapMismatch(
 /**
  * Matches a leverage operation to the one sender call that runs its entry point on its market, then checks that call
  * before execution: it targets the chain's registered bundle, the quote's tokens are the market's, its signed amounts
- * are the typed inputs' and the quote's, its AllowanceHolder `exec` names the quote's Settler, input token and input
+ * are the typed inputs' and the quote's, its signed `maxLtv` is at most the LLTV minus `DEFAULT_LLTV_BUFFER` for a
+ * Lever and not `type(uint256).max` for a Delever, its AllowanceHolder `exec` names the quote's Settler, input token and input
  * amount, and its `msg.value` is a Lever's `nativeAssets`, wrapped by the chain's registered wNative.
  *
  * @internal
@@ -309,6 +339,10 @@ export function matchLeverageCall(params: {
         message: `its signed ${field} "${signed}" is not the expected "${expected}".`,
       });
     }
+  }
+  const ltv = unsafeMaxLtv(limit.type, args);
+  if (ltv !== undefined) {
+    throw mismatch("unsafeMaxLtv", { field: "maxLtv", message: ltv });
   }
   const swap = swapMismatch(quote, args.swapData);
   if (swap !== undefined) {

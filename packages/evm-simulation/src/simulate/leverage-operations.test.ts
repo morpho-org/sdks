@@ -2,6 +2,7 @@ import {
   MarketUtils,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from "@morpho-org/blue-sdk";
+import { DEFAULT_LLTV_BUFFER } from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -16,6 +17,7 @@ import {
   getAbiItem,
   getAddress,
   type Hex,
+  maxUint256,
   pad,
   toHex,
   zeroAddress,
@@ -87,6 +89,7 @@ type LeverArgs = {
   readonly minCollateralToBuy?: bigint;
   readonly maxBorrowAssets?: bigint;
   readonly swapData?: Hex;
+  readonly maxLtv?: bigint;
   readonly penaltyAssets?: bigint;
   readonly wrappedNative?: Address;
 };
@@ -98,6 +101,7 @@ const leverData = ({
   minCollateralToBuy = 1_000n,
   maxBorrowAssets = 1_950n,
   swapData = exec({ token: LOAN, amount: 2_000n }),
+  maxLtv = 0n,
   penaltyAssets = 0n,
   wrappedNative = zeroAddress,
 }: LeverArgs = {}): Hex =>
@@ -111,7 +115,7 @@ const leverData = ({
       minCollateralToBuy,
       maxBorrowAssets,
       swapData,
-      0n,
+      maxLtv,
       [],
       penaltyAssets,
       1n,
@@ -123,10 +127,12 @@ const deleverData = ({
   maxCollateralToSell = 500n,
   minRepayAssets = 400n,
   swapData = exec({ token: COLLATERAL, amount: 500n }),
+  maxLtv = 0n,
 }: {
   readonly maxCollateralToSell?: bigint;
   readonly minRepayAssets?: bigint;
   readonly swapData?: Hex;
+  readonly maxLtv?: bigint;
 } = {}): Hex =>
   encodeFunctionData({
     abi: zeroExLeverageBundlesV1Abi,
@@ -136,7 +142,7 @@ const deleverData = ({
       maxCollateralToSell,
       minRepayAssets,
       swapData,
-      0n,
+      maxLtv,
       1n,
     ],
   });
@@ -375,6 +381,64 @@ describe("matchLeverageCall", () => {
       });
     },
   );
+
+  test("[INV-12] behavior: a Lever may sign maxLtv up to the LLTV minus the buffer, never above it or uint256 max", () => {
+    const cap = MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER;
+    expect(
+      match(LEVER, [tx(leverData({ maxLtv: cap }))]).transactionIndex,
+    ).toBe(0);
+    for (const maxLtv of [cap + 1n, MARKET_PARAMS.lltv, maxUint256]) {
+      expect(mismatch(LEVER, [tx(leverData({ maxLtv }))])).toEqual({
+        reason: "unsafeMaxLtv",
+        field: "maxLtv",
+        transactionIndex: 0,
+      });
+    }
+  });
+
+  test("[INV-12] behavior: a Lever on a market whose LLTV is below the buffer may only sign a zero maxLtv", () => {
+    const marketParams = { ...MARKET_PARAMS, lltv: DEFAULT_LLTV_BUFFER - 1n };
+    const limit = { ...LEVER, marketId: MarketUtils.getMarketId(marketParams) };
+    expect(
+      match(limit, [tx(leverData({ marketParams, maxLtv: 0n }))])
+        .transactionIndex,
+    ).toBe(0);
+    expect(
+      mismatch(limit, [tx(leverData({ marketParams, maxLtv: 1n }))]).reason,
+    ).toBe("unsafeMaxLtv");
+  });
+
+  test("[INV-12] behavior: a Delever may sign any maxLtv but uint256 max, including at or above the LLTV", () => {
+    for (const maxLtv of [
+      MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER + 1n,
+      MARKET_PARAMS.lltv,
+      MARKET_PARAMS.lltv + 1n,
+      maxUint256 - 1n,
+    ]) {
+      expect(
+        match(DELEVER, [tx(deleverData({ maxLtv }))]).transactionIndex,
+      ).toBe(0);
+    }
+    expect(
+      mismatch(DELEVER, [tx(deleverData({ maxLtv: maxUint256 }))]),
+    ).toEqual({
+      reason: "unsafeMaxLtv",
+      field: "maxLtv",
+      transactionIndex: 0,
+    });
+  });
+
+  test("behavior: the unsafe maxLtv error names the signed value and the bound it breaks", () => {
+    const cap = MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER;
+    expect(() => match(LEVER, [tx(leverData({ maxLtv: maxUint256 }))])).toThrow(
+      `Leverage operation "blueLever" on market "${MARKET_ID}": its signed maxLtv "${maxUint256}" is above the LLTV "${MARKET_PARAMS.lltv}" minus the ${DEFAULT_LLTV_BUFFER} buffer, "${cap}". Do not sign this request.`,
+    );
+    expect(() =>
+      match(DELEVER, [tx(deleverData({ maxLtv: maxUint256 }))]),
+    ).toThrow(
+      `Leverage operation "blueDelever" on market "${MARKET_ID}": its signed maxLtv is type(uint256).max, which turns the bundle's LTV check off. Do not sign this request.`,
+    );
+  });
 
   test("behavior: a Lever signs its declared reallocation penalty into the swap input cap", () => {
     const limit = { ...LEVER, reallocationPenalty: 7n };

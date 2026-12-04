@@ -418,6 +418,7 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
   "ambiguousCall",
   "wrongTarget",
   "calldata",
+  "unsafeMaxLtv",
   "wrappedNative",
   "noDebt",
   "swapEvidence",
@@ -431,6 +432,8 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
  * - `ambiguousCall`: several sender calls run it.
  * - `wrongTarget`: the call targets another contract than the chain's registered ZeroExLeverageBundlesV1.
  * - `calldata`: a signed amount, token, Settler or `msg.value` differs from the typed inputs or the 0x quote.
+ * - `unsafeMaxLtv`: a Lever signs a `maxLtv` above the LLTV minus `DEFAULT_LLTV_BUFFER` (`type(uint256).max`
+ *   included), or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off.
  * - `wrappedNative`: a Lever wrapping native value names another wrapper than the chain's registered wNative.
  * - `noDebt`: a Close runs on a position without debt at the pinned block.
  * - `swapEvidence`: the call's logs lack the input-token approval to AllowanceHolder or its transfer out of the

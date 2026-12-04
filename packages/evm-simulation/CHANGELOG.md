@@ -1,5 +1,11 @@
 # @morpho-org/evm-simulation
 
+## 9.3.0-next.3
+
+### Minor Changes
+
+- `blueLever` and `blueDelever` now check the `maxLtv` their call signs before execution. A Lever whose `maxLtv` is above its market's LLTV minus `DEFAULT_LLTV_BUFFER` (0.5%), `type(uint256).max` included, or a Delever whose `maxLtv` is `type(uint256).max`, which turns the bundle's LTV check off, fails with `LeverageOperationMismatchError` and the new reason `unsafeMaxLtv` (added to `LEVERAGE_OPERATION_MISMATCH_REASONS`). Calldata the SDK builders sign still passes, including a Delever of a position inside the buffer or at or past the LLTV.
+
 ## 9.3.0-next.2
 
 ### Minor Changes
