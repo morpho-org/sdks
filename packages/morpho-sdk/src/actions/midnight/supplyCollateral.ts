@@ -42,7 +42,7 @@ export interface MidnightSupplyCollateralParams {
  * @param params.chainId - Chain id used to resolve `Midnight`.
  * @param params.market - Midnight market receiving collateral.
  * @param params.collateralIndex - Optional collateral index; defaults to `0n`.
- * @param params.assets - Collateral assets to supply.
+ * @param params.assets - Collateral assets to supply, in collateral token base units.
  * @param params.onBehalf - Account whose collateral balance increases. `onBehalf`, or an
  *   operator it authorized, must send the transaction; otherwise Midnight reverts
  *   `Unauthorized()`. The collateral is pulled from the sender.

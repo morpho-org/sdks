@@ -127,8 +127,8 @@ export interface VaultV1Actions {
    *
    * @param params.userAddress - Account that funds, signs, submits, and receives the vault shares.
    * @param params.vaultData - Pre-fetched Vault V1 snapshot used for asset and share conversion.
-   * @param params.amount - Optional gross ERC-20 assets; exclusive with `nativeAmount`.
-   * @param params.nativeAmount - Optional gross native assets; exclusive with `amount` and valid
+   * @param params.amount - Optional gross ERC-20 assets in vault asset base units; exclusive with `nativeAmount`.
+   * @param params.nativeAmount - Optional gross native assets in wei; exclusive with `amount` and valid
    *   only for a wNative vault.
    * @param params.slippageTolerance - Optional WAD-scaled tolerance; defaults to 0.03% and cannot
    *   exceed 10%.
@@ -405,12 +405,12 @@ export interface VaultV1Actions {
    * approval or ERC-2612 permit.
    *
    * @param params - In-kind redemption parameters.
-   * @param params.amount - Asset-denominated amount to exit.
+   * @param params.amount - Asset-denominated amount to exit, in vault asset base units.
    * @param params.marketParamsList - Ordered vault markets consumed greedily by the contract;
    *   repeated entries cannot draw from the same vault position twice.
    * @param params.vaultData - Pre-fetched Vault V1 accrual snapshot.
    * @param params.userAddress - Account that signs and submits the exit.
-   * @param params.deadline - Optional shared permit/bundle deadline; defaults to two hours from now.
+   * @param params.deadline - Optional shared permit/bundle deadline as a Unix timestamp in seconds; defaults to two hours from now.
    * @returns Lazy prerequisite resolution and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when the client and entity target different chains, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.

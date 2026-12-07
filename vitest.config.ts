@@ -16,6 +16,8 @@ const forkTestConfig = {
       }
     : {}),
   testTimeout: 120_000,
+  // Every pinned fork fixture reuses one Anvil process unless a test makes it unsafe.
+  env: { MORPHO_TEST_REUSE_ANVIL: "1" },
 } as const;
 
 export default defineConfig({
@@ -203,6 +205,8 @@ export default defineConfig({
         test: {
           name: "test",
           include: ["packages/test/src/**/*.test.ts"],
+          // The harness's unit tests use fake clients that cannot take snapshots, so a shell opt-in must not reach them.
+          env: { MORPHO_TEST_REUSE_ANVIL: "0" },
         },
       },
       {
@@ -211,6 +215,8 @@ export default defineConfig({
           name: "test-fork",
           include: ["packages/test/test/**/*.integration.test.ts"],
           ...forkTestConfig,
+          // The harness's own fork tests cover both defaults, so they keep one process per test even when the shell exports the variable.
+          env: { MORPHO_TEST_REUSE_ANVIL: "0" },
         },
       },
       {

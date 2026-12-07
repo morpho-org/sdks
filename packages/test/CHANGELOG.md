@@ -1,5 +1,19 @@
 # @morpho-org/test
 
+## 2.16.0
+
+### Minor Changes
+
+- `createViemTest` reuses Anvil processes by default when the `MORPHO_TEST_REUSE_ANVIL` environment variable is `"1"`, so a Vitest project can turn reuse on for every pinned fork fixture without passing `reuseAnvil` at each call. An explicit `reuseAnvil` option still wins, and the default stays `false` when the variable is not set.
+
+### Patch Changes
+
+- Fix Vault V2 snapshots failing when a MorphoVaultV1Adapter wraps a factory-registered Vault V2.
+  The adapter exposes its onchain asset value at the read block as `underlyingVaultV2Assets`.
+  This value is not projected to future blocks and does not establish liquidity or validate the nested vault's deposit safety. Parents whose liquidity adapter wraps a Vault V2 report zero deposit capacity and withdrawals limited to the parent's idle assets.
+  For these adapters, read `underlyingVaultV2Assets` instead of `accrualVaultV1`, which throws `VaultV2Errors.UnderlyingVaultIsVaultV2`.
+  The `@morpho-org/blue-sdk` peer range for `@morpho-org/blue-sdk-viem` is now `^8.5.0` (minimum 8.5.0), which supports the adapter constructor that accepts this snapshot. Projects that must stay on an older `@morpho-org/blue-sdk` should pin `@morpho-org/blue-sdk-viem@~7.6`.
+
 ## 2.15.1
 
 ### Patch Changes

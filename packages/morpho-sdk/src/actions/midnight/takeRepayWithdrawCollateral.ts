@@ -75,7 +75,7 @@ export interface MidnightTakeRepayWithdrawCollateralParams
  * @param params.chainId - Chain id used to resolve `MidnightBundlesV2`.
  * @param params.market - Midnight market traded by every takeable offer.
  * @param params.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
- * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+ * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
  *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of the
  *   maximum wNative amount this call can pull, but not more. Any wrapped native not pulled stays in
  *   the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still required
@@ -89,7 +89,7 @@ export interface MidnightTakeRepayWithdrawCollateralParams
  * @param params.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
  *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
  *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
- * @param params.deadline - Bounded bundle execution deadline timestamp. Not checked against the clock; validate freshness before building.
+ * @param params.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds. Not checked against the clock; validate freshness before building.
  * @param params.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
  * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.
  * @param params.metadata - Optional analytics metadata appended to calldata.

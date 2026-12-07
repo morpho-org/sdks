@@ -63,10 +63,10 @@ export interface MidnightTakeWithdrawPlanParams
  * @param params.positionData - Owner-bound position snapshot for the same market, read at the same block.
  * @param params.takeableOffers - ABI-ready lend offers from the caller's quote, in fill order.
  * @param params.target.type - `"assets"` to receive loan assets, or `"units"` to sell exact credit units.
- * @param params.target.assets - Exact loan assets paid to the receiver on an assets target; any referral fee is sold on top.
+ * @param params.target.assets - Exact loan assets, in loan token base units, paid to the receiver on an assets target; any referral fee is sold on top.
  * @param params.target.maxUnits - Unit cap on an assets target.
  * @param params.target.units - Exact credit units to sell on a units target.
- * @param params.target.minSellerAssets - Loan-asset floor on a units target.
+ * @param params.target.minSellerAssets - Loan-asset floor, in loan token base units, on a units target.
  * @param params.receiver - Optional recipient of the withdrawn loan assets; defaults to `account`.
  * @param params.referralFee.bps - Optional referral fee in integer basis points, at most 10%.
  * @param params.referralFee.recipient - Recipient required for a positive referral fee.

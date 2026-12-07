@@ -5,11 +5,18 @@ import {
   UnknownOfFactory,
   VaultV2MorphoVaultV1Adapter,
 } from "@morpho-org/blue-sdk";
-import { type Address, type Client, erc20Abi } from "viem";
+import {
+  type Address,
+  BaseError,
+  type Client,
+  ContractFunctionZeroDataError,
+  erc20Abi,
+} from "viem";
 import { getChainId, readContract } from "viem/actions";
 import {
   morphoVaultV1AdapterAbi,
   morphoVaultV1AdapterFactoryAbi,
+  vaultV2FactoryAbi,
 } from "../../abis.js";
 import { readDeploylessContract } from "../../deployless.js";
 import { isUnknownOfFactoryError } from "../../error.js";
@@ -150,9 +157,10 @@ export async function fetchVaultV2MorphoVaultV1Adapter(
 /**
  * Fetches a MorphoVaultV1Adapter with parent-vault allocation state and adapter shares.
  *
- * Reads the adapter state and parent Vault V2 allocation, the MetaMorpho vault it wraps, and the
- * adapter's vault share balance. The nested `accrualVaultV1` retains unprojected market, loss, and
- * fee accounting so `realAssets(timestamp)` can project it. When no `blockNumber` is supplied and
+ * Reads the adapter state, its parent Vault V2 allocation, and its underlying vault shares.
+ * For MetaMorpho, `accrualVaultV1` retains market, loss, and fee accounting for projection.
+ * For a factory-registered Vault V2, `underlyingVaultV2Assets` is the adapter's onchain asset
+ * value at the read block and is not projected. When no `blockNumber` is supplied and
  * `blockTag` is `"latest"` (the default), separate reads may resolve at different blocks, so nested
  * entities are not guaranteed synchronized. Pass an explicit `blockNumber` for a block-consistent
  * snapshot.
@@ -164,8 +172,7 @@ export async function fetchVaultV2MorphoVaultV1Adapter(
  * @param parameters.blockTag - Optional block tag; defaults to `"latest"` when `blockNumber` is omitted.
  * @param parameters.stateOverride - Optional viem state override.
  * @param parameters.deployless - Optional deployless read mode; defaults to downstream fetchers.
- * @returns The hydrated `AccrualVaultV2MorphoVaultV1Adapter` with adapter shares and nested Vault
- *   V1 allocation state for later projection.
+ * @returns The hydrated adapter, including either nested MetaMorpho state or a Vault V2 asset snapshot.
  * @throws {UnsupportedChainIdError} when the client's chain is absent from the address registry.
  * @throws {UnknownFactory} when the configured chain has no MorphoVaultV1Adapter factory.
  * @throws {UnknownOfFactory} when `address` is not an adapter from the configured factory.
@@ -197,8 +204,29 @@ export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
     client,
     parameters,
   );
-  const [vaultV1, shares] = await Promise.all([
-    fetchAccrualVault(adapter.morphoVaultV1, client, parameters),
+  const { vaultV2Factory } = getChainAddresses(await getChainId(client));
+  const [wrapsVaultV2, shares] = await Promise.all([
+    vaultV2Factory
+      ? readContract(client, {
+          ...parameters,
+          address: vaultV2Factory,
+          abi: vaultV2FactoryAbi,
+          functionName: "isVaultV2",
+          args: [adapter.morphoVaultV1],
+        }).catch((error: unknown) => {
+          // A factory address may have no code at the requested historical block.
+          if (
+            error instanceof BaseError &&
+            !isTransportError(error) &&
+            error.walk(
+              (cause) => cause instanceof ContractFunctionZeroDataError,
+            )
+          ) {
+            return false;
+          }
+          throw error;
+        })
+      : false,
     readContract(client, {
       ...parameters,
       address: adapter.morphoVaultV1,
@@ -208,5 +236,18 @@ export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
     }),
   ]);
 
-  return new AccrualVaultV2MorphoVaultV1Adapter(adapter, vaultV1, shares);
+  const underlyingVault = wrapsVaultV2
+    ? await readContract(client, {
+        ...parameters,
+        address: adapter.address,
+        abi: morphoVaultV1AdapterAbi,
+        functionName: "realAssets",
+      })
+    : await fetchAccrualVault(adapter.morphoVaultV1, client, parameters);
+
+  return new AccrualVaultV2MorphoVaultV1Adapter(
+    adapter,
+    underlyingVault,
+    shares,
+  );
 }

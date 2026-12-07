@@ -59,10 +59,10 @@ export interface BlueSupplyCollateralBorrowParams {
  * @param params.market.chainId - Chain containing BlueBundlesV1.
  * @param params.market.marketParams - Scoped Morpho Blue market parameters.
  * @param params.args.userAddress - User whose position is changed.
- * @param params.args.collateralAssets - Gross collateral supplied, or zero.
- * @param params.args.borrowAssets - Loan assets borrowed, or zero.
- * @param params.args.maxLtv - Maximum post-operation LTV.
- * @param params.args.nativeAmount - Exclusive native collateral funding.
+ * @param params.args.collateralAssets - Gross collateral supplied, in collateral token base units, or zero.
+ * @param params.args.borrowAssets - Loan assets borrowed, in loan token base units, or zero.
+ * @param params.args.maxLtv - Maximum post-operation LTV, scaled by WAD.
+ * @param params.args.nativeAmount - Exclusive native collateral funding, in wei.
  * @param params.args.reallocations - Vault V2 reallocations executed before borrowing.
  * @param params.args.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
  * @param params.args.deadline - Final call deadline in Unix seconds.

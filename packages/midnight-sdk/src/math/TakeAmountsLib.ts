@@ -75,7 +75,7 @@ export namespace TakeAmountsLib {
    *
    * @param params.offer.buy - Whether the maker buys loan assets.
    * @param params.offer.tick - Offer tick used to compute the buyer price.
-   * @param params.targetBuyerAssets - Target buyer-side asset amount.
+   * @param params.targetBuyerAssets - Target buyer-side asset amount, in loan token base units.
    * @param params.settlementFee - WAD-scaled settlement fee for the market and time to maturity.
    * @returns Units that round-trip to the target buyer assets where reachable.
    * @throws {NegativeValueError} when `targetBuyerAssets`, `settlementFee`, or the offer tick is negative.
@@ -135,7 +135,7 @@ export namespace TakeAmountsLib {
    *
    * @param params.offer.buy - Whether the maker buys loan assets.
    * @param params.offer.tick - Offer tick used to compute the seller price.
-   * @param params.targetSellerAssets - Target seller-side asset amount.
+   * @param params.targetSellerAssets - Target seller-side asset amount, in loan token base units.
    * @param params.settlementFee - WAD-scaled settlement fee for the market and time to maturity.
    * @returns Units that round-trip to the target seller assets where reachable.
    * @throws {NegativeValueError} when `targetSellerAssets`, `settlementFee`, or the offer tick is negative.
@@ -189,7 +189,7 @@ export namespace TakeAmountsLib {
    *
    * This is an SDK-only generic conversion convenience.
    *
-   * @param params.assets - Asset amount to convert.
+   * @param params.assets - Asset amount to convert, in loan token base units.
    * @param params.price - WAD-scaled price used for the conversion.
    * @param params.rounding - Rounding direction applied by the fixed-point conversion.
    * @returns Units.
@@ -225,7 +225,7 @@ export namespace TakeAmountsLib {
    *
    * This is an SDK-only tick-priced conversion convenience.
    *
-   * @param params.assets - Asset amount to convert.
+   * @param params.assets - Asset amount to convert, in loan token base units.
    * @param params.tick - Offer tick whose price is used for the conversion.
    * @param params.rounding - Rounding direction applied by the fixed-point conversion.
    * @returns Units.

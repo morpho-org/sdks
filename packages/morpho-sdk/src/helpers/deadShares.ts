@@ -123,7 +123,7 @@ export function validateVaultV1DeadShares(
  * @param path - Vaults leading to this vault, outermost first; empty for a direct deposit.
  * @returns Nothing; returns normally when the vault and its checked allocations pass.
  * @throws {MissingDeadSharesDataError} when a dead-share field, an adapter cap, or the data of an
- * adapter the SDK cannot hydrate is missing.
+ * adapter is missing, including when a wrapped Vault V2 is hydrated only as an asset snapshot.
  * @throws {InsufficientDeadSharesError} when the vault or a checked market or Vault V1 fails the rule.
  * @example
  * ```ts
@@ -255,6 +255,12 @@ function assertAdapterDeadShares(
         adapter: adapter.address,
       }) > 0n
     ) {
+      if (adapter.underlyingVaultV2Assets != null) {
+        throw new MissingDeadSharesDataError({
+          entity: [...entity, adapter.address, adapter.morphoVaultV1],
+          field: "adapter",
+        });
+      }
       validateVaultV1DeadShares(adapter.accrualVaultV1, entity);
     }
     return;

@@ -127,8 +127,8 @@ export class EmptyMarketParamsListError extends Error {
 /** Thrown when an SDK operation deadline has already passed. */
 export class ExpiredDeadlineError extends Error {
   /**
-   * @param deadline - Expired deadline supplied by the caller.
-   * @param timestamp - Current timestamp used for validation.
+   * @param deadline - Expired deadline supplied by the caller, as a Unix timestamp in seconds.
+   * @param timestamp - Current Unix timestamp in seconds used for validation.
    */
   public constructor(
     public readonly deadline: bigint,
@@ -353,9 +353,9 @@ export class VaultV2ForceWithdrawCoverageError extends Error {
 
   /**
    * @param params - Coverage values used to explain the rejected exit.
-   * @param params.required - Assets that must be force-deallocated.
-   * @param params.covered - Assets the adapter's markets can release.
-   * @param params.maxExitAssets - Largest supported penalty-inclusive `exitAssets`.
+   * @param params.required - Assets that must be force-deallocated, in vault asset base units.
+   * @param params.covered - Assets the adapter's markets can release, in vault asset base units.
+   * @param params.maxExitAssets - Largest supported penalty-inclusive `exitAssets`, in vault asset base units.
    */
   public constructor(params: {
     readonly required: bigint;
@@ -403,7 +403,7 @@ export class VaultV2ForceWithdrawZeroWithdrawalError extends Error {
   /**
    * @param params - Values that caused the exit to withdraw nothing.
    * @param params.vault - Vault V2 address.
-   * @param params.exitAssets - Positive penalty-inclusive amount requested by the caller.
+   * @param params.exitAssets - Positive penalty-inclusive amount requested by the caller, in vault asset base units.
    * @param params.penalty - WAD-scaled force-deallocation penalty applied by the adapter.
    */
   public constructor(params: {
@@ -452,7 +452,7 @@ export class VaultV2ForceWithdrawZeroSharePriceError extends Error {
 
   /**
    * @param params - Values whose ratio rounded down to a zero share-price floor.
-   * @param params.withdrawnAssets - Assets the exit withdraws in total, before the referral fee.
+   * @param params.withdrawnAssets - Assets the exit withdraws in total, before the referral fee, in vault asset base units.
    * @param params.sharesBurnt - Upper bound of the vault shares the exit burns.
    * @param params.slippageTolerance - WAD-scaled slippage tolerance applied to the floor.
    */
@@ -499,8 +499,8 @@ export class VaultV2ForceWithdrawSharePriceBelowFloorError extends Error {
 
   /**
    * @param params - Supplied and minimum allowed share-price floors.
-   * @param params.minSharePriceE27 - Supplied force-withdraw share-price floor.
-   * @param params.floorE27 - Minimum floor derived at maximum SDK slippage tolerance.
+   * @param params.minSharePriceE27 - Supplied force-withdraw share-price floor, in asset base units per share base unit, scaled by 1e27.
+   * @param params.floorE27 - Minimum floor derived at maximum SDK slippage tolerance, scaled by 1e27.
    */
   public constructor(params: {
     readonly minSharePriceE27: bigint;
@@ -575,7 +575,7 @@ export class InKindRedeemZeroDeallocationError extends Error {
   /**
    * @param params - Values that caused the exit to round to zero deallocated assets.
    * @param params.vault - Vault V2 address with no idle assets available for the exit.
-   * @param params.amount - Positive penalty-inclusive amount requested by the caller.
+   * @param params.amount - Positive penalty-inclusive amount requested by the caller, in vault asset base units.
    * @param params.penalty - WAD-scaled force-deallocation penalty applied by the adapter.
    */
   public readonly vault: Address;
@@ -601,9 +601,9 @@ export class InKindRedeemZeroDeallocationError extends Error {
 export class InKindRedeemCoverageError extends Error {
   /**
    * @param params - Coverage values used to explain the rejected exit.
-   * @param params.required - Assets that must be deallocated from listed markets.
-   * @param params.covered - Assets covered by the supplied market list.
-   * @param params.maxExitAssets - Largest penalty-inclusive exit supported by the list.
+   * @param params.required - Assets that must be deallocated from listed markets, in vault asset base units.
+   * @param params.covered - Assets covered by the supplied market list, in vault asset base units.
+   * @param params.maxExitAssets - Largest penalty-inclusive exit supported by the list, in vault asset base units.
    */
   public readonly required: bigint;
   public readonly covered: bigint;
@@ -629,8 +629,8 @@ export class InsufficientBlueBalanceForInKindRedeemError extends Error {
   /**
    * @param params - Morpho Blue balance values used to explain the rejected exit.
    * @param params.asset - Loan token required by the exit.
-   * @param params.available - Current token balance held by Morpho Blue.
-   * @param params.required - Peak token balance required by the exit.
+   * @param params.available - Current token balance held by Morpho Blue, in loan token base units.
+   * @param params.required - Peak token balance required by the exit, in loan token base units.
    */
   public readonly asset: Address;
   public readonly available: bigint;
@@ -830,8 +830,8 @@ export class NoUnusedPermit2NonceError extends Error {
 /** Thrown when native funding does not exactly match the contract's gross token pull. */
 export class NativeFundingAmountMismatchError extends Error {
   /**
-   * @param nativeAmount - Native value supplied with the transaction.
-   * @param requiredAmount - Gross amount the BlueBundlesV1 entrypoint funds.
+   * @param nativeAmount - Native value supplied with the transaction, in wei.
+   * @param requiredAmount - Gross amount the BlueBundlesV1 entrypoint funds, in wNative base units.
    */
   public constructor(
     public readonly nativeAmount: bigint,
@@ -975,8 +975,8 @@ export class ReallocationsRequireBorrowError extends Error {
 /** Thrown when repay funding cannot cover the requested assets and referral fee. */
 export class MaxRepayAssetsBelowRepayAssetsError extends Error {
   /**
-   * @param maxRepayAssets - Maximum loan-token funding supplied to the bundle.
-   * @param repayAssets - Minimum funding required for the repayment and referral fee.
+   * @param maxRepayAssets - Maximum loan-token funding supplied to the bundle, in loan token base units.
+   * @param repayAssets - Minimum funding required for the repayment and referral fee, in loan token base units.
    */
   public constructor(
     public readonly maxRepayAssets: bigint,
@@ -1412,8 +1412,8 @@ export class InconsistentReallocationPenaltyError extends Error {
   /**
    * @param params - Conflicting vault penalty details.
    * @param params.vault - Vault whose configured penalty applies.
-   * @param params.expected - Penalty rate established by the first matching entry.
-   * @param params.actual - Conflicting penalty rate supplied by a later entry.
+   * @param params.expected - WAD-scaled penalty rate established by the first matching entry.
+   * @param params.actual - Conflicting WAD-scaled penalty rate supplied by a later entry.
    */
   public constructor(params: {
     readonly vault: Address;
@@ -2106,8 +2106,8 @@ export class MidnightTakeDeadlineTooFarError extends Error {
 
   /**
    * @param params - Supplied deadline and accepted maximum.
-   * @param params.deadline - Deadline supplied by the caller.
-   * @param params.maxDeadline - Latest accepted deadline.
+   * @param params.deadline - Deadline supplied by the caller, as a Unix timestamp in seconds.
+   * @param params.maxDeadline - Latest accepted deadline, as a Unix timestamp in seconds.
    */
   public constructor(params: {
     readonly deadline: bigint;
@@ -2138,9 +2138,9 @@ export class MidnightBorrowTooCloseToMaturityError extends Error {
 
   /**
    * @param params - Supplied deadline, market maturity and latest accepted deadline.
-   * @param params.deadline - Deadline supplied by the caller.
-   * @param params.maturity - Market maturity timestamp.
-   * @param params.latestDeadline - Latest accepted deadline for this maturity.
+   * @param params.deadline - Deadline supplied by the caller, as a Unix timestamp in seconds.
+   * @param params.maturity - Market maturity Unix timestamp in seconds.
+   * @param params.latestDeadline - Latest accepted deadline for this maturity, as a Unix timestamp in seconds.
    */
   public constructor(params: {
     readonly deadline: bigint;

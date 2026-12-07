@@ -82,11 +82,11 @@ export const parseErc20Permit = (
  * @param params.owner - Account that owns the tokens and signs the permit.
  * @param params.spender - Permit spender. Must be VaultBundlesV1 or BlueBundlesV1 for the
  *   chain.
- * @param params.amount - Permit allowance amount.
+ * @param params.amount - Permit allowance amount, in token base units.
  * @param params.chainId - Target chain id.
  * @param params.nonce - The owner's current EIP-2612 nonce on `token`.
  * @param params.supportDeployless - Whether `fetchToken` should use deployless multicall.
- * @param params.deadline - Signature expiration timestamp. Defaults to two hours from now.
+ * @param params.deadline - Signature expiration Unix timestamp in seconds. Defaults to two hours from now.
  * @param params.now - See {@link ReferenceTimestampParams.now}.
  * @returns A `Requirement` whose `action.typedData` is the EIP-712 payload and whose
  *   `sign(client, userAddress)` produces the deep-frozen signature.

@@ -557,7 +557,7 @@ export class Market {
   /**
    * Returns the non-negative time remaining before maturity.
    *
-   * @param timestamp - Timestamp to compare.
+   * @param timestamp - Unix timestamp in seconds to compare.
    * @returns Seconds until maturity, floored to zero.
    * @throws {NegativeValueError} when `timestamp` is negative.
    * @example

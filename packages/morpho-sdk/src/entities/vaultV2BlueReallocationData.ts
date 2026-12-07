@@ -325,7 +325,10 @@ const cloneAdapter = (
     );
   }
 
-  if (adapter instanceof AccrualVaultV2MorphoVaultV1Adapter) {
+  if (
+    adapter instanceof AccrualVaultV2MorphoVaultV1Adapter &&
+    adapter.underlyingVaultV2Assets == null
+  ) {
     return new AccrualVaultV2MorphoVaultV1Adapter(
       {
         ...base,

@@ -175,7 +175,7 @@ export namespace MetaMorphoAction {
   /**
    * Encodes a call to a MetaMorpho vault to submit a new supply cap.
    * @param marketParams The market params of the market of which to submit a supply cap.
-   * @param newSupplyCap The new supply cap.
+   * @param newSupplyCap The new supply cap, in the market's loan token base units.
    * @returns ABI-encoded MetaMorpho calldata as a `MetaMorphoCall`.
    * @example
    * ```ts
@@ -481,7 +481,7 @@ export namespace MetaMorphoAction {
 
   /**
    * Encodes a call to a MetaMorpho vault to deposit assets.
-   * @param assets The amount of assets to deposit.
+   * @param assets The amount of assets to deposit, in the vault asset's base units.
    * @param receiver The address of the receiver of the shares.
    * @returns ABI-encoded MetaMorpho calldata as a `MetaMorphoCall`.
    * @example
@@ -504,7 +504,7 @@ export namespace MetaMorphoAction {
 
   /**
    * Encodes a call to a MetaMorpho vault to withdraw assets.
-   * @param assets The amount of assets to withdraw.
+   * @param assets The amount of assets to withdraw, in the vault asset's base units.
    * @param receiver The address of the receiver of the assets.
    * @param owner The address of the owner of the shares to redeem.
    * @returns ABI-encoded MetaMorpho calldata as a `MetaMorphoCall`.

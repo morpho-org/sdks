@@ -148,10 +148,10 @@ export interface MidnightTakeRepayWithdrawCollateralPlanParams
  * @param params.collateralPrices - Oracle prices indexed by market collateral, scaled by `ORACLE_PRICE_SCALE`.
  * @param params.takeableOffers - ABI-ready borrow offers from the caller's quote, in fill order.
  * @param params.target.type - `"assets"` to pay exact loan assets, or `"units"` to buy exact units.
- * @param params.target.assets - Loan assets paid on an assets target, referral fee included.
+ * @param params.target.assets - Loan assets, in loan token base units, paid on an assets target, referral fee included.
  * @param params.target.minUnits - Unit floor on an assets target.
  * @param params.target.units - Exact units bought on a units target; `maxUint256` targets the account's whole debt.
- * @param params.target.maxBuyerAssets - Loan-asset cap pulled on a units target, referral fee included; the unused remainder is returned.
+ * @param params.target.maxBuyerAssets - Loan-asset cap, in loan token base units, pulled on a units target, referral fee included; the unused remainder is returned.
  * @param params.repayEnabled - Whether the bundle repays the unfilled remainder directly to Midnight.
  * @param params.maxContinuousFee - Largest market continuous fee accepted when taking offers; pass `maxUint256` for no cap.
  * @param params.nativeAmount - Optional native ETH in wei for a wrapped-native loan, capped by the pull.

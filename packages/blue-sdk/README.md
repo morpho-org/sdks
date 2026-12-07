@@ -111,11 +111,13 @@ or rewinding state. Rate helpers evaluate earlier timestamps at `lastUpdate`;
 requesting an unsupported IRM's rate still throws `UnsupportedMarketIrmError`.
 
 `AccrualVaultV2.accrueInterest` likewise returns an unchanged vault copy and zero
-fee shares at or before the vault's own `lastUpdate`. Forward vault accrual also
-accrues contributing nested adapters, markets, and positions to the same
-timestamp; newer nested markets, zero-share or zero-allocation nested state, and
-adapters without `accrueInterest` keep their snapshots. The liquidity adapter
-reuses the accrued registered adapter instance and is never accrued
+fee shares before the vault's own `lastUpdate`. At `lastUpdate`, it still
+realizes losses with zero fee shares. At or after `lastUpdate`, vault accrual
+also accrues contributing nested adapters, markets, and positions to the same
+timestamp; newer nested markets, zero-share or zero-allocation nested state,
+adapters wrapping a Vault V2, and adapters without `accrueInterest` keep their
+snapshots. The liquidity adapter reuses the accrued registered adapter
+instance and is never accrued
 independently; an unregistered liquidity adapter keeps its snapshot. Vault V1 has no
 vault-wide timestamp: it still reconciles losses and fees using its nested snapshots, including any
 that need no interest accrual.

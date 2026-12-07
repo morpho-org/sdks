@@ -10,7 +10,7 @@ export namespace VaultV2Utils {
    * absolute and relative caps.
    *
    * @param allocation - Current allocation and its absolute and relative caps.
-   * @param firstTotalAssets - Transaction-frozen Vault V2 total assets used as the relative-cap denominator.
+   * @param firstTotalAssets - Transaction-frozen Vault V2 total assets used as the relative-cap denominator, in vault asset base units.
    * @returns The remaining allocation capacity and the cap that binds it.
    * @example
    * ```ts

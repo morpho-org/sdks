@@ -481,8 +481,8 @@ export namespace OfferUtils {
    * Use this before `Offer.create` when a UI edits dates separately from other
    * offer fields. `Offer.create` calls it internally.
    *
-   * @param params.start - Optional offer start timestamp; defaults to zero.
-   * @param params.expiry - Offer expiry timestamp.
+   * @param params.start - Optional offer start Unix timestamp in seconds; defaults to zero.
+   * @param params.expiry - Offer expiry Unix timestamp in seconds.
    * @returns Normalized start and expiry timestamps.
    * @throws {InvalidOfferParameterError} when the range is negative or expiry is before start.
    * @example
@@ -525,7 +525,7 @@ export namespace OfferUtils {
    * cap and an asset cap. `Offer.create` calls it internally.
    *
    * @param params.maxUnits - Optional unit cap; defaults to zero.
-   * @param params.maxAssets - Optional buyer or seller asset cap; defaults to zero.
+   * @param params.maxAssets - Optional buyer or seller asset cap, in loan token base units; defaults to zero.
    * @returns Normalized unit and asset caps.
    * @throws {InvalidOfferParameterError} when caps are negative, both zero, or both non-zero.
    * @example
@@ -672,10 +672,10 @@ export namespace OfferUtils {
    * @param params.tick - Offer tick.
    * @param params.tickSpacing - Optional market tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @param params.maxUnits - Optional unit cap; defaults to zero.
-   * @param params.maxAssets - Optional buyer or seller asset cap; defaults to zero.
+   * @param params.maxAssets - Optional buyer or seller asset cap, in loan token base units; defaults to zero.
    * @param params.continuousFeeCap - Optional maximum market continuous fee accepted by this offer; defaults to zero.
-   * @param params.start - Optional offer start timestamp; defaults to zero.
-   * @param params.expiry - Offer expiry timestamp.
+   * @param params.start - Optional offer start Unix timestamp in seconds; defaults to zero.
+   * @param params.expiry - Offer expiry Unix timestamp in seconds.
    * @param params.receiverIfMakerIsSeller - Sell proceeds receiver; defaults to the maker on sells and the zero address on buys.
    * @returns Normalized deterministic offer parameters.
    * @throws {InvalidOfferParameterError} when a deterministic offer parameter cannot satisfy protocol rules.
@@ -901,7 +901,7 @@ export namespace OfferUtils {
    * time to maturity at `timestamp`, rounded up.
    *
    * @param params.offer - Offer to inspect.
-   * @param params.timestamp - Timestamp at which the rate is calculated.
+   * @param params.timestamp - Unix timestamp in seconds at which the rate is calculated.
    * @returns WAD per-second simple rate rounded up.
    * @throws {NegativeValueError} when `market.maturity`, `timestamp`, or `tick` is negative.
    * @throws {TickOutOfRangeError} when `tick` exceeds `MAX_TICK`.
@@ -973,7 +973,7 @@ export namespace OfferUtils {
    * tick annualization to `TickLib.tickToApr`.
    *
    * @param params.offer - Offer to inspect.
-   * @param params.timestamp - Timestamp at which the APR is calculated.
+   * @param params.timestamp - Unix timestamp in seconds at which the APR is calculated.
    * @returns WAD simple APR rounded up.
    * @throws {NegativeValueError} when `market.maturity`, `timestamp`, or `tick` is negative.
    * @throws {TickOutOfRangeError} when `tick` exceeds `MAX_TICK`.
@@ -1045,8 +1045,8 @@ export namespace OfferUtils {
    * seller's post-maturity debt check are not mirrored.
    *
    * @param params.offer - Offer to inspect. Its market must be hydrated.
-   * @param params.consumed - Amount already consumed from the offer group.
-   * @param params.timestamp - Timestamp used to compute market time to maturity.
+   * @param params.consumed - Amount already consumed from the offer group, in Midnight units when `maxUnits > 0n`, otherwise in loan token base units.
+   * @param params.timestamp - Unix timestamp in seconds used to compute market time to maturity.
    * @returns Remaining consumable units accepted by Midnight `take`.
    * @throws {InvalidOfferParameterError} when the offer does not carry hydrated market state or has invalid caps.
    * @throws {NegativeValueError} when `consumed`, `timestamp`, offer limits, or delegated math inputs are negative.

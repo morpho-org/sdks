@@ -82,8 +82,8 @@ export interface VaultV2ForceWithdrawPreview {
  *
  * @param vaultData - Pre-fetched Vault V2 accrual snapshot.
  * @param params - Preview parameters.
- * @param params.requestedExitAssets - Penalty-inclusive amount the user wants to exit.
- * @param params.timestamp - Timestamp used to accrue Morpho Blue markets before computing capacity.
+ * @param params.requestedExitAssets - Penalty-inclusive amount the user wants to exit, in vault asset base units.
+ * @param params.timestamp - Unix timestamp in seconds used to accrue Morpho Blue markets before computing capacity.
  *   Must not run ahead of the wall clock at the subsequent `forceWithdraw()` call: market accrual
  *   grows the adapter's position, so a forward timestamp reports a `maxExitAssets` the entity will
  *   reject.
@@ -92,7 +92,7 @@ export interface VaultV2ForceWithdrawPreview {
  *   fee shares minted to it by the accrual are mirrored exactly as the entity does. The entity
  *   projects the mints to its deadline; pass that as `feeProjectionTimestamp` to mirror it. Omit
  *   only for non-fee-recipient users.
- * @param params.feeProjectionTimestamp - Timestamp for the fee-recipient mint guard; defaults to
+ * @param params.feeProjectionTimestamp - Unix timestamp in seconds for the fee-recipient mint guard; defaults to
  *   `timestamp`. Pass the `forceWithdraw` deadline you will submit; the entity rejects deadlines
  *   more than one year after handle creation (`InputExceedsMaxError`) instead of clamping them, so
  *   keep the deadline itself within that horizon. Ignored without `userAddress`.

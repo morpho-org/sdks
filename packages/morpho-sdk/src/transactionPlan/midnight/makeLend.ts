@@ -47,7 +47,7 @@ export interface MidnightMakeLendPlanParams
  *   Omitting it cancels nothing (an untyped JavaScript `null` does too).
  * @param params.loanToken - Loan token shared by every offer market.
  * @param params.loanAssets - Positive loan assets to cover in the core allowance check; count an alternative offer group's budget once.
- * @param params.reservedLoanAssets - Optional loan assets reserved by other open groups, excluding cancelled groups; defaults to `0n`.
+ * @param params.reservedLoanAssets - Optional loan assets, in loan token base units, reserved by other open groups, excluding cancelled groups; defaults to `0n`.
  * @param params.now - Reference Unix timestamp in seconds for plan expiry; omitting it uses the device clock (an untyped JavaScript `null` does too).
  * @param params.expiresAt - Unix seconds. Defaults to the earlier of `now + 2h` and the first offer expiry minus one second.
  * @param params.calldataOrigin - Optional attribution bytes appended to each operation transaction's calldata; approval and authorization steps carry none.

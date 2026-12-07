@@ -8,7 +8,7 @@ export namespace VaultV2BlueMarketPublicAllocatorConfigUtils {
    * Computes the assets that may still be allocated under the allocator cap.
    *
    * @param config - Configuration or compatible object carrying the absolute cap.
-   * @param allocation - Effective current allocation, including untracked assets.
+   * @param allocation - Effective current allocation, including untracked assets, in vault asset base units.
    * @returns Remaining allocator capacity, floored at zero.
    * @example
    * ```ts

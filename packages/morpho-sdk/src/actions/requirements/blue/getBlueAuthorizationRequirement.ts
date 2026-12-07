@@ -79,7 +79,7 @@ export const parseBlueAuthorizationRequirement = (
  * @param params.userAddress - The user granting authorization.
  * @param params.authorized - Operator to authorize. Defaults to the chain's registered
  *   BlueBundlesV1 deployment and must match it.
- * @param params.deadline - Optional signature deadline forwarded to the authorization encoder.
+ * @param params.deadline - Optional signature deadline, as a Unix timestamp in seconds, forwarded to the authorization encoder.
  * @param params.now - See {@link ReferenceTimestampParams.now}.
  * @param params.supportSignature - When `true`, return a signable `Requirement` instead of a
  *   transaction so the destination route can consume the signed authorization.

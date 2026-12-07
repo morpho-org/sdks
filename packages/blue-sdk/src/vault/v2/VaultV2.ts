@@ -404,8 +404,8 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * positions are advanced only when older than `timestamp`. When registered among
    * `accrualAdapters`, the liquidity adapter reuses that accrued instance, while an unregistered
    * liquidity adapter remains unchanged.
-   * Adapters without `accrueInterest`, zero-allocation or zero-share Vault V1 adapters, and nested
-   * markets already ahead of `timestamp` keep their snapshots.
+   * Adapters without `accrueInterest`, zero-allocation or zero-share Vault V1 adapters, adapters
+   * wrapping a Vault V2, and nested markets already ahead of `timestamp` keep their snapshots.
    *
    * @param timestamp - Accrual timestamp in seconds.
    * @returns An object containing the accrued `AccrualVaultV2`, projected performance fee shares,

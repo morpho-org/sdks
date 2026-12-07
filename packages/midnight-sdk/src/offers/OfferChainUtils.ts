@@ -92,8 +92,8 @@ export namespace OfferChainUtils {
    * @param params.targetRate - Target yearly fixed rate expressed as a decimal number.
    * @param params.tickSpacing - Tick spacing enforced by the market.
    * @param params.maturityTimestamp - Market maturity timestamp in seconds.
-   * @param params.chainStartTimestamp - First timestamp the chain should cover.
-   * @param params.chainEndTimestamp - Latest timestamp the chain may cover.
+   * @param params.chainStartTimestamp - First Unix timestamp in seconds the chain should cover.
+   * @param params.chainEndTimestamp - Latest Unix timestamp in seconds the chain may cover.
    * @returns Borrow-side offer legs that can be mapped to `Offer.create({ buy: false, ... })`.
    * @throws {InvalidOfferParameterError} when an input is invalid or the end timestamp exceeds the supported horizon.
    * @example
@@ -269,8 +269,8 @@ export namespace OfferChainUtils {
    * @param params.targetRate - Target yearly fixed rate expressed as a decimal number.
    * @param params.tickSpacing - Tick spacing enforced by the market.
    * @param params.maturityTimestamp - Market maturity timestamp in seconds.
-   * @param params.chainStartTimestamp - First timestamp the chain should cover.
-   * @param params.chainEndTimestamp - Latest timestamp the chain may cover.
+   * @param params.chainStartTimestamp - First Unix timestamp in seconds the chain should cover.
+   * @param params.chainEndTimestamp - Latest Unix timestamp in seconds the chain may cover.
    * @returns Lend-side offer legs that can be mapped to `Offer.create({ buy: true, ... })`.
    * @throws {InvalidOfferParameterError} when an input is invalid or the end timestamp exceeds the supported horizon.
    * @example
@@ -457,7 +457,7 @@ export namespace OfferChainUtils {
    *
    * @param params - Maturity and chain-start timestamps.
    * @param params.maturityTimestamp - Market maturity timestamp in seconds.
-   * @param params.chainStartTimestamp - First timestamp the chain should cover.
+   * @param params.chainStartTimestamp - First Unix timestamp in seconds the chain should cover.
    * @returns Latest accepted chain end timestamp.
    * @throws {InvalidOfferParameterError} when a timestamp is invalid.
    * @example

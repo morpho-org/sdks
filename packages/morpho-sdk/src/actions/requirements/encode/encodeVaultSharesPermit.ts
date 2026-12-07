@@ -54,7 +54,7 @@ export type VaultSharesPermitInput = Readonly<EncodeVaultSharesPermitParams> & {
  * @param params.owner - Account that owns and authorizes spending of the vault shares.
  * @param params.chainId - Chain on which the vault and spender are deployed.
  * @param params.nonce - Current vault permit nonce for the owner.
- * @param params.deadline - Shared permit and bundle deadline.
+ * @param params.deadline - Shared permit and bundle deadline, as a Unix timestamp in seconds.
  * @param params.now - See {@link ReferenceTimestampParams.now}.
  * @returns A requirement whose `action.typedData` is the EIP-712 payload and whose `sign()` result
  *   can be embedded in fixed vault-bundles calldata.

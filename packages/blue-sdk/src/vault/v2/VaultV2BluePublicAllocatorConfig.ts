@@ -53,7 +53,7 @@ export class VaultV2BluePublicAllocatorConfig
   /**
    * Computes the independently rounded penalty charged for one reallocation.
    *
-   * @param assets - Assets reallocated by the allocator.
+   * @param assets - Assets reallocated by the allocator, in vault asset base units.
    * @returns Penalty assets rounded up exactly as the allocator charges them.
    * @example
    * ```ts

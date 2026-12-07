@@ -479,7 +479,7 @@ export class Offer {
   /**
    * Converts this offer's tick into a WAD per-second simple rate at a timestamp.
    *
-   * @param timestamp - Timestamp at which the rate is calculated.
+   * @param timestamp - Unix timestamp in seconds at which the rate is calculated.
    * @returns WAD per-second simple rate rounded up.
    * @throws {NegativeValueError} when market maturity, `timestamp`, or `tick` is negative.
    * @throws {TickOutOfRangeError} when `tick` exceeds `MAX_TICK`.
@@ -522,7 +522,7 @@ export class Offer {
   /**
    * Converts this offer's tick into a WAD simple annual percentage rate at a timestamp.
    *
-   * @param timestamp - Timestamp at which the APR is calculated.
+   * @param timestamp - Unix timestamp in seconds at which the APR is calculated.
    * @returns WAD simple APR rounded up.
    * @throws {NegativeValueError} when market maturity, `timestamp`, or `tick` is negative.
    * @throws {TickOutOfRangeError} when `tick` exceeds `MAX_TICK`.
@@ -572,8 +572,8 @@ export class Offer {
    * Returns `0n` when Midnight `take` rejects this offer regardless of the
    * amount; see {@link OfferUtils.getConsumableUnits} for the mirrored checks.
    *
-   * @param params.consumed - Amount already consumed from this offer's group.
-   * @param params.timestamp - Timestamp used to compute the market time to maturity.
+   * @param params.consumed - Amount already consumed from this offer's group, in Midnight units when `maxUnits > 0n`, otherwise in loan token base units.
+   * @param params.timestamp - Unix timestamp in seconds used to compute the market time to maturity.
    * @returns Remaining consumable units accepted by Midnight `take`.
    * @throws {InvalidOfferParameterError} when this offer does not carry hydrated market state or has invalid caps.
    * @throws {NegativeValueError} when `consumed`, `timestamp`, offer limits, or delegated math inputs are negative.
@@ -657,10 +657,10 @@ export class Offer {
    * @param params.group - Optional consumption group id for already-grouped offers.
    * @param params.tickSpacing - Optional market tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @param params.maxUnits - Optional unit cap; defaults to zero.
-   * @param params.maxAssets - Optional buyer or seller asset cap; defaults to zero.
+   * @param params.maxAssets - Optional buyer or seller asset cap, in loan token base units; defaults to zero.
    * @param params.continuousFeeCap - Optional maximum market continuous fee accepted by this offer; defaults to `0n` (fail-closed: no market continuous fee accepted unless set explicitly).
-   * @param params.start - Optional offer start timestamp; defaults to zero.
-   * @param params.expiry - Offer expiry timestamp.
+   * @param params.start - Optional offer start Unix timestamp in seconds; defaults to zero.
+   * @param params.expiry - Offer expiry Unix timestamp in seconds.
    * @param params.callback - Optional callback address; defaults to the zero address.
    * @param params.callbackData - Optional callback payload; defaults to `0x`.
    * @param params.receiverIfMakerIsSeller - Non-zero sell proceeds receiver (defaults to the maker); must be omitted or zero on buys.

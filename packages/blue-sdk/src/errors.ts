@@ -216,6 +216,15 @@ export namespace VaultV2Errors {
       super(`unsupported liquidity adapter "${address}"`);
     }
   }
+
+  /** Error thrown when accessing MetaMorpho state on an adapter that wraps a Vault V2. */
+  export class UnderlyingVaultIsVaultV2 extends Error {
+    constructor(public readonly vault: Address) {
+      super(
+        `Underlying vault "${vault}" is a Vault V2. Use the adapter's Vault V2 asset snapshot instead.`,
+      );
+    }
+  }
 }
 
 /** Error thrown when a factory address is unavailable. */

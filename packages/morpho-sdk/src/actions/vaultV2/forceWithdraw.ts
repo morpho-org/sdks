@@ -77,14 +77,14 @@ export type VaultV2ForceWithdrawInput = {
  * @param params.vault.chainId - Chain containing the target Vault V2 and VaultExitBundlesV1.
  * @param params.vault.address - Target Vault V2 address.
  * @param params.args.adapter - Vault's sole MorphoMarketV1AdapterV2.
- * @param params.args.exitAssets - Penalty-inclusive, asset-denominated amount to exit.
+ * @param params.args.exitAssets - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
  * @param params.args.minSharePriceE27 - RAY-scaled lower bound on the realized exit share price
  *   (withdrawn assets per share burned). `0n` disables the on-chain bound; prefer the value the
  *   entity computes.
  * @param params.args.userAddress - Expected transaction sender, recorded in action metadata only.
  *   VaultExitBundlesV1 burns `msg.sender`'s vault shares and pays out to `msg.sender`, so the
  *   submitting account must equal this address.
- * @param params.args.deadline - Permit and bundle deadline.
+ * @param params.args.deadline - Permit and bundle deadline, as a Unix timestamp in seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled share of the withdrawn assets routed to
  *   `referralFeeRecipient`, at most 10%. Defaults to `0n`. Deducted *after* the `minSharePriceE27` check, so it
  *   is outside that bound's protection.

@@ -76,7 +76,7 @@ export const parseMidnightApprovalRequirements = (
  * @param params.token - ERC20 token that may need approval.
  * @param params.owner - Token owner.
  * @param params.spender - Midnight spender that will pull tokens.
- * @param params.amount - Minimum allowance the spender needs.
+ * @param params.amount - Minimum allowance the spender needs, in token base units.
  * @returns Approval transactions required for `spender` to pull `amount`.
  * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId`,
  *   another chain than `params.chainId`.

@@ -524,7 +524,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
   /**
    * Returns the requested asset amount depositable through markets in the supply queue.
    *
-   * @param assets - Maximum underlying asset amount being considered.
+   * @param assets - Maximum underlying asset amount being considered, in asset base units.
    * @returns A capacity limit containing the depositable asset amount and either the `cap` or
    *   `balance` limiting reason.
    * @example

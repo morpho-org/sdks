@@ -73,7 +73,7 @@ export type AnvilTestClient<chain extends Chain = Chain> = Client<
        * This is a no-op on chains that pay gas in the native token.
        *
        * @param params.account - Account whose fee-token balance is set.
-       * @param params.amount - Desired fee-token balance.
+       * @param params.amount - Desired fee-token balance, in the fee token's base units.
        * @throws {AnvilFeeTokenFundingError} when the resulting balance differs from `amount`.
        * @example
        * ```ts

@@ -1233,6 +1233,12 @@ describe("classifyError", () => {
     expect(classifyError(new UnknownTokenError())).toBe("config");
   });
 
+  test("behavior: classifies UnderlyingVaultIsVaultV2 as config", () => {
+    class UnderlyingVaultIsVaultV2 extends Error {}
+
+    expect(classifyError(new UnderlyingVaultIsVaultV2())).toBe("config");
+  });
+
   test("behavior: classifies MissingPermitDomainNameError as config", () => {
     class MissingPermitDomainNameError extends Error {}
 

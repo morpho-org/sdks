@@ -84,10 +84,10 @@ export interface MidnightTakeBorrowPlanParams
  * @param params.collateralPrices - Oracle prices indexed by market collateral, scaled by `ORACLE_PRICE_SCALE`.
  * @param params.takeableOffers - ABI-ready lend offers from the caller's quote, in fill order.
  * @param params.target.type - `"assets"` to receive loan assets, or `"units"` to sell exact units.
- * @param params.target.assets - Exact loan assets paid to the receiver on an assets target; any referral fee is sold on top.
+ * @param params.target.assets - Exact loan assets, in loan token base units, paid to the receiver on an assets target; any referral fee is sold on top.
  * @param params.target.maxUnits - Unit cap on an assets target; also bounds the buffered health check.
  * @param params.target.units - Exact units to sell on a units target.
- * @param params.target.minSellerAssets - Loan-asset floor on a units target, checked against the
+ * @param params.target.minSellerAssets - Loan-asset floor, in loan token base units, on a units target, checked against the
  *   proceeds after any referral fee.
  * @param params.receiver - Optional recipient of the loan assets; defaults to `account`.
  * @param params.referralFee.bps - Optional referral fee in integer basis points, at most 10%.
@@ -227,10 +227,10 @@ export interface MidnightSupplyCollateralTakeBorrowPlanParams
  * @param params.nativeAmount - Optional native ETH in wei for wrapped-native collateral, capped by its pull.
  * @param params.takeableOffers - ABI-ready lend offers from the caller's quote, in fill order.
  * @param params.target.type - `"assets"` to receive loan assets, or `"units"` to sell exact units.
- * @param params.target.assets - Exact loan assets paid to the receiver on an assets target; any referral fee is sold on top.
+ * @param params.target.assets - Exact loan assets, in loan token base units, paid to the receiver on an assets target; any referral fee is sold on top.
  * @param params.target.maxUnits - Unit cap on an assets target; also bounds the buffered health check.
  * @param params.target.units - Exact units to sell on a units target.
- * @param params.target.minSellerAssets - Loan-asset floor on a units target, checked against the
+ * @param params.target.minSellerAssets - Loan-asset floor, in loan token base units, on a units target, checked against the
  *   proceeds after any referral fee.
  * @param params.receiver - Optional recipient of the loan assets; defaults to `account`.
  * @param params.referralFee.bps - Optional referral fee in integer basis points, at most 10%.

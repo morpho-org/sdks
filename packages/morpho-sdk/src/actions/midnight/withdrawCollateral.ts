@@ -43,7 +43,7 @@ export interface MidnightWithdrawCollateralParams {
  * @param params.chainId - Chain id used to resolve `Midnight`.
  * @param params.market - Midnight market from which collateral is withdrawn.
  * @param params.collateralIndex - Optional collateral index; defaults to `0n`.
- * @param params.assets - Collateral assets to withdraw.
+ * @param params.assets - Collateral assets to withdraw, in collateral token base units.
  * @param params.onBehalf - Collateral owner; the sender must be this account or its authorized operator.
  * @param params.receiver - Account receiving withdrawn collateral.
  * @param params.metadata - Optional analytics metadata appended to calldata.

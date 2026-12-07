@@ -29,7 +29,7 @@ import { validateSlippageTolerance } from "./validate.js";
  * The referral fee is deducted *after* this check, so it is outside the bound's protection.
  *
  * @param params - Computation parameters.
- * @param params.withdrawnAssets - Assets the contract withdraws in total, before the referral fee.
+ * @param params.withdrawnAssets - Assets the contract withdraws in total, before the referral fee, in vault asset base units.
  * @param params.sharesBurnt - Upper bound of the vault shares the exit burns.
  * @param params.slippageTolerance - Slippage tolerance in WAD (e.g. `0.003e18` = 0.3%).
  * @returns `minSharePriceE27` in RAY scale (1e27).

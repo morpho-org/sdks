@@ -978,6 +978,7 @@ const ERROR_CATEGORY_RULES: readonly {
   { name: "AuthorizationRequestMismatchError", category: "auth" },
   { name: "ContractFunctionZeroDataError", category: "config" },
   { name: "UnknownTokenError", category: "config" },
+  { name: "UnderlyingVaultIsVaultV2", category: "config" },
   { name: "MissingPermitDomainNameError", category: "config" },
   { name: "MalformedTokenMetadataError", category: "integrity" },
   { name: "BlacklistViolationError", category: "config" },

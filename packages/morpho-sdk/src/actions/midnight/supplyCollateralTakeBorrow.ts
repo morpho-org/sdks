@@ -59,13 +59,13 @@ export interface MidnightSupplyCollateralTakeBorrowParams
  * @param params.receiver - Recipient of the borrowed loan assets; Midnight protocol and market
  *   token contracts are rejected.
  * @param params.collateralSupplies - Collateral index and assets per supply; must not be empty.
- * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+ * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
  *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of the
  *   maximum wNative amount this call can pull, but not more. Any wrapped native not pulled stays in
  *   the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still required
  *   for the full pulled amount.
  * @param params.takeableOffers - ABI-ready lend-side offers returned by the Midnight API.
- * @param params.deadline - Bounded bundle execution deadline timestamp. Not checked against the clock; validate freshness before building.
+ * @param params.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds. Not checked against the clock; validate freshness before building.
  * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
  *   proceeds; on an assets target it is added on top of `target.assets`.
  * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.

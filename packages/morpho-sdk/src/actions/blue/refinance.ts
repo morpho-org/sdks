@@ -59,7 +59,7 @@ export interface BlueRefinanceParams {
  * @param params.args.userAddress - Intended user used to bind an optional Morpho authorization and
  *   action metadata. This value is not encoded; the caller must send from the same account because
  *   BlueBundlesV1 always migrates `msg.sender`.
- * @param params.args.maxLtv - Maximum destination LTV.
+ * @param params.args.maxLtv - Maximum destination LTV, scaled by WAD.
  * @param params.args.reallocations - Vault V2 reallocations into the destination.
  * @param params.args.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound the total penalty added to destination debt.
  * @param params.args.deadline - Final call deadline in Unix seconds.

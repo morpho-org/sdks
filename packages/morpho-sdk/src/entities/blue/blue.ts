@@ -219,8 +219,8 @@ export interface BlueActions {
    * BlueBundlesV1 unless the collateral is funded exclusively with the chain's native asset.
    *
    * @param params.userAddress - User funding and receiving the collateral position.
-   * @param params.collateralAssets - Gross collateral assets supplied.
-   * @param params.nativeAmount - Optional full native funding equal to `collateralAssets`.
+   * @param params.collateralAssets - Gross collateral assets supplied, in collateral token base units.
+   * @param params.nativeAmount - Optional full native funding in wei, equal to `collateralAssets`.
    * @param params.deadline - Final call deadline in Unix seconds.
    * @param params.referralFeePct - Optional WAD-scaled referral fee at most 10%.
    * @param params.referralFeeRecipient - Recipient required for a positive fee.
@@ -301,8 +301,8 @@ export interface BlueActions {
    * @param params.marketData - Snapshot of this market from `getMarketData()` (or `fetchMarket` in
    *   `@morpho-org/blue-sdk-viem`), checked only for `MarketIdMismatchError`. To check the dead-deposit
    *   rule, call `validateBlueMarketDeadShares` on the snapshot yourself before building.
-   * @param params.assets - Gross loan-token assets funded before the referral fee.
-   * @param params.nativeAmount - Optional full native funding; must equal `assets` and requires wNative.
+   * @param params.assets - Gross loan-token assets funded before the referral fee, in loan token base units.
+   * @param params.nativeAmount - Optional full native funding in wei; must equal `assets` and requires wNative.
    * @param params.deadline - Final call deadline in Unix seconds.
    * @param params.referralFeePct - Optional WAD-scaled referral fee at most 10%.
    * @param params.referralFeeRecipient - Recipient required for a positive fee.
@@ -575,7 +575,7 @@ export interface BlueActions {
    * is forward-accrued for the buffered LLTV check.
    *
    * @param params.userAddress - User whose debt position changes.
-   * @param params.borrowAssets - Gross loan assets borrowed before penalties and referral fees.
+   * @param params.borrowAssets - Gross loan assets borrowed before penalties and referral fees, in loan token base units.
    * @param params.positionData - Pre-fetched position used for the health check.
    * @param params.reallocations - Optional Vault V2 reallocations before borrowing.
    * @param params.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
@@ -671,9 +671,9 @@ export interface BlueActions {
    *
    * @param params.userAddress - User whose debt position changes.
    * @param params.positionData - Pre-fetched position used to validate and quote repayment.
-   * @param params.repayAssets - Exact assets repaid, exclusive with `repayShares`.
+   * @param params.repayAssets - Exact loan assets repaid in loan token base units, exclusive with `repayShares`.
    * @param params.repayShares - Exact shares, or `maxUint256` for a full repay.
-   * @param params.nativeAmount - Optional full native funding equal to the derived repayment cap.
+   * @param params.nativeAmount - Optional full native funding in wei, equal to the derived repayment cap.
    * @param params.deadline - Final call deadline in Unix seconds.
    * @param params.referralFeePct - Optional WAD-scaled referral fee at most 10%.
    * @param params.referralFeeRecipient - Recipient required for a positive fee.
@@ -769,7 +769,7 @@ export interface BlueActions {
    *
    * @param params.userAddress - User whose collateral position changes.
    * @param params.positionData - Pre-fetched position used for balance and health validation.
-   * @param params.collateralAssets - Collateral assets withdrawn.
+   * @param params.collateralAssets - Collateral assets withdrawn, in collateral token base units.
    * @param params.deadline - Final call deadline in Unix seconds.
    * @param params.referralFeePct - Optional WAD-scaled referral fee at most 10%.
    * @param params.referralFeeRecipient - Recipient required for a positive fee.
@@ -855,10 +855,10 @@ export interface BlueActions {
    *
    * @param params.userAddress - User whose debt and collateral position changes.
    * @param params.positionData - Pre-fetched position used for repayment and health validation.
-   * @param params.repayAssets - Exact assets repaid, exclusive with `repayShares`.
+   * @param params.repayAssets - Exact loan assets repaid in loan token base units, exclusive with `repayShares`.
    * @param params.repayShares - Exact shares, or `maxUint256` for full repay.
-   * @param params.collateralAssets - Collateral withdrawn, or zero for pure repay.
-   * @param params.nativeAmount - Optional full native funding; must equal derived `maxRepayAssets`.
+   * @param params.collateralAssets - Collateral withdrawn, in collateral token base units, or zero for pure repay.
+   * @param params.nativeAmount - Optional full native funding in wei; must equal derived `maxRepayAssets`.
    * @param params.deadline - Final call deadline in Unix seconds; share mode is limited to the two-hour funding quote horizon.
    * @param params.referralFeePct - Optional WAD-scaled referral fee at most 10%.
    * @param params.referralFeeRecipient - Recipient required for a positive fee.
@@ -963,10 +963,10 @@ export interface BlueActions {
    * No share-price or `slippageTolerance` input exists.
    *
    * @param params.userAddress - User whose collateral and debt position changes.
-   * @param params.collateralAssets - Gross collateral supplied, or zero for pure borrow.
-   * @param params.borrowAssets - Loan assets borrowed, or zero for pure collateral supply.
+   * @param params.collateralAssets - Gross collateral supplied, in collateral token base units, or zero for pure borrow.
+   * @param params.borrowAssets - Loan assets borrowed, in loan token base units, or zero for pure collateral supply.
    * @param params.positionData - Pre-fetched position; required when `borrowAssets` is positive.
-   * @param params.nativeAmount - Optional full native collateral funding; must equal `collateralAssets`.
+   * @param params.nativeAmount - Optional full native collateral funding in wei; must equal `collateralAssets`.
    * @param params.reallocations - Optional Vault V2 reallocations; valid only for a borrow.
    * @param params.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
    * @param params.deadline - Final call deadline in Unix seconds.
@@ -1194,7 +1194,7 @@ export interface BlueActions {
    *
    * @param params.vaultAddresses - Vault V2 addresses to inspect for market or idle liquidity.
    * @param params.block.number - Block number used for every RPC read.
-   * @param params.block.timestamp - Timestamp of the fetched block. Stored on the snapshot and used as the
+   * @param params.block.timestamp - Unix timestamp in seconds of the fetched block. Stored on the snapshot and used as the
    *   planning timestamp when `options.timestamp` is omitted, never earlier than the latest market/vault
    *   `lastUpdate`. An explicit `options.timestamp` is used as given.
    * @returns A `VaultV2BlueReallocationData` snapshot ready for {@link getVaultV2BlueReallocations}.
@@ -2621,7 +2621,7 @@ export class MorphoBlue implements BlueActions {
    *
    * @param params.vaultAddresses - Vault V2 addresses to inspect for market or idle liquidity.
    * @param params.block.number - Block number used for every RPC read.
-   * @param params.block.timestamp - Timestamp of the fetched block. Stored on the snapshot and used as the
+   * @param params.block.timestamp - Unix timestamp in seconds of the fetched block. Stored on the snapshot and used as the
    *   planning timestamp when `options.timestamp` is omitted, never earlier than the latest market/vault
    *   `lastUpdate`. An explicit `options.timestamp` is used as given.
    * @returns A `VaultV2BlueReallocationData` snapshot ready for {@link getVaultV2BlueReallocations}.

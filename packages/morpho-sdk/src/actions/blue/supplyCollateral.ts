@@ -49,8 +49,8 @@ export interface BlueSupplyCollateralParams {
  * @param params.market.chainId - Chain containing BlueBundlesV1.
  * @param params.market.marketParams - Scoped Morpho Blue market parameters.
  * @param params.args.userAddress - User whose collateral position is credited.
- * @param params.args.collateralAssets - Gross collateral assets supplied.
- * @param params.args.nativeAmount - Exclusive native collateral funding.
+ * @param params.args.collateralAssets - Gross collateral assets supplied, in collateral token base units.
+ * @param params.args.nativeAmount - Exclusive native collateral funding, in wei.
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled referral fee, at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.

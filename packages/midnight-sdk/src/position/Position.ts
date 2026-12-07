@@ -436,7 +436,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
   /**
    * Returns the market settlement fee at a timestamp.
    *
-   * @param timestamp - Timestamp used to compute time to maturity.
+   * @param timestamp - Unix timestamp in seconds used to compute time to maturity.
    * @returns WAD-scaled settlement fee.
    * @example
    * ```ts
@@ -502,7 +502,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
   /**
    * Returns a new position locally accrued like Midnight `updatePositionView`.
    *
-   * @param timestamp - Timestamp at which to accrue. Must be greater than or equal to `lastAccrual`.
+   * @param timestamp - Unix timestamp in seconds at which to accrue. Must be greater than or equal to `lastAccrual`.
    * @returns New accrual position with updated credit, pending fee, last loss factor, last accrual, and market continuous-fee credit.
    * @throws {InvalidPositionAccrualTimestampError} when timestamp is before `lastAccrual`.
    * @throws {InvalidPositionLossFactorError} when the market loss factor is older than the position loss factor.
