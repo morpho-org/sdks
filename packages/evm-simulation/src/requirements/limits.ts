@@ -1,6 +1,10 @@
 import { type MarketId, MarketUtils, MathLib } from "@morpho-org/blue-sdk";
 import type { TransactionAction } from "@morpho-org/morpho-sdk";
 import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
+import type {
+  MidnightAdapterBuyAction,
+  MidnightAdapterSellAction,
+} from "@morpho-org/morpho-sdk/unaudited";
 import { deepFreeze } from "@morpho-org/morpho-ts";
 import {
   type Address,
@@ -37,6 +41,11 @@ import {
   requiredQuoteGroups,
 } from "../simulate/request/parse-request.js";
 import { deriveControlEffect } from "./effects.js";
+
+type LimitAction =
+  | TransactionAction
+  | MidnightAdapterSellAction
+  | MidnightAdapterBuyAction;
 
 type QuoteField = ScalarQuoteField;
 
@@ -279,7 +288,10 @@ const deriveBlueRepayQuote = (
 };
 
 const deriveMidnightBuyQuote = (
-  action: Extract<TransactionAction, { type: "midnightTakeLend" }>,
+  action: Extract<
+    LimitAction,
+    { type: "midnightTakeLend" | "midnightAdapterBuy" }
+  >,
 ): DerivedLimit => {
   const { target } = action.args;
   const cap = target.type === "assets" ? target.assets : target.maxBuyerAssets;
@@ -295,24 +307,31 @@ const deriveMidnightBuyQuote = (
 
 const deriveMidnightSellQuote = (
   action: Extract<
-    TransactionAction,
-    { type: "midnightTakeBorrow" | "midnightTakeWithdraw" }
+    LimitAction,
+    {
+      type:
+        | "midnightTakeBorrow"
+        | "midnightTakeWithdraw"
+        | "midnightAdapterSell";
+    }
   >,
 ): DerivedLimit => {
   const { target } = action.args;
   const positionAmount =
     target.type === "assets" ? target.maxUnits : target.units;
+  const allAdapterCredit =
+    action.type === "midnightAdapterSell" && positionAmount === maxUint256;
   const assetsReceived =
     target.type === "assets" ? target.assets : target.minSellerAssets;
   return {
     type: action.type,
-    requiredExpected: [],
+    requiredExpected: allAdapterCredit ? ["creditRedeemed"] : [],
     quote: {
       // Both target bounds already express receiver proceeds after fees.
       assetsReceived,
       ...(action.type === "midnightTakeBorrow"
         ? { unitsSold: positionAmount }
-        : { creditRedeemed: positionAmount }),
+        : { creditRedeemed: allAdapterCredit ? undefined : positionAmount }),
     },
   };
 };
@@ -442,7 +461,7 @@ const deriveMidnightRepayQuote = (
  * Kept apart from `toSimulationLimits` despite one call site: it is the
  * per-action derivation table, and its early returns would not survive inlining.
  */
-const deriveQuote = (action: TransactionAction): DerivedLimit | undefined => {
+const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
   const nativeAssetPaid =
     "nativeAmount" in action.args && isPositive(action.args.nativeAmount)
       ? ethAddress
@@ -559,9 +578,11 @@ const deriveQuote = (action: TransactionAction): DerivedLimit | undefined => {
         },
       };
     case "midnightTakeLend":
+    case "midnightAdapterBuy":
       return deriveMidnightBuyQuote(action);
     case "midnightTakeBorrow":
     case "midnightTakeWithdraw":
+    case "midnightAdapterSell":
       return deriveMidnightSellQuote(action);
     case "midnightSupplyCollateralTakeBorrow":
       return deriveMidnightSupplyAndBorrowQuote(action);
@@ -620,6 +641,44 @@ const missingQuote = (
         ? "quote the BlueBuyCallback's expected Blue supply shares (for example, market.toSupplyShares(assets)) via expected.sharesMinted"
         : FIELD_HINTS[field],
   });
+
+type LimitOptions = {
+  /** The connected account: position/share owner and default asset receiver. */
+  readonly owner: Address;
+  /** Approval token (transaction `to`); required for `erc20Approval`, absent from SDK action metadata. */
+  readonly token?: Address;
+  /** Effect transaction index; omitted effects bind to the last caller transaction, after requirements. */
+  readonly txIdx?: number;
+  /**
+   * Defaults to `owner`. Only `blueWithdrawBuyCallback`, `midnightRedeem`, and direct ERC-20
+   * `midnightSupplyCollateral` accept a different account, which must match `args.onBehalf`
+   * when encoded. Native collateral supplies must name the sender (`owner`), and the supply
+   * batch's encoded `args.onBehalf` must equal `owner`. A mismatch throws
+   * {@link LimitAccountMismatchError}.
+   */
+  readonly onBehalf?: Address;
+  /**
+   * Asset receiver for `vaultV2ForceRedeem`, Midnight redeem and sell actions,
+   * including `midnightSupplyCollateralTakeBorrow`, where it must match the
+   * encoded `args.receiver`; also accepts a non-owner receiver for
+   * `midnightWithdrawCollateral` and `midnightWithdrawCollateralBatch` when it matches `args.receiver`; and
+   * `collateralReceiver` when
+   * `midnightRepayWithdrawCollateral` or `midnightTakeRepayWithdrawCollateral`
+   * withdraws collateral. Every other action pays `msg.sender`, and a non-`owner`
+   * receiver throws. Defaults to `owner`.
+   */
+  readonly receiver?: Address;
+  /** WAD-scaled tolerance below `1e18`; defaults to `DEFAULT_SLIPPAGE_TOLERANCE`. */
+  readonly slippageTolerance?: bigint;
+  /** `Midnight.toMarket` struct for a market this bundle creates on first use; its id must match the action's market id. */
+  readonly market?: MidnightMarketStruct;
+  /** Caller-computed quote values, overriding derived ones; exact `collateralSupplies` cannot be overridden. */
+  readonly expected?: Partial<Omit<SlippageQuote, "collateralSupplies">>;
+};
+
+type LimitsResult = SimulationLimits & {
+  readonly operations: readonly OperationLimit[];
+};
 
 /**
  * Builds the {@link SimulationLimits} of a morpho-sdk action transaction, quoting the sides the
@@ -692,6 +751,12 @@ const missingQuote = (
  * fees. Both bundles act for `msg.sender` and always measure the sender's position. Sell limits
  * have no `account` field; any supplied `account` is rejected. A non-owner `options.onBehalf`
  * throws {@link LimitAccountMismatchError}. An external receiver must match the encoded receiver.
+ *
+ * **Unaudited:** `midnightAdapterSell` uses MidnightAdapterBundlesV1, which has not been audited.
+ * It measures credit on the adapter and proceeds on its parent vault. Omit `receiver` and `onBehalf`.
+ * For an all-credit sale (`units: maxUint256`), pass the concrete credit cap via `expected.creditRedeemed`.
+ * Its `expected` takes only `creditRedeemed` and `assetsReceived`, the sides `simulate()` accepts for
+ * this operation; any other defined field throws `SimulationValidationError`.
  *
  * `midnightTakeLend` derives the loan-token spend cap and net-position minimum from its buy target:
  * assets targets quote `target.assets` and `target.minUnits`; units targets quote
@@ -800,7 +865,9 @@ const missingQuote = (
  *   the supported Midnight limit types and on `midnightCancelAndMake` with collateral
  *   supplies and no `blueSupply`.
  * @param options.expected - Caller-computed quote values, overriding derived ones;
- *   exact `collateralSupplies` cannot be overridden.
+ *   exact `collateralSupplies` cannot be overridden, `midnightAdapterSell` takes only
+ *   `creditRedeemed` and `assetsReceived`, and `midnightAdapterBuy` takes only `assetsPaid` and
+ *   `unitsBought`.
  * @returns Deep-frozen limits covering the action's subject over the whole bundle, with one
  *   operation per distinct collateral index for an eligible maker action.
  * @throws {LimitAccountMismatchError} when an encoded recipient differs from the requested
@@ -813,7 +880,8 @@ const missingQuote = (
  * @throws {AmbiguousExpectedQuoteError} when `expected` has any defined field for a maker action
  *   supplying collateral at multiple indices.
  * @throws {SimulationValidationError} when `expected.collateralSupplies` is
- *   supplied, expected collateral withdrawals are invalid, or a supplied
+ *   supplied, a `midnightAdapterSell` or `midnightAdapterBuy` `expected` field other than its two
+ *   quote sides is defined, expected collateral withdrawals are invalid, or a supplied
  *   Midnight market struct cannot be converted, or an ERC-20 approval has no `token` option.
  * @throws {UnsupportedLimitActionError} when the action type has no operation or control effect,
  *   or `midnightCancelAndMake` has no
@@ -1060,43 +1128,43 @@ const missingQuote = (
  * });
  * ```
  */
-export const toSimulationLimits = (
-  action: TransactionAction,
-  options: {
-    /** The connected account: position/share owner and default asset receiver. */
-    readonly owner: Address;
-    /** Approval token (transaction `to`); required for `erc20Approval`, absent from SDK action metadata. */
-    readonly token?: Address;
-    /** Effect transaction index; omitted effects bind to the last caller transaction, after requirements. */
-    readonly txIdx?: number;
-    /**
-     * Defaults to `owner`. Only `blueWithdrawBuyCallback`, `midnightRedeem`, and direct ERC-20
-     * `midnightSupplyCollateral` accept a different account, which must match `args.onBehalf`
-     * when encoded. Native collateral supplies must name the sender (`owner`), and the supply
-     * batch's encoded `args.onBehalf` must equal `owner`. A mismatch throws
-     * {@link LimitAccountMismatchError}.
-     */
-    readonly onBehalf?: Address;
-    /**
-     * Asset receiver for `vaultV2ForceRedeem`, Midnight redeem and sell actions,
-     * including `midnightSupplyCollateralTakeBorrow`, where it must match the
-     * encoded `args.receiver`; also accepts a non-owner receiver for
-     * `midnightWithdrawCollateral` and `midnightWithdrawCollateralBatch` when it matches `args.receiver`; and
-     * `collateralReceiver` when
-     * `midnightRepayWithdrawCollateral` or `midnightTakeRepayWithdrawCollateral`
-     * withdraws collateral. Every other action pays `msg.sender`, and a non-`owner`
-     * receiver throws. Defaults to `owner`.
-     */
-    readonly receiver?: Address;
-    /** WAD-scaled tolerance below `1e18`; defaults to `DEFAULT_SLIPPAGE_TOLERANCE`. */
-    readonly slippageTolerance?: bigint;
-    /** `Midnight.toMarket` struct for a market this bundle creates on first use; its id must match the action's market id. */
-    readonly market?: MidnightMarketStruct;
-    /** Caller-computed quote values, overriding derived ones; exact `collateralSupplies` cannot be overridden. */
-    readonly expected?: Partial<Omit<SlippageQuote, "collateralSupplies">>;
+export function toSimulationLimits(
+  action: MidnightAdapterSellAction,
+  options: Omit<LimitOptions, "expected"> & {
+    /** The sell's two quote sides; any other defined field throws {@link SimulationValidationError}. */
+    readonly expected?: Pick<
+      SlippageQuote,
+      "creditRedeemed" | "assetsReceived"
+    >;
   },
-): SimulationLimits & { readonly operations: readonly OperationLimit[] } => {
-  const effect = deriveControlEffect(action, options);
+): LimitsResult;
+export function toSimulationLimits(
+  action: MidnightAdapterBuyAction,
+  options: Omit<LimitOptions, "expected"> & {
+    /** The buy's two quote sides; any other defined field throws {@link SimulationValidationError}. */
+    readonly expected?: Pick<SlippageQuote, "assetsPaid" | "unitsBought">;
+  },
+): LimitsResult;
+export function toSimulationLimits(
+  action: LimitAction,
+  options: Omit<LimitOptions, "expected"> & {
+    /** Narrow `action.type` first to pass an `expected` override. */
+    readonly expected?: undefined;
+  },
+): LimitsResult;
+export function toSimulationLimits(
+  action: TransactionAction,
+  options: LimitOptions,
+): LimitsResult;
+export function toSimulationLimits(
+  action: LimitAction,
+  options: LimitOptions,
+): LimitsResult {
+  const effect =
+    action.type === "midnightAdapterSell" ||
+    action.type === "midnightAdapterBuy"
+      ? undefined
+      : deriveControlEffect(action, options);
   if (effect !== undefined) {
     // Validate account intent even when no operation quote is needed.
     resolveLimitAccount(action, { options, owner: options.owner });
@@ -1128,6 +1196,13 @@ export const toSimulationLimits = (
     );
   }
   const { owner } = options;
+  if (
+    action.type === "midnightAdapterSell" ||
+    action.type === "midnightAdapterBuy"
+  ) {
+    // Called only to reject options the adapter order cannot measure.
+    assertAdapterOrderOptions(action.type, options);
+  }
   const supportsMarket =
     action.type === "midnightSupplyCollateralWithNative" ||
     MIDNIGHT_MARKET_INPUT_OPERATION_TYPES.some(
@@ -1214,12 +1289,36 @@ export const toSimulationLimits = (
   });
 
   return deepFreeze({ operations });
-};
+}
 
-type LimitOptions = Parameters<typeof toSimulationLimits>[1];
 type ExpectedQuote = NonNullable<LimitOptions["expected"]>;
+
+const assertAdapterOrderOptions = (
+  type: "midnightAdapterSell" | "midnightAdapterBuy",
+  options: LimitOptions,
+): void => {
+  if (options.onBehalf !== undefined || options.receiver !== undefined) {
+    throw new SimulationValidationError(
+      type === "midnightAdapterSell"
+        ? "midnightAdapterSell measures credit on the adapter and proceeds on its parent vault. Omit onBehalf and receiver."
+        : "midnightAdapterBuy measures credit on the adapter and the assets its Midnight takes pay. Omit onBehalf and receiver.",
+    );
+  }
+  // The request parser accepts only the order's required quote sides, so any
+  // other override would build a limit simulate() always rejects.
+  const quotable = new Set<string>(requiredQuoteGroups(type).flat());
+  const fieldErrors = Object.entries(options.expected ?? {})
+    .filter(([field, amount]) => amount !== undefined && !quotable.has(field))
+    .map(
+      ([field]) =>
+        `expected.${field}: ${type} quotes only ${[...quotable].join(" and ")}. Omit "${field}".`,
+    );
+  if (fieldErrors.length > 0) {
+    throw new SimulationValidationError(fieldErrors.join(" "), fieldErrors);
+  }
+};
 type DerivedAction = {
-  readonly action: TransactionAction;
+  readonly action: LimitAction;
   readonly derived: DerivedLimit;
 };
 type MutableQuote = { -readonly [K in keyof SlippageQuote]?: SlippageQuote[K] };
@@ -1234,9 +1333,9 @@ type CollateralWithdrawalAction = Extract<
 >;
 
 const expandLimitActions = (
-  action: TransactionAction,
+  action: LimitAction,
   owner: Address,
-): readonly TransactionAction[] => {
+): readonly LimitAction[] => {
   return action.type === "midnightCancelAndMake" &&
     (action.args.collateralSupplies?.length ?? 0) > 0 &&
     action.args.blueSupply === undefined
@@ -1305,7 +1404,7 @@ const resolveLimitReceiver = (
 };
 
 const resolveLimitAccount = (
-  action: TransactionAction,
+  action: LimitAction,
   {
     options,
     owner,
@@ -1359,7 +1458,7 @@ const resolveLimitAccount = (
 };
 
 const assertEncodedReceiver = (
-  action: TransactionAction,
+  action: LimitAction,
   {
     receiver,
     collateralAction,
@@ -1427,13 +1526,13 @@ const assertEncodedReceiver = (
 };
 
 const mergeExpectedQuote = (
-  action: TransactionAction,
+  action: LimitAction,
   {
     limitAction,
     expected,
     derived,
   }: {
-    readonly limitAction: TransactionAction;
+    readonly limitAction: LimitAction;
     readonly expected: ExpectedQuote;
     readonly derived: DerivedLimit;
   },
@@ -1522,7 +1621,7 @@ const mergeExpectedQuote = (
 };
 
 const assertRequiredQuote = (
-  limitAction: TransactionAction,
+  limitAction: LimitAction,
   {
     derived,
     quote,
@@ -1557,13 +1656,40 @@ const assertRequiredQuote = (
   }
 };
 
+const midnightAdapterSubject = (
+  limitAction: Extract<
+    LimitAction,
+    { type: "midnightAdapterSell" | "midnightAdapterBuy" }
+  >,
+) => {
+  const { adapter, vault, market: marketId } = limitAction.args;
+  if (limitAction.type === "midnightAdapterSell") {
+    return { type: limitAction.type, adapter, vault, marketId };
+  }
+  const { funding } = limitAction.args;
+  const subject = { type: limitAction.type, adapter, vault, marketId };
+  if (funding.type === "midnightMarket") {
+    return {
+      ...subject,
+      fundingWithdrawal: { adapter, marketId: funding.market },
+    };
+  }
+  if (funding.type === "midnightAdapter") {
+    return {
+      ...subject,
+      fundingWithdrawal: { adapter: funding.adapter, marketId: funding.market },
+    };
+  }
+  return subject;
+};
+
 const limitSubject = (
-  action: TransactionAction,
+  action: LimitAction,
   {
     limitAction,
     derived,
   }: {
-    readonly limitAction: TransactionAction;
+    readonly limitAction: LimitAction;
     readonly derived: DerivedLimit;
   },
 ) => {
@@ -1640,6 +1766,9 @@ const limitSubject = (
         type: limitAction.type,
         marketId: limitAction.args.market,
       };
+    case "midnightAdapterSell":
+    case "midnightAdapterBuy":
+      return midnightAdapterSubject(limitAction);
     case "midnightTakeWithdraw":
       return {
         type: limitAction.type,
@@ -1695,7 +1824,7 @@ const assembleOperationLimit = (
     account,
     hasCollateralWithdrawals,
   }: {
-    readonly limitAction: TransactionAction;
+    readonly limitAction: LimitAction;
     readonly derived: DerivedLimit;
     readonly quote: MutableQuote;
     readonly options: LimitOptions;
@@ -1743,6 +1872,18 @@ const assembleOperationLimit = (
       ...(market === undefined ? {} : { market }),
       ...sharedLimitFields,
     } satisfies OperationLimit;
+  }
+  if (
+    subject.type === "midnightAdapterSell" ||
+    subject.type === "midnightAdapterBuy"
+  ) {
+    return {
+      ...subject,
+      quote,
+      ...(options.slippageTolerance === undefined
+        ? {}
+        : { slippageTolerance: options.slippageTolerance }),
+    };
   }
   if (subject.type === "midnightTakeLend") {
     return {

@@ -20,7 +20,6 @@ import { base, mainnet } from "viem/chains";
 import { assert, expect, test } from "vitest";
 import { blueBundlesV1Abi } from "../../abis.js";
 import { blueRefinance } from "../../actions/blue/refinance.js";
-import { DEFAULT_LLTV_BUFFER } from "../../constants.js";
 import {
   AccrualPositionUserMismatchError,
   BorrowExceedsSafeLtvError,
@@ -457,12 +456,15 @@ test("a signed plan resumes byte-identically and matches the pure action encoder
   const sourceMarketParams = params.source.marketData.market.params;
   const destinationMarketParams = params.destination.marketData.market.params;
   const { authorized, deadline } = request.args;
+  const refinance = plan.steps.at(-1)?.action;
+  assert(refinance?.type === "blueRefinance");
+  expect(refinance.inputs.maxLtv).not.toBe(maxUint256);
   expect(tx).toEqual(
     blueRefinance({
       market: { chainId, sourceMarketParams, destinationMarketParams },
       args: {
         userAddress: params.account,
-        maxLtv: destinationMarketParams.lltv - DEFAULT_LLTV_BUFFER,
+        maxLtv: refinance.inputs.maxLtv,
         deadline: BigInt(params.expiresAt),
         authorizationSignature: {
           args: { ...request.args, isAuthorized: true, signature },

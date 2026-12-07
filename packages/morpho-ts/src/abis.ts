@@ -10216,10 +10216,10 @@ export const morphoMarketV1AdapterV2FactoryAbi = [
   },
 ] as const;
 
-// Generated from morpho-org/vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1 via `forge inspect <Contract> abi`; do not edit by hand.
+// Generated from morpho-org/vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5 via `forge inspect <Contract> abi`; do not edit by hand.
 // Market, CollateralParams, and Offer tuple components are hoisted to ./abis/midnight.ts; re-hoist them on regeneration.
 
-/** MidnightAdapter ABI used to read Vault V2 adapter state and encode adapter calls (vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1; frozen pre-release code, not deployed or Etherscan-verified). */
+/** MidnightAdapter ABI used to read Vault V2 adapter state and encode adapter calls (vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5; frozen pre-release code, not deployed or Etherscan-verified). */
 export const midnightAdapterAbi = [
   {
     type: "constructor",
@@ -11247,7 +11247,18 @@ export const midnightAdapterAbi = [
         internalType: "bytes",
       },
     ],
-    outputs: [],
+    outputs: [
+      {
+        name: "buyerAssets",
+        type: "uint256",
+        internalType: "uint256",
+      },
+      {
+        name: "sellerAssets",
+        type: "uint256",
+        internalType: "uint256",
+      },
+    ],
     stateMutability: "nonpayable",
   },
   {
@@ -12129,7 +12140,7 @@ export const midnightAdapterAbi = [
   },
 ] as const;
 
-/** MidnightAdapterFactory ABI used to deploy and look up Vault V2 Midnight adapters (vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1; frozen pre-release code, not deployed or Etherscan-verified). */
+/** MidnightAdapterFactory ABI used to deploy and look up Vault V2 Midnight adapters (vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5; frozen pre-release code, not deployed or Etherscan-verified). */
 export const midnightAdapterFactoryAbi = [
   {
     type: "constructor",
@@ -12266,7 +12277,7 @@ export const midnightAdapterFactoryAbi = [
   },
 ] as const;
 
-/** MidnightAdapterRateRatifierV1 ABI used to manage parent-vault-ratified rate roots and verify rate offers (vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1; frozen pre-release code, not deployed or Etherscan-verified). */
+/** MidnightAdapterRateRatifierV1 ABI used to manage parent-vault-ratified rate roots and verify rate offers (vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5; frozen pre-release code, not deployed or Etherscan-verified). */
 export const midnightAdapterRateRatifierV1Abi = [
   {
     type: "function",
@@ -12635,7 +12646,7 @@ export const midnightAdapterRateRatifierV1Abi = [
   },
 ] as const;
 
-/** MidnightAdapterPriceRatifierV1 ABI used to manage parent-vault-ratified offer roots and verify offer proofs (vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1; frozen pre-release code, not deployed or Etherscan-verified). */
+/** MidnightAdapterPriceRatifierV1 ABI used to manage parent-vault-ratified offer roots and verify offer proofs (vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5; frozen pre-release code, not deployed or Etherscan-verified). */
 export const midnightAdapterPriceRatifierV1Abi = [
   {
     type: "function",

@@ -61,11 +61,11 @@ import {
 } from "../types/index.js";
 import { computeMidnightPostWithdrawalCollateral } from "./computeMidnightPostWithdrawalCollateral.js";
 import {
-  DEFAULT_LLTV_BUFFER,
   MAX_SLIPPAGE_TOLERANCE,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   VAULT_DEPOSIT_MAX_DEADLINE_SECONDS,
 } from "./constant.js";
+import { getExecutionMaxLtv, getLtv, getSafeLtv } from "./ltv.js";
 import { resolveMaxPenalty } from "./reallocationPenalty.js";
 import { validateMidnightAddress } from "./validateMidnightAccount.js";
 import { validateMidnightReferralFeeCap } from "./validateMidnightBounds.js";
@@ -348,11 +348,11 @@ export const validateAccrualPosition = (params: {
 };
 
 /**
- * Computes the total debt supported by post-operation Midnight collateral at LLTV minus
- * `DEFAULT_LLTV_BUFFER`.
+ * Computes the total debt supported by post-operation Midnight collateral at each collateral's
+ * `getSafeLtv(lltv)`.
  * Mirrors Midnight's `isHealthy` formula in `Midnight.sol`, summing
- * `collateral.mulDivDown(price, ORACLE_PRICE_SCALE).mulDivDown(lltv, WAD)` across indexes with the
- * default buffer subtracted from each LLTV.
+ * `collateral.mulDivDown(price, ORACLE_PRICE_SCALE).mulDivDown(lltv, WAD)` across indexes with each
+ * LLTV reduced by the relative `DEFAULT_LLTV_BUFFER`.
  *
  * @param params - Market, collateral amounts, and oracle prices.
  * @param params.market - Hydrated Midnight market containing each collateral's LLTV.
@@ -382,7 +382,7 @@ export const validateAccrualPosition = (params: {
  *     collateral: [1_000_000n],
  *     collateralPrices: [ORACLE_PRICE_SCALE],
  *   });
- *   // maxSafeDebt: debt units supported at LLTV minus DEFAULT_LLTV_BUFFER
+ *   // maxSafeDebt: debt units supported at getSafeLtv(lltv)
  *   return maxSafeDebt;
  * };
  * ```
@@ -413,13 +413,9 @@ export const getMidnightMaxSafeDebt = (params: {
       price,
       ORACLE_PRICE_SCALE,
     );
-    const effectiveLltv =
-      collateral.lltv > DEFAULT_LLTV_BUFFER
-        ? collateral.lltv - DEFAULT_LLTV_BUFFER
-        : 0n;
     maxSafeDebt += MathLib.mulDivDown(
       collateralValue,
-      effectiveLltv,
+      getSafeLtv(collateral.lltv),
       MathLib.WAD,
     );
   }
@@ -429,7 +425,7 @@ export const getMidnightMaxSafeDebt = (params: {
 
 /**
  * @internal Rejects a Midnight borrow whose post-borrow debt exceeds the collateral's capacity at
- * LLTV minus `DEFAULT_LLTV_BUFFER`, with the same check and error as the entity borrow flows.
+ * `getSafeLtv(lltv)`, with the same check and error as the entity borrow flows.
  * Used by TransactionPlan preparers; the entity keeps its inline check.
  */
 export const validateMidnightBorrowHealth = (params: {
@@ -482,7 +478,7 @@ export const validateMidnightBorrowMaturity = (params: {
 
 /**
  * @internal Rejects a Midnight collateral withdrawal whose post-operation debt exceeds the remaining
- * collateral's capacity at LLTV minus `DEFAULT_LLTV_BUFFER`, with the same check and error as the
+ * collateral's capacity at `getSafeLtv(lltv)`, with the same check and error as the
  * entity withdraw and repay-withdraw flows. Used by TransactionPlan preparers; the entity keeps its
  * inline checks.
  */
@@ -580,7 +576,7 @@ export const validateMidnightRepayWithdrawCollateralPosition = (params: {
  *   safe limit after adding collateral.
  * @throws {MissingMarketPriceError} when `positionData.market.price` is unset or zero.
  * @throws {BorrowExceedsSafeLtvError} when `positionData.borrowAssets + borrowAmount + 1n` exceeds
- *   the safe limit after adding collateral at LLTV minus `DEFAULT_LLTV_BUFFER`.
+ *   the safe limit after adding collateral at `getSafeLtv(lltv)`.
  * @example
  * ```ts
  * import type { AccrualPosition } from "@morpho-org/morpho-sdk/blue/entities";
@@ -611,8 +607,32 @@ export const validatePositionHealth = (params: {
   marketId: MarketId;
   lltv: bigint;
 }): void => {
-  const { positionData, additionalCollateral, borrowAmount, marketId, lltv } =
-    params;
+  // Only the typed errors matter here; Blue writes take the signed bound from getPositionHealthMaxLtv.
+  getPositionHealthMaxLtv(params);
+};
+
+/**
+ * @internal Runs the {@link validatePositionHealth} checks and returns the `maxLtv` to sign, from
+ * {@link getExecutionMaxLtv}: the LTV after the operation, including the rounding allowance, divided
+ * by `1 − DEFAULT_EXECUTION_LTV_BUFFER`. With `unboundedDeadline` (a deadline past the 365-day health
+ * horizon), debt has no horizon to accrue to, so the signed LTV is `getSafeLtv(lltv)` itself.
+ */
+export const getPositionHealthMaxLtv = (params: {
+  readonly positionData: AccrualPosition;
+  readonly additionalCollateral: bigint;
+  readonly borrowAmount: bigint;
+  readonly marketId: MarketId;
+  readonly lltv: bigint;
+  readonly unboundedDeadline?: boolean;
+}): bigint => {
+  const {
+    positionData,
+    additionalCollateral,
+    borrowAmount,
+    marketId,
+    lltv,
+    unboundedDeadline,
+  } = params;
   const { price } = positionData.market;
 
   if (!price) {
@@ -626,13 +646,8 @@ export const validatePositionHealth = (params: {
     ORACLE_PRICE_SCALE,
   );
 
-  const effectiveLltv =
-    lltv > DEFAULT_LLTV_BUFFER ? lltv - DEFAULT_LLTV_BUFFER : 0n;
-
-  const maxSafeBorrowAfter = MathLib.wMulDown(
-    collateralValueAfter,
-    effectiveLltv,
-  );
+  const safeLtv = getSafeLtv(lltv);
+  const maxSafeBorrowAfter = MathLib.wMulDown(collateralValueAfter, safeLtv);
 
   const totalBorrowAfter = positionData.borrowAssets + borrowAmount + 1n; // +1 to account for share-to-asset rounding (happens when the borrow amount doesn't divide evenly into shares)
 
@@ -643,6 +658,17 @@ export const validatePositionHealth = (params: {
     );
     throw new BorrowExceedsSafeLtvError(borrowAmount, maxSafeAdditionalBorrow);
   }
+
+  return getExecutionMaxLtv({
+    ltv: unboundedDeadline
+      ? safeLtv
+      : getLtv({
+          borrowAssets: totalBorrowAfter,
+          collateral: totalCollateralAfter,
+          price,
+        }),
+    cap: safeLtv,
+  });
 };
 
 /**
@@ -808,7 +834,7 @@ export const validateNativeVaultAsset = (
  * @throws {WithdrawExceedsCollateralError} when `withdrawAmount` exceeds the position's collateral.
  * @throws {MissingMarketPriceError} when the position carries debt but the market has no oracle price.
  * @throws {WithdrawMakesPositionUnhealthyError} when the remaining collateral cannot cover the debt
- *   at LLTV minus `DEFAULT_LLTV_BUFFER`.
+ *   at `getSafeLtv(lltv)`.
  * @example
  * ```ts
  * import type { AccrualPosition, MarketId } from "@morpho-org/blue-sdk";
@@ -835,7 +861,26 @@ export const validatePositionHealthAfterWithdraw = (params: {
   lltv: bigint;
   marketId: MarketId;
 }): void => {
-  const { positionData, withdrawAmount, lltv, marketId } = params;
+  // Only the typed errors matter here; Blue writes take the signed bound from getPositionHealthAfterWithdrawMaxLtv.
+  getPositionHealthAfterWithdrawMaxLtv(params);
+};
+
+/**
+ * @internal Runs the {@link validatePositionHealthAfterWithdraw} checks and returns the `maxLtv` to
+ * sign, from {@link getExecutionMaxLtv}: the LTV after the withdrawal divided by
+ * `1 − DEFAULT_EXECUTION_LTV_BUFFER`, or `0n` without debt, which Blue's `maxLtv` check skips. With
+ * `unboundedDeadline` (a deadline past the 365-day health horizon), debt has no horizon to accrue to,
+ * so the signed LTV is `getSafeLtv(lltv)` itself.
+ */
+export const getPositionHealthAfterWithdrawMaxLtv = (params: {
+  readonly positionData: AccrualPosition;
+  readonly withdrawAmount: bigint;
+  readonly lltv: bigint;
+  readonly marketId: MarketId;
+  readonly unboundedDeadline?: boolean;
+}): bigint => {
+  const { positionData, withdrawAmount, lltv, marketId, unboundedDeadline } =
+    params;
 
   if (!isHexEqual(positionData.marketId, marketId)) {
     throw new MarketIdMismatchError(positionData.marketId, marketId);
@@ -848,9 +893,9 @@ export const validatePositionHealthAfterWithdraw = (params: {
     });
   }
 
-  // No debt means position is always healthy — oracle price not needed.
+  // No debt means position is always healthy — oracle price not needed, and Blue skips a zero maxLtv.
   if (positionData.borrowAssets === 0n) {
-    return;
+    return 0n;
   }
 
   const { price } = positionData.market;
@@ -866,12 +911,8 @@ export const validatePositionHealthAfterWithdraw = (params: {
     ORACLE_PRICE_SCALE,
   );
 
-  const effectiveLltv =
-    lltv > DEFAULT_LLTV_BUFFER ? lltv - DEFAULT_LLTV_BUFFER : 0n;
-  const maxSafeBorrowAfter = MathLib.wMulDown(
-    collateralValueAfter,
-    effectiveLltv,
-  );
+  const safeLtv = getSafeLtv(lltv);
+  const maxSafeBorrowAfter = MathLib.wMulDown(collateralValueAfter, safeLtv);
 
   if (positionData.borrowAssets > maxSafeBorrowAfter) {
     throw new WithdrawMakesPositionUnhealthyError({
@@ -880,6 +921,17 @@ export const validatePositionHealthAfterWithdraw = (params: {
       maxSafeBorrow: maxSafeBorrowAfter,
     });
   }
+
+  return getExecutionMaxLtv({
+    ltv: unboundedDeadline
+      ? safeLtv
+      : getLtv({
+          borrowAssets: positionData.borrowAssets,
+          collateral: collateralAfter,
+          price,
+        }),
+    cap: safeLtv,
+  });
 };
 
 /**

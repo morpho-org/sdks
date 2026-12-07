@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { getChainAddresses } from "@morpho-org/blue-sdk";
 import {
+  computeDeleverLimits,
+  morphoViemExtension,
+} from "@morpho-org/morpho-sdk";
+import {
   blueAbi,
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
@@ -20,7 +24,6 @@ import {
   erc20Abi,
   getAddress,
   type Hex,
-  maxUint256,
   parseAbi,
   parseEther,
   parseUnits,
@@ -172,6 +175,18 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
       data: userQuote.transaction.data,
     });
     const [settler] = exec.args as readonly [Address, ...unknown[]];
+    const signed = computeDeleverLimits({
+      quote: { mode: "exactOutput", buyAmount, maxSellAmount },
+      slippage: 0n,
+      leverageData: await client
+        .extend(morphoViemExtension())
+        .morpho.blue(market, base.id)
+        .getLeverageData({ userAddress: USER }),
+    });
+    expect([signed.maxCollateralToSell, signed.minRepayAssets]).toEqual([
+      maxSellAmount,
+      buyAmount,
+    ]);
     const limit: LeverageOperationLimit = {
       type: "blueDelever",
       marketId: market.id,
@@ -192,11 +207,11 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
         functionName: "zeroExLeverageBundlesV1Delever",
         args: [
           market,
-          maxSellAmount,
-          buyAmount,
+          signed.maxCollateralToSell,
+          signed.minRepayAssets,
           userQuote.transaction.data,
-          maxUint256,
-          maxUint256,
+          signed.maxLtv,
+          signed.deadline,
         ],
       }),
     };

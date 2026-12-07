@@ -1,11 +1,13 @@
 import type { MarketId } from "@morpho-org/blue-sdk";
-import { MathLib, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import { Time } from "@morpho-org/morpho-ts";
+import { type Client, maxUint256 } from "viem";
 import { blueBorrow } from "../../actions/blue/borrow.js";
 import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/index.js";
-import { validatePositionHealth } from "../../helpers/validate.js";
+import {
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
 import type { VaultV2BlueReallocation } from "../../types/index.js";
 import { freezePlan, planHeader } from "../assemble.js";
 import {
@@ -151,7 +153,7 @@ export async function prepareBlueBorrow(
         marketParams: { ...marketParams },
         borrowAssets: params.borrowAssets,
         authorizationNonce: 0n,
-        maxLtv: MathLib.zeroFloorSub(marketParams.lltv, DEFAULT_LLTV_BUFFER),
+        maxLtv: maxUint256,
         reallocations: structuredClone(params.reallocations ?? []),
         ...(maxPenalty !== undefined && { maxPenalty }),
         ...normalizeBundlesCommonParams({
@@ -166,19 +168,22 @@ export async function prepareBlueBorrow(
         [],
       );
       // Reject debt that exceeds the buffered LLTV at the shared health horizon.
-      validatePositionHealth({
+      const horizon = {
+        lastUpdate: position.market.lastUpdate,
+        now,
+        deadline: resolvedIntent.deadline,
+      };
+      const maxLtv = getPositionHealthMaxLtv({
         positionData: position.accrueInterest(
-          getBlueBundlesV1QuoteTimestamp({
-            lastUpdate: position.market.lastUpdate,
-            now,
-            deadline: resolvedIntent.deadline,
-          }),
+          getBlueBundlesV1QuoteTimestamp(horizon),
         ),
         additionalCollateral: 0n,
         borrowAmount: params.borrowAssets,
         marketId: params.marketId,
         lltv: marketParams.lltv,
+        unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
       });
+      inputs = { ...inputs, maxLtv };
       return { id: "blueBorrow", needsAuthorization: true };
     });
   if (inputs === undefined) {

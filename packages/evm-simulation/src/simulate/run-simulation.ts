@@ -215,6 +215,8 @@ const PUBLIC_OPERATION_FIELDS = {
   collateralIndex: true,
   loanToken: true,
   callbackSalt: true,
+  adapter: true,
+  fundingWithdrawal: true,
 } satisfies Record<
   PublicOperationField<CheckedInputOperationLimit | CheckedOperationLimit>,
   true
@@ -461,6 +463,8 @@ function resolveEnvironment(request: ParsedRequest) {
         operation.type === "midnightTakeLend" ||
         operation.type === "midnightTakeBorrow" ||
         operation.type === "midnightTakeWithdraw" ||
+        operation.type === "midnightAdapterSell" ||
+        operation.type === "midnightAdapterBuy" ||
         operation.type === "midnightRepayWithdrawCollateral" ||
         operation.type === "midnightSupplyCollateralTakeBorrow" ||
         operation.type === "midnightSupplyBlueMakeLend" ||
@@ -746,6 +750,9 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
       skippedOperationIndices,
       transfers,
       logs: userCalls.map((call) => call.logs),
+      logsMissing: execution.calls.some(
+        (call) => call.planned.type === "transaction" && call.logsMissing,
+      ),
       morpho,
       requestTransactions: request.transactions,
     }),
@@ -919,6 +926,12 @@ function planResolvedExecution(
     tokens: [
       ...observations.reads.flatMap((read) =>
         read.kind === "erc20.balance" ? [read.token] : [],
+      ),
+      // A buy measures assetsPaid from Take events, so no balance read names its loan token.
+      ...resolved.flatMap(({ limit, assetsPaid }) =>
+        limit.type === "midnightAdapterBuy" && assetsPaid !== undefined
+          ? [assetsPaid]
+          : [],
       ),
       ...(leverageCall === undefined
         ? []

@@ -221,6 +221,7 @@ export const readSwapRouterBalances = (
  * @param client - Fork client, still at its fork block.
  * @param from - Impersonated sender, also the transactions' `tx.origin`.
  * @param txs - Targets, calldata and values, in order.
+ * @returns The mined transaction hashes in submission order.
  */
 export const sendInNextBlockAs = async (
   client: AnvilTestClient,
@@ -260,6 +261,7 @@ export const sendInNextBlockAs = async (
       throw new Error(`transaction ${hash} reverted`);
     }
   }
+  return hashes;
 };
 
 /**

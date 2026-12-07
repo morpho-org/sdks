@@ -1,6 +1,6 @@
 # Calldata verifier
 
-Verify Morpho Actions API calls against the user's original intent before signing. Supports Vault V1/V2, Morpho Blue and Midnight market actions.
+Verify Morpho Actions API calls against the user's original intent before signing. Supports Vault V1/V2, Morpho Blue and Midnight market actions, including sells through the unaudited Vault V2 Midnight adapter bundle.
 
 ## Scope
 
@@ -22,11 +22,43 @@ Use [`@morpho-org/evm-simulation`](../evm-simulation) for execution-dependent ch
 - Blue public-allocator reallocations: the verifier checks each leg in calldata order for zero penalty, the destination market and loan token, a positive amount, and nonzero vault and destination adapter addresses. Market-funded legs require a nonzero source adapter and may revisit a route. Idle-funded legs require a zero source adapter and must be unique per vault and destination adapter. Adapter eligibility, whether a reallocation is needed, and whether its source and amount are appropriate require onchain checks.
 - Blue embedded Morpho authorizations: the verifier checks signature structure. The bundle supplies the transaction sender and its own address as the authorizer and authorized spender; signature validity, nonce and expiry are execution checks.
 - Midnight full direct repays, and units-target lends, market repays and `midnight.take_lend` takes: compare the decoded `maxBuyerAssets` against an independently chosen upfront funding cap before signing. For full direct repays, this applies to ERC-20, native, and auto funding: when ETH is sent, the bundle wraps it to the signer's balance and then pulls the encoded `maxBuyerAssets` from that wrapped-native balance. `max_native_assets` caps only the ETH sent, not the token pull. For the units-target cases, you can instead set a `max_assets` guard to enforce the upfront funding cap. Simulation's `assetsPaid` measures net spend after refunds, not the upfront pull.
-- Midnight buy bundles for lend, market repay, and `midnight.take_lend`: the verifier does not bound the encoded `maxContinuousFee`. Compare it with an independently chosen ceiling. To check the market's actual fee against that ceiling, read Midnight's `continuousFee(marketId)` at the simulation block or use a simulation `assertBefore` view call.
+- Midnight buy bundles for lend, market repay and `midnight.take_lend`, and `vault_v2.midnight_adapter_buy` requests without `max_continuous_fee`: the verifier does not bound the encoded `maxContinuousFee`. Compare it with an independently chosen ceiling, or set `max_continuous_fee` on an adapter buy. To check the market's actual fee against that ceiling, read Midnight's `continuousFee(marketId)` at the simulation block or use a simulation `assertBefore` view call.
 - Midnight fill prices under a `slippage` guard: the secondary bound and offer ticks depend on the onchain price. Check the resulting fill price in simulation.
 - Midnight borrow takes withdraw available existing credit first and may succeed without filling the requested offer. If a fill is required, verify it in simulation.
 - Midnight take ratification: for takes, the verifier does not check roots, proofs, or ratifier data. Midnight checks ratification at execution.
+- Midnight adapter sells: calldata does not identify the parent vault, the adapter's underlying asset, or the caller's and bundle's allocator permissions. Use a pinned simulation and compare `adapter.parentVault()` with the intended vault and `adapter.asset()` with the intended loan token. Verify that both the sender and the bundle are allocators of that vault. The available repaid credit and which offers actually fill also depend on state.
+- Midnight adapter buys: calldata does not identify the parent vault, its asset, or the caller's and bundle's allocator permissions, and it cannot show that a funding adapter is an adapter of that vault of the requested kind. Use a pinned simulation and compare `adapter.parentVault()` with the intended vault and that vault's `asset()` with the intended loan token. Verify that both the sender and the bundle are allocators of that vault. The vault's `deallocate` reverts for an address that is not one of its adapters; whether the funding source holds enough assets, and which offers fill, depend on state.
 - Midnight maker state: whether offer markets exist, their tick spacing, whether the published group is already consumed or cancelled, and existing allowances. Midnight checks these at execution or when offers are taken.
+
+## Midnight adapter sell (unaudited)
+
+**Unaudited:** `vault_v2.midnight_adapter_sell` targets MidnightAdapterBundlesV1, which has not been audited. The verifier accepts one zero-value call to the bundle registered on the intended chain. An unregistered bundle, another selector, and an approval or authorization prefix are rejected. Trailing bytes after the canonical call, such as the SDK's optional analytics metadata, are accepted as for the other top-level rules.
+
+- The encoded adapter must match `adapter`, be nonzero, and differ from `account`. The verifier checks the market's chain, Midnight deployment, collateral order, `market_id`, and loan token (`asset`).
+- With a units target, `amount` must match the encoded units and `min_assets` sets a floor on loan assets received. Only `{ unit: "all" }` can authorize the `maxUint256` units sentinel. With an assets target, `amount` must match the encoded assets and `max_units` caps the units sold. A `slippage` guard carries no value to compare the encoded bound with, so the verifier only rejects bounds the SDK builder never encodes: zero, above `uint128`, a floor above the units sold, or a cap below the assets received. Derive the bound from your own quote and check it before signing. Rate guards are unsupported.
+- Every fill must take a non-reduce-only lend offer in the same market and `group` for a nonzero number of units. Makers must match `maker` if provided, or the first maker otherwise, and cannot be the caller, the adapter, or the vault. Either selector can have no offers: the bundle may withdraw repaid credit at par.
+- The deadline must be neither zero nor `maxUint256`. Compare it with your own expiry policy: the verifier checks neither the clock nor `expires_at`. Neither selector takes a receiver or referral fee. The verifier still validates the request's `max_fee_bps`.
+
+## Midnight adapter buy (unaudited)
+
+**Unaudited:** `vault_v2.midnight_adapter_buy` targets MidnightAdapterBundlesV1, which has not been audited. The verifier accepts one zero-value call to the bundle registered on the intended chain, with the same target, selector, trailing-byte and deadline rules as an adapter sell.
+
+- The encoded adapter must match `adapter`, be nonzero, and differ from `account`. The verifier checks the market's chain, Midnight deployment, collateral order, `market_id`, and loan token (`asset`).
+- With a units target, `amount` must match the encoded units and `max_assets` caps the loan assets the vault pays. With an assets target, `amount` must match the encoded assets and `min_units` sets a floor on the units bought. `{ unit: "all" }` is rejected. A `slippage` guard does not check the encoded bound; verify it independently before signing. Rate guards are unsupported.
+- Every fill must take a non-reduce-only borrow offer in the same market and `group` for a nonzero number of units, with a nonzero `receiverIfMakerIsSeller`, as the SDK builder requires. Makers must match `maker` if provided, or the first maker otherwise, and cannot be the caller, the adapter, or the vault. An empty offer list is accepted.
+- `takerCallbackData` must be the canonical `abi.encode(fundingAdapter, fundingData)` of the requested `funding`:
+
+  | `funding.type` | `fundingAdapter` | `fundingData` |
+  | --- | --- | --- |
+  | `idle` | zero address | empty |
+  | `midnight_market` | the order's `adapter` | the Midnight market with id `market_id` |
+  | `midnight_adapter` | `funding.adapter` | the Midnight market with id `market_id` |
+  | `morpho_market_v1_adapter` | `funding.adapter` | the Morpho Blue market params with id `market_id` |
+  | `morpho_vault_v1_adapter` | `funding.adapter` | empty |
+
+  A funding market must use the order's loan token, and a Midnight funding market must be on the intended chain and Midnight deployment. `midnight_market` funding from the order's own market throws `CalldataUnsupportedError`, as the SDK builder does: the par withdrawal would lower the net position that simulation's units check measures. The adapter variants reject the zero address and the order's own adapter, which the MidnightAdapter would route as idle or same-adapter funding.
+- The selectors take no receiver or referral fee. When the request sets `max_continuous_fee` (a decimal string), the encoded `maxContinuousFee` must not exceed it; without it, the verifier does not bound `maxContinuousFee`. The verifier still validates the request's `max_fee_bps`.
+- A `slippage` guard carries no value to compare the encoded bound with, so the verifier only rejects bounds the SDK builder never encodes: zero or above `uint128`.
 
 ## Usage
 
@@ -57,6 +89,7 @@ For Blue and Midnight, pass the market ID as `market` and the chain separately a
 - An approval's spender must match the main call's target, except where an action's section names another spender (Midnight maker lend and repay approve Midnight core). A positive approval included in the response must cover the encoded pull where the amount is available: at least the encoded assets on Vault deposits, or at least the encoded shares on share-unit and `"all"` Vault withdrawals. An unlimited approval is accepted. A zero reset must immediately precede a positive approval for the same token and spender.
 - Nonzero native value must be authorized by the request's `funding.max_native_assets`. The verifier does not require a native-capable request to use native funds.
 - Blue reallocations with a nonzero penalty are rejected.
+- Blue borrow, collateral-withdraw and refinance calls must sign a `maxLtv` at most `LLTV × (1 − 0.5%) / (1 − 0.25%)`, rounded up, using the market's LLTV (the destination's for refinance). The SDK signs the position's projected LTV under that cap, so a lower value is accepted; whether it fits the live position is an onchain check left to simulation. Pure collateral supply and pure repay must sign `type(uint256).max`.
 - Midnight accepts `slippage` or no guard, and checks explicit `min_units`/`max_assets` on buys and `max_units`/`min_assets` on sells and direct withdrawals. Unknown and wrong-side guards throw `CalldataUnsupportedError`.
 - For Midnight, an approval, if included, must cover the encoded loan-token or collateral pull.
 - Midnight borrows (`midnight.borrow`, `midnight.take_borrow` and `midnight.supply_collateral_take_borrow`) are rejected when the encoded deadline is later than two hours before the market's maturity, matching the SDK's `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY`. The verifier has no clock, so this also rejects post-maturity borrow sells, which the SDK allows; sell credit with `midnight.withdraw` instead.

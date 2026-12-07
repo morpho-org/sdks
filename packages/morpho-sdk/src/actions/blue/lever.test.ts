@@ -25,7 +25,7 @@ import {
   zeroExFixture,
 } from "../../../test/fixtures/zeroExQuote.js";
 import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -64,7 +64,12 @@ vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
 
 const { chainId, bundle, user, settler } = zeroExFixture;
 const ONE_PCT = MathLib.WAD / 100n;
-const MAX_LTV = leverMarketParams.lltv - DEFAULT_LLTV_BUFFER;
+const MAX_LTV = getSafeLtv(leverMarketParams.lltv);
+// The default worst fill: 1,005 USDC borrowed against 0.02 cbBTC at 100,000 USDC per cbBTC.
+const SIGNED_MAX_LTV = getExecutionMaxLtv({
+  ltv: MathLib.wDivUp(1_005_000_000n, 2_000_000_000n),
+  cap: MAX_LTV,
+});
 
 beforeAll(() => {
   registerZeroExFixtureBundle();
@@ -270,7 +275,7 @@ describe("blueLever", () => {
       1_000_000n,
       1_005_000_000n,
       params.args.quote.transaction.data,
-      MAX_LTV,
+      SIGNED_MAX_LTV,
       [],
       0n,
       LEVER_TIMESTAMP + 3_600n,
@@ -287,7 +292,7 @@ describe("blueLever", () => {
         minCollateralToBuy: 1_000_000n,
         maxBorrowAssets: 1_005_000_000n,
         maxSwapIn: 1_005_000_000n,
-        maxLtv: MAX_LTV,
+        maxLtv: SIGNED_MAX_LTV,
         reallocations: 0,
         penaltyAssets: 0n,
         settler,
@@ -370,16 +375,17 @@ describe("blueLever", () => {
     expect(tagged.data.endsWith("cafe")).toBe(true);
   });
 
-  test("[INV-12] S-11: maxLtv is the LLTV minus the buffer, never type(uint256).max", () => {
+  test("[INV-12] S-11: maxLtv is the worst fill's LTV over the execution buffer, never type(uint256).max", () => {
     const tx = blueLever(leverParams());
 
-    expect(tx.action.args.maxLtv).toBe(MAX_LTV);
+    expect(tx.action.args.maxLtv).toBe(SIGNED_MAX_LTV);
+    expect(tx.action.args.maxLtv).toBeLessThan(MAX_LTV);
     expect(tx.action.args.maxLtv).not.toBe(maxUint256);
-    expect(decodeLever(tx.data)[6]).toBe(MAX_LTV);
+    expect(decodeLever(tx.data)[6]).toBe(SIGNED_MAX_LTV);
   });
 
   test("[INV-12] S-11 error: LeverageWorstFillLtvError (maxLtv) when the worst fill passes the LLTV but not maxLtv", () => {
-    // 1,005 USDC borrowed against 1,172.012 USDC of collateral: 85.75% LTV, between 85.5% and 86%.
+    // 1,005 USDC borrowed against 1,172.012 USDC of collateral: 85.75% LTV, between 85.57% and 86%.
     const error = (() => {
       try {
         blueLever(leverParams({ collateralAssets: 172_012n }));

@@ -13,10 +13,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
 import { expect, test } from "vitest";
 import { WethUsdsBlue } from "../../../test/fixtures/blue.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
 import {
-  validatePositionHealth,
-  validatePositionHealthAfterWithdraw,
+  getPositionHealthAfterWithdrawMaxLtv,
+  getPositionHealthMaxLtv,
 } from "../../helpers/validate.js";
 import {
   BorrowExceedsSafeLtvError,
@@ -84,7 +84,7 @@ function fixture(method: Method, safeHorizon: bigint) {
     MathLib.wDivUp(
       makePosition(WethUsdsBlue, 0n).accrueInterest(now + safeHorizon)
         .borrowAssets + extraDebt,
-      lltv - DEFAULT_LLTV_BUFFER,
+      getSafeLtv(lltv),
     ) + (isWithdraw ? collateralAssets : 0n);
   const position = makePosition(WethUsdsBlue, collateral);
   const snapshot = (snapshotPosition: AccrualPosition) => ({
@@ -152,7 +152,7 @@ function fixture(method: Method, safeHorizon: bigint) {
   const validateAt = (timestamp: bigint) => {
     const accrued = position.accrueInterest(timestamp);
     if (isWithdraw) {
-      validatePositionHealthAfterWithdraw({
+      return getPositionHealthAfterWithdrawMaxLtv({
         positionData:
           method === "repayWithdrawCollateral"
             ? accrued.repay(1n, 0n).position
@@ -161,30 +161,29 @@ function fixture(method: Method, safeHorizon: bigint) {
         lltv,
         marketId: position.marketId,
       });
-    } else {
-      validatePositionHealth({
-        positionData:
-          method === "refinance"
-            ? destination.accrueInterest(timestamp)
-            : accrued,
-        additionalCollateral:
-          method === "refinance"
-            ? collateral
-            : method === "supplyCollateralBorrow"
-              ? 1n
-              : 0n,
-        borrowAmount:
-          method === "refinance" ? accrued.borrowAssets : borrowAssets,
-        lltv,
-        marketId:
-          method === "refinance" ? destination.marketId : position.marketId,
-      });
     }
+    return getPositionHealthMaxLtv({
+      positionData:
+        method === "refinance"
+          ? destination.accrueInterest(timestamp)
+          : accrued,
+      additionalCollateral:
+        method === "refinance"
+          ? collateral
+          : method === "supplyCollateralBorrow"
+            ? 1n
+            : 0n,
+      borrowAmount:
+        method === "refinance" ? accrued.borrowAssets : borrowAssets,
+      lltv,
+      marketId:
+        method === "refinance" ? destination.marketId : position.marketId,
+    });
   };
   return {
     prepare,
     validateAt,
-    maxLtv: lltv - DEFAULT_LLTV_BUFFER,
+    lltv,
     error: isWithdraw
       ? WithdrawMakesPositionUnhealthyError
       : BorrowExceedsSafeLtvError,
@@ -194,8 +193,8 @@ function fixture(method: Method, safeHorizon: bigint) {
 test.each(methods)(
   "%s plan accepts a 30-minute healthy deadline but rejects debt unhealthy before expiry",
   async (method) => {
-    const { prepare, validateAt, error, maxLtv } = fixture(method, 3600n);
-    expect(() => validateAt(now + 1800n)).not.toThrow();
+    const { prepare, validateAt, error } = fixture(method, 3600n);
+    const maxLtv = validateAt(now + 1800n);
     expect(() => validateAt(now + 7200n)).toThrow(error);
     const plan = await prepare(Number(now + 1800n));
     expect(plan.steps.at(-1)?.action.inputs).toMatchObject({
@@ -210,7 +209,7 @@ test.each(methods)(
 test.each(methods)(
   "%s plan checks a one-day finite expiry but preserves the legacy sentinel horizon",
   async (method) => {
-    const { prepare, validateAt, error } = fixture(method, 10_800n);
+    const { prepare, validateAt, error, lltv } = fixture(method, 10_800n);
     expect(() => validateAt(now + 7200n)).not.toThrow();
     expect(() => validateAt(now + 86_400n)).toThrow(error);
     const legacy = await prepare(Number(now + 7200n));
@@ -218,6 +217,17 @@ test.each(methods)(
     expect(buildTransactions(sentinel).length).toBe(
       buildTransactions(legacy).length,
     );
+    const safeLtv = getSafeLtv(lltv);
+    const capMaxLtv = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
+    // An unlimited expiry has no horizon to accrue debt to, so it signs the cap.
+    expect(sentinel.steps.at(-1)?.action.inputs).toMatchObject({
+      maxLtv: capMaxLtv,
+    });
+    // One second past the 365-day cutoff is classified from the original snapshot, not the accrued one.
+    const pastCutoff = await prepare(Number(now + 365n * 86_400n + 1n));
+    expect(pastCutoff.steps.at(-1)?.action.inputs).toMatchObject({
+      maxLtv: capMaxLtv,
+    });
     await expect(prepare(Number(now + 86_400n))).rejects.toBeInstanceOf(error);
     await expect(prepare(Number(maxUint256))).rejects.toBeInstanceOf(
       NonIntegerInputError,

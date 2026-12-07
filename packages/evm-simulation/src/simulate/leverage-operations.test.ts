@@ -2,7 +2,11 @@ import {
   MarketUtils,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from "@morpho-org/blue-sdk";
-import { DEFAULT_LLTV_BUFFER } from "@morpho-org/morpho-sdk";
+import {
+  DEFAULT_LLTV_BUFFER,
+  getExecutionMaxLtv,
+  getSafeLtv,
+} from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -382,8 +386,10 @@ describe("matchLeverageCall", () => {
     },
   );
 
-  test("[INV-12] behavior: a Lever may sign maxLtv up to the LLTV minus the buffer, never above it or uint256 max", () => {
-    const cap = MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER;
+  test("[INV-12] behavior: a Lever may sign maxLtv up to the safe LTV over the execution buffer, never above it or uint256 max", () => {
+    const safeLtv = getSafeLtv(MARKET_PARAMS.lltv);
+    const cap = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
+    expect(cap).toBeGreaterThan(MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER);
     expect(
       match(LEVER, [tx(leverData({ maxLtv: cap }))]).transactionIndex,
     ).toBe(0);
@@ -396,8 +402,8 @@ describe("matchLeverageCall", () => {
     }
   });
 
-  test("[INV-12] behavior: a Lever on a market whose LLTV is below the buffer may only sign a zero maxLtv", () => {
-    const marketParams = { ...MARKET_PARAMS, lltv: DEFAULT_LLTV_BUFFER - 1n };
+  test("[INV-12] behavior: a Lever on a market whose safe LTV rounds to zero may only sign a zero maxLtv", () => {
+    const marketParams = { ...MARKET_PARAMS, lltv: 1n };
     const limit = { ...LEVER, marketId: MarketUtils.getMarketId(marketParams) };
     expect(
       match(limit, [tx(leverData({ marketParams, maxLtv: 0n }))])
@@ -429,9 +435,10 @@ describe("matchLeverageCall", () => {
   });
 
   test("behavior: the unsafe maxLtv error names the signed value and the bound it breaks", () => {
-    const cap = MARKET_PARAMS.lltv - DEFAULT_LLTV_BUFFER;
+    const safeLtv = getSafeLtv(MARKET_PARAMS.lltv);
+    const cap = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
     expect(() => match(LEVER, [tx(leverData({ maxLtv: maxUint256 }))])).toThrow(
-      `Leverage operation "blueLever" on market "${MARKET_ID}": its signed maxLtv "${maxUint256}" is above the LLTV "${MARKET_PARAMS.lltv}" minus the ${DEFAULT_LLTV_BUFFER} buffer, "${cap}". Do not sign this request.`,
+      `Leverage operation "blueLever" on market "${MARKET_ID}": its signed maxLtv "${maxUint256}" is above "${cap}", the safe LTV of the LLTV "${MARKET_PARAMS.lltv}" over the execution buffer. Do not sign this request.`,
     );
     expect(() =>
       match(DELEVER, [tx(deleverData({ maxLtv: maxUint256 }))]),

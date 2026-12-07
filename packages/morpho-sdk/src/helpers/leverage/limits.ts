@@ -24,14 +24,18 @@ import {
   ZeroExQuoteTypeMismatchError,
 } from "../../types/index.js";
 import {
-  DEFAULT_LLTV_BUFFER,
   LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
   LEVERAGE_DEADLINE_WINDOW,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
 } from "../constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../ltv.js";
 import { validateDeadline, validateUint256Field } from "../validate.js";
-import { toZeroExSlippagePpm, ZERO_EX_SLIPPAGE_PPM } from "../zeroExQuote.js";
+import {
+  readZeroExQuoteMode,
+  toZeroExSlippagePpm,
+  ZERO_EX_SLIPPAGE_PPM,
+} from "../zeroExQuote.js";
 
 /** Leverage action whose limits are computed. */
 export type LeverageOperation = keyof typeof LEVERAGE_MAX_EXECUTION_LOSS;
@@ -243,8 +247,8 @@ export const leverageDeadline = (leverageData: LeverageLimitsData): bigint => {
  * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input quote's `minBuyAmount` is zero or below
  *   `buyAmount × (1 − slippage)`, the slippage rounded down to whole parts per million.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote fixes the wrong side: a Lever or Close quote that is not exact
- *   output, or a Delever quote in neither mode, whose `expected` lists both.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
+ * @throws {ZeroExQuoteTypeMismatchError} when a Lever or Close receives an exact-input quote.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @example
@@ -290,17 +294,8 @@ export const validateLeverageInputs = (
   if (slippage > max) {
     throw new LeverageSlippageAboveLimitError({ operation, slippage, max });
   }
-  // A Delever accepts both modes, so only a Lever or a Close quote can fix the wrong side; a Delever quote of no known
-  // mode is refused with both accepted modes.
-  const { mode } = quote;
-  if (operation === "delever") {
-    if (mode !== "exactInput" && mode !== "exactOutput") {
-      throw new ZeroExQuoteTypeMismatchError({
-        expected: ["exactInput", "exactOutput"],
-        actual: mode,
-      });
-    }
-  } else if (mode !== "exactOutput") {
+  const mode = readZeroExQuoteMode(quote.mode);
+  if (operation !== "delever" && mode !== "exactOutput") {
     throw new ZeroExQuoteTypeMismatchError({
       expected: "exactOutput",
       actual: mode,
@@ -517,20 +512,18 @@ const validateWorstFillLtv = (params: {
  * - The worst swap price, `maxSwapIn` per `minCollateralToBuy` scaled by `ORACLE_PRICE_SCALE`, must be at most
  *   `LEVERAGE_MAX_ORACLE_DEVIATION` (15%) above the market's oracle price at the data block; exactly 15% is
  *   accepted, and a price below the oracle, which favours the user, is never refused. The comparison is exact (cross-multiplied, no rounding). It refuses the Lever and changes no
- *   signed bound. The price and the debt are the data block's; until the deadline only the signed `maxLtv` and
- *   Blue's health check guard execution. The deviation compares `maxSwapIn` alone: reallocation penalties
+ *   signed bound. The price is the data block's; until the deadline only the signed `maxLtv` and Blue's health
+ *   check guard execution. The deviation compares `maxSwapIn` alone: reallocation penalties
  *   (`penaltyAssets`, at most 1% each) are paid on top.
  * - `maxBorrowAssets = maxSwapIn + penaltyAssets − loanAssets`, so the contract's swap cap
  *   `loanAssets + maxBorrowAssets − penaltyAssets` equals the quote cap.
- * - `maxLtv` is the LLTV minus `DEFAULT_LLTV_BUFFER`, never `type(uint256).max`. The worst fill is
- *   the full `maxBorrowAssets` borrowed with exactly `minCollateralToBuy` received, which is also the
- *   state Blue's health check sees mid-flow, before any surplus repays debt. It is checked with the
- *   contract's rounding (debt rounded up against collateral value, the bound rounded down), first
- *   against the LLTV (Blue's health check, `check: "health"`, also when `maxLtv` fails too, because
- *   the contract hits that check first), then against `maxLtv` (`check: "maxLtv"`). The debt is the position's
- *   debt at the data block; interest accrued before execution is not checked. `DEFAULT_LLTV_BUFFER` leaves room
- *   for it under the LLTV only: a worst fill at the signed `maxLtv` has none, so whether interest fits under
- *   `maxLtv` depends on the position and the fill, and a Lever that exceeds it reverts onchain.
+ * - The worst fill is the full `maxBorrowAssets` borrowed with exactly `minCollateralToBuy` received, with the debt
+ *   accrued to the deadline, which is also the state Blue's health check sees mid-flow, before any surplus repays
+ *   debt. It is checked with the contract's rounding (debt rounded up against collateral value, the bound rounded
+ *   down), first against the LLTV (Blue's health check, `check: "health"`, also when the cap fails too, because the
+ *   contract hits that check first), then against the safe cap `getSafeLtv(lltv)` (`check: "maxLtv"`).
+ * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap, never `type(uint256).max`: the Lever
+ *   passes the bundle's `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER`.
  * - The deadline is the leverage data timestamp plus `LEVERAGE_DEADLINE_WINDOW`.
  *
  * @param params - Lever inputs.
@@ -548,10 +541,11 @@ const validateWorstFillLtv = (params: {
  *   lift the signed swap cap above the quote cap, or when an intent amount, `penaltyAssets`, a signed amount or
  *   the deadline exceeds the uint256 range.
  * @throws {LeverageWorstFillLtvError} with `check: "health"` when the worst fill fails Blue's mid-flow
- *   health check at the LLTV, or `check: "maxLtv"` when it passes that check but exceeds `maxLtv`.
+ *   health check at the LLTV, or `check: "maxLtv"` when it passes that check but exceeds `getSafeLtv(lltv)`.
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not exact output.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is exact input.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @throws {NonPositiveInputError} when a quote amount or the deadline is not positive.
@@ -618,16 +612,19 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
   validateUint256Field("maxSwapIn", maxSwapIn);
   validateUint256Field("maxBorrowAssets", maxBorrowAssets);
 
-  const { market } = position;
   const price = marketPrice(position, "lever");
-  const maxLtv = MathLib.zeroFloorSub(market.params.lltv, DEFAULT_LLTV_BUFFER);
+  const deadline = leverageDeadline(params.leverageData);
+  // The contract can run up to the deadline, where the debt is highest, so the worst fill is checked there.
+  const atDeadline = params.leverageData.position.accrueInterest(deadline);
+  const { market } = atDeadline;
+  const safeLtv = getSafeLtv(market.params.lltv);
   const borrowShares = MarketUtils.toBorrowShares(
     maxBorrowAssets,
     market,
     "Up",
   );
   const borrowed = MarketUtils.toBorrowAssets(
-    position.borrowShares + borrowShares,
+    atDeadline.borrowShares + borrowShares,
     {
       totalBorrowAssets: market.totalBorrowAssets + maxBorrowAssets,
       totalBorrowShares: market.totalBorrowShares + borrowShares,
@@ -650,7 +647,7 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
     borrowed,
     collateral,
     price,
-    maxLtv,
+    maxLtv: safeLtv,
   });
   const oracleDeviation = validateLeverOraclePrice({
     maxSwapIn,
@@ -663,8 +660,11 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
     maxBorrowAssets,
     maxSwapIn,
     penaltyAssets,
-    maxLtv,
-    deadline: leverageDeadline(params.leverageData),
+    maxLtv: getExecutionMaxLtv({
+      ltv: ltvOf(borrowed, valueDown(collateral, price)),
+      cap: safeLtv,
+    }),
+    deadline,
     oracleDeviation,
   };
 };
@@ -684,17 +684,19 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   does not check (INV-14); `maxCollateralToSell` still caps the collateral the Delever can lose.
  * - No oracle enters a bound in either mode, and the worst fill below is the same in both: all of
  *   `maxCollateralToSell` sold, only `minRepayAssets` repaid.
- * - `maxLtv` is the position's LTV with its debt accrued to the deadline, at the data block's
- *   oracle price (rounded up, as Blue's `getLtv`): the LTV of doing nothing until the deadline. A
- *   position already past the LLTV buffer can still delever. The accrual is a projection from the leverage data
- *   block's market and IRM state, run once from the market's stored last update as Blue accrues it, so a
- *   fetched position must be passed unaccrued: interest that follows it does not make a small Delever revert, but a rate
- *   that rises before execution can. The worst fill withdraws all of
- *   `maxCollateralToSell` and repays only `minRepayAssets` of the debt accrued to the deadline, the latest
- *   and costliest moment the contract can run; Blue checks health on that state before any surplus
- *   is repaid, and the contract checks `maxLtv` after it. Refuses when it fails either, so a Delever
- *   never ends above the LTV projected from the data block. That cap is fixed when the Delever is built: an
- *   oracle price rise or new debt before inclusion can let a poor fill raise the live LTV and still pass it.
+ * - The cap is the LTV of doing nothing: the position's LTV with its debt accrued to the deadline, at the data
+ *   block's oracle price (rounded up, as Blue's `getLtv`). A position already past the LLTV buffer can still delever.
+ *   The accrual is a projection from the leverage data block's market and IRM state, run once from the market's
+ *   stored last update as Blue accrues it, so a fetched position must be passed unaccrued. The worst fill withdraws
+ *   all of `maxCollateralToSell` and repays only `minRepayAssets` of the debt accrued to the deadline, the latest
+ *   and costliest moment the contract can run; Blue checks health on that state before any surplus is repaid.
+ *   Refuses when the worst fill fails Blue's health check or exceeds the cap, so a Delever never ends above the LTV
+ *   of doing nothing at any oracle price: both scale with the price alike.
+ * - `maxLtv` is `getExecutionMaxLtv` of the worst fill's LTV under that cap: the Delever passes the bundle's
+ *   `maxLtv` check as long as the oracle drops by at most `DEFAULT_EXECUTION_LTV_BUFFER`; a worst fill just below the
+ *   LLTV can still fail Blue's health check after a smaller drop. The bundle enforces only that bound onchain: if the
+ *   debt at inclusion exceeds the projection (for example, the owner borrows more first), a Delever can end up
+ *   to `DEFAULT_EXECUTION_LTV_BUFFER` above the LTV of doing nothing. Blue's health check still applies.
  *
  * @param params - Delever inputs.
  * @param params.quote - Quote amounts: exact input selling `sellAmount` of collateral, or exact output buying
@@ -709,11 +711,11 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  * @throws {RepaySharesExceedDebtError} when `minRepayAssets`, repaid by assets as the contract
  *   does, would burn more borrow shares than the position holds; use Close instead.
  * @throws {WithdrawExceedsCollateralError} when `maxCollateralToSell` exceeds the position's collateral.
- * @throws {LeverageWorstFillLtvError} when the worst fill fails Blue's health check or `maxLtv`, or
- *   when the collateral is worth zero at the market price, which would make `maxLtv` unlimited.
+ * @throws {LeverageWorstFillLtvError} when the worst fill fails Blue's health check or exceeds the LTV of doing
+ *   nothing, or when the collateral is worth zero at the market price, which would make the cap unlimited.
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is neither exact input nor exact output.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @throws {InvalidBigIntInputError} when `slippage`, `quote.buyAmount`, an exact-input `quote.minBuyAmount`, the
@@ -787,7 +789,7 @@ export const computeDeleverLimits = (
   // position again rounds each step down and can sign a cap below the debt Blue reaches.
   const deadline = leverageDeadline(params.leverageData);
   const atDeadline = params.leverageData.position.accrueInterest(deadline);
-  const maxLtv = MathLib.wDivUp(atDeadline.borrowAssets, collateralValue);
+  const doNothingLtv = MathLib.wDivUp(atDeadline.borrowAssets, collateralValue);
   const repaidShares = MarketUtils.toBorrowShares(
     minRepayAssets,
     market,
@@ -830,13 +832,16 @@ export const computeDeleverLimits = (
     borrowed,
     collateral,
     price,
-    maxLtv,
+    maxLtv: doNothingLtv,
   });
 
   return {
     maxCollateralToSell,
     minRepayAssets,
-    maxLtv,
+    maxLtv: getExecutionMaxLtv({
+      ltv: ltvOf(borrowed, valueDown(collateral, price)),
+      cap: doNothingLtv,
+    }),
     deadline,
     oracleDeviation: computeLeverageOracleDeviation({
       operation: "delever",
@@ -878,7 +883,8 @@ export const computeDeleverLimits = (
  * @throws {InputExceedsMaxError} when `minLoanOut` or the deadline exceeds the uint256 range.
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.
  * @throws {ZeroExQuoteRequiredError} when the quote is missing.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not an exact-output quote.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is exact input.
  * @throws {UnsupportedMarketIrmError} when accruing the position's debt needs an unsupported IRM.
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @throws {InvalidBigIntInputError} when `slippage`, `quote.buyAmount`, the quote's sell amount or the data

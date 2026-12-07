@@ -1017,7 +1017,7 @@ describe("prepareMidnightTakeBorrow", () => {
     await expect(
       prepareMidnightTakeBorrow(client, {
         ...params,
-        positionData: position({ debt: 706n }),
+        positionData: position({ debt: 707n }),
       }),
     ).rejects.toBeInstanceOf(BorrowExceedsSafeLtvError);
     expect(request).not.toHaveBeenCalled();
@@ -1027,7 +1027,7 @@ describe("prepareMidnightTakeBorrow", () => {
     const { client } = clientWithAuthorization(true);
     const plan = await prepareMidnightTakeBorrow(client, {
       ...params,
-      positionData: position({ debt: 705n }),
+      positionData: position({ debt: 706n }),
     });
     expect(plan.steps.map(({ action }) => action.type)).toEqual([
       "midnightTakeBorrow",

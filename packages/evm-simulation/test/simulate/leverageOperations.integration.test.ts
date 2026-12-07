@@ -3,6 +3,7 @@ import {
   computeDeleverLimits,
   computeLeverLimits,
   DEFAULT_LLTV_BUFFER,
+  getSafeLtv,
   morphoViemExtension,
 } from "@morpho-org/morpho-sdk";
 import {
@@ -491,7 +492,7 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
     ]);
   });
 
-  test("[INV-12] behavior: an SDK-built Delever whose signed maxLtv is at or above the LLTV passes", async ({
+  test("[INV-12] behavior: an SDK-built Delever of a position at the LLTV passes, signing its worst fill under the LTV of doing nothing", async ({
     client,
   }) => {
     const price = await client.readContract({
@@ -506,7 +507,8 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
       sold: parseEther("0.5"),
       repaid: (borrowed * 6n) / 10n,
     });
-    expect(signedMaxLtv).toBeGreaterThanOrEqual(market.lltv);
+    expect(signedMaxLtv).toBeGreaterThan(0n);
+    expect(signedMaxLtv).toBeLessThan(market.lltv);
     expect(outcome(await run(client, limit)(transactions))).toEqual([
       `ok: blueDelever for ${USER}`,
     ]);
@@ -525,8 +527,8 @@ describe("simulate: leverage operations on the shared bundle deploy", () => {
       sold: parseEther("0.5"),
       repaid: (borrowed * 6n) / 10n,
     });
-    expect(signedMaxLtv).toBeGreaterThan(market.lltv - DEFAULT_LLTV_BUFFER);
-    expect(signedMaxLtv).toBeLessThan(market.lltv);
+    expect(signedMaxLtv).toBeGreaterThan(0n);
+    expect(signedMaxLtv).toBeLessThan(getSafeLtv(market.lltv));
     expect(outcome(await run(client, limit)(transactions))).toEqual([
       `ok: blueDelever for ${USER}`,
     ]);

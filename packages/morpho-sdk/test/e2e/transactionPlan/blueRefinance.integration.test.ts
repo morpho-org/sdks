@@ -15,13 +15,13 @@ import {
 import { mainnet } from "viem/chains";
 import { assert, expect } from "vitest";
 import { blueBundlesV1Abi } from "../../../src/abis.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   applySignatures,
   type BlueRefinancePlanParams,
   BorrowExceedsSafeLtvError,
   blueRefinance,
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   getPendingSignatureRequests,
   parseTransactionPlan,
   prepareBlueRefinance,
@@ -194,7 +194,13 @@ for (const mode of [
     expect(params.destination.marketData.market.params).toMatchObject(
       destination,
     );
-    expect(maxLtv).toBe(destinationMarket.lltv - DEFAULT_LLTV_BUFFER);
+    expect(maxLtv).toBeGreaterThan(0n);
+    expect(maxLtv).toBeLessThanOrEqual(
+      getExecutionMaxLtv({
+        ltv: getSafeLtv(destinationMarket.lltv),
+        cap: getSafeLtv(destinationMarket.lltv),
+      }),
+    );
     expect(allocations).toEqual([]);
     expect(fee).toBe(0n);
     expect(expiresAt).toBe(deadline);
@@ -270,7 +276,13 @@ test("ordered market and idle allocations fund a refinance; penalties increase d
   assert(tx?.action.type === "blueRefinance");
   const decoded = decodeFunctionData({ abi: blueBundlesV1Abi, data: tx.data });
   assert(decoded.functionName === "blueBundlesV1MigrateBorrowPosition");
-  const maxLtv = destinationMarket.lltv - DEFAULT_LLTV_BUFFER;
+  const maxLtv = step.action.inputs.maxLtv;
+  expect(maxLtv).toBeLessThanOrEqual(
+    getExecutionMaxLtv({
+      ltv: getSafeLtv(destinationMarket.lltv),
+      cap: getSafeLtv(destinationMarket.lltv),
+    }),
+  );
   expect(decoded.args[2]).toBe(maxLtv);
   expect(tx.data).toBe(
     blueRefinance({

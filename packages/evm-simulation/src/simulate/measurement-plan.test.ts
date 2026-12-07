@@ -13,6 +13,7 @@ const collateral = "0x0000000000000000000000000000000000000002";
 const vault = "0x0000000000000000000000000000000000000003";
 const sourceVault = "0x0000000000000000000000000000000000000004";
 const targetVault = "0x0000000000000000000000000000000000000005";
+const adapter = "0x0000000000000000000000000000000000000006";
 const marketId = new MarketParams({
   loanToken: loan,
   collateralToken: collateral,
@@ -256,6 +257,22 @@ const cases: {
     },
   },
   {
+    type: "midnightAdapterSell",
+    expected: {
+      subject: { operation: "midnightAdapterSell", marketId, adapter },
+      assetsReceived: { type: "midnightLoan", marketId },
+      creditRedeemed: { type: "midnightCredit", marketId },
+    },
+  },
+  {
+    type: "midnightAdapterBuy",
+    expected: {
+      subject: { operation: "midnightAdapterBuy", marketId, adapter },
+      assetsPaid: { type: "midnightLoan", marketId },
+      unitsBought: { type: "midnightNet", marketId },
+    },
+  },
+  {
     type: "midnightTakeWithdraw",
     expected: {
       subject: {
@@ -320,6 +337,7 @@ const limitFor = (type: OperationLimit["type"]): OperationLimit =>
     sourceVault,
     targetVault,
     collateralIndex: 1n,
+    adapter,
     loanToken: loan,
     callbackSalt: midnightMarketId,
     quote: { assetsPaid: 1n },
@@ -334,6 +352,25 @@ describe("operationMeasurementPlan", () => {
     },
   );
 });
+test("behavior: midnightAdapterBuy keeps a declared funding withdrawal on its subject", () => {
+  const fundingWithdrawal = { adapter, marketId: midnightMarketId } as const;
+  expect(
+    operationMeasurementPlan({
+      type: "midnightAdapterBuy",
+      adapter,
+      vault,
+      marketId,
+      fundingWithdrawal,
+      quote: { assetsPaid: 1n, unitsBought: 1n },
+    }).subject,
+  ).toEqual({
+    operation: "midnightAdapterBuy",
+    marketId,
+    adapter,
+    fundingWithdrawal,
+  });
+});
+
 describe("positionBoundsMarketField", () => {
   test.each([
     ["blueSupply", "marketId"],
@@ -347,6 +384,8 @@ describe("positionBoundsMarketField", () => {
     ["midnightRedeem", undefined],
     ["midnightRepayWithdrawCollateral", undefined],
     ["midnightTakeRepayWithdrawCollateral", undefined],
+    ["midnightAdapterSell", undefined],
+    ["midnightAdapterBuy", undefined],
   ] as const)(
     "behavior: position bounds for %s use %s",
     (type, expectedField) => {
@@ -406,6 +445,8 @@ describe("sharePriceMeasurement", () => {
     { type: "midnightTakeLend", expected: undefined },
     { type: "midnightTakeBorrow", expected: undefined },
     { type: "midnightTakeWithdraw", expected: undefined },
+    { type: "midnightAdapterSell", expected: undefined },
+    { type: "midnightAdapterBuy", expected: undefined },
     { type: "midnightSupplyCollateralTakeBorrow", expected: undefined },
     { type: "midnightRepayWithdrawCollateral", expected: undefined },
     { type: "midnightTakeRepayWithdrawCollateral", expected: undefined },

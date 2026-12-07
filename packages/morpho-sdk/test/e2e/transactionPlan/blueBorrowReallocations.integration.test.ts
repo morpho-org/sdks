@@ -22,9 +22,9 @@ import {
 import { base } from "viem/chains";
 import { assert, expect } from "vitest";
 import { blueBorrow } from "../../../src/actions/blue/borrow.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   InputExceedsMaxError,
   parseTransactionPlan,
   prepareBlueBorrow,
@@ -297,13 +297,22 @@ test("borrow plan executes market and idle allocations with net penalties", asyn
   );
   const borrow = transactions.at(-1);
   assert(borrow);
+  const signedStep = plan.steps.at(-1);
+  assert(signedStep?.action.type === "blueBorrow");
+  const signedMaxLtv = signedStep.action.inputs.maxLtv;
+  expect(signedMaxLtv).toBeLessThanOrEqual(
+    getExecutionMaxLtv({
+      ltv: getSafeLtv(baseTargetMarket.lltv),
+      cap: getSafeLtv(baseTargetMarket.lltv),
+    }),
+  );
   expect(borrow.data).toBe(
     blueBorrow({
       market: { chainId: base.id, marketParams: baseTargetMarket },
       args: {
         userAddress: client.account.address,
         borrowAssets: operationAssets,
-        maxLtv: baseTargetMarket.lltv - DEFAULT_LLTV_BUFFER,
+        maxLtv: signedMaxLtv,
         reallocations,
         maxPenalty: penalty,
         deadline: BigInt(plan.expiresAt),

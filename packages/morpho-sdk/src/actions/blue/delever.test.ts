@@ -18,7 +18,7 @@ import {
   zeroExFixture,
 } from "../../../test/fixtures/zeroExQuote.js";
 import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -34,11 +34,11 @@ import {
   WithdrawExceedsCollateralError,
   ZeroExExactOutputUnsupportedError,
   ZeroExQuoteAmountExceedsCapError,
+  ZeroExQuoteInvalidModeError,
   ZeroExQuoteMinAmountOutMismatchError,
   ZeroExQuoteRequiredError,
   ZeroExQuoteSellAmountMismatchError,
   ZeroExQuoteTxOriginMismatchError,
-  ZeroExQuoteTypeMismatchError,
   ZeroExQuoteUndecodableCalldataError,
 } from "../../types/index.js";
 import type { ZeroExQuote } from "../../types/zeroEx.js";
@@ -156,11 +156,16 @@ describe("blueDelever", () => {
     const input = params();
     const tx = blueDelever(input);
     const debt = input.args.leverageData.position.borrowAssets;
-    const collateralValue = MathLib.mulDivDown(
-      input.args.leverageData.position.collateral,
-      btcPrice(100_000n),
-      10n ** 36n,
-    );
+    const collateral = input.args.leverageData.position.collateral;
+    const collateralValueOf = (amount: bigint) =>
+      MathLib.mulDivDown(amount, btcPrice(100_000n), 10n ** 36n);
+    const maxLtv = getExecutionMaxLtv({
+      ltv: MathLib.wDivUp(
+        debt - 990n * USDC,
+        collateralValueOf(collateral - BTC / 100n),
+      ),
+      cap: MathLib.wDivUp(debt, collateralValueOf(collateral)),
+    });
 
     expect(tx.to).toBe(zeroExFixture.bundle);
     expect(tx.value).toBe(0n);
@@ -178,7 +183,7 @@ describe("blueDelever", () => {
       BTC / 100n,
       990n * USDC,
       input.args.quote.transaction.data,
-      MathLib.wDivUp(debt, collateralValue),
+      maxLtv,
       DELEVER_TIMESTAMP + 3_600n,
     ]);
     expect(tx.action).toMatchObject({
@@ -188,7 +193,7 @@ describe("blueDelever", () => {
         onBehalf: zeroExFixture.user,
         maxCollateralToSell: BTC / 100n,
         minRepayAssets: 990n * USDC,
-        maxLtv: MathLib.wDivUp(debt, collateralValue),
+        maxLtv,
         deadline: DELEVER_TIMESTAMP + 3_600n,
         settler: zeroExFixture.settler,
         block: { number: 38_123_456n, timestamp: DELEVER_TIMESTAMP },
@@ -205,33 +210,33 @@ describe("blueDelever", () => {
     expect(tx.action.args.minRepayAssets).toBe(995n * USDC);
   });
 
-  test("[INV-12] behavior: maxLtv uses the debt accrued to the deadline, above the data-block LTV", () => {
+  test("[INV-12] behavior: maxLtv uses the debt accrued to the deadline, above the data-block debt", () => {
     const leverageData = makeDeleverData({
       collateral: BTC / 10n,
       debt: 5_000n * USDC,
       rateAtTarget: (MathLib.WAD * 4n) / 100n / 31_536_000n,
     });
     const deadline = DELEVER_TIMESTAMP + 3_600n;
-    const collateralValue = MathLib.mulDivDown(
-      leverageData.position.collateral,
-      btcPrice(100_000n),
-      10n ** 36n,
-    );
+    const collateralValueOf = (amount: bigint) =>
+      MathLib.mulDivDown(amount, btcPrice(100_000n), 10n ** 36n);
+    const { collateral, borrowAssets } = leverageData.position;
     const debtAtDeadline =
       leverageData.position.accrueInterest(deadline).borrowAssets;
+    const signedFor = (debt: bigint) =>
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(
+          debt - 990n * USDC,
+          collateralValueOf(collateral - BTC / 100n),
+        ),
+        cap: MathLib.wDivUp(debt, collateralValueOf(collateral)),
+      });
 
     const tx = blueDelever(params({ leverageData }));
 
-    expect(debtAtDeadline).toBeGreaterThan(leverageData.position.borrowAssets);
-    expect(tx.action.args.maxLtv).toBe(
-      MathLib.wDivUp(debtAtDeadline, collateralValue),
-    );
-    expect(decode(tx.data).args[4]).toBe(
-      MathLib.wDivUp(debtAtDeadline, collateralValue),
-    );
-    expect(tx.action.args.maxLtv).toBeGreaterThan(
-      leverageData.position.ltv ?? 0n,
-    );
+    expect(debtAtDeadline).toBeGreaterThan(borrowAssets);
+    expect(tx.action.args.maxLtv).toBe(signedFor(debtAtDeadline));
+    expect(decode(tx.data).args[4]).toBe(signedFor(debtAtDeadline));
+    expect(tx.action.args.maxLtv).toBeGreaterThan(signedFor(borrowAssets));
   });
 
   test("[INV-14] error: ZeroExQuoteUndecodableCalldataError when the quote's calldata is not an AllowanceHolder exec call", () => {
@@ -264,16 +269,23 @@ describe("blueDelever", () => {
       debt: 8_580n * USDC,
     });
     expect(leverageData.position.ltv).toBeGreaterThan(
-      deleverMarketParams.lltv - DEFAULT_LLTV_BUFFER,
+      getSafeLtv(deleverMarketParams.lltv),
     );
 
     const tx = blueDelever(params({ leverageData }));
+    const collateralValueOf = (amount: bigint) =>
+      MathLib.mulDivDown(amount, btcPrice(100_000n), 10n ** 36n);
 
-    expect(tx.action.args.maxLtv).toBeGreaterThan(
-      deleverMarketParams.lltv - DEFAULT_LLTV_BUFFER,
+    expect(tx.action.args.maxLtv).toBe(
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(
+          leverageData.position.borrowAssets - 990n * USDC,
+          collateralValueOf(BTC / 10n - BTC / 100n),
+        ),
+        cap: leverageData.position.ltv ?? 0n,
+      }),
     );
-    expect(tx.action.args.maxLtv).toBe(leverageData.position.ltv);
-    expect(tx.action.args.maxLtv).toBeLessThan(MathLib.MAX_UINT_256);
+    expect(tx.action.args.maxLtv).toBeLessThan(leverageData.position.ltv ?? 0n);
   });
 
   test("error: [S-13] LeverageWorstFillLtvError (maxLtv) when the worst fill would raise the LTV", () => {
@@ -285,7 +297,7 @@ describe("blueDelever", () => {
       oraclePrice: btcPrice(120_000n),
     });
     expect(leverageData.position.ltv).toBeGreaterThan(
-      deleverMarketParams.lltv - DEFAULT_LLTV_BUFFER,
+      getSafeLtv(deleverMarketParams.lltv),
     );
 
     const error = (() => {
@@ -311,7 +323,7 @@ describe("blueDelever", () => {
     );
   });
 
-  test("error: ZeroExQuoteTypeMismatchError for a quote that is neither exact input nor exact output", () => {
+  test("error: ZeroExQuoteInvalidModeError for a quote that is neither exact input nor exact output", () => {
     const quote = {
       ...makeDeleverQuote(),
       mode: "exactBoth",
@@ -319,13 +331,12 @@ describe("blueDelever", () => {
 
     expect(() => blueDelever(params({ quote }))).toThrow(
       expect.objectContaining({
-        name: "ZeroExQuoteTypeMismatchError",
-        expected: ["exactInput", "exactOutput"],
+        name: "ZeroExQuoteInvalidModeError",
         actual: "exactBoth",
       }),
     );
     expect(() => blueDelever(params({ quote }))).toThrow(
-      ZeroExQuoteTypeMismatchError,
+      ZeroExQuoteInvalidModeError,
     );
   });
 
@@ -545,11 +556,16 @@ describe("blueDelever with an exact-output quote", () => {
     const input = params({ quote });
     const tx = blueDelever(input);
     const debt = input.args.leverageData.position.borrowAssets;
-    const collateralValue = MathLib.mulDivDown(
-      input.args.leverageData.position.collateral,
-      btcPrice(100_000n),
-      10n ** 36n,
-    );
+    const collateral = input.args.leverageData.position.collateral;
+    const collateralValueOf = (amount: bigint) =>
+      MathLib.mulDivDown(amount, btcPrice(100_000n), 10n ** 36n);
+    const maxLtv = getExecutionMaxLtv({
+      ltv: MathLib.wDivUp(
+        debt - 980n * USDC,
+        collateralValueOf(collateral - BTC / 100n),
+      ),
+      cap: MathLib.wDivUp(debt, collateralValueOf(collateral)),
+    });
 
     expect(tx.to).toBe(zeroExFixture.bundle);
     expect(tx.value).toBe(0n);
@@ -567,7 +583,7 @@ describe("blueDelever with an exact-output quote", () => {
       BTC / 100n,
       980n * USDC,
       quote.transaction.data,
-      MathLib.wDivUp(debt, collateralValue),
+      maxLtv,
       DELEVER_TIMESTAMP + 3_600n,
     ]);
     expect(tx.action).toMatchObject({
@@ -577,7 +593,7 @@ describe("blueDelever with an exact-output quote", () => {
         onBehalf: zeroExFixture.user,
         maxCollateralToSell: BTC / 100n,
         minRepayAssets: 980n * USDC,
-        maxLtv: MathLib.wDivUp(debt, collateralValue),
+        maxLtv,
         deadline: DELEVER_TIMESTAMP + 3_600n,
         swapMode: "exactOutput",
         settler: zeroExFixture.settler,

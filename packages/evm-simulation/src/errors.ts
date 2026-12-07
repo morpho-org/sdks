@@ -38,6 +38,7 @@ export const SIMULATION_ERROR_CODES = [
   "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
   "LEVERAGE_OPERATION_MISMATCH",
   "LEVERAGE_LIMIT_VIOLATION",
+  "ADAPTER_VAULT_MISMATCH",
 ] as const;
 
 /** Stable string discriminator for log aggregation and external mapping. */
@@ -432,8 +433,8 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
  * - `ambiguousCall`: several sender calls run it.
  * - `wrongTarget`: the call targets another contract than the chain's registered ZeroExLeverageBundlesV1.
  * - `calldata`: a signed amount, token, Settler or `msg.value` differs from the typed inputs or the 0x quote.
- * - `unsafeMaxLtv`: a Lever signs a `maxLtv` above the LLTV minus `DEFAULT_LLTV_BUFFER` (`type(uint256).max`
- *   included), or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off.
+ * - `unsafeMaxLtv`: a Lever signs a `maxLtv` above `getSafeLtv(lltv)` divided by
+ *   `1 − DEFAULT_EXECUTION_LTV_BUFFER` (`type(uint256).max` included), or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off.
  * - `wrappedNative`: a Lever wrapping native value names another wrapper than the chain's registered wNative.
  * - `noDebt`: a Close runs on a position without debt at the pinned block.
  * - `swapEvidence`: the call's logs lack the input-token approval to AllowanceHolder or its transfer out of the
@@ -488,6 +489,63 @@ export class LeverageOperationMismatchError extends SimulationSafetyError {
   }
 }
 
+/**
+ * A `midnightAdapterSell` or `midnightAdapterBuy` limit names a vault other than the adapter's `parentVault()` at
+ * the pinned block. The report fails with it before any measurement or allowance check, since the order would move
+ * another vault's assets.
+ * Not bypassable. Extends {@link SimulationSafetyError}.
+ *
+ * **Unaudited:** `midnightAdapterSell` and `midnightAdapterBuy` use MidnightAdapterBundlesV1, which has not been
+ * audited.
+ *
+ * @example
+ * ```ts
+ * import { AdapterVaultMismatchError, simulate } from "@morpho-org/evm-simulation";
+ *
+ * // `simulate` reports package errors in `report.failures` instead of throwing them.
+ * const report = await simulate(client, request);
+ * if (!report.ok) {
+ *   for (const failure of report.failures) {
+ *     if (failure instanceof AdapterVaultMismatchError) console.error(failure.expected, failure.actual);
+ *   }
+ * }
+ * ```
+ */
+export class AdapterVaultMismatchError extends SimulationSafetyError {
+  override readonly name = "AdapterVaultMismatchError";
+  readonly code = "ADAPTER_VAULT_MISMATCH";
+  /** Zero-based index of the operation limit naming the adapter. */
+  readonly operationIndex: number;
+  /** MidnightAdapter whose parent vault was read. */
+  readonly adapter: Address;
+  /** Vault the limit names. */
+  readonly expected: Address;
+  /** The adapter's `parentVault()` at the pinned block. */
+  readonly actual: Address;
+
+  /**
+   * @param mismatch - The operation, the adapter and both vaults.
+   * @param mismatch.operationIndex - Zero-based index of the operation limit naming the adapter.
+   * @param mismatch.adapter - MidnightAdapter whose parent vault was read.
+   * @param mismatch.expected - Vault the limit names.
+   * @param mismatch.actual - The adapter's `parentVault()` at the pinned block.
+   */
+  constructor(mismatch: {
+    readonly operationIndex: number;
+    readonly adapter: Address;
+    readonly expected: Address;
+    readonly actual: Address;
+  }) {
+    super(
+      `limits.operations[${mismatch.operationIndex}]: adapter "${mismatch.adapter}" belongs to vault "${mismatch.actual}", not "${mismatch.expected}". Pass the adapter of the vault the order is for.`,
+    );
+    this.operationIndex = mismatch.operationIndex;
+    this.adapter = mismatch.adapter;
+    this.expected = mismatch.expected;
+    this.actual = mismatch.actual;
+  }
+}
+
 /** Per-asset net retained amount keyed by restricted contract and token. */
 export interface RetainedAsset {
   /** Restricted bundles contract, or 0x leverage swap intermediary, that ended up holding the token. */
@@ -500,7 +558,8 @@ export interface RetainedAsset {
 
 /**
  * Thrown when net value above the dust threshold is retained by a restricted bundles contract
- * (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, ZeroExLeverageBundlesV1 or MidnightBundlesV2), or, for a
+ * (VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, ZeroExLeverageBundlesV1,
+ * MidnightBundlesV2 or the unaudited MidnightAdapterBundlesV1 when registered), or, for a
  * transaction carrying a 0x leverage swap, by AllowanceHolder or a 0x Settler, after simulation;
  * pass-through flows and net outflows are allowed. Never bypassable.
  * Extends {@link SimulationSafetyError}.
@@ -696,7 +755,8 @@ export class UnexpectedTokenTransferError extends SimulationSafetyError {
 }
 
 /**
- * An owner position decreases outside declared operation kinds and markets, or its event is malformed.
+ * A position belonging to the sender or a declared MidnightAdapter changes outside the
+ * declared operation kinds and markets, or its event is malformed.
  * Converted to a plain `SimulationWarning` with severity `"warn"`, never a blocking failure.
  * Integrators gating signing must inspect report warnings.
  * Extends {@link SimulationSafetyError}.
@@ -710,7 +770,7 @@ export class UnexpectedPositionChangeError extends SimulationSafetyError {
   readonly event: string;
   /** Market id, absent when the event could not be decoded. */
   readonly marketId?: Hex;
-  /** Simulation owner whose position is protected. */
+  /** Position owner: the transaction sender or the declared MidnightAdapter. */
   readonly owner: Address;
 
   /** Identify an undeclared position decrease or an undecodable matching event. */
@@ -1268,6 +1328,7 @@ const ERROR_NAME_BY_CODE: Readonly<
   LEVERAGE_ORACLE_PRICE_UNAVAILABLE: ["LeverageOraclePriceUnavailableError"],
   LEVERAGE_OPERATION_MISMATCH: ["LeverageOperationMismatchError"],
   LEVERAGE_LIMIT_VIOLATION: ["LeverageLimitViolationError"],
+  ADAPTER_VAULT_MISMATCH: ["AdapterVaultMismatchError"],
 });
 
 /**

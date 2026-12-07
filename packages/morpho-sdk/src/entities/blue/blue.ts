@@ -94,17 +94,17 @@ import {
   createChainCheck,
 } from "../../actions/requirements/chainCheck.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+import {
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
   computeLeverLimits,
-  DEFAULT_LLTV_BUFFER,
   LEVERAGE_MAX_REALLOCATION_PENALTY,
   type LeverageLimitsData,
   type LeverLimitsParams,
   validateAccrualPosition,
   validateChainId,
-  validatePositionHealth,
-  validatePositionHealthAfterWithdraw,
   validateWithdrawAmount,
   validateWithdrawShares,
 } from "../../helpers/index.js";
@@ -124,6 +124,10 @@ import {
   resolveCapAccrualBuffer,
   resolveMaxWithdrawalUtilization,
 } from "../../helpers/utilization.js";
+import {
+  getPositionHealthAfterWithdrawMaxLtv,
+  getPositionHealthMaxLtv,
+} from "../../helpers/validate.js";
 import type { FetchParameters } from "../../types/data.js";
 import {
   type ActionOutput,
@@ -612,10 +616,10 @@ export interface BlueActions {
    * repays more debt), and sells at most its `maxSellAmount`.
    *
    * The transaction is built eagerly and synchronously by {@link blueDelever}, so every guard runs when the
-   * handle is created and a failing one throws instead of returning a handle. `maxLtv` is the position's
-   * LTV with its debt accrued to the deadline (data block plus one hour) at the leverage data price, not the LTV
-   * the position shows now, so a position already past the LLTV buffer can still delever; the build refuses when the
-   * worst fill would raise the LTV. A repay above the debt refuses with `RepayExceedsDebtError`: offer the no-swap
+   * handle is created and a failing one throws instead of returning a handle. `maxLtv` is the worst fill's LTV,
+   * capped at the position's LTV with its debt accrued to the deadline (data block plus one hour) at the leverage data
+   * price, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`. The cap is not the LTV the position shows now, so a position
+   * already past the LLTV buffer can still delever; the build refuses when the worst fill would raise the LTV. A repay above the debt refuses with `RepayExceedsDebtError`: offer the no-swap
    * `repayWithdrawCollateral` exit instead.
    * No reallocation is involved.
    *
@@ -2189,12 +2193,6 @@ export class MorphoBlue implements BlueActions {
     }
   }
 
-  private getMaxLtv(
-    marketParams: Pick<MarketParams, "lltv"> = this.parsedMarket,
-  ): bigint {
-    return MathLib.zeroFloorSub(marketParams.lltv, DEFAULT_LLTV_BUFFER);
-  }
-
   private async getTokenRequirements(
     chainCheck: ChainCheck,
     params: {
@@ -3376,16 +3374,22 @@ export class MorphoBlue implements BlueActions {
       nativeAmount,
     });
 
+    let maxLtv = maxUint256;
     if (collateralAssets > 0n) {
       const postRepayPosition = hasRepay
         ? accruedPosition.repay(repayAssets, simulatedRepayShares).position
         : accruedPosition;
       // Reject collateral withdrawal that would leave unsafe debt.
-      validatePositionHealthAfterWithdraw({
+      maxLtv = getPositionHealthAfterWithdrawMaxLtv({
         positionData: postRepayPosition,
         withdrawAmount: collateralAssets,
         lltv: this.parsedMarket.lltv,
         marketId: this.parsedMarket.id,
+        unboundedDeadline: isUnboundedBlueBundlesV1Deadline({
+          lastUpdate: positionData.market.lastUpdate,
+          now: createdAt,
+          deadline,
+        }),
       });
     }
 
@@ -3402,10 +3406,7 @@ export class MorphoBlue implements BlueActions {
         "collateralAssets",
         lowerCollateralAssets,
       ),
-      maxLtv: parseUint256(
-        "maxLtv",
-        collateralAssets > 0n ? this.getMaxLtv() : maxUint256,
-      ),
+      maxLtv: parseUint256("maxLtv", maxLtv),
       hasRepay,
       minimumRepayAssets:
         repayAssets +
@@ -3536,6 +3537,7 @@ export class MorphoBlue implements BlueActions {
       this.parsedMarket,
       mode,
     );
+    let maxLtv = maxUint256;
     if (borrowAssets > 0n) {
       if (positionData == null) {
         throw new MissingAccrualPositionError(this.parsedMarket.id);
@@ -3547,18 +3549,20 @@ export class MorphoBlue implements BlueActions {
         expectedUser: userAddress,
       });
       // Reject resulting debt above the buffered LLTV.
-      validatePositionHealth({
+      const horizon = {
+        lastUpdate: positionData.market.lastUpdate,
+        now: createdAt,
+        deadline: normalized.deadline,
+      };
+      maxLtv = getPositionHealthMaxLtv({
         positionData: positionData.accrueInterest(
-          getBlueBundlesV1QuoteTimestamp({
-            lastUpdate: positionData.market.lastUpdate,
-            now: createdAt,
-            deadline: normalized.deadline,
-          }),
+          getBlueBundlesV1QuoteTimestamp(horizon),
         ),
         additionalCollateral: collateralAssets,
         borrowAmount: borrowAssets,
         marketId: this.parsedMarket.id,
         lltv: this.parsedMarket.lltv,
+        unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
       });
     }
     const nativeValue = parseNativeFunding({
@@ -3585,10 +3589,7 @@ export class MorphoBlue implements BlueActions {
         lowerCollateralAssets,
       ),
       borrowAssets: parseUint256Max("borrowAssets", lowerBorrowAssets),
-      maxLtv: parseUint256(
-        "maxLtv",
-        borrowAssets > 0n ? this.getMaxLtv() : maxUint256,
-      ),
+      maxLtv: parseUint256("maxLtv", maxLtv),
     };
     return input as BlueSupplyCollateralBorrowInput & ReferenceTimestampParams;
   }
@@ -3724,7 +3725,7 @@ export class MorphoBlue implements BlueActions {
         maxPenalty: params.maxPenalty,
       },
     );
-    validateBlueRefinanceQuote({
+    const maxLtv = validateBlueRefinanceQuote({
       destinationMarketParams,
       sourcePosition: positionData,
       destinationPosition: destination.positionData,
@@ -3743,7 +3744,7 @@ export class MorphoBlue implements BlueActions {
       metadata,
       publicAllocations: allocations.publicAllocations,
       reallocationPenaltyAssets: allocations.penaltyAssets,
-      maxLtv: parseUint256("maxLtv", this.getMaxLtv(destinationMarketParams)),
+      maxLtv: parseUint256("maxLtv", maxLtv),
     };
     return input as BlueRefinanceInput & ReferenceTimestampParams;
   }

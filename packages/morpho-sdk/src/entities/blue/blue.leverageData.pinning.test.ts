@@ -22,6 +22,7 @@ import {
   computeDeleverLimits,
   leverageDeadline,
 } from "../../helpers/leverage/limits.js";
+import { getExecutionMaxLtv } from "../../helpers/ltv.js";
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
 vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
@@ -245,11 +246,8 @@ describe.sequential("MorphoBlue.getLeverageData block pinning", () => {
       .accrueInterest(timestamp)
       .accrueInterest(deadline).borrowAssets;
     expect(twice).toBeLessThan(once);
-    const collateralValue = MathLib.mulDivDown(
-      10n ** 8n,
-      10n ** 39n,
-      ORACLE_PRICE_SCALE,
-    );
+    const collateralValueOf = (collateral: bigint) =>
+      MathLib.mulDivDown(collateral, 10n ** 39n, ORACLE_PRICE_SCALE);
     expect(
       computeDeleverLimits({
         quote: {
@@ -261,7 +259,15 @@ describe.sequential("MorphoBlue.getLeverageData block pinning", () => {
         slippage: 5_000_000_000_000_000n,
         leverageData,
       }).maxLtv,
-    ).toBe(MathLib.wDivUp(once, collateralValue));
+    ).toBe(
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(
+          once - 9_950_000_000n,
+          collateralValueOf(9n * 10n ** 7n),
+        ),
+        cap: MathLib.wDivUp(once, collateralValueOf(10n ** 8n)),
+      }),
+    );
   });
 
   test("behavior: accepts the vault allowlist as any iterable", async () => {

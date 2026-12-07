@@ -1,4 +1,3 @@
-import { MathLib } from "@morpho-org/blue-sdk";
 import {
   blueAbi,
   fetchAccrualPosition,
@@ -18,10 +17,10 @@ import { mainnet } from "viem/chains";
 import { assert, describe, expect } from "vitest";
 import { blueBundlesV1Abi } from "../../../src/abis.js";
 import { blueSupplyCollateralBorrow } from "../../../src/actions/blue/supplyCollateralBorrow.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   applySignatures,
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   getPendingSignatureRequests,
   IncompleteTransactionPlanError,
   NativeAmountOnNonWNativeAssetError,
@@ -235,13 +234,22 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
       const authorization = restored.signatureRequests.find(
         (request) => request.kind === "morphoAuthorization",
       );
+      const signedStep = restored.steps.at(-1);
+      assert(signedStep?.action.type === "blueSupplyCollateralBorrow");
+      const signedMaxLtv = signedStep.action.inputs.maxLtv;
+      expect(signedMaxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({
+          ltv: getSafeLtv(marketParams.lltv),
+          cap: getSafeLtv(marketParams.lltv),
+        }),
+      );
       const reference = blueSupplyCollateralBorrow({
         market: { chainId, marketParams },
         args: {
           userAddress: client.account.address,
           collateralAssets,
           borrowAssets,
-          maxLtv: MathLib.zeroFloorSub(marketParams.lltv, DEFAULT_LLTV_BUFFER),
+          maxLtv: signedMaxLtv,
           nativeAmount: funding === "native" ? collateralAssets : undefined,
           deadline: BigInt(expiresAt),
           requirementSignature:

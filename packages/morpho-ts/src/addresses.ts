@@ -36,6 +36,14 @@ export interface ChainAddresses {
      * {@link ZERO_EX_ALLOWANCE_HOLDER_ADDRESS}; check {@link isZeroExLeverageChain} before using it.
      */
     readonly zeroExLeverageBundlesV1?: `0x${string}`;
+    /**
+     * MidnightAdapterBundlesV1 periphery contract for Vault V2 allocators' Midnight market orders through a
+     * MidnightAdapter.
+     *
+     * Unaudited: the MidnightAdapterBundlesV1 contract has not been audited. Not registered on any chain until the
+     * bundle is deployed.
+     */
+    readonly midnightAdapterBundlesV1?: `0x${string}`;
   };
   /** AdaptiveCurveIrm contract that lets Morpho update utilization-responsive borrow rates per market. */
   adaptiveCurveIrm: `0x${string}`;

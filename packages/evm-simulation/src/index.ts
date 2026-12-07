@@ -32,6 +32,7 @@ export type {
 } from "./errors.js";
 // Errors (for instanceof checks by consumers)
 export {
+  AdapterVaultMismatchError,
   AmbiguousExpectedQuoteError,
   ApprovalCheckUnavailableError,
   AuthorizationRequestMismatchError,
@@ -92,6 +93,7 @@ export type {
   LeverageOperationLimit,
   LeverageOperationSubject,
   LeverageOperationType,
+  MidnightAdapterBuyFundingWithdrawal,
   MidnightBlueParkingSubject,
   MidnightBuySubject,
   MidnightCollateralAmount,

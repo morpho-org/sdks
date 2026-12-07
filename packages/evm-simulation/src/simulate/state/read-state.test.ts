@@ -1755,6 +1755,186 @@ describe("planStateReads — Midnight sells", () => {
     slippageTolerance: 0n,
   };
 
+  const adapterSell: ResolvedApprovalOperation = {
+    limit: {
+      type: "midnightAdapterSell",
+      adapter: receiver,
+      vault,
+      marketId,
+      quote: { creditRedeemed: 10n, assetsReceived: 9n },
+      slippageTolerance: 0n,
+    },
+    midnightMarket,
+    assetsReceived: asset,
+    parentVault: vault,
+  };
+  test("behavior: observes the adapter's credit and debt and only the parent vault's loan balance", () => {
+    const plan = planStateReads({
+      operations: [adapterSell],
+      owner,
+      morpho: zeroAddress,
+      midnight,
+    });
+    expect(
+      plan.reads.map(({ data, to }) => ({
+        to,
+        ...decodeFunctionData({ abi: [...midnightAbi, ...erc20Abi], data }),
+      })),
+    ).toEqual([
+      {
+        to: midnight,
+        functionName: "updatePositionView",
+        args: [midnightMarket, marketId, receiver],
+      },
+      { to: midnight, functionName: "debt", args: [marketId, receiver] },
+      { to: asset, functionName: "balanceOf", args: [vault] },
+    ]);
+  });
+  test.for([
+    ["another adapter sell into the same vault", adapterSell],
+    [
+      "a quote-only withdraw whose receiver is the vault",
+      {
+        limit: { ...sellWithdrawLimit, receiver: vault },
+        assetsReceived: asset,
+        midnightMarket,
+      },
+    ],
+  ] as const)(
+    "error: adapter sell proceeds cannot overlap %s",
+    ([_name, other]) => {
+      for (const operations of [
+        [adapterSell, other],
+        [other, adapterSell],
+      ]) {
+        const error = (() => {
+          try {
+            planStateReads({
+              operations,
+              owner,
+              morpho: zeroAddress,
+              midnight,
+            });
+          } catch (cause) {
+            return cause;
+          }
+        })();
+        expect(error).toBeInstanceOf(SimulationValidationError);
+        expect(error).toMatchObject({
+          message: expect.stringContaining(
+            "Overlapping adapter-sell proceeds measurements",
+          ),
+          fieldErrors: [
+            expect.stringMatching(
+              /^limits\.operations\[1\]: wallet measurement ".+" overlaps limits\.operations\[0\]$/,
+            ),
+          ],
+        });
+      }
+    },
+  );
+  test("behavior: adapter sells of two adapters into different vaults each measure their own vault", () => {
+    const plan = planStateReads({
+      operations: [
+        adapterSell,
+        {
+          ...adapterSell,
+          limit: {
+            type: "midnightAdapterSell",
+            adapter: owner,
+            vault: owner,
+            marketId,
+            quote: { creditRedeemed: 10n, assetsReceived: 9n },
+            slippageTolerance: 0n,
+          },
+          parentVault: owner,
+        },
+      ],
+      owner,
+      morpho: zeroAddress,
+      midnight,
+    });
+    expect(
+      plan.operations.map(
+        ({ measurements }) =>
+          measurements.find(({ field }) => field === "assetsReceived") as
+            | { readonly readId?: string }
+            | undefined,
+      ),
+    ).toEqual([
+      expect.objectContaining({ readId: `balance:${asset}:${vault}` }),
+      expect.objectContaining({ readId: `balance:${asset}:${owner}` }),
+    ]);
+  });
+  test("error: adapter proceeds cannot fall back to the sender without a resolved parent vault", () => {
+    expect(() =>
+      planStateReads({
+        operations: [{ ...adapterSell, parentVault: undefined }],
+        owner,
+        morpho: zeroAddress,
+        midnight,
+      }),
+    ).toThrow(SlippageCheckUnavailableError);
+  });
+
+  const adapterBuy: ResolvedApprovalOperation = {
+    limit: {
+      type: "midnightAdapterBuy",
+      adapter: receiver,
+      vault,
+      marketId,
+      quote: { assetsPaid: 9n, unitsBought: 10n },
+      slippageTolerance: 0n,
+    },
+    midnightMarket,
+    assetsPaid: asset,
+    parentVault: vault,
+  };
+  test("behavior: an adapter buy reads only the adapter's net position and sums take events for payment", () => {
+    const plan = planStateReads({
+      operations: [adapterBuy],
+      owner,
+      morpho: zeroAddress,
+      midnight,
+    });
+    expect(
+      plan.reads.map(({ data, to }) => ({
+        to,
+        ...decodeFunctionData({ abi: midnightAbi, data }),
+      })),
+    ).toEqual([
+      {
+        to: midnight,
+        functionName: "updatePositionView",
+        args: [midnightMarket, marketId, receiver],
+      },
+      { to: midnight, functionName: "debt", args: [marketId, receiver] },
+    ]);
+    expect(plan.operations[0]?.measurements).toContainEqual({
+      field: "assetsPaid",
+      type: "midnightTakeBuyerAssets",
+      midnight,
+      marketId,
+      taker: receiver,
+    });
+  });
+  test("error: an adapter buy needs its resolved parent vault", () => {
+    expect(() =>
+      planStateReads({
+        operations: [{ ...adapterBuy, parentVault: undefined }],
+        owner,
+        morpho: zeroAddress,
+        midnight,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: SlippageCheckUnavailableError,
+        operationType: "midnightAdapterBuy",
+        field: "assetsPaid",
+      }),
+    );
+  });
+
   test("behavior: reads both sides of the account net position for buys", () => {
     const plan = planStateReads({
       operations: [{ limit: buyLimit, assetsPaid: asset, midnightMarket }],

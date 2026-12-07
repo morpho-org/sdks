@@ -75,8 +75,8 @@ export interface MidnightWithdrawCollateralPlanParams
  * checks in the same order: the position is bound to the sender and market, the index is
  * resolved, and `maxUint256` becomes the snapshot balance before the amount, receiver and
  * encoding checks. The withdrawal is then checked against the snapshot balance and, when the
- * snapshot has debt, against the remaining collateral's capacity at LLTV minus
- * `DEFAULT_LLTV_BUFFER`. Restoring and building offline does not refresh those checks;
+ * snapshot has debt, against the remaining collateral's capacity at `getSafeLtv(lltv)`, the LLTV
+ * reduced by the relative `DEFAULT_LLTV_BUFFER`. Restoring and building offline does not refresh those checks;
  * simulate against current state before sending.
  *
  * The account sends the withdrawal itself, so the plan has no approvals, authorizations or

@@ -37,8 +37,18 @@ export const MAX_REALLOCATION_PENALTY = MathLib.WAD;
  */
 export const LEVERAGE_MAX_REALLOCATION_PENALTY = MathLib.WAD / 100n;
 
-/** Default LLTV buffer: 0.5% below LLTV. Prevents instant liquidation on new positions. */
+/**
+ * LLTV buffer `b`, relative to the LLTV and WAD-scaled: 0.5%. A new or changed position may reach at most
+ * `LLTV × (1 − b)`, so it survives an oracle drop of `b` before it becomes liquidatable. See {@link getSafeLtv}.
+ */
 export const DEFAULT_LLTV_BUFFER = MathLib.WAD / 200n;
+
+/**
+ * Execution buffer `ε`, WAD-scaled: half of `DEFAULT_LLTV_BUFFER` (0.25%). The signed `maxLtv` lets the oracle drop
+ * by `ε` between signing and execution. It must stay below `DEFAULT_LLTV_BUFFER`, so a transaction never executes
+ * above `LLTV × (1 − b) / (1 − ε)`, which stays under the LLTV. See {@link getExecutionMaxLtv}.
+ */
+export const DEFAULT_EXECUTION_LTV_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
 
 /**
  * SDK slippage ceiling per leverage action, WAD-scaled: `MAX_SLIPPAGE_TOLERANCE` (10%) for every action, the

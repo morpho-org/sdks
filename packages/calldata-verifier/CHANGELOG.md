@@ -1,5 +1,31 @@
 # @morpho-org/calldata-verifier
 
+## 0.5.0-next.1
+
+### Minor Changes
+
+- Verify Vault V2 Midnight adapter buy calldata against a units or assets target and the requested funding source: idle assets, repaid credit on a Midnight market, or another adapter of the vault. Set the optional `max_continuous_fee` to cap the encoded `maxContinuousFee`. Like the SDK builder, it rejects a borrow-side offer with no `receiverIfMakerIsSeller`. Under a `slippage` guard, it rejects a zero bound or one above `uint128`, which the SDK builder never encodes. The underlying MidnightAdapterBundlesV1 contract is unaudited.
+- Verify Vault V2 Midnight adapter sell calldata against a units target, an assets target, or a request to sell all adapter credit. Under a `slippage` guard, it rejects a bound the SDK builder never encodes: a zero floor or cap, one above `uint128`, a floor above the units sold, or a cap below the assets received. The underlying MidnightAdapterBundlesV1 contract is unaudited.
+- Make the LLTV buffer relative and sign every Blue `maxLtv` with an execution buffer.
+
+  `DEFAULT_LLTV_BUFFER` (0.5%) now scales the LLTV down instead of being subtracted from it: the SDK refuses any borrow, collateral withdrawal, migration or Lever whose projected LTV exceeds `getSafeLtv(lltv) = lltv × (1 − DEFAULT_LLTV_BUFFER)`. The Midnight health checks and `getMidnightMaxSafeDebt` use the same relative cap.
+
+  Blue borrow, supplyCollateralBorrow, withdrawCollateral, repayWithdrawCollateral, refinance, Lever and Delever no longer sign the cap itself as `maxLtv`. They sign the projected LTV after the operation, with the debt accrued to the deadline, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%). That buffer is the margin the signed LTV limit adds: the `maxLtv` check passes after an oracle drop of up to 0.25% and fails beyond it, while Blue's own health check still applies at the LLTV. A deadline more than 365 days out (an unlimited sentinel such as `maxUint256`) has no horizon to project debt to, so those flows then sign `getSafeLtv(lltv)` over the same buffer, which tolerates a larger drop for a position below the cap. Delever caps its projected LTV at the LTV of doing nothing; with the buffer, a Delever can end up to 0.25% above that LTV if the debt at inclusion exceeds the projection, for example after the owner borrows more. A collateral withdrawal from a position without debt signs `0`, which Blue's check skips. Lever now checks its worst fill with the debt accrued to the deadline.
+
+  New exports: `DEFAULT_EXECUTION_LTV_BUFFER`, `getSafeLtv` (pass it as `maxLtv` to the blue-sdk max borrow and max withdrawal helpers to get the debt capacity the SDK checks against; subtract the debt accrued to the deadline and one unit of rounding to get the amount a borrower can add) and `getExecutionMaxLtv`.
+
+  The calldata verifier now accepts any Blue `maxLtv` up to `LLTV × (1 − 0.5%) / (1 − 0.25%)` instead of requiring exactly `LLTV − 0.5%`.
+
+  In evm-simulation, a `blueLever` now fails with `unsafeMaxLtv` only when its signed `maxLtv` is above `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, rounded up, the highest value the SDK signs, instead of above the LLTV minus 0.5%.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.2
+  - @morpho-org/blue-sdk-viem@7.8.0-next.0
+  - @morpho-org/midnight-sdk@2.11.0-next.2
+  - @morpho-org/morpho-ts@4.6.0-next.3
+
 ## 0.4.1-next.0
 
 ### Patch Changes

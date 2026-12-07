@@ -4,7 +4,13 @@ import {
   midnightBundlesV2Abi,
 } from "@morpho-org/midnight-sdk";
 import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256, zeroAddress, zeroHash } from "viem";
+import {
+  type Address,
+  type Hex,
+  maxUint256,
+  zeroAddress,
+  zeroHash,
+} from "viem";
 import {
   approval,
   checked,
@@ -30,19 +36,32 @@ import {
 import type {
   CalldataCall,
   DecodedCalldataCall,
+  MidnightAdapterBuyIntent,
+  MidnightAdapterSellIntent,
   MidnightMarketIntent,
   MidnightTakeIntent,
 } from "./types.js";
 
 type Intent = MidnightMarketIntent | MidnightTakeIntent;
+type GuardContext = {
+  readonly intent:
+    | Intent
+    | MidnightAdapterSellIntent
+    | MidnightAdapterBuyIntent;
+  readonly call: CalldataCall;
+};
+type MarketContext = {
+  readonly intent: { readonly chain_id: number };
+  readonly chain: ChainAddresses;
+  readonly call: CalldataCall;
+  readonly id: Hex | undefined;
+};
 
 /** Mirrors morpho-sdk's `MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY`; a test keeps them equal. */
 const MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY = 7_200n;
 
-type Context = {
+type Context = MarketContext & {
   readonly intent: Intent;
-  readonly chain: ChainAddresses;
-  readonly call: CalldataCall;
 };
 type BundleCall = ReturnType<typeof decode<typeof midnightBundlesV2Abi>>;
 type Transfer = { readonly collateralIndex: bigint; readonly assets: bigint };
@@ -70,7 +89,18 @@ function isTake(intent: Intent): intent is MidnightTakeIntent {
   );
 }
 
-function requireMarket(market: Market, { intent, chain, call }: Context) {
+/** Requires a bytes32 group even when no offer fills reference it. @internal */
+export function requireGroup(group: Hex, call: CalldataCall) {
+  if (typeof group !== "string" || !/^0x[0-9a-f]{64}$/i.test(group)) {
+    throw new CalldataTargetError("group", call.id);
+  }
+}
+
+/** @internal */
+export function requireMarket(
+  market: Market,
+  { intent, chain, call, id }: MarketContext,
+) {
   try {
     if (
       market.collateralParams.every((collateral, index) => {
@@ -82,10 +112,7 @@ function requireMarket(market: Market, { intent, chain, call }: Context) {
       }) &&
       BigInt(market.chainId) === BigInt(intent.chain_id) &&
       sameAddress(market.midnight, chain.midnight) &&
-      sameHex(
-        MarketUtils.toId(market),
-        isTake(intent) ? intent.market_id : intent.market,
-      )
+      sameHex(MarketUtils.toId(market), id)
     ) {
       return;
     }
@@ -398,7 +425,8 @@ function checkNative(
   });
 }
 
-function checkTargetAmount(
+/** @internal */
+export function checkTargetAmount(
   amount:
     | { readonly unit: "assets" | "units"; readonly value: string }
     | { readonly unit: "all" },
@@ -481,13 +509,14 @@ function checkGuardType({ intent, call }: Context) {
   throw new CalldataUnsupportedError("guard.type", call.id);
 }
 
-function checkAmountGuard(
+/** @internal */
+export function checkAmountGuard(
   {
     unit,
     target,
     bound,
   }: { unit: "assets" | "units"; target: bigint; bound: bigint },
-  { intent, call }: Context,
+  { intent, call }: GuardContext,
 ) {
   const guard = "guard" in intent ? intent.guard : undefined;
   switch (guard?.type) {
@@ -778,30 +807,48 @@ function checkSupplyCollateralWithNative(
   return collateral;
 }
 
-function checkFills(
-  fills: readonly {
-    readonly offer: {
-      readonly market: Market;
-      readonly buy: boolean;
-      readonly maker: Address;
-      readonly group: `0x${string}`;
-      readonly reduceOnly: boolean;
-    };
-    readonly units: bigint;
-  }[],
-  context: Context & { buy: boolean },
+type OfferFills = readonly {
+  readonly offer: {
+    readonly market: Market;
+    readonly buy: boolean;
+    readonly maker: Address;
+    readonly group: Hex;
+    readonly reduceOnly: boolean;
+  };
+  readonly units: bigint;
+}[];
+
+function checkFills(fills: OfferFills, context: Context & { buy: boolean }) {
+  const { intent } = context;
+  checkOfferFills(fills, {
+    ...context,
+    excludedMakers: [intent.account],
+    take: isTake(intent) ? intent : undefined,
+  });
+}
+
+/** @internal */
+export function checkOfferFills(
+  fills: OfferFills,
+  context: MarketContext & {
+    readonly buy: boolean;
+    readonly excludedMakers: readonly Address[];
+    readonly take:
+      | { readonly group: Hex; readonly maker?: Address }
+      | undefined;
+  },
 ) {
   for (const { offer, units } of fills) {
     requireMarket(offer.market, context);
     if (
       offer.buy !== context.buy ||
       units === 0n ||
-      sameAddress(offer.maker, context.intent.account)
+      context.excludedMakers.some((maker) => sameAddress(offer.maker, maker))
     ) {
       throw new CalldataCallError("offer_fills", context.call.id);
     }
-    if (isTake(context.intent)) {
-      const { group, maker } = context.intent;
+    if (context.take !== undefined) {
+      const { group, maker } = context.take;
       if (!sameHex(offer.group, group)) {
         throw new CalldataTargetError("group", context.call.id);
       }
@@ -853,18 +900,18 @@ function verifyMidnight(
   },
 ): readonly DecodedCalldataCall[] {
   const call = mainCall(calls, Number.MAX_SAFE_INTEGER);
-  const context = { intent, chain, call };
+  const context = {
+    intent,
+    chain,
+    call,
+    id: isTake(intent) ? intent.market_id : intent.market,
+  };
   checkGuardType(context);
   if (isTake(intent)) {
     if (intent.market_id == null) {
       throw new CalldataUnsupportedError("market_id", call.id);
     }
-    if (
-      typeof intent.group !== "string" ||
-      !/^0x[0-9a-f]{64}$/i.test(intent.group)
-    ) {
-      throw new CalldataTargetError("group", call.id);
-    }
+    requireGroup(intent.group, call);
   }
   const prerequisites = calls.slice(0, -1);
   if (sameAddress(call.to, chain.midnight)) {

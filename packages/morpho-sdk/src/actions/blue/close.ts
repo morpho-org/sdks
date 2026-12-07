@@ -186,7 +186,8 @@ const swapBounds = ({
  * @throws {LeverageCloseWithoutDebtError} when the position has collateral but no debt; withdraw the collateral with
  *   `market.withdrawCollateral` (`blueWithdrawCollateral`) instead.
  * @throws {ZeroExQuoteRequiredError} when the position has debt and no quote is given.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not an exact-output quote.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is exact input.
  * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
  * @throws {LeverageCloseInputExceedsCollateralError} when `maxCollateralIn` exceeds the collateral.
  * @throws {LeverageCloseBuyAboveDebtError} when the quote buys more than the debt plus the interest

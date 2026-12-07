@@ -1,8 +1,4 @@
-import {
-  type MarketId,
-  type MarketParams,
-  MathLib,
-} from "@morpho-org/blue-sdk";
+import type { MarketId, MarketParams } from "@morpho-org/blue-sdk";
 import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import {
@@ -14,7 +10,6 @@ import {
   validateBlueRefinanceQuote,
   validateBlueRefinanceSource,
 } from "../../actions/blue/refinanceValidation.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/index.js";
 import { parseBlueMarket } from "../../helpers/parse.js";
 import type {
   AuthorizationRequirementSignature,
@@ -147,6 +142,7 @@ export async function prepareBlueRefinance(
   );
   const reallocations = structuredClone(params.reallocations ?? []);
   const id = "blueRefinance";
+  let maxLtv = 0n;
   const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
     await prepareBlue(
       {
@@ -207,7 +203,7 @@ export async function prepareBlueRefinance(
             `$.reallocations[${index}]`,
           );
         }
-        validateBlueRefinanceQuote({
+        maxLtv = validateBlueRefinanceQuote({
           destinationMarketParams,
           sourcePosition: source.positionData.position,
           destinationPosition: destination.positionData.position,
@@ -237,10 +233,7 @@ export async function prepareBlueRefinance(
       account,
       sourceMarketParams,
       destinationMarketParams,
-      maxLtv: MathLib.zeroFloorSub(
-        destinationMarketParams.lltv,
-        DEFAULT_LLTV_BUFFER,
-      ),
+      maxLtv,
       ...common,
       reallocations,
       ...(maxPenalty !== undefined && { maxPenalty }),

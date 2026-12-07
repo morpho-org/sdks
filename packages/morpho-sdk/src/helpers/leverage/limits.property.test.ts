@@ -6,15 +6,13 @@ import {
   ORACLE_PRICE_SCALE,
 } from "@morpho-org/blue-sdk";
 import { maxUint256, zeroAddress } from "viem";
-import { describe, expect } from "vitest";
+import { assert, describe, expect } from "vitest";
 import {
   LeverageOraclePriceDeviationError,
   LeverageWorstFillLtvError,
 } from "../../types/index.js";
-import {
-  DEFAULT_LLTV_BUFFER,
-  LEVERAGE_MAX_ORACLE_DEVIATION,
-} from "../constant.js";
+import { LEVERAGE_MAX_ORACLE_DEVIATION } from "../constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../ltv.js";
 import {
   computeCloseLimits,
   computeDeleverLimits,
@@ -199,7 +197,7 @@ const close = (s: Scenario, price: bigint) => {
 
 describe("[INV-12] Leverage maxLtv", () => {
   test.prop([scenario], { numRuns: 1_000 })(
-    "behavior: Lever signs LLTV − buffer, never uint256 max, and its worst fill passes it",
+    "behavior: Lever signs at most the safe LTV over the execution buffer, never uint256 max, and its worst fill passes the safe LTV",
     (s) => {
       const result = lever(s, s.oraclePrice);
       if (!result.ok) {
@@ -210,7 +208,10 @@ describe("[INV-12] Leverage maxLtv", () => {
         return;
       }
       const { maxLtv, maxBorrowAssets, minCollateralToBuy } = result.value;
-      expect(maxLtv).toBe(s.lltv - DEFAULT_LLTV_BUFFER);
+      const safeLtv = getSafeLtv(s.lltv);
+      expect(maxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }),
+      );
       expect(maxLtv).not.toBe(maxUint256);
       const value = MathLib.mulDivDown(
         s.collateralAmount * 1_002n,
@@ -219,13 +220,16 @@ describe("[INV-12] Leverage maxLtv", () => {
       );
       expect(minCollateralToBuy).toBe(s.collateralAmount);
       expect(maxBorrowAssets).toBeLessThanOrEqual(
+        MathLib.wMulDown(value, safeLtv),
+      );
+      expect(maxBorrowAssets).toBeLessThanOrEqual(
         MathLib.wMulDown(value, maxLtv),
       );
     },
   );
 
   test.prop([scenario], { numRuns: 1_000 })(
-    "behavior: Delever signs its LTV at the deadline, never uint256 max, and never raises the LTV",
+    "behavior: Delever signs at most its LTV at the deadline over the execution buffer, never uint256 max, and never raises the LTV",
     (s) => {
       const { leverageData, result } = delever(s, s.oraclePrice);
       if (!result.ok) {
@@ -234,10 +238,14 @@ describe("[INV-12] Leverage maxLtv", () => {
       }
       const { position } = leverageData;
       const atDeadline = position.accrueInterest(result.value.deadline);
-      expect(result.value.maxLtv).toBe(atDeadline.ltv);
+      const doNothingLtv = atDeadline.ltv;
+      assert(doNothingLtv != null);
+      expect(result.value.maxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({ ltv: doNothingLtv, cap: doNothingLtv }),
+      );
       expect(result.value.maxLtv).not.toBe(maxUint256);
       if (s.rateAtTarget === 0n) {
-        expect(result.value.maxLtv).toBe(position.ltv);
+        expect(doNothingLtv).toBe(position.ltv);
       } else {
         expect(atDeadline.borrowAssets).toBeGreaterThan(position.borrowAssets);
       }
@@ -247,6 +255,9 @@ describe("[INV-12] Leverage maxLtv", () => {
         position.collateral - result.value.maxCollateralToSell,
         s.oraclePrice,
         ORACLE_PRICE_SCALE,
+      );
+      expect(borrowedAfter).toBeLessThanOrEqual(
+        MathLib.wMulDown(valueAfter, doNothingLtv),
       );
       expect(borrowedAfter).toBeLessThanOrEqual(
         MathLib.wMulDown(valueAfter, result.value.maxLtv),

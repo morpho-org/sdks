@@ -224,6 +224,17 @@ describe("Midnight adapter ABIs", () => {
     ]);
   });
 
+  test("behavior: take returns the buyer and seller assets", () => {
+    const take = midnightAdapterAbi.find(
+      (item) => item.type === "function" && item.name === "take",
+    );
+
+    expect(take?.outputs?.map(({ name, type }) => [name, type])).toEqual([
+      ["buyerAssets", "uint256"],
+      ["sellerAssets", "uint256"],
+    ]);
+  });
+
   test("behavior: Midnight tuples come from the shared definitions", () => {
     const found = {
       market: 0,

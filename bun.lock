@@ -61,7 +61,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@morpho-org/blue-sdk": "^8.5.0-0 || ^8.6.0-0",
+        "@morpho-org/blue-sdk": "^8.6.0-0",
         "@morpho-org/morpho-ts": "^4.6.0-0",
         "viem": "^2.0.0",
       },

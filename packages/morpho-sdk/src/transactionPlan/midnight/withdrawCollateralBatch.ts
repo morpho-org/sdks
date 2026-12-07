@@ -88,7 +88,7 @@ export interface MidnightWithdrawCollateralBatchPlanParams
  * snapshot balance before the receiver, amount and encoding checks. Duplicate indexes are
  * rejected, unlike bundle flows which sum them. The withdrawals are then applied to the snapshot
  * balances in order and, when the snapshot has debt, the remaining collateral must cover it at
- * LLTV minus `DEFAULT_LLTV_BUFFER`. Restoring and building offline does not refresh those checks;
+ * `getSafeLtv(lltv)`, the LLTV reduced by the relative `DEFAULT_LLTV_BUFFER`. Restoring and building offline does not refresh those checks;
  * simulate against current state before sending.
  *
  * The account sends the multicall itself, so the plan has no approvals, authorizations or

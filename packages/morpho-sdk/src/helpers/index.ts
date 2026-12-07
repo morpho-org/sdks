@@ -6,6 +6,7 @@ export {
   APPROVE_ONLY_ONCE_TOKENS,
   DEFAULT_ALLOCATOR_CAP_HEADROOM,
   DEFAULT_CAP_ACCRUAL_BUFFER,
+  DEFAULT_EXECUTION_LTV_BUFFER,
   DEFAULT_LLTV_BUFFER,
   DEFAULT_MAX_REALLOCATION_PENALTY,
   DEFAULT_SUPPLY_TARGET_UTILIZATION,
@@ -37,6 +38,7 @@ export {
   type LeverageReallocation,
   validateLeverageReallocations,
 } from "./leverage/reallocations.js";
+export { getExecutionMaxLtv, getSafeLtv } from "./ltv.js";
 export { addTransactionMetadata } from "./metadata.js";
 export {
   type PreviewVaultV2ForceWithdrawParams,

@@ -30,7 +30,8 @@ throws before encoding.
 `delever` is outside this table too: `blueDelever` encodes ZeroExLeverageBundlesV1
 `zeroExLeverageBundlesV1Delever` on the chain's registered leverage bundle. Its bounds come from
 `computeDeleverLimits` and a 0x quote, exact input (kind `delever`) or exact output (kind
-`deleverExactOutput`), which it validates again with `validateZeroExQuote`; `maxLtv` is the position's LTV with its debt accrued to the deadline.
+`deleverExactOutput`), which it validates again with `validateZeroExQuote`; `maxLtv` is the worst fill's
+LTV, capped by the LTV of doing nothing until the deadline, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`.
 It takes no referral fee, reallocation or signature.
 
 `withdrawBuyCallback` is outside this table: `blueWithdrawBuyCallback` encodes a direct Morpho Blue
@@ -90,7 +91,8 @@ Eager entity ABI-bound errors may precede errors from signatures first supplied 
   the internal combined encoders with parsed inputs and the inactive leg set to zero.
   Repay accepts assets or shares; full repay uses the contract's saturated shares value. Withdraw
   accepts assets or shares.
-- Borrow, collateral-withdraw, and migration legs enforce the SDK's buffered LLTV cap. Pure
+- Borrow, collateral-withdraw, and migration legs enforce the SDK's buffered LLTV cap; entities and plans sign
+  the projected LTV divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`. Standalone builders encode the caller's `maxLtv`. Pure
   collateral supply and pure repay pass `maxUint256`, allowing an unhealthy position to improve
   without an oracle-dependent LTV rejection.
 - High-level Blue writes expose no `slippageTolerance`, `minSharePrice`, or `maxSharePrice` input.

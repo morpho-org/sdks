@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, test } from "vitest";
 import {
+  AdapterVaultMismatchError,
   AmbiguousExpectedQuoteError,
   ApprovalCheckUnavailableError,
   AuthorizationRequestMismatchError,
@@ -63,6 +64,7 @@ const ERROR_GROUP_BY_CODE = {
   LEVERAGE_ORACLE_PRICE_UNAVAILABLE: SimulationSafetyError,
   LEVERAGE_OPERATION_MISMATCH: SimulationSafetyError,
   LEVERAGE_LIMIT_VIOLATION: SimulationExecutionError,
+  ADAPTER_VAULT_MISMATCH: SimulationSafetyError,
   SIMULATION_EFFECT_FAILED: SimulationSafetyError,
   UNEXPECTED_TOKEN_APPROVAL: SimulationSafetyError,
   UNEXPECTED_TOKEN_TRANSFER: SimulationSafetyError,
@@ -93,6 +95,7 @@ const SEVERITY_BY_CLASS = {
   LeverageOracleDeviationError: "fatal",
   LeverageOraclePriceUnavailableError: "fatal",
   LeverageOperationMismatchError: "fatal",
+  AdapterVaultMismatchError: "fatal",
   SimulationEffectError: "fatal",
   UnexpectedTokenApprovalError: "fatal",
   UnexpectedTokenTransferError: "fatal",
@@ -211,6 +214,12 @@ const errors = [
     bound: 2n,
   }),
   new UnexpectedSimulationError("unexpected"),
+  new AdapterVaultMismatchError({
+    operationIndex: 0,
+    adapter: A,
+    expected: A,
+    actual: A,
+  }),
   new LimitAccountMismatchError({ field: "onBehalf", expected: A, actual: A }),
   new MissingExpectedQuoteError({
     actionType: "blueSupply",
@@ -359,6 +368,7 @@ describe("SimulationPackageError", () => {
         "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
         "LEVERAGE_OPERATION_MISMATCH",
         "LEVERAGE_LIMIT_VIOLATION",
+        "ADAPTER_VAULT_MISMATCH",
       ]
     `);
     expectTypeOf<
@@ -424,6 +434,7 @@ describe("SimulationPackageError", () => {
           "VALIDATION_ERROR",
         ],
         "SimulationSafetyError": [
+          "ADAPTER_VAULT_MISMATCH",
           "BLACKLIST_ERROR",
           "LEVERAGE_OPERATION_MISMATCH",
           "LEVERAGE_ORACLE_DEVIATION",
@@ -631,7 +642,7 @@ describe("severity", () => {
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
     expect([count("fatal"), count("error"), count("warn")]).toEqual([
-      10, 14, 5,
+      11, 14, 5,
     ]);
   });
 

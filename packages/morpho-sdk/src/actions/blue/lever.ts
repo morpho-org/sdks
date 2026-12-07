@@ -108,12 +108,13 @@ export interface BlueLeverParams {
  *
  * Every bound is computed, none is taken from the caller:
  * - `computeLeverLimits` takes the quote's `maxSellAmount` as the swap cap (0x already applied the
- *   slippage, and the Settler pulls that whole amount) and derives the borrow and `maxLtv` (LLTV minus `DEFAULT_LLTV_BUFFER`, never `type(uint256).max`). It
- *   refuses a worst fill that fails Blue's mid-flow health check (`check: "health"`) or `maxLtv`
- *   (`check: "maxLtv"`), refuses a worst swap price (`maxSwapIn` per `minCollateralToBuy`) more than
+ *   slippage, and the Settler pulls that whole amount) and derives the borrow and `maxLtv` (the worst fill's LTV
+ *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, never `type(uint256).max`). It refuses a worst fill, with the
+ *   debt accrued to the deadline, that fails Blue's mid-flow health check (`check: "health"`) or exceeds
+ *   `getSafeLtv(lltv)` (`check: "maxLtv"`), refuses a worst swap price (`maxSwapIn` per `minCollateralToBuy`) more than
  *   `LEVERAGE_MAX_ORACLE_DEVIATION` (15%) above the market's oracle price (a lower price is never refused), and fixes the deadline one hour
- *   after the data block. The price and the debt are the data block's; until the deadline only the signed `maxLtv`
- *   and Blue's health check guard execution. The deviation compares `maxSwapIn` alone: reallocation penalties
+ *   after the data block. The price is the data block's; until the deadline only the signed `maxLtv` and Blue's
+ *   health check guard execution. The deviation compares `maxSwapIn` alone: reallocation penalties
  *   (`penaltyAssets`, at most 1% each) are paid on top.
  * - `penaltyAssets` is each reallocation's penalty rounded up, then summed, as the bundle checks it. A Lever
  *   that borrows nothing takes no reallocation, as the bundle reverts with `InconsistentBorrowInput` otherwise.
@@ -159,7 +160,8 @@ export interface BlueLeverParams {
  * @throws {InputExceedsMaxError} when an intent amount, a signed amount or the deadline exceeds `uint256`, when
  *   `loanAssets` exceeds the swap cap plus the penalty, when `nativeAmount` exceeds the pull of the wNative
  *   token, or when a reallocation exceeds its ABI bound.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is not exact output.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
+ * @throws {ZeroExQuoteTypeMismatchError} when the quote is exact input.
  * @throws {ZeroExQuoteRequiredError} when no quote is given.
  * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds 10%.

@@ -41,7 +41,7 @@ export const DEFAULT_MIDNIGHT_ADAPTER_DURATIONS = [
 ] as const;
 
 /**
- * Installs vault-v2@bbeda7b27ae80abcf070e0158cb8a31e87bb2286 `MidnightAdapterFactory` at the registry
+ * Installs vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5 `MidnightAdapterFactory` at the registry
  * address on the fork: deploys it with the registry Midnight, then copies its
  * runtime code (immutables included) to `address`. The pinned Base fork block
  * predates the registry factory's deployment.
@@ -272,8 +272,8 @@ export const configureVaultV2MidnightAdapterCaps = async (params: {
 /**
  * Creates a Base-fork Vault V2 and one or more registry-factory Midnight adapters.
  *
- * @remarks Factory code source: morpho-org/vault-v2@bbeda7b27ae80abcf070e0158cb8a31e87bb2286
- * (Cantina audit revision). The fixture installs that factory at the registry
+ * @remarks Factory code source: morpho-org/vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5
+ * (main; `take` returns `(buyerAssets, sellerAssets)` since #1430). The fixture installs that factory at the registry
  * address with {@link installMidnightAdapterFactory} because the pinned Base
  * fork block predates its deployment.
  *

@@ -167,13 +167,12 @@ export function resolveApprovalLimits(params: {
       case "midnightSupplyCollateral":
       case "midnightSupplyCollateralMakeBorrow":
       case "midnightSupplyBlueMakeLend":
-        for (const approval of resolveMidnightApprovals(operation, {
-          owner,
-          registry,
-        })) {
-          approvals.push(approval);
-        }
+        approvals.push(
+          ...resolveMidnightApprovals(operation, { owner, registry }),
+        );
         break;
+      case "midnightAdapterSell":
+      case "midnightAdapterBuy":
       case "midnightWithdrawCollateralBatch":
         break;
       default: {

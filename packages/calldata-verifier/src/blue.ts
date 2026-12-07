@@ -53,20 +53,28 @@ type SignedAuthorization = {
   readonly signature: { readonly v: number; readonly r: Hex; readonly s: Hex };
 };
 
-const DEFAULT_LLTV_BUFFER = 10n ** 18n / 200n;
+const WAD = 10n ** 18n;
+const DEFAULT_LLTV_BUFFER = WAD / 200n;
+const DEFAULT_EXECUTION_LTV_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
 const erc2612PermitParameters =
   bundlesPermitParameters[BundlesPermitKind.ERC2612];
 
+// The SDK signs the position's projected LTV over (1 − ε), capped at LLTV × (1 − b) / (1 − ε); the position is
+// onchain state, so only the cap is checked here.
 function checkLtv(
   maxLtv: bigint,
   { lltv, call }: { lltv?: bigint; call: CalldataCall },
 ) {
-  const buffered =
-    lltv != null && lltv > DEFAULT_LLTV_BUFFER
-      ? lltv - DEFAULT_LLTV_BUFFER
-      : 0n;
-  const expected = lltv == null ? maxUint256 : buffered;
-  requireAmount(maxLtv, { expected, call, field: "max_ltv" });
+  if (lltv == null) {
+    requireAmount(maxLtv, { expected: maxUint256, call, field: "max_ltv" });
+    return;
+  }
+  const safeLtv = (lltv * (WAD - DEFAULT_LLTV_BUFFER)) / WAD;
+  const denominator = WAD - DEFAULT_EXECUTION_LTV_BUFFER;
+  const cap = (safeLtv * WAD + denominator - 1n) / denominator;
+  if (maxLtv > cap) {
+    throw new CalldataAmountError("max_ltv", call.id);
+  }
 }
 
 function checkPermit(

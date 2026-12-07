@@ -86,10 +86,11 @@ export interface BlueDeleverParams {
  *   wrapped-native token, which 0x does not support.
  * - A repay above the debt refuses with `RepayExceedsDebtError`: repay the whole debt with Close, or offer the
  *   no-swap `repayWithdrawCollateral` exit instead.
- * - `maxLtv` is the position's LTV with its debt accrued to the deadline, at the data block's price,
- *   never `type(uint256).max` and never the LLTV buffer, so a position already past LLTV − 0.5% can still
- *   delever. The build refuses when the worst fill (all collateral withdrawn, only `minRepayAssets`
- *   repaid, debt accrued to the deadline) would exceed that cap or fail Blue's health check.
+ * - The cap is the position's LTV with its debt accrued to the deadline, at the data block's price (the LTV of
+ *   doing nothing), never the LLTV buffer, so a position already past `getSafeLtv(lltv)` can still delever. The
+ *   build refuses when the worst fill (all collateral withdrawn, only `minRepayAssets` repaid, debt accrued to the
+ *   deadline) would exceed that cap or fail Blue's health check. The signed `maxLtv` is the worst fill's LTV
+ *   divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, never `type(uint256).max`.
  * - The deadline is the leverage data timestamp plus one hour. No reallocation is involved.
  *
  * The SDK does not refuse on the quoted price: `action.args.oracleDeviation` reports the worst fill's deviation from the
@@ -119,7 +120,7 @@ export interface BlueDeleverParams {
  *   for another market than `market.marketParams`.
  * @throws {ChainIdMismatchError} when the leverage data was read on another chain than `market.chainId`.
  * @throws {AccrualPositionUserMismatchError} when the leverage data position belongs to another user.
- * @throws {ZeroExQuoteTypeMismatchError} when the quote is neither exact input nor exact output.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
  * @throws {ZeroExQuoteRequiredError} when no quote is given.
  * @throws {LeverageQuoteSlippageMismatchError} when the quote was fetched with another slippage than `slippage`.
  * @throws {ZeroExQuoteMinBuyAmountBelowSlippageError} when an exact-input quote's `minBuyAmount` is zero or below

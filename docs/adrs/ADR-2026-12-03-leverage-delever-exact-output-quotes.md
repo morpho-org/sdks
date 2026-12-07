@@ -52,3 +52,4 @@ so an exact-output swap needs no contract change.
   its exact-input-only Delever quote mode is superseded by this record.
 - [`ADR-2026-12-02-leverage-operation-types-in-simulation`](./ADR-2026-12-02-leverage-operation-types-in-simulation.md):
   its exact-input-only `blueDelever` quote fields and bounds are superseded by this record.
+- Delever refusal for an unrecognized quote mode superseded by [ADR-2026-12-05-leverage-invalid-quote-mode](./ADR-2026-12-05-leverage-invalid-quote-mode.md).

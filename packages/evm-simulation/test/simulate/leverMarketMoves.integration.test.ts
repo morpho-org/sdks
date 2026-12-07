@@ -180,8 +180,9 @@ const approve = ({
 
 /**
  * Lever calldata encoded straight from `quote`, without the SDK builder: it buys the quote's `buyAmount` for at
- * most its `maxSellAmount`, all borrowed, at the builder's maxLtv (LLTV minus 0.5%), with a deadline an hour after
- * the fork block. These are the bounds `blueLever` signs for the same quote and deposit.
+ * most its `maxSellAmount`, all borrowed, with a deadline an hour after the fork block: the swap bounds and deadline
+ * `blueLever` signs for the same quote and deposit. Its maxLtv is the LLTV minus 0.5 percentage points, below the
+ * highest value the builder signs (`getSafeLtv(lltv)` over the execution buffer), so `simulate` accepts it.
  */
 const leverData = async (
   client: AnvilTestClient<typeof base>,

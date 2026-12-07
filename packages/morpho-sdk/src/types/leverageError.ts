@@ -253,10 +253,28 @@ export class ZeroExQuoteTokenMismatchError extends ZeroExQuoteError {
 }
 
 /**
+ * Thrown when a caller supplies a 0x quote without a recognized SDK mode.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExQuoteInvalidModeError } from "@morpho-org/morpho-sdk";
+ * const error = new ZeroExQuoteInvalidModeError(42);
+ * ```
+ */
+export class ZeroExQuoteInvalidModeError extends ZeroExQuoteError {
+  /** @param actual - Unrecognized mode supplied by the caller. */
+  public constructor(public readonly actual: unknown) {
+    super(
+      'Unrecognized 0x quote mode. Supply an "exactInput" or "exactOutput" quote.',
+    );
+    this.name = "ZeroExQuoteInvalidModeError";
+  }
+}
+
+/**
  * Thrown when a 0x quote fixes the wrong side of the swap for the leverage action:
  * Lever and Close need an exact-output (`buyAmount`) quote, Delever an exact-input
- * (`sellAmount`) or an exact-output quote. For a Delever quote in neither mode, `expected` lists
- * both accepted modes.
+ * (`sellAmount`) or an exact-output quote.
  *
  * @example
  * ```ts
@@ -1350,8 +1368,9 @@ export class LeverageQuoteSlippageMismatchError extends LeverageLimitError {
 }
 
 /**
- * Thrown when a Lever's or a Delever's position LTV at the worst fill exceeds a bound: the action's signed
- * `maxLtv` (`check: "maxLtv"`), or the market LLTV at Blue's health check, which the contract
+ * Thrown when a Lever's or a Delever's position LTV at the worst fill exceeds a bound: the LTV cap the signed
+ * `maxLtv` derives from (`check: "maxLtv"`), `getSafeLtv(lltv)` for a Lever and the LTV of doing nothing for a
+ * Delever, or the market LLTV at Blue's health check, which the contract
  * runs before repaying any surplus (`check: "health"`). Close never throws it: it signs no `maxLtv`, and Blue
  * clears the borrow shares before the repay callback withdraws the collateral, so that withdrawal's health check
  * always passes.
@@ -1372,7 +1391,8 @@ export class LeverageWorstFillLtvError extends LeverageLimitError {
   /**
    * @param params - LTV comparison, WAD-scaled.
    * @param params.operation - Leverage action refused.
-   * @param params.check - Bound exceeded: the signed `maxLtv` or Blue's mid-flow health check.
+   * @param params.check - Bound exceeded: the LTV cap the signed `maxLtv` derives from, or Blue's mid-flow
+   *   health check.
    * @param params.ltv - Position LTV at the worst fill.
    * @param params.maxLtv - Bound for that check.
    */
@@ -1383,9 +1403,7 @@ export class LeverageWorstFillLtvError extends LeverageLimitError {
     readonly maxLtv: bigint;
   }) {
     const bound =
-      params.check === "maxLtv"
-        ? "signed maxLtv"
-        : "LLTV at Blue's health check";
+      params.check === "maxLtv" ? "LTV cap" : "LLTV at Blue's health check";
     const fallback = {
       lever: "Lever a smaller amount or add collateral.",
       delever:
@@ -1403,7 +1421,7 @@ export class LeverageWorstFillLtvError extends LeverageLimitError {
 
   /** Leverage action refused. */
   public readonly operation: "lever" | "delever";
-  /** Bound exceeded: the signed `maxLtv` or Blue's mid-flow health check. */
+  /** Bound exceeded: the LTV cap the signed `maxLtv` derives from, or Blue's mid-flow health check. */
   public readonly check: "maxLtv" | "health";
   /** Position LTV at the worst fill, WAD-scaled. */
   public readonly ltv: bigint;

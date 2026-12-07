@@ -13,6 +13,7 @@ import {
   WithdrawMakesPositionUnhealthyError,
 } from "../types/index.js";
 import { DEFAULT_LLTV_BUFFER } from "./constant.js";
+import { getSafeLtv } from "./ltv.js";
 import {
   validatePositionHealth,
   validatePositionHealthAfterWithdraw,
@@ -88,7 +89,7 @@ const position = (
     market: { price: oraclePrice },
   }) as unknown as AccrualPosition;
 
-// The SDK checks borrowAssets + borrowAmount + 1 against lltv - DEFAULT_LLTV_BUFFER. Morpho.sol
+// The SDK checks borrowAssets + borrowAmount + 1 against getSafeLtv(lltv). Morpho.sol
 // borrow mints toSharesUp(assets) and _isHealthy prices the new shares with toAssetsUp, so every
 // accepted borrow must stay within that +1 allowance and be healthy at the market LLTV.
 describe("validatePositionHealth", () => {
@@ -118,10 +119,7 @@ describe("validatePositionHealth", () => {
     }) => {
       const { borrowAssets } = market;
       const totalCollateral = collateral + extraCollateral;
-      const bufferedLltv = MathLib.zeroFloorSub(
-        marketLltv,
-        DEFAULT_LLTV_BUFFER,
-      );
+      const bufferedLltv = getSafeLtv(marketLltv);
       // Boundary arm: the largest accepted borrow, plus delta in {-1, 0, 1}.
       const borrowAmount =
         boundaryDelta == null
@@ -168,7 +166,7 @@ describe("validatePositionHealth", () => {
 
 // Same Morpho.sol _isHealthy check, on the collateral left after a withdrawal. The debt is the
 // position's toAssetsUp(borrowShares) and a withdrawal leaves it unchanged, so accepting at
-// lltv - DEFAULT_LLTV_BUFFER implies health at the market LLTV; the property pins the exact bound.
+// getSafeLtv(lltv) implies health at the market LLTV; the property pins the exact bound.
 describe("validatePositionHealthAfterWithdraw", () => {
   test.prop(
     [
@@ -195,10 +193,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
       marketLltv,
     }) => {
       const { borrowAssets } = market;
-      const bufferedLltv = MathLib.zeroFloorSub(
-        marketLltv,
-        DEFAULT_LLTV_BUFFER,
-      );
+      const bufferedLltv = getSafeLtv(marketLltv);
       // Smallest collateral left whose buffered max borrow covers the debt:
       // floor(floor(left * price / 1e36) * ltv / WAD) >= debt.
       const minLeft =

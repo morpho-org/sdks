@@ -4,8 +4,11 @@ import {
   MathLib,
 } from "@morpho-org/blue-sdk";
 import { isAddressEqual } from "viem";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
-import { validatePositionHealth } from "../../helpers/validate.js";
+import {
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
 import {
   NonPositiveInputError,
   RefinanceSameMarketError,
@@ -61,7 +64,10 @@ export function validateBlueRefinanceMarkets(
   }
 }
 
-/** @internal Checks deadline-projected migration health, including destination debt from allocator penalties and fees. */
+/**
+ * @internal Checks deadline-projected migration health, including destination debt from allocator penalties and
+ * fees, and returns the destination `maxLtv` to sign.
+ */
 export function validateBlueRefinanceQuote({
   destinationMarketParams,
   sourcePosition,
@@ -78,15 +84,16 @@ export function validateBlueRefinanceQuote({
   readonly referralFeePct: bigint;
   readonly now: bigint;
   readonly deadline?: bigint;
-}): void {
-  const quoteTimestamp = getBlueBundlesV1QuoteTimestamp({
+}): bigint {
+  const horizon = {
     lastUpdate: MathLib.max(
       sourcePosition.market.lastUpdate,
       destinationPosition.market.lastUpdate,
     ),
     now,
     deadline,
-  });
+  };
+  const quoteTimestamp = getBlueBundlesV1QuoteTimestamp(horizon);
   const source = sourcePosition.accrueInterest(quoteTimestamp);
   const destination = destinationPosition.accrueInterest(quoteTimestamp);
   const feeAssets = getBlueBundlesV1ReferralFeeAssets(
@@ -94,11 +101,12 @@ export function validateBlueRefinanceQuote({
     referralFeePct,
   );
   // Health is checked before authorizing or encoding the migration; the contract rechecks maxLtv.
-  validatePositionHealth({
+  return getPositionHealthMaxLtv({
     positionData: destination,
     additionalCollateral: source.collateral,
     borrowAmount: source.borrowAssets + penaltyAssets + feeAssets,
     marketId: destinationMarketParams.id,
     lltv: destinationMarketParams.lltv,
+    unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
   });
 }

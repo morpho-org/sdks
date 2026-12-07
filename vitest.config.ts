@@ -223,7 +223,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: "morpho-test",
-          include: ["packages/morpho-test/src/**/*.test.ts"],
+          include: [
+            "packages/morpho-test/src/**/*.test.ts",
+            "packages/morpho-test/test/**/*.test.ts",
+          ],
+          exclude: ["packages/morpho-test/test/**/*.integration.test.ts"],
         },
       },
       {

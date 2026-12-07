@@ -15,6 +15,7 @@ import { etchZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
 import {
   getChainAddresses,
   isShippedZeroExLeverageBundle,
+  ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from "@morpho-org/morpho-ts";
 import type { AnvilTestClient } from "@morpho-org/test";
 import { createViemTest } from "@morpho-org/test/vitest";
@@ -40,7 +41,7 @@ import {
   parseUnits,
   zeroAddress,
 } from "viem";
-import { base } from "viem/chains";
+import { base, mainnet } from "viem/chains";
 import { assert, beforeAll, describe, expect, vi } from "vitest";
 import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
 import {
@@ -57,6 +58,11 @@ import {
   morphoViemExtension,
   type ZeroExQuote,
 } from "../../../src/index.js";
+import {
+  ethereumMarket,
+  ethereumResponse,
+  ethereumTest,
+} from "../../fixtures/ethereumLeverageFork.js";
 import { zeroExHighImpactQuotes } from "../../fixtures/zeroExHighImpactQuotes.js";
 import {
   executeUniswapV3PoolMover,
@@ -128,6 +134,7 @@ const highImpactControlTest = forkAt(
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(base.id);
+  registerRecordedZeroExLeverageBundle(mainnet.id);
 });
 
 /** Funds the user and builds a Lever of `collateralAssets` (default `deposit`) collateral from `quoteFor`'s quote, with the data read just before. */
@@ -136,8 +143,10 @@ const prepareLever = async (
   {
     quoteFor,
     vaultAddresses,
+    params = marketParams,
     collateralAssets = deposit,
   }: {
+    readonly params?: MarketParams;
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly vaultAddresses?: readonly Address[];
     readonly collateralAssets?: bigint;
@@ -147,13 +156,13 @@ const prepareLever = async (
   await client.impersonateAccount({ address: user });
   await client.setBalance({ address: user, value: parseUnits("1", 18) });
   await client.deal({
-    erc20: marketParams.collateralToken,
+    erc20: params.collateralToken,
     account: user,
     amount: collateralAssets,
   });
   const market = client
     .extend(morphoViemExtension())
-    .morpho.blue(marketParams, base.id);
+    .morpho.blue(params, client.chain.id);
   const leverageData = await market.getLeverageData({
     userAddress: user,
     vaultAddresses,
@@ -184,8 +193,11 @@ const prepareLever = async (
 };
 
 /** The user's position, the user's and the bundle's loan-token and collateral-token balances. */
-const readLeverState = async (client: AnvilTestClient) => {
-  const tokens = [marketParams.loanToken, marketParams.collateralToken];
+const readLeverState = async (
+  client: AnvilTestClient,
+  params = marketParams,
+) => {
+  const tokens = [params.loanToken, params.collateralToken];
   const balances = (account: Address) =>
     Promise.all(
       tokens.map((token) =>
@@ -199,10 +211,10 @@ const readLeverState = async (client: AnvilTestClient) => {
     );
   return {
     position: await client.readContract({
-      address: getChainAddresses(base.id).blue,
+      address: getChainAddresses(client.chain.id).blue,
       abi: blueAbi,
       functionName: "position",
-      args: [marketParams.id, user],
+      args: [params.id, user],
     }),
     user: await balances(user),
     bundle: await balances(bundle),
@@ -212,6 +224,7 @@ const readLeverState = async (client: AnvilTestClient) => {
 const leverRoundTrip = async (
   client: AnvilTestClient,
   options: {
+    readonly params?: MarketParams;
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly vaultAddresses?: readonly Address[];
     readonly beforeSend?: () => Promise<void>;
@@ -222,34 +235,33 @@ const leverRoundTrip = async (
   const tx = lever.buildTx();
   await options.beforeSend?.();
 
-  const bundleBalances = async () => (await readLeverState(client)).bundle;
+  const params = options.params ?? marketParams;
+  const bundleBalances = async () =>
+    (await readLeverState(client, params)).bundle;
   const balancesBefore = await bundleBalances();
   const { settler } = tx.action.args;
   assert(settler !== null);
   const routerBalances = () =>
     readSwapRouterBalances(client, {
-      tokens: [marketParams.loanToken, marketParams.collateralToken],
+      tokens: [params.loanToken, params.collateralToken],
       settler,
     });
   const routerBalancesBefore = await routerBalances();
   const requirements = await lever.getRequirements();
-  await sendInNextBlockAs(client, {
-    from: user,
-    txs: [...requirements, tx],
-  });
+  const logs = await sendLever(client, { requirements, tx });
 
-  const { blue } = getChainAddresses(base.id);
+  const { blue } = getChainAddresses(client.chain.id);
   const [, borrowShares, collateral] = await client.readContract({
     address: blue,
     abi: blueAbi,
     functionName: "position",
-    args: [marketParams.id, user],
+    args: [params.id, user],
   });
   expect(collateral).toBeGreaterThanOrEqual(deposit + quote.buyAmount);
   expect(borrowShares).toBeGreaterThan(0n);
   expect(await bundleBalances()).toEqual(balancesBefore);
   expect(await routerBalances()).toEqual(routerBalancesBefore);
-  return { quote, tx, requirements };
+  return { quote, tx, requirements, logs };
 };
 
 /** Returns the Lever calldata with the argument at `index` replaced. */
@@ -395,21 +407,26 @@ const recordedQuote =
     });
 
 const allocatorPenalty = MathLib.WAD / 200n;
-const sourceMarketParams = new MarketParams({
-  ...marketParams,
-  lltv:
-    marketParams.lltv === 945_000_000_000_000_000n
-      ? 860_000_000_000_000_000n
-      : 945_000_000_000_000_000n,
-});
+const sourceFor = (params: MarketParams) =>
+  new MarketParams({
+    ...params,
+    lltv:
+      params.lltv === 945_000_000_000_000_000n
+        ? 860_000_000_000_000_000n
+        : 945_000_000_000_000_000n,
+  });
 
 /**
- * Leaves the Lever's market 1 wei of liquidity and puts 100 WETH of a Vault V2 in another market of the same
+ * Leaves the Lever's market one loan-token unit of liquidity and puts a Vault V2's assets in another market of the same
  * tokens, pullable by the BluePublicAllocator into the Lever's market at a 0.5% penalty.
  */
-const setUpPaidReallocation = async (client: AnvilTestClient) => {
+const setUpPaidReallocation = async (
+  client: AnvilTestClient,
+  { params = marketParams, vaultAssets = parseUnits("100", 18) } = {},
+) => {
+  const sourceMarketParams = sourceFor(params);
   const { blue, vaultV2BluePublicAllocator: allocator } = getChainAddresses(
-    base.id,
+    client.chain.id,
   );
   assert(allocator != null);
   const { lastUpdate } = await readContractRestructured(client, {
@@ -426,11 +443,10 @@ const setUpPaidReallocation = async (client: AnvilTestClient) => {
       args: [sourceMarketParams],
     });
   }
-  const vaultAssets = parseUnits("100", 18);
   const { vault, adapter, depositAndAllocate } =
     await setUpSingleAdapterVaultV2(client, {
-      asset: marketParams.loanToken,
-      markets: [sourceMarketParams, marketParams],
+      asset: params.loanToken,
+      markets: [sourceMarketParams, params],
     });
   await depositAndAllocate({
     assets: vaultAssets,
@@ -446,7 +462,7 @@ const setUpPaidReallocation = async (client: AnvilTestClient) => {
   });
   for (const [functionName, args] of [
     ["setIsActiveAdapter", [vault, adapter, true]],
-    ["setAbsoluteCap", [vault, adapter, marketParams, maxUint128]],
+    ["setAbsoluteCap", [vault, adapter, params, maxUint128]],
     ["setCanPullFromMarket", [vault, adapter, sourceMarketParams, true]],
     ["setPenalty", [vault, allocatorPenalty]],
   ] as const) {
@@ -463,52 +479,61 @@ const setUpPaidReallocation = async (client: AnvilTestClient) => {
       address: blue,
       abi: blueAbi,
       functionName: "market",
-      args: [marketParams.id],
+      args: [params.id],
     });
   const drained = totalSupplyAssets - totalBorrowAssets - 1n;
+  const price = await client.readContract({
+    address: params.oracle,
+    abi: oracleAbi,
+    functionName: "price",
+  });
+  const backing = MathLib.mulDivUp(2n * drained, ORACLE_PRICE_SCALE, price);
   await client.deal({
-    erc20: marketParams.collateralToken,
-    amount: drained,
+    erc20: params.collateralToken,
+    amount: backing,
   });
   await client.approve({
-    address: marketParams.collateralToken,
-    args: [blue, drained],
+    address: params.collateralToken,
+    args: [blue, backing],
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
     functionName: "supplyCollateral",
-    args: [marketParams, drained, client.account.address, "0x"],
+    args: [params, backing, client.account.address, "0x"],
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
     functionName: "borrow",
-    args: [
-      marketParams,
-      drained,
-      0n,
-      client.account.address,
-      client.account.address,
-    ],
+    args: [params, drained, 0n, client.account.address, client.account.address],
   });
-  return { vault, adapter };
+  const sourceShares = async () => {
+    const [shares] = await client.readContract({
+      address: blue,
+      abi: blueAbi,
+      functionName: "position",
+      args: [sourceMarketParams.id, adapter],
+    });
+    return shares;
+  };
+  return { vault, adapter, sourceShares };
 };
 
 /** The user's debt on the Lever's market, rounded up as Blue rounds it against the user. */
-const userDebt = async (client: AnvilTestClient) => {
-  const { blue } = getChainAddresses(base.id);
+const userDebt = async (client: AnvilTestClient, params = marketParams) => {
+  const { blue } = getChainAddresses(client.chain.id);
   const [, borrowShares] = await client.readContract({
     address: blue,
     abi: blueAbi,
     functionName: "position",
-    args: [marketParams.id, user],
+    args: [params.id, user],
   });
   const [, , totalBorrowAssets, totalBorrowShares] = await client.readContract({
     address: blue,
     abi: blueAbi,
     functionName: "market",
-    args: [marketParams.id],
+    args: [params.id],
   });
   return SharesMath.toAssets(
     borrowShares,
@@ -532,29 +557,117 @@ const sendLever = async (
     readonly tx: { readonly to: Address; readonly data: Hex };
   },
 ) => {
-  await sendInNextBlockAs(client, { from: user, txs: [...requirements, tx] });
-  const { transactions } = await client.getBlock();
-  const hash = transactions.at(-1);
+  const hashes = await sendInNextBlockAs(client, {
+    from: user,
+    txs: [...requirements, tx],
+  });
+  const hash = hashes.at(-1);
   assert(hash != null);
   const receipt = await client.getTransactionReceipt({ hash });
   expect(receipt.to != null && isAddressEqual(receipt.to, bundle)).toBe(true);
   return parseEventLogs({ abi: [...blueAbi, ...erc20Abi], logs: receipt.logs });
 };
 
-const adapterSupplyShares = async (
-  client: AnvilTestClient,
-  adapter: Address,
+/** Loan-token transfers between the bundle's approval of AllowanceHolder and its reset exclude Blue and allocator flows. */
+const swapSpend = (
+  logs: Awaited<ReturnType<typeof sendLever>>,
+  loanToken: Address,
 ) => {
-  const [supplyShares] = await client.readContract({
-    address: getChainAddresses(base.id).blue,
-    abi: blueAbi,
-    functionName: "position",
-    args: [sourceMarketParams.id, adapter],
-  });
-  return supplyShares;
+  const tokenLogs = logs.filter((log) =>
+    isAddressEqual(log.address, loanToken),
+  );
+  const approvalAmount = (log: (typeof tokenLogs)[number]) =>
+    log.eventName === "Approval" &&
+    isAddressEqual(log.args.owner, bundle) &&
+    isAddressEqual(log.args.spender, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS)
+      ? log.args.value
+      : undefined;
+  const start = tokenLogs.findIndex((log) => (approvalAmount(log) ?? 0n) > 0n);
+  const end = tokenLogs.findLastIndex((log) => approvalAmount(log) === 0n);
+  assert(start >= 0 && end > start);
+  return tokenLogs.slice(start + 1, end).reduce((spent, log) => {
+    if (log.eventName !== "Transfer") {
+      return spent;
+    }
+    const { from, to, value } = log.args;
+    return (
+      spent +
+      (isAddressEqual(from, bundle) ? value : 0n) -
+      (isAddressEqual(to, bundle) ? value : 0n)
+    );
+  }, 0n);
 };
 
-describe.sequential("MorphoBlue.lever round trip through 0x on a Base fork", () => {
+describe.sequential("MorphoBlue.lever round trip through 0x on Base and Ethereum forks", () => {
+  for (const withReallocation of [false, true]) {
+    ethereumTest(
+      `Ethereum: replays a recorded USDC to WETH Lever ${withReallocation ? "with" : "without"} a paid reallocation`,
+      async ({ client }) => {
+        const fork = client as AnvilTestClient;
+        const allocation = withReallocation
+          ? await setUpPaidReallocation(fork, {
+              params: ethereumMarket,
+              vaultAssets: parseUnits("5000", 6),
+            })
+          : undefined;
+        const before = await allocation?.sourceShares();
+        const balance = (account: Address) =>
+          fork.readContract({
+            address: ethereumMarket.loanToken,
+            abi: erc20Abi,
+            functionName: "balanceOf",
+            args: [account],
+          });
+        const vaultBefore = allocation && (await balance(allocation.vault));
+        const userBefore = await balance(user);
+        const { tx, logs } = await leverRoundTrip(fork, {
+          params: ethereumMarket,
+          vaultAddresses: allocation ? [allocation.vault] : [],
+          quoteFor: (deadline) =>
+            fetchZeroExQuote({
+              chainId: mainnet.id,
+              kind: "lever",
+              marketParams: ethereumMarket,
+              userAddress: user,
+              amount: BigInt(ethereumResponse.buyAmount),
+              slippage,
+              deadline,
+              apiKey: "recorded",
+              fetch: recordedZeroExFetch(ethereumResponse),
+            }),
+        });
+        expect(tx.action.args.reallocations).toBe(withReallocation ? 1 : 0);
+        const debt = await userDebt(fork, ethereumMarket);
+        expect(debt).toBeLessThanOrEqual(tx.action.args.maxBorrowAssets);
+        const { position } = await readLeverState(fork, ethereumMarket);
+        const spent = swapSpend(logs, ethereumMarket.loanToken);
+        expect(spent).toBeGreaterThan(0n);
+        const expectedDebt = spent + tx.action.args.penaltyAssets;
+        expect(expectedDebt).toBeLessThan(tx.action.args.maxBorrowAssets);
+        // Blue rounds borrowed shares and the final asset-denominated debt up.
+        expect(debt).toBeGreaterThanOrEqual(expectedDebt);
+        expect(debt).toBeLessThanOrEqual(expectedDebt + 1n);
+        expect(await balance(user)).toBe(userBefore);
+        const realizedPrice = MathLib.mulDivDown(
+          spent,
+          ORACLE_PRICE_SCALE,
+          position[2] - deposit,
+        );
+        expect(realizedPrice).toBeLessThanOrEqual(
+          tx.action.args.oracleDeviation.worstPrice,
+        );
+        if (allocation) {
+          assert(before !== undefined && vaultBefore !== undefined);
+          expect(await allocation.sourceShares()).toBeLessThan(before);
+          expect(tx.action.args.penaltyAssets).toBeGreaterThan(0n);
+          expect(await balance(allocation.vault)).toBe(
+            vaultBefore + tx.action.args.penaltyAssets,
+          );
+        }
+      },
+      leverageRoundTripTimeout,
+    );
+  }
   movedPoolTest(
     "S-29 error: a Lever whose pool moves past its maxSellAmount after the quote reverts and opens no position",
     async ({ client }) => {
@@ -1255,11 +1368,8 @@ describe.sequential("MorphoBlue.lever round trip through 0x on a Base fork", () 
     "replays a recorded quote while a paid public-allocator reallocation funds the borrow",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
-      const { vault, adapter } = await setUpPaidReallocation(anvilClient);
-      const sourceSharesBefore = await adapterSupplyShares(
-        anvilClient,
-        adapter,
-      );
+      const { vault, sourceShares } = await setUpPaidReallocation(anvilClient);
+      const sourceSharesBefore = await sourceShares();
       const vaultBalanceBefore = await client.readContract({
         address: marketParams.loanToken,
         abi: erc20Abi,
@@ -1273,9 +1383,7 @@ describe.sequential("MorphoBlue.lever round trip through 0x on a Base fork", () 
       });
 
       // The allocator moved the vault's supply out of the source market and the vault received its penalty.
-      expect(await adapterSupplyShares(anvilClient, adapter)).toBeLessThan(
-        sourceSharesBefore,
-      );
+      expect(await sourceShares()).toBeLessThan(sourceSharesBefore);
       expect(
         await client.readContract({
           address: marketParams.loanToken,

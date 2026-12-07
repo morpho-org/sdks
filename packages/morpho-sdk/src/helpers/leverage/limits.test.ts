@@ -23,16 +23,17 @@ import {
   RepayExceedsDebtError,
   RepaySharesExceedDebtError,
   WithdrawExceedsCollateralError,
+  ZeroExQuoteInvalidModeError,
   ZeroExQuoteMinBuyAmountBelowSlippageError,
   ZeroExQuoteRequiredError,
   ZeroExQuoteTypeMismatchError,
 } from "../../types/index.js";
 import {
-  DEFAULT_LLTV_BUFFER,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   MAX_SLIPPAGE_TOLERANCE,
 } from "../constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../ltv.js";
 import {
   type CloseLimitsParams,
   computeCloseInterestBuffer,
@@ -193,7 +194,10 @@ describe("computeLeverLimits", () => {
       maxSwapIn: 60_360_300_000n,
       maxBorrowAssets: 60_360_300_000n,
       penaltyAssets: 0n,
-      maxLtv: 855_000_000_000_000_000n,
+      maxLtv: getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(60_360_300_000n, 90_000n * USDC),
+        cap: getSafeLtv(wethUsdc.lltv),
+      }),
       deadline: TIMESTAMP + 3_600n,
       // 60,360.3 USDC for 20 WETH at 3,000 USDC per WETH: 0.6005% above the oracle value.
       oracleDeviation: expect.objectContaining({
@@ -258,7 +262,7 @@ describe("computeLeverLimits", () => {
     ).toBeLessThan(quote.maxSellAmount);
   });
 
-  test("behavior: worst-fill LTV exactly at maxLtv passes, one wei less collateral refuses", () => {
+  test("behavior: worst-fill LTV exactly at the safe LTV passes, one wei less collateral refuses", () => {
     const params = new MarketParams({
       ...wethUsdc,
       lltv: 860_000_000_000_000_000n,
@@ -274,17 +278,22 @@ describe("computeLeverLimits", () => {
       slippage: 0n,
       quote: {
         mode: "exactOutput",
-        maxSellAmount: 855n * WETH,
-        buyAmount: 855n * WETH,
+        maxSellAmount: (8_557n * WETH) / 10n,
+        buyAmount: (8_557n * WETH) / 10n,
       },
-      intent: { collateralAssets: 145n * WETH, loanAssets: 0n },
+      intent: { collateralAssets: (1_443n * WETH) / 10n, loanAssets: 0n },
     });
 
-    expect(computeLeverLimits(base).maxBorrowAssets).toBe(855n * WETH);
+    expect(computeLeverLimits(base).maxBorrowAssets).toBe(
+      (8_557n * WETH) / 10n,
+    );
     expect(() =>
       computeLeverLimits({
         ...base,
-        intent: { collateralAssets: 145n * WETH - 1n, loanAssets: 0n },
+        intent: {
+          collateralAssets: (1_443n * WETH) / 10n - 1n,
+          loanAssets: 0n,
+        },
       }),
     ).toThrow(LeverageWorstFillLtvError);
   });
@@ -392,9 +401,9 @@ describe("computeLeverLimits", () => {
     ).toThrow(ZeroExQuoteTypeMismatchError);
   });
 
-  test("error: LeverageWorstFillLtvError when borrow-share rounding pushes the worst-fill debt one wei over maxLtv", () => {
-    // The lowest price at which 26 WETH backs 60,360.3 USDC at 85.5%, about 10% under the quote's price.
-    const price = 2_715_263_157_923_076_923_076_923_077n;
+  test("error: LeverageWorstFillLtvError when borrow-share rounding pushes the worst-fill debt one wei over the safe LTV", () => {
+    // The lowest price at which 26 WETH backs 60,360.3 USDC at 85.57%, about 10% under the quote's price.
+    const price = 2_713_041_953_961_538_461_538_461_539n;
     const intent = { collateralAssets: 6n * WETH, loanAssets: 0n };
     const limits = computeLeverLimits(
       leverParams({
@@ -940,7 +949,13 @@ describe("validateLeverageInputs quote amounts and frozen limits", () => {
         },
         operation: "lever",
       }),
-    ).toThrow(ZeroExQuoteTypeMismatchError);
+    ).toThrow(
+      expect.objectContaining({
+        constructor: ZeroExQuoteTypeMismatchError,
+        expected: "exactOutput",
+        actual: "exactInput",
+      }),
+    );
   });
 
   test.each([
@@ -1204,8 +1219,13 @@ describe("computeDeleverLimits", () => {
     const { maxLtv } = computeDeleverLimits(
       deleverParams({ leverageData: raw }),
     );
-    expect(maxLtv).toBe(MathLib.wDivUp(once, collateralValue));
-    expect(maxLtv).toBeGreaterThan(MathLib.wDivUp(twice, collateralValue));
+    const doNothingLtv = MathLib.wDivUp(once, collateralValue);
+    expect(maxLtv).toBeLessThanOrEqual(
+      getExecutionMaxLtv({ ltv: doNothingLtv, cap: doNothingLtv }),
+    );
+    expect(maxLtv).toBeGreaterThan(
+      computeDeleverLimits(deleverParams({ leverageData: accrued })).maxLtv,
+    );
   });
 
   test("error: on a stale market the worst-fill check uses the debt accrued once, refusing a repay that two-step accrual would pass", () => {
@@ -1268,7 +1288,10 @@ describe("computeDeleverLimits", () => {
     );
 
     expect(computeDeleverLimits(deleverParams({ leverageData })).maxLtv).toBe(
-      MathLib.wDivUp(debtAtDeadline, 90_000n * USDC),
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(debtAtDeadline - 29_820_150_000n, 60_000n * USDC),
+        cap: MathLib.wDivUp(debtAtDeadline, 90_000n * USDC),
+      }),
     );
   });
 
@@ -1276,7 +1299,10 @@ describe("computeDeleverLimits", () => {
     expect(computeDeleverLimits(deleverParams())).toEqual({
       maxCollateralToSell: 10n * WETH,
       minRepayAssets: 29_820_150_000n,
-      maxLtv: MathLib.wDivUp(60_060n * USDC, 90_000n * USDC),
+      maxLtv: getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(60_060n * USDC - 29_820_150_000n, 60_000n * USDC),
+        cap: MathLib.wDivUp(60_060n * USDC, 90_000n * USDC),
+      }),
       deadline: TIMESTAMP + 3_600n,
       // At least 29,820.15 USDC for 10 WETH at 3,000 USDC per WETH: 0.5995% below the oracle value.
       oracleDeviation: expect.objectContaining({
@@ -1302,7 +1328,15 @@ describe("computeDeleverLimits", () => {
       }),
     );
 
-    expect(limits.maxLtv).toBe(858_000_000_000_000_000n);
+    expect(MathLib.wDivUp(25_740n * USDC, 30_000n * USDC)).toBeGreaterThan(
+      getSafeLtv(wethUsdc.lltv),
+    );
+    expect(limits.maxLtv).toBe(
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(22_740n * USDC, 27_000n * USDC),
+        cap: 858_000_000_000_000_000n,
+      }),
+    );
     expect(limits.minRepayAssets).toBe(3_000n * USDC);
   });
 
@@ -1572,6 +1606,12 @@ describe("computeDeleverLimits", () => {
 
     expect(exactOutput.maxCollateralToSell).toBe(10n * WETH);
     expect(exactOutput.minRepayAssets).toBe(29_820_150_000n);
+    expect(exactOutput.maxLtv).toBe(
+      getExecutionMaxLtv({
+        ltv: MathLib.wDivUp(60_060n * USDC - 29_820_150_000n, 60_000n * USDC),
+        cap: MathLib.wDivUp(60_060n * USDC, 90_000n * USDC),
+      }),
+    );
     expect(exactOutput).toEqual(computeDeleverLimits(deleverParams()));
   });
 
@@ -1605,12 +1645,12 @@ describe("computeDeleverLimits", () => {
     ).toThrow(RepayExceedsDebtError);
   });
 
-  test("error: ZeroExQuoteTypeMismatchError on a quote that is neither exact input nor exact output", () => {
+  test.each(["exactBoth", 42])("error: unrecognized quote mode %s", (mode) => {
     expect(() =>
       computeDeleverLimits(
         deleverParams({
           quote: {
-            mode: "exactBoth",
+            mode,
             maxSellAmount: 10n * WETH,
             buyAmount: 29_970n * USDC,
           } as unknown as DeleverLimitsParams["quote"],
@@ -1618,8 +1658,8 @@ describe("computeDeleverLimits", () => {
       ),
     ).toThrow(
       expect.objectContaining({
-        constructor: ZeroExQuoteTypeMismatchError,
-        expected: ["exactInput", "exactOutput"],
+        constructor: ZeroExQuoteInvalidModeError,
+        actual: mode,
       }),
     );
   });
@@ -2065,38 +2105,38 @@ describe("leverage limit boundary edges", () => {
     expect(at("delever").deviation).toBe(MathLib.WAD);
   });
 
-  test.each([DEFAULT_LLTV_BUFFER, DEFAULT_LLTV_BUFFER - 1n])(
-    "error: LeverageWorstFillLtvError (maxLtv) on any Lever borrow when the LLTV is %s, at most the buffer, so maxLtv is 0",
-    (lltv) => {
-      const marketParams = new MarketParams({ ...wethUsdc, lltv });
+  test("error: LeverageWorstFillLtvError (maxLtv) on any Lever borrow when the LLTV is 1 wei, so the safe LTV rounds to 0", () => {
+    const marketParams = new MarketParams({ ...wethUsdc, lltv: 1n });
 
-      expect(() =>
-        computeLeverLimits(
-          leverParams({
-            leverageData: makeLeverageData({
-              collateral: 0n,
-              debt: 0n,
-              price: ORACLE_PRICE_SCALE,
-              marketParams,
-            }),
-            slippage: 0n,
-            quote: {
-              mode: "exactOutput",
-              maxSellAmount: WETH,
-              buyAmount: WETH,
-            },
-            intent: { collateralAssets: 1_000n * WETH, loanAssets: 0n },
+    expect(() =>
+      computeLeverLimits(
+        leverParams({
+          leverageData: makeLeverageData({
+            collateral: 0n,
+            debt: 0n,
+            price: ORACLE_PRICE_SCALE,
+            marketParams,
           }),
-        ),
-      ).toThrow(
-        expect.objectContaining({
-          name: "LeverageWorstFillLtvError",
-          check: "maxLtv",
-          maxLtv: 0n,
+          slippage: 0n,
+          quote: {
+            mode: "exactOutput",
+            maxSellAmount: WETH,
+            buyAmount: WETH,
+          },
+          intent: {
+            collateralAssets: 2n * 10n ** 18n * WETH,
+            loanAssets: 0n,
+          },
         }),
-      );
-    },
-  );
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        name: "LeverageWorstFillLtvError",
+        check: "maxLtv",
+        maxLtv: 0n,
+      }),
+    );
+  });
 
   test("behavior: deposited loan assets equal to the swap cap plus the penalty leave no borrow", () => {
     const limits = computeLeverLimits(
@@ -2124,7 +2164,7 @@ describe("leverage limit boundary edges", () => {
     expect(limits.maxBorrowAssets).toBe(30_360_300_000n);
   });
 
-  test("behavior: Delever worst-fill LTV exactly at maxLtv passes, one wei less repaid refuses", () => {
+  test("behavior: Delever worst-fill LTV exactly at the LTV of doing nothing passes, one wei less repaid refuses", () => {
     const leverageData = makeLeverageData({
       collateral: 100n * WETH,
       debt: 50n * WETH,
@@ -2142,7 +2182,9 @@ describe("leverage limit boundary edges", () => {
         leverageData,
       });
 
-    expect(at(5n * WETH).maxLtv).toBe(MathLib.WAD / 2n);
+    expect(at(5n * WETH).maxLtv).toBe(
+      getExecutionMaxLtv({ ltv: MathLib.WAD / 2n, cap: MathLib.WAD / 2n }),
+    );
     expect(() => at(5n * WETH - 1n)).toThrow(
       expect.objectContaining({
         name: "LeverageWorstFillLtvError",
@@ -2192,7 +2234,8 @@ describe("leverage limit boundary edges", () => {
     });
     const limits = computeDeleverLimits(deleverParams({ leverageData }));
 
-    expect(limits.maxLtv).toBe(1n);
+    expect(limits.maxLtv).toBe(getExecutionMaxLtv({ ltv: 1n, cap: 1n }));
+    expect(limits.maxLtv).toBe(2n);
     expect(limits.oracleDeviation.deviation).toBe(MathLib.WAD);
   });
 

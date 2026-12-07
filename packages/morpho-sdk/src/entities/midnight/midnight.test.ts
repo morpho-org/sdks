@@ -82,10 +82,10 @@ import {
   getMidnightBlueBuyCallbackData,
 } from "../../helpers/callback.js";
 import {
-  DEFAULT_LLTV_BUFFER,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   MIN_DEAD_SHARES,
 } from "../../helpers/constant.js";
+import { getSafeLtv } from "../../helpers/ltv.js";
 import type { MorphoClientType } from "../../types/client.js";
 import {
   AccrualPositionUserMismatchError,
@@ -1354,8 +1354,8 @@ describe("MorphoMidnight", () => {
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
-      expect(() => borrow(766n)).toThrow(BorrowExceedsSafeLtvError);
-      expect(() => borrow(765n).buildTx()).not.toThrow();
+      expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
+      expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
     test("behavior: error reports requested borrow and remaining safe room", () => {
@@ -1379,7 +1379,7 @@ describe("MorphoMidnight", () => {
       expect(error).toBeInstanceOf(BorrowExceedsSafeLtvError);
       expect(error).toHaveProperty(
         "message",
-        new BorrowExceedsSafeLtvError(300n, 265n).message,
+        new BorrowExceedsSafeLtvError(300n, 266n).message,
       );
     });
 
@@ -1421,8 +1421,8 @@ describe("MorphoMidnight", () => {
           target: { type: "assets", assets: 700n, maxUnits },
         });
 
-      expect(() => borrow(766n)).toThrow(BorrowExceedsSafeLtvError);
-      expect(() => borrow(765n).buildTx()).not.toThrow();
+      expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
+      expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
     test("error: MissingMarketPriceError", () => {
@@ -1869,7 +1869,8 @@ describe("MorphoMidnight", () => {
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
-      expect(() => borrow(765n).buildTx()).not.toThrow();
+      expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
+      expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
     test("behavior: error reports requested borrow and remaining safe room", () => {
@@ -1894,7 +1895,7 @@ describe("MorphoMidnight", () => {
       expect(error).toBeInstanceOf(BorrowExceedsSafeLtvError);
       expect(error).toHaveProperty(
         "message",
-        new BorrowExceedsSafeLtvError(300n, 265n).message,
+        new BorrowExceedsSafeLtvError(300n, 266n).message,
       );
     });
 
@@ -1912,8 +1913,8 @@ describe("MorphoMidnight", () => {
           target: { type: "assets", assets: 700n, maxUnits },
         });
 
-      expect(() => borrow(766n)).toThrow(BorrowExceedsSafeLtvError);
-      expect(() => borrow(765n).buildTx()).not.toThrow();
+      expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
+      expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
     test("behavior: sparse collateral snapshots are densified before health checks", () => {
@@ -2247,7 +2248,7 @@ describe("MorphoMidnight", () => {
           debt: 770n,
           collateral: [1_000n],
         }),
-        target: { type: "assets", assets: 20n, minUnits: 13n },
+        target: { type: "assets", assets: 20n, minUnits: 12n },
         repayEnabled: false,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
       });
@@ -2266,7 +2267,7 @@ describe("MorphoMidnight", () => {
             debt: 770n,
             collateral: [1_000n],
           }),
-          target: { type: "assets", assets: 20n, minUnits: 12n },
+          target: { type: "assets", assets: 20n, minUnits: 11n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
         }),
@@ -5081,8 +5082,7 @@ describe("MorphoMidnight", () => {
             sum +
             MathLib.mulDivDown(
               amount,
-              input.marketData.params.collateralParams[index]!.lltv -
-                DEFAULT_LLTV_BUFFER,
+              getSafeLtv(input.marketData.params.collateralParams[index]!.lltv),
               MathLib.WAD,
             ),
           0n,
@@ -5299,11 +5299,7 @@ describe("MorphoMidnight", () => {
         MathLib.mulDivDown(remainingCollateral, lltv, MathLib.WAD),
       ).toBeGreaterThanOrEqual(input.positionData.debt);
       expect(
-        MathLib.mulDivDown(
-          remainingCollateral,
-          lltv - DEFAULT_LLTV_BUFFER,
-          MathLib.WAD,
-        ),
+        MathLib.mulDivDown(remainingCollateral, getSafeLtv(lltv), MathLib.WAD),
       ).toBeLessThan(input.positionData.debt);
       expect(() => midnight().withdrawCollateral(input)).toThrow(
         WithdrawMakesPositionUnhealthyError,
@@ -5619,8 +5615,8 @@ describe("MorphoMidnight", () => {
         });
 
       expect(() => withdraw(769n)).toThrow(WithdrawMakesPositionUnhealthyError);
-      expect(() => withdraw(765n)).toThrow(WithdrawMakesPositionUnhealthyError);
-      expect(() => withdraw(764n).buildTx()).not.toThrow();
+      expect(() => withdraw(766n)).toThrow(WithdrawMakesPositionUnhealthyError);
+      expect(() => withdraw(765n).buildTx()).not.toThrow();
     });
 
     test("behavior: repayment keeps a small withdrawal under buffered LLTV", () => {

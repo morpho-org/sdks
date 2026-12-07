@@ -1,4 +1,9 @@
 import { readFileSync } from "node:fs";
+import {
+  MarketParams,
+  MathLib,
+  ORACLE_PRICE_SCALE,
+} from "@morpho-org/blue-sdk";
 import { blueAbi } from "@morpho-org/blue-sdk-viem";
 import { markets } from "@morpho-org/morpho-test";
 import { etchZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
@@ -28,8 +33,9 @@ import {
   parseAbi,
   parseUnits,
   toFunctionSelector,
+  zeroAddress,
 } from "viem";
-import { base } from "viem/chains";
+import { base, mainnet } from "viem/chains";
 import { assert, beforeAll, describe, expect, vi } from "vitest";
 import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
 import {
@@ -41,6 +47,11 @@ import {
   morphoViemExtension,
   type ZeroExQuote,
 } from "../../../src/index.js";
+import {
+  ethereumMarket,
+  ethereumResponse,
+  ethereumTest,
+} from "../../fixtures/ethereumLeverageFork.js";
 import { zeroExRecording } from "../../fixtures/zeroExRecordedQuotes.js";
 import {
   shipZeroExLeverageBundle,
@@ -94,6 +105,7 @@ const liveTest = forkAt(liveBaseForkBlock);
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(base.id);
+  registerRecordedZeroExLeverageBundle(mainnet.id);
 });
 
 const blueCall = (
@@ -235,7 +247,13 @@ const recordedCloseQuote = (amount: bigint, deadline: bigint) =>
   });
 
 /** An account's loan-token and collateral-token balances. */
-const readBalances = (client: AnvilTestClient, account: Address) => {
+const readBalances = (
+  client: AnvilTestClient,
+  {
+    account,
+    params = marketParams,
+  }: { readonly account: Address; readonly params?: MarketParams },
+) => {
   const balanceOf = (token: Address) =>
     client.readContract({
       address: token,
@@ -244,14 +262,14 @@ const readBalances = (client: AnvilTestClient, account: Address) => {
       args: [account],
     });
   return Promise.all([
-    balanceOf(marketParams.loanToken),
-    balanceOf(marketParams.collateralToken),
+    balanceOf(params.loanToken),
+    balanceOf(params.collateralToken),
   ]);
 };
 
 /** The user's position, the user's and the bundle's loan-token and collateral-token balances. */
 const readCloseState = async (client: AnvilTestClient) => {
-  const balances = (account: Address) => readBalances(client, account);
+  const balances = (account: Address) => readBalances(client, { account });
   return {
     position: await client.readContract({
       address: getChainAddresses(base.id).blue,
@@ -431,14 +449,17 @@ const closeRoundTrip = async (
  * the bundle, the debt Blue repaid, and what the bundle sent the user of each token. The Close's block is the one
  * holding its Repay: an Anvil that automines puts it in its own block before the empty block a send mines after it.
  */
-const readCloseFlows = async (client: AnvilTestClient) => {
-  const { blue } = getChainAddresses(base.id);
+const readCloseFlows = async (
+  client: AnvilTestClient,
+  params = marketParams,
+) => {
+  const { blue } = getChainAddresses(client.chain.id);
   const latest = await client.getBlockNumber({ cacheTime: 0 });
   const repays = await client.getContractEvents({
     address: blue,
     abi: blueAbi,
     eventName: "Repay",
-    args: { id: marketParams.id, onBehalf: user },
+    args: { id: params.id, onBehalf: user },
     fromBlock: latest - 1n,
     toBlock: latest,
   });
@@ -463,8 +484,8 @@ const readCloseFlows = async (client: AnvilTestClient) => {
       return keep(from, to) ? total + value : total;
     }, 0n);
   const [collateralTransfers, loanTransfers] = await Promise.all([
-    transfers(marketParams.collateralToken),
-    transfers(marketParams.loanToken),
+    transfers(params.collateralToken),
+    transfers(params.loanToken),
   ]);
   const fromBundle =
     (to: (to: Address) => boolean) => (from: Address, recipient: Address) =>
@@ -676,7 +697,7 @@ const readAccountState = async (client: AnvilTestClient, account: Address) => {
       functionName: "position",
       args: [marketParams.id, account],
     }),
-    balances: await readBalances(client, account),
+    balances: await readBalances(client, { account }),
     authorized: await client.readContract({
       address: blue,
       abi: blueAbi,
@@ -804,7 +825,159 @@ const authorizeBundle = {
   }),
 };
 
-describe.sequential("MorphoBlue.close round trip through 0x on a Base fork", () => {
+const openEthereumClosePosition = async (fork: AnvilTestClient) => {
+  const { blue } = getChainAddresses(mainnet.id);
+  const params = new MarketParams({
+    loanToken: ethereumMarket.collateralToken,
+    collateralToken: ethereumMarket.loanToken,
+    oracle: "0x000000000000000000000000000000000000F00D",
+    irm: zeroAddress,
+    lltv: ethereumMarket.lltv,
+  });
+  const forwardPrice = await fork.readContract({
+    address: ethereumMarket.oracle,
+    abi: parseAbi(["function price() view returns (uint256)"]),
+    functionName: "price",
+  });
+  const price = ORACLE_PRICE_SCALE ** 2n / forwardPrice;
+  await fork.setCode({
+    address: params.oracle,
+    bytecode: constantPriceOracleCode(price),
+  });
+  await fork.writeContract({
+    address: blue,
+    abi: blueAbi,
+    functionName: "createMarket",
+    args: [params],
+  });
+  const target = BigInt(ethereumResponse.buyAmount);
+  await fork.deal({ erc20: params.loanToken, amount: target });
+  await fork.approve({ address: params.loanToken, args: [blue, target] });
+  await fork.writeContract({
+    address: blue,
+    abi: blueAbi,
+    functionName: "supply",
+    args: [params, target, 0n, fork.account.address, "0x"],
+  });
+  const supplied = parseUnits("5000", 6);
+  await fork.impersonateAccount({ address: user });
+  await fork.setBalance({ address: user, value: parseUnits("1", 18) });
+  await fork.deal({
+    erc20: params.collateralToken,
+    account: user,
+    amount: supplied,
+  });
+  // A zero-rate market leaves a one-unit interest buffer, so the recorded exact output covers all debt plus that unit.
+  const debt = target - 1n;
+  await sendInNextBlockAs(fork, {
+    from: user,
+    txs: [
+      {
+        to: params.collateralToken,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [blue, supplied],
+        }),
+      },
+      {
+        to: blue,
+        data: encodeFunctionData({
+          abi: blueAbi,
+          functionName: "supplyCollateral",
+          args: [params, supplied, user, "0x"],
+        }),
+      },
+      {
+        to: blue,
+        data: encodeFunctionData({
+          abi: blueAbi,
+          functionName: "borrow",
+          args: [params, debt, 0n, user, user],
+        }),
+      },
+    ],
+  });
+  return { blue, params, price, target, supplied, debt };
+};
+
+describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum forks", () => {
+  ethereumTest(
+    "Ethereum: replays a recorded USDC to WETH Close on a fork-only reverse market and returns the unsold collateral",
+    async ({ client }) => {
+      const fork = client as AnvilTestClient;
+      const { blue, params, price, target, supplied, debt } =
+        await openEthereumClosePosition(fork);
+      await etchZeroExLeverageBundle(fork, bundle);
+      const market = fork
+        .extend(morphoViemExtension())
+        .morpho.blue(params, mainnet.id);
+      const leverageData = await market.getLeverageData({ userAddress: user });
+      const quote = await fetchZeroExQuote({
+        chainId: mainnet.id,
+        kind: "closeKeepCollateral",
+        marketParams: params,
+        userAddress: user,
+        amount: target,
+        deadline: leverageDeadline(leverageData),
+        slippage,
+        apiKey: "recorded",
+        fetch: recordedZeroExFetch(ethereumResponse),
+      });
+      const close = market.close({
+        userAddress: user,
+        leverageData,
+        quote,
+        slippage,
+        now: leverageData.block.timestamp,
+      });
+      const tx = close.buildTx();
+      const { settler, maxCollateralIn, minLoanOut, oracleDeviation } =
+        tx.action.args;
+      assert(settler != null);
+      const tokens = [params.collateralToken, params.loanToken];
+      const balances = (account: Address) =>
+        readBalances(fork, { account, params });
+      const routerBalances = () =>
+        readSwapRouterBalances(fork, { tokens, settler });
+      const userBefore = await balances(user);
+      const bundleBefore = await balances(bundle);
+      const routerBefore = await routerBalances();
+      await sendInNextBlockAs(fork, {
+        from: user,
+        txs: [...(await close.getRequirements()), tx],
+      });
+      expect(
+        await fork.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: "position",
+          args: [params.id, user],
+        }),
+      ).toEqual([0n, 0n, 0n]);
+      const flows = await readCloseFlows(fork, params);
+      expect(flows.repaid).toBe(debt);
+      expect(flows.loanBought).toBe(target);
+      expect(flows.loanBought).toBeGreaterThanOrEqual(minLoanOut);
+      expect(flows.collateralSold).toBeGreaterThan(0n);
+      expect(flows.collateralSold).toBeLessThanOrEqual(maxCollateralIn);
+      expect(oracleDeviation.oraclePrice).toBe(price);
+      expect(
+        MathLib.mulDivDown(
+          flows.loanBought,
+          ORACLE_PRICE_SCALE,
+          flows.collateralSold,
+        ),
+      ).toBeGreaterThanOrEqual(oracleDeviation.worstPrice);
+      expect(await balances(user)).toEqual([
+        userBefore[0] + flows.loanBought - debt,
+        userBefore[1] + supplied - flows.collateralSold,
+      ]);
+      expect(await balances(bundle)).toEqual(bundleBefore);
+      expect(await routerBalances()).toEqual(routerBefore);
+    },
+    leverageRoundTripTimeout,
+  );
   recordedTest(
     "error: a debt-free Close is refused with LeverageCloseWithoutDebtError, and the same Close encoded by hand reverts in its AllowanceHolder swap with nothing moved",
     async ({ client }) => {

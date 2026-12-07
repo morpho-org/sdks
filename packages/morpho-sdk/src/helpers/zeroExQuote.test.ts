@@ -43,6 +43,7 @@ import {
   ZeroExQuoteAmountExceedsCapError,
   ZeroExQuoteChainMismatchError,
   ZeroExQuoteDeadlineMismatchError,
+  ZeroExQuoteInvalidModeError,
   ZeroExQuoteMalformedCalldataError,
   ZeroExQuoteMinAmountOutMismatchError,
   ZeroExQuoteNonZeroValueError,
@@ -406,6 +407,19 @@ describe("validateZeroExQuote txOrigin", () => {
 });
 
 describe("[INV-14] [S-5] 0x swapData validation", () => {
+  test("rejects a non-string quote mode before comparing it with the route", () => {
+    const quote = {
+      ...exactOutputQuote,
+      mode: 42,
+    } as unknown as typeof exactOutputQuote;
+    expect(() => validateZeroExQuote({ ...leverParams, quote })).toThrow(
+      expect.objectContaining({
+        constructor: ZeroExQuoteInvalidModeError,
+        actual: 42,
+      }),
+    );
+  });
+
   const cases = [
     [
       "chain",

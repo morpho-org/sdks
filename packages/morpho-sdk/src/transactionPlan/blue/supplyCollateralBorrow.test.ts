@@ -20,7 +20,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base, mainnet } from "viem/chains";
 import { assert, describe, expect, test } from "vitest";
 import { blueBundlesV1Abi } from "../../abis.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/index.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
 import {
   BorrowExceedsSafeLtvError,
   ChainIdMismatchError,
@@ -589,10 +589,10 @@ describe("[INV-03] LLTV buffer", () => {
 
   test.each(
     collateralSplits.flatMap((split) =>
-      [795_000n, 799_998n].map((borrowAssets) => ({ ...split, borrowAssets })),
+      [796_000n, 799_998n].map((borrowAssets) => ({ ...split, borrowAssets })),
     ),
   )(
-    "error: BorrowExceedsSafeLtvError for $borrowAssets, at or above the 795000 buffered ceiling, counting supplied collateral (existing $existing)",
+    "error: BorrowExceedsSafeLtvError for $borrowAssets, at or above the 796000 buffered ceiling, counting supplied collateral (existing $existing)",
     async (input) => {
       await expect(prepare(input)).rejects.toBeInstanceOf(
         BorrowExceedsSafeLtvError,
@@ -601,24 +601,27 @@ describe("[INV-03] LLTV buffer", () => {
   );
 
   test.each(collateralSplits)(
-    "behavior: accepts 794999, one unit under the buffered ceiling because the health check rounds debt up, counting supplied collateral (existing $existing)",
+    "behavior: accepts 795999, one unit under the buffered ceiling because the health check rounds debt up, counting supplied collateral (existing $existing)",
     async ({ existing, supplied }) => {
       const plan = await prepare({
         existing,
         supplied,
-        borrowAssets: 794_999n,
+        borrowAssets: 795_999n,
       });
       expect(plan.steps.at(-1)?.action.inputs).toMatchObject({
         collateralAssets: supplied,
-        borrowAssets: 794_999n,
-        maxLtv: lltv - DEFAULT_LLTV_BUFFER,
+        borrowAssets: 795_999n,
+        maxLtv: getExecutionMaxLtv({
+          ltv: getSafeLtv(lltv),
+          cap: getSafeLtv(lltv),
+        }),
       });
     },
   );
 
   test("error: BorrowExceedsSafeLtvError for the same borrow when the collateral is not supplied", async () => {
     await expect(
-      prepare({ existing: 400_000n, supplied: 0n, borrowAssets: 794_999n }),
+      prepare({ existing: 400_000n, supplied: 0n, borrowAssets: 795_999n }),
     ).rejects.toBeInstanceOf(BorrowExceedsSafeLtvError);
   });
 });

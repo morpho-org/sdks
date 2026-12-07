@@ -108,11 +108,23 @@ type SlippageMeasurement = {
       readonly debtReadId: string;
     }
   | { readonly type: "midnightDebt"; readonly readId: string }
+  /** Sum of `buyerAssets` in Midnight `Take` logs where `taker` buys on `marketId`; no state read. */
+  | {
+      readonly type: "midnightTakeBuyerAssets";
+      readonly midnight: Address;
+      readonly marketId: Hex;
+      readonly taker: Address;
+    }
 );
 
 /** Caller quote paired with exactly the observations it needs. @internal */
 export interface SlippageOperationReads {
   readonly limit: ParsedOperationLimit;
+  /** Contract-derived subjects for an unaudited MidnightAdapterBundlesV1 order. */
+  readonly adapterAccounts?: {
+    readonly account: Address;
+    readonly receiver: Address;
+  };
   readonly measurements: readonly SlippageMeasurement[];
   readonly netWalletAssets?: boolean;
   readonly counterSide?: {
@@ -282,6 +294,7 @@ interface OperationReadContext {
   readonly midnightMarket: ResolvedSlippageOperation["midnightMarket"];
   readonly midnightCollateralTokens: ResolvedSlippageOperation["midnightCollateralTokens"];
   readonly account: Address;
+  readonly adapterAccounts?: SlippageOperationReads["adapterAccounts"];
   readonly label: string;
 }
 
@@ -385,6 +398,8 @@ function planCreditRead(ctx: OperationReadContext): string | undefined {
     limit.type === "midnightTakeLend" ||
     limit.type === "midnightTakeBorrow" ||
     limit.type === "midnightTakeWithdraw" ||
+    limit.type === "midnightAdapterSell" ||
+    limit.type === "midnightAdapterBuy" ||
     limit.type === "midnightSupplyCollateralTakeBorrow" ||
     limit.type === "midnightRepayWithdrawCollateral" ||
     limit.type === "midnightTakeRepayWithdrawCollateral"
@@ -427,6 +442,8 @@ function planDebtRead(ctx: OperationReadContext): string | undefined {
     limit.type === "midnightTakeLend" ||
     limit.type === "midnightTakeBorrow" ||
     limit.type === "midnightTakeWithdraw" ||
+    limit.type === "midnightAdapterSell" ||
+    limit.type === "midnightAdapterBuy" ||
     limit.type === "midnightSupplyCollateralTakeBorrow" ||
     limit.type === "midnightRepayWithdrawCollateral" ||
     limit.type === "midnightTakeRepayWithdrawCollateral"
@@ -831,10 +848,20 @@ function planAssetMeasurement(
     paidIsNative,
     receivedIsNative,
   } = ctx;
+  if (limit.type === "midnightAdapterBuy" && field === "assetsPaid") {
+    // The vault's balance cannot bound a buy funded by another adapter or market, so take events measure it.
+    return {
+      field,
+      type: "midnightTakeBuyerAssets",
+      midnight: params.midnight,
+      marketId: limit.marketId,
+      taker: limit.adapter,
+    };
+  }
   const token = field === "assetsReceived" ? assetsReceived : assetsPaid;
   const holder =
     field === "assetsReceived"
-      ? (limit.receiver ?? params.owner)
+      ? (ctx.adapterAccounts?.receiver ?? limit.receiver ?? params.owner)
       : params.owner;
   if (token === undefined) {
     return undefined;
@@ -1009,6 +1036,9 @@ function finishOperationReads(
   return {
     limit,
     measurements,
+    ...(ctx.adapterAccounts === undefined
+      ? {}
+      : { adapterAccounts: ctx.adapterAccounts }),
     positionBoundsReadId,
     ...(counterSide === undefined
       ? {}
@@ -1056,6 +1086,32 @@ function planOperationReads(
   } = operation;
   // Throws when the operation names an account its protocol cannot measure.
   assertSenderMeasured(params, { limit, index });
+  let adapterAccounts: SlippageOperationReads["adapterAccounts"];
+  if (
+    limit.type === "midnightAdapterSell" ||
+    limit.type === "midnightAdapterBuy"
+  ) {
+    if (operation.parentVault === undefined) {
+      throw new SlippageCheckUnavailableError(
+        limit.type === "midnightAdapterSell"
+          ? "Cannot measure proceeds without the adapter's parent vault. Check the adapter."
+          : "Cannot measure the buy without the adapter's parent vault. Check the adapter.",
+        {
+          operationIndex: index,
+          operationType: limit.type,
+          field:
+            limit.type === "midnightAdapterSell"
+              ? "assetsReceived"
+              : "assetsPaid",
+          reason: "missingRead",
+        },
+      );
+    }
+    adapterAccounts = {
+      account: limit.adapter,
+      receiver: operation.parentVault,
+    };
+  }
   const paidIsNative =
     limit.assetPaid !== undefined &&
     isAddressEqual(limit.assetPaid, ethAddress);
@@ -1070,7 +1126,7 @@ function planOperationReads(
   const account =
     limit.type === "midnightSupplyCollateralTakeBorrow"
       ? params.owner
-      : (limit.account ?? params.owner);
+      : (adapterAccounts?.account ?? limit.account ?? params.owner);
   const label = `Limit operation ${index} (${limit.type})`;
   const ctx: OperationReadContext = {
     params,
@@ -1083,6 +1139,7 @@ function planOperationReads(
     midnightMarket,
     midnightCollateralTokens,
     account,
+    adapterAccounts,
     label,
   };
   let positionAccount = account;
@@ -1266,17 +1323,21 @@ function omitRedundantNativeCollateralReads(
   });
 }
 
-/** Input-based wallet measurements must not overlap another operation's. */
+/**
+ * Input-based and adapter-sell wallet measurements must not overlap another operation's. Both are measured over the
+ * whole bundle, so a shared balance could not be attributed to one order.
+ */
 function assertNoWalletMeasurementOverlap(
   operations: readonly SlippageOperationReads[],
   reads: ReadonlyMap<string, StateRead>,
 ): void {
   const walletMeasurements = new Map<
     string,
-    { index: number; input: boolean }
+    { index: number; input: boolean; adapterSell: boolean }
   >();
   for (const [index, operation] of operations.entries()) {
-    const input = operation.limit.inputs !== undefined;
+    const adapterSell = operation.limit.type === "midnightAdapterSell";
+    const input = operation.limit.inputs !== undefined || adapterSell;
     const keys = new Set<string>();
     for (const measurement of operation.measurements) {
       if (measurement.type === "native") {
@@ -1306,13 +1367,15 @@ function assertNoWalletMeasurementOverlap(
         (input || previous.input)
       ) {
         throw new SimulationValidationError(
-          "Overlapping input-based wallet measurements. Split the bundle or use quote-only limits for all overlapping operations.",
+          adapterSell || previous.adapterSell
+            ? "Overlapping adapter-sell proceeds measurements. Simulate each adapter sell in its own request, apart from operations that measure the same balance."
+            : "Overlapping input-based wallet measurements. Split the bundle or use quote-only limits for all overlapping operations.",
           [
             `limits.operations[${index}]: wallet measurement "${key}" overlaps limits.operations[${previous.index}]`,
           ],
         );
       }
-      walletMeasurements.set(key, { index, input });
+      walletMeasurements.set(key, { index, input, adapterSell });
     }
   }
 }

@@ -35,6 +35,7 @@ import {
   ZeroExQuoteAmountExceedsCapError,
   ZeroExQuoteChainMismatchError,
   ZeroExQuoteDeadlineMismatchError,
+  ZeroExQuoteInvalidModeError,
   ZeroExQuoteMalformedCalldataError,
   ZeroExQuoteMinAmountOutMismatchError,
   ZeroExQuoteNonZeroValueError,
@@ -82,6 +83,14 @@ export const ZERO_EX_SLIPPAGE_PPM = 1_000_000n;
  */
 export const toZeroExSlippagePpm = (slippage: bigint): bigint =>
   (slippage * ZERO_EX_SLIPPAGE_PPM) / MathLib.WAD;
+
+/** @internal Returns a recognized SDK quote mode, rejecting malformed runtime inputs. */
+export function readZeroExQuoteMode(mode: unknown): ZeroExQuoteMode {
+  if (mode !== "exactInput" && mode !== "exactOutput") {
+    throw new ZeroExQuoteInvalidModeError(mode);
+  }
+  return mode;
+}
 
 /**
  * Tokens and quote mode of the 0x swap a leverage action needs.
@@ -706,6 +715,7 @@ function tryDecodeSettlerExecute(data: Hex) {
  * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no
  *   registered leverage bundle.
  * @throws {ZeroExQuoteChainMismatchError} when the quote is for another chain.
+ * @throws {ZeroExQuoteInvalidModeError} when the quote mode is unrecognized.
  * @throws {ZeroExQuoteTypeMismatchError} when the quote mode is not the one the action requires.
  * @throws {ZeroExQuoteTokenMismatchError} when the quote, the AllowanceHolder token or Settler's buy token is
  *   not the action's sell or buy token.
@@ -804,10 +814,11 @@ export function validateZeroExQuote(params: {
   }
 
   const route = getZeroExSwapRoute(params.kind, params.marketParams);
-  if (quote.mode !== route.mode) {
+  const mode = readZeroExQuoteMode(quote.mode);
+  if (mode !== route.mode) {
     throw new ZeroExQuoteTypeMismatchError({
       expected: route.mode,
-      actual: quote.mode,
+      actual: mode,
     });
   }
   if (!isAddressEqual(quote.sellToken, route.sellToken)) {

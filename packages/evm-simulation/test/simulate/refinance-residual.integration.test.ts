@@ -297,7 +297,9 @@ test.for([false, true])(
       data: openTx.data,
       value: openTx.value,
     });
-    const extra = parseUnits("0.01", 8);
+    // 0.1% of the collateral: the signed maxLtv tolerates an LTV rise of DEFAULT_EXECUTION_LTV_BUFFER (0.25%), so the
+    // refinance still executes after this withdrawal and the simulation reports it as an unexpected change.
+    const extra = parseUnits("0.00005", 8);
     if (topUp) {
       await client.deal({ erc20: CBBTC, amount: extra });
       await client.writeContract({

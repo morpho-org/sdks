@@ -28,6 +28,7 @@ import {
   ZeroExQuoteChainMismatchError,
   ZeroExQuoteDeadlineMismatchError,
   ZeroExQuoteError,
+  ZeroExQuoteInvalidModeError,
   ZeroExQuoteMalformedCalldataError,
   ZeroExQuoteMalformedResponseError,
   ZeroExQuoteMinAmountOutMismatchError,
@@ -70,6 +71,7 @@ const cases: readonly (readonly [(typeof bases)[number], Error])[] = [
     ZeroExQuoteError,
     new ZeroExQuoteTxOriginMismatchError({ expected: bundle, actual: other }),
   ],
+  [ZeroExQuoteError, new ZeroExQuoteInvalidModeError(42)],
   [ZeroExQuoteError, new ZeroExInvalidTxOriginError("0x1234")],
   [
     ZeroExQuoteError,
@@ -477,7 +479,7 @@ describe("LeverageWorstFillLtvError", () => {
 
     expect(
       new LeverageWorstFillLtvError({ ...params, check: "maxLtv" }).message,
-    ).toContain("signed maxLtv");
+    ).toContain("LTV cap");
     expect(
       new LeverageWorstFillLtvError({ ...params, check: "health" }).message,
     ).toContain("LLTV at Blue's health check");
@@ -535,20 +537,24 @@ describe("ZeroExQuoteTypeMismatchError", () => {
       expected: "exactOutput",
       actual: "exactInput",
     });
+    expectTypeOf<
+      publicApi.ZeroExQuoteInvalidModeError["actual"]
+    >().toBeUnknown();
+    expectTypeOf(error.actual).toEqualTypeOf<publicApi.ZeroExQuoteMode>();
     expect(error.expected).toBe("exactOutput");
     expect(error.message).toBe(
       '0x quote is "exactInput", but the action requires "exactOutput". Fetch a new 0x quote of that type for this action.',
     );
   });
 
-  test("behavior: names every quote type a Delever accepts", () => {
+  test("behavior: accepts an array of expected modes", () => {
     const error = new ZeroExQuoteTypeMismatchError({
       expected: ["exactInput", "exactOutput"],
-      actual: "exactBoth" as "exactInput",
+      actual: "exactInput",
     });
     expect(error.expected).toEqual(["exactInput", "exactOutput"]);
     expect(error.message).toBe(
-      '0x quote is "exactBoth", but the action requires "exactInput" or "exactOutput". Fetch a new 0x quote of that type for this action.',
+      '0x quote is "exactInput", but the action requires "exactInput" or "exactOutput". Fetch a new 0x quote of that type for this action.',
     );
   });
 });

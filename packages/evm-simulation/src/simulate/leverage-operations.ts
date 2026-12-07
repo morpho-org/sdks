@@ -1,10 +1,9 @@
 import {
   type MarketId,
   MarketUtils,
-  MathLib,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from "@morpho-org/blue-sdk";
-import { DEFAULT_LLTV_BUFFER } from "@morpho-org/morpho-sdk";
+import { getExecutionMaxLtv, getSafeLtv } from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
@@ -187,10 +186,11 @@ function signedAmounts(
 }
 
 /**
- * Why a call's signed `maxLtv` leaves the position unprotected, when it does. A Lever may sign at most the LLTV minus
- * `DEFAULT_LLTV_BUFFER`, as the SDK builder does. A Delever may not sign `type(uint256).max`, which turns the bundle's
- * LTV check off; any other value passes, because the SDK signs the position's LTV accrued to the deadline uncapped,
- * which is at or above the LLTV for a position at or past it, and Blue's health check bounds the withdrawal anyway.
+ * Why a call's signed `maxLtv` leaves the position unprotected, when it does. A Lever may sign at most the highest
+ * value the SDK builder signs: `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, rounded up. A Delever
+ * may not sign `type(uint256).max`, which turns the bundle's LTV check off; any other value passes, because the SDK
+ * caps it at the position's LTV accrued to the deadline, which is at or above the LLTV for a position at or past it,
+ * and Blue's health check bounds the withdrawal anyway.
  */
 function unsafeMaxLtv(
   type: LeverageOperationType,
@@ -202,9 +202,10 @@ function unsafeMaxLtv(
   const maxLtv = args.maxLtv as bigint;
   if (type === "blueLever") {
     const { lltv } = args.marketParams;
-    const cap = MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER);
+    const safeLtv = getSafeLtv(lltv);
+    const cap = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
     return maxLtv > cap
-      ? `its signed maxLtv "${maxLtv}" is above the LLTV "${lltv}" minus the ${DEFAULT_LLTV_BUFFER} buffer, "${cap}".`
+      ? `its signed maxLtv "${maxLtv}" is above "${cap}", the safe LTV of the LLTV "${lltv}" over the execution buffer.`
       : undefined;
   }
   return maxLtv === maxUint256
@@ -254,7 +255,7 @@ function swapMismatch(
 /**
  * Matches a leverage operation to the one sender call that runs its entry point on its market, then checks that call
  * before execution: it targets the chain's registered bundle, the quote's tokens are the market's, its signed amounts
- * are the typed inputs' and the quote's, its signed `maxLtv` is at most the LLTV minus `DEFAULT_LLTV_BUFFER` for a
+ * are the typed inputs' and the quote's, its signed `maxLtv` is at most `getSafeLtv(lltv)` over the execution buffer for a
  * Lever and not `type(uint256).max` for a Delever, its AllowanceHolder `exec` names the quote's Settler, input token and input
  * amount, and its `msg.value` is a Lever's `nativeAssets`, wrapped by the chain's registered wNative.
  *

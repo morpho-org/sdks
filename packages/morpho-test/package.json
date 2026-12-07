@@ -1,7 +1,7 @@
 {
   "name": "@morpho-org/morpho-test",
   "description": "Framework-agnostic extension of `@morpho-org/blue-sdk` that exports test fixtures and registry-driven E2E chain selection for tests on forks.",
-  "version": "4.5.0-next.2",
+  "version": "4.5.0-next.3",
   "author": "Morpho Association <contact@morpho.org>",
   "repository": {
     "type": "git",
@@ -17,7 +17,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./midnight": "./src/midnight.ts",
-    "./leverage": "./src/leverage.ts"
+    "./leverage": "./src/leverage.ts",
+    "./midnightAdapterBundle": "./src/midnightAdapterBundle.ts"
   },
   "typesVersions": {
     "*": {
@@ -26,6 +27,9 @@
       ],
       "leverage": [
         "src/leverage.ts"
+      ],
+      "midnightAdapterBundle": [
+        "src/midnightAdapterBundle.ts"
       ]
     }
   },
@@ -70,6 +74,9 @@
         ],
         "leverage": [
           "lib/esm/leverage.d.ts"
+        ],
+        "midnightAdapterBundle": [
+          "lib/esm/midnightAdapterBundle.d.ts"
         ]
       }
     },
@@ -88,6 +95,11 @@
         "types": "./lib/esm/leverage.d.ts",
         "import": "./lib/esm/leverage.js",
         "require": "./lib/cjs/leverage.js"
+      },
+      "./midnightAdapterBundle": {
+        "types": "./lib/esm/midnightAdapterBundle.d.ts",
+        "import": "./lib/esm/midnightAdapterBundle.js",
+        "require": "./lib/cjs/midnightAdapterBundle.js"
       }
     }
   }

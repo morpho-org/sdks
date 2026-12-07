@@ -32,6 +32,10 @@ export const OPERATION_TYPES = [
   "midnightTakeLend",
   "midnightTakeBorrow",
   "midnightTakeWithdraw",
+  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+  "midnightAdapterSell",
+  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+  "midnightAdapterBuy",
   "midnightSupplyCollateralTakeBorrow",
   "midnightRepayWithdrawCollateral",
   "midnightTakeRepayWithdrawCollateral",
@@ -198,6 +202,18 @@ export interface MidnightBuySubject {
   readonly marketId: Hex;
 }
 
+/**
+ * Repaid-credit `Withdraw` that funds a `midnightAdapterBuy`: the adapter that
+ * withdraws and the Midnight market it withdraws from. The underlying
+ * MidnightAdapterBundlesV1 contract is not audited.
+ */
+export interface MidnightAdapterBuyFundingWithdrawal {
+  /** The order's adapter for `midnightMarket` funding, the funding adapter for `midnightAdapter` funding. */
+  readonly adapter: Address;
+  /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`) the adapter withdraws repaid credit from. */
+  readonly marketId: Hex;
+}
+
 /** Subject of a ZeroExLeverageBundlesV1 operation on a Blue market. */
 export interface LeverageOperationSubject {
   readonly operation: LeverageOperationType;
@@ -216,6 +232,22 @@ export type SimulationOperationSubject =
   | MidnightRedeemSubject
   | MidnightBuySubject
   | MidnightSellSubject
+  | {
+      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+      readonly operation: "midnightAdapterSell";
+      /** MidnightAdapter whose credit the vault sells. */
+      readonly adapter: Address;
+      readonly marketId: Hex;
+    }
+  | {
+      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+      readonly operation: "midnightAdapterBuy";
+      /** MidnightAdapter that buys credit for the vault. */
+      readonly adapter: Address;
+      readonly marketId: Hex;
+      /** Adapter and Midnight market whose repaid-credit `Withdraw` funds the buy, when declared. */
+      readonly fundingWithdrawal?: MidnightAdapterBuyFundingWithdrawal;
+    }
   | MidnightRepayWithdrawCollateralSubject;
 
 /** Operation subject in an input-based result; adds leverage operations, which only `SimulateInputParams` accepts. */
@@ -235,7 +267,9 @@ export type SimulationInputOperationSubject =
  */
 export interface SlippageQuote {
   /**
-   * Expected net assets credited to the receiver. For in-kind vault redemptions,
+   * Expected net assets credited to the receiver. For `midnightAdapterSell`,
+   * this is the parent vault's net increase in the market's loan token.
+   * For in-kind vault redemptions,
    * this measures only the wallet balance of the vault asset; quote `positions`
    * for the delivered Morpho Blue supply shares. A derived same-token combined
    * operation reports the signed net wallet change, including zero or a debit.
@@ -264,6 +298,9 @@ export interface SlippageQuote {
    * `midnightTakeRepayWithdrawCollateral` and `midnightSupplyBlueMakeLend`
    * limit because the paid token is always the market's loan token. On wNative
    * loan markets, payment counts ETH sent plus the net wNative change.
+   * For `midnightAdapterBuy`, this is the sum of `buyerAssets` in the bundle's
+   * Midnight `Take` events on the declared market where the adapter is the
+   * buying taker, whatever source funds them.
    */
   readonly assetsPaid?: bigint;
   /**
@@ -291,8 +328,10 @@ export interface SlippageQuote {
    */
   readonly collateralWithdrawn?: bigint;
   /**
-   * `midnightRedeem` and `midnightTakeWithdraw` only: expected net Midnight
-   * credit units removed from the account. Credit units are zero-coupon claims
+   * Expected net Midnight credit units removed by `midnightRedeem`,
+   * `midnightTakeWithdraw` or `midnightAdapterSell`. An adapter sell measures
+   * the adapter's credit, including repaid credit withdrawn at par before fills.
+   * Credit units are zero-coupon claims
    * on one loan-token asset each, not ERC-20 shares. Both sides of the bundle
    * read `updatePositionView(market, id, account)` in the simulated block, so
    * continuous fees and realized losses accrued since the position's last update
@@ -310,10 +349,11 @@ export interface SlippageQuote {
    */
   readonly unitsSold?: bigint;
   /**
-   * `midnightTakeLend` only: expected increase in the account's net Midnight
-   * position (credit minus debt), in units. Credit and debt are read in the
-   * simulated block on both sides. This is a minimum: buying fewer units than
-   * quoted is adverse.
+   * `midnightTakeLend` and `midnightAdapterBuy`: expected increase in the
+   * account's (for an adapter buy, the adapter's) net Midnight position (credit
+   * minus debt), in units. Credit and debt are read in the simulated block on
+   * both sides. This is a minimum: buying fewer units than quoted is adverse.
+   * A buy funded by repaid credit of its own market nets that par withdrawal.
    */
   readonly unitsBought?: bigint;
   /**
@@ -746,6 +786,54 @@ export type OperationLimit = SlippageLimits & {
         /** Sells always measure the sender; an `account` key is rejected, even when `undefined`. */
         readonly account?: never;
         /** Position bounds are unsupported on sells. */
+        readonly position?: never;
+      }
+    | {
+        /**
+         * Quote only `creditRedeemed` (maximum adapter credit removed) and
+         * `assetsReceived` (minimum loan tokens paid to its parent vault).
+         * The underlying MidnightAdapterBundlesV1 contract is not audited.
+         */
+        readonly type: "midnightAdapterSell";
+        readonly adapter: Address;
+        /**
+         * Vault V2 the order sells for. `simulate` reads the adapter's `parentVault()` at the pinned block and
+         * fails with `AdapterVaultMismatchError` before any measurement when it differs.
+         */
+        readonly vault: Address;
+        readonly marketId: Hex;
+        readonly account?: never;
+        readonly receiver?: never;
+        readonly assetPaid?: never;
+        readonly assetReceived?: never;
+        readonly sharePrice?: never;
+        readonly position?: never;
+      }
+    | {
+        /**
+         * Quote only `assetsPaid` (maximum `buyerAssets` the adapter's Midnight
+         * takes pay) and `unitsBought` (minimum increase in the adapter's net
+         * position). The underlying MidnightAdapterBundlesV1 contract is not audited.
+         */
+        readonly type: "midnightAdapterBuy";
+        readonly adapter: Address;
+        /**
+         * Vault V2 the order buys for. `simulate` reads the adapter's `parentVault()` at the pinned block and
+         * fails with `AdapterVaultMismatchError` before any measurement when it differs.
+         */
+        readonly vault: Address;
+        readonly marketId: Hex;
+        /**
+         * Adapter and Midnight market of `midnightMarket` or `midnightAdapter`
+         * funding: that adapter's `Withdraw` of repaid credit on that market is
+         * expected. Omit for other funding.
+         */
+        readonly fundingWithdrawal?: MidnightAdapterBuyFundingWithdrawal;
+        readonly account?: never;
+        readonly receiver?: never;
+        readonly assetPaid?: never;
+        readonly assetReceived?: never;
+        readonly sharePrice?: never;
         readonly position?: never;
       }
     | {

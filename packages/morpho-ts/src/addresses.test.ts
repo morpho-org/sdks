@@ -145,6 +145,35 @@ describe("getChainAddress", () => {
       label: "midnight",
     });
   });
+
+  test("error: UnknownAddressError for the unregistered MidnightAdapterBundlesV1", () => {
+    for (const chainId of Object.keys(addressesRegistry).map(Number)) {
+      expect(() =>
+        getChainAddress(chainId, "bundles.midnightAdapterBundlesV1"),
+      ).toThrow(UnknownAddressError);
+    }
+  });
+
+  test("behavior: reads a custom MidnightAdapterBundlesV1 address", () => {
+    const chainId = 31_337_010;
+    const bundle = randomAddress();
+
+    registerCustomAddresses({
+      addresses: {
+        [chainId]: {
+          ...createBlueAddresses(),
+          bundles: {
+            vaultExitBundlesV1: randomAddress(),
+            midnightAdapterBundlesV1: bundle,
+          },
+        },
+      },
+    });
+
+    expect(getChainAddress(chainId, "bundles.midnightAdapterBundlesV1")).toBe(
+      bundle,
+    );
+  });
 });
 
 describe("addressesRegistry", () => {

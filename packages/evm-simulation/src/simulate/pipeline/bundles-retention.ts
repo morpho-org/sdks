@@ -175,8 +175,10 @@ export function planBundlesRetentionReads(params: {
 
 /**
  * Find value retained by standalone `bundles` periphery contracts
- * (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`) or by
- * `MidnightBundlesV2` (`midnightBundlesV2`).
+ * (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`, and the unaudited
+ * `MidnightAdapterBundlesV1` on chains that register
+ * `bundles.midnightAdapterBundlesV1`) or by `MidnightBundlesV2`
+ * (`midnightBundlesV2`).
  *
  * Uses net flow (inbound minus outbound) per (restricted address, token) pair.
  * These contracts legitimately receive tokens as an intermediary (user →

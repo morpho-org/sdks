@@ -31,7 +31,7 @@ import {
 import { base, mainnet } from "viem/chains";
 import { assert, beforeAll, describe, expect, vi } from "vitest";
 import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
-import { DEFAULT_LLTV_BUFFER } from "../../../src/helpers/constant.js";
+import { getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   fetchZeroExQuote,
   leverageDeadline,
@@ -660,9 +660,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       });
       const ltvBefore = leverageData.position.ltv;
       assert(ltvBefore != null);
-      expect(ltvBefore).toBeGreaterThan(
-        marketParams.lltv - DEFAULT_LLTV_BUFFER,
-      );
+      expect(ltvBefore).toBeGreaterThan(getSafeLtv(marketParams.lltv));
       expect(ltvBefore).toBeLessThan(marketParams.lltv);
 
       await sendInNextBlockAs(anvilClient, {
