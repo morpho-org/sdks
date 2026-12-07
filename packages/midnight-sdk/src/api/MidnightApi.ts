@@ -459,7 +459,7 @@ export class MidnightApi {
    *
    * @param params.marketId - Market id whose book side to quote.
    * @param params.side - Book side to quote.
-   * @param params.assets - Optional maker-side target assets amount. Mutually exclusive with `params.units`.
+   * @param params.assets - Optional maker-side target assets amount, in loan token base units. Mutually exclusive with `params.units`.
    * @param params.units - Optional target unit amount. Mutually exclusive with `params.assets`.
    * @param params.averageWorstPrice - Optional WAD-scaled fee-adjusted guard: asks use buyer price including fee, bids use seller price net of fee. Mutually exclusive with `params.slippage`.
    * @param params.slippage - Optional slippage percentage deriving a raw tick-price (fee-excluded) guard from the API. Mutually exclusive with `params.averageWorstPrice`.
@@ -911,7 +911,7 @@ export class MidnightApi {
    *
    * @param params.marketId - Market id whose book side to quote.
    * @param params.side - Book side to quote.
-   * @param params.assets - Optional maker-side target assets amount. Mutually exclusive with `params.units`.
+   * @param params.assets - Optional maker-side target assets amount, in loan token base units. Mutually exclusive with `params.units`.
    * @param params.units - Optional target unit amount. Mutually exclusive with `params.assets`.
    * @param params.averageWorstPrice - Optional WAD-scaled fee-adjusted guard: asks use buyer price including fee, bids use seller price net of fee. Mutually exclusive with `params.slippage`.
    * @param params.slippage - Optional slippage percentage deriving a raw tick-price (fee-excluded) guard from the API. Mutually exclusive with `params.averageWorstPrice`.

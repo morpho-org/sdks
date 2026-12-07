@@ -50,13 +50,13 @@ export type VaultV2InKindRedeemInput = {
  * @param params.vault.chainId - Chain containing the target Vault V2 and VaultExitBundlesV1.
  * @param params.vault.address - Target Vault V2 address.
  * @param params.args.adapter - Vault's sole MorphoMarketV1AdapterV2.
- * @param params.args.amount - Penalty-inclusive, asset-denominated amount to exit.
+ * @param params.args.amount - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
  * @param params.args.marketParamsList - Ordered markets consumed greedily after idle assets. May be
  *   empty when the vault's idle balance covers `amount`.
  * @param params.args.userAddress - Redeeming account, recorded in action metadata and validated as
  *   the expected owner of an optional `requirementSignature` permit. VaultExitBundlesV1 burns
  *   `msg.sender`'s vault shares, so the submitting account must equal this address.
- * @param params.args.deadline - Permit and bundle deadline.
+ * @param params.args.deadline - Permit and bundle deadline, as a Unix timestamp in seconds.
  * @param params.args.requirementSignature - Optional unlimited Vault V2 shares permit.
  * @param params.metadata - Optional analytics metadata.
  * @returns A deep-frozen `Readonly<Transaction<VaultV2InKindRedeemAction>>` with `to`, `value`,

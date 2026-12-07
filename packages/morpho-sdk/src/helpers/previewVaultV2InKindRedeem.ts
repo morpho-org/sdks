@@ -40,8 +40,8 @@ export interface VaultV2InKindRedeemMarketPreview {
  *
  * @param vaultData - Pre-fetched Vault V2 accrual snapshot.
  * @param params - Preview parameters.
- * @param params.requestedExitAssets - Positive penalty-inclusive amount the user wants to exit.
- * @param params.timestamp - Timestamp used to accrue Morpho Blue markets before calculating capacity.
+ * @param params.requestedExitAssets - Positive penalty-inclusive amount the user wants to exit, in vault asset base units.
+ * @param params.timestamp - Unix timestamp in seconds used to accrue Morpho Blue markets before calculating capacity.
  * @returns Frontend-ready market choices, or an empty list when no choices are available.
  * @throws {UnsupportedBlueMarketIrmError} when an adapter-listed market with positive debt uses an unsupported IRM.
  * @example

@@ -61,10 +61,10 @@ export interface BlueRepayWithdrawCollateralParams {
  * @param params.args.userAddress - User whose position is changed.
  * @param params.args.repayAssets - Exact assets repaid, exclusive with shares.
  * @param params.args.repayShares - Exact shares or `maxUint256` for full repay.
- * @param params.args.maxRepayAssets - Gross repayment and fee funding cap.
- * @param params.args.collateralAssets - Collateral withdrawn, or zero.
- * @param params.args.maxLtv - Maximum post-operation LTV.
- * @param params.args.nativeAmount - Exclusive native repay funding.
+ * @param params.args.maxRepayAssets - Gross repayment and fee funding cap, in loan token base units.
+ * @param params.args.collateralAssets - Collateral withdrawn, in collateral token base units, or zero.
+ * @param params.args.maxLtv - Maximum post-operation LTV, scaled by WAD.
+ * @param params.args.nativeAmount - Exclusive native repay funding, in wei.
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled fee at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.

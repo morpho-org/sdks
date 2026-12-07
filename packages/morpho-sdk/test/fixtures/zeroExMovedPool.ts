@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import type { AnvilTestClient } from "@morpho-org/test";
-import { type Address, encodeFunctionData, erc20Abi, getAddress } from "viem";
+import {
+  type Address,
+  encodeFunctionData,
+  erc20Abi,
+  getAddress,
+  parseAbi,
+} from "viem";
 import { sendInNextBlockAs } from "../helpers/zeroExLeverageFork.js";
 import type { RecordedZeroExRoute } from "./zeroExRecordedRoutes.js";
 
@@ -32,6 +38,14 @@ export const zeroExMovedPoolQuotes = {
   delever: {
     user: readMovedPool("b-s29-delever-user"),
     mover: readMovedPool("b-s29-delever-mover"),
+  },
+  /**
+   * Block 65652479: exact output of 100 USDC for WETH, the swap of a Delever sized by its repay, and a 2,000 WETH sell
+   * that lowers its price past the user quote's slippage.
+   */
+  deleverExactOutput: {
+    user: readMovedPool("b-s29-delever-exact-output-user"),
+    mover: readMovedPool("b-s29-delever-exact-output-mover-2000weth"),
   },
 } as const;
 
@@ -68,6 +82,78 @@ export const executeZeroExPoolMover = async (
         }),
       },
       { to: allowanceHolder, data: mover.transaction.data as `0x${string}` },
+    ],
+  });
+};
+
+/** Base Uniswap V3 SwapRouter02. */
+const uniswapV3SwapRouter: Address = getAddress(
+  "0x2626664c2603336E57B271c5C0b26F421741e481",
+);
+
+/**
+ * Fee tier of the Base USDC/WETH Uniswap V3 pool the S-29 lever user quote fills from: at block 64312070, Uniswap's
+ * QuoterV2 prices 0.05 WETH at 81,087,791 USDC in the 0.01% pool, 84 units from the quote's estimatedNetSellAmount;
+ * the 0.05%, 0.3% and 1% pools price it at 81,120,832, 81,433,094 and 82,615,882.
+ */
+export const zeroExMovedPoolUserFee = 100;
+
+/**
+ * Sells `amountIn` of `tokenIn` for `tokenOut` in one Uniswap V3 pool from {@link zeroExPoolMover}, in its own block
+ * on the fork: a mover sized to move that pool by a chosen amount, where a recorded 0x mover moves it by a fixed one.
+ */
+export const executeUniswapV3PoolMover = async (
+  client: AnvilTestClient,
+  {
+    tokenIn,
+    tokenOut,
+    fee,
+    amountIn,
+  }: {
+    readonly tokenIn: Address;
+    readonly tokenOut: Address;
+    readonly fee: number;
+    readonly amountIn: bigint;
+  },
+) => {
+  await client.impersonateAccount({ address: zeroExPoolMover });
+  await client.setBalance({ address: zeroExPoolMover, value: 10n ** 18n });
+  await client.deal({
+    erc20: tokenIn,
+    account: zeroExPoolMover,
+    amount: amountIn,
+  });
+  await sendInNextBlockAs(client, {
+    from: zeroExPoolMover,
+    txs: [
+      {
+        to: tokenIn,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [uniswapV3SwapRouter, amountIn],
+        }),
+      },
+      {
+        to: uniswapV3SwapRouter,
+        data: encodeFunctionData({
+          abi: parseAbi([
+            "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) payable returns (uint256)",
+          ]),
+          functionName: "exactInputSingle",
+          args: [
+            {
+              tokenIn,
+              tokenOut,
+              fee,
+              recipient: zeroExPoolMover,
+              amountIn,
+              amountOutMinimum: 0n,
+              sqrtPriceLimitX96: 0n,
+            },
+          ],
+        }),
+      },
     ],
   });
 };

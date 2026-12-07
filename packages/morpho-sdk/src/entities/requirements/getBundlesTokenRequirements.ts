@@ -118,10 +118,10 @@ export const parseGetBundlesTokenRequirements = (
  * @param params - Token requirement parameters.
  * @param params.token - ERC-20 token funded by the operation.
  * @param params.spender - Registered fixed bundles contract that pulls the token.
- * @param params.amount - Exact amount the contract will pull; zero returns no requirements.
+ * @param params.amount - Exact amount the contract will pull, in token base units; zero returns no requirements.
  * @param params.owner - Account funding the operation.
  * @param params.chainId - Target chain id; must match the client chain.
- * @param params.deadline - Final-call and signature deadline.
+ * @param params.deadline - Final-call and signature deadline, as a Unix timestamp in seconds.
  * @param params.now - See {@link ReferenceTimestampParams.now}.
  * @param params.supportSignature - Whether ERC-2612 signatures may be requested.
  * @param params.supportDeployless - Whether ERC-2612 metadata reads may use deployless calls.

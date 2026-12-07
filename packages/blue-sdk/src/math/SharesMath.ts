@@ -16,7 +16,7 @@ export namespace SharesMath {
    * Converts shares to assets using Morpho virtual shares and assets.
    *
    * @param shares - The amount of shares.
-   * @param totalAssets - The total assets before conversion.
+   * @param totalAssets - The total assets before conversion, in asset base units.
    * @param totalShares - The total shares before conversion.
    * @param rounding - The rounding direction.
    * @returns The equivalent amount of assets.
@@ -46,8 +46,8 @@ export namespace SharesMath {
   /**
    * Converts assets to shares using Morpho virtual shares and assets.
    *
-   * @param assets - The amount of assets.
-   * @param totalAssets - The total assets before conversion.
+   * @param assets - The amount of assets, in asset base units.
+   * @param totalAssets - The total assets before conversion, in asset base units.
    * @param totalShares - The total shares before conversion.
    * @param rounding - The rounding direction.
    * @returns The equivalent amount of shares.

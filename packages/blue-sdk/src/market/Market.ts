@@ -226,7 +226,7 @@ export class Market implements IMarket {
    * at the given timestamp, if the state remains unchanged (not accrued) (scaled by WAD).
    * It is fundamentally different from the rate at which interest is paid by borrowers to lenders in the case of an interest accrual,
    * as in the case of the AdaptiveCurveIRM, the (approximated) average rate since the last update is used instead.
-   * @param timestamp The timestamp at which to calculate the borrow rate.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the borrow rate.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current borrow rate).
    * @throws {UnsupportedMarketIrmError} when the market uses a nonzero unsupported IRM.
@@ -238,7 +238,7 @@ export class Market implements IMarket {
   /**
    * Returns the average rate at which interest _would_ accrue for borrowers of this market,
    * if `accrueInterest` was called at the given timestamp (scaled by WAD).
-   * @param timestamp The timestamp at which to calculate the average borrow rate.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the average borrow rate.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current average borrow rate).
    * @throws {UnsupportedMarketIrmError} when the market uses a nonzero unsupported IRM.
@@ -250,7 +250,7 @@ export class Market implements IMarket {
   /**
    * Returns the rates that _would_ apply to interest accrual for borrowers of this market,
    * if `accrueInterest` was called at the given timestamp (scaled by WAD).
-   * @param timestamp The timestamp at which to calculate the accrual borrow rate.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the accrual borrow rate.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current accrual borrow rate).
    */
@@ -286,7 +286,7 @@ export class Market implements IMarket {
   /**
    * The market's instantaneous borrow-side Annual Percentage Yield (APY) at the given timestamp,
    * if the state remains unchanged (not accrued).
-   * @param timestamp The timestamp at which to calculate the borrow APY.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the borrow APY.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current borrow APY).
    * @throws {UnsupportedMarketIrmError} when the market uses a nonzero unsupported IRM.
@@ -300,7 +300,7 @@ export class Market implements IMarket {
   /**
    * The market's instantaneous supply-side Annual Percentage Yield (APY) at the given timestamp,
    * if the state remains unchanged (not accrued).
-   * @param timestamp The timestamp at which to calculate the supply APY.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the supply APY.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current supply APY).
    * @throws {UnsupportedMarketIrmError} when positive debt uses a nonzero unsupported IRM.
@@ -322,7 +322,7 @@ export class Market implements IMarket {
   /**
    * The market's experienced borrow-side Annual Percentage Yield (APY),
    * if interest was to be accrued at the given timestamp.
-   * @param timestamp The timestamp at which to calculate the borrow APY.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the borrow APY.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current borrow APY).
    * @throws {UnsupportedMarketIrmError} when the market uses a nonzero unsupported IRM.
@@ -336,7 +336,7 @@ export class Market implements IMarket {
   /**
    * Returns the average rate at which interest _would_ accrue for suppliers of this market,
    * if `accrueInterest` was called at the given timestamp (scaled by WAD).
-   * @param timestamp The timestamp at which to calculate the average supply rate.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the average supply rate.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current average supply rate).
    * @throws {UnsupportedMarketIrmError} when positive debt uses a nonzero unsupported IRM.
@@ -356,7 +356,7 @@ export class Market implements IMarket {
   /**
    * The market's experienced supply-side Annual Percentage Yield (APY),
    * if interest was to be accrued at the given timestamp.
-   * @param timestamp The timestamp at which to calculate the supply APY.
+   * @param timestamp The Unix timestamp, in seconds, at which to calculate the supply APY.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `Time.timestamp()` (returns the current supply APY).
    * @throws {UnsupportedMarketIrmError} when positive debt uses a nonzero unsupported IRM.
@@ -367,7 +367,7 @@ export class Market implements IMarket {
 
   /**
    * Returns a new market derived from this market, whose interest has been accrued up to the given timestamp.
-   * @param timestamp The timestamp at which to accrue interest.
+   * @param timestamp The Unix timestamp, in seconds, at which to accrue interest.
    * Earlier timestamps are treated as `lastUpdate`.
    * Defaults to `lastUpdate`. At or before `lastUpdate`, returns an unchanged copy without projecting interest or rewinding the timestamp.
    * @returns A new `Market`, unchanged for past or equal timestamps; otherwise with accrued asset totals and fee shares, updated `lastUpdate`, and projected `rateAtTarget`.
@@ -440,7 +440,7 @@ export class Market implements IMarket {
    * @throws {BlueErrors.TotalOverflow} when accrual or the operation exceeds a market uint128 total.
    * @param assets Loan assets to supply, or zero when `shares` is provided.
    * @param shares Supply shares to mint, or zero when `assets` is provided.
-   * @param timestamp Optional accrual timestamp. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
+   * @param timestamp Optional accrual Unix timestamp in seconds. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
    * @returns The updated market and normalized asset and share amounts.
    * @throws {BlueErrors.InconsistentInput} when both or neither of `assets` and `shares` are nonzero.
    * @throws {UnsupportedMarketIrmError} when positive debt requires an unsupported IRM projection.
@@ -501,7 +501,7 @@ export class Market implements IMarket {
    * Applies a withdrawal to an interest-accrued copy of this market.
    * @param assets Loan assets to withdraw, or zero when `shares` is provided.
    * @param shares Supply shares to burn, or zero when `assets` is provided.
-   * @param timestamp Optional accrual timestamp. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
+   * @param timestamp Optional accrual Unix timestamp in seconds. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
    * @returns The updated market and normalized asset and share amounts.
    * @throws {BlueErrors.InconsistentInput} when both or neither of `assets` and `shares` are nonzero.
    * @throws {BlueErrors.TotalOverflow} when projected market accrual exceeds a uint128 total.
@@ -564,7 +564,7 @@ export class Market implements IMarket {
    * Applies a borrow to an interest-accrued copy of this market.
    * @param assets Loan assets to borrow, or zero when `shares` is provided.
    * @param shares Borrow shares to mint, or zero when `assets` is provided.
-   * @param timestamp Optional accrual timestamp. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
+   * @param timestamp Optional accrual Unix timestamp in seconds. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still applying the operation.
    * @returns The updated market and normalized asset and share amounts.
    * @throws {BlueErrors.InconsistentInput} when both or neither of `assets` and `shares` are nonzero.
    * @throws {UnsupportedMarketIrmError} when positive debt requires an unsupported IRM projection.
@@ -635,7 +635,7 @@ export class Market implements IMarket {
    * `totalBorrowAssets`; the market total is then floored at zero, mirroring `Morpho.repay`.
    * @param assets The amount of loan assets to repay (`0n` when repaying by shares).
    * @param shares The amount of borrow shares to repay (`0n` when repaying by assets).
-   * @param timestamp The timestamp at which to accrue interest before repaying. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still repaying.
+   * @param timestamp The Unix timestamp, in seconds, at which to accrue interest before repaying. Defaults to `lastUpdate`; earlier timestamps skip interest accrual while still repaying.
    * @returns The accrued market after repayment, along with the resolved `assets` and `shares` repaid.
    * @throws {BlueErrors.InconsistentInput} If both or neither of `assets` and `shares` are non-zero.
    * @throws {NegativeValueError} when burning shares would make total borrow shares negative.
@@ -690,7 +690,7 @@ export class Market implements IMarket {
 
   /**
    * Converts a given amount of supply loan assets into supply shares.
-   * @param assets The amount of assets to convert.
+   * @param assets The amount of supply assets to convert, in loan token base units.
    * @param rounding The rounding direction to use (defaults to "Up").
    */
   public toSupplyShares(assets: bigint, rounding?: RoundingDirection) {
@@ -708,7 +708,7 @@ export class Market implements IMarket {
 
   /**
    * Converts a given amount of borrow loan assets into borrow shares.
-   * @param assets The amount of assets to convert.
+   * @param assets The amount of borrow assets to convert, in loan token base units.
    * @param rounding The rounding direction to use (defaults to "Down").
    */
   public toBorrowShares(assets: bigint, rounding?: RoundingDirection) {
@@ -750,7 +750,7 @@ export class Market implements IMarket {
   /**
    * Returns the value of a given amount of collateral quoted in loan assets.
    * `undefined` iff the market's oracle is undefined or reverts.
-   * @param collateral The amount of collateral to quote.
+   * @param collateral The amount of collateral to quote, in collateral token base units.
    */
   public getCollateralValue(collateral: bigint) {
     return MarketUtils.getCollateralValue(collateral, this);
@@ -760,7 +760,7 @@ export class Market implements IMarket {
    * Returns the maximum debt allowed given a certain amount of collateral.
    * `undefined` iff the market's oracle is undefined or reverts.
    * To calculate the amount of loan assets that can be borrowed, use `getMaxBorrowableAssets`.
-   * @param collateral The amount of collateral to consider.
+   * @param collateral The amount of collateral to consider, in collateral token base units.
    */
   public getMaxBorrowAssets(
     collateral: bigint,
@@ -799,7 +799,7 @@ export class Market implements IMarket {
   /**
    * Returns the amount of borrow shares that would be repaid in a liquidation given a certain amount of seized collateral.
    * `undefined` iff the market's oracle is undefined or reverts.
-   * @param seizedAssets The amount of collateral hypothetically seized.
+   * @param seizedAssets The amount of collateral hypothetically seized, in collateral token base units.
    */
   public getLiquidationRepaidShares(seizedAssets: bigint) {
     return MarketUtils.getLiquidationRepaidShares(
@@ -952,7 +952,7 @@ export class Market implements IMarket {
    * Returns the maximum amount of loan assets that can be repaid given a certain borrow position
    * and a balance of loan assets, and the reason for the limit.
    * @param borrowShares The position's outstanding borrow shares.
-   * @param loanTokenBalance The balance of loan assets available for repayment.
+   * @param loanTokenBalance The balance of loan assets available for repayment, in loan token base units.
    */
   public getRepayCapacityLimit(
     borrowShares: bigint,
@@ -1037,8 +1037,8 @@ export class Market implements IMarket {
    * Returns the maximum capacity for all interactions with Morpho Blue given a certain position
    * and loan and collateral balances.
    * @param position The position to consider.
-   * @param loanTokenBalance The balance of loan assets.
-   * @param collateralTokenBalance The balance of collateral assets.
+   * @param loanTokenBalance The balance of loan assets, in loan token base units.
+   * @param collateralTokenBalance The balance of collateral assets, in collateral token base units.
    */
   // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
   public getMaxCapacities(

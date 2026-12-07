@@ -282,7 +282,7 @@ export class MidnightTakeCreditInsufficientError extends Error {
 
   /**
    * @param params - Accrued credit, the units the target needs and optional underlying error.
-   * @param params.credit - Position credit accrued to the reference timestamp.
+   * @param params.credit - Position credit accrued to the reference timestamp, in credit units.
    * @param params.requiredUnits - Credit units the target needs.
    * @param params.cause - Offer-shortfall error that the credit shortfall replaces.
    * @example

@@ -27,6 +27,7 @@ import {
 } from "@morpho-org/test/mock";
 import {
   type Address,
+  ContractFunctionExecutionError,
   createClient,
   custom,
   encodeAbiParameters,
@@ -1649,6 +1650,12 @@ describe("individual adapter fetchers", () => {
   test("fetchAccrualVaultV2Adapter routes to the Vault V1 accrual fetcher", async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
+      address: ADDRESSES.vaultV2Factory,
+      abi: vaultV2FactoryAbi,
+      functionName: "isVaultV2",
+      result: false,
+    });
+    mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
       functionName: "isMorphoVaultV1Adapter",
@@ -1723,6 +1730,11 @@ describe("individual adapter fetchers", () => {
 
   test("fetchAccrualVaultV2MorphoVaultV1Adapter composes the underlying Vault V1 accrual state", async () => {
     const handle = createMockClient(mainnet);
+    mockReadFailure(handle, {
+      address: ADDRESSES.vaultV2Factory,
+      abi: vaultV2FactoryAbi,
+      functionName: "isVaultV2",
+    });
     mockDeploylessReads(handle, [
       encodeReadResult(vaultAdapterQueryAbi, "query", {
         morphoVaultV1: VAULT,
@@ -1776,6 +1788,39 @@ describe("individual adapter fetchers", () => {
     expect(adapter.shares).toBe(99n);
     expect(adapter.parentAllocation).toBe(0n);
     expect(adapter.realAssets()).toBe(0n);
+  });
+
+  test("fetchAccrualVaultV2MorphoVaultV1Adapter propagates a Vault V2 factory revert", async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessRead(handle, vaultAdapterQueryAbi, "query", {
+      morphoVaultV1: VAULT,
+      parentVault: RECIPIENT,
+      skimRecipient: RECIPIENT,
+      parentAllocation: 0n,
+    });
+    mockRead(handle, {
+      address: VAULT,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      result: 99n,
+    });
+    extendRpc(handle, async (call, dispatch) => {
+      const tx = call.params?.[0] as { to?: Address } | undefined;
+      if (
+        call.method === "eth_call" &&
+        tx?.to?.toLowerCase() === ADDRESSES.vaultV2Factory.toLowerCase()
+      ) {
+        throw new RawContractError({ data: "0x" });
+      }
+      return dispatch(call);
+    });
+
+    await expect(
+      fetchAccrualVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client),
+    ).rejects.toMatchObject({
+      constructor: ContractFunctionExecutionError,
+      functionName: "isVaultV2",
+    });
   });
 });
 
@@ -2059,6 +2104,7 @@ function marketV1V2AdapterQueryResult(adapter: Address, supplyShares: bigint) {
     vaultV1Allocations: [],
     vaultV1Shares: 0n,
     vaultV1ParentAllocation: 0n,
+    underlyingVaultV2Assets: 0n,
     adapterAbsoluteCap: 1_000n,
     marketV1Positions: [],
     adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
@@ -2088,6 +2134,7 @@ function marketV1AdapterUncreatedQueryResult(adapter: Address) {
     vaultV1Allocations: [],
     vaultV1Shares: 0n,
     vaultV1ParentAllocation: 0n,
+    underlyingVaultV2Assets: 0n,
     adapterAbsoluteCap: 1_000n,
     marketV1Positions: [
       {
@@ -2367,6 +2414,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
           vaultV1Allocations: [],
           vaultV1Shares: 99n,
           vaultV1ParentAllocation: 0n,
+          underlyingVaultV2Assets: 0n,
           adapterAbsoluteCap: 1_000n,
           marketV1Positions: [],
           adaptiveCurveIrm: zeroAddress,
@@ -2418,6 +2466,12 @@ describe("fetchAccrualVaultV2 deployless path", () => {
       withdrawQueue: [ID],
     };
     const sequentialHandle = createMockClient(mainnet);
+    mockRead(sequentialHandle, {
+      address: ADDRESSES.vaultV2Factory,
+      abi: vaultV2FactoryAbi,
+      functionName: "isVaultV2",
+      result: false,
+    });
     mockDeploylessReads(sequentialHandle, [
       encodeReadResult(vaultAdapterQueryAbi, "query", {
         morphoVaultV1: VAULT,
@@ -2489,6 +2543,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
           ],
           vaultV1Shares: 25n * unit,
           vaultV1ParentAllocation: 30n * unit,
+          underlyingVaultV2Assets: 0n,
           adapterAbsoluteCap: 1_000n,
           marketV1Positions: [],
           adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,

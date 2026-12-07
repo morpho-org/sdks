@@ -22,7 +22,7 @@ const TEMPO_FEE_TOKEN_BALANCES_SLOT = 9n;
  *
  * @param client - Anvil test client configured for the target chain.
  * @param params.account - Account whose fee-token balance is set.
- * @param params.amount - Desired fee-token balance.
+ * @param params.amount - Desired fee-token balance, in the fee token's base units.
  * @returns Resolves with `void` after funding is verified, or immediately on a native-gas chain.
  * @throws {AnvilFeeTokenFundingError} when the resulting fee-token balance differs from `amount`.
  * @example

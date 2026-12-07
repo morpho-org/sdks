@@ -64,7 +64,7 @@ export interface MidnightSupplyBlueMakeLendPlanParams
  * @param params.blueMarket.oracle - Blue market oracle.
  * @param params.blueMarket.irm - Blue market interest rate model.
  * @param params.blueMarket.lltv - Blue market liquidation LTV, scaled by WAD.
- * @param params.assetsToPark - Positive loan assets supplied to Blue for the callback.
+ * @param params.assetsToPark - Positive loan assets supplied to Blue for the callback, in loan token base units.
  * @param params.callbackSalt - 32-byte salt that selects the maker's BlueBuyCallback.
  * @param params.nativeAmount - Optional native ETH in wei, allowed only for a wrapped-native loan token and capped at the parking amount.
  * @param params.now - Reference Unix timestamp in seconds for plan expiry; omitting it uses the device clock (an untyped JavaScript `null` does too).

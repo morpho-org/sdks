@@ -515,6 +515,36 @@ describe("VaultV2BlueReallocationData construction", () => {
         }),
     ).toThrow(UnsupportedVaultV2AdapterError);
   });
+
+  test("error: rejects adapters whose underlying Vault V2 cannot be projected", () => {
+    const { data } = makeFixture();
+    const vault = data.getVault(VAULT);
+    const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
+      {
+        address: SECOND_TARGET_ADAPTER,
+        parentVault: VAULT,
+        skimRecipient: zeroAddress,
+        morphoVaultV1: VAULT,
+      },
+      100n,
+      1n,
+    );
+    const snapshot = new AccrualVaultV2(
+      { ...vault, liquidityAllocations: undefined },
+      undefined,
+      [adapter],
+      vault.assetBalance,
+      vault.forceDeallocatePenalties,
+    );
+
+    expect(
+      () =>
+        new VaultV2BlueReallocationData({
+          chainId: data.chainId,
+          vaults: { [VAULT]: snapshot },
+        }),
+    ).toThrow(new UnsupportedVaultV2AdapterError(adapter.address));
+  });
 });
 
 describe("VaultV2BlueReallocationData accessors", () => {

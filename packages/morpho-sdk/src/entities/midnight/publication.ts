@@ -239,7 +239,7 @@ function validateUncreatedMarket({
  * @internal
  * @param params.tree - Price V1 or Rate V1 maker tree.
  * @param params.states - Pinned onchain state corresponding to each tree offer.
- * @param params.now - Timestamp from the same block as the state reads.
+ * @param params.now - Unix timestamp in seconds from the same block as the state reads.
  * @param params.marketCreationTime - Latest market creation time for uncreated markets; defaults to each offer's expiry.
  * @returns Nothing when every offer can be published.
  * @throws {MidnightOfferExpiredError} when expiry is not later than `now`.
@@ -332,7 +332,7 @@ export function validateMidnightMakerOfferStates(params: {
  * @param params.client - Viem client used for state reads.
  * @param params.chainId - Chain whose Midnight deployment is read.
  * @param params.tree - Maker tree whose offer state is fetched.
- * @param params.blockNumber - Optional block to pin the reads to.
+ * @param params.blockNumber - Optional block number to pin the reads to.
  * @returns Per-offer states plus the timestamp of the pinned block.
  * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId`,
  *   another chain than `params.chainId`.

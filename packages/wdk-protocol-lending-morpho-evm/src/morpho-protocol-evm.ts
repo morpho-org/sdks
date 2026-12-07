@@ -1277,8 +1277,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Use {@link prepareSupply} to discover requirements or sign a token permit before submission.
    *
    * @param options.token - Address of the configured vault's asset.
-   * @param options.amount - ERC-20 amount to deposit, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native amount to wrap and deposit, exclusive with `amount`.
+   * @param options.amount - ERC-20 amount to deposit, in the asset's base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native amount in wei to wrap and deposit, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.slippageTolerance - Optional WAD-scaled override of the constructor tolerance.
    * @param config - Optional ERC-4337 transaction configuration override.
@@ -1344,8 +1344,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Use {@link prepareSupply} and its `quote` method when the deposit needs a signed token permit.
    *
    * @param options.token - Address of the configured vault's asset.
-   * @param options.amount - ERC-20 amount to deposit, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native amount to wrap and deposit, exclusive with `amount`.
+   * @param options.amount - ERC-20 amount to deposit, in the asset's base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native amount in wei to wrap and deposit, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.slippageTolerance - Optional WAD-scaled override of the constructor tolerance.
    * @param config - Optional ERC-4337 transaction configuration override.
@@ -1394,8 +1394,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * method resolves cannot retarget the balance check or the built transaction.
    *
    * @param options.token - Address of the configured vault's asset.
-   * @param options.amount - ERC-20 amount to deposit, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native amount to wrap and deposit, exclusive with `amount`.
+   * @param options.amount - ERC-20 amount to deposit, in the asset's base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native amount in wei to wrap and deposit, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.slippageTolerance - Optional WAD-scaled override of the constructor tolerance.
    * @returns An immutable operation handle that retains the SDK action and its derived share-price bound.
@@ -2101,7 +2101,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Pass `amount: "max"` to use BlueBundlesV1's saturated full-repay mode.
    *
    * @param options.token - Address of the configured market's loan token.
-   * @param options.amount - Assets to repay, or `"max"` to repay all current borrow shares.
+   * @param options.amount - Assets to repay, in loan token base units, or `"max"` to repay all current borrow shares.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional BlueBundlesV1 token-funding signature returned by
    *   {@link getRepayRequirements}.
@@ -2186,7 +2186,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Classic approvals are unlimited, subject to the token-specific approval cap.
    *
    * @param options.token - Address of the configured market's loan token.
-   * @param options.amount - Assets to repay, or `"max"` to repay all current borrow shares.
+   * @param options.amount - Assets to repay, in loan token base units, or `"max"` to repay all current borrow shares.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional previously signed token requirement whose
    *   deadline is reused while resolving a fresh requirement set.
@@ -2260,7 +2260,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Quotes the cost of a repay transaction.
    *
    * @param options.token - Address of the configured market's loan token.
-   * @param options.amount - Assets to repay, or `"max"` to repay all current borrow shares.
+   * @param options.amount - Assets to repay, in loan token base units, or `"max"` to repay all current borrow shares.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional BlueBundlesV1 token-funding signature.
    * @param config - Optional ERC-4337 transaction configuration override.
@@ -2370,8 +2370,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * BlueBundlesV1 collateral funding is either ERC-20 or native, not both.
    *
    * @param options.token - Address of the configured market's collateral token.
-   * @param options.amount - ERC-20 collateral amount, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native collateral amount, exclusive with `amount`.
+   * @param options.amount - ERC-20 collateral amount, in collateral token base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native collateral amount in wei, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional BlueBundlesV1 token-funding signature returned by
    *   {@link getSupplyCollateralRequirements}; unavailable for native funding.
@@ -2459,8 +2459,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Returns Morpho SDK requirements for supplying collateral.
    *
    * @param options.token - Address of the configured market's collateral token.
-   * @param options.amount - ERC-20 collateral amount, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native collateral amount, exclusive with `amount`.
+   * @param options.amount - ERC-20 collateral amount, in collateral token base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native collateral amount in wei, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional previously signed token requirement whose
    *   deadline is reused while resolving a fresh requirement set.
@@ -2536,8 +2536,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * Quotes the cost of supplying collateral.
    *
    * @param options.token - Address of the configured market's collateral token.
-   * @param options.amount - ERC-20 collateral amount, exclusive with `nativeAmount`.
-   * @param options.nativeAmount - Native collateral amount, exclusive with `amount`.
+   * @param options.amount - ERC-20 collateral amount, in collateral token base units, exclusive with `nativeAmount`.
+   * @param options.nativeAmount - Native collateral amount in wei, exclusive with `amount`.
    * @param options.onBehalfOf - Optional position owner; when set, it must equal the wallet address.
    * @param options.requirementSignature - Optional BlueBundlesV1 token-funding signature.
    * @param config - Optional ERC-4337 transaction configuration override.

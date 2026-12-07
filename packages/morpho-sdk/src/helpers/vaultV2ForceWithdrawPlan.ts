@@ -127,7 +127,7 @@ export function resolveVaultV2ForceWithdrawEligibility(
  * @param params - Vault fee-share accrual inputs.
  * @param params.vaultData - Pre-fetched Vault V2 accrual snapshot.
  * @param params.owner - Account whose fee-recipient share mints are measured.
- * @param params.timestamp - Target accrual timestamp, clamped to `vaultData.lastUpdate`.
+ * @param params.timestamp - Target accrual Unix timestamp in seconds, clamped to `vaultData.lastUpdate`.
  * @returns Shares minted to `owner` by the management and/or performance fees, or `0n` when the
  *   owner is not a fee recipient.
  * @example
@@ -230,8 +230,8 @@ export interface VaultV2ForceWithdrawPlan {
  *   {@link resolveVaultV2ForceWithdrawEligibility}.
  * @param params.liquidityMarketId - Market the vault routes penalty-free liquidity through, or
  *   `undefined` when the vault has no liquidity adapter.
- * @param params.exitAssets - Penalty-inclusive amount to exit.
- * @param params.timestamp - Timestamp used to accrue every Morpho Blue market before converting
+ * @param params.exitAssets - Penalty-inclusive amount to exit, in vault asset base units.
+ * @param params.timestamp - Unix timestamp in seconds used to accrue every Morpho Blue market before converting
  *   adapter shares.
  * @returns The resolved plan. `coveredAssets < assetsToDeallocate` means the exit would overrun the
  *   contract's unbounded loop; the caller decides how to report that.

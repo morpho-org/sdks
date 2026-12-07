@@ -49,12 +49,12 @@ export type VaultV1InKindRedeemInput = {
  * @param params - In-kind redemption parameters.
  * @param params.vault.chainId - Chain containing the target Vault V1 and VaultExitBundlesV1.
  * @param params.vault.address - Target Vault V1 address.
- * @param params.args.amount - Asset-denominated amount to exit.
+ * @param params.args.amount - Asset-denominated amount to exit, in vault asset base units.
  * @param params.args.marketParamsList - Ordered markets consumed greedily by the contract.
  * @param params.args.userAddress - Redeeming account, recorded in action metadata and validated as
  *   the expected owner of an optional `requirementSignature` permit. VaultExitBundlesV1 burns
  *   `msg.sender`'s vault shares, so the submitting account must equal this address.
- * @param params.args.deadline - Permit and bundle deadline.
+ * @param params.args.deadline - Permit and bundle deadline, as a Unix timestamp in seconds.
  * @param params.args.requirementSignature - Optional unlimited Vault V1 shares permit.
  * @param params.metadata - Optional analytics metadata.
  * @returns A deep-frozen `Readonly<Transaction<VaultV1InKindRedeemAction>>` with `to`, `value`,

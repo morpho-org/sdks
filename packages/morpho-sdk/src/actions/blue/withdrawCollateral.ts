@@ -49,8 +49,8 @@ export interface BlueWithdrawCollateralParams {
  * @param params.market.chainId - Chain containing BlueBundlesV1.
  * @param params.market.marketParams - Scoped Morpho Blue market parameters.
  * @param params.args.userAddress - User whose collateral position is reduced.
- * @param params.args.collateralAssets - Collateral assets withdrawn.
- * @param params.args.maxLtv - Maximum post-operation LTV.
+ * @param params.args.collateralAssets - Collateral assets withdrawn, in collateral token base units.
+ * @param params.args.maxLtv - Maximum post-operation LTV, scaled by WAD.
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled referral fee, at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.

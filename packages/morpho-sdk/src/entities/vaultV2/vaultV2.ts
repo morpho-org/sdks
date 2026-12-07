@@ -148,8 +148,8 @@ export interface VaultV2Actions {
    *
    * @param params.userAddress - Account that funds, signs, submits, and receives the vault shares.
    * @param params.vaultData - Pre-fetched Vault V2 snapshot used for asset and share conversion.
-   * @param params.amount - Optional gross ERC-20 assets; exclusive with `nativeAmount`.
-   * @param params.nativeAmount - Optional gross native assets; exclusive with `amount` and valid
+   * @param params.amount - Optional gross ERC-20 assets in vault asset base units; exclusive with `nativeAmount`.
+   * @param params.nativeAmount - Optional gross native assets in wei; exclusive with `amount` and valid
    *   only for a wNative vault.
    * @param params.slippageTolerance - Optional WAD-scaled tolerance; defaults to 0.03% and cannot
    *   exceed 10%.
@@ -334,7 +334,7 @@ export interface VaultV2Actions {
    * @param params.userAddress - Account that must sign and submit the transaction; VaultBundlesV1 burns `msg.sender`'s shares and pays `msg.sender`.
    * @param [params.referralFeePct=0n] - WAD-scaled referral fee deducted from the redeemed assets; must be at most 10%.
    * @param [params.referralFeeRecipient] - Non-zero recipient required when `referralFeePct` is positive.
-   * @param [params.deadline] - VaultBundlesV1 execution deadline; defaults to two hours from now.
+   * @param [params.deadline] - VaultBundlesV1 execution deadline as a Unix timestamp in seconds; defaults to two hours from now.
    * @returns Lazy share-allowance requirements and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when the client and entity target different chains, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -433,13 +433,13 @@ export interface VaultV2Actions {
    * approval or ERC-2612 permit.
    *
    * @param params - In-kind redemption parameters.
-   * @param params.amount - Penalty-inclusive, asset-denominated amount to exit.
+   * @param params.amount - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
    * @param params.marketParamsList - Ordered adapter markets consumed greedily after idle assets;
    *   its length is also the V2 share-sufficiency rounding buffer.
    * @param params.vaultData - Pre-fetched Vault V2 accrual snapshot.
    * @param params.userAddress - Account that signs and submits the exit.
    * @param params.adapter - Optional adapter override; defaults to the vault's sole adapter.
-   * @param params.deadline - Optional shared permit/bundle deadline; defaults to two hours from now.
+   * @param params.deadline - Optional shared permit/bundle deadline as a Unix timestamp in seconds; defaults to two hours from now.
    * @returns Lazy prerequisite resolution and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when the client and entity target different chains, or from
    *   `getRequirements()` when the RPC reports another chain via `eth_chainId`.
@@ -558,15 +558,15 @@ export interface VaultV2Actions {
    * allowance cover the whole accepted window.
    *
    * @param params - Force withdrawal parameters.
-   * @param params.exitAssets - Penalty-inclusive, asset-denominated amount to exit.
+   * @param params.exitAssets - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
    * @param params.vaultData - Pre-fetched Vault V2 accrual snapshot.
    * @param params.userAddress - Account that signs and submits the exit, and receives the assets.
    * @param params.adapter - Optional adapter override; defaults to the vault's sole adapter.
-   * @param params.deadline - Optional shared permit/bundle deadline; defaults to two hours from now.
+   * @param params.deadline - Optional shared permit/bundle deadline as a Unix timestamp in seconds; defaults to two hours from now.
    *   Deadlines more than one year after handle creation are rejected.
    * @param params.slippageTolerance - Optional WAD-scaled tolerance applied to the derived share
    *   price bound. Defaults to `DEFAULT_SLIPPAGE_TOLERANCE`, capped at `MAX_SLIPPAGE_TOLERANCE`.
-   * @param params.minSharePriceE27 - Optional RAY-scaled override of the derived bound. It replaces
+   * @param params.minSharePriceE27 - Optional minimum share price, in asset base units per share base unit scaled by 1e27, overriding the derived bound. It replaces
    *   the tolerance-derived bound and may be tighter or looser, but must be at least the floor
    *   derived at `MAX_SLIPPAGE_TOLERANCE`. When that floor rounds down to zero (dust exits) it is
    *   clamped to `1`, so any positive override is accepted.

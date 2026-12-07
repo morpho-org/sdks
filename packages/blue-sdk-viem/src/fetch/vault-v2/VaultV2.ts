@@ -959,6 +959,7 @@ const AdapterType = {
   MorphoMarketV1: 2,
   MorphoMarketV1AdapterV2: 3,
   Midnight: 4,
+  MorphoVaultV1WrappingVaultV2: 5,
 } as const;
 
 /** @internal Rebuilds a `Market` from a deployless `GetAccrualVaultV2` market response. */
@@ -977,6 +978,22 @@ function toMarket(
   });
 }
 
+function toNestedVaultV2Adapter(
+  adapter: AccrualVaultV2QueryResponse["adapters"][number],
+) {
+  return new AccrualVaultV2MorphoVaultV1Adapter(
+    {
+      address: adapter.adapter,
+      parentVault: adapter.parentVault,
+      skimRecipient: adapter.skimRecipient,
+      morphoVaultV1: adapter.morphoVaultV1,
+      parentAllocation: adapter.vaultV1ParentAllocation,
+    },
+    adapter.underlyingVaultV2Assets,
+    adapter.vaultV1Shares,
+  );
+}
+
 /** @internal Rebuilds one accrued adapter from a deployless `GetAccrualVaultV2` adapter response. */
 function toAccrualAdapter(
   adapter: AccrualVaultV2QueryResponse["adapters"][number],
@@ -989,6 +1006,9 @@ function toAccrualAdapter(
   };
 
   switch (adapter.adapterType) {
+    case AdapterType.MorphoVaultV1WrappingVaultV2:
+      return toNestedVaultV2Adapter(adapter);
+
     case AdapterType.MorphoVaultV1: {
       const { morphoVaultV1, vaultV1 } = adapter;
 

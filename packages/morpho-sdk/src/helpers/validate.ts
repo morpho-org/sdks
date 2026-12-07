@@ -572,10 +572,10 @@ export const validateMidnightRepayWithdrawCollateralPosition = (params: {
  *
  * @param params - Validation parameters.
  * @param params.positionData - The current accrual position with market data.
- * @param params.additionalCollateral - Amount of collateral being added.
- * @param params.borrowAmount - Amount being borrowed.
+ * @param params.additionalCollateral - Amount of collateral being added, in collateral token base units.
+ * @param params.borrowAmount - Amount being borrowed, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
- * @param params.lltv - The market's liquidation LTV.
+ * @param params.lltv - The market's liquidation LTV, scaled by WAD.
  * @returns Nothing when the debt after borrowing, including the rounding allowance, is within the
  *   safe limit after adding collateral.
  * @throws {MissingMarketPriceError} when `positionData.market.price` is unset or zero.
@@ -703,7 +703,7 @@ export const validateNativeAsset = (chainId: number, asset: Address): void => {
  * Validates native ETH funding against the wNative tokens pulled by a MidnightBundlesV2 action.
  *
  * @param params.chainId - Chain used to resolve wNative.
- * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+ * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
  *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of the
  *   maximum wNative amount this call can pull, but not more. Any wrapped native not pulled stays in
  *   the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still required
@@ -800,8 +800,8 @@ export const validateNativeVaultAsset = (
  *
  * @param params - Validation parameters.
  * @param params.positionData - The current accrual position with market data.
- * @param params.withdrawAmount - Amount of collateral being withdrawn.
- * @param params.lltv - The market's liquidation LTV.
+ * @param params.withdrawAmount - Amount of collateral being withdrawn, in collateral token base units.
+ * @param params.lltv - The market's liquidation LTV, scaled by WAD.
  * @param params.marketId - The market identifier (for error messages).
  * @returns `void` when the post-withdraw position stays within the safe LTV threshold.
  * @throws {MarketIdMismatchError} when the two market IDs differ beyond hex casing.
@@ -887,7 +887,7 @@ export const validatePositionHealthAfterWithdraw = (params: {
  *
  * @param params - Validation parameters.
  * @param params.positionData - The current accrual position.
- * @param params.repayAssets - The amount of assets to repay.
+ * @param params.repayAssets - The amount of assets to repay, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
  * @returns Nothing when `repayAssets` does not exceed the outstanding debt.
  * @throws {RepayExceedsDebtError} when `repayAssets` exceeds the position's borrow assets.
@@ -1048,7 +1048,7 @@ export const validateSlippageTolerance = (slippageTolerance: bigint): void => {
  *
  * @param params - Validation parameters.
  * @param params.positionData - The current accrual position.
- * @param params.withdrawAssets - The amount of assets to withdraw.
+ * @param params.withdrawAssets - The amount of assets to withdraw, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
  * @returns Nothing when `withdrawAssets` does not exceed the position's supplied assets.
  * @throws {WithdrawExceedsSupplyError} when `withdrawAssets > positionData.supplyAssets`.

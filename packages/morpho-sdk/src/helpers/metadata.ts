@@ -61,7 +61,7 @@ export function resolveTransactionMetadata(
  *
  * @param {Object} tx - The original transaction object.
  * @param {Hex} tx.data - The existing hex-encoded data for the transaction.
- * @param {bigint} tx.value - The value to be sent with the transaction.
+ * @param {bigint} tx.value - The value to be sent with the transaction, in wei.
  * @param {Address} tx.to - The recipient address of the transaction.
  * @param {Metadata} metadata - An object containing optional metadata fields
  * such as `timestamp` and `origin`.

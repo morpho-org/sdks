@@ -41,9 +41,9 @@
     "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
   },
   "peerDependencies": {
-    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0",
+    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",
     "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
-    "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0",
+    "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0 || ^2.17.0-0",
     "viem": "^2.21.10",
     "@morpho-org/midnight-sdk": "^2.2.0 || ^2.7.0-0 || ^2.8.0-0 || ^2.11.0-0"
   },

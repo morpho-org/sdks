@@ -56,8 +56,8 @@ export type {
  *
  * @param params.chainId - Chain id used to resolve `MidnightBundlesV2`.
  * @param params.cancellations - Offer groups to cancel and their consumption ceilings.
- * @param params.deadline - Bundle execution deadline timestamp; pass `maxUint256` explicitly for no expiry. Not checked against the clock; validate freshness before building.
- * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+ * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds; pass `maxUint256` explicitly for no expiry. Not checked against the clock; validate freshness before building.
+ * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
  *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of the
  *   maximum wNative amount this call can pull, but not more. Any wrapped native not pulled stays in
  *   the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still required
@@ -74,13 +74,13 @@ export type {
  *   MidnightBundlesV2 authorization.
  * @param params.publication.rootSignature.height - Tree height committed by the signature.
  * @param params.publication.rootSignature.nonce - Ratifier signature nonce.
- * @param params.publication.rootSignature.deadline - Signature deadline timestamp, independent of the bundle `deadline`.
+ * @param params.publication.rootSignature.deadline - Signature deadline as a Unix timestamp in seconds, independent of the bundle `deadline`.
  * @param params.publication.rootSignature.v - Signature recovery id.
  * @param params.publication.rootSignature.r - Signature `r` component.
  * @param params.publication.rootSignature.s - Signature `s` component.
  * @param params.publication.blueSupply - Optional loan assets to supply on Blue for the maker's `BlueBuyCallback`.
  * @param params.publication.blueSupply.market - Blue market receiving the loan assets.
- * @param params.publication.blueSupply.assets - Loan assets pulled from `msg.sender` and supplied on Blue; must be positive.
+ * @param params.publication.blueSupply.assets - Loan assets, in loan token base units, pulled from `msg.sender` and supplied on Blue; must be positive.
  * @param params.publication.blueSupply.callbackSalt - Salt selecting the maker's `BlueBuyCallback`.
  * @param params.publication.collateral - Optional collateral to supply on `collateral.market` for `msg.sender`.
  * @param params.publication.collateral.market - Midnight market receiving the collateral; every offer must target it.

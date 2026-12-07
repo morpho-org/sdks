@@ -839,7 +839,7 @@ export namespace RateRatifierV1 {
    *
    * @param params.offer - Offer whose `tick`, `buy`, and `market.maturity` are checked.
    * @param params.rate - WAD-scaled per-second rate bound proven by the leaf.
-   * @param params.timestamp - Timestamp at which acceptance is evaluated.
+   * @param params.timestamp - Unix timestamp in seconds at which acceptance is evaluated.
    * @returns Whether the offer's tick price satisfies the rate bound.
    * @throws {InvalidRateRatifierV1RateError} when `rate` is negative.
    * @throws {InvalidRateRatifierV1TimeError} when `timestamp` is negative.

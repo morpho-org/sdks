@@ -28,7 +28,8 @@ enum AdapterType {
     MorphoVaultV1,
     MorphoMarketV1,
     MorphoMarketV1AdapterV2,
-    Midnight
+    Midnight,
+    MorphoVaultV1WrappingVaultV2
 }
 
 struct Token {
@@ -128,12 +129,13 @@ struct AdapterResponse {
     address parentVault;
     address skimRecipient;
     uint256 forceDeallocatePenalty;
-    // AdapterType.MorphoVaultV1
+    // AdapterType.MorphoVaultV1 or AdapterType.MorphoVaultV1WrappingVaultV2
     address morphoVaultV1;
     VaultV1Response vaultV1;
     VaultV1MarketAllocation[] vaultV1Allocations;
     uint256 vaultV1Shares;
     uint256 vaultV1ParentAllocation;
+    uint256 underlyingVaultV2Assets;
     /// @dev Parent vault's absolute cap for the adapter's own `adapterCapId`.
     uint256 adapterAbsoluteCap;
     // AdapterType.MorphoMarketV1
@@ -233,6 +235,7 @@ contract GetAccrualVaultV2 {
                 res.liquidityAdapterInfo = _queryAdapter(
                     vault,
                     res.liquidityAdapter,
+                    vaultV2Factory,
                     morphoVaultV1AdapterFactory,
                     morphoMarketV1AdapterFactory,
                     morphoMarketV1AdapterV2Factory,
@@ -249,6 +252,7 @@ contract GetAccrualVaultV2 {
             res.adapters[i] = _queryAdapter(
                 vault,
                 vault.adapters(i),
+                vaultV2Factory,
                 morphoVaultV1AdapterFactory,
                 morphoMarketV1AdapterFactory,
                 morphoMarketV1AdapterV2Factory,
@@ -321,6 +325,7 @@ contract GetAccrualVaultV2 {
     function _queryAdapter(
         IVaultV2 parentVault,
         address adapter,
+        IVaultV2Factory vaultV2Factory,
         IMorphoVaultV1AdapterFactory morphoVaultV1AdapterFactory,
         IMorphoMarketV1AdapterFactory morphoMarketV1AdapterFactory,
         IMorphoMarketV1AdapterV2Factory morphoMarketV1AdapterV2Factory,
@@ -341,6 +346,14 @@ contract GetAccrualVaultV2 {
             res.parentVault = typed.parentVault();
             res.skimRecipient = typed.skimRecipient();
             res.morphoVaultV1 = typed.morphoVaultV1();
+            res.vaultV1Shares = IERC20(res.morphoVaultV1).balanceOf(adapter);
+            res.vaultV1ParentAllocation = typed.allocation();
+
+            if (vaultV2Factory.isVaultV2(res.morphoVaultV1)) {
+                res.adapterType = uint8(AdapterType.MorphoVaultV1WrappingVaultV2);
+                res.underlyingVaultV2Assets = typed.realAssets();
+                return res;
+            }
 
             IMetaMorpho vaultV1 = IMetaMorpho(res.morphoVaultV1);
             res.vaultV1 = _queryVaultV1(vaultV1);
@@ -352,8 +365,6 @@ contract GetAccrualVaultV2 {
                     _queryVaultV1Allocation(vaultV1, res.vaultV1.withdrawQueue[i], morpho, adaptiveCurveIrm);
             }
 
-            res.vaultV1Shares = IERC20(res.morphoVaultV1).balanceOf(adapter);
-            res.vaultV1ParentAllocation = typed.allocation();
         } else if (
             address(morphoMarketV1AdapterFactory) != address(0)
                 && morphoMarketV1AdapterFactory.isMorphoMarketV1Adapter(adapter)

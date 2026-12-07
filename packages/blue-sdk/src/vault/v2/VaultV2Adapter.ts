@@ -74,7 +74,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
   /**
    * Returns the adapter's assets after accruing its underlying markets.
    * Markets at or beyond the requested timestamp keep their snapshots without backward accrual.
-   * @param timestamp Timestamp through which interest is accrued; past timestamps do not throw.
+   * @param timestamp Unix timestamp in seconds through which interest is accrued; past timestamps do not throw.
    * @returns Accrued adapter assets.
    * @throws {UnsupportedMarketIrmError} when forward projection of an underlying market with positive
    *   debt requires an unsupported IRM.
@@ -89,7 +89,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
    *
    * Optional for backward compatibility: an adapter that does not implement it is
    * left at its pre-accrual state by the vault's `accrueInterest`.
-   * @param timestamp The timestamp at which to accrue interest.
+   * @param timestamp The Unix timestamp, in seconds, at which to accrue interest.
    * @returns A new adapter of the same concrete type, with every contributing
    * underlying market accrued to `timestamp`. Built-in implementations may
    * return the adapter unchanged when it contributes no assets, such as when
@@ -116,7 +116,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
 
   /**
    * Returns the maximum amount of assets that can be deposited to this adapter.
-   * @param assets The maximum amount of assets to deposit.
+   * @param assets The maximum amount of assets to deposit, in vault asset base units.
    */
   maxDeposit(data: Hex, assets: BigIntish): CapacityLimit;
   /**

@@ -116,8 +116,8 @@ export type BundlesTokenRequirementsState =
  * @param params.now - See {@link ReferenceTimestampParams.now}.
  * @param params.state - Prefetched state for either classic approval or Permit2 SignatureTransfer.
  * @param params.state.type - `approval` for a direct allowance or `permit2SignatureTransfer` for a signed pull.
- * @param params.state.allowance - In the approval branch, current token allowance from `owner` to `spender`.
- * @param params.state.permit2Allowance - In the SignatureTransfer branch, current token allowance from `owner` to canonical Permit2.
+ * @param params.state.allowance - In the approval branch, current token allowance from `owner` to `spender`, in token base units.
+ * @param params.state.permit2Allowance - In the SignatureTransfer branch, current token allowance from `owner` to canonical Permit2, in token base units.
  * @param params.state.permit2Nonce - In the SignatureTransfer branch, caller-selected unused uint256 unordered nonce.
  * @param params.state.nonceBitmap - In the SignatureTransfer branch, owner's Permit2 bitmap word at `permit2Nonce >> 8n`.
  * @returns Ordered approval transactions and/or a Permit2 SignatureTransfer requirement.

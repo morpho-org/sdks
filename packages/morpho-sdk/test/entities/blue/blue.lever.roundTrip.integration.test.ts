@@ -44,6 +44,8 @@ import { base } from "viem/chains";
 import { assert, beforeAll, describe, expect, vi } from "vitest";
 import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
 import {
+  blueLever,
+  computeLeverageOracleDeviation,
   ExcessiveSlippageToleranceError,
   fetchZeroExQuote,
   LEVERAGE_DEADLINE_WINDOW,
@@ -55,9 +57,12 @@ import {
   morphoViemExtension,
   type ZeroExQuote,
 } from "../../../src/index.js";
+import { zeroExHighImpactQuotes } from "../../fixtures/zeroExHighImpactQuotes.js";
 import {
+  executeUniswapV3PoolMover,
   executeZeroExPoolMover,
   zeroExMovedPoolQuotes,
+  zeroExMovedPoolUserFee,
 } from "../../fixtures/zeroExMovedPool.js";
 import { readZeroExPermitDeadline } from "../../fixtures/zeroExQuote.js";
 import { zeroExRecording } from "../../fixtures/zeroExRecordedQuotes.js";
@@ -114,20 +119,28 @@ const movedPoolTest = forkAt(
   BigInt(zeroExMovedPoolQuotes.lever.mover.blockNumber),
 );
 const liveTest = forkAt(liveBaseForkBlock);
+const highImpactTest = forkAt(
+  BigInt(zeroExHighImpactQuotes.highImpact.blockNumber),
+);
+const highImpactControlTest = forkAt(
+  BigInt(zeroExHighImpactQuotes.control.blockNumber),
+);
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(base.id);
 });
 
-/** Funds the user and builds a Lever of `deposit` collateral from `quoteFor`'s quote, with the data read just before. */
+/** Funds the user and builds a Lever of `collateralAssets` (default `deposit`) collateral from `quoteFor`'s quote, with the data read just before. */
 const prepareLever = async (
   client: AnvilTestClient,
   {
     quoteFor,
     vaultAddresses,
+    collateralAssets = deposit,
   }: {
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly vaultAddresses?: readonly Address[];
+    readonly collateralAssets?: bigint;
   },
 ) => {
   await etchZeroExLeverageBundle(client, bundle);
@@ -136,7 +149,7 @@ const prepareLever = async (
   await client.deal({
     erc20: marketParams.collateralToken,
     account: user,
-    amount: deposit,
+    amount: collateralAssets,
   });
   const market = client
     .extend(morphoViemExtension())
@@ -162,12 +175,12 @@ const prepareLever = async (
       leverageData,
       quote,
       slippage,
-      collateralAssets: deposit,
+      collateralAssets,
       loanAssets: 0n,
       now,
       ...overrides,
     });
-  return { quote, leverWith };
+  return { quote, leverageData, leverWith };
 };
 
 /** The user's position, the user's and the bundle's loan-token and collateral-token balances. */
@@ -365,6 +378,21 @@ const recordedLeverQuote = (deadline: bigint) =>
     apiKey: "recorded",
     fetch: recordedZeroExFetch(leverRoute.response),
   });
+
+/** A recorded exact-output quote for this file's market, replayed with the deadline the Lever signs. */
+const recordedQuote =
+  (response: RecordedZeroExRoute["response"]) => (deadline: bigint) =>
+    fetchZeroExQuote({
+      chainId: base.id,
+      kind: "lever",
+      marketParams,
+      userAddress: user,
+      amount: BigInt(response.buyAmount),
+      slippage,
+      deadline,
+      apiKey: "recorded",
+      fetch: recordedZeroExFetch(response),
+    });
 
 const allocatorPenalty = MathLib.WAD / 200n;
 const sourceMarketParams = new MarketParams({
@@ -633,6 +661,219 @@ describe.sequential("MorphoBlue.lever round trip through 0x on a Base fork", () 
       );
       expect(await position()).toEqual(before);
       expect(before).toEqual([0n, 0n, 0n]);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  movedPoolTest(
+    "S-29 behavior: a Lever whose pool moves within its slippage after the quote executes, borrows more than without the move, and keeps every signed bound",
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      const usdcEth = markets[base.id].usdc_eth;
+      const userCollateral = parseUnits("1", 18);
+      const { user: userQuote } = zeroExMovedPoolQuotes.lever;
+      const { blue } = getChainAddresses(base.id);
+      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await anvilClient.impersonateAccount({ address: user });
+      await anvilClient.setBalance({
+        address: user,
+        value: parseUnits("1", 18),
+      });
+      await anvilClient.deal({
+        erc20: usdcEth.collateralToken,
+        account: user,
+        amount: userCollateral,
+      });
+      const market = anvilClient
+        .extend(morphoViemExtension())
+        .morpho.blue(usdcEth, base.id);
+      const leverageData = await market.getLeverageData({ userAddress: user });
+      const { timestamp: now } = await anvilClient.getBlock();
+      const lever = market.lever({
+        userAddress: user,
+        leverageData,
+        quote: await fetchZeroExQuote({
+          chainId: base.id,
+          kind: "lever",
+          marketParams: usdcEth,
+          userAddress: user,
+          amount: BigInt(userQuote.buyAmount),
+          slippage,
+          deadline: leverageDeadline(leverageData),
+          apiKey: "recorded",
+          fetch: recordedZeroExFetch(userQuote),
+        }),
+        slippage,
+        collateralAssets: userCollateral,
+        loanAssets: 0n,
+        now,
+      });
+      const tx = lever.buildTx();
+      const { args } = decodeFunctionData({
+        abi: zeroExLeverageBundlesV1Abi,
+        data: tx.data,
+      });
+      const minCollateralToBuy = args[3] as bigint;
+      const maxBorrowAssets = args[4] as bigint;
+      const maxLtv = args[6] as bigint;
+      const { settler } = tx.action.args;
+      assert(settler !== null);
+      const position = () =>
+        anvilClient.readContract({
+          address: blue,
+          abi: blueAbi,
+          functionName: "position",
+          args: [usdcEth.id, user],
+        });
+      const debt = async () => {
+        const [, borrowShares] = await position();
+        const [, , totalBorrowAssets, totalBorrowShares] =
+          await anvilClient.readContract({
+            address: blue,
+            abi: blueAbi,
+            functionName: "market",
+            args: [usdcEth.id],
+          });
+        return SharesMath.toAssets(
+          borrowShares,
+          totalBorrowAssets,
+          totalBorrowShares,
+          "Up",
+        );
+      };
+      const tokens = [usdcEth.loanToken, usdcEth.collateralToken];
+      const bundleBalances = () =>
+        Promise.all(
+          tokens.map((token) =>
+            anvilClient.readContract({
+              address: token,
+              abi: erc20Abi,
+              functionName: "balanceOf",
+              args: [bundle],
+            }),
+          ),
+        );
+      const routerBalances = () =>
+        readSwapRouterBalances(anvilClient, { tokens, settler });
+      await sendInNextBlockAs(anvilClient, {
+        from: user,
+        txs: await lever.getRequirements(),
+      });
+      const snapshot = await anvilClient.snapshot();
+      // The same Lever without the move: the exact-output swap sells the quote's maxSellAmount, 0x's refund route
+      // sells the WETH above buyAmount back, and the bundle repays the USDC left over.
+      await sendInNextBlockAs(anvilClient, { from: user, txs: [tx] });
+      const unmovedDebt = await debt();
+      await anvilClient.revert({ id: snapshot });
+
+      // 5,000 USDC bought from the quote's own pool makes the Lever's swap cost about 0.28% more (its debt goes from
+      // 81,087,876 to 81,317,292 USDC units), less than the quote's 0.5% slippage (maxSellAmount 81,509,682).
+      await executeUniswapV3PoolMover(anvilClient, {
+        tokenIn: usdcEth.loanToken,
+        tokenOut: usdcEth.collateralToken,
+        fee: zeroExMovedPoolUserFee,
+        amountIn: parseUnits("5000", 6),
+      });
+      const bundleBefore = await bundleBalances();
+      const routerBefore = await routerBalances();
+      await sendInNextBlockAs(anvilClient, { from: user, txs: [tx] });
+
+      const movedDebt = await debt();
+      const [, , collateral] = await position();
+      // The move bit: the swap kept less USDC to repay, so the Lever ends with more debt, still within its borrow.
+      expect(movedDebt).toBeGreaterThan(unmovedDebt);
+      expect(movedDebt).toBeLessThanOrEqual(maxBorrowAssets);
+      expect(collateral).toBeGreaterThanOrEqual(
+        userCollateral + minCollateralToBuy,
+      );
+      const price = await anvilClient.readContract({
+        address: usdcEth.oracle,
+        abi: oracleAbi,
+        functionName: "price",
+      });
+      expect(
+        MathLib.wDivUp(
+          movedDebt,
+          MathLib.mulDivDown(collateral, price, ORACLE_PRICE_SCALE),
+        ),
+      ).toBeLessThanOrEqual(maxLtv);
+      expect(await bundleBalances()).toEqual(bundleBefore);
+      expect(await routerBalances()).toEqual(routerBefore);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  highImpactTest(
+    "[INV-16] error: a real 0x quote whose price impact puts its worst price more than 15% above the oracle is refused by blueLever and MorphoBlue.lever, which encode nothing",
+    async ({ client }) => {
+      const anvilClient = client as AnvilTestClient;
+      // Enough collateral for the worst fill to pass Blue's health check and maxLtv, which the builder checks
+      // before the oracle deviation.
+      const collateralAssets = parseUnits("200", 18);
+      const { quote, leverageData, leverWith } = await prepareLever(
+        anvilClient,
+        {
+          quoteFor: recordedQuote(zeroExHighImpactQuotes.highImpact),
+          collateralAssets,
+        },
+      );
+      assert(quote.mode === "exactOutput");
+      const before = await readLeverState(anvilClient);
+      // The market oracle is the fork's own: the deviation comes from the quote's price impact alone.
+      const oraclePrice = await readOraclePrice(anvilClient);
+      const { deviation } = computeLeverageOracleDeviation({
+        operation: "lever",
+        oraclePrice,
+        limits: {
+          minCollateralToBuy: quote.buyAmount,
+          maxSwapIn: quote.maxSellAmount,
+        },
+      });
+      expect(deviation).toBeGreaterThan(LEVERAGE_MAX_ORACLE_DEVIATION);
+      const refusal = (build: () => unknown) => {
+        try {
+          build();
+        } catch (error) {
+          return error;
+        }
+        assert.fail("the Lever was encoded");
+      };
+
+      for (const error of [
+        refusal(() => leverWith()),
+        refusal(() =>
+          blueLever({
+            market: { chainId: base.id, marketParams },
+            args: {
+              userAddress: user,
+              leverageData,
+              quote,
+              slippage,
+              collateralAssets,
+              loanAssets: 0n,
+            },
+          }),
+        ),
+      ]) {
+        expect(error).toBeInstanceOf(LeverageOraclePriceDeviationError);
+        expect(error).toMatchObject({ oraclePrice, deviation });
+      }
+      expect(await readLeverState(anvilClient)).toEqual(before);
+      expect(before.position).toEqual([0n, 0n, 0n]);
+    },
+    leverageRoundTripTimeout,
+  );
+
+  highImpactControlTest(
+    "[INV-16] default: a normal-size quote on the same market one block later passes the oracle check and levers onchain",
+    async ({ client }) => {
+      const { tx } = await leverRoundTrip(client as AnvilTestClient, {
+        quoteFor: recordedQuote(zeroExHighImpactQuotes.control),
+      });
+      expect(tx.action.args.oracleDeviation.status).toBe("measured");
+      expect(tx.action.args.oracleDeviation.deviation).toBeLessThanOrEqual(
+        LEVERAGE_MAX_ORACLE_DEVIATION,
+      );
     },
     leverageRoundTripTimeout,
   );

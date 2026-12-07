@@ -74,7 +74,7 @@ export class Token implements IToken {
   /**
    * Quotes an amount in USD (scaled by WAD) in this token.
    * Returns `undefined` iff the token's price is undefined.
-   * @param amount The amount of USD to quote.
+   * @param amount The amount of USD to quote, scaled by WAD.
    */
   fromUsd(amount: bigint, rounding: RoundingDirection = "Down") {
     if (this.price == null) {
@@ -92,7 +92,7 @@ export class Token implements IToken {
   /**
    * Quotes an amount of tokens in USD (scaled by WAD).
    * Returns `undefined` iff the token's price is undefined.
-   * @param amount The amount of tokens to quote.
+   * @param amount The amount of tokens to quote, in the token's base units.
    */
   toUsd(amount: bigint, rounding: RoundingDirection = "Down") {
     if (this.price == null) {

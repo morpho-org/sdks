@@ -517,8 +517,8 @@ export const getParsedBundlesSharesPermit = (params: {
  * @param signatures - Signatures passed to `buildTx`.
  * @param expected - Immutable spender, amount, and deadline required by the operation.
  * @param expected.spender - Fixed bundles contract the signature must authorize.
- * @param expected.amount - Exact pull amount the signature must cover.
- * @param expected.deadline - Deadline the signature must carry.
+ * @param expected.amount - Exact pull amount the signature must cover, in token base units.
+ * @param expected.deadline - Deadline the signature must carry, as a Unix timestamp in seconds.
  * @returns The selected ERC-2612 or Permit2 SignatureTransfer signature.
  * @throws {UnexpectedRequirementSignatureError} when a non-token signature is supplied.
  * @throws {AmbiguousRequirementSignaturesError} when both token signature kinds are supplied.
@@ -613,7 +613,7 @@ export const selectBundlesTokenRequirementSignature = (
  * @param expected - Immutable spender, minimum amount, and deadline required by the operation.
  * @param expected.spender - Fixed bundles contract the permit must authorize.
  * @param expected.amount - Minimum share allowance the permit must cover.
- * @param expected.deadline - Deadline the permit must carry.
+ * @param expected.deadline - Deadline the permit must carry, as a Unix timestamp in seconds.
  * @returns The matching ERC-2612 signature, or `undefined` when no signature is supplied.
  * @throws {BundlesPermitMismatchError} when the signature is not ERC-2612, its spender or
  *   deadline differ from the operation's, its signed amount differs from its action's amount, or

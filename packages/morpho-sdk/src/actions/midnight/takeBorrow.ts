@@ -60,7 +60,7 @@ export interface MidnightTakeBorrowParams extends MidnightReferralFeeParams {
  * @param params.receiver - Recipient of the borrowed loan assets; Midnight protocol and market
  *   token contracts are rejected.
  * @param params.takeableOffers - ABI-ready lend-side offers returned by the Midnight API.
- * @param params.deadline - Bounded bundle execution deadline timestamp. Not checked against the clock; validate freshness before building.
+ * @param params.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds. Not checked against the clock; validate freshness before building.
  * @param params.referralFeePct - Optional WAD-scaled referral fee taken from the sale
  *   proceeds; on an assets target it is added on top of `target.assets`.
  * @param params.referralFeeRecipient - Referral fee recipient; required with a positive fee.

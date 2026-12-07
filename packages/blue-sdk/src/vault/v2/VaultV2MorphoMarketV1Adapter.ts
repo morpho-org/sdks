@@ -190,7 +190,7 @@ export class AccrualVaultV2MorphoMarketV1Adapter
    * been accrued up to the given timestamp.
    * Past timestamps and markets already ahead of `timestamp` keep their snapshots
    * without throwing. Zero-share positions are left unchanged.
-   * @param timestamp The timestamp at which to accrue interest.
+   * @param timestamp The Unix timestamp, in seconds, at which to accrue interest.
    * @returns A new `AccrualVaultV2MorphoMarketV1Adapter` with contributing
    * positions accrued to `timestamp`.
    * @throws {BlueErrors.TotalOverflow} when projected market accrual exceeds a uint128 total.

@@ -51,8 +51,8 @@ export interface BlueBorrowParams {
  * @param params.market.chainId - Chain containing BlueBundlesV1.
  * @param params.market.marketParams - Scoped Morpho Blue market parameters.
  * @param params.args.userAddress - User whose debt position is increased.
- * @param params.args.borrowAssets - Gross loan assets borrowed.
- * @param params.args.maxLtv - Maximum post-operation LTV.
+ * @param params.args.borrowAssets - Gross loan assets borrowed, in loan token base units.
+ * @param params.args.maxLtv - Maximum post-operation LTV, scaled by WAD.
  * @param params.args.reallocations - Vault V2 reallocations executed before borrowing.
  * @param params.args.maxPenalty - Maximum WAD-scaled penalty rate per reallocation in [0, WAD], defaulting to zero. Each rate applies to that reallocation's assets, so it does not bound total proceeds lost.
  * @param params.args.deadline - Final call deadline in Unix seconds.

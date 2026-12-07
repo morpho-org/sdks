@@ -27,7 +27,7 @@ export namespace VaultUtils {
    * Converts vault shares to underlying assets.
    *
    * @param shares - The amount of vault shares.
-   * @param vault.totalAssets - The vault's total assets.
+   * @param vault.totalAssets - The vault's total assets, in underlying asset base units.
    * @param vault.totalSupply - The vault's total share supply.
    * @param vault.decimalsOffset - The vault's decimals offset.
    * @param rounding - Optional rounding direction. Defaults to `"Down"`.
@@ -66,8 +66,8 @@ export namespace VaultUtils {
   /**
    * Converts underlying assets to vault shares.
    *
-   * @param assets - The amount of underlying assets.
-   * @param vault.totalAssets - The vault's total assets.
+   * @param assets - The amount of underlying assets, in asset base units.
+   * @param vault.totalAssets - The vault's total assets, in underlying asset base units.
    * @param vault.totalSupply - The vault's total share supply.
    * @param vault.decimalsOffset - The vault's decimals offset.
    * @param rounding - Optional rounding direction. Defaults to `"Up"`.

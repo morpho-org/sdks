@@ -8,7 +8,7 @@ export namespace VaultV2BluePublicAllocatorConfigUtils {
    * Computes the independently rounded penalty charged for one reallocation.
    *
    * @param config - Configuration or compatible object carrying the WAD-scaled penalty.
-   * @param assets - Assets reallocated by the allocator.
+   * @param assets - Assets reallocated by the allocator, in vault asset base units.
    * @returns Penalty assets rounded up exactly as the allocator charges them.
    * @example
    * ```ts

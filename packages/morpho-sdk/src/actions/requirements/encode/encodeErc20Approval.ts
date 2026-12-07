@@ -60,7 +60,7 @@ export const parseErc20Approval = (
  * @param params.spender - Address granted the allowance. Must be Permit2, Midnight,
  *   MidnightBundlesV2, VaultExitBundlesV1, VaultBundlesV1, BlueBundlesV1, or
  *   ZeroExLeverageBundlesV1 for the chain.
- * @param params.amount - Allowance amount before per-token cap.
+ * @param params.amount - Allowance amount before per-token cap, in token base units.
  * @param params.chainId - The chain the transaction targets (used to resolve supported spenders and the per-token cap).
  * @returns A deep-frozen `Transaction<ERC20ApprovalAction>` with the capped approval amount.
  * @throws {UnsupportedChainIdError} when `chainId` is absent from the address registry.

@@ -32,7 +32,7 @@ export const validateMidnightUint128Field = (
 /**
  * Enforces the SDK's 10% (`WAD / 10n`) referral-fee cap, originally used by Midnight.
  *
- * @param referralFeePct - Candidate referral fee percentage.
+ * @param referralFeePct - Candidate referral fee percentage, scaled by WAD.
  * @returns Nothing when the fee is within the SDK cap.
  * @throws {MidnightReferralFeePctExceededError} when the fee exceeds the SDK cap.
  * @internal

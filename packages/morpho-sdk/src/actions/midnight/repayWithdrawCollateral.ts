@@ -64,7 +64,7 @@ export interface MidnightRepayWithdrawCollateralParams {
  * @param params.chainId - Chain id used to resolve `MidnightBundlesV2`.
  * @param params.market - Midnight market whose position is updated.
  * @param params.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`.
- * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+ * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
  *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of the
  *   maximum wNative amount this call can pull, but not more. Any wrapped native not pulled stays in
  *   the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still required
@@ -73,7 +73,7 @@ export interface MidnightRepayWithdrawCollateralParams {
  * @param params.collateralReceiver - Recipient of withdrawn collateral; must be non-zero and not
  *   a Midnight protocol or market token contract when `collateralWithdrawals` is non-empty, and is
  *   unused otherwise.
- * @param params.deadline - Bundle execution deadline timestamp. Unlike taker builders, `maxUint256`
+ * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds. Unlike taker builders, `maxUint256`
  *   is accepted because no offers are filled; the pull remains bounded by `repay.assets` or
  *   `repay.maxBuyerAssets`. Not checked against the clock; validate freshness before building.
  * @param params.metadata - Optional analytics metadata appended to calldata.

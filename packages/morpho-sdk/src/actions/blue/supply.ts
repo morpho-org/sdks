@@ -46,8 +46,8 @@ export interface BlueSupplyParams {
  * @param params.market.chainId - Chain containing the BlueBundlesV1 deployment.
  * @param params.market.marketParams - Scoped Morpho Blue market parameters.
  * @param params.args.userAddress - User funding and receiving the position.
- * @param params.args.assets - Gross loan-token funding amount.
- * @param params.args.nativeAmount - Exclusive native funding; must equal `assets`.
+ * @param params.args.assets - Gross loan-token funding amount, in loan token base units.
+ * @param params.args.nativeAmount - Exclusive native funding in wei; must equal `assets`.
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled fee at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.

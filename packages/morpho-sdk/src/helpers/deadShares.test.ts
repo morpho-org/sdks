@@ -384,6 +384,29 @@ describe("validateVaultV2DeadShares", () => {
     expect(() => validateVaultV2DeadShares(nestedV1Vault())).not.toThrow();
   });
 
+  test("error: a nested Vault V2 asset snapshot does not prove dead shares", () => {
+    const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
+      {
+        address: V1_ADAPTER,
+        parentVault: IN_KIND_VAULT,
+        skimRecipient: IN_KIND_VAULT,
+        morphoVaultV1: NESTED_V1,
+      },
+      1n,
+      1n,
+    );
+    expect(() =>
+      validateVaultV2DeadShares(
+        withV2({ accrualAdapters: [adapter] }, nestedV1Vault()),
+      ),
+    ).toThrow(
+      new MissingDeadSharesDataError({
+        entity: [IN_KIND_VAULT, V1_ADAPTER, NESTED_V1],
+        field: "adapter",
+      }),
+    );
+  });
+
   test("error: names the V2 → V1 → market path that fails", () => {
     expect(() =>
       validateVaultV2DeadShares(nestedV1Vault(MIN_DEAD_SHARES - 1n)),

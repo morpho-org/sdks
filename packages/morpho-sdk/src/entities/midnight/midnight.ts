@@ -335,7 +335,7 @@ export class MorphoMidnight {
    * @param raw.accountAddress - Lender; must send the transaction, since V2 acts for `msg.sender`.
    * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
    * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`.
-   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -344,7 +344,7 @@ export class MorphoMidnight {
    * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
@@ -487,7 +487,7 @@ export class MorphoMidnight {
    * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
    * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -647,7 +647,7 @@ export class MorphoMidnight {
    * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
    * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -759,7 +759,7 @@ export class MorphoMidnight {
    *   index, because debt after a borrow is always positive.
    * @param raw.collateralSupplies - Collateral index and assets per supply; must not be empty.
    * @param raw.target - `{ type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`.
-   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -767,7 +767,7 @@ export class MorphoMidnight {
    * @param raw.receiver - Optional loan-asset recipient; defaults to `accountAddress`.
    *   Midnight protocol and market token contracts are rejected.
    * @param raw.takeableOffers - Lend-side offers returned by the Midnight API.
-   * @param raw.deadline - Bounded bundle execution deadline timestamp.
+   * @param raw.deadline - Bounded bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee taken from the sale
    *   proceeds; on an assets target it is added on top of `target.assets`.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
@@ -971,7 +971,7 @@ export class MorphoMidnight {
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a units
    *   `target` covering `positionData.debt`, or an assets target whose `minUnits` covers it.
    * @param raw.target - `{ type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`; `units: maxUint256` targets the sender's whole debt, capped by `maxBuyerAssets` (must be finite; `units: maxUint256` already selects the whole debt).
-   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -985,7 +985,7 @@ export class MorphoMidnight {
    * @param raw.maxContinuousFee - Largest market continuous fee accepted, in the unit of the market's
    *   onchain `continuousFee` (`Market.continuousFee`): a WAD-scaled per-second rate, so `317097919n`
    *   is about 1% per year. The take reverts if the market fee is higher. Pass `maxUint256` for no cap.
-   * @param raw.deadline - Bundle execution deadline timestamp.
+   * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param raw.referralFeePct - Optional WAD-scaled referral fee paid out of the pulled assets.
    * @param raw.referralFeeRecipient - Referral fee recipient; required with a positive fee.
    * @returns Lazy loan-token approval and `MidnightBundlesV2` authorization requirements, and a synchronous transaction builder.
@@ -1185,7 +1185,7 @@ export class MorphoMidnight {
    * @param raw.collateralIndex - Optional collateral index; defaults to 0n. Indexes follow the
    *   market's collateral parameters, which Midnight sorts by token address, not the order they were
    *   listed in when the market was built; check marketData.getCollateralByIndex(index).token.
-   * @param raw.assets - Collateral assets to withdraw. maxUint256 resolves the whole balance of
+   * @param raw.assets - Collateral assets to withdraw, in collateral token base units. maxUint256 resolves the whole balance of
    *   the selected collateral from positionData before building the transaction.
    * @param raw.receiver - Account receiving the withdrawn collateral; defaults to accountAddress.
    * @returns Lazy handles for a direct Midnight withdrawal.
@@ -1353,8 +1353,8 @@ export class MorphoMidnight {
    *   the transaction: Midnight pulls the collateral from `msg.sender` and only lets the position owner
    *   or its operators supply for it, and the approval requirements are resolved for this account.
    * @param raw.marketData - Hydrated market snapshot used for validation and transaction construction.
-   * @param raw.collateralAssets - Collateral assets supplied in this transaction.
-   * @param raw.reservedCollateralAssets - Existing collateral reserved by other open maker groups.
+   * @param raw.collateralAssets - Collateral assets supplied in this transaction, in collateral token base units.
+   * @param raw.reservedCollateralAssets - Existing collateral reserved by other open maker groups, in collateral token base units.
    *   Only raises the approval requirement so those groups keep their allowance; the transaction
    *   transfers only `collateralAssets`.
    * @param raw.collateralIndex - Optional collateral index; defaults to `0n`. Indexes follow the
@@ -1445,7 +1445,7 @@ export class MorphoMidnight {
    * @param params.accountAddress - Transaction sender and collateral beneficiary.
    * @param params.marketData - Hydrated Midnight market receiving the collateral.
    * @param params.collateralAssets - Total collateral to supply, in wNative base units.
-   * @param params.reservedCollateralAssets - Optional extra wNative included in the allowance check.
+   * @param params.reservedCollateralAssets - Optional extra wNative, in wei, included in the allowance check.
    * @param params.collateralIndex - Optional index of the registered wNative collateral; defaults to `0n`.
    * @param params.nativeAmount - Positive amount to wrap in wei, at most `collateralAssets`.
    * @param params.deadline - Unix timestamp in seconds after the reference time.
@@ -1687,11 +1687,11 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @param params.loanToken - Loan token shared by every offer market.
-   * @param params.loanAssets - Minimum Midnight allowance (with `reservedLoanAssets`) that `getRequirements()` checks; the approval it returns is unlimited. The signed offer caps bound fills.
-   * @param params.reservedLoanAssets - Existing loan assets reserved by other open groups, excluding groups in `cancellations`.
+   * @param params.loanAssets - Minimum Midnight allowance in loan token base units (with `reservedLoanAssets`) that `getRequirements()` checks; the approval it returns is unlimited. The signed offer caps bound fills.
+   * @param params.reservedLoanAssets - Existing loan assets reserved by other open groups, excluding groups in `cancellations`, in loan token base units.
    * @returns Prepared group metadata, lazy approval/authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId` during `getOffersData()` or `getRequirements`, another chain than this entity's.
    * @throws {MidnightZeroAccountError} when `accountAddress` is the zero address.
@@ -1764,7 +1764,7 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @returns Prepared group metadata, lazy authorization requirements, and a synchronous transaction builder.
    * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId` during `getOffersData()` or `getRequirements`, another chain than this entity's.
@@ -1898,11 +1898,11 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @param params.blueMarket - Morpho Blue market the parked assets are supplied to.
-   * @param params.assetsToPark - Loan assets supplied to `blueMarket` for the maker's callback.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param params.assetsToPark - Loan assets supplied to `blueMarket` for the maker's callback, in loan token base units.
+   * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -2050,7 +2050,7 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @returns Prepared root and groups, lazy requirements, and a synchronous publication builder.
    * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId` during `getOffersData()` or `getRequirements`, another chain than this entity's.
@@ -2128,11 +2128,11 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @param params.loanToken - Loan token shared by every offer market.
-   * @param params.loanAssets - Minimum Midnight allowance (with `reservedLoanAssets`) that `getRequirements()` checks; the approval it returns is unlimited. The signed offer caps bound fills.
-   * @param params.reservedLoanAssets - Existing loan assets reserved by other open groups.
+   * @param params.loanAssets - Minimum Midnight allowance in loan token base units (with `reservedLoanAssets`) that `getRequirements()` checks; the approval it returns is unlimited. The signed offer caps bound fills.
+   * @param params.reservedLoanAssets - Existing loan assets reserved by other open groups, in loan token base units.
    * @returns Prepared root and groups, lazy requirements, and a synchronous publication builder.
    * @throws {ChainIdMismatchError} when the client declares, or its RPC reports via `eth_chainId` during `getOffersData()` or `getRequirements`, another chain than this entity's.
    * @throws {MidnightZeroAccountError} when `accountAddress` is the zero address.
@@ -2208,12 +2208,12 @@ export class MorphoMidnight {
    * @param params.accountAddress - Maker expected on every offer; must send the transaction.
    * @param params.offers - PriceRatifierV1 or RateRatifierV1 tree, or its `Tree.create` request.
    * @param params.cancellations - Previous groups to cancel with their consumption ceilings.
-   * @param params.deadline - Bundle execution deadline timestamp.
+   * @param params.deadline - Bundle execution deadline as a Unix timestamp in seconds.
    * @param params.validation - Midnight mempool API request controls, or `false` to skip the API call.
    * @param params.collateral - Required market and collateral supplies; every offer must target that market.
    * @param params.collateral.market - Midnight market receiving the collateral; every offer must target it.
    * @param params.collateral.supplies - Collateral index and assets per supply; must not be empty.
-   * @param params.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param params.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -2412,7 +2412,7 @@ export class MorphoMidnight {
    *   `collateralWithdrawals` is empty or the conservative post-operation debt is zero: a `full`
    *   repay, or `repay.assets` covering `positionData.debt`.
    * @param raw.repay - `{ type: "assets", assets }` (`0n` to only withdraw) or `{ type: "full", maxBuyerAssets }`; a loan-token approval to `MidnightBundlesV2` is required when the allowance is below the pulled amount (unlimited: `maxUint256`, capped per token by `MAX_TOKEN_APPROVALS`), and any unused part is refunded.
-   * @param raw.nativeAmount - Optional native ETH sent as `value`; the bundle wraps it into the
+   * @param raw.nativeAmount - Optional native ETH in wei sent as `value`; the bundle wraps it into the
    *   chain's wNative and transfers it to `msg.sender` before pulling. It may cover part or all of
    *   the maximum wNative amount this call can pull, but not more. Any wrapped native not pulled
    *   stays in the sender's wallet as wNative. The wNative approval to `MidnightBundlesV2` is still
@@ -2421,7 +2421,7 @@ export class MorphoMidnight {
    * @param raw.collateralReceiver - Optional collateral recipient; defaults to `accountAddress`,
    *   must be non-zero and not a Midnight protocol or market token contract when
    *   `collateralWithdrawals` is non-empty, and is unused otherwise.
-   * @param raw.deadline - Bundle execution deadline timestamp. Unlike taker builders,
+   * @param raw.deadline - Bundle execution deadline as a Unix timestamp in seconds. Unlike taker builders,
    *   `maxUint256` is accepted because no offers are filled; the pull remains bounded by
    *   `repay.assets` or `repay.maxBuyerAssets`.
    * @returns Lazy loan approval/authorization requirements and a synchronous transaction builder.

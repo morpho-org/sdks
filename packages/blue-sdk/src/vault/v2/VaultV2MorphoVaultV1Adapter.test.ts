@@ -7,11 +7,67 @@ import {
   vaultMarketConfig,
   vaultV2AdapterInput,
 } from "../../__test__/fixtures.js";
+import { VaultV2Errors } from "../../errors.js";
 import { MathLib } from "../../math/MathLib.js";
+import { CapacityLimitReason } from "../../utils.js";
 import { AccrualVault } from "../Vault.js";
 import { AccrualVaultV2MorphoVaultV1Adapter } from "./VaultV2MorphoVaultV1Adapter.js";
 
+describe("AccrualVaultV2MorphoVaultV1Adapter with a Vault V2 snapshot", () => {
+  test("values the adapter at the snapshot without claiming liquidity or a Vault V1 state", () => {
+    const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
+      {
+        ...vaultV2AdapterInput(),
+        type: "VaultV2MorphoVaultV1Adapter",
+        morphoVaultV1: RECIPIENT,
+        parentAllocation: 99n,
+      },
+      100n,
+      50n,
+    );
+
+    expect(adapter.accrueInterest(10n)).toBe(adapter);
+    expect(adapter.realAssets(10n)).toBe(100n);
+    expect(
+      adapter.pendingAllocationIncrease(EMPTY_HEX, [
+        {
+          id: adapter.adapterId,
+          allocation: 99n,
+          absoluteCap: 200n,
+          relativeCap: MathLib.WAD,
+        },
+      ]),
+    ).toBe(1n);
+    expect(adapter.maxDeposit(EMPTY_HEX, 100n)).toEqual({
+      value: 0n,
+      limiter: CapacityLimitReason.cap,
+    });
+    expect(adapter.maxWithdraw(EMPTY_HEX)).toEqual({
+      value: 0n,
+      limiter: CapacityLimitReason.liquidity,
+    });
+    expect(() => adapter.accrualVaultV1).toThrow(
+      VaultV2Errors.UnderlyingVaultIsVaultV2,
+    );
+  });
+});
+
 describe("AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease", () => {
+  test("retains the wrapped MetaMorpho state when spreading a Vault V1 adapter", () => {
+    const nested = new AccrualVault(vaultInput(), []);
+    const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
+      {
+        ...vaultV2AdapterInput(),
+        type: "VaultV2MorphoVaultV1Adapter",
+        morphoVaultV1: RECIPIENT,
+      },
+      nested,
+      1n,
+    );
+
+    expect({ ...adapter }.accrualVaultV1).toBe(nested);
+  });
+
   test("values current shares without extra accrual and ignores inactive allocations", () => {
     const position = accrualPosition({ supplyShares: 100_000n });
     const nested = new AccrualVault(
