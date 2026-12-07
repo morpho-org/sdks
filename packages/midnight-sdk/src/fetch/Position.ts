@@ -36,8 +36,8 @@ import {
  * @param params.user - Position owner address.
  * @param params.deployless - Optional deployless mode; defaults to `true` with fallback, or `"force"` without fallback.
  * @param params.account - Optional account used as the `from` field for the reads.
- * @param params.blockNumber - Optional block number used for the reads.
- * @param params.blockTag - Optional block tag used for the reads.
+ * @param params.blockNumber - Optional block number to read at; takes precedence over `blockTag`.
+ * @param params.blockTag - Optional block tag to read at when `blockNumber` is unset; viem defaults to `latest`.
  * @param params.stateOverride - Optional state override set used for the reads.
  * @returns Normalized position object.
  * @throws {UnsupportedChainIdError} when no address registry exists for the client chain id.
@@ -141,10 +141,10 @@ export async function fetchPosition(
  * @param params.user - Position owner address.
  * @param params.deployless - Optional deployless mode for the position read; defaults to `true` with fallback, or `"force"` without fallback.
  * @param params.account - Optional account used as the `from` field for the reads.
- * @param params.blockNumber - Optional block number used for the reads.
- * @param params.blockTag - Optional block tag used for the reads.
+ * @param params.blockNumber - Optional block number to read at; takes precedence over `blockTag`.
+ * @param params.blockTag - Optional block tag to read at when `blockNumber` is unset; viem defaults to `latest`.
  * @param params.stateOverride - Optional state override set used for the reads.
- * @returns Accrual position instance.
+ * @returns `AccrualPosition` pairing the position with its hydrated market, read at the same call parameters.
  * @throws {UnsupportedChainIdError} when no address registry exists for the client chain id.
  * @throws {UnknownAddressError} when the registry has no Midnight address for the client chain id.
  * @example

@@ -33,7 +33,7 @@ export class VaultV2MorphoMarketV1AdapterV2
   /**
    * Returns the adapter-wide allocation-cap id.
    *
-   * @param address - Adapter address.
+   * @param address - Adapter address, ABI-encoded after the `"this"` tag and hashed.
    * @returns The adapter-wide allocation-cap id.
    * @example
    * ```ts
@@ -71,7 +71,8 @@ export class VaultV2MorphoMarketV1AdapterV2
   /**
    * Returns the adapter-market allocation-cap id.
    *
-   * @param address - Adapter address.
+   * @param address - Adapter address, ABI-encoded after the `"this/marketParams"` tag and before
+   *   `params`, then hashed.
    * @param params - Morpho Blue market parameters.
    * @returns The adapter-market allocation-cap id.
    * @example

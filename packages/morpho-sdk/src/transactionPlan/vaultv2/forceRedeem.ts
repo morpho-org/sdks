@@ -64,6 +64,7 @@ export function validateForceRedeemPlanAction(
  *   deallocations: [{ adapter, assets: 100n }],
  * };
  * ```
+ * @deprecated Use `VaultV2ForceWithdrawPlanParams` with `prepareVaultV2ForceWithdraw`. Will be removed in the next major.
  */
 export interface VaultV2ForceRedeemPlanParams
   extends Pick<
@@ -123,6 +124,7 @@ export interface VaultV2ForceRedeemPlanParams
  * // plan.steps contains one step with action.type === "vaultV2ForceRedeem".
  * // plan.signatureRequests is []; the caller signs and submits the built transaction.
  * ```
+ * @deprecated Vault V2 force redeem encodes no minimum-assets bound or deadline. Use `prepareVaultV2ForceWithdraw`, which derives a positive `minSharePriceE27` floor that VaultExitBundlesV1 enforces onchain. It takes an asset amount rather than shares, pays the submitting account, and supports only vaults with a single `MorphoMarketV1AdapterV2`; multi-adapter and legacy-adapter vaults have no bounded replacement yet. Will be removed in the next major.
  */
 export async function prepareVaultV2ForceRedeem(
   client: Client,

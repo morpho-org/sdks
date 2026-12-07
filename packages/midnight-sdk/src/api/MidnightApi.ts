@@ -229,7 +229,7 @@ export class MidnightApi {
    * Creates a Midnight API client with shared request configuration.
    *
    * @param config - API base URL or full request configuration.
-   * @param config.baseUrl - Optional Midnight API base URL.
+   * @param config.baseUrl - Optional Midnight API base URL; defaults to `https://api.morpho.org/v0/midnight`.
    * @param config.fetch - Optional fetch implementation used for all instance calls.
    * @param config.request - Optional fetch options forwarded to all instance calls.
    * @returns Configured Midnight API client.
@@ -1000,7 +1000,7 @@ export class MidnightApi {
    * @param params.chainId - Chain id whose API policy should validate the payload.
    * @param params.payload - Encoded Midnight mempool payload bytes.
    * @param params.timestamp - Optional ISO-8601 timestamp or `Date` selecting the API policy snapshot.
-   * @returns API validation result.
+   * @returns `{ valid, issues }`, where `valid` is true when the API returned no issues.
    * @throws {MidnightApiError} when the API returns a non-2xx response.
    * @throws {InvalidMidnightApiResponseError} when the API returns malformed success JSON.
    * @example
@@ -1034,7 +1034,7 @@ export class MidnightApi {
    * @param params.chainId - Chain id whose API policy should validate the payload.
    * @param params.items - SDK-native payload items to encode before API validation.
    * @param params.timestamp - Optional ISO-8601 timestamp or `Date` selecting the API policy snapshot.
-   * @returns API validation result.
+   * @returns `{ valid, issues }`, where `valid` is true when the API returned no issues.
    * @throws {PayloadDecodeError} when item encoding fails.
    * @throws {MidnightApiError} when the API returns a non-2xx response.
    * @throws {InvalidMidnightApiResponseError} when the API returns malformed success JSON.

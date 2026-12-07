@@ -34,7 +34,7 @@ export class VaultV2MorphoVaultV1Adapter
   /**
    * Returns the adapter-wide allocation-cap id.
    *
-   * @param address - Adapter address.
+   * @param address - Adapter address, ABI-encoded after the `"this"` tag and hashed.
    * @returns The adapter-wide allocation-cap id.
    * @example
    * ```ts

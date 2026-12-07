@@ -213,7 +213,7 @@ export interface TreeDescriptor {
   readonly leaves: readonly Hash[];
   /** Merkle root. */
   readonly root: Hash;
-  /** Tree height. */
+  /** Tree height: `log2` of the padded leaf count, at most `MAX_TREE_HEIGHT`. */
   readonly height: number;
 }
 
@@ -406,7 +406,7 @@ export interface TreeLike {
   readonly leaves: readonly Hash[];
   /** Merkle root. */
   readonly root: Hash;
-  /** Tree height. */
+  /** Tree height: `log2` of the padded leaf count, at most `MAX_TREE_HEIGHT`. */
   readonly height: number;
 }
 
@@ -798,7 +798,7 @@ export namespace TreeUtils {
    *
    * @param left - Left child hash.
    * @param right - Right child hash.
-   * @returns Node hash.
+   * @returns `keccak256(left ++ right)`.
    * @example
    * ```ts
    * import { TreeUtils } from "@morpho-org/midnight-sdk";
@@ -826,7 +826,8 @@ export namespace TreeUtils {
    * make-side code.
    *
    * @param entries - Tagged route and leaf inputs in leaf order.
-   * @returns Tree descriptor.
+   * @returns The descriptor: `entries` and `leaves` include the protocol-zero padding, `offers`
+   *   holds only the real offers, plus the Merkle root and the tree height.
    * @throws {InvalidTreeError} when the offer count is empty, all padding, or duplicated.
    * @throws {InvalidTreeHeightError} when the padded tree exceeds supported ratifier typehashes.
    * @throws {InvalidOfferGroupError} when standalone standard offers from one maker repeat an explicit group id, or a group violates group mechanics.

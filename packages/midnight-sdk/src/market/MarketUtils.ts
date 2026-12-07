@@ -343,7 +343,7 @@ export namespace MarketUtils {
    * not validate every market creation rule. Use {@link MarketParams} when
    * constructing user-facing market params.
    *
-   * @param market - Market to hash.
+   * @param market - Market params or hydrated market; only its params are hashed.
    * @returns EIP-712 market struct hash.
    * @example
    * ```ts
@@ -407,7 +407,8 @@ export namespace MarketUtils {
    * Computes the Midnight id for a market using `IdLib.toId`.
    *
    * @param market - Market to hash.
-   * @returns Market id.
+   * @returns `keccak256(abi.encodePacked(uint8(0xff), midnight, uint256(0), keccak256(SSTORE2_PREFIX ++ abi.encode(params))))`,
+   *   where `params` is the normalized market params tuple, with collateral params sorted by token.
    * @example
    * ```ts
    * import { MarketUtils } from "@morpho-org/midnight-sdk";

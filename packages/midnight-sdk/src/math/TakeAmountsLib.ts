@@ -192,7 +192,7 @@ export namespace TakeAmountsLib {
    * @param params.assets - Asset amount to convert, in loan token base units.
    * @param params.price - WAD-scaled price used for the conversion.
    * @param params.rounding - Rounding direction applied by the fixed-point conversion.
-   * @returns Units.
+   * @returns `assets * WAD / price`, rounded in the `rounding` direction.
    * @throws {NegativeValueError} when `assets` or `price` is negative.
    * @throws {DivisionByZeroError} when price is zero.
    * @example
@@ -228,7 +228,7 @@ export namespace TakeAmountsLib {
    * @param params.assets - Asset amount to convert, in loan token base units.
    * @param params.tick - Offer tick whose price is used for the conversion.
    * @param params.rounding - Rounding direction applied by the fixed-point conversion.
-   * @returns Units.
+   * @returns `assets * WAD / tickToPrice(tick)`, rounded in the `rounding` direction.
    * @throws {NegativeValueError} when `assets` or `tick` is negative.
    * @throws {DivisionByZeroError} when the tick price is zero.
    * @throws {TickOutOfRangeError} when `tick` exceeds `MAX_TICK`.

@@ -23,7 +23,7 @@ export class Token implements IToken {
   }
 
   /**
-   * The token's address.
+   * Token contract address, or `NATIVE_ADDRESS` for the chain's native currency.
    */
   public readonly address: Address;
 

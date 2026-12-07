@@ -16,10 +16,10 @@ import { callParameters, resolveChainId } from "./utils.js";
  * @param client - Viem client used for the read.
  * @param params.marketId - Market id whose immutable params to read.
  * @param params.account - Optional account used as the `from` field for the read.
- * @param params.blockNumber - Optional block number used for the read.
- * @param params.blockTag - Optional block tag used for the read.
+ * @param params.blockNumber - Optional block number to read at; takes precedence over `blockTag`.
+ * @param params.blockTag - Optional block tag to read at when `blockNumber` is unset; viem defaults to `latest`.
  * @param params.stateOverride - Optional state override set used for the read.
- * @returns Market params instance.
+ * @returns Normalized `MarketParams` read from `Midnight.toMarket`.
  * @throws {UnsupportedChainIdError} when no address registry exists for the client chain id.
  * @throws {UnknownAddressError} when the registry has no Midnight address for the client chain id.
  * @example
@@ -67,10 +67,10 @@ export async function fetchMarketParams(
  * @param client - Viem client used for the reads.
  * @param params.marketId - Market id whose hydrated market state to read.
  * @param params.account - Optional account used as the `from` field for the reads.
- * @param params.blockNumber - Optional block number used for the reads.
- * @param params.blockTag - Optional block tag used for the reads.
+ * @param params.blockNumber - Optional block number to read at; takes precedence over `blockTag`.
+ * @param params.blockTag - Optional block tag to read at when `blockNumber` is unset; viem defaults to `latest`.
  * @param params.stateOverride - Optional state override set used for the reads.
- * @returns Market instance.
+ * @returns `Market` combining the `Midnight.toMarket` params with `Midnight.marketState`.
  * @throws {UnsupportedChainIdError} when no address registry exists for the client chain id.
  * @throws {UnknownAddressError} when the registry has no Midnight address for the client chain id.
  * @example

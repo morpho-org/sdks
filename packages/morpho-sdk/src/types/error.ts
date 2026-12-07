@@ -624,6 +624,29 @@ export class InKindRedeemCoverageError extends Error {
   }
 }
 
+/**
+ * Thrown when a Vault V2 in-kind market list names a market outside the adapter's `marketIds`.
+ *
+ * The adapter can keep supply shares in a market it dropped from `marketIds` at zero allocation.
+ * VaultExitBundlesV1 would force-deallocate those shares, which Vault V2 rejects with
+ * `ZeroAllocation()`, so the SDK rejects every unlisted market before exposing the exit.
+ */
+export class InKindRedeemMarketNotInAdapterError extends Error {
+  /**
+   * @param adapter - Vault V2 MorphoMarketV1AdapterV2 whose `marketIds` omit the market.
+   * @param marketId - Listed market id absent from the adapter's `marketIds`.
+   */
+  public constructor(
+    public readonly adapter: Address,
+    public readonly marketId: MarketId,
+  ) {
+    super(
+      `Market "${marketId}" is not in the market list of adapter "${adapter}". Pass only markets from the adapter's marketIds.`,
+    );
+    this.name = "InKindRedeemMarketNotInAdapterError";
+  }
+}
+
 /** Thrown when Morpho Blue lacks the physical loan-token balance needed during an exit callback. */
 export class InsufficientBlueBalanceForInKindRedeemError extends Error {
   /**

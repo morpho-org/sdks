@@ -22,7 +22,7 @@ const blueBuyCallbackBytecode: Hex =
  *
  * @param params.chainId - Chain whose `midnightBlueBuyCallbackFactory`, `midnight` and `blue` are used.
  * @param params.owner - Callback owner, the maker.
- * @param params.salt - Callback salt.
+ * @param params.salt - Salt passed to `createBlueBuyCallback(owner, salt)`.
  * @returns The callback address, whether or not it is deployed yet.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {UnknownAddressError} when the chain has no `midnightBlueBuyCallbackFactory`, `midnight` or `blue` deployment.

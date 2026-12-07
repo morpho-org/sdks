@@ -95,7 +95,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
   /** Merkle root. */
   public readonly root: Hash;
 
-  /** Tree height. */
+  /** Tree height: `log2` of the padded leaf count, at most `MAX_TREE_HEIGHT`. */
   public readonly height: number;
 
   private constructor(type: K, descriptor: TreeData<TreeEntry<K>>) {
@@ -122,7 +122,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    * returned as-is.
    *
    * @param tree - Tree class or creation input.
-   * @returns Tree instance.
+   * @returns `tree` itself when it is already a `Tree`, otherwise a new tree for its route.
    * @throws {InvalidTreeError} when the tree is empty, all padding, or duplicated.
    * @throws {InvalidTreeHeightError} when the resulting height is unsupported.
    * @throws {InvalidOfferGroupError} when standalone standard offers from one maker repeat an explicit group id, or V1 groups violate group mechanics.
@@ -500,7 +500,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    * directly only for custom ratifiers or local proof inspection.
    *
    * @param leafIndex - Leaf index to prove.
-   * @returns Tree proof.
+   * @returns The Merkle root, `leafIndex` and sibling hashes from leaf to root.
    * @throws {InvalidTreeError} when the leaf index is out of range.
    * @example
    * ```ts

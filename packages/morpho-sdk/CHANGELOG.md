@@ -1,5 +1,12 @@
 # @morpho-org/morpho-sdk
 
+## 10.6.0
+
+### Minor Changes
+
+- Deprecate Vault V2 force redeem: `MorphoVaultV2.forceRedeem`, `vaultV2ForceRedeem`, `VaultV2ForceRedeemParams`, `prepareVaultV2ForceRedeem` and `VaultV2ForceRedeemPlanParams`. The vault multicall they encode bounds neither the assets received nor the execution time, so a share-price drop before inclusion pays out less without reverting. Use `MorphoVaultV2.forceWithdraw` or `prepareVaultV2ForceWithdraw`, which derive a minimum exit share price that VaultExitBundlesV1 enforces onchain; the raw `vaultV2ForceWithdraw` builder is bounded only when `minSharePriceE27` is positive. `forceWithdraw` takes an asset amount rather than shares, pays the submitting account, and supports only vaults with a single `MorphoMarketV1AdapterV2`, so multi-adapter and legacy-adapter vaults have no bounded replacement yet. The deprecated exports keep working and will be removed in the next major.
+- `MorphoVaultV2.inKindRedeem` and `prepareVaultV2InKindRedeem` now throw `InKindRedeemMarketNotInAdapterError` when `marketParamsList` names a market absent from the adapter's `marketIds`. The adapter can keep supply shares in a market it removed at zero allocation, and Vault V2 reverts the exit with `ZeroAllocation()` when VaultExitBundlesV1 tries to deallocate them. Such markets were previously counted as zero coverage and left in the calldata. The standalone `vaultV2InKindRedeem` action reads no state; callers must pass only markets from the adapter's `marketIds`.
+
 ## 10.5.1
 
 ### Patch Changes

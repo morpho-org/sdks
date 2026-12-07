@@ -362,7 +362,8 @@ export namespace PriceRatifierV1 {
    * `allowedTaker` like the router does.
    *
    * @param leaves - Price-bounded offer leaves in leaf order.
-   * @returns PriceRatifierV1 tree descriptor.
+   * @returns Padded leaf `entries`, their `leaves` hashes, the Merkle `root`, the tree `height`, and
+   *   `offers`: the real offers, unpadded, with their assigned groups.
    * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @throws {InvalidOfferGroupError} when an explicitly grouped offer breaks `OfferUtils.validateOfferGroup` rules (members differ in maker, side, loan token, chain, Midnight contract or cap mode/value, an offer has an invalid cap, or a buy offer sets `receiverIfMakerIsSeller`).
    * @throws {InvalidTreeError} when the leaf list is empty, contains duplicate leaf hashes, or mixes ratifier addresses.
@@ -497,7 +498,7 @@ export namespace PriceRatifierV1 {
    * proof and allowed taker attached to a published offer.
    *
    * @param data - ABI-encoded ratifier data.
-   * @returns Decoded PriceRatifierV1 ratifier data.
+   * @returns Root, leaf index, proof and allowed taker decoded from `data`.
    * @example
    * ```ts
    * import { PriceRatifierV1 } from "@morpho-org/midnight-sdk";

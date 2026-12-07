@@ -75,7 +75,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
    * Returns the adapter's assets after accruing its underlying markets.
    * Markets at or beyond the requested timestamp keep their snapshots without backward accrual.
    * @param timestamp Unix timestamp in seconds through which interest is accrued; past timestamps do not throw.
-   * @returns Accrued adapter assets.
+   * @returns Adapter assets after accrual, in vault asset base units.
    * @throws {UnsupportedMarketIrmError} when forward projection of an underlying market with positive
    *   debt requires an unsupported IRM.
    */

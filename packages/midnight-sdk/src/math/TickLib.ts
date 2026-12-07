@@ -214,7 +214,7 @@ export namespace TickLib {
    * This is an SDK-only convenience around `priceToTick` and `tickToPrice`.
    *
    * @param price - WAD price.
-   * @param spacing - Tick spacing.
+   * @param spacing - Tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @returns Snapped WAD price.
    * @throws {NegativeValueError} when `price` is negative.
    * @throws {PriceGreaterThanOneError} when price is above WAD.
@@ -329,7 +329,7 @@ export namespace TickLib {
   }
 
   /**
-   * Asserts that a tick is aligned to the provided spacing.
+   * Asserts that a tick is in `[0, MAX_TICK]` and a multiple of `spacing`.
    *
    * This is an SDK-only tick-domain assertion.
    *

@@ -70,17 +70,18 @@ export class MarketParams implements IMarketParams {
   }
 
   /**
-   * The market's collateral token address.
+   * ERC-20 token that borrowers post as collateral.
    */
   public readonly collateralToken: Address;
 
   /**
-   * The market's loan token address.
+   * ERC-20 token that lenders supply and borrowers borrow.
    */
   public readonly loanToken: Address;
 
   /**
-   * The market's oracle address.
+   * Oracle quoting the price of one collateral-token base unit in loan-token base units, scaled by
+   * `ORACLE_PRICE_SCALE`.
    */
   public readonly oracle: Address;
 
@@ -100,7 +101,8 @@ export class MarketParams implements IMarketParams {
   public readonly id: MarketId; // Cached because params are readonly.
 
   /**
-   * The market's liquidation incentive factor.
+   * Liquidation incentive factor derived from `lltv`, scaled by WAD and capped at
+   * `MAX_LIQUIDATION_INCENTIVE_FACTOR`.
    */
   public readonly liquidationIncentiveFactor: bigint; // Cached because lltv is readonly.
 

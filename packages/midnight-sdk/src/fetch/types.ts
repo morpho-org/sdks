@@ -14,9 +14,9 @@ import type { Account, Address, BlockTag, StateOverride } from "viem";
 export interface MidnightCallParameters {
   /** Account used as the `from` field for the read. */
   readonly account?: Account | Address;
-  /** Block number used for the read. */
+  /** Block number to read at; takes precedence over `blockTag`. */
   readonly blockNumber?: bigint;
-  /** Block tag used for the read. */
+  /** Block tag to read at when `blockNumber` is unset; viem defaults to `latest`. */
   readonly blockTag?: BlockTag;
   /** State override set used for the read. */
   readonly stateOverride?: StateOverride;

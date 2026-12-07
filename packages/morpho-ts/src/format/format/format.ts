@@ -634,7 +634,7 @@ export abstract class CommonFormatter extends BaseFormatter {
   }
 
   /**
-   * Sets the locale for the formatted output.
+   * Returns a copy of this formatter that formats with the given locale.
    *
    * This method configures the formatter to format numbers according to the specified locale,
    * which can affect decimal symbols, thousand separators, and other locale-specific formatting rules.

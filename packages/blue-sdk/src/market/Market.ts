@@ -52,7 +52,7 @@ export interface IMarket {
  */
 export class Market implements IMarket {
   /**
-   * The market's params.
+   * Immutable market parameters; `params.id` is the market id.
    */
   public readonly params: MarketParams;
 

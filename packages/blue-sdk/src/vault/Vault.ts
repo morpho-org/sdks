@@ -491,7 +491,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
    * For v1.1 vaults, `totalAssets` includes lost assets, so allocation proportions can sum
    * to less than 100%.
    *
-   * @param marketId - Market whose allocation proportion to read.
+   * @param marketId - Market id looked up in the vault's `allocations`.
    * @returns The WAD-scaled allocation proportion, or `0n` when the vault is empty or the market
    *   is not allocated.
    * @example

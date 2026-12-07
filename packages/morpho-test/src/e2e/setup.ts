@@ -15,7 +15,7 @@ const E2E_ORACLE: Address = "0xE2E0000000000000000000000000000000000001";
 /**
  * Installs the E2E test asset code and storage at `address`.
  *
- * @param client - Anvil client used to install the asset.
+ * @param client - Anvil client whose `setCode` and `setStorageAt` write the asset.
  * @param address - Address where the E2E asset should be installed.
  */
 export const installE2eAsset = async (
@@ -38,7 +38,7 @@ export const installE2eAsset = async (
 /**
  * Installs the fixed 1:1 oracle used by E2E markets.
  *
- * @param client - Anvil client used to install the oracle.
+ * @param client - Anvil client whose `setCode` writes the oracle at `E2E_ORACLE`.
  * @returns The registered oracle address.
  */
 export const installE2eOracle = async (

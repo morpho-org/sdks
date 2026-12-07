@@ -52,7 +52,10 @@ export type VaultV2InKindRedeemInput = {
  * @param params.args.adapter - Vault's sole MorphoMarketV1AdapterV2.
  * @param params.args.amount - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
  * @param params.args.marketParamsList - Ordered markets consumed greedily after idle assets. May be
- *   empty when the vault's idle balance covers `amount`.
+ *   empty when the vault's idle balance covers `amount`. Pass only markets in the adapter's
+ *   `marketIds`: the adapter can keep supply shares in a market it dropped at zero allocation, and
+ *   reaching that market makes Vault V2 revert the exit with `ZeroAllocation()`. This action reads
+ *   no state, so it cannot check it; `MorphoVaultV2.inKindRedeem` rejects such markets.
  * @param params.args.userAddress - Redeeming account, recorded in action metadata and validated as
  *   the expected owner of an optional `requirementSignature` permit. VaultExitBundlesV1 burns
  *   `msg.sender`'s vault shares, so the submitting account must equal this address.

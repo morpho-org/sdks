@@ -22,6 +22,15 @@ Symbols that **do not** need JSDoc:
 
 ## What goes in a JSDoc block, in order
 
+Every line must say something the signature can't ([`AGENTS.md`](../AGENTS.md) §6). TypeScript already shows the names and types, so a summary, `@param` or `@returns` that only rewords them adds tokens without information. Say the unit or scale, the valid range or constraint, the default, the invariant or rounding direction, what it reads on-chain, its side effects, or what `null` means. When nothing is left to say, a required `@param` keeps the shortest accurate phrase: `@param owner - Owner address.` passes, `@param owner - The address of the owner.` doesn't.
+
+| ❌ Restates the signature | ✅ Says what the signature can't |
+|---|---|
+| `@param marketId - The market id.` | `@param marketId - Id of a market already created on Morpho Blue.` |
+| `@param timestamp - The timestamp.` | ``@param timestamp - Unix timestamp in seconds; defaults to the market's `lastUpdate`.`` |
+| `@returns The shares.` | `@returns Supply shares minted, rounded down.` |
+| `Gets the vault.` (on `getVault`) | `Reads the vault's config and total assets in one multicall.` |
+
 ### 1. First sentence
 
 A complete, imperative sentence ending with a period. Describes what the symbol *is* or *does*.
@@ -147,10 +156,10 @@ Classes, interfaces, and type aliases need a short description. Class fields, ge
  * Represents a lending market on Morpho Blue.
  */
 export class Market {
-  /** The market's params. */
+  /** Loan token, collateral token, oracle, IRM and LLTV; their hash is the market id. */
   public readonly params: MarketParams;
 
-  /** The amount of loan assets supplied in total on the market. */
+  /** Loan assets supplied in total, in loan-token base units, as of `lastUpdate`. */
   public totalSupplyAssets: bigint;
 }
 ```
@@ -270,4 +279,4 @@ Copy from those files when in doubt.
 - **One concern per PR** ([`AGENTS.md`](../AGENTS.md) §8): JSDoc backfill PRs do not mix in feature work or refactors.
 - **Changesets follow semver relevance** per [`AGENTS.md`](../AGENTS.md) §7. JSDoc-only changes to published package source may ship a patch changeset when maintainers want them visible in package release notes. Repo-meta-only PRs (ADR, style guide, root tooling) and tests-only changes do not need a changeset unless they accompany a behavior-affecting published package source change.
 - **Coverage is observable**: run `bun run jsdoc:coverage` to print the per-package burndown table. Backfill PRs paste the new table into their PR description so reviewers see progress without reading the diff.
-- **Automated enforcement is deferred** — reviewers and the burndown signal hold the line until Biome ships JSDoc rules or a lighter in-repo gate emerges.
+- **`@param` names are checked automatically**: `bun run lint:jsdoc-params` (part of `bun run lint`) fails when a `@param` tag names a parameter the function doesn't have. It resolves callable types declared once at the file's top level. A constant or property whose declared type it can't read as callable is skipped, so reviewers still check its tags: an imported alias, an alias declared inside a namespace or function, a name with another binding in the file (a second declaration, an import or a type parameter), an interface that extends another type, or an intersection. Reviewers and the burndown signal hold the line on the other rules.

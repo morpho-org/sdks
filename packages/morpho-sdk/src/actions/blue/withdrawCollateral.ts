@@ -22,7 +22,7 @@ export interface BlueWithdrawCollateralParams {
   readonly args: {
     /** User whose collateral position is reduced. */
     readonly userAddress: Address;
-    /** Collateral assets withdrawn. */
+    /** Collateral assets withdrawn, in collateral token base units. */
     readonly collateralAssets: bigint;
     /** Maximum post-operation LTV enforced by BlueBundlesV1. */
     readonly maxLtv: bigint;
@@ -54,7 +54,8 @@ export interface BlueWithdrawCollateralParams {
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled referral fee, at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.
- * @param params.args.authorizationSignature - Optional Blue authorization signature.
+ * @param params.args.authorizationSignature - Optional signature granting BlueBundlesV1 Morpho
+ *   authorization, signed by `userAddress`; when omitted, no authorization is encoded.
  * @param params.metadata - Optional transaction metadata.
  * @returns A deep-frozen `Readonly<Transaction<BlueWithdrawCollateralAction>>` whose calldata
  *   invokes the combined BlueBundlesV1 entrypoint with a zero repay leg.

@@ -15,7 +15,7 @@ import {
  *
  * @internal
  * @param field - Account field name reported by the error.
- * @param account - Account to validate.
+ * @param account - Account to check; must be a well-formed, non-zero address.
  * @returns Nothing; returns normally when `account` is a well-formed non-zero address.
  * @throws {MidnightCalldataEncodingError} when `account` is not a 20-byte hex address with a valid
  *   checksum when mixed-case.
@@ -41,7 +41,7 @@ export function validateMidnightAccount(
  *
  * @internal
  * @param field - Input name reported as the error's `input`, such as `"receiver"`.
- * @param address - Address to validate.
+ * @param address - Address to check; mixed-case input must carry a valid checksum.
  * @returns Nothing; returns normally for a 20-byte hex address with a valid checksum when mixed-case.
  * @throws {MidnightCalldataEncodingError} when `address` is not a 20-byte hex address with a valid
  *   checksum when mixed-case.

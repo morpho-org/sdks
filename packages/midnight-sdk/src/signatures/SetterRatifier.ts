@@ -169,7 +169,7 @@ export namespace SetterRatifierUtils {
    * proof attached to a published Setter offer.
    *
    * @param data - ABI-encoded ratifier data.
-   * @returns Decoded Setter ratifier data.
+   * @returns Root, leaf index and proof decoded from `data`.
    * @example
    * ```ts
    * import { SetterRatifierUtils } from "@morpho-org/midnight-sdk";

@@ -300,7 +300,8 @@ export class MarketParams {
    * market object. Existing `MarketParams` instances are returned as-is.
    *
    * @param market - Market params or hydrated market.
-   * @returns Market params instance.
+   * @returns `market` itself when it is already a `MarketParams`, a hydrated market's params, or
+   *   new normalized params.
    * @example
    * ```ts
    * import { MarketParams } from "@morpho-org/midnight-sdk";
@@ -464,7 +465,7 @@ export type MarketInput = IMarketParams | IMarket;
  * ```
  */
 export class Market {
-  /** Market id. */
+  /** Market id computed with `MarketUtils.toId` from `params`. */
   public readonly id: Hash;
 
   /** EIP-155 chain id captured in the market struct. */
@@ -673,7 +674,7 @@ export class Market {
   /**
    * Returns collateral by numeric index.
    *
-   * @param index - Collateral index.
+   * @param index - Index into `params.collateralParams`, which is sorted by token address.
    * @returns Collateral entry for the configured index.
    * @throws {UnknownCollateralIndexError} when the index is not configured.
    * @example
@@ -728,7 +729,7 @@ export class Market {
   /**
    * Returns the configured collateral index for a token.
    *
-   * @param token - Collateral token address.
+   * @param token - Collateral token address, matched case-insensitively.
    * @returns Collateral index, or undefined when the token is not configured.
    * @example
    * ```ts
@@ -788,7 +789,7 @@ export class Market {
   /**
    * Returns collateral params by token address.
    *
-   * @param token - Collateral token address.
+   * @param token - Collateral token address, matched case-insensitively.
    * @returns Collateral params, or undefined when the token is not configured.
    * @example
    * ```ts

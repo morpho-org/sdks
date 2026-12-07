@@ -17,7 +17,8 @@ import type { IMarketParams } from "./MarketParams.js";
 export namespace MarketUtils {
   /**
    * Returns the id of a market based on its params.
-   * @param market The market params.
+   * @param market Market params; `loanToken`, `collateralToken`, `oracle`, `irm` and `lltv`
+   *   are hashed in that order.
    * @returns The deterministic Morpho Blue market id.
    * @example
    * ```ts
@@ -55,8 +56,9 @@ export namespace MarketUtils {
   }
 
   /**
-   * Returns the liquidation incentive factor for a given market params.
-   * @param config The market params.
+   * Returns `min(MAX_LIQUIDATION_INCENTIVE_FACTOR, 1 / (1 - LIQUIDATION_CURSOR * (1 - lltv)))`
+   * in WAD math, rounding down.
+   * @param config Market params; only the WAD-scaled `lltv` is read.
    * @returns The liquidation incentive factor, scaled by WAD.
    * @example
    * ```ts
@@ -427,9 +429,9 @@ export namespace MarketUtils {
    * Return `undefined` iff the market's price is undefined.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares, converted to assets rounding up.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param marketParams.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The additional borrowable loan assets, or `undefined` when price is unavailable.
@@ -511,7 +513,7 @@ export namespace MarketUtils {
    *
    * @param repaidShares - The borrow shares repaid by the liquidation.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param config.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The seized collateral amount, or `undefined` when price is unavailable.
@@ -562,7 +564,7 @@ export namespace MarketUtils {
    *
    * @param seizedAssets - The collateral amount seized by the liquidation, in collateral token base units.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param config.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The borrow shares repaid, or `undefined` when price is unavailable.
@@ -607,9 +609,9 @@ export namespace MarketUtils {
    * Return `undefined` iff the market's price is undefined.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares; rounded up for the health check and down when computing the seized collateral.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param config.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The maximum seizable collateral, or `undefined` when price is unavailable.
@@ -660,9 +662,9 @@ export namespace MarketUtils {
    * Return `undefined` iff the market's price is undefined.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares, converted to assets rounding up.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param marketParams.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The withdrawable collateral amount, or `undefined` when price is unavailable.
@@ -760,9 +762,9 @@ export namespace MarketUtils {
    * Returns null if the position is not a borrow.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares, converted to assets rounding up.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param marketParams.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The liquidation price, or `null` when the position has no borrow.
    * @example
@@ -870,9 +872,9 @@ export namespace MarketUtils {
    * Returns `undefined` iff the market's price is undefined.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares, converted to assets rounding up.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @param marketParams.lltv - The market liquidation loan-to-value, scaled by WAD.
    * @returns The WAD-scaled health factor, or `undefined` when price is unavailable.
@@ -924,9 +926,9 @@ export namespace MarketUtils {
    * Returns null if the position is not a borrow.
    *
    * @param position.collateral - The collateral amount in the position, in collateral token base units.
-   * @param position.borrowShares - The borrow shares in the position.
+   * @param position.borrowShares - Borrow shares, converted to assets rounding up; `0n` returns `null`.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; `0n` returns `null`.
    * @param market.price - The oracle price, scaled by `ORACLE_PRICE_SCALE`.
    * @returns The WAD-scaled loan-to-value ratio, `undefined`, or `null` when the position has no borrow.
    * @example
@@ -1089,7 +1091,7 @@ export namespace MarketUtils {
    *
    * @param shares - The borrow shares to convert.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param rounding - Optional rounding direction. Defaults to `"Up"`.
    * @returns The equivalent amount of borrowed loan assets.
    * @example
@@ -1125,7 +1127,7 @@ export namespace MarketUtils {
    *
    * @param assets - The borrowed loan assets to convert, in loan token base units.
    * @param market.totalBorrowAssets - The market's total borrowed assets, in loan token base units.
-   * @param market.totalBorrowShares - The market's total borrow shares.
+   * @param market.totalBorrowShares - Total borrow shares; with `totalBorrowAssets`, sets the share-to-asset rate.
    * @param rounding - Optional rounding direction. Defaults to `"Down"`.
    * @returns The equivalent amount of borrow shares.
    * @example

@@ -237,7 +237,7 @@ function validateUncreatedMarket({
  * remains valid; every offer in that group shares its remaining cap.
  *
  * @internal
- * @param params.tree - Price V1 or Rate V1 maker tree.
+ * @param params.tree - Maker tree whose offers are checked in leaf order against `states`.
  * @param params.states - Pinned onchain state corresponding to each tree offer.
  * @param params.now - Unix timestamp in seconds from the same block as the state reads.
  * @param params.marketCreationTime - Latest market creation time for uncreated markets; defaults to each offer's expiry.
@@ -693,7 +693,7 @@ function indexPublicationContractState({
  * `supplyBlueMakeLend` is excluded because it binds a Blue buy callback itself.
  *
  * @internal
- * @param offers - Offers to validate.
+ * @param offers - Offers whose `callback` must be the zero address.
  * @returns Nothing when every callback is the zero address.
  * @throws {MidnightOfferCallbackNotSupportedError} when an offer callback is nonzero.
  * @example

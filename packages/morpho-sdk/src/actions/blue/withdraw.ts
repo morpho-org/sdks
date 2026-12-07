@@ -61,7 +61,8 @@ export interface BlueWithdrawParams {
  * @param params.args.deadline - Final call deadline in Unix seconds.
  * @param params.args.referralFeePct - Optional WAD-scaled fee at most 10%.
  * @param params.args.referralFeeRecipient - Recipient required for a positive fee.
- * @param params.args.authorizationSignature - Optional Blue authorization signature.
+ * @param params.args.authorizationSignature - Optional signature granting BlueBundlesV1 Morpho
+ *   authorization, signed by `userAddress`; when omitted, no authorization is encoded.
  * @param params.metadata - Optional transaction metadata.
  * @returns A deep-frozen `Readonly<Transaction<BlueWithdrawAction>>` whose `to` address is
  *   BlueBundlesV1 and whose `action` records the normalized withdrawal inputs.

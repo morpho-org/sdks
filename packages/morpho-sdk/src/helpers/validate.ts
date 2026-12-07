@@ -306,7 +306,7 @@ export function validateUserAddress(
  * Validates that the accrual position belongs to the expected market and user.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The accrual position to validate.
+ * @param params.positionData - Position whose `marketId` and `user` are checked.
  * @param params.expectedMarketId - The market ID the position must belong to.
  * @param params.expectedUser - The user address the position must belong to.
  * @returns Nothing when `positionData` belongs to the expected market and user.
@@ -571,7 +571,8 @@ export const validateMidnightRepayWithdrawCollateralPosition = (params: {
  * (LLTV minus buffer) after supplying additional collateral and borrowing.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position with market data.
+ * @param params.positionData - Position snapshot; its `collateral`, `borrowAssets` and
+ *   `market.price` are the pre-operation state.
  * @param params.additionalCollateral - Amount of collateral being added, in collateral token base units.
  * @param params.borrowAmount - Amount being borrowed, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
@@ -799,7 +800,7 @@ export const validateNativeVaultAsset = (
  * (LLTV minus buffer) after withdrawing collateral.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position with market data.
+ * @param params.positionData - Position snapshot; `withdrawAmount` must not exceed its `collateral`.
  * @param params.withdrawAmount - Amount of collateral being withdrawn, in collateral token base units.
  * @param params.lltv - The market's liquidation LTV, scaled by WAD.
  * @param params.marketId - The market identifier (for error messages).
@@ -886,7 +887,7 @@ export const validatePositionHealthAfterWithdraw = (params: {
  * Validates that the repay amount assets does not exceed the outstanding debt.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position.
+ * @param params.positionData - Position snapshot; `repayAssets` must not exceed its `borrowAssets`.
  * @param params.repayAssets - The amount of assets to repay, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
  * @returns Nothing when `repayAssets` does not exceed the outstanding debt.
@@ -925,7 +926,7 @@ export const validateRepayAmount = (params: {
  * Validates that the repay shares do not exceed the outstanding borrow shares.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position.
+ * @param params.positionData - Position snapshot; `repayShares` must not exceed its `borrowShares`.
  * @param params.repayShares - The amount of shares to repay.
  * @param params.marketId - The market identifier (for error messages).
  * @returns `void` when `repayShares` does not exceed the position's borrow shares.
@@ -1047,7 +1048,7 @@ export const validateSlippageTolerance = (slippageTolerance: bigint): void => {
  * Validates that the withdraw assets do not exceed the user's supplied assets in the market.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position.
+ * @param params.positionData - Position snapshot; `withdrawAssets` must not exceed its `supplyAssets`.
  * @param params.withdrawAssets - The amount of assets to withdraw, in loan token base units.
  * @param params.marketId - The market identifier (for error messages).
  * @returns Nothing when `withdrawAssets` does not exceed the position's supplied assets.
@@ -1086,7 +1087,7 @@ export const validateWithdrawAmount = (params: {
  * Validates that the withdraw shares do not exceed the user's owned supply shares in the market.
  *
  * @param params - Validation parameters.
- * @param params.positionData - The current accrual position.
+ * @param params.positionData - Position snapshot; `withdrawShares` must not exceed its `supplyShares`.
  * @param params.withdrawShares - The amount of shares to withdraw.
  * @param params.marketId - The market identifier (for error messages).
  * @returns Nothing when `withdrawShares` does not exceed the position's supply shares.

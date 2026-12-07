@@ -14,7 +14,7 @@ import { MidnightCalldataEncodingError } from "../types/index.js";
  *
  * @internal
  * @param parameters - viem `encodeFunctionData` parameters.
- * @returns The encoded calldata.
+ * @returns Hex calldata from viem `encodeFunctionData`.
  * @throws {MidnightCalldataEncodingError} when viem cannot encode an argument.
  * @example
  * ```ts
@@ -75,7 +75,7 @@ export function wrapMidnightEncoding<T>(name: string, encode: () => T): T {
  *
  * @internal
  * @param market - Midnight market whose struct is ABI-encoded and hashed.
- * @returns The market id.
+ * @returns The id from `MarketUtils.toId`.
  * @throws {MidnightCalldataEncodingError} when viem cannot encode a market field.
  * @example
  * ```ts
