@@ -1,4 +1,4 @@
-import { getAddress } from "viem";
+import { getAddress, zeroAddress } from "viem";
 import { describe, expect, test } from "vitest";
 import { SimulationValidationError } from "../../errors.js";
 import type { SimulateParams } from "../../params.js";
@@ -106,6 +106,67 @@ describe("leverage operation limits", () => {
     expect(
       request.limits === "none" ? undefined : request.limits.leverage,
     ).toEqual(operation);
+  });
+
+  test("behavior: keeps a quote's declared integrator fee, on an exact-output and an exact-input quote", () => {
+    const swapFee = { recipient: OWNER, assets: 5n };
+    for (const operation of [
+      { ...lever, zeroExQuote: { ...exactOutput, swapFee } },
+      // The SDK action's `args.swapFee`, passed as is.
+      {
+        ...lever,
+        zeroExQuote: {
+          ...exactOutput,
+          swapFee: { ...swapFee, token: LOAN, pct: 10n ** 16n },
+        },
+      },
+      // A rate that rounds down to nothing, as the SDK action reports it.
+      {
+        ...lever,
+        zeroExQuote: { ...exactOutput, swapFee: { ...swapFee, assets: 0n } },
+      },
+      {
+        type: "blueDelever",
+        marketId: MARKET_ID,
+        zeroExQuote: { ...exactInput, swapFee },
+      },
+    ]) {
+      const request = parse([operation]);
+      expect(
+        request.limits === "none" ? undefined : request.limits.leverage,
+      ).toEqual(operation);
+    }
+  });
+
+  test("error: SimulationValidationError on a malformed integrator fee", () => {
+    for (const [swapFee, message] of [
+      [5n, ": must be an object"],
+      [{ assets: 5n }, ".recipient"],
+      [
+        { recipient: zeroAddress, assets: 5n },
+        ".recipient: must not be the zero address",
+      ],
+      [
+        { recipient: SETTLER, assets: 5n },
+        ".recipient: must not be the quote's settler",
+      ],
+      [
+        { recipient: OWNER, assets: exactOutput.maxSellAmount },
+        ".assets: must be below the quote's input",
+      ],
+      [
+        { recipient: OWNER, assets: 5n, token: COLLATERAL },
+        ".token: must be the quote's sellToken",
+      ],
+      [{ recipient: OWNER, assets: 5n, token: "0x01" }, ".token"],
+      [{ recipient: OWNER, assets: 5n, pct: -1n }, ".pct"],
+      [{ recipient: OWNER, assets: 5n, rate: 1n }, ".rate"],
+    ] as const) {
+      rejects(
+        [{ ...lever, zeroExQuote: { ...exactOutput, swapFee } }],
+        `limits.operations[0].zeroExQuote.swapFee${message}`,
+      );
+    }
   });
 
   test("behavior: parses a Delever and a Close with their quotes and no inputs", () => {

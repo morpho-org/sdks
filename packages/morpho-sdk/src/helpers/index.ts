@@ -16,6 +16,7 @@ export {
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
   LEVERAGE_MAX_REALLOCATION_PENALTY,
+  LEVERAGE_MAX_SWAP_FEE_PCT,
   MAX_ABSOLUTE_SHARE_PRICE,
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
@@ -88,7 +89,9 @@ export {
   type VaultV2ForceWithdrawPlan,
 } from "./vaultV2ForceWithdrawPlan.js";
 export {
+  getZeroExSwapFeeAssets,
   getZeroExSwapRoute,
   validateZeroExQuote,
+  validateZeroExSwapData,
   type ZeroExSwapRoute,
 } from "./zeroExQuote.js";

@@ -32,6 +32,12 @@ export const DEFAULT_MAX_REALLOCATION_PENALTY = 0n;
 export const MAX_REALLOCATION_PENALTY = MathLib.WAD;
 
 /**
+ * Largest integrator swap fee a leverage action accepts, WAD-scaled: 10% of the swap input. It is 0x's own default
+ * ceiling on `swapFeeBps` (1000), enforced here as well so the bound does not depend on the API key's limit.
+ */
+export const LEVERAGE_MAX_SWAP_FEE_PCT = MathLib.WAD / 10n;
+
+/**
  * Maximum penalty rate a ZeroExLeverageBundlesV1 Lever accepts per public-allocator reallocation:
  * 1%, WAD-scaled. Fixed; no caller option.
  */

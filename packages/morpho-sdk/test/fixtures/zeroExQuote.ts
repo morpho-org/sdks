@@ -16,10 +16,12 @@ import {
   getAddress,
   type Hex,
   hexToBigInt,
+  isAddressEqual,
   pad,
   parseAbiParameters,
   sliceHex,
   toHex,
+  zeroAddress,
 } from "viem";
 import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from "../../src/abis.js";
 import { shipZeroExLeverageBundle } from "../helpers/shippedZeroExLeverageBundle.js";
@@ -75,7 +77,7 @@ export const unregisteredZeroExChainIds = [
 ].filter((id) => id !== zeroExFixture.chainId && !isZeroExLeverageChain(id));
 
 /** Settler `TRANSFER_FROM` selector (0x-settler f7340e6), whose first argument is its recipient. */
-const SETTLER_TRANSFER_FROM_SELECTOR = "0xc1fb425e";
+export const SETTLER_TRANSFER_FROM_SELECTOR = "0xc1fb425e";
 /* Settler `BASIC` selector (0x-settler f7340e6). */
 const SETTLER_BASIC_SELECTOR = "0x38c9c147";
 
@@ -85,16 +87,21 @@ const SETTLER_BASIC_SELECTOR = "0x38c9c147";
  * those actions, so it is as long as a real action. Only the selector, the recipient word and the permit deadline
  * (word 4) are meaningful; the SDK reads nothing else from such actions.
  */
-function encodeSettlerPermitAction(params: {
+export function encodeSettlerPermitAction(params: {
   readonly selector: Hex;
   readonly recipient: Address;
   readonly deadline: bigint;
+  /** Permitted token and amount (words 1 and 2), which the SDK reads only before a swap fee. Zero by default. */
+  readonly token?: Address;
+  readonly amount?: bigint;
 }): Hex {
   const headBytes = 384;
   return concatHex([
     params.selector,
     pad(params.recipient),
-    pad("0x", { size: 3 * 32 }),
+    pad(params.token ?? "0x"),
+    pad(toHex(params.amount ?? 0n)),
+    pad("0x"),
     pad(toHex(params.deadline)),
     pad("0x", { size: headBytes - 5 * 32 }),
   ]).toLowerCase() as Hex;
@@ -104,7 +111,7 @@ function encodeSettlerPermitAction(params: {
  * Encodes a Settler `BASIC` action calling `token.transfer(to, amount)`, with the amount patched from the
  * Settler's whole `token` balance as 0x does for an exact-output refund.
  */
-function encodeSettlerBasicTransfer(params: {
+export function encodeSettlerBasicTransfer(params: {
   readonly token: Address;
   readonly to: Address;
   readonly sellToken?: Address;
@@ -167,6 +174,11 @@ export function encodeZeroExSwapData(params: {
   readonly actions?: readonly Hex[];
   /** Permit deadline of the `TRANSFER_FROM` action. Defaults to `zeroExFixture.deadline`. */
   readonly deadline?: bigint;
+  /**
+   * Integrator fee of the default actions, as 0x encodes a sell-token fee: a `BASIC` transfer of `ppm` of the
+   * Settler's sell-token balance to `recipient`, right after the pull.
+   */
+  readonly swapFee?: { readonly recipient: Address; readonly ppm: bigint };
 }): Hex {
   const settlerData = encodeFunctionData({
     abi: zeroExSettlerAbi,
@@ -182,10 +194,24 @@ export function encodeZeroExSwapData(params: {
           selector: SETTLER_TRANSFER_FROM_SELECTOR,
           recipient: params.operator,
           deadline: params.deadline ?? zeroExFixture.deadline,
+          token: params.token,
+          amount: params.amount,
         }),
+        ...(params.swapFee === undefined
+          ? []
+          : [
+              encodeSettlerBasicTransfer({
+                token: params.token,
+                to: params.swapFee.recipient,
+                ppm: params.swapFee.ppm,
+              }),
+            ]),
+        // The refund pays the taker, as 0x's does, whatever the slippage struct names.
         encodeSettlerBasicTransfer({
           token: params.token,
-          to: params.recipient,
+          to: isAddressEqual(params.recipient, zeroAddress)
+            ? zeroExFixture.bundle
+            : params.recipient,
         }),
       ],
       `0x${"ab".repeat(32)}`,

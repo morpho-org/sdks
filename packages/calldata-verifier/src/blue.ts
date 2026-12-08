@@ -61,7 +61,8 @@ const erc2612PermitParameters =
 
 // The SDK signs the position's projected LTV over (1 − ε), capped at LLTV × (1 − b) / (1 − ε); the position is
 // onchain state, so only the cap is checked here.
-function checkLtv(
+/** @internal */
+export function checkLtv(
   maxLtv: bigint,
   { lltv, call }: { lltv?: bigint; call: CalldataCall },
 ) {
@@ -123,7 +124,8 @@ function marketId(params: MarketParams) {
   return keccak256(encodeAbiParameters([marketParamsAbi], [params]));
 }
 
-function requireMarket(
+/** @internal */
+export function requireMarket(
   params: MarketParams,
   {
     chainId,
@@ -144,7 +146,8 @@ function requireMarket(
   }
 }
 
-function requireReallocations(
+/** @internal */
+export function requireReallocations(
   entries: readonly {
     marketParams: MarketParams;
     sourceMarketParams: MarketParams;
@@ -155,13 +158,17 @@ function requireReallocations(
     penalty: bigint;
     assets: bigint;
   }[],
-  { params, call }: { params: MarketParams; call: CalldataCall },
+  {
+    params,
+    call,
+    maxPenalty = 0n,
+  }: { params: MarketParams; call: CalldataCall; maxPenalty?: bigint },
 ) {
   const expected = marketId(params);
   const idleDestinations = new Set<string>();
   for (const entry of entries) {
     const destination = `${entry.vault}:${entry.adapter}`;
-    if (entry.penalty !== 0n) {
+    if (entry.penalty > maxPenalty) {
       throw new CalldataFeeError("reallocations.penalty", call.id);
     }
     if (

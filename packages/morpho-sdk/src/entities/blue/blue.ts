@@ -381,6 +381,11 @@ export interface BlueActions {
    * @param params.quote - Exact-output 0x quote of kind `closeKeepCollateral` from `fetchZeroExQuote`; required
    *   with debt. A position without debt refuses with `LeverageCloseWithoutDebtError`, with or without a quote.
    * @param params.slippage - Caller slippage, WAD-scaled, at most 10%.
+   * @param params.swapFeePct - Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap
+   *   input: a multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Paid in the collateral token on the whole
+   *   `maxCollateralIn` the bundle approves, and part of it. The quote must have been fetched with the same fee. Zero or
+   *   omitted: no fee.
+   * @param params.swapFeeRecipient - Account the swap fee is paid to; required with a positive `swapFeePct`.
    * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
    *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
    *   clock by default. Never pass the leverage data's own timestamp.
@@ -463,6 +468,8 @@ export interface BlueActions {
       readonly leverageData: BlueLeverageData;
       readonly quote?: ZeroExQuote;
       readonly slippage: bigint;
+      readonly swapFeePct?: bigint;
+      readonly swapFeeRecipient?: Address;
     } & ReferenceTimestampParams,
   ) => LeverageActionOutput<BlueCloseAction>;
 
@@ -498,6 +505,11 @@ export interface BlueActions {
    * @param params.quote - Exact-output 0x quote buying the collateral, from `fetchZeroExQuote` with
    *   `kind: "lever"` (taker the bundle, txOrigin `txOrigin` or the user).
    * @param params.slippage - Slippage passed to 0x, WAD-scaled, at most 10%.
+   * @param params.swapFeePct - Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap
+   *   input: a multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Paid in the loan token on the whole
+   *   `maxSwapIn` the bundle approves, and part of it. The quote must have been fetched with the same fee. Zero or
+   *   omitted: no fee.
+   * @param params.swapFeeRecipient - Account the swap fee is paid to; required with a positive `swapFeePct`.
    * @param params.collateralAssets - Collateral the user deposits.
    * @param params.loanAssets - Loan assets the user deposits.
    * @param params.nativeAmount - Optional native token sent as `value` and wrapped into wNative before the pulls,
@@ -599,6 +611,8 @@ export interface BlueActions {
       readonly leverageData: BlueLeverageData;
       readonly quote: ZeroExQuote;
       readonly slippage: bigint;
+      readonly swapFeePct?: bigint;
+      readonly swapFeeRecipient?: Address;
       readonly collateralAssets: bigint;
       readonly loanAssets: bigint;
       readonly nativeAmount?: bigint;
@@ -638,6 +652,11 @@ export interface BlueActions {
    * @param params.quote - 0x quote from `fetchZeroExQuote`: exact input with kind `delever`, or exact output with
    *   kind `deleverExactOutput`.
    * @param params.slippage - Slippage passed to 0x, WAD-scaled, at most 10%.
+   * @param params.swapFeePct - Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap
+   *   input: a multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Paid in the collateral token on the whole
+   *   `maxCollateralToSell` the bundle approves, and part of it. The quote must have been fetched with the same fee. Zero or
+   *   omitted: no fee.
+   * @param params.swapFeeRecipient - Account the swap fee is paid to; required with a positive `swapFeePct`.
    * @param params.now - Current timestamp in seconds (the latest block's) for the deadline check;
    *   `getRequirements()` advances it by the device time elapsed since the handle was built. The device
    *   clock by default. Never pass the leverage data's own timestamp.
@@ -714,6 +733,8 @@ export interface BlueActions {
       readonly leverageData: BlueLeverageData;
       readonly quote: ZeroExQuote;
       readonly slippage: bigint;
+      readonly swapFeePct?: bigint;
+      readonly swapFeeRecipient?: Address;
     } & ReferenceTimestampParams,
   ) => LeverageActionOutput<BlueDeleverAction>;
 
@@ -2374,6 +2395,8 @@ export class MorphoBlue implements BlueActions {
     leverageData,
     quote,
     slippage,
+    swapFeePct,
+    swapFeeRecipient,
     collateralAssets,
     loanAssets,
     nativeAmount,
@@ -2385,6 +2408,8 @@ export class MorphoBlue implements BlueActions {
     readonly leverageData: BlueLeverageData;
     readonly quote: ZeroExQuote;
     readonly slippage: bigint;
+    readonly swapFeePct?: bigint;
+    readonly swapFeeRecipient?: Address;
     readonly collateralAssets: bigint;
     readonly loanAssets: bigint;
     readonly nativeAmount?: bigint;
@@ -2482,6 +2507,8 @@ export class MorphoBlue implements BlueActions {
         leverageData,
         quote,
         slippage,
+        swapFeePct,
+        swapFeeRecipient,
         collateralAssets,
         loanAssets,
         reallocations,
@@ -2529,6 +2556,8 @@ export class MorphoBlue implements BlueActions {
       readonly leverageData: BlueLeverageData;
       readonly quote: ZeroExQuote;
       readonly slippage: bigint;
+      readonly swapFeePct?: bigint;
+      readonly swapFeeRecipient?: Address;
     } & ReferenceTimestampParams,
   ): LeverageActionOutput<BlueDeleverAction> {
     const { userAddress, leverageData, now } = params;
@@ -2556,6 +2585,8 @@ export class MorphoBlue implements BlueActions {
         txOrigin: params.txOrigin,
         quote: params.quote,
         slippage: params.slippage,
+        swapFeePct: params.swapFeePct,
+        swapFeeRecipient: params.swapFeeRecipient,
       },
       metadata: resolveTransactionMetadata(this.client.options.metadata, now),
     });
@@ -2594,6 +2625,8 @@ export class MorphoBlue implements BlueActions {
       readonly leverageData: BlueLeverageData;
       readonly quote?: ZeroExQuote;
       readonly slippage: bigint;
+      readonly swapFeePct?: bigint;
+      readonly swapFeeRecipient?: Address;
     } & ReferenceTimestampParams,
   ): LeverageActionOutput<BlueCloseAction> {
     const { userAddress, leverageData, now } = params;

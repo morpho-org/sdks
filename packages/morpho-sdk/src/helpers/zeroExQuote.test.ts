@@ -72,6 +72,7 @@ import {
   getZeroExSwapRoute,
   validateZeroExExactOutputPair,
   validateZeroExQuote,
+  validateZeroExSwapData,
 } from "./zeroExQuote.js";
 
 // Tests of the path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
@@ -1321,5 +1322,128 @@ describe("[INV-14] validateZeroExQuote permit deadline", () => {
         }),
       ),
     ).toThrow(ZeroExQuoteMalformedCalldataError);
+  });
+});
+
+describe("validateZeroExSwapData", () => {
+  const swapDataParams = {
+    swapData: exactOutputQuote.transaction.data,
+    kind: "lever" as const,
+    chainId,
+    marketParams,
+    maxSwapInput: 1_010_000_000n,
+    swapInput: 1_010_000_000n,
+    minAmountOut: 1_000_000n,
+    deadline: zeroExFixture.deadline,
+  };
+
+  test("default: checks a Lever's swapData like its quote and returns its sell token, Settler, input, floor and fee", () => {
+    expect(validateZeroExSwapData(swapDataParams)).toEqual({
+      sellToken: marketParams.loanToken,
+      settler,
+      swapInput: 1_010_000_000n,
+      settlerMinAmountOut: 1_000_000n,
+      swapFeeAssets: 0n,
+    });
+  });
+
+  test("behavior: checks a Delever's exact-input swapData against its floor", () => {
+    expect(
+      validateZeroExSwapData({
+        ...swapDataParams,
+        swapData: exactInputQuote.transaction.data,
+        kind: "delever",
+        maxSwapInput: 1_000_000n,
+        swapInput: 1_000_000n,
+        minAmountOut: 990_000_000n,
+      }).swapInput,
+    ).toBe(1_000_000n);
+  });
+
+  test("error: ZeroExQuoteSellAmountMismatchError when exec pulls another amount than swapInput", () => {
+    expect(() =>
+      validateZeroExSwapData({ ...swapDataParams, swapInput: 1_009_999_999n }),
+    ).toThrow(ZeroExQuoteSellAmountMismatchError);
+  });
+
+  test("error: ZeroExQuoteMinAmountOutMismatchError when the Settler floor is below minAmountOut", () => {
+    expect(() =>
+      validateZeroExSwapData({ ...swapDataParams, minAmountOut: 1_000_001n }),
+    ).toThrow(ZeroExQuoteMinAmountOutMismatchError);
+  });
+
+  test("error: ZeroExQuoteUndecodableCalldataError when swapData is not an AllowanceHolder exec call", () => {
+    expect(() =>
+      validateZeroExSwapData({ ...swapDataParams, swapData: "0xdeadbeef" }),
+    ).toThrow(ZeroExQuoteUndecodableCalldataError);
+  });
+
+  test("error: ZeroExQuoteDeadlineMismatchError when the permit deadline is not the signed deadline", () => {
+    expect(() =>
+      validateZeroExSwapData({
+        ...swapDataParams,
+        deadline: zeroExFixture.deadline + 1n,
+      }),
+    ).toThrow(ZeroExQuoteDeadlineMismatchError);
+  });
+
+  test.each(["swapInput", "minAmountOut"] as const)(
+    "error: InvalidBigIntInputError when %s is not a bigint",
+    (field) => {
+      expect(() =>
+        validateZeroExSwapData({
+          ...swapDataParams,
+          [field]: 1 as unknown as bigint,
+        }),
+      ).toThrow(InvalidBigIntInputError);
+    },
+  );
+
+  test.each([
+    { name: "zero", minAmountOut: 0n, error: NonPositiveInputError },
+    { name: "negative", minAmountOut: -1n, error: NonPositiveInputError },
+    {
+      name: "above uint256",
+      minAmountOut: maxUint256 + 1n,
+      error: InputExceedsMaxError,
+    },
+  ])(
+    "error: rejects a $name minAmountOut on both route shapes",
+    ({ minAmountOut, error }) => {
+      expect(() =>
+        validateZeroExSwapData({ ...swapDataParams, minAmountOut }),
+      ).toThrow(error);
+      expect(() =>
+        validateZeroExSwapData({
+          ...swapDataParams,
+          swapData: exactInputQuote.transaction.data,
+          kind: "delever",
+          maxSwapInput: 1_000_000n,
+          swapInput: 1_000_000n,
+          minAmountOut,
+        }),
+      ).toThrow(error);
+    },
+  );
+
+  test("error: NonPositiveInputError on a zero swapInput", () => {
+    expect(() =>
+      validateZeroExSwapData({ ...swapDataParams, swapInput: 0n }),
+    ).toThrow(NonPositiveInputError);
+  });
+
+  test("error: LeverageUnsupportedChainError without a registered bundle", () => {
+    expect(() =>
+      validateZeroExSwapData({ ...swapDataParams, chainId: noBundleChainId }),
+    ).toThrow(LeverageUnsupportedChainError);
+  });
+
+  test("error: ZeroExUnknownSwapKindError on an unknown kind", () => {
+    expect(() =>
+      validateZeroExSwapData({
+        ...swapDataParams,
+        kind: "leverage" as ZeroExLeverageSwapKind,
+      }),
+    ).toThrow(ZeroExUnknownSwapKindError);
   });
 });

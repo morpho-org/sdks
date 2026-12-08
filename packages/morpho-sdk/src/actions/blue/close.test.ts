@@ -499,7 +499,13 @@ describe.sequential("blueClose", () => {
   test("[S-16] type: blueClose takes no Close mode", () => {
     expectTypeOf<BlueCloseParams["args"]>().not.toHaveProperty("mode");
     expectTypeOf<keyof BlueCloseParams["args"]>().toEqualTypeOf<
-      "userAddress" | "txOrigin" | "leverageData" | "quote" | "slippage"
+      | "userAddress"
+      | "txOrigin"
+      | "leverageData"
+      | "quote"
+      | "slippage"
+      | "swapFeePct"
+      | "swapFeeRecipient"
     >();
   });
 

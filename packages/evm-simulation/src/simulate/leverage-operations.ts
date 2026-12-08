@@ -314,6 +314,16 @@ export function matchLeverageCall(params: {
   const { loanToken, collateralToken } = args.marketParams;
   const { zeroExQuote: quote } = limit;
   const lever = limit.type === "blueLever";
+  // The Settler refunds unspent input to the bundle, which would count as a fee paid to it.
+  if (
+    quote.swapFee !== undefined &&
+    isAddressEqual(quote.swapFee.recipient, bundle)
+  ) {
+    throw mismatch("swapFee", {
+      field: "zeroExQuote.swapFee.recipient",
+      message: `the quote's fee recipient "${quote.swapFee.recipient}" is the leverage bundle, which the Settler refunds: a refund cannot be told from a fee.`,
+    });
+  }
   for (const [field, quoted, market] of [
     [
       "zeroExQuote.sellToken",
@@ -594,11 +604,16 @@ function findExecutionEvidenceFailures({
   wNative,
   logs,
   transfers,
+  discardedTransferLogs,
 }: {
   readonly call: LeverageCall;
   readonly wNative: Address | undefined;
   readonly logs: readonly RawLog[];
   readonly transfers: readonly Transfer[];
+  readonly discardedTransferLogs: readonly {
+    readonly address: Address;
+    readonly txIdx: number;
+  }[];
 }): LeverageOperationMismatchError[] {
   const { limit, transactionIndex, bundle } = call;
   const { zeroExQuote: quote } = limit;
@@ -634,6 +649,49 @@ function findExecutionEvidenceFailures({
           : `the bundle does not approve AllowanceHolder for the quote's input "${quoteInput(quote)}" of "${quote.sellToken}".`,
       }),
     );
+  }
+
+  const { swapFee } = quote;
+  if (swapFee !== undefined) {
+    // Only what the Settler pays counts: the bundle may refund the same token to the same account, as a Close does
+    // when the owner is the fee recipient.
+    const paid = transfers
+      .filter(
+        (transfer) =>
+          transfer.txIdx === transactionIndex &&
+          isAddressEqual(transfer.token, quote.sellToken) &&
+          isAddressEqual(transfer.from, quote.settler) &&
+          isAddressEqual(transfer.to, swapFee.recipient),
+      )
+      .reduce((total, transfer) => total + transfer.amount, 0n);
+    // A dropped Transfer log of the input token could hide a payment to the recipient: the total is then unknown.
+    if (
+      discardedTransferLogs.some(
+        (log) =>
+          log.txIdx === transactionIndex &&
+          isAddressEqual(log.address, quote.sellToken),
+      )
+    ) {
+      failures.push(
+        fail(limit, {
+          reason: "swapFee",
+          transactionIndex,
+          field: "Transfer",
+          message: `a Transfer log of the input token "${quote.sellToken}" is malformed, so what the fee recipient "${swapFee.recipient}" receives cannot be established.`,
+        }),
+      );
+    }
+    // Settler pays its share of its balance minus one unit, so a Settler holding none of the token pays one less.
+    if (paid > swapFee.assets || paid + 1n < swapFee.assets) {
+      failures.push(
+        fail(limit, {
+          reason: "swapFee",
+          transactionIndex,
+          field: "zeroExQuote.swapFee.assets",
+          message: `the Settler transfers "${paid}" of the input token "${quote.sellToken}" to the fee recipient "${swapFee.recipient}", where the quote declares "${swapFee.assets}".`,
+        }),
+      );
+    }
   }
 
   const nativeAssets = leverageNativeValue(call);
@@ -713,6 +771,8 @@ const boundChecker =
  * @param params.after - Decoded reads after the bundle, by read id.
  * @param params.logs - Logs of each caller transaction.
  * @param params.transfers - Parsed transfers of the caller's transactions.
+ * @param params.discardedTransferLogs - Transfer logs the parser dropped as malformed, by emitting token and
+ *   caller transaction; none when omitted.
  * @returns The failures; empty when the operation's effects are within its limit.
  */
 export function verifyLeverageOperation(params: {
@@ -724,6 +784,10 @@ export function verifyLeverageOperation(params: {
   readonly after: ReadonlyMap<string, StateValue>;
   readonly logs: readonly (readonly RawLog[])[];
   readonly transfers: readonly Transfer[];
+  readonly discardedTransferLogs?: readonly {
+    readonly address: Address;
+    readonly txIdx: number;
+  }[];
 }): SimulationPackageError[] {
   const { call, owner, wNative, before, after } = params;
   const { limit, transactionIndex } = call;
@@ -854,6 +918,7 @@ export function verifyLeverageOperation(params: {
       wNative,
       logs: params.logs[transactionIndex] ?? [],
       transfers: params.transfers,
+      discardedTransferLogs: params.discardedTransferLogs ?? [],
     }),
   );
   return failures;

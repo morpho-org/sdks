@@ -11,6 +11,7 @@ import {
   CalldataRecipientError,
   CalldataTargetError,
 } from "./errors.js";
+import { leverageRules } from "./leverage.js";
 import { midnightRules } from "./midnight.js";
 import { midnightAdapterRules } from "./midnightAdapter.js";
 import { midnightMakerRules } from "./midnightMakers.js";
@@ -30,6 +31,7 @@ type Rule = (
 const rules: Readonly<Partial<Record<string, Rule>>> = {
   ...vaultRules,
   ...blueRules,
+  ...leverageRules,
   ...midnightRules,
   ...midnightAdapterRules,
   ...midnightOfferRules,

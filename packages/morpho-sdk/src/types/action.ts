@@ -11,7 +11,7 @@ import {
   UnexpectedRequirementSignatureError,
   UnsupportedRequirementSignatureError,
 } from "./error.js";
-import type { ZeroExQuoteMode } from "./zeroEx.js";
+import type { LeverageActionSwapFee, ZeroExQuoteMode } from "./zeroEx.js";
 
 export type {
   CollateralTransfer as MidnightCollateralTransfer,
@@ -470,6 +470,12 @@ export interface BlueCloseAction
       /** 0x Settler the swap runs through. */
       readonly settler: Address;
       /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
+      /**
        * Worst fill against the oracle (`computeLeverageOracleDeviation`): `"measured"` with the deviation, positive
        * when it costs the user. Reported, never refused.
        */
@@ -526,6 +532,12 @@ export interface BlueLeverAction
       readonly penaltyAssets: bigint;
       /** 0x Settler the swap runs through. */
       readonly settler: Address;
+      /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
       /**
        * Worst price against the oracle (`computeLeverageOracleDeviation`), always `"measured"`: the deviation is
        * positive when it costs the user, and at most 15% above the oracle.
@@ -826,6 +838,12 @@ export interface BlueDeleverAction
       readonly swapMode: ZeroExQuoteMode;
       /** 0x Settler the swap calldata calls. */
       readonly settler: Address;
+      /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
       /**
        * Worst fill against the oracle (`computeLeverageOracleDeviation`), always `"measured"`: the deviation is
        * positive when it costs the user. Reported, never refused.

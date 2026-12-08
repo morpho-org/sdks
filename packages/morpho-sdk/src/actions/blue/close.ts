@@ -18,6 +18,7 @@ import {
 } from "../../helpers/validate.js";
 import {
   getZeroExLeverageBundle,
+  leverageActionSwapFee,
   resolveZeroExTxOrigin,
   validateZeroExQuote,
 } from "../../helpers/zeroExQuote.js";
@@ -35,7 +36,7 @@ import {
   type Transaction,
   ZeroExQuoteRequiredError,
 } from "../../types/index.js";
-import type { ZeroExQuote } from "../../types/zeroEx.js";
+import type { LeverageActionSwapFee, ZeroExQuote } from "../../types/zeroEx.js";
 import { validateLeverageQuoteSlippage } from "./leverageIntent.js";
 
 /**
@@ -70,6 +71,15 @@ export interface BlueCloseParams {
     readonly quote?: ZeroExQuote;
     /** Caller slippage, WAD-scaled, at most `LEVERAGE_MAX_EXECUTION_LOSS.close` (10%). */
     readonly slippage: bigint;
+    /**
+     * Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap input: a multiple of `1e12`,
+     * at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). It is paid in the collateral token, on the whole `maxCollateralIn` the bundle
+     * approves: `floor(maxCollateralIn * swapFeePct / WAD)`, part of that cap and not on top of it. The quote must have been
+     * fetched with the same fee. Zero or omitted: no fee.
+     */
+    readonly swapFeePct?: bigint;
+    /** Account the swap fee is paid to; required with a positive `swapFeePct`. */
+    readonly swapFeeRecipient?: Address;
   };
   /** Optional transaction metadata suffix. */
   readonly metadata?: Metadata;
@@ -81,6 +91,7 @@ interface CloseBounds {
   readonly minLoanOut: bigint;
   readonly swapData: Hex;
   readonly settler: Address;
+  readonly swapFee: { readonly swapFee?: LeverageActionSwapFee };
   readonly oracleDeviation: LeverageActionOracleDeviation;
 }
 
@@ -119,6 +130,8 @@ const swapBounds = ({
     txOrigin: params.args.txOrigin,
     maxSwapInput: limits.maxCollateralIn,
     deadline: limits.deadline,
+    swapFeePct: params.args.swapFeePct,
+    swapFeeRecipient: params.args.swapFeeRecipient,
   });
   return {
     mode: "keepCollateral",
@@ -126,6 +139,7 @@ const swapBounds = ({
     minLoanOut: limits.minLoanOut,
     swapData: swap.swapData,
     settler: swap.settler,
+    swapFee: leverageActionSwapFee(swap),
     oracleDeviation: { status: "measured", ...limits.oracleDeviation },
   };
 };
@@ -173,6 +187,11 @@ const swapBounds = ({
  * @param params.args.leverageData - Unmodified `getLeverageData()` result for the user and market.
  * @param params.args.quote - Exact-output 0x quote of kind `closeKeepCollateral`; required with debt.
  * @param params.args.slippage - Caller slippage, WAD-scaled, at most 10%.
+ * @param params.args.swapFeePct - Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap
+ *   input: a multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Paid in the collateral token on the whole
+ *   `maxCollateralIn` the bundle approves (`floor(maxCollateralIn * swapFeePct / WAD)`), and part of it, so every bound the action
+ *   signs already includes it. The quote must have been fetched with the same fee. Zero or omitted: no fee.
+ * @param params.args.swapFeeRecipient - Account the swap fee is paid to; required with a positive `swapFeePct`.
  * @param params.metadata - Optional transaction metadata.
  * @returns A deep-frozen `Readonly<Transaction<BlueCloseAction>>` sent to ZeroExLeverageBundlesV1,
  *   whose `action.args` records the signed bounds, the Settler and the leverage data block.
@@ -205,6 +224,16 @@ const swapBounds = ({
  * @throws {NonPositiveInputError} when a quote amount or the deadline is not positive.
  * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address; pass a valid one or omit it
  *   instead of fetching a new quote.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
+ *   the zero address, the leverage bundle, the quote's Settler or a value that is not an address.
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
+ *   calldata does not encode exactly the declared fee.
+ * @throws {ZeroExQuoteUndeclaredPayoutError} when a Settler `BASIC` or `BASIC_PUSH` action calls `transfer` on the
+ *   sell or the buy token for an account other than the bundle or the Settler. The one exception is the validated
+ *   fee transfer, right after the pull of the whole input; any other transfer to the fee recipient still throws.
+ *   Recipients encoded inside pool calls are not checked.
  * @throws {ZeroExQuoteError} for any other quote or calldata mismatch `validateZeroExQuote` refuses.
  * @example
  * ```ts
@@ -348,6 +377,7 @@ export const blueClose = (
         maxCollateralIn: bounds.maxCollateralIn,
         minLoanOut: bounds.minLoanOut,
         settler: bounds.settler,
+        ...bounds.swapFee,
         oracleDeviation: bounds.oracleDeviation,
         deadline,
         block: {

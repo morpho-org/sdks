@@ -10,6 +10,9 @@ import {
 import {
   type Address,
   decodeFunctionData,
+  erc20Abi,
+  getAbiItem,
+  getAddress,
   type Hex,
   hexToBigInt,
   isAddress,
@@ -43,23 +46,34 @@ import {
   ZeroExQuoteSellAmountMismatchError,
   ZeroExQuoteShortTimeBoundError,
   ZeroExQuoteSignedOrderActionError,
+  ZeroExQuoteSwapFeeMismatchError,
   ZeroExQuoteTakerMismatchError,
   ZeroExQuoteTargetMismatchError,
   ZeroExQuoteTokenMismatchError,
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
+  ZeroExQuoteUndeclaredPayoutError,
   ZeroExQuoteUndecodableCalldataError,
   ZeroExQuoteUnsupportedActionError,
   ZeroExSettlerOperatorTargetMismatchError,
+  ZeroExSwapFeePctExceededError,
+  ZeroExSwapFeePrecisionError,
+  ZeroExSwapFeeRecipientMissingError,
   ZeroExUnknownSwapKindError,
 } from "../types/index.js";
 import type {
+  LeverageActionSwapFee,
   ValidatedZeroExSwap,
+  ValidatedZeroExSwapData,
   ZeroExLeverageSwapKind,
   ZeroExQuote,
   ZeroExQuoteMode,
+  ZeroExSwapFee,
 } from "../types/zeroEx.js";
-import { LEVERAGE_DEADLINE_WINDOW } from "./constant.js";
+import {
+  LEVERAGE_DEADLINE_WINDOW,
+  LEVERAGE_MAX_SWAP_FEE_PCT,
+} from "./constant.js";
 import { validateDeadline, validateUint256Field } from "./validate.js";
 
 /**
@@ -83,6 +97,118 @@ export const ZERO_EX_SLIPPAGE_PPM = 1_000_000n;
  */
 export const toZeroExSlippagePpm = (slippage: bigint): bigint =>
   (slippage * ZERO_EX_SLIPPAGE_PPM) / MathLib.WAD;
+
+// One part per million, WAD-scaled: the step of a swap fee, which 0x and Settler count in parts per million.
+const WAD_PER_PPM = MathLib.WAD / ZERO_EX_SLIPPAGE_PPM;
+
+/**
+ * Validates the optional integrator swap fee of a leverage action and returns it, or `undefined` without a fee. A
+ * zero or omitted `swapFeePct` means no fee, whatever `swapFeeRecipient` is.
+ *
+ * @internal
+ * @param params - Fee inputs.
+ * @param params.swapFeePct - Optional share of the swap input, WAD-scaled.
+ * @param params.swapFeeRecipient - Account the fee is paid to; required with a positive `swapFeePct`.
+ * @param bundle - The chain's leverage bundle, refused as recipient; not checked when omitted.
+ * @returns The fee, or `undefined` when `swapFeePct` is zero or omitted.
+ * @throws {InvalidBigIntInputError} when `swapFeePct` is given and is not a bigint.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, the zero address, the
+ *   leverage bundle or a value that is not an address.
+ */
+export function validateZeroExSwapFee(
+  params: {
+    readonly swapFeePct?: bigint;
+    readonly swapFeeRecipient?: Address;
+  },
+  bundle?: Address,
+): ZeroExSwapFee | undefined {
+  const { swapFeePct: pct, swapFeeRecipient: recipient } = params;
+  if (pct === undefined) {
+    return undefined;
+  }
+  if (typeof pct !== "bigint") {
+    throw new InvalidBigIntInputError("swapFeePct", pct);
+  }
+  if (pct < 0n || pct > LEVERAGE_MAX_SWAP_FEE_PCT) {
+    throw new ZeroExSwapFeePctExceededError({
+      pct,
+      max: LEVERAGE_MAX_SWAP_FEE_PCT,
+    });
+  }
+  if (pct === 0n) {
+    return undefined;
+  }
+  if (pct % WAD_PER_PPM !== 0n) {
+    throw new ZeroExSwapFeePrecisionError(pct);
+  }
+  if (
+    typeof recipient !== "string" ||
+    !isAddress(recipient, { strict: false }) ||
+    isAddressEqual(recipient, zeroAddress) ||
+    // A transfer to the bundle reads as a refund, so a fee paid to it could never be matched.
+    (bundle !== undefined && isAddressEqual(recipient, bundle))
+  ) {
+    throw new ZeroExSwapFeeRecipientMissingError(recipient);
+  }
+  return { pct, recipient };
+}
+
+/**
+ * Converts a validated WAD-scaled swap fee to the parts per million 0x and Settler charge in. Exact: a validated fee
+ * is a whole number of parts per million.
+ *
+ * @internal
+ * @param pct - Swap fee, WAD-scaled, as `validateZeroExSwapFee` returns it.
+ * @returns The fee in parts per million.
+ */
+export const toZeroExSwapFeePpm = (pct: bigint): bigint => pct / WAD_PER_PPM;
+
+/**
+ * Returns the most the integrator fee of a leverage swap takes from the swap input, in the token the swap sells:
+ * `floor(swapInput * swapFeePct / WAD)`. It is not the recipient's exact payout: Settler transfers its share of the
+ * balance it holds at execution minus one unit (Basic.sol:54 at 0x-settler 243fb92), so the recipient can receive one
+ * unit less, or more when the Settler already holds the token. `simulate()` in `@morpho-org/evm-simulation` checks
+ * the actual payout. The fee is charged on the whole swap input the bundle approves, including the part of an
+ * exact-output quote's `maxSellAmount` that the swap gives back, and is part of that input, not on top of it.
+ *
+ * @param swapInput - Amount of the sell token the bundle approves for the swap: a Lever's `maxSwapIn`, a Delever's
+ *   `maxCollateralToSell` or a Close's `maxCollateralIn`.
+ * @param swapFeePct - Fee share, WAD-scaled.
+ * @returns The most the fee takes from `swapInput`, in sell-token base units, rounded down.
+ * @example
+ * ```ts
+ * import { getZeroExSwapFeeAssets } from "@morpho-org/morpho-sdk";
+ *
+ * getZeroExSwapFeeAssets(1_487_328_597n, 10_000_000_000_000_000n); // 14_873_285n
+ * ```
+ */
+export const getZeroExSwapFeeAssets = (
+  swapInput: bigint,
+  swapFeePct: bigint,
+): bigint => (swapInput * swapFeePct) / MathLib.WAD;
+
+/**
+ * Returns the `swapFee` entry of a leverage action's `args` for a validated swap: empty without a fee.
+ *
+ * @internal
+ * @param swap - Swap `validateZeroExQuote` returned.
+ * @returns `{ swapFee }` when the swap pays an integrator fee, else `{}`.
+ */
+export const leverageActionSwapFee = (
+  swap: ValidatedZeroExSwap,
+): { readonly swapFee?: LeverageActionSwapFee } =>
+  swap.swapFee === undefined
+    ? {}
+    : {
+        swapFee: {
+          recipient: getAddress(swap.swapFee.recipient),
+          token: getAddress(swap.sellToken),
+          assets: swap.swapFeeAssets,
+          pct: swap.swapFee.pct,
+        },
+      };
 
 /** @internal Returns a recognized SDK quote mode, rejecting malformed runtime inputs. */
 export function readZeroExQuoteMode(mode: unknown): ZeroExQuoteMode {
@@ -600,6 +726,215 @@ function assertSettlerActions(
   }
 }
 
+const ERC20_TRANSFER_SELECTOR = toFunctionSelector(
+  getAbiItem({ abi: erc20Abi, name: "transfer" }),
+);
+// Offset of the amount in `transfer(address,uint256)` calldata, where Settler writes the share of its balance.
+const ERC20_TRANSFER_AMOUNT_OFFSET = 36n;
+
+// Returns the account a BASIC or BASIC_PUSH action pays when it is a `transfer` of the sell or the buy token called
+// on the token itself, with the action's fields; `undefined` for any other call.
+function readSettlerTokenTransfer(
+  data: Hex,
+  tokens: readonly Address[],
+):
+  | { token: Address; pool: Address; ppm: bigint; offset: bigint; to: Address }
+  | undefined {
+  let decoded: readonly [Address, bigint, Address, bigint, Hex];
+  try {
+    decoded = decodeFunctionData({ abi: zeroExSettlerBasicAbi, data }).args;
+  } catch {
+    // assertNoShortTimeBound already refused an action that does not decode.
+    return undefined;
+  }
+  const [token, ppm, pool, offset, call] = decoded;
+  if (
+    !tokens.some((candidate) => isAddressEqual(candidate, pool)) ||
+    call.slice(0, 10).toLowerCase() !== ERC20_TRANSFER_SELECTOR
+  ) {
+    return undefined;
+  }
+  let to: Address;
+  try {
+    [to] = decodeFunctionData({ abi: erc20Abi, data: call }).args as [
+      Address,
+      bigint,
+    ];
+  } catch (cause) {
+    throw new ZeroExQuoteMalformedCalldataError(
+      { reason: "Settler BASIC token transfer does not decode" },
+      { cause },
+    );
+  }
+  // Settler writes its amount into the call at `offset` unless the action names no sell token (Basic.sol:48-60 at
+  // 0x-settler 243fb92): anywhere but the amount argument it would overwrite the selector or the recipient.
+  if (
+    !isAddressEqual(token, zeroAddress) &&
+    offset !== ERC20_TRANSFER_AMOUNT_OFFSET
+  ) {
+    throw new ZeroExQuoteMalformedCalldataError({
+      reason: `Settler BASIC token transfer writes its amount at offset ${offset}, outside the amount argument`,
+    });
+  }
+  return { token, pool, ppm, offset, to };
+}
+
+// Walks every Settler action, SELECT candidates included, and refuses a `transfer` of the sell or the buy token to
+// anyone but the bundle or the Settler, except the declared swap fee: the BASIC action at top-level index 1, right
+// after a TRANSFER_FROM that pulls the whole swap input into the Settler, transferring `swapFee.pct` of the Settler's
+// sell-token balance to `swapFee.recipient`. Settler computes that amount as `(balance - 1) * ppm / 1e6` rounded down
+// (Basic.sol:54 at 0x-settler 243fb92; `fastSpendableBalance` keeps one unit back), and at index 1 the balance is
+// the swap input plus what the Settler held before, usually the one unit it keeps of each token it trades. So the
+// fee is `floor(swapInput * pct / WAD)` then, one unit less at most when the Settler held none, and never takes more
+// than that from the swap input. Returns `floor(swapInput * pct / WAD)`, or zero without a declared fee.
+function assertSettlerPayouts(
+  actions: readonly Hex[],
+  context: {
+    readonly sellToken: Address;
+    readonly buyToken: Address;
+    readonly bundle: Address;
+    readonly settler: Address;
+    readonly swapInput: bigint;
+    readonly swapFee: ZeroExSwapFee | undefined;
+    readonly zeroExFeeReported: boolean;
+  },
+): bigint {
+  const { sellToken, buyToken, bundle, settler, swapInput, swapFee } = context;
+  let feePaid = false;
+  const walk = (
+    list: readonly Hex[],
+    { depth, path }: { readonly depth: number; readonly path: string },
+  ) => {
+    for (const [index, data] of list.entries()) {
+      const at = `${path}[${index}]`;
+      const [kind, action] =
+        SETTLER_ACTIONS[data.slice(0, 10).toLowerCase() as Hex] ?? [];
+      if (kind === "select") {
+        for (const [candidate, candidateActions] of readSettlerSelectCandidates(
+          data,
+          depth,
+        ).entries()) {
+          walk(candidateActions, {
+            depth: depth + 1,
+            path: `${at}.candidates[${candidate}]`,
+          });
+        }
+        continue;
+      }
+      if (kind !== "opaqueCall") {
+        continue;
+      }
+      const transfer = readSettlerTokenTransfer(data, [sellToken, buyToken]);
+      if (
+        transfer === undefined ||
+        isAddressEqual(transfer.to, bundle) ||
+        isAddressEqual(transfer.to, settler)
+      ) {
+        continue;
+      }
+      if (swapFee === undefined || depth > 0 || index !== 1) {
+        throw new ZeroExQuoteUndeclaredPayoutError({
+          token: transfer.pool,
+          recipient: transfer.to,
+          path: at,
+          zeroExFeeReported: context.zeroExFeeReported,
+        });
+      }
+      const [pullKind, pullAction] =
+        SETTLER_ACTIONS[(list[0] as Hex).slice(0, 10).toLowerCase() as Hex] ??
+        [];
+      const pull = { word: 0, action: "TRANSFER_FROM" };
+      const pullsWholeInput =
+        pullKind === "permit" &&
+        pullAction === "TRANSFER_FROM" &&
+        readSettlerWord(list[0] as Hex, pull) === BigInt(settler) &&
+        readSettlerWord(list[0] as Hex, { ...pull, word: 1 }) ===
+          BigInt(sellToken) &&
+        readSettlerWord(list[0] as Hex, { ...pull, word: 2 }) === swapInput;
+      const ppm = toZeroExSwapFeePpm(swapFee.pct);
+      const expected = `BASIC transfer of ${ppm} ppm of "${sellToken}" to "${swapFee.recipient}" after a TRANSFER_FROM of "${swapInput}" to the Settler`;
+      if (
+        !pullsWholeInput ||
+        action !== "BASIC" ||
+        // `token` is the balance the share is taken of, `pool` the token contract the transfer runs on.
+        !isAddressEqual(transfer.token, sellToken) ||
+        !isAddressEqual(transfer.pool, sellToken) ||
+        transfer.ppm !== ppm ||
+        transfer.offset !== ERC20_TRANSFER_AMOUNT_OFFSET ||
+        !isAddressEqual(transfer.to, swapFee.recipient)
+      ) {
+        throw new ZeroExQuoteSwapFeeMismatchError({
+          field: "calldata",
+          expected,
+          actual: `${action} transfer on "${transfer.pool}" of ${transfer.ppm} ppm of "${transfer.token}" to "${transfer.to}" at offset ${transfer.offset}${pullsWholeInput ? "" : ", not after a TRANSFER_FROM of the swap input to the Settler"}`,
+        });
+      }
+      feePaid = true;
+    }
+  };
+  if (swapFee !== undefined && isAddressEqual(swapFee.recipient, settler)) {
+    // A transfer to the Settler reads as an internal move, so a fee paid to it could never be matched.
+    throw new ZeroExSwapFeeRecipientMissingError(swapFee.recipient);
+  }
+  walk(actions, { depth: 0, path: "" });
+  if (swapFee === undefined) {
+    return 0n;
+  }
+  if (!feePaid) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "calldata",
+      expected: `BASIC transfer of ${toZeroExSwapFeePpm(swapFee.pct)} ppm of "${sellToken}" to "${swapFee.recipient}"`,
+      actual: "none",
+    });
+  }
+  return getZeroExSwapFeeAssets(swapInput, swapFee.pct);
+}
+
+// Unvalidated quote fields go in an error message only as a string or a bigint: `String()` can throw on anything else.
+const printable = (value: unknown) =>
+  typeof value === "string" || typeof value === "bigint"
+    ? String(value)
+    : "unknown";
+
+// Refuses a quote requested with another swap fee than the action declares, or with one when it declares none.
+function assertQuoteSwapFee(
+  quoted: ZeroExSwapFee | undefined,
+  declared: ZeroExSwapFee | undefined,
+) {
+  const declaredPct = declared?.pct ?? 0n;
+  // `null`, a primitive or an array is no fee declaration: refused instead of read as a quote without a fee.
+  if (
+    quoted !== undefined &&
+    (typeof quoted !== "object" || quoted === null || Array.isArray(quoted))
+  ) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "pct",
+      expected: declared === undefined ? "none" : String(declaredPct),
+      actual: "unknown",
+    });
+  }
+  const quotedPct = quoted?.pct ?? 0n;
+  if (quotedPct !== declaredPct) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "pct",
+      expected: declared === undefined ? "none" : String(declaredPct),
+      actual: quoted === undefined ? "none" : printable(quotedPct),
+    });
+  }
+  if (
+    declared !== undefined &&
+    (typeof quoted?.recipient !== "string" ||
+      !isAddress(quoted.recipient, { strict: false }) ||
+      !isAddressEqual(quoted.recipient, declared.recipient))
+  ) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "recipient",
+      expected: declared.recipient,
+      actual: printable(quoted?.recipient),
+    });
+  }
+}
+
 // Returns the quote's output floor and sell amount (`maxSellAmount` for an exact output), refusing a quote that lacks
 // either before any calldata is decoded, so a swap whose calldata does not decode still carries both.
 function readZeroExQuoteAmounts(quote: ZeroExQuote) {
@@ -680,6 +1015,16 @@ function tryDecodeSettlerExecute(data: Hex) {
  *   clears it only when its calldata differs, so a fixed value such as the caller's amount needs another amount, a
  *   later retry or a no-swap exit. A
  *   `SELECT` that does not decode, or nests more than three levels deep, refuses.
+ * - Payouts: a `BASIC` or `BASIC_PUSH` action that calls `transfer` on the sell or the buy token may only pay the
+ *   bundle or the Settler, at any depth. The one exception is the declared integrator fee (`swapFeePct`,
+ *   `swapFeeRecipient`): the second top-level action, right after a `TRANSFER_FROM` that pulls the whole swap input
+ *   into the Settler, must then be a `BASIC` transfer of exactly that share of the sell token to that recipient. The
+ *   fee then takes at most `floor(swapInput * swapFeePct / WAD)` from the swap input, returned as `swapFeeAssets`:
+ *   it is charged on the whole input the bundle approves and is part of it. That is a cap on the input, not a
+ *   guaranteed payout: the Settler's starting balance is not read here, and it pays its share of its balance minus
+ *   one unit, so the recipient can receive one unit less, or more when the Settler already holds the token. A declared fee the
+ *   calldata does not pay, a fee at another rate, in the buy token, to another account or split between several, and
+ *   any fee on a quote that declares none, all refuse.
  * So every time bound the calldata shows reaches `deadline`, whichever sources 0x routes through; this is the
  * backstop for a short-lived source 0x adds after `ZERO_EX_LEVERAGE_EXCLUDED_SOURCES`. A venue whose validity depends
  * on an offchain keeper, with no time bound in the calldata, is kept out only by the sources `fetchZeroExQuote`
@@ -711,7 +1056,12 @@ function tryDecodeSettlerExecute(data: Hex) {
  * @param params.deadline - Deadline the action signs, in seconds: for the leverage builders, the leverage data's
  *   block timestamp plus one hour. Fetch the quote with the same `deadline`: the permit must carry it, and every other
  *   time bound the Settler actions show must reach it.
- * @returns The quote with its swap calldata, its Settler, its swap input and its Settler minimum output.
+ * @param params.swapFeePct - Optional integrator fee the action declares, as a WAD-scaled share of the swap input: a
+ *   multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Zero or omitted declares no fee. The quote must
+ *   have been fetched with the same fee.
+ * @param params.swapFeeRecipient - Account the fee is paid to; required with a positive `swapFeePct`.
+ * @returns The quote with its swap calldata, its Settler, its swap input, its Settler minimum output and the most
+ *   its swap fee takes from that input.
  * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no
  *   registered leverage bundle.
  * @throws {ZeroExQuoteChainMismatchError} when the quote is for another chain.
@@ -723,6 +1073,17 @@ function tryDecodeSettlerExecute(data: Hex) {
  * @throws {ZeroExQuoteTakerMismatchError} when the quote's taker is not the leverage bundle.
  * @throws {ZeroExQuoteTxOriginMismatchError} when the quote's txOrigin is not `txOrigin`, or the user by default.
  * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address.
+ * @throws {InvalidBigIntInputError} when `swapFeePct` is given and is not a bigint.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
+ *   the zero address, the leverage bundle, the quote's Settler or a value that is not an address.
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was requested with another fee or recipient than
+ *   declared (`pct`, `recipient`), or its calldata does not encode exactly the declared fee (`calldata`).
+ * @throws {ZeroExQuoteUndeclaredPayoutError} when a Settler `BASIC` or `BASIC_PUSH` action calls `transfer` on the
+ *   sell or the buy token for an account other than the bundle or the Settler. The one exception is the validated
+ *   fee transfer, right after the pull of the whole input; any other transfer to the fee recipient still throws.
+ *   Recipients encoded inside pool calls are not checked.
  * @throws {ZeroExQuoteNonZeroValueError} when the quote sends native value.
  * @throws {ZeroExQuoteTargetMismatchError} when the quote does not call AllowanceHolder.
  * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
@@ -800,10 +1161,13 @@ export function validateZeroExQuote(params: {
   readonly txOrigin?: Address;
   readonly maxSwapInput: bigint;
   readonly deadline: bigint;
+  readonly swapFeePct?: bigint;
+  readonly swapFeeRecipient?: Address;
 }): ValidatedZeroExSwap {
   const { quote, chainId, userAddress, maxSwapInput, deadline } = params;
   const bundle = getZeroExLeverageBundle(chainId);
   const txOrigin = resolveZeroExTxOrigin(params.txOrigin, userAddress);
+  const swapFee = validateZeroExSwapFee(params, bundle);
   validateZeroExSwapBounds(maxSwapInput, deadline);
 
   if (quote.chainId !== chainId) {
@@ -849,19 +1213,61 @@ export function validateZeroExQuote(params: {
       actual: quote.txOrigin,
     });
   }
-  if (quote.transaction.value !== 0n) {
-    throw new ZeroExQuoteNonZeroValueError(quote.transaction.value);
+  assertQuoteSwapFee(quote.swapFee, swapFee);
+  // Read once: the bytes returned as `swapData` are the bytes checked, even when the quote exposes them by getter.
+  const { to, value, data: swapData } = quote.transaction;
+  if (value !== 0n) {
+    throw new ZeroExQuoteNonZeroValueError(value);
   }
-  if (!isAddressEqual(quote.transaction.to, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS)) {
+  if (!isAddressEqual(to, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS)) {
     throw new ZeroExQuoteTargetMismatchError({
       expected: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
-      actual: quote.transaction.to,
+      actual: to,
     });
   }
   // Checked before decoding, so a quote without a floor or a sell amount is refused whether or not it decodes.
   const { quotedMinAmountOut, quotedSellAmount } =
     readZeroExQuoteAmounts(quote);
-  const exec = tryDecodeAllowanceHolderExec(quote.transaction.data);
+  const checked = checkZeroExSwapData({
+    swapData,
+    bundle,
+    route,
+    maxSwapInput,
+    swapInput: quotedSellAmount,
+    minAmountOut: quotedMinAmountOut,
+    deadline,
+    swapFee,
+    // Only names the cause in the error: a reported 0x fee changes no check.
+    zeroExFeeReported: quote.fees?.zeroExFee != null,
+  });
+  return {
+    ...quote,
+    // The fee and tokens just checked against the calldata, not whatever the spread copied from the caller's object.
+    swapFee,
+    sellToken: route.sellToken,
+    buyToken: route.buyToken,
+    transaction: { to, value, data: swapData },
+    swapData,
+    ...checked,
+  } as ValidatedZeroExSwap;
+}
+
+// Decodes swapData's AllowanceHolder exec and Settler execute layers and checks them against the action's route,
+// swap input cap, exact swap input, output floor and deadline. Shared by validateZeroExQuote and
+// validateZeroExSwapData so both refuse the same calldata.
+function checkZeroExSwapData(params: {
+  readonly swapData: Hex;
+  readonly bundle: Address;
+  readonly route: ZeroExSwapRoute;
+  readonly maxSwapInput: bigint;
+  readonly swapInput: bigint;
+  readonly minAmountOut: bigint;
+  readonly deadline: bigint;
+  readonly swapFee: ZeroExSwapFee | undefined;
+  readonly zeroExFeeReported?: boolean;
+}): Omit<ValidatedZeroExSwapData, "sellToken"> {
+  const { bundle, route, maxSwapInput, deadline } = params;
+  const exec = tryDecodeAllowanceHolderExec(params.swapData);
   if (exec === undefined) {
     throw new ZeroExQuoteUndecodableCalldataError({
       layer: "allowanceHolder",
@@ -884,9 +1290,9 @@ export function validateZeroExQuote(params: {
     throw new ZeroExQuoteAmountExceedsCapError({ amount, cap: maxSwapInput });
   }
 
-  if (amount !== quotedSellAmount) {
+  if (amount !== params.swapInput) {
     throw new ZeroExQuoteSellAmountMismatchError({
-      expected: quotedSellAmount,
+      expected: params.swapInput,
       actual: amount,
     });
   }
@@ -900,19 +1306,27 @@ export function validateZeroExQuote(params: {
   }
   const [{ recipient, buyToken, minAmountOut }, actions] = execute;
   assertSettlerActions(actions, { deadline, depth: 0, path: "" });
-  const validated = {
-    ...quote,
+  // Runs last, so an envelope or slippage mismatch is reported before a payout one.
+  const checked = () => ({
     settler: operator,
-    swapData: quote.transaction.data,
     swapInput: amount,
     settlerMinAmountOut: minAmountOut,
-  } as ValidatedZeroExSwap;
+    swapFeeAssets: assertSettlerPayouts(actions, {
+      sellToken: route.sellToken,
+      buyToken: route.buyToken,
+      bundle,
+      settler: operator,
+      swapInput: amount,
+      swapFee: params.swapFee,
+      zeroExFeeReported: params.zeroExFeeReported === true,
+    }),
+  });
   if (
     isAddressEqual(recipient, zeroAddress) &&
     isAddressEqual(buyToken, zeroAddress) &&
     minAmountOut === 0n
   ) {
-    return validated;
+    return checked();
   }
   if (!isAddressEqual(recipient, bundle)) {
     throw new ZeroExQuoteRecipientMismatchError({
@@ -927,11 +1341,144 @@ export function validateZeroExQuote(params: {
       actual: buyToken,
     });
   }
-  if (minAmountOut === 0n || minAmountOut < quotedMinAmountOut) {
+  if (minAmountOut === 0n || minAmountOut < params.minAmountOut) {
     throw new ZeroExQuoteMinAmountOutMismatchError({
-      expected: quotedMinAmountOut,
+      expected: params.minAmountOut,
       actual: minAmountOut,
     });
   }
-  return validated;
+  return checked();
+}
+
+/**
+ * Validates the `swapData` of a signed ZeroExLeverageBundlesV1 call without the 0x quote it came from, with the same
+ * calldata checks as {@link validateZeroExQuote}: a verifier that holds only the transaction and the bounds the user
+ * agreed to refuses exactly the swaps the builders refuse.
+ *
+ * Every layer must decode: AllowanceHolder `exec` with the same Settler as operator and target, pulling the route's
+ * sell token, exactly `swapInput` and at most `maxSwapInput`; then Settler `execute`, whose actions are walked as
+ * {@link validateZeroExQuote} describes (AMM actions only, no signed-order fill, the permit first with `deadline`,
+ * every other time bound at or after `deadline`), and whose slippage, unless all zero, pays the registered bundle in
+ * the route's buy token at least `minAmountOut`. The quote envelope checks (chain, mode, taker, txOrigin, value and
+ * AllowanceHolder target) have no counterpart here: `swapData` is the call the bundle forwards to AllowanceHolder.
+ * Pure and synchronous; whether the Settler is 0x's official one, and whether it is paused, is not checked.
+ *
+ * @param params - Validation parameters.
+ * @param params.swapData - The `swapData` argument of the bundle call: AllowanceHolder `exec` calldata.
+ * @param params.kind - Swap the action needs: `lever` for a Lever, `delever` for a Delever built from an exact-input
+ *   quote, `deleverExactOutput` for a Delever built from an exact-output quote (the kind `blueDelever` picks from the
+ *   quote's mode), or `closeKeepCollateral` for a Close.
+ * @param params.chainId - Chain of the action, whose registered bundle must receive the swap's output.
+ * @param params.marketParams - Market whose tokens the swap trades.
+ * @param params.maxSwapInput - Swap input cap the call signs: a Lever's `loanAssets + maxBorrowAssets -
+ *   penaltyAssets`, a Delever's `maxCollateralToSell` or a Close's `maxCollateralIn`.
+ * @param params.swapInput - Exact amount AllowanceHolder must let Settler pull: the builders sign the quote's sell
+ *   amount, which is the cap itself.
+ * @param params.minAmountOut - Floor the Settler's minimum output must reach: a Lever's `minCollateralToBuy`, a
+ *   Delever's `minRepayAssets` or a Close's `minLoanOut`.
+ * @param params.deadline - Deadline the call signs, in seconds.
+ * @param params.swapFeePct - Integrator fee the signer agreed to, as `validateZeroExQuote` takes it: WAD-scaled, a
+ *   whole number of parts per million, at most `LEVERAGE_MAX_SWAP_FEE_PCT`. Zero or omitted: the swap may pay none.
+ * @param params.swapFeeRecipient - Account the fee is paid to; required with a positive `swapFeePct`.
+ * @returns The swap's Settler, input, Settler minimum output and the most its integrator fee takes from that input,
+ *   in the sell token.
+ * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no registered
+ *   leverage bundle.
+ * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
+ * @throws {ZeroExExactOutputUnsupportedError} when an exact-output action swaps a native and wrapped-native pair.
+ * @throws {InvalidBigIntInputError} when `maxSwapInput`, `swapInput`, `minAmountOut` or `deadline` is not a bigint.
+ * @throws {NonPositiveInputError} when `maxSwapInput`, `swapInput`, `minAmountOut` or `deadline` is not positive.
+ * @throws {InputExceedsMaxError} when `maxSwapInput`, `minAmountOut` or `deadline` exceeds `uint256`.
+ * @throws {ZeroExQuoteUndecodableCalldataError} when the AllowanceHolder or Settler layer does not decode.
+ * @throws {ZeroExSettlerOperatorTargetMismatchError} when the AllowanceHolder target is not the operator.
+ * @throws {ZeroExQuoteTokenMismatchError} when the pulled token or Settler's buy token is not the route's.
+ * @throws {ZeroExQuoteAmountExceedsCapError} when AllowanceHolder may pull more than `maxSwapInput`.
+ * @throws {ZeroExQuoteSellAmountMismatchError} when AllowanceHolder pulls another amount than `swapInput`.
+ * @throws {ZeroExQuoteMalformedCalldataError} when the Settler layer is another entry point than `execute` or an
+ *   action is malformed.
+ * @throws {ZeroExQuoteSignedOrderActionError} when a Settler action fills a signed order.
+ * @throws {ZeroExQuoteUnsupportedActionError} when a Settler action is unknown or misplaced.
+ * @throws {ZeroExQuoteShortTimeBoundError} when a `BASIC` or `BASIC_PUSH` word looks like a deadline before `deadline`.
+ * @throws {ZeroExQuoteDeadlineMismatchError} when the permit deadline is not `deadline`, or a `NATIVE_CHECK` or
+ *   `ATTEST` deadline is below it.
+ * @throws {ZeroExQuoteRecipientMismatchError} when the Settler slippage pays anyone but the registered bundle.
+ * @throws {ZeroExQuoteMinAmountOutMismatchError} when the Settler minimum output is zero or below `minAmountOut`.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
+ *   the zero address, the leverage bundle, the swap's Settler or a value that is not an address.
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when the calldata does not pay the declared fee, or pays it at another
+ *   rate.
+ * @throws {ZeroExQuoteUndeclaredPayoutError} when a Settler `BASIC` or `BASIC_PUSH` action calls `transfer` on the
+ *   sell or the buy token for an account other than the bundle or the Settler. The one exception is the validated
+ *   fee transfer, right after the pull of the whole input; any other transfer to the fee recipient still throws.
+ *   Recipients encoded inside pool calls are not checked.
+ * @example
+ * ```ts
+ * import { validateZeroExSwapData } from "@morpho-org/morpho-sdk";
+ *
+ * declare const marketParams: { loanToken: `0x${string}`; collateralToken: `0x${string}` };
+ * // Arguments decoded from a signed zeroExLeverageBundlesV1Delever call.
+ * declare const swapData: `0x${string}`;
+ * declare const maxCollateralToSell: bigint;
+ * declare const minRepayAssets: bigint;
+ * declare const deadline: bigint;
+ *
+ * const swap = validateZeroExSwapData({
+ *   swapData,
+ *   kind: "delever",
+ *   chainId: 8453,
+ *   marketParams,
+ *   maxSwapInput: maxCollateralToSell,
+ *   swapInput: maxCollateralToSell,
+ *   minAmountOut: minRepayAssets,
+ *   deadline,
+ * });
+ * console.log(swap.settler);
+ * ```
+ */
+export function validateZeroExSwapData(params: {
+  readonly swapData: Hex;
+  readonly kind: ZeroExLeverageSwapKind;
+  readonly chainId: number;
+  readonly marketParams: Pick<MarketParams, "loanToken" | "collateralToken">;
+  readonly maxSwapInput: bigint;
+  readonly swapInput: bigint;
+  readonly minAmountOut: bigint;
+  readonly deadline: bigint;
+  readonly swapFeePct?: bigint;
+  readonly swapFeeRecipient?: Address;
+}): ValidatedZeroExSwapData {
+  const { chainId, maxSwapInput, swapInput, minAmountOut, deadline } = params;
+  const bundle = getZeroExLeverageBundle(chainId);
+  const swapFee = validateZeroExSwapFee(params, bundle);
+  validateZeroExSwapBounds(maxSwapInput, deadline);
+  if (typeof swapInput !== "bigint") {
+    throw new InvalidBigIntInputError("swapInput", swapInput);
+  }
+  if (swapInput <= 0n) {
+    throw new NonPositiveInputError("swapInput", swapInput);
+  }
+  if (typeof minAmountOut !== "bigint") {
+    throw new InvalidBigIntInputError("minAmountOut", minAmountOut);
+  }
+  if (minAmountOut <= 0n) {
+    throw new NonPositiveInputError("minAmountOut", minAmountOut);
+  }
+  validateUint256Field("minAmountOut", minAmountOut);
+  const route = getZeroExSwapRoute(params.kind, params.marketParams);
+  validateZeroExExactOutputPair({ chainId, ...route });
+  return {
+    sellToken: route.sellToken,
+    ...checkZeroExSwapData({
+      swapData: params.swapData,
+      bundle,
+      route,
+      maxSwapInput,
+      swapInput,
+      minAmountOut,
+      deadline,
+      swapFee,
+    }),
+  };
 }

@@ -104,6 +104,8 @@ export const makeLeverQuote = (
     readonly settler?: Address;
     readonly deadline?: bigint;
     readonly buyToken?: Address;
+    /** Integrator fee the quote was requested with, paid in the loan token right after the pull. */
+    readonly swapFee?: { readonly pct: bigint; readonly recipient: Address };
   } = {},
 ): ZeroExExactOutputQuote => {
   const buyAmount = params.buyAmount ?? 1_000_000n;
@@ -135,9 +137,16 @@ export const makeLeverQuote = (
         buyToken,
         minAmountOut: buyAmount,
         deadline: params.deadline,
+        ...(params.swapFee !== undefined && {
+          swapFee: {
+            recipient: params.swapFee.recipient,
+            ppm: params.swapFee.pct / 10n ** 12n,
+          },
+        }),
       }),
       value: 0n,
     },
+    ...(params.swapFee !== undefined && { swapFee: params.swapFee }),
     mode: "exactOutput",
     buyAmount,
     maxSellAmount,

@@ -41,16 +41,21 @@ import {
   ZeroExQuoteSellAmountMismatchError,
   ZeroExQuoteShortTimeBoundError,
   ZeroExQuoteSignedOrderActionError,
+  ZeroExQuoteSwapFeeMismatchError,
   ZeroExQuoteTakerMismatchError,
   ZeroExQuoteTargetMismatchError,
   ZeroExQuoteTokenMismatchError,
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
+  ZeroExQuoteUndeclaredPayoutError,
   ZeroExQuoteUndecodableCalldataError,
   ZeroExQuoteUnsupportedActionError,
   ZeroExSettlerNotOfficialError,
   ZeroExSettlerOperatorTargetMismatchError,
   ZeroExSettlerPausedError,
+  ZeroExSwapFeePctExceededError,
+  ZeroExSwapFeePrecisionError,
+  ZeroExSwapFeeRecipientMissingError,
   ZeroExUnknownSwapKindError,
 } from "./leverageError.js";
 
@@ -73,6 +78,31 @@ const cases: readonly (readonly [(typeof bases)[number], Error])[] = [
   ],
   [ZeroExQuoteError, new ZeroExQuoteInvalidModeError(42)],
   [ZeroExQuoteError, new ZeroExInvalidTxOriginError("0x1234")],
+  [
+    ZeroExQuoteError,
+    new ZeroExSwapFeePctExceededError({
+      pct: 2n * 10n ** 17n,
+      max: 10n ** 17n,
+    }),
+  ],
+  [ZeroExQuoteError, new ZeroExSwapFeePrecisionError(1n)],
+  [ZeroExQuoteError, new ZeroExSwapFeeRecipientMissingError(undefined)],
+  [
+    ZeroExQuoteError,
+    new ZeroExQuoteSwapFeeMismatchError({
+      field: "pct",
+      expected: "none",
+      actual: "1",
+    }),
+  ],
+  [
+    ZeroExQuoteError,
+    new ZeroExQuoteUndeclaredPayoutError({
+      token: bundle,
+      recipient: other,
+      path: "[1]",
+    }),
+  ],
   [
     ZeroExQuoteError,
     new ZeroExExactOutputUnsupportedError({

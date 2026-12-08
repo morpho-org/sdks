@@ -1,5 +1,17 @@
 # @morpho-org/calldata-verifier
 
+## 0.5.0-next.2
+
+### Minor Changes
+
+- Verify Morpho Blue leverage calls. `verifyCalldata` accepts the new `blue.lever`, `blue.delever` and `blue.close` variants of the `CalldataIntent` union for ZeroExLeverageBundlesV1 calls built by `blueLever`, `blueDelever` and `blueClose`: it checks the registered bundle, the entry point, the market, the request's deadline and amounts, the Lever's LTV cap, reallocations, penalty and native wrap, the approval and authorization prerequisites, and the 0x `swapData`, refusing anything else with the existing `Calldata*Error` classes. The morpho-ts registry ships no ZeroExLeverageBundlesV1 address yet, so these intents throw `CalldataTargetError` until you register an independently verified bundle address with `registerCustomAddresses`; never register one taken from the response you are verifying. Registration only helps on chains where `isZeroExLeverageChain(chainId)` returns `true`; elsewhere 0x has no AllowanceHolder and the intents still throw `CalldataTargetError`. morpho-sdk adds `validateZeroExSwapData` and the `ValidatedZeroExSwapData` type: the calldata half of `validateZeroExQuote`, which checks a leverage call's AllowanceHolder `exec` and Settler payload against the action's tokens, swap cap, minimum output and deadline without a quote.
+- Verify the 0x integrator fee of a Morpho Blue leverage call. The `blue.lever`, `blue.delever` and `blue.close` intents of `verifyCalldata` take an optional `swap_fee` (`ppm`, `recipient`, `token`, `assets`). It must come from the fee terms the signer approved, never from the response being verified, because the intent is the only reference the check has. A signer that built the action locally with the SDK converts its `args.swapFee`: `ppm` is `pct / 1e12` as a number, `assets` is the amount as a decimal string, and `recipient` and `token` are copied. `null` reads as no fee. The call verifies only when its `swapData` encodes exactly that fee: at most 100,000 parts per million (10%), to that recipient (not the zero address, the bundle or the Settler), in the swap's input token, as the Settler action right after the pull of the whole input. `assets` must equal the fee's share of the signed swap input, rounded down: the most the fee takes from that input, not the recipient's exact payout. The Settler pays from its balance, so the recipient can receive one unit less, or more when the Settler already holds the token; `@morpho-org/evm-simulation` checks the actual payout. The fee `swap_fee` names is the one `BASIC` or `BASIC_PUSH` Settler action allowed to call `transfer` on the input or output token for an account other than the bundle or the Settler. Any other such transfer throws `CalldataFeeError`, with or without `swap_fee`: a fee the intent does not name, an extra fee, or a second transfer to the same recipient. A recipient encoded any other way, such as inside a pool call or as the recipient of the first `TRANSFER_FROM` when no fee is declared, is not checked: only the signed input cap and minimum output bound it. In morpho-sdk, `validateZeroExSwapData` takes the same optional `swapFeePct` and `swapFeeRecipient` as `validateZeroExQuote` and returns `sellToken` and `swapFeeAssets`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.3
+
 ## 0.5.0-next.1
 
 ### Minor Changes

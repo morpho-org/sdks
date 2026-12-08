@@ -1,5 +1,5 @@
 import type { MarketId } from "@morpho-org/blue-sdk";
-import { type Address, isAddressEqual } from "viem";
+import { type Address, isAddressEqual, zeroAddress } from "viem";
 import {
   LEVERAGE_OPERATION_TYPES,
   type LeverageOperationLimit,
@@ -40,6 +40,84 @@ const QUOTE_MODE: Record<LeverageOperationType, ZeroExLeverageQuote["mode"]> = {
   blueLeverageClose: "exactOutput",
 };
 
+/** The quote's declared integrator fee: `undefined` when it has none, `null` when it is malformed. */
+function parseSwapFee(
+  check: LeverageFieldChecks,
+  {
+    swapFee,
+    path,
+    input,
+    sellToken,
+    settler,
+  }: {
+    readonly swapFee: unknown;
+    readonly path: string;
+    readonly input: bigint | undefined;
+    readonly sellToken: Address | undefined;
+    readonly settler: Address | undefined;
+  },
+): NonNullable<ZeroExLeverageQuote["swapFee"]> | null | undefined {
+  if (swapFee === undefined) {
+    return undefined;
+  }
+  if (!isRecord(swapFee)) {
+    check.errors.push(`${path}: must be an object`);
+    return null;
+  }
+  // `token` and `pct` are accepted so the SDK action's `args.swapFee` can be passed as is; only `token` is checked.
+  check.keys(swapFee, { allow: ["recipient", "assets", "token", "pct"], path });
+  const token =
+    swapFee.token === undefined
+      ? undefined
+      : check.address(swapFee.token, `${path}.token`);
+  const pct =
+    swapFee.pct === undefined
+      ? undefined
+      : check.uint256(swapFee.pct, `${path}.pct`);
+  if (
+    (swapFee.token !== undefined && token === undefined) ||
+    (swapFee.pct !== undefined && pct === undefined)
+  ) {
+    return null;
+  }
+  if (
+    token !== undefined &&
+    sellToken !== undefined &&
+    !isAddressEqual(token, sellToken)
+  ) {
+    check.errors.push(`${path}.token: must be the quote's sellToken`);
+    return null;
+  }
+  const recipient = check.address(swapFee.recipient, `${path}.recipient`);
+  const assets = check.uint256(swapFee.assets, `${path}.assets`);
+  if (recipient !== undefined && isAddressEqual(recipient, zeroAddress)) {
+    check.errors.push(`${path}.recipient: must not be the zero address`);
+    return null;
+  }
+  // The check sums what the Settler sends the recipient, so the Settler itself cannot be it.
+  if (
+    recipient !== undefined &&
+    settler !== undefined &&
+    isAddressEqual(recipient, settler)
+  ) {
+    check.errors.push(`${path}.recipient: must not be the quote's settler`);
+    return null;
+  }
+  if (assets !== undefined && input !== undefined && assets >= input) {
+    check.errors.push(`${path}.assets: must be below the quote's input`);
+    return null;
+  }
+  if (recipient === undefined || assets === undefined) {
+    return null;
+  }
+  return {
+    recipient,
+    assets,
+    ...(token !== undefined && { token }),
+    ...(pct !== undefined && { pct }),
+  };
+}
+
 function parseQuote(
   check: LeverageFieldChecks,
   {
@@ -66,7 +144,7 @@ function parseQuote(
       ? (["buyAmount", "maxSellAmount"] as const)
       : (["sellAmount", "minBuyAmount"] as const);
   check.keys(quote, {
-    allow: ["settler", "sellToken", "buyToken", "mode", ...amounts],
+    allow: ["settler", "sellToken", "buyToken", "mode", "swapFee", ...amounts],
     path,
   });
   if (quote.mode !== mode) {
@@ -91,6 +169,14 @@ function parseQuote(
   ) {
     check.errors.push(`${path}.buyToken: must differ from sellToken`);
   }
+  // The fee comes out of the amount the bundle approves: the cap on an exact-output quote, the sale otherwise.
+  const swapFee = parseSwapFee(check, {
+    swapFee: quote.swapFee,
+    path: `${path}.swapFee`,
+    input: mode === "exactOutput" ? second : first,
+    sellToken,
+    settler,
+  });
   if (
     quote.mode !== mode ||
     settler === undefined ||
@@ -99,27 +185,20 @@ function parseQuote(
     first === undefined ||
     second === undefined ||
     first === 0n ||
-    second === 0n
+    second === 0n ||
+    swapFee === null
   ) {
     return undefined;
   }
+  const base = {
+    settler,
+    sellToken,
+    buyToken,
+    ...(swapFee === undefined ? {} : { swapFee }),
+  };
   return mode === "exactOutput"
-    ? {
-        settler,
-        sellToken,
-        buyToken,
-        mode,
-        buyAmount: first,
-        maxSellAmount: second,
-      }
-    : {
-        settler,
-        sellToken,
-        buyToken,
-        mode,
-        sellAmount: first,
-        minBuyAmount: second,
-      };
+    ? { ...base, mode, buyAmount: first, maxSellAmount: second }
+    : { ...base, mode, sellAmount: first, minBuyAmount: second };
 }
 
 function parseLeverInputs(

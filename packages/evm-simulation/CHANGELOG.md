@@ -1,5 +1,16 @@
 # @morpho-org/evm-simulation
 
+## 9.3.0-next.5
+
+### Minor Changes
+
+- Leverage operation limits accept the quote's integrator fee as `zeroExQuote.swapFee`: the SDK action's `args.swapFee` can be passed as is. `recipient` and `assets` are checked against the execution, the optional `token` must be the quote's `sellToken`, and the optional `pct` is accepted without a check. When declared, the Settler must transfer `assets` of the quote's input token to `recipient` in the operation's call, or one unit less; otherwise, including when the Settler pays more out of tokens it already held, the simulation fails with `LeverageOperationMismatchError` and the new reason `swapFee`. The fee comes out of the quote's input, so the position and wallet bounds are unchanged. A call with a malformed `Transfer` log of the input token also fails with that reason. A fee whose `recipient` is the leverage bundle fails with that reason before execution, since a Settler refund to the bundle could not be told from a fee. A malformed fee (a `recipient` that is the zero address or the quote's `settler`, an amount not below the quote's input, a `token` other than the quote's `sellToken`, or an unknown key) is a `SimulationValidationError`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.3
+
 ## 9.3.0-next.4
 
 ### Minor Changes

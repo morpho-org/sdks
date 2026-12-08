@@ -987,6 +987,26 @@ export type ZeroExLeverageQuote = {
   readonly sellToken: Address;
   /** Token the swap buys. */
   readonly buyToken: Address;
+  /**
+   * Integrator fee the quote was requested with, when it has one: the Settler pays `assets` of `sellToken` to
+   * `recipient` out of the swap input, so it sits inside the signed input and the position bounds, never on top.
+   * The SDK reports it as the action's `args.swapFee`. Declared, the Settler must transfer `assets` of `sellToken`
+   * to `recipient` in the call, or one unit less, which it may pay when it held none of the token before
+   * (`reason: "swapFee"` otherwise). Omit it for a quote without a fee.
+   */
+  readonly swapFee?: {
+    /**
+     * Address the fee is paid to. Never the zero address or the quote's `settler` (`SimulationValidationError`), nor
+     * the leverage bundle (`reason: "swapFee"`), whose refunds from the Settler could not be told from a fee.
+     */
+    readonly recipient: Address;
+    /** Fee in `sellToken` base units, below the quote's input; zero when the rate rounds down to nothing. */
+    readonly assets: bigint;
+    /** Token the fee is paid in, as the SDK action reports it; when given it must be `sellToken`. */
+    readonly token?: Address;
+    /** Fee rate as the SDK action reports it, WAD-scaled. Accepted and not checked: `assets` is what is verified. */
+    readonly pct?: bigint;
+  };
 } & (
   | {
       readonly mode: "exactOutput";

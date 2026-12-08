@@ -967,8 +967,13 @@ const ROOT_SDK_NAMES = new Set([
   "ZeroExQuoteRecipientMismatchError",
   "ZeroExQuoteSellAmountMismatchError",
   "ZeroExQuoteTokenMismatchError",
+  "ZeroExQuoteSwapFeeMismatchError",
   "ZeroExQuoteUndecodableCalldataError",
+  "ZeroExQuoteUndeclaredPayoutError",
   "ZeroExSettlerOperatorTargetMismatchError",
+  "ZeroExSwapFeePctExceededError",
+  "ZeroExSwapFeePrecisionError",
+  "ZeroExSwapFeeRecipientMissingError",
 ]);
 
 /**

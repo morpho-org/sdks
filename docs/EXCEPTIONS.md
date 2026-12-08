@@ -121,17 +121,6 @@ baselines remain in `.github/workflows/AGENTS.md`.
 - **Approved in:** PR #1373, by maintainer @Foulks-Plb.
 - **Remove when:** The verifier's Settler checks fail again, or the leverage actions are removed.
 
-## Leverage actions without evm-simulation and calldata-verifier support
-
-- **Waives:** The same-PR support rule for new actions in the root [`AGENTS.md`](../AGENTS.md), [`packages/morpho-sdk/AGENTS.md`](../packages/morpho-sdk/AGENTS.md), the first rule of [`packages/evm-simulation/AGENTS.md`](../packages/evm-simulation/AGENTS.md) and [`packages/calldata-verifier/AGENTS.md`](../packages/calldata-verifier/AGENTS.md), and the simulation requirement in step 5 of "Adding a new operation" in [`packages/morpho-sdk/src/types/AGENTS.md`](../packages/morpho-sdk/src/types/AGENTS.md).
-- **Scope:** Only the Blue leverage actions of `morpho-sdk`, `blueLever`, `blueDelever` and `blueClose` (the `evm-simulation` operations `blueLever`, `blueDelever` and `blueLeverageClose`), added by the leverage stack #1337 → #1350. Each package's part of the waiver holds only while its condition below holds:
-  - Simulation: until #1361 and #1406 merge, limit derivation rejects these actions (`toSimulationLimits` throws `UnsupportedLimitActionError`), and leverage transactions are not simulated with `limits: "none"`, which runs no limit, approval-allowlist or Settler check; an `ok` report from that path does not count as leverage verification, and signing services must not accept one as such. This part ends when #1361 and #1406 merge.
-  - Calldata verification: until a `calldata-verifier` rule for these actions lands, `verifyCalldata` rejects them as unknown actions. This part ends when that rule lands, independently of the simulation part.
-  - Every other action keeps the rule.
-- **Why:** The product owner chose to ship the leverage builders in their own stack and deliver simulation in separate PRs outside it: `evm-simulation` support comes in #1361 (0x Settler check at the simulation block) and #1406 (the three leverage operations). `calldata-verifier` support for the leverage actions is on hold. Product owner: "Integre tout ca dans une autre PR hors de la stack." ("Put all of that in another PR outside the stack.", @Foulks-Plb, 2026-12-02).
-- **Approved in:** PR #1417, by maintainer @Foulks-Plb.
-- **Remove when:** Both parts have ended: `evm-simulation` supports the three leverage operations (#1361 and #1406 merged) and `calldata-verifier` decodes and verifies `blueLever`, `blueDelever` and `blueClose`; or the leverage actions are removed.
-
 ## Unaudited Midnight adapter market orders
 
 - **Waives:** The major-bump and deprecation-step requirements of root [§7 releases and versioning](../AGENTS.md#7-releases--versioning).

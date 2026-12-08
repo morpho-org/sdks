@@ -8,13 +8,15 @@ const CLOSE_NO_SWAP_EXITS =
 
 /**
  * Base class for leverage refusals caused by an unusable 0x quote or swap calldata.
- * Fallback: fetch a new 0x quote and build again, except for five errors a new quote alone does not clear:
+ * Fallback: fetch a new 0x quote and build again, except for eight errors a new quote alone does not clear:
  * {@link ZeroExExactOutputUnsupportedError}, refused before any request for a
  * native and wrapped-native exact-output pair, {@link ZeroExQuoteNoLiquidityError}, which calls for a smaller
  * amount or a no-swap exit, {@link ZeroExQuoteRequestError}, which a retry clears only when no response arrived,
  * a 2xx response's body failed to download, or 0x answered 429 or 5xx, {@link ZeroExUnknownSwapKindError}, refused for an invalid action kind, and
- * {@link ZeroExInvalidTxOriginError}, refused for a malformed `txOrigin`. Handle them before the generic requote
- * branch. The leverage builders never throw {@link ZeroExSettlerPausedError} or {@link ZeroExSettlerNotOfficialError}:
+ * {@link ZeroExInvalidTxOriginError}, refused for a malformed `txOrigin`, and the three refusals of the caller's own
+ * integrator fee, {@link ZeroExSwapFeePctExceededError}, {@link ZeroExSwapFeePrecisionError} and
+ * {@link ZeroExSwapFeeRecipientMissingError}, which need a valid `swapFeePct` or `swapFeeRecipient`. Handle them
+ * before the generic requote branch. The leverage builders never throw {@link ZeroExSettlerPausedError} or {@link ZeroExSettlerNotOfficialError}:
  * the `@morpho-org/evm-simulation` 0x Settler registry check reports the same conditions as non-blocking
  * `ZERO_EX_SETTLER_UNVERIFIED` entries in `report.warnings`, with `reason` `"paused"` or `"notOfficial"`, read from
  * the registry at the simulation block. The simulation still runs, and it returns no instance of these classes: read
@@ -30,6 +32,10 @@ const CLOSE_NO_SWAP_EXITS =
  *   ZeroExQuoteNoLiquidityError,
  *   ZeroExQuoteRequestError,
  *   ZeroExQuoteShortTimeBoundError,
+ *   ZeroExQuoteUndeclaredPayoutError,
+ *   ZeroExSwapFeePctExceededError,
+ *   ZeroExSwapFeePrecisionError,
+ *   ZeroExSwapFeeRecipientMissingError,
  *   ZeroExUnknownSwapKindError,
  * } from "@morpho-org/morpho-sdk";
  *
@@ -59,9 +65,21 @@ const CLOSE_NO_SWAP_EXITS =
  *     // Fix the action kind; requoting hits the same refusal.
  *   } else if (error instanceof ZeroExInvalidTxOriginError) {
  *     // Pass a valid txOrigin, or omit it; requoting hits the same refusal.
+ *   } else if (
+ *     error instanceof ZeroExSwapFeePctExceededError ||
+ *     error instanceof ZeroExSwapFeePrecisionError ||
+ *     error instanceof ZeroExSwapFeeRecipientMissingError
+ *   ) {
+ *     // Fix the integrator fee rate or its recipient; requoting hits the same refusal.
  *   } else if (error instanceof ZeroExQuoteShortTimeBoundError) {
  *     // Fetch a new 0x quote; if the same word is refused again, offer a different amount, retry later or an exit
  *     // that needs no swap.
+ *   } else if (
+ *     error instanceof ZeroExQuoteUndeclaredPayoutError &&
+ *     error.zeroExFeeReported
+ *   ) {
+ *     // The refused transfer may be a fee 0x charges for itself: a new quote from the same API key may be refused
+ *     // the same way. Use a key whose plan charges no 0x fee, or offer an exit that needs no swap.
  *   } else if (error instanceof ZeroExQuoteError) {
  *     // Fetch a new 0x quote and build again.
  *   } else {
@@ -2024,4 +2042,198 @@ export class LeverageReallocationOutsideCapsError extends LeverageReallocationEr
   public readonly vault: Address;
   /** Assets the leg moves, in loan-token assets. */
   public readonly assets: bigint;
+}
+
+/**
+ * Thrown when a leverage action's `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`, 10% of the swap
+ * input.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExSwapFeePctExceededError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExSwapFeePctExceededError({ pct: 2n * 10n ** 17n, max: 10n ** 17n });
+ * ```
+ */
+export class ZeroExSwapFeePctExceededError extends ZeroExQuoteError {
+  /**
+   * @param params - Fee comparison.
+   * @param params.pct - Fee passed as `swapFeePct`, WAD-scaled.
+   * @param params.max - Largest fee accepted, WAD-scaled.
+   */
+  public constructor(params: {
+    readonly pct: bigint;
+    readonly max: bigint;
+  }) {
+    super(
+      `swapFeePct "${params.pct}" is outside the accepted range, from "0" to "${params.max}" (10% of the swap input) inclusive. Pass a fee within that range.`,
+    );
+    this.pct = params.pct;
+    this.max = params.max;
+    this.name = "ZeroExSwapFeePctExceededError";
+  }
+
+  /** Fee passed as `swapFeePct`, WAD-scaled. */
+  public readonly pct: bigint;
+  /** Largest fee accepted, WAD-scaled. */
+  public readonly max: bigint;
+}
+
+/**
+ * Thrown when a leverage action's `swapFeePct` is not a whole number of parts per million, the unit 0x charges in:
+ * the fee charged would differ from the fee declared.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExSwapFeePrecisionError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExSwapFeePrecisionError(1_500_000_000_001n);
+ * ```
+ */
+export class ZeroExSwapFeePrecisionError extends ZeroExQuoteError {
+  /**
+   * @param pct - Fee passed as `swapFeePct`, WAD-scaled.
+   */
+  public constructor(pct: bigint) {
+    super(
+      `swapFeePct "${pct}" is not a multiple of "1000000000000" (one part per million, WAD-scaled), the smallest step 0x charges. Round the fee to a whole part per million.`,
+    );
+    this.pct = pct;
+    this.name = "ZeroExSwapFeePrecisionError";
+  }
+
+  /** Fee passed as `swapFeePct`, WAD-scaled. */
+  public readonly pct: bigint;
+}
+
+/**
+ * Thrown when a leverage action has a positive `swapFeePct` and no usable `swapFeeRecipient`: none, the zero
+ * address, the leverage bundle, the quote's Settler, or a value that is not an address.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExSwapFeeRecipientMissingError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExSwapFeeRecipientMissingError(undefined);
+ * ```
+ */
+export class ZeroExSwapFeeRecipientMissingError extends ZeroExQuoteError {
+  /**
+   * @param recipient - Value passed as `swapFeeRecipient`.
+   */
+  public constructor(recipient: unknown) {
+    super(
+      `A positive swapFeePct requires a swapFeeRecipient other than the zero address, the leverage bundle and the Settler, got ${typeof recipient === "string" ? `"${recipient}"` : `a value of type ${typeof recipient}`}. Provide another recipient or set swapFeePct to zero.`,
+    );
+    this.recipient = recipient;
+    this.name = "ZeroExSwapFeeRecipientMissingError";
+  }
+
+  /** Value passed as `swapFeeRecipient`. */
+  public readonly recipient: unknown;
+}
+
+/**
+ * Thrown when the integrator fee of a 0x quote is not the one the action declares. `field` names what differs:
+ * `pct` or `recipient` when the quote was requested with another fee (or with none), `token` or `amount` when 0x's
+ * response reports another fee than requested, and `calldata` when the swap calldata does not encode exactly the
+ * declared fee: the Settler action after the sell-token pull must transfer the declared share of the sell token to
+ * the declared recipient, and no quote without a declared fee may carry one.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExQuoteSwapFeeMismatchError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExQuoteSwapFeeMismatchError({
+ *   field: "pct",
+ *   expected: "5000000000000000",
+ *   actual: "10000000000000000",
+ * });
+ * ```
+ */
+export class ZeroExQuoteSwapFeeMismatchError extends ZeroExQuoteError {
+  /**
+   * @param params - Fee comparison.
+   * @param params.field - Part of the fee that differs.
+   * @param params.expected - Value the action declares, as text; `none` without a fee.
+   * @param params.actual - Value the quote, the response or the calldata carries, as text; `none` without a fee.
+   */
+  public constructor(params: {
+    readonly field: "pct" | "recipient" | "token" | "amount" | "calldata";
+    readonly expected: string;
+    readonly actual: string;
+  }) {
+    super(
+      `0x quote swap fee ${params.field} "${params.actual}" is not the expected "${params.expected}". Fetch a new quote with the same swapFeePct and swapFeeRecipient the action is built with.`,
+    );
+    this.field = params.field;
+    this.expected = params.expected;
+    this.actual = params.actual;
+    this.name = "ZeroExQuoteSwapFeeMismatchError";
+  }
+
+  /** Part of the fee that differs. */
+  public readonly field: "pct" | "recipient" | "token" | "amount" | "calldata";
+  /** Value the action declares, as text; `none` without a fee. */
+  public readonly expected: string;
+  /** Value the quote, the response or the calldata carries, as text; `none` without a fee. */
+  public readonly actual: string;
+}
+
+/**
+ * Thrown when a Settler `BASIC` or `BASIC_PUSH` action of a 0x quote calls `transfer` on the sell or the buy token
+ * for an account other than the leverage bundle or the Settler: a payout the action does not declare. The one
+ * transfer allowed is the validated fee, right after the pull of the whole input; any other transfer to the fee
+ * recipient still throws. Recipients encoded inside pool calls are not checked.
+ *
+ * A fee 0x charges for itself is not an exception. When the quote reports one (`fees.zeroExFee`), the error sets
+ * `zeroExFeeReported` and says the refused transfer may be that fee; the check does not confirm that it is.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExQuoteUndeclaredPayoutError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExQuoteUndeclaredPayoutError({
+ *   token: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+ *   recipient: "0x3333333333333333333333333333333333333333",
+ *   path: "[1]",
+ * });
+ * ```
+ */
+export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
+  /**
+   * @param params - Payout found.
+   * @param params.token - Token the action transfers.
+   * @param params.recipient - Account the action pays.
+   * @param params.path - Position of the Settler action, such as `[1]` or `[2].candidates[0][3]`.
+   * @param params.zeroExFeeReported - Whether the quote reports a fee 0x charges for itself. Defaults to `false`.
+   */
+  public constructor(params: {
+    readonly token: Address;
+    readonly recipient: Address;
+    readonly path: string;
+    readonly zeroExFeeReported?: boolean;
+  }) {
+    super(
+      `0x quote Settler action ${params.path} transfers "${params.token}" to "${params.recipient}", which is neither the leverage bundle, the Settler nor the one declared swap fee transfer. ${
+        params.zeroExFeeReported === true
+          ? "The quote reports a 0x fee (fees.zeroExFee), so this transfer may be that fee, which the leverage builders do not support. A new quote from the same 0x API key may be refused the same way; a key whose plan charges no 0x fee avoids it."
+          : "Fetch a new quote whose route has no such transfer. If the transfer is a swap fee you intend to pay, fetch the quote again with that fee and declare it."
+      }`,
+    );
+    this.zeroExFeeReported = params.zeroExFeeReported === true;
+    this.token = params.token;
+    this.recipient = params.recipient;
+    this.path = params.path;
+    this.name = "ZeroExQuoteUndeclaredPayoutError";
+  }
+
+  /** Token the action transfers. */
+  public readonly token: Address;
+  /** Account the action pays. */
+  public readonly recipient: Address;
+  /** Position of the Settler action. */
+  public readonly path: string;
+  /** Whether the quote reports a fee 0x charges for itself, which the leverage builders do not support. */
+  public readonly zeroExFeeReported: boolean;
 }

@@ -131,7 +131,42 @@ describe("fetchZeroExQuote", () => {
       buyAmount: 1_000_000n,
       maxSellAmount: 1_010_000_000n,
       estimatedNetSellAmount: 1_000_000_000n,
+      fees: { integratorFee: null, zeroExFee: null, gasFee: null },
     });
+  });
+
+  test("behavior: the 0x and gas fees the response reports are kept on the quote, with their amount, token and type", async () => {
+    const { fetch } = createJsonFetch({
+      ...zeroExExactOutputResponse,
+      fees: {
+        integratorFee: null,
+        integratorFees: null,
+        zeroExFee: { amount: "1500000", token: loanToken, type: "volume" },
+        gasFee: { amount: "2000", token: collateralToken, type: "gas" },
+      },
+    });
+
+    const quote = await fetchZeroExQuote({ ...leverRequest, fetch });
+
+    expect(quote.fees).toEqual({
+      integratorFee: null,
+      zeroExFee: { amount: 1_500_000n, token: loanToken, type: "volume" },
+      gasFee: { amount: 2000n, token: collateralToken, type: "gas" },
+    });
+  });
+
+  test("behavior: a response without a fees summary, or with a null one, reports no fee", async () => {
+    for (const fees of [undefined, null]) {
+      const { fetch } = createJsonFetch({ ...zeroExExactOutputResponse, fees });
+
+      const quote = await fetchZeroExQuote({ ...leverRequest, fetch });
+
+      expect(quote.fees).toEqual({
+        integratorFee: null,
+        zeroExFee: null,
+        gasFee: null,
+      });
+    }
   });
 
   test("behavior: kind deleverExactOutput requests exactly the repay amount of loan token, paid in collateral", async () => {
@@ -595,6 +630,46 @@ describe.sequential("[MOR-898] fetchZeroExQuote response edges", () => {
     "error: ZeroExQuoteMalformedResponseError on $case, naming the field",
     async ({ body, reason }) => {
       const { fetch } = createJsonFetch(body);
+
+      await expect(
+        fetchZeroExQuote({ ...leverRequest, fetch }),
+      ).rejects.toMatchObject({
+        constructor: ZeroExQuoteMalformedResponseError,
+        reason,
+      });
+    },
+  );
+
+  test.each([
+    {
+      case: "a 0x fee that is not an object",
+      fees: { zeroExFee: "1500000" },
+      reason: "fees.zeroExFee is not an object",
+    },
+    {
+      case: "a gas fee that is a list",
+      fees: { gasFee: [] },
+      reason: "fees.gasFee is not an object",
+    },
+    {
+      case: "a 0x fee without a type",
+      fees: { zeroExFee: { amount: "1500000", token: loanToken } },
+      reason: "type is not a string",
+    },
+    {
+      case: "a gas fee with a negative amount",
+      fees: { gasFee: { amount: "-1", token: loanToken, type: "gas" } },
+      reason: 'amount "-1" is not a non-negative integer string',
+    },
+    {
+      case: "a 0x fee whose token is not an address",
+      fees: { zeroExFee: { amount: "1", token: "usdc", type: "volume" } },
+      reason: 'token "usdc" is not an address',
+    },
+  ])(
+    "error: ZeroExQuoteMalformedResponseError on $case",
+    async ({ fees, reason }) => {
+      const { fetch } = createJsonFetch({ ...zeroExExactOutputResponse, fees });
 
       await expect(
         fetchZeroExQuote({ ...leverRequest, fetch }),

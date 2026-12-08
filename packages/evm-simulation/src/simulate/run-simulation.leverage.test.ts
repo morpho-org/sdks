@@ -527,6 +527,54 @@ describe.sequential("simulate: leverage operations", () => {
     },
   );
 
+  test("behavior: a Lever paying its declared fee fails on the fee when a Transfer log of the input token is malformed", async () => {
+    const recipient = getAddress("0x3333333333333333333333333333333333333333");
+    const limit: LeverageOperationLimit = {
+      ...LEVER,
+      zeroExQuote: {
+        ...LEVER.zeroExQuote,
+        swapFee: { recipient, assets: 10n },
+      },
+    };
+    const feePayment = transfer(LOAN, {
+      from: SETTLER,
+      to: recipient,
+      value: 10n,
+    });
+    const swapFeeFailures = async (leverLogs: readonly unknown[]) => {
+      stubChain({ leverLogs });
+      const report = await simulate(
+        simulationClientFor("https://rpc.example", ChainId.BaseMainnet),
+        { limits: { operations: [limit] }, transactions: [leverCall()] },
+      );
+      return {
+        ok: report.ok,
+        fields: report.ok
+          ? []
+          : report.failures.flatMap((failure) =>
+              (failure as LeverageOperationMismatchError).reason === "swapFee"
+                ? [(failure as LeverageOperationMismatchError).field]
+                : [],
+            ),
+      };
+    };
+
+    expect(await swapFeeFailures([...LEVER_LOGS, feePayment])).toEqual({
+      ok: true,
+      fields: [],
+    });
+    // The same payment beside a Transfer log with a missing topic: a second payment could hide in the dropped log.
+    expect(
+      await swapFeeFailures([
+        ...LEVER_LOGS,
+        feePayment,
+        { ...feePayment, topics: feePayment.topics.slice(0, 2) },
+      ]),
+    ).toEqual({ ok: false, fields: ["Transfer"] });
+    // Without the payment the fee check fails on its own.
+    expect((await swapFeeFailures(LEVER_LOGS)).fields).not.toEqual([]);
+  });
+
   test("behavior: a Lever whose response drops the market Borrow log fails on its debt evidence", async () => {
     stubChain({
       leverLogs: LEVER_LOGS.filter((log) => log !== LEVER_BORROW),

@@ -22,6 +22,7 @@ import {
 } from "../../helpers/validate.js";
 import {
   getZeroExLeverageBundle,
+  leverageActionSwapFee,
   validateZeroExQuote,
 } from "../../helpers/zeroExQuote.js";
 import {
@@ -79,6 +80,15 @@ export interface BlueLeverParams {
     readonly quote: ZeroExQuote;
     /** Caller slippage passed to 0x, WAD-scaled, at most 10%. */
     readonly slippage: bigint;
+    /**
+     * Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap input: a multiple of `1e12`,
+     * at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). It is paid in the loan token, on the whole `maxSwapIn` the bundle
+     * approves: `floor(maxSwapIn * swapFeePct / WAD)`, part of that cap and not on top of it. The quote must have been
+     * fetched with the same fee. Zero or omitted: no fee.
+     */
+    readonly swapFeePct?: bigint;
+    /** Account the swap fee is paid to; required with a positive `swapFeePct`. */
+    readonly swapFeeRecipient?: Address;
     /** Collateral pulled from the user and supplied. */
     readonly collateralAssets: bigint;
     /** Loan assets pulled from the user and swapped. */
@@ -94,6 +104,29 @@ export interface BlueLeverParams {
   };
   /** Optional transaction metadata suffix. */
   readonly metadata?: Metadata;
+}
+
+// Refuses a reallocation leg whose `assets` or `penalty` is not a bigint.
+function assertReallocationAmounts(
+  requested: NonNullable<BlueLeverParams["args"]["reallocations"]>,
+) {
+  for (const leg of requested) {
+    // Non-object and Vault V1-shaped legs are left to the shared shape check, which throws its typed error.
+    if (
+      typeof leg !== "object" ||
+      leg === null ||
+      "withdrawals" in leg ||
+      "fee" in leg
+    ) {
+      continue;
+    }
+    if (typeof leg.assets !== "bigint") {
+      throw new InvalidBigIntInputError("reallocation.assets", leg.assets);
+    }
+    if (typeof leg.penalty !== "bigint") {
+      throw new InvalidBigIntInputError("reallocation.penalty", leg.penalty);
+    }
+  }
 }
 
 /**
@@ -143,6 +176,11 @@ export interface BlueLeverParams {
  * @param params.args.leverageData - One-block leverage data from `MorphoBlue.getLeverageData`.
  * @param params.args.quote - Exact-output 0x quote for the collateral to buy.
  * @param params.args.slippage - Caller slippage, WAD-scaled, at most 10%.
+ * @param params.args.swapFeePct - Optional integrator fee 0x takes inside the swap, as a WAD-scaled share of the swap
+ *   input: a multiple of `1e12`, at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Paid in the loan token on the whole
+ *   `maxSwapIn` the bundle approves (`floor(maxSwapIn * swapFeePct / WAD)`), and part of it, so every bound the action
+ *   signs already includes it. The quote must have been fetched with the same fee. Zero or omitted: no fee.
+ * @param params.args.swapFeeRecipient - Account the swap fee is paid to; required with a positive `swapFeePct`.
  * @param params.args.collateralAssets - Collateral the user deposits.
  * @param params.args.loanAssets - Loan assets the user deposits.
  * @param params.args.reallocations - Planner-built reallocations toward this market.
@@ -190,6 +228,16 @@ export interface BlueLeverParams {
  *   exceeds the swap cap.
  * @throws {ZeroExInvalidTxOriginError} when `txOrigin` is given and is not a valid address; pass a valid one or omit it
  *   instead of fetching a new quote.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
+ *   the zero address, the leverage bundle, the quote's Settler or a value that is not an address.
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
+ *   calldata does not encode exactly the declared fee.
+ * @throws {ZeroExQuoteUndeclaredPayoutError} when a Settler `BASIC` or `BASIC_PUSH` action calls `transfer` on the
+ *   sell or the buy token for an account other than the bundle or the Settler. The one exception is the validated
+ *   fee transfer, right after the pull of the whole input; any other transfer to the fee recipient still throws.
+ *   Recipients encoded inside pool calls are not checked.
  * @throws {ZeroExQuoteError} for any other quote mismatch documented on `validateZeroExQuote`.
  * @throws {LeverageUnsupportedChainError} when the chain has no usable leverage bundle.
  * @example
@@ -265,23 +313,7 @@ export const blueLever = (
 
   const requested = params.args.reallocations ?? [];
   // The penalty below is computed before validateLeverageReallocations, so refuse non-bigint legs first.
-  for (const leg of requested) {
-    // Non-object and Vault V1-shaped legs are left to the shared shape check, which throws its typed error.
-    if (
-      typeof leg !== "object" ||
-      leg === null ||
-      "withdrawals" in leg ||
-      "fee" in leg
-    ) {
-      continue;
-    }
-    if (typeof leg.assets !== "bigint") {
-      throw new InvalidBigIntInputError("reallocation.assets", leg.assets);
-    }
-    if (typeof leg.penalty !== "bigint") {
-      throw new InvalidBigIntInputError("reallocation.penalty", leg.penalty);
-    }
-  }
+  assertReallocationAmounts(requested);
   const { publicAllocations: reallocations } = parseBlueAllocations(requested, {
     marketParams: parseBlueMarket(marketParams),
     maxPenalty: MAX_REALLOCATION_PENALTY,
@@ -318,6 +350,8 @@ export const blueLever = (
     marketParams,
     userAddress,
     txOrigin: params.args.txOrigin,
+    swapFeePct: params.args.swapFeePct,
+    swapFeeRecipient: params.args.swapFeeRecipient,
     maxSwapInput: limits.maxSwapIn,
     deadline: limits.deadline,
   });
@@ -362,6 +396,7 @@ export const blueLever = (
         reallocations: reallocations.length,
         penaltyAssets: limits.penaltyAssets,
         settler: swap.settler,
+        ...leverageActionSwapFee(swap),
         oracleDeviation: { status: "measured", ...limits.oracleDeviation },
         deadline: limits.deadline,
         block: {

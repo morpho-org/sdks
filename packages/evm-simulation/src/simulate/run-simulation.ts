@@ -760,9 +760,8 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
   if (slippage !== undefined) {
     failures.push(...slippage.failures);
   }
-  failures.push(
-    ...leverageFailures(context, { before, after, userCalls, transfers }),
-  );
+  const measured = { before, after, userCalls, transfers, warnings };
+  failures.push(...leverageFailures(context, measured));
 
   // Retention reads only user-transaction transfers.
   const retention = checkBundlesRetention({
@@ -812,6 +811,7 @@ function leverageFailures(
     "before" | "after" | "transfers"
   > & {
     readonly userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
+    readonly warnings: readonly SimulationWarning[];
   },
 ) {
   const { leverageCall, environment } = context;
@@ -827,6 +827,9 @@ function leverageFailures(
     after: measured.after,
     logs: measured.userCalls.map((call) => call.logs),
     transfers: measured.transfers,
+    discardedTransferLogs: measured.warnings.filter(
+      (warning) => warning.code === "MALFORMED_TRANSFER_LOG",
+    ),
   });
 }
 

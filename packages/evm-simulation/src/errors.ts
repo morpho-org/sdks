@@ -425,6 +425,7 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
   "swapEvidence",
   "debtEvidence",
   "nativeTransfer",
+  "swapFee",
 ] as const;
 
 /**
@@ -443,6 +444,10 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
  *   `Repay` shares on the sender's behalf do not add up to its measured borrow-share change, so the debt change is
  *   unknown.
  * - `nativeTransfer`: the bundle sends native value other than a Lever's single wrap of `nativeAssets`.
+ * - `swapFee`: the quote declares an integrator fee and the Settler does not transfer its `assets` of the input
+ *   token, or one unit less, to its `recipient`. Also when a Transfer log of the input token is malformed, so the
+ *   payment cannot be established. Also, before execution, when the fee's `recipient` is the leverage bundle, whose
+ *   refunds from the Settler could not be told from a fee.
  */
 export type LeverageOperationMismatchReason =
   (typeof LEVERAGE_OPERATION_MISMATCH_REASONS)[number];

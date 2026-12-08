@@ -15,10 +15,13 @@ import {
 } from "../helpers/validate.js";
 import {
   getZeroExLeverageBundle,
+  getZeroExSwapFeeAssets,
   getZeroExSwapRoute,
   resolveZeroExTxOrigin,
   toZeroExSlippagePpm,
+  toZeroExSwapFeePpm,
   validateZeroExExactOutputPair,
+  validateZeroExSwapFee,
 } from "../helpers/zeroExQuote.js";
 import {
   InvalidBigIntInputError,
@@ -26,10 +29,17 @@ import {
   ZeroExQuoteMalformedResponseError,
   ZeroExQuoteNoLiquidityError,
   ZeroExQuoteRequestError,
+  ZeroExQuoteSwapFeeMismatchError,
   ZeroExQuoteTokenMismatchError,
   ZeroExQuoteTypeMismatchError,
 } from "../types/index.js";
-import type { ZeroExLeverageSwapKind, ZeroExQuote } from "../types/zeroEx.js";
+import type {
+  ZeroExLeverageSwapKind,
+  ZeroExQuote,
+  ZeroExQuoteFee,
+  ZeroExQuoteFees,
+  ZeroExSwapFee,
+} from "../types/zeroEx.js";
 
 const ZERO_EX_QUOTE_URL = "https://api.0x.org/swap/allowance-holder/quote";
 const ZERO_EX_API_VERSION = "v2";
@@ -123,6 +133,136 @@ function readHex(body: JsonObject, field: string): Hex {
   return value;
 }
 
+// Checks the integrator fee 0x reports (`fees.integratorFee`, and `fees.integratorFees` when present) against the
+// requested one: none without a request, else one fee in the sell token of `floor(swapInput * pct / WAD)`, which 0x
+// reports rounded to the nearest unit, so one unit above the floor is accepted. This reads 0x's own summary;
+// `validateZeroExQuote` checks what the calldata pays.
+function assertResponseSwapFee(
+  body: JsonObject,
+  {
+    swapFee,
+    sellToken,
+    swapInput,
+  }: {
+    readonly swapFee: ZeroExSwapFee | undefined;
+    readonly sellToken: Address;
+    readonly swapInput: bigint;
+  },
+) {
+  const fees = isObject(body.fees) ? body.fees : {};
+  // Omitted or null summaries mean no fee; one that is present in another shape is refused, not read as absent.
+  const malformed =
+    (body.fees != null && !isObject(body.fees)) ||
+    (fees.integratorFees != null && !Array.isArray(fees.integratorFees)) ||
+    (fees.integratorFee != null && !isObject(fees.integratorFee));
+  if (malformed) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "amount",
+      expected:
+        swapFee === undefined
+          ? "none"
+          : String(getZeroExSwapFeeAssets(swapInput, swapFee.pct)),
+      actual: "unknown",
+    });
+  }
+  const list = Array.isArray(fees.integratorFees) ? fees.integratorFees : [];
+  const reported = fees.integratorFee ?? list[0] ?? null;
+  if (swapFee === undefined) {
+    if (reported !== null || list.length > 0) {
+      throw new ZeroExQuoteSwapFeeMismatchError({
+        field: "amount",
+        expected: "none",
+        actual:
+          isObject(reported) && typeof reported.amount === "string"
+            ? reported.amount
+            : "unknown",
+      });
+    }
+    return;
+  }
+  const expected = getZeroExSwapFeeAssets(swapInput, swapFee.pct);
+  // A list that is present must hold the one fee: not several, and not none beside a reported `integratorFee`.
+  const listed = Array.isArray(fees.integratorFees);
+  if (!isObject(reported) || list.length > 1 || (listed && list.length === 0)) {
+    throw new ZeroExQuoteSwapFeeMismatchError({
+      field: "amount",
+      expected: String(expected),
+      actual: reported === null ? "none" : `${list.length} fees`,
+    });
+  }
+  // 0x reports the fee twice, as `integratorFee` and as the one entry of `integratorFees`: both must match.
+  for (const entry of [reported, ...list]) {
+    if (!isObject(entry)) {
+      throw new ZeroExQuoteSwapFeeMismatchError({
+        field: "amount",
+        expected: String(expected),
+        actual: "unknown",
+      });
+    }
+    const token = readAddress(entry, "token");
+    if (!isAddressEqual(token, sellToken)) {
+      throw new ZeroExQuoteSwapFeeMismatchError({
+        field: "token",
+        expected: sellToken,
+        actual: token,
+      });
+    }
+    const amount = readAmount(entry, "amount");
+    // Both summaries describe the same fee, so they must agree before the rounding tolerance applies.
+    const first = readAmount(reported, "amount");
+    if (amount < expected || amount > expected + 1n || amount !== first) {
+      throw new ZeroExQuoteSwapFeeMismatchError({
+        field: "amount",
+        expected: String(expected),
+        actual:
+          amount === first
+            ? String(amount)
+            : `integratorFee ${first}, integratorFees ${amount}`,
+      });
+    }
+  }
+}
+
+// Reads one fee of 0x's summary; null or omitted means none, and any other shape is refused rather than dropped.
+function readQuoteFee(value: unknown, field: string): ZeroExQuoteFee | null {
+  if (value == null) {
+    return null;
+  }
+  if (!isObject(value)) {
+    throw new ZeroExQuoteMalformedResponseError({
+      reason: `fees.${field} is not an object`,
+    });
+  }
+  return {
+    amount: readAmount(value, "amount"),
+    token: readAddress(value, "token"),
+    type: readString(value, "type"),
+  };
+}
+
+// Runs after assertResponseSwapFee, which has already checked the integrator fee entries' token and amount and the
+// summary's shape. Both integrator fee copies are read, so a `type` they disagree on is refused rather than shown.
+function readQuoteFees(body: JsonObject): ZeroExQuoteFees {
+  const fees = isObject(body.fees) ? body.fees : {};
+  const list = Array.isArray(fees.integratorFees) ? fees.integratorFees : [];
+  const integratorFee = readQuoteFee(fees.integratorFee, "integratorFee");
+  const listed = readQuoteFee(list[0], "integratorFees[0]");
+  if (
+    integratorFee !== null &&
+    listed !== null &&
+    integratorFee.type !== listed.type
+  ) {
+    throw new ZeroExQuoteMalformedResponseError({
+      reason: `fees.integratorFee type "${integratorFee.type}" differs from fees.integratorFees[0] type "${listed.type}"`,
+    });
+  }
+  return {
+    integratorFee: integratorFee ?? listed,
+    zeroExFee: readQuoteFee(fees.zeroExFee, "zeroExFee"),
+    gasFee: readQuoteFee(fees.gasFee, "gasFee"),
+  };
+}
+
 async function readBody(response: Response): Promise<string> {
   try {
     return await response.text();
@@ -186,11 +326,18 @@ function parseJson(text: string): unknown {
  *   leverage data's block timestamp plus one hour, which `validateZeroExQuote` checks the quote against. 0x does not
  *   document this parameter. If 0x stops honoring it, `validateZeroExQuote` refuses every quote whose permit carries
  *   another deadline with `ZeroExQuoteDeadlineMismatchError`.
+ * @param params.swapFeePct - Optional integrator fee, as a WAD-scaled share of the swap input: a multiple of `1e12`
+ *   (0x charges whole parts per million), at most `LEVERAGE_MAX_SWAP_FEE_PCT` (10%). Zero or omitted requests no fee.
+ *   0x takes it in the sell token (`swapFeeToken`), on the whole amount the bundle approves:
+ *   `floor(swapInput * swapFeePct / WAD)`, with `swapInput` the quote's `maxSellAmount` (exact output) or `sellAmount`
+ *   (exact input). The quote's bounds already include it. Build the action with the same fee.
+ * @param params.swapFeeRecipient - Account 0x pays the fee to; required with a positive `swapFeePct`.
  * @param params.apiKey - 0x API key, sent as the `0x-api-key` header.
  * @param params.fetch - Fetch implementation. Defaults to the global `fetch`.
  * @param params.signal - Optional abort signal for the request. The fetch sets no timeout of its own, so pass one,
  *   e.g. `signal: AbortSignal.timeout(10_000)`.
- * @returns The parsed quote with its request context.
+ * @returns The parsed quote with its request context, and in `fees` the integrator, 0x and gas fees the response
+ *   reports, each `null` when it reports none.
  * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no
  *   registered leverage bundle.
  * @throws {InvalidBigIntInputError} when `amount`, `slippage` or `deadline` is missing or not a bigint.
@@ -205,10 +352,20 @@ function parseJson(text: string): unknown {
  *   fails to download, with the failure (such as the caller's abort) as `cause`, reports `status: null` on a 2xx
  *   response and keeps the status, with `code: null`, on a non-2xx one.
  * @throws {ZeroExQuoteNoLiquidityError} when 0x reports no liquidity.
- * @throws {ZeroExQuoteMalformedResponseError} when the response does not have the documented shape or does not
- *   echo the requested amount.
+ * @throws {ZeroExQuoteMalformedResponseError} when the response does not have the documented shape, does not
+ *   echo the requested amount, reports a 0x or gas fee that is not an object with an `amount`, a `token` and a
+ *   `type`, or reports an integrator fee copy (`integratorFee` or the `integratorFees` entry) without a `type`, or
+ *   two copies whose `type` differs.
  * @throws {ZeroExQuoteTypeMismatchError} when 0x answers in another quote mode.
  * @throws {ZeroExQuoteTokenMismatchError} when 0x answers for other tokens.
+ * @throws {ZeroExSwapFeePctExceededError} when `swapFeePct` is negative or above `LEVERAGE_MAX_SWAP_FEE_PCT`.
+ * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
+ * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
+ *   the zero address, the leverage bundle or a value that is not an address.
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when 0x reports a fee in another token (`token`) or of another amount
+ *   (`amount`) than requested, several fees, two copies of the fee that disagree, or a fee when none was requested;
+ *   also, with `actual: "unknown"`, when `fees` or `integratorFee` is present and not an object, `integratorFees` is
+ *   present and not a list, or its entry is not an object.
  * @example
  * ```ts
  * import { fetchZeroExQuote } from "@morpho-org/morpho-sdk";
@@ -244,6 +401,8 @@ export async function fetchZeroExQuote(params: {
   readonly amount: bigint;
   readonly slippage: bigint;
   readonly deadline: bigint;
+  readonly swapFeePct?: bigint;
+  readonly swapFeeRecipient?: Address;
   readonly apiKey: string;
   readonly fetch?: typeof fetch;
   readonly signal?: AbortSignal;
@@ -266,6 +425,7 @@ export async function fetchZeroExQuote(params: {
     throw new InvalidBigIntInputError("deadline", deadline);
   }
   validateDeadline(deadline);
+  const swapFee = validateZeroExSwapFee(params, taker);
   const route = getZeroExSwapRoute(params.kind, params.marketParams);
   validateZeroExExactOutputPair({ chainId, ...route });
 
@@ -281,6 +441,12 @@ export async function fetchZeroExQuote(params: {
     slippagePpm: String(toZeroExSlippagePpm(slippage)),
     excludedSources: ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
     deadline: String(deadline),
+    // The sell token, so the fee is a fixed share of the amount the bundle approves; see `swapFeePct`.
+    ...(swapFee !== undefined && {
+      swapFeeRecipient: swapFee.recipient,
+      swapFeePpm: String(toZeroExSwapFeePpm(swapFee.pct)),
+      swapFeeToken: route.sellToken,
+    }),
   }).toString();
 
   let response: Response;
@@ -373,21 +539,29 @@ export async function fetchZeroExQuote(params: {
       data: readHex(transaction, "data"),
       value: readAmount(transaction, "value"),
     },
+    ...(swapFee !== undefined && { swapFee }),
   };
-  if (route.mode === "exactOutput") {
-    return {
-      ...base,
-      mode: "exactOutput",
-      buyAmount: amount,
-      maxSellAmount: readAmount(body, "maxSellAmount"),
-      estimatedNetSellAmount: readAmount(body, "estimatedNetSellAmount"),
-    };
-  }
-  return {
-    ...base,
-    mode: "exactInput",
-    sellAmount: amount,
-    buyAmount: readAmount(body, "buyAmount"),
-    minBuyAmount: readAmount(body, "minBuyAmount"),
-  };
+  const quote: ZeroExQuote =
+    route.mode === "exactOutput"
+      ? {
+          ...base,
+          mode: "exactOutput",
+          buyAmount: amount,
+          maxSellAmount: readAmount(body, "maxSellAmount"),
+          estimatedNetSellAmount: readAmount(body, "estimatedNetSellAmount"),
+        }
+      : {
+          ...base,
+          mode: "exactInput",
+          sellAmount: amount,
+          buyAmount: readAmount(body, "buyAmount"),
+          minBuyAmount: readAmount(body, "minBuyAmount"),
+        };
+  assertResponseSwapFee(body, {
+    swapFee,
+    sellToken: route.sellToken,
+    swapInput:
+      quote.mode === "exactOutput" ? quote.maxSellAmount : quote.sellAmount,
+  });
+  return { ...quote, fees: readQuoteFees(body) };
 }

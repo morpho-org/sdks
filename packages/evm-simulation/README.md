@@ -1690,6 +1690,15 @@ After execution it measures the sender's position and wallet:
 Every operation also keeps the sender's supply shares on the market from falling,
 and needs the bundle's input-token `Approval` to AllowanceHolder for the quote's
 input and a `Transfer` of that token out of the bundle (`reason: "swapEvidence"`).
+A quote requested with an integrator fee declares it as `zeroExQuote.swapFee`: pass the SDK action's
+`args.swapFee` as is. `recipient` and `assets` are checked, `token` must be the quote's `sellToken` when given, and
+`pct` is accepted without a check: the Settler must then transfer `assets` of the input token to `recipient`, or one
+unit less, which it may pay when it held none of the token before the call (`reason: "swapFee"`). Tokens someone
+else left in the Settler raise what it pays, and such a call fails this check. So does a call with a malformed
+`Transfer` log of the input token, since what the recipient receives is then unknown. The `recipient` cannot be the
+quote's `settler` (`SimulationValidationError`) or the leverage bundle (`reason: "swapFee"`): a refund to the bundle
+could not be told from a fee. The fee comes out of the quote's input, so the bounds above are unchanged and already
+include it; without a declared fee nothing is checked about a fee, and those bounds alone limit the swap.
 A Morpho Blue `Borrow` or `Repay` log that does not decode, or `Borrow` and `Repay`
 shares on the sender's behalf that do not add up to its measured borrow-share change,
 leave the debt change unknown, so the operation fails (`reason: "debtEvidence"`) rather than counting it as zero.

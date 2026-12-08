@@ -316,6 +316,21 @@ describe("matchLeverageCall", () => {
     );
   });
 
+  test("behavior: a fee whose recipient is the bundle fails before execution, since a Settler refund would count as the fee", () => {
+    const limit: LeverageOperationLimit = {
+      ...DELEVER,
+      zeroExQuote: {
+        ...DELEVER.zeroExQuote,
+        swapFee: { recipient: BUNDLE, assets: 1n },
+      },
+    };
+    expect(mismatch(limit, [tx(deleverData())])).toEqual({
+      reason: "swapFee",
+      field: "zeroExQuote.swapFee.recipient",
+      transactionIndex: 0,
+    });
+  });
+
   test("behavior: a call to another contract than the registered bundle fails", () => {
     expect(mismatch(DELEVER, [tx(deleverData(), { to: OTHER })])).toEqual({
       reason: "wrongTarget",
@@ -686,7 +701,12 @@ const verify = ({
   logs = [],
   transfers = [],
   wNative = WNATIVE,
+  discardedTransferLogs,
 }: {
+  readonly discardedTransferLogs?: readonly {
+    readonly address: Address;
+    readonly txIdx: number;
+  }[];
   readonly limit: LeverageOperationLimit;
   readonly positions?: readonly [Position, Position] | readonly [];
   readonly balances?: Readonly<Record<string, readonly [bigint, bigint]>>;
@@ -713,6 +733,7 @@ const verify = ({
     after: phase(1),
     logs,
     transfers,
+    ...(discardedTransferLogs !== undefined && { discardedTransferLogs }),
   }).map((failure) =>
     failure instanceof LeverageLimitViolationError
       ? {
@@ -983,6 +1004,73 @@ describe("verifyLeverageOperation", () => {
         transfers: sent,
       }),
     ).toEqual([{ reason: "swapEvidence", field: "Approval" }]);
+  });
+
+  test("behavior: a declared integrator fee must reach its recipient to the wei, in the input token, in the operation's call", () => {
+    const withFee: LeverageOperationLimit = {
+      ...LEVER,
+      zeroExQuote: {
+        ...LEVER.zeroExQuote,
+        swapFee: { recipient: OTHER, assets: 20n },
+      },
+    };
+    const feeFailures = (
+      limit: LeverageOperationLimit,
+      paid: readonly Transfer[],
+    ) =>
+      verify({
+        limit,
+        positions: LEVER_POSITIONS,
+        ...leverEvidence,
+        transfers: [...leverEvidence.transfers, ...paid],
+      }).filter((failure) => "reason" in failure);
+    const fee = transfer(LOAN, { from: SETTLER, to: OTHER, amount: 20n });
+    const failed = [{ reason: "swapFee", field: "zeroExQuote.swapFee.assets" }];
+    expect(feeFailures(withFee, [fee])).toEqual([]);
+    // A Settler that held none of the token pays one unit less.
+    expect(feeFailures(withFee, [{ ...fee, amount: 19n }])).toEqual([]);
+    // Only the Settler's payments count: a bundle refund to the same account, as on a Close, is not the fee.
+    expect(
+      feeFailures(withFee, [fee, { ...fee, from: BUNDLE, amount: 500n }]),
+    ).toEqual([]);
+    for (const paid of [
+      [],
+      [{ ...fee, amount: 18n }],
+      [{ ...fee, amount: 21n }],
+      [{ ...fee, from: BUNDLE }],
+      [fee, { ...fee, amount: 1n }],
+      [{ ...fee, token: COLLATERAL }],
+      [{ ...fee, to: MORPHO }],
+      [{ ...fee, txIdx: 1 }],
+    ]) {
+      expect(feeFailures(withFee, paid)).toEqual(failed);
+    }
+    // A rate that rounds down to nothing declares a zero fee: the Settler must then pay nothing.
+    const zeroFee: LeverageOperationLimit = {
+      ...LEVER,
+      zeroExQuote: {
+        ...LEVER.zeroExQuote,
+        swapFee: { recipient: OTHER, assets: 0n },
+      },
+    };
+    expect(feeFailures(zeroFee, [])).toEqual([]);
+    expect(feeFailures(zeroFee, [{ ...fee, amount: 1n }])).toEqual(failed);
+    // A dropped Transfer log of the input token in the call leaves the payment unknown; elsewhere it does not matter.
+    const withDiscarded = (address: Address, txIdx: number) =>
+      verify({
+        limit: withFee,
+        positions: LEVER_POSITIONS,
+        ...leverEvidence,
+        transfers: [...leverEvidence.transfers, fee],
+        discardedTransferLogs: [{ address, txIdx }],
+      }).filter((failure) => "reason" in failure);
+    expect(withDiscarded(LOAN, 0)).toEqual([
+      { reason: "swapFee", field: "Transfer" },
+    ]);
+    expect(withDiscarded(COLLATERAL, 0)).toEqual([]);
+    expect(withDiscarded(LOAN, 1)).toEqual([]);
+    // Without a declared fee the check does not run: the position and wallet bounds alone bind the swap.
+    expect(feeFailures(LEVER, [fee])).toEqual([]);
   });
 
   test("behavior: borrow shares that change without a matching Borrow or Repay log fail on the debt evidence", () => {

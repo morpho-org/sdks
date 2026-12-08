@@ -59,6 +59,109 @@ export interface ZeroExQuoteTransaction {
   readonly value: bigint;
 }
 
+/**
+ * Integrator fee 0x takes inside a leverage swap, paid in the token the swap sells (the loan token on a Lever, the
+ * collateral on a Delever or a Close) on the whole swap input: `floor(swapInput * pct / WAD)`, where the swap input is
+ * the amount the bundle approves for the swap (an exact-output quote's `maxSellAmount`, an exact-input quote's
+ * `sellAmount`).
+ *
+ * @example
+ * ```ts
+ * import type { ZeroExSwapFee } from "@morpho-org/morpho-sdk";
+ *
+ * const swapFee: ZeroExSwapFee = {
+ *   pct: 5_000_000_000_000_000n, // 0.5%
+ *   recipient: "0x3333333333333333333333333333333333333333",
+ * };
+ * ```
+ */
+export interface ZeroExSwapFee {
+  /** Share of the swap input, WAD-scaled: a positive multiple of `1e12` (0x takes whole parts per million), at most 10%. */
+  readonly pct: bigint;
+  /** Account 0x pays the fee to. */
+  readonly recipient: Address;
+}
+
+/**
+ * Integrator swap fee a built leverage action pays, as reported in the action's `args.swapFee`.
+ *
+ * @example
+ * ```ts
+ * import type { LeverageActionSwapFee } from "@morpho-org/morpho-sdk";
+ *
+ * declare const swapFee: LeverageActionSwapFee;
+ * console.log(`${swapFee.assets} of ${swapFee.token} to ${swapFee.recipient}`);
+ * ```
+ */
+export interface LeverageActionSwapFee {
+  /** Account 0x pays the fee to. */
+  readonly recipient: Address;
+  /** Token the fee is paid in: the token the swap sells. */
+  readonly token: Address;
+  /**
+   * Fee, in `token` base units: `floor(swapInput * pct / WAD)`, the most the fee takes from the swap input whatever
+   * the swap spends. Settler pays its share of the balance it holds minus one unit, so the recipient receives exactly
+   * this amount when the Settler already holds its usual one unit of the token, one unit less at most when it holds
+   * none, and more only out of tokens someone else left in the Settler.
+   */
+  readonly assets: bigint;
+  /** Fee share of the swap input, WAD-scaled. */
+  readonly pct: bigint;
+}
+
+/**
+ * One entry of the `fees` summary of a 0x quote response, as 0x reports it.
+ *
+ * @example
+ * ```ts
+ * import type { ZeroExQuoteFee } from "@morpho-org/morpho-sdk";
+ *
+ * const fee: ZeroExQuoteFee = {
+ *   amount: 10_100_000n,
+ *   token: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+ *   type: "volume",
+ * };
+ * ```
+ */
+export interface ZeroExQuoteFee {
+  /** Fee, in `token` base units. */
+  readonly amount: bigint;
+  /** Token the fee is paid in. */
+  readonly token: Address;
+  /** Fee type as 0x names it: `"volume"` for a share of the swap, `"gas"` for a gas fee. */
+  readonly type: string;
+}
+
+/**
+ * Fees a 0x quote response reports, each `null` when 0x reports none. They are for display: the leverage builders
+ * sign the quote's amounts and add none of these to them.
+ *
+ * @example
+ * ```ts
+ * import type { ZeroExQuote } from "@morpho-org/morpho-sdk";
+ *
+ * declare const quote: ZeroExQuote;
+ * console.log(quote.fees?.integratorFee?.amount, quote.fees?.zeroExFee?.amount);
+ * ```
+ */
+export interface ZeroExQuoteFees {
+  /**
+   * Integrator fee, from 0x's `integratorFee` or its single `integratorFees` entry. `fetchZeroExQuote` checks it
+   * against the requested `swapFee`: same token, the sell token, and an amount of `floor(swapInput * pct / WAD)` or one
+   * unit more, as 0x rounds. `null` when no fee was requested. The built action's `args.swapFee.assets` is the amount
+   * the calldata caps.
+   */
+  readonly integratorFee: ZeroExQuoteFee | null;
+  /** 0x's own fee, of type `"volume"`, as reported by 0x; not checked against the calldata. */
+  readonly zeroExFee: ZeroExQuoteFee | null;
+  /**
+   * Gas fee charged in a token, of type `"gas"`, as reported by 0x; not checked against the calldata. 0x documents it
+   * only on exact-input quotes and charges it through its Gasless API, so an allowance-holder quote reports it as
+   * `null`, and an exact-output one omits it, read as `null`.
+   */
+  readonly gasFee: ZeroExQuoteFee | null;
+}
+
 interface ZeroExQuoteBase {
   /** Chain the quote was requested for, copied from the request rather than read from the calldata. */
   readonly chainId: number;
@@ -78,6 +181,13 @@ interface ZeroExQuoteBase {
   readonly zid: string;
   /** Transaction the quote asks the taker to send. */
   readonly transaction: ZeroExQuoteTransaction;
+  /**
+   * Integrator fee the quote was requested with, copied from the request rather than read from the calldata; absent
+   * when none was requested. `validateZeroExQuote` checks the calldata against it.
+   */
+  readonly swapFee?: ZeroExSwapFee;
+  /** Fees the 0x response reports. Set by `fetchZeroExQuote`; absent on a quote built another way. */
+  readonly fees?: ZeroExQuoteFees;
 }
 
 /**
@@ -181,5 +291,40 @@ export type ValidatedZeroExSwap = ZeroExQuote & {
   readonly swapInput: bigint;
   /** Smallest amount of `buyToken` Settler accepts: its `AllowedSlippage.minAmountOut`. */
   readonly settlerMinAmountOut: bigint;
+  /**
+   * Most the integrator fee takes from `swapInput`, in `sellToken`: `floor(swapInput * swapFee.pct / WAD)`, or zero
+   * without a fee. It is part of `swapInput`, not on top of it, and not a guaranteed payout: the Settler pays from
+   * the balance it holds at execution, so the recipient can receive one unit less, or more.
+   */
+  readonly swapFeeAssets: bigint;
   readonly [validatedZeroExSwapBrand]: true;
 };
+
+/**
+ * What `validateZeroExSwapData` read from a ZeroExLeverageBundlesV1 call's `swapData` once every check passed: the
+ * Settler it runs through, the amount it lets Settler pull, the Settler's own output floor and the integrator fee.
+ *
+ * @example
+ * ```ts
+ * import type { ValidatedZeroExSwapData } from "@morpho-org/morpho-sdk";
+ *
+ * declare const swap: ValidatedZeroExSwapData;
+ * console.log(swap.settler, swap.swapInput, swap.settlerMinAmountOut, swap.swapFeeAssets);
+ * ```
+ */
+export interface ValidatedZeroExSwapData {
+  /** Token the swap sells, from the action's market: the token `swapInput` and `swapFeeAssets` are in. */
+  readonly sellToken: Address;
+  /** Settler the swap runs through: the operator and target of the AllowanceHolder `exec` call. */
+  readonly settler: Address;
+  /** Amount of the sell token the AllowanceHolder `exec` call lets Settler pull from the bundle. */
+  readonly swapInput: bigint;
+  /** Smallest amount of the buy token Settler accepts: its `AllowedSlippage.minAmountOut`, zero for an all-zero struct. */
+  readonly settlerMinAmountOut: bigint;
+  /**
+   * Most the integrator fee takes from `swapInput`, in the sell token: `floor(swapInput × swapFeePct / WAD)`, zero
+   * without a declared fee. Not a guaranteed payout: the Settler pays from the balance it holds at execution, so the
+   * recipient can receive one unit less, or more; `simulate()` in `@morpho-org/evm-simulation` checks the payout.
+   */
+  readonly swapFeeAssets: bigint;
+}
