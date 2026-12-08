@@ -97,6 +97,48 @@ const parsed = (operation: object) => {
   return limit;
 };
 
+test("adapter sells derive no token approvals or Midnight authorizations", () => {
+  const result = resolveApprovalLimits({
+    chainId: 8453,
+    owner: OWNER,
+    operations: [
+      {
+        limit: parsed({
+          type: "midnightAdapterSell",
+          adapter: OTHER,
+          vault: OWNER,
+          marketId: MARKET_ID,
+          quote: { assetsReceived: 5n, creditRedeemed: 7n },
+        }),
+      },
+    ],
+  });
+  expect(result.approvals).toEqual([]);
+  expect(result.eventAddresses.midnight).toEqual(
+    getChainAddresses(8453).midnight,
+  );
+});
+
+test("adapter buys derive no token approvals or Midnight authorizations", () => {
+  const result = resolveApprovalLimits({
+    chainId: 8453,
+    owner: OWNER,
+    operations: [
+      {
+        limit: parsed({
+          type: "midnightAdapterBuy",
+          adapter: OTHER,
+          vault: OWNER,
+          marketId: MARKET_ID,
+          fundingWithdrawal: { adapter: OTHER, marketId: MARKET_ID },
+          quote: { assetsPaid: 5n, unitsBought: 7n },
+        }),
+      },
+    ],
+  });
+  expect(result.approvals).toEqual([]);
+});
+
 test("collateral withdrawals allow only the market loan token approval to BlueBundlesV1", () => {
   const spender = getChainAddresses(1).bundles!.blueBundlesV1!;
   const result = resolveApprovalLimits({

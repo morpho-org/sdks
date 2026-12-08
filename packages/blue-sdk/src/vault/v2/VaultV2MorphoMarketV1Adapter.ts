@@ -1,4 +1,4 @@
-import { type Address, encodeAbiParameters, type Hex, keccak256 } from "viem";
+import type { Address, Hex } from "viem";
 import {
   type IMarketParams,
   MarketParams,
@@ -14,6 +14,7 @@ import type {
   IVaultV2Adapter,
 } from "./VaultV2Adapter.js";
 import { VaultV2Adapter } from "./VaultV2Adapter.js";
+import { VaultV2Utils } from "./VaultV2Utils.js";
 
 /** Plain input shape for a Vault V2 adapter investing in Morpho Blue markets. */
 export interface IVaultV2MorphoMarketV1Adapter
@@ -43,12 +44,7 @@ export class VaultV2MorphoMarketV1Adapter
    * ```
    */
   static adapterCapId(address: Address) {
-    return keccak256(
-      encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }],
-        ["this", address],
-      ),
-    );
+    return VaultV2Utils.adapterCapId(address);
   }
 
   /**
@@ -66,12 +62,7 @@ export class VaultV2MorphoMarketV1Adapter
    * ```
    */
   static collateralCapId(address: Address) {
-    return keccak256(
-      encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }],
-        ["collateralToken", address],
-      ),
-    );
+    return VaultV2Utils.collateralCapId(address);
   }
 
   /**
@@ -93,12 +84,11 @@ export class VaultV2MorphoMarketV1Adapter
    * ```
    */
   static adapterMarketCapId(address: Address, params: MarketParams) {
-    return keccak256(
-      encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }, marketParamsAbi],
-        ["this/marketParams", address, params],
-      ),
-    );
+    return VaultV2Utils.capId({
+      tag: "this/marketParams",
+      params: [{ type: "address" }, marketParamsAbi],
+      values: [address, params],
+    });
   }
 
   public marketParamsList: MarketParams[];

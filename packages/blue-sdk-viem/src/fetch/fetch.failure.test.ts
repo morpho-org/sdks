@@ -1,18 +1,22 @@
 import {
   AccrualVaultV2,
+  ChainId,
   DEAD_ADDRESS,
   getChainAddresses,
   Holding,
   Market,
   MarketParams,
   permissionedBackedTokens,
+  registerCustomAddresses,
   UnknownOfFactory,
   UnsupportedVaultV2AdapterError,
 } from "@morpho-org/blue-sdk";
 import { classifyError, expectFailClosed } from "@morpho-org/test/chaos";
+import { TEST_MIDNIGHT_ADAPTER_FACTORY } from "@morpho-org/test/midnight";
 import {
   type AbiFunction,
   type AbiParameter,
+  type Address,
   BaseError,
   type Client,
   ContractFunctionRevertedError,
@@ -35,13 +39,17 @@ import {
   blueOracleAbi,
   erc2612Abi,
   metaMorphoFactoryAbi,
+  midnightAdapterFactoryAbi,
   morphoMarketV1AdapterFactoryAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   morphoVaultV1AdapterFactoryAbi,
   permissionedErc20WrapperAbi,
+  vaultV2Abi,
+  vaultV2FactoryAbi,
   whitelistControllerAggregatorV2Abi,
   wrappedBackedTokenAbi,
 } from "../abis.js";
+import { QUERY_ADDRESS } from "../deployless.js";
 import { fetchHolding } from "./Holding.js";
 import { fetchMarket } from "./Market.js";
 import { fetchPreLiquidationPosition } from "./Position.js";
@@ -54,6 +62,10 @@ import {
   fetchVaultV2Adapter,
 } from "./vault-v2/VaultV2Adapter.js";
 import { fetchVaultV2BluePublicAllocatorData } from "./vault-v2/VaultV2BluePublicAllocatorConfig.js";
+import {
+  fetchAccrualVaultV2MidnightAdapter,
+  fetchVaultV2MidnightAdapter,
+} from "./vault-v2/VaultV2MidnightAdapter.js";
 import { fetchVaultV2MorphoMarketV1Adapter } from "./vault-v2/VaultV2MorphoMarketV1Adapter.js";
 import { fetchVaultV2MorphoMarketV1AdapterV2 } from "./vault-v2/VaultV2MorphoMarketV1AdapterV2.js";
 import { fetchVaultV2MorphoVaultV1Adapter } from "./vault-v2/VaultV2MorphoVaultV1Adapter.js";
@@ -158,6 +170,7 @@ const encodeZeroResult = (selector: Hex | undefined): Hex => {
 };
 
 const createRpc = ({
+  chainId = 1,
   fault,
   faultSelector,
   faultAddress,
@@ -166,6 +179,7 @@ const createRpc = ({
   retryCount = 0,
   useDefaultRetry = false,
 }: {
+  chainId?: number;
   fault?: RpcFault;
   faultSelector?: Hex;
   faultAddress?: string;
@@ -278,7 +292,11 @@ const createRpc = ({
       const respond = (rpc: JsonRpcRequest) => {
         calls.push(rpc);
         if (rpc.method === "eth_chainId")
-          return { jsonrpc: "2.0", id: rpc.id, result: "0x1" };
+          return {
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: `0x${chainId.toString(16)}`,
+          };
         if (rpc.method !== "eth_call")
           return { jsonrpc: "2.0", id: rpc.id, result: "0x" };
 
@@ -366,8 +384,8 @@ const createRpc = ({
     fetchMock,
     client: createClient({
       chain: {
-        id: 1,
-        name: "Ethereum",
+        id: chainId,
+        name: chainId === 8453 ? "Base" : "Ethereum",
         nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
         rpcUrls: { default: { http: ["http://rpc.test"] } },
       },
@@ -751,8 +769,16 @@ describe("chaos: S7 partial reads", () => {
   it("preserves transport failures and revert fallbacks across all adapter factories", async () => {
     const address = "0x0000000000000000000000000000000000000003";
     const addresses = getChainAddresses(1);
+    const baseAddresses = getChainAddresses(8453);
+    const midnightFactory = TEST_MIDNIGHT_ADAPTER_FACTORY;
+    registerCustomAddresses({
+      addresses: {
+        [ChainId.BaseMainnet]: { midnightAdapterFactory: midnightFactory },
+      },
+    });
     const factoryReads = [
       {
+        chainId: 1,
         factory: addresses.morphoVaultV1AdapterFactory!,
         data: encodeFunctionData({
           abi: morphoVaultV1AdapterFactoryAbi,
@@ -761,6 +787,7 @@ describe("chaos: S7 partial reads", () => {
         }),
       },
       {
+        chainId: 1,
         factory: addresses.morphoMarketV1AdapterFactory!,
         data: encodeFunctionData({
           abi: morphoMarketV1AdapterFactoryAbi,
@@ -769,10 +796,20 @@ describe("chaos: S7 partial reads", () => {
         }),
       },
       {
+        chainId: 1,
         factory: addresses.morphoMarketV1AdapterV2Factory!,
         data: encodeFunctionData({
           abi: morphoMarketV1AdapterV2FactoryAbi,
           functionName: "isMorphoMarketV1AdapterV2",
+          args: [address],
+        }),
+      },
+      {
+        chainId: 8453,
+        factory: midnightFactory,
+        data: encodeFunctionData({
+          abi: midnightAdapterFactoryAbi,
+          functionName: "isCreated",
           args: [address],
         }),
       },
@@ -782,9 +819,10 @@ describe("chaos: S7 partial reads", () => {
       (client: Client) => fetchAccrualVaultV2Adapter(address, client),
     ];
 
-    for (const { factory, data } of factoryReads) {
+    for (const { chainId, factory, data } of factoryReads) {
       for (const fetch of dispatchers) {
         const rpc = createRpc({
+          chainId,
           fault: "http429",
           faultSelector: rpcSelector(data),
           faultAddress: factory,
@@ -799,6 +837,7 @@ describe("chaos: S7 partial reads", () => {
         expect(error).not.toBeInstanceOf(UnsupportedVaultV2AdapterError);
 
         const revertRpc = createRpc({
+          chainId,
           fault: "revert",
           faultSelector: rpcSelector(data),
           faultAddress: factory,
@@ -808,6 +847,79 @@ describe("chaos: S7 partial reads", () => {
         );
       }
     }
+
+    const isMidnightAdapterRead = encodeFunctionData({
+      abi: midnightAdapterFactoryAbi,
+      functionName: "isCreated",
+      args: [address],
+    });
+    const isVaultV2Read = encodeFunctionData({
+      abi: vaultV2FactoryAbi,
+      functionName: "isVaultV2",
+      args: [address],
+    });
+    const liquidityAdapterRead = encodeFunctionData({
+      abi: vaultV2Abi,
+      functionName: "liquidityAdapter",
+    });
+    const resultOverrides = new Map<string, Hex>([
+      [
+        `${baseAddresses.vaultV2Factory!.toLowerCase()}|${rpcSelector(isVaultV2Read)}`,
+        encodeFunctionResult({
+          abi: vaultV2FactoryAbi,
+          functionName: "isVaultV2",
+          result: true,
+        }),
+      ],
+      [
+        `${address.toLowerCase()}|${rpcSelector(liquidityAdapterRead)}`,
+        encodeFunctionResult({
+          abi: vaultV2Abi,
+          functionName: "liquidityAdapter",
+          result: address,
+        }),
+      ],
+    ]);
+    const vaultRpc = createRpc({
+      chainId: 8453,
+      fault: "http429",
+      faultSelector: rpcSelector(isMidnightAdapterRead),
+      faultAddress: midnightFactory,
+      resultOverrides,
+      zeroResults: true,
+    });
+    const vaultError = await expectFailClosed(
+      fetchVaultV2(address, vaultRpc.client, {
+        deployless: false,
+        blockNumber: 1n,
+      }),
+      "infra",
+    );
+    expect(
+      (vaultError as BaseError).walk(
+        (cause) => cause instanceof HttpRequestError,
+      ),
+    ).toMatchObject({ status: 429 });
+
+    const midnightAdapterRpc = createRpc({
+      chainId: 8453,
+      fault: "http429",
+      faultSelector: rpcSelector(isMidnightAdapterRead),
+      faultAddress: midnightFactory,
+      zeroResults: true,
+    });
+    const midnightAdapterError = await expectFailClosed(
+      fetchVaultV2MidnightAdapter(address, midnightAdapterRpc.client, {
+        deployless: false,
+        blockNumber: 1n,
+      }),
+      "infra",
+    );
+    expect(
+      (midnightAdapterError as BaseError).walk(
+        (cause) => cause instanceof HttpRequestError,
+      ),
+    ).toMatchObject({ status: 429 });
   });
 
   it("keeps all adapter-specific membership reverts optional", async () => {
@@ -933,6 +1045,41 @@ describe("chaos: deployless transport failures", () => {
       rpc.calls.filter(({ method }) => method === "eth_call"),
     ).toHaveLength(1);
   });
+
+  it.each([
+    [
+      "Vault V2 Midnight adapter",
+      (address: Address, client: Client) =>
+        fetchVaultV2MidnightAdapter(address, client),
+    ],
+    [
+      "accrual Vault V2 Midnight adapter",
+      (address: Address, client: Client) =>
+        fetchAccrualVaultV2MidnightAdapter(address, client),
+    ],
+  ] as const)(
+    "rethrows Base deployless transport failures from %s without fallback reads",
+    async (_, fetch) => {
+      const address: Address = "0x0000000000000000000000000000000000000003";
+      const rpc = createRpc({ chainId: 8453, fault: "http429" });
+      const error = await expectFailClosed(fetch(address, rpc.client), "infra");
+
+      expect(
+        (error as BaseError).walk((cause) => cause instanceof HttpRequestError),
+      ).toMatchObject({ status: 429 });
+      const ethCalls = rpc.calls.filter(({ method }) => method === "eth_call");
+      expect(ethCalls).toHaveLength(1);
+      expect(ethCalls[0]?.params?.[0]).toMatchObject({
+        data: expect.any(String),
+      });
+      expect(ethCalls[0]?.params?.[0]).toMatchObject({
+        to: expect.stringMatching(new RegExp(`^${QUERY_ADDRESS}$`, "i")),
+      });
+      expect(
+        rpc.calls.filter(({ method }) => method === "eth_getBlockByNumber"),
+      ).toHaveLength(0);
+    },
+  );
 
   it.each([
     ["market", (client: Client) => fetchMarket(marketId, client)],

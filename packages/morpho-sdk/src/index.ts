@@ -4,6 +4,10 @@ export * from "./client/index.js";
 export type { SupplyCollateralWithNativeParams } from "./entities/midnight/types.js";
 export * from "./entities/requirements/index.js";
 export * from "./helpers/index.js";
+export {
+  fetchZeroExQuote,
+  ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
+} from "./reads/fetchZeroExQuote.js";
 export type {
   Action,
   BlueBorrowPlanParams,

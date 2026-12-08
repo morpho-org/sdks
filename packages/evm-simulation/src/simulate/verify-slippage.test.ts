@@ -8,6 +8,7 @@ import { blueSupplyCollateral } from "@morpho-org/morpho-sdk";
 import {
   blueAbi,
   blueBundlesV1Abi,
+  midnightEventsAbi,
   vaultV2Abi,
 } from "@morpho-org/morpho-sdk/abis";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
@@ -17,9 +18,11 @@ import {
   encodeEventTopics,
   encodeFunctionData,
   ethAddress,
+  getAbiItem,
   type Hex,
   parseAbiParameters,
   zeroAddress,
+  zeroHash,
 } from "viem";
 import { mainnet } from "viem/chains";
 import { describe, expect, test } from "vitest";
@@ -4420,6 +4423,284 @@ describe("verifySlippage — Midnight sells", () => {
     quote: { creditRedeemed: 10n, assetsReceived: 10n },
     slippageTolerance: 0n,
   };
+  test.for([
+    ["within bounds", 10n, 9n, 5n, []],
+    ["excess credit redeemed", 11n, 9n, 5n, ["creditRedeemed"]],
+    ["short vault proceeds", 10n, 8n, 5n, ["assetsReceived"]],
+    ["increased adapter debt", 10n, 9n, 6n, ["debt"]],
+    ["decreased adapter debt", 10n, 9n, 4n, ["debt"]],
+  ] as const)(
+    "adapter sell: %s",
+    ([_name, creditRedeemed, proceeds, debtAfter, fields]) => {
+      const adapter = receiver;
+      const plan = planStateReads({
+        operations: [
+          {
+            limit: {
+              type: "midnightAdapterSell",
+              adapter,
+              vault,
+              marketId,
+              quote: { creditRedeemed: 10n, assetsReceived: 9n },
+              slippageTolerance: 0n,
+            },
+            assetsReceived: token,
+            midnightMarket,
+            parentVault: vault,
+          },
+        ],
+        owner,
+        morpho: zeroAddress,
+        midnight,
+      });
+      const creditId = plan.reads.find(
+        (read) => read.kind === "midnight.credit",
+      )!.id;
+      const debtId = plan.reads.find(
+        (read) => read.kind === "midnight.debt",
+      )!.id;
+      const vaultBalanceId = plan.reads.find(
+        (read) => read.kind === "erc20.balance",
+      )!.id;
+      const { failures, checked } = findOperationSlippageFailures({
+        ctx,
+        logs: [],
+        morpho: zeroAddress,
+        transfers: [],
+        requestTransactions: [],
+        operations: plan.operations,
+        before: new Map([
+          [creditId, 20n],
+          [debtId, 5n],
+          [vaultBalanceId, 100n],
+        ]),
+        after: new Map([
+          [creditId, 20n - creditRedeemed],
+          [debtId, debtAfter],
+          [vaultBalanceId, 100n + proceeds],
+        ]),
+      });
+      expect(failures).toHaveLength(fields.length);
+      for (const [index, field] of fields.entries()) {
+        expect(failures[index]).toBeInstanceOf(ConsumerLimitViolationError);
+        expect(failures[index]).toMatchObject({ field });
+      }
+      if (fields.length === 0) {
+        expect(checked[0]).toMatchObject({
+          operation: "midnightAdapterSell",
+          adapter,
+          marketId,
+          account: adapter,
+          receiver: vault,
+        });
+      }
+    },
+  );
+  describe("adapter buy", () => {
+    const adapter = receiver;
+    const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: "Take" });
+    const takeLog = (
+      values: {
+        readonly taker?: Address;
+        readonly id_?: Hex;
+        readonly offerIsBuy?: boolean;
+        readonly buyerAssets?: bigint;
+        readonly address?: Address;
+      } = {},
+    ): RawLog => {
+      const args: Record<string, unknown> = {
+        id_: marketId,
+        maker: owner,
+        taker: adapter,
+        offerIsBuy: false,
+        buyerAssets: 0n,
+        ...values,
+      };
+      const data = takeEvent.inputs.filter((input) => !input.indexed);
+      const fallback = (type: string) =>
+        type === "address"
+          ? zeroAddress
+          : type === "bytes32"
+            ? zeroHash
+            : type === "bool"
+              ? false
+              : type === "bytes"
+                ? "0x"
+                : 0n;
+      return {
+        address: values.address ?? midnight,
+        topics: encodeEventTopics({
+          abi: [takeEvent],
+          eventName: "Take",
+          args: {
+            id_: args.id_ as Hex,
+            maker: owner,
+            taker: args.taker as Address,
+          },
+        }) as Hex[],
+        data: encodeAbiParameters(
+          data,
+          data.map(
+            (input) => args[input.name] ?? fallback(input.type),
+          ) as never,
+        ),
+      };
+    };
+    const run = ({
+      logs,
+      logsMissing,
+      unitsBought = 10n,
+    }: {
+      readonly logs: readonly RawLog[];
+      readonly logsMissing?: boolean;
+      readonly unitsBought?: bigint;
+    }) => {
+      const plan = planStateReads({
+        operations: [
+          {
+            limit: {
+              type: "midnightAdapterBuy",
+              adapter,
+              vault,
+              marketId,
+              quote: { assetsPaid: 9n, unitsBought: 10n },
+              slippageTolerance: 0n,
+            },
+            assetsPaid: token,
+            midnightMarket,
+            parentVault: vault,
+          },
+        ],
+        owner,
+        morpho: zeroAddress,
+        midnight,
+      });
+      const creditId = plan.reads.find(
+        (read) => read.kind === "midnight.credit",
+      )!.id;
+      const debtId = plan.reads.find(
+        (read) => read.kind === "midnight.debt",
+      )!.id;
+      return findOperationSlippageFailures({
+        ctx,
+        logs: [logs.slice(0, 1), logs.slice(1)],
+        ...(logsMissing === undefined ? {} : { logsMissing }),
+        morpho: zeroAddress,
+        transfers: [],
+        requestTransactions: [],
+        operations: plan.operations,
+        before: new Map([
+          [creditId, 20n],
+          [debtId, 0n],
+        ]),
+        after: new Map([
+          [creditId, 20n + unitsBought],
+          [debtId, 0n],
+        ]),
+      });
+    };
+    const noise = [
+      takeLog({ buyerAssets: 100n, id_: zeroHash }),
+      takeLog({ buyerAssets: 100n, offerIsBuy: true }),
+      takeLog({ buyerAssets: 100n, taker: owner }),
+      takeLog({ buyerAssets: 100n, address: vault }),
+      { address: midnight, topics: [], data: "0x" },
+      { address: midnight, topics: [zeroHash], data: "0x" },
+    ] satisfies RawLog[];
+
+    test("default: sums the adapter's buy takes on the market across calls", () => {
+      const { failures, checked } = run({
+        logs: [
+          takeLog({ buyerAssets: 5n }),
+          ...noise,
+          takeLog({ buyerAssets: 4n }),
+        ],
+      });
+      expect(failures).toEqual([]);
+      expect(checked[0]).toMatchObject({
+        operation: "midnightAdapterBuy",
+        adapter,
+        marketId,
+      });
+    });
+
+    test.for([
+      ["overpaid takes", 10n, 10n, "assetsPaid"],
+      ["short units", 9n, 9n, "unitsBought"],
+    ] as const)(
+      "error: %s violate the quote",
+      ([_name, paid, unitsBought, field]) => {
+        const { failures } = run({
+          logs: [takeLog({ buyerAssets: paid })],
+          unitsBought,
+        });
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toBeInstanceOf(ConsumerLimitViolationError);
+        expect(failures[0]).toMatchObject({ field });
+      },
+    );
+
+    test("error: takes each under the cap overpay together", () => {
+      const { failures } = run({
+        logs: [
+          takeLog({ buyerAssets: 5n }),
+          ...noise,
+          takeLog({ buyerAssets: 5n }),
+        ],
+      });
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toBeInstanceOf(ConsumerLimitViolationError);
+      expect(failures[0]).toMatchObject({ field: "assetsPaid" });
+    });
+
+    test("error: missing transaction logs leave the payment unmeasured", () => {
+      const { failures } = run({
+        logs: [takeLog({ buyerAssets: 5n })],
+        logsMissing: true,
+      });
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toBeInstanceOf(SlippageCheckUnavailableError);
+      expect(failures[0]).toMatchObject({
+        field: "assetsPaid",
+        reason: "missingEvent",
+      });
+    });
+
+    test("error: an undecodable Take log leaves the payment unmeasured", () => {
+      const malformed = { ...takeLog({ buyerAssets: 5n }), data: "0x" as Hex };
+      const { failures } = run({ logs: [malformed] });
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toBeInstanceOf(SlippageCheckUnavailableError);
+      expect(failures[0]).toMatchObject({
+        field: "assetsPaid",
+        reason: "unmatchedEvent",
+      });
+      expect(
+        (failures[0] as SlippageCheckUnavailableError).cause,
+      ).toBeDefined();
+    });
+
+    test.each([
+      ["no logs", []],
+      ["only non-matching logs", noise],
+    ] as const)(
+      "error: %s with no matching buy Take leave the payment unmeasured",
+      (_case, logs) => {
+        const { failures } = run({ logs });
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toBeInstanceOf(SlippageCheckUnavailableError);
+        expect(failures[0]).toMatchObject({
+          field: "assetsPaid",
+          reason: "missingEvent",
+        });
+      },
+    );
+
+    test("behavior: a matching Take with zero buyerAssets passes", () => {
+      expect(run({ logs: [takeLog(), ...noise] }).failures).toEqual([]);
+    });
+  });
+
   const runBorrow = (
     values: {
       creditBefore?: bigint;
@@ -6528,6 +6809,8 @@ describe("shared-read position bounds", () => {
     midnightTakeLend: { assetsPaid: 1n, unitsBought: 1n },
     midnightTakeBorrow: { assetsReceived: 1n, unitsSold: 1n },
     midnightTakeWithdraw: { assetsReceived: 1n, creditRedeemed: 1n },
+    midnightAdapterSell: { assetsReceived: 1n, creditRedeemed: 1n },
+    midnightAdapterBuy: { assetsPaid: 1n, unitsBought: 1n },
     midnightSupplyCollateralTakeBorrow: {
       assetsReceived: 1n,
       unitsSold: 1n,
@@ -6546,6 +6829,35 @@ describe("shared-read position bounds", () => {
   } satisfies Record<OperationType, SlippageQuote>;
 
   describe.each(OPERATION_TYPES)("planned %s missing reads", (type) => {
+    const takeInputs = getAbiItem({
+      abi: midnightEventsAbi,
+      name: "Take",
+    }).inputs.filter((input) => !input.indexed);
+    const adapterBuyTake: RawLog = {
+      address: vault,
+      topics: encodeEventTopics({
+        abi: midnightEventsAbi,
+        eventName: "Take",
+        args: { id_: marketId, maker: receiver, taker: owner },
+      }) as Hex[],
+      data: encodeAbiParameters(takeInputs, [
+        zeroAddress,
+        zeroHash,
+        false,
+        zeroHash,
+        zeroAddress,
+        "0x",
+        1n,
+        0n,
+        0n,
+        0n,
+        0n,
+        0n,
+        0n,
+        zeroAddress,
+        zeroAddress,
+      ]),
+    };
     test.each(["before", "after", "both"] as const)(
       "reports each read once when %s is missing",
       (missing) => {
@@ -6555,6 +6867,7 @@ describe("shared-read position bounds", () => {
           sourceMarketId: marketId,
           targetMarketId: `0x${"22".repeat(32)}` as MarketId,
           vault,
+          adapter: owner,
           sourceVault: vault,
           targetVault: receiver,
           collateralIndex: 0n,
@@ -6578,6 +6891,7 @@ describe("shared-read position bounds", () => {
           operations: [
             {
               limit: operationLimit,
+              parentVault: vault,
               assetsPaid: vault,
               assetsReceived: receiver,
               blueBuyCallback: receiver,
@@ -6623,7 +6937,7 @@ describe("shared-read position bounds", () => {
             before,
             after,
             operations: plan.operations,
-            logs: [],
+            logs: type === "midnightAdapterBuy" ? [[adapterBuyTake]] : [],
             transfers: [],
             morpho: zeroAddress,
             requestTransactions: [],

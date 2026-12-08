@@ -3,6 +3,7 @@
  * Each `describe` is tagged with the invariant ID it covers; `bun run lint:security-invariants`
  * fails when an ID in SECURITY.md has no tagged test here (or anywhere under `packages/`).
  */
+
 import {
   AccrualPosition,
   type AccrualVault,
@@ -65,6 +66,7 @@ import {
   MAX_ABSOLUTE_SHARE_PRICE,
   MAX_SLIPPAGE_TOLERANCE,
 } from "./helpers/constant.js";
+import { getSafeLtv } from "./helpers/ltv.js";
 import { signAndVerifyTypedData } from "./helpers/signAndVerifyTypedData.js";
 import { computeVaultMaxSharePrice } from "./helpers/slippage.js";
 import {
@@ -455,7 +457,7 @@ describe("[INV-02] Inflation-attack guard", () => {
 describe("[INV-03] LLTV buffer", () => {
   const collateral = 10n ** 24n;
   const { lltv } = marketParams;
-  const safeLtv = lltv - DEFAULT_LLTV_BUFFER;
+  const safeLtv = getSafeLtv(lltv);
 
   test("the buffer is fixed at 0.5%", () => {
     expect(DEFAULT_LLTV_BUFFER).toBe(MathLib.WAD / 200n);

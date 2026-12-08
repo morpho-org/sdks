@@ -83,6 +83,8 @@ const POSITION_CHANGES = {
   midnightTakeLend: [],
   midnightTakeBorrow: ["Take", "Withdraw"],
   midnightTakeWithdraw: ["Take", "Withdraw"],
+  midnightAdapterSell: ["Take", "Withdraw"],
+  midnightAdapterBuy: ["Withdraw"],
   midnightSupplyCollateralTakeBorrow: ["Take", "Withdraw"],
   midnightRepayWithdrawCollateral: ["WithdrawCollateral"],
   midnightTakeRepayWithdrawCollateral: ["WithdrawCollateral"],
@@ -94,8 +96,10 @@ const blueEvents = [
   getAbiItem({ abi: blueAbi, name: "WithdrawCollateral" }),
   getAbiItem({ abi: blueAbi, name: "SupplyCollateral" }),
 ] as const;
+const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: "Take" });
+const withdrawEvent = getAbiItem({ abi: midnightEventsAbi, name: "Withdraw" });
 const midnightEvents = [
-  getAbiItem({ abi: midnightEventsAbi, name: "Take" }),
+  takeEvent,
   getAbiItem({ abi: midnightEventsAbi, name: "Withdraw" }),
   getAbiItem({ abi: midnightEventsAbi, name: "WithdrawCollateral" }),
 ] as const;
@@ -112,6 +116,7 @@ function permits(params: {
   readonly marketId: Hex;
   readonly event: Kind;
   readonly owner: Address;
+  readonly sender: Address;
   readonly collateralToken?: Address;
   readonly midnightCollateralTokens?: ResolvedSlippageOperation["midnightCollateralTokens"];
 }): boolean {
@@ -124,7 +129,25 @@ function permits(params: {
     collateralToken,
     midnightCollateralTokens,
   } = params;
-  if (!isAddressEqual(operation.account ?? owner, owner)) {
+  if (operation.type === "midnightAdapterBuy") {
+    // A buy expects only the repaid-credit withdrawal its funding names, by that adapter on that market.
+    const { fundingWithdrawal } = operation;
+    return (
+      protocol === "Midnight" &&
+      POSITION_CHANGES[operation.type].some((kind) => kind === event) &&
+      fundingWithdrawal !== undefined &&
+      isAddressEqual(fundingWithdrawal.adapter, owner) &&
+      fundingWithdrawal.marketId.toLowerCase() === marketId.toLowerCase()
+    );
+  }
+  const adapterOrder = operation.type === "midnightAdapterSell";
+  const subject = adapterOrder
+    ? operation.adapter
+    : (operation.account ?? params.sender);
+  if (
+    !isAddressEqual(subject, owner) ||
+    (!adapterOrder && !isAddressEqual(owner, params.sender))
+  ) {
     return false;
   }
   if (operation.type === "blueRefinance") {
@@ -398,7 +421,182 @@ function refinanceCollateralBalance(
   );
 }
 
-/** Find owner position decreases outside declared operation kinds and markets. @internal */
+function adapterPositionOwners(operations: readonly Operation[]) {
+  return new Set(
+    operations.flatMap((operation) =>
+      operation.type === "midnightAdapterSell" ||
+      operation.type === "midnightAdapterBuy"
+        ? [operation.adapter.toLowerCase()]
+        : [],
+    ),
+  );
+}
+
+/** Order adapters plus the adapters whose `Withdraw` funds a buy. */
+function scannedAdapterOwners(operations: readonly Operation[]) {
+  const owners = adapterPositionOwners(operations);
+  for (const operation of operations) {
+    if (
+      operation.type === "midnightAdapterBuy" &&
+      operation.fundingWithdrawal !== undefined
+    ) {
+      owners.add(operation.fundingWithdrawal.adapter.toLowerCase());
+    }
+  }
+  return owners;
+}
+
+/**
+ * Find adapter buyer-side Midnight `Take` events on a market no
+ * `midnightAdapterBuy` of that adapter declares. An undecodable `Take` is
+ * skipped here because the position-decrease pass already reports it.
+ */
+function findUndeclaredAdapterBuys(params: {
+  readonly logs: readonly RawLog[];
+  readonly operations: readonly Operation[];
+  readonly midnight?: Address;
+}): UnexpectedPositionChangeError[] {
+  const { midnight } = params;
+  if (midnight === undefined) {
+    return [];
+  }
+  const adapters = adapterPositionOwners(params.operations);
+  return params.logs.flatMap((log) => {
+    const [topic, ...topics] = log.topics;
+    if (
+      !isAddressEqual(log.address, midnight) ||
+      topic === undefined ||
+      midnightTopics.get(topic.toLowerCase() as Hex) !== "Take"
+    ) {
+      return [];
+    }
+    let take: { taker: Address; offerIsBuy: boolean; units: bigint; id_: Hex };
+    try {
+      ({ args: take } = decodeEventLog({
+        abi: [takeEvent],
+        data: log.data,
+        topics: [topic, ...topics],
+        strict: true,
+      }));
+    } catch {
+      return [];
+    }
+    const { taker, offerIsBuy, units, id_: marketId } = take;
+    if (
+      offerIsBuy ||
+      units === 0n ||
+      !adapters.has(taker.toLowerCase()) ||
+      params.operations.some(
+        (operation) =>
+          operation.type === "midnightAdapterBuy" &&
+          isAddressEqual(operation.adapter, taker) &&
+          operation.marketId.toLowerCase() === marketId.toLowerCase(),
+      )
+    ) {
+      return [];
+    }
+    return [
+      new UnexpectedPositionChangeError({
+        protocol: "Midnight",
+        event: "Take",
+        marketId,
+        owner: taker,
+      }),
+    ];
+  });
+}
+
+const positionKey = (account: Address, marketId: Hex) =>
+  `${account.toLowerCase()}:${marketId.toLowerCase()}`;
+
+/**
+ * Reconcile each declared buy funding withdrawal with the buys it funds. The funding adapter's `Withdraw` units on
+ * the funding market pay out at par, so they must not exceed the `buyerAssets` its buys' adapters paid in buyer-side
+ * `Take` events on their markets. An excess, including a withdrawal no take spends, is reported on the funding
+ * adapter. Request validation gives each buying adapter and market one funding route and keeps sells off funding
+ * routes, so each payment and withdrawal counts once. Undecodable logs are skipped here because the
+ * position-decrease pass already reports them.
+ */
+function findUnreconciledBuyFunding(params: {
+  readonly logs: readonly RawLog[];
+  readonly operations: readonly Operation[];
+  readonly midnight?: Address;
+}): UnexpectedPositionChangeError[] {
+  const { midnight } = params;
+  const fundings = new Map<
+    string,
+    { readonly adapter: Address; readonly marketId: Hex; buys: Set<string> }
+  >();
+  for (const operation of params.operations) {
+    if (
+      operation.type !== "midnightAdapterBuy" ||
+      operation.fundingWithdrawal === undefined
+    ) {
+      continue;
+    }
+    const { adapter, marketId } = operation.fundingWithdrawal;
+    const key = positionKey(adapter, marketId);
+    const funding = fundings.get(key) ?? { adapter, marketId, buys: new Set() };
+    funding.buys.add(positionKey(operation.adapter, operation.marketId));
+    fundings.set(key, funding);
+  }
+  if (midnight === undefined || fundings.size === 0) {
+    return [];
+  }
+  const paid = new Map<string, bigint>();
+  const withdrawn = new Map<string, bigint>();
+  for (const log of params.logs) {
+    const [topic, ...topics] = log.topics;
+    if (!isAddressEqual(log.address, midnight) || topic === undefined) {
+      continue;
+    }
+    const decoded = (() => {
+      try {
+        return decodeEventLog({
+          abi: [takeEvent, withdrawEvent],
+          data: log.data,
+          topics: [topic, ...topics],
+          strict: true,
+        });
+      } catch {
+        return undefined;
+      }
+    })();
+    if (decoded === undefined) {
+      continue;
+    }
+    if (decoded.eventName === "Withdraw") {
+      const key = positionKey(decoded.args.onBehalf, decoded.args.id_);
+      withdrawn.set(key, (withdrawn.get(key) ?? 0n) + decoded.args.units);
+    } else if (!decoded.args.offerIsBuy) {
+      const key = positionKey(decoded.args.taker, decoded.args.id_);
+      paid.set(key, (paid.get(key) ?? 0n) + decoded.args.buyerAssets);
+    }
+  }
+  return [...fundings].flatMap(([key, { adapter, marketId, buys }]) => {
+    const payments = [...buys].reduce(
+      (total, buy) => total + (paid.get(buy) ?? 0n),
+      0n,
+    );
+    return (withdrawn.get(key) ?? 0n) > payments
+      ? [
+          new UnexpectedPositionChangeError({
+            protocol: "Midnight",
+            event: "Withdraw",
+            marketId,
+            owner: adapter,
+          }),
+        ]
+      : [];
+  });
+}
+
+/**
+ * Find sender and declared Midnight adapter position decreases outside their
+ * declared operations, declared adapters' buyer-side `Take` events on a
+ * market no `midnightAdapterBuy` of that adapter declares, and buy funding
+ * withdrawals above the payments of the buys they fund. @internal
+ */
 export function findUnexpectedPositionChanges(params: {
   readonly owner: Address;
   readonly logs: readonly RawLog[];
@@ -410,10 +608,16 @@ export function findUnexpectedPositionChanges(params: {
   readonly refinanceMarketTokens?: readonly RefinanceMarketTokens[];
   readonly morpho: Address;
   readonly midnight?: Address;
+  /** The leverage verifier bounds the Blue borrow and collateral withdrawal its own transaction makes on its market. */
+  readonly leverage?: {
+    readonly marketId: Hex;
+    readonly logs: ReadonlySet<RawLog>;
+  };
 }): UnexpectedPositionChangeError[] {
   const failures: UnexpectedPositionChangeError[] = [];
   const withdrawals: CollateralMovement[] = [];
   const supplies: CollateralMovement[] = [];
+  const adapters = scannedAdapterOwners(params.operations);
   const refinances = params.operations.filter(
     (operation) =>
       operation.type === "blueRefinance" &&
@@ -446,16 +650,22 @@ export function findUnexpectedPositionChanges(params: {
       continue;
     }
     let marketId: Hex;
+    let owner: Address;
     let collateralToken: Address | undefined;
     try {
       const decoded = decodeChange(protocol, event, log);
       if (
         decoded === undefined ||
-        !isAddressEqual(decoded.account, params.owner)
+        (!isAddressEqual(decoded.account, params.owner) &&
+          !(
+            protocol === "Midnight" &&
+            adapters.has(decoded.account.toLowerCase())
+          ))
       ) {
         continue;
       }
       marketId = decoded.marketId;
+      owner = decoded.account;
       collateralToken = decoded.collateralToken;
       if (decoded.collateral !== undefined) {
         (event === "SupplyCollateral" ? supplies : withdrawals).push(
@@ -477,6 +687,14 @@ export function findUnexpectedPositionChanges(params: {
       continue;
     }
     if (
+      protocol === "Blue" &&
+      event !== "Withdraw" &&
+      params.leverage?.logs.has(log) === true &&
+      marketId.toLowerCase() === params.leverage.marketId.toLowerCase()
+    ) {
+      continue;
+    }
+    if (
       !params.operations.some((operation, index) => {
         const resolved = params.resolvedOperations?.[index];
         return permits({
@@ -484,7 +702,8 @@ export function findUnexpectedPositionChanges(params: {
           protocol,
           marketId,
           event,
-          owner: params.owner,
+          owner,
+          sender: params.owner,
           collateralToken,
           midnightCollateralTokens: resolved?.midnightCollateralTokens,
         });
@@ -495,7 +714,7 @@ export function findUnexpectedPositionChanges(params: {
           protocol,
           event,
           marketId,
-          owner: params.owner,
+          owner,
         }),
       );
     }
@@ -506,6 +725,7 @@ export function findUnexpectedPositionChanges(params: {
       marketId,
       event: "WithdrawCollateral" as const,
       owner: params.owner,
+      sender: params.owner,
     };
     return (
       refinances.some((operation) => permits({ ...match, operation })) &&
@@ -530,5 +750,9 @@ export function findUnexpectedPositionChanges(params: {
       }),
     );
   }
+  failures.push(
+    ...findUndeclaredAdapterBuys(params),
+    ...findUnreconciledBuyFunding(params),
+  );
   return failures;
 }

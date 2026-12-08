@@ -27,10 +27,10 @@ import { base } from "viem/chains";
 import { assert, expect } from "vitest";
 import { blueSupplyCollateralBorrow } from "../../../src/actions/blue/supplyCollateralBorrow.js";
 import { VaultV2BlueReallocationData } from "../../../src/entities/vaultV2BlueReallocationData.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   applySignatures,
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   InputExceedsMaxError,
   parseTransactionPlan,
   prepareBlueSupplyCollateralBorrow,
@@ -302,6 +302,12 @@ test("market and idle allocations preserve inputs and pay borrow proceeds net of
   const operation = restored.steps.at(-1)!;
   assert(operation.action.type === "blueSupplyCollateralBorrow");
   expect(operation.action.inputs.reallocations).toEqual(reallocations);
+  expect(operation.action.inputs.maxLtv).toBeLessThanOrEqual(
+    getExecutionMaxLtv({
+      ltv: getSafeLtv(target.lltv),
+      cap: getSafeLtv(target.lltv),
+    }),
+  );
   const transactions = buildTransactions(restored);
   await client.setBalance({
     address: client.account.address,
@@ -320,7 +326,7 @@ test("market and idle allocations preserve inputs and pay borrow proceeds net of
       nativeAmount: params.collateralAssets,
       reallocations,
       maxPenalty: penalty,
-      maxLtv: MathLib.zeroFloorSub(target.lltv, DEFAULT_LLTV_BUFFER),
+      maxLtv: operation.action.inputs.maxLtv,
       deadline: BigInt(params.expiresAt),
       authorizationSignature: {
         action: {

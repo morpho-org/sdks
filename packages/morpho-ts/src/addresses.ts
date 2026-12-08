@@ -29,6 +29,21 @@ export interface ChainAddresses {
     readonly vaultBundlesV1?: `0x${string}`;
     /** BlueBundlesV1 periphery contract for fixed Morpho Blue supply, borrow, repay, withdraw, and migrate flows. */
     readonly blueBundlesV1?: `0x${string}`;
+    /**
+     * ZeroExLeverageBundlesV1 periphery contract for Morpho Blue lever, delever, and close flows swapping through 0x.
+     *
+     * Not registered on any chain until the bundle is deployed. It only works where 0x AllowanceHolder sits at
+     * {@link ZERO_EX_ALLOWANCE_HOLDER_ADDRESS}; check {@link isZeroExLeverageChain} before using it.
+     */
+    readonly zeroExLeverageBundlesV1?: `0x${string}`;
+    /**
+     * MidnightAdapterBundlesV1 periphery contract for Vault V2 allocators' Midnight market orders through a
+     * MidnightAdapter.
+     *
+     * Unaudited: the MidnightAdapterBundlesV1 contract has not been audited. Not registered on any chain until the
+     * bundle is deployed.
+     */
+    readonly midnightAdapterBundlesV1?: `0x${string}`;
   };
   /** AdaptiveCurveIrm contract that lets Morpho update utilization-responsive borrow rates per market. */
   adaptiveCurveIrm: `0x${string}`;
@@ -80,6 +95,12 @@ export interface ChainAddresses {
   wstEth?: `0x${string}`;
   /** Midnight core contract for fixed-maturity credit/debt markets, offers, collateral, and liquidations. */
   midnight?: `0x${string}`;
+  /** VaultV2 Midnight adapter factory that creates and indexes Midnight market adapters. Not registered until the supported factory is deployed. */
+  readonly midnightAdapterFactory?: `0x${string}`;
+  /** Rate Ratifier V1 contract used by VaultV2 Midnight adapter offers. */
+  readonly midnightAdapterRateRatifierV1?: `0x${string}`;
+  /** Price Ratifier V1 contract used by VaultV2 Midnight adapter offers. */
+  readonly midnightAdapterPriceRatifierV1?: `0x${string}`;
   /** MidnightBundlesV2 periphery contract for maker cancel-and-make and taker flows acting on `msg.sender`. */
   midnightBundlesV2?: `0x${string}`;
   /** BlueBuyCallback factory for parking Midnight buy-offer funds in Morpho Blue markets. */
@@ -2182,8 +2203,14 @@ export const convexWrapperTokens: Record<number, Set<`0x${string}`>> = {
   ]),
 };
 
+/**
+ * Deep-frozen registry of the Morpho protocol addresses this package ships, keyed by chain id. Unlike
+ * `addressesRegistry`, it never includes addresses registered with `registerCustomAddresses`.
+ */
+export const shippedAddressesRegistry: AddressRegistry =
+  deepFreeze(_addressesRegistry);
 /** Deep-frozen registry of known Morpho protocol addresses, keyed by chain id. */
-export let addressesRegistry: AddressRegistry = deepFreeze(_addressesRegistry);
+export let addressesRegistry: AddressRegistry = shippedAddressesRegistry;
 /** Alias of `addressesRegistry` keyed by numeric chain id. */
 export let addresses = addressesRegistry;
 /** Deep-frozen registry of deployment blocks, keyed by chain id. */

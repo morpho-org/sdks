@@ -1,5 +1,9 @@
 import { MarketUtils } from "@morpho-org/blue-sdk";
-import { blueAbi, midnightAbi } from "@morpho-org/morpho-sdk/abis";
+import {
+  blueAbi,
+  midnightAbi,
+  midnightAdapterAbi,
+} from "@morpho-org/morpho-sdk/abis";
 import { MarketParams as MidnightMarketParams } from "@morpho-org/morpho-sdk/midnight/entities";
 import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
@@ -19,6 +23,7 @@ import { mainnet } from "viem/chains";
 import { describe, expect, test } from "vitest";
 import { toSimulationErrorResponse } from "../../error-response.js";
 import {
+  AdapterVaultMismatchError,
   ApprovalCheckUnavailableError,
   RpcTransportError,
   SimulationValidationError,
@@ -1814,6 +1819,219 @@ describe("resolveAssets — Midnight collateral", () => {
       functionName: "toMarket",
       result: midnightMarket,
     });
+
+  const adapter = "0x0000000000000000000000000000000000000006";
+  const adapterSell: ParsedOperationLimit = {
+    type: "midnightAdapterSell",
+    adapter,
+    vault,
+    marketId: midnightMarketId,
+    quote: { creditRedeemed: 10n, assetsReceived: 9n },
+    slippageTolerance: 0n,
+  };
+  test("behavior: caches canonical adapter and vault reads and grants no approval tokens", async () => {
+    const handle = createMockClient(mainnet);
+    mockToMarket(handle);
+    mockRead(handle, {
+      address: adapter,
+      abi: midnightAdapterAbi,
+      functionName: "parentVault",
+      result: vault,
+    });
+    mockRead(handle, {
+      address: vault,
+      abi: erc4626Abi,
+      functionName: "asset",
+      result: loan,
+    });
+    const resolved = await resolveAssets({
+      client: handle.client,
+      midnight,
+      morpho: zeroAddress,
+      operations: [adapterSell, adapterSell],
+      blockHash: BLOCK_HASH,
+      signal: new AbortController().signal,
+    });
+    expect(resolved).toEqual(
+      [0, 1].map(() => ({
+        limit: adapterSell,
+        assetsReceived: loan,
+        parentVault: vault,
+        midnightMarket,
+      })),
+    );
+    expect(handle.request.mock.calls.map(([request]) => request)).toEqual(
+      [midnight, adapter, vault].map((to) => ({
+        method: "eth_call",
+        params: [
+          { to, data: expect.any(String) },
+          { blockHash: BLOCK_HASH, requireCanonical: true },
+        ],
+      })),
+    );
+  });
+  test("error: AdapterVaultMismatchError when the adapter's parent vault is not the limit's vault, before reading its asset", async () => {
+    const handle = createMockClient(mainnet);
+    mockToMarket(handle);
+    mockRead(handle, {
+      address: adapter,
+      abi: midnightAdapterAbi,
+      functionName: "parentVault",
+      result: collateral,
+    });
+    const error = await resolveAssets({
+      client: handle.client,
+      midnight,
+      morpho: zeroAddress,
+      operations: [adapterSell],
+      blockHash: BLOCK_HASH,
+    }).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(AdapterVaultMismatchError);
+    expect(error).toMatchObject({
+      operationIndex: 0,
+      adapter,
+      expected: vault,
+      actual: collateral,
+    });
+    expect(
+      handle.request.mock.calls.map(
+        ([request]) => (request.params as [{ to: string }])[0].to,
+      ),
+    ).toEqual([midnight, adapter]);
+  });
+  test.for([
+    ["zero parent vault", zeroAddress, loan, "emptyData"],
+    ["zero vault asset", vault, zeroAddress, "emptyData"],
+    ["native vault asset", vault, ethAddress, "missingRead"],
+    ["mismatched loan token", vault, collateral, "missingRead"],
+  ] as const)(
+    "error: adapter metadata with %s fails closed",
+    async ([_name, parentVault, asset, reason]) => {
+      const handle = createMockClient(mainnet);
+      mockToMarket(handle);
+      mockRead(handle, {
+        address: adapter,
+        abi: midnightAdapterAbi,
+        functionName: "parentVault",
+        result: parentVault,
+      });
+      mockRead(handle, {
+        address: vault,
+        abi: erc4626Abi,
+        functionName: "asset",
+        result: asset,
+      });
+      const error = await resolveAssets({
+        client: handle.client,
+        midnight,
+        morpho: zeroAddress,
+        operations: [adapterSell],
+        blockHash: BLOCK_HASH,
+      }).catch((cause: unknown) => cause);
+      expect(error).toBeInstanceOf(SlippageCheckUnavailableError);
+      expect(error).toMatchObject({
+        operationIndex: 0,
+        operationType: adapterSell.type,
+        field: "assetsReceived",
+        reason,
+      });
+    },
+  );
+  const adapterBuy: ParsedOperationLimit = {
+    type: "midnightAdapterBuy",
+    adapter,
+    vault,
+    marketId: midnightMarketId,
+    quote: { assetsPaid: 9n, unitsBought: 10n },
+    slippageTolerance: 0n,
+  };
+  test.for([
+    ["resolves the loan token on assetsPaid", loan, undefined],
+    ["fails closed on a mismatched vault asset", collateral, "missingRead"],
+  ] as const)("behavior: an adapter buy %s", async ([_name, asset, reason]) => {
+    const handle = createMockClient(mainnet);
+    mockToMarket(handle);
+    mockRead(handle, {
+      address: adapter,
+      abi: midnightAdapterAbi,
+      functionName: "parentVault",
+      result: vault,
+    });
+    mockRead(handle, {
+      address: vault,
+      abi: erc4626Abi,
+      functionName: "asset",
+      result: asset,
+    });
+    const result = await resolveAssets({
+      client: handle.client,
+      midnight,
+      morpho: zeroAddress,
+      operations: [adapterBuy],
+      blockHash: BLOCK_HASH,
+    }).catch((cause: unknown) => cause);
+    if (reason === undefined) {
+      expect(result).toEqual([
+        {
+          limit: adapterBuy,
+          assetsPaid: loan,
+          parentVault: vault,
+          midnightMarket,
+        },
+      ]);
+      return;
+    }
+    expect(result).toBeInstanceOf(SlippageCheckUnavailableError);
+    expect(result).toMatchObject({
+      operationType: "midnightAdapterBuy",
+      field: "assetsPaid",
+      reason,
+    });
+  });
+  test.each(["parentVault", "asset"] as const)(
+    "error: classifies pinned %s read failures",
+    async (getter) => {
+      for (const cause of [
+        new HttpRequestError({ body: {}, url: "https://rpc.example" }),
+        new ContractFunctionRevertedError({
+          abi: midnightAdapterAbi,
+          functionName: getter,
+        }),
+      ]) {
+        const handle = createMockClient(mainnet);
+        mockToMarket(handle);
+        mockRead(handle, {
+          address: adapter,
+          abi: midnightAdapterAbi,
+          functionName: "parentVault",
+          result: vault,
+        });
+        const dispatch = handle.request.getMockImplementation()!;
+        handle.request.mockImplementation((request) => {
+          const target = getter === "parentVault" ? adapter : vault;
+          if (
+            request.method === "eth_call" &&
+            (request.params?.[0] as { to?: string })?.to === target
+          )
+            throw cause;
+          return dispatch(request);
+        });
+        await expect(
+          resolveAssets({
+            client: handle.client,
+            midnight,
+            morpho: zeroAddress,
+            operations: [adapterSell],
+            blockHash: BLOCK_HASH,
+          }),
+        ).rejects.toBeInstanceOf(
+          cause instanceof HttpRequestError
+            ? RpcTransportError
+            : SlippageCheckUnavailableError,
+        );
+      }
+    },
+  );
 
   test("behavior: the paid token is the market collateral at collateralIndex, read once per market", async () => {
     const handle = createMockClient(mainnet);

@@ -31,8 +31,63 @@ export const DEFAULT_MAX_REALLOCATION_PENALTY = 0n;
 /** Maximum Vault V2 reallocation penalty: 100%. */
 export const MAX_REALLOCATION_PENALTY = MathLib.WAD;
 
-/** Default LLTV buffer: 0.5% below LLTV. Prevents instant liquidation on new positions. */
+/**
+ * Largest integrator swap fee a leverage action accepts, WAD-scaled: 10% of the swap input. It is 0x's own default
+ * ceiling on `swapFeeBps` (1000), enforced here as well so the bound does not depend on the API key's limit.
+ */
+export const LEVERAGE_MAX_SWAP_FEE_PCT = MathLib.WAD / 10n;
+
+/**
+ * Maximum penalty rate a ZeroExLeverageBundlesV1 Lever accepts per public-allocator reallocation:
+ * 1%, WAD-scaled. Fixed; no caller option.
+ */
+export const LEVERAGE_MAX_REALLOCATION_PENALTY = MathLib.WAD / 100n;
+
+/**
+ * LLTV buffer `b`, relative to the LLTV and WAD-scaled: 0.5%. A new or changed position may reach at most
+ * `LLTV × (1 − b)`, so it survives an oracle drop of `b` before it becomes liquidatable. See {@link getSafeLtv}.
+ */
 export const DEFAULT_LLTV_BUFFER = MathLib.WAD / 200n;
+
+/**
+ * Execution buffer `ε`, WAD-scaled: half of `DEFAULT_LLTV_BUFFER` (0.25%). The signed `maxLtv` lets the oracle drop
+ * by `ε` between signing and execution. It must stay below `DEFAULT_LLTV_BUFFER`, so a transaction never executes
+ * above `LLTV × (1 − b) / (1 − ε)`, which stays under the LLTV. See {@link getExecutionMaxLtv}.
+ */
+export const DEFAULT_EXECUTION_LTV_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
+
+/**
+ * SDK slippage ceiling per leverage action, WAD-scaled: `MAX_SLIPPAGE_TOLERANCE` (10%) for every action, the
+ * ceiling `fetchZeroExQuote` enforces, so the fetch and the builders cannot drift apart. Not configurable.
+ */
+export const LEVERAGE_MAX_EXECUTION_LOSS = Object.freeze({
+  lever: MAX_SLIPPAGE_TOLERANCE,
+  delever: MAX_SLIPPAGE_TOLERANCE,
+  close: MAX_SLIPPAGE_TOLERANCE,
+} as const);
+
+/**
+ * Largest amount a Lever's worst swap price (`maxSwapIn` per `minCollateralToBuy`) may be above the market's oracle
+ * price, WAD-scaled: 15%. Exactly 15% is accepted, and a price below the oracle, which favours the user, is never
+ * refused. Delever and Close are not checked. The worst price uses `maxSwapIn`, which already includes the caller's
+ * slippage, so the room left for a gap between 0x's price and the oracle is about 15% minus that slippage (5% at the
+ * 10% ceiling).
+ * Not configurable.
+ */
+export const LEVERAGE_MAX_ORACLE_DEVIATION = (MathLib.WAD * 15n) / 100n;
+
+/** Leverage deadline window after the data block, in seconds (1 hour). */
+export const LEVERAGE_DEADLINE_WINDOW = 3600n;
+
+/**
+ * Margin applied to the interest a Close's debt may accrue before its deadline: the buffer is the debt accrued for
+ * the one-hour deadline window at 4× the data block's borrow rate. The factor matches the AdaptiveCurveIrm curve
+ * steepness (`AdaptiveCurveIrmLib.CURVE_STEEPNESS` in blue-sdk), the most utilization can raise the rate over its
+ * rate at target, while that rate at target itself drifts by well under 1% in an hour (`ADJUSTMENT_SPEED` is 50 per
+ * year). It does not cover a rate that rises more than 4×, such as one quoted below target that jumps to full
+ * utilization; the Close then reverts instead of overpaying. Fixed; no caller option.
+ */
+export const LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR = 4n;
 
 /**
  * Forward interest-accrual window, in seconds (2 hours), reserved in target-market

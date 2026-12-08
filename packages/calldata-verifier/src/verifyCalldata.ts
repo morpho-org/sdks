@@ -11,7 +11,9 @@ import {
   CalldataRecipientError,
   CalldataTargetError,
 } from "./errors.js";
+import { leverageRules } from "./leverage.js";
 import { midnightRules } from "./midnight.js";
+import { midnightAdapterRules } from "./midnightAdapter.js";
 import { midnightMakerRules } from "./midnightMakers.js";
 import { midnightOfferRules } from "./midnightOffers.js";
 import type {
@@ -29,13 +31,18 @@ type Rule = (
 const rules: Readonly<Partial<Record<string, Rule>>> = {
   ...vaultRules,
   ...blueRules,
+  ...leverageRules,
   ...midnightRules,
+  ...midnightAdapterRules,
   ...midnightOfferRules,
   ...midnightMakerRules,
 } as Readonly<Partial<Record<string, Rule>>>;
 
 /**
  * Statically checks Actions API calldata against the original request before signing; does not simulate execution.
+ *
+ * **Unaudited:** `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` call MidnightAdapterBundlesV1,
+ * which has not been audited.
  *
  * To use proof verification, fetch JWKS from `/.well-known/morpho-actions-jwks.json`
  * on the trusted Actions origin and supply the exact exchange bytes and current

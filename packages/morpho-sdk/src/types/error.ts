@@ -32,6 +32,32 @@ export class NegativeInputError extends Error {
 }
 
 /**
+ * Thrown when a morpho-sdk input that must be a boolean is missing or of another type, such as a truthy string.
+ *
+ * @example
+ * ```ts
+ * import { NonBooleanInputError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new NonBooleanInputError("reallocation.fromIdle", "false");
+ * ```
+ */
+export class NonBooleanInputError extends Error {
+  /**
+   * @param field - Public input field whose value is invalid.
+   * @param value - Value supplied for the field.
+   */
+  public constructor(
+    public readonly field: string,
+    public readonly value: unknown,
+  ) {
+    super(
+      `Input "${field}" must be a boolean, got a value of type "${typeof value}". Pass it as a boolean.`,
+    );
+    this.name = "NonBooleanInputError";
+  }
+}
+
+/**
  * Thrown when a morpho-sdk input that must be positive is zero or negative.
  *
  * @example
@@ -138,6 +164,33 @@ export class ExpiredDeadlineError extends Error {
       `Deadline "${deadline}" has expired at timestamp "${timestamp}". Choose a future deadline and rebuild the operation.`,
     );
     this.name = "ExpiredDeadlineError";
+  }
+}
+
+/**
+ * Thrown when a leverage action's deadline, the leverage data block plus one hour, has passed. The caller
+ * cannot choose that deadline: read the leverage data again first. For a Lever or a Delever, fetch a new 0x
+ * quote and rebuild. For a Close, do the same if the position still has debt; if only collateral is left, for
+ * example because the debt was repaid while the Close was pending, a Close refuses with
+ * `LeverageCloseWithoutDebtError`, so withdraw the collateral with `withdrawCollateral` instead. It extends
+ * {@link ExpiredDeadlineError}, so a catch of that class still catches it.
+ *
+ * @example
+ * ```ts
+ * import { ExpiredLeverageDeadlineError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ExpiredLeverageDeadlineError(1_700_003_600n, 1_700_003_601n);
+ * ```
+ */
+export class ExpiredLeverageDeadlineError extends ExpiredDeadlineError {
+  /**
+   * @param deadline - Leverage deadline: the leverage data block timestamp plus one hour.
+   * @param timestamp - Current timestamp used for validation.
+   */
+  public constructor(deadline: bigint, timestamp: bigint) {
+    super(deadline, timestamp);
+    this.message = `Leverage deadline "${deadline}" (the leverage data block plus one hour) has expired at timestamp "${timestamp}". Read the leverage data again with getLeverageData and rebuild, fetching a new 0x quote only if the action swaps.`;
+    this.name = "ExpiredLeverageDeadlineError";
   }
 }
 
@@ -982,6 +1035,37 @@ export class UnsupportedAuthorizationOperatorError extends Error {
       `Authorization operator "${authorized}" is not supported on chain ${chainId}. Pass the chain's registered BlueBundlesV1 address.`,
     );
     this.name = "UnsupportedAuthorizationOperatorError";
+  }
+}
+
+/**
+ * Thrown when a leverage requirement is requested for a malformed input: a missing operation, an
+ * operation tag other than `lever`, `delever` or `close`, a Lever amount, approval amount or
+ * allowance that is not a bigint, or a user or token address that is not an address.
+ */
+export class InvalidLeverageOperationError extends Error {
+  /** The rejected value when it is a string, such as an unknown operation tag; `undefined` otherwise. */
+  public readonly value: string | undefined;
+  /** The `typeof` of the rejected value, or `"null"` for `null`. */
+  public readonly valueType: string;
+
+  /**
+   * @param field - The field rejected: `operation`, `type`, a Lever amount, `amount`, `allowance`,
+   *   `userAddress`, `marketParams.loanToken` or `marketParams.collateralToken`.
+   * @param input - The rejected value, as received.
+   */
+  public constructor(
+    public readonly field: string,
+    input: unknown,
+  ) {
+    const value = typeof input === "string" ? input : undefined;
+    const valueType = input === null ? "null" : typeof input;
+    super(
+      `Leverage input field "${field}" is invalid, got ${value === undefined ? `a value of type "${valueType}"` : `"${value}"`}. Pass type "lever", "delever" or "close", bigint amounts and allowances, and valid addresses.`,
+    );
+    this.value = value;
+    this.valueType = valueType;
+    this.name = "InvalidLeverageOperationError";
   }
 }
 

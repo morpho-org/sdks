@@ -85,3 +85,4 @@ the previous majors. No other break inherits it.
 - [ADR-2026-05-13: SDK package deprecation lifecycle](./ADR-2026-05-13-sdk-package-deprecation-lifecycle.md)
 - Accepted in the PR that added this file.
 - `morpho-sdk` 7.0.0 target superseded by ADR-2026-10-13-malformed-token-metadata-error.
+- Missing-contract-code rule, for a ZeroExLeverageBundlesV1 address shipped in the registry in the leverage flows, superseded by [`ADR-2026-11-25-zero-ex-leverage-sdk-actions`](./ADR-2026-11-25-zero-ex-leverage-sdk-actions.md).

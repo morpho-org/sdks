@@ -1,7 +1,7 @@
 {
   "name": "@morpho-org/morpho-sdk",
   "description": "Abstraction layer for Morpho's complexity.",
-  "version": "10.6.0",
+  "version": "10.7.0-next.0",
   "author": "Morpho Association <contact@morpho.org>",
   "repository": {
     "type": "git",
@@ -31,6 +31,7 @@
     "./midnight-api": "./src/midnight-api.ts",
     "./midnight/*": "./src/midnight/*.ts",
     "./types": "./src/types.ts",
+    "./unaudited": "./src/unaudited/index.ts",
     "./utils": "./src/utils.ts"
   },
   "typesVersions": {
@@ -73,6 +74,9 @@
       ],
       "types": [
         "src/types.ts"
+      ],
+      "unaudited": [
+        "src/unaudited/index.ts"
       ],
       "utils": [
         "src/utils.ts"
@@ -191,6 +195,11 @@
         "import": "./lib/esm/types.js",
         "require": "./lib/cjs/types.js"
       },
+      "./unaudited": {
+        "types": "./lib/esm/unaudited/index.d.ts",
+        "import": "./lib/esm/unaudited/index.js",
+        "require": "./lib/cjs/unaudited/index.js"
+      },
       "./utils": {
         "types": "./lib/esm/utils.d.ts",
         "import": "./lib/esm/utils.js",
@@ -239,6 +248,9 @@
         ],
         "types": [
           "lib/esm/types.d.ts"
+        ],
+        "unaudited": [
+          "lib/esm/unaudited/index.d.ts"
         ],
         "utils": [
           "lib/esm/utils.d.ts"

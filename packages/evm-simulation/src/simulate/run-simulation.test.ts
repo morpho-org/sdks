@@ -8,6 +8,8 @@ import {
   blueAbi,
   blueBundlesV1Abi,
   midnightAbi,
+  midnightAdapterAbi,
+  midnightEventsAbi,
 } from "@morpho-org/morpho-sdk/abis";
 import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
@@ -24,6 +26,7 @@ import {
   erc4626Abi,
   ethAddress,
   fallback,
+  getAbiItem,
   getAddress,
   type Hex,
   http,
@@ -32,6 +35,7 @@ import {
   offchainLookupAbiItem,
   parseAbi,
   zeroAddress,
+  zeroHash,
 } from "viem";
 import { arbitrum, base, mainnet } from "viem/chains";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -2155,6 +2159,52 @@ describe.sequential("runSimulation", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  test("error: midnightAdapterSell requires the chain's Midnight deployment", async () => {
+    const { fetch } = stubFetch([]);
+    await expect(
+      simulateOrThrow(simulationClientFor(RPC_URL, ChainId.XLayerMainnet), {
+        transactions: [TRANSACTION],
+        limits: {
+          operations: [
+            {
+              type: "midnightAdapterSell",
+              adapter: TRANSACTION.to,
+              vault: TRANSACTION.to,
+              marketId: `0x${"11".repeat(32)}`,
+              quote: { creditRedeemed: 1n, assetsReceived: 1n },
+            },
+          ],
+        },
+      }),
+    ).rejects.toBeInstanceOf(UnsupportedChainError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("error: midnightAdapterBuy requires the chain's Midnight deployment", async () => {
+    const { fetch } = stubFetch([]);
+    await expect(
+      simulateOrThrow(simulationClientFor(RPC_URL, ChainId.XLayerMainnet), {
+        transactions: [TRANSACTION],
+        limits: {
+          operations: [
+            {
+              type: "midnightAdapterBuy",
+              adapter: TRANSACTION.to,
+              vault: TRANSACTION.to,
+              marketId: `0x${"11".repeat(32)}`,
+              fundingWithdrawal: {
+                adapter: TRANSACTION.to,
+                marketId: `0x${"22".repeat(32)}`,
+              },
+              quote: { assetsPaid: 1n, unitsBought: 1n },
+            },
+          ],
+        },
+      }),
+    ).rejects.toBeInstanceOf(UnsupportedChainError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   test.each([
     "midnightTakeBorrow",
     "midnightTakeWithdraw",
@@ -3949,6 +3999,162 @@ describe.sequential("runSimulation bundles retention", () => {
 
   test("behavior: no retention failure when balances confirm the pass-through", async () => {
     expect(retentionFailures(await run(0n).report)).toEqual([]);
+  });
+});
+
+describe.sequential("runSimulation adapter buy retention", () => {
+  const { midnight, midnightBundlesV2 } = getChainAddresses(1);
+  const adapter: Address = "0x5555555555555555555555555555555555555555";
+  const vault: Address = "0x6666666666666666666666666666666666666666";
+  const loan = getAddress("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
+  const midnightMarket = {
+    chainId: 1n,
+    midnight: midnight!,
+    loanToken: loan,
+    collateralParams: [
+      {
+        token: TARGET,
+        lltv: 0n,
+        liquidationCursor: 0n,
+        oracle: zeroAddress,
+      },
+    ],
+    maturity: 2_000_000_000n,
+    rcfThreshold: 0n,
+    enterGate: zeroAddress,
+    liquidatorGate: zeroAddress,
+  } as const;
+  const marketId = MidnightMarketUtils.toId(midnightMarket);
+  const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: "Take" });
+  const takeData = takeEvent.inputs.filter((input) => !input.indexed);
+  const takeValue = (input: (typeof takeData)[number]) => {
+    if (input.name === "buyerAssets") return 9n;
+    if (input.type === "address") return zeroAddress;
+    if (input.type === "bool") return false;
+    if (input.type === "bytes") return "0x";
+    if (input.type === "bytes32") return zeroHash;
+    return 0n;
+  };
+  const takeLog: RawLog = {
+    address: midnight!,
+    topics: encodeEventTopics({
+      abi: [takeEvent],
+      eventName: "Take",
+      args: { id_: marketId, maker: OWNER, taker: adapter },
+    }) as RawLog["topics"],
+    data: encodeAbiParameters(takeData, takeData.map(takeValue) as never),
+  };
+  const retainedId = `retention:${loan}:${midnightBundlesV2}`.toLowerCase();
+  const runBuy = (retainedInState: bigint, logsMissing = false) => {
+    const handle = createMockClient(mainnet);
+    mockRead(handle, {
+      address: midnight!,
+      abi: midnightAbi,
+      functionName: "toMarket",
+      result: midnightMarket,
+    });
+    mockRead(handle, {
+      address: adapter,
+      abi: midnightAdapterAbi,
+      functionName: "parentVault",
+      result: vault,
+    });
+    mockRead(handle, {
+      address: vault,
+      abi: erc4626Abi,
+      functionName: "asset",
+      result: loan,
+    });
+    stubFetch([], "0x6000", 1, handle);
+    const retentionIds: string[] = [];
+    mockExecutePlan.mockImplementationOnce(async ({ plan, stateBlock }) => {
+      const result = execution(plan, stateBlock);
+      return {
+        ...result,
+        calls: result.calls.map((call) =>
+          logsMissing
+            ? { ...call, logsMissing: true }
+            : { ...call, result: { ...call.result, logs: [takeLog] } },
+        ),
+        stateReads: plan.calls.flatMap((planned) => {
+          if (planned.type !== "stateRead") {
+            return [];
+          }
+          const { phase, read } = planned;
+          const before = phase === "before";
+          if (read.id.startsWith("retention:")) {
+            retentionIds.push(read.id);
+          }
+          const returnData =
+            read.kind === "midnight.credit"
+              ? encodeFunctionResult({
+                  abi: midnightAbi,
+                  functionName: "updatePositionView",
+                  result: before ? [20n, 0n, 0n] : [30n, 0n, 0n],
+                })
+              : encodeUint256(
+                  !before && read.id === retainedId ? retainedInState : 0n,
+                );
+          return [{ phase, read, returnData }];
+        }),
+      };
+    });
+    const report = simulate(simulationClientFor(RPC_URL, 1), {
+      transactions: [TRANSACTION],
+      limits: {
+        operations: [
+          {
+            type: "midnightAdapterBuy",
+            adapter,
+            vault,
+            marketId,
+            quote: { assetsPaid: 9n, unitsBought: 10n },
+            slippageTolerance: 0n,
+          },
+        ],
+      },
+    });
+    return { report, retentionIds };
+  };
+
+  test("behavior: plans before and after balance reads of the buy's loan token", async () => {
+    const { report, retentionIds } = runBuy(0n);
+    expect(await report).toMatchObject({
+      ok: true,
+      verification: { retention: "checked" },
+    });
+    expect(retentionIds.filter((id) => id === retainedId)).toHaveLength(2);
+    expect(
+      retentionIds.every((id) =>
+        id.startsWith(`retention:${loan}:`.toLowerCase()),
+      ),
+    ).toBe(true);
+  });
+
+  test("error: ApprovalCheckUnavailableError, not a slippage error, when the RPC omits the buy's logs", async () => {
+    const report = await runBuy(0n, true).report;
+    expect(report.ok).toBe(false);
+    expect(report.ok ? [] : report.failures).toEqual([
+      expect.any(ApprovalCheckUnavailableError),
+    ]);
+  });
+
+  test("error: BlacklistViolationError when a restricted bundle keeps the buy's loan token", async () => {
+    const report = await runBuy(1_000_000n).report;
+    expect(report.ok).toBe(false);
+    expect(report.verification).toEqual({ retention: "checked" });
+    expect(report.ok ? [] : report.failures).toEqual([
+      expect.any(BlacklistViolationError),
+    ]);
+    expect(report.ok ? undefined : report.failures[0]).toMatchObject({
+      assetChanges: [
+        {
+          address: getAddress(midnightBundlesV2!),
+          token: loan,
+          netRetained: 1_000_000n,
+        },
+      ],
+    });
   });
 });
 

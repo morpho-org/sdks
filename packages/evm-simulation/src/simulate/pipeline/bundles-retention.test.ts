@@ -59,6 +59,9 @@ const NO_BUNDLES_CHAIN_ID = 1_000_001;
 const SDK_ERROR_CHAIN_ID = 1_000_002;
 const ONLY_MIDNIGHT_CHAIN_ID = 1_000_003;
 const BUNDLES_AND_MIDNIGHT_CHAIN_ID = 1_000_004;
+const MIDNIGHT_ADAPTER_CHAIN_ID = 1_000_006;
+const MIDNIGHT_ADAPTER_BUNDLES: Address =
+  "0x4444444444444444444444444444444444444444";
 
 // Neither bundles nor midnightBundlesV2 cataloged — retention check fully skipped.
 chainAddressOverrides.set(NO_BUNDLES_CHAIN_ID, () => ({
@@ -76,6 +79,14 @@ chainAddressOverrides.set(ONLY_MIDNIGHT_CHAIN_ID, () => ({
 chainAddressOverrides.set(BUNDLES_AND_MIDNIGHT_CHAIN_ID, () => ({
   ...addressesRegistry[1],
   midnightBundlesV2: MIDNIGHT_BUNDLES,
+}));
+// A registered MidnightAdapterBundlesV1 joins the guarded `bundles` entries.
+chainAddressOverrides.set(MIDNIGHT_ADAPTER_CHAIN_ID, () => ({
+  ...addressesRegistry[1],
+  bundles: {
+    ...addressesRegistry[1].bundles!,
+    midnightAdapterBundlesV1: MIDNIGHT_ADAPTER_BUNDLES,
+  },
 }));
 chainAddressOverrides.set(SDK_ERROR_CHAIN_ID, () => {
   throw new Error("unexpected SDK bug");
@@ -133,6 +144,27 @@ describe("assertNoBundlesRetention", () => {
         assetChanges: [],
       }),
     ).not.toThrow();
+  });
+
+  it("marks coverage incomplete when a leverage swap intermediary is unknown", () => {
+    const leverage = (complete: boolean) =>
+      checkBundlesRetention({
+        chainId: 1,
+        transfers: [],
+        assetChanges: [],
+        leverage: { addresses: [], complete },
+      });
+    expect(leverage(false)).toEqual({
+      status: "checked",
+      incomplete: true,
+      warnings: [],
+      failures: [],
+    });
+    expect(leverage(true)).toEqual({
+      status: "checked",
+      warnings: [],
+      failures: [],
+    });
   });
 
   it("warns and skips when blue-sdk knows the chain but has no restricted intermediary config", () => {
@@ -438,6 +470,26 @@ describe("assertNoBundlesRetention", () => {
     ).toThrow(BlacklistViolationError);
   });
 
+  it("behavior: throws when a registered MidnightAdapterBundlesV1 retains tokens above dust threshold", () => {
+    const transfers = parseTransfers([
+      makeCall([
+        makeTransferLog({
+          token: USDC,
+          from: VAULT,
+          to: MIDNIGHT_ADAPTER_BUNDLES,
+          amount: 1000000n,
+        }),
+      ]),
+    ]);
+    expect(() =>
+      assertNoBundlesRetention({
+        chainId: MIDNIGHT_ADAPTER_CHAIN_ID,
+        transfers,
+        assetChanges: [],
+      }),
+    ).toThrow(BlacklistViolationError);
+  });
+
   it("behavior: guards MidnightBundlesV2 even when the chain has no bundles config", () => {
     const transfers = parseTransfers([
       makeCall([
@@ -681,6 +733,18 @@ describe("planBundlesRetentionReads", () => {
     }
   });
 
+  test("behavior: also reads the leverage swap intermediaries", () => {
+    const SETTLER: Address = "0x5555555555555555555555555555555555555555";
+    const reads = planBundlesRetentionReads({
+      chainId: ONLY_MIDNIGHT_CHAIN_ID,
+      tokens: [USDC],
+      leverage: { addresses: [SETTLER], complete: true },
+    });
+    expect(
+      reads.map((read) => read.kind === "erc20.balance" && read.account),
+    ).toEqual([MIDNIGHT_BUNDLES, SETTLER]);
+  });
+
   test("behavior: covers every restricted intermediary of the chain", () => {
     const reads = planBundlesRetentionReads({
       chainId: BUNDLES_AND_MIDNIGHT_CHAIN_ID,
@@ -701,6 +765,20 @@ describe("planBundlesRetentionReads", () => {
         decodeFunctionData({ abi: erc20Abi, data: read.data }).args,
       ).toStrictEqual([read.kind === "erc20.balance" && read.account]);
     }
+  });
+
+  test("behavior: reads a registered MidnightAdapterBundlesV1, and no adapter bundle while its key is absent", () => {
+    const accounts = (chainId: number) =>
+      planBundlesRetentionReads({ chainId, tokens: [USDC] }).map(
+        (read) => read.kind === "erc20.balance" && read.account,
+      );
+    expect(accounts(MIDNIGHT_ADAPTER_CHAIN_ID)).toContain(
+      MIDNIGHT_ADAPTER_BUNDLES,
+    );
+    expect(getChainAddresses(1).bundles?.midnightAdapterBundlesV1).toBe(
+      undefined,
+    );
+    expect(accounts(1)).not.toContain(MIDNIGHT_ADAPTER_BUNDLES);
   });
 
   test("behavior: plans nothing without tokens, for native ETH, or without restricted intermediaries", () => {

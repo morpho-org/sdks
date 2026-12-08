@@ -4,12 +4,14 @@ import type {
   GroupCancellation as MidnightGroupCancellation,
 } from "@morpho-org/midnight-sdk";
 import type { Address, Hex, TypedDataDefinition, WalletClient } from "viem";
+import type { LeverageActionOracleDeviation } from "../helpers/leverage/limits.js";
 import type { Deallocation } from "./deallocation.js";
 import {
   AmbiguousRequirementSignaturesError,
   UnexpectedRequirementSignatureError,
   UnsupportedRequirementSignatureError,
 } from "./error.js";
+import type { LeverageActionSwapFee, ZeroExQuoteMode } from "./zeroEx.js";
 
 export type {
   CollateralTransfer as MidnightCollateralTransfer,
@@ -446,6 +448,44 @@ export interface BlueRepayWithdrawCollateralAction
     BlueRepayWithdrawCollateralActionArgs
   > {}
 
+/**
+ * Path a ZeroExLeverageBundlesV1 Close took: `keepCollateral` sells collateral for the debt plus its interest
+ * buffer and returns whatever collateral the swap does not sell, which can be none when the fill reaches
+ * `maxCollateralIn` and that equals the whole position. A position without debt has no Close.
+ */
+export type BlueCloseMode = "keepCollateral";
+
+/** Metadata for a ZeroExLeverageBundlesV1 Close, with its signed bounds. */
+export interface BlueCloseAction
+  extends BaseAction<
+    "blueClose",
+    {
+      readonly market: Hex;
+      readonly onBehalf: Address;
+      readonly mode: BlueCloseMode;
+      /** Most collateral the swap may sell. */
+      readonly maxCollateralIn: bigint;
+      /** Least loan token the swap must return. */
+      readonly minLoanOut: bigint;
+      /** 0x Settler the swap runs through. */
+      readonly settler: Address;
+      /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
+      /**
+       * Worst fill against the oracle (`computeLeverageOracleDeviation`): `"measured"` with the deviation, positive
+       * when it costs the user. Reported, never refused.
+       */
+      readonly oracleDeviation: LeverageActionOracleDeviation;
+      readonly deadline: bigint;
+      /** Leverage data block the bounds were computed at. */
+      readonly block: { readonly number: bigint; readonly timestamp: bigint };
+    }
+  > {}
+
 /** Metadata for a direct BlueBundlesV1 full borrow-position migration. */
 export interface BlueRefinanceAction
   extends BaseAction<
@@ -461,6 +501,55 @@ export interface BlueRefinanceAction
       readonly referralFeePct: bigint;
       readonly referralFeeRecipient: Address;
       readonly deadline: bigint;
+    }
+  > {}
+
+/**
+ * Metadata for a ZeroExLeverageBundlesV1 Lever: the signed bounds, the swap's Settler and the leverage data
+ * block the bounds were computed at.
+ */
+export interface BlueLeverAction
+  extends BaseAction<
+    "blueLever",
+    {
+      readonly market: Hex;
+      readonly onBehalf: Address;
+      /** Collateral pulled from the user and supplied. */
+      readonly collateralAssets: bigint;
+      /** Loan assets pulled from the user and swapped. */
+      readonly loanAssets: bigint;
+      /** Collateral the swap must deliver: the exact-output quote's `buyAmount`. */
+      readonly minCollateralToBuy: bigint;
+      /** Assets borrowed on Blue for the user. */
+      readonly maxBorrowAssets: bigint;
+      /** Swap input cap the bundle allows: `loanAssets + maxBorrowAssets - penaltyAssets`. */
+      readonly maxSwapIn: bigint;
+      /** LTV the bundle checks after the Lever, WAD-scaled. */
+      readonly maxLtv: bigint;
+      /** Number of BluePublicAllocator reallocations executed before the borrow. */
+      readonly reallocations: number;
+      /** Loan-token assets donated as BluePublicAllocator penalties. */
+      readonly penaltyAssets: bigint;
+      /** 0x Settler the swap runs through. */
+      readonly settler: Address;
+      /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
+      /**
+       * Worst price against the oracle (`computeLeverageOracleDeviation`), always `"measured"`: the deviation is
+       * positive when it costs the user, and at most 15% above the oracle.
+       */
+      readonly oracleDeviation: Extract<
+        LeverageActionOracleDeviation,
+        { readonly status: "measured" }
+      >;
+      /** Execution deadline in Unix seconds. */
+      readonly deadline: bigint;
+      /** Leverage data block the bounds were computed at. */
+      readonly block: { readonly number: bigint; readonly timestamp: bigint };
     }
   > {}
 
@@ -717,6 +806,58 @@ export interface MidnightCancelOffersAction
   > {}
 
 /**
+ * Metadata for a ZeroExLeverageBundlesV1 Delever (pay back with collateral): the signed bounds, the 0x Settler
+ * the swap runs through and the data block the bounds were priced at.
+ */
+export interface BlueDeleverAction
+  extends BaseAction<
+    "blueDelever",
+    {
+      readonly market: Hex;
+      readonly onBehalf: Address;
+      /**
+       * Collateral withdrawn: the most the swap may sell, and so the most the Delever can lose. The bundle supplies
+       * back any unsold part that returns to it; the SDK does not check where an exact-output Settler refunds (INV-14).
+       */
+      readonly maxCollateralToSell: bigint;
+      /** Exact debt repaid first; the swap's output floor. */
+      readonly minRepayAssets: bigint;
+      /**
+       * WAD-scaled LTV cap checked after the action: the position's LTV with its debt accrued to the deadline,
+       * at the data block's price. It exceeds the data-block LTV on a market that accrues interest.
+       */
+      readonly maxLtv: bigint;
+      /** Unix-seconds deadline: the data block timestamp plus one hour. */
+      readonly deadline: bigint;
+      /**
+       * Mode of the 0x quote the bounds come from: `"exactInput"` sold exactly `maxCollateralToSell` with
+       * `minRepayAssets` its output floor, `"exactOutput"` targets `minRepayAssets` (the quote's
+       * `buyAmount`) for at most `maxCollateralToSell`. In both modes `minRepayAssets` is the least repaid: any swap
+       * output above it repays more debt. The bundle call is the same in both modes.
+       */
+      readonly swapMode: ZeroExQuoteMode;
+      /** 0x Settler the swap calldata calls. */
+      readonly settler: Address;
+      /**
+       * Integrator fee the swap pays to `recipient`, in `token` (the token the swap sells): `assets` is the most it
+       * takes from the swap input, whatever the swap spends, and the recipient can receive one unit less, or more (see
+       * `LeverageActionSwapFee.assets`). Absent without a fee.
+       */
+      readonly swapFee?: LeverageActionSwapFee;
+      /**
+       * Worst fill against the oracle (`computeLeverageOracleDeviation`), always `"measured"`: the deviation is
+       * positive when it costs the user. Reported, never refused.
+       */
+      readonly oracleDeviation: Extract<
+        LeverageActionOracleDeviation,
+        { readonly status: "measured" }
+      >;
+      /** Leverage data block the bounds were priced at. */
+      readonly block: { readonly number: bigint; readonly timestamp: bigint };
+    }
+  > {}
+
+/**
  * Enumerates every action a {@link Transaction} can describe across the VaultV1,
  * VaultV2, Blue, and Midnight flows. The `type` tag discriminates the union so
  * consumers can `switch` exhaustively on it.
@@ -744,6 +885,9 @@ export type TransactionAction =
   | BlueWithdrawAction
   | BlueWithdrawBuyCallbackAction
   | BlueRefinanceAction
+  | BlueLeverAction
+  | BlueDeleverAction
+  | BlueCloseAction
   | BlueAuthorizationAction
   | MidnightAuthorizationAction
   | MidnightTakeLendAction
@@ -1044,6 +1188,34 @@ interface ActionRequirementsParams {
    * a token is known to be incompatible despite passing the SDK's shallow nonce probe.
    */
   readonly useSimplePermit?: boolean;
+}
+
+/**
+ * Lazy entity result of a ZeroExLeverageBundlesV1 action (Lever, Delever, Close).
+ *
+ * Send `getRequirements()` first (ERC-20 approvals for a Lever, then the Morpho authorization of the bundle),
+ * then the transaction `buildTx()` returns. For the ZeroExLeverageBundlesV1 that morpho-ts ships, the approvals
+ * are unlimited (capped per token) and persist after the action; for a bundle registered with
+ * `registerCustomAddresses`, each approval is exactly the pulled amount, which the action spends. The
+ * authorization persists in both cases.
+ *
+ * @example
+ * ```ts
+ * import type { LeverageActionOutput, TransactionAction } from "@morpho-org/morpho-sdk";
+ *
+ * declare const action: LeverageActionOutput<TransactionAction>;
+ * const calls = [...(await action.getRequirements()), action.buildTx()];
+ * ```
+ */
+export interface LeverageActionOutput<TAction extends BaseAction> {
+  /** Resolves the missing ERC-20 approvals and the Morpho authorization of the bundle, in submission order. */
+  readonly getRequirements: () => Promise<
+    readonly Readonly<
+      Transaction<ERC20ApprovalAction | BlueAuthorizationAction>
+    >[]
+  >;
+  /** Returns the deep-frozen leverage transaction; synchronous and identical on every call. */
+  readonly buildTx: () => Readonly<Transaction<TAction>>;
 }
 
 /** Lazy entity result exposing prerequisite resolution and synchronous transaction building. */

@@ -415,6 +415,10 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * @throws {BlueErrors.TotalOverflow} when projected market accrual exceeds a uint128 total.
    * @throws {UnsupportedMarketIrmError} when forward projection of an underlying market with positive
    *   debt requires an unsupported IRM.
+   * @throws {InvalidPositionLossFactorError} when a Midnight adapter market loss factor is below its
+   *   position loss factor.
+   * @throws {InvalidPositionAccrualStateError} when Midnight adapter position accrual inputs violate
+   *   accounting invariants.
    * @example
    * ```ts
    * import { fetchAccrualVaultV2 } from "@morpho-org/blue-sdk-viem";

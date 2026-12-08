@@ -1,5 +1,6 @@
 import {
   AccrualVaultV2,
+  AccrualVaultV2MidnightAdapter,
   type AccrualVaultV2MorphoMarketV1Adapter,
   AccrualVaultV2MorphoMarketV1AdapterV2,
   AccrualVaultV2MorphoVaultV1Adapter,
@@ -14,10 +15,12 @@ import {
   UnknownOfFactory,
   UnsupportedVaultV2AdapterError,
   VaultV2,
+  VaultV2MidnightAdapter,
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
 } from "@morpho-org/blue-sdk";
+import { TEST_MIDNIGHT_ADAPTER_FACTORY } from "@morpho-org/test/midnight";
 import {
   createMockClient,
   expectReadCall,
@@ -35,7 +38,7 @@ import {
   RawContractError,
   zeroAddress,
 } from "viem";
-import { mainnet } from "viem/chains";
+import { base, mainnet } from "viem/chains";
 import { describe, expect, test } from "vitest";
 import {
   encodeReadResult,
@@ -48,6 +51,7 @@ import {
   blueAbi,
   erc5267Abi,
   metaMorphoAbi,
+  midnightAdapterFactoryAbi,
   morphoMarketV1AdapterAbi,
   morphoMarketV1AdapterFactoryAbi,
   morphoMarketV1AdapterV2Abi,
@@ -57,6 +61,7 @@ import {
   vaultV2Abi,
   vaultV2FactoryAbi,
 } from "../../abis.js";
+import { QUERY_ADDRESS } from "../../deployless.js";
 import { MarketParamsIdMismatchError } from "../../error.js";
 import { abi as marketQueryAbi } from "../../queries/GetMarket.js";
 import { abi as vaultQueryAbi } from "../../queries/GetVault.js";
@@ -80,6 +85,7 @@ import {
 
 const CHAIN_ID = ChainId.EthMainnet;
 const ADDRESSES = addressesRegistry[CHAIN_ID];
+const BASE_ADDRESSES = addressesRegistry[ChainId.BaseMainnet];
 const VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN_ID = 9_101_002;
 const VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN = {
   ...mainnet,
@@ -93,6 +99,22 @@ const ADAPTER_2: Address = "0x4444444444444444444444444444444444444444";
 const RECIPIENT: Address = "0x5555555555555555555555555555555555555555";
 const ORACLE: Address = "0x6666666666666666666666666666666666666666";
 const COLLATERAL: Address = "0x7777777777777777777777777777777777777777";
+
+const emptyMidnightAdapterResponse = {
+  parentVault: zeroAddress,
+  asset: zeroAddress,
+  skimRecipient: zeroAddress,
+  midnight: zeroAddress,
+  maxTtm: 0n,
+  minNetBuyRate: 0n,
+  maxNetSellRate: 0n,
+  shortfallAllowance: 0n,
+  enterGateFactory: "0x0000000000000000000000000000000000000000",
+  durations: [],
+  durationAllocations: [],
+  markets: [],
+  timestamp: 0n,
+};
 
 if (
   (addressesRegistry as Record<number, unknown>)[
@@ -213,15 +235,17 @@ function mockVaultV2BaseReads(
     performanceFee = 5n,
     managementFee = 6n,
     canReceiveShares = false,
+    factoryAddress = ADDRESSES.vaultV2Factory,
   }: {
     performanceFee?: bigint;
     managementFee?: bigint;
     canReceiveShares?: boolean;
+    factoryAddress?: Address;
   } = {},
 ) {
   mockTokenReads(handle);
   mockRead(handle, {
-    address: ADDRESSES.vaultV2Factory,
+    address: factoryAddress,
     abi: vaultV2FactoryAbi,
     functionName: "isVaultV2",
     result: true,
@@ -297,9 +321,9 @@ function mockAccrualVaultV2NoAdaptersReads(
 }
 
 function mockBlockNumber(handle: ReturnType<typeof createMockClient>) {
-  extendRpc(handle, async (call, base) => {
+  extendRpc(handle, async (call, baseRpc) => {
     if (call.method === "eth_blockNumber") return "0x64";
-    return base(call);
+    return baseRpc(call);
   });
 }
 
@@ -463,6 +487,46 @@ describe("fetchVaultV2", () => {
         functionName: "balanceOf",
       }).map(({ args }) => args),
     ).toEqual([[DEAD_ADDRESS]]);
+  });
+
+  test("uses the Midnight adapter cap id for fallback liquidity allocations", async () => {
+    registerCustomAddresses({
+      addresses: {
+        [ChainId.BaseMainnet]: {
+          midnightAdapterFactory: TEST_MIDNIGHT_ADAPTER_FACTORY,
+        },
+      },
+    });
+    const handle = createMockClient(base);
+    mockVaultV2BaseReads(handle, {
+      factoryAddress: BASE_ADDRESSES.vaultV2Factory!,
+    });
+    mockRead(handle, {
+      address: BASE_ADDRESSES.morphoVaultV1AdapterFactory!,
+      abi: morphoVaultV1AdapterFactoryAbi,
+      functionName: "isMorphoVaultV1Adapter",
+      result: false,
+    });
+    mockRead(handle, {
+      address: BASE_ADDRESSES.morphoMarketV1AdapterV2Factory!,
+      abi: morphoMarketV1AdapterV2FactoryAbi,
+      functionName: "isMorphoMarketV1AdapterV2",
+      result: false,
+    });
+    mockRead(handle, {
+      address: TEST_MIDNIGHT_ADAPTER_FACTORY,
+      abi: midnightAdapterFactoryAbi,
+      functionName: "isCreated",
+      result: true,
+    });
+    const adapterCapId = VaultV2MidnightAdapter.adapterCapId(ADAPTER);
+    mockVaultV2AllocationReads(handle, [adapterCapId]);
+
+    const vault = await fetchVaultV2(VAULT, handle.client, {
+      deployless: false,
+    });
+
+    expect(vault.liquidityAllocations?.[0]?.id).toBe(adapterCapId);
   });
 
   test.each([
@@ -670,6 +734,13 @@ describe("fetchVaultV2", () => {
         deployless: "force",
       }),
     ).rejects.toThrow();
+    expect(
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("propagates deployless UnknownOfFactory reverts", async () => {
@@ -966,6 +1037,13 @@ describe("individual adapter fetchers", () => {
         deployless: "force",
       }),
     ).rejects.toThrow();
+    expect(
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoVaultV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
@@ -1151,6 +1229,13 @@ describe("individual adapter fetchers", () => {
         deployless: "force",
       }),
     ).rejects.toThrow();
+    expect(
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoMarketV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
@@ -1322,6 +1407,13 @@ describe("individual adapter fetchers", () => {
         deployless: "force",
       }),
     ).rejects.toThrow();
+    expect(
+      handle.request.mock.calls
+        .filter(([call]) => call.method === "eth_call")
+        .map(([call]) =>
+          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
+        ),
+    ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
   test("fetchVaultV2MorphoMarketV1AdapterV2 propagates deployless UnknownOfFactory reverts", async () => {
@@ -1720,7 +1812,7 @@ describe("individual adapter fetchers", () => {
       functionName: "balanceOf",
       result: 99n,
     });
-    extendRpc(handle, async (call, base) => {
+    extendRpc(handle, async (call, dispatch) => {
       const tx = call.params?.[0] as { to?: Address } | undefined;
       if (
         call.method === "eth_call" &&
@@ -1728,7 +1820,7 @@ describe("individual adapter fetchers", () => {
       ) {
         throw new RawContractError({ data: "0x" });
       }
-      return base(call);
+      return dispatch(call);
     });
 
     await expect(
@@ -1928,8 +2020,6 @@ describe("fetchAccrualVaultV2 deployless path", () => {
 
   test("does not fall back when the single deployless call is forced", async () => {
     const handle = createMockClient(mainnet);
-    // Only the failing single-call query is mocked; a multicall fallback would need more responses,
-    // so a thrown error proves the forced path never falls back.
     mockDeploylessReads(handle, ["0x"]);
 
     await expect(
@@ -1937,6 +2027,18 @@ describe("fetchAccrualVaultV2 deployless path", () => {
         deployless: "force",
       }),
     ).rejects.toThrow();
+
+    const fallbackCalls = handle.request.mock.calls.filter(([call]) => {
+      if (call.method !== "eth_call") return false;
+      const [tx] = (call.params ?? []) as [{ to?: Address }];
+      return (
+        tx?.to != null && tx.to.toLowerCase() !== QUERY_ADDRESS.toLowerCase()
+      );
+    });
+    expect(fallbackCalls).toHaveLength(0);
+    expect(
+      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
+    ).toHaveLength(2);
   });
 
   test("rethrows a deterministic UnknownOfFactory revert without falling back", async () => {
@@ -2022,6 +2124,7 @@ function marketV1V2AdapterQueryResult(adapter: Address, supplyShares: bigint) {
         absoluteCap: 1_000n,
       },
     ],
+    midnightAdapter: emptyMidnightAdapterResponse,
   };
 }
 
@@ -2064,6 +2167,7 @@ function marketV1AdapterUncreatedQueryResult(adapter: Address) {
     ],
     adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
     marketV1V2Allocations: [],
+    midnightAdapter: emptyMidnightAdapterResponse,
   };
 }
 
@@ -2156,6 +2260,124 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     });
   });
 
+  test("decodes Midnight accrual adapters in deployless responses", async () => {
+    const handle = createMockClient(mainnet);
+    const timestamp = 100n;
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+      ...accrualVaultV2Result,
+      liquidityAdapterInfo: {
+        ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
+        adapterType: 4,
+        midnightAdapter: emptyMidnightAdapterResponse,
+      },
+      adapters: [
+        {
+          ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
+          adapterType: 4,
+          midnightAdapter: {
+            ...emptyMidnightAdapterResponse,
+            parentVault: VAULT,
+            asset: ASSET,
+            skimRecipient: RECIPIENT,
+            markets: [
+              {
+                id: ID,
+                marketData: {
+                  netCredit: 100n,
+                  netRate: 0n,
+                  maturity: timestamp,
+                  index: 0n,
+                  forceSellable: false,
+                  forceRemoved: false,
+                  minForceSellPrice: 0n,
+                },
+                position: {
+                  credit: 100n,
+                  pendingFee: 0n,
+                  lastLossFactor: 0n,
+                  lastAccrual: timestamp,
+                },
+                lossFactor: 0n,
+                withdrawable: 0n,
+              },
+            ],
+            timestamp,
+          },
+        },
+      ],
+    });
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client);
+    const [adapter] = vault.accrualAdapters;
+
+    expect(adapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
+    if (!(adapter instanceof AccrualVaultV2MidnightAdapter))
+      throw new Error("Expected a Midnight accrual adapter");
+    expect(adapter.marketIds).toEqual([ID]);
+    expect(adapter.lastUpdate).toBe(timestamp);
+    expect(adapter.realAssets(timestamp)).toBe(100n);
+
+    const liquidityAdapter = vault.accrualLiquidityAdapter;
+    expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
+    if (!(liquidityAdapter instanceof AccrualVaultV2MidnightAdapter))
+      throw new Error("Expected a Midnight accrual liquidity adapter");
+    expect(liquidityAdapter.address).toBe(ADAPTER);
+    expect(liquidityAdapter.marketIds).toEqual([ID]);
+    expect(liquidityAdapter.realAssets(timestamp)).toBe(100n);
+  });
+
+  test("hydrates a non-member Midnight liquidity adapter from its full response", async () => {
+    const handle = createMockClient(mainnet);
+    const timestamp = 100n;
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+      ...accrualVaultV2Result,
+      liquidityAdapterInfo: {
+        ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
+        adapterType: 4,
+        midnightAdapter: {
+          ...emptyMidnightAdapterResponse,
+          parentVault: VAULT,
+          asset: ASSET,
+          skimRecipient: RECIPIENT,
+          markets: [
+            {
+              id: ID,
+              marketData: {
+                netCredit: 100n,
+                netRate: 0n,
+                maturity: timestamp,
+                index: 0n,
+                forceSellable: false,
+                forceRemoved: false,
+                minForceSellPrice: 0n,
+              },
+              position: {
+                credit: 100n,
+                pendingFee: 0n,
+                lastLossFactor: 0n,
+                lastAccrual: timestamp,
+              },
+              lossFactor: 0n,
+              withdrawable: 0n,
+            },
+          ],
+          timestamp,
+        },
+      },
+    });
+
+    const vault = await fetchAccrualVaultV2(VAULT, handle.client);
+    const liquidityAdapter = vault.accrualLiquidityAdapter;
+
+    expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
+    if (!(liquidityAdapter instanceof AccrualVaultV2MidnightAdapter))
+      throw new Error("Expected a Midnight accrual liquidity adapter");
+    expect(liquidityAdapter.address).toBe(ADAPTER);
+    expect(liquidityAdapter.marketIds).toEqual([ID]);
+    expect(liquidityAdapter.lastUpdate).toBe(timestamp);
+    expect(liquidityAdapter.realAssets(timestamp)).toBeGreaterThan(0n);
+  });
+
   test("behavior: detects the adaptive IRM case-insensitively", async () => {
     const lowercaseIrmChainId = 9_101_003;
     registerCustomAddresses({
@@ -2205,6 +2427,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
           marketV1Positions: [],
           adaptiveCurveIrm: zeroAddress,
           marketV1V2Allocations: [],
+          midnightAdapter: emptyMidnightAdapterResponse,
         },
       ],
     });
@@ -2333,6 +2556,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
           marketV1Positions: [],
           adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
           marketV1V2Allocations: [],
+          midnightAdapter: emptyMidnightAdapterResponse,
         },
       ],
     });

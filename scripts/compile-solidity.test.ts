@@ -19,11 +19,16 @@ describe("compile-solidity", () => {
   const setup = () => {
     const root = mkdtempSync(join(tmpdir(), "compile-solidity-"));
     const scripts = join(root, "scripts");
-    const contracts = join(root, "packages/blue-sdk-viem/contracts/interfaces");
+    const packageContracts = join(root, "packages/blue-sdk-viem/contracts");
+    const contracts = join(packageContracts, "interfaces");
     const queries = join(root, "packages/blue-sdk-viem/src/queries");
     mkdirSync(scripts, { recursive: true });
     mkdirSync(contracts, { recursive: true });
     mkdirSync(join(queries, "nested"), { recursive: true });
+    writeFileSync(
+      join(packageContracts, "InternalOnly.sol"),
+      "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\nlibrary InternalOnly { function twice(uint256 value) internal pure returns (uint256) { return value * 2; } }\n",
+    );
     writeFileSync(join(root, "package.json"), '{"type":"module"}');
     symlinkSync(
       join(import.meta.dirname, "../node_modules"),
@@ -104,6 +109,38 @@ describe("compile-solidity", () => {
       for (const [name, content] of Object.entries(preserved)) {
         expect(readFileSync(join(queries, name), "utf8")).toBe(content);
       }
+      expect(existsSync(staleArtifact)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("behavior: skips ABI-less libraries and preserves handwritten TypeScript files and query barrels", () => {
+    const { root, scripts, queries } = setup();
+    try {
+      const preserved = {
+        "index.ts": 'export * as Nested from "./nested/index.js";\n',
+        "GetPosition.test.ts": 'import { test } from "vitest";\n',
+        "nested/helper.ts": "export const value = 1;\n",
+        "nested/index.ts": 'export * from "./Other.js";\n',
+      };
+      for (const [name, content] of Object.entries(preserved)) {
+        writeFileSync(join(queries, name), content);
+      }
+      const staleArtifact = join(queries, "nested/Removed.ts");
+      writeFileSync(
+        staleArtifact,
+        "/** @internal Deployless `Removed` query ABI. */\nexport const abi = [] as const;\n",
+      );
+
+      const { threw, stderr } = runCompile(scripts);
+      expect(threw).toBe(true);
+      expect(stderr).toContain("Unexpected files under src/queries");
+
+      for (const [name, content] of Object.entries(preserved)) {
+        expect(readFileSync(join(queries, name), "utf8")).toBe(content);
+      }
+      expect(existsSync(join(queries, "InternalOnly.ts"))).toBe(false);
       expect(existsSync(staleArtifact)).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });

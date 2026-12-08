@@ -421,3 +421,29 @@ it.each(cases)(
     }
   },
 );
+
+it("accepts a signed maxLtv up to the safe LTV over the execution buffer and rejects one above it", () => {
+  // 86% LLTV × 99.5%, divided by 99.75% and rounded up.
+  const cap = 857_844_611_528_822_056n;
+  const intent = {
+    ...base,
+    amount: funded.amount,
+    action: "blue.borrow",
+  } as const satisfies CalldataIntent;
+  const borrow = (maxLtv: bigint) =>
+    sdkCall(
+      blueBorrow({ market, args: { ...args, borrowAssets: 100n, maxLtv } }),
+    );
+
+  expect(() => verifyCalldata(intent, [borrow(1n)])).not.toThrow();
+  expect(() => verifyCalldata(intent, [borrow(cap)])).not.toThrow();
+  expect(() => verifyCalldata(intent, [borrow(cap + 1n)])).toThrow(
+    expect.objectContaining({
+      constructor: CalldataAmountError,
+      field: "max_ltv",
+    }),
+  );
+  expect(() => verifyCalldata(intent, [borrow(maxUint256)])).toThrow(
+    CalldataAmountError,
+  );
+});

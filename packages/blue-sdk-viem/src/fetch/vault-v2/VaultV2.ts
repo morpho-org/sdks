@@ -21,6 +21,7 @@ import {
   VaultConfig,
   VaultMarketConfig,
   VaultV2,
+  VaultV2MidnightAdapter,
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
@@ -37,6 +38,7 @@ import {
 } from "viem";
 import { getBlockNumber, getChainId, readContract } from "viem/actions";
 import {
+  midnightAdapterFactoryAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   morphoVaultV1AdapterFactoryAbi,
   vaultV2Abi,
@@ -58,11 +60,15 @@ import type {
   DeploylessFetchParameters,
   FetchParameters,
 } from "../../types.js";
-import { isTransportError } from "../../utils.js";
+import { catchRevertOnly, isTransportError } from "../../utils.js";
 import { fetchMarket } from "../Market.js";
 import { fetchAccrualPosition } from "../Position.js";
 import { fetchToken } from "../Token.js";
 import { fetchAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
+import {
+  toAccrualVaultV2MidnightAdapter,
+  toVaultV2MidnightAdapter,
+} from "./VaultV2MidnightAdapter.js";
 
 /**
  * Fetches VaultV2 state and liquidity-cap data.
@@ -72,11 +78,12 @@ import { fetchAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
  * supported liquidity adapters. Uses the deployless `GetVaultV2` query by default and falls back
  * to multicall when allowed.
  *
- * `MorphoMarketV1Adapter` has zero support as a VaultV2 liquidity adapter. This fetcher only loads
- * liquidity allocations for `MorphoVaultV1Adapter` and `MorphoMarketV1AdapterV2`; when a vault
- * configures the non-V2 market adapter as `liquidityAdapter`, the returned `VaultV2` preserves the
- * adapter address and liquidity data but leaves `liquidityAllocations` undefined. Fetch
- * `MorphoMarketV1Adapter` through `fetchVaultV2Adapter` when it is used as a regular adapter.
+ * `MorphoMarketV1Adapter` has zero support as a VaultV2 liquidity adapter. This fetcher loads
+ * liquidity allocations for `MorphoVaultV1Adapter`, `MorphoMarketV1AdapterV2`, and
+ * `VaultV2MidnightAdapter`; when a vault configures the non-V2 market adapter as
+ * `liquidityAdapter`, the returned `VaultV2` preserves the adapter address and liquidity data but
+ * leaves `liquidityAllocations` undefined. Fetch `MorphoMarketV1Adapter` through
+ * `fetchVaultV2Adapter` when it is used as a regular adapter.
  *
  * Only `name`, `symbol` and `eip712Domain` resolve to `undefined`, and only when the call
  * reverts or the contract has no code. A `name`/`symbol` that does not decode as `string` is
@@ -130,6 +137,7 @@ export async function fetchVaultV2(
   const {
     morphoVaultV1AdapterFactory,
     morphoMarketV1AdapterV2Factory,
+    midnightAdapterFactory,
     vaultV2Factory,
   } = getChainAddresses(await getChainId(client));
 
@@ -152,6 +160,7 @@ export async function fetchVaultV2(
             vaultV2Factory,
             morphoVaultV1AdapterFactory ?? zeroAddress,
             morphoMarketV1AdapterV2Factory ?? zeroAddress,
+            midnightAdapterFactory ?? zeroAddress,
           ],
         });
 
@@ -165,22 +174,7 @@ export async function fetchVaultV2(
           : undefined,
       });
     } catch (error) {
-      if (isTransportError(error)) {
-        throw error;
-      }
-
-      const unsupportedAdapter = getUnsupportedVaultV2Adapter(error);
-      if (unsupportedAdapter != null) {
-        throw new UnsupportedVaultV2AdapterError(unsupportedAdapter);
-      }
-
-      if (deployless === "force") {
-        throw error;
-      }
-
-      if (isUnknownOfFactoryError(error)) {
-        throw error;
-      }
+      throwUnrecoverableVaultV2QueryError(error, deployless);
     }
   }
 
@@ -254,6 +248,7 @@ export async function fetchVaultV2(
       adaptersLength,
       morphoVaultV1AdapterFactory,
       morphoMarketV1AdapterV2Factory,
+      midnightAdapterFactory,
     },
   );
 
@@ -278,6 +273,29 @@ export async function fetchVaultV2(
     deadShares,
     deadAssets,
   });
+}
+
+/**
+ * Rethrows a deployless `fetchVaultV2` failure that the multicall fallback cannot recover from:
+ * transport errors, unsupported adapters, `UnknownOfFactory` and any failure under
+ * `deployless: "force"`. Returns for every other failure so the caller falls back.
+ */
+function throwUnrecoverableVaultV2QueryError(
+  error: unknown,
+  deployless: NonNullable<DeploylessFetchParameters["deployless"]>,
+) {
+  if (isTransportError(error)) {
+    throw error;
+  }
+
+  const unsupportedAdapter = getUnsupportedVaultV2Adapter(error);
+  if (unsupportedAdapter != null) {
+    throw new UnsupportedVaultV2AdapterError(unsupportedAdapter);
+  }
+
+  if (deployless === "force" || isUnknownOfFactoryError(error)) {
+    throw error;
+  }
 }
 
 async function fetchVaultV2State(
@@ -414,6 +432,7 @@ async function fetchVaultV2Liquidity(
     adaptersLength,
     morphoVaultV1AdapterFactory,
     morphoMarketV1AdapterV2Factory,
+    midnightAdapterFactory,
   }: {
     readonly address: Address;
     readonly parameters: FetchParameters;
@@ -422,11 +441,13 @@ async function fetchVaultV2Liquidity(
     readonly adaptersLength: bigint;
     readonly morphoVaultV1AdapterFactory?: Address;
     readonly morphoMarketV1AdapterV2Factory?: Address;
+    readonly midnightAdapterFactory?: Address;
   },
 ) {
   const [
     hasMorphoVaultV1LiquidityAdapter,
     hasMorphoMarketV1AdapterV2LiquidityAdapter,
+    hasMidnightLiquidityAdapter,
     ...adapters
   ] = await Promise.all([
     morphoVaultV1AdapterFactory != null && liquidityAdapter !== zeroAddress
@@ -447,6 +468,15 @@ async function fetchVaultV2Liquidity(
           ...parameters,
         })
       : undefined,
+    midnightAdapterFactory != null && liquidityAdapter !== zeroAddress
+      ? readContract(client, {
+          address: midnightAdapterFactory,
+          abi: midnightAdapterFactoryAbi,
+          functionName: "isCreated",
+          args: [liquidityAdapter],
+          ...parameters,
+        }).catch(catchRevertOnly(false))
+      : false,
     ...Array.from({ length: Number(adaptersLength) }, (_, i) =>
       readContract(client, {
         ...parameters,
@@ -479,6 +509,11 @@ async function fetchVaultV2Liquidity(
         liquidityAdapter,
         marketParams,
       ),
+    ];
+  }
+  if (hasMidnightLiquidityAdapter) {
+    liquidityAdapterIds = [
+      VaultV2MidnightAdapter.adapterCapId(liquidityAdapter),
     ];
   }
 
@@ -527,7 +562,8 @@ async function fetchVaultV2Liquidity(
  * Fetches VaultV2 state with accrual data for capacity calculations.
  *
  * Reads all state fetched by `fetchVaultV2`, the vault asset balance, accrual state for the
- * configured liquidity adapter and regular adapters, and force-deallocate penalties. By default it
+ * configured liquidity adapter and every vault adapter (including `VaultV2MidnightAdapter`), and
+ * force-deallocate penalties. By default it
  * reads the entire tree in a single deployless call and falls back to sequential multicall reads
  * only for non-transport failures other than deterministic factory or adapter errors; pass
  * `deployless: "force"` to require the deployless query, or `deployless: false` to use multicall
@@ -537,9 +573,10 @@ async function fetchVaultV2Liquidity(
  *
  * `MorphoMarketV1Adapter` has zero support as a VaultV2 liquidity adapter. This fetcher may hydrate
  * that adapter as an accrual adapter, but liquidity cap allocations remain undefined because
- * `fetchVaultV2` only loads allocations for `MorphoVaultV1Adapter` and
- * `MorphoMarketV1AdapterV2`. Calling `maxDeposit` on the returned `AccrualVaultV2` therefore throws
- * `VaultV2Errors.UnsupportedLiquidityAdapter` for a non-V2 market adapter liquidity adapter.
+ * `fetchVaultV2` only loads allocations for `MorphoVaultV1Adapter`,
+ * `MorphoMarketV1AdapterV2` and `VaultV2MidnightAdapter`. Calling `maxDeposit` on the returned
+ * `AccrualVaultV2` therefore throws `VaultV2Errors.UnsupportedLiquidityAdapter` for a non-V2
+ * market adapter liquidity adapter.
  * When no `blockNumber` is supplied and `blockTag` is `"latest"` (the default), a sequential
  * fallback or `deployless: false` first resolves the latest block number and pins every read to it,
  * so the snapshot is block-consistent at the cost of one extra `eth_blockNumber` call. Other block
@@ -574,6 +611,8 @@ async function fetchVaultV2Liquidity(
  *   deployless query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
  * @throws {UnsupportedVaultV2AdapterError} when the vault or one of its adapters uses an
  *   unsupported adapter class.
+ * @throws {UnresolvedBlockNumberError} when a sequential Midnight-adapter read resolves a pending
+ *   block.
  * @throws {viem.BaseError} when a read fails with no fallback left (`deployless: "force"`,
  *   `deployless: false`, or a failed sequential fallback).
  * @throws {viem.BaseError} when an RPC transport failure occurs; its cause chain contains a
@@ -919,7 +958,8 @@ const AdapterType = {
   MorphoVaultV1: 1,
   MorphoMarketV1: 2,
   MorphoMarketV1AdapterV2: 3,
-  MorphoVaultV1WrappingVaultV2: 4,
+  Midnight: 4,
+  MorphoVaultV1WrappingVaultV2: 5,
 } as const;
 
 /** @internal Rebuilds a `Market` from a deployless `GetAccrualVaultV2` market response. */
@@ -938,6 +978,22 @@ function toMarket(
   });
 }
 
+function toNestedVaultV2Adapter(
+  adapter: AccrualVaultV2QueryResponse["adapters"][number],
+) {
+  return new AccrualVaultV2MorphoVaultV1Adapter(
+    {
+      address: adapter.adapter,
+      parentVault: adapter.parentVault,
+      skimRecipient: adapter.skimRecipient,
+      morphoVaultV1: adapter.morphoVaultV1,
+      parentAllocation: adapter.vaultV1ParentAllocation,
+    },
+    adapter.underlyingVaultV2Assets,
+    adapter.vaultV1Shares,
+  );
+}
+
 /** @internal Rebuilds one accrued adapter from a deployless `GetAccrualVaultV2` adapter response. */
 function toAccrualAdapter(
   adapter: AccrualVaultV2QueryResponse["adapters"][number],
@@ -951,15 +1007,7 @@ function toAccrualAdapter(
 
   switch (adapter.adapterType) {
     case AdapterType.MorphoVaultV1WrappingVaultV2:
-      return new AccrualVaultV2MorphoVaultV1Adapter(
-        {
-          ...base,
-          morphoVaultV1: adapter.morphoVaultV1,
-          parentAllocation: adapter.vaultV1ParentAllocation,
-        },
-        adapter.underlyingVaultV2Assets,
-        adapter.vaultV1Shares,
-      );
+      return toNestedVaultV2Adapter(adapter);
 
     case AdapterType.MorphoVaultV1: {
       const { morphoVaultV1, vaultV1 } = adapter;
@@ -1094,6 +1142,17 @@ function toAccrualAdapter(
       );
     }
 
+    case AdapterType.Midnight: {
+      const midnightAdapter = adapter.midnightAdapter;
+      return toAccrualVaultV2MidnightAdapter(
+        toVaultV2MidnightAdapter(adapter.adapter, midnightAdapter),
+        {
+          markets: midnightAdapter.markets,
+          lastUpdate: midnightAdapter.timestamp,
+        },
+      );
+    }
+
     default:
       throw new UnsupportedVaultV2AdapterError(adapter.adapter);
   }
@@ -1116,6 +1175,7 @@ async function fetchAccrualVaultV2WithQuery(
     morphoVaultV1AdapterFactory,
     morphoMarketV1AdapterFactory,
     morphoMarketV1AdapterV2Factory,
+    midnightAdapterFactory,
   } = getChainAddresses(chainId);
 
   if (!vaultV2Factory) {
@@ -1136,6 +1196,7 @@ async function fetchAccrualVaultV2WithQuery(
         morphoVaultV1AdapterFactory ?? zeroAddress,
         morphoMarketV1AdapterFactory ?? zeroAddress,
         morphoMarketV1AdapterV2Factory ?? zeroAddress,
+        midnightAdapterFactory ?? zeroAddress,
         blue,
         adaptiveCurveIrm,
       ],
@@ -1210,9 +1271,21 @@ async function fetchAccrualVaultV2WithQuery(
     absoluteCaps,
   });
 
-  const accrualLiquidityAdapter = response.hasLiquidityAdapter
-    ? toAccrualAdapter(response.liquidityAdapterInfo, adaptiveCurveIrm)
-    : undefined;
+  let accrualLiquidityAdapter: IAccrualVaultV2Adapter | undefined;
+  if (response.hasLiquidityAdapter) {
+    const { liquidityAdapterInfo } = response;
+    // Members use `response.adapters`; non-members use full `liquidityAdapterInfo`.
+    const liquidityAdapter =
+      liquidityAdapterInfo.adapterType === AdapterType.Midnight
+        ? (response.adapters.find(({ adapter }) =>
+            isAddressEqual(adapter, liquidityAdapterInfo.adapter),
+          ) ?? liquidityAdapterInfo)
+        : liquidityAdapterInfo;
+    accrualLiquidityAdapter = toAccrualAdapter(
+      liquidityAdapter,
+      adaptiveCurveIrm,
+    );
+  }
 
   const accrualAdapters = response.adapters.map((adapter) =>
     toAccrualAdapter(adapter, adaptiveCurveIrm),

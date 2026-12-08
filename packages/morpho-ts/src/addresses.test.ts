@@ -145,6 +145,35 @@ describe("getChainAddress", () => {
       label: "midnight",
     });
   });
+
+  test("error: UnknownAddressError for the unregistered MidnightAdapterBundlesV1", () => {
+    for (const chainId of Object.keys(addressesRegistry).map(Number)) {
+      expect(() =>
+        getChainAddress(chainId, "bundles.midnightAdapterBundlesV1"),
+      ).toThrow(UnknownAddressError);
+    }
+  });
+
+  test("behavior: reads a custom MidnightAdapterBundlesV1 address", () => {
+    const chainId = 31_337_010;
+    const bundle = randomAddress();
+
+    registerCustomAddresses({
+      addresses: {
+        [chainId]: {
+          ...createBlueAddresses(),
+          bundles: {
+            vaultExitBundlesV1: randomAddress(),
+            midnightAdapterBundlesV1: bundle,
+          },
+        },
+      },
+    });
+
+    expect(getChainAddress(chainId, "bundles.midnightAdapterBundlesV1")).toBe(
+      bundle,
+    );
+  });
 });
 
 describe("addressesRegistry", () => {
@@ -370,6 +399,25 @@ describe("addressesRegistry", () => {
     expect(getChainAddress(ChainId.BaseMainnet, "setterRatifier")).toBe(
       "0x800B5F12A61B8198a5a6EfD794Cac6699B294d63",
     );
+  });
+
+  test("behavior: does not ship a Base Midnight adapter factory", () => {
+    expect(() =>
+      getChainAddress(ChainId.BaseMainnet, "midnightAdapterFactory"),
+    ).toThrow(UnknownAddressError);
+    expect(deployments[ChainId.BaseMainnet]).not.toHaveProperty(
+      "midnightAdapterFactory",
+    );
+  });
+
+  test.each([
+    "midnightAdapterRateRatifierV1",
+    "midnightAdapterPriceRatifierV1",
+  ] as const)("behavior: does not ship a Base deployment for %s", (label) => {
+    expect(() => getChainAddress(ChainId.BaseMainnet, label)).toThrow(
+      UnknownAddressError,
+    );
+    expect(deployments[ChainId.BaseMainnet]).not.toHaveProperty(label);
   });
 
   test.each([

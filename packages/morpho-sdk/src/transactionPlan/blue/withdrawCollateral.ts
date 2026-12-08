@@ -2,16 +2,17 @@ import {
   AccrualPosition,
   type MarketId,
   MarketParams,
-  MathLib,
 } from "@morpho-org/blue-sdk";
 import { Time } from "@morpho-org/morpho-ts";
 import type { Client } from "viem";
 import { blueWithdrawCollateral } from "../../actions/blue/withdrawCollateral.js";
 import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
-  validatePositionHealthAfterWithdraw,
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+import {
+  getPositionHealthAfterWithdrawMaxLtv,
   validateUint256Field,
 } from "../../helpers/validate.js";
 import {
@@ -107,7 +108,7 @@ export interface BlueWithdrawCollateralPlanParams
  * @throws {UnsupportedMarketIrmError} when projecting an indebted position requires an unsupported IRM without rate data.
  * @throws {WithdrawExceedsCollateralError} when `collateralAssets` exceeds the position's collateral.
  * @throws {MissingMarketPriceError} when the position carries debt but its market price is missing or zero.
- * @throws {WithdrawMakesPositionUnhealthyError} when the accrued remaining position would breach LLTV minus the default buffer.
+ * @throws {WithdrawMakesPositionUnhealthyError} when the accrued remaining position would breach `getSafeLtv(lltv)`, the LLTV reduced by the relative default buffer.
  * @throws {UnsupportedChainIdError} when the chain is absent from the address registry.
  * @throws {UnknownAddressError} when Morpho or BlueBundlesV1 is not registered on the target chain.
  * @throws {MissingContractCodeError} when Morpho or BlueBundlesV1 has no deployed bytecode on the endpoint's chain.
@@ -169,6 +170,7 @@ export async function prepareBlueWithdrawCollateral(
   const { loanToken, collateralToken, oracle, irm, lltv } =
     marketData.market.params;
   const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
+  let maxLtv = 0n;
   const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
     await prepareBlue(
       {
@@ -197,20 +199,22 @@ export async function prepareBlueWithdrawCollateral(
         validateUint256Field("collateralAssets", collateralAssets);
         const { position } = positionData;
         // Validate health against the same accrual horizon used by the existing handle.
-        validatePositionHealthAfterWithdraw({
+        const horizon = {
+          lastUpdate: position.market.lastUpdate,
+          now,
+          deadline: resolvedIntent.deadline,
+        };
+        maxLtv = getPositionHealthAfterWithdrawMaxLtv({
           positionData:
             position.borrowShares === 0n
               ? new AccrualPosition(position, position.market)
               : position.accrueInterest(
-                  getBlueBundlesV1QuoteTimestamp({
-                    lastUpdate: position.market.lastUpdate,
-                    now,
-                    deadline: resolvedIntent.deadline,
-                  }),
+                  getBlueBundlesV1QuoteTimestamp(horizon),
                 ),
           withdrawAmount: collateralAssets,
           lltv,
           marketId,
+          unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
         });
         return { id: "blueWithdrawCollateral", needsAuthorization: true };
       },
@@ -240,7 +244,7 @@ export async function prepareBlueWithdrawCollateral(
                     )?.args.nonce,
                   }),
               marketParams,
-              maxLtv: MathLib.zeroFloorSub(lltv, DEFAULT_LLTV_BUFFER),
+              maxLtv,
               ...normalizeBundlesCommonParams(intent),
             },
           },

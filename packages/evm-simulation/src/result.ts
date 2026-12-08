@@ -8,6 +8,7 @@ import type {
   CheckedSimulationInputLimits,
   CheckedSimulationLimits,
   CheckedSlippageLimits,
+  SimulationInputOperationSubject,
   SimulationOperationSubject,
 } from "./limits.js";
 import type { SimulationMode } from "./params.js";
@@ -24,8 +25,7 @@ export interface SimulationReportVerification {
   readonly retention: "checked" | "skipped-unsupported-chain";
 }
 
-/** One operation described by the caller's `limits.operations`. */
-export type SimulatedOperation = {
+type SimulatedOperationChecks = {
   /** Quote and percentage tolerance checked against the named subject over the whole bundle. */
   readonly checkedLimits: CheckedSlippageLimits;
   /** Resolved selector from the limit; defaults to the transaction sender. */
@@ -34,7 +34,15 @@ export type SimulatedOperation = {
   readonly receiver: Address;
   /** Total allocator charge in loan-token base units for matched Blue bundle calls. */
   readonly reallocationPenaltyAssets?: bigint;
-} & SimulationOperationSubject;
+};
+
+/** One operation described by the caller's `limits.operations`. */
+export type SimulatedOperation = SimulatedOperationChecks &
+  SimulationOperationSubject;
+
+/** One operation of an input-based request, leverage operations included. */
+export type SimulatedInputOperation = SimulatedOperationChecks &
+  SimulationInputOperationSubject;
 
 /** How a pending authorization was modeled in preview. */
 export interface AuthorizationPreparation {
@@ -79,9 +87,10 @@ export interface VerifiedSimulationResult extends SimulationResult {
 
 /** Verification for requests that may derive operation limits from typed inputs. */
 export interface SimulationInputVerification
-  extends Omit<SimulationVerification, "limits"> {
+  extends Omit<SimulationVerification, "limits" | "operations"> {
   /** Resolved quotes, per-side checks and quoted-side tolerances, or the explicit opt-out. */
   readonly limits: CheckedSimulationInputLimits | "none";
+  readonly operations: readonly SimulatedInputOperation[];
 }
 
 /** Simulation result for requests accepting input-based limits. */

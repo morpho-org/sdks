@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { fc, test } from "@fast-check/vitest";
-import { MathLib } from "@morpho-org/morpho-ts";
+import {
+  InvalidPositionAccrualTimestampError,
+  MathLib,
+} from "@morpho-org/morpho-ts";
 import type { Address, Hash } from "viem";
 import { zeroAddress } from "viem";
 import { describe, expect } from "vitest";
 
-import { InvalidPositionAccrualTimestampError } from "../errors.js";
 import type { IMarket } from "../market/Market.js";
 import type { IPosition } from "./Position.js";
 import { PositionUtils } from "./PositionUtils.js";
@@ -151,7 +153,6 @@ const stateArb = creditArb.chain((credit) =>
   ),
 );
 
-// Midnight src/Midnight.sol updatePositionView
 describe("PositionUtils.accrueInterest", () => {
   test("default", () => {
     const { position, market, accruedFee } = PositionUtils.accrueInterest({
@@ -165,6 +166,19 @@ describe("PositionUtils.accrueInterest", () => {
     expect(position.pendingFee).toBe(ref.postSlashPendingFee - ref.fee);
     expect(accruedFee).toBe(ref.fee);
     expect(market.continuousFeeCredit).toBe(ref.fee);
+  });
+
+  test("floors accrued fee when division is not exact", () => {
+    const { position, market, accruedFee } = PositionUtils.accrueInterest({
+      position: positionFor(1_000n, 101n, 0n, 1_000n),
+      market: marketFor(4_000n, 0n, 0n),
+      timestamp: 2_000n,
+    });
+
+    expect(accruedFee).toBe(33n);
+    expect(position.credit).toBe(967n);
+    expect(position.pendingFee).toBe(68n);
+    expect(market.continuousFeeCredit).toBe(33n);
   });
 
   test.prop([stateArb], { numRuns: 1000 })(
@@ -302,8 +316,8 @@ describe("PositionUtils.accrueInterest", () => {
       expect(late.accruedFee).toBeLessThanOrEqual(ref.postSlashPendingFee);
       expect(late.accruedFee).toBeLessThanOrEqual(pendingFee);
       expect(late.position.credit).toBeLessThanOrEqual(credit);
-      // The contract's fee is 0 unless lastAccrual < maturity; when the whole
-      // remaining runway has elapsed the accrual equals postSlashPendingFee.
+      // The fee is 0 unless lastAccrual < maturity; the full runway accrues
+      // all post-slash pending fees.
       if (lastAccrual < maturity && ts2 >= maturity) {
         expect(late.accruedFee).toBe(ref.postSlashPendingFee);
       }

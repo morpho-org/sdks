@@ -27,7 +27,7 @@ import { mainnet } from "viem/chains";
 import { assert, expect, test } from "vitest";
 import { CbbtcUsdcBlue, WstethWethBlue } from "../../../test/fixtures/blue.js";
 import { blueRepayWithdrawCollateral } from "../../actions/blue/repayWithdrawCollateral.js";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getSafeLtv } from "../../helpers/ltv.js";
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -363,9 +363,7 @@ test("[INV-03] rejects a post-repay raw-LLTV-safe withdrawal above the buffered 
   );
   expect(indebted.borrowAssets).toBe(87n);
   expect((100n * market.params.lltv) / 10n ** 18n).toBe(86n);
-  expect((100n * (market.params.lltv - DEFAULT_LLTV_BUFFER)) / 10n ** 18n).toBe(
-    85n,
-  );
+  expect((100n * getSafeLtv(market.params.lltv)) / 10n ** 18n).toBe(85n);
   await expect(
     prepareBlueRepayWithdrawCollateral(client(), {
       ...params,
@@ -414,6 +412,9 @@ test("default: cross-client preparation and stored round trip match the pure enc
   expect(plan.signatureRequests).toEqual([]);
   expect(plan.steps).toHaveLength(1);
   const restored = parseTransactionPlan(serializeTransactionPlan(plan));
+  const action = plan.steps[0]?.action;
+  assert(action?.type === "blueRepayWithdrawCollateral");
+  expect(action.inputs.maxLtv).not.toBe(maxUint256);
   const expected = blueRepayWithdrawCollateral({
     market: { chainId: 1, marketParams: CbbtcUsdcBlue },
     args: {
@@ -422,7 +423,7 @@ test("default: cross-client preparation and stored round trip match the pure enc
       repayShares: 0n,
       maxRepayAssets: params.repayAssets,
       collateralAssets: params.collateralAssets,
-      maxLtv: CbbtcUsdcBlue.lltv - DEFAULT_LLTV_BUFFER,
+      maxLtv: action.inputs.maxLtv,
       deadline: BigInt(plan.expiresAt),
     },
   });
@@ -465,6 +466,9 @@ test("behavior: a separately read market snapshot with the same state quotes lik
     repayShares: 100n,
     marketData: { chainId: 1, market: new Market({ ...market }) },
   });
+  const action = plan.steps.at(-1)?.action;
+  assert(action?.type === "blueRepayWithdrawCollateral");
+  expect(action.inputs.maxLtv).not.toBe(maxUint256);
   expect(buildTransactions(plan)).toEqual([
     blueRepayWithdrawCollateral({
       market: { chainId: 1, marketParams: CbbtcUsdcBlue },
@@ -476,7 +480,7 @@ test("behavior: a separately read market snapshot with the same state quotes lik
           .accrueInterest(BigInt(plan.expiresAt))
           .toBorrowAssets(100n, "Up"),
         collateralAssets: params.collateralAssets,
-        maxLtv: CbbtcUsdcBlue.lltv - DEFAULT_LLTV_BUFFER,
+        maxLtv: action.inputs.maxLtv,
         deadline: BigInt(plan.expiresAt),
       },
     }),

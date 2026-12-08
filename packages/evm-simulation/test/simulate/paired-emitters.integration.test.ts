@@ -63,6 +63,7 @@ for (const { fixture, chain, network } of [
   const url = rpcUrl(chain.id, network);
   const test = createViemTest(chain, {
     forkUrl: url,
+    redactForkUrl: true,
     chainId: chain.id,
     forkBlockNumber: BigInt(fixture.source.stateBlock),
   });

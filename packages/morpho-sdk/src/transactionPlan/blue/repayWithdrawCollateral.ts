@@ -3,7 +3,6 @@ import {
   type Market,
   type MarketId,
   MarketParams,
-  MathLib,
 } from "@morpho-org/blue-sdk";
 import { Time } from "@morpho-org/morpho-ts";
 import { type Client, maxUint256 } from "viem";
@@ -13,17 +12,17 @@ import {
 } from "../../actions/blue/common.js";
 import { blueRepayWithdrawCollateral } from "../../actions/blue/repayWithdrawCollateral.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
-  DEFAULT_LLTV_BUFFER,
-  validateChainId,
-  validatePositionHealthAfterWithdraw,
-} from "../../helpers/index.js";
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+import { validateChainId } from "../../helpers/index.js";
 import { parseNativeFunding } from "../../helpers/parse.js";
 import {
   quoteBlueRepay,
   quoteBlueRepayFunding,
 } from "../../helpers/quoteBlueRepay.js";
+import { getPositionHealthAfterWithdrawMaxLtv } from "../../helpers/validate.js";
 import {
   type AuthorizationRequirementSignature,
   MutuallyExclusiveRepayAmountsError,
@@ -179,17 +178,23 @@ export async function prepareBlueRepayWithdrawCollateral(
       nativeAmount:
         params.funding?.type === "native" ? maxRepayAssets : undefined,
     });
+    let maxLtv = maxUint256;
     if (healthQuote !== undefined) {
       const { accruedPosition, simulatedRepayShares } = healthQuote;
       const postRepayPosition = hasRepay
         ? accruedPosition.repay(repayAssets, simulatedRepayShares).position
         : accruedPosition;
       // Reject withdrawals that leave debt above the buffered LLTV.
-      validatePositionHealthAfterWithdraw({
+      maxLtv = getPositionHealthAfterWithdrawMaxLtv({
         positionData: postRepayPosition,
         withdrawAmount: collateralAssets,
         lltv: marketParams.lltv,
         marketId,
+        unboundedDeadline: isUnboundedBlueBundlesV1Deadline({
+          lastUpdate: quoteParams.positionData.market.lastUpdate,
+          now,
+          deadline: intent.deadline,
+        }),
       });
     }
     const tx = blueRepayWithdrawCollateral({
@@ -200,10 +205,7 @@ export async function prepareBlueRepayWithdrawCollateral(
         repayShares,
         maxRepayAssets,
         collateralAssets,
-        maxLtv:
-          collateralAssets > 0n
-            ? MathLib.zeroFloorSub(marketParams.lltv, DEFAULT_LLTV_BUFFER)
-            : maxUint256,
+        maxLtv,
         nativeAmount: nativeValue > 0n ? nativeValue : undefined,
         ...common,
       },

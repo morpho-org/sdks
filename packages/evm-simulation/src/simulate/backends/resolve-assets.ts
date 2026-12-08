@@ -3,7 +3,11 @@ import {
   type MarketParams,
   MarketUtils,
 } from "@morpho-org/blue-sdk";
-import { blueAbi, midnightAbi } from "@morpho-org/morpho-sdk/abis";
+import {
+  blueAbi,
+  midnightAbi,
+  midnightAdapterAbi,
+} from "@morpho-org/morpho-sdk/abis";
 import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
 import {
   type Abi,
@@ -31,6 +35,7 @@ import {
 } from "viem/actions";
 import { getCallError } from "viem/utils";
 import {
+  AdapterVaultMismatchError,
   ApprovalCheckUnavailableError,
   RpcTransportError,
   SimulationValidationError,
@@ -46,6 +51,8 @@ import type { ParsedOperationLimit } from "../request/parse-request.js";
 /** Caller-selected operation with only the quoted wallet assets resolved. @internal */
 export interface ResolvedSlippageOperation {
   readonly limit: ParsedOperationLimit;
+  /** Pinned parent vault of an unaudited MidnightAdapterBundlesV1 order's adapter: it receives a sell's proceeds and pays a buy. */
+  readonly parentVault?: Address;
   readonly assetsPaid?: Address;
   readonly assetsReceived?: Address;
   readonly marketParams?: Pick<
@@ -69,8 +76,8 @@ export interface ResolvedApprovalOperation extends ResolvedSlippageOperation {
   readonly midnightApprovalTokens?: readonly Address[];
 }
 
-/** Use viem's ABI codec with a canonical selector even on older viem peers. */
-function readContract<
+/** Use viem's ABI codec with a canonical selector even on older viem peers. @internal */
+export function readContract<
   const abi extends Abi,
   functionName extends ContractFunctionName<abi, "pure" | "view">,
   const args extends ContractFunctionArgs<abi, "pure" | "view", functionName>,
@@ -190,7 +197,8 @@ function midnightMarketMismatch(
  * created by the bundle need that struct; a first supply may instead use
  * explicit `assetPaid`. `midnightRedeem`, Midnight repay/withdraw, and sells
  * use a matching supplied struct when available because their credit reads
- * need it.
+ * need it. For the unaudited MidnightAdapterBundlesV1 sell and buy, the pinned
+ * adapter's parent vault must report the market loan token as its asset.
  * @param params - Caller operations, Morpho Blue and Midnight addresses, client, and pinned state block.
  * @returns Operations with quote tokens and any required subject approval token resolved,
  *   including the loan token for collateral withdrawals with a zero repay leg.
@@ -217,7 +225,7 @@ export async function resolveAssets(params: {
   readonly signal?: AbortSignal;
 }): Promise<readonly ResolvedApprovalOperation[]> {
   const { operations } = params;
-  // Blue: [loan, collateral]; vault: [asset]; Midnight: [loan, ...collaterals].
+  // Blue: [loan, collateral]; vault: [asset]; adapter: [parentVault]; Midnight: [loan, ...collaterals].
   const tokens = new Map<string, readonly Address[]>();
   const markets = new Map<string, MidnightMarket>();
   const blueMarkets = new Map<
@@ -250,6 +258,7 @@ type ResolutionContext = Parameters<typeof resolveAssets>[0] & {
 /** Mutable operation assembled during asset resolution. @internal */
 type ResolvedAssets = {
   limit: ParsedOperationLimit;
+  parentVault?: Address;
   assetsPaid?: Address;
   assetsReceived?: Address;
   marketParams?: ResolvedSlippageOperation["marketParams"];
@@ -374,6 +383,51 @@ async function resolveOperation({
       acceptsMarket,
     });
   }
+  if (
+    limit.type === "midnightAdapterSell" ||
+    limit.type === "midnightAdapterBuy"
+  ) {
+    const field =
+      limit.type === "midnightAdapterSell" ? "assetsReceived" : "assetsPaid";
+    const evidence = {
+      operationIndex: index,
+      operationType: limit.type,
+      field,
+    } as const;
+    const parentVault = await readAdapterAddress(params, {
+      address: limit.adapter,
+      getter: "parentVault",
+      evidence,
+    });
+    if (!isAddressEqual(parentVault, limit.vault)) {
+      throw new AdapterVaultMismatchError({
+        operationIndex: index,
+        adapter: limit.adapter,
+        expected: limit.vault,
+        actual: parentVault,
+      });
+    }
+    const asset = await readAdapterAddress(params, {
+      address: parentVault,
+      getter: "asset",
+      evidence,
+    });
+    const loanToken = result[field];
+    if (
+      loanToken === undefined ||
+      isAddressEqual(asset, ethAddress) ||
+      !isAddressEqual(asset, loanToken)
+    ) {
+      throw new SlippageCheckUnavailableError(
+        `The parent vault's asset "${asset}" must be the ERC-20 loan token for market "${limit.marketId}". Check the adapter and market id.`,
+        {
+          ...evidence,
+          reason: "missingRead",
+        },
+      );
+    }
+    result.parentVault = parentVault;
+  }
   const approvalToken = await resolveSubjectApproval(params, limit);
   const midnightApprovalTokens = await resolveMidnightApprovals({
     params,
@@ -387,6 +441,70 @@ async function resolveOperation({
     ...(approvalToken === undefined ? {} : { approvalToken }),
     ...(midnightApprovalTokens === undefined ? {} : { midnightApprovalTokens }),
   };
+}
+
+/** Read immutable ownership and asset metadata for the unaudited MidnightAdapterBundlesV1. */
+async function readAdapterAddress(
+  { client, blockHash, signal, tokens }: ResolutionContext,
+  {
+    address,
+    getter,
+    evidence,
+  }: {
+    address: Address;
+    getter: "parentVault" | "asset";
+    evidence: Pick<
+      SlippageCheckUnavailableError,
+      "operationIndex" | "operationType" | "field"
+    >;
+  },
+): Promise<Address> {
+  const key = `${getter === "parentVault" ? "adapter" : "vault"}:${address.toLowerCase()}`;
+  let value = tokens.get(key)?.[0];
+  if (value === undefined) {
+    try {
+      signal?.throwIfAborted();
+      const selector = { address, blockHash, requireCanonical: true } as const;
+      value =
+        getter === "parentVault"
+          ? await readContract(client, {
+              ...selector,
+              abi: midnightAdapterAbi,
+              functionName: getter,
+            })
+          : await readContract(client, {
+              ...selector,
+              abi: erc4626Abi,
+              functionName: getter,
+            });
+    } catch (cause) {
+      if (isTransportFailure(cause)) {
+        throw new RpcTransportError(
+          "RPC request failed. Check the endpoint and try again.",
+          { cause },
+        );
+      }
+      throw new SlippageCheckUnavailableError(
+        `Cannot read ${getter}() on "${address}" at the pinned block. Check the adapter and vault.`,
+        {
+          ...evidence,
+          reason: "missingRead",
+          cause,
+        },
+      );
+    }
+    tokens.set(key, [value]);
+  }
+  if (isAddressEqual(value, zeroAddress)) {
+    throw new SlippageCheckUnavailableError(
+      `${getter}() on "${address}" returned the zero address. Check the adapter and vault.`,
+      {
+        ...evidence,
+        reason: "emptyData",
+      },
+    );
+  }
+  return value;
 }
 
 /** Resolve one quoted side in the declared measurement order. @internal */
@@ -407,7 +525,9 @@ async function resolveQuotedField(context: FieldContext) {
     (field === "unitsSold" &&
       (limit.type === "midnightTakeBorrow" ||
         limit.type === "midnightSupplyCollateralTakeBorrow")) ||
-    (field === "unitsBought" && limit.type === "midnightTakeLend");
+    (field === "unitsBought" &&
+      (limit.type === "midnightTakeLend" ||
+        limit.type === "midnightAdapterBuy"));
   if (limit.quote[field] === undefined && !needsMidnightMarket) {
     return;
   }
@@ -453,7 +573,10 @@ async function resolveQuotedField(context: FieldContext) {
       limit.type === "midnightTakeRepayWithdrawCollateral")
   ) {
     source = { type: "midnightLoan", marketId: limit.marketId };
-  } else if (field === "unitsBought" && limit.type === "midnightTakeLend") {
+  } else if (
+    field === "unitsBought" &&
+    (limit.type === "midnightTakeLend" || limit.type === "midnightAdapterBuy")
+  ) {
     source = { type: "midnightLoan", marketId: limit.marketId };
   } else {
     source =
@@ -598,6 +721,8 @@ async function resolveSubjectApproval(
     case "midnightTakeBorrow":
     case "midnightWithdrawCollateralBatch":
     case "midnightTakeWithdraw":
+    case "midnightAdapterSell":
+    case "midnightAdapterBuy":
     case "midnightRepayWithdrawCollateral":
     case "midnightTakeRepayWithdrawCollateral":
     case "midnightSupplyCollateralBatch":
@@ -665,6 +790,8 @@ async function resolveMidnightApprovals({
     case "midnightTakeBorrow":
     case "midnightWithdrawCollateralBatch":
     case "midnightTakeWithdraw":
+    case "midnightAdapterSell":
+    case "midnightAdapterBuy":
       break;
     case "midnightSupplyBlueMakeLend":
       if (isAddressEqual(limit.loanToken, zeroAddress)) {

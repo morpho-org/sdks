@@ -1,9 +1,14 @@
 import { MathLib } from "@morpho-org/blue-sdk";
+import { midnightEventsAbi } from "@morpho-org/morpho-sdk/abis";
 import {
   type Address,
+  type DecodeEventLogReturnType,
+  decodeEventLog,
   ethAddress,
+  getAbiItem,
   type Hex,
   isAddressEqual,
+  toEventSelector,
   zeroAddress,
 } from "viem";
 import {
@@ -29,6 +34,12 @@ import { countPrecedingBlueSupplies } from "./parsing/blue-supply-rounding.js";
 import { findForceExitFailures } from "./parsing/index.js";
 import { findSlippageFailures } from "./slippage.js";
 import type { SlippageOperationReads, StateValue } from "./state/read-state.js";
+
+const MIDNIGHT_TAKE_EVENT = getAbiItem({
+  abi: midnightEventsAbi,
+  name: "Take",
+});
+const MIDNIGHT_TAKE_TOPIC = toEventSelector(MIDNIGHT_TAKE_EVENT);
 
 type OperationSlippageParams = Parameters<
   typeof findOperationSlippageFailures
@@ -204,7 +215,10 @@ function checkTakeWithdrawDebt(check: OperationCheck): void {
   } = check;
   const { limit, debtReadId } = check.reads;
   const { before, after } = check.params;
-  if (limit.type === "midnightTakeWithdraw") {
+  if (
+    limit.type === "midnightTakeWithdraw" ||
+    limit.type === "midnightAdapterSell"
+  ) {
     const beforeDebt =
       debtReadId === undefined ? undefined : before.get(debtReadId);
     const afterDebt =
@@ -228,7 +242,7 @@ function checkTakeWithdrawDebt(check: OperationCheck): void {
     } else if (beforeDebt !== afterDebt) {
       recordFailure(
         violation(
-          `${label}: Midnight debt changed from "${beforeDebt}" to "${afterDebt}"; a reduce-only sell must leave debt unchanged. Remove the debt-changing transaction from the bundle or use midnightTakeBorrow limits.`,
+          `${label}: Midnight debt changed from "${beforeDebt}" to "${afterDebt}"; a reduce-only sell must leave debt unchanged. Remove the debt-changing transaction from the bundle${limit.type === "midnightTakeWithdraw" ? " or use midnightTakeBorrow limits" : ""}.`,
           {
             field: "debt",
             check: "unchangedState",
@@ -546,12 +560,101 @@ function nativeDelta(
   return delta;
 }
 
+/** Negated `buyerAssets` of the taker's Midnight buys on the market, from every user call's logs. */
+function midnightTakeBuyerAssetsDelta(
+  check: OperationCheck,
+  measurement: Extract<
+    SlippageMeasurement,
+    { readonly type: "midnightTakeBuyerAssets" }
+  >,
+): bigint | undefined {
+  const { label, index, recordFailure } = check;
+  const { limit } = check.reads;
+  const { logs, logsMissing } = check.params;
+  const unavailable = ({
+    message,
+    reason,
+    cause,
+  }: {
+    readonly message: string;
+    readonly reason: "missingEvent" | "unmatchedEvent";
+    readonly cause?: unknown;
+  }) => {
+    recordFailure(
+      new SlippageCheckUnavailableError(`${label}: ${message}`, {
+        operationIndex: index,
+        operationType: limit.type,
+        field: measurement.field,
+        reason,
+        cause,
+      }),
+    );
+    return undefined;
+  };
+  if (logsMissing === true) {
+    return unavailable({
+      message: `the simulation omitted transaction logs, so the Midnight takes that measure "${measurement.field}" cannot be summed. Retry with an RPC that returns eth_simulateV1 logs.`,
+      reason: "missingEvent",
+    });
+  }
+  let paid = 0n;
+  let matched = false;
+  for (const log of logs.flat()) {
+    const [topic, ...topics] = log.topics;
+    if (
+      topic === undefined ||
+      topic.toLowerCase() !== MIDNIGHT_TAKE_TOPIC ||
+      !isAddressEqual(log.address, measurement.midnight)
+    ) {
+      continue;
+    }
+    let args: DecodeEventLogReturnType<
+      readonly [typeof MIDNIGHT_TAKE_EVENT]
+    >["args"];
+    try {
+      args = decodeEventLog({
+        abi: [MIDNIGHT_TAKE_EVENT],
+        data: log.data,
+        topics: [topic, ...topics],
+        strict: true,
+      }).args;
+    } catch (cause) {
+      return unavailable({
+        message: `a Midnight Take log does not decode, so "${measurement.field}" cannot be measured.`,
+        reason: "unmatchedEvent",
+        cause,
+      });
+    }
+    if (
+      !args.offerIsBuy &&
+      isAddressEqual(args.taker, measurement.taker) &&
+      args.id_.toLowerCase() === measurement.marketId.toLowerCase()
+    ) {
+      matched = true;
+      paid += args.buyerAssets;
+    }
+  }
+  if (!matched) {
+    return unavailable({
+      message: `no Midnight Take in which the adapter buys on the declared market was found, so "${measurement.field}" cannot be measured. Check that the bundle takes offers on that market.`,
+      reason: "missingEvent",
+    });
+  }
+  return -paid;
+}
+
 /** Balance or position change between the before and after reads. */
 function stateReadDelta(
   check: OperationCheck,
   measurement: Exclude<
     SlippageMeasurement,
-    { readonly type: "midnightNet" | "midnightDebt" | "native" }
+    {
+      readonly type:
+        | "midnightNet"
+        | "midnightDebt"
+        | "native"
+        | "midnightTakeBuyerAssets";
+    }
   >,
 ): bigint | undefined {
   const {
@@ -657,6 +760,9 @@ function measurementDelta(
   }
   if (measurement.type === "native") {
     return nativeDelta(check, measurement);
+  }
+  if (measurement.type === "midnightTakeBuyerAssets") {
+    return midnightTakeBuyerAssetsDelta(check, measurement);
   }
   return stateReadDelta(check, measurement);
 }
@@ -1408,8 +1514,10 @@ function checkObservedSlippage(
   }
   return {
     ...subject,
-    account: limit.account ?? ctx.owner,
-    receiver: limit.receiver ?? ctx.owner,
+    ...(check.reads.adapterAccounts ?? {
+      account: limit.account ?? ctx.owner,
+      receiver: limit.receiver ?? ctx.owner,
+    }),
     checkedLimits: result.checked,
   };
 }
@@ -1520,8 +1628,10 @@ export function findOperationSlippageFailures(params: {
   readonly before: ReadonlyMap<string, StateValue>;
   readonly after: ReadonlyMap<string, StateValue>;
   readonly transfers: readonly Transfer[];
-  /** User-call logs for force-exit and Blue supply-rounding evidence. */
+  /** User-call logs for force-exit, Blue supply-rounding and adapter-buy take evidence. */
   readonly logs: readonly (readonly RawLog[])[];
+  /** Whether the node omitted any user call's logs, leaving log-derived amounts unmeasurable. */
+  readonly logsMissing?: boolean;
   /** Canonical Morpho Blue address, emitter of the `Withdraw` events counted
    * toward `deallocations` quotes. */
   readonly morpho: Address;

@@ -12,6 +12,9 @@ const modules: Record<string, unknown> = {
   "@morpho-org/blue-sdk": await packageModule("blue-sdk"),
   "@morpho-org/morpho-test": await packageModule("morpho-test"),
   "@morpho-org/morpho-ts": await packageModule("morpho-ts"),
+  "@morpho-org/morpho-ts/abis": await import(
+    "../../packages/morpho-ts/src/abis.js"
+  ),
   viem,
 };
 

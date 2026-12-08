@@ -29,7 +29,9 @@ import {
   type ForceExitDeallocationQuote,
   INACTIVE_LEG_CAP,
   type InKindPositionQuote,
+  type LeverageOperationLimit,
   MIDNIGHT_MARKET_INPUT_OPERATION_TYPES,
+  type MidnightAdapterBuyFundingWithdrawal,
   type MidnightCollateralAmount,
   type MidnightMarketStruct,
   type OperationLimit,
@@ -55,6 +57,10 @@ import {
 } from "../measurement-plan.js";
 import { parseEffects } from "./effects.js";
 import { INPUT_FIELDS, validateOperationInputs } from "./operation-inputs.js";
+import {
+  isLeverageOperationType,
+  parseLeverageLimit,
+} from "./parse-leverage.js";
 
 /** A normalized user transaction: checksummed addresses, `value` defaulted to `0n`.
  * @internal
@@ -143,6 +149,8 @@ export interface ParsedRequest {
   readonly limits:
     | (Omit<SimulationLimits, "operations"> & {
         readonly operations: readonly ParsedOperationLimit[];
+        /** The request's ZeroExLeverageBundlesV1 operation, its only operation when present. */
+        readonly leverage?: LeverageOperationLimit;
       })
     | "none";
 }
@@ -1078,14 +1086,19 @@ function parseOperationLimit(
         ? ["collateralIndex"]
         : []),
       ...(type === "midnightSupplyBlueMakeLend" ? ["callbackSalt"] : []),
+      ...(type === "midnightAdapterBuy" ? ["fundingWithdrawal"] : []),
       "quote",
       "slippageTolerance",
-      "sharePrice",
-      "position",
-      "inputs",
-      "referralFee",
-      "reallocationPenalty",
-      "maxReallocationPenaltyBps",
+      ...(type === "midnightAdapterSell" || type === "midnightAdapterBuy"
+        ? []
+        : [
+            "sharePrice",
+            "position",
+            "inputs",
+            "referralFee",
+            "reallocationPenalty",
+            "maxReallocationPenaltyBps",
+          ]),
     ],
     path,
   });
@@ -1134,6 +1147,30 @@ function parseOperationLimit(
   return errors.length === errorsBefore ? out : undefined;
 }
 
+/** Parses a `midnightAdapterBuy` funding withdrawal: a non-zero adapter and a market id. */
+function checkFundingWithdrawal(
+  check: FieldChecks,
+  { raw, path }: { readonly raw: unknown; readonly path: string },
+): MidnightAdapterBuyFundingWithdrawal | undefined {
+  if (!isRecord(raw)) {
+    check.errors.push(`${path}: must be an object`);
+    return undefined;
+  }
+  check.keys(raw, { allow: ["adapter", "marketId"], path });
+  const adapter = check.address(readField(raw, "adapter"), `${path}.adapter`);
+  if (adapter !== undefined && isAddressEqual(adapter, zeroAddress)) {
+    check.errors.push(`${path}.adapter: must be a non-zero address`);
+  }
+  const marketId = check.marketId(
+    readField(raw, "marketId"),
+    `${path}.marketId`,
+  );
+  if (adapter === undefined || marketId === undefined) {
+    return undefined;
+  }
+  return { adapter, marketId };
+}
+
 function checkOperationSubject(
   check: FieldChecks,
   {
@@ -1161,6 +1198,16 @@ function checkOperationSubject(
     );
     if (value !== undefined) {
       Reflect.set(out, field, value);
+    }
+  }
+  const rawFundingWithdrawal = readField(operation, "fundingWithdrawal");
+  if (type === "midnightAdapterBuy" && rawFundingWithdrawal !== undefined) {
+    const fundingWithdrawal = checkFundingWithdrawal(check, {
+      raw: rawFundingWithdrawal,
+      path: `${path}.fundingWithdrawal`,
+    });
+    if (fundingWithdrawal !== undefined) {
+      Reflect.set(out, "fundingWithdrawal", fundingWithdrawal);
     }
   }
   const rawMarket = readField(operation, "market");
@@ -1195,6 +1242,15 @@ function checkOperationSubject(
     }
     const value = check.address(raw, `${path}.${field}`);
     if (value !== undefined) {
+      if (
+        (field === "adapter" ||
+          (field === "vault" &&
+            (type === "midnightAdapterSell" ||
+              type === "midnightAdapterBuy"))) &&
+        isAddressEqual(value, zeroAddress)
+      ) {
+        errors.push(`${path}.${field}: must be a non-zero address`);
+      }
       Reflect.set(out, field, value);
     }
   }
@@ -1333,17 +1389,17 @@ function parseOperationQuote(
     );
     return {};
   }
+  const spec = OPERATION_SPECS[type];
   check.keys(quote, {
-    allow:
-      type === "midnightSupplyBlueMakeLend"
-        ? ["assetsPaid", "sharesMinted"]
-        : [
-            ...QUOTE_FIELDS,
-            "positions",
-            "deallocations",
-            "collateralWithdrawals",
-            "collateralSupplies",
-          ],
+    allow: spec.onlyRequiredQuotes
+      ? spec.requiredQuotes.flat()
+      : [
+          ...QUOTE_FIELDS,
+          "positions",
+          "deallocations",
+          "collateralWithdrawals",
+          "collateralSupplies",
+        ],
     path: `${path}.quote`,
   });
   const normalizedQuote: Record<string, bigint> = {};
@@ -2036,6 +2092,7 @@ const OPERATION_SPECS: Record<
     readonly addresses: readonly LimitKey[];
     readonly requiredAddresses: readonly LimitKey[];
     readonly requiredQuotes: RequiredQuotes;
+    readonly onlyRequiredQuotes?: boolean;
   }
 > = {
   blueSupply: marketSpec([["sharesMinted"], ["assetsPaid"]]),
@@ -2103,6 +2160,7 @@ const OPERATION_SPECS: Record<
     ["assetsPaid"],
   ]),
   midnightSupplyBlueMakeLend: {
+    onlyRequiredQuotes: true,
     requiredQuotes: [["assetsPaid"], ["sharesMinted"]],
     markets: ["marketId"],
     addresses: ["loanToken", "account"],
@@ -2122,6 +2180,18 @@ const OPERATION_SPECS: Record<
   midnightTakeWithdraw: {
     ...marketSpec([["creditRedeemed"], ["assetsReceived"]]),
     addresses: ["receiver", "assetPaid", "assetReceived"] as const,
+  },
+  midnightAdapterSell: {
+    onlyRequiredQuotes: true,
+    ...marketSpec([["creditRedeemed"], ["assetsReceived"]]),
+    addresses: ["adapter", "vault"],
+    requiredAddresses: ["adapter", "vault"],
+  },
+  midnightAdapterBuy: {
+    onlyRequiredQuotes: true,
+    ...marketSpec([["assetsPaid"], ["unitsBought"]]),
+    addresses: ["adapter", "vault"],
+    requiredAddresses: ["adapter", "vault"],
   },
   midnightSupplyCollateralBatch: {
     ...marketSpec([]),
@@ -2338,6 +2408,25 @@ export function parseRequest(
     limits: input.limits,
     transactionCount: transactions.length,
   });
+  const adapterOrder =
+    normalizedLimits === "none"
+      ? undefined
+      : normalizedLimits.operations.find(
+          ({ type }) =>
+            type === "midnightAdapterSell" || type === "midnightAdapterBuy",
+        );
+  if (adapterOrder !== undefined) {
+    for (const [i, transaction] of transactions.entries()) {
+      if (transaction.value > 0n) {
+        fieldErrors.push(
+          `transactions[${transactionIndices[i]}].value: must be zero for "${adapterOrder.type}"`,
+        );
+      }
+    }
+  }
+  if (normalizedLimits !== "none") {
+    checkAdapterBuyFunding(fieldErrors, normalizedLimits.operations);
+  }
   // Append cross-field errors after the per-field errors.
   checkBundleIdentity(fieldErrors, {
     transactions,
@@ -2523,6 +2612,7 @@ function parseLimits(
 ): ParsedRequest["limits"] {
   const fieldErrors = check.errors;
   const operations: ParsedOperationLimit[] = [];
+  const leverage: LeverageOperationLimit[] = [];
   // Assigned on every branch: never defaulting to the opt-out.
   let normalizedLimits: ParsedRequest["limits"];
   if (limits === "none") {
@@ -2542,6 +2632,19 @@ function parseLimits(
       );
     } else {
       for (const [i, operation] of rawOperations.entries()) {
+        if (
+          isRecord(operation) &&
+          isLeverageOperationType(readField(operation, "type"))
+        ) {
+          const parsedLeverage = parseLeverageLimit(check, {
+            operation: operation as Record<string, unknown>,
+            path: `limits.operations[${i}]`,
+          });
+          if (parsedLeverage !== undefined) {
+            leverage.push(parsedLeverage);
+          }
+          continue;
+        }
         const parsedOperation = check.operation(
           operation,
           `limits.operations[${i}]`,
@@ -2549,6 +2652,18 @@ function parseLimits(
         if (parsedOperation !== undefined) {
           operations.push(parsedOperation);
         }
+      }
+      if (
+        rawOperations.length > 1 &&
+        rawOperations.some(
+          (operation) =>
+            isRecord(operation) &&
+            isLeverageOperationType(readField(operation, "type")),
+        )
+      ) {
+        fieldErrors.push(
+          "limits.operations: a leverage operation must be the request's only operation",
+        );
       }
     }
     const rawApprovals = readField(limits, "approvals");
@@ -2571,6 +2686,7 @@ function parseLimits(
     }
     normalizedLimits = {
       operations,
+      ...(leverage[0] !== undefined && { leverage: leverage[0] }),
       ...(effects === undefined ? {} : { effects }),
       ...(approvals === undefined ? {} : { approvals }),
     };
@@ -2583,6 +2699,61 @@ function parseLimits(
     );
   }
   return normalizedLimits;
+}
+
+/**
+ * Keeps every adapter buy payment attributable to one funding route. Buys of one adapter on one market must share
+ * their funding withdrawal, or all omit it, since their `Take` payments cannot be told apart. A funding withdrawal
+ * must not name the adapter and market of a `midnightAdapterSell` in the same request, since that sell's own
+ * `Withdraw` there cannot be told apart from the funding one. A buy must not name the vault of a sell in the same
+ * request either: the sell measures its proceeds as that vault's balance change, which the buy's payment offsets.
+ */
+function checkAdapterBuyFunding(
+  fieldErrors: string[],
+  operations: readonly ParsedOperationLimit[],
+): void {
+  const routeKey = (adapter: Address, marketId: Hex) =>
+    `${adapter.toLowerCase()}:${marketId.toLowerCase()}`;
+  const fundingByBuy = new Map<string, { index: number; funding: string }>();
+  for (const [index, operation] of operations.entries()) {
+    if (operation.type !== "midnightAdapterBuy") {
+      continue;
+    }
+    const { fundingWithdrawal } = operation;
+    const funding =
+      fundingWithdrawal === undefined
+        ? "none"
+        : routeKey(fundingWithdrawal.adapter, fundingWithdrawal.marketId);
+    const buy = routeKey(operation.adapter, operation.marketId);
+    const first = fundingByBuy.get(buy);
+    if (first === undefined) {
+      fundingByBuy.set(buy, { index, funding });
+    } else if (first.funding !== funding) {
+      fieldErrors.push(
+        `limits.operations[${index}].fundingWithdrawal: must match limits.operations[${first.index}], which buys with the same adapter on the same market`,
+      );
+    }
+    const sell = operations.findIndex(
+      (other) =>
+        other.type === "midnightAdapterSell" &&
+        routeKey(other.adapter, other.marketId) === funding,
+    );
+    if (sell !== -1) {
+      fieldErrors.push(
+        `limits.operations[${index}].fundingWithdrawal: must not name the adapter and market of the "midnightAdapterSell" at limits.operations[${sell}]; simulate them separately`,
+      );
+    }
+    const sameVault = operations.findIndex(
+      (other) =>
+        other.type === "midnightAdapterSell" &&
+        isAddressEqual(other.vault, operation.vault),
+    );
+    if (sameVault !== -1) {
+      fieldErrors.push(
+        `limits.operations[${index}].vault: must not be the vault of the "midnightAdapterSell" at limits.operations[${sameVault}], whose measured proceeds the buy's payment would offset; simulate them separately`,
+      );
+    }
+  }
 }
 
 function checkBundleIdentity(

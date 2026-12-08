@@ -4,12 +4,16 @@ import {
   inKindVaultV1Data,
   inKindVaultV2Data,
 } from "../../../test/fixtures/inKindRedeem.js";
+import { withMidnightAdapter } from "../../../test/fixtures/vaultV2Midnight.js";
 import { withChainTimestamp } from "../../../test/helpers/time.js";
 import {
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
 } from "../../helpers/slippage.js";
-import { ExcessiveSlippageToleranceError } from "../../types/index.js";
+import {
+  ExcessiveSlippageToleranceError,
+  InputExceedsMaxError,
+} from "../../types/index.js";
 import { computeVaultV1MigrateToV2Quote } from "./migrateToV2Quote.js";
 
 describe("computeVaultV1MigrateToV2Quote", () => {
@@ -101,4 +105,49 @@ describe("computeVaultV1MigrateToV2Quote", () => {
       }),
     ).toThrow(ExcessiveSlippageToleranceError);
   });
+
+  test("behavior: quotes a target vault holding a Midnight adapter that is not its liquidity adapter", () => {
+    const sourceVault = withChainTimestamp(now, () => inKindVaultV1Data());
+    const targetVault = withChainTimestamp(now, () =>
+      withMidnightAdapter(inKindVaultV2Data()),
+    );
+    expect(
+      computeVaultV1MigrateToV2Quote({
+        sourceVault,
+        targetVault,
+        assets: 333n,
+        referralFeePct,
+        slippageTolerance,
+        deadline,
+        now,
+      }).maxSharePriceVaultV2,
+    ).toBeGreaterThan(0n);
+  });
+
+  test.each(["assets", "shares"] as const)(
+    "error: InputExceedsMaxError tags %s when the target vault's liquidity adapter is a Midnight adapter",
+    (mode) => {
+      const sourceVault = withChainTimestamp(now, () => inKindVaultV1Data());
+      const targetVault = withChainTimestamp(now, () =>
+        withMidnightAdapter(inKindVaultV2Data(), { liquidity: true }),
+      );
+      expect(() =>
+        computeVaultV1MigrateToV2Quote({
+          sourceVault,
+          targetVault,
+          ...(mode === "assets" ? { assets: 333n } : { shares: 399n }),
+          referralFeePct,
+          slippageTolerance,
+          deadline,
+          now,
+        }),
+      ).toThrow(
+        new InputExceedsMaxError({
+          field: mode,
+          value: mode === "assets" ? 333n : 399n,
+          max: 0n,
+        }),
+      );
+    },
+  );
 });

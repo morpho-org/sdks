@@ -14,7 +14,8 @@ import { getChainAddress } from "@morpho-org/morpho-ts";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
 import { erc20Abi, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { registerTestZeroExLeverageBundle } from "../../../test/helpers/leverage.js";
 import { morphoViemExtension } from "../../client/index.js";
 import { VaultV2BlueReallocationData } from "../vaultV2BlueReallocationData.js";
 
@@ -61,6 +62,7 @@ const makeFixture = () => {
   return { raw, original, replacement, handle, entity, market, mutate };
 };
 
+beforeAll(() => registerTestZeroExLeverageBundle(mainnet.id));
 beforeEach(() => vi.clearAllMocks());
 
 describe.sequential("MorphoBlue owned-market read and planning dispatch", () => {
@@ -104,6 +106,66 @@ describe.sequential("MorphoBlue owned-market read and planning dispatch", () => 
         deployless: false,
       },
     );
+  });
+
+  test("getLeverageData reads the original market and position after caller mutation", async () => {
+    const { entity, original, raw, market, handle, mutate } = makeFixture();
+    const position = new AccrualPosition(
+      { user: zeroAddress, supplyShares: 0n, borrowShares: 0n, collateral: 0n },
+      market,
+    );
+    vi.mocked(fetchAccrualPosition).mockResolvedValue(position);
+    vi.mocked(fetchMarket).mockResolvedValue(market);
+    mockRead(handle, {
+      address: original.loanToken,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      result: 123n,
+    });
+    const base = handle.request.getMockImplementation()!;
+    handle.request.mockImplementation(async (call) => {
+      if (call.method === "eth_getBlockByNumber") {
+        return {
+          number: "0x2a",
+          timestamp: "0x2",
+          hash: `0x${"11".repeat(32)}`,
+          parentHash: `0x${"22".repeat(32)}`,
+          transactions: [],
+          uncles: [],
+          logsBloom: `0x${"00".repeat(256)}`,
+          miner: zeroAddress,
+          gasLimit: "0x1",
+          gasUsed: "0x0",
+          baseFeePerGas: "0x1",
+          difficulty: "0x0",
+          extraData: "0x",
+          size: "0x1",
+          stateRoot: `0x${"33".repeat(32)}`,
+          receiptsRoot: `0x${"44".repeat(32)}`,
+          transactionsRoot: `0x${"55".repeat(32)}`,
+          sha3Uncles: `0x${"66".repeat(32)}`,
+          nonce: "0x0000000000000000",
+          mixHash: `0x${"77".repeat(32)}`,
+        };
+      }
+      return base(call);
+    });
+    mutate();
+    expect(raw.id).not.toBe(original.id);
+
+    const data = await entity.getLeverageData({
+      userAddress: zeroAddress,
+      blockNumber: 42n,
+    });
+
+    expect(fetchAccrualPosition).toHaveBeenCalledExactlyOnceWith(
+      zeroAddress,
+      original.id,
+      handle.client,
+      { blockNumber: 42n, deployless: false },
+    );
+    expect(data.market.id).toBe(original.id);
+    expect(data.position).toBe(position);
   });
 
   test("getVaultV2BlueReallocationData retains the ID, loan token and complete target tuple", async () => {

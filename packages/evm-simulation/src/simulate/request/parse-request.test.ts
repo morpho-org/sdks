@@ -3879,6 +3879,304 @@ describe("parseRequest — Midnight sells", () => {
     marketId: _MARKET_ID,
     quote: { creditRedeemed: 5n, assetsReceived: 5n },
   };
+  const adapterSell = {
+    type: "midnightAdapterSell",
+    adapter: TOKEN.toLowerCase(),
+    vault: TARGET.toLowerCase(),
+    marketId: _MARKET_ID,
+    quote: { creditRedeemed: 7n, assetsReceived: 5n },
+    slippageTolerance: 0n,
+  };
+
+  test("behavior: an adapter sell checksums its adapter and vault and retains both quote sides", () => {
+    const request = parse({
+      transactions: [tx()],
+      limits: { operations: [adapterSell] },
+    });
+    expect(limitsOperations(request)).toEqual([
+      { ...adapterSell, adapter: TOKEN, vault: TARGET },
+    ]);
+  });
+
+  test.each([undefined, "0x1234", zeroAddress])(
+    "error: adapter sell requires a valid non-zero adapter, got %s",
+    (adapter) => {
+      expect(fieldErrors({ ...adapterSell, adapter }).join("\n")).toContain(
+        "limits.operations[0].adapter:",
+      );
+    },
+  );
+
+  test.each([undefined, "0x1234", zeroAddress])(
+    "error: adapter sell requires a valid non-zero vault, got %s",
+    (vault) => {
+      expect(fieldErrors({ ...adapterSell, vault }).join("\n")).toContain(
+        "limits.operations[0].vault:",
+      );
+    },
+  );
+
+  test.each([
+    "account",
+    "receiver",
+    "assetPaid",
+    "assetReceived",
+    "market",
+    "position",
+    "sharePrice",
+    "inputs",
+    "approvals",
+    "maxReallocationPenaltyBps",
+  ])("error: adapter sell rejects the %s field even when undefined", (key) => {
+    expect(fieldErrors({ ...adapterSell, [key]: undefined })).toContain(
+      `limits.operations[0].${key}: unknown field`,
+    );
+  });
+
+  test.each(["creditRedeemed", "assetsReceived"] as const)(
+    "error: adapter sell requires a positive quote.%s",
+    (field) => {
+      expect(
+        fieldErrors({
+          ...adapterSell,
+          quote: { ...adapterSell.quote, [field]: undefined },
+        }),
+      ).toContain(
+        `limits.operations[0].quote.${field}: required for "midnightAdapterSell"`,
+      );
+      expect(
+        fieldErrors({
+          ...adapterSell,
+          quote: { ...adapterSell.quote, [field]: 0n },
+        }).join("\n"),
+      ).toContain(`limits.operations[0].quote.${field}: must be positive`);
+    },
+  );
+
+  test("error: adapter sell rejects wallet debit quotes", () => {
+    expect(
+      fieldErrors({
+        ...adapterSell,
+        quote: { ...adapterSell.quote, assetsPaid: 1n },
+      }),
+    ).toContain("limits.operations[0].quote.assetsPaid: unknown field");
+  });
+
+  test("error: an adapter sell requires every transaction to carry zero native value", () => {
+    expect(() =>
+      parse({
+        transactions: [tx(), tx({ value: 1n })],
+        limits: { operations: [withdraw, adapterSell] },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        fieldErrors: [
+          'transactions[1].value: must be zero for "midnightAdapterSell"',
+        ],
+      }),
+    );
+  });
+
+  const adapterBuy = {
+    type: "midnightAdapterBuy",
+    adapter: TOKEN.toLowerCase(),
+    vault: TARGET.toLowerCase(),
+    marketId: _MARKET_ID,
+    fundingWithdrawal: { adapter: TOKEN.toLowerCase(), marketId: _MARKET_ID },
+    quote: { assetsPaid: 5n, unitsBought: 7n },
+    slippageTolerance: 0n,
+  };
+
+  test("behavior: an adapter buy checksums its adapters and keeps its funding withdrawal", () => {
+    const request = parse({
+      transactions: [tx()],
+      limits: { operations: [adapterBuy] },
+    });
+    expect(limitsOperations(request)).toEqual([
+      {
+        ...adapterBuy,
+        adapter: TOKEN,
+        vault: TARGET,
+        fundingWithdrawal: { adapter: TOKEN, marketId: _MARKET_ID },
+      },
+    ]);
+  });
+
+  test("behavior: an adapter buy accepts an omitted funding withdrawal", () => {
+    const { fundingWithdrawal: _, ...idle } = adapterBuy;
+    const request = parse({
+      transactions: [tx()],
+      limits: { operations: [idle] },
+    });
+    expect(limitsOperations(request)).toEqual([
+      { ...idle, adapter: TOKEN, vault: TARGET },
+    ]);
+  });
+
+  test.each([undefined, "0x1234", zeroAddress])(
+    "error: adapter buy requires a valid non-zero vault, got %s",
+    (vault) => {
+      expect(fieldErrors({ ...adapterBuy, vault }).join("\n")).toContain(
+        "limits.operations[0].vault:",
+      );
+    },
+  );
+
+  test.each([
+    ["marketId", { adapter: TOKEN, marketId: "0x1234" }],
+    ["adapter", { adapter: "0x1234", marketId: _MARKET_ID }],
+    ["adapter", { adapter: zeroAddress, marketId: _MARKET_ID }],
+  ] as const)(
+    "error: an adapter buy rejects a malformed funding withdrawal %s",
+    (field, fundingWithdrawal) => {
+      expect(
+        fieldErrors({ ...adapterBuy, fundingWithdrawal }).join("\n"),
+      ).toContain(`limits.operations[0].fundingWithdrawal.${field}:`);
+    },
+  );
+
+  test("error: an adapter buy rejects a funding withdrawal that is not an object", () => {
+    expect(
+      fieldErrors({ ...adapterBuy, fundingWithdrawal: _MARKET_ID }),
+    ).toContain("limits.operations[0].fundingWithdrawal: must be an object");
+  });
+
+  test("error: an adapter buy rejects unknown funding withdrawal fields", () => {
+    expect(
+      fieldErrors({
+        ...adapterBuy,
+        fundingWithdrawal: {
+          ...adapterBuy.fundingWithdrawal,
+          market: _MARKET_ID,
+        },
+      }),
+    ).toContain("limits.operations[0].fundingWithdrawal.market: unknown field");
+  });
+
+  test("error: only an adapter buy accepts a funding withdrawal", () => {
+    expect(
+      fieldErrors({
+        ...adapterSell,
+        fundingWithdrawal: adapterBuy.fundingWithdrawal,
+      }),
+    ).toContain("limits.operations[0].fundingWithdrawal: unknown field");
+  });
+
+  test.each(["assetsPaid", "unitsBought"] as const)(
+    "error: adapter buy requires a positive quote.%s",
+    (field) => {
+      expect(
+        fieldErrors({
+          ...adapterBuy,
+          quote: { ...adapterBuy.quote, [field]: undefined },
+        }),
+      ).toContain(
+        `limits.operations[0].quote.${field}: required for "midnightAdapterBuy"`,
+      );
+    },
+  );
+
+  test.each([
+    "account",
+    "receiver",
+    "position",
+    "sharePrice",
+    "inputs",
+    "maxReallocationPenaltyBps",
+  ])("error: adapter buy rejects the %s field even when undefined", (key) => {
+    expect(fieldErrors({ ...adapterBuy, [key]: undefined })).toContain(
+      `limits.operations[0].${key}: unknown field`,
+    );
+  });
+
+  test("error: an adapter buy requires every transaction to carry zero native value", () => {
+    expect(() =>
+      parse({
+        transactions: [tx({ value: 1n })],
+        limits: { operations: [adapterBuy] },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        fieldErrors: [
+          'transactions[0].value: must be zero for "midnightAdapterBuy"',
+        ],
+      }),
+    );
+  });
+
+  const otherMarketId = `0x${"11".repeat(32)}`;
+  const buyFundingErrors = (operations: readonly object[]) => {
+    try {
+      parse({ transactions: [tx()], limits: { operations } });
+    } catch (error) {
+      expect(error).toBeInstanceOf(SimulationValidationError);
+      return (error as SimulationValidationError).fieldErrors;
+    }
+    return [];
+  };
+
+  test.each([
+    ["another funding withdrawal", { adapter: TARGET, marketId: _MARKET_ID }],
+    ["no funding withdrawal", undefined],
+  ])(
+    "error: buys of one adapter on one market reject %s on the later buy",
+    (_, fundingWithdrawal) => {
+      expect(
+        buyFundingErrors([adapterBuy, { ...adapterBuy, fundingWithdrawal }]),
+      ).toEqual([
+        "limits.operations[1].fundingWithdrawal: must match limits.operations[0], which buys with the same adapter on the same market",
+      ]);
+    },
+  );
+
+  test("behavior: buys of one adapter on one market accept the same funding withdrawal in any case", () => {
+    expect(
+      buyFundingErrors([
+        adapterBuy,
+        {
+          ...adapterBuy,
+          adapter: TOKEN,
+          fundingWithdrawal: { adapter: TOKEN, marketId: _MARKET_ID },
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("behavior: buys on different markets may use different funding", () => {
+    const { fundingWithdrawal: _, ...idle } = adapterBuy;
+    expect(
+      buyFundingErrors([adapterBuy, { ...idle, marketId: otherMarketId }]),
+    ).toEqual([]);
+  });
+
+  test("error: a buy funding withdrawal rejects the adapter and market of a sell in the request", () => {
+    expect(
+      buyFundingErrors([{ ...adapterSell, vault: SPENDER }, adapterBuy]),
+    ).toEqual([
+      'limits.operations[1].fundingWithdrawal: must not name the adapter and market of the "midnightAdapterSell" at limits.operations[0]; simulate them separately',
+    ]);
+  });
+
+  test("behavior: a buy funding withdrawal accepts a sell on another market", () => {
+    expect(
+      buyFundingErrors([
+        { ...adapterSell, vault: SPENDER, marketId: otherMarketId },
+        adapterBuy,
+      ]),
+    ).toEqual([]);
+  });
+
+  test("error: a buy rejects the vault of a sell in the request, whose proceeds its payment would offset", () => {
+    const { fundingWithdrawal: _, ...idle } = adapterBuy;
+    expect(
+      buyFundingErrors([
+        { ...adapterSell, marketId: otherMarketId },
+        { ...idle, adapter: SPENDER, vault: TARGET },
+      ]),
+    ).toEqual([
+      'limits.operations[1].vault: must not be the vault of the "midnightAdapterSell" at limits.operations[0], whose measured proceeds the buy\'s payment would offset; simulate them separately',
+    ]);
+  });
   const supplyBorrow = {
     type: "midnightSupplyCollateralTakeBorrow",
     marketId: _MARKET_ID,

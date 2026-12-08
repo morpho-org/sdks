@@ -1,6 +1,21 @@
 import { deepFreeze } from "@morpho-org/morpho-ts";
 import type { Address, Hex } from "viem";
 
+/**
+ * Why a ZeroExLeverageBundlesV1 swap's 0x Settler is not verified at the simulation block: its call or `swapData` does
+ * not decode as an AllowanceHolder `exec` call (`malformedSwapData`), the Settler payload `exec` forwards does not
+ * decode as Settler `execute` (`settlerUndecodable`), the registry's `ownerOf(2)` reverts (`paused`) or a lookup
+ * returns no data or data too short to decode (`registryUnreadable`), the operator is neither the current nor the previous Settler
+ * (`notOfficial`), or the target is not the operator (`operatorTargetMismatch`).
+ */
+export type ZeroExSettlerUnverifiedReason =
+  | "malformedSwapData"
+  | "settlerUndecodable"
+  | "paused"
+  | "registryUnreadable"
+  | "notOfficial"
+  | "operatorTargetMismatch";
+
 /** Non-blocking simulation diagnostic. Context uses token base units and transaction indexes. */
 export type SimulationWarning = {
   readonly severity: "warn";
@@ -44,6 +59,16 @@ export type SimulationWarning = {
       readonly kind: "mint" | "burn";
       readonly txIdx: number;
       readonly data: Hex;
+    }
+  | {
+      readonly code: "ZERO_EX_SETTLER_UNVERIFIED";
+      /** Why the swap's 0x Settler is not verified. The warning never blocks the run itself; another failure still can. */
+      readonly reason: ZeroExSettlerUnverifiedReason;
+      readonly txIdx: number;
+      /** Settler AllowanceHolder approves, or `null` when `swapData` does not decode. */
+      readonly operator: Address | null;
+      /** Contract AllowanceHolder calls, or `null` when `swapData` does not decode. */
+      readonly target: Address | null;
     }
   | {
       readonly code: "WRAPPED_NATIVE_MIRROR_DETECTED";

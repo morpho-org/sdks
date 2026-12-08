@@ -6,7 +6,7 @@ import { toHex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
 import { assert, expect, test } from "vitest";
-import { DEFAULT_LLTV_BUFFER } from "../../helpers/constant.js";
+import { getSafeLtv } from "../../helpers/ltv.js";
 import {
   NonPositiveInputError,
   WithdrawMakesPositionUnhealthyError,
@@ -80,9 +80,7 @@ test("default: already authorized withdrawal has no token prerequisites and roun
   expect(plan.signatureRequests).toEqual([]);
   const withdrawal = plan.steps[0]?.action;
   assert(withdrawal?.type === "blueWithdrawCollateral");
-  expect(withdrawal.inputs.maxLtv).toBe(
-    market.params.lltv - DEFAULT_LLTV_BUFFER,
-  );
+  expect(withdrawal.inputs.maxLtv).toBe(0n);
   const restored = parseTransactionPlan(serializeTransactionPlan(plan));
   expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
   const other = await prepareBlueWithdrawCollateral(client(true), params);
@@ -316,9 +314,7 @@ test("[INV-03] rejects a raw-LLTV-safe withdrawal above the buffered limit", asy
   );
   expect(indebted.borrowAssets).toBe(80n);
   expect((100n * market.params.lltv) / 10n ** 18n).toBe(80n);
-  expect((100n * (market.params.lltv - DEFAULT_LLTV_BUFFER)) / 10n ** 18n).toBe(
-    79n,
-  );
+  expect((100n * getSafeLtv(market.params.lltv)) / 10n ** 18n).toBe(79n);
   await expect(
     prepareBlueWithdrawCollateral(client(true), {
       ...params,

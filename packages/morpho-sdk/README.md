@@ -40,6 +40,9 @@ destination.
 | | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
 | **Blue** | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1 |
 | | `withdrawBuyCallback` | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner) |
+| | `lever` | ZeroExLeverageBundlesV1 (borrow and buy collateral through a 0x swap) |
+| | `delever` | ZeroExLeverageBundlesV1 (pay back with collateral through a 0x swap) |
+| | `close` | ZeroExLeverageBundlesV1 (repay the whole debt with collateral through a 0x swap) |
 | **VaultV2** | `deposit`, `withdraw`, `redeem` | VaultBundlesV1 |
 | | `forceWithdraw` | VaultExitBundlesV1 |
 | | `forceRedeem` (deprecated; use `forceWithdraw`) | Vault multicall |
@@ -64,11 +67,151 @@ Robinhood Chain, Arc, X Layer, and Alpen. Alpen has no registered Vault V1 facto
 token, or Permit2; native-token funding is not enabled there. Custom deployments can still be
 configured with `registerCustomAddresses`.
 
+### Sizing a Delever
+
+`delever` takes a 0x quote in either mode. Fetch it with kind `delever` and the collateral to sell as `amount` (exact
+input), or with kind `deleverExactOutput` and the debt to repay as `amount` (exact output). Both build the same
+bundle call and the same worst fill: all of `maxCollateralToSell` sold, only `minRepayAssets` repaid. With exact
+output, `minRepayAssets` is the quote's `buyAmount`, the least the Delever repays (any swap output above it repays
+more debt), and `maxCollateralToSell` its `maxSellAmount`, the signed cap on the collateral sold. The Settler pulls
+all of `maxSellAmount` and refunds the input it did not use; the bundle resupplies that unsold collateral to the
+position when the refund comes back to the bundle, as it does on the recorded route. The SDK refuses a quote
+whose Settler actions `transfer` the sell or the buy token to anyone but the bundle or the Settler (INV-14), but a
+refund a pool pays directly is not checked, so do not promise users the resupply for every quote. `action.args.swapMode` records which mode the Delever was built from.
+
+### Integrator fee on a leverage swap
+
+ZeroExLeverageBundlesV1 has no fee argument: an integrator charges through 0x, inside the swap. Pass the same
+`swapFeePct` (WAD-scaled, a whole number of parts per million, at most `LEVERAGE_MAX_SWAP_FEE_PCT`, 10%) and
+`swapFeeRecipient` to `fetchZeroExQuote` and to `lever`, `delever` or `close`. One recipient, and no choice of token:
+the fee is always paid in the token the swap sells. The recipient cannot be the leverage bundle or the Settler:
+a transfer to either reads as a refund, so such a fee is refused with `ZeroExSwapFeeRecipientMissingError`.
+
+| Flow | Fee token | `swapInput` |
+| --- | --- | --- |
+| `lever` | loan token | `maxSwapIn` (the quote's `maxSellAmount`) |
+| `delever`, exact input | collateral | `maxCollateralToSell` (the quote's `sellAmount`) |
+| `delever`, exact output | collateral | `maxCollateralToSell` (the quote's `maxSellAmount`) |
+| `close` | collateral | `maxCollateralIn` (the quote's `maxSellAmount`) |
+
+`fetchZeroExQuote` also returns the fees 0x reports, as `quote.fees`, for display before the action is built:
+`integratorFee`, `zeroExFee` and `gasFee`, each `{ amount, token, type }` or `null`. The SDK checks `integratorFee`
+against the requested fee (the floor below, or one unit above it, as 0x rounds) and shows the other two as 0x
+reports them; on allowance-holder quotes 0x documents `gasFee` only for exact input, and returns it as `null`. Only
+`action.args.swapFee` is checked against the calldata.
+
+A quote on which 0x charges its own fee is not supported. The leverage builders refuse any direct transfer of the
+sell or the buy token to a third party, and the only exception is the declared integrator fee. So a quote that
+reports `fees.zeroExFee` and pays it by a Settler transfer throws `ZeroExQuoteUndeclaredPayoutError`, with
+`zeroExFeeReported: true` and a message saying the transfer may be that fee (the check does not confirm that it
+is). This is a change for integrators whose 0x plan charges a
+fee: before this refusal such a quote built. It has not been checked against a real quote with a 0x fee: none of
+the recorded quotes carries one, and the test uses a synthetic transfer, so how 0x encodes its own fee is an
+assumption.
+
+The fee is `floor(swapInput × swapFeePct / WAD)`, reported before signing as `action.args.swapFee`
+(`recipient`, `token`, `assets`, `pct`). That amount is the most the fee takes from the swap input. Settler pays
+its share of the balance it holds minus one unit, so the recipient receives exactly `assets` when the Settler
+already holds its usual one unit of the token (as on the recorded routes), one unit less at most when it holds
+none, and more only out of tokens someone else left in the Settler. The Settler pulls the whole `swapInput` from the bundle and pays the fee
+from it first, so the fee is part of the amount the transaction already caps, never on top. The builder signs the
+bounds of the quote that includes the fee and adds nothing to them: `minCollateralToBuy`, `minRepayAssets`,
+`minLoanOut`, the swap input cap and the signed `maxLtv` come from that quote's amounts exactly as they would
+without a fee, and the worst fill they describe already includes it. Those amounts are not the ones of a quote
+requested without a fee: on an exact-output quote 0x raises `maxSellAmount` when a fee is requested (see below), and on an exact-input
+Delever the sell amount is unchanged and 0x lowers `minBuyAmount`, the repayment floor. The SDK refuses a quote whose calldata pays
+another rate, another account, the buy token or several recipients, and any direct `transfer` of the sell or buy
+token, in a `BASIC` or `BASIC_PUSH` Settler action, to an account other than the bundle or the Settler. It does not
+check a recipient encoded any other way, such as inside a pool call: a successful build does not prove the route
+pays no third party, and only the signed input cap and minimum output bound such a payment (see INV-14 in
+`SECURITY.md`).
+
+What the fee costs, as measured on an Ethereum fork against quotes fetched seconds apart with and without a fee
+(WETH/USDC market, 0.5% slippage):
+
+- In the recorded fill the user's extra cost was the fee. Lever at 1%: the recipient received 14,873,285 units of
+  USDC, exactly `floor(maxSwapIn × 1%)`, the same collateral was bought, and the debt ended 14,867,220 higher than
+  without a fee. That is a measurement, not a guarantee: the builder never compares the quote with a no-fee one.
+  Separately, the fee-bearing quote's signed cap was 29,319,933 units above the no-fee quote's. That is the increase
+  in the signed cap, not a limit on the extra debt: each fill borrows up to its own cap, and how far below it
+  depends on the swap. Show users the fee together with the signed bounds of the fee-bearing quote.
+- On an exact-output quote the fee is a share of the signed cap, not of what the swap ends up spending. With a fee,
+  0x raises `maxSellAmount` by about `(1 + f) / (1 − f)` and the cap keeps its slippage headroom, so against the
+  amount actually spent the fee is slightly above the rate: 1.015% of the Lever's spend at 1%, 10.95% at 10%. Show
+  users `swapFee.assets`, not the rate applied to an estimate. An exact-input Delever has no headroom: its fee is
+  exactly the rate on the collateral sold.
+- A Lever refuses a quote whose worst price is more than 15% above the oracle price, and the fee raises that worst
+  price by about `(1 + f) / (1 − f)`. A 10% fee is refused on that market (`LeverageOraclePriceDeviationError`);
+  for a swap at the oracle price with 0.5% slippage, that ratio puts the highest fee a Lever accepts near 6.5%
+  (derived from the ratio, not measured).
+
+Compared with the BlueBundlesV1 referral fee, which is `floor((borrowAssets − penaltyAssets) × pct / WAD)` in the
+loan token on a borrow (the borrow net of reallocation penalties) and `repayAssets × pct / (WAD − pct)` on a repay:
+
+- A Lever funded only by the borrow (`loanAssets` zero) has `maxSwapIn` equal to `maxBorrowAssets − penaltyAssets`,
+  so the swap fee is the BlueBundlesV1 borrow fee at the same rate on a borrow of `maxBorrowAssets`, with the same
+  rounding, with or without a reallocation penalty. The Lever borrows less than that cap when the swap refunds
+  unused input; the fee stays on the cap.
+- A Lever that also swaps `loanAssets` from the wallet pays the fee on them too: `floor(maxSwapIn × pct / WAD)`,
+  where `maxSwapIn` is `maxBorrowAssets + loanAssets − penaltyAssets` (a reallocation penalty is paid before the
+  swap). That is about `pct × loanAssets` more than a BlueBundlesV1 fee on the borrow. The rate
+  closest to that fee at a rate `p` is `pct = p × (maxBorrowAssets − penaltyAssets) / maxSwapIn`, rounded down to a
+  part per million. It is approximate: only whole parts per million are accepted and the fee rounds down, so it
+  never charges more than BlueBundlesV1 would and can charge less, by under one part per million of `maxSwapIn`
+  plus one unit (about 1,487 units on the recorded Lever). It is also a check on the final quote, not a one-step recipe: `maxSwapIn` comes from the quote, and
+  the quote depends on the rate requested (0x raises `maxSellAmount` with the fee), so a rate worked out from a
+  no-fee or earlier quote gives a slightly different fee. Compare `args.swapFee.assets` on the built action with the
+  amount you target before signing.
+- A Delever or a Close pays in collateral, where BlueBundlesV1 charges its repay fee in the loan token. The swap
+  sells `swapInput − fee`, so at the swap's price the fee is worth `pct / (1 − pct)` of the loan token the swap
+  buys: the repay-fee formula, in another token. On an exact-input Delever that is exact. On an exact-output
+  Delever and on a Close the base is the cap, so it also covers the slippage headroom and, on a Close, the
+  interest buffer added to the debt (`pct / (1 − pct) × buffer` at the swap's price).
+
+### Leverage refusals and fallbacks
+
+`lever`, `delever` and `close` refuse before building when a check fails. Check each specific error before
+its base class, in the order of this table.
+
+| Refusal | What to do |
+| --- | --- |
+| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`) | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`. |
+| `ZeroExQuoteNoLiquidityError` | Offer a smaller amount, or a no-swap exit. |
+| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help. |
+| `ZeroExQuoteShortTimeBoundError` | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
+| `ZeroExQuoteUndeclaredPayoutError` with `zeroExFeeReported: true` | The refused transfer may be a fee 0x charges for itself, so a new quote from the same API key may be refused the same way. Use a key whose plan charges no 0x fee, or a no-swap exit. |
+| Any other `ZeroExQuoteError` | Fetch a new 0x quote and rebuild. |
+| `LeverageSlippageAboveLimitError` | Lower the slippage to `error.max` or less, with a new quote if the action swaps. |
+| `LeverageUnsupportedChainError` | Only the no-swap exits are available, where Blue is. |
+| `LeverageCloseEmptyPositionError` | Nothing to close. |
+| `LeverageCloseWithoutDebtError` | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap. |
+| `LeverageOraclePriceUnavailableError` | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit. |
+| `RepayExceedsDebtError` from `delever` | Repay the whole debt with `close`. |
+| Any other `LeverageLimitError` | Offer a smaller action, or a no-swap exit. |
+| `LeverageReallocationError` | Lever with other vaults, or without reallocations (`reallocationOptions`). |
+
+The no-swap exits are the Blue methods `repay` and `supplyCollateral`, which reduce risk, and
+`repayWithdrawCollateral`, which leaves the position.
+
+Send each `lever`, `delever` or `close` in its own transaction: ZeroExLeverageBundlesV1 accepts one call per
+transaction, so a smart-account batch or an ERC-4337 bundle with a second one reverts with `Reentrancy`.
+
+Leverage swaps keep short-lived quotes out: `fetchZeroExQuote` asks 0x to exclude
+`ZERO_EX_LEVERAGE_EXCLUDED_SOURCES`, and `validateZeroExQuote` refuses a quote in which it finds a
+signed-order fill (`ZeroExQuoteSignedOrderActionError`), a time bound before the action's deadline
+(`ZeroExQuoteShortTimeBoundError`), a Settler action it does not accept
+(`ZeroExQuoteUnsupportedActionError`) or calldata that does not decode
+(`ZeroExQuoteUndecodableCalldataError`). Each is a `ZeroExQuoteError`: fetch a new quote, except as the table says for
+`ZeroExQuoteShortTimeBoundError`. A
+`SELECT` that does not decode refuses with `ZeroExQuoteMalformedCalldataError`.
+
 ## How it works
 
 Actions that pull tokens or touch a position return `{ buildTx, getRequirements }`. All Blue
 writes use this lazy shape while still encoding one direct BlueBundlesV1 call, except
-`withdrawBuyCallback`, which encodes one direct Morpho Blue `withdraw`. Vault deposits,
+`withdrawBuyCallback`, which encodes one direct Morpho Blue `withdraw`, and `lever`, `delever` and
+`close`, which each encode one ZeroExLeverageBundlesV1 call; their Morpho authorization of that
+bundle, which `lever` requests only when it borrows, persists after the action. Vault deposits,
 `withdraw`, and `redeem` use the same shape for token or vault-share authorization to
 VaultBundlesV1. Vault `inKindRedeem` and `forceWithdraw` use it so callers can await
 `getRequirements()` to check share authorization to VaultExitBundlesV1 — and, for `inKindRedeem`,
@@ -95,6 +238,8 @@ for quote-based limits. For operations covered by `OperationInputs`, prefer
 independently chosen `inputs` in `simulate()` limits rather than bounds derived
 from action metadata. Refinance, in-kind redeems, force exits and Midnight
 operations still require quotes.
+Leverage actions get no automatic limits: `toSimulationLimits` throws
+`UnsupportedLimitActionError` for `blueLever`, `blueDelever` and `blueClose`.
 
 ```typescript
 const vaultData = await vault.getData();
@@ -236,6 +381,226 @@ const requirements = await output.getRequirements();
 const tx = output.buildTx();
 ```
 
+### Vault V2: sell Midnight adapter credit (unaudited)
+
+Import `midnightAdapterSell` from `@morpho-org/morpho-sdk/unaudited`. The
+underlying MidnightAdapterBundlesV1 contract has not been audited. The builder
+throws `UnknownAddressError` unless the chain registry supplies a bundle address.
+The vault, not the allocator, receives the proceeds. Both the sender and the
+bundle must be allocators of the adapter's parent vault. To fill offers, the
+adapter must also be an allocator or sentinel of that vault, and it must be
+built from vault-v2 #1430 or later (the SDK pins 600b2cc), whose `take` returns
+`(buyerAssets, sellerAssets)`. Adapters built before that change return nothing
+from `take`, so a sell that fills offers fails with them. No approvals or ETH
+are needed.
+Pass the `vault` the order sells for: the calldata does not carry it, and
+`toSimulationLimits` hands it to evm-simulation, which fails the sell with
+`AdapterVaultMismatchError` when the adapter's `parentVault()` differs.
+
+Choose a units target with a minimum payout (including `units: maxUint256` to
+sell all credit), or an assets target with a maximum unit spend. Repaid credit
+is withdrawn at par before taking lend-side offers; either target may use an
+empty offer list if the repaid credit covers it. The calldata-verifier rule
+`vault_v2.midnight_adapter_sell` accepts fills from one group and one maker
+only, and rejects reduce-only offers and offers made by the sending allocator,
+the adapter or the vault. A book quote can mix all of these, so when the call
+must pass the rule, keep only the offers of one group and one maker and drop
+reduce-only offers and those made by the allocator, the adapter or the vault.
+
+### Vault V2: buy Midnight credit through an adapter (unaudited)
+
+Import `midnightAdapterBuy` from `@morpho-org/morpho-sdk/unaudited`. The
+underlying MidnightAdapterBundlesV1 contract has not been audited. The builder
+throws `UnknownAddressError` unless the chain registry supplies a bundle address.
+The vault, not the allocator, pays. Both the sender and the bundle must be
+allocators of the adapter's parent vault. The adapter must be an allocator of
+that vault too, and it must be built from vault-v2 #1430 or later (the SDK pins
+600b2cc), whose `take` returns `(buyerAssets, sellerAssets)`. Adapters built
+before that change return nothing from `take`, so a buy fails with them.
+No approvals or ETH are needed.
+
+Choose an assets target with a minimum of units bought, or a units target with
+a maximum payment, plus at least one borrow-side offer and a
+`maxContinuousFee`. `funding` says where the vault finds the assets: its idle
+balance (`idle`), repaid credit the same adapter withdraws from a market of the
+same loan token (`midnightMarket`), or a
+deallocation from another adapter of the vault (`morphoMarketV1Adapter`,
+`morphoVaultV1Adapter` or `midnightAdapter`). The adapter variants reject the
+zero address and the order's own adapter. Whether a funding adapter belongs to
+the vault is checked onchain.
+`midnightMarket` funding on the order's own market throws
+`MidnightAdapterSameMarketFundingError`: the par withdrawal would lower the net
+position that the units check measures. Pass the `vault` the order buys for: the
+calldata does not carry it, and evm-simulation fails the buy with
+`AdapterVaultMismatchError` when the adapter's `parentVault()` differs.
+The calldata-verifier rule `vault_v2.midnight_adapter_buy` accepts fills from
+one group and one maker only, and rejects reduce-only offers and offers made by
+the sending allocator or the vault. A book quote can mix all of these, and its
+price guard covers the whole quote, not the subset you keep. The example below
+keeps the acceptable offers of the first quoted maker and group, sizes the
+target to the units you want (each takeable offer carries its full cap), and
+checks the cost of those fills, settlement fee included, against the cap
+before building the order.
+
+```ts
+import { MidnightApi } from "@morpho-org/morpho-sdk/midnight-api";
+import { midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+import { MidnightTakeAmountsLib } from "@morpho-org/morpho-sdk/utils";
+import { isAddressEqual } from "viem";
+
+const WAD = 10n ** 18n;
+const wantedUnits = 1_000_000n;
+// Highest average buyer price per unit the vault accepts, settlement fee included.
+const maxPrice = 990_000_000_000_000_000n;
+const { timestamp: now } = await client.getBlock();
+const settlementFee = marketData.getSettlementFee(marketData.params.maturity - now);
+
+const quote = await new MidnightApi().fetchBookQuote({
+  marketId,
+  side: "asks",
+  units: wantedUnits,
+  taker: adapter,
+  settlementFee,
+  averageWorstPrice: maxPrice,
+});
+const offers = quote.data.takeableOffers.filter(
+  ({ offer }) =>
+    !offer.reduceOnly && !isAddressEqual(offer.maker, allocator) && !isAddressEqual(offer.maker, vault),
+);
+const first = offers[0];
+if (first === undefined) throw new Error("No offer to take.");
+const takeableOffers = offers.filter(
+  ({ offer }) => offer.group === first.offer.group && isAddressEqual(offer.maker, first.offer.maker),
+);
+
+let units = 0n;
+let cost = 0n;
+for (const { units: cap, offer } of takeableOffers) {
+  const take = cap < wantedUnits - units ? cap : wantedUnits - units;
+  const { buyerPrice } = MidnightTakeAmountsLib.prices({ offer, settlementFee });
+  units += take;
+  cost += (take * buyerPrice + WAD - 1n) / WAD;
+}
+const maxBuyerAssets = (units * maxPrice) / WAD;
+if (cost > maxBuyerAssets) throw new Error("This maker's offers cost more than maxPrice.");
+// Expire the order no later than the last moment every kept take can execute.
+const deadline = takeableOffers.reduce(
+  (earliest, { validUntil }) => (validUntil < earliest ? validUntil : earliest),
+  now + 600n,
+);
+// Seconds you need to sign and submit; quote again when the takes expire sooner.
+const submitWindow = 60n;
+// The quote took time, so check the window against a fresh block.
+const { timestamp: submitAt } = await client.getBlock();
+if (deadline < submitAt + submitWindow) throw new Error("The kept offers expire too soon.");
+
+const tx = midnightAdapterBuy({
+  chainId: 8453,
+  vault,
+  adapter,
+  market: marketData.params,
+  target: { type: "units", units, maxBuyerAssets },
+  funding: { type: "idle" },
+  takeableOffers,
+  maxContinuousFee: 0n,
+  deadline,
+});
+```
+
+### Vault V2: check Midnight adapter allocators before an order (unaudited)
+
+Import `MorphoVaultV2MidnightAdapter` from `@morpho-org/morpho-sdk/unaudited`.
+The underlying MidnightAdapterBundlesV1 contract has not been audited. The
+entity takes your viem client, the chain id, the adapter and the vault the
+orders allocate for. A malformed `vault` throws `MidnightCalldataEncodingError`
+and a zero `vault` throws `MidnightAdapterZeroAddressError` from the
+constructor. Its `sell` and
+`buy` take the builders' parameters without `chainId`, `adapter` and `vault`, plus
+the `userAddress` that will send the order and `now`, the latest block's
+timestamp. They build the order at once with `midnightAdapterSell` or
+`midnightAdapterBuy`, so invalid fields, a deadline that is not after `now` and
+one more than an hour after it (`MidnightTakeDeadlineTooFarError`, as for the
+other Midnight takes)
+throw before any RPC call. So does a buy whose offers have all expired by
+`now` (`MidnightTakeableOffersNotFillableError`): unlike a sell, it cannot fill
+at par. They return a lazy `{ getRequirements, buildTx }` handle.
+
+`getRequirements()` checks the deadline, and a buy's offer expiries, again
+against the same `now`, so it
+catches a deadline that has passed since the handle was built only when `now`
+is omitted and the device clock is used. When you pass `now`, build a new
+handle from a fresh block timestamp before sending a delayed order. It then reads
+the latest block number and makes every read at that block so the checks agree
+with each other: it throws `MissingContractCodeError` when the registered bundle
+has no code, then reads the adapter's parent vault and throws
+`MidnightAdapterVaultMismatchError` (`adapter`, `expected`, `actual`,
+`chainId`) when it is not the entity's `vault`, before any role read. It then
+checks the three roles the contracts require.
+The sender and the bundle must be allocators of the vault. The adapter allocates for
+each offer a buy takes, so it must be an allocator for a buy, and it
+deallocates for each offer a sell takes, so it must be an allocator or a
+sentinel for a sell with offers; a sell without offers skips this check. A
+sell with offers always checks it, even when the par withdrawal could cover the
+whole target, because that depends on state at execution: pass an empty offer
+list for a par-only sell. It
+throws `MidnightAdapterSenderNotAllocatorError`,
+`MidnightAdapterBundleNotAllocatorError` or
+`MidnightAdapterNotAllocatorError`, in that order, each carrying `vault`,
+`account` and `chainId`.
+
+Last, once every role check has passed, it reads and checks the balance the
+order spends, so a failing balance read never hides a missing role. A sell reads the adapter's credit
+on the order's market with Midnight's `updatePositionView`, net of fees and
+losses and including the repaid credit the bundle withdraws at par first, and
+throws `MidnightAdapterInsufficientCreditError` (`adapter`, `marketId`,
+`required`, `available`, `chainId`) when it is below `target.units`, below
+`target.assets` for an assets target, or below `target.minSellerAssets` for a
+sell of all the credit (`units: maxUint256`), since a unit sells for at most one
+asset. Without offers the
+bundle withdraws only the smaller of that credit and the market's
+`withdrawable` repaid liquidity, so once its credit suffices, a sell with
+empty `takeableOffers` also reads `withdrawable` and throws `MidnightAdapterInsufficientParLiquidityError`
+(`adapter`, `marketId`, `required`, `available`, `chainId`) when that smaller
+amount is below the target, or below the whole credit for a sell of all the
+credit. A buy with an assets target and `{ type: "idle" }`
+funding reads the vault's balance of the market's loan token and throws
+`MidnightAdapterInsufficientIdleError` (`vault`, `token`, `required`,
+`available`, `chainId`) when it is below `target.assets`; a units target and
+other funding are not checked. Otherwise it resolves to `[]`: the order needs no
+approval. A malformed `userAddress` throws `MidnightCalldataEncodingError`, and
+a zero `userAddress` throws `MidnightAdapterZeroAddressError`, both before any
+RPC call.
+Await it before you send. `buildTx()` returns the builder's transaction
+unchanged and reads nothing. The checks mirror the contracts' own: a role or a
+balance can still change before the order executes. `getRequirements()` does not check
+which offers the calldata-verifier rules accept, so build `takeableOffers` and
+the target as in the builder example above.
+
+```ts
+import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+
+const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, {
+  chainId: 8453,
+  adapter,
+  vault,
+});
+const { timestamp: now } = await client.getBlock();
+const order = midnightAdapter.buy({
+  userAddress: allocator,
+  market: marketData.params,
+  // units, maxBuyerAssets, takeableOffers and deadline as built in the adapter buy example.
+  target: { type: "units", units, maxBuyerAssets },
+  funding: { type: "idle" },
+  takeableOffers,
+  maxContinuousFee: 0n,
+  deadline,
+  now,
+});
+
+await order.getRequirements();
+const tx = order.buildTx();
+```
+
 ### Midnight: collateral batches
 
 `supplyCollateralBatch` and `withdrawCollateralBatch` move several collaterals of one position in
@@ -332,6 +697,31 @@ borrowing. That path may also require Morpho authorization for BlueBundlesV1. Op
 `reallocations` are Vault V2 only, and the LLTV buffer guards the resulting position against
 instant liquidation. Blue writes do not accept `slippageTolerance`, `minSharePrice`, or
 `maxSharePrice` because BlueBundlesV1 has no share-price-bound inputs.
+
+The resulting LTV may reach `getSafeLtv(lltv)`, the LLTV reduced by the relative
+`DEFAULT_LLTV_BUFFER` (0.5%). The signed `maxLtv` is that resulting LTV divided by
+`1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%): that margin lets the `maxLtv` check pass after an oracle drop
+of up to 0.25% before inclusion, and Blue's own health check still applies at the LLTV. A deadline more
+than 365 days out has no horizon to project debt to, so the signed `maxLtv` is then `getSafeLtv(lltv)`
+divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, which tolerates a larger drop for a position below the cap.
+
+To offer a maximum borrow that the SDK accepts, start from the debt capacity at the same cap. It is a
+total, not an amount to add: subtract the position's debt accrued to the deadline and one more unit,
+which the SDK reserves for share-to-asset rounding:
+
+```typescript
+import { getSafeLtv } from "@morpho-org/morpho-sdk";
+
+const capacity = market.getMaxBorrowAssets(collateral, {
+  maxLtv: getSafeLtv(market.params.lltv),
+});
+// `accruedPosition` is the position accrued to the transaction's deadline.
+// `capacity` is undefined when the collateral has no price: offer no borrow then.
+const maxBorrowAssets =
+  capacity !== undefined && capacity > accruedPosition.borrowAssets + 1n
+    ? capacity - accruedPosition.borrowAssets - 1n
+    : 0n;
+```
 
 ### TransactionPlan: sign and verify permits
 
@@ -491,8 +881,8 @@ requests, and `expiresAt` is plan metadata, not an on-chain deadline.
 `prepareMidnightWithdrawCollateral` takes the sender's market and position snapshots from one
 block, plus `collateralPrices` when the position has debt. It applies the entity
 `withdrawCollateral` checks: `assets: maxUint256` withdraws the snapshot balance at
-`collateralIndex`, and the remaining collateral must cover the debt at LLTV minus
-`DEFAULT_LLTV_BUFFER`. `receiver` defaults to the account. The direct Midnight call needs no
+`collateralIndex`, and the remaining collateral must cover the debt at `getSafeLtv(lltv)`, the
+LLTV reduced by the relative `DEFAULT_LLTV_BUFFER`. `receiver` defaults to the account. The direct Midnight call needs no
 approvals, authorizations or signature requests, and `expiresAt` is not an on-chain deadline.
 `prepareMidnightWithdrawCollateralBatch` does the same for a nonempty ordered list of
 `collateralWithdrawals`, one per index, in one Midnight core multicall to a shared `receiver`.

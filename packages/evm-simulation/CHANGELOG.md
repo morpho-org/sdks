@@ -1,5 +1,45 @@
 # @morpho-org/evm-simulation
 
+## 9.4.0-next.0
+
+### Minor Changes
+
+- A `blueDelever` operation limit accepts an exact-output `zeroExQuote` (`buyAmount` and `maxSellAmount`), as `blueDelever` now builds from one. Its signed `maxCollateralToSell` must equal the quote's `maxSellAmount` and its `minRepayAssets` the quote's `buyAmount`; after execution the collateral may fall by at most `maxSellAmount` and the debt must fall by at least `buyAmount`. Exact-input Delever limits are unchanged.
+- Fail a ZeroExLeverageBundlesV1 `lever` whose signed worst swap price is more than 15% above its market oracle price at the simulation block. The check uses morpho-sdk's `LEVERAGE_MAX_ORACLE_DEVIATION` and `computeLeverageOracleDeviation`, the same limit and math the Lever builder enforces, so a Lever built without the SDK is held to it too. It reports `LeverageOracleDeviationError` above the limit and `LeverageOraclePriceUnavailableError` when the oracle gives no usable price, before `eth_simulateV1` runs. Delever and Close are never failed on their deviation.
+- `blueLever` and `blueDelever` now check the `maxLtv` their call signs before execution. A Lever whose `maxLtv` is above its market's LLTV minus `DEFAULT_LLTV_BUFFER` (0.5%), `type(uint256).max` included, or a Delever whose `maxLtv` is `type(uint256).max`, which turns the bundle's LTV check off, fails with `LeverageOperationMismatchError` and the new reason `unsafeMaxLtv` (added to `LEVERAGE_OPERATION_MISMATCH_REASONS`). Calldata the SDK builders sign still passes, including a Delever of a position inside the buffer or at or past the LLTV.
+- Add the `blueLever`, `blueDelever` and `blueLeverageClose` input operation types for ZeroExLeverageBundlesV1 (`LeverageOperationLimit`, `ZeroExLeverageQuote`, `LEVERAGE_OPERATION_TYPES`). Given the user's typed inputs and the 0x quote the call was built from, `simulate` checks before execution that the one sender call runs the matching entry point on the registered bundle with the signed amounts, Settler, input token, input amount and native value they imply, and after execution bounds the sender's collateral, debt and wallet changes. A disagreement fails with the new `LeverageOperationMismatchError` (`LEVERAGE_OPERATION_MISMATCH`) and its `reason` (exported as `LEVERAGE_OPERATION_MISMATCH_REASONS`); a broken bound fails with the new `LeverageLimitViolationError` (`LEVERAGE_LIMIT_VIOLATION`, exported type `LeverageLimitViolation`), so `ConsumerLimitViolationError.operationType` keeps its type. A passing operation is reported in `verification.operations` of the input result (new `LeverageOperationSubject`, `SimulationInputOperationSubject` and `SimulatedInputOperation`; the quote-only `SimulatedOperation` is unchanged) and in `verification.limits.operations` (new `CheckedLeverageOperationLimit`, with the call's `transactionIndex`). A leverage operation must be the request's only operation, always requires its quote, and a Close requires debt.
+- Check the 0x Settler of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap at the simulation block, for transactions that call the bundle registered for the chain directly, on chains where `isZeroExLeverageChain` holds (calls nested in a Safe, a multicall or a batch are not checked, so signing services relying on the check must require direct calls). `simulate` decodes the AllowanceHolder `exec` call in the transaction's `swapData` and the Settler payload it forwards, reads the 0x Settler registry's `ownerOf(2)` and `prev(2)` at the pinned block, and still runs `eth_simulateV1`: each doubt is reported as a new `ZERO_EX_SETTLER_UNVERIFIED` entry in `report.warnings`, never as a failure. Its `reason` is `malformedSwapData` (the call or its `swapData` does not decode), `settlerUndecodable` (the Settler payload does not decode as Settler `execute`), `paused`, `registryUnreadable` (a registry lookup returns no data or data too short to decode), `notOfficial` (the operator is neither the current nor the previous Settler) or `operatorTargetMismatch`, alongside the transaction index, `operator` and `target`. Integrators that sign only verified swaps must reject reports carrying this warning. A registry read that fails for another reason fails the run with `RpcTransportError`. The check runs under any `limits`, including `"none"`, and a request without a leverage swap sends no extra read. Also exports the `ZeroExSettlerUnverifiedReason` type.
+- Extend the retention check to the 0x intermediaries of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap: AllowanceHolder, the Settler each decoded AllowanceHolder `exec` call targets, and the Settlers the 0x registry approves at the simulation block. A net increase above the dust threshold on any of them fails the report with `BlacklistViolationError`. When a swap's `exec` does not decode or the registry is unreadable, the known intermediaries are still checked and report-level `verification` is omitted.
+- Leverage operation limits accept the quote's integrator fee as `zeroExQuote.swapFee`: the SDK action's `args.swapFee` can be passed as is. `recipient` and `assets` are checked against the execution, the optional `token` must be the quote's `sellToken`, and the optional `pct` is accepted without a check. When declared, the Settler must transfer `assets` of the quote's input token to `recipient` in the operation's call, or one unit less; otherwise, including when the Settler pays more out of tokens it already held, the simulation fails with `LeverageOperationMismatchError` and the new reason `swapFee`. The fee comes out of the quote's input, so the position and wallet bounds are unchanged. A call with a malformed `Transfer` log of the input token also fails with that reason. A fee whose `recipient` is the leverage bundle fails with that reason before execution, since a Settler refund to the bundle could not be told from a fee. A malformed fee (a `recipient` that is the zero address or the quote's `settler`, an amount not below the quote's input, a `token` other than the quote's `sellToken`, or an unknown key) is a `SimulationValidationError`.
+- Simulate an unaudited MidnightAdapterBundlesV1 buy with `midnightAdapterBuy` limits. Like a sell, each limit names the `vault` it buys for, and an adapter whose `parentVault()` differs fails with `AdapterVaultMismatchError` before any measurement. The simulation caps the loan assets the adapter's Midnight takes pay, whatever source funds them, checks the minimum increase in the adapter's net position, and warns about undeclared adapter position decreases and about an adapter's buyer-side Midnight takes on a market no buy of that adapter declares. The retention check reads each restricted intermediary's loan-token balance before and after the buy. Set `fundingWithdrawal` to the adapter and Midnight market whose repaid credit funds the buy; that adapter's `Withdraw` on that market is then expected, up to the `buyerAssets` the buys it funds paid in their takes; any excess, including a withdrawal no take spends, still warns. Validation rejects buys of one adapter on one market with different funding, a funding withdrawal on the adapter and market of a sell in the same request, and a buy for the vault of a sell in the same request, whose measured proceeds the buy's payment would offset. A request with a buy limit rejects positive `value` on every transaction. `toSimulationLimits` sets it from the action, and its `expected` override for a buy takes only `assetsPaid` and `unitsBought`.
+- Simulate an unaudited MidnightAdapterBundlesV1 sell with `midnightAdapterSell` limits. Each limit names the adapter and the `vault` it sells for; when the adapter's `parentVault()` at the pinned block differs, the report fails with the new `AdapterVaultMismatchError` (`ADAPTER_VAULT_MISMATCH`) before any measurement. Proceeds cannot yet be attributed to one order, so an adapter sell whose balance measurement overlaps another operation's (such as two sells into the same vault and loan token) fails with `SimulationValidationError`. The simulation checks loan-token proceeds on the parent vault, credit spent and unchanged debt on the adapter, and warns about undeclared adapter position decreases. When deriving limits for an all-credit sale, supply a concrete `expected.creditRedeemed` cap. `toSimulationLimits` accepts only `creditRedeemed` and `assetsReceived` in a sell's `expected` and throws `SimulationValidationError` for any other field. On a chain that registers `bundles.midnightAdapterBundlesV1`, the existing net-retention check also covers that bundle: it fails when the bundle's balance of a token grows by more than dust during the simulated bundle, and does not prove that the bundle ends up empty.
+- Make the LLTV buffer relative and sign every Blue `maxLtv` with an execution buffer.
+
+  `DEFAULT_LLTV_BUFFER` (0.5%) now scales the LLTV down instead of being subtracted from it: the SDK refuses any borrow, collateral withdrawal, migration or Lever whose projected LTV exceeds `getSafeLtv(lltv) = lltv × (1 − DEFAULT_LLTV_BUFFER)`. The Midnight health checks and `getMidnightMaxSafeDebt` use the same relative cap.
+
+  Blue borrow, supplyCollateralBorrow, withdrawCollateral, repayWithdrawCollateral, refinance, Lever and Delever no longer sign the cap itself as `maxLtv`. They sign the projected LTV after the operation, with the debt accrued to the deadline, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%). That buffer is the margin the signed LTV limit adds: the `maxLtv` check passes after an oracle drop of up to 0.25% and fails beyond it, while Blue's own health check still applies at the LLTV. A deadline more than 365 days out (an unlimited sentinel such as `maxUint256`) has no horizon to project debt to, so those flows then sign `getSafeLtv(lltv)` over the same buffer, which tolerates a larger drop for a position below the cap. Delever caps its projected LTV at the LTV of doing nothing; with the buffer, a Delever can end up to 0.25% above that LTV if the debt at inclusion exceeds the projection, for example after the owner borrows more. A collateral withdrawal from a position without debt signs `0`, which Blue's check skips. Lever now checks its worst fill with the debt accrued to the deadline.
+
+  New exports: `DEFAULT_EXECUTION_LTV_BUFFER`, `getSafeLtv` (pass it as `maxLtv` to the blue-sdk max borrow and max withdrawal helpers to get the debt capacity the SDK checks against; subtract the debt accrued to the deadline and one unit of rounding to get the amount a borrower can add) and `getExecutionMaxLtv`.
+
+  The calldata verifier now accepts any Blue `maxLtv` up to `LLTV × (1 − 0.5%) / (1 − 0.25%)` instead of requiring exactly `LLTV − 0.5%`.
+
+  In evm-simulation, a `blueLever` now fails with `unsafeMaxLtv` only when its signed `maxLtv` is above `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, rounded up, the highest value the SDK signs, instead of above the LLTV minus 0.5%.
+
+### Patch Changes
+
+- Retarget the prerelease-only Vault V2 Midnight adapter integration from vault-v2 `e7821fd` to `de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1`. This updates the new Midnight surface before its first stable release; existing stable Blue adapter APIs are unchanged.
+
+  `VaultV2MidnightAdapter.familyCapId` and `VaultV2MidnightAdapterUtils.familyCapId` now require `enterGate` alongside `collateralParams`, `rcfThreshold`, and `liquidatorGate`. They use the `"collateralParams/rcfThreshold/liquidatorGate/enterGate"` domain and include `enterGate` in the encoded tuple. Markets with different enter gates no longer share family caps. Recompute stored family-cap IDs; the previous `"family"` IDs target the old contracts, even for ungated markets.
+
+  The canonical `midnightAdapterAbi` and its re-exported facades now reflect the pinned contract. Replace `setMinNetBuyRate`, `setMaxNetSellRate`, and `setShortfallAllowance` with their increase/decrease variants. Rate arguments remain absolute targets; shortfall allowance arguments are deltas. Submit and execute `decreaseMinNetBuyRate`, `increaseMaxNetSellRate`, and `increaseShortfallAllowance` through the adapter timelock, even when its delay is zero. Their counterparts are immediate curator calls. Updated events and rate-bound errors are included.
+
+  The Base registry now points to the vault-v2 `bbeda7b` deployment of the Midnight adapter factory and its rate and price ratifiers, with their deployment blocks. The Base Midnight address is unchanged. Adapters created by the previous factory are not recognized by the new factory. Fork fixtures install the new factory at its registry address because their pinned block predates the deployment; deterministic fixture adapter addresses change. Upgrade the maintained packages together when using the new Midnight surface.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.7.0-next.0
+  - @morpho-org/blue-sdk@8.6.0-next.1
+  - @morpho-org/morpho-ts@4.6.0-next.4
+
 ## 9.3.0
 
 ### Minor Changes
@@ -7,6 +47,114 @@
 - Allow an explicit per-leg Blue Public Allocator penalty cap up to 200 basis points when verifying Actions API calldata. Omitted intent caps still require zero penalty. Simulation can check the rate for direct Blue bundle calls matching the operation's market and position owner and reports the aggregate allocator penalty in loan-token base units, including for refinance.
 
   For typed-input Blue borrow, withdraw, and supply-collateral-and-borrow limits, the declared `reallocationPenalty` (default `0n`) must exactly match the simulated charge for matching bundle calls, summed after rounding up each leg. This check applies even without a rate cap.
+
+## 9.3.0-next.5
+
+### Minor Changes
+
+- Leverage operation limits accept the quote's integrator fee as `zeroExQuote.swapFee`: the SDK action's `args.swapFee` can be passed as is. `recipient` and `assets` are checked against the execution, the optional `token` must be the quote's `sellToken`, and the optional `pct` is accepted without a check. When declared, the Settler must transfer `assets` of the quote's input token to `recipient` in the operation's call, or one unit less; otherwise, including when the Settler pays more out of tokens it already held, the simulation fails with `LeverageOperationMismatchError` and the new reason `swapFee`. The fee comes out of the quote's input, so the position and wallet bounds are unchanged. A call with a malformed `Transfer` log of the input token also fails with that reason. A fee whose `recipient` is the leverage bundle fails with that reason before execution, since a Settler refund to the bundle could not be told from a fee. A malformed fee (a `recipient` that is the zero address or the quote's `settler`, an amount not below the quote's input, a `token` other than the quote's `sellToken`, or an unknown key) is a `SimulationValidationError`.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.3
+
+## 9.3.0-next.4
+
+### Minor Changes
+
+- A `blueDelever` operation limit accepts an exact-output `zeroExQuote` (`buyAmount` and `maxSellAmount`), as `blueDelever` now builds from one. Its signed `maxCollateralToSell` must equal the quote's `maxSellAmount` and its `minRepayAssets` the quote's `buyAmount`; after execution the collateral may fall by at most `maxSellAmount` and the debt must fall by at least `buyAmount`. Exact-input Delever limits are unchanged.
+- Fail a ZeroExLeverageBundlesV1 `lever` whose signed worst swap price is more than 15% above its market oracle price at the simulation block. The check uses morpho-sdk's `LEVERAGE_MAX_ORACLE_DEVIATION` and `computeLeverageOracleDeviation`, the same limit and math the Lever builder enforces, so a Lever built without the SDK is held to it too. It reports `LeverageOracleDeviationError` above the limit and `LeverageOraclePriceUnavailableError` when the oracle gives no usable price, before `eth_simulateV1` runs. Delever and Close are never failed on their deviation.
+- `blueLever` and `blueDelever` now check the `maxLtv` their call signs before execution. A Lever whose `maxLtv` is above its market's LLTV minus `DEFAULT_LLTV_BUFFER` (0.5%), `type(uint256).max` included, or a Delever whose `maxLtv` is `type(uint256).max`, which turns the bundle's LTV check off, fails with `LeverageOperationMismatchError` and the new reason `unsafeMaxLtv` (added to `LEVERAGE_OPERATION_MISMATCH_REASONS`). Calldata the SDK builders sign still passes, including a Delever of a position inside the buffer or at or past the LLTV.
+- Add the `blueLever`, `blueDelever` and `blueLeverageClose` input operation types for ZeroExLeverageBundlesV1 (`LeverageOperationLimit`, `ZeroExLeverageQuote`, `LEVERAGE_OPERATION_TYPES`). Given the user's typed inputs and the 0x quote the call was built from, `simulate` checks before execution that the one sender call runs the matching entry point on the registered bundle with the signed amounts, Settler, input token, input amount and native value they imply, and after execution bounds the sender's collateral, debt and wallet changes. A disagreement fails with the new `LeverageOperationMismatchError` (`LEVERAGE_OPERATION_MISMATCH`) and its `reason` (exported as `LEVERAGE_OPERATION_MISMATCH_REASONS`); a broken bound fails with the new `LeverageLimitViolationError` (`LEVERAGE_LIMIT_VIOLATION`, exported type `LeverageLimitViolation`), so `ConsumerLimitViolationError.operationType` keeps its type. A passing operation is reported in `verification.operations` of the input result (new `LeverageOperationSubject`, `SimulationInputOperationSubject` and `SimulatedInputOperation`; the quote-only `SimulatedOperation` is unchanged) and in `verification.limits.operations` (new `CheckedLeverageOperationLimit`, with the call's `transactionIndex`). A leverage operation must be the request's only operation, always requires its quote, and a Close requires debt.
+- Check the 0x Settler of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap at the simulation block, for transactions that call the bundle registered for the chain directly, on chains where `isZeroExLeverageChain` holds (calls nested in a Safe, a multicall or a batch are not checked, so signing services relying on the check must require direct calls). `simulate` decodes the AllowanceHolder `exec` call in the transaction's `swapData` and the Settler payload it forwards, reads the 0x Settler registry's `ownerOf(2)` and `prev(2)` at the pinned block, and still runs `eth_simulateV1`: each doubt is reported as a new `ZERO_EX_SETTLER_UNVERIFIED` entry in `report.warnings`, never as a failure. Its `reason` is `malformedSwapData` (the call or its `swapData` does not decode), `settlerUndecodable` (the Settler payload does not decode as Settler `execute`), `paused`, `registryUnreadable` (a registry lookup returns no data or data too short to decode), `notOfficial` (the operator is neither the current nor the previous Settler) or `operatorTargetMismatch`, alongside the transaction index, `operator` and `target`. Integrators that sign only verified swaps must reject reports carrying this warning. A registry read that fails for another reason fails the run with `RpcTransportError`. The check runs under any `limits`, including `"none"`, and a request without a leverage swap sends no extra read. Also exports the `ZeroExSettlerUnverifiedReason` type.
+- Extend the retention check to the 0x intermediaries of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap: AllowanceHolder, the Settler each decoded AllowanceHolder `exec` call targets, and the Settlers the 0x registry approves at the simulation block. A net increase above the dust threshold on any of them fails the report with `BlacklistViolationError`. When a swap's `exec` does not decode or the registry is unreadable, the known intermediaries are still checked and report-level `verification` is omitted.
+- Simulate an unaudited MidnightAdapterBundlesV1 buy with `midnightAdapterBuy` limits. Like a sell, each limit names the `vault` it buys for, and an adapter whose `parentVault()` differs fails with `AdapterVaultMismatchError` before any measurement. The simulation caps the loan assets the adapter's Midnight takes pay, whatever source funds them, checks the minimum increase in the adapter's net position, and warns about undeclared adapter position decreases and about an adapter's buyer-side Midnight takes on a market no buy of that adapter declares. The retention check reads each restricted intermediary's loan-token balance before and after the buy. Set `fundingWithdrawal` to the adapter and Midnight market whose repaid credit funds the buy; that adapter's `Withdraw` on that market is then expected, up to the `buyerAssets` the buys it funds paid in their takes; any excess, including a withdrawal no take spends, still warns. Validation rejects buys of one adapter on one market with different funding, a funding withdrawal on the adapter and market of a sell in the same request, and a buy for the vault of a sell in the same request, whose measured proceeds the buy's payment would offset. A request with a buy limit rejects positive `value` on every transaction. `toSimulationLimits` sets it from the action, and its `expected` override for a buy takes only `assetsPaid` and `unitsBought`.
+- Simulate an unaudited MidnightAdapterBundlesV1 sell with `midnightAdapterSell` limits. Each limit names the adapter and the `vault` it sells for; when the adapter's `parentVault()` at the pinned block differs, the report fails with the new `AdapterVaultMismatchError` (`ADAPTER_VAULT_MISMATCH`) before any measurement. Proceeds cannot yet be attributed to one order, so an adapter sell whose balance measurement overlaps another operation's (such as two sells into the same vault and loan token) fails with `SimulationValidationError`. The simulation checks loan-token proceeds on the parent vault, credit spent and unchanged debt on the adapter, and warns about undeclared adapter position decreases. When deriving limits for an all-credit sale, supply a concrete `expected.creditRedeemed` cap. `toSimulationLimits` accepts only `creditRedeemed` and `assetsReceived` in a sell's `expected` and throws `SimulationValidationError` for any other field. On a chain that registers `bundles.midnightAdapterBundlesV1`, the existing net-retention check also covers that bundle: it fails when the bundle's balance of a token grows by more than dust during the simulated bundle, and does not prove that the bundle ends up empty.
+- Make the LLTV buffer relative and sign every Blue `maxLtv` with an execution buffer.
+
+  `DEFAULT_LLTV_BUFFER` (0.5%) now scales the LLTV down instead of being subtracted from it: the SDK refuses any borrow, collateral withdrawal, migration or Lever whose projected LTV exceeds `getSafeLtv(lltv) = lltv × (1 − DEFAULT_LLTV_BUFFER)`. The Midnight health checks and `getMidnightMaxSafeDebt` use the same relative cap.
+
+  Blue borrow, supplyCollateralBorrow, withdrawCollateral, repayWithdrawCollateral, refinance, Lever and Delever no longer sign the cap itself as `maxLtv`. They sign the projected LTV after the operation, with the debt accrued to the deadline, divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%). That buffer is the margin the signed LTV limit adds: the `maxLtv` check passes after an oracle drop of up to 0.25% and fails beyond it, while Blue's own health check still applies at the LLTV. A deadline more than 365 days out (an unlimited sentinel such as `maxUint256`) has no horizon to project debt to, so those flows then sign `getSafeLtv(lltv)` over the same buffer, which tolerates a larger drop for a position below the cap. Delever caps its projected LTV at the LTV of doing nothing; with the buffer, a Delever can end up to 0.25% above that LTV if the debt at inclusion exceeds the projection, for example after the owner borrows more. A collateral withdrawal from a position without debt signs `0`, which Blue's check skips. Lever now checks its worst fill with the debt accrued to the deadline.
+
+  New exports: `DEFAULT_EXECUTION_LTV_BUFFER`, `getSafeLtv` (pass it as `maxLtv` to the blue-sdk max borrow and max withdrawal helpers to get the debt capacity the SDK checks against; subtract the debt accrued to the deadline and one unit of rounding to get the amount a borrower can add) and `getExecutionMaxLtv`.
+
+  The calldata verifier now accepts any Blue `maxLtv` up to `LLTV × (1 − 0.5%) / (1 − 0.25%)` instead of requiring exactly `LLTV − 0.5%`.
+
+  In evm-simulation, a `blueLever` now fails with `unsafeMaxLtv` only when its signed `maxLtv` is above `getSafeLtv(lltv)` divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, rounded up, the highest value the SDK signs, instead of above the LLTV minus 0.5%.
+
+### Patch Changes
+
+- Retarget the prerelease-only Vault V2 Midnight adapter integration from vault-v2 `e7821fd` to `de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1`. This updates the new Midnight surface before its first stable release; existing stable Blue adapter APIs are unchanged.
+
+  `VaultV2MidnightAdapter.familyCapId` and `VaultV2MidnightAdapterUtils.familyCapId` now require `enterGate` alongside `collateralParams`, `rcfThreshold`, and `liquidatorGate`. They use the `"collateralParams/rcfThreshold/liquidatorGate/enterGate"` domain and include `enterGate` in the encoded tuple. Markets with different enter gates no longer share family caps. Recompute stored family-cap IDs; the previous `"family"` IDs target the old contracts, even for ungated markets.
+
+  The canonical `midnightAdapterAbi` and its re-exported facades now reflect the pinned contract. Replace `setMinNetBuyRate`, `setMaxNetSellRate`, and `setShortfallAllowance` with their increase/decrease variants. Rate arguments remain absolute targets; shortfall allowance arguments are deltas. Submit and execute `decreaseMinNetBuyRate`, `increaseMaxNetSellRate`, and `increaseShortfallAllowance` through the adapter timelock, even when its delay is zero. Their counterparts are immediate curator calls. Updated events and rate-bound errors are included.
+
+  The Base registry now points to the vault-v2 `bbeda7b` deployment of the Midnight adapter factory and its rate and price ratifiers, with their deployment blocks. The Base Midnight address is unchanged. Adapters created by the previous factory are not recognized by the new factory. Fork fixtures install the new factory at its registry address because their pinned block predates the deployment; deterministic fixture adapter addresses change. Upgrade the maintained packages together when using the new Midnight surface.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.2
+  - @morpho-org/blue-sdk@8.6.0-next.0
+  - @morpho-org/morpho-ts@4.6.0-next.3
+
+## 9.3.0-next.3
+
+### Minor Changes
+
+- `blueLever` and `blueDelever` now check the `maxLtv` their call signs before execution. A Lever whose `maxLtv` is above its market's LLTV minus `DEFAULT_LLTV_BUFFER` (0.5%), `type(uint256).max` included, or a Delever whose `maxLtv` is `type(uint256).max`, which turns the bundle's LTV check off, fails with `LeverageOperationMismatchError` and the new reason `unsafeMaxLtv` (added to `LEVERAGE_OPERATION_MISMATCH_REASONS`). Calldata the SDK builders sign still passes, including a Delever of a position inside the buffer or at or past the LLTV.
+
+## 9.3.0-next.2
+
+### Minor Changes
+
+- A `blueDelever` operation limit accepts an exact-output `zeroExQuote` (`buyAmount` and `maxSellAmount`), as `blueDelever` now builds from one. Its signed `maxCollateralToSell` must equal the quote's `maxSellAmount` and its `minRepayAssets` the quote's `buyAmount`; after execution the collateral may fall by at most `maxSellAmount` and the debt must fall by at least `buyAmount`. Exact-input Delever limits are unchanged.
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.1
+
+## 9.3.0-next.1
+
+### Minor Changes
+
+- Fail a ZeroExLeverageBundlesV1 `lever` whose signed worst swap price is more than 15% above its market oracle price at the simulation block. The check uses morpho-sdk's `LEVERAGE_MAX_ORACLE_DEVIATION` and `computeLeverageOracleDeviation`, the same limit and math the Lever builder enforces, so a Lever built without the SDK is held to it too. It reports `LeverageOracleDeviationError` above the limit and `LeverageOraclePriceUnavailableError` when the oracle gives no usable price, before `eth_simulateV1` runs. Delever and Close are never failed on their deviation.
+- Add the `blueLever`, `blueDelever` and `blueLeverageClose` input operation types for ZeroExLeverageBundlesV1 (`LeverageOperationLimit`, `ZeroExLeverageQuote`, `LEVERAGE_OPERATION_TYPES`). Given the user's typed inputs and the 0x quote the call was built from, `simulate` checks before execution that the one sender call runs the matching entry point on the registered bundle with the signed amounts, Settler, input token, input amount and native value they imply, and after execution bounds the sender's collateral, debt and wallet changes. A disagreement fails with the new `LeverageOperationMismatchError` (`LEVERAGE_OPERATION_MISMATCH`) and its `reason` (exported as `LEVERAGE_OPERATION_MISMATCH_REASONS`); a broken bound fails with the new `LeverageLimitViolationError` (`LEVERAGE_LIMIT_VIOLATION`, exported type `LeverageLimitViolation`), so `ConsumerLimitViolationError.operationType` keeps its type. A passing operation is reported in `verification.operations` of the input result (new `LeverageOperationSubject`, `SimulationInputOperationSubject` and `SimulatedInputOperation`; the quote-only `SimulatedOperation` is unchanged) and in `verification.limits.operations` (new `CheckedLeverageOperationLimit`, with the call's `transactionIndex`). A leverage operation must be the request's only operation, always requires its quote, and a Close requires debt.
+- Check the 0x Settler of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap at the simulation block, for transactions that call the bundle registered for the chain directly, on chains where `isZeroExLeverageChain` holds (calls nested in a Safe, a multicall or a batch are not checked, so signing services relying on the check must require direct calls). `simulate` decodes the AllowanceHolder `exec` call in the transaction's `swapData` and the Settler payload it forwards, reads the 0x Settler registry's `ownerOf(2)` and `prev(2)` at the pinned block, and still runs `eth_simulateV1`: each doubt is reported as a new `ZERO_EX_SETTLER_UNVERIFIED` entry in `report.warnings`, never as a failure. Its `reason` is `malformedSwapData` (the call or its `swapData` does not decode), `settlerUndecodable` (the Settler payload does not decode as Settler `execute`), `paused`, `registryUnreadable` (a registry lookup returns no data or data too short to decode), `notOfficial` (the operator is neither the current nor the previous Settler) or `operatorTargetMismatch`, alongside the transaction index, `operator` and `target`. Integrators that sign only verified swaps must reject reports carrying this warning. A registry read that fails for another reason fails the run with `RpcTransportError`. The check runs under any `limits`, including `"none"`, and a request without a leverage swap sends no extra read. Also exports the `ZeroExSettlerUnverifiedReason` type.
+- Extend the retention check to the 0x intermediaries of every ZeroExLeverageBundlesV1 `lever`, `delever` and `close` swap: AllowanceHolder, the Settler each decoded AllowanceHolder `exec` call targets, and the Settlers the 0x registry approves at the simulation block. A net increase above the dust threshold on any of them fails the report with `BlacklistViolationError`. When a swap's `exec` does not decode or the registry is unreadable, the known intermediaries are still checked and report-level `verification` is omitted.
+
+### Patch Changes
+
+- Retarget the prerelease-only Vault V2 Midnight adapter integration from vault-v2 `e7821fd` to `de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1`. This updates the new Midnight surface before its first stable release; existing stable Blue adapter APIs are unchanged.
+
+  `VaultV2MidnightAdapter.familyCapId` and `VaultV2MidnightAdapterUtils.familyCapId` now require `enterGate` alongside `collateralParams`, `rcfThreshold`, and `liquidatorGate`. They use the `"collateralParams/rcfThreshold/liquidatorGate/enterGate"` domain and include `enterGate` in the encoded tuple. Markets with different enter gates no longer share family caps. Recompute stored family-cap IDs; the previous `"family"` IDs target the old contracts, even for ungated markets.
+
+  The canonical `midnightAdapterAbi` and its re-exported facades now reflect the pinned contract. Replace `setMinNetBuyRate`, `setMaxNetSellRate`, and `setShortfallAllowance` with their increase/decrease variants. Rate arguments remain absolute targets; shortfall allowance arguments are deltas. Submit and execute `decreaseMinNetBuyRate`, `increaseMaxNetSellRate`, and `increaseShortfallAllowance` through the adapter timelock, even when its delay is zero. Their counterparts are immediate curator calls. Updated events and rate-bound errors are included.
+
+  The Base registry now points to the vault-v2 `bbeda7b` deployment of the Midnight adapter factory and its rate and price ratifiers, with their deployment blocks. The Base Midnight address is unchanged. Adapters created by the previous factory are not recognized by the new factory. Fork fixtures install the new factory at its registry address because their pinned block predates the deployment; deterministic fixture adapter addresses change. Upgrade the maintained packages together when using the new Midnight surface.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.6.0-next.0
+  - @morpho-org/blue-sdk@8.5.0-next.2
+  - @morpho-org/morpho-ts@4.6.0-next.2
+
+## 9.2.3-next.0
+
+### Patch Changes
+
+- Retarget the prerelease-only Vault V2 Midnight adapter integration from vault-v2 `e7821fd` to `de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1`. This updates the new Midnight surface before its first stable release; existing stable Blue adapter APIs are unchanged.
+
+  `VaultV2MidnightAdapter.familyCapId` and `VaultV2MidnightAdapterUtils.familyCapId` now require `enterGate` alongside `collateralParams`, `rcfThreshold`, and `liquidatorGate`. They use the `"collateralParams/rcfThreshold/liquidatorGate/enterGate"` domain and include `enterGate` in the encoded tuple. Markets with different enter gates no longer share family caps. Recompute stored family-cap IDs; the previous `"family"` IDs target the old contracts, even for ungated markets.
+
+  The canonical `midnightAdapterAbi` and its re-exported facades now reflect the pinned contract. Replace `setMinNetBuyRate`, `setMaxNetSellRate`, and `setShortfallAllowance` with their increase/decrease variants. Rate arguments remain absolute targets; shortfall allowance arguments are deltas. Submit and execute `decreaseMinNetBuyRate`, `increaseMaxNetSellRate`, and `increaseShortfallAllowance` through the adapter timelock, even when its delay is zero. Their counterparts are immediate curator calls. Updated events and rate-bound errors are included.
+
+  The Base registry now points to the vault-v2 `bbeda7b` deployment of the Midnight adapter factory and its rate and price ratifiers, with their deployment blocks. The Base Midnight address is unchanged. Adapters created by the previous factory are not recognized by the new factory. Fork fixtures install the new factory at its registry address because their pinned block predates the deployment; deterministic fixture adapter addresses change. Upgrade the maintained packages together when using the new Midnight surface.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.5.0-next.0
+  - @morpho-org/blue-sdk@8.5.0-next.1
+  - @morpho-org/morpho-ts@4.6.0-next.1
 
 ## 9.2.2
 
@@ -93,6 +241,23 @@
 - Stop reporting `WRAPPED_NATIVE_DEDUP_MISS` for native wraps and unwraps on Arbitrum, Plume and Robinhood, whose wrapped-native tokens emit only a zero-address `Transfer` and no `Deposit`/`Withdrawal`. These transfers are kept as the wrapped-native mint/burn, as before.
 - Updated dependencies
   - @morpho-org/morpho-sdk@10.1.0
+
+## 9.1.1-next.0
+
+### Patch Changes
+
+- Retarget the prerelease-only Vault V2 Midnight adapter integration from vault-v2 `e7821fd` to `de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1`. This updates the new Midnight surface before its first stable release; existing stable Blue adapter APIs are unchanged.
+
+  `VaultV2MidnightAdapter.familyCapId` and `VaultV2MidnightAdapterUtils.familyCapId` now require `enterGate` alongside `collateralParams`, `rcfThreshold`, and `liquidatorGate`. They use the `"collateralParams/rcfThreshold/liquidatorGate/enterGate"` domain and include `enterGate` in the encoded tuple. Markets with different enter gates no longer share family caps. Recompute stored family-cap IDs; the previous `"family"` IDs target the old contracts, even for ungated markets.
+
+  The canonical `midnightAdapterAbi` and its re-exported facades now reflect the pinned contract. Replace `setMinNetBuyRate`, `setMaxNetSellRate`, and `setShortfallAllowance` with their increase/decrease variants. Rate arguments remain absolute targets; shortfall allowance arguments are deltas. Submit and execute `decreaseMinNetBuyRate`, `increaseMaxNetSellRate`, and `increaseShortfallAllowance` through the adapter timelock, even when its delay is zero. Their counterparts are immediate curator calls. Updated events and rate-bound errors are included.
+
+  The Base registry now points to the vault-v2 `bbeda7b` deployment of the Midnight adapter factory and its rate and price ratifiers, with their deployment blocks. The Base Midnight address is unchanged. Adapters created by the previous factory are not recognized by the new factory. Fork fixtures install the new factory at its registry address because their pinned block predates the deployment; deterministic fixture adapter addresses change. Upgrade the maintained packages together when using the new Midnight surface.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.1.0-next.0
+  - @morpho-org/blue-sdk@8.5.0-next.0
+  - @morpho-org/morpho-ts@4.6.0-next.0
 
 ## 9.1.0
 
@@ -189,6 +354,63 @@
   - @morpho-org/blue-sdk@8.4.0
   - @morpho-org/morpho-sdk@10.0.0
 
+## 9.0.0-next.1
+
+### Major Changes
+
+- `simulate` now returns a report instead of throwing SDK failures: `{ ok: true, result }` or `{ ok: false, failures }`, typed `SimulationReport` for quote-only params and `SimulationInputReport` for typed-input params (`SimulationFailure` is the shared failure branch). `failures` lists every SDK failure of the run, flat, in check order. A transaction revert is terminal: the failures are the assertion failures evaluated before it, then the revert. A pre-execution failure (invalid request, unsupported chain, RPC failure) is reported alone. With approval limits (any `limits` other than `"none"`), missing transaction logs are reported as `ApprovalCheckUnavailableError` and the slippage checks, which would read incomplete transfers, are skipped; if that transaction also declares `assertLogs`, the report also holds an `InvalidSimulationResponseError` for the log checks that could not run. With `limits: "none"` the approval check does not run, so missing logs are reported only by `assertLogs` or the final-mode signed-authorization use check, and a run with neither can return `ok: true`. An operation whose quote cannot be derived still reports its `position` bound violations. `simulate` rejects only with `UnexpectedSimulationError`, for failures the SDK did not classify. `toSimulationLimits` still throws.
+
+  Migrate `try { const result = await simulate(...) } catch (err) { ... }` to `const report = await simulate(...); if (!report.ok) { ... }`, then read `report.result`. Map each failure with `toSimulationErrorResponse`, which is unchanged and handles one failure. This change keeps the error classes, codes, messages and JSON response; later 9.0.0 entries list the classes and messages that change. A bare `await simulate(...)` that relied on a throw to stop still compiles but now continues after a failed run: find each one and branch on `ok`.
+
+  `findings`, added in 8.8.0, is removed: read `report.failures` instead, which lists every failure in check order, so the error 8.8.0 threw is not necessarily first.
+
+- `simulate(client, params, options?)` takes a viem client you own, with `chain` set, instead of `SimulationConfig`; the simulated chain is `client.chain.id`. Migrating from 8.9.0, pass each `config.chains` entry's `{ client }` as the first argument; for a `simulateV1Url` entry, create a viem client with `chain` set and `http(url)`. The SDK's own client dropped `content-type` from non-2xx replies and yours keeps it, so a non-JSON error body labeled `application/json` is now reported as `InvalidSimulationResponseError` instead of `RpcTransportError`, unless your transport's `fetchFn` drops `content-type` on non-2xx replies. `params.chainId`, `SimulationConfig`, `ChainSimulationConfig`, `ChainSimulationClientConfig`, `ChainSimulationConfigEntry`, `simulateV1Url` and `InvalidChainIdError` are removed. `options` holds `logger`, `timeoutMs`, `blockOverrides`, `callGasLimit` and `parentHashCheck`; `timeoutMs` keeps its whole-simulation deadline (default 5000 ms), which does not abort a request already sent, so set the transport's `timeout` to at most this value. The SDK no longer probes `eth_chainId`; a node rejecting the chain ID reports `RpcTransportError`. `UnsupportedChainError` is now reported only when Morpho's address registry lacks an address the simulation needs, and its message changed (its code did not). Retries and endpoints are your transport's: a single-endpoint `http()` with `retryCount: 0` is recommended, and a `fallback()` or retrying transport is accepted but not enforced against. `simulate` runs every request on its own copy of your client with CCIP-Read off, so `OffchainLookup` reverts cannot trigger URL fetches whatever your client's `ccipRead` setting; your client is not changed, and a client without `ccipRead: false` is no longer rejected.
+
+  `simulate` rejects an unknown `options` key, such as 8.x's `chainId`, with a `SimulationValidationError` before any RPC call, so stale 8.x settings fail instead of being ignored.
+
+- Add a required `severity` (`"fatal"`, `"error"` or `"warn"`, exported as `SimulationErrorSeverity`) to every simulation error and to the failed simulation report. Safety errors are `"fatal"`, execution errors `"warn"` (except `UnusedAuthorizationError`, `"error"`), and invalid-request and infrastructure errors `"error"`. A failed report's `severity` is the highest of its failures' (`fatal` > `error` > `warn`), so `logger[report.severity](...)` logs a run with one call. Severity is for logging only: every failure blocks the bundle, and the JSON error response does not include it. `isSimulationPackageError` now rejects structural objects without a known `severity`, so `toSimulationErrorResponse` maps such an error, for example one from an 8.x copy of the package, to the generic `UNEXPECTED_SIMULATION_ERROR` response instead of keeping its `code` and `message`.
+
+  `SimulationPackageError` defaults `severity` to `"error"`, so an existing direct subclass outside the four groups still compiles and inherits `"error"`.
+
+- Rename the error group `SimulationRejectedError`, added in 8.8.0, to `SimulationExecutionError`, with no alias. The same concrete classes extend it, and their codes, messages and severities are unchanged. Replace `instanceof SimulationRejectedError` with `instanceof SimulationExecutionError` and update imports.
+
+### Patch Changes
+
+- `toSimulationLimits` rejects a `midnightCancelOffers` action, the direct Midnight cancellation `morpho-sdk` now builds, with `UnsupportedLimitActionError`, as it does for a cancel-only bundle: a cancellation moves no value, so pass `limits: "none"` to simulate it.
+- Updated dependencies
+  - @morpho-org/blue-sdk@8.4.0-next.2
+
+## 8.9.1-next.0
+
+### Patch Changes
+
+- `client.morpho.midnight(chainId).cancelOffers` now cancels offer groups with a direct call to Midnight instead of MidnightBundlesV2, so a wallet policy can approve a cancellation by method name. One group builds a bare `Midnight.setConsumed(group, maxUint128, accountAddress)`; two or more groups build one `Midnight.multicall` of those calls, which cancels every group or none. Only the single-group transaction is matchable by a `setConsumed` method-name policy, so cancel one group per transaction in MPC wallet flows.
+
+  Breaking migration: `cancelOffers` takes `{ accountAddress, groups }`. `cancellations`, `maxConsumed` and `deadline` are removed, and `getRequirements()` always resolves to an empty list: the Midnight authorization of MidnightBundlesV2 is no longer needed to cancel. Cancellation is always full. The transaction's action is `{ type: "midnightCancelOffers", args: { groups, onBehalf } }` and its target is Midnight, on every chain with a Midnight deployment.
+
+  ```ts
+  // Before
+  midnight.cancelOffers({
+    accountAddress: maker,
+    cancellations: [{ group, maxConsumed: maxUint128 }],
+    deadline,
+  });
+
+  // After
+  midnight.cancelOffers({ accountAddress: maker, groups: [group] });
+  ```
+
+  The maker or an operator it authorized on Midnight can send the transaction. A transaction sent from any other account now reverts instead of cancelling the sender's own groups. See `MIGRATION-v9-to-v10.md`.
+
+  Add the pure `midnightCancelOffers` action and the `MidnightCancelOffersParams` and `MidnightCancelOffersAction` types. `midnightCancelAndMake` and the maker flows are unchanged and still cancel replaced groups inside the MidnightBundlesV2 call.
+
+  In `evm-simulation`, `toSimulationLimits` rejects a `midnightCancelOffers` action with `UnsupportedLimitActionError`, as it does for a cancel-only bundle: a cancellation moves no value, so pass `limits: "none"` to simulate it. Maintained dependents are updated for the new `morpho-sdk` major.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.0.0-next.0
+  - @morpho-org/morpho-ts@4.5.0-next.1
+  - @morpho-org/blue-sdk@8.4.0-next.1
+
 ## 8.9.0
 
 ### Minor Changes
@@ -204,6 +426,23 @@
 - Disable CCIP-Read on the internal simulation client so OffchainLookup reverts cannot trigger arbitrary URL fetches. Require viem >=2.9.2 (within v2), the first version that supports the client-level `ccipRead: false` setting; earlier versions ignore it.
 - Updated dependencies
   - @morpho-org/morpho-sdk@9.9.0
+
+## 8.8.1-next.1
+
+### Patch Changes
+
+- Disable CCIP-Read on the internal simulation client so OffchainLookup reverts cannot trigger arbitrary URL fetches. Require viem >=2.9.2 (within v2), the first version that supports the client-level `ccipRead: false` setting; earlier versions ignore it.
+- Updated dependencies
+  - @morpho-org/morpho-sdk@9.9.0-next.1
+
+## 8.8.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@9.9.0-next.0
+  - @morpho-org/morpho-ts@4.5.0-next.0
+  - @morpho-org/blue-sdk@8.4.0-next.0
 
 ## 8.8.0
 
@@ -286,6 +525,15 @@
 - Updated dependencies
   - @morpho-org/morpho-sdk@9.5.1
 
+## 8.6.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@9.6.0-next.0
+  - @morpho-org/morpho-ts@4.3.0-next.0
+  - @morpho-org/blue-sdk@8.3.0-next.0
+
 ## 8.6.0
 
 ### Minor Changes
@@ -323,6 +571,15 @@
   - @morpho-org/blue-sdk@8.2.0
   - @morpho-org/morpho-sdk@9.4.0
   - @morpho-org/morpho-ts@4.2.0
+
+## 8.4.1-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@9.3.0-next.0
+  - @morpho-org/morpho-ts@4.2.0-next.1
+  - @morpho-org/blue-sdk@8.2.0-next.0
 
 ## 8.4.0
 
@@ -810,31 +1067,6 @@
   - @morpho-org/morpho-ts@3.0.0-next.0
   - @morpho-org/blue-sdk@7.0.0-next.1
 
-## 4.1.9-next.0
-
-### Patch Changes
-
-- [#1078](https://github.com/morpho-org/sdks/pull/1078) [`d3b43f3`](https://github.com/morpho-org/sdks/commit/d3b43f36464ee09d985e327037d4ca0f321f36c1) Thanks [@Rubilmax](https://github.com/Rubilmax)! - Fail closed when positive debt requires an unsupported nonzero interest-rate model, while preserving exact zero-interest and zero-exposure calculations.
-
-  Treat accrual timestamps at or before a Blue market or Vault V2 snapshot's last update as a no-op: preserve its state and timestamp without projecting its IRM or charging new fees. Positions and Vault V1 allocations inherit the market behavior, while Vault V1 retains its existing loss and fee reconciliation. Rate and APY helpers evaluate earlier timestamps at the snapshot's last update.
-
-  Skip Vault V1 sources with zero allocator withdrawal capacity and Vault V1/V2 destinations with no remaining deposit capacity before projecting source interest.
-
-  Check Vault V2 minimum share minting requirements, supply-share limits, and every target absolute or zero relative cap before source projection when the candidate withdrawal cannot reduce that cap. Preserve shared-cap withdrawals and deposits whose allocation does not increase after rounding.
-
-- Updated dependencies [[`d3b43f3`](https://github.com/morpho-org/sdks/commit/d3b43f36464ee09d985e327037d4ca0f321f36c1)]:
-  - @morpho-org/blue-sdk@6.10.0-next.0
-
-## 4.1.6-next.0
-
-### Patch Changes
-
-- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Extend the simulation retention check to also guard the standalone `bundles` periphery contracts (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`) from the blue-sdk address registry, alongside the existing `bundler3` executor and adapters. Net `(address, token)` retention above `DUST_THRESHOLD` in any of these restricted contracts now raises `BlacklistViolationError`. Chains are skipped only when blue-sdk catalogs neither a `bundler3` nor a `bundles` config.
-
-- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Normalize the native-ETH sentinel case-insensitively when mapping Tenderly asset changes. A sentinel carried (checksummed or otherwise non-lowercase) in `assetInfo.contractAddress` was previously `getAddress`-checksummed and no longer matched the lowercase `ethAddress` key used by `assertNoBundlerRetention`, so a retained Bundler3 native residual could escape the retention gate and return a false-safe simulation. The transfer-log parser and the Tenderly asset-change mapper now share a single `normalizeAssetToken` helper, removing the drift between the two normalization paths.
-
-- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Use chain registry metadata when parsing WETH9 `Deposit` and `Withdrawal` logs: accept only the registered wrapped-native token, reject them on known tokenless chains, and retain legacy signature-based parsing on unknown custom chains.
-
 ## 4.1.10
 
 ### Patch Changes
@@ -872,6 +1104,21 @@
 - Updated dependencies [[`2e899af`](https://github.com/morpho-org/sdks/commit/2e899af4063a70d37b2b48270dba85b4231d6cca), [`ab6d1b9`](https://github.com/morpho-org/sdks/commit/ab6d1b9760debb944dcb4a24ce327e359528fee8)]:
   - @morpho-org/morpho-ts@2.14.0
   - @morpho-org/blue-sdk@6.10.0
+
+## 4.1.9-next.0
+
+### Patch Changes
+
+- [#1078](https://github.com/morpho-org/sdks/pull/1078) [`d3b43f3`](https://github.com/morpho-org/sdks/commit/d3b43f36464ee09d985e327037d4ca0f321f36c1) Thanks [@Rubilmax](https://github.com/Rubilmax)! - Fail closed when positive debt requires an unsupported nonzero interest-rate model, while preserving exact zero-interest and zero-exposure calculations.
+
+  Treat accrual timestamps at or before a Blue market or Vault V2 snapshot's last update as a no-op: preserve its state and timestamp without projecting its IRM or charging new fees. Positions and Vault V1 allocations inherit the market behavior, while Vault V1 retains its existing loss and fee reconciliation. Rate and APY helpers evaluate earlier timestamps at the snapshot's last update.
+
+  Skip Vault V1 sources with zero allocator withdrawal capacity and Vault V1/V2 destinations with no remaining deposit capacity before projecting source interest.
+
+  Check Vault V2 minimum share minting requirements, supply-share limits, and every target absolute or zero relative cap before source projection when the candidate withdrawal cannot reduce that cap. Preserve shared-cap withdrawals and deposits whose allocation does not increase after rounding.
+
+- Updated dependencies [[`d3b43f3`](https://github.com/morpho-org/sdks/commit/d3b43f36464ee09d985e327037d4ca0f321f36c1)]:
+  - @morpho-org/blue-sdk@6.10.0-next.0
 
 ## 4.1.8
 
@@ -923,6 +1170,16 @@
 - Updated dependencies [[`5e09aa2`](https://github.com/morpho-org/sdks/commit/5e09aa2c2bb091c9ace4a5bda200e2ca520227b2), [`0a3e9a3`](https://github.com/morpho-org/sdks/commit/0a3e9a32b184164ed774d6aae35868987e622597), [`6ad775f`](https://github.com/morpho-org/sdks/commit/6ad775fc794b1b164fef5defaf10f2d32a889fd1)]:
   - @morpho-org/morpho-ts@2.11.2
   - @morpho-org/blue-sdk@6.8.0
+
+## 4.1.6-next.0
+
+### Patch Changes
+
+- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Extend the simulation retention check to also guard the standalone `bundles` periphery contracts (`VaultExitBundlesV1`, `VaultBundlesV1`, `BlueBundlesV1`) from the blue-sdk address registry, alongside the existing `bundler3` executor and adapters. Net `(address, token)` retention above `DUST_THRESHOLD` in any of these restricted contracts now raises `BlacklistViolationError`. Chains are skipped only when blue-sdk catalogs neither a `bundler3` nor a `bundles` config.
+
+- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Normalize the native-ETH sentinel case-insensitively when mapping Tenderly asset changes. A sentinel carried (checksummed or otherwise non-lowercase) in `assetInfo.contractAddress` was previously `getAddress`-checksummed and no longer matched the lowercase `ethAddress` key used by `assertNoBundlerRetention`, so a retained Bundler3 native residual could escape the retention gate and return a false-safe simulation. The transfer-log parser and the Tenderly asset-change mapper now share a single `normalizeAssetToken` helper, removing the drift between the two normalization paths.
+
+- [#1056](https://github.com/morpho-org/sdks/pull/1056) [`c4b4467`](https://github.com/morpho-org/sdks/commit/c4b44677e7a6881072eca0fe5eba54c3d9761b60) Thanks [@Foulks-Plb](https://github.com/Foulks-Plb)! - Use chain registry metadata when parsing WETH9 `Deposit` and `Withdrawal` logs: accept only the registered wrapped-native token, reject them on known tokenless chains, and retain legacy signature-based parsing on unknown custom chains.
 
 ## 4.1.5
 

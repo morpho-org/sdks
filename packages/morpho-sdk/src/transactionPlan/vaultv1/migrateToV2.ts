@@ -131,7 +131,7 @@ export type VaultV1MigrateToV2PlanParams = Omit<IntentParams, "deployless"> &
  * @throws {NonIntegerInputError} when `expiresAt` or `referralFee.bps` is not a safe integer.
  * @throws {NonPositiveInputError} when `expiresAt`, the selected amount, net migrated assets or previewed shares are not positive.
  * @throws {NegativeInputError} when `referralFee.bps` or `slippageTolerance` is negative.
- * @throws {InputExceedsMaxError} when `expiresAt` exceeds seven days after `now`, `referralFee.bps` exceeds 1,000 or the selected amount exceeds uint256.
+ * @throws {InputExceedsMaxError} when `targetVault`'s liquidity adapter is a Midnight adapter, which rejects the migration's deposit onchain, `expiresAt` exceeds seven days after `now`, `referralFee.bps` exceeds 1,000 or the selected amount exceeds uint256.
  * @throws {ExcessiveSlippageToleranceError} when `slippageTolerance` exceeds `MAX_SLIPPAGE_TOLERANCE`.
  * @throws {InvalidCalldataOriginError} when `calldataOrigin` is empty, malformed or has an odd number of hex digits.
  * @throws {InvalidTransactionPlanError} when `account` is malformed or `calldataOrigin` exceeds 1 MiB.

@@ -46,11 +46,12 @@ import {
 } from "../../actions/blue/index.js";
 import { morphoViemExtension } from "../../client/index.js";
 import {
-  DEFAULT_LLTV_BUFFER,
   MIN_DEAD_SHARES,
   validatePositionHealth,
   validatePositionHealthAfterWithdraw,
 } from "../../helpers/index.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
+import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
 import {
   AccrualPositionUserMismatchError,
   type ActionRequirement,
@@ -97,7 +98,7 @@ const destinationMarketParams = new MarketParams({
 });
 
 const getMinimumSafeCollateral = (borrowAssets: bigint) =>
-  MathLib.wDivUp(borrowAssets, marketParams.lltv - DEFAULT_LLTV_BUFFER);
+  MathLib.wDivUp(borrowAssets, getSafeLtv(marketParams.lltv));
 
 const makePosition = (
   params: MarketParams,
@@ -704,7 +705,8 @@ describe("MorphoBlue write surface", () => {
       borrowShares: 0n,
       collateral: 0n,
     });
-    const bufferedLtv = marketParams.lltv - DEFAULT_LLTV_BUFFER;
+    const signedCap = (lltv: bigint) =>
+      getExecutionMaxLtv({ ltv: getSafeLtv(lltv), cap: getSafeLtv(lltv) });
 
     const pureCollateral = entity
       .supplyCollateral({
@@ -755,15 +757,22 @@ describe("MorphoBlue write surface", () => {
     expect(pureRepay.action.args.maxLtv).toBe(maxUint256);
     expect(pureRepay.action.type).toBe("blueRepay");
     expect(pureRepay.action.args.collateralAssets).toBe(0n);
-    expect(borrow.action.args.maxLtv).toBe(bufferedLtv);
+    expect(borrow.action.args.maxLtv).toBeGreaterThan(0n);
+    expect(borrow.action.args.maxLtv).toBeLessThanOrEqual(
+      signedCap(marketParams.lltv),
+    );
     expect(borrow.action.type).toBe("blueBorrow");
     expect(borrow.action.args.collateralAssets).toBe(0n);
-    expect(collateralWithdrawal.action.args.maxLtv).toBe(bufferedLtv);
+    expect(collateralWithdrawal.action.args.maxLtv).toBeGreaterThan(0n);
+    expect(collateralWithdrawal.action.args.maxLtv).toBeLessThanOrEqual(
+      signedCap(marketParams.lltv),
+    );
     expect(collateralWithdrawal.action.type).toBe("blueWithdrawCollateral");
     expect(collateralWithdrawal.action.args.repayAssets).toBe(0n);
     expect(collateralWithdrawal.action.args.repayShares).toBe(0n);
-    expect(migration.action.args.maxLtv).toBe(
-      destinationMarketParams.lltv - DEFAULT_LLTV_BUFFER,
+    expect(migration.action.args.maxLtv).toBeGreaterThan(0n);
+    expect(migration.action.args.maxLtv).toBeLessThanOrEqual(
+      signedCap(destinationMarketParams.lltv),
     );
   });
 
@@ -1213,7 +1222,7 @@ describe("MorphoBlue position validation", () => {
       ).toMatchObject({
         collateralAssets: positionData.collateral,
         maxRepayAssets: 0n,
-        maxLtv: marketParams.lltv - DEFAULT_LLTV_BUFFER,
+        maxLtv: 0n,
         deadline,
       });
       expect(() => build(positionData.collateral + 1n)).toThrow(
@@ -1542,7 +1551,7 @@ describe("MorphoBlue position validation", () => {
         collateral,
       });
       const validateAt = (timestamp: bigint) =>
-        validatePositionHealth({
+        getPositionHealthMaxLtv({
           positionData: destination.accrueInterest(timestamp),
           additionalCollateral: collateral,
           borrowAmount: positionData.accrueInterest(timestamp).borrowAssets,
@@ -1576,7 +1585,7 @@ describe("MorphoBlue position validation", () => {
       if (accepted) {
         const args = build().buildTx().action.args;
         expect(args.deadline).toBe(deadline);
-        expect(args.maxLtv).toBe(marketParams.lltv - DEFAULT_LLTV_BUFFER);
+        expect(args.maxLtv).toBe(validateAt(deadline));
       } else {
         expect(build).toThrow(BorrowExceedsSafeLtvError);
       }
@@ -1648,17 +1657,23 @@ describe("MorphoBlue position validation", () => {
             });
         }
       };
-      const legacyMaxLtv = build(now + 7_200n).buildTx().action.args.maxLtv;
-      for (const deadline of [
-        now + 1_800n,
-        now + 7_200n,
-        maxUint256,
-        (1n << 48n) - 1n,
-      ]) {
+      const safeLtv = getSafeLtv(
+        method === "refinance"
+          ? destinationMarketParams.lltv
+          : marketParams.lltv,
+      );
+      const capMaxLtv = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
+      const twoHourMaxLtv = build(now + 7_200n).buildTx().action.args.maxLtv;
+      expect(twoHourMaxLtv).toBeLessThan(capMaxLtv);
+      for (const deadline of [now + 1_800n, maxUint256, (1n << 48n) - 1n]) {
         const args = build(deadline).buildTx().action.args;
         expect(args.deadline).toBe(deadline);
-        expect(args.maxLtv).toBe(legacyMaxLtv);
-        expect(args.maxLtv).toBe(marketParams.lltv - DEFAULT_LLTV_BUFFER);
+        if (deadline === now + 1_800n) {
+          expect(args.maxLtv).toBeLessThan(twoHourMaxLtv);
+        } else {
+          // An unlimited deadline has no horizon to accrue debt to, so it signs the cap.
+          expect(args.maxLtv).toBe(capMaxLtv);
+        }
       }
       expect(() => build(now + 86_400n)).toThrow(
         isBorrow || method === "refinance"
@@ -2892,7 +2907,47 @@ describe("Blue parse-once handles", () => {
       });
       const market = { chainId: mainnet.id, marketParams };
       const args = { userAddress, deadline };
-      const maxLtv = marketParams.lltv - DEFAULT_LLTV_BUFFER;
+      const borrowTx = entity
+        .borrow({ ...args, positionData, borrowAssets: 1n })
+        .buildTx();
+      const supplyCollateralBorrowTx = entity
+        .supplyCollateralBorrow({
+          ...args,
+          positionData,
+          collateralAssets: 1n,
+          borrowAssets: 1n,
+        })
+        .buildTx();
+      const withdrawCollateralTx = entity
+        .withdrawCollateral({ ...args, positionData, collateralAssets: 1n })
+        .buildTx();
+      const repayWithdrawCollateralTx = entity
+        .repayWithdrawCollateral({
+          ...args,
+          positionData,
+          repayAssets: 1n,
+          collateralAssets: 1n,
+        })
+        .buildTx();
+      const refinanceTx = entity
+        .refinance({
+          ...args,
+          positionData,
+          destination: {
+            marketParams: destinationMarketParams,
+            positionData: destinationPositionData,
+          },
+        })
+        .buildTx();
+      for (const tx of [
+        borrowTx,
+        supplyCollateralBorrowTx,
+        withdrawCollateralTx,
+        repayWithdrawCollateralTx,
+        refinanceTx,
+      ]) {
+        expect(tx.action.args.maxLtv).not.toBe(maxUint256);
+      }
       const pairs = [
         [
           entity.supply({ ...args, assets: 1n }).buildTx(),
@@ -2913,21 +2968,26 @@ describe("Blue parse-once handles", () => {
           }),
         ],
         [
-          entity.borrow({ ...args, positionData, borrowAssets: 1n }).buildTx(),
-          blueBorrow({ market, args: { ...args, borrowAssets: 1n, maxLtv } }),
+          borrowTx,
+          blueBorrow({
+            market,
+            args: {
+              ...args,
+              borrowAssets: 1n,
+              maxLtv: borrowTx.action.args.maxLtv,
+            },
+          }),
         ],
         [
-          entity
-            .supplyCollateralBorrow({
-              ...args,
-              positionData,
-              collateralAssets: 1n,
-              borrowAssets: 1n,
-            })
-            .buildTx(),
+          supplyCollateralBorrowTx,
           blueSupplyCollateralBorrow({
             market,
-            args: { ...args, collateralAssets: 1n, borrowAssets: 1n, maxLtv },
+            args: {
+              ...args,
+              collateralAssets: 1n,
+              borrowAssets: 1n,
+              maxLtv: supplyCollateralBorrowTx.action.args.maxLtv,
+            },
           }),
         ],
         [
@@ -2943,23 +3003,18 @@ describe("Blue parse-once handles", () => {
           }),
         ],
         [
-          entity
-            .withdrawCollateral({ ...args, positionData, collateralAssets: 1n })
-            .buildTx(),
+          withdrawCollateralTx,
           blueWithdrawCollateral({
             market,
-            args: { ...args, collateralAssets: 1n, maxLtv },
+            args: {
+              ...args,
+              collateralAssets: 1n,
+              maxLtv: withdrawCollateralTx.action.args.maxLtv,
+            },
           }),
         ],
         [
-          entity
-            .repayWithdrawCollateral({
-              ...args,
-              positionData,
-              repayAssets: 1n,
-              collateralAssets: 1n,
-            })
-            .buildTx(),
+          repayWithdrawCollateralTx,
           blueRepayWithdrawCollateral({
             market,
             args: {
@@ -2968,28 +3023,19 @@ describe("Blue parse-once handles", () => {
               repayShares: 0n,
               maxRepayAssets: 1n,
               collateralAssets: 1n,
-              maxLtv,
+              maxLtv: repayWithdrawCollateralTx.action.args.maxLtv,
             },
           }),
         ],
         [
-          entity
-            .refinance({
-              ...args,
-              positionData,
-              destination: {
-                marketParams: destinationMarketParams,
-                positionData: destinationPositionData,
-              },
-            })
-            .buildTx(),
+          refinanceTx,
           blueRefinance({
             market: {
               chainId: mainnet.id,
               sourceMarketParams: marketParams,
               destinationMarketParams,
             },
-            args: { ...args, maxLtv },
+            args: { ...args, maxLtv: refinanceTx.action.args.maxLtv },
           }),
         ],
         [

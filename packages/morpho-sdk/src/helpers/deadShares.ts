@@ -1,6 +1,7 @@
 import {
   type AccrualVault,
   type AccrualVaultV2,
+  AccrualVaultV2MidnightAdapter,
   AccrualVaultV2MorphoMarketV1Adapter,
   AccrualVaultV2MorphoMarketV1AdapterV2,
   AccrualVaultV2MorphoVaultV1Adapter,
@@ -246,6 +247,10 @@ function assertAdapterDeadShares(
     readonly entity: DeadSharesPath;
   },
 ): void {
+  if (adapter instanceof AccrualVaultV2MidnightAdapter) {
+    return;
+  }
+
   if (adapter instanceof AccrualVaultV2MorphoVaultV1Adapter) {
     const id = VaultV2MorphoVaultV1Adapter.adapterCapId(adapter.address);
     if (

@@ -243,6 +243,30 @@ function midnightMeasurementPlan(
         creditRedeemed: { type: "midnightCredit", marketId: limit.marketId },
       };
     }
+    case "midnightAdapterSell":
+      return {
+        subject: {
+          operation: limit.type,
+          marketId: limit.marketId,
+          adapter: limit.adapter,
+        },
+        assetsReceived: { type: "midnightLoan", marketId: limit.marketId },
+        creditRedeemed: { type: "midnightCredit", marketId: limit.marketId },
+      };
+    case "midnightAdapterBuy":
+      return {
+        subject: {
+          operation: limit.type,
+          marketId: limit.marketId,
+          adapter: limit.adapter,
+          ...(limit.fundingWithdrawal === undefined
+            ? {}
+            : { fundingWithdrawal: limit.fundingWithdrawal }),
+        },
+        // The loan token is resolved for the adapter and vault check; the paid amount comes from Take events.
+        assetsPaid: { type: "midnightLoan", marketId: limit.marketId },
+        unitsBought: { type: "midnightNet", marketId: limit.marketId },
+      };
     case "midnightTakeLend": {
       const loan = { type: "midnightLoan", marketId: limit.marketId } as const;
       return {
@@ -357,6 +381,8 @@ const SHARE_PRICE_MEASUREMENTS = {
   midnightTakeLend: null,
   midnightTakeBorrow: null,
   midnightTakeWithdraw: null,
+  midnightAdapterSell: null,
+  midnightAdapterBuy: null,
   midnightSupplyCollateralTakeBorrow: null,
   midnightRepayWithdrawCollateral: null,
   midnightTakeRepayWithdrawCollateral: null,
@@ -411,6 +437,8 @@ export function positionBoundsMarketField(
     case "midnightTakeLend":
     case "midnightTakeBorrow":
     case "midnightTakeWithdraw":
+    case "midnightAdapterSell":
+    case "midnightAdapterBuy":
     case "midnightSupplyCollateralTakeBorrow":
     case "midnightSupplyCollateralBatch":
     case "midnightWithdrawCollateralBatch":
@@ -444,6 +472,8 @@ export function positionBoundsMarketId(
       limit.type !== "midnightTakeLend" &&
       limit.type !== "midnightTakeBorrow" &&
       limit.type !== "midnightTakeWithdraw" &&
+      limit.type !== "midnightAdapterSell" &&
+      limit.type !== "midnightAdapterBuy" &&
       limit.type !== "midnightSupplyCollateralTakeBorrow" &&
       limit.type !== "midnightRepayWithdrawCollateral" &&
       limit.type !== "midnightTakeRepayWithdrawCollateral"

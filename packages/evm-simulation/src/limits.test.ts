@@ -1,4 +1,4 @@
-import type { Hex } from "viem";
+import type { Address, Hex } from "viem";
 import { expectTypeOf } from "vitest";
 import {
   BLUE_MARKET_OPERATION_TYPES,
@@ -8,6 +8,7 @@ import {
   type FEELESS_INPUT_TYPES,
   type FeelessInputType,
   type InputOperationLimit,
+  type MidnightAdapterBuyFundingWithdrawal,
   type MidnightDebtPositionBounds,
   type MidnightPositionBounds,
   type MidnightRedeemSubject,
@@ -60,6 +61,14 @@ type MidnightSellLimit = Extract<
   { type: "midnightTakeBorrow" | "midnightTakeWithdraw" }
 >;
 type MidnightRedeemLimit = Extract<OperationLimit, { type: "midnightRedeem" }>;
+type MidnightAdapterSellLimit = Extract<
+  OperationLimit,
+  { type: "midnightAdapterSell" }
+>;
+type MidnightAdapterBuyLimit = Extract<
+  OperationLimit,
+  { type: "midnightAdapterBuy" }
+>;
 type MidnightRepayWithdrawCollateralLimit = Extract<
   OperationLimit,
   { type: "midnightRepayWithdrawCollateral" }
@@ -137,6 +146,23 @@ describe("OPERATION_TYPES", () => {
     expectTypeOf<MidnightSellLimit["account"]>().toEqualTypeOf<undefined>();
     expectTypeOf<MidnightSellLimit["position"]>().toEqualTypeOf<undefined>();
     expectTypeOf<
+      MidnightAdapterSellLimit["adapter"]
+    >().toEqualTypeOf<Address>();
+    expectTypeOf<MidnightAdapterSellLimit["marketId"]>().toEqualTypeOf<Hex>();
+    expectTypeOf<MidnightAdapterBuyLimit["adapter"]>().toEqualTypeOf<Address>();
+    expectTypeOf<MidnightAdapterBuyLimit["fundingWithdrawal"]>().toEqualTypeOf<
+      MidnightAdapterBuyFundingWithdrawal | undefined
+    >();
+    expectTypeOf<
+      MidnightAdapterSellLimit[
+        | "account"
+        | "receiver"
+        | "assetPaid"
+        | "assetReceived"
+        | "sharePrice"
+        | "position"]
+    >().toEqualTypeOf<undefined>();
+    expectTypeOf<
       MidnightRepayWithdrawCollateralLimit["account"]
     >().toEqualTypeOf<undefined>();
     expectTypeOf<
@@ -159,6 +185,8 @@ describe("OPERATION_TYPES", () => {
       | "midnightTakeLend"
       | "midnightTakeBorrow"
       | "midnightTakeWithdraw"
+      | "midnightAdapterSell"
+      | "midnightAdapterBuy"
       | "midnightSupplyCollateralTakeBorrow"
       | "midnightRepayWithdrawCollateral"
       | "midnightTakeRepayWithdrawCollateral"
@@ -177,6 +205,8 @@ describe("OPERATION_TYPES", () => {
       | "midnightTakeLend"
       | "midnightTakeBorrow"
       | "midnightTakeWithdraw"
+      | "midnightAdapterSell"
+      | "midnightAdapterBuy"
       | "midnightSupplyCollateralTakeBorrow"
       | "midnightRepayWithdrawCollateral"
       | "midnightTakeRepayWithdrawCollateral"
@@ -196,6 +226,8 @@ describe("OPERATION_TYPES", () => {
         "midnightTakeLend",
         "midnightTakeBorrow",
         "midnightTakeWithdraw",
+        "midnightAdapterSell",
+        "midnightAdapterBuy",
         "midnightSupplyCollateralTakeBorrow",
         "midnightRepayWithdrawCollateral",
         "midnightTakeRepayWithdrawCollateral",
@@ -231,6 +263,8 @@ describe("OPERATION_TYPES", () => {
       "midnightTakeLend",
       "midnightTakeBorrow",
       "midnightTakeWithdraw",
+      "midnightAdapterSell",
+      "midnightAdapterBuy",
       "midnightSupplyCollateralTakeBorrow",
       "midnightRepayWithdrawCollateral",
       "midnightTakeRepayWithdrawCollateral",

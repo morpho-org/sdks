@@ -31,7 +31,7 @@
     },
     "packages/blue-sdk": {
       "name": "@morpho-org/blue-sdk",
-      "version": "8.4.2",
+      "version": "8.6.0-next.0",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
       },
@@ -43,15 +43,16 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@morpho-org/morpho-ts": "^4.5.0-next.0",
+        "@morpho-org/morpho-ts": "^4.6.0-next.2",
         "viem": "^2.0.0",
       },
     },
     "packages/blue-sdk-viem": {
       "name": "@morpho-org/blue-sdk-viem",
-      "version": "7.6.0",
+      "version": "7.8.0-next.0",
       "devDependencies": {
         "@morpho-org/blue-sdk": "workspace:^",
+        "@morpho-org/midnight-sdk": "workspace:^",
         "@morpho-org/morpho-test": "workspace:^",
         "@morpho-org/morpho-ts": "workspace:^",
         "@morpho-org/test": "workspace:^",
@@ -60,14 +61,14 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@morpho-org/blue-sdk": "^8.5.0",
-        "@morpho-org/morpho-ts": "^3.0.0 || ^4.0.0",
+        "@morpho-org/blue-sdk": "^8.6.0-0",
+        "@morpho-org/morpho-ts": "^4.6.0-0",
         "viem": "^2.0.0",
       },
     },
     "packages/calldata-verifier": {
       "name": "@morpho-org/calldata-verifier",
-      "version": "0.4.0",
+      "version": "0.5.0-next.2",
       "dependencies": {
         "@morpho-org/blue-sdk-viem": "workspace:^",
         "@morpho-org/midnight-sdk": "workspace:^",
@@ -87,7 +88,7 @@
     },
     "packages/evm-simulation": {
       "name": "@morpho-org/evm-simulation",
-      "version": "9.2.2",
+      "version": "9.3.0-next.5",
       "dependencies": {
         "@morpho-org/blue-sdk": "workspace:^",
         "@morpho-org/morpho-sdk": "workspace:^",
@@ -108,7 +109,7 @@
     },
     "packages/midnight-sdk": {
       "name": "@morpho-org/midnight-sdk",
-      "version": "2.10.0",
+      "version": "2.11.0-next.2",
       "devDependencies": {
         "@morpho-org/morpho-ts": "workspace:^",
         "@morpho-org/test": "workspace:^",
@@ -118,13 +119,13 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "@morpho-org/morpho-ts": "^2.8.0 || ^3.0.0 || ^4.0.0",
+        "@morpho-org/morpho-ts": "^4.6.0-0",
         "viem": "^2.0.0",
       },
     },
     "packages/morpho-sdk": {
       "name": "@morpho-org/morpho-sdk",
-      "version": "10.5.0",
+      "version": "10.6.0",
       "dependencies": {
         "@morpho-org/blue-sdk": "workspace:^",
         "@morpho-org/blue-sdk-viem": "workspace:^",
@@ -146,7 +147,7 @@
     },
     "packages/morpho-test": {
       "name": "@morpho-org/morpho-test",
-      "version": "4.4.0",
+      "version": "4.5.0-next.3",
       "devDependencies": {
         "@morpho-org/blue-sdk": "workspace:^",
         "@morpho-org/midnight-sdk": "workspace:^",
@@ -156,10 +157,10 @@
         "viem": "^2.55.10",
       },
       "peerDependencies": {
-        "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0",
-        "@morpho-org/midnight-sdk": "^2.2.0",
-        "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0",
-        "@morpho-org/test": "^2.14.0",
+        "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",
+        "@morpho-org/midnight-sdk": "^2.2.0 || ^2.7.0-0 || ^2.8.0-0 || ^2.11.0-0",
+        "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
+        "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0 || ^2.17.0-0",
         "viem": "^2.21.10",
       },
       "optionalPeers": [
@@ -168,7 +169,7 @@
     },
     "packages/morpho-ts": {
       "name": "@morpho-org/morpho-ts",
-      "version": "4.5.1",
+      "version": "4.6.0-next.3",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
       },
@@ -180,13 +181,14 @@
     },
     "packages/test": {
       "name": "@morpho-org/test",
-      "version": "2.15.1",
+      "version": "2.17.0-next.0",
       "dependencies": {
         "lodash.kebabcase": "^4.1.1",
         "viem-deal": "^2.0.4",
         "viem-tracer": "^1.8.0",
       },
       "devDependencies": {
+        "@morpho-org/morpho-ts": "workspace:^",
         "@playwright/test": "^1.62.1",
         "@types/lodash.kebabcase": "^4.1.9",
         "typescript": "catalog:",
@@ -194,18 +196,20 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
+        "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
         "@playwright/test": "^1.48.1",
         "viem": "^2.21.10",
         "vitest": ">=2.1.2 <5.0.0",
       },
       "optionalPeers": [
+        "@morpho-org/morpho-ts",
         "@playwright/test",
         "vitest",
       ],
     },
     "packages/wdk-protocol-lending-morpho-evm": {
       "name": "@morpho-org/wdk-protocol-lending-morpho-evm",
-      "version": "4.7.0",
+      "version": "4.7.1-next.2",
       "dependencies": {
         "@morpho-org/blue-sdk": "workspace:^",
         "@morpho-org/blue-sdk-viem": "workspace:^",

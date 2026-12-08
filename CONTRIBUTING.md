@@ -55,7 +55,7 @@ bun run test
 
 Fork suites need an Anvil that supports `--no-bal` (v1.9.0 or later). CI uses Foundry v1.10.1 (`foundryup -i v1.10.1`). On Anvil versions older than v1.9.0, the Base Midnight fork tests fail.
 
-Hand-written Anvil fork suites fall back to the chain's public RPC when `ERPC_SECRET` is unset. Registry-driven E2E suites require the Morpho eRPC and skip eligible chains without the secret; WDK integration suites are skipped without it. Outside contributors can run tests that do not require those fork suites:
+Hand-written Anvil fork suites fall back to the chain's public RPC when `ERPC_SECRET` is unset. Registry-driven E2E suites require the Morpho eRPC and skip eligible chains without the secret; WDK integration suites are skipped without it. The 0x deployment suite (`packages/morpho-sdk/test/zeroEx.integration.test.ts`) is an exception: without the key it checks only Ink and Linea, so set `ERPC_SECRET` to check every chain in `ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS`. Outside contributors can run tests that do not require those fork suites:
 
 ```bash
 bun run test

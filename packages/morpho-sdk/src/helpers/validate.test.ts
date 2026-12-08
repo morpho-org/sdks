@@ -57,8 +57,11 @@ import {
   MAX_SLIPPAGE_TOLERANCE,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
 } from "./constant.js";
+import { getExecutionMaxLtv, getLtv, getSafeLtv } from "./ltv.js";
 import {
   getMidnightMaxSafeDebt,
+  getPositionHealthAfterWithdrawMaxLtv,
+  getPositionHealthMaxLtv,
   validateAccrualPosition,
   validateChainId,
   validateMarketParamsId,
@@ -138,10 +141,10 @@ describe("getMidnightMaxSafeDebt", () => {
           ORACLE_PRICE_SCALE / 2n,
         ],
       }),
-    ).toBe(18_875n);
+    ).toBe(18_905n);
   });
 
-  test("behavior: floors the effective LLTV at zero", () => {
+  test("behavior: scales the LLTV down by the relative buffer, down to zero", () => {
     const market = midnightMarketData(DEFAULT_LLTV_BUFFER);
 
     expect(
@@ -150,7 +153,7 @@ describe("getMidnightMaxSafeDebt", () => {
         collateral: [10_000n],
         collateralPrices: [ORACLE_PRICE_SCALE],
       }),
-    ).toBe(0n);
+    ).toBe(49n);
     expect(
       getMidnightMaxSafeDebt({
         market: midnightMarketData(0n),
@@ -340,16 +343,16 @@ describe("validateMidnightBorrowHealth", () => {
 
   test("behavior: accepts post-borrow debt exactly at the buffered capacity", () => {
     expect(() =>
-      validateMidnightBorrowHealth({ ...base, borrowUnits: 65n }),
+      validateMidnightBorrowHealth({ ...base, borrowUnits: 66n }),
     ).not.toThrow();
   });
 
   test("error: rejects post-borrow debt above the buffered capacity with the remaining headroom", () => {
     const borrow = () =>
-      validateMidnightBorrowHealth({ ...base, borrowUnits: 66n });
+      validateMidnightBorrowHealth({ ...base, borrowUnits: 67n });
 
     expect(borrow).toThrow(BorrowExceedsSafeLtvError);
-    expect(borrow).toThrow(new BorrowExceedsSafeLtvError(66n, 65n).message);
+    expect(borrow).toThrow(new BorrowExceedsSafeLtvError(67n, 66n).message);
   });
 
   test("behavior: skips prices when the post-borrow debt is zero", () => {
@@ -374,20 +377,20 @@ describe("validateMidnightWithdrawHealth", () => {
 
   test("behavior: accepts post-withdraw debt exactly at the buffered capacity", () => {
     expect(() =>
-      validateMidnightWithdrawHealth({ ...base, debt: 765n }),
+      validateMidnightWithdrawHealth({ ...base, debt: 766n }),
     ).not.toThrow();
   });
 
   test("error: rejects post-withdraw debt above the buffered capacity", () => {
     const withdraw = () =>
-      validateMidnightWithdrawHealth({ ...base, debt: 766n });
+      validateMidnightWithdrawHealth({ ...base, debt: 767n });
 
     expect(withdraw).toThrow(WithdrawMakesPositionUnhealthyError);
     expect(withdraw).toThrow(
       new WithdrawMakesPositionUnhealthyError({
         withdrawAmount: 10n,
-        borrowAssets: 766n,
-        maxSafeBorrow: 765n,
+        borrowAssets: 767n,
+        maxSafeBorrow: 766n,
       }).message,
     );
   });
@@ -1470,5 +1473,107 @@ describe("validateMarketParamsId", () => {
     );
 
     expect(() => validateMarketParamsId(forged)).toThrow(MarketIdMismatchError);
+  });
+});
+
+describe("getPositionHealthMaxLtv", () => {
+  const lltv = WethUsdsBlue.lltv;
+  const params = {
+    positionData: makePosition({
+      collateral: 10n ** 18n,
+      market: makeMarket({ price: ORACLE_PRICE_SCALE }),
+    }),
+    additionalCollateral: 0n,
+    borrowAmount: 10n ** 17n,
+    marketId: marketParams.id,
+    lltv,
+  };
+  const safeLtv = getSafeLtv(lltv);
+
+  test("default: signs the post-borrow LTV over the execution buffer", () => {
+    expect(getPositionHealthMaxLtv(params)).toBe(
+      getExecutionMaxLtv({
+        ltv: getLtv({
+          borrowAssets: 10n ** 17n + 1n,
+          collateral: 10n ** 18n,
+          price: ORACLE_PRICE_SCALE,
+        }),
+        cap: safeLtv,
+      }),
+    );
+  });
+
+  test("behavior: an unbounded deadline signs the cap", () => {
+    expect(
+      getPositionHealthMaxLtv({ ...params, unboundedDeadline: true }),
+    ).toBe(getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }));
+  });
+
+  test("error: BorrowExceedsSafeLtvError", () => {
+    expect(() =>
+      getPositionHealthMaxLtv({
+        ...params,
+        borrowAmount: 10n ** 18n,
+        unboundedDeadline: true,
+      }),
+    ).toThrow(BorrowExceedsSafeLtvError);
+  });
+});
+
+describe("getPositionHealthAfterWithdrawMaxLtv", () => {
+  const lltv = WethUsdsBlue.lltv;
+  const safeLtv = getSafeLtv(lltv);
+  const withDebt = makePosition({
+    collateral: 10n ** 18n,
+    borrowShares: 10n ** 17n,
+    market: makeMarket({ price: ORACLE_PRICE_SCALE }),
+  });
+  const params = {
+    positionData: withDebt,
+    withdrawAmount: 10n ** 17n,
+    marketId: marketParams.id,
+    lltv,
+  };
+
+  test("default: signs the post-withdrawal LTV over the execution buffer", () => {
+    expect(getPositionHealthAfterWithdrawMaxLtv(params)).toBe(
+      getExecutionMaxLtv({
+        ltv: getLtv({
+          borrowAssets: withDebt.borrowAssets,
+          collateral: 9n * 10n ** 17n,
+          price: ORACLE_PRICE_SCALE,
+        }),
+        cap: safeLtv,
+      }),
+    );
+  });
+
+  test("behavior: an unbounded deadline signs the cap", () => {
+    expect(
+      getPositionHealthAfterWithdrawMaxLtv({
+        ...params,
+        unboundedDeadline: true,
+      }),
+    ).toBe(getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }));
+  });
+
+  test("behavior: signs zero without debt, even with an unbounded deadline", () => {
+    expect(
+      getPositionHealthAfterWithdrawMaxLtv({
+        ...params,
+        positionData: makePosition({ collateral: 10n ** 18n }),
+        unboundedDeadline: true,
+      }),
+    ).toBe(0n);
+  });
+
+  test("error: WithdrawMakesPositionUnhealthyError", () => {
+    expect(() =>
+      getPositionHealthAfterWithdrawMaxLtv({
+        ...params,
+        withdrawAmount: 9n * 10n ** 17n,
+        unboundedDeadline: true,
+      }),
+    ).toThrow(WithdrawMakesPositionUnhealthyError);
   });
 });

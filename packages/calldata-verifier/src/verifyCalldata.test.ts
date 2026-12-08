@@ -955,16 +955,123 @@ describe("verifyCalldata", () => {
   });
 });
 
-it("imports morpho-sdk through the ABI subpath only", () => {
-  const src = new URL("./", import.meta.url);
-  const imports = readdirSync(src, { encoding: "utf8", recursive: true })
-    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts"))
-    .flatMap((file) => [
-      ...readFileSync(new URL(file, src), "utf8").matchAll(
-        /["'](@morpho-org\/morpho-sdk[^"']*)["']/g,
+const ROOT_SDK_NAMES = new Set([
+  "computeLeveragePenaltyAssets",
+  "LEVERAGE_MAX_REALLOCATION_PENALTY",
+  "LeverageUnsupportedChainError",
+  "validateZeroExSwapData",
+  "ZeroExLeverageSwapKind",
+  "ZeroExQuoteAmountExceedsCapError",
+  "ZeroExQuoteMalformedCalldataError",
+  "ZeroExQuoteMinAmountOutMismatchError",
+  "ZeroExQuoteRecipientMismatchError",
+  "ZeroExQuoteSellAmountMismatchError",
+  "ZeroExQuoteTokenMismatchError",
+  "ZeroExQuoteSwapFeeMismatchError",
+  "ZeroExQuoteUndecodableCalldataError",
+  "ZeroExQuoteUndeclaredPayoutError",
+  "ZeroExSettlerOperatorTargetMismatchError",
+  "ZeroExSwapFeePctExceededError",
+  "ZeroExSwapFeePrecisionError",
+  "ZeroExSwapFeeRecipientMissingError",
+]);
+
+/**
+ * Morpho-sdk import violations in production source: a morpho-sdk path other than `/abis`, `/unaudited` and the
+ * root, a `/unaudited` reference other than `import { midnightAdapterBundlesV1Abi }`, a root reference that is not a
+ * brace `import` (namespace, default, re-export), a root name outside the allowlist, or any static, side-effect or
+ * dynamic import or re-export from `./test/`, whose files the guard does not check.
+ */
+function sdkImportViolations(source: string): string[] {
+  const paths = [
+    ...source.matchAll(/["'](@morpho-org\/morpho-sdk[^"']*)["']/g),
+  ].map((match) => match[1] as string);
+  const rootReferences = paths.filter(
+    (path) => path === "@morpho-org/morpho-sdk",
+  ).length;
+  const braceImports = [
+    ...source.matchAll(
+      /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["']@morpho-org\/morpho-sdk["']/g,
+    ),
+  ];
+  const names = braceImports.flatMap((match) =>
+    (match[1] as string)
+      .split(",")
+      .map((name) => name.replace(/^\s*type\s+/, "").trim())
+      .filter((name) => name !== ""),
+  );
+  const unauditedReferences = paths.filter(
+    (path) => path === "@morpho-org/morpho-sdk/unaudited",
+  ).length;
+  const unauditedAbiImports = [
+    ...source.matchAll(
+      /import\s*\{\s*midnightAdapterBundlesV1Abi\s*,?\s*\}\s*from\s*["']@morpho-org\/morpho-sdk\/unaudited["']/g,
+    ),
+  ].length;
+  return [
+    ...paths.filter(
+      (path) =>
+        path !== "@morpho-org/morpho-sdk/abis" &&
+        path !== "@morpho-org/morpho-sdk" &&
+        path !== "@morpho-org/morpho-sdk/unaudited",
+    ),
+    ...(unauditedReferences === unauditedAbiImports
+      ? []
+      : ["unaudited reference that is not the bundle ABI import"]),
+    ...(rootReferences === braceImports.length
+      ? []
+      : ["root reference that is not a brace import"]),
+    ...names.filter((name) => !ROOT_SDK_NAMES.has(name)),
+    ...[
+      ...source.matchAll(
+        /(?:\bimport\s*\(?|\bfrom)\s*["']\.\.?\/(?:[^"']*\/)?test\//g,
       ),
-    ])
-    .map((match) => match[1]);
-  expect(imports.length).toBeGreaterThan(0);
-  expect(new Set(imports)).toEqual(new Set(["@morpho-org/morpho-sdk/abis"]));
+    ].map((match) => match[0]),
+  ];
+}
+
+describe("morpho-sdk import guard", () => {
+  it("default: production source imports morpho-sdk ABIs and only the 0x swap check from the root", () => {
+    const src = new URL("./", import.meta.url);
+    const sources = readdirSync(src, { encoding: "utf8", recursive: true })
+      .filter(
+        (file) =>
+          file.endsWith(".ts") &&
+          !file.endsWith(".test.ts") &&
+          !file.startsWith("test/"),
+      )
+      .map((file) => readFileSync(new URL(file, src), "utf8"));
+    expect(
+      sources.some((source) => source.includes("@morpho-org/morpho-sdk/abis")),
+    ).toBe(true);
+    expect(sources.flatMap(sdkImportViolations)).toEqual([]);
+  });
+
+  it.each([
+    'import * as sdk from "@morpho-org/morpho-sdk";',
+    'import sdk from "@morpho-org/morpho-sdk";',
+    'export { blueLever } from "@morpho-org/morpho-sdk";',
+    'export * from "@morpho-org/morpho-sdk";',
+    'import { blueLever } from "@morpho-org/morpho-sdk";',
+    'import { validateZeroExSwapData, blueLever } from "@morpho-org/morpho-sdk";',
+    'import { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";',
+    'import { vaultCases } from "./test/vault.fixtures.js";',
+    'export * from "../test/sdkCall.js";',
+    'import "./test/sdkCall.js";',
+    'const fixtures = await import("./test/vault.fixtures.js");',
+    'import("@morpho-org/morpho-sdk");',
+    'import "@morpho-org/morpho-sdk";',
+    'import { midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";',
+    'import * as unaudited from "@morpho-org/morpho-sdk/unaudited";',
+  ])("error: flags %s", (source) => {
+    expect(sdkImportViolations(source)).not.toEqual([]);
+  });
+
+  it.each([
+    'import { zeroExLeverageBundlesV1Abi } from "@morpho-org/morpho-sdk/abis";',
+    'import { type ZeroExLeverageSwapKind, validateZeroExSwapData } from "@morpho-org/morpho-sdk";',
+    'import { midnightAdapterBundlesV1Abi } from "@morpho-org/morpho-sdk/unaudited";',
+  ])("behavior: allows %s", (source) => {
+    expect(sdkImportViolations(source)).toEqual([]);
+  });
 });

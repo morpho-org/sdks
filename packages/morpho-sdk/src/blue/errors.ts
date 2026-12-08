@@ -5,6 +5,9 @@ export {
   InvalidAddressError,
   InvalidBitLengthError,
   InvalidMarketParamsError,
+  InvalidPositionAccrualStateError,
+  InvalidPositionLossFactorError,
+  InvalidVaultV2MidnightAdapterMarketsError,
   RegistryValueAlreadyRegisteredError,
   UnknownAddressError,
   UnknownDataError,
@@ -35,5 +38,6 @@ export {
   Permit2ExpirationOutOfRangeError,
   UnknownAbiFunctionError,
   UnnamedAbiOutputsError,
+  UnresolvedBlockNumberError,
   UnsupportedPermitDomainExtensionsError,
 } from "@morpho-org/blue-sdk-viem";

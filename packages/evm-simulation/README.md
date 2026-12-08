@@ -256,7 +256,7 @@ All symbols below are re-exported from the package root.
 - Input-based limits: `InputOperationLimit`, `OperationInputs`, `AssetsOrShares`, `RepayInputs`, `SimulationInputLimits` and `SimulateInputParams`; checked input outputs use `CheckedInputOperationLimit`, `CheckedSimulationInputLimits`, `SimulationInputVerification` and `VerifiedSimulationInputResult`. `ScalarQuoteField` names the keys of `fieldChecks`; `FeelessInputType` names the input operation types that reject `referralFee`, and `ReallocationPenaltyInputType` names those that accept `reallocationPenalty`. Existing `SimulateParams`, `SimulationLimits`, `CheckedOperationLimit` and quote-only result types remain unchanged; `simulate()` accepts both forms and preserves its quote-only return overload, including wrappers typed with `SimulateParams`.
 - Report types: `SimulationReport` (quote-only `simulate`), `SimulationInputReport` (typed-input `simulate`) and their shared `ok: false` branch `SimulationFailure`, whose `severity` and every error's `severity` are a `SimulationErrorSeverity`.
 - Result types: `SimulationResult`, `SimulationCall`, `Transfer`, `AccountAssetChanges`, `AssetChange`, `RawLog`.
-- Errors: `SimulationPackageError` (abstract base — `instanceof` it to catch any package error), `SimulationSafetyError`, `SimulationExecutionError`, `SimulationInvalidRequestError`, `SimulationInfrastructureError`, `SimulationRevertedError`, `SimulationAssertError`, `SimulationLogAssertError`, `BlacklistViolationError`, `RpcTransportError`, `SimulationValidationError`, `UnsupportedChainError`, and the verification errors `UnsupportedOperationError`, `InvalidSimulationResponseError`, `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `AuthorizationRequestMismatchError`, `UnusedAuthorizationError`, `ConsumerLimitViolationError`, `UnexpectedSimulationError`, and the limit-building errors `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`.
+- Errors: `SimulationPackageError` (abstract base — `instanceof` it to catch any package error), `SimulationSafetyError`, `SimulationExecutionError`, `SimulationInvalidRequestError`, `SimulationInfrastructureError`, `SimulationRevertedError`, `SimulationAssertError`, `SimulationLogAssertError`, `BlacklistViolationError`, `LeverageLimitViolationError`, `LeverageOperationMismatchError`, `AdapterVaultMismatchError`, `LeverageOracleDeviationError`, `LeverageOraclePriceUnavailableError`, `RpcTransportError`, `SimulationValidationError`, `UnsupportedChainError`, and the verification errors `UnsupportedOperationError`, `InvalidSimulationResponseError`, `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `AuthorizationRequestMismatchError`, `UnusedAuthorizationError`, `ConsumerLimitViolationError`, `UnexpectedSimulationError`, and the limit-building errors `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError`.
 - Error helpers: `SIMULATION_ERROR_CODES` / `SimulationErrorCode` (every `error.code`), `isSimulationPackageError` (structural guard for one package error, including its `severity`), `toSimulationErrorResponse(error)` / `SimulationErrorResponse` (JSON-safe fields of one failure for API responses; map it over `report.failures`), `RetainedAsset`. Errors use standard `message` and optional `cause`; `SimulationRevertedError` carries `revertData?: Hex` and `transactionIndex?: number`; `SimulationAssertError` carries `transactionIndex`, `phase`, `assertionIndex`, a copy of the caller's `assertion` (`to`, `data`, and `check`), and raw `returnData`; `SimulationLogAssertError` carries `transactionIndex`, `assertionIndex`, a copy of the caller's assertion, and the lowercase log values passed to its check, which receives them in a frozen copy. `ConsumerLimitViolationError` names what failed: `operationIndex`, `operationType`, `field` (`ConsumerLimitField`), `check` (one of `CONSUMER_LIMIT_CHECKS` / `ConsumerLimitCheck`), `expected` and `observed`, plus `tolerance` or `bound` when the check applies one, and `entry` (`ConsumerLimitEntry`: `{ marketId }` for `positions` and `deallocations`, `{ collateralIndex }` for `collateralSupplies`, `collateralWithdrawals` and `position.maxCollateral`, `{ token, account }` for `walletBalance`) naming the failing entry when the quote or bound has several, undefined otherwise; `ConsumerLimitViolation` is that field set. The fields are optional in the type because the constructor accepts a message alone; `simulate` always sets them.
 - Slippage-unavailable diagnostics: `SlippageCheckUnavailableError` carries `field` and `reason`, plus `operationIndex` and `operationType` for operation-scoped failures. `SLIPPAGE_CHECK_UNAVAILABLE_REASONS` / `SlippageCheckUnavailableReason` list the documented reasons. The seven reasons describe unavailable evidence. Caller-input conflicts and combined flows that cannot be measured separately are reported as `SimulationValidationError` with operation-scoped `fieldErrors` instead. These fields are optional in the type because the constructor accepts a message alone; the SDK always sets `field` and `reason`.
 - Verification vocabulary: `SIMULATION_MODES` / `SimulationMode`, `OPERATION_TYPES` / `OperationType`, `BLUE_MARKET_OPERATION_TYPES` / `BlueMarketOperationType`, `VAULT_OPERATION_TYPES` / `VaultOperationType`, `SimulationOperationSubject` and its members `BlueMarketOperationSubject`, `BlueRefinanceSubject`, `VaultOperationSubject`, `VaultV1MigrateToV2Subject`, `MidnightBuySubject`, `MidnightBlueParkingSubject`, `MidnightCollateralOperationSubject`, `MidnightRedeemSubject`, `MidnightSellSubject`, and `MidnightRepayWithdrawCollateralSubject` (operation groups and the operation-keyed subject union used by verification results).
@@ -727,6 +727,65 @@ credit reduction and the entire bundle must leave debt unchanged. None of these 
 supports `position` or `sharePrice` bounds. The default
 `slippageTolerance` also applies to the sell target's bounds; pass
 `slippageTolerance: 0n` for exact bounds.
+`midnightAdapterSell` is a quote-only limit for the **unaudited**
+MidnightAdapterBundlesV1. It checks loan-token proceeds on the adapter's parent
+vault, caps the adapter's accrued credit decrease (including the par withdrawal)
+and requires its debt to remain unchanged. Its required `vault` must equal the
+adapter's `parentVault()` at the pinned block; otherwise the report fails with
+`AdapterVaultMismatchError` before any measurement or allowance check. The
+asset of that vault must equal the market loan token; it does not
+read `adapter.asset()`, which MidnightAdapter sets from that vault at
+construction. The allocator sends no ETH and
+grants no approvals. A `midnightAdapterSell` limit makes the simulator reject a
+positive `value` on every transaction in the request, not only on the sell, so
+simulate ETH-funded calls in a separate request. Omit `account`, `receiver`
+and token overrides. Proceeds are measured as the vault's balance change over
+the whole bundle, so an adapter sell whose balance measurement overlaps another
+operation's, such as a second sell into the same vault and loan token, fails
+with `SimulationValidationError`; simulate each such sell in its own request.
+An adapter's nonzero seller-side `Take` and `Withdraw` are expected on its
+declared market; those events elsewhere, an adapter `WithdrawCollateral`, or a
+nonzero buyer-side `Take` by the adapter on a market no `midnightAdapterBuy` of
+that adapter declares produce an `UNEXPECTED_POSITION_CHANGE` warning. Signing services must reject
+non-empty `report.warnings` even when `ok` is true.
+`midnightAdapterBuy` is the matching quote-only limit for an **unaudited**
+MidnightAdapterBundlesV1 buy. `assetsPaid` caps the sum of `buyerAssets` in
+the bundle's Midnight `Take` events on the declared market where the adapter
+buys as taker, whatever source funds them, so it never reads the vault's
+balance. Retention still reads each restricted intermediary's loan-token
+`balanceOf` before and after the bundle. When the RPC omits a transaction's `logs` field, the
+report fails earlier with `ApprovalCheckUnavailableError` and the buy's quote is
+not checked. When logs are present but a `Take` cannot be decoded, or none shows
+the adapter buying on the declared market, the buy fails with
+`SlippageCheckUnavailableError`; a matching `Take` with zero `buyerAssets`
+counts as zero. `unitsBought` is the minimum increase in the
+adapter's net position (credit minus debt). Its required `vault` must equal the
+adapter's `parentVault()` at the pinned block, as for a sell, or the report fails
+with `AdapterVaultMismatchError`. That vault's `asset()` must be the market loan
+token; `adapter.asset()` is not read.
+The allocator sends no ETH and grants no approvals. A request with this limit
+rejects positive `value` on any transaction, so simulate ETH-funded calls in a
+separate request. Omit `account`,
+`receiver` and token overrides. Set `fundingWithdrawal` to the adapter and
+Midnight market whose repaid credit funds the buy: the order's adapter for
+`midnightMarket` funding, the funding adapter for `midnightAdapter` funding.
+`toSimulationLimits` sets it from the action, never from calldata, and omits it
+for other funding. Exactly that adapter's `Withdraw` on that market is then
+expected, even when that adapter also has a buy in the request, up to the
+`buyerAssets` the buys it funds paid in their `Take` events: withdrawn units
+above that total, including a withdrawal no take spends, produce an
+`UNEXPECTED_POSITION_CHANGE` warning on the funding adapter. Every other adapter
+position decrease warns too. So that each payment counts for one funding
+withdrawal, validation rejects buys of one adapter on one market whose
+`fundingWithdrawal` differs, including one that omits it, and a
+`fundingWithdrawal` naming the adapter and market of a `midnightAdapterSell` in
+the same request. It also rejects a buy whose `vault` is the vault of a
+`midnightAdapterSell` in the same request, because the sell measures its
+proceeds as that vault's balance change and the buy's payment would offset it.
+Simulate such orders separately.
+When that market is the order's own market and adapter, the par withdrawal
+offsets the units bought, so `unitsBought` fails closed unless the quote nets it.
+
 `midnightTakeLend` limits are whole-bundle limits for the sender too:
 `assetsPaid` caps the loan-token balance decrease, and `unitsBought` is the
 minimum increase in the account's net position (credit minus debt). Assets
@@ -843,6 +902,7 @@ The SDK performs no logging. `options.logger` and `SimulationLogger` are depreca
 | `MALFORMED_TRANSFER_LOG` | Log address, topics, data, transaction index and reason; the log was skipped |
 | `WRAPPED_NATIVE_DEDUP_MISS` | Token, mint/burn kind, transaction index and data |
 | `WRAPPED_NATIVE_MIRROR_DETECTED` | The same context, when a configured non-mirroring wrapper emits a matching mirror |
+| `ZERO_EX_SETTLER_UNVERIFIED` | `reason`, transaction index, Settler `operator` and `target` (`null` when `exec` does not decode), when a direct ZeroExLeverageBundlesV1 swap's 0x Settler is not verified; see [0x Settler check for leverage swaps](#0x-settler-check-for-leverage-swaps) |
 
 Transfer-signature logs must have three topics, except that four-topic ERC-721
 events with empty data (`"0x"`) remain outside the parser's scope and are silently
@@ -902,8 +962,10 @@ has been verified for this registry.
 
 The same post-transfer stage reports a non-blocking `UNEXPECTED_POSITION_CHANGE`
 warning when a registered Morpho Blue or Midnight position-decreasing event acts
-for the simulation owner outside the declared operations, when a matching
-event cannot be decoded, or when a refinance market-parameter read fails, cannot
+for the simulation owner outside the declared operations, when an adapter that a
+`midnightAdapterSell` or `midnightAdapterBuy` names buys as taker in a nonzero
+Midnight `Take` on a market no `midnightAdapterBuy` of that adapter declares,
+when a matching event cannot be decoded, or when a refinance market-parameter read fails, cannot
 be decoded or returns a non-zero tuple for another market. That last case uses
 `event: "MarketParams"`, names the read's market and leaves the route unusable. The warning includes `protocol`, `event`, `owner` and the
 `marketId` when known. It does not change `ok`; signing integrators must inspect
@@ -1315,7 +1377,7 @@ without touching the network. For operations that carry `account`, it is
 `owner`, except on `blueWithdrawBuyCallback`, direct ERC-20
 `midnightSupplyCollateral`, and `midnightRedeem`, where it is
 `options.onBehalf ?? owner`. Native-funded collateral supplies credit the
-sender and require `owner` as the account. Midnight sells always measure the
+sender and require `owner` as the account. MidnightBundlesV2 sells always measure the
 sender and reject any explicit `account`. `midnightRepayWithdrawCollateral` and
 `midnightTakeRepayWithdrawCollateral` also always measure the sender and reject
 any explicit `account`. When present, `args.onBehalf` must match the selected
@@ -1381,6 +1443,8 @@ inputs; pass the UI's quote through `expected`.
 | `midnightTakeLend` | `assetsPaid` and `unitsBought`; always measures the sender, rejects any explicit `account` or `receiver`; a non-owner `options.receiver` throws `LimitAccountMismatchError` | — | — |
 | `midnightTakeBorrow` | `assetsReceived` and `unitsSold`; always measures the sender, rejects any explicit `account`, a non-owner `options.onBehalf` throws `LimitAccountMismatchError`, `receiver` is `options.receiver ?? owner` | — | — |
 | `midnightTakeWithdraw` | `assetsReceived` and `creditRedeemed`; always measures the sender, rejects any explicit `account`, a non-owner `options.onBehalf` throws `LimitAccountMismatchError`, `receiver` is `options.receiver ?? owner`; debt must remain unchanged | — | — |
+| `midnightAdapterSell` (unaudited) | `assetsReceived` on the parent vault and `creditRedeemed` on the named adapter; `vault` comes from `args.vault` and must be the adapter's parent vault; omit `options.receiver` and `options.onBehalf` | For `units: maxUint256`, supply a concrete `expected.creditRedeemed` cap; `expected` takes only `creditRedeemed` and `assetsReceived`, and any other defined field throws `SimulationValidationError` | — |
+| `midnightAdapterBuy` (unaudited) | `assetsPaid` (`target.assets` or `maxBuyerAssets`) from the adapter's `Take` events and `unitsBought` (`minUnits` or `units`) on the named adapter; `fundingWithdrawal` (`adapter`, `marketId`) from `midnightMarket` or `midnightAdapter` funding; omit `options.receiver` and `options.onBehalf` | `expected` takes only `assetsPaid` and `unitsBought`, and any other defined field throws `SimulationValidationError` | — |
 | `midnightRepayWithdrawCollateral` | `assetsPaid` when repayment is active; `debtRepaid` for a positive asset repayment; finite `collateralWithdrawals` (summed per index) for any repay type; `position.maxDebt: 0n` on full repay; `position.maxCollateral` zero for withdraw-all; always measures sender and rejects any explicit `account`; `receiver` is `options.receiver ?? owner`; credit must remain unchanged; without a `debtRepaid` quote (withdraw-only or full repay), debt must not increase | `collateralWithdrawals` for each `maxUint256` index | — |
 | `midnightTakeRepayWithdrawCollateral` | `assetsPaid` (`target.assets` or `maxBuyerAssets`); `debtRepaid` (`minUnits` or finite `units`); `position.maxDebt: 0n` for `units: maxUint256`; collateral sides as `midnightRepayWithdrawCollateral`; always measures sender and rejects any explicit `account`; `receiver` is `options.receiver ?? owner`; credit must remain unchanged; without a `debtRepaid` quote (full debt), debt must not increase | `collateralWithdrawals` for each `maxUint256` index | — |
 | `midnightSupplyCollateralTakeBorrow` | `collateralSupplies` per-index amounts are exact minimum credit and pull-cap sources; `unitsSold` and `assetsReceived`; wallet spending and proceeds are checked together; owner native value is subtracted from the owner's wNative pull cap (the quoted wNative collateral), and excess fails closed even at `0n` (e.g. owner receives wNative loan proceeds without quoted wNative collateral); native value on a chain without registered wNative fails closed with `SlippageCheckUnavailableError`; otherwise, without an owner wNative bound, native value is not checked; always measures the sender, rejects any explicit `account`, a non-owner `options.onBehalf` throws `LimitAccountMismatchError`, `receiver` is `options.receiver ?? owner` | — | — |
@@ -1567,6 +1631,196 @@ rejection above) without losing bytes.
 
 See [AGENTS.md](./AGENTS.md) for pipeline conventions and retention rules.
 
+### Leverage operations
+
+`blueLever`, `blueDelever` and `blueLeverageClose` check a ZeroExLeverageBundlesV1
+Lever, Delever or Close against the user's typed inputs and the 0x quote the call
+was built from, on a chain where `isZeroExLeverageChain(chainId)` is true (any
+other chain fails with `UnsupportedChainError`). Pass one in
+`SimulationInputLimits.operations`; a leverage operation must be the request's
+only operation. It is keyed by `marketId`, measures the transaction sender and
+rejects `account` and `receiver`:
+
+```ts
+const limits: SimulationInputLimits = {
+  operations: [
+    {
+      type: "blueLever",
+      marketId,
+      inputs: { collateralAssets, loanAssets, nativeAssets }, // nativeAssets optional
+      reallocationPenalty, // optional, loan-token base units
+      zeroExQuote: {
+        settler,
+        sellToken: loanToken,
+        buyToken: collateralToken,
+        mode: "exactOutput",
+        buyAmount, // the Lever's minCollateralToBuy
+        maxSellAmount, // loanAssets + maxBorrowAssets - penaltyAssets
+      },
+    },
+  ],
+};
+```
+
+A Delever takes an `exactInput` quote (`sellAmount` is `maxCollateralToSell`,
+`minBuyAmount` is `minRepayAssets`) or, when sized by its repay, an
+`exactOutput` quote (`maxSellAmount` is `maxCollateralToSell`, `buyAmount` is
+`minRepayAssets`); a Close takes an `exactOutput` quote
+(`buyAmount` is `minLoanOut`, `maxSellAmount` is `maxCollateralIn`). Every
+operation requires its quote.
+
+Before execution, `simulate()` finds the one sender call that runs the
+operation's entry point on its market and fails with
+`LeverageOperationMismatchError` (`LEVERAGE_OPERATION_MISMATCH`) and a `reason`
+when:
+
+| `reason` | Cause |
+| --- | --- |
+| `missingCall` / `ambiguousCall` | No sender call, or more than one, runs the entry point on the market. |
+| `wrongTarget` | The call is not sent to the chain's registered ZeroExLeverageBundlesV1. |
+| `calldata` | The quote's tokens are not the market's; a signed amount differs from the inputs and the quote; the `swapData` AllowanceHolder `exec` names another Settler (as `operator` or `target`), input token or input amount; or `msg.value` is not `nativeAssets`. |
+| `unsafeMaxLtv` | A Lever signs a `maxLtv` above `getSafeLtv(lltv)` (the LLTV × (1 − 0.5%)) divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER` (0.25%), rounded up, `type(uint256).max` included, the highest value the SDK builder signs; or a Delever signs `type(uint256).max`, which turns the bundle's LTV check off. Any other Delever `maxLtv` passes, at or above the LLTV included: the SDK signs the worst fill's LTV, capped at the LTV of doing nothing (the position's LTV accrued to the deadline, which can exceed the LLTV), divided by `1 − DEFAULT_EXECUTION_LTV_BUFFER`, and Blue's health check bounds the withdrawal. |
+| `wrappedNative` | A Lever wraps native value with a `wrappedNative` other than the chain's registered wNative. |
+
+The SDK signs a Delever's `maxLtv` as the worst fill's LTV, capped at the
+position's LTV with its debt accrued to the deadline, divided by
+`1 − DEFAULT_EXECUTION_LTV_BUFFER`, at the leverage data block's oracle price. The simulation does not
+recheck that value: it reads no market totals or IRM state, and an oracle price
+that rises between that block and the pinned block would make a legitimate
+Delever look unsafe. It checks only that the value is not `type(uint256).max`.
+
+After execution it measures the sender's position and wallet:
+
+| Operation | Bounds |
+| --- | --- |
+| `blueLever` | Collateral rises by at least `collateralAssets + buyAmount`; debt rises by at most `maxSellAmount - loanAssets + reallocationPenalty`; the wallet loses at most `collateralAssets` collateral and `loanAssets` loan token, with the wrapped `nativeAssets` netted in the wNative balance. |
+| `blueDelever` (exact input) | Collateral falls by at most `sellAmount`; debt falls by at least `minBuyAmount`. |
+| `blueDelever` (exact output) | Collateral falls by at most `maxSellAmount`; debt falls by at least `buyAmount`. |
+| `blueLeverageClose` | The position has debt at the pinned block (`reason: "noDebt"` otherwise, reported only when the Close does not revert, since the debt is read with the execution); it ends with no borrow shares and no collateral; the wallet gains at least `buyAmount` minus the debt repaid in loan token, and the collateral the swap may not take. |
+
+Every operation also keeps the sender's supply shares on the market from falling,
+and needs the bundle's input-token `Approval` to AllowanceHolder for the quote's
+input and a `Transfer` of that token out of the bundle (`reason: "swapEvidence"`).
+A quote requested with an integrator fee declares it as `zeroExQuote.swapFee`: pass the SDK action's
+`args.swapFee` as is. `recipient` and `assets` are checked, `token` must be the quote's `sellToken` when given, and
+`pct` is accepted without a check: the Settler must then transfer `assets` of the input token to `recipient`, or one
+unit less, which it may pay when it held none of the token before the call (`reason: "swapFee"`). Tokens someone
+else left in the Settler raise what it pays, and such a call fails this check. So does a call with a malformed
+`Transfer` log of the input token, since what the recipient receives is then unknown. The `recipient` cannot be the
+quote's `settler` (`SimulationValidationError`) or the leverage bundle (`reason: "swapFee"`): a refund to the bundle
+could not be told from a fee. The fee comes out of the quote's input, so the bounds above are unchanged and already
+include it; without a declared fee nothing is checked about a fee, and those bounds alone limit the swap.
+A Morpho Blue `Borrow` or `Repay` log that does not decode, or `Borrow` and `Repay`
+shares on the sender's behalf that do not add up to its measured borrow-share change,
+leave the debt change unknown, so the operation fails (`reason: "debtEvidence"`) rather than counting it as zero.
+The bundle may send native value only as a Lever's single wrap of `nativeAssets`
+into the registered wNative (`reason: "nativeTransfer"`). A bound that fails is a
+`LeverageLimitViolationError` (`LEVERAGE_LIMIT_VIOLATION`). On success, `verification.operations[0]` names the
+operation, its `marketId` and the sender as `account` and `receiver`, and
+`verification.limits.operations[0]` echoes the limit with the `transactionIndex` of
+the call that ran it; both carry an empty `quote` and a zero `slippageTolerance`,
+because the bounds come from `inputs` and `zeroExQuote`. The operation allows the sender's Morpho
+authorization of the bundle and, for a Lever, its token approvals of the
+collateral and loan token to the bundle when their deposit is above zero. Blue
+`Borrow` and `WithdrawCollateral` on the leverage market by the leverage
+transaction itself are expected and report no `UNEXPECTED_POSITION_CHANGE`;
+the same events from any other transaction are still reported. The sender may
+spend native ETH only up to the Lever's `nativeAssets` across the whole request
+(none for a Delever or Close); any more reports `UNEXPECTED_TOKEN_TRANSFER`. The 0x Settler check and, for a Lever, the
+oracle price check below run as well.
+
+### 0x Settler check for leverage swaps
+
+Every transaction whose top-level `to` is the ZeroExLeverageBundlesV1 registered
+for the chain in the simulating process, and whose selector (in any hex case) is
+`lever`, `delever` or `close`, gets its 0x Settler checked, whatever its
+`limits` (`"none"` included). A call nested in another contract (a Safe
+`execTransaction`, a multicall, an EIP-7702 batch) is not checked, and neither is
+any call on a chain where `isZeroExLeverageChain(chainId)` is false, which also
+covers a bundle registered on a chain where AllowanceHolder is not at its Cancun
+address. A signing service that relies on this check must require
+`isZeroExLeverageChain(chainId)` and a direct call to the registered bundle, and
+must choose a recent simulation block itself, or omit `block` and `blockNumber` so
+the chain's default block is used: `latest`, except on Monad (chain 143), where it
+is `finalized` and can predate a pause or rotation. The registry is read at the simulated block, by its hash with `requireCanonical: true`, so a simulation at an
+older block a caller chose does not show that the Settler is accepted now.
+Historical simulation stays supported for other uses.
+
+The check never blocks. The pipeline decodes the AllowanceHolder `exec` call
+carried by the transaction's `swapData` and the Settler payload it forwards, reads
+the 0x Settler registry's `ownerOf(2)` and `prev(2)` at the pinned simulation
+block, then runs `eth_simulateV1` as usual. Each doubt adds a
+`ZERO_EX_SETTLER_UNVERIFIED` entry to `report.warnings`, with the transaction
+index, `operator` and `target` (both `null` when `exec` does not decode) and one
+of these reasons:
+
+| `reason` | When |
+| --- | --- |
+| `"malformedSwapData"` | The entry point call does not decode, or its `swapData` is not an AllowanceHolder `exec` call (empty `swapData` included: every Lever, Delever and Close runs its swap). The registry is still read, so its Settlers stay retention intermediaries for a call whose swap target is unknown. |
+| `"settlerUndecodable"` | The Settler payload of the `exec` call does not decode as Settler `execute` (another Settler entry point or an unknown format). |
+| `"paused"` | `ownerOf(2)` reverts: 0x paused the taker Settler. This holds when `prev(2)` reverts or returns empty or too-short data; a failed `prev(2)` read instead fails the run with `RpcTransportError`, without this warning. |
+| `"registryUnreadable"` | A registry lookup returns no data, as from a registry without code at the block, or data too short to decode. |
+| `"notOfficial"` | `exec`'s operator is neither the current nor the previous Settler. |
+| `"operatorTargetMismatch"` | `exec`'s target is not its operator. |
+
+A swap can carry several reasons, and the warnings already known stay on the report when a later step stops the run: a failing registry read keeps those the calldata alone gives (`malformedSwapData`, `settlerUndecodable`, `operatorTargetMismatch`). Integrators that sign only verified swaps
+must reject a report with any `ZERO_EX_SETTLER_UNVERIFIED` warning, even when
+`ok` is true. The simulation never checks a decoded Settler payload's
+recipient, buy token or minimum output; `validateZeroExQuote` in
+`@morpho-org/morpho-sdk` does. A Close always runs its swap at bundles 3bf5314, so
+its `swapData` is checked like a Lever's or Delever's. A run without a Lever,
+Delever or Close call to the bundle sends no registry read. The two reads are metadata reads outside `eth_simulateV1`:
+they see onchain state at the pinned block, not caller `stateOverrides`, and a read
+that fails other than by the node answering "execution reverted" or returning no
+data or data too short to decode (a JSON-RPC `-32603` internal error, an HTTP error reply whose body is not
+JSON-RPC and a "gas required exceeds allowance" rejection included) fails the run
+with `RpcTransportError`. A non-2xx reply that carries a JSON-RPC "execution
+reverted" error counts as a revert, as it does for `eth_simulateV1`. The reads
+skip the client's multicall batching. The check covers the Settler only; what
+the swap moves is left to the bundle's own bounds.
+
+When a transaction carries such a swap, retention also covers its 0x intermediaries:
+AllowanceHolder, the Settler each decoded `exec` call targets, and the Settlers the
+registry approves at the pinned block (its current one and, during a rotation, its
+previous one; none while paused). None of them may keep a net increase of a token
+above the dust threshold, which fails the report with `BlacklistViolationError`; a
+balance held before the call is not retention. When one of these is unknown, the
+others are still checked but report-level `verification` is omitted: a swap whose
+`exec` does not decode (`malformedSwapData`) hides its target, and an unreadable
+registry (`registryUnreadable`) hides the approved Settlers, except one that the other
+registry lookup still resolved, which stays restricted. Allowances left at
+these contracts are not checked.
+
+### Lever oracle price check
+
+Every transaction whose top-level `to` is the registered ZeroExLeverageBundlesV1,
+on a chain where `isZeroExLeverageChain(chainId)` is true, and whose selector, in
+any hex case, is `lever`, has its signed swap price checked against its market
+oracle, whatever its `limits`, including `"none"`. The worst price the Lever
+signs is its swap input cap, `loanAssets + maxBorrowAssets - penaltyAssets`, per
+`minCollateralToBuy`. `simulate()` reads the oracle of the Lever's `marketParams`
+(`price()`) at the pinned block hash with `requireCanonical: true`, before
+`eth_simulateV1` and alongside the Settler registry reads, and compares them with
+morpho-sdk's `computeLeverageOracleDeviation` and `LEVERAGE_MAX_ORACLE_DEVIATION`,
+the constant and math the Lever builder refuses with:
+
+| Outcome | Report |
+| --- | --- |
+| Worst price at most 15% above the oracle price, or below it | The run continues. |
+| Worst price more than 15% above the oracle price | `ok: false` with `LeverageOracleDeviationError` (`LEVERAGE_ORACLE_DEVIATION`): `transactionIndex`, `worstPrice`, `oraclePrice`, `deviation` and `max`. |
+| `price()` reverts, returns no data or data too short to decode, or returns 0 | `ok: false` with `LeverageOraclePriceUnavailableError` (`LEVERAGE_ORACLE_PRICE_UNAVAILABLE`): `transactionIndex` and `oracle`. |
+| The read fails any other way | `ok: false` with `RpcTransportError`. |
+| The Lever's arguments do not decode, sign no collateral to buy, or a penalty above the loan and borrow it funds | `ok: false` with `SimulationValidationError`, before any oracle read. |
+
+Each Lever failure stops the run before `eth_simulateV1`; the report keeps the
+0x Settler warnings already known. Each distinct oracle is read once, without the
+client's multicall batching, and the read sees onchain state at the pinned block,
+not caller `stateOverrides`. A Delever or a Close never reads the oracle and never
+fails on its deviation; report it to the user from the action's
+`oracleDeviation`. A Lever nested in another contract's call is not found, so a
+signer relying on this check must require direct calls to the registered bundle,
+and a price that moves after the simulation block is not rechecked.
+
 ## Error types
 
 ```ts
@@ -1602,8 +1856,8 @@ Every concrete error extends exactly one of these exported parent classes:
 
 | Group | Classes |
 | --- | --- |
-| `SimulationSafetyError`         | `BlacklistViolationError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `UnexpectedTokenTransferError`                                                                                         |
-| `SimulationExecutionError`       | `ConsumerLimitViolationError`, `SimulationAssertError`, `SimulationLogAssertError`, `UnusedAuthorizationError`, `SimulationRevertedError`                                                                                       |
+| `SimulationSafetyError`         | `BlacklistViolationError`, `LeverageOperationMismatchError`, `LeverageOracleDeviationError`, `LeverageOraclePriceUnavailableError`, `UnexpectedPositionChangeError`, `UnexpectedTokenApprovalError`, `UnexpectedMorphoAuthorizationError`, `UnexpectedMidnightAuthorizationError`, `SimulationEffectError`, `UnexpectedTokenTransferError`                                                                                         |
+| `SimulationExecutionError`       | `ConsumerLimitViolationError`, `LeverageLimitViolationError`, `SimulationAssertError`, `SimulationLogAssertError`, `UnusedAuthorizationError`, `SimulationRevertedError`                                                                                       |
 | `SimulationInvalidRequestError` | `SimulationValidationError`, `UnsupportedChainError`, `UnsupportedOperationError`, `AuthorizationRequestMismatchError`, `LimitAccountMismatchError`, `MissingExpectedQuoteError`, `AmbiguousExpectedQuoteError`, `UnsupportedLimitActionError` |
 | `SimulationInfrastructureError` | `SlippageCheckUnavailableError`, `ApprovalCheckUnavailableError`, `RpcTransportError`, `InvalidSimulationResponseError`, `UnexpectedSimulationError`                                     |
 

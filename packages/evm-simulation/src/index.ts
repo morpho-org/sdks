@@ -22,6 +22,8 @@ export type {
   ConsumerLimitEntry,
   ConsumerLimitField,
   ConsumerLimitViolation,
+  LeverageLimitViolation,
+  LeverageOperationMismatchReason,
   RetainedAsset,
   SimulationErrorCode,
   SimulationErrorSeverity,
@@ -30,6 +32,7 @@ export type {
 } from "./errors.js";
 // Errors (for instanceof checks by consumers)
 export {
+  AdapterVaultMismatchError,
   AmbiguousExpectedQuoteError,
   ApprovalCheckUnavailableError,
   AuthorizationRequestMismatchError,
@@ -38,6 +41,11 @@ export {
   ConsumerLimitViolationError,
   InvalidSimulationResponseError,
   isSimulationPackageError,
+  LEVERAGE_OPERATION_MISMATCH_REASONS,
+  LeverageLimitViolationError,
+  LeverageOperationMismatchError,
+  LeverageOracleDeviationError,
+  LeverageOraclePriceUnavailableError,
   LimitAccountMismatchError,
   MissingExpectedQuoteError,
   RpcTransportError,
@@ -73,6 +81,7 @@ export type {
   BluePositionBounds,
   BlueRefinanceSubject,
   CheckedInputOperationLimit,
+  CheckedLeverageOperationLimit,
   CheckedOperationLimit,
   CheckedSimulationInputLimits,
   CheckedSimulationLimits,
@@ -81,6 +90,10 @@ export type {
   ForceExitDeallocationQuote,
   InKindPositionQuote,
   InputOperationLimit,
+  LeverageOperationLimit,
+  LeverageOperationSubject,
+  LeverageOperationType,
+  MidnightAdapterBuyFundingWithdrawal,
   MidnightBlueParkingSubject,
   MidnightBuySubject,
   MidnightCollateralAmount,
@@ -100,6 +113,7 @@ export type {
   SharePriceLimit,
   SimulationEffect,
   SimulationInputLimits,
+  SimulationInputOperationSubject,
   SimulationLimits,
   SimulationOperationSubject,
   SlippageLimits,
@@ -107,9 +121,11 @@ export type {
   VaultOperationSubject,
   VaultOperationType,
   VaultV1MigrateToV2Subject,
+  ZeroExLeverageQuote,
 } from "./limits.js";
 export {
   BLUE_MARKET_OPERATION_TYPES,
+  LEVERAGE_OPERATION_TYPES,
   OPERATION_TYPES,
   VAULT_OPERATION_TYPES,
 } from "./limits.js";
@@ -128,6 +144,7 @@ export {
 } from "./requirements/index.js";
 export type {
   AuthorizationPreparation,
+  SimulatedInputOperation,
   SimulatedOperation,
   SimulationFailure,
   SimulationInputReport,
@@ -160,4 +177,7 @@ export type {
   SimulationTransaction,
   Transfer,
 } from "./types.js";
-export type { SimulationWarning } from "./warnings.js";
+export type {
+  SimulationWarning,
+  ZeroExSettlerUnverifiedReason,
+} from "./warnings.js";

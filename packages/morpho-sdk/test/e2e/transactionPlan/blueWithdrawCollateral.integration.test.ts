@@ -17,10 +17,10 @@ import { assert, describe, expect } from "vitest";
 import { blueBundlesV1Abi } from "../../../src/abis.js";
 import { blueAbi } from "../../../src/blue/abis.js";
 import { fetchAccrualPosition } from "../../../src/blue/fetch.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   applySignatures,
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   getPendingSignatureRequests,
   parseTransactionPlan,
   prepareBlueWithdrawCollateral,
@@ -141,6 +141,15 @@ describe("Blue collateral withdrawal TransactionPlan on mainnet block 25832676",
       );
       expect(tx.to).toBe(spender);
       expect(tx.value).toBe(0n);
+      const signedStep = plan.steps.at(-1);
+      assert(signedStep?.action.type === "blueWithdrawCollateral");
+      const signedMaxLtv = signedStep.action.inputs.maxLtv;
+      expect(signedMaxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({
+          ltv: getSafeLtv(market.lltv),
+          cap: getSafeLtv(market.lltv),
+        }),
+      );
       const decoded = decodeFunctionData({
         abi: blueBundlesV1Abi,
         data: tx.data,
@@ -183,7 +192,7 @@ describe("Blue collateral withdrawal TransactionPlan on mainnet block 25832676",
         0n,
         0n,
         withdrawal,
-        market.lltv - DEFAULT_LLTV_BUFFER,
+        signedMaxLtv,
         0n,
         zeroAddress,
         BigInt(plan.expiresAt),
@@ -280,7 +289,7 @@ describe("Blue collateral withdrawal TransactionPlan on mainnet block 25832676",
       MathLib.wMulDown(collateralValue, market.lltv),
     );
     expect(accrued.borrowAssets).toBeGreaterThan(
-      MathLib.wMulDown(collateralValue, market.lltv - DEFAULT_LLTV_BUFFER),
+      MathLib.wMulDown(collateralValue, getSafeLtv(market.lltv)),
     );
     await expect(
       prepareBlueWithdrawCollateral(client, {

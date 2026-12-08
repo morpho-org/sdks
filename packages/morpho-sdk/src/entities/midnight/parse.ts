@@ -111,7 +111,8 @@ type ParsedRepayWithdrawCollateralParams = {
   >;
 type ParsedCancelOffersParams = ReturnType<typeof parseMidnightCancelOffers>;
 
-const validateTakeDeadlineWindow = (
+/** Rejects a deadline that is not after `now` or more than `MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS` after it. @internal */
+export const validateTakeDeadlineWindow = (
   deadline: bigint,
   now = Time.timestamp(),
 ): void => {

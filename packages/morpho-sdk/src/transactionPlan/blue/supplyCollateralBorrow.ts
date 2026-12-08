@@ -1,14 +1,14 @@
-import { type MarketId, MathLib } from "@morpho-org/blue-sdk";
+import type { MarketId } from "@morpho-org/blue-sdk";
 import { Time } from "@morpho-org/morpho-ts";
 import { type Client, maxUint256 } from "viem";
 import { blueSupplyCollateralBorrow } from "../../actions/blue/supplyCollateralBorrow.js";
 import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { getBlueBundlesV1QuoteTimestamp } from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import {
-  DEFAULT_LLTV_BUFFER,
-  validatePositionHealth,
-} from "../../helpers/index.js";
+  getBlueBundlesV1QuoteTimestamp,
+  isUnboundedBlueBundlesV1Deadline,
+} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
 import { parseNativeFunding } from "../../helpers/parse.js";
+import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
 import {
   type AuthorizationRequirementSignature,
   MissingAccrualPositionError,
@@ -153,10 +153,7 @@ export async function prepareBlueSupplyCollateralBorrow(
   }
   const marketParams = marketData.market.params;
   const reallocations = [...(params.reallocations ?? [])];
-  const maxLtv =
-    borrowAssets > 0n
-      ? MathLib.zeroFloorSub(marketParams.lltv, DEFAULT_LLTV_BUFFER)
-      : maxUint256;
+  let maxLtv = maxUint256;
   const nativeAmount =
     params.funding?.type === "native" ? collateralAssets : undefined;
   const prepared = await prepareBlue(
@@ -181,18 +178,20 @@ export async function prepareBlueSupplyCollateralBorrow(
         if (position === undefined) {
           throw new MissingAccrualPositionError(marketId);
         }
-        validatePositionHealth({
+        const horizon = {
+          lastUpdate: position.market.lastUpdate,
+          now,
+          deadline: intent.deadline,
+        };
+        maxLtv = getPositionHealthMaxLtv({
           positionData: position.accrueInterest(
-            getBlueBundlesV1QuoteTimestamp({
-              lastUpdate: position.market.lastUpdate,
-              now,
-              deadline: intent.deadline,
-            }),
+            getBlueBundlesV1QuoteTimestamp(horizon),
           ),
           additionalCollateral: collateralAssets,
           borrowAmount: borrowAssets,
           marketId,
           lltv: marketParams.lltv,
+          unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
         });
       }
       const native = parseNativeFunding({

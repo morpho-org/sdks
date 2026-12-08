@@ -12,6 +12,7 @@ import {
 import { describe, expect, test } from "vitest";
 import { UnexpectedPositionChangeError } from "../errors.js";
 import type { OperationLimit } from "../limits.js";
+import type { RawLog } from "../types.js";
 import { findUnexpectedPositionChanges as findPositionChanges } from "./position-changes.js";
 
 const OWNER: Address = "0x0000000000000000000000000000000000000001";
@@ -194,6 +195,457 @@ const quote = {
 };
 
 describe("findUnexpectedPositionChanges", () => {
+  test("permits only the declared adapter's Take and Withdraw on its sell market", () => {
+    const adapter: Address = "0x0000000000000000000000000000000000000005";
+    const outside = midnightLog("Withdraw", adapter);
+    outside.topics[1] = TARGET;
+    const findings = findUnexpectedPositionChanges({
+      owner: OWNER,
+      morpho: MORPHO,
+      midnight: MIDNIGHT,
+      operations: [
+        {
+          type: "midnightAdapterSell",
+          adapter,
+          vault: ATTACKER,
+          marketId: MARKET,
+          quote: { creditRedeemed: 1n, assetsReceived: 1n },
+        },
+        {
+          type: "midnightRedeem",
+          account: adapter,
+          marketId: TARGET,
+          quote: { creditRedeemed: 1n, assetsReceived: 1n },
+        },
+      ],
+      logs: [
+        midnightLog("Take", adapter),
+        midnightLog("Withdraw", adapter),
+        outside,
+        midnightLog("WithdrawCollateral", adapter),
+        midnightLog("Withdraw", OWNER),
+        midnightLog("Withdraw", ATTACKER),
+        blueBorrowLog(adapter),
+      ],
+    });
+    expect(
+      findings.map(({ code, owner, event, marketId }) => ({
+        code,
+        owner,
+        event,
+        marketId,
+      })),
+    ).toEqual([
+      {
+        code: "UNEXPECTED_POSITION_CHANGE",
+        owner: adapter,
+        event: "Withdraw",
+        marketId: TARGET,
+      },
+      {
+        code: "UNEXPECTED_POSITION_CHANGE",
+        owner: adapter,
+        event: "WithdrawCollateral",
+        marketId: MARKET,
+      },
+      {
+        code: "UNEXPECTED_POSITION_CHANGE",
+        owner: OWNER,
+        event: "Withdraw",
+        marketId: MARKET,
+      },
+    ]);
+  });
+
+  test.each([
+    [TARGET, []],
+    [undefined, [{ event: "Withdraw", marketId: TARGET }]],
+  ] as const)(
+    "an adapter buy funded by %s permits only that market's Withdraw",
+    (fundingMarketId, expectedFunding) => {
+      const adapter: Address = "0x0000000000000000000000000000000000000005";
+      const funding = midnightLog("Withdraw", adapter);
+      funding.topics[1] = TARGET;
+      const findings = findUnexpectedPositionChanges({
+        owner: OWNER,
+        morpho: MORPHO,
+        midnight: MIDNIGHT,
+        operations: [
+          {
+            type: "midnightAdapterBuy",
+            adapter,
+            vault: ATTACKER,
+            marketId: MARKET,
+            ...(fundingMarketId === undefined
+              ? {}
+              : { fundingWithdrawal: { adapter, marketId: fundingMarketId } }),
+            quote: { assetsPaid: 1n, unitsBought: 1n },
+          },
+        ],
+        logs: [
+          funding,
+          takeLog({ taker: adapter }),
+          midnightLog("Withdraw", adapter),
+          midnightLog("Take", adapter),
+          blueBorrowLog(adapter),
+        ],
+      });
+      expect(
+        findings.map(({ owner, event, marketId }) => ({
+          owner,
+          event,
+          marketId,
+        })),
+      ).toEqual([
+        ...expectedFunding.map((finding) => ({ owner: adapter, ...finding })),
+        { owner: adapter, event: "Withdraw", marketId: MARKET },
+        { owner: adapter, event: "Take", marketId: MARKET },
+      ]);
+    },
+  );
+
+  const BUYER: Address = "0x0000000000000000000000000000000000000005";
+  const FUNDER: Address = "0x0000000000000000000000000000000000000006";
+  const adapterBuy = (
+    adapter: Address,
+    marketId: MarketId,
+  ): Extract<OperationLimit, { type: "midnightAdapterBuy" }> => ({
+    type: "midnightAdapterBuy",
+    adapter,
+    vault: ATTACKER,
+    marketId,
+    quote: { assetsPaid: 1n, unitsBought: 1n },
+  });
+  const fundedBuy: OperationLimit = {
+    ...adapterBuy(BUYER, MARKET),
+    fundingWithdrawal: { adapter: FUNDER, marketId: TARGET },
+  };
+  const adapterSell = (
+    adapter: Address,
+    marketId: MarketId,
+  ): OperationLimit => ({
+    type: "midnightAdapterSell",
+    adapter,
+    vault: ATTACKER,
+    marketId,
+    quote: { creditRedeemed: 1n, assetsReceived: 1n },
+  });
+  const takeLog = ({
+    marketId = MARKET,
+    maker = ATTACKER,
+    taker,
+    offerIsBuy = false,
+    units = 1n,
+    address = MIDNIGHT,
+  }: {
+    readonly marketId?: MarketId;
+    readonly maker?: Address;
+    readonly taker: Address;
+    readonly offerIsBuy?: boolean;
+    readonly units?: bigint;
+    readonly address?: Address;
+  }) => ({
+    address,
+    topics: encodeEventTopics({
+      abi: midnightEventsAbi,
+      eventName: "Take",
+      args: { id_: marketId, maker, taker },
+    }) as Hex[],
+    data: encodeAbiParameters(
+      getAbiItem({ abi: midnightEventsAbi, name: "Take" }).inputs.filter(
+        (input) => !input.indexed,
+      ),
+      [
+        ATTACKER,
+        zeroHash,
+        offerIsBuy,
+        zeroHash,
+        ATTACKER,
+        "0x",
+        units,
+        1n,
+        1n,
+        1n,
+        0n,
+        0n,
+        0n,
+        ATTACKER,
+        ATTACKER,
+      ],
+    ),
+  });
+  const withdrawOn = (onBehalf: Address, marketId: MarketId) => {
+    const log = midnightLog("Withdraw", onBehalf);
+    log.topics[1] = marketId;
+    return log;
+  };
+  const summarize = (findings: readonly UnexpectedPositionChangeError[]) =>
+    findings.map(({ owner, event, marketId }) => ({ owner, event, marketId }));
+
+  test.each([
+    { order: adapterSell(FUNDER, THIRD), buys: false },
+    { order: adapterBuy(FUNDER, THIRD), buys: true },
+  ])(
+    "behavior: a buy funded by an adapter that also places a $order.type permits that adapter's funding Withdraw",
+    ({ order, buys }) => {
+      expect(
+        findUnexpectedPositionChanges({
+          owner: OWNER,
+          morpho: MORPHO,
+          midnight: MIDNIGHT,
+          operations: [fundedBuy, order],
+          logs: [
+            withdrawOn(FUNDER, TARGET),
+            takeLog({ taker: BUYER }),
+            takeLog({ marketId: THIRD, taker: FUNDER, offerIsBuy: !buys }),
+            ...(buys ? [] : [withdrawOn(FUNDER, THIRD)]),
+          ],
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  describe("funding reconciliation", () => {
+    const findings = (
+      logs: readonly RawLog[],
+      {
+        operations = [fundedBuy],
+        midnight = MIDNIGHT,
+      }: {
+        readonly operations?: readonly OperationLimit[];
+        readonly midnight?: Address | null;
+      } = {},
+    ) =>
+      summarize(
+        findUnexpectedPositionChanges({
+          owner: OWNER,
+          morpho: MORPHO,
+          midnight: midnight ?? undefined,
+          operations,
+          logs,
+        }),
+      );
+    const excess = [{ owner: FUNDER, event: "Withdraw", marketId: TARGET }];
+
+    test("default: a funding withdrawal covered by the buy's payments passes", () => {
+      expect(
+        findings([
+          withdrawOn(FUNDER, TARGET),
+          withdrawOn(FUNDER, TARGET),
+          takeLog({ taker: BUYER }),
+          takeLog({ taker: BUYER }),
+        ]),
+      ).toEqual([]);
+      expect(findings([takeLog({ taker: BUYER })])).toEqual([]);
+    });
+
+    test("behavior: a funding withdrawal no buyer-side take spends warns", () => {
+      expect(findings([withdrawOn(FUNDER, TARGET)])).toEqual(excess);
+      expect(
+        findings([
+          withdrawOn(FUNDER, TARGET),
+          takeLog({ taker: BUYER, offerIsBuy: true }),
+          takeLog({ marketId: THIRD, taker: BUYER }),
+          takeLog({ taker: FUNDER }),
+          takeLog({ taker: BUYER, address: ATTACKER }),
+        ]).filter(({ event }) => event === "Withdraw"),
+      ).toEqual(excess);
+    });
+
+    test("behavior: a funding withdrawal above the buy's payments warns", () => {
+      expect(
+        findings([
+          withdrawOn(FUNDER, TARGET),
+          withdrawOn(FUNDER, TARGET),
+          takeLog({ taker: BUYER }),
+        ]),
+      ).toEqual(excess);
+    });
+
+    test("behavior: buys sharing a funding withdrawal pool their payments once per adapter and market", () => {
+      const otherBuy: OperationLimit = {
+        ...adapterBuy(OWNER, THIRD),
+        fundingWithdrawal: { adapter: FUNDER, marketId: TARGET },
+      };
+      const logs = [
+        withdrawOn(FUNDER, TARGET),
+        withdrawOn(FUNDER, TARGET),
+        takeLog({ taker: BUYER }),
+        takeLog({ marketId: THIRD, taker: OWNER }),
+      ];
+      expect(findings(logs, { operations: [fundedBuy, otherBuy] })).toEqual([]);
+      expect(findings(logs, { operations: [fundedBuy, fundedBuy] })).toEqual(
+        excess,
+      );
+    });
+
+    test("behavior: logs it cannot decode are left to the position pass", () => {
+      expect(
+        findings([
+          { address: MIDNIGHT, topics: [], data: "0x" },
+          midnightLog("WithdrawCollateral", ATTACKER),
+          withdrawOn(FUNDER, TARGET),
+          takeLog({ taker: BUYER }),
+        ]),
+      ).toEqual([]);
+    });
+
+    test("behavior: without a Midnight deployment nothing is reconciled", () => {
+      expect(
+        findings([withdrawOn(FUNDER, TARGET)], { midnight: null }),
+      ).toEqual([]);
+    });
+  });
+
+  test("behavior: a funding withdrawal permits only its adapter on its market", () => {
+    expect(
+      summarize(
+        findUnexpectedPositionChanges({
+          owner: OWNER,
+          morpho: MORPHO,
+          midnight: MIDNIGHT,
+          operations: [fundedBuy, adapterSell(FUNDER, THIRD)],
+          logs: [
+            withdrawOn(FUNDER, TARGET),
+            takeLog({ taker: BUYER }),
+            withdrawOn(BUYER, TARGET),
+            withdrawOn(FUNDER, FOURTH),
+            withdrawOn(OWNER, TARGET),
+          ],
+        }),
+      ),
+    ).toEqual([
+      { owner: BUYER, event: "Withdraw", marketId: TARGET },
+      { owner: FUNDER, event: "Withdraw", marketId: FOURTH },
+      { owner: OWNER, event: "Withdraw", marketId: TARGET },
+    ]);
+  });
+
+  test("behavior: a funding adapter with no order of its own is scanned for decreases only", () => {
+    expect(
+      summarize(
+        findUnexpectedPositionChanges({
+          owner: OWNER,
+          morpho: MORPHO,
+          midnight: MIDNIGHT,
+          operations: [fundedBuy],
+          logs: [
+            withdrawOn(FUNDER, TARGET),
+            takeLog({ taker: BUYER }),
+            withdrawOn(FUNDER, FOURTH),
+            takeLog({ marketId: FOURTH, taker: FUNDER }),
+          ],
+        }),
+      ),
+    ).toEqual([{ owner: FUNDER, event: "Withdraw", marketId: FOURTH }]);
+  });
+
+  test.each([
+    ["midnightAdapterBuy", adapterBuy(BUYER, MARKET)],
+    ["midnightAdapterSell", adapterSell(BUYER, MARKET)],
+  ] as const)(
+    "behavior: a %s adapter's buyer-side Take on an undeclared market warns",
+    (_type, order) => {
+      expect(
+        summarize(
+          findUnexpectedPositionChanges({
+            owner: OWNER,
+            morpho: MORPHO,
+            midnight: MIDNIGHT,
+            operations: [order],
+            logs: [
+              takeLog({ taker: BUYER }),
+              takeLog({ marketId: TARGET, taker: BUYER }),
+            ],
+          }),
+        ),
+      ).toEqual([
+        ...(order.type === "midnightAdapterBuy"
+          ? []
+          : [{ owner: BUYER, event: "Take", marketId: MARKET }]),
+        { owner: BUYER, event: "Take", marketId: TARGET },
+      ]);
+    },
+  );
+
+  test("behavior: buys of one adapter on two markets permit both buyer-side Takes", () => {
+    expect(
+      findUnexpectedPositionChanges({
+        owner: OWNER,
+        morpho: MORPHO,
+        midnight: MIDNIGHT,
+        operations: [adapterBuy(BUYER, MARKET), adapterBuy(BUYER, TARGET)],
+        logs: [
+          takeLog({ taker: BUYER }),
+          takeLog({ marketId: TARGET, taker: BUYER }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test.each([
+    [
+      "a zero-unit take",
+      takeLog({ marketId: TARGET, taker: BUYER, units: 0n }),
+    ],
+    ["the sender's own take", takeLog({ marketId: TARGET, taker: OWNER })],
+    [
+      "an undeclared adapter's take",
+      takeLog({ marketId: TARGET, taker: FUNDER }),
+    ],
+    [
+      "a maker-side buy",
+      takeLog({
+        marketId: TARGET,
+        maker: BUYER,
+        taker: ATTACKER,
+        offerIsBuy: true,
+      }),
+    ],
+    [
+      "another emitter's take",
+      takeLog({ marketId: TARGET, taker: BUYER, address: MORPHO }),
+    ],
+    [
+      "a log with no topics",
+      { address: MIDNIGHT, topics: [], data: "0x" as Hex },
+    ],
+  ] as const)("behavior: %s needs no adapter buy declaration", (_case, log) => {
+    expect(
+      findUnexpectedPositionChanges({
+        owner: OWNER,
+        morpho: MORPHO,
+        midnight: MIDNIGHT,
+        operations: [adapterBuy(BUYER, MARKET)],
+        logs: [log],
+      }),
+    ).toEqual([]);
+  });
+
+  test("behavior: an undecodable Take is reported once", () => {
+    const log = takeLog({ marketId: TARGET, taker: BUYER });
+    expect(
+      findUnexpectedPositionChanges({
+        owner: OWNER,
+        morpho: MORPHO,
+        midnight: MIDNIGHT,
+        operations: [adapterBuy(BUYER, MARKET)],
+        logs: [{ ...log, data: "0x" }],
+      }),
+    ).toHaveLength(1);
+  });
+
+  test("behavior: no Midnight deployment checks no buyer-side Take", () => {
+    expect(
+      findUnexpectedPositionChanges({
+        owner: OWNER,
+        morpho: MORPHO,
+        operations: [adapterBuy(BUYER, MARKET)],
+        logs: [takeLog({ marketId: TARGET, taker: BUYER })],
+      }),
+    ).toEqual([]);
+  });
+
   test.each([
     "midnightWithdrawCollateralBatch",
     "midnightRepayWithdrawCollateral",

@@ -32,6 +32,10 @@ export const OPERATION_TYPES = [
   "midnightTakeLend",
   "midnightTakeBorrow",
   "midnightTakeWithdraw",
+  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+  "midnightAdapterSell",
+  /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+  "midnightAdapterBuy",
   "midnightSupplyCollateralTakeBorrow",
   "midnightRepayWithdrawCollateral",
   "midnightTakeRepayWithdrawCollateral",
@@ -198,6 +202,25 @@ export interface MidnightBuySubject {
   readonly marketId: Hex;
 }
 
+/**
+ * Repaid-credit `Withdraw` that funds a `midnightAdapterBuy`: the adapter that
+ * withdraws and the Midnight market it withdraws from. The underlying
+ * MidnightAdapterBundlesV1 contract is not audited.
+ */
+export interface MidnightAdapterBuyFundingWithdrawal {
+  /** The order's adapter for `midnightMarket` funding, the funding adapter for `midnightAdapter` funding. */
+  readonly adapter: Address;
+  /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`) the adapter withdraws repaid credit from. */
+  readonly marketId: Hex;
+}
+
+/** Subject of a ZeroExLeverageBundlesV1 operation on a Blue market. */
+export interface LeverageOperationSubject {
+  readonly operation: LeverageOperationType;
+  /** Blue market whose position the operation levers, delevers or closes. */
+  readonly marketId: MarketId;
+}
+
 /** Protocol entity a limit's operation acts on, keyed by `operation`; used by `SimulatedOperation`. */
 export type SimulationOperationSubject =
   | BlueMarketOperationSubject
@@ -209,7 +232,28 @@ export type SimulationOperationSubject =
   | MidnightRedeemSubject
   | MidnightBuySubject
   | MidnightSellSubject
+  | {
+      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+      readonly operation: "midnightAdapterSell";
+      /** MidnightAdapter whose credit the vault sells. */
+      readonly adapter: Address;
+      readonly marketId: Hex;
+    }
+  | {
+      /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
+      readonly operation: "midnightAdapterBuy";
+      /** MidnightAdapter that buys credit for the vault. */
+      readonly adapter: Address;
+      readonly marketId: Hex;
+      /** Adapter and Midnight market whose repaid-credit `Withdraw` funds the buy, when declared. */
+      readonly fundingWithdrawal?: MidnightAdapterBuyFundingWithdrawal;
+    }
   | MidnightRepayWithdrawCollateralSubject;
+
+/** Operation subject in an input-based result; adds leverage operations, which only `SimulateInputParams` accepts. */
+export type SimulationInputOperationSubject =
+  | SimulationOperationSubject
+  | LeverageOperationSubject;
 
 /** Caller-quoted net amounts in raw units over the whole bundle.
  * Every operation requires its applicable position side. Midnight Blue parking
@@ -223,7 +267,9 @@ export type SimulationOperationSubject =
  */
 export interface SlippageQuote {
   /**
-   * Expected net assets credited to the receiver. For in-kind vault redemptions,
+   * Expected net assets credited to the receiver. For `midnightAdapterSell`,
+   * this is the parent vault's net increase in the market's loan token.
+   * For in-kind vault redemptions,
    * this measures only the wallet balance of the vault asset; quote `positions`
    * for the delivered Morpho Blue supply shares. A derived same-token combined
    * operation reports the signed net wallet change, including zero or a debit.
@@ -252,6 +298,9 @@ export interface SlippageQuote {
    * `midnightTakeRepayWithdrawCollateral` and `midnightSupplyBlueMakeLend`
    * limit because the paid token is always the market's loan token. On wNative
    * loan markets, payment counts ETH sent plus the net wNative change.
+   * For `midnightAdapterBuy`, this is the sum of `buyerAssets` in the bundle's
+   * Midnight `Take` events on the declared market where the adapter is the
+   * buying taker, whatever source funds them.
    */
   readonly assetsPaid?: bigint;
   /**
@@ -279,8 +328,10 @@ export interface SlippageQuote {
    */
   readonly collateralWithdrawn?: bigint;
   /**
-   * `midnightRedeem` and `midnightTakeWithdraw` only: expected net Midnight
-   * credit units removed from the account. Credit units are zero-coupon claims
+   * Expected net Midnight credit units removed by `midnightRedeem`,
+   * `midnightTakeWithdraw` or `midnightAdapterSell`. An adapter sell measures
+   * the adapter's credit, including repaid credit withdrawn at par before fills.
+   * Credit units are zero-coupon claims
    * on one loan-token asset each, not ERC-20 shares. Both sides of the bundle
    * read `updatePositionView(market, id, account)` in the simulated block, so
    * continuous fees and realized losses accrued since the position's last update
@@ -298,10 +349,11 @@ export interface SlippageQuote {
    */
   readonly unitsSold?: bigint;
   /**
-   * `midnightTakeLend` only: expected increase in the account's net Midnight
-   * position (credit minus debt), in units. Credit and debt are read in the
-   * simulated block on both sides. This is a minimum: buying fewer units than
-   * quoted is adverse.
+   * `midnightTakeLend` and `midnightAdapterBuy`: expected increase in the
+   * account's (for an adapter buy, the adapter's) net Midnight position (credit
+   * minus debt), in units. Credit and debt are read in the simulated block on
+   * both sides. This is a minimum: buying fewer units than quoted is adverse.
+   * A buy funded by repaid credit of its own market nets that par withdrawal.
    */
   readonly unitsBought?: bigint;
   /**
@@ -505,6 +557,16 @@ export type CheckedSlippageLimits = Omit<
 /** An operation limit as checked, with per-side checks and the quoted-side tolerance resolved. */
 export type CheckedOperationLimit = OperationLimit & CheckedSlippageLimits;
 
+/**
+ * A leverage operation as checked, with the caller transaction that ran it. Its bounds come from `inputs` and
+ * `zeroExQuote`, so `quote` is empty and `slippageTolerance` is zero.
+ */
+export type CheckedLeverageOperationLimit = LeverageOperationLimit &
+  CheckedSlippageLimits & {
+    /** Zero-based index of the caller transaction that ran the operation. */
+    readonly transactionIndex: number;
+  };
+
 /** An input-based operation with its derived quote and per-side checks resolved. */
 export type CheckedInputOperationLimit = InputOperationLimit &
   CheckedSlippageLimits;
@@ -520,6 +582,7 @@ export interface CheckedSimulationInputLimits {
   readonly operations: readonly (
     | CheckedOperationLimit
     | CheckedInputOperationLimit
+    | CheckedLeverageOperationLimit
   )[];
 }
 
@@ -728,6 +791,54 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly position?: never;
       }
     | {
+        /**
+         * Quote only `creditRedeemed` (maximum adapter credit removed) and
+         * `assetsReceived` (minimum loan tokens paid to its parent vault).
+         * The underlying MidnightAdapterBundlesV1 contract is not audited.
+         */
+        readonly type: "midnightAdapterSell";
+        readonly adapter: Address;
+        /**
+         * Vault V2 the order sells for. `simulate` reads the adapter's `parentVault()` at the pinned block and
+         * fails with `AdapterVaultMismatchError` before any measurement when it differs.
+         */
+        readonly vault: Address;
+        readonly marketId: Hex;
+        readonly account?: never;
+        readonly receiver?: never;
+        readonly assetPaid?: never;
+        readonly assetReceived?: never;
+        readonly sharePrice?: never;
+        readonly position?: never;
+      }
+    | {
+        /**
+         * Quote only `assetsPaid` (maximum `buyerAssets` the adapter's Midnight
+         * takes pay) and `unitsBought` (minimum increase in the adapter's net
+         * position). The underlying MidnightAdapterBundlesV1 contract is not audited.
+         */
+        readonly type: "midnightAdapterBuy";
+        readonly adapter: Address;
+        /**
+         * Vault V2 the order buys for. `simulate` reads the adapter's `parentVault()` at the pinned block and
+         * fails with `AdapterVaultMismatchError` before any measurement when it differs.
+         */
+        readonly vault: Address;
+        readonly marketId: Hex;
+        /**
+         * Adapter and Midnight market of `midnightMarket` or `midnightAdapter`
+         * funding: that adapter's `Withdraw` of repaid credit on that market is
+         * expected. Omit for other funding.
+         */
+        readonly fundingWithdrawal?: MidnightAdapterBuyFundingWithdrawal;
+        readonly account?: never;
+        readonly receiver?: never;
+        readonly assetPaid?: never;
+        readonly assetReceived?: never;
+        readonly sharePrice?: never;
+        readonly position?: never;
+      }
+    | {
         readonly type: "midnightSupplyCollateralTakeBorrow";
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
         readonly marketId: Hex;
@@ -856,6 +967,120 @@ export interface OperationInputs {
     | { readonly repay?: RepayInputs; readonly collateralAssets: bigint };
 }
 
+/** ZeroExLeverageBundlesV1 operation types, checked against their typed inputs and 0x quote. */
+export const LEVERAGE_OPERATION_TYPES = [
+  "blueLever",
+  "blueDelever",
+  "blueLeverageClose",
+] as const;
+
+/** A ZeroExLeverageBundlesV1 operation type. */
+export type LeverageOperationType = (typeof LEVERAGE_OPERATION_TYPES)[number];
+
+/**
+ * The 0x quote a leverage operation was built from: its Settler, its tokens and its signed amounts. An exact-output
+ * quote (Lever, Close, and a Delever sized by its repay) gives the amount bought and the cap on the amount sold; an
+ * exact-input quote (a Delever sized by its sale) gives the amount sold and the floor on the amount bought.
+ */
+export type ZeroExLeverageQuote = {
+  /** 0x Settler the quote's AllowanceHolder `exec` call approves and calls. */
+  readonly settler: Address;
+  /** Token the swap sells. */
+  readonly sellToken: Address;
+  /** Token the swap buys. */
+  readonly buyToken: Address;
+  /**
+   * Integrator fee the quote was requested with, when it has one: the Settler pays `assets` of `sellToken` to
+   * `recipient` out of the swap input, so it sits inside the signed input and the position bounds, never on top.
+   * The SDK reports it as the action's `args.swapFee`. Declared, the Settler must transfer `assets` of `sellToken`
+   * to `recipient` in the call, or one unit less, which it may pay when it held none of the token before
+   * (`reason: "swapFee"` otherwise). Omit it for a quote without a fee.
+   */
+  readonly swapFee?: {
+    /**
+     * Address the fee is paid to. Never the zero address or the quote's `settler` (`SimulationValidationError`), nor
+     * the leverage bundle (`reason: "swapFee"`), whose refunds from the Settler could not be told from a fee.
+     */
+    readonly recipient: Address;
+    /** Fee in `sellToken` base units, below the quote's input; zero when the rate rounds down to nothing. */
+    readonly assets: bigint;
+    /** Token the fee is paid in, as the SDK action reports it; when given it must be `sellToken`. */
+    readonly token?: Address;
+    /** Fee rate as the SDK action reports it, WAD-scaled. Accepted and not checked: `assets` is what is verified. */
+    readonly pct?: bigint;
+  };
+} & (
+  | {
+      readonly mode: "exactOutput";
+      /** Amount bought: the Lever's `minCollateralToBuy`, the Close's `minLoanOut` or the Delever's `minRepayAssets`. */
+      readonly buyAmount: bigint;
+      /**
+       * Cap on the amount sold: the Lever's swap input cap, the Close's `maxCollateralIn` or the Delever's
+       * `maxCollateralToSell`.
+       */
+      readonly maxSellAmount: bigint;
+    }
+  | {
+      readonly mode: "exactInput";
+      /** Amount sold: the Delever's `maxCollateralToSell`. */
+      readonly sellAmount: bigint;
+      /** Floor on the amount bought: the Delever's `minRepayAssets`. */
+      readonly minBuyAmount: bigint;
+    }
+);
+
+/**
+ * A ZeroExLeverageBundlesV1 Lever, Delever or Close on a Blue market, for the transaction sender, whose position
+ * and wallet changes `simulate()` derives from the typed inputs, the 0x quote and the position at the pinned block,
+ * never from the calldata.
+ */
+export type LeverageOperationLimit = {
+  /** Blue market whose position is levered, delevered or closed. */
+  readonly marketId: MarketId;
+  /** Leverage operations measure the transaction sender; `account` is rejected. */
+  readonly account?: never;
+  /** Leverage operations pay the transaction sender; `receiver` is rejected. */
+  readonly receiver?: never;
+} & (
+  | {
+      readonly type: "blueLever";
+      /** Deposits the bundle pulls from the sender, and the native value it wraps for the sender, in base units. */
+      readonly inputs: {
+        /** Collateral deposited; may be zero. */
+        readonly collateralAssets: bigint;
+        /** Loan token deposited; may be zero. */
+        readonly loanAssets: bigint;
+        /** Native value sent and wrapped into the sender's wNative before the pulls; zero when omitted. */
+        readonly nativeAssets?: bigint;
+      };
+      /** Exact-output quote buying the collateral with the loan token. */
+      readonly zeroExQuote: Extract<
+        ZeroExLeverageQuote,
+        { mode: "exactOutput" }
+      >;
+      /** Aggregate public-allocator penalty the Lever pays, in loan-token base units; zero when omitted. */
+      readonly reallocationPenalty?: bigint;
+    }
+  | {
+      readonly type: "blueDelever";
+      readonly inputs?: never;
+      /**
+       * Quote selling the collateral for the loan token: exact input selling `sellAmount`, or exact output buying
+       * exactly `buyAmount` of the debt for at most `maxSellAmount`.
+       */
+      readonly zeroExQuote: ZeroExLeverageQuote;
+    }
+  | {
+      readonly type: "blueLeverageClose";
+      readonly inputs?: never;
+      /** Exact-output quote selling the collateral for the loan token; a Close requires debt at the pinned block. */
+      readonly zeroExQuote: Extract<
+        ZeroExLeverageQuote,
+        { mode: "exactOutput" }
+      >;
+    }
+);
+
 /** Input operation types that may declare a reallocation penalty. */
 export type ReallocationPenaltyInputType =
   | "blueBorrow"
@@ -966,7 +1191,11 @@ export interface SimulationLimits {
 
 /** Caller-selected quoted or input-based operations; input sides derive at the pinned block. */
 export interface SimulationInputLimits {
-  readonly operations: readonly (OperationLimit | InputOperationLimit)[];
+  readonly operations: readonly (
+    | OperationLimit
+    | InputOperationLimit
+    | LeverageOperationLimit
+  )[];
   /** Exact transaction effects. Empty operations require at least one validated effect. */
   readonly effects?: readonly SimulationEffect[];
   /**

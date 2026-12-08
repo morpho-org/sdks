@@ -12,7 +12,7 @@ export interface SimulationErrorResponse {
   readonly message: string;
   /** Original revert bytes when available. */
   readonly revertData?: Hex;
-  /** Zero-based caller transaction index for a transaction revert, assertion or effect failure; omitted when unknown. */
+  /** Zero-based caller transaction index for a transaction revert, assertion, effect or Lever oracle failure; omitted when unknown. */
   readonly transactionIndex?: number;
 }
 
@@ -58,7 +58,10 @@ export function toSimulationErrorResponse(
       : {}),
     ...((error.code === "SIMULATION_REVERTED" ||
       error.code === "SIMULATION_ASSERT_FAILED" ||
-      error.code === "SIMULATION_EFFECT_FAILED") &&
+      error.code === "SIMULATION_EFFECT_FAILED" ||
+      error.code === "LEVERAGE_ORACLE_DEVIATION" ||
+      error.code === "LEVERAGE_ORACLE_PRICE_UNAVAILABLE" ||
+      error.code === "LEVERAGE_OPERATION_MISMATCH") &&
     "transactionIndex" in error &&
     typeof error.transactionIndex === "number" &&
     Number.isSafeInteger(error.transactionIndex) &&

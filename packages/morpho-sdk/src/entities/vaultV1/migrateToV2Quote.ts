@@ -4,12 +4,16 @@ import {
   MathLib,
 } from "@morpho-org/blue-sdk";
 import { getBundlesReferralFeeAssets } from "../../actions/bundles/common.js";
+import { isMidnightLiquidityAdapter } from "../../helpers/midnightLiquidityAdapter.js";
 import {
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
 } from "../../helpers/slippage.js";
 import { validateVaultDepositDeadline } from "../../helpers/validate.js";
-import type { VaultV1MigrateToV2AmountArgs } from "../../types/index.js";
+import {
+  InputExceedsMaxError,
+  type VaultV1MigrateToV2AmountArgs,
+} from "../../types/index.js";
 
 /**
  * @internal Quotes a migration from validated snapshots and intent without reading chain state.
@@ -18,7 +22,9 @@ import type { VaultV1MigrateToV2AmountArgs } from "../../types/index.js";
  * @param params - Source, target, exclusive amount, fee, slippage, deadline and preparation time.
  * @returns The destination maximum share price and minimum source share allowance.
  * @throws {InvalidBigIntInputError} when `now` is not a bigint.
- * @throws {InputExceedsMaxError} when the deadline exceeds seven days after preparation.
+ * @throws {InputExceedsMaxError} when the target vault's liquidity adapter is a Midnight adapter,
+ * which rejects the migration's deposit onchain, or when the deadline exceeds seven days after
+ * preparation.
  */
 export function computeVaultV1MigrateToV2Quote(
   params: VaultV1MigrateToV2AmountArgs & {
@@ -43,6 +49,13 @@ export function computeVaultV1MigrateToV2Quote(
     deadline,
     now,
   } = params;
+  if (isMidnightLiquidityAdapter(targetVault)) {
+    throw new InputExceedsMaxError({
+      field: assets == null ? "shares" : "assets",
+      value: assets ?? shares ?? 0n,
+      max: 0n,
+    });
+  }
   // Bound the destination's forward-accrued deposit price.
   validateVaultDepositDeadline(deadline, { now });
   const grossAssets =

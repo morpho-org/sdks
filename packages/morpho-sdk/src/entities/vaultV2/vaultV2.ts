@@ -52,6 +52,7 @@ import {
   validateSlippageTolerance,
 } from "../../helpers/index.js";
 import { resolveTransactionMetadata } from "../../helpers/metadata.js";
+import { isMidnightLiquidityAdapter } from "../../helpers/midnightLiquidityAdapter.js";
 import { parseUint256 } from "../../helpers/parse.js";
 import {
   validateNativeVaultAsset,
@@ -66,6 +67,7 @@ import {
   type BundlesTokenRequirementsOptions,
   type Deallocation,
   ExpiredDeadlineError,
+  InputExceedsMaxError,
   type MorphoClientType,
   NonPositiveInputError,
   type ReferenceTimestampParams,
@@ -93,6 +95,12 @@ import { getVaultV2InKindRedeemRequirements } from "../requirements/getVaultV2In
 import { validateNativeRequirements } from "../requirements/validateNativeRequirements.js";
 import { computeVaultV2ForceWithdrawQuote } from "./forceWithdrawQuote.js";
 import { computeVaultV2InKindRedeemQuote } from "./inKindRedeemQuote.js";
+
+/** Idle assets plus what the Midnight liquidity adapter can withdraw to the vault onchain. */
+const midnightWithdrawLiquidity = (vaultData: AccrualVaultV2) =>
+  vaultData.assetBalance +
+  (vaultData.accrualLiquidityAdapter?.maxWithdraw(vaultData.liquidityData)
+    .value ?? 0n);
 
 /**
  * Action surface for Vault V2 reads and writes; writes route through VaultBundlesV1 and
@@ -160,7 +168,9 @@ export interface VaultV2Actions {
    * @throws {ReferralFeeRecipientMissingError} when a positive referral fee has no recipient.
    * @throws {ChainWNativeMissingError} when native funding is requested on a chain without wNative.
    * @throws {NativeAmountOnNonWNativeVaultError} when native funding targets a non-wNative vault.
-   * @throws {InputExceedsMaxError} when the deadline exceeds seven days after creation or funding or the deadline exceeds uint256.
+   * @throws {InputExceedsMaxError} when the deadline exceeds seven days after creation or funding or
+   *   the deadline exceeds uint256, or when the vault's liquidity adapter is a Midnight adapter (it
+   *   cannot receive vault allocations, so no deposit fits and `max` is `0n`).
    * @throws {AmbiguousRequirementSignaturesError} from `buildTx()` when multiple token signatures are supplied.
    * @throws {UnexpectedRequirementSignatureError} from `buildTx()` when an unsupported signature is supplied.
    * @throws {BundlesPermitMismatchError} from `buildTx()` when the signature's spender, amount or
@@ -249,7 +259,9 @@ export interface VaultV2Actions {
    * @throws {NonPositiveInputError} when `amount` or the computed required share amount is not positive.
    * @throws {ExpiredDeadlineError} when `deadline` is not in the future at handle creation or
    *   at any `getRequirements()` call.
-   * @throws {InputExceedsMaxError} when `amount` or `deadline` exceeds uint256 at handle creation.
+   * @throws {InputExceedsMaxError} when `amount` or `deadline` exceeds uint256 at handle creation,
+   *   or when the vault's liquidity adapter is a Midnight adapter and `amount` exceeds the vault's
+   *   idle assets plus what the adapter can withdraw from the liquidity market.
    * @throws {NegativeInputError} when `referralFeePct` or `slippageTolerance` is negative.
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD.
    * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
@@ -322,7 +334,25 @@ export interface VaultV2Actions {
    * @throws {NonPositiveInputError} when `shares` is not positive.
    * @throws {ExpiredDeadlineError} when `deadline` is not in the future at handle creation or
    *   requirement resolution.
-   * @throws {InputExceedsMaxError} when `shares` or `deadline` exceeds uint256.
+   * @throws {InputExceedsMaxError} when `shares` or `deadline` exceeds uint256, or from
+   *   `getRequirements()` when the vault's liquidity adapter is a Midnight adapter and `shares`
+   *   are worth more than the vault's idle assets plus what the adapter can withdraw from the
+   *   liquidity market.
+   * @throws {UnknownBlueFactory} from `getRequirements()` when the configured chain has no VaultV2 factory.
+   * @throws {UnknownBlueOfFactory} from `getRequirements()` when the vault is not a VaultV2 from the
+   *   configured factory.
+   * @throws {UnsupportedBlueVaultV2AdapterError} from `getRequirements()` when the vault or one of its
+   *   adapters uses an unsupported adapter class.
+   * @throws {UnsupportedBlueMarketIrmError} from `getRequirements()` when the vault's liquidity adapter
+   *   is a Midnight adapter and accrual projects an underlying market with positive debt that uses an
+   *   unsupported IRM.
+   * @throws {UnknownBlueMarketAllocationError} from `getRequirements()` when the vault's liquidity
+   *   adapter is a Midnight adapter and accrual meets a nested Vault V1 withdraw queue market without
+   *   allocation data.
+   * @throws {InvalidMidnightPositionLossFactorError} from `getRequirements()` when the vault's liquidity
+   *   adapter is a Midnight adapter and accrual meets a market loss factor below a position's.
+   * @throws {InvalidMidnightPositionAccrualStateError} from `getRequirements()` when the vault's
+   *   liquidity adapter is a Midnight adapter and accrual meets invalid Midnight position inputs.
    * @throws {NegativeInputError} when `referralFeePct` is negative.
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is not below WAD.
    * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
@@ -331,7 +361,7 @@ export interface VaultV2Actions {
    * @throws {UnknownAddressError} when VaultBundlesV1 is not registered on the target chain.
    * @throws {MissingContractCodeError} from `getRequirements()` when a fixed bundles or protocol
    *   contract has no code at its registered address.
-   * @throws {viem.BaseError} from `getRequirements()` when an allowance, nonce, `eth_chainId`, or
+   * @throws {viem.BaseError} from `getRequirements()` when a vault-state, allowance, nonce, `eth_chainId`, or
    *   `eth_getCode` read fails.
    * @throws {UnknownTokenError} from `getRequirements()` when the share token fetched by
    *   `getData()` has unusable decimals.
@@ -416,9 +446,11 @@ export interface VaultV2Actions {
    * @throws {InputExceedsMaxError} when `deadline` exceeds `uint256`.
    * @throws {ExpiredDeadlineError} when `deadline` is not in the future at handle creation or
    *   requirement resolution.
-   * @throws {VaultV2SingleAdapterRequiredError} when the vault does not have one adapter.
+   * @throws {VaultV2SingleAdapterRequiredError} when the vault does not have one adapter, including
+   *   a vault that mixes Blue and Midnight adapters.
    * @throws {AdapterNotPartOfVaultError} when `adapter` is not the vault's adapter.
-   * @throws {VaultV2UnsupportedExitAdapterError} when the adapter is not a MorphoMarketV1AdapterV2.
+   * @throws {VaultV2UnsupportedExitAdapterError} when the adapter is not a MorphoMarketV1AdapterV2,
+   *   including a Midnight adapter.
    * @throws {InKindRedeemMarketNotInAdapterError} when the list names a market absent from the
    *   adapter's `marketIds`.
    * @throws {InKindRedeemCoverageError} when the deduplicated list cannot cover the exit.
@@ -552,9 +584,11 @@ export interface VaultV2Actions {
    * @throws {ExpiredDeadlineError} when `deadline` is not in the future at handle creation or
    *   requirement resolution.
    * @throws {ExcessiveSlippageToleranceError} when `slippageTolerance` exceeds the SDK maximum.
-   * @throws {VaultV2SingleAdapterRequiredError} when the vault does not have exactly one adapter.
+   * @throws {VaultV2SingleAdapterRequiredError} when the vault does not have exactly one adapter,
+   *   including a vault that mixes Blue and Midnight adapters.
    * @throws {AdapterNotPartOfVaultError} when `adapter` is not the vault's adapter.
-   * @throws {VaultV2UnsupportedExitAdapterError} when the adapter is not a MorphoMarketV1AdapterV2.
+   * @throws {VaultV2UnsupportedExitAdapterError} when the adapter is not a MorphoMarketV1AdapterV2,
+   *   including a Midnight adapter.
    * @throws {VaultV2UnsupportedLiquidityAdapterError} when the vault routes liquidity through
    *   another adapter.
    * @throws {VaultV2UndecodableLiquidityDataError} when the vault's `liquidityData` does not decode
@@ -766,6 +800,13 @@ export class MorphoVaultV2 implements VaultV2Actions {
     if (funding.value > 0n) {
       validateNativeVaultAsset(this.chainId, vaultAsset);
     }
+    if (isMidnightLiquidityAdapter(vaultData)) {
+      throw new InputExceedsMaxError({
+        field: funding.value > 0n ? "nativeAmount" : "amount",
+        value: funding.assets,
+        max: 0n,
+      });
+    }
     const referralFeeAssets = getBundlesReferralFeeAssets(
       funding.assets,
       common.referralFeePct,
@@ -897,6 +938,16 @@ export class MorphoVaultV2 implements VaultV2Actions {
       throw new NonPositiveInputError("amount", amount);
     }
     const parsedAmount = parseUint256("amount", amount);
+    if (
+      isMidnightLiquidityAdapter(vaultData) &&
+      amount > midnightWithdrawLiquidity(vaultData)
+    ) {
+      throw new InputExceedsMaxError({
+        field: "amount",
+        value: amount,
+        max: midnightWithdrawLiquidity(vaultData),
+      });
+    }
     const createdAt = suppliedNow ?? Time.timestamp();
     const deadline = params.deadline ?? createdAt + Time.s.from.h(2n);
     if (deadline <= createdAt) {
@@ -1031,10 +1082,23 @@ export class MorphoVaultV2 implements VaultV2Actions {
           this.chainId,
         );
         await this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck);
+        const vaultData = await this.getDataWithChainCheck(chainCheck);
+        if (isMidnightLiquidityAdapter(vaultData)) {
+          // Onchain redeem accrues interest before converting shares to assets.
+          const { vault: accrued } = vaultData.accrueInterest(now);
+          const liquidity = midnightWithdrawLiquidity(accrued);
+          if (accrued.toAssets(shares) > liquidity) {
+            throw new InputExceedsMaxError({
+              field: "shares",
+              value: shares,
+              max: accrued.toShares(liquidity),
+            });
+          }
+        }
         return getParsedVaultBundlesSharesRequirements(
           { viemClient: this.client.viemClient, chainCheck },
           parseVaultBundlesSharesRequirements(this.client.viemClient, {
-            vaultData: await this.getDataWithChainCheck(chainCheck),
+            vaultData,
             version: "vaultV2",
             owner: userAddress,
             chainId: this.chainId,

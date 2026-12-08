@@ -8,11 +8,11 @@ import { signTypedData } from "viem/actions";
 import { mainnet } from "viem/chains";
 import { assert, expect } from "vitest";
 import { blueBorrow } from "../../../src/actions/blue/borrow.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   applySignatures,
   BorrowExceedsSafeLtvError,
   buildTransactions,
-  DEFAULT_LLTV_BUFFER,
   getPendingSignatureRequests,
   parseTransactionPlan,
   prepareBlueBorrow,
@@ -121,13 +121,22 @@ for (const mode of ["authorized", "transaction", "signature"] as const) {
     const authorization = plan.signatureRequests.find(
       (request) => request.kind === "morphoAuthorization",
     );
+    const signedStep = plan.steps.at(-1);
+    assert(signedStep?.action.type === "blueBorrow");
+    const signedMaxLtv = signedStep.action.inputs.maxLtv;
+    expect(signedMaxLtv).toBeLessThanOrEqual(
+      getExecutionMaxLtv({
+        ltv: getSafeLtv(WethUsdsBlue.lltv),
+        cap: getSafeLtv(WethUsdsBlue.lltv),
+      }),
+    );
     expect(borrow.data).toBe(
       blueBorrow({
         market: { chainId, marketParams: WethUsdsBlue },
         args: {
           userAddress: account,
           borrowAssets,
-          maxLtv: WethUsdsBlue.lltv - DEFAULT_LLTV_BUFFER,
+          maxLtv: signedMaxLtv,
           deadline: BigInt(expiresAt),
           authorizationSignature: authorization?.signature
             ? {

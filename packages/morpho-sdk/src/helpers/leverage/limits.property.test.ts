@@ -1,0 +1,452 @@
+import { fc, test } from "@fast-check/vitest";
+import {
+  AccrualPosition,
+  MarketParams,
+  MathLib,
+  ORACLE_PRICE_SCALE,
+} from "@morpho-org/blue-sdk";
+import { maxUint256, zeroAddress } from "viem";
+import { assert, describe, expect } from "vitest";
+import {
+  LeverageOraclePriceDeviationError,
+  LeverageWorstFillLtvError,
+} from "../../types/index.js";
+import { LEVERAGE_MAX_ORACLE_DEVIATION } from "../constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../ltv.js";
+import {
+  computeCloseLimits,
+  computeDeleverLimits,
+  computeLeverageOracleDeviation,
+  computeLeverLimits,
+  type LeverageLimitsData,
+} from "./limits.js";
+
+// bundles 3bf5314 ZeroExLeverageBundlesV1.sol: swap(maxIn, minOut) enforces spent <= maxIn and
+// received >= minOut on balance deltas (Z:394-418); requireMaxLtv enforces
+// borrowed(up) <= collateral.mulDivDown(price, 1e36).mulDivDown(maxLtv, 1e18) and is skipped for
+// maxLtv = type(uint256).max (Z:372-391).
+
+const TIMESTAMP = 1_800_000_000n;
+const BPS = 10_000n;
+const { WAD } = MathLib;
+
+const scenario = fc
+  .record({
+    collateralDecimals: fc.constantFrom(6n, 8n, 18n),
+    loanDecimals: fc.constantFrom(6n, 8n, 18n),
+    priceUnits: fc.bigInt({ min: 1n, max: 1_000_000n }),
+    oracleBps: fc.bigInt({ min: 5_000n, max: 15_000n }),
+    otherOracleBps: fc.bigInt({ min: 5_000n, max: 15_000n }),
+    quoteBps: fc.bigInt({ min: 9_500n, max: 10_500n }),
+    lltv: fc.constantFrom(
+      385_000_000_000_000_000n,
+      625_000_000_000_000_000n,
+      770_000_000_000_000_000n,
+      860_000_000_000_000_000n,
+      945_000_000_000_000_000n,
+      965_000_000_000_000_000n,
+    ),
+    collateralUnits: fc.bigInt({ min: 1n, max: 10_000n }),
+    slippageBps: fc.bigInt({ min: 0n, max: 100n }),
+    rateAtTarget: fc.constantFrom(0n, 1_268_391_679n, 31_709_791_983n),
+  })
+  .map((s) => {
+    const collateralUnit = 10n ** s.collateralDecimals;
+    const loanUnit = 10n ** s.loanDecimals;
+    const fairPrice =
+      (s.priceUnits * loanUnit * ORACLE_PRICE_SCALE) / collateralUnit;
+    const collateralAmount = s.collateralUnits * collateralUnit;
+    const fairLoan = (collateralAmount * fairPrice) / ORACLE_PRICE_SCALE;
+    return {
+      lltv: s.lltv,
+      collateralAmount,
+      loanAmount: MathLib.max((fairLoan * s.quoteBps) / BPS, 1n),
+      oraclePrice: (fairPrice * s.oracleBps) / BPS,
+      otherOraclePrice: (fairPrice * s.otherOracleBps) / BPS,
+      slippage: (s.slippageBps * WAD) / BPS,
+      rateAtTarget: s.rateAtTarget,
+    };
+  });
+
+type Scenario = typeof scenario extends fc.Arbitrary<infer T> ? T : never;
+
+// 0x's floor at the scenario's whole-bps slippage, at least one unit as 0x never quotes zero.
+const minBuyAmount = (s: Scenario) =>
+  MathLib.max(MathLib.wMulDown(s.loanAmount, WAD - s.slippage), 1n);
+
+const makeLeverageData = (params: {
+  readonly lltv: bigint;
+  readonly price: bigint;
+  readonly collateral: bigint;
+  readonly debt: bigint;
+  readonly rateAtTarget?: bigint;
+}): LeverageLimitsData => {
+  const totalBorrowAssets = params.debt + 1n;
+  return {
+    block: { timestamp: TIMESTAMP },
+    borrowRate: 0n,
+    position: new AccrualPosition(
+      {
+        user: "0x0000000000000000000000000000000000000002",
+        supplyShares: 0n,
+        borrowShares: params.debt * 1_000_000n,
+        collateral: params.collateral,
+      },
+      {
+        params: new MarketParams({
+          loanToken: "0x0000000000000000000000000000000000000003",
+          collateralToken: "0x0000000000000000000000000000000000000004",
+          oracle: "0x0000000000000000000000000000000000000005",
+          irm: params.rateAtTarget
+            ? "0x0000000000000000000000000000000000000006"
+            : zeroAddress,
+          lltv: params.lltv,
+        }),
+        totalSupplyAssets: totalBorrowAssets * 2n,
+        totalSupplyShares: totalBorrowAssets * 2_000_000n,
+        totalBorrowAssets,
+        totalBorrowShares: totalBorrowAssets * 1_000_000n,
+        lastUpdate: TIMESTAMP,
+        fee: 0n,
+        rateAtTarget: params.rateAtTarget || undefined,
+        price: params.price,
+      },
+    ),
+  };
+};
+
+const attempt = <T>(fn: () => T) => {
+  try {
+    return { ok: true as const, value: fn() };
+  } catch (error) {
+    return { ok: false as const, error };
+  }
+};
+
+const lever = (s: Scenario, price: bigint) =>
+  attempt(() =>
+    computeLeverLimits({
+      intent: { collateralAssets: s.collateralAmount, loanAssets: 0n },
+      quote: {
+        mode: "exactOutput",
+        maxSellAmount: s.loanAmount,
+        buyAmount: s.collateralAmount,
+      },
+      slippage: s.slippage,
+      leverageData: makeLeverageData({
+        lltv: s.lltv,
+        price,
+        collateral: s.collateralAmount * 1_000n,
+        debt: 0n,
+      }),
+      penaltyAssets: 0n,
+    }),
+  );
+
+const delever = (s: Scenario, price: bigint) => {
+  const collateral = s.collateralAmount * 4n;
+  const maxBorrow = MathLib.wMulDown(
+    MathLib.mulDivDown(collateral, price, ORACLE_PRICE_SCALE),
+    s.lltv,
+  );
+  const leverageData = makeLeverageData({
+    lltv: s.lltv,
+    price,
+    collateral,
+    debt: maxBorrow / 2n + s.loanAmount,
+    rateAtTarget: s.rateAtTarget,
+  });
+  return {
+    leverageData,
+    result: attempt(() =>
+      computeDeleverLimits({
+        quote: {
+          mode: "exactInput",
+          sellAmount: s.collateralAmount,
+          buyAmount: s.loanAmount,
+          minBuyAmount: minBuyAmount(s),
+        },
+        slippage: s.slippage,
+        leverageData,
+      }),
+    ),
+  };
+};
+
+const close = (s: Scenario, price: bigint) => {
+  const maxCollateralIn = s.collateralAmount;
+  const minLoanOut = s.loanAmount;
+  const result = attempt(() =>
+    computeCloseLimits({
+      quote: {
+        mode: "exactOutput",
+        maxSellAmount: s.collateralAmount,
+        buyAmount: s.loanAmount,
+      },
+      slippage: s.slippage,
+      leverageData: makeLeverageData({
+        lltv: s.lltv,
+        price,
+        collateral: s.collateralAmount * 2n,
+        debt: minLoanOut / 2n,
+      }),
+    }),
+  );
+  return { maxCollateralIn, minLoanOut, result };
+};
+
+describe("[INV-12] Leverage maxLtv", () => {
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Lever signs at most the safe LTV over the execution buffer, never uint256 max, and its worst fill passes the safe LTV",
+    (s) => {
+      const result = lever(s, s.oraclePrice);
+      if (!result.ok) {
+        expect(
+          result.error instanceof LeverageWorstFillLtvError ||
+            result.error instanceof LeverageOraclePriceDeviationError,
+        ).toBe(true);
+        return;
+      }
+      const { maxLtv, maxBorrowAssets, minCollateralToBuy } = result.value;
+      const safeLtv = getSafeLtv(s.lltv);
+      expect(maxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }),
+      );
+      expect(maxLtv).not.toBe(maxUint256);
+      const value = MathLib.mulDivDown(
+        s.collateralAmount * 1_002n,
+        s.oraclePrice,
+        ORACLE_PRICE_SCALE,
+      );
+      expect(minCollateralToBuy).toBe(s.collateralAmount);
+      expect(maxBorrowAssets).toBeLessThanOrEqual(
+        MathLib.wMulDown(value, safeLtv),
+      );
+      expect(maxBorrowAssets).toBeLessThanOrEqual(
+        MathLib.wMulDown(value, maxLtv),
+      );
+    },
+  );
+
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Delever signs at most its LTV at the deadline over the execution buffer, never uint256 max, and never raises the LTV",
+    (s) => {
+      const { leverageData, result } = delever(s, s.oraclePrice);
+      if (!result.ok) {
+        expect(result.error).toBeInstanceOf(LeverageWorstFillLtvError);
+        return;
+      }
+      const { position } = leverageData;
+      const atDeadline = position.accrueInterest(result.value.deadline);
+      const doNothingLtv = atDeadline.ltv;
+      assert(doNothingLtv != null);
+      expect(result.value.maxLtv).toBeLessThanOrEqual(
+        getExecutionMaxLtv({ ltv: doNothingLtv, cap: doNothingLtv }),
+      );
+      expect(result.value.maxLtv).not.toBe(maxUint256);
+      if (s.rateAtTarget === 0n) {
+        expect(doNothingLtv).toBe(position.ltv);
+      } else {
+        expect(atDeadline.borrowAssets).toBeGreaterThan(position.borrowAssets);
+      }
+      const borrowedAfter = atDeadline.repay(result.value.minRepayAssets, 0n)
+        .position.borrowAssets;
+      const valueAfter = MathLib.mulDivDown(
+        position.collateral - result.value.maxCollateralToSell,
+        s.oraclePrice,
+        ORACLE_PRICE_SCALE,
+      );
+      expect(borrowedAfter).toBeLessThanOrEqual(
+        MathLib.wMulDown(valueAfter, doNothingLtv),
+      );
+      expect(borrowedAfter).toBeLessThanOrEqual(
+        MathLib.wMulDown(valueAfter, result.value.maxLtv),
+      );
+    },
+  );
+});
+
+describe("[INV-13] Quote-only leverage bounds", () => {
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Lever bounds equal the quote's maxSellAmount and buyAmount, independent of the oracle",
+    (s) => {
+      const result = lever(s, s.oraclePrice);
+      const other = lever(s, s.otherOraclePrice);
+      for (const refused of [result, other]) {
+        if (!refused.ok) {
+          expect(refused.error).toBeInstanceOf(
+            LeverageOraclePriceDeviationError,
+          );
+        }
+      }
+      if (!(result.ok && other.ok)) {
+        return;
+      }
+      const maxSwapIn = s.loanAmount;
+      expect(result.value.maxSwapIn).toBe(maxSwapIn);
+      expect(result.value.minCollateralToBuy).toBe(s.collateralAmount);
+      expect(other.value.maxSwapIn).toBe(maxSwapIn);
+      expect(other.value.maxBorrowAssets).toBe(result.value.maxBorrowAssets);
+    },
+  );
+
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Delever repays the quote's minBuyAmount as is, independent of the oracle",
+    (s) => {
+      const deleverAt = (price: bigint) =>
+        attempt(() =>
+          computeDeleverLimits({
+            quote: {
+              mode: "exactInput",
+              sellAmount: s.collateralAmount,
+              buyAmount: s.loanAmount,
+              minBuyAmount: minBuyAmount(s),
+            },
+            slippage: s.slippage,
+            leverageData: makeLeverageData({
+              lltv: s.lltv,
+              price,
+              collateral: s.collateralAmount * 10n,
+              debt: s.loanAmount * 2n,
+            }),
+          }),
+        );
+      const result = deleverAt(s.oraclePrice);
+      const other = deleverAt(s.otherOraclePrice);
+      const minRepayAssets = minBuyAmount(s);
+      if (!(result.ok && other.ok)) {
+        throw result.ok ? (other.ok ? undefined : other.error) : result.error;
+      }
+      expect(result.value.minRepayAssets).toBe(minRepayAssets);
+      expect(result.value.maxCollateralToSell).toBe(s.collateralAmount);
+      expect(other.value.minRepayAssets).toBe(minRepayAssets);
+      expect(other.value.maxCollateralToSell).toBe(s.collateralAmount);
+    },
+  );
+
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Close bounds equal the exact-output quote, independent of the oracle",
+    (s) => {
+      const { maxCollateralIn, minLoanOut, result } = close(s, s.oraclePrice);
+      const other = close(s, s.otherOraclePrice).result;
+      expect(other.ok).toBe(result.ok);
+      if (!(result.ok && other.ok)) {
+        throw result.ok ? undefined : result.error;
+      }
+      expect(result.value.maxCollateralIn).toBe(maxCollateralIn);
+      expect(result.value.minLoanOut).toBe(minLoanOut);
+      expect(other.value.maxCollateralIn).toBe(maxCollateralIn);
+      expect(other.value.minLoanOut).toBe(minLoanOut);
+    },
+  );
+});
+
+// (maxSwapIn × SCALE − minCollateralToBuy × price) × WAD > minCollateralToBuy × price × 15%, the bound in exact integers.
+const exceedsOracle = (s: Scenario, price: bigint) => {
+  const oracleValue = s.collateralAmount * price;
+  return (
+    (s.loanAmount * ORACLE_PRICE_SCALE - oracleValue) * WAD >
+    oracleValue * LEVERAGE_MAX_ORACLE_DEVIATION
+  );
+};
+
+describe("[INV-16] Lever oracle price deviation", () => {
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: a Lever is refused for its price exactly when its worst price is more than 15% above the oracle, never below it, in 6, 8 and 18 decimals",
+    (s) => {
+      const result = lever(s, s.oraclePrice);
+      const refused =
+        !result.ok && result.error instanceof LeverageOraclePriceDeviationError;
+      if (result.ok || refused) {
+        expect(refused).toBe(exceedsOracle(s, s.oraclePrice));
+      }
+      if (refused) {
+        expect(result.error).toMatchObject({
+          oraclePrice: s.oraclePrice,
+          quotePrice: MathLib.mulDivDown(
+            s.loanAmount,
+            ORACLE_PRICE_SCALE,
+            s.collateralAmount,
+          ),
+          max: LEVERAGE_MAX_ORACLE_DEVIATION,
+        });
+      }
+    },
+  );
+
+  test.prop([scenario], { numRuns: 1_000 })(
+    "behavior: Delever and Close never check the oracle deviation",
+    (s) => {
+      for (const { result } of [
+        delever(s, s.oraclePrice),
+        close(s, s.oraclePrice),
+      ]) {
+        if (!result.ok) {
+          expect(result.error).not.toBeInstanceOf(
+            LeverageOraclePriceDeviationError,
+          );
+        }
+      }
+    },
+  );
+});
+
+describe("[INV-16] computeLeverageOracleDeviation", () => {
+  test.prop(
+    [
+      scenario,
+      fc.record({
+        operation: fc.constantFrom(
+          "lever" as const,
+          "delever" as const,
+          "close" as const,
+        ),
+        bound: fc.bigInt({ min: 0n, max: WAD }),
+      }),
+    ],
+    { numRuns: 1_000 },
+  )(
+    "behavior: is the exact signed deviation rounded up, positive when unfavourable, in 6, 8 and 18 decimals",
+    (s, { operation, bound }) => {
+      const collateral = s.collateralAmount;
+      const loan = s.loanAmount;
+      const { worstPrice, oraclePrice, deviation } =
+        computeLeverageOracleDeviation(
+          operation === "lever"
+            ? {
+                operation,
+                limits: { minCollateralToBuy: collateral, maxSwapIn: loan },
+                oraclePrice: s.oraclePrice,
+              }
+            : operation === "delever"
+              ? {
+                  operation,
+                  limits: {
+                    maxCollateralToSell: collateral,
+                    minRepayAssets: loan,
+                  },
+                  oraclePrice: s.oraclePrice,
+                }
+              : {
+                  operation,
+                  limits: { maxCollateralIn: collateral, minLoanOut: loan },
+                  oraclePrice: s.oraclePrice,
+                },
+        );
+      const oracleValue = collateral * s.oraclePrice;
+      const quoteValue = loan * ORACLE_PRICE_SCALE;
+      const excess =
+        operation === "lever"
+          ? quoteValue - oracleValue
+          : oracleValue - quoteValue;
+      // ceil(excess × WAD / oracleValue): the smallest integer at or above the exact ratio.
+      expect(deviation * oracleValue).toBeGreaterThanOrEqual(excess * WAD);
+      expect((deviation - 1n) * oracleValue).toBeLessThan(excess * WAD);
+      expect(deviation > bound).toBe(excess * WAD > bound * oracleValue);
+      expect(oraclePrice).toBe(s.oraclePrice);
+      // floor(loan × SCALE / collateral): the largest integer at or below the exact worst price.
+      expect(worstPrice * collateral).toBeLessThanOrEqual(quoteValue);
+      expect((worstPrice + 1n) * collateral).toBeGreaterThan(quoteValue);
+    },
+  );
+});

@@ -41,7 +41,16 @@ import {
   MarketUtils as MidnightMarketUtils,
   OfferUtils,
 } from "@morpho-org/morpho-sdk/midnight/utils";
-import { getChainAddress } from "@morpho-org/morpho-ts";
+import {
+  type MidnightAdapterBuyAction,
+  type MidnightAdapterSellAction,
+  midnightAdapterSell,
+} from "@morpho-org/morpho-sdk/unaudited";
+import {
+  getChainAddress,
+  getChainAddresses,
+  registerCustomAddresses,
+} from "@morpho-org/morpho-ts";
 import {
   type Address,
   ethAddress,
@@ -60,7 +69,11 @@ import {
   SimulationValidationError,
   UnsupportedLimitActionError,
 } from "../errors.js";
-import type { MidnightMarketStruct, OperationLimit } from "../limits.js";
+import type {
+  MidnightMarketStruct,
+  OperationLimit,
+  SlippageQuote,
+} from "../limits.js";
 import type { SimulateParams } from "../params.js";
 import { parseRequest } from "../simulate/request/parse-request.js";
 import { toSimulationLimits } from "./limits.js";
@@ -90,6 +103,278 @@ const BATCH_MARKET = new MidnightMarketParams({
   rcfThreshold: 0n,
   enterGate: zeroAddress,
   liquidatorGate: zeroAddress,
+});
+
+describe("Midnight adapter sell limits", () => {
+  const adapter = OTHER;
+  registerCustomAddresses({
+    addresses: {
+      [base.id]: {
+        bundles: {
+          ...getChainAddresses(base.id).bundles!,
+          midnightAdapterBundlesV1: VAULT2,
+        },
+      },
+    },
+  });
+  const build = (target: Parameters<typeof midnightAdapterSell>[0]["target"]) =>
+    midnightAdapterSell({
+      chainId: base.id,
+      vault: VAULT,
+      adapter,
+      market: BATCH_MARKET,
+      takeableOffers: [],
+      deadline: 20n,
+      target,
+    }).action;
+
+  it.each([
+    { type: "units", units: 11n, minSellerAssets: 10n },
+    { type: "assets", assets: 10n, maxUnits: 11n },
+  ] as const)(
+    "derives the vault floor and adapter cap from $type",
+    (target) => {
+      const action = build(target);
+      expect(toSimulationLimits(action, { owner: OWNER })).toEqual({
+        operations: [
+          {
+            type: "midnightAdapterSell",
+            adapter,
+            vault: VAULT,
+            marketId: action.args.market,
+            quote: { assetsReceived: 10n, creditRedeemed: 11n },
+          },
+        ],
+      });
+    },
+  );
+
+  it("requires a concrete credit cap for an all-credit sale", () => {
+    const action = build({
+      type: "units",
+      units: maxUint256,
+      minSellerAssets: 10n,
+    });
+    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(
+      MissingExpectedQuoteError,
+    );
+    const expected = { assetsReceived: 12n, creditRedeemed: 13n };
+    expect(
+      toSimulationLimits(action, {
+        owner: OWNER,
+        expected,
+        slippageTolerance: 0n,
+      }),
+    ).toEqual({
+      operations: [
+        {
+          type: "midnightAdapterSell",
+          adapter,
+          vault: VAULT,
+          marketId: action.args.market,
+          quote: expected,
+          slippageTolerance: 0n,
+        },
+      ],
+    });
+  });
+
+  it.each([{ receiver: OWNER }, { onBehalf: OWNER }])(
+    "rejects a caller-supplied measurement account",
+    (options) => {
+      const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
+      expect(() =>
+        toSimulationLimits(action, { owner: OWNER, ...options }),
+      ).toThrow(SimulationValidationError);
+    },
+  );
+
+  it("rejects an expected field the sell cannot quote", () => {
+    const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
+    // A wider quote type reaches the helper when the caller's types are loose.
+    const expected: SlippageQuote = {
+      assetsPaid: 1n,
+      creditRedeemed: 13n,
+      sharesBurned: 2n,
+    };
+    let thrown: unknown;
+    try {
+      toSimulationLimits(action, { owner: OWNER, expected });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(SimulationValidationError);
+    expect((thrown as SimulationValidationError).fieldErrors).toEqual([
+      'expected.assetsPaid: midnightAdapterSell quotes only creditRedeemed and assetsReceived. Omit "assetsPaid".',
+      'expected.sharesBurned: midnightAdapterSell quotes only creditRedeemed and assetsReceived. Omit "sharesBurned".',
+    ]);
+  });
+
+  it("accepts an action typed as either a TransactionAction or a sell", () => {
+    // The parameter keeps the union type, so the call resolves through the union overload.
+    const limitsFor = (action: TransactionAction | MidnightAdapterSellAction) =>
+      toSimulationLimits(action, { owner: OWNER });
+    expect(
+      limitsFor(build({ type: "units", units: 11n, minSellerAssets: 10n }))
+        .operations,
+    ).toEqual([
+      {
+        type: "midnightAdapterSell",
+        adapter,
+        vault: VAULT,
+        marketId: MidnightMarketUtils.toId(BATCH_MARKET),
+        quote: { assetsReceived: 10n, creditRedeemed: 11n },
+      },
+    ]);
+  });
+
+  it("ignores undefined expected fields the sell cannot quote", () => {
+    const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
+    const expected: SlippageQuote = {
+      assetsPaid: undefined,
+      creditRedeemed: 13n,
+    };
+    const limits = toSimulationLimits(action, { owner: OWNER, expected });
+    expect(limits.operations).toEqual([
+      {
+        type: "midnightAdapterSell",
+        adapter,
+        vault: VAULT,
+        marketId: action.args.market,
+        quote: { assetsReceived: 10n, creditRedeemed: 13n },
+      },
+    ]);
+    expect(
+      parseRequest(
+        {
+          transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }],
+          limits,
+        },
+        base.id,
+      ).limits,
+    ).not.toBe("none");
+  });
+});
+
+describe("Midnight adapter buy limits", () => {
+  const market: Hex = `0x${"11".repeat(32)}`;
+  const fundingMarket: Hex = `0x${"22".repeat(32)}`;
+  const action = (
+    target: MidnightAdapterBuyAction["args"]["target"],
+    funding: MidnightAdapterBuyAction["args"]["funding"] = { type: "idle" },
+  ): MidnightAdapterBuyAction => ({
+    type: "midnightAdapterBuy",
+    args: {
+      vault: VAULT,
+      adapter: OTHER,
+      market,
+      target,
+      funding,
+      takeableOffers: 1,
+      maxContinuousFee: 0n,
+      deadline: 20n,
+    },
+  });
+
+  it.each([
+    { type: "units", units: 11n, maxBuyerAssets: 10n },
+    { type: "assets", assets: 10n, minUnits: 11n },
+  ] as const)(
+    "derives the payment cap and units floor from $type",
+    (target) => {
+      expect(toSimulationLimits(action(target), { owner: OWNER })).toEqual({
+        operations: [
+          {
+            type: "midnightAdapterBuy",
+            adapter: OTHER,
+            vault: VAULT,
+            marketId: market,
+            quote: { assetsPaid: 10n, unitsBought: 11n },
+          },
+        ],
+      });
+    },
+  );
+
+  it.each([
+    {
+      funding: { type: "midnightMarket", market: fundingMarket },
+      fundingWithdrawal: { adapter: OTHER, marketId: fundingMarket },
+    },
+    {
+      funding: {
+        type: "midnightAdapter",
+        adapter: RECEIVER,
+        market: fundingMarket,
+      },
+      fundingWithdrawal: { adapter: RECEIVER, marketId: fundingMarket },
+    },
+  ] as const)(
+    "declares the funding withdrawal of $funding.type funding",
+    ({ funding, fundingWithdrawal }) => {
+      const target = { type: "assets", assets: 10n, minUnits: 11n } as const;
+      expect(
+        toSimulationLimits(action(target, funding), {
+          owner: OWNER,
+          slippageTolerance: 0n,
+        }).operations[0],
+      ).toEqual({
+        type: "midnightAdapterBuy",
+        adapter: OTHER,
+        vault: VAULT,
+        marketId: market,
+        fundingWithdrawal,
+        quote: { assetsPaid: 10n, unitsBought: 11n },
+        slippageTolerance: 0n,
+      });
+    },
+  );
+
+  it.each([
+    { type: "idle" },
+    { type: "morphoVaultV1Adapter", adapter: RECEIVER },
+  ] as const)("declares no funding withdrawal for $type funding", (funding) => {
+    expect(
+      toSimulationLimits(
+        action({ type: "assets", assets: 10n, minUnits: 11n }, funding),
+        { owner: OWNER },
+      ).operations[0],
+    ).not.toHaveProperty("fundingWithdrawal");
+  });
+
+  it.each([{ receiver: OWNER }, { onBehalf: OWNER }])(
+    "rejects a caller-supplied measurement account",
+    (options) => {
+      expect(() =>
+        toSimulationLimits(
+          action({ type: "assets", assets: 10n, minUnits: 11n }),
+          { owner: OWNER, ...options },
+        ),
+      ).toThrow(SimulationValidationError);
+    },
+  );
+
+  it("rejects an expected field the buy cannot quote", () => {
+    // A wider quote type reaches the helper when the caller's types are loose.
+    const expected: SlippageQuote = {
+      assetsPaid: 9n,
+      assetsReceived: 1n,
+      creditRedeemed: undefined,
+    };
+    let thrown: unknown;
+    try {
+      toSimulationLimits(
+        action({ type: "assets", assets: 10n, minUnits: 11n }),
+        { owner: OWNER, expected },
+      );
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(SimulationValidationError);
+    expect((thrown as SimulationValidationError).fieldErrors).toEqual([
+      'expected.assetsReceived: midnightAdapterBuy quotes only assetsPaid and unitsBought. Omit "assetsReceived".',
+    ]);
+  });
 });
 
 describe("Midnight collateral batch limits", () => {

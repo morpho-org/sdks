@@ -1,6 +1,8 @@
 import {
   ChainId,
+  getChainAddress,
   getChainAddresses,
+  isZeroExLeverageChain,
   UnsupportedChainIdError,
 } from "@morpho-org/blue-sdk";
 import { getMidnightBlueBuyCallbackAddress } from "@morpho-org/morpho-sdk";
@@ -9,6 +11,7 @@ import { type Address, type Hex, isAddressEqual, zeroAddress } from "viem";
 import {
   ApprovalCheckUnavailableError,
   InvalidSimulationResponseError,
+  isSimulationPackageError,
   RpcTransportError,
   SimulationPackageError,
   SimulationValidationError,
@@ -19,6 +22,7 @@ import type {
   CheckedInputOperationLimit,
   CheckedOperationLimit,
 } from "../limits.js";
+import type { StateBlock } from "../params.js";
 import type {
   SimulationInputReport,
   SimulationReportVerification,
@@ -33,8 +37,10 @@ import {
 import { groupAssetChanges } from "./asset-changes.js";
 import { assertTransactionTargetsHaveCode } from "./backends/contract-code.js";
 import { executePlan } from "./backends/index.js";
+import { readLeverOraclePrices } from "./backends/leverage-oracle.js";
 import { resolveAssets } from "./backends/resolve-assets.js";
 import { resolvePinnedBlock } from "./backends/resolve-pinned-block.js";
+import { readZeroExSettlerRegistry } from "./backends/zero-ex-settler-registry.js";
 import type { CheckContext } from "./context.js";
 import { verifyControlCalls } from "./control-calls.js";
 import {
@@ -44,6 +50,20 @@ import {
 import { deriveQuote } from "./derive-quote.js";
 import { effectApprovals, verifyEffects } from "./effects.js";
 import { toFailureReport } from "./failure-report.js";
+import {
+  type LeverageCall,
+  leverageApprovals,
+  leverageNativeValue,
+  leverageSpendTokens,
+  leverageWalletTokens,
+  matchLeverageCall,
+  planLeverageReads,
+  verifyLeverageOperation,
+} from "./leverage-operations.js";
+import {
+  findLeverOracleBounds,
+  leverOracleFailures,
+} from "./leverage-oracle.js";
 import { parseTransfers } from "./parsing/index.js";
 import {
   checkBundlesRetention,
@@ -69,6 +89,12 @@ import {
   planStateReads,
 } from "./state/read-state.js";
 import { findOperationSlippageFailures } from "./verify-slippage.js";
+import {
+  findZeroExLeverageSwaps,
+  type ZeroExSettlerRegistryState,
+  zeroExRetentionAddresses,
+  zeroExSettlerWarnings,
+} from "./zero-ex-settler.js";
 
 /**
  * Registered wrapped-native wrappers whose recent on-chain
@@ -190,6 +216,8 @@ const PUBLIC_OPERATION_FIELDS = {
   collateralIndex: true,
   loanToken: true,
   callbackSalt: true,
+  adapter: true,
+  fundingWithdrawal: true,
 } satisfies Record<
   PublicOperationField<CheckedInputOperationLimit | CheckedOperationLimit>,
   true
@@ -216,7 +244,10 @@ const DEFAULT_TIMEOUT_MS = 5000;
  * @param params - The caller's client and options, and the parsed caller request.
  * @returns A report holding the deep-frozen {@link VerifiedSimulationInputResult},
  *   or every post-execution failure in pipeline order.
- * @throws {SimulationPackageError} For a failure before or during execution, which stops the run.
+ * @throws {SimulationPackageError} For a failure in block resolution or the
+ *   calldata-target code check, which stops the run. A later failure that stops
+ *   the run is returned as a failed report carrying the 0x Settler warnings
+ *   already known.
  */
 export async function runSimulation(params: {
   readonly client: SimulationClient;
@@ -230,18 +261,109 @@ export async function runSimulation(params: {
   const withinDeadline = deadlineRunner(signal);
 
   const environment = resolveEnvironment(request);
+  const context = { ...params, signal, withinDeadline, environment };
+  const { pinnedBlock, monad, assets } = await pinAndCheckTargets(context);
 
-  const prepared = await resolveAndExecute({
-    ...params,
-    signal,
-    withinDeadline,
-    environment,
+  // A leverage swap should go through a Settler the 0x registry accepts at the
+  // simulation block, not only at the block its leverage data was read at; each
+  // doubt is a warning and the simulation still runs.
+  const zeroExSwaps = findZeroExLeverageSwaps({
+    chainId: request.chainId,
+    transactions: request.transactions,
   });
-  return verifyExecution({
-    ...params,
-    environment,
-    ...prepared,
+  const settlerWarnings = (state: ZeroExSettlerRegistryState | null) =>
+    zeroExSettlerWarnings({
+      chainId: request.chainId,
+      swaps: zeroExSwaps,
+      settler: state,
+      blockNumber: pinnedBlock.number,
+    });
+  // A failure that stops the run keeps the Settler doubts already known.
+  const stopWith = (error: unknown, warnings: readonly SimulationWarning[]) => {
+    if (!isSimulationPackageError(error)) {
+      throw error;
+    }
+    return toFailureReport([error], { warnings });
+  };
+
+  let settler: ZeroExSettlerRegistryState | null = null;
+  let leverFailures: SimulationPackageError[];
+  let leverageCall: LeverageCall | undefined;
+  try {
+    // A leverage operation must run as one call to the registered bundle that signs its inputs and quote.
+    leverageCall =
+      environment.leverage === undefined
+        ? undefined
+        : matchLeverageCall({
+            limit: environment.leverage,
+            transactions: request.transactions,
+            owner: environment.owner,
+            bundle: getChainAddress(
+              request.chainId,
+              "bundles.zeroExLeverageBundlesV1",
+            ),
+            wNative: environment.wNative,
+          });
+    // A Lever's worst signed swap price must stay within the builder's maximum
+    // deviation from its market oracle at the simulation block.
+    const levers = findLeverOracleBounds({
+      chainId: request.chainId,
+      transactions: request.transactions,
+    });
+    const [registry, prices] = await withinDeadline(
+      Promise.all([
+        zeroExSwaps.length > 0
+          ? readZeroExSettlerRegistry({
+              client: params.client,
+              signal,
+              blockHash: pinnedBlock.hash,
+            }).then((state) => {
+              settler = state;
+              return state;
+            })
+          : null,
+        levers.length === 0
+          ? new Map<string, bigint | null>()
+          : readLeverOraclePrices({
+              client: params.client,
+              signal,
+              oracles: levers.map(({ oracle }) => oracle),
+              blockHash: pinnedBlock.hash,
+            }),
+      ]),
+    );
+    settler = registry;
+    leverFailures = leverOracleFailures({ levers, prices });
+  } catch (error) {
+    return stopWith(error, settlerWarnings(settler));
+  }
+  const zeroExWarnings = settlerWarnings(settler);
+  if (leverFailures.length > 0) {
+    return toFailureReport(leverFailures, { warnings: zeroExWarnings });
+  }
+  const leverageRetention = zeroExRetentionAddresses({
+    swaps: zeroExSwaps,
+    settler,
   });
+
+  try {
+    const prepared = await planAndExecute(context, {
+      pinnedBlock,
+      monad,
+      assets,
+      leverageRetention,
+      leverageCall,
+    });
+    return verifyExecution({
+      ...params,
+      environment,
+      ...prepared,
+      zeroExWarnings,
+      leverageRetention,
+    });
+  } catch (error) {
+    return stopWith(error, zeroExWarnings);
+  }
 }
 
 /** Race each pending stage against the single whole-simulation deadline. @internal */
@@ -302,6 +424,7 @@ function resolveEnvironment(request: ParsedRequest) {
   const nativeValueSent = nativeValue > 0n;
   const requiresMorpho =
     limits.operations.length > 0 ||
+    (request.limits !== "none" && request.limits.leverage !== undefined) ||
     (request.limits !== "none" &&
       request.limits.effects?.some(
         (effect) =>
@@ -313,6 +436,11 @@ function resolveEnvironment(request: ParsedRequest) {
     ) ||
     (preview && request.authorizations.length > 0);
   if (requiresMorpho && addresses?.blue == null) {
+    throw new UnsupportedChainError(request.chainId);
+  }
+  const leverage =
+    request.limits === "none" ? undefined : request.limits.leverage;
+  if (leverage !== undefined && !isZeroExLeverageChain(request.chainId)) {
     throw new UnsupportedChainError(request.chainId);
   }
   const morpho = addresses?.blue ?? zeroAddress;
@@ -336,6 +464,8 @@ function resolveEnvironment(request: ParsedRequest) {
         operation.type === "midnightTakeLend" ||
         operation.type === "midnightTakeBorrow" ||
         operation.type === "midnightTakeWithdraw" ||
+        operation.type === "midnightAdapterSell" ||
+        operation.type === "midnightAdapterBuy" ||
         operation.type === "midnightRepayWithdrawCollateral" ||
         operation.type === "midnightSupplyCollateralTakeBorrow" ||
         operation.type === "midnightSupplyBlueMakeLend" ||
@@ -365,6 +495,7 @@ function resolveEnvironment(request: ParsedRequest) {
 
   return {
     limits,
+    leverage,
     preview,
     owner,
     addresses,
@@ -377,10 +508,9 @@ function resolveEnvironment(request: ParsedRequest) {
   };
 }
 
-/** Pin state, resolve subjects, validate pending approvals, plan and execute. @internal */
-async function resolveAndExecute(context: PipelineContext) {
-  const { client, options, request, signal, withinDeadline, environment } =
-    context;
+/** Pin the state block and check every calldata target holds code there. @internal */
+async function pinAndCheckTargets(context: PipelineContext) {
+  const { client, request, signal, withinDeadline, environment } = context;
   const { limits, wNative, morpho, midnight } = environment;
   // Monad nodes reject `validation: false` and charge no gas in the simulated
   // block either way. Its `latest` block is not final and its pinned hash can
@@ -419,35 +549,65 @@ async function resolveAndExecute(context: PipelineContext) {
       }),
     }),
   );
+  return { pinnedBlock, monad, assets };
+}
 
+/** Await asset resolution, plan the checks and run `eth_simulateV1` at the pinned block. @internal */
+async function planAndExecute(
+  context: PipelineContext,
+  {
+    pinnedBlock,
+    monad,
+    assets,
+    leverageRetention,
+    leverageCall,
+  }: {
+    readonly pinnedBlock: StateBlock;
+    readonly monad: boolean;
+    readonly assets: ReturnType<typeof resolveAssets>;
+    readonly leverageRetention: LeverageRetention | undefined;
+    readonly leverageCall: LeverageCall | undefined;
+  },
+) {
+  const { client, options, request, withinDeadline, environment } = context;
+  const { wNative } = environment;
   // With no calldata decoding, the caller's declared `limits.operations`
   // entries are the operations: subjects for state reads and per-operation
   // checks come straight from the limit list.
   const resolved = await withinDeadline(assets);
   const { approvalLimits, observations, retentionReads, plan } =
-    planResolvedExecution(context, resolved);
+    planResolvedExecution(
+      { ...context, leverageRetention, leverageCall },
+      resolved,
+    );
   const senderSpendTokens =
     request.limits === "none"
       ? undefined
-      : resolveSenderSpendTokens({
-          chainId: request.chainId,
-          owner: environment.owner,
-          operations: resolved,
-          wNative,
-          nativeSpendMeasured: new Set(
-            observations.operations.flatMap(({ measurements }, index) =>
-              measurements.some(
-                (measurement) =>
-                  measurement.type === "native" &&
-                  measurement.field === "assetsPaid" &&
-                  isAddressEqual(measurement.account, environment.owner),
-              )
-                ? [index]
-                : [],
+      : new Set([
+          ...(leverageCall === undefined
+            ? []
+            : leverageSpendTokens(leverageCall)
+          ).map((token) => token.toLowerCase()),
+          ...resolveSenderSpendTokens({
+            chainId: request.chainId,
+            owner: environment.owner,
+            operations: resolved,
+            wNative,
+            nativeSpendMeasured: new Set(
+              observations.operations.flatMap(({ measurements }, index) =>
+                measurements.some(
+                  (measurement) =>
+                    measurement.type === "native" &&
+                    measurement.field === "assetsPaid" &&
+                    isAddressEqual(measurement.account, environment.owner),
+                )
+                  ? [index]
+                  : [],
+              ),
             ),
-          ),
-        });
-  const senderNativeValueBudget =
+          }),
+        ]);
+  let senderNativeValueBudget =
     wNative !== undefined &&
     observations.operations.some(({ walletBounds }) =>
       walletBounds?.some(
@@ -465,6 +625,10 @@ async function resolveAndExecute(context: PipelineContext) {
           0n,
         )
       : undefined;
+  if (leverageCall !== undefined) {
+    // A leverage request may spend only the native value its Lever wraps.
+    senderNativeValueBudget = leverageNativeValue(leverageCall);
+  }
 
   // Execute against the block resolved once above.
   const execution = await withinDeadline(
@@ -488,13 +652,14 @@ async function resolveAndExecute(context: PipelineContext) {
     approvalLimits,
     senderSpendTokens,
     senderNativeValueBudget,
+    leverageCall,
   };
 }
 
 /** Collect post-execution failures in pipeline order and assemble success. @internal */
 function verifyExecution(context: VerificationContext): SimulationInputReport {
   const { request, environment, execution } = context;
-  const warnings: SimulationWarning[] = [];
+  const warnings: SimulationWarning[] = [...context.zeroExWarnings];
   const { preview, owner, morpho } = environment;
   // A revert is terminal: nothing after it is checked.
   if (execution.reverted) {
@@ -586,6 +751,9 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
       skippedOperationIndices,
       transfers,
       logs: userCalls.map((call) => call.logs),
+      logsMissing: execution.calls.some(
+        (call) => call.planned.type === "transaction" && call.logsMissing,
+      ),
       morpho,
       blueBundles: environment.addresses?.bundles?.blueBundlesV1,
       requestTransactions: request.transactions,
@@ -594,6 +762,8 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
   if (slippage !== undefined) {
     failures.push(...slippage.failures);
   }
+  const measured = { before, after, userCalls, transfers, warnings };
+  failures.push(...leverageFailures(context, measured));
 
   // Retention reads only user-transaction transfers.
   const retention = checkBundlesRetention({
@@ -601,6 +771,9 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
     transfers,
     assetChanges,
     balances: { reads: context.retentionReads, before, after },
+    ...(context.leverageRetention !== undefined && {
+      leverage: context.leverageRetention,
+    }),
   });
   failures.push(...retention.failures);
   warnings.push(...retention.warnings);
@@ -624,10 +797,41 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
     ctx,
     derivedOperations,
     checked,
+    leverageCall: context.leverageCall,
     authorizations,
     userCalls,
     transfers,
     assetChanges,
+  });
+}
+
+/** The leverage operation's post-execution failures; none without one. @internal */
+function leverageFailures(
+  context: VerificationContext,
+  measured: Pick<
+    ReturnType<typeof resolveMeasurements>,
+    "before" | "after" | "transfers"
+  > & {
+    readonly userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
+    readonly warnings: readonly SimulationWarning[];
+  },
+) {
+  const { leverageCall, environment } = context;
+  if (leverageCall === undefined) {
+    return [];
+  }
+  return verifyLeverageOperation({
+    call: leverageCall,
+    owner: environment.owner,
+    morpho: environment.morpho,
+    wNative: environment.wNative,
+    before: measured.before,
+    after: measured.after,
+    logs: measured.userCalls.map((call) => call.logs),
+    transfers: measured.transfers,
+    discardedTransferLogs: measured.warnings.filter(
+      (warning) => warning.code === "MALFORMED_TRANSFER_LOG",
+    ),
   });
 }
 
@@ -640,14 +844,27 @@ type PipelineContext = Parameters<typeof runSimulation>[0] & {
 /** Inputs shared by ordered post-execution checks. @internal */
 type VerificationContext = Parameters<typeof runSimulation>[0] & {
   readonly environment: ReturnType<typeof resolveEnvironment>;
-} & Awaited<ReturnType<typeof resolveAndExecute>>;
+} & Awaited<ReturnType<typeof planAndExecute>> & {
+    /** Settler doubts from the 0x Settler check, ahead of every later warning. */
+    readonly zeroExWarnings: readonly SimulationWarning[];
+    /** 0x swap intermediaries the retention check covers, when a leverage call swaps. */
+    readonly leverageRetention: LeverageRetention | undefined;
+  };
+
+/** 0x swap intermediaries of the request's leverage calls. @internal */
+type LeverageRetention = NonNullable<
+  ReturnType<typeof zeroExRetentionAddresses>
+>;
 
 /** Check pending approvals and plan ordered state, preparation and transaction calls. @internal */
 function planResolvedExecution(
-  context: PipelineContext,
+  context: PipelineContext & {
+    readonly leverageRetention: LeverageRetention | undefined;
+    readonly leverageCall: LeverageCall | undefined;
+  },
   resolved: Awaited<ReturnType<typeof resolveAssets>>,
 ) {
-  const { request } = context;
+  const { request, leverageCall } = context;
   const {
     preview,
     owner,
@@ -664,7 +881,12 @@ function planResolvedExecution(
           chainId: request.chainId,
           owner,
           operations: resolved,
-          explicit: request.limits.approvals,
+          explicit: [
+            ...(request.limits.approvals ?? []),
+            ...(leverageCall === undefined
+              ? []
+              : leverageApprovals(leverageCall, owner)),
+          ],
         });
   if (preview && approvalLimits !== undefined) {
     assertPendingApprovals({
@@ -706,16 +928,36 @@ function planResolvedExecution(
 
   const retentionReads = planBundlesRetentionReads({
     chainId: request.chainId,
-    tokens: observations.reads.flatMap((read) =>
-      read.kind === "erc20.balance" ? [read.token] : [],
-    ),
+    tokens: [
+      ...observations.reads.flatMap((read) =>
+        read.kind === "erc20.balance" ? [read.token] : [],
+      ),
+      // A buy measures assetsPaid from Take events, so no balance read names its loan token.
+      ...resolved.flatMap(({ limit, assetsPaid }) =>
+        limit.type === "midnightAdapterBuy" && assetsPaid !== undefined
+          ? [assetsPaid]
+          : [],
+      ),
+      ...(leverageCall === undefined
+        ? []
+        : leverageWalletTokens(leverageCall, wNative)),
+    ],
+    ...(context.leverageRetention !== undefined && {
+      leverage: context.leverageRetention,
+    }),
   });
 
   const plan = planExecution({
     request,
     owner,
     preparations,
-    reads: [...observations.reads, ...retentionReads],
+    reads: [
+      ...observations.reads,
+      ...retentionReads,
+      ...(leverageCall === undefined
+        ? []
+        : planLeverageReads({ call: leverageCall, owner, morpho, wNative })),
+    ],
     afterOnlyReadIds: new Set(
       observations.refinanceMarketParamReads?.flatMap(
         ({ sourceReadId, targetReadId }) => [sourceReadId, targetReadId],
@@ -796,7 +1038,11 @@ function checkEventEvidence({
         transferOptions: transferParsingOptions(context),
       }),
     );
-    if (request.limits !== "none" && request.limits.operations.length === 0) {
+    if (
+      request.limits !== "none" &&
+      request.limits.operations.length === 0 &&
+      request.limits.leverage === undefined
+    ) {
       failures.push(
         ...verifyControlCalls({
           effects: request.limits.effects ?? [],
@@ -978,6 +1224,7 @@ function resolveMeasurements({
           ];
         },
       );
+    const { leverageCall } = context;
     for (const finding of findUnexpectedPositionChanges({
       owner: context.environment.owner,
       logs: userCalls.flatMap((call) => call.logs),
@@ -986,6 +1233,13 @@ function resolveMeasurements({
       refinanceMarketTokens,
       morpho: context.environment.morpho,
       midnight: context.environment.midnight,
+      leverage:
+        leverageCall === undefined
+          ? undefined
+          : {
+              marketId: leverageCall.limit.marketId,
+              logs: new Set(userCalls[leverageCall.transactionIndex]?.logs),
+            },
     })) {
       warnings.push(
         freezeWarning({
@@ -1085,6 +1339,7 @@ function assembleSuccess({
   ctx,
   derivedOperations,
   checked,
+  leverageCall,
   authorizations,
   userCalls,
   transfers,
@@ -1098,15 +1353,38 @@ function assembleSuccess({
     typeof resolveMeasurements
   >["derivedOperations"];
   checked: ReturnType<typeof findOperationSlippageFailures>["checked"];
+  leverageCall: LeverageCall | undefined;
   authorizations: Parameters<typeof assembleResult>[0]["authorizations"];
   userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
   transfers: ReturnType<typeof parseTransfers>["transfers"];
   assetChanges: ReturnType<typeof groupAssetChanges>;
 }): SimulationInputReport {
+  // A leverage operation is the request's only operation, checked by its own verifier.
+  const leverage = leverageCall && {
+    limits: {
+      operations: [
+        {
+          ...leverageCall.limit,
+          quote: {},
+          slippageTolerance: 0n,
+          transactionIndex: leverageCall.transactionIndex,
+        },
+      ],
+    },
+    operations: [
+      {
+        checkedLimits: { quote: {}, slippageTolerance: 0n },
+        operation: leverageCall.limit.type,
+        marketId: leverageCall.limit.marketId,
+        account: leverageCall.sender,
+        receiver: leverageCall.sender,
+      },
+    ],
+  };
   const assembled = assembleResult({
     ctx: {
       ...ctx,
-      limits: {
+      limits: leverage?.limits ?? {
         operations: derivedOperations.map(
           (
             { limit },
@@ -1137,7 +1415,7 @@ function assembleSuccess({
       },
     },
     request,
-    operations: checked,
+    operations: leverage?.operations ?? checked,
     authorizations,
     userCalls,
     transfers,

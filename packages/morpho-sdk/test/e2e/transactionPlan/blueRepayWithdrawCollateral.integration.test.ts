@@ -14,7 +14,7 @@ import {
 import { signTypedData } from "viem/actions";
 import { assert, expect } from "vitest";
 import { blueBundlesV1Abi } from "../../../src/abis.js";
-import { DEFAULT_LLTV_BUFFER } from "../../../src/helpers/constant.js";
+import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
 import {
   type AuthorizationRequirementSignature,
   applySignatures,
@@ -239,6 +239,15 @@ test.for(cases)(
         },
       };
     });
+    const signedStep = restored.steps.at(-1);
+    assert(signedStep?.action.type === "blueRepayWithdrawCollateral");
+    const signedMaxLtv = signedStep.action.inputs.maxLtv;
+    expect(signedMaxLtv).toBeLessThanOrEqual(
+      getExecutionMaxLtv({
+        ltv: getSafeLtv(market.lltv),
+        cap: getSafeLtv(market.lltv),
+      }),
+    );
     const reference = blueRepayWithdrawCollateral({
       market: { chainId: 1, marketParams: market },
       args: {
@@ -247,7 +256,7 @@ test.for(cases)(
         repayShares: shares,
         maxRepayAssets: cap,
         collateralAssets,
-        maxLtv: market.lltv - DEFAULT_LLTV_BUFFER,
+        maxLtv: signedMaxLtv,
         deadline: BigInt(intent.expiresAt),
         requirementSignature: requirementSignatures.find(
           (signature) => signature.action.type === "permit",
@@ -274,7 +283,7 @@ test.for(cases)(
       shares,
       cap,
       collateralAssets,
-      market.lltv - DEFAULT_LLTV_BUFFER,
+      signedMaxLtv,
     ]);
     expect(decoded).toEqual(
       decodeFunctionData({ abi: blueBundlesV1Abi, data: reference.data }),

@@ -1,7 +1,7 @@
 {
   "name": "@morpho-org/morpho-test",
   "description": "Framework-agnostic extension of `@morpho-org/blue-sdk` that exports test fixtures and registry-driven E2E chain selection for tests on forks.",
-  "version": "4.4.0",
+  "version": "4.5.0-next.4",
   "author": "Morpho Association <contact@morpho.org>",
   "repository": {
     "type": "git",
@@ -16,12 +16,20 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./midnight": "./src/midnight.ts"
+    "./midnight": "./src/midnight.ts",
+    "./leverage": "./src/leverage.ts",
+    "./midnightAdapterBundle": "./src/midnightAdapterBundle.ts"
   },
   "typesVersions": {
     "*": {
       "midnight": [
         "src/midnight.ts"
+      ],
+      "leverage": [
+        "src/leverage.ts"
+      ],
+      "midnightAdapterBundle": [
+        "src/midnightAdapterBundle.ts"
       ]
     }
   },
@@ -37,11 +45,11 @@
     "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
   },
   "peerDependencies": {
-    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0",
-    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0",
-    "@morpho-org/test": "^2.14.0",
+    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",
+    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
+    "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0 || ^2.17.0-0",
     "viem": "^2.21.10",
-    "@morpho-org/midnight-sdk": "^2.2.0"
+    "@morpho-org/midnight-sdk": "^2.2.0 || ^2.7.0-0 || ^2.8.0-0 || ^2.11.0-0"
   },
   "devDependencies": {
     "@morpho-org/blue-sdk": "workspace:^",
@@ -63,6 +71,12 @@
       "*": {
         "midnight": [
           "lib/esm/midnight.d.ts"
+        ],
+        "leverage": [
+          "lib/esm/leverage.d.ts"
+        ],
+        "midnightAdapterBundle": [
+          "lib/esm/midnightAdapterBundle.d.ts"
         ]
       }
     },
@@ -76,6 +90,16 @@
         "types": "./lib/esm/midnight.d.ts",
         "import": "./lib/esm/midnight.js",
         "require": "./lib/cjs/midnight.js"
+      },
+      "./leverage": {
+        "types": "./lib/esm/leverage.d.ts",
+        "import": "./lib/esm/leverage.js",
+        "require": "./lib/cjs/leverage.js"
+      },
+      "./midnightAdapterBundle": {
+        "types": "./lib/esm/midnightAdapterBundle.d.ts",
+        "import": "./lib/esm/midnightAdapterBundle.js",
+        "require": "./lib/cjs/midnightAdapterBundle.js"
       }
     }
   }

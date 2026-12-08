@@ -51,7 +51,7 @@ const isNodeRevert = (error: unknown): boolean =>
 const SIMULATE_INSUFFICIENT_FUNDS_CODE = -38014;
 
 /** The JSON-RPC methods this boundary calls. */
-type RpcLabel = "eth_getBlock" | "eth_getCode" | "eth_simulateV1";
+type RpcLabel = "eth_call" | "eth_getBlock" | "eth_getCode" | "eth_simulateV1";
 
 /** Extend viem's number-only simulate selector with EIP-1898 at the RPC boundary. */
 type HashSimulationRpc = {

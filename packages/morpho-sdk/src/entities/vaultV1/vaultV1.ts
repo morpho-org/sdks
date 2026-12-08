@@ -521,7 +521,7 @@ export interface VaultV1Actions {
    * @throws {ExcessiveSlippageToleranceError} when slippage tolerance exceeds the SDK maximum.
    * @throws {InvalidBigIntInputError} when `now` is not a bigint.
    * @throws {ExpiredDeadlineError} when the deadline is stale at creation or requirement resolution.
-   * @throws {InputExceedsMaxError} when the deadline exceeds seven days after creation or the selected amount, `maxSharePriceVaultV2`, or `deadline` exceeds uint256.
+   * @throws {InputExceedsMaxError} when the destination vault's liquidity adapter is a Midnight adapter, which rejects the migration's deposit onchain, when the deadline exceeds seven days after creation, or when the selected amount, `maxSharePriceVaultV2`, or `deadline` exceeds uint256.
    * @throws {ReferralFeePctExceededError} when `referralFeePct` is at least WAD.
    * @throws {MidnightReferralFeePctExceededError} when the referral fee is above 10% but below WAD.
    * @throws {ReferralFeeRecipientMissingError} when a positive fee has no non-zero recipient.

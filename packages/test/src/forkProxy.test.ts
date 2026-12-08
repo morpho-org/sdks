@@ -144,9 +144,10 @@ describe.sequential("startForkProxy", () => {
 
   test("behavior: sends URL credentials as Basic auth", async () => {
     const upstream = await startUpstream();
-    const send = await startProxy(
-      upstream.url.replace("http://", "http://user:p%40ss@"),
-    );
+    const url = new URL(upstream.url);
+    url.username = "user";
+    url.password = "p@ss";
+    const send = await startProxy(url.href);
 
     expect(
       (await send({ jsonrpc: "2.0", id: 1, method: "eth_chainId" })).status,
@@ -158,9 +159,10 @@ describe.sequential("startForkProxy", () => {
 
   test("behavior: keeps a request's own authorization over URL credentials", async () => {
     const upstream = await startUpstream();
-    const send = await startProxy(
-      upstream.url.replace("http://", "http://user:pass@"),
-    );
+    const url = new URL(upstream.url);
+    url.username = "user";
+    url.password = "pass";
+    const send = await startProxy(url.href);
 
     await send(
       { jsonrpc: "2.0", id: 1, method: "eth_chainId" },

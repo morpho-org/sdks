@@ -183,23 +183,95 @@ export type BlueCalldataIntent = BlueMarketIntent &
         WithReallocationPenalty)
   );
 
+/**
+ * A ZeroExLeverageBundlesV1 call on a Blue market for the transaction sender. Every amount is a decimal string in
+ * base units and must equal the signed argument; the bundle acts on `msg.sender`, so submit the verified calls from
+ * `account`.
+ */
+type BlueLeverageMarketIntent = CommonIntent & {
+  readonly market: Hex;
+  /** Deadline the call signs, in Unix seconds; every time bound of the 0x swap must reach it. */
+  readonly deadline: string;
+  /**
+   * Integrator fee the 0x swap pays. It must come from the fee terms the signer approved, never from the response
+   * being verified: the intent is the only reference the check has. A signer that built the action locally with the
+   * SDK converts its `args.swapFee`: `ppm` is its `pct / 1e12` as a number, `assets` its `assets` as a decimal string,
+   * `recipient` and `token` are copied. Omit it, or pass `null`, for a swap without a fee: the swap may then pay none.
+   */
+  readonly swap_fee?: LeverageSwapFee | null;
+};
+
+/**
+ * Integrator fee of a leverage swap, paid by the 0x Settler out of the swap input before it swaps the rest. Not
+ * bounded by `max_fee_bps`, which caps the bundles' referral fee: this fee has its own cap of 100,000 `ppm` (10%).
+ */
+type LeverageSwapFee = {
+  /** Fee rate in parts per million of the swap input: an integer from 1 to 100,000 (10%). */
+  readonly ppm: number;
+  /** Account the Settler pays the fee to: not the zero address, the leverage bundle or the Settler. */
+  readonly recipient: Address;
+  /** Token the fee is paid in: the token the swap sells (loan token for a Lever, collateral for a Delever or Close). */
+  readonly token: Address;
+  /**
+   * Most the fee takes from the swap input, as a decimal string in `token` base units: the swap input times `ppm`
+   * over 1,000,000, rounded down. Not the recipient's exact payout, which depends on the Settler's balance.
+   */
+  readonly assets: string;
+};
+
+/** @internal */
+export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
+  (
+    | {
+        readonly action: "blue.lever";
+        /** Collateral the bundle pulls from `account` and supplies. */
+        readonly collateral_assets: string;
+        /** Loan token the bundle pulls from `account` and swaps. */
+        readonly loan_assets: string;
+        /** Least collateral the swap must buy: the bundle's `minCollateralToBuy`. */
+        readonly min_collateral_to_buy: string;
+        /** Most the bundle borrows, reallocation penalties included. */
+        readonly max_borrow_assets: string;
+        /** Native value the bundle may wrap into the chain's wNative before the pulls; ERC-20 only when omitted. */
+        readonly funding?: Funding;
+      }
+    | {
+        readonly action: "blue.delever";
+        /** Collateral withdrawn and sold at most. */
+        readonly max_collateral_to_sell: string;
+        /** Least debt repaid from the swap. */
+        readonly min_repay_assets: string;
+        /** WAD-scaled LTV the position must not exceed after the Delever. */
+        readonly max_ltv: string;
+      }
+    | {
+        readonly action: "blue.close";
+        /** Collateral sold at most to buy the debt. */
+        readonly max_collateral_in: string;
+        /** Least loan token bought: the debt plus its interest buffer. Must be positive. */
+        readonly min_loan_out: string;
+      }
+  );
+
 type MidnightAmount = Amount<"assets" | "units">;
 type MidnightCollateral<A> = {
   readonly collateral: { readonly address: Address };
   readonly amount: A;
 };
+type MidnightSlippageGuard = {
+  readonly type: "slippage";
+  readonly bps: number;
+};
+type MidnightBoundGuard<T extends string> = {
+  readonly type: T;
+  readonly value: string;
+};
 type MidnightBuyGuard =
-  | { readonly type: "slippage"; readonly bps: number }
-  | {
-      readonly type: "min_units" | "max_assets" | "min_rate";
-      readonly value: string;
-    };
+  | MidnightSlippageGuard
+  | MidnightBoundGuard<"min_units" | "max_assets" | "min_rate">;
 type MidnightSellGuard =
-  | { readonly type: "slippage"; readonly bps: number }
-  | {
-      readonly type: "max_units" | "min_assets" | "max_rate";
-      readonly value: string;
-    };
+  | MidnightSlippageGuard
+  | MidnightBoundGuard<"max_units" | "min_assets" | "max_rate">;
 type MidnightMarketParams = {
   readonly loan_token: Address;
   readonly maturity: number;
@@ -377,13 +449,123 @@ export type MidnightOfferManagementIntent =
     })
   | MidnightMakeIntent;
 
-/** Original action request, with its chain, target and caller-approved fee ceiling. */
+/**
+ * Sell of a Vault V2 MidnightAdapter's Midnight credit through MidnightAdapterBundlesV1, sent by an allocator
+ * (`account`) of the adapter's parent vault (`vault`). `asset` is the market's loan token.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ *
+ * @internal
+ */
+export type MidnightAdapterSellIntent = PreparedVaultIntent & {
+  readonly action: "vault_v2.midnight_adapter_sell";
+  readonly adapter: Address;
+  readonly market_id: Hex;
+  readonly group: Hex;
+  readonly maker?: Address;
+} & MidnightAdapterSellTarget;
+
+/**
+ * Sell amount with the guard on the side it leaves free: `max_units` for an assets amount, `min_assets` for a units
+ * or `all` amount, or `slippage` for either. `all` sells all the adapter's credit.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ *
+ * @internal
+ */
+type MidnightAdapterSellTarget =
+  | {
+      readonly amount: Amount<"assets">;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"max_units">;
+    }
+  | {
+      readonly amount: Amount<"units"> | All;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"min_assets">;
+    };
+
+/**
+ * Source of the loan assets a Midnight adapter buy pays, encoded as `takerCallbackData`. `midnight_market` withdraws
+ * repaid credit through the order's own adapter; the adapter variants deallocate from another adapter of the vault.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this funding is encoded for has not been audited.
+ */
+type MidnightAdapterBuyFunding =
+  | { readonly type: "idle" }
+  | {
+      readonly type: "midnight_market";
+      /** Midnight market whose repaid credit the order's adapter withdraws. */
+      readonly market_id: Hex;
+    }
+  | {
+      readonly type: "morpho_market_v1_adapter";
+      readonly adapter: Address;
+      /** Morpho Blue market the MorphoMarketV1Adapter deallocates from. */
+      readonly market_id: Hex;
+    }
+  | {
+      readonly type: "midnight_adapter";
+      readonly adapter: Address;
+      /** Midnight market whose repaid credit the funding MidnightAdapter withdraws. */
+      readonly market_id: Hex;
+    }
+  | { readonly type: "morpho_vault_v1_adapter"; readonly adapter: Address };
+
+/**
+ * Buy of Midnight credit for a Vault V2 MidnightAdapter through MidnightAdapterBundlesV1, sent by an allocator
+ * (`account`) of the adapter's parent vault (`vault`), which pays from `funding`. `asset` is the market's loan
+ * token.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ *
+ * @internal
+ */
+export type MidnightAdapterBuyIntent = PreparedVaultIntent & {
+  readonly action: "vault_v2.midnight_adapter_buy";
+  readonly adapter: Address;
+  readonly market_id: Hex;
+  readonly group: Hex;
+  readonly maker?: Address;
+  readonly funding: MidnightAdapterBuyFunding;
+  /**
+   * Largest market continuous fee per second the order may accept, as a decimal string. When set, the encoded
+   * `maxContinuousFee` must not exceed it; when omitted, the verifier does not bound `maxContinuousFee`.
+   */
+  readonly max_continuous_fee?: string;
+} & MidnightAdapterBuyTarget;
+
+/**
+ * Buy amount with the guard on the side it leaves free: `min_units` for an assets amount, `max_assets` for a units
+ * amount, or `slippage` for either.
+ *
+ * **Unaudited:** the MidnightAdapterBundlesV1 contract this action calls has not been audited.
+ *
+ * @internal
+ */
+type MidnightAdapterBuyTarget =
+  | {
+      readonly amount: Amount<"assets">;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"min_units">;
+    }
+  | {
+      readonly amount: Amount<"units">;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"max_assets">;
+    };
+
+/**
+ * Original action request, with its chain, target and caller-approved fee ceiling.
+ *
+ * **Unaudited:** the `vault_v2.midnight_adapter_buy` and `vault_v2.midnight_adapter_sell` members target
+ * MidnightAdapterBundlesV1, which has not been audited.
+ */
 export type CalldataIntent =
   | VaultCalldataIntent
   | BlueCalldataIntent
+  | BlueLeverageCalldataIntent
   | MidnightMarketIntent
   | MidnightTakeIntent
-  | MidnightOfferManagementIntent;
+  | MidnightOfferManagementIntent
+  | MidnightAdapterSellIntent
+  | MidnightAdapterBuyIntent;
 
 /** Exact HTTP exchange and independently trusted key set for Actions API proof verification. */
 export interface ActionProofInput {

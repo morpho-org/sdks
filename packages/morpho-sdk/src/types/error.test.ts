@@ -3,9 +3,14 @@ import { MathLib } from "@morpho-org/blue-sdk";
 import { describe, expect, test } from "vitest";
 import * as publicApi from "../index.js";
 import {
+  ExpiredDeadlineError,
+  ExpiredLeverageDeadlineError,
   InputExceedsMaxError,
+  InvalidBigIntInputError,
+  InvalidLeverageOperationError,
   MidnightReferralFeePctExceededError,
   NegativeInputError,
+  NonBooleanInputError,
   NonPositiveInputError,
   ReferralFeePctExceededError,
   VaultAddressMismatchError,
@@ -36,6 +41,88 @@ describe("NegativeInputError", () => {
     );
   });
 });
+describe("InvalidBigIntInputError", () => {
+  test("default: names the field and keeps the value", () => {
+    const value = Object.create(null);
+    const error = new InvalidBigIntInputError("amount", value);
+
+    expect(error).toMatchObject({ field: "amount", value });
+    expect(error.name).toBe("InvalidBigIntInputError");
+  });
+});
+
+describe("InvalidLeverageOperationError", () => {
+  test("behavior: keeps an unknown tag as value and its type as valueType", () => {
+    const error = new InvalidLeverageOperationError("operation", "borrow");
+
+    expect(error).toMatchObject({
+      field: "operation",
+      value: "borrow",
+      valueType: "string",
+    });
+    expect(error.message).toContain('got "borrow"');
+  });
+
+  test.each([
+    [1, "number"],
+    [null, "null"],
+    [undefined, "undefined"],
+    [Object.create(null), "object"],
+  ])(
+    "behavior: reports a non-string %s by its type only",
+    (input, valueType) => {
+      const error = new InvalidLeverageOperationError("type", input);
+
+      expect(error).toMatchObject({
+        field: "type",
+        value: undefined,
+        valueType,
+      });
+      expect(error.message).toContain(`got a value of type "${valueType}"`);
+    },
+  );
+});
+
+describe("ExpiredDeadlineError", () => {
+  test("default: asks for a future deadline", () => {
+    expect(new ExpiredDeadlineError(1n, 2n).message).toContain(
+      "Choose a future deadline",
+    );
+  });
+
+  test("behavior: a leverage deadline asks for new leverage data, and a new 0x quote only if the action swaps, and stays an ExpiredDeadlineError", () => {
+    const error = new ExpiredLeverageDeadlineError(1n, 2n);
+
+    expect(error).toBeInstanceOf(ExpiredDeadlineError);
+    expect(error).toMatchObject({
+      name: "ExpiredLeverageDeadlineError",
+      deadline: 1n,
+      timestamp: 2n,
+    });
+    expect(error.message).toContain("getLeverageData");
+    expect(error.message).toContain(
+      "fetching a new 0x quote only if the action swaps",
+    );
+    expect(error.message).not.toContain("Choose a future deadline");
+  });
+});
+
+describe("NonBooleanInputError", () => {
+  test("default: names the field and keeps the value", () => {
+    const error = new NonBooleanInputError("reallocation.fromIdle", "false");
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.name).toBe("NonBooleanInputError");
+    expect(error).toMatchObject({
+      field: "reallocation.fromIdle",
+      value: "false",
+    });
+    expect(error.message).toBe(
+      'Input "reallocation.fromIdle" must be a boolean, got a value of type "string". Pass it as a boolean.',
+    );
+  });
+});
+
 describe("NonPositiveInputError", () => {
   test("default", () => {
     const error = new NonPositiveInputError("assets", 0n);
@@ -69,7 +156,7 @@ describe("ReferralFeePctExceededError", () => {
 });
 
 describe("error classes", () => {
-  const sources = ["./error.ts"].map((file) =>
+  const sources = ["./error.ts", "./leverageError.ts"].map((file) =>
     readFileSync(new URL(file, import.meta.url), "utf8"),
   );
   const classes = sources.flatMap((source) =>
