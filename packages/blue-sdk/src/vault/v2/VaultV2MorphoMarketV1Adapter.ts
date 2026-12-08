@@ -36,7 +36,10 @@ export class VaultV2MorphoMarketV1Adapter
    * @returns The adapter-wide allocation-cap id.
    * @example
    * ```ts
-   * const id = VaultV2MorphoMarketV1Adapter.adapterCapId(adapter);
+   * import { VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   * import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
+   *
+   * const id = VaultV2MorphoMarketV1Adapter.adapterCapId(ZERO_ADDRESS);
    * ```
    */
   static adapterCapId(address: Address) {
@@ -55,7 +58,11 @@ export class VaultV2MorphoMarketV1Adapter
    * @returns The collateral-wide allocation-cap id.
    * @example
    * ```ts
-   * const id = VaultV2MorphoMarketV1Adapter.collateralCapId(collateral);
+   * import { ChainId, getChainAddress, VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   *
+   * const id = VaultV2MorphoMarketV1Adapter.collateralCapId(
+   *   getChainAddress(ChainId.EthMainnet, "wstEth"),
+   * );
    * ```
    */
   static collateralCapId(address: Address) {
@@ -76,9 +83,12 @@ export class VaultV2MorphoMarketV1Adapter
    * @returns The adapter-market allocation-cap id.
    * @example
    * ```ts
+   * import { MarketParams, VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   * import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
+   *
    * const id = VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-   *   adapter,
-   *   marketParams,
+   *   ZERO_ADDRESS,
+   *   MarketParams.idle(ZERO_ADDRESS),
    * );
    * ```
    */

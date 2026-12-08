@@ -341,20 +341,26 @@ rounding to predict the wstHYPE balance exactly.
 
 Arc's native ledger and system events are implemented outside ordinary EVM
 bytecode. Standard Anvil cannot reproduce them; see Arc's EVM specification
-above. The Arc case is therefore explicitly a **pinned live-RPC simulation**,
-not an Anvil proof. It checks native balance / 10^12 equals ERC-20 balance
+above. The Arc cases therefore fork Arc at the pinned block with Circle's
+[Arc Foundry](https://github.com/circlefin/arc-foundry) Anvil, which emulates
+the native ledger and the system emitter. CI installs a pinned, checksum-verified
+release as `arc-anvil`, and the Arc paired-emitter fixture passes `binary`
+(`ARC_ANVIL` or `arc-anvil`), `noBal: false`, and `pruneHistory: false` to
+`createViemTest`. Locally, `bun run setup:arc-anvil` installs it into
+`~/.local/bin` (add it to `PATH` or set `ARC_ANVIL` to the installed binary);
+without it the Arc cases skip.
+
+The first Arc case checks native balance / 10^12 equals ERC-20 balance
 (allowing the documented native remainder), simulates a native send to exercise
 the paired interface, and then an ERC-20 transfer. Both reduce the primary view;
 the native send emits the system event and the ERC-20 transfer emits both events.
 No transaction is broadcast and no balances or code are overridden.
 
-A second Arc case calls public `simulate()` against that same pinned live state,
+A second Arc case calls public `simulate()` against that same pinned fork,
 using its normal `traceTransfers: true` path. It approves and supplies real USDC
 to an existing Blue market, accepts the mirrored spend, then checks that adding
 an undeclared native send produces `UNEXPECTED_TOKEN_TRANSFER` for the native
 sentinel. The market's loan token is checked onchain before the simulation.
-Live-RPC clients use a test transport that withholds endpoint details from
-errors, including nested causes; authenticated URLs are not printed on failure.
 
 All cases skip without RPC credentials. `ERPC_SECRET` uses the usual Morpho eRPC
 endpoint. `ALCHEMY_KEY` is an alternative for these three chains. The same pins

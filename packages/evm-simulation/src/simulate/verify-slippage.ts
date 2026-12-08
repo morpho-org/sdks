@@ -1,5 +1,11 @@
 import { MathLib } from "@morpho-org/blue-sdk";
-import { type Address, ethAddress, isAddressEqual, zeroAddress } from "viem";
+import {
+  type Address,
+  ethAddress,
+  type Hex,
+  isAddressEqual,
+  zeroAddress,
+} from "viem";
 import {
   type ConsumerLimitViolation,
   ConsumerLimitViolationError,
@@ -8,6 +14,7 @@ import {
   SlippageCheckUnavailableError,
 } from "../errors.js";
 import {
+  INACTIVE_LEG_CAP,
   type InKindPositionQuote,
   QUOTE_FIELD_DIRECTION,
   type SimulationOperationSubject,
@@ -17,6 +24,7 @@ import type { SimulatedOperation } from "../result.js";
 import type { RawLog, Transfer } from "../types.js";
 import type { CheckContext } from "./context.js";
 import { operationMeasurementPlan } from "./measurement-plan.js";
+import { observeBlueReallocation } from "./parsing/blue-reallocation.js";
 import { countPrecedingBlueSupplies } from "./parsing/blue-supply-rounding.js";
 import { findForceExitFailures } from "./parsing/index.js";
 import { findSlippageFailures } from "./slippage.js";
@@ -1423,8 +1431,74 @@ function checkOperation(check: OperationCheck): SimulatedOperation | undefined {
   const finalCollateral = observeCollateralWithdrawals(check, observed);
   // Add force-exit evidence and any failures before comparing the quote.
   observeForceExit(check, observed);
+  const { limit } = check.reads;
+  const { blueBundles, requestTransactions } = check.params;
+  const { sharesMinted } = limit.quote;
+  const reallocation = observeBlueReallocation(check.subject, {
+    bundle: blueBundles,
+    account: limit.account ?? check.params.ctx.owner,
+    allowCollateralOnly:
+      limit.type === "blueSupplyCollateralBorrow" &&
+      (limit.inputs === undefined
+        ? sharesMinted !== undefined && sharesMinted <= INACTIVE_LEG_CAP
+        : limit.inputs.borrowAssets === undefined),
+    transactions: requestTransactions,
+  });
+  const { maxReallocationPenaltyBps, reallocationPenalty } = limit;
+  if (maxReallocationPenaltyBps !== undefined) {
+    const expected = BigInt(maxReallocationPenaltyBps) * 10n ** 14n;
+    if (reallocation === undefined) {
+      check.recordFailure(
+        new SlippageCheckUnavailableError(
+          `${check.label}: no matching direct Blue bundle call for the requested allocator rate check.`,
+          {
+            operationIndex: check.index,
+            operationType: limit.type,
+            field: "maxReallocationPenaltyBps",
+            reason: "emptyData",
+          },
+        ),
+      );
+    } else if (reallocation.maxRate > expected) {
+      check.recordFailure(
+        check.violation(
+          `${check.label}: allocator penalty rate exceeds the cap.`,
+          {
+            field: "maxReallocationPenaltyBps",
+            check: "derivedBound",
+            expected,
+            observed: reallocation.maxRate,
+            bound: expected,
+          },
+        ),
+      );
+    }
+  }
+  if (reallocation !== undefined && limit.inputs !== undefined) {
+    const expected = reallocationPenalty ?? 0n;
+    if (reallocation.assets !== expected) {
+      check.recordFailure(
+        check.violation(
+          `${check.label}: allocator charge differs from the declared penalty.`,
+          {
+            field: "reallocationPenalty",
+            check: "exactQuote",
+            expected,
+            observed: reallocation.assets,
+          },
+        ),
+      );
+    }
+  }
   const rounding = subjectShareRounding(check);
-  return checkObservedSlippage(check, { observed, finalCollateral, rounding });
+  const operation = checkObservedSlippage(check, {
+    observed,
+    finalCollateral,
+    rounding,
+  });
+  return reallocation === undefined
+    ? operation
+    : { ...operation, reallocationPenaltyAssets: reallocation.assets };
 }
 
 /**
@@ -1451,8 +1525,12 @@ export function findOperationSlippageFailures(params: {
   /** Canonical Morpho Blue address, emitter of the `Withdraw` events counted
    * toward `deallocations` quotes. */
   readonly morpho: Address;
+  /** Registered Blue bundle address for direct allocator cost evidence. */
+  readonly blueBundles?: Address;
   readonly requestTransactions: readonly {
     readonly from: Address;
+    readonly to?: Address;
+    readonly data?: Hex;
     readonly value?: bigint;
   }[];
 }): {

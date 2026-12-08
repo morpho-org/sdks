@@ -4,7 +4,11 @@ import {
   getChainAddresses,
   type MarketId,
 } from "@morpho-org/blue-sdk";
-import { blueAbi, midnightAbi } from "@morpho-org/morpho-sdk/abis";
+import {
+  blueAbi,
+  blueBundlesV1Abi,
+  midnightAbi,
+} from "@morpho-org/morpho-sdk/abis";
 import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
 import {
@@ -270,6 +274,168 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe.sequential("runSimulation", () => {
+  test.each(["blueBorrow", "blueWithdraw"] as const)(
+    "%s parses the allocator cap and verifies the rounded aggregate penalty",
+    async (type) => {
+      const market = {
+        loanToken: TARGET,
+        collateralToken: OWNER,
+        oracle: zeroAddress,
+        irm: zeroAddress,
+        lltv: 0n,
+      };
+      const { blue, bundles } = getChainAddresses(1);
+      const bundle = bundles!.blueBundlesV1!;
+      const handle = createMockClient(mainnet);
+      mockRead(handle, {
+        address: blue!,
+        abi: blueAbi,
+        functionName: "idToMarketParams",
+        result: [TARGET, OWNER, zeroAddress, zeroAddress, 0n],
+      });
+      stubFetch([], "0x6000", 1, handle);
+      const rate = 2n * 10n ** 16n;
+      const assets = 100n;
+      const shares = assets * 1_000_000n;
+      const entry = {
+        marketParams: market,
+        sourceMarketParams: market,
+        fromIdle: true,
+        vault: OWNER,
+        adapter: TARGET,
+        sourceAdapter: zeroAddress,
+        assets: 1n,
+        penalty: rate,
+      };
+      const authorization = {
+        nonce: 0n,
+        deadline: 0n,
+        signature: {
+          v: 0,
+          r: `0x${"00".repeat(32)}`,
+          s: `0x${"00".repeat(32)}`,
+        },
+      } as const;
+      const legs = [entry, { ...entry, vault: TARGET, penalty: rate / 2n }];
+      const borrow = type === "blueBorrow";
+      const data = encodeFunctionData({
+        abi: blueBundlesV1Abi,
+        ...(borrow
+          ? ({
+              functionName: "blueBundlesV1SupplyCollateralAndBorrow",
+              args: [
+                market,
+                0n,
+                assets,
+                0n,
+                { kind: 0, data: "0x" },
+                authorization,
+                legs,
+                0n,
+                zeroAddress,
+                0n,
+              ],
+            } as const)
+          : ({
+              functionName: "blueBundlesV1Withdraw",
+              args: [
+                market,
+                assets,
+                0n,
+                authorization,
+                legs,
+                0n,
+                zeroAddress,
+                0n,
+              ],
+            } as const)),
+      });
+      mockExecutePlan.mockImplementation(async ({ plan, stateBlock }) => ({
+        ...execution(plan, stateBlock),
+        stateReads: plan.calls.flatMap((call) => {
+          if (call.type !== "stateRead") return [];
+          const { phase, read } = call;
+          const after = phase === "after";
+          const position = encodeFunctionResult({
+            abi: blueAbi,
+            functionName: "position",
+            result: [
+              borrow || after ? 0n : shares,
+              borrow && after ? shares : 0n,
+              0n,
+            ],
+          });
+          const returnData =
+            read.kind === "morpho.position" || read.id.endsWith(":position")
+              ? position
+              : read.id.endsWith(":market")
+                ? encodeFunctionResult({
+                    abi: blueAbi,
+                    functionName: "market",
+                    result: [
+                      borrow ? 0n : assets,
+                      borrow ? 0n : shares,
+                      0n,
+                      0n,
+                      0n,
+                      0n,
+                    ],
+                  })
+                : read.kind === "erc20.balance" &&
+                    after &&
+                    isAddressEqual(read.account, OWNER)
+                  ? encodeUint256(98n)
+                  : encodeUint256(0n);
+          return [{ phase, read, returnData }];
+        }),
+      }));
+      const run = (
+        maxReallocationPenaltyBps: number,
+        reallocationPenalty: bigint,
+      ) =>
+        simulate(simulationClientFor(RPC_URL, 1), {
+          transactions: [{ from: OWNER, to: bundle, data }],
+          limits: {
+            operations: [
+              {
+                type,
+                marketId: blueSdk.MarketUtils.getMarketId(market),
+                inputs: { assets },
+                maxReallocationPenaltyBps,
+                reallocationPenalty,
+              },
+            ],
+          },
+        });
+      const accepted = await run(200, 2n);
+      expect(accepted.ok).toBe(true);
+      const result = unwrapReport(accepted);
+      expect(result.verification.operations).toEqual([
+        expect.objectContaining({ reallocationPenaltyAssets: 2n }),
+      ]);
+      expect(await run(199, 2n)).toMatchObject({
+        ok: false,
+        failures: [
+          expect.objectContaining({
+            field: "maxReallocationPenaltyBps",
+            expected: 199n * 10n ** 14n,
+            observed: rate,
+          }),
+        ],
+      });
+      expect(await run(200, 3n)).toMatchObject({
+        ok: false,
+        failures: expect.arrayContaining([
+          expect.objectContaining({
+            field: "reallocationPenalty",
+            expected: 3n,
+            observed: 2n,
+          }),
+        ]),
+      });
+    },
+  );
+
   test.each([0n, 1n])(
     "operations plus effects fail closed on value without native traces: %s",
     async (value) => {

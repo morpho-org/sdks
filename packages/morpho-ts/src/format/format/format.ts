@@ -334,10 +334,12 @@ export abstract class BaseFormatter {
    * - `default(_d: string | undefined | null): this;`
    *
    * @example
-   * const formatter = new Formatter();
-   * const updatedFormatter = formatter.default("N/A");
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
    *
-   * console.log(updatedFormatter.of(null)); // Outputs: "N/A"
+   * const formatter = format.number.default("N/A");
+   * console.log(formatter.of(null)); // "N/A"
+   * ```
    */
   default(_d: string): FormatterWithDefault<this>;
   default(_d: string | undefined | null): this;
@@ -379,16 +381,28 @@ export abstract class BaseFormatter {
    * @throws {MissingLocalePartError} when formatting a non-hex value and the number formatter omits a required separator.
    *
    * @example
-   * // Example with bigint input
-   * console.log(formatter.of(123456789n, 2)); // Output: "1234567.89"
+   * Example with bigint input
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * console.log(format.number.of(123456789n, 2)); // "1234567.89"
+   * ```
    *
    * @example
-   * // Example with number input
-   * console.log(formatter.of(123.45)); // Output: "123.45"
+   * Example with number input
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * console.log(format.number.of(123.45)); // "123.45"
+   * ```
    *
    * @example
-   * // Handling null or undefined
-   * console.log(formatter.of(null, 2)); // Output: null
+   * Handling null or undefined
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * console.log(format.number.of(null, 2)); // null
+   * ```
    */
   of<T extends bigint | null | undefined, D extends number | null | undefined>(
     value: T,
@@ -474,8 +488,12 @@ export abstract class CommonFormatter extends BaseFormatter {
    *          if `_d` is `null` or `undefined`.
    *
    * @example
-   * const updatedFormatter = formatter.digits(2);
-   * console.log(updatedFormatter.of(1234.567)); // Output: "1234.57"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.digits(2);
+   * console.log(formatter.of(1234.567)); // "1234.56"
+   * ```
    */
   digits(_d: number | undefined | null) {
     if (_d == null) {
@@ -497,12 +515,20 @@ export abstract class CommonFormatter extends BaseFormatter {
    * @returns A new formatter instance with the `removeTrailingZero` option set to the opposite of `enable`.
    *
    * @example
-   * const updatedFormatter = formatter.trailingZero(false);
-   * console.log(updatedFormatter.of(123.4500)); // Output: "123.45"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.digits(4).trailingZero(false);
+   * console.log(formatter.of(123.45)); // "123.45"
+   * ```
    *
    * @example
-   * const updatedFormatterDisabled = formatter.trailingZero(true);
-   * console.log(updatedFormatterDisabled.of(123.4500)); // Output: "123.4500"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.digits(4).trailingZero(true);
+   * console.log(formatter.of(123.45)); // "123.4500"
+   * ```
    */
   trailingZero(enable = true) {
     const newOptions = { ...this._options, removeTrailingZero: !enable };
@@ -520,8 +546,12 @@ export abstract class CommonFormatter extends BaseFormatter {
    * @returns A new formatter instance with the `readable` option set to `true`.
    *
    * @example
-   * const updatedFormatter = formatter.readable();
-   * console.log(updatedFormatter.of(0.0001, 2)); // Output: "< 0.01"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.digits(2).readable();
+   * console.log(formatter.of(0.0001)); // "< 0.01"
+   * ```
    */
   readable() {
     const newOptions = { ...this._options, readable: true };
@@ -543,8 +573,12 @@ export abstract class CommonFormatter extends BaseFormatter {
    *          or the current instance if `_m` is `null` or `undefined`.
    *
    * @example
-   * const updatedFormatter = formatter.min(10);
-   * console.log(updatedFormatter.of(5)); // Output: "< 10"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.min(10);
+   * console.log(formatter.of(5)); // "< 10"
+   * ```
    */
   min(_m: number | undefined | null) {
     if (_m == null) {
@@ -569,8 +603,12 @@ export abstract class CommonFormatter extends BaseFormatter {
    *          or the current instance if `_m` is `null` or `undefined`.
    *
    * @example
-   * const updatedFormatter = formatter.max(100);
-   * console.log(updatedFormatter.of(150)); // Output: "> 100"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.max(100);
+   * console.log(formatter.of(150)); // "> 100"
+   * ```
    */
   max(_m: number | undefined | null) {
     if (_m == null) {
@@ -591,9 +629,13 @@ export abstract class CommonFormatter extends BaseFormatter {
    * @returns A new formatter instance with the `sign` option set to `true`.
    *
    * @example
-   * const updatedFormatter = formatter.sign();
-   * console.log(updatedFormatter.of(123));  // Output: "+123"
-   * console.log(updatedFormatter.of(-123)); // Output: "-123"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.number.sign();
+   * console.log(formatter.of(123)); // "+123"
+   * console.log(formatter.of(-123)); // "-123"
+   * ```
    */
   sign() {
     const newOptions = { ...this._options, sign: true };
@@ -614,14 +656,13 @@ export abstract class CommonFormatter extends BaseFormatter {
    *          or the current instance if `_u` is `null` or `undefined`.
    *
    * @example
-   * const updatedFormatter = formatter.unit("$");
-   * console.log(updatedFormatter.of(1234.56)); // Output: "$1234.56"
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
    *
-   * const percentFormatter = formatter.unit("%");
-   * console.log(percentFormatter.of(50)); // Output: "50%"
-   *
-   * const otherFormatter = formatter.unit("UNIT");
-   * console.log(percentFormatter.of(50)); // Output: "50 UNIT"
+   * console.log(format.number.unit("$").of(1234.56)); // "$1234.56"
+   * console.log(format.number.unit("%").of(50)); // "50%"
+   * console.log(format.number.unit("UNIT").of(50)); // "50 UNIT"
+   * ```
    */
   unit(_u: string | undefined | null) {
     if (_u == null) {
@@ -647,11 +688,12 @@ export abstract class CommonFormatter extends BaseFormatter {
    *          or the current instance if `_l` is `null` or `undefined`.
    *
    * @example
-   * const updatedFormatter = formatter.locale("fr-FR");
-   * console.log(updatedFormatter.of(1234.56)); // Output: "1 234,56" (French locale)
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
    *
-   * const usFormatter = formatter.locale("en-US");
-   * console.log(usFormatter.of(1234.56)); // Output: "1,234.56" (US locale)
+   * console.log(format.commas.locale("de-DE").of(1234.56)); // "1.234,56"
+   * console.log(format.commas.locale("en-US").of(1234.56)); // "1,234.56"
+   * ```
    */
   locale(_l: string | undefined | null) {
     if (_l == null) {
@@ -672,19 +714,28 @@ export abstract class CommonFormatter extends BaseFormatter {
  * value and settings.
  *
  * @example
- * // Basic usage
- * const formatter = formatter;
- * console.log(formatter.of(1234.567)); // Output: "1234.567"
+ * Basic usage
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.number.of(1234.567)); // "1234.567"
+ * ```
  *
  * @example
- * // Customizing decimal places
- * const formatterWithDigits = formatter.digits(2);
- * console.log(formatterWithDigits.of(1234.567)); // Output: "1234.57"
+ * Customizing decimal places
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.number.digits(2).of(1234.567)); // "1234.56"
+ * ```
  *
  * @example
- * // Adding a unit
- * const formatterWithUnit = formatter.unit("$");
- * console.log(formatterWithUnit.of(1234.56)); // Output: "$1234.56"
+ * Adding a unit
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.number.unit("$").of(1234.56)); // "$1234.56"
+ * ```
  */
 export class NumberFormatter extends CommonFormatter {
   protected _options: Readonly<FormatNumberOptions> = { format: Format.number };
@@ -707,19 +758,28 @@ export class NumberFormatter extends CommonFormatter {
  * options such as decimal precision, units, and locale.
  *
  * @example
- * // Basic usage
- * const formatter = formatter;
- * console.log(formatter.of(1234567.89)); // Output: "1,234,567.89"
+ * Basic usage
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.commas.of(1234567.89)); // "1,234,567.89"
+ * ```
  *
  * @example
- * // Customizing decimal places
- * const formatterWithDigits = formatter.digits(2);
- * console.log(formatterWithDigits.of(1234567.89)); // Output: "1,234,567.89"
+ * Customizing decimal places
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.commas.digits(1).of(1234567.89)); // "1,234,567.8"
+ * ```
  *
  * @example
- * // Adding a unit
- * const formatterWithUnit = formatter.unit("$");
- * console.log(formatterWithUnit.of(1234567.89)); // Output: "$1,234,567.89"
+ * Adding a unit
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.commas.unit("$").of(1234567.89)); // "$1,234,567.89"
+ * ```
  */
 export class CommasFormatter extends CommonFormatter {
   protected _options: Readonly<FormatCommasOptions> = { format: Format.commas };
@@ -743,19 +803,28 @@ export class CommasFormatter extends CommonFormatter {
  * units, and readability for small values.
  *
  * @example
- * // Basic usage
- * const formatter = formatter;
- * console.log(formatter.of(1234567.89)); // Output: "1.23M"
+ * Basic usage
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.short.of(1234567.89)); // "1.23456789M"
+ * ```
  *
  * @example
- * // Customizing decimal places
- * const formatterWithDigits = formatter.digits(1);
- * console.log(formatterWithDigits.of(1234567.89)); // Output: "1.2M"
+ * Customizing decimal places
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.short.digits(1).of(1234567.89)); // "1.2M"
+ * ```
  *
  * @example
- * // Enabling small values with commas
- * const formatterWithCommas = formatter.smallValuesWithCommas();
- * console.log(formatterWithCommas.of(1234.56)); // Output: "1,234.56"
+ * Enabling small values with commas
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.short.smallValuesWithCommas().of(1234.56)); // "1,234.56"
+ * ```
  */
 export class ShortFormatter extends CommonFormatter {
   protected _options: Readonly<FormatShortOptions> = { format: Format.short };
@@ -774,14 +843,22 @@ export class ShortFormatter extends CommonFormatter {
    * @returns A new `ShortFormatter` instance with the `smallValuesWithCommas` option set to `true`.
    *
    * @example
-   * // Basic usage
-   * const formatter = formatter.smallValuesWithCommas();
-   * console.log(formatter.of(1234.567)); // Output: "1,234.567"
+   * Basic usage
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.short.smallValuesWithCommas();
+   * console.log(formatter.of(1234.567)); // "1,234.567"
+   * ```
    *
    * @example
-   * // Combining with other options
-   * const formatter = formatter.smallValuesWithCommas().digits(2);
-   * console.log(formatter.of(1234.567)); // Output: "1,234.56"
+   * Combining with other options
+   * ```ts
+   * import { format } from "@morpho-org/morpho-ts";
+   *
+   * const formatter = format.short.smallValuesWithCommas().digits(2);
+   * console.log(formatter.of(1234.567)); // "1,234.56"
+   * ```
    */
   smallValuesWithCommas() {
     const newOptions = { ...this._options, smallValuesWithCommas: true };
@@ -802,18 +879,28 @@ export class ShortFormatter extends CommonFormatter {
  * decimal precision, locale, and more for tailored output.
  *
  * @example
- * // Basic usage
- * console.log(formatter.of(0.1234)); // Output: "12.34"
+ * Basic usage
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.percent.of(0.1234)); // "12.3400"
+ * ```
  *
  * @example
- * // Customizing decimal places
- * const formatterWithDigits = formatter.digits(0);
- * console.log(formatterWithDigits.of(0.1234)); // Output: "12"
+ * Customizing decimal places
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.percent.digits(0).of(0.1234)); // "12"
+ * ```
  *
  * @example
- * // Adding readability
- * const formatterReadable = formatter.readable();
- * console.log(formatterReadable.of(0.0001234)); // Output: "< 0.01"
+ * Adding readability
+ * ```ts
+ * import { format } from "@morpho-org/morpho-ts";
+ *
+ * console.log(format.percent.digits(2).readable().of(0.0000123)); // "< 0.01"
+ * ```
  */
 export class PercentFormatter extends CommonFormatter {
   protected _options: Readonly<FormatPercentOptions> = {
@@ -861,24 +948,36 @@ type TFormatters = {
  * @returns An object containing pre-configured formatters and custom formatters if provided.
  *
  * @example
- * // Create default formatters
+ * Create default formatters
+ * ```ts
+ * import { createFormat } from "@morpho-org/morpho-ts";
+ *
  * const format = createFormat();
- * console.log(format.number.of(1234.56)); // Output: "1234.56"
- * console.log(format.commas.of(1234.56)); // Output: "1,234.56"
+ * console.log(format.number.of(1234.56)); // "1234.56"
+ * console.log(format.commas.of(1234.56)); // "1,234.56"
+ * ```
  *
  * @example
- * // Create formatters with default options
+ * Create formatters with default options
+ * ```ts
+ * import { createFormat } from "@morpho-org/morpho-ts";
+ *
  * const format = createFormat({
  *   all: { digits: 2 },
  *   number: { unit: "$" },
  * });
- * console.log(format.number.of(1234.56)); // Output: "$1234.56"
- * console.log(format.short.of(1234567.89)); // Output: "1.23M"
+ * console.log(format.number.of(1234.56)); // "$1234.56"
+ * console.log(format.short.of(1234567.89)); // "1.23M"
+ * ```
  *
  * @example
- * // Adding custom formatters
+ * Adding custom formatters
+ * ```ts
+ * import { Format, createFormat } from "@morpho-org/morpho-ts";
+ *
  * const format = createFormat({}, { customHex: { format: Format.hex, prefix: true } });
- * console.log(format.customHex.of(255)); // Output: "0xff"
+ * console.log(format.customHex.of(255)); // "0xff"
+ * ```
  */
 export function createFormat<
   TCustom extends Record<

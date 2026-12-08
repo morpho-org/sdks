@@ -5,12 +5,17 @@ import {
   MathLib,
 } from "@morpho-org/blue-sdk";
 import { blueSupplyCollateral } from "@morpho-org/morpho-sdk";
-import { blueAbi, vaultV2Abi } from "@morpho-org/morpho-sdk/abis";
+import {
+  blueAbi,
+  blueBundlesV1Abi,
+  vaultV2Abi,
+} from "@morpho-org/morpho-sdk/abis";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
 import {
   type Address,
   encodeAbiParameters,
   encodeEventTopics,
+  encodeFunctionData,
   ethAddress,
   type Hex,
   parseAbiParameters,
@@ -208,6 +213,249 @@ const verifySlippage = (
   if (failures[0]) throw failures[0];
   return checked;
 };
+
+describe("Blue refinance allocator cost", () => {
+  const run = (
+    penalty: bigint,
+    {
+      maxReallocationPenaltyBps = 200,
+      otherAccount,
+    }: { maxReallocationPenaltyBps?: number; otherAccount?: Address } = {},
+  ) => {
+    const source = {
+      loanToken: vault,
+      collateralToken: receiver,
+      oracle: owner,
+      irm: zeroAddress,
+      lltv: 0n,
+    };
+    const target = { ...source, irm: vault };
+    const sourceMarketId = MarketUtils.getMarketId(source);
+    const targetMarketId = MarketUtils.getMarketId(target);
+    const refinanceLimit: ParsedOperationLimit = {
+      type: "blueRefinance",
+      sourceMarketId,
+      targetMarketId,
+      quote: { sharesBurned: 100n, sharesMinted: 102n },
+      slippageTolerance: 0n,
+      maxReallocationPenaltyBps: 200,
+    };
+    const plan = planStateReads({
+      owner,
+      morpho: vault,
+      midnight: zeroAddress,
+      operations: [
+        { limit: { ...refinanceLimit, maxReallocationPenaltyBps } },
+        ...(otherAccount === undefined
+          ? []
+          : [
+              {
+                limit: {
+                  ...refinanceLimit,
+                  account: otherAccount,
+                  maxReallocationPenaltyBps,
+                },
+              },
+            ]),
+      ],
+    });
+    const before = new Map<string, StateValue>();
+    const after = new Map<string, StateValue>();
+    for (const read of plan.reads) {
+      if (read.kind !== "morpho.position") continue;
+      const isSource = read.marketId === sourceMarketId;
+      before.set(read.id, {
+        supplyShares: 0n,
+        borrowShares: isSource ? 100n : 0n,
+        collateral: 0n,
+      });
+      after.set(read.id, {
+        supplyShares: 0n,
+        borrowShares: isSource ? 0n : 102n,
+        collateral: 0n,
+      });
+    }
+    const entry = {
+      marketParams: target,
+      sourceMarketParams: target,
+      fromIdle: true,
+      vault,
+      adapter: owner,
+      sourceAdapter: zeroAddress,
+      assets: 1n,
+      penalty,
+    };
+    const data = encodeFunctionData({
+      abi: blueBundlesV1Abi,
+      functionName: "blueBundlesV1MigrateBorrowPosition",
+      args: [
+        source,
+        target,
+        0n,
+        {
+          nonce: 0n,
+          deadline: 0n,
+          signature: {
+            v: 0,
+            r: `0x${"00".repeat(32)}`,
+            s: `0x${"00".repeat(32)}`,
+          },
+        },
+        [entry, { ...entry, vault: receiver }],
+        0n,
+        zeroAddress,
+        0n,
+      ],
+    });
+    return findOperationSlippageFailures({
+      ctx,
+      operations: plan.operations,
+      before,
+      after,
+      transfers: [],
+      logs: [],
+      morpho: vault,
+      blueBundles: receiver,
+      requestTransactions: [{ from: owner, to: receiver, data }],
+    });
+  };
+  test("reports the per-leg rounded cost and checks the original rate cap", () => {
+    const rate = 2n * 10n ** 16n;
+    const result = run(rate);
+    expect(result.failures).toEqual([]);
+    expect(result.checked[0]?.reallocationPenaltyAssets).toBe(2n);
+    expect(run(rate + 1n).failures).toContainEqual(
+      expect.objectContaining({
+        field: "maxReallocationPenaltyBps",
+        expected: rate,
+        observed: rate + 1n,
+      }),
+    );
+    expect(run(rate, { maxReallocationPenaltyBps: 0 }).failures).toContainEqual(
+      expect.objectContaining({
+        field: "maxReallocationPenaltyBps",
+        expected: 0n,
+      }),
+    );
+  });
+
+  test("does not credit a second account on the same Blue markets with another account's reallocation", () => {
+    const rate = 2n * 10n ** 16n;
+    const result = run(rate, { otherAccount: receiver });
+    expect(result.failures).toEqual([
+      expect.objectContaining({
+        operationIndex: 1,
+        field: "maxReallocationPenaltyBps",
+        reason: "emptyData",
+      }),
+    ]);
+    expect(
+      result.checked.map(({ account, reallocationPenaltyAssets }) => ({
+        account,
+        reallocationPenaltyAssets,
+      })),
+    ).toEqual([
+      { account: owner, reallocationPenaltyAssets: 2n },
+      { account: receiver, reallocationPenaltyAssets: undefined },
+    ]);
+  });
+});
+
+test.each([
+  { typed: false, active: true },
+  { typed: true, active: true },
+  { typed: false, active: false },
+  { typed: true, active: false },
+])(
+  "collateral-only allocator evidence requires an inactive combined borrow (typed=$typed, active=$active)",
+  ({ typed, active }) => {
+    const market = new MarketParams({
+      loanToken: vault,
+      collateralToken: receiver,
+      oracle: zeroAddress,
+      irm: zeroAddress,
+      lltv: 0n,
+    });
+    const tx = blueSupplyCollateral({
+      market: { chainId: 1, marketParams: market },
+      args: { userAddress: owner, collateralAssets: 10n, deadline: 1n },
+    });
+    const sharesMinted = active && !typed ? 10n : 1n;
+    const combinedLimit: ParsedOperationLimit = {
+      type: "blueSupplyCollateralBorrow",
+      marketId: market.id,
+      quote: {
+        assetsPaid: 10n,
+        collateralSupplied: 10n,
+        sharesMinted,
+        ...(active ? { assetsReceived: 10n } : {}),
+      },
+      slippageTolerance: 0n,
+      maxReallocationPenaltyBps: 0,
+      ...(typed
+        ? {
+            inputs: {
+              collateralAssets: 10n,
+              ...(active ? { borrowAssets: 10n } : {}),
+            },
+            ...(active ? {} : { inactiveFields: ["sharesMinted"] as const }),
+          }
+        : {}),
+    };
+    const plan = planStateReads({
+      owner,
+      morpho: vault,
+      midnight: zeroAddress,
+      operations: [
+        { limit: combinedLimit, assetsPaid: receiver, assetsReceived: vault },
+      ],
+    });
+    const before = new Map<string, StateValue>();
+    const after = new Map<string, StateValue>();
+    for (const read of plan.reads) {
+      if (read.kind === "morpho.position") {
+        before.set(read.id, {
+          supplyShares: 0n,
+          borrowShares: 0n,
+          collateral: 0n,
+        });
+        after.set(read.id, {
+          supplyShares: 0n,
+          borrowShares: active ? sharesMinted : 0n,
+          collateral: 10n,
+        });
+      } else if (read.kind === "erc20.balance") {
+        const collateral = read.token === receiver;
+        before.set(read.id, collateral ? 10n : 0n);
+        after.set(read.id, !collateral && active ? 10n : 0n);
+      }
+    }
+    const result = findOperationSlippageFailures({
+      ctx,
+      operations: plan.operations,
+      before,
+      after,
+      logs: [],
+      transfers: [],
+      morpho: vault,
+      blueBundles: tx.to,
+      requestTransactions: [{ from: owner, to: tx.to, data: tx.data }],
+    });
+    expect(result.failures).toEqual(
+      active
+        ? [
+            expect.objectContaining({
+              field: "maxReallocationPenaltyBps",
+              reason: "emptyData",
+            }),
+          ]
+        : [],
+    );
+    expect(result.checked[0]?.reallocationPenaltyAssets).toBe(
+      active ? undefined : 0n,
+    );
+  },
+);
 
 describe("Blue collateral caps", () => {
   const token: Address = "0x0000000000000000000000000000000000000004";

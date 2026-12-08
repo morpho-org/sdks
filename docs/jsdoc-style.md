@@ -118,6 +118,7 @@ Rules for examples:
 - Use placeholder transports (`http()` with no URL) — never a real RPC URL or API key.
 - Never include any private key, even an obviously-throwaway one.
 - Show the return type inline so a reader can verify the call without running it.
+- In `morpho-ts` and `blue-sdk`, every `@example` has a fenced block, and every example that uses no `client` runs in `bun run test` (`scripts/jsdoc-examples/`). A value comment after a statement, on the same line or the next one, is checked against the logged argument (`console.log(x); // value`), the expression (`x; // value`) or the declared name (`const x = f(); // value`); so is a comment line `// x === value` (several comparisons separated by `;`). Only top-level code is checked: a value comment inside a block, loop, `try` or function fails the run. Any other comment that starts with a value or holds `===` fails the run. So does a `label: value` comment on the line after a `console.log`, and an output comment on a log of several values or a spread: log one explicit expression per line, such as `console.log(x)`. A `// x satisfies T` comment is left to the typechecker, and a top-level `throw` only constructs the error.
 - Keep the snippet short — one call per example. If multiple call shapes exist, prefer multiple examples on different methods over a kitchen-sink example.
 
 ```ts

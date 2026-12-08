@@ -249,13 +249,18 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * import { zeroAddress } from "viem";
    *
    * const position = new AccrualPosition(
-   *   { user: zeroAddress, supplyShares: 100n, borrowShares: 50n, collateral: 200n },
+   *   {
+   *     user: zeroAddress,
+   *     supplyShares: 100_000_000n,
+   *     borrowShares: 50_000_000n,
+   *     collateral: 200n,
+   *   },
    *   {
    *     params: markets[ChainId.EthMainnet].eth_wstEth,
    *     totalSupplyAssets: 400n,
    *     totalBorrowAssets: 200n,
-   *     totalSupplyShares: 400n,
-   *     totalBorrowShares: 200n,
+   *     totalSupplyShares: 400_000_000n,
+   *     totalBorrowShares: 200_000_000n,
    *     lastUpdate: 0n,
    *     fee: 0n,
    *     price: ORACLE_PRICE_SCALE,
@@ -298,13 +303,18 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * import { zeroAddress } from "viem";
    *
    * const position = new AccrualPosition(
-   *   { user: zeroAddress, supplyShares: 100n, borrowShares: 50n, collateral: 200n },
+   *   {
+   *     user: zeroAddress,
+   *     supplyShares: 100_000_000n,
+   *     borrowShares: 50_000_000n,
+   *     collateral: 200n,
+   *   },
    *   {
    *     params: markets[ChainId.EthMainnet].eth_wstEth,
    *     totalSupplyAssets: 400n,
    *     totalBorrowAssets: 200n,
-   *     totalSupplyShares: 400n,
-   *     totalBorrowShares: 200n,
+   *     totalSupplyShares: 400_000_000n,
+   *     totalBorrowShares: 200_000_000n,
    *     lastUpdate: 0n,
    *     fee: 0n,
    *     price: ORACLE_PRICE_SCALE,
@@ -379,13 +389,18 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * import { zeroAddress } from "viem";
    *
    * const position = new AccrualPosition(
-   *   { user: zeroAddress, supplyShares: 100n, borrowShares: 50n, collateral: 200n },
+   *   {
+   *     user: zeroAddress,
+   *     supplyShares: 100_000_000n,
+   *     borrowShares: 50_000_000n,
+   *     collateral: 200n,
+   *   },
    *   {
    *     params: markets[ChainId.EthMainnet].eth_wstEth,
    *     totalSupplyAssets: 400n,
    *     totalBorrowAssets: 200n,
-   *     totalSupplyShares: 400n,
-   *     totalBorrowShares: 200n,
+   *     totalSupplyShares: 400_000_000n,
+   *     totalBorrowShares: 200_000_000n,
    *     lastUpdate: 0n,
    *     fee: 0n,
    *     price: ORACLE_PRICE_SCALE,
@@ -441,13 +456,18 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * import { zeroAddress } from "viem";
    *
    * const position = new AccrualPosition(
-   *   { user: zeroAddress, supplyShares: 100n, borrowShares: 50n, collateral: 200n },
+   *   {
+   *     user: zeroAddress,
+   *     supplyShares: 100_000_000n,
+   *     borrowShares: 50_000_000n,
+   *     collateral: 200n,
+   *   },
    *   {
    *     params: markets[ChainId.EthMainnet].eth_wstEth,
    *     totalSupplyAssets: 400n,
    *     totalBorrowAssets: 200n,
-   *     totalSupplyShares: 400n,
-   *     totalBorrowShares: 200n,
+   *     totalSupplyShares: 400_000_000n,
+   *     totalBorrowShares: 200_000_000n,
    *     lastUpdate: 0n,
    *     fee: 0n,
    *     price: ORACLE_PRICE_SCALE,
@@ -497,13 +517,18 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * import { zeroAddress } from "viem";
    *
    * const position = new AccrualPosition(
-   *   { user: zeroAddress, supplyShares: 100n, borrowShares: 50n, collateral: 200n },
+   *   {
+   *     user: zeroAddress,
+   *     supplyShares: 100_000_000n,
+   *     borrowShares: 50_000_000n,
+   *     collateral: 200n,
+   *   },
    *   {
    *     params: markets[ChainId.EthMainnet].eth_wstEth,
    *     totalSupplyAssets: 400n,
    *     totalBorrowAssets: 200n,
-   *     totalSupplyShares: 400n,
-   *     totalBorrowShares: 200n,
+   *     totalSupplyShares: 400_000_000n,
+   *     totalBorrowShares: 200_000_000n,
    *     lastUpdate: 0n,
    *     fee: 0n,
    *     price: ORACLE_PRICE_SCALE,

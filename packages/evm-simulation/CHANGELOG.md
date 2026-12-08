@@ -1,5 +1,13 @@
 # @morpho-org/evm-simulation
 
+## 9.3.0
+
+### Minor Changes
+
+- Allow an explicit per-leg Blue Public Allocator penalty cap up to 200 basis points when verifying Actions API calldata. Omitted intent caps still require zero penalty. Simulation can check the rate for direct Blue bundle calls matching the operation's market and position owner and reports the aggregate allocator penalty in loan-token base units, including for refinance.
+
+  For typed-input Blue borrow, withdraw, and supply-collateral-and-borrow limits, the declared `reallocationPenalty` (default `0n`) must exactly match the simulated charge for matching bundle calls, summed after rounding up each leg. This check applies even without a rate cap.
+
 ## 9.2.2
 
 ### Patch Changes

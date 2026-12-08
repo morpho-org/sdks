@@ -147,13 +147,29 @@ function requireReallocations(
     penalty: bigint;
     assets: bigint;
   }[],
-  { params, call }: { params: MarketParams; call: CalldataCall },
+  {
+    params,
+    call,
+    maxPenaltyBps = 0,
+  }: {
+    params: MarketParams;
+    call: CalldataCall;
+    maxPenaltyBps: number | undefined;
+  },
 ) {
+  if (
+    !Number.isInteger(maxPenaltyBps) ||
+    maxPenaltyBps < 0 ||
+    maxPenaltyBps > 200
+  ) {
+    throw new CalldataFeeError("max_reallocation_penalty_bps", call.id);
+  }
+  const maxPenalty = BigInt(maxPenaltyBps) * 10n ** 14n;
   const expected = marketId(params);
   const idleDestinations = new Set<string>();
   for (const entry of entries) {
     const destination = `${entry.vault}:${entry.adapter}`;
-    if (entry.penalty !== 0n) {
+    if (entry.penalty > maxPenalty) {
       throw new CalldataFeeError("reallocations.penalty", call.id);
     }
     if (
@@ -362,7 +378,11 @@ function checkSupplyBorrow(
         field: "collateral_amount",
       });
     }
-    requireReallocations(reallocations, { params, call });
+    requireReallocations(reallocations, {
+      params,
+      call,
+      maxPenaltyBps: intent.max_reallocation_penalty_bps,
+    });
     authorization = embeddedAuthorization(auth, call) ? "embedded" : "call";
   } else {
     throw new CalldataCallError("function", call.id);
@@ -462,7 +482,11 @@ function checkWithdraw(
   const [params, assets, shares, auth, reallocations, fee, recipient] = args;
   checkMarket(params);
   requirePositionAmount(intent.amount, { assets, shares, call });
-  requireReallocations(reallocations, { params, call });
+  requireReallocations(reallocations, {
+    params,
+    call,
+    maxPenaltyBps: intent.max_reallocation_penalty_bps,
+  });
   checkFee(fee, recipient);
   return {
     authorization: embeddedAuthorization(auth, call) ? "embedded" : "call",
@@ -488,7 +512,11 @@ function checkRefinance(
     call,
     field: "destination_market",
   });
-  requireReallocations(reallocations, { params: destination, call });
+  requireReallocations(reallocations, {
+    params: destination,
+    call,
+    maxPenaltyBps: intent.max_reallocation_penalty_bps,
+  });
   checkLtv(maxLtv, { lltv: destination.lltv, call });
   checkFee(fee, recipient);
   return {

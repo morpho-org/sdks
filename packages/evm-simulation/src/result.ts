@@ -32,6 +32,8 @@ export type SimulatedOperation = {
   readonly account: Address;
   /** Resolved selector from the limit; defaults to the transaction sender. */
   readonly receiver: Address;
+  /** Total allocator charge in loan-token base units for matched Blue bundle calls. */
+  readonly reallocationPenaltyAssets?: bigint;
 } & SimulationOperationSubject;
 
 /** How a pending authorization was modeled in preview. */

@@ -583,7 +583,9 @@ type MidnightCollateralLimitFields = {
  * Measurements cover the entire bundle for the named subject, never an inferred
  * individual transaction. Use separate simulations for per-transaction bounds.
  */
-export type OperationLimit = SlippageLimits & {
+export type OperationLimit = QuotedOperationLimit & ReallocationRateLimit;
+
+type QuotedOperationLimit = SlippageLimits & {
   readonly inputs?: never;
   readonly referralFee?: never;
   readonly reallocationPenalty?: never;
@@ -860,6 +862,28 @@ export type ReallocationPenaltyInputType =
   | "blueWithdraw"
   | "blueSupplyCollateralBorrow";
 
+type ReallocationRateOperation = ReallocationPenaltyInputType | "blueRefinance";
+
+type ReallocationRateLimit =
+  | ({
+      readonly type: ReallocationRateOperation;
+    } & ReallocationRateCap)
+  | {
+      readonly type: OperationType;
+      readonly maxReallocationPenaltyBps?: never;
+    };
+
+type ReallocationRateCap<T extends OperationType = ReallocationRateOperation> =
+  {
+    /**
+     * Optional integer cap (0–200 bps) on each Public Allocator leg in matching
+     * direct Blue bundle calls. Pass the original intent's cap (or 0 if omitted).
+     */
+    readonly maxReallocationPenaltyBps?: T extends ReallocationRateOperation
+      ? number
+      : never;
+  };
+
 /** Input operation types without an integrator-fee-bearing leg. */
 export type FeelessInputType =
   | "blueSupplyCollateral"
@@ -881,6 +905,7 @@ export const FEELESS_INPUT_TYPES = [
 /** Input-based limits; quote sides override derivations and alone use tolerance. */
 export type InputOperationLimit = {
   [T in keyof OperationInputs]: Omit<SlippageLimits, "quote"> &
+    ReallocationRateCap<T> &
     Pick<
       OperationLimit,
       "account" | "receiver" | "assetPaid" | "assetReceived"

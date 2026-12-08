@@ -842,8 +842,11 @@ describe("verifyCalldata on Blue", () => {
       sourceAdapter: idle.adapter,
       sourceMarketParams: { ...marketParams, irm: idle.vault },
     };
-    const verify = (reallocations: (typeof args)[6]) =>
-      verifyCalldata(intent, [
+    const verify = (
+      reallocations: (typeof args)[6],
+      max_reallocation_penalty_bps?: number,
+    ) =>
+      verifyCalldata({ ...intent, max_reallocation_penalty_bps }, [
         auth,
         {
           ...call,
@@ -873,6 +876,21 @@ describe("verifyCalldata on Blue", () => {
     if (decoded.functionName !== functionName)
       throw new Error("Expected borrow");
     expect(decoded.args[6]).toEqual(repeated);
+    expect(verify([{ ...idle, assets: borrow + 1n }])).toHaveLength(2);
+    const paid = { ...market, penalty: 200n * 10n ** 14n };
+    expect(verify([idle, paid], 200)).toHaveLength(2);
+    expect(() => verify([idle, paid], 199)).toThrow(CalldataFeeError);
+    expect(() =>
+      verify([{ ...paid, penalty: paid.penalty + 1n }], 200),
+    ).toThrow(CalldataFeeError);
+    for (const cap of [-1, 0.5, 201, NaN, "200", null]) {
+      expect(() => verify([], cap as number)).toThrow(
+        expect.objectContaining({
+          constructor: CalldataFeeError,
+          field: "max_reallocation_penalty_bps",
+        }),
+      );
+    }
     expect(() => verify([market, { ...market, penalty: 1n }])).toThrow(
       CalldataFeeError,
     );
@@ -1059,6 +1077,89 @@ describe("verifyCalldata on Blue", () => {
       ).toThrow(
         expect.objectContaining({ constructor: error, field, callId: call.id }),
       );
+    },
+  );
+
+  it.each([
+    blueCases.borrow_supplyCollateralAndBorrow,
+    blueCases.withdraw_assets,
+    blueCases.refinance_noFee,
+  ])(
+    "enforces the encoded penalty cap for $intent.action",
+    ({ intent, calls }) => {
+      const call = calls.at(-1);
+      if (!call) throw new Error("Expected bundle call");
+      const abi = blueBundlesV1Abi;
+      const decoded = decodeFunctionData({ abi, data: call.data });
+      const entry = (
+        marketParams: Extract<
+          typeof decoded,
+          { functionName: "blueBundlesV1Withdraw" }
+        >["args"][0],
+      ) => ({
+        marketParams,
+        sourceMarketParams: marketParams,
+        fromIdle: true,
+        vault: intent.account,
+        adapter: intent.account,
+        sourceAdapter: zeroAddress,
+        penalty: 2n * 10n ** 16n,
+        assets: 1n,
+      });
+      const data = (() => {
+        switch (decoded.functionName) {
+          case "blueBundlesV1SupplyCollateralAndBorrow": {
+            const [market, collateral, borrow, ltv, permit, auth, , ...rest] =
+              decoded.args;
+            return encodeFunctionData({
+              abi,
+              functionName: decoded.functionName,
+              args: [
+                market,
+                collateral,
+                borrow,
+                ltv,
+                permit,
+                auth,
+                [entry(market)],
+                ...rest,
+              ],
+            });
+          }
+          case "blueBundlesV1Withdraw": {
+            const [market, assets, shares, auth, , ...rest] = decoded.args;
+            return encodeFunctionData({
+              abi,
+              functionName: decoded.functionName,
+              args: [market, assets, shares, auth, [entry(market)], ...rest],
+            });
+          }
+          case "blueBundlesV1MigrateBorrowPosition": {
+            const [source, target, ltv, auth, , ...rest] = decoded.args;
+            return encodeFunctionData({
+              abi,
+              functionName: decoded.functionName,
+              args: [source, target, ltv, auth, [entry(target)], ...rest],
+            });
+          }
+          default:
+            throw new Error("Expected a reallocation-capable call");
+        }
+      })();
+      const paidCalls = [...calls.slice(0, -1), { ...call, data }];
+      expect(
+        verifyCalldata(
+          { ...intent, max_reallocation_penalty_bps: 200 },
+          paidCalls,
+        ),
+      ).toHaveLength(calls.length);
+      expect(() => verifyCalldata(intent, paidCalls)).toThrow(CalldataFeeError);
+      expect(() =>
+        verifyCalldata(
+          { ...intent, max_reallocation_penalty_bps: 199 },
+          paidCalls,
+        ),
+      ).toThrow(CalldataFeeError);
     },
   );
 

@@ -52,6 +52,7 @@
     "install:checked": "node scripts/check-release-age.ts --all && bun install --frozen-lockfile",
     "deps:add": "node scripts/update-dependencies.ts add",
     "deps:update": "node scripts/update-dependencies.ts update",
+    "setup:arc-anvil": "node scripts/setup-arc-anvil.ts",
     "prepare": "husky",
     "build": "bun run --filter './packages/**' --if-present build",
     "build:ci": "bun run verify:deployless-artifacts && bun run --filter './packages/**' --if-present build",
