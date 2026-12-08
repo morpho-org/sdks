@@ -182,6 +182,41 @@ const controls = [
   readZeroExSwapFeeQuote("m-weth-usdc-close-nofee", "closeKeepCollateral"),
 ];
 
+describe("fetchZeroExQuote and validateZeroExQuote on Base Lever quotes from the Markets key", () => {
+  test.each([
+    {
+      name: "markets-base-lever-nofee",
+      zeroExFee: "21541",
+      swapFeeAssets: 0n,
+    },
+    {
+      name: "markets-base-lever-ppm1234",
+      zeroExFee: "21594",
+      swapFeeAssets: 17_764n,
+    },
+  ])(
+    "behavior: accepts $name with a 0x fee and validates any declared integrator fee",
+    async ({ name, zeroExFee, swapFeeAssets }) => {
+      const recorded = readZeroExSwapFeeQuote(name, "lever");
+      const fee = recordedFee(recorded);
+      expect(recorded.response).toHaveProperty("fees.zeroExFee", {
+        amount: zeroExFee,
+        token: recorded.marketParams.loanToken.toLowerCase(),
+        type: "volume",
+      });
+
+      const swap = await fetchAndValidate(recorded, fee);
+
+      expect(swap.swapFeeAssets).toBe(swapFeeAssets);
+      expect(swap.swapFee).toEqual(
+        fee.swapFeePct === undefined
+          ? undefined
+          : { pct: fee.swapFeePct, recipient },
+      );
+    },
+  );
+});
+
 describe("fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x fee quotes", () => {
   test.each(sellTokenFeeQuotes)(
     "default: accepts $label and returns the fee its calldata pays",
@@ -211,13 +246,13 @@ describe("fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
   );
 
   test.each(sellTokenFeeQuotes)(
-    "error: refuses $label when no fee is declared",
+    "error: the fetch and the calldata check both refuse $label when no fee is declared",
     async ({ recorded }) => {
       // The fetch refuses on 0x's reported fee.
       await expect(fetchRecorded(recorded, {})).rejects.toBeInstanceOf(
         ZeroExQuoteSwapFeeMismatchError,
       );
-      // A quote object stripped of its fee still refuses, on the calldata.
+      // Stripping the declaration does not authorize the transfer in the calldata.
       const { swapFee: _, ...stripped } = await fetchRecorded(
         recorded,
         recordedFee(recorded),
@@ -274,7 +309,11 @@ describe("fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
               recipient: declared.swapFeeRecipient as Address,
             },
           }),
-        ).toThrow(ZeroExQuoteSwapFeeMismatchError);
+        ).toThrow(
+          declared === elsewhere
+            ? ZeroExQuoteUndeclaredPayoutError
+            : ZeroExQuoteSwapFeeMismatchError,
+        );
       }
     },
   );

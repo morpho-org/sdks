@@ -10,6 +10,8 @@ import type { ZeroExLeverageSwapKind } from "../../src/types/zeroEx.js";
  * the market token the fee was requested in; `-nofee` files are the controls fetched just before. The Ethereum
  * quotes are all at block 26579856. The `sdk-*` files were recorded later the same day (block 26580418) with the
  * fee parameters `fetchZeroExQuote` sends: `swapFeePpm`, and the token the swap sells as `swapFeeToken`.
+ * The `markets-base-*` files are Base Lever quotes recorded on 2026-12-08 using the Markets API key, with a 0x fee
+ * both without and with an integrator fee. No API key is stored.
  */
 export const zeroExSwapFeeRecording = {
   recipient: getAddress("0x3333333333333333333333333333333333333333"),

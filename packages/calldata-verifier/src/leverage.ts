@@ -147,7 +147,6 @@ function swapError(cause: unknown, call: CalldataCall) {
   if (cause instanceof ZeroExSwapFeeRecipientMissingError) {
     return new CalldataFeeError("swap_fee.recipient", location);
   }
-  // A token transfer out of the swap to an account the intent does not name, an undeclared fee included.
   if (cause instanceof ZeroExQuoteUndeclaredPayoutError) {
     return new CalldataFeeError("swap_data.payout", location);
   }
@@ -183,12 +182,14 @@ function checkSwap(
   if (fee !== undefined) {
     assertSwapFeeShape(fee, call);
   }
+  const zeroExFee = readZeroExFee(intent.zero_ex_fee, call);
   let validated: ReturnType<typeof validateZeroExSwapData>;
   try {
     validated = validateZeroExSwapData({
       ...swap,
       chainId: intent.chain_id,
       swapInput: swap.maxSwapInput,
+      ...(zeroExFee !== undefined && { zeroExFee }),
       ...(fee !== undefined && {
         swapFeePct: BigInt(fee.ppm) * WAD_PER_PPM,
         swapFeeRecipient: fee.recipient,
@@ -206,6 +207,28 @@ function checkSwap(
   if (BigInt(fee.assets) !== validated.swapFeeAssets) {
     throw new CalldataFeeError("swap_fee.assets", call.id);
   }
+}
+
+function readZeroExFee(
+  fee: BlueLeverageCalldataIntent["zero_ex_fee"],
+  call: CalldataCall,
+) {
+  if (fee == null) {
+    return undefined;
+  }
+  if (typeof fee !== "object" || Array.isArray(fee)) {
+    throw new CalldataFeeError("zero_ex_fee", call.id);
+  }
+  if (
+    typeof fee.token !== "string" ||
+    !isAddress(fee.token, { strict: false })
+  ) {
+    throw new CalldataFeeError("zero_ex_fee.token", call.id);
+  }
+  if (typeof fee.amount !== "string" || !/^[0-9]{1,78}$/.test(fee.amount)) {
+    throw new CalldataFeeError("zero_ex_fee.amount", call.id);
+  }
+  return { token: fee.token, amount: BigInt(fee.amount) };
 }
 
 function assertSwapFeeShape(

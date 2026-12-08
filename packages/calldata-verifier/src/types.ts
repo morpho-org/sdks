@@ -196,9 +196,17 @@ type BlueLeverageMarketIntent = CommonIntent & {
    * Integrator fee the 0x swap pays. It must come from the fee terms the signer approved, never from the response
    * being verified: the intent is the only reference the check has. A signer that built the action locally with the
    * SDK converts its `args.swapFee`: `ppm` is its `pct / 1e12` as a number, `assets` its `assets` as a decimal string,
-   * `recipient` and `token` are copied. Omit it, or pass `null`, for a swap without a fee: the swap may then pay none.
+   * `recipient` and `token` are copied. Omit it, or pass `null`, for a swap without an integrator fee.
    */
   readonly swap_fee?: LeverageSwapFee | null;
+  /**
+   * Expected 0x fee from the quote the signer independently approved, not the response being verified. Omit it or
+   * pass `null` to disallow that payout. The amount is a decimal string in sell-token base units.
+   */
+  readonly zero_ex_fee?: {
+    readonly token: Address;
+    readonly amount: string;
+  } | null;
 };
 
 /**

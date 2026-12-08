@@ -32,7 +32,6 @@ const CLOSE_NO_SWAP_EXITS =
  *   ZeroExQuoteNoLiquidityError,
  *   ZeroExQuoteRequestError,
  *   ZeroExQuoteShortTimeBoundError,
- *   ZeroExQuoteUndeclaredPayoutError,
  *   ZeroExSwapFeePctExceededError,
  *   ZeroExSwapFeePrecisionError,
  *   ZeroExSwapFeeRecipientMissingError,
@@ -74,12 +73,6 @@ const CLOSE_NO_SWAP_EXITS =
  *   } else if (error instanceof ZeroExQuoteShortTimeBoundError) {
  *     // Fetch a new 0x quote; if the same word is refused again, offer a different amount, retry later or an exit
  *     // that needs no swap.
- *   } else if (
- *     error instanceof ZeroExQuoteUndeclaredPayoutError &&
- *     error.zeroExFeeReported
- *   ) {
- *     // The refused transfer may be a fee 0x charges for itself: a new quote from the same API key may be refused
- *     // the same way. Use a key whose plan charges no 0x fee, or offer an exit that needs no swap.
  *   } else if (error instanceof ZeroExQuoteError) {
  *     // Fetch a new 0x quote and build again.
  *   } else {
@@ -2181,13 +2174,9 @@ export class ZeroExQuoteSwapFeeMismatchError extends ZeroExQuoteError {
 }
 
 /**
- * Thrown when a Settler `BASIC` or `BASIC_PUSH` action of a 0x quote calls `transfer` on the sell or the buy token
- * for an account other than the leverage bundle or the Settler: a payout the action does not declare. The one
- * transfer allowed is the validated fee, right after the pull of the whole input; any other transfer to the fee
- * recipient still throws. Recipients encoded inside pool calls are not checked.
- *
- * A fee 0x charges for itself is not an exception. When the quote reports one (`fees.zeroExFee`), the error sets
- * `zeroExFeeReported` and says the refused transfer may be that fee; the check does not confirm that it is.
+ * A Settler `BASIC` or `BASIC_PUSH` transfer of a swap token to a third party matches neither the declared
+ * integrator fee nor the single sell-token `BASIC` allowed for an expected 0x fee. Recipients encoded inside pool
+ * calls are not checked.
  *
  * @example
  * ```ts
@@ -2206,7 +2195,7 @@ export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
    * @param params.token - Token the action transfers.
    * @param params.recipient - Account the action pays.
    * @param params.path - Position of the Settler action, such as `[1]` or `[2].candidates[0][3]`.
-   * @param params.zeroExFeeReported - Whether the quote reports a fee 0x charges for itself. Defaults to `false`.
+   * @param params.zeroExFeeReported - Whether an expected 0x fee was supplied. Defaults to `false`.
    */
   public constructor(params: {
     readonly token: Address;
@@ -2215,9 +2204,9 @@ export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
     readonly zeroExFeeReported?: boolean;
   }) {
     super(
-      `0x quote Settler action ${params.path} transfers "${params.token}" to "${params.recipient}", which is neither the leverage bundle, the Settler nor the one declared swap fee transfer. ${
+      `0x quote Settler action ${params.path} makes an undeclared payout of "${params.token}" to "${params.recipient}". ${
         params.zeroExFeeReported === true
-          ? "The quote reports a 0x fee (fees.zeroExFee), so this transfer may be that fee, which the leverage builders do not support. A new quote from the same 0x API key may be refused the same way; a key whose plan charges no 0x fee avoids it."
+          ? "The transfer does not match the permitted 0x fee transfer or its expected position. Fetch another quote."
           : "Fetch a new quote whose route has no such transfer. If the transfer is a swap fee you intend to pay, fetch the quote again with that fee and declare it."
       }`,
     );
@@ -2234,6 +2223,6 @@ export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
   public readonly recipient: Address;
   /** Position of the Settler action. */
   public readonly path: string;
-  /** Whether the quote reports a fee 0x charges for itself, which the leverage builders do not support. */
+  /** Whether an expected 0x fee was supplied. */
   public readonly zeroExFeeReported: boolean;
 }

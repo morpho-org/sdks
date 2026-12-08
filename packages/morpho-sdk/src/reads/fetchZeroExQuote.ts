@@ -362,8 +362,9 @@ function parseJson(text: string): unknown {
  * @throws {ZeroExSwapFeePrecisionError} when `swapFeePct` is not a whole number of parts per million.
  * @throws {ZeroExSwapFeeRecipientMissingError} when a positive `swapFeePct` has no recipient, or its recipient is
  *   the zero address, the leverage bundle or a value that is not an address.
- * @throws {ZeroExQuoteSwapFeeMismatchError} when 0x reports a fee in another token (`token`) or of another amount
- *   (`amount`) than requested, several fees, two copies of the fee that disagree, or a fee when none was requested;
+ * @throws {ZeroExQuoteSwapFeeMismatchError} when 0x reports an integrator fee in another token (`token`) or of
+ *   another amount (`amount`) than requested, several integrator fees, two copies that disagree, an integrator fee
+ *   when none was requested, or no integrator fee when one was requested;
  *   also, with `actual: "unknown"`, when `fees` or `integratorFee` is present and not an object, `integratorFees` is
  *   present and not a list, or its entry is not an object.
  * @example

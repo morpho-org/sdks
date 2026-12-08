@@ -161,7 +161,7 @@ describe.each(flows)("leverage swap fee: $name", ({ call, intent, fee }) => {
     expect(verifyCalldata(intent, [call()])).toHaveLength(1);
   });
 
-  test("error: CalldataFeeError when the call pays a fee the intent does not name", () => {
+  test("[INV-14] error: refuses a call paying a third party the intent does not name", () => {
     expect(() => verifyCalldata(intent, [call(onePercent)])).toThrow(
       error("swap_data.payout"),
     );
@@ -178,7 +178,7 @@ describe.each(flows)("leverage swap fee: $name", ({ call, intent, fee }) => {
       verifyCalldata({ ...intent, swap_fee: fee }, [
         call({ ...onePercent, recipient: other }),
       ]),
-    ).toThrow(error("swap_fee"));
+    ).toThrow(error("swap_data.payout"));
   });
 
   test("error: CalldataFeeError when the call pays another rate than the intent's", () => {
@@ -244,7 +244,7 @@ describe("leverage swap fee cap and shape", () => {
       verifyCalldata({ ...leverIntent, swap_fee: null }, [
         leverCall(onePercent),
       ]),
-    ).toThrow(CalldataFeeError);
+    ).toThrow(error("swap_data.payout"));
   });
 
   test.each([
@@ -304,12 +304,8 @@ describe("leverage swap fee cap and shape", () => {
 
   test.each([
     [
-      "a second fee action after the declared one",
+      "a second transfer to another recipient after the declared fee",
       [pull, feeTo(recipient), feeTo(other), refund],
-    ],
-    [
-      "a second fee to the same recipient",
-      [pull, feeTo(recipient), feeTo(recipient), refund],
     ],
     [
       "a buy-token transfer to a third party",
@@ -324,12 +320,23 @@ describe("leverage swap fee cap and shape", () => {
       "a refund paid to a third party",
       [pull, feeTo(recipient), transferAction({ token: usdc, to: other })],
     ],
-  ])("error: CalldataFeeError on %s", (_, actions) => {
+  ])("[INV-14] error: refuses %s", (_, actions) => {
     expect(() =>
       verifyCalldata({ ...leverIntent, swap_fee: leverFee }, [
         withLeverSwap(leverCall(), leverSwap(actions)),
       ]),
     ).toThrow(error("swap_data.payout"));
+  });
+
+  test("error: CalldataFeeError on a second fee to the same recipient", () => {
+    expect(() =>
+      verifyCalldata({ ...leverIntent, swap_fee: leverFee }, [
+        withLeverSwap(
+          leverCall(),
+          leverSwap([pull, feeTo(recipient), feeTo(recipient), refund]),
+        ),
+      ]),
+    ).toThrow(error("swap_fee"));
   });
 
   test("error: CalldataFeeError when the fee is not right after a pull of the whole swap input", () => {
@@ -350,12 +357,56 @@ describe("leverage swap fee cap and shape", () => {
   });
 
   test("behavior: a refused fee keeps the morpho-sdk error as its cause", () => {
-    expect(() => verifyCalldata(leverIntent, [leverCall(onePercent)])).toThrow(
+    expect(() =>
+      verifyCalldata({ ...leverIntent, swap_fee: leverFee }, [leverCall()]),
+    ).toThrow(
       expect.objectContaining({
         cause: expect.objectContaining({
-          name: "ZeroExQuoteUndeclaredPayoutError",
+          name: "ZeroExQuoteSwapFeeMismatchError",
         }),
       }),
     );
+  });
+});
+
+describe("leverage 0x fee", () => {
+  const payout = feeTo(other, 1_500n);
+  const zeroExFee = { token: usdc, amount: "1507500" };
+
+  test.each([false, true])(
+    "[INV-14] behavior: verifies a matching 0x fee (integrator fee: %s)",
+    (integrator) => {
+      const actions = integrator
+        ? [pull, feeTo(recipient), payout, refund]
+        : [pull, payout, refund];
+      const call = withLeverSwap(leverCall(), leverSwap(actions));
+      const intent = integrator
+        ? { ...leverIntent, swap_fee: leverFee }
+        : leverIntent;
+      expect(
+        verifyCalldata({ ...intent, zero_ex_fee: zeroExFee }, [call]),
+      ).toHaveLength(1);
+      expect(() => verifyCalldata(intent, [call])).toThrow(
+        error("swap_data.payout"),
+      );
+      expect(() =>
+        verifyCalldata(
+          { ...intent, zero_ex_fee: { ...zeroExFee, amount: "1507502" } },
+          [call],
+        ),
+      ).toThrow(error("swap_data.payout"));
+    },
+  );
+
+  test.each([
+    ["zero_ex_fee", []],
+    ["zero_ex_fee.token", { ...zeroExFee, token: "0x" }],
+    ["zero_ex_fee.amount", { ...zeroExFee, amount: "0x1" }],
+  ])("error: refuses a malformed intent field %s", (field, fee) => {
+    expect(() =>
+      verifyCalldata({ ...leverIntent, zero_ex_fee: fee as never }, [
+        leverCall(),
+      ]),
+    ).toThrow(error(field));
   });
 });

@@ -230,10 +230,7 @@ const swapBounds = ({
  *   the zero address, the leverage bundle, the quote's Settler or a value that is not an address.
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
  *   calldata does not encode exactly the declared fee.
- * @throws {ZeroExQuoteUndeclaredPayoutError} when a Settler `BASIC` or `BASIC_PUSH` action calls `transfer` on the
- *   sell or the buy token for an account other than the bundle or the Settler. The one exception is the validated
- *   fee transfer, right after the pull of the whole input; any other transfer to the fee recipient still throws.
- *   Recipients encoded inside pool calls are not checked.
+ * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
  * @throws {ZeroExQuoteError} for any other quote or calldata mismatch `validateZeroExQuote` refuses.
  * @example
  * ```ts

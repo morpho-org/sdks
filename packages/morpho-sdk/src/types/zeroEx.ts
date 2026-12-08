@@ -133,8 +133,8 @@ export interface ZeroExQuoteFee {
 }
 
 /**
- * Fees a 0x quote response reports, each `null` when 0x reports none. They are for display: the leverage builders
- * sign the quote's amounts and add none of these to them.
+ * Fees a 0x quote response reports, each `null` when 0x reports none. The leverage builders sign the quote's amounts
+ * and add none of these fees on top.
  *
  * @example
  * ```ts
@@ -152,7 +152,7 @@ export interface ZeroExQuoteFees {
    * the calldata caps.
    */
   readonly integratorFee: ZeroExQuoteFee | null;
-  /** 0x's own fee, of type `"volume"`, as reported by 0x; not checked against the calldata. */
+  /** 0x's own fee, of type `"volume"`. Its token and nominal amount constrain the allowed 0x payout in calldata. */
   readonly zeroExFee: ZeroExQuoteFee | null;
   /**
    * Gas fee charged in a token, of type `"gas"`, as reported by 0x; not checked against the calldata. 0x documents it

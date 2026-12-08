@@ -1,5 +1,16 @@
 # @morpho-org/calldata-verifier
 
+## 0.7.0
+
+### Minor Changes
+
+- Accept a 0x leverage quote's own fee when it is one sell-token Settler `BASIC` transfer immediately after the pull of the full input or the declared integrator fee. The fee rate and reported amount are capped at 10% of the input, and the nominal amount (`floor(swapInput × ppm / 1,000,000)`) must match `quote.fees.zeroExFee` within one base unit. The same check applies to signed calldata via the optional `zero_ex_fee` intent field, which must come from the quote the signer independently approved. Other direct third-party transfers of either swap token still fail with `ZeroExQuoteUndeclaredPayoutError` (`CalldataFeeError` with field `swap_data.payout` in the verifier).
+
+### Patch Changes
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.8.0
+
 ## 0.6.0
 
 ### Minor Changes

@@ -75,9 +75,10 @@ bundle call and the same worst fill: all of `maxCollateralToSell` sold, only `mi
 output, `minRepayAssets` is the quote's `buyAmount`, the least the Delever repays (any swap output above it repays
 more debt), and `maxCollateralToSell` its `maxSellAmount`, the signed cap on the collateral sold. The Settler pulls
 all of `maxSellAmount` and refunds the input it did not use; the bundle resupplies that unsold collateral to the
-position when the refund comes back to the bundle, as it does on the recorded route. The SDK refuses a quote
-whose Settler actions `transfer` the sell or the buy token to anyone but the bundle or the Settler (INV-14), but a
-refund a pool pays directly is not checked, so do not promise users the resupply for every quote. `action.args.swapMode` records which mode the Delever was built from.
+position when the refund comes back to the bundle, as it does on the recorded route. The SDK refuses direct Settler
+transfers of either swap token to third parties other than the validated fees (INV-14). A pool-call recipient
+is not checked, so do not promise users the resupply for every quote. `action.args.swapMode` records which mode
+the Delever was built from.
 
 ### Integrator fee on a leverage swap
 
@@ -97,17 +98,14 @@ a transfer to either reads as a refund, so such a fee is refused with `ZeroExSwa
 `fetchZeroExQuote` also returns the fees 0x reports, as `quote.fees`, for display before the action is built:
 `integratorFee`, `zeroExFee` and `gasFee`, each `{ amount, token, type }` or `null`. The SDK checks `integratorFee`
 against the requested fee (the floor below, or one unit above it, as 0x rounds) and shows the other two as 0x
-reports them; on allowance-holder quotes 0x documents `gasFee` only for exact input, and returns it as `null`. Only
-`action.args.swapFee` is checked against the calldata.
+reports them; on allowance-holder quotes 0x documents `gasFee` only for exact input, and returns it as `null`.
+The calldata check uses the declared integrator fee and the reported `zeroExFee` as separate terms.
 
-A quote on which 0x charges its own fee is not supported. The leverage builders refuse any direct transfer of the
-sell or the buy token to a third party, and the only exception is the declared integrator fee. So a quote that
-reports `fees.zeroExFee` and pays it by a Settler transfer throws `ZeroExQuoteUndeclaredPayoutError`, with
-`zeroExFeeReported: true` and a message saying the transfer may be that fee (the check does not confirm that it
-is). This is a change for integrators whose 0x plan charges a
-fee: before this refusal such a quote built. It has not been checked against a real quote with a 0x fee: none of
-the recorded quotes carries one, and the test uses a synthetic transfer, so how 0x encodes its own fee is an
-assumption.
+0x's own fee can be paid by one top-level sell-token `BASIC` transfer immediately after the full-input
+`TRANSFER_FROM` or the validated integrator fee. Its nominal amount, `floor(swapInput × ppm / 1,000,000)`,
+must match the positive sell-token amount in `quote.fees.zeroExFee` within one base unit. The rate cannot exceed 10%,
+and the reported amount cannot exceed 10% of the swap input. This checks the nominal amount, not the recipient's identity
+or its exact payout, which depends on the Settler's balance at execution.
 
 The fee is `floor(swapInput × swapFeePct / WAD)`, reported before signing as `action.args.swapFee`
 (`recipient`, `token`, `assets`, `pct`). That amount is the most the fee takes from the swap input. Settler pays
@@ -119,12 +117,11 @@ bounds of the quote that includes the fee and adds nothing to them: `minCollater
 `minLoanOut`, the swap input cap and the signed `maxLtv` come from that quote's amounts exactly as they would
 without a fee, and the worst fill they describe already includes it. Those amounts are not the ones of a quote
 requested without a fee: on an exact-output quote 0x raises `maxSellAmount` when a fee is requested (see below), and on an exact-input
-Delever the sell amount is unchanged and 0x lowers `minBuyAmount`, the repayment floor. The SDK refuses a quote whose calldata pays
-another rate, another account, the buy token or several recipients, and any direct `transfer` of the sell or buy
-token, in a `BASIC` or `BASIC_PUSH` Settler action, to an account other than the bundle or the Settler. It does not
-check a recipient encoded any other way, such as inside a pool call: a successful build does not prove the route
-pays no third party, and only the signed input cap and minimum output bound such a payment (see INV-14 in
-`SECURITY.md`).
+Delever the sell amount is unchanged and 0x lowers `minBuyAmount`, the repayment floor. When a fee is declared,
+the second top-level Settler action must pay it as specified and no other `BASIC` or `BASIC_PUSH` transfer of either
+swap token may pay that recipient. Other direct `BASIC` or `BASIC_PUSH` transfers of either swap token to third
+parties are refused unless they match the 0x fee exception. Recipients encoded inside pool calls are not checked
+(see INV-14 in `SECURITY.md`).
 
 What the fee costs, as measured on an Ethereum fork against quotes fetched seconds apart with and without a fee
 (WETH/USDC market, 0.5% slippage):
@@ -179,7 +176,6 @@ its base class, in the order of this table.
 | `ZeroExQuoteNoLiquidityError` | Offer a smaller amount, or a no-swap exit. |
 | `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help. |
 | `ZeroExQuoteShortTimeBoundError` | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
-| `ZeroExQuoteUndeclaredPayoutError` with `zeroExFeeReported: true` | The refused transfer may be a fee 0x charges for itself, so a new quote from the same API key may be refused the same way. Use a key whose plan charges no 0x fee, or a no-swap exit. |
 | Any other `ZeroExQuoteError` | Fetch a new 0x quote and rebuild. |
 | `LeverageSlippageAboveLimitError` | Lower the slippage to `error.max` or less, with a new quote if the action swaps. |
 | `LeverageUnsupportedChainError` | Only the no-swap exits are available, where Blue is. |

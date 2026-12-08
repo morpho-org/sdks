@@ -464,7 +464,7 @@ describe("validateZeroExQuote swap fee", () => {
     );
   });
 
-  test("[INV-14] error: ZeroExQuoteUndeclaredPayoutError when the calldata pays a fee and neither the quote nor the action declares one", () => {
+  test("[INV-14] error: refuses calldata that pays a third party when neither the quote nor the action declares a fee", () => {
     const data = encodeZeroExSwapData({
       ...swapData,
       swapFee: { recipient, ppm: 10_000n },
@@ -478,7 +478,7 @@ describe("validateZeroExQuote swap fee", () => {
     ["sell", loanToken],
     ["buy", collateralToken],
   ])(
-    "[INV-14] error: ZeroExQuoteUndeclaredPayoutError when a BASIC_PUSH action pays the %s token to a third party and no fee is declared",
+    "[INV-14] error: refuses a BASIC_PUSH action paying the %s token to a third party when no fee is declared",
     (_, token) => {
       const data = encodeZeroExSwapData({
         ...swapData,
@@ -500,7 +500,6 @@ describe("validateZeroExQuote swap fee", () => {
     },
   );
 
-  // Synthetic: no recorded quote carries a fee 0x charges for itself, so this transfer is how 0x is assumed to pay it.
   test.each([
     {
       label: "without a declared fee",
@@ -515,33 +514,125 @@ describe("validateZeroExQuote swap fee", () => {
       quoted: quotedFee,
     },
   ])(
-    "[INV-14] error: ZeroExQuoteUndeclaredPayoutError naming the 0x fee when a synthetic quote reports one and pays it by a Settler transfer, $label",
+    "[INV-14] behavior: accepts a synthetic quote that reports a 0x fee and pays it by a Settler transfer, $label",
     ({ actions, params, quoted }) => {
       const quote = quoteWith(
         encodeZeroExSwapData({ ...swapData, actions }),
         quoted,
       );
-      const zeroExFee = { amount: 1_500n, token: loanToken, type: "volume" };
-      const refusal = (reported: boolean) => {
-        try {
-          validate(
-            reported
-              ? {
-                  ...quote,
-                  fees: { integratorFee: null, zeroExFee, gasFee: null },
-                }
-              : quote,
-            params,
-          );
-        } catch (error) {
-          expect(error).toBeInstanceOf(ZeroExQuoteUndeclaredPayoutError);
-          return (error as ZeroExQuoteUndeclaredPayoutError).zeroExFeeReported;
-        }
-        return undefined;
+      const zeroExFee = {
+        amount: 1_515_001n,
+        token: loanToken,
+        type: "volume",
       };
-      expect(refusal(true)).toBe(true);
-      // The same calldata is refused without the reported fee; only the stated cause differs.
-      expect(refusal(false)).toBe(false);
+      expect(
+        validate(
+          { ...quote, fees: { integratorFee: null, zeroExFee, gasFee: null } },
+          params,
+        ).swapFeeAssets,
+      ).toBe(quoted === undefined ? 0n : 10_100_000n);
+    },
+  );
+
+  test.each(
+    (
+      [
+        ["a wrong amount", [pull({}), fee({ to: other, ppm: 1_501n }), refund]],
+        [
+          "two transfers",
+          [
+            pull({}),
+            fee({ to: other, ppm: 1_500n }),
+            fee({ to: other, ppm: 1_500n }),
+            refund,
+          ],
+        ],
+        [
+          "a nested transfer",
+          [pull({}), select([[fee({ to: other, ppm: 1_500n })]]), refund],
+        ],
+        [
+          "a buy-token transfer",
+          [
+            pull({}),
+            fee({ token: collateralToken, to: other, ppm: 1_500n }),
+            refund,
+          ],
+        ],
+        [
+          "a misplaced transfer",
+          [pull({}), refund, fee({ to: other, ppm: 1_500n })],
+        ],
+        [
+          "a partial input pull",
+          [
+            pull({ amount: swapInput - 1n }),
+            fee({ to: other, ppm: 1_500n }),
+            refund,
+          ],
+        ],
+        [
+          "a payment before the integrator fee",
+          [pull({}), fee({ to: other, ppm: 1_500n }), fee(), refund],
+          loanToken,
+          1_515_000n,
+          true,
+        ],
+        [
+          "a buy-token fee report",
+          [pull({}), fee({ to: other, ppm: 1_500n }), refund],
+          collateralToken,
+        ],
+        [
+          "a BASIC_PUSH payment",
+          [
+            pull({}),
+            fee({
+              to: other,
+              ppm: 1_500n,
+              selector: toFunctionSelector(
+                "BASIC_PUSH(address,uint256,address,uint256,bytes)",
+              ),
+            }),
+            refund,
+          ],
+        ],
+        [
+          "a fee above the cap",
+          [pull({}), fee({ to: other, ppm: 100_001n }), refund],
+          loanToken,
+          101_001_010n,
+        ],
+      ] as const
+    ).map(
+      ([
+        label,
+        actions,
+        token = loanToken,
+        amount = 1_515_000n,
+        integrator = false,
+      ]) => ({
+        label,
+        actions,
+        token,
+        amount,
+        integrator,
+      }),
+    ),
+  )(
+    "[INV-14] error: refuses an expected 0x fee with $label",
+    ({ actions, token, amount, integrator }) => {
+      const quote = quoteWith(
+        encodeZeroExSwapData({ ...swapData, actions }),
+        integrator ? quotedFee : undefined,
+      );
+      const zeroExFee = { token, amount, type: "volume" };
+      expect(() =>
+        validate(
+          { ...quote, fees: { integratorFee: null, zeroExFee, gasFee: null } },
+          integrator ? declared : {},
+        ),
+      ).toThrow(ZeroExQuoteUndeclaredPayoutError);
     },
   );
 
@@ -557,7 +648,6 @@ describe("validateZeroExQuote swap fee", () => {
     ["one part per million more", [pull({}), fee({ ppm: 10_001n }), refund]],
     ["one part per million less", [pull({}), fee({ ppm: 9_999n }), refund]],
     ["the whole balance", [pull({}), fee({ ppm: 1_000_000n }), refund]],
-    ["another recipient", [pull({}), fee({ to: other }), refund]],
     ["the buy token", [pull({}), fee({ token: collateralToken }), refund]],
     [
       "the buy token transferred by a share of the sell-token balance",
@@ -601,10 +691,22 @@ describe("validateZeroExQuote swap fee", () => {
   );
 
   test.each([
+    ["a fee to another recipient", [pull({}), fee({ to: other }), refund]],
     [
-      "a second fee to another recipient",
+      "a second transfer to another recipient",
       [pull({}), fee(), fee({ to: other }), refund],
     ],
+    [
+      "a transfer to another recipient nested two SELECT levels deep",
+      [pull({}), fee(), select([[select([[fee({ to: other })]])]])],
+    ],
+  ])("[INV-14] error: refuses %s", (_, actions) => {
+    expect(() => validate(withActions(actions))).toThrow(
+      ZeroExQuoteUndeclaredPayoutError,
+    );
+  });
+
+  test.each([
     ["a second fee to the same recipient", [pull({}), fee(), fee(), refund]],
     [
       "the fee after the refund instead of right after the pull",
@@ -618,13 +720,9 @@ describe("validateZeroExQuote swap fee", () => {
       "the fee inside a SELECT candidate",
       [pull({}), select([[refund, fee()]]), refund],
     ],
-    [
-      "a payout nested two SELECT levels deep",
-      [pull({}), fee(), select([[select([[fee({ to: other })]])]])],
-    ],
-  ])("error: ZeroExQuoteUndeclaredPayoutError on %s", (_, actions) => {
+  ])("error: ZeroExQuoteSwapFeeMismatchError on %s", (_, actions) => {
     expect(() => validate(withActions(actions))).toThrow(
-      ZeroExQuoteUndeclaredPayoutError,
+      ZeroExQuoteSwapFeeMismatchError,
     );
   });
 
@@ -732,21 +830,36 @@ describe("validateZeroExSwapData swap fee", () => {
     ).toBe(0n);
   });
 
-  test("[INV-14] error: ZeroExQuoteUndeclaredPayoutError when signed swapData pays a fee nobody declared", () => {
+  test("[INV-14] behavior: an otherwise undeclared payout requires a matching zeroExFee", () => {
     expect(() =>
       validateZeroExSwapData({ ...params, swapData: withFee }),
     ).toThrow(ZeroExQuoteUndeclaredPayoutError);
+    expect(
+      validateZeroExSwapData({
+        ...params,
+        swapData: withFee,
+        zeroExFee: { token: loanToken, amount: 10_100_000n },
+      }).swapFeeAssets,
+    ).toBe(0n);
   });
 
   test("error: ZeroExQuoteSwapFeeMismatchError when signed swapData pays no fee, another rate or another recipient", () => {
-    for (const [data, feeParams] of [
-      [withoutFee, declared],
-      [withFee, { ...declared, swapFeePct: 2n * onePercent }],
-      [withFee, { ...declared, swapFeeRecipient: other }],
+    for (const [data, feeParams, error] of [
+      [withoutFee, declared, ZeroExQuoteSwapFeeMismatchError],
+      [
+        withFee,
+        { ...declared, swapFeePct: 2n * onePercent },
+        ZeroExQuoteSwapFeeMismatchError,
+      ],
+      [
+        withFee,
+        { ...declared, swapFeeRecipient: other },
+        ZeroExQuoteUndeclaredPayoutError,
+      ],
     ] as const) {
       expect(() =>
         validateZeroExSwapData({ ...params, swapData: data, ...feeParams }),
-      ).toThrow(ZeroExQuoteSwapFeeMismatchError);
+      ).toThrow(error);
     }
   });
 
