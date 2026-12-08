@@ -1,5 +1,32 @@
 # @morpho-org/morpho-test
 
+## 4.5.0
+
+### Minor Changes
+
+- Realign the leverage actions to ZeroExLeverageBundlesV1 at morpho-org/bundles `3bf5314`. `zeroExLeverageBundlesV1Abi` follows that build: Lever is `payable` and takes a trailing `wrappedNative`, its output bound is the floor `minCollateralToBuy`, Delever caps the collateral it sells with `maxCollateralToSell`, and the errors gain `ZeroMinCollateralToBuy` and `InconsistentBorrowInput`. The action metadata fields `collateralToBuy` and `collateralToSell` become `minCollateralToBuy` and `maxCollateralToSell`.
+
+  `lever` and `blueLever` take an optional `nativeAmount`: it is sent as the transaction `value`, which the bundle wraps into the chain's wNative for the user before pulling the deposits. It is refused unless the market's collateral or loan token is wNative and the amount is at most that token's pull (`NativeAmountOnNonWNativeAssetError`, `InputExceedsMaxError`, `ChainWNativeMissingError`); `getRequirements()` still approves the whole wNative pull. Without it the Lever sends no value and `wrappedNative` is the zero address.
+
+  `close` and `blueClose` now refuse a position with collateral and no debt with `LeverageCloseWithoutDebtError` before signing, since the bundle runs the 0x swap even without debt and AllowanceHolder reverts on its empty calldata; withdraw such collateral with `market.withdrawCollateral`. `LeverageActionOracleDeviation` loses its `"noSwap"` status, and a Close's `settler` is no longer nullable.
+
+  `@morpho-org/morpho-test/leverage` exports `etchZeroExLeverageBundle`, `registerZeroExLeverageBundle`, `ZeroExLeverageBundleDeployError`, `zeroExLeverageBundlesV1Bytecode` and `ZERO_EX_LEVERAGE_BUNDLES_V1_COMMIT`, so fork tests deploy the same bundle build on a Base fork.
+
+- Rebuild the MidnightAdapter factory fixture from morpho-org/vault-v2 `600b2ccbcae528d2e75325552f9efecfaa243cb5`, whose `take` returns `(buyerAssets, sellerAssets)`, and add a `@morpho-org/morpho-test/midnightAdapterBundle` entry point that deploys MidnightAdapterBundlesV1 (not audited) on an Anvil fork, registers its address for the test chain and makes it an allocator of a Vault V2. That entry point needs a `@morpho-org/morpho-ts` release with the `bundles.midnightAdapterBundlesV1` address slot; the other entry points are unaffected.
+
+### Patch Changes
+
+- Morpho Test also accepts the Test 2.16 and Midnight SDK 2.11 prereleases as peers, so it installs alongside the `next` releases of both packages.
+- Align morpho-ts peers with the 4.6.0 release line containing the shared Midnight ABIs and `MidnightPositionLib`. Blue SDK, Blue SDK Viem and Midnight SDK require `^4.6.0-0`, accepting the planned `4.6.0-next` prereleases while rejecting stable 4.5.0, which lacks these exports. Blue SDK Viem requires `@morpho-org/blue-sdk` `^8.5.0-0` for the Midnight adapter entities.
+
+  The test packages retain their older stable morpho-ts alternatives and explicitly accept `4.6.0-next` prereleases. Only `@morpho-org/test/midnight` requires the new 4.6 exports; the root and `/fixtures` entrypoints remain independent of morpho-ts. Morpho Test also accepts Blue SDK 8.5, Test 2.15 and Midnight SDK 2.7 and 2.8 prereleases. Its Test peer is `^2.14.0 || ^2.15.0-0`: stable 2.14.0 contains the registry constants used by the shared fixtures, but the 2.14.0 prereleases do not.
+
+- Updated dependencies
+  - @morpho-org/midnight-sdk@2.11.0
+  - @morpho-org/blue-sdk@8.6.0
+  - @morpho-org/morpho-ts@4.6.0
+  - @morpho-org/test@2.17.0
+
 ## 4.5.0-next.4
 
 ### Minor Changes
