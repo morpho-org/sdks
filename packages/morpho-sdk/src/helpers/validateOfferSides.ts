@@ -7,7 +7,7 @@ import { MidnightOfferSideMismatchError } from "../types/index.js";
  * take-borrow consume buy offers (`expectedBuy: true`), while make-borrow and
  * take-lend consume sell offers (`expectedBuy: false`).
  *
- * @param offers - Offers to validate.
+ * @param offers - Offers whose `buy` flag must equal `expectedBuy`, checked in order.
  * @param expectedBuy - Expected maker side for every offer.
  * @returns Nothing after every offer has the expected maker side.
  * @throws {MidnightOfferSideMismatchError} when any offer side differs from `expectedBuy`.

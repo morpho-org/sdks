@@ -13,6 +13,7 @@ import {
   EmptyMarketParamsListError,
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
+  InKindRedeemMarketNotInAdapterError,
   InKindRedeemZeroDeallocationError,
   NonPositiveInputError,
   VaultV2SingleAdapterRequiredError,
@@ -77,6 +78,13 @@ export function computeVaultV2InKindRedeemQuote({
   }
   if (!(soleAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
     throw new VaultV2UnsupportedExitAdapterError(adapter);
+  }
+  const adapterMarketIds = new Set<string>(soleAdapter.marketIds);
+  const unlistedMarketId = marketIdListSnapshot.find(
+    (id) => !adapterMarketIds.has(id),
+  );
+  if (unlistedMarketId != null) {
+    throw new InKindRedeemMarketNotInAdapterError(adapter, unlistedMarketId);
   }
 
   const penalty = vaultData.forceDeallocatePenalties[soleAdapter.address] ?? 0n;

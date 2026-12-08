@@ -291,7 +291,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
   /**
    * Returns the position collateral balance at an index configured by the market.
    *
-   * @param index - Collateral index.
+   * @param index - Index into the market's `collateralParams`, which is sorted by token address.
    * @returns Collateral balance, or undefined when the index is not configured.
    * @example
    * ```ts
@@ -367,7 +367,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
   /**
    * Returns the position collateral balance for a configured token.
    *
-   * @param token - Collateral token address.
+   * @param token - Collateral token address, matched case-insensitively.
    * @returns Collateral balance, or undefined when the token is not configured.
    * @example
    * ```ts

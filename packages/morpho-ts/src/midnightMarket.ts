@@ -32,9 +32,21 @@ export namespace MidnightMarketLib {
    * @throws {InvalidHexError} when `encodedMarket` is not `0x`-prefixed hex bytes.
    * @example
    * ```ts
-   * import { MidnightMarketLib } from "@morpho-org/morpho-ts";
+   * import { ChainId, getChainAddress, MidnightMarketLib, ZERO_ADDRESS } from "@morpho-org/morpho-ts";
    * import { encodeAbiParameters } from "viem";
    * import { midnightMarketAbi } from "@morpho-org/morpho-ts/abis";
+   *
+   * const chainId = ChainId.EthMainnet;
+   * const market = {
+   *   chainId: BigInt(chainId),
+   *   midnight: getChainAddress(chainId, "midnight"),
+   *   loanToken: getChainAddress(chainId, "usdc"),
+   *   collateralParams: [],
+   *   maturity: 1_800_000_000n,
+   *   rcfThreshold: 0n,
+   *   enterGate: ZERO_ADDRESS,
+   *   liquidatorGate: ZERO_ADDRESS,
+   * };
    *
    * const id = MidnightMarketLib.id(
    *   market.midnight,

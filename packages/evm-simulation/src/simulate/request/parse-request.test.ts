@@ -3926,6 +3926,7 @@ describe("parseRequest — Midnight sells", () => {
     "sharePrice",
     "inputs",
     "approvals",
+    "maxReallocationPenaltyBps",
   ])("error: adapter sell rejects the %s field even when undefined", (key) => {
     expect(fieldErrors({ ...adapterSell, [key]: undefined })).toContain(
       `limits.operations[0].${key}: unknown field`,
@@ -4075,14 +4076,18 @@ describe("parseRequest — Midnight sells", () => {
     },
   );
 
-  test.each(["account", "receiver", "position", "sharePrice", "inputs"])(
-    "error: adapter buy rejects the %s field even when undefined",
-    (key) => {
-      expect(fieldErrors({ ...adapterBuy, [key]: undefined })).toContain(
-        `limits.operations[0].${key}: unknown field`,
-      );
-    },
-  );
+  test.each([
+    "account",
+    "receiver",
+    "position",
+    "sharePrice",
+    "inputs",
+    "maxReallocationPenaltyBps",
+  ])("error: adapter buy rejects the %s field even when undefined", (key) => {
+    expect(fieldErrors({ ...adapterBuy, [key]: undefined })).toContain(
+      `limits.operations[0].${key}: unknown field`,
+    );
+  });
 
   test("error: an adapter buy requires every transaction to carry zero native value", () => {
     expect(() =>

@@ -105,7 +105,8 @@ export const ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS: ReadonlySet<number> = new Set([
  * ```ts
  * import { ChainId, isZeroExLeverageChain } from "@morpho-org/morpho-ts";
  *
- * isZeroExLeverageChain(ChainId.EthMainnet); // false until the bundle is registered on mainnet
+ * // The result stays false until the bundle is registered on Ethereum mainnet.
+ * console.log(isZeroExLeverageChain(ChainId.EthMainnet)); // false
  * ```
  */
 export const isZeroExLeverageChain = (chainId: number) => {

@@ -138,6 +138,14 @@ type MarketAmount = Amount<"assets" | "shares"> | All;
 type BlueMarketIntent = PreparedIntent & { readonly market: Hex };
 type WithFunding = { readonly funding: Funding };
 type WithReferral = { readonly referral_fee?: ReferralFee };
+type WithReallocationPenalty = {
+  /**
+   * Maximum Public Allocator penalty rate per reallocation leg, as an integer
+   * from 0 to 200 basis points. Defaults to zero. Does not cap the sum of the
+   * penalties in loan-token base units.
+   */
+  readonly max_reallocation_penalty_bps?: number;
+};
 type WithAmount<A extends MarketAmount> = { readonly amount: A };
 type WithCollateralAmount = { readonly collateral_amount: Amount<"assets"> };
 
@@ -148,7 +156,8 @@ export type BlueCalldataIntent = BlueMarketIntent &
         WithFunding &
         WithReferral)
     | ({ readonly action: "blue.withdraw" } & WithAmount<MarketAmount> &
-        WithReferral)
+        WithReferral &
+        WithReallocationPenalty)
     | ({ readonly action: "blue.supply_collateral" } & WithAmount<
         Amount<"assets">
       > &
@@ -158,6 +167,7 @@ export type BlueCalldataIntent = BlueMarketIntent &
       >)
     | ({ readonly action: "blue.borrow" } & WithAmount<Amount<"assets">> &
         WithReferral &
+        WithReallocationPenalty &
         (
           | { readonly collateral_amount?: never; readonly funding?: never }
           | (WithCollateralAmount & WithFunding)
@@ -169,7 +179,8 @@ export type BlueCalldataIntent = BlueMarketIntent &
     | ({
         readonly action: "blue.refinance";
         readonly destination_market: MarketSelector;
-      } & WithReferral)
+      } & WithReferral &
+        WithReallocationPenalty)
   );
 
 /**

@@ -1042,6 +1042,10 @@ describe("input-derived quotes", () => {
     { reallocationPenalty: -1n },
     { reallocationPenalty: 2n ** 256n },
     { reallocationPenalty: 1 },
+    { maxReallocationPenaltyBps: -1 },
+    { maxReallocationPenaltyBps: 0.5 },
+    { maxReallocationPenaltyBps: 201 },
+    { maxReallocationPenaltyBps: "200" },
     { type: "blueSupply", reallocationPenalty: 0n },
     {
       type: "blueSupplyCollateralBorrow",

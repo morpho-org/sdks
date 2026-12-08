@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { getChainAddresses, type MarketId } from "@morpho-org/blue-sdk";
 import { blueAbi } from "@morpho-org/morpho-sdk/abis";
 import { getErpcForkUrl } from "@morpho-org/test";
@@ -5,9 +6,11 @@ import { createViemTest } from "@morpho-org/test/vitest";
 import {
   type Address,
   createPublicClient,
+  custom,
   encodeFunctionData,
   erc20Abi,
   ethAddress,
+  http,
   keccak256,
   numberToHex,
   padHex,
@@ -15,7 +18,7 @@ import {
   parseEventLogs,
 } from "viem";
 import { arc, hyperEvm, mainnet } from "viem/chains";
-import { describe, expect, test as liveTest } from "vitest";
+import { describe, expect } from "vitest";
 import { simulate } from "../../src/index.js";
 import { PAIRED_EMITTERS } from "../../src/simulate/paired-emitters.js";
 import arcUsdc from "../../src/test-helpers/paired-emitter-arc-usdc.json" with {
@@ -28,7 +31,6 @@ import wstHype from "../../src/test-helpers/paired-emitter-wsthype.json" with {
   type: "json",
 };
 import code from "../paired-emitter-code.json" with { type: "json" };
-import { redactedHttp } from "../redacted-http.js";
 
 const rpcUrl = (chainId: number, network: string) =>
   getErpcForkUrl(chainId, process.env.ERPC_SECRET) ??
@@ -315,212 +317,249 @@ for (const { fixture, chain, network } of [
   });
 }
 
-// Arc's ledger is a node extension, not EVM bytecode; standard Anvil cannot emulate it.
+// Fork Arc with Circle's Arc Foundry Anvil (`arc-anvil`), which emulates its native ledger.
+// CI installs it; locally, `bun run setup:arc-anvil` does, and without it these cases skip.
+const arcAnvil = process.env.ARC_ANVIL || "arc-anvil";
 const arcUrl = rpcUrl(arc.id, "arc-mainnet");
-describe.skipIf(!arcUrl)(
-  "Arc shared native ledger (pinned live RPC, no broadcast)",
-  () => {
-    liveTest(
-      "trace-enabled public simulate accepts mirrored USDC supply but warns on an extra native send",
-      async () => {
-        const client = createPublicClient({
-          chain: arc,
-          transport: redactedHttp(arcUrl),
-        });
-        const pair = PAIRED_EMITTERS[arc.id]![0]!;
-        const owner = arcUsdc.source.holder as Address;
-        const blockNumber = BigInt(arcUsdc.source.stateBlock);
-        const morpho = getChainAddresses(arc.id).blue!;
-        const marketId =
-          "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d" as MarketId;
-        const [loanToken, collateralToken, oracle, irm, lltv] =
-          await client.readContract({
-            address: morpho,
-            abi: blueAbi,
-            functionName: "idToMarketParams",
-            args: [marketId],
-            blockNumber,
-          });
-        expect(loanToken.toLowerCase()).toBe(pair.primary.toLowerCase());
-        const transactions = [
-          {
-            from: owner,
-            to: pair.primary,
-            data: encodeFunctionData({
-              abi: erc20Abi,
-              functionName: "approve",
-              args: [morpho, 1_000n],
-            }),
-          },
-          {
-            from: owner,
-            to: morpho,
-            data: encodeFunctionData({
-              abi: blueAbi,
-              functionName: "supply",
-              args: [
-                { loanToken, collateralToken, oracle, irm, lltv },
-                1_000n,
-                0n,
-                owner,
-                "0x",
-              ],
-            }),
-          },
-        ];
-        const limits = {
-          operations: [
-            {
-              type: "blueSupply",
-              marketId,
-              quote: { assetsPaid: 1_000n, sharesMinted: 1n },
-              slippageTolerance: 0n,
-            },
-          ],
-        } as const;
-        const accepted = await simulate(client, {
+const arcTest = createViemTest(arc, {
+  binary: arcAnvil,
+  forkUrl: arcUrl,
+  chainId: arc.id,
+  forkBlockNumber: BigInt(arcUsdc.source.stateBlock),
+  // Arc Foundry's Anvil predates `--no-bal` and can't read the fork block once pruned.
+  noBal: false,
+  pruneHistory: false,
+});
+// Skip only when the binary is missing; a present but broken one fails at Anvil startup instead.
+const skipArc =
+  !arcUrl ||
+  (!process.env.CI &&
+    (
+      spawnSync(arcAnvil, ["--version"], { timeout: 10_000 }).error as
+        | NodeJS.ErrnoException
+        | undefined
+    )?.code === "ENOENT");
+describe.skipIf(skipArc)("Arc shared native ledger (arc-anvil fork)", () => {
+  arcTest(
+    "trace-enabled public simulate accepts mirrored USDC supply but warns on an extra native send",
+    async ({ client }) => {
+      const pair = PAIRED_EMITTERS[arc.id]![0]!;
+      const owner = arcUsdc.source.holder as Address;
+      const blockNumber = BigInt(arcUsdc.source.stateBlock);
+      const morpho = getChainAddresses(arc.id).blue!;
+      const marketId =
+        "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d" as MarketId;
+      const [loanToken, collateralToken, oracle, irm, lltv] =
+        await client.readContract({
+          address: morpho,
+          abi: blueAbi,
+          functionName: "idToMarketParams",
+          args: [marketId],
           blockNumber,
-          transactions,
-          limits,
         });
-        expect(accepted.ok).toBe(true);
-        expect(accepted.warnings).toEqual([]);
-        expect(accepted.verification).toEqual({ retention: "checked" });
-        if (accepted.ok) {
-          expect(
-            accepted.result.transfers.map(({ token }) => token.toLowerCase()),
-          ).toEqual(
-            expect.arrayContaining([
-              pair.primary.toLowerCase(),
-              pair.paired.toLowerCase(),
-            ]),
-          );
-          expect(accepted.result.verification.operations).toHaveLength(1);
-        }
-        const warned = await simulate(client, {
+      expect(loanToken.toLowerCase()).toBe(pair.primary.toLowerCase());
+      const transactions = [
+        {
+          from: owner,
+          to: pair.primary,
+          data: encodeFunctionData({
+            abi: erc20Abi,
+            functionName: "approve",
+            args: [morpho, 1_000n],
+          }),
+        },
+        {
+          from: owner,
+          to: morpho,
+          data: encodeFunctionData({
+            abi: blueAbi,
+            functionName: "supply",
+            args: [
+              { loanToken, collateralToken, oracle, irm, lltv },
+              1_000n,
+              0n,
+              owner,
+              "0x",
+            ],
+          }),
+        },
+      ];
+      const limits = {
+        operations: [
+          {
+            type: "blueSupply",
+            marketId,
+            quote: { assetsPaid: 1_000n, sharesMinted: 1n },
+            slippageTolerance: 0n,
+          },
+        ],
+      } as const;
+      // arc-anvil stops fetching fork state when a request arrives while another one still fetches
+      // cold state, so this client sends one request at a time. A cold request outlasts the fixture
+      // transport's 30 s deadline in CI.
+      const anvil = http(client.transport.url, {
+        retryCount: 0,
+        timeout: 90_000,
+      })({ chain: arc });
+      let pending: Promise<unknown> = Promise.resolve();
+      const serialClient = createPublicClient({
+        chain: arc,
+        transport: custom(
+          {
+            request: (args) => {
+              const response = pending.then(() => anvil.request(args));
+              pending = response.catch(() => undefined);
+              return response;
+            },
+          },
+          { retryCount: 0 },
+        ),
+      });
+      const accepted = await simulate(
+        serialClient,
+        { blockNumber, transactions, limits },
+        { timeoutMs: 90_000 },
+      );
+      expect(
+        accepted.ok ? [] : accepted.failures.map(({ message }) => message),
+      ).toEqual([]);
+      expect(accepted.warnings).toEqual([]);
+      expect(accepted.verification).toEqual({ retention: "checked" });
+      if (accepted.ok) {
+        expect(
+          accepted.result.transfers.map(({ token }) => token.toLowerCase()),
+        ).toEqual(
+          expect.arrayContaining([
+            pair.primary.toLowerCase(),
+            pair.paired.toLowerCase(),
+          ]),
+        );
+        expect(accepted.result.verification.operations).toHaveLength(1);
+      }
+      const warned = await simulate(
+        serialClient,
+        {
           blockNumber,
           transactions: [
             ...transactions,
             { from: owner, to: receiver, data: "0x", value: 1n },
           ],
           limits,
-        });
-        expect(warned.ok).toBe(true);
-        expect(warned.warnings).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              code: "UNEXPECTED_TOKEN_TRANSFER",
-              severity: "warn",
-              chainId: arc.id,
-              token: ethAddress,
-            }),
-          ]),
-        );
-      },
-    );
-    liveTest(
-      "native and ERC-20 transfers debit the same USDC balance and emit the specified system logs",
-      async () => {
-        const client = createPublicClient({
-          chain: arc,
-          transport: redactedHttp(arcUrl),
-        });
-        const pair = PAIRED_EMITTERS[arc.id]![0]!;
-        const owner = arcUsdc.source.holder as Address;
-        const blockNumber = BigInt(arcUsdc.source.stateBlock);
-        for (const role of ["primary", "paired"] as const)
-          expect(
-            keccak256(
-              (await client.getCode({ address: pair[role], blockNumber })) ??
-                "0x",
-            ),
-          ).toBe(code["5042"][role]);
-        const balance = {
-          from: owner,
-          to: pair.primary,
-          data: encodeFunctionData({
-            abi: erc20Abi,
-            functionName: "balanceOf",
-            args: [owner],
+        },
+        { timeoutMs: 30_000 },
+      );
+      expect(
+        warned.ok ? [] : warned.failures.map(({ message }) => message),
+      ).toEqual([]);
+      expect(warned.warnings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "UNEXPECTED_TOKEN_TRANSFER",
+            severity: "warn",
+            chainId: arc.id,
+            token: ethAddress,
           }),
-        };
-        const primary = await client.readContract({
-          address: pair.primary,
+        ]),
+      );
+    },
+  );
+  arcTest(
+    "native and ERC-20 transfers debit the same USDC balance and emit the specified system logs",
+    async ({ client }) => {
+      const pair = PAIRED_EMITTERS[arc.id]![0]!;
+      const owner = arcUsdc.source.holder as Address;
+      const blockNumber = BigInt(arcUsdc.source.stateBlock);
+      for (const role of ["primary", "paired"] as const)
+        expect(
+          keccak256(
+            (await client.getCode({ address: pair[role], blockNumber })) ??
+              "0x",
+          ),
+        ).toBe(code["5042"][role]);
+      const balance = {
+        from: owner,
+        to: pair.primary,
+        data: encodeFunctionData({
           abi: erc20Abi,
           functionName: "balanceOf",
           args: [owner],
-          blockNumber,
-        });
-        expect(
-          (await client.getBalance({ address: owner, blockNumber })) /
-            10n ** 12n,
-        ).toBe(primary);
-        const [block] = await client.request({
-          method: "eth_simulateV1",
-          params: [
-            {
-              validation: false,
-              traceTransfers: false,
-              blockStateCalls: [
-                {
-                  calls: [
-                    balance,
-                    {
-                      from: owner,
-                      to: receiver,
-                      value: numberToHex(10n ** 15n),
-                    },
-                    balance,
-                    {
-                      from: owner,
-                      to: pair.primary,
-                      data: encodeFunctionData({
-                        abi: erc20Abi,
-                        functionName: "transfer",
-                        args: [receiver, 1_000n],
-                      }),
-                    },
-                    balance,
-                  ],
-                },
-              ],
-            },
-            numberToHex(blockNumber),
-          ],
-        });
-        expect(block!.calls.map(({ status }) => status)).toEqual(
-          Array(5).fill("0x1"),
-        );
-        expect(
-          BigInt(block!.calls[0]!.returnData) -
-            BigInt(block!.calls[2]!.returnData),
-        ).toBe(1_000n);
-        expect(
-          BigInt(block!.calls[2]!.returnData) -
-            BigInt(block!.calls[4]!.returnData),
-        ).toBe(1_000n);
-        const nativeLogs = parseEventLogs({
-          abi: erc20Abi,
-          eventName: "Transfer",
-          logs: [...block!.calls[1]!.logs!],
-        });
-        expect(nativeLogs.map(({ address }) => address.toLowerCase())).toEqual([
-          pair.paired.toLowerCase(),
-        ]);
-        const erc20Logs = parseEventLogs({
-          abi: erc20Abi,
-          eventName: "Transfer",
-          logs: [...block!.calls[3]!.logs!],
-        });
-        expect(erc20Logs.map(({ address }) => address.toLowerCase())).toEqual([
-          pair.paired.toLowerCase(),
-          pair.primary.toLowerCase(),
-        ]);
-        expect(erc20Logs.map(({ args }) => args.value)).toEqual([
-          10n ** 15n,
-          1_000n,
-        ]);
-      },
-    );
-  },
-);
+        }),
+      };
+      const primary = await client.readContract({
+        address: pair.primary,
+        abi: erc20Abi,
+        functionName: "balanceOf",
+        args: [owner],
+        blockNumber,
+      });
+      expect(
+        (await client.getBalance({ address: owner, blockNumber })) / 10n ** 12n,
+      ).toBe(primary);
+      const [block] = await client.request({
+        method: "eth_simulateV1",
+        params: [
+          {
+            validation: false,
+            traceTransfers: false,
+            blockStateCalls: [
+              {
+                calls: [
+                  balance,
+                  {
+                    from: owner,
+                    to: receiver,
+                    value: numberToHex(10n ** 15n),
+                  },
+                  balance,
+                  {
+                    from: owner,
+                    to: pair.primary,
+                    data: encodeFunctionData({
+                      abi: erc20Abi,
+                      functionName: "transfer",
+                      args: [receiver, 1_000n],
+                    }),
+                  },
+                  balance,
+                ],
+              },
+            ],
+          },
+          numberToHex(blockNumber),
+        ],
+      });
+      expect(block!.calls.map(({ status }) => status)).toEqual(
+        Array(5).fill("0x1"),
+      );
+      expect(
+        BigInt(block!.calls[0]!.returnData) -
+          BigInt(block!.calls[2]!.returnData),
+      ).toBe(1_000n);
+      expect(
+        BigInt(block!.calls[2]!.returnData) -
+          BigInt(block!.calls[4]!.returnData),
+      ).toBe(1_000n);
+      const nativeLogs = parseEventLogs({
+        abi: erc20Abi,
+        eventName: "Transfer",
+        logs: [...block!.calls[1]!.logs!],
+      });
+      expect(nativeLogs.map(({ address }) => address.toLowerCase())).toEqual([
+        pair.paired.toLowerCase(),
+      ]);
+      const erc20Logs = parseEventLogs({
+        abi: erc20Abi,
+        eventName: "Transfer",
+        logs: [...block!.calls[3]!.logs!],
+      });
+      expect(erc20Logs.map(({ address }) => address.toLowerCase())).toEqual([
+        pair.paired.toLowerCase(),
+        pair.primary.toLowerCase(),
+      ]);
+      expect(erc20Logs.map(({ args }) => args.value)).toEqual([
+        10n ** 15n,
+        1_000n,
+      ]);
+    },
+  );
+});

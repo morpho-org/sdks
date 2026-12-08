@@ -12,6 +12,7 @@ import { type Address, erc20Abi, maxUint256, serializeSignature } from "viem";
 import { arc, mainnet } from "viem/chains";
 import { describe, expect, test, vi } from "vitest";
 import {
+  IN_KIND_ADAPTER,
   IN_KIND_ASSET,
   IN_KIND_BUNDLER,
   IN_KIND_USER,
@@ -34,6 +35,7 @@ import {
   EmptyMarketParamsListError,
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
+  InKindRedeemMarketNotInAdapterError,
   InKindRedeemZeroDeallocationError,
   InputExceedsMaxError,
   InsufficientBlueBalanceForInKindRedeemError,
@@ -517,34 +519,41 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(VaultV2UnsupportedExitAdapterError);
   });
 
-  test("behavior: treats markets absent from the adapter snapshot as zero", () => {
-    const handle = createMockClient(mainnet);
-    const vault = handle.client
-      .extend(morphoViemExtension())
-      .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
-    const unknownMarket = new MarketParams({
-      ...inKindMarketParams,
-      collateralToken: "0x0000000000000000000000000000000000001999",
-    });
+  test.each([
+    { position: "before", order: ["unknown", "listed"] },
+    { position: "after", order: ["listed", "unknown"] },
+  ] as const)(
+    "error: rejects markets absent from the adapter's marketIds ($position a covering market)",
+    ({ order }) => {
+      const handle = createMockClient(mainnet);
+      const vault = handle.client
+        .extend(morphoViemExtension())
+        .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
+      const unknownMarket = new MarketParams({
+        ...inKindMarketParams,
+        collateralToken: "0x0000000000000000000000000000000000001999",
+      });
+      const markets = { unknown: unknownMarket, listed: inKindMarketParams };
+      let thrown: unknown;
 
-    const exit = vault.inKindRedeem({
-      amount: 500n,
-      marketParamsList: [unknownMarket, inKindMarketParams],
-      vaultData: inKindVaultV2Data(),
-      userAddress: IN_KIND_USER,
-    });
+      try {
+        vault.inKindRedeem({
+          amount: 500n,
+          marketParamsList: order.map((key) => markets[key]),
+          vaultData: inKindVaultV2Data(),
+          userAddress: IN_KIND_USER,
+        });
+      } catch (error) {
+        thrown = error;
+      }
 
-    expect(
-      exit
-        .buildTx()
-        .action.args.marketParamsList.map(
-          ({ collateralToken }) => collateralToken,
-        ),
-    ).toEqual([
-      unknownMarket.collateralToken,
-      inKindMarketParams.collateralToken,
-    ]);
-  });
+      expect(thrown).toBeInstanceOf(InKindRedeemMarketNotInAdapterError);
+      expect(thrown).toMatchObject({
+        adapter: IN_KIND_ADAPTER,
+        marketId: unknownMarket.id,
+      });
+    },
+  );
 
   test("behavior: default approve path uses an unlimited share approval", async () => {
     const handle = createMockClient(mainnet);

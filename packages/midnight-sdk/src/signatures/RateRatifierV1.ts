@@ -412,7 +412,8 @@ export namespace RateRatifierV1 {
    * `allowedTaker` like the router does.
    *
    * @param leaves - Rate-bounded offer leaves in leaf order.
-   * @returns RateRatifierV1 tree descriptor.
+   * @returns Padded leaf `entries`, their `leaves` hashes, the Merkle `root`, the tree `height`, and
+   *   `offers`: the real offers, unpadded, with their assigned groups.
    * @throws {InvalidRateRatifierV1RateError} when a leaf rate is negative.
    * @throws {InvalidRateRatifierV1TickError} when a leaf offer tick is below {@link MIN_TICK}.
    * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
@@ -577,7 +578,7 @@ export namespace RateRatifierV1 {
    * proof, rate, and allowed taker attached to a published offer.
    *
    * @param data - ABI-encoded ratifier data.
-   * @returns Decoded RateRatifierV1 ratifier data.
+   * @returns Root, leaf index, proof, rate and allowed taker decoded from `data`.
    * @example
    * ```ts
    * import { RateRatifierV1 } from "@morpho-org/midnight-sdk";

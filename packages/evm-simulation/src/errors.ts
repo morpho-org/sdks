@@ -950,6 +950,8 @@ export type ConsumerLimitCheck = (typeof CONSUMER_LIMIT_CHECKS)[number];
 export type ConsumerLimitField =
   | keyof SlippageQuote
   | "sharePrice"
+  | "maxReallocationPenaltyBps"
+  | "reallocationPenalty"
   | "position.maxBorrowShares"
   | "position.minSupplyShares"
   | "position.minCollateral"

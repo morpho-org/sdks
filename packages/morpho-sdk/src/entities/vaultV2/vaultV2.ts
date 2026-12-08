@@ -435,7 +435,8 @@ export interface VaultV2Actions {
    * @param params - In-kind redemption parameters.
    * @param params.amount - Penalty-inclusive, asset-denominated amount to exit, in vault asset base units.
    * @param params.marketParamsList - Ordered adapter markets consumed greedily after idle assets;
-   *   its length is also the V2 share-sufficiency rounding buffer.
+   *   each must be in the adapter's `marketIds`. Its length is also the V2 share-sufficiency
+   *   rounding buffer.
    * @param params.vaultData - Pre-fetched Vault V2 accrual snapshot.
    * @param params.userAddress - Account that signs and submits the exit.
    * @param params.adapter - Optional adapter override; defaults to the vault's sole adapter.
@@ -457,6 +458,8 @@ export interface VaultV2Actions {
    * @throws {AdapterNotPartOfVaultError} when `adapter` is not the vault's adapter.
    * @throws {VaultV2UnsupportedExitAdapterError} when the adapter is not a MorphoMarketV1AdapterV2,
    *   including a Midnight adapter.
+   * @throws {InKindRedeemMarketNotInAdapterError} when the list names a market absent from the
+   *   adapter's `marketIds`.
    * @throws {InKindRedeemCoverageError} when the deduplicated list cannot cover the exit.
    * @throws {UnsupportedChainIdError} when no address registry exists for the target chain.
    * @throws {UnknownAddressError} when VaultExitBundlesV1 is not registered on the target chain.
@@ -696,6 +699,7 @@ export interface VaultV2Actions {
    *   .buildTx();
    * // tx satisfies Readonly<Transaction<VaultV2ForceRedeemAction>>
    * ```
+   * @deprecated Vault V2 force redeem encodes no minimum-assets bound or deadline. Use {@link VaultV2Actions.forceWithdraw}, which derives a `minSharePriceE27` floor that VaultExitBundlesV1 enforces onchain. It takes an asset amount rather than shares, pays the submitting account, and supports only vaults with a single `MorphoMarketV1AdapterV2`; multi-adapter and legacy-adapter vaults have no bounded replacement yet. Will be removed in the next major.
    */
   forceRedeem: (
     params: {
@@ -1349,6 +1353,7 @@ export class MorphoVaultV2 implements VaultV2Actions {
     };
   }
 
+  /** @deprecated Vault V2 force redeem encodes no minimum-assets bound or deadline. Use {@link MorphoVaultV2.forceWithdraw} where the vault supports it; see {@link VaultV2Actions.forceRedeem}. Will be removed in the next major. */
   forceRedeem(params: Parameters<VaultV2Actions["forceRedeem"]>[0]) {
     return this.buildForceRedeem(this.parseForceRedeem(params));
   }

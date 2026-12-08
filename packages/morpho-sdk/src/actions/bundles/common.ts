@@ -100,7 +100,7 @@ const EMPTY_TOKEN_PERMIT: BundlesTokenPermit = {
  *
  * @internal
  *
- * @param params - Common bundles parameters.
+ * @param params - Deadline and optional referral fee to validate.
  * @returns Validated values with explicit zero defaults.
  * @throws {NonPositiveInputError} when `deadline` is not positive.
  * @throws {InputExceedsMaxError} when `deadline` exceeds uint256.

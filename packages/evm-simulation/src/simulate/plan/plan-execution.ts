@@ -51,7 +51,7 @@ export interface ExecutionPlan {
  * Preparation calls, state reads and assertion reads run `from` the owner and
  * never receive a public `txIdx`.
  *
- * @param params.request - The parsed request.
+ * @param params.request - Output of `parseRequest`; its `transactions` are planned in order.
  * @param params.owner - The bundle owner; sender of preparation calls, state reads, derivation reads and assertion reads.
  * @param params.preparations - Ordered authorization preparations to simulate.
  * @param params.reads - State reads scheduled in both phases unless their IDs are in `afterOnlyReadIds`.

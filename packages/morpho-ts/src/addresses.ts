@@ -1914,8 +1914,8 @@ export const getChainAddresses = (chainId: number): ChainAddresses => {
  * ```ts
  * import { getChainAddress } from "@morpho-org/morpho-ts";
  *
- * const midnight = getChainAddress(31337, "midnight");
- * // midnight satisfies `0x${string}`
+ * const midnight = getChainAddress(1, "midnight");
+ * // midnight === "0x471686c42792F93528B000beF54bC10E3aa2045f"
  * ```
  */
 export const getChainAddress = (

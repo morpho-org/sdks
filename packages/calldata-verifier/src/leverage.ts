@@ -31,7 +31,12 @@ import {
   maxUint256,
   zeroAddress,
 } from "viem";
-import { checkLtv, requireMarket, requireReallocations } from "./blue.js";
+import {
+  checkLtv,
+  requireMarket,
+  requireReallocations,
+  WAD_PER_BASIS_POINT,
+} from "./blue.js";
 import {
   approval,
   checked,
@@ -282,7 +287,9 @@ function checkLever(
   requireReallocations(reallocations, {
     params,
     call,
-    maxPenalty: LEVERAGE_MAX_REALLOCATION_PENALTY,
+    maxPenaltyBps: Number(
+      LEVERAGE_MAX_REALLOCATION_PENALTY / WAD_PER_BASIS_POINT,
+    ),
   });
   if (
     reallocations.reduce((total, { assets }) => total + assets, 0n) >

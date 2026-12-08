@@ -21,7 +21,7 @@ export type RequirementSpenderKey =
  *
  * @param params - Spender validation parameters.
  * @param params.chainId - Chain id used to resolve supported spender addresses.
- * @param params.spender - Spender address to validate.
+ * @param params.spender - Spender compared case-insensitively against the `allowed` registry slots.
  * @param params.allowed - Allowed registry slots for this requirement.
  * @returns Nothing after the spender matches an allowed chain address.
  * @throws {UnsupportedChainIdError} when `chainId` is absent from the address registry.

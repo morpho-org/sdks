@@ -146,6 +146,9 @@ export function requireMarket(
   }
 }
 
+/** WAD units per basis point. @internal */
+export const WAD_PER_BASIS_POINT = 10n ** 14n;
+
 /** @internal */
 export function requireReallocations(
   entries: readonly {
@@ -161,14 +164,26 @@ export function requireReallocations(
   {
     params,
     call,
-    maxPenalty = 0n,
-  }: { params: MarketParams; call: CalldataCall; maxPenalty?: bigint },
+    maxPenaltyBps = 0,
+  }: {
+    params: MarketParams;
+    call: CalldataCall;
+    maxPenaltyBps: number | undefined;
+  },
 ) {
+  if (
+    !Number.isInteger(maxPenaltyBps) ||
+    maxPenaltyBps < 0 ||
+    maxPenaltyBps > 200
+  ) {
+    throw new CalldataFeeError("max_reallocation_penalty_bps", call.id);
+  }
+  const maxPenaltyWad = BigInt(maxPenaltyBps) * WAD_PER_BASIS_POINT;
   const expected = marketId(params);
   const idleDestinations = new Set<string>();
   for (const entry of entries) {
     const destination = `${entry.vault}:${entry.adapter}`;
-    if (entry.penalty > maxPenalty) {
+    if (entry.penalty > maxPenaltyWad) {
       throw new CalldataFeeError("reallocations.penalty", call.id);
     }
     if (
@@ -377,7 +392,11 @@ function checkSupplyBorrow(
         field: "collateral_amount",
       });
     }
-    requireReallocations(reallocations, { params, call });
+    requireReallocations(reallocations, {
+      params,
+      call,
+      maxPenaltyBps: intent.max_reallocation_penalty_bps,
+    });
     authorization = embeddedAuthorization(auth, call) ? "embedded" : "call";
   } else {
     throw new CalldataCallError("function", call.id);
@@ -477,7 +496,11 @@ function checkWithdraw(
   const [params, assets, shares, auth, reallocations, fee, recipient] = args;
   checkMarket(params);
   requirePositionAmount(intent.amount, { assets, shares, call });
-  requireReallocations(reallocations, { params, call });
+  requireReallocations(reallocations, {
+    params,
+    call,
+    maxPenaltyBps: intent.max_reallocation_penalty_bps,
+  });
   checkFee(fee, recipient);
   return {
     authorization: embeddedAuthorization(auth, call) ? "embedded" : "call",
@@ -503,7 +526,11 @@ function checkRefinance(
     call,
     field: "destination_market",
   });
-  requireReallocations(reallocations, { params: destination, call });
+  requireReallocations(reallocations, {
+    params: destination,
+    call,
+    maxPenaltyBps: intent.max_reallocation_penalty_bps,
+  });
   checkLtv(maxLtv, { lltv: destination.lltv, call });
   checkFee(fee, recipient);
   return {

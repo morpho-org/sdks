@@ -32,6 +32,8 @@ type SimulatedOperationChecks = {
   readonly account: Address;
   /** Resolved selector from the limit; defaults to the transaction sender. */
   readonly receiver: Address;
+  /** Total allocator charge in loan-token base units for matched Blue bundle calls. */
+  readonly reallocationPenaltyAssets?: bigint;
 };
 
 /** One operation described by the caller's `limits.operations`. */

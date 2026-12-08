@@ -155,7 +155,7 @@ export namespace OfferUtils {
    * hash.
    *
    * @param offerStruct - ABI-compatible offer to hash.
-   * @returns Offer hash.
+   * @returns EIP-712 struct hash of the offer under `OFFER_TYPEHASH`.
    * @example
    * ```ts
    * import { Offer, OfferUtils } from "@morpho-org/midnight-sdk";
@@ -222,7 +222,7 @@ export namespace OfferUtils {
    * assigned. Use `groupHash` for the zero-group hash that derives a group id.
    *
    * @param offer - Offer with the protocol group id encoded into the hash.
-   * @returns Offer hash.
+   * @returns EIP-712 struct hash of the offer under `OFFER_TYPEHASH`, including its `group`.
    * @example
    * ```ts
    * import { Offer, OfferUtils } from "@morpho-org/midnight-sdk";
@@ -431,7 +431,7 @@ export namespace OfferUtils {
    * Use this for form-level validation before `Offer.create` when you want to
    * surface a tick-specific issue. `Offer.create` calls it internally.
    *
-   * @param params.tick - Offer tick to validate.
+   * @param params.tick - Offer tick; must be in `[0, MAX_TICK]` and a multiple of `tickSpacing`.
    * @param params.tickSpacing - Optional market tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @returns Normalized tick and tick spacing.
    * @throws {InvalidOfferParameterError} when the tick or spacing cannot be accepted by Midnight.
@@ -669,7 +669,7 @@ export namespace OfferUtils {
    *
    * @param params.buy - Whether the maker buys loan assets.
    * @param params.maker - Maker address.
-   * @param params.tick - Offer tick.
+   * @param params.tick - Offer tick in `[0, MAX_TICK]`; must be a multiple of `tickSpacing`.
    * @param params.tickSpacing - Optional market tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @param params.maxUnits - Optional unit cap; defaults to zero.
    * @param params.maxAssets - Optional buyer or seller asset cap, in loan token base units; defaults to zero.
@@ -1207,7 +1207,7 @@ export namespace OfferUtils {
    * whether the offer is still live at the current block time.
    *
    * @param offer - Offer to inspect.
-   * @returns Offer expiry.
+   * @returns `offer.expiry` as a bigint Unix timestamp in seconds.
    * @example
    * ```ts
    * import { Offer, OfferUtils } from "@morpho-org/midnight-sdk";

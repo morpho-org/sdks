@@ -37,6 +37,7 @@ import {
   type OperationLimit,
   type OperationType,
   QUOTE_FIELD_DIRECTION,
+  REALLOCATION_PENALTY_TYPES,
   type ScalarQuoteField,
   type SimulationLimits,
   type SlippageQuote,
@@ -1096,6 +1097,7 @@ function parseOperationLimit(
             "inputs",
             "referralFee",
             "reallocationPenalty",
+            "maxReallocationPenaltyBps",
           ]),
     ],
     path,
@@ -1112,6 +1114,23 @@ function parseOperationLimit(
     requiredAddresses,
   });
   const quote = checkOperationInputQuote(check, { operation, path, out });
+  const cap = readField(operation, "maxReallocationPenaltyBps");
+  if (cap !== undefined) {
+    if (
+      typeof cap !== "number" ||
+      !Number.isInteger(cap) ||
+      cap < 0 ||
+      cap > 200 ||
+      (type !== "blueRefinance" &&
+        !REALLOCATION_PENALTY_TYPES.some((candidate) => candidate === type))
+    ) {
+      errors.push(
+        `${path}.maxReallocationPenaltyBps: requires a Blue reallocation operation and an integer in [0, 200]`,
+      );
+    } else {
+      Reflect.set(out, "maxReallocationPenaltyBps", cap);
+    }
+  }
   const { normalizedQuote, collateralWithdrawals } = parseOperationQuote(
     check,
     { quote, path, out },

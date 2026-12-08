@@ -89,6 +89,7 @@ export interface VaultV2InKindRedeemPlanParams
  * @throws {VaultV2SingleAdapterRequiredError} when the snapshot does not contain exactly one adapter.
  * @throws {AdapterNotPartOfVaultError} when `adapter` differs from the snapshot's sole adapter.
  * @throws {VaultV2UnsupportedExitAdapterError} when the sole adapter is not a MorphoMarketV1AdapterV2.
+ * @throws {InKindRedeemMarketNotInAdapterError} when a supplied market is absent from the adapter's `marketIds`.
  * @throws {InKindRedeemZeroDeallocationError} when the exit yields neither idle assets nor a nonzero deallocation after penalties.
  * @throws {EmptyMarketParamsListError} when deallocation is needed but no markets are supplied.
  * @throws {InKindRedeemCoverageError} when the supplied markets cannot cover the non-idle exit amount.

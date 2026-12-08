@@ -23,7 +23,7 @@ import { resolveChainId } from "./utils.js";
  * @param params.maker - Maker address whose bytecode determines the ratifier route.
  * @param params.blockNumber - Optional block number used for the bytecode read.
  * @param params.blockTag - Optional block tag used for the bytecode read.
- * @returns Ratifier information.
+ * @returns The ratifier `type` (`ecrecover` or `setter`) and the ratifier address to put on offers.
  * @throws {UnsupportedChainIdError} when no address registry exists for the client chain id.
  * @throws {UnknownAddressError} when the registry has no configured ratifier address for the client chain id.
  * @example

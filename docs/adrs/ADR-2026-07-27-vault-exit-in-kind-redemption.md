@@ -759,3 +759,4 @@ TIB conventions:
   not override it.
 -->
 - Alternative 4 superseded by ADR-2026-10-21-unlimited-sdk-approvals.
+- Unlisted-market rule (the Vault V2 "Unknown markets" entry of the V1/V2 differences table, the "entry silently contributes zero" validation-matrix row, the absent-market clause of the security-invariant test bullet, and the "Markets absent from the adapter snapshot contribute zero" assumption) superseded by ADR-2026-12-04-vault-v2-in-kind-unlisted-markets.

@@ -131,11 +131,12 @@ export const convertNumStrToLocal = (
  * @returns The numeric string with separators from the `to` locale.
  * @throws {MissingLocalePartError} when the number formatter omits a required separator.
  * @example
+ * With `en-US` as the effective locale:
  * ```ts
  * import { convertNumStrFromEffectiveTo } from "@morpho-org/morpho-ts";
  *
  * const value = convertNumStrFromEffectiveTo("1,234.6", "de-DE");
- * // "1.234,6" when the effective locale is `en-US`
+ * // value === "1.234,6"
  * ```
  */
 export const convertNumStrFromEffectiveTo = (numStr: string, to: string) => {

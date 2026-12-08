@@ -33,15 +33,14 @@ export class VaultV2MorphoMarketV1Adapter
   /**
    * Returns the adapter-wide allocation-cap id.
    *
-   * @param address - Adapter address.
+   * @param address - Adapter address, ABI-encoded after the `"this"` tag and hashed.
    * @returns The adapter-wide allocation-cap id.
    * @example
    * ```ts
    * import { VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   * import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
    *
-   * const id = VaultV2MorphoMarketV1Adapter.adapterCapId(
-   *   "0x0000000000000000000000000000000000000001",
-   * );
+   * const id = VaultV2MorphoMarketV1Adapter.adapterCapId(ZERO_ADDRESS);
    * ```
    */
   static adapterCapId(address: Address) {
@@ -55,10 +54,10 @@ export class VaultV2MorphoMarketV1Adapter
    * @returns The collateral-wide allocation-cap id.
    * @example
    * ```ts
-   * import { VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   * import { ChainId, getChainAddress, VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
    *
    * const id = VaultV2MorphoMarketV1Adapter.collateralCapId(
-   *   "0x0000000000000000000000000000000000000002",
+   *   getChainAddress(ChainId.EthMainnet, "wstEth"),
    * );
    * ```
    */
@@ -69,22 +68,18 @@ export class VaultV2MorphoMarketV1Adapter
   /**
    * Returns the adapter-market allocation-cap id.
    *
-   * @param address - Adapter address.
+   * @param address - Adapter address, ABI-encoded after the `"this/marketParams"` tag and before
+   *   `params`, then hashed.
    * @param params - Morpho Blue market parameters.
    * @returns The adapter-market allocation-cap id.
    * @example
    * ```ts
    * import { MarketParams, VaultV2MorphoMarketV1Adapter } from "@morpho-org/blue-sdk";
+   * import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
    *
    * const id = VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-   *   "0x0000000000000000000000000000000000000001",
-   *   new MarketParams({
-   *     loanToken: "0x0000000000000000000000000000000000000002",
-   *     collateralToken: "0x0000000000000000000000000000000000000003",
-   *     oracle: "0x0000000000000000000000000000000000000004",
-   *     irm: "0x0000000000000000000000000000000000000005",
-   *     lltv: 860000000000000000n,
-   *   }),
+   *   ZERO_ADDRESS,
+   *   MarketParams.idle(ZERO_ADDRESS),
    * );
    * ```
    */

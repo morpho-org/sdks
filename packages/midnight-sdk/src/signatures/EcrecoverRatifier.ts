@@ -496,7 +496,7 @@ export namespace EcrecoverRatifierUtils {
   /**
    * Returns the Solidity HashLib tree typehash for a tree height.
    *
-   * @param height - Tree height.
+   * @param height - Tree height from 0 to `MAX_TREE_HEIGHT` (20).
    * @returns Tree typehash.
    * @throws {InvalidTreeHeightError} when height exceeds 20.
    * @example
@@ -841,7 +841,7 @@ export namespace EcrecoverRatifierUtils {
    *
    * @param params.tree - Ecrecover-ratified offer tree-like input to sign.
    * @param params.client - Viem client whose transport signs the tree typed data.
-   * @param params.account - Account used to sign the tree typed data.
+   * @param params.account - Signing account: the maker or an address every maker in the tree authorized.
    * @returns Signature returned by the client.
    * @throws {InvalidOfferParameterError} when raw tree input contains a sell offer with a zero receiver.
    * @throws {InvalidTreeError} when the tree is invalid, contains multiple ratifiers, or spans multiple chain ids.
@@ -1059,7 +1059,7 @@ export namespace EcrecoverRatifierUtils {
    * proof/signature attached to a published offer.
    *
    * @param data - ABI-encoded ratifier data.
-   * @returns Decoded Ecrecover ratifier data.
+   * @returns Signature, root, leaf index and proof decoded from `data`.
    * @example
    * ```ts
    * import { EcrecoverRatifierUtils } from "@morpho-org/midnight-sdk";

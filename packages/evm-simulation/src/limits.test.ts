@@ -7,6 +7,7 @@ import {
   type CheckedOperationLimit,
   type FEELESS_INPUT_TYPES,
   type FeelessInputType,
+  type InputOperationLimit,
   type MidnightAdapterBuyFundingWithdrawal,
   type MidnightDebtPositionBounds,
   type MidnightPositionBounds,
@@ -37,6 +38,22 @@ test("fee and penalty input arrays cover their public unions", () => {
   expectTypeOf<
     (typeof FEELESS_INPUT_TYPES)[number]
   >().toEqualTypeOf<FeelessInputType>();
+});
+
+test("allocator rate caps are limited to Blue reallocation operations", () => {
+  type WithCap<T> = T extends { readonly type: infer Type }
+    ? T extends { readonly maxReallocationPenaltyBps?: infer Cap }
+      ? number extends Cap
+        ? Type
+        : never
+      : never
+    : never;
+  expectTypeOf<WithCap<OperationLimit>>().toEqualTypeOf<
+    ReallocationPenaltyInputType | "blueRefinance"
+  >();
+  expectTypeOf<
+    WithCap<InputOperationLimit>
+  >().toEqualTypeOf<ReallocationPenaltyInputType>();
 });
 
 type MidnightSellLimit = Extract<

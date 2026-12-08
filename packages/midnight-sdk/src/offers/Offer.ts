@@ -233,7 +233,7 @@ export class Offer {
    * prefer {@link Offer.create} so deterministic parameters are validated first.
    *
    * @param offer - Offer class or plain input.
-   * @returns Offer instance.
+   * @returns `offer` itself when it is already an `Offer`, otherwise a new `Offer`.
    * @example
    * ```ts
    * import { Offer } from "@morpho-org/midnight-sdk";
@@ -338,7 +338,7 @@ export class Offer {
    *
    * The hash includes {@link Offer.group} and is computed when accessed.
    *
-   * @returns Offer hash.
+   * @returns EIP-712 struct hash of the offer under `OFFER_TYPEHASH`, including its `group`.
    * @example
    * ```ts
    * import { Offer } from "@morpho-org/midnight-sdk";
@@ -653,7 +653,7 @@ export class Offer {
    * @param params.market - Market params or hydrated market this offer trades.
    * @param params.buy - Whether the maker buys loan assets.
    * @param params.maker - Maker address.
-   * @param params.tick - Offer tick.
+   * @param params.tick - Offer tick in `[0, MAX_TICK]`; must be a multiple of `tickSpacing`.
    * @param params.group - Optional consumption group id for already-grouped offers.
    * @param params.tickSpacing - Optional market tick spacing; defaults to `DEFAULT_TICK_SPACING`.
    * @param params.maxUnits - Optional unit cap; defaults to zero.
@@ -866,7 +866,7 @@ export interface BuildOfferParams {
   readonly buy: boolean;
   /** Maker address. */
   readonly maker: Address;
-  /** Tick. */
+  /** Offer tick in `[0, MAX_TICK]`; must be a multiple of `tickSpacing`. */
   readonly tick: BigIntish;
   /**
    * Optional consumption group id for already-grouped offers, such as offers

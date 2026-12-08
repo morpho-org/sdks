@@ -608,7 +608,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets a market from this snapshot.
    *
-   * @param marketId - Market id to read.
+   * @param marketId - Market id, matched as an exact snapshot key.
    * @returns The market state.
    * @throws {UnknownReallocationMarketError} when the market is absent.
    * @example
@@ -645,7 +645,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets a Vault V2 from this snapshot.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @returns The accrued Vault V2 state.
    * @throws {UnknownReallocationVaultError} when the vault is absent.
    * @example
@@ -686,7 +686,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets one Vault V2 allocation record.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @param id - Derived allocation id.
    * @returns The allocation and cap state.
    * @throws {UnknownReallocationAllocationError} when the record is absent.
@@ -728,7 +728,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets one vault-wide BluePublicAllocator configuration.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @returns The vault-wide allocator configuration.
    * @throws {UnknownReallocationPublicAllocatorConfigError} when it is absent.
    * @example
@@ -765,7 +765,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets fetched allocator authorization state, including an explicit absent value.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @returns The allocator config, or `undefined` when the fetched vault has not authorized it.
    * @throws {UnknownReallocationPublicAllocatorConfigError} when the fetch state is absent.
    */
@@ -780,7 +780,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets the BluePublicAllocator-active adapters for a Vault V2.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @returns The active adapter addresses in their supplied casing, or an empty set when none are active.
    * @throws {UnknownReallocationActiveAdaptersError} when the active-adapter state is absent.
    * @example
@@ -816,7 +816,7 @@ export class VaultV2BlueReallocationData
   /**
    * Gets one adapter-market BluePublicAllocator configuration.
    *
-   * @param vault - Vault V2 address.
+   * @param vault - Vault V2 address, matched case-insensitively.
    * @param adapterMarketCapId - Adapter-scoped market cap id.
    * @returns The allocator cap and permissions.
    * @throws {UnknownReallocationMarketPublicAllocatorConfigError} when it is absent.
@@ -870,8 +870,8 @@ export class VaultV2BlueReallocationData
   /**
    * Gets a supported MorphoMarketV1AdapterV2 from a Vault V2.
    *
-   * @param vault - Vault V2 address.
-   * @param adapter - Adapter address.
+   * @param vault - Vault V2 address, matched case-insensitively.
+   * @param adapter - MorphoMarketV1AdapterV2 address, matched case-insensitively.
    * @returns The accrued adapter state.
    * @throws {UnknownReallocationAdapterError} when it is absent or unsupported.
    * @example

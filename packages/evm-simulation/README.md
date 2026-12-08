@@ -519,9 +519,20 @@ allocator charge in **absolute loan-token base units**, default zero, not a
 WAD-scaled rate. Sum `ceil(allocation.assets * allocation.penalty / 1e18)` across
 allocations. Net proceeds are `(assets - penalty) - floor((assets - penalty) *
 referralFee / 1e18)`; position shares still derive from the gross assets.
-The penalty must leave positive proceeds. Other input types do not accept it;
-refinance still requires a quote including its penalty. Undeclared fees and
-penalties are not deducted from expectations and fail the derived check.
+The penalty must leave positive proceeds. For direct calls to the registered
+Blue bundle, simulation checks that the per-leg rounded total matches the
+declared penalty for typed inputs, and reports it as
+`result.verification.operations[].reallocationPenaltyAssets` in loan-token base units.
+Refinance remains quote-only: include the penalty in the destination debt bound
+on top of the source debt repaid and the referral fee. The same report field
+discloses its allocator cost separately. To check the rate as well as economic
+effects, set `maxReallocationPenaltyBps` to the original intent's cap (integer
+0–200; pass 0 if omitted in the intent). The check uses the rates encoded in
+direct calls to the registered Blue bundle that match the operation's market
+and position owner (the bundle call's sender): successful execution
+requires those rates to match the live allocator. This does not verify nested
+or alternate routes; a requested rate check fails if there is no matching
+direct call. Verify Actions API calldata independently before signing.
 In-kind redeems, refinance, V2 force exits and Midnight operations
 still require explicit quotes; `inputs` is rejected for these types.
 
@@ -940,8 +951,8 @@ remains in the report and other checks.
 
 See [identity and shared-ledger evidence](https://github.com/morpho-org/sdks/blob/main/packages/evm-simulation/test/paired-emitters.md) for issuer
 sources, pinned code reads and integration tests. Standard Anvil cannot reproduce
-Arc's native ledger; its pinned live-RPC test checks the native/ERC-20 interfaces
-without broadcasting transactions.
+Arc's native ledger, so its pinned test forks Arc with Circle's Arc Foundry Anvil
+(`arc-anvil`) and checks the native/ERC-20 interfaces there.
 
 These exceptions trust the verified representation relationships: **no amount bound
 is enforced for any paired emitter**, even if no primary transfer occurs. They do not

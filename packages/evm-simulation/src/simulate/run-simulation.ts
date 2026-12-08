@@ -196,6 +196,7 @@ const PUBLIC_OPERATION_FIELDS = {
   inputs: true,
   referralFee: true,
   reallocationPenalty: true,
+  maxReallocationPenaltyBps: true,
   account: true,
   assetPaid: true,
   assetReceived: true,
@@ -754,6 +755,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
         (call) => call.planned.type === "transaction" && call.logsMissing,
       ),
       morpho,
+      blueBundles: environment.addresses?.bundles?.blueBundlesV1,
       requestTransactions: request.transactions,
     }),
   );

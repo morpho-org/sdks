@@ -12,7 +12,10 @@ import {
   type VaultV2ForceRedeemAction,
 } from "../../types/index.js";
 
-/** Parameters for {@link vaultV2ForceRedeem}. */
+/**
+ * Parameters for {@link vaultV2ForceRedeem}.
+ * @deprecated Use `VaultV2ForceWithdrawParams` with {@link vaultV2ForceWithdraw}. Will be removed in the next major.
+ */
 export interface VaultV2ForceRedeemParams {
   vault: {
     address: Address;
@@ -57,7 +60,7 @@ export type VaultV2ForceRedeemInput = {
  * manipulation. The penalty is applied as a share burn where assets are returned to the vault,
  * so the share price stays stable (except for rounding).
  *
- * @param params.vault.address - The VaultV2 address.
+ * @param params.vault.address - VaultV2 contract whose `multicall` runs the deallocations and redeem.
  * @param params.args.deallocations - The deallocations to perform before redeeming. Must be
  *   non-empty.
  * @param params.args.redeem.shares - Amount of vault shares to redeem after the deallocations
@@ -86,6 +89,7 @@ export type VaultV2ForceRedeemInput = {
  * });
  * // tx satisfies Readonly<Transaction<VaultV2ForceRedeemAction>>
  * ```
+ * @deprecated Vault V2 force redeem encodes no minimum-assets bound or deadline. Prefer `MorphoVaultV2.forceWithdraw` or `prepareVaultV2ForceWithdraw`, which derive the exit share-price floor; {@link vaultV2ForceWithdraw} bounds the exit onchain only with a positive `minSharePriceE27` (`0n` disables the bound). It takes an asset amount rather than shares, pays the submitting account, and supports only vaults with a single `MorphoMarketV1AdapterV2`; multi-adapter and legacy-adapter vaults have no bounded replacement yet. Will be removed in the next major.
  */
 export const vaultV2ForceRedeem = (
   params: VaultV2ForceRedeemParams,

@@ -1,3 +1,7 @@
+import {
+  AccrualVaultV2MorphoMarketV1AdapterV2,
+  MarketParams,
+} from "@morpho-org/blue-sdk";
 import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
 import { getChainAddress, Time } from "@morpho-org/morpho-ts";
 import { createMockClient, mockRead } from "@morpho-org/test/mock";
@@ -18,6 +22,7 @@ import { vaultV2InKindRedeem } from "../../actions/vaultV2/inKindRedeem.js";
 import {
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
+  InKindRedeemMarketNotInAdapterError,
   NonPositiveInputError,
 } from "../../types/index.js";
 import {
@@ -231,6 +236,68 @@ describe("prepareVaultV2InKindRedeem", () => {
     ).rejects.toBeInstanceOf(InKindRedeemCoverageError);
     expect(handle.request).not.toHaveBeenCalled();
   });
+
+  test.each([
+    { position: "before", order: ["unknown", "listed"] },
+    { position: "after", order: ["listed", "unknown"] },
+  ] as const)(
+    "error: markets absent from the adapter's marketIds fail before reads ($position a covering market)",
+    async ({ order }) => {
+      const handle = mockClient();
+      const unknownMarket = new MarketParams({
+        ...inKindMarketParams,
+        collateralToken: "0x0000000000000000000000000000000000001999",
+      });
+      const markets = { unknown: unknownMarket, listed: inKindMarketParams };
+      const prepared = prepareVaultV2InKindRedeem(handle.client, {
+        ...params(),
+        vault: inKindVaultV2Data(),
+        marketParamsList: order.map((key) => markets[key]),
+      });
+      await expect(prepared).rejects.toBeInstanceOf(
+        InKindRedeemMarketNotInAdapterError,
+      );
+      await expect(prepared).rejects.toMatchObject({
+        adapter: IN_KIND_ADAPTER,
+        marketId: unknownMarket.id,
+      });
+      expect(handle.request).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    { position: "before", order: ["dropped", "listed"] },
+    { position: "after", order: ["listed", "dropped"] },
+  ] as const)(
+    "error: a hydrated market with supply shares but absent from marketIds fails before reads ($position a covering market)",
+    async ({ order }) => {
+      const handle = mockClient();
+      const vault = inKindVaultV2Data({ additionalMarket: true });
+      const adapter = vault.accrualAdapters[0];
+      assert(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2);
+      adapter.marketIds = [inKindMarketParams.id];
+      expect(adapter.supplyShares[secondInKindMarketParams.id]).toBeGreaterThan(
+        0n,
+      );
+      const markets = {
+        dropped: secondInKindMarketParams,
+        listed: inKindMarketParams,
+      };
+      const prepared = prepareVaultV2InKindRedeem(handle.client, {
+        ...params(),
+        vault,
+        marketParamsList: order.map((key) => markets[key]),
+      });
+      await expect(prepared).rejects.toBeInstanceOf(
+        InKindRedeemMarketNotInAdapterError,
+      );
+      await expect(prepared).rejects.toMatchObject({
+        adapter: IN_KIND_ADAPTER,
+        marketId: secondInKindMarketParams.id,
+      });
+      expect(handle.request).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("buildVaultV2InKindRedeem", () => {

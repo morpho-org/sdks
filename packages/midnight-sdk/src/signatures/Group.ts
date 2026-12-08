@@ -112,7 +112,7 @@ export class Group implements IGroup {
    * instances are returned as-is.
    *
    * @param entry - Group object or standalone offer.
-   * @returns Group instance.
+   * @returns `entry` itself when it is already a `Group`, otherwise a new group.
    * @throws {InvalidOfferGroupError} when group mechanics are invalid.
    * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @example
@@ -169,8 +169,8 @@ export class Group implements IGroup {
    * offer and copies the validated offers into group-owned instances, so it is
    * resource-intensive and should be done once per group definition.
    *
-   * @param offers - Iterable of offers to group.
-   * @returns Group instance.
+   * @param offers - Offers to group; each is copied with the derived group id, not mutated.
+   * @returns New group whose offers carry the derived group id.
    * @throws {InvalidOfferGroupError} when group mechanics are invalid.
    * @throws {InvalidOfferParameterError} when a sell offer has the zero address as its receiver.
    * @example

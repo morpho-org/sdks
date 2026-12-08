@@ -45,7 +45,7 @@ destination.
 | | `close` | ZeroExLeverageBundlesV1 (repay the whole debt with collateral through a 0x swap) |
 | **VaultV2** | `deposit`, `withdraw`, `redeem` | VaultBundlesV1 |
 | | `forceWithdraw` | VaultExitBundlesV1 |
-| | `forceRedeem` | Vault multicall |
+| | `forceRedeem` (deprecated; use `forceWithdraw`) | Vault multicall |
 | | `inKindRedeem` | VaultExitBundlesV1 |
 | **VaultV1** (MetaMorpho) | `deposit`, `withdraw`, `redeem`, `migrateToV2` | VaultBundlesV1 |
 | | `inKindRedeem` | VaultExitBundlesV1 |
@@ -217,7 +217,11 @@ VaultBundlesV1. Vault `inKindRedeem` and `forceWithdraw` use it so callers can a
 `getRequirements()` to check share authorization to VaultExitBundlesV1 — and, for `inKindRedeem`,
 live Blue liquidity — before invoking `buildTx()`. Calling `buildTx()` directly skips those
 RPC-backed pre-flight checks. `forceRedeem` remains a direct Vault V2 multicall without
-prerequisites.
+prerequisites. It is deprecated because its calldata bounds neither the assets received nor the
+execution time; use `forceWithdraw`, whose derived exit share-price floor VaultExitBundlesV1 enforces onchain.
+`forceWithdraw` takes an asset amount rather than shares, pays the submitting account, and
+supports only vaults with a single `MorphoMarketV1AdapterV2`; multi-adapter and legacy-adapter
+vaults have no bounded replacement yet.
 
 - **`getRequirements()`** — async; the on-chain prerequisites to satisfy first: ERC-20 approvals, ERC-2612 permit signatures, Morpho authorization, or (for Midnight) operator authorization.
 - **`buildTx(signatures?)`** — synchronous; the final, deep-frozen viem transaction. Pass any signatures collected from the requirements.

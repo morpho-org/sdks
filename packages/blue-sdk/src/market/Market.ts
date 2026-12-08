@@ -52,7 +52,7 @@ export interface IMarket {
  */
 export class Market implements IMarket {
   /**
-   * The market's params.
+   * Immutable market parameters; `params.id` is the market id.
    */
   public readonly params: MarketParams;
 
@@ -643,7 +643,20 @@ export class Market implements IMarket {
    * @throws {UnsupportedMarketIrmError} when positive debt requires an unsupported IRM projection.
    * @example
    * ```ts
-   * const { market: after, assets } = market.repay(0n, position.borrowShares);
+   * import { ChainId, Market } from "@morpho-org/blue-sdk";
+   * import { markets } from "@morpho-org/morpho-test";
+   *
+   * const market = new Market({
+   *   params: markets[ChainId.EthMainnet].eth_wstEth,
+   *   totalSupplyAssets: 1_000_000n,
+   *   totalBorrowAssets: 500_000n,
+   *   totalSupplyShares: 1_000_000_000_000n,
+   *   totalBorrowShares: 500_000_000_000n,
+   *   lastUpdate: 1_700_000_000n,
+   *   fee: 0n,
+   * });
+   * const result = market.repay(0n, 100_000_000_000n);
+   * // result.assets === 100_000n; result.shares === 100_000_000_000n
    * ```
    */
   // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params

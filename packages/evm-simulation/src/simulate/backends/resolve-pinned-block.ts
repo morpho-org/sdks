@@ -22,7 +22,7 @@ export interface PinnedBlock extends StateBlock {
  * @param params.blockNumber - Requested block number or tag; defaults to
  *   `latest`.
  * @param params.block - Caller-supplied pin to verify by hash.
- * @returns The resolved {@link PinnedBlock}.
+ * @returns The block's number, hash and timestamp, plus its gas limit when the node reports one.
  * @throws {RpcTransportError} For transport failures and timeouts.
  * @throws {InvalidSimulationResponseError} When the node returns a 2xx body
  *   that is not JSON or is the JSON value `null`, or a block without a number

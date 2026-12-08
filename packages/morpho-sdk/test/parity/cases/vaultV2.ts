@@ -11,6 +11,7 @@ import {
   ExcessiveSlippageToleranceError,
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
+  InKindRedeemMarketNotInAdapterError,
   InKindRedeemZeroDeallocationError,
   InputExceedsMaxError,
   InsufficientBlueBalanceForInKindRedeemError,
@@ -356,8 +357,6 @@ export const vaultV2InKindRedeemCases: readonly InKindRedeemCase<VaultV2Fixture>
       vault: { assetBalance: 500n },
       blueBalance: 0n,
     },
-    // vaultV2.inKindRedeem.test.ts: behavior: treats markets absent from the adapter snapshot as zero
-    { name: "market absent from the adapter", markets: ["unknown", "first"] },
     // vaultV2.inKindRedeem.test.ts: behavior: allowance threshold includes separately rounded penalty burns
     {
       name: "penalty burns, allowance at the threshold",
@@ -448,6 +447,24 @@ export const vaultV2InKindRedeemCases: readonly InKindRedeemCase<VaultV2Fixture>
 export const vaultV2InKindRedeemRejections: readonly Rejection<
   InKindRedeemCase<VaultV2Fixture>
 >[] = [
+  // vaultV2.inKindRedeem.test.ts: error: rejects markets absent from the adapter's marketIds (before a covering market)
+  {
+    name: "market absent from the adapter",
+    errors: {
+      entity: InKindRedeemMarketNotInAdapterError,
+      plan: InKindRedeemMarketNotInAdapterError,
+    },
+    markets: ["unknown", "first"],
+  },
+  // vaultV2.inKindRedeem.test.ts: error: rejects markets absent from the adapter's marketIds (after a covering market)
+  {
+    name: "market absent from the adapter after a covering market",
+    errors: {
+      entity: InKindRedeemMarketNotInAdapterError,
+      plan: InKindRedeemMarketNotInAdapterError,
+    },
+    markets: ["first", "unknown"],
+  },
   // vaultV2.inKindRedeem.test.ts: error: duplicate markets do not double-count coverage
   {
     name: "duplicate markets",

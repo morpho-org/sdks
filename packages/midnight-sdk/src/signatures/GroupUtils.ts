@@ -169,7 +169,7 @@ export namespace GroupUtils {
    * PriceRatifierV1 commit to scheme leaf hashes, so use
    * `RateRatifierV1.groupId` / `PriceRatifierV1.groupId` for those.
    *
-   * @param offers - Offers to hash as one group.
+   * @param offers - Non-empty offers, each hashed with `group = 0`; their order does not change the id.
    * @returns Content-addressed group id.
    * @throws {InvalidOfferGroupError} when `offers` is empty.
    * @example
