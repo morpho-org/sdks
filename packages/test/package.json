@@ -1,33 +1,24 @@
 {
   "name": "@morpho-org/test",
-  "description": "Viem-based package that exports utilities to build Vitest & Playwright fixtures that spawn anvil forks as child processes.",
   "version": "2.17.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/test"
-  },
+  "description": "Viem-based package that exports utilities to build Vitest & Playwright fixtures that spawn anvil forks as child processes.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
-  "type": "module",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/test"
+  },
   "files": [
     "lib"
   ],
+  "type": "module",
   "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./vitest": "./src/vitest.ts",
-    "./fixtures": "./src/fixtures.ts",
-    "./midnight": "./src/midnight.ts",
-    "./mock": "./src/mock.ts",
-    "./chaos": "./src/chaos.ts",
-    "./playwright": "./src/playwright.ts"
-  },
   "typesVersions": {
     "*": {
       "vitest": [
@@ -50,43 +41,40 @@
       ]
     }
   },
-  "scripts": {
-    "prepublish": "bun run build",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
-  },
-  "dependencies": {
-    "lodash.kebabcase": "^4.1.1",
-    "viem-deal": "^2.0.4",
-    "viem-tracer": "^1.8.0"
-  },
-  "peerDependencies": {
-    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
-    "@playwright/test": "^1.48.1",
-    "viem": "^2.21.10",
-    "vitest": ">=2.1.2 <5.0.0"
-  },
-  "peerDependenciesMeta": {
-    "@morpho-org/morpho-ts": {
-      "optional": true
-    },
-    "@playwright/test": {
-      "optional": true
-    },
-    "vitest": {
-      "optional": true
-    }
-  },
-  "devDependencies": {
-    "@morpho-org/morpho-ts": "workspace:^",
-    "@playwright/test": "^1.62.1",
-    "@types/lodash.kebabcase": "^4.1.9",
-    "typescript": "catalog:",
-    "viem": "^2.55.10",
-    "vitest": "catalog:"
+  "exports": {
+    ".": "./src/index.ts",
+    "./vitest": "./src/vitest.ts",
+    "./fixtures": "./src/fixtures.ts",
+    "./midnight": "./src/midnight.ts",
+    "./mock": "./src/mock.ts",
+    "./chaos": "./src/chaos.ts",
+    "./playwright": "./src/playwright.ts"
   },
   "publishConfig": {
+    "main": "./lib/cjs/index.js",
+    "types": "./lib/esm/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "vitest": [
+          "lib/esm/vitest.d.ts"
+        ],
+        "fixtures": [
+          "lib/esm/fixtures.d.ts"
+        ],
+        "midnight": [
+          "lib/esm/midnight.d.ts"
+        ],
+        "mock": [
+          "lib/esm/mock.d.ts"
+        ],
+        "chaos": [
+          "lib/esm/chaos.d.ts"
+        ],
+        "playwright": [
+          "lib/esm/playwright.d.ts"
+        ]
+      }
+    },
     "exports": {
       ".": {
         "types": "./lib/esm/index.d.ts",
@@ -122,30 +110,42 @@
         "import": "./lib/esm/playwright.js",
         "require": "./lib/cjs/playwright.js"
       }
+    }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
+  },
+  "dependencies": {
+    "lodash.kebabcase": "^4.1.1",
+    "viem-deal": "^2.0.4",
+    "viem-tracer": "^1.8.0"
+  },
+  "devDependencies": {
+    "@morpho-org/morpho-ts": "workspace:^",
+    "@playwright/test": "^1.62.1",
+    "@types/lodash.kebabcase": "^4.1.9",
+    "typescript": "catalog:",
+    "viem": "^2.55.10",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
+    "@playwright/test": "^1.48.1",
+    "viem": "^2.21.10",
+    "vitest": ">=2.1.2 <5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@morpho-org/morpho-ts": {
+      "optional": true
     },
-    "main": "./lib/cjs/index.js",
-    "types": "./lib/esm/index.d.ts",
-    "typesVersions": {
-      "*": {
-        "vitest": [
-          "lib/esm/vitest.d.ts"
-        ],
-        "fixtures": [
-          "lib/esm/fixtures.d.ts"
-        ],
-        "midnight": [
-          "lib/esm/midnight.d.ts"
-        ],
-        "mock": [
-          "lib/esm/mock.d.ts"
-        ],
-        "chaos": [
-          "lib/esm/chaos.d.ts"
-        ],
-        "playwright": [
-          "lib/esm/playwright.d.ts"
-        ]
-      }
+    "@playwright/test": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
     }
   }
 }

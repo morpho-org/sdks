@@ -8,17 +8,17 @@ export function parseReleaseSpec(spec: string): {
   name: string;
   version: string;
 } {
-  const separator = spec.lastIndexOf("@");
+  const separator = spec.lastIndexOf('@');
   if (separator <= 0 || separator === spec.length - 1) {
-    throw new Error("Expected a release spec in <name>@<version> form.");
+    throw new Error('Expected a release spec in <name>@<version> form.');
   }
   const name = spec.slice(0, separator);
   const version = spec.slice(separator + 1);
   if (!/^@morpho-org\/[a-z0-9._-]+$/.test(name)) {
-    throw new Error("Package name must be in the @morpho-org scope.");
+    throw new Error('Package name must be in the @morpho-org scope.');
   }
   if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.test(version)) {
-    throw new Error("Version must be a strict semver version.");
+    throw new Error('Version must be a strict semver version.');
   }
   return { name, version };
 }
@@ -40,13 +40,10 @@ export function getErrorMessage(error: unknown): string {
  * @returns The value with every control character replaced by "?".
  */
 export function sanitizeLogLine(value: string): string {
-  let sanitized = "";
+  let sanitized = '';
   for (const character of value) {
     const codePoint = character.codePointAt(0);
-    sanitized +=
-      codePoint != null && (codePoint <= 0x1f || codePoint === 0x7f)
-        ? "?"
-        : character;
+    sanitized += codePoint != null && (codePoint <= 0x1f || codePoint === 0x7f) ? '?' : character;
   }
 
   return sanitized;

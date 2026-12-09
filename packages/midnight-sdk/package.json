@@ -1,22 +1,22 @@
 {
   "name": "@morpho-org/midnight-sdk",
-  "description": "Viem-based package for Morpho Midnight that exports protocol utilities, fetch helpers, and Midnight API utilities under a dedicated API subpath.",
   "version": "2.11.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": "github:morpho-org/sdks",
+  "description": "Viem-based package for Morpho Midnight that exports protocol utilities, fetch helpers, and Midnight API utilities under a dedicated API subpath.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": "github:morpho-org/sdks",
+  "files": [
+    "lib",
+    "MIGRATION-v1-to-v2.md"
+  ],
   "type": "module",
+  "sideEffects": false,
   "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./api": "./src/api/index.ts",
-    "./package.json": "./package.json"
-  },
   "typesVersions": {
     "*": {
       "api": [
@@ -24,34 +24,21 @@
       ]
     }
   },
-  "sideEffects": false,
-  "files": [
-    "lib",
-    "MIGRATION-v1-to-v2.md"
-  ],
-  "scripts": {
-    "prepublish": "bun run build",
-    "compile": "node ../../scripts/compile-solidity.ts midnight-sdk",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json",
-    "test": "vitest --root ../.. --project midnight-sdk --project midnight-sdk-fork"
-  },
-  "peerDependencies": {
-    "@morpho-org/morpho-ts": "^4.6.0-0",
-    "viem": "^2.0.0"
-  },
-  "devDependencies": {
-    "@morpho-org/morpho-ts": "workspace:^",
-    "@morpho-org/test": "workspace:^",
-    "fast-check": "catalog:",
-    "typescript": "catalog:",
-    "viem": "^2.55.10",
-    "vitest": "catalog:"
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api/index.ts",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "main": "./lib/cjs/index.js",
     "types": "./lib/esm/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "api": [
+          "lib/esm/api/index.d.ts"
+        ]
+      }
+    },
     "exports": {
       ".": {
         "types": "./lib/esm/index.d.ts",
@@ -64,13 +51,26 @@
         "require": "./lib/cjs/api/index.js"
       },
       "./package.json": "./package.json"
-    },
-    "typesVersions": {
-      "*": {
-        "api": [
-          "lib/esm/api/index.d.ts"
-        ]
-      }
     }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "compile": "node ../../scripts/compile-solidity.ts midnight-sdk",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json",
+    "test": "vitest --root ../.. --project midnight-sdk --project midnight-sdk-fork"
+  },
+  "devDependencies": {
+    "@morpho-org/morpho-ts": "workspace:^",
+    "@morpho-org/test": "workspace:^",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "viem": "^2.55.10",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@morpho-org/morpho-ts": "^4.6.0-0",
+    "viem": "^2.0.0"
   }
 }

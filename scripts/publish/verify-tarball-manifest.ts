@@ -12,18 +12,15 @@
  * Nothing besides `name@version` may be printed on stdout.
  */
 
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from 'node:fs';
 
-import { isMain, reportCliError, writeStdout } from "../workflow.ts";
-import type { TarballIdentity } from "./read-tarball-identity.ts";
+import type { TarballIdentity } from './read-tarball-identity.ts';
 
-const NPMJS_REGISTRY_URLS = new Set([
-  "https://registry.npmjs.org",
-  "https://registry.npmjs.org/",
-]);
+import { isMain, reportCliError, writeStdout } from '../workflow.ts';
 
-const NPM_NAME_PATTERN =
-  /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+const NPMJS_REGISTRY_URLS = new Set(['https://registry.npmjs.org', 'https://registry.npmjs.org/']);
+
+const NPM_NAME_PATTERN = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 
 /** Official SemVer regex from https://semver.org; shared with release verifiers. */
 export const SEMVER_PATTERN =
@@ -51,27 +48,25 @@ export function verifyPublishConfig(manifest: TarballManifest): void {
     return;
   }
 
-  if (typeof publishConfig !== "object" || Array.isArray(publishConfig)) {
+  if (typeof publishConfig !== 'object' || Array.isArray(publishConfig)) {
     throw new Error(
       `Invalid publishConfig in manifest: expected an object, got ${
-        Array.isArray(publishConfig) ? "array" : typeof publishConfig
+        Array.isArray(publishConfig) ? 'array' : typeof publishConfig
       }.`,
     );
   }
 
-  for (const [key, value] of Object.entries(
-    publishConfig as Record<string, unknown>,
-  )) {
+  for (const [key, value] of Object.entries(publishConfig as Record<string, unknown>)) {
     switch (key) {
-      case "access":
-        if (value !== "public") {
+      case 'access':
+        if (value !== 'public') {
           throw new Error(
             `Invalid publishConfig.access in manifest: expected "public", got ${JSON.stringify(value)}.`,
           );
         }
         break;
-      case "registry":
-        if (typeof value !== "string" || !NPMJS_REGISTRY_URLS.has(value)) {
+      case 'registry':
+        if (typeof value !== 'string' || !NPMJS_REGISTRY_URLS.has(value)) {
           throw new Error(
             `Invalid publishConfig.registry in manifest: expected "${[...NPMJS_REGISTRY_URLS].join('" or "')}", got ${JSON.stringify(value)}.`,
           );
@@ -89,20 +84,14 @@ export function verifyPublishConfig(manifest: TarballManifest): void {
  * Verifies that a packed package manifest's `name` and `version` are safe to
  * trust for the artifact bijection check in `release.yml`, and returns them.
  */
-export function verifyManifestIdentity(
-  manifest: TarballManifest,
-): TarballIdentity {
+export function verifyManifestIdentity(manifest: TarballManifest): TarballIdentity {
   const { name, version } = manifest;
-  if (
-    typeof name !== "string" ||
-    name.length > 214 ||
-    !NPM_NAME_PATTERN.test(name)
-  ) {
+  if (typeof name !== 'string' || name.length > 214 || !NPM_NAME_PATTERN.test(name)) {
     throw new Error(
       `Invalid name in manifest: expected an npm package name, got ${JSON.stringify(name)}.`,
     );
   }
-  if (typeof version !== "string" || !SEMVER_PATTERN.test(version)) {
+  if (typeof version !== 'string' || !SEMVER_PATTERN.test(version)) {
     throw new Error(
       `Invalid version in manifest: expected a semver version, got ${JSON.stringify(version)}.`,
     );
@@ -118,16 +107,9 @@ export function verifyManifestIdentity(
  * @returns The manifest, ready for {@link verifyTarballManifest}.
  * @throws If the text isn't JSON or its top level isn't an object.
  */
-export function parseTarballManifest(
-  text: string,
-  label: string,
-): TarballManifest {
+export function parseTarballManifest(text: string, label: string): TarballManifest {
   const manifest: unknown = JSON.parse(text);
-  if (
-    manifest === null ||
-    typeof manifest !== "object" ||
-    Array.isArray(manifest)
-  ) {
+  if (manifest === null || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error(`Manifest at "${label}" is not a JSON object.`);
   }
   return manifest as TarballManifest;
@@ -137,9 +119,7 @@ export function parseTarballManifest(
  * Runs every manifest gate (`publishConfig` allowlist first, then identity)
  * and returns the validated `name`/`version`.
  */
-export function verifyTarballManifest(
-  manifest: TarballManifest,
-): TarballIdentity {
+export function verifyTarballManifest(manifest: TarballManifest): TarballIdentity {
   verifyPublishConfig(manifest);
   return verifyManifestIdentity(manifest);
 }
@@ -148,9 +128,7 @@ export function verifyTarballManifest(
 export function main(argv: readonly string[] = process.argv.slice(2)): void {
   const manifestPath = argv[0];
   if (manifestPath == null) {
-    throw new Error(
-      "Usage: node scripts/publish/verify-tarball-manifest.ts <manifest-path>",
-    );
+    throw new Error('Usage: node scripts/publish/verify-tarball-manifest.ts <manifest-path>');
   }
 
   if (!lstatSync(manifestPath).isFile()) {
@@ -158,7 +136,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
   }
 
   const { name, version } = verifyTarballManifest(
-    parseTarballManifest(readFileSync(manifestPath, "utf8"), manifestPath),
+    parseTarballManifest(readFileSync(manifestPath, 'utf8'), manifestPath),
   );
   writeStdout(`${name}@${version}\n`);
 }

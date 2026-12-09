@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -10,12 +10,13 @@ import {
   readFileSync,
   unlinkSync,
   writeFileSync,
-} from "node:fs";
-import { join, resolve } from "node:path";
-import { parseArgs } from "node:util";
+} from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
-import { isMain, reportCliError, writeStdout } from "../workflow.ts";
-import type { TarballIdentity } from "./read-tarball-identity.ts";
+import type { TarballIdentity } from './read-tarball-identity.ts';
+
+import { isMain, reportCliError, writeStdout } from '../workflow.ts';
 
 /** A package that is published to npm. */
 export interface PublicPackage extends TarballIdentity {
@@ -33,19 +34,16 @@ export interface PublicPackage extends TarballIdentity {
  * @returns The name and version.
  * @throws If a non-private manifest lacks a string name or version.
  */
-export function publicIdentity(
-  manifest: unknown,
-  location: string,
-): TarballIdentity | undefined {
-  if (typeof manifest !== "object" || manifest === null) {
+export function publicIdentity(manifest: unknown, location: string): TarballIdentity | undefined {
+  if (typeof manifest !== 'object' || manifest === null) {
     throw new Error(`${location} must be a JSON object.`);
   }
-  if ("private" in manifest && manifest.private === true) return undefined;
+  if ('private' in manifest && manifest.private === true) return undefined;
   if (
-    !("name" in manifest) ||
-    typeof manifest.name !== "string" ||
-    !("version" in manifest) ||
-    typeof manifest.version !== "string"
+    !('name' in manifest) ||
+    typeof manifest.name !== 'string' ||
+    !('version' in manifest) ||
+    typeof manifest.version !== 'string'
   ) {
     throw new Error(`${location} needs a "name" and a "version".`);
   }
@@ -60,12 +58,12 @@ export function publicIdentity(
  */
 export function listPublicPackages(root: string): PublicPackage[] {
   const packages: PublicPackage[] = [];
-  for (const name of readdirSync(join(root, "packages")).sort()) {
+  for (const name of readdirSync(join(root, 'packages')).sort()) {
     const dir = `packages/${name}`;
-    const manifestPath = join(root, dir, "package.json");
+    const manifestPath = join(root, dir, 'package.json');
     if (!existsSync(manifestPath)) continue;
     const identity = publicIdentity(
-      JSON.parse(readFileSync(manifestPath, "utf8")),
+      JSON.parse(readFileSync(manifestPath, 'utf8')),
       `"${dir}/package.json"`,
     );
     if (identity) packages.push({ dir, ...identity });
@@ -114,34 +112,21 @@ export function releaseTag(pkg: TarballIdentity) {
  */
 export function releaseCommit(root: string, pkg: PublicPackage): string {
   let path = `${pkg.dir}/package.json`;
-  let tip = "HEAD";
+  let tip = 'HEAD';
   const git = (...args: string[]) =>
-    execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  const identityAt = (
-    commit: string,
-    manifestPath: string,
-  ): TarballIdentity | undefined | null => {
-    if (!git("ls-tree", "--name-only", commit, "--", manifestPath).trim())
-      return null;
-    const manifest: unknown = JSON.parse(
-      git("show", `${commit}:${manifestPath}`),
-    );
+    execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+  const identityAt = (commit: string, manifestPath: string): TarballIdentity | undefined | null => {
+    if (!git('ls-tree', '--name-only', commit, '--', manifestPath).trim()) return null;
+    const manifest: unknown = JSON.parse(git('show', `${commit}:${manifestPath}`));
     return publicIdentity(manifest, `"${manifestPath}" at ${commit}`);
   };
   const isCurrent = (identity: TarballIdentity | undefined | null) =>
     identity?.name === pkg.name && identity?.version === pkg.version;
   for (;;) {
-    const history = git(
-      "log",
-      "--first-parent",
-      "--format=%H %P",
-      tip,
-      "--",
-      path,
-    )
-      .split("\n")
+    const history = git('log', '--first-parent', '--format=%H %P', tip, '--', path)
+      .split('\n')
       .filter(Boolean)
-      .map((line) => line.split(" "));
+      .map((line) => line.split(' '));
     let moved = false;
     for (const [commit, parent] of history) {
       if (!commit || !isCurrent(identityAt(commit, path))) continue;
@@ -151,27 +136,23 @@ export function releaseCommit(root: string, pkg: PublicPackage): string {
       if (parentIdentity !== null) return commit;
 
       const matches = git(
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "--diff-filter=D",
+        'diff',
+        '--name-only',
+        '--no-renames',
+        '--diff-filter=D',
         parent,
         commit,
-        "--",
-        "packages/*/package.json",
+        '--',
+        'packages/*/package.json',
       )
-        .split("\n")
+        .split('\n')
         .filter(Boolean)
-        .filter((candidatePath) =>
-          /^packages\/[^/]+\/package\.json$/.test(candidatePath),
-        )
+        .filter((candidatePath) => /^packages\/[^/]+\/package\.json$/.test(candidatePath))
         .filter((candidatePath) => {
-          const contents = git("show", `${parent}:${candidatePath}`);
+          const contents = git('show', `${parent}:${candidatePath}`);
           try {
             const manifest: unknown = JSON.parse(contents);
-            return isCurrent(
-              publicIdentity(manifest, `"${candidatePath}" at ${parent}`),
-            );
+            return isCurrent(publicIdentity(manifest, `"${candidatePath}" at ${parent}`));
           } catch {
             return false;
           }
@@ -179,10 +160,8 @@ export function releaseCommit(root: string, pkg: PublicPackage): string {
       if (matches.length === 0) return commit;
       if (matches.length > 1) {
         const dirs = matches
-          .map((candidatePath) =>
-            candidatePath.slice(0, -"/package.json".length),
-          )
-          .join(", ");
+          .map((candidatePath) => candidatePath.slice(0, -'/package.json'.length))
+          .join(', ');
         throw new Error(
           `${pkg.name} ${pkg.version} moved at ${commit} from more than one directory holding that name and version (${dirs}). History can't be changed and every run recomputes this, so bump the package's version to give it a release commit after ${commit}.`,
         );
@@ -203,8 +182,8 @@ export function releaseCommit(root: string, pkg: PublicPackage): string {
  * @param pkg - The package.
  * @returns `<scope>-<name>-<version>.tgz`, without the `@`.
  */
-export function tarballName(pkg: Pick<PublicPackage, "name" | "version">) {
-  return `${pkg.name.replace(/^@/, "").replace("/", "-")}-${pkg.version}.tgz`;
+export function tarballName(pkg: Pick<PublicPackage, 'name' | 'version'>) {
+  return `${pkg.name.replace(/^@/, '').replace('/', '-')}-${pkg.version}.tgz`;
 }
 
 /**
@@ -219,25 +198,25 @@ export function publishManifest(pkg: Readonly<Record<string, unknown>>) {
   if (pkg.publishConfig) {
     const config = { ...(pkg.publishConfig as Record<string, unknown>) };
     for (const key of [
-      "name",
-      "bin",
-      "engines",
-      "type",
-      "imports",
-      "main",
-      "module",
-      "typings",
-      "types",
-      "exports",
-      "browser",
-      "esnext",
-      "es2015",
-      "unpkg",
-      "umd:main",
-      "os",
-      "cpu",
-      "libc",
-      "typesVersions",
+      'name',
+      'bin',
+      'engines',
+      'type',
+      'imports',
+      'main',
+      'module',
+      'typings',
+      'types',
+      'exports',
+      'browser',
+      'esnext',
+      'es2015',
+      'unpkg',
+      'umd:main',
+      'os',
+      'cpu',
+      'libc',
+      'typesVersions',
     ]) {
       if (!(key in config)) continue;
       manifest[key] = config[key];
@@ -246,8 +225,8 @@ export function publishManifest(pkg: Readonly<Record<string, unknown>>) {
     if (Object.keys(config).length) manifest.publishConfig = config;
     else delete manifest.publishConfig;
   }
-  if (typeof manifest.repository === "string")
-    manifest.repository = { type: "git", url: manifest.repository };
+  if (typeof manifest.repository === 'string')
+    manifest.repository = { type: 'git', url: manifest.repository };
   return manifest;
 }
 
@@ -259,13 +238,13 @@ export function publishManifest(pkg: Readonly<Record<string, unknown>>) {
  * @example packPackage({ dir: "packages/morpho-ts", out: "tarballs" });
  */
 export function packPackage({
-  root = ".",
+  root = '.',
   dir,
   out,
   run = (cwd, destination) => {
-    execFileSync("bun", ["pm", "pack", "--destination", destination], {
+    execFileSync('bun', ['pm', 'pack', '--destination', destination], {
       cwd,
-      stdio: ["ignore", "inherit", "inherit"],
+      stdio: ['ignore', 'inherit', 'inherit'],
     });
   },
 }: {
@@ -275,15 +254,13 @@ export function packPackage({
   readonly run?: (cwd: string, destination: string) => void;
 }): void {
   const directory = join(root, dir);
-  const path = join(directory, "package.json");
+  const path = join(directory, 'package.json');
   const original = readFileSync(path);
-  const license = join(directory, "LICENSE");
+  const license = join(directory, 'LICENSE');
   const inheritLicense =
     !readdirSync(directory, { withFileTypes: true }).some(
-      (entry) =>
-        (entry.isFile() || entry.isSymbolicLink()) &&
-        /^LICEN[CS]E/i.test(entry.name),
-    ) && existsSync(join(root, "LICENSE"));
+      (entry) => (entry.isFile() || entry.isSymbolicLink()) && /^LICEN[CS]E/i.test(entry.name),
+    ) && existsSync(join(root, 'LICENSE'));
   let copiedLicense = false;
   try {
     // bun pm pack does not apply the publishConfig overrides pnpm pack applied.
@@ -292,7 +269,7 @@ export function packPackage({
       `${JSON.stringify(publishManifest(JSON.parse(original.toString())), null, 2)}\n`,
     );
     if (inheritLicense) {
-      copyFileSync(join(root, "LICENSE"), license);
+      copyFileSync(join(root, 'LICENSE'), license);
       copiedLicense = true;
     }
     run(directory, resolve(out));
@@ -317,38 +294,36 @@ function main(argv: readonly string[] = process.argv.slice(2)): void {
   const { values } = parseArgs({
     args: [...argv],
     options: {
-      out: { type: "string" },
-      tags: { type: "boolean" },
-      prereleases: { type: "boolean" },
+      out: { type: 'string' },
+      tags: { type: 'boolean' },
+      prereleases: { type: 'boolean' },
     },
   });
   if (values.tags) {
-    for (const pkg of listPublicPackages(".")) {
+    for (const pkg of listPublicPackages('.')) {
       if (values.prereleases && !isPrerelease(pkg.version)) continue;
-      writeStdout(`${releaseTag(pkg)}\t${releaseCommit(".", pkg)}\n`);
+      writeStdout(`${releaseTag(pkg)}\t${releaseCommit('.', pkg)}\n`);
     }
   } else if (values.out) {
     const out = values.out;
     // No package defines a prepack or prepare hook, so `bun pm pack` ships the built
     // `lib/` and replaces `workspace:` ranges with real versions.
     mkdirSync(out, { recursive: true });
-    for (const { dir } of listPublicPackages(".")) {
+    for (const { dir } of listPublicPackages('.')) {
       packPackage({ dir, out });
     }
     const sums = readdirSync(out)
-      .filter((name) => name.endsWith(".tgz"))
+      .filter((name) => name.endsWith('.tgz'))
       .sort()
       .map((name) => {
-        const hash = createHash("sha256")
+        const hash = createHash('sha256')
           .update(readFileSync(join(out, name)))
-          .digest("hex");
+          .digest('hex');
         return `${hash}  ./${name}\n`;
       });
-    writeFileSync(join(out, "SHA256SUMS"), sums.join(""));
+    writeFileSync(join(out, 'SHA256SUMS'), sums.join(''));
   } else {
-    throw new Error(
-      "Usage: node scripts/publish/pack.ts --out <dir> | --tags [--prereleases]",
-    );
+    throw new Error('Usage: node scripts/publish/pack.ts --out <dir> | --tags [--prereleases]');
   }
 }
 

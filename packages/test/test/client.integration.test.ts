@@ -1,12 +1,13 @@
-import { http, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { spawnAnvil } from "../src/anvil.js";
-import { createAnvilTestClient } from "../src/client.js";
+import { http, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
 
-describe("transaction automine transitions", () => {
+import { spawnAnvil } from '../src/anvil.js';
+import { createAnvilTestClient } from '../src/client.js';
+
+describe('transaction automine transitions', () => {
   test.each([false, true])(
-    "observes mode changes from another client: initially %s",
+    'observes mode changes from another client: initially %s',
     async (initialAutomine) => {
       const node = await spawnAnvil({
         chainId: mainnet.id,
@@ -53,9 +54,9 @@ describe("transaction automine transitions", () => {
               .map((tx) => tx.hash),
           ).toContain(hash);
         } else {
-          await expect(
-            controller.getTransactionReceipt({ hash }),
-          ).resolves.toMatchObject({ transactionHash: hash });
+          await expect(controller.getTransactionReceipt({ hash })).resolves.toMatchObject({
+            transactionHash: hash,
+          });
         }
       } finally {
         try {

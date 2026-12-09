@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, matchesGlob, relative } from "node:path";
-import { fileURLToPath } from "node:url";
-import { parseSync } from "vite";
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, matchesGlob, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseSync } from 'vite';
 
 const ID_PATTERN = /INV-\d{2}/;
 
@@ -11,38 +11,28 @@ const ID_PATTERN = /INV-\d{2}/;
  * an `INV-NN` cell.
  */
 export const parseDocumentedIds = (markdown: string): string[] => {
-  const lines = markdown.split("\n");
+  const lines = markdown.split('\n');
   const header = lines.findIndex((line) => /^\|\s*ID\s*\|/.test(line));
   if (header === -1) return [];
   const rows: string[] = [];
   for (const line of lines.slice(header + 2)) {
-    if (!line.startsWith("|")) break;
-    rows.push((line.split("|")[1] ?? "").trim());
+    if (!line.startsWith('|')) break;
+    rows.push((line.split('|')[1] ?? '').trim());
   }
-  const malformed = rows.filter(
-    (cell) => !new RegExp(`^${ID_PATTERN.source}$`).test(cell),
-  );
+  const malformed = rows.filter((cell) => !new RegExp(`^${ID_PATTERN.source}$`).test(cell));
   if (malformed.length > 0)
     throw new Error(
-      `Malformed invariant IDs in SECURITY.md (expected INV-NN): ${malformed.map((cell) => `"${cell}"`).join(", ")}`,
+      `Malformed invariant IDs in SECURITY.md (expected INV-NN): ${malformed.map((cell) => `"${cell}"`).join(', ')}`,
     );
   const duplicates = rows.filter((id, index) => rows.indexOf(id) !== index);
   if (duplicates.length > 0)
-    throw new Error(
-      `Duplicate invariant IDs in SECURITY.md: ${duplicates.join(", ")}`,
-    );
+    throw new Error(`Duplicate invariant IDs in SECURITY.md: ${duplicates.join(', ')}`);
   return rows;
 };
 
-const TEST_FUNCTIONS = new Set(["describe", "test", "it"]);
+const TEST_FUNCTIONS = new Set(['describe', 'test', 'it']);
 /** Modifiers that skip a block, or may skip it depending on a runtime condition. */
-const SKIPPING_MODIFIERS = new Set([
-  "skip",
-  "todo",
-  "fails",
-  "skipIf",
-  "runIf",
-]);
+const SKIPPING_MODIFIERS = new Set(['skip', 'todo', 'fails', 'skipIf', 'runIf']);
 const TAG_PATTERN = new RegExp(`^\\[(${ID_PATTERN.source})\\]`);
 
 interface AstNode {
@@ -51,21 +41,20 @@ interface AstNode {
 }
 
 const isNode = (value: unknown): value is AstNode =>
-  typeof value === "object" &&
+  typeof value === 'object' &&
   value != null &&
-  typeof (value as { type?: unknown }).type === "string";
+  typeof (value as { type?: unknown }).type === 'string';
 
 /** Returns the function and modifiers of a Vitest call such as `test.skipIf(x)(…)`, or `undefined`. */
 const testCallee = (
   callee: AstNode,
 ): { readonly name: string; readonly modifiers: string[] } | undefined => {
-  if (callee.type === "Identifier")
+  if (callee.type === 'Identifier')
     return TEST_FUNCTIONS.has(callee.name as string)
       ? { name: callee.name as string, modifiers: [] }
       : undefined;
-  if (callee.type === "CallExpression")
-    return testCallee(callee.callee as AstNode);
-  if (callee.type === "MemberExpression" && isNode(callee.property)) {
+  if (callee.type === 'CallExpression') return testCallee(callee.callee as AstNode);
+  if (callee.type === 'MemberExpression' && isNode(callee.property)) {
     const inner = testCallee(callee.object as AstNode);
     return (
       inner && {
@@ -86,71 +75,54 @@ const testCallee = (
  */
 export const parseTaggedIds = (
   source: string,
-  file = "test.ts",
+  file = 'test.ts',
 ): { readonly active: string[]; readonly skipped: string[] } => {
-  const { program, errors } = parseSync(file, source, { lang: "ts" });
-  if (errors.length > 0)
-    throw new Error(`Cannot parse ${file}: ${errors[0]?.message}`);
+  const { program, errors } = parseSync(file, source, { lang: 'ts' });
+  if (errors.length > 0) throw new Error(`Cannot parse ${file}: ${errors[0]?.message}`);
   const active = new Set<string>();
   const skipped = new Set<string>();
   /** Visits `value` and returns whether it contains a test that runs. */
   const visit = (value: unknown, inSkipped: boolean): boolean => {
     if (Array.isArray(value))
-      return value.reduce<boolean>(
-        (found, item) => visit(item, inSkipped) || found,
-        false,
-      );
+      return value.reduce<boolean>((found, item) => visit(item, inSkipped) || found, false);
     if (!isNode(value)) return false;
-    const call =
-      value.type === "CallExpression"
-        ? testCallee(value.callee as AstNode)
-        : undefined;
+    const call = value.type === 'CallExpression' ? testCallee(value.callee as AstNode) : undefined;
     const args = (value.arguments ?? []) as AstNode[];
     const [title, options] = args;
     // A Vitest options object such as `{ skip: true }` may also skip the block.
     const skippedByOptions =
-      options?.type === "ObjectExpression" &&
+      options?.type === 'ObjectExpression' &&
       (options.properties as AstNode[]).some(
         ({ type, key, value: option }) =>
-          type === "Property" &&
+          type === 'Property' &&
           isNode(key) &&
           SKIPPING_MODIFIERS.has((key.name ?? key.value) as string) &&
-          !(
-            isNode(option) &&
-            option.type === "Literal" &&
-            option.value === false
-          ),
+          !(isNode(option) && option.type === 'Literal' && option.value === false),
       );
     const isSkipped =
       inSkipped ||
       (call != null &&
-        (call.modifiers.some((modifier) => SKIPPING_MODIFIERS.has(modifier)) ||
-          skippedByOptions));
+        (call.modifiers.some((modifier) => SKIPPING_MODIFIERS.has(modifier)) || skippedByOptions));
     let runs = false;
     for (const [key, child] of Object.entries(value))
-      if (key !== "type") runs = visit(child, isSkipped) || runs;
+      if (key !== 'type') runs = visit(child, isSkipped) || runs;
     if (call == null) return runs;
     const runsHere =
       !isSkipped &&
-      (call.name === "describe"
+      (call.name === 'describe'
         ? runs
         : args
             .slice(1)
             .some(
-              ({ type }) =>
-                type === "ArrowFunctionExpression" ||
-                type === "FunctionExpression",
+              ({ type }) => type === 'ArrowFunctionExpression' || type === 'FunctionExpression',
             ));
     const titleText =
-      title?.type === "Literal"
+      title?.type === 'Literal'
         ? title.value
-        : title?.type === "TemplateLiteral"
+        : title?.type === 'TemplateLiteral'
           ? (title.quasis as { value: { cooked: string } }[])[0]?.value.cooked
           : undefined;
-    const id =
-      typeof titleText === "string"
-        ? titleText.match(TAG_PATTERN)?.[1]
-        : undefined;
+    const id = typeof titleText === 'string' ? titleText.match(TAG_PATTERN)?.[1] : undefined;
     if (id != null) (runsHere ? active : skipped).add(id);
     return runsHere || runs;
   };
@@ -171,36 +143,25 @@ export const checkInvariants = ({
   const errors: string[] = [];
   for (const [id, files] of skipped)
     errors.push(
-      `[${id}] is tagged in ${files.join(", ")} on blocks that may not run (skip, todo, fails, skipIf, runIf, skip/todo/fails options, a test without a function, a suite with no runnable test, or a file no Vitest project includes); such blocks do not count as coverage.`,
+      `[${id}] is tagged in ${files.join(', ')} on blocks that may not run (skip, todo, fails, skipIf, runIf, skip/todo/fails options, a test without a function, a suite with no runnable test, or a file no Vitest project includes); such blocks do not count as coverage.`,
     );
   if (documented.length === 0)
-    errors.push(
-      "SECURITY.md declares no invariant IDs (expected rows like `| INV-01 | … |`).",
-    );
+    errors.push('SECURITY.md declares no invariant IDs (expected rows like `| INV-01 | … |`).');
   for (const id of documented)
     if (!tagged.has(id))
-      errors.push(
-        `${id} is documented in SECURITY.md but no test is tagged [${id}].`,
-      );
+      errors.push(`${id} is documented in SECURITY.md but no test is tagged [${id}].`);
   for (const [id, files] of tagged)
     if (!documented.includes(id))
-      errors.push(
-        `[${id}] is tagged in ${files.join(", ")} but is not documented in SECURITY.md.`,
-      );
+      errors.push(`[${id}] is tagged in ${files.join(', ')} but is not documented in SECURITY.md.`);
   return errors;
 };
 
 const collectTestFiles = (dir: string, files: string[] = []): string[] => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (
-      entry.name === "node_modules" ||
-      entry.name === "lib" ||
-      entry.name === "dist"
-    )
-      continue;
+    if (entry.name === 'node_modules' || entry.name === 'lib' || entry.name === 'dist') continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) collectTestFiles(path, files);
-    else if (entry.name.endsWith(".test.ts")) files.push(path);
+    else if (entry.name.endsWith('.test.ts')) files.push(path);
   }
   return files;
 };
@@ -212,10 +173,7 @@ export type VitestProject = {
 };
 
 /** Whether some Vitest project includes and does not exclude `file`, a repo-relative path. */
-export const isIncludedByVitest = (
-  file: string,
-  projects: readonly VitestProject[],
-): boolean =>
+export const isIncludedByVitest = (file: string, projects: readonly VitestProject[]): boolean =>
   projects.some(
     ({ include, exclude }) =>
       include.some((glob) => matchesGlob(file, glob)) &&
@@ -251,34 +209,28 @@ type VitestTestConfig = {
 };
 
 const main = async (): Promise<void> => {
-  const root = fileURLToPath(new URL("../..", import.meta.url));
-  const { default: config } = (await import(
-    join(root, "vitest.config.ts")
-  )) as {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const { default: config } = (await import(join(root, 'vitest.config.ts'))) as {
     default: {
       test?: VitestTestConfig & {
         projects?: { extends?: boolean; test?: VitestTestConfig }[];
       };
     };
   };
-  const projects: VitestProject[] = (config.test?.projects ?? []).map(
-    (project) => ({
-      include: project.test?.include ?? [],
-      exclude: [
-        ...(project.extends ? (config.test?.exclude ?? []) : []),
-        ...(project.test?.exclude ?? []),
-      ],
-    }),
-  );
-  const documented = parseDocumentedIds(
-    readFileSync(join(root, "SECURITY.md"), "utf-8"),
-  );
+  const projects: VitestProject[] = (config.test?.projects ?? []).map((project) => ({
+    include: project.test?.include ?? [],
+    exclude: [
+      ...(project.extends ? (config.test?.exclude ?? []) : []),
+      ...(project.test?.exclude ?? []),
+    ],
+  }));
+  const documented = parseDocumentedIds(readFileSync(join(root, 'SECURITY.md'), 'utf-8'));
   const { tagged, skipped } = groupTags(
-    collectTestFiles(join(root, "packages")).map((file) => {
+    collectTestFiles(join(root, 'packages')).map((file) => {
       const path = relative(root, file);
       return {
         path,
-        ...parseTaggedIds(readFileSync(file, "utf-8"), path),
+        ...parseTaggedIds(readFileSync(file, 'utf-8'), path),
         runs: isIncludedByVitest(path, projects),
       };
     }),
@@ -289,9 +241,7 @@ const main = async (): Promise<void> => {
     for (const error of errors) console.error(error);
     process.exit(1);
   }
-  console.log(
-    `All ${documented.length} SECURITY.md invariants have tagged tests.`,
-  );
+  console.log(`All ${documented.length} SECURITY.md invariants have tagged tests.`);
 };
 
 if (import.meta.main) await main();

@@ -1,26 +1,30 @@
 {
   "name": "@morpho-org/blue-sdk-viem",
-  "description": "Viem-based augmentation of `@morpho-org/blue-sdk` that exports (and optionally injects) viem-based fetch methods.",
   "version": "7.8.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/blue-sdk-viem"
-  },
+  "description": "Viem-based augmentation of `@morpho-org/blue-sdk` that exports (and optionally injects) viem-based fetch methods.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
-  "type": "module",
-  "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./augment": "./src/augment/index.ts",
-    "./augment/*": "./src/augment/*.ts"
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/blue-sdk-viem"
   },
+  "files": [
+    "lib",
+    "MIGRATION-v5-to-v6.md",
+    "MIGRATION-v6-to-v7.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./src/augment/*.ts",
+    "./lib/*/augment/*.js"
+  ],
+  "main": "src/index.ts",
   "typesVersions": {
     "*": {
       "augment": [
@@ -31,40 +35,24 @@
       ]
     }
   },
-  "sideEffects": [
-    "./src/augment/*.ts",
-    "./lib/*/augment/*.js"
-  ],
-  "files": [
-    "lib",
-    "MIGRATION-v5-to-v6.md",
-    "MIGRATION-v6-to-v7.md"
-  ],
-  "scripts": {
-    "prepublish": "bun run build",
-    "compile": "node ../../scripts/compile-solidity.ts blue-sdk-viem",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
-  },
-  "peerDependencies": {
-    "@morpho-org/blue-sdk": "^8.6.0-0",
-    "@morpho-org/morpho-ts": "^4.6.0-0",
-    "viem": "^2.0.0"
-  },
-  "devDependencies": {
-    "@morpho-org/blue-sdk": "workspace:^",
-    "@morpho-org/midnight-sdk": "workspace:^",
-    "@morpho-org/morpho-test": "workspace:^",
-    "@morpho-org/morpho-ts": "workspace:^",
-    "@morpho-org/test": "workspace:^",
-    "typescript": "catalog:",
-    "viem": "^2.55.10",
-    "vitest": "catalog:"
+  "exports": {
+    ".": "./src/index.ts",
+    "./augment": "./src/augment/index.ts",
+    "./augment/*": "./src/augment/*.ts"
   },
   "publishConfig": {
     "main": "./lib/cjs/index.js",
     "types": "./lib/esm/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "augment": [
+          "lib/esm/augment/index.d.ts"
+        ],
+        "augment/*": [
+          "lib/esm/augment/*.d.ts"
+        ]
+      }
+    },
     "exports": {
       ".": {
         "types": "./lib/esm/index.d.ts",
@@ -81,16 +69,28 @@
         "import": "./lib/esm/augment/*.js",
         "require": "./lib/cjs/augment/*.js"
       }
-    },
-    "typesVersions": {
-      "*": {
-        "augment": [
-          "lib/esm/augment/index.d.ts"
-        ],
-        "augment/*": [
-          "lib/esm/augment/*.d.ts"
-        ]
-      }
     }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "compile": "node ../../scripts/compile-solidity.ts blue-sdk-viem",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
+  },
+  "devDependencies": {
+    "@morpho-org/blue-sdk": "workspace:^",
+    "@morpho-org/midnight-sdk": "workspace:^",
+    "@morpho-org/morpho-test": "workspace:^",
+    "@morpho-org/morpho-ts": "workspace:^",
+    "@morpho-org/test": "workspace:^",
+    "typescript": "catalog:",
+    "viem": "^2.55.10",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@morpho-org/blue-sdk": "^8.6.0-0",
+    "@morpho-org/morpho-ts": "^4.6.0-0",
+    "viem": "^2.0.0"
   }
 }

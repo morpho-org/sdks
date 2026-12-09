@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import fc from 'fast-check';
 
 const SEED_PERIOD_MS = 2 * 24 * 60 * 60 * 1000;
 

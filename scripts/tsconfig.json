@@ -6,9 +6,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": [
-    "**/*.ts",
-    "../vitest.fast-check.setup.ts",
-    "../vitest.fast-check.setup.test.ts"
-  ]
+  "include": ["**/*.ts", "../vitest.fast-check.setup.ts", "../vitest.fast-check.setup.test.ts"]
 }

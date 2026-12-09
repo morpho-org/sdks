@@ -1,22 +1,19 @@
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { parseArgs } from "node:util";
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 
-import { isMain, reportCliError } from "../workflow.ts";
-import {
-  compareVersions,
-  fetchRegistryState,
-  type RegistryFetch,
-} from "./plan-npm-publish.ts";
-import type { ReleaseChannel } from "./verify-release-set.ts";
-import { waitForNpmVersion } from "./wait-for-npm-version.ts";
+import type { ReleaseChannel } from './verify-release-set.ts';
 
-const REGISTRY = "https://registry.npmjs.org";
+import { isMain, reportCliError } from '../workflow.ts';
+import { compareVersions, fetchRegistryState, type RegistryFetch } from './plan-npm-publish.ts';
+import { waitForNpmVersion } from './wait-for-npm-version.ts';
+
+const REGISTRY = 'https://registry.npmjs.org';
 const ATTEMPTS = 3;
 
 /** What npm holds for one exact version, compared with a local tarball. */
-export type PublishedState = "identical" | "absent" | "different";
+export type PublishedState = 'identical' | 'absent' | 'different';
 
 /** Runs `npm` with these arguments and returns its exit code; injectable for tests. */
 export type RunNpm = (args: readonly string[]) => number;
@@ -28,7 +25,7 @@ export type RunNpm = (args: readonly string[]) => number;
  * @returns `sha512-<base64>`.
  */
 export function tarballIntegrity(bytes: Uint8Array): string {
-  return `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
+  return `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 }
 
 /**
@@ -48,26 +45,23 @@ export async function fetchPublishedState(
     readonly version: string;
     readonly integrity: string;
   },
-  fetchFn: RegistryFetch = (url) =>
-    fetch(url, { headers: { accept: "application/json" } }),
+  fetchFn: RegistryFetch = (url) => fetch(url, { headers: { accept: 'application/json' } }),
 ): Promise<PublishedState> {
-  const url = `${REGISTRY}/${name.replace("/", "%2F")}/${encodeURIComponent(version)}`;
+  const url = `${REGISTRY}/${name.replace('/', '%2F')}/${encodeURIComponent(version)}`;
   const response = await fetchFn(url);
-  if (response.status === 404) return "absent";
+  if (response.status === 404) return 'absent';
   if (!response.ok) throw new Error(`GET ${url} returned ${response.status}.`);
   const body: unknown = await response.json();
   const dist =
-    typeof body === "object" && body != null
-      ? (body as Record<string, unknown>).dist
-      : undefined;
+    typeof body === 'object' && body != null ? (body as Record<string, unknown>).dist : undefined;
   const published =
-    typeof dist === "object" && dist != null
+    typeof dist === 'object' && dist != null
       ? (dist as Record<string, unknown>).integrity
       : undefined;
-  if (typeof published !== "string" || !published.startsWith("sha512-")) {
+  if (typeof published !== 'string' || !published.startsWith('sha512-')) {
     throw new Error(`GET ${url} returned no sha512 dist.integrity.`);
   }
-  return published === integrity ? "identical" : "different";
+  return published === integrity ? 'identical' : 'different';
 }
 
 /**
@@ -97,66 +91,58 @@ export async function publishTarball(
 ): Promise<void> {
   const { name, version, tgz } = row;
   const { tag, runNpm, fetchFn } = options;
-  const sleep =
-    options.sleep ??
-    ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-  const log =
-    options.log ?? ((message) => process.stdout.write(`${message}\n`));
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const log = options.log ?? ((message) => process.stdout.write(`${message}\n`));
   const integrity = tarballIntegrity(readFileSync(tgz));
-  let problem = "";
+  let problem = '';
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     log(`Publishing ${name}@${version} (attempt ${attempt})`);
     const code = runNpm([
-      "publish",
+      'publish',
       tgz,
-      "--provenance",
-      "--access",
-      "public",
-      "--tag",
+      '--provenance',
+      '--access',
+      'public',
+      '--tag',
       tag,
-      "--ignore-scripts",
-      "--registry",
+      '--ignore-scripts',
+      '--registry',
       REGISTRY,
     ]);
     if (code === 0) return;
     problem = `npm publish exited with ${code}`;
     try {
-      const state = await fetchPublishedState(
-        { name, version, integrity },
-        fetchFn,
-      );
-      if (state === "different") {
+      const state = await fetchPublishedState({ name, version, integrity }, fetchFn);
+      if (state === 'different') {
         throw new Error(
           `${name}@${version} is on npm with different bytes than this run's tarball.`,
         );
       }
-      if (state === "identical") {
+      if (state === 'identical') {
         const current = (await fetchRegistryState(name, fetchFn))?.[tag];
         if (current != null && compareVersions(version, current) <= 0) {
           log(`${name}@${version} is already on npm with these exact bytes.`);
           return;
         }
-        problem = `${name}@${version} is on npm, but ${tag} points to ${current ?? "nothing"}`;
+        problem = `${name}@${version} is on npm, but ${tag} points to ${current ?? 'nothing'}`;
       }
     } catch (error: unknown) {
-      if (error instanceof Error && error.message.includes("different bytes")) {
+      if (error instanceof Error && error.message.includes('different bytes')) {
         throw error;
       }
       problem = `the registry check failed: ${error instanceof Error ? error.message : String(error)}`;
     }
     if (attempt < ATTEMPTS) await sleep(attempt * 30_000);
   }
-  throw new Error(
-    `Publishing ${name}@${version} failed ${ATTEMPTS} times; last: ${problem}.`,
-  );
+  throw new Error(`Publishing ${name}@${version} failed ${ATTEMPTS} times; last: ${problem}.`);
 }
 
 function readRows(file: string) {
-  return readFileSync(file, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line !== '')
     .map((line) => {
-      const [name, version, tgz, ...rest] = line.split("\t");
+      const [name, version, tgz, ...rest] = line.split('\t');
       if (!name || !version || !tgz || rest.length > 0) {
         throw new Error(`Invalid publish row ${JSON.stringify(line)}.`);
       }
@@ -188,27 +174,22 @@ export async function main(
     args: [...argv],
     allowPositionals: true,
     options: {
-      tag: { type: "string", default: "latest" },
-      "already-published": { type: "string" },
+      tag: { type: 'string', default: 'latest' },
+      'already-published': { type: 'string' },
     },
   });
   const [file] = positionals;
   const { tag } = values;
-  if (
-    !file ||
-    positionals.length !== 1 ||
-    (tag !== "latest" && tag !== "next")
-  ) {
+  if (!file || positionals.length !== 1 || (tag !== 'latest' && tag !== 'next')) {
     throw new Error(
-      "Usage: node scripts/publish/publish-packages.ts [--tag latest|next] [--already-published <tsv>] <to-publish.tsv>",
+      'Usage: node scripts/publish/publish-packages.ts [--tag latest|next] [--already-published <tsv>] <to-publish.tsv>',
     );
   }
   const runNpm =
-    options.runNpm ??
-    ((args) => spawnSync("npm", args, { stdio: "inherit" }).status ?? 1);
+    options.runNpm ?? ((args) => spawnSync('npm', args, { stdio: 'inherit' }).status ?? 1);
   const waitForVersion = options.waitForVersion ?? waitForNpmVersion;
-  if (values["already-published"] != null) {
-    for (const row of readRows(values["already-published"])) {
+  if (values['already-published'] != null) {
+    for (const row of readRows(values['already-published'])) {
       await waitForVersion(row);
     }
   }

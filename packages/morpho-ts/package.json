@@ -1,28 +1,27 @@
 {
   "name": "@morpho-org/morpho-ts",
+  "version": "4.6.1",
   "description": "Framework-free TypeScript helpers and shared Morpho primitives: addresses, ABIs, math, typed errors, time and formatting utilities.",
-  "version": "4.6.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/morpho-ts"
-  },
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/morpho-ts"
+  },
+  "files": [
+    "lib",
+    "MIGRATION-v2-to-v3.md",
+    "MIGRATION-v3-to-v4.md"
+  ],
   "type": "module",
   "sideEffects": false,
   "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./abis": "./src/abis.ts",
-    "./abis/marketParams": "./src/abis/marketParams.ts",
-    "./abis/midnight": "./src/abis/midnight.ts"
-  },
   "typesVersions": {
     "*": {
       "abis": [
@@ -36,23 +35,28 @@
       ]
     }
   },
-  "files": [
-    "lib",
-    "MIGRATION-v2-to-v3.md",
-    "MIGRATION-v3-to-v4.md"
-  ],
-  "scripts": {
-    "prepublish": "bun run build",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
-  },
-  "devDependencies": {
-    "typescript": "catalog:",
-    "vitest": "catalog:",
-    "fast-check": "catalog:"
+  "exports": {
+    ".": "./src/index.ts",
+    "./abis": "./src/abis.ts",
+    "./abis/marketParams": "./src/abis/marketParams.ts",
+    "./abis/midnight": "./src/abis/midnight.ts"
   },
   "publishConfig": {
+    "main": "./lib/cjs/index.js",
+    "types": "./lib/esm/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "abis": [
+          "lib/esm/abis.d.ts"
+        ],
+        "abis/marketParams": [
+          "lib/esm/abis/marketParams.d.ts"
+        ],
+        "abis/midnight": [
+          "lib/esm/abis/midnight.d.ts"
+        ]
+      }
+    },
     "exports": {
       ".": {
         "types": "./lib/esm/index.d.ts",
@@ -74,24 +78,20 @@
         "import": "./lib/esm/abis/midnight.js",
         "require": "./lib/cjs/abis/midnight.js"
       }
-    },
-    "main": "./lib/cjs/index.js",
-    "types": "./lib/esm/index.d.ts",
-    "typesVersions": {
-      "*": {
-        "abis": [
-          "lib/esm/abis.d.ts"
-        ],
-        "abis/marketParams": [
-          "lib/esm/abis/marketParams.d.ts"
-        ],
-        "abis/midnight": [
-          "lib/esm/abis/midnight.d.ts"
-        ]
-      }
     }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0"
+  },
+  "devDependencies": {
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

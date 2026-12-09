@@ -2,54 +2,49 @@ import {
   ChainIdMismatchError,
   type Erc2612RequirementSignature,
   type RequirementSignature,
-} from "@morpho-org/morpho-sdk";
-import { createMockClient } from "@morpho-org/test/mock";
-import { WalletAccountEvm } from "@tetherto/wdk-wallet-evm";
-import { createWalletClient, http } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, expectTypeOf, test, vi } from "vitest";
+} from '@morpho-org/morpho-sdk';
+import { createMockClient } from '@morpho-org/test/mock';
+import { WalletAccountEvm } from '@tetherto/wdk-wallet-evm';
+import { createWalletClient, http } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
+
 import {
   AddressMismatchError,
   VaultAssetMismatchError,
   type VaultSharesApprovalOrSignatureRequirement,
-} from "./index.js";
+} from './index.js';
 import MorphoProtocolEvm, {
   type PreparedMorphoWithdraw,
   type RequirementApproval,
   UnresolvedVaultWithdrawRequirementsError,
-} from "./morpho-protocol-evm.js";
+} from './morpho-protocol-evm.js';
 
 const { extension } = vi.hoisted(() => ({ extension: vi.fn() }));
 
 // These tests exercise adapter delegation. Keep viem real and intercept chain reads at transport.
-vi.mock("@morpho-org/morpho-sdk", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@morpho-org/morpho-sdk")>()),
+vi.mock('@morpho-org/morpho-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@morpho-org/morpho-sdk')>()),
   morphoViemExtension: extension,
 }));
 
-const TOKEN = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const VAULT = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+const TOKEN = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const VAULT = '0x04422053aDDbc9bB2759b248B574e3FCA76Bc145';
 const OPTIONS = { token: TOKEN, amount: 1_000_000n };
 
 const setup = () => {
   const transport = createMockClient(mainnet);
   const account = new WalletAccountEvm(
-    "cook voyage document eight skate token alien guide drink uncle term abuse",
+    'cook voyage document eight skate token alien guide drink uncle term abuse',
     "0'/0/0",
     { provider: { request: transport.request } },
   );
-  const send = vi.spyOn(account, "sendTransaction");
-  const quote = vi
-    .spyOn(account, "quoteSendTransaction")
-    .mockResolvedValue({ fee: 12_345n });
-  const transaction = { to: VAULT, data: "0x1234", value: 0n } as const;
+  const send = vi.spyOn(account, 'sendTransaction');
+  const quote = vi.spyOn(account, 'quoteSendTransaction').mockResolvedValue({ fee: 12_345n });
+  const transaction = { to: VAULT, data: '0x1234', value: 0n } as const;
   const action = {
-    getRequirements: vi
-      .fn<PreparedMorphoWithdraw["getRequirements"]>()
-      .mockResolvedValue([]),
-    buildTx: vi.fn(
-      (_signatures?: readonly RequirementSignature[]) => transaction,
-    ),
+    getRequirements: vi.fn<PreparedMorphoWithdraw['getRequirements']>().mockResolvedValue([]),
+    buildTx: vi.fn((_signatures?: readonly RequirementSignature[]) => transaction),
   };
   const withdraw = vi.fn(() => action);
   extension.mockReturnValue(() => ({
@@ -73,15 +68,15 @@ const setup = () => {
   };
 };
 
-describe.sequential("prepared withdrawal adapter", () => {
-  test.each(["withdraw", "quoteWithdraw", "prepareWithdraw"] as const)(
-    "error: AddressMismatchError for another recipient (%s)",
+describe.sequential('prepared withdrawal adapter', () => {
+  test.each(['withdraw', 'quoteWithdraw', 'prepareWithdraw'] as const)(
+    'error: AddressMismatchError for another recipient (%s)',
     async (method) => {
       const { protocol, action, withdraw, send, quote } = setup();
 
-      await expect(
-        protocol[method]({ ...OPTIONS, to: VAULT }),
-      ).rejects.toBeInstanceOf(AddressMismatchError);
+      await expect(protocol[method]({ ...OPTIONS, to: VAULT })).rejects.toBeInstanceOf(
+        AddressMismatchError,
+      );
 
       expect(withdraw).not.toHaveBeenCalled();
       expect(action.getRequirements).not.toHaveBeenCalled();
@@ -91,14 +86,14 @@ describe.sequential("prepared withdrawal adapter", () => {
     },
   );
 
-  test.each(["withdraw", "quoteWithdraw", "prepareWithdraw"] as const)(
-    "error: VaultAssetMismatchError for another token (%s)",
+  test.each(['withdraw', 'quoteWithdraw', 'prepareWithdraw'] as const)(
+    'error: VaultAssetMismatchError for another token (%s)',
     async (method) => {
       const { protocol, action, withdraw, send, quote } = setup();
 
-      await expect(
-        protocol[method]({ ...OPTIONS, token: VAULT }),
-      ).rejects.toBeInstanceOf(VaultAssetMismatchError);
+      await expect(protocol[method]({ ...OPTIONS, token: VAULT })).rejects.toBeInstanceOf(
+        VaultAssetMismatchError,
+      );
 
       expect(withdraw).not.toHaveBeenCalled();
       expect(action.getRequirements).not.toHaveBeenCalled();
@@ -108,41 +103,35 @@ describe.sequential("prepared withdrawal adapter", () => {
     },
   );
 
-  test.each(["getRequirements", "submit", "quote"] as const)(
-    "error: ChainIdMismatchError after a provider switch (%s)",
+  test.each(['getRequirements', 'submit', 'quote'] as const)(
+    'error: ChainIdMismatchError after a provider switch (%s)',
     async (method) => {
       const { protocol, transport, action, send, quote } = setup();
       const prepared = await protocol.prepareWithdraw(OPTIONS);
-      transport.request.mockResolvedValue("0x2105");
+      transport.request.mockResolvedValue('0x2105');
 
-      await expect(prepared[method]()).rejects.toBeInstanceOf(
-        ChainIdMismatchError,
-      );
+      await expect(prepared[method]()).rejects.toBeInstanceOf(ChainIdMismatchError);
 
       expect(action.getRequirements).not.toHaveBeenCalled();
       expect(action.buildTx).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
       expect(quote).not.toHaveBeenCalled();
-      expect(
-        transport.request.mock.calls.every(
-          ([call]) => call.method === "eth_chainId",
-        ),
-      ).toBe(true);
+      expect(transport.request.mock.calls.every(([call]) => call.method === 'eth_chainId')).toBe(
+        true,
+      );
     },
   );
 
-  test.each(["submit", "quote"] as const)(
-    "error: ChainIdMismatchError before using a signed permit (%s)",
+  test.each(['submit', 'quote'] as const)(
+    'error: ChainIdMismatchError before using a signed permit (%s)',
     async (method) => {
       const { protocol, transport, action, send, quote } = setup();
       const prepared = await protocol.prepareWithdraw(OPTIONS);
       // Permit content is irrelevant: chain validation must reject before the action sees it.
       const signature = {} as Erc2612RequirementSignature;
-      transport.request.mockResolvedValue("0x2105");
+      transport.request.mockResolvedValue('0x2105');
 
-      await expect(prepared[method](signature)).rejects.toBeInstanceOf(
-        ChainIdMismatchError,
-      );
+      await expect(prepared[method](signature)).rejects.toBeInstanceOf(ChainIdMismatchError);
 
       expect(action.getRequirements).not.toHaveBeenCalled();
       expect(action.buildTx).not.toHaveBeenCalled();
@@ -151,16 +140,13 @@ describe.sequential("prepared withdrawal adapter", () => {
     },
   );
 
-  test.each(["immediate", "prepared"] as const)(
-    "error: UnresolvedVaultWithdrawRequirementsError before an unsigned quote (%s)",
+  test.each(['immediate', 'prepared'] as const)(
+    'error: UnresolvedVaultWithdrawRequirementsError before an unsigned quote (%s)',
     async (route) => {
       const { protocol, action, quote } = setup();
       // Only requirement presence matters to this adapter; minimum allowance math is SDK-owned.
       action.getRequirements.mockResolvedValue([{} as RequirementApproval]);
-      const prepared =
-        route === "prepared"
-          ? await protocol.prepareWithdraw(OPTIONS)
-          : undefined;
+      const prepared = route === 'prepared' ? await protocol.prepareWithdraw(OPTIONS) : undefined;
 
       await expect(
         prepared ? prepared.quote() : protocol.quoteWithdraw(OPTIONS),
@@ -174,18 +160,15 @@ describe.sequential("prepared withdrawal adapter", () => {
     },
   );
 
-  test.each(["immediate", "prepared"] as const)(
-    "behavior: quotes when the required share allowance is satisfied (%s)",
+  test.each(['immediate', 'prepared'] as const)(
+    'behavior: quotes when the required share allowance is satisfied (%s)',
     async (route) => {
       const { protocol, action, transaction, quote } = setup();
-      const prepared =
-        route === "prepared"
-          ? await protocol.prepareWithdraw(OPTIONS)
-          : undefined;
+      const prepared = route === 'prepared' ? await protocol.prepareWithdraw(OPTIONS) : undefined;
 
-      await expect(
-        prepared ? prepared.quote() : protocol.quoteWithdraw(OPTIONS),
-      ).resolves.toEqual({ fee: 12_345n });
+      await expect(prepared ? prepared.quote() : protocol.quoteWithdraw(OPTIONS)).resolves.toEqual({
+        fee: 12_345n,
+      });
 
       expect(action.getRequirements).toHaveBeenCalledOnce();
       expect(action.buildTx).toHaveBeenCalledWith(undefined);
@@ -193,28 +176,26 @@ describe.sequential("prepared withdrawal adapter", () => {
     },
   );
 
-  test("behavior: rechecks prerequisites on the same handle after an approval", async () => {
+  test('behavior: rechecks prerequisites on the same handle after an approval', async () => {
     const { protocol, action, withdraw, quote } = setup();
     action.getRequirements
       .mockResolvedValueOnce([{} as RequirementApproval])
       .mockResolvedValueOnce([]);
     const prepared = await protocol.prepareWithdraw(OPTIONS);
 
-    await expect(prepared.quote()).rejects.toBeInstanceOf(
-      UnresolvedVaultWithdrawRequirementsError,
-    );
+    await expect(prepared.quote()).rejects.toBeInstanceOf(UnresolvedVaultWithdrawRequirementsError);
     await expect(prepared.quote()).resolves.toEqual({ fee: 12_345n });
 
     expect(withdraw).toHaveBeenCalledOnce();
     expect(quote).toHaveBeenCalledOnce();
   });
 
-  test("behavior: forwards the signed share permit to the captured action when quoting", async () => {
+  test('behavior: forwards the signed share permit to the captured action when quoting', async () => {
     const { protocol, action, withdraw, transaction, quote } = setup();
     const prepared = await protocol.prepareWithdraw(OPTIONS);
     // The adapter forwards the signature; the SDK builder validates its contents.
     const signature = {
-      action: { type: "permit" },
+      action: { type: 'permit' },
     } as Erc2612RequirementSignature;
 
     await expect(prepared.quote(signature)).resolves.toEqual({ fee: 12_345n });
@@ -224,33 +205,31 @@ describe.sequential("prepared withdrawal adapter", () => {
     expect(quote).toHaveBeenCalledWith(transaction);
   });
 
-  test("behavior: signs an ERC-2612 requirement and passes it directly to quote and submit", async () => {
-    const { protocol, action, send, quote, transaction, transport, account } =
-      setup();
-    const owner = "0x405005C7c4422390F4B334F64Cf20E0b767131d0";
-    const hash =
-      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  test('behavior: signs an ERC-2612 requirement and passes it directly to quote and submit', async () => {
+    const { protocol, action, send, quote, transaction, transport, account } = setup();
+    const owner = '0x405005C7c4422390F4B334F64Cf20E0b767131d0';
+    const hash = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     transport.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") return "0x1";
-      if (method === "eth_fillTransaction") {
+      if (method === 'eth_chainId') return '0x1';
+      if (method === 'eth_fillTransaction') {
         return {
           tx: {
-            chainId: "0x1",
+            chainId: '0x1',
             from: owner,
             to: transaction.to,
             input: transaction.data,
-            value: "0x0",
-            gas: "0x5208",
-            gasPrice: "0x3",
-            nonce: "0x0",
-            type: "0x0",
+            value: '0x0',
+            gas: '0x5208',
+            gasPrice: '0x3',
+            nonce: '0x0',
+            type: '0x0',
           },
         };
       }
-      if (method === "eth_sendRawTransaction") return hash;
+      if (method === 'eth_sendRawTransaction') return hash;
       throw new Error(`Unhandled RPC ${method}`);
     });
-    const signTransaction = vi.spyOn(account, "signTransaction");
+    const signTransaction = vi.spyOn(account, 'signTransaction');
     const signature = {
       args: {
         owner,
@@ -258,10 +237,10 @@ describe.sequential("prepared withdrawal adapter", () => {
         amount: 1_000n,
         nonce: 0n,
         deadline: 1_900_000_000n,
-        signature: "0x01",
+        signature: '0x01',
       },
       action: {
-        type: "permit",
+        type: 'permit',
         args: {
           spender: VAULT,
           amount: 1_000n,
@@ -269,21 +248,21 @@ describe.sequential("prepared withdrawal adapter", () => {
         },
         typedData: {
           domain: {
-            name: "Vault Shares",
-            version: "1",
+            name: 'Vault Shares',
+            version: '1',
             chainId: 1,
             verifyingContract: VAULT,
           },
           types: {
             Permit: [
-              { name: "owner", type: "address" },
-              { name: "spender", type: "address" },
-              { name: "value", type: "uint256" },
-              { name: "nonce", type: "uint256" },
-              { name: "deadline", type: "uint256" },
+              { name: 'owner', type: 'address' },
+              { name: 'spender', type: 'address' },
+              { name: 'value', type: 'uint256' },
+              { name: 'nonce', type: 'uint256' },
+              { name: 'deadline', type: 'uint256' },
             ],
           },
-          primaryType: "Permit",
+          primaryType: 'Permit',
           message: {
             owner,
             spender: VAULT,
@@ -296,9 +275,7 @@ describe.sequential("prepared withdrawal adapter", () => {
     } as const satisfies Erc2612RequirementSignature;
     // Signing is SDK-owned; this adapter test verifies the public return type and forwarding.
     const sign = vi.fn().mockResolvedValue(signature);
-    action.getRequirements.mockResolvedValue([
-      { action: signature.action, sign },
-    ]);
+    action.getRequirements.mockResolvedValue([{ action: signature.action, sign }]);
     const wallet = createWalletClient({ chain: mainnet, transport: http() });
     const prepared = await protocol.prepareWithdraw(OPTIONS);
     const requirements = await prepared.getRequirements();
@@ -306,9 +283,8 @@ describe.sequential("prepared withdrawal adapter", () => {
       readonly VaultSharesApprovalOrSignatureRequirement[]
     >();
     const requirement = requirements[0]!;
-    expect(requirement).toHaveProperty("sign");
-    if (!("sign" in requirement))
-      throw new Error("Expected a signable requirement");
+    expect(requirement).toHaveProperty('sign');
+    if (!('sign' in requirement)) throw new Error('Expected a signable requirement');
 
     const signed = await requirement.sign(wallet, owner);
     expectTypeOf(signed).toEqualTypeOf<Erc2612RequirementSignature>();
@@ -332,13 +308,13 @@ describe.sequential("prepared withdrawal adapter", () => {
       nonce: 0,
     });
     expect(transport.request.mock.calls.map(([call]) => call.method)).toEqual(
-      expect.arrayContaining(["eth_fillTransaction", "eth_sendRawTransaction"]),
+      expect.arrayContaining(['eth_fillTransaction', 'eth_sendRawTransaction']),
     );
   });
 
-  test("behavior: propagates requirement-read failures without estimating gas", async () => {
+  test('behavior: propagates requirement-read failures without estimating gas', async () => {
     const { protocol, action, quote } = setup();
-    const failure = new Error("RPC unavailable");
+    const failure = new Error('RPC unavailable');
     action.getRequirements.mockRejectedValue(failure);
     const prepared = await protocol.prepareWithdraw(OPTIONS);
 

@@ -1,32 +1,30 @@
 {
   "name": "@morpho-org/wdk-protocol-lending-morpho-evm",
-  "version": "4.7.1",
+  "version": "4.7.2",
   "description": "A WDK lending module that lets EVM wallet accounts interact with Morpho vaults and markets through @morpho-org/morpho-sdk.",
   "keywords": [
-    "wdk",
-    "protocol",
-    "lending",
-    "vaults",
-    "morpho",
-    "morpho-sdk",
-    "morpho blue",
+    "erc-4337",
     "ethereum",
-    "erc-4337"
+    "lending",
+    "morpho",
+    "morpho blue",
+    "morpho-sdk",
+    "protocol",
+    "vaults",
+    "wdk"
   ],
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/wdk-protocol-lending-morpho-evm"
-  },
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "Apache-2.0",
-  "type": "module",
-  "main": "src/index.ts",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/wdk-protocol-lending-morpho-evm"
+  },
   "files": [
     "lib",
     "bare.js",
@@ -34,9 +32,28 @@
     "README.md",
     "MIGRATION.md"
   ],
+  "type": "module",
   "sideEffects": [
     "./bare.js"
   ],
+  "main": "src/index.ts",
+  "publishConfig": {
+    "main": "./lib/cjs/index.js",
+    "types": "./lib/esm/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/esm/index.d.ts",
+        "bare": "./bare.js",
+        "import": "./lib/esm/index.js",
+        "require": "./lib/cjs/index.js"
+      },
+      "./package": {
+        "default": "./package.json"
+      }
+    },
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "check:vault-v2": "node scripts/check-vault-v2-only.js",
     "prepublish": "bun run build",
@@ -55,31 +72,14 @@
     "@tetherto/wdk-wallet-evm-erc-4337": "1.0.0-beta.17",
     "bare-node-runtime": "1.5.0"
   },
-  "peerDependencies": {
-    "viem": "^2.0.0"
-  },
   "devDependencies": {
     "@morpho-org/test": "workspace:^",
     "typescript": "catalog:",
     "viem": "^2.55.10",
     "vitest": "catalog:"
   },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/",
-    "main": "./lib/cjs/index.js",
-    "types": "./lib/esm/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./lib/esm/index.d.ts",
-        "bare": "./bare.js",
-        "import": "./lib/esm/index.js",
-        "require": "./lib/cjs/index.js"
-      },
-      "./package": {
-        "default": "./package.json"
-      }
-    }
+  "peerDependencies": {
+    "viem": "^2.0.0"
   },
   "engines": {
     "node": ">=22.13"

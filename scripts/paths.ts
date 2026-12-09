@@ -1,4 +1,4 @@
-import { isAbsolute, relative } from "node:path";
+import { isAbsolute, relative } from 'node:path';
 
 /**
  * Returns whether a resolved path is the base directory itself or contained within it.
@@ -10,8 +10,5 @@ import { isAbsolute, relative } from "node:path";
 export function isPathInside(basePath: string, candidatePath: string): boolean {
   const relativePath = relative(basePath, candidatePath);
 
-  return (
-    relativePath === "" ||
-    (!relativePath.startsWith("..") && !isAbsolute(relativePath))
-  );
+  return relativePath === '' || (!relativePath.startsWith('..') && !isAbsolute(relativePath));
 }

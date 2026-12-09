@@ -9,13 +9,7 @@
     "packages/morpho-ts/src/index.ts"
   ],
   "out": "docs/api",
-  "exclude": [
-    "**/*.test.ts",
-    "**/internal/**",
-    "**/api/sdk.ts",
-    "**/api/types.ts",
-    "**/lib/**"
-  ],
+  "exclude": ["**/*.test.ts", "**/internal/**", "**/api/sdk.ts", "**/api/types.ts", "**/lib/**"],
   "excludeInternal": true,
   "validation": {
     "notDocumented": true

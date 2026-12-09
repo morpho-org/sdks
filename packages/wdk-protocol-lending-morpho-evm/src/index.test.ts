@@ -1,8 +1,8 @@
-import { UnknownTokenError as SdkUnknownTokenError } from "@morpho-org/blue-sdk";
+import { UnknownTokenError as SdkUnknownTokenError } from '@morpho-org/blue-sdk';
 import {
   MalformedTokenMetadataError as SdkMalformedTokenMetadataError,
   MissingPermitDomainNameError as SdkMissingPermitDomainNameError,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';
 import {
   ChainIdMismatchError as SdkChainIdMismatchError,
   InputExceedsMaxError as SdkInputExceedsMaxError,
@@ -11,12 +11,13 @@ import {
   MissingContractCodeError as SdkMissingContractCodeError,
   MissingDeadSharesDataError as SdkMissingDeadSharesDataError,
   NegativeInputError as SdkNegativeInputError,
-} from "@morpho-org/morpho-sdk";
+} from '@morpho-org/morpho-sdk';
 import {
   MaximumFeeExceededError as WdkMaximumFeeExceededError,
   UnsupportedOperationError as WdkUnsupportedOperationError,
-} from "@tetherto/wdk-wallet";
-import { expect, test } from "vitest";
+} from '@tetherto/wdk-wallet';
+import { expect, test } from 'vitest';
+
 import {
   BlueBundlesV1DeadlineExceedsWindowError as SourceBlueBundlesV1DeadlineExceedsWindowError,
   InvalidTransactionHashError as SourceInvalidTransactionHashError,
@@ -25,7 +26,7 @@ import {
   PaymasterApprovalGuardUnavailableError as SourcePaymasterApprovalGuardUnavailableError,
   PaymasterApprovalSpenderMismatchError as SourcePaymasterApprovalSpenderMismatchError,
   UnconfirmedBroadcastError as SourceUnconfirmedBroadcastError,
-} from "./errors.js";
+} from './errors.js';
 import {
   BlueBundlesV1DeadlineExceedsWindowError,
   ChainIdMismatchError,
@@ -46,85 +47,79 @@ import {
   UnconfirmedBroadcastError,
   UnknownTokenError,
   UnsupportedOperationError,
-} from "./index.js";
+} from './index.js';
 
-test("re-exports ChainIdMismatchError by identity", () => {
+test('re-exports ChainIdMismatchError by identity', () => {
   expect(ChainIdMismatchError).toBe(SdkChainIdMismatchError);
 });
 
-test("re-exports InvalidBigIntInputError by identity", () => {
+test('re-exports InvalidBigIntInputError by identity', () => {
   expect(InvalidBigIntInputError).toBe(SdkInvalidBigIntInputError);
 });
 
-test("re-exports the dead-deposit errors by identity", () => {
+test('re-exports the dead-deposit errors by identity', () => {
   expect(InsufficientDeadSharesError).toBe(SdkInsufficientDeadSharesError);
   expect(MissingDeadSharesDataError).toBe(SdkMissingDeadSharesDataError);
 });
 
-test("re-exports MissingContractCodeError by identity", () => {
+test('re-exports MissingContractCodeError by identity', () => {
   expect(MissingContractCodeError).toBe(SdkMissingContractCodeError);
 });
 
-test("re-exports UnknownTokenError by identity", () => {
+test('re-exports UnknownTokenError by identity', () => {
   expect(UnknownTokenError).toBeDefined();
   expect(UnknownTokenError).toBe(SdkUnknownTokenError);
 });
 
-test("re-exports MissingPermitDomainNameError by identity", () => {
+test('re-exports MissingPermitDomainNameError by identity', () => {
   expect(MissingPermitDomainNameError).toBeDefined();
   expect(MissingPermitDomainNameError).toBe(SdkMissingPermitDomainNameError);
 });
 
-test("re-exports MalformedTokenMetadataError by identity", () => {
+test('re-exports MalformedTokenMetadataError by identity', () => {
   expect(MalformedTokenMetadataError).toBeDefined();
   expect(MalformedTokenMetadataError).toBe(SdkMalformedTokenMetadataError);
 });
 
-test("re-exports MissingWalletProviderError by identity", () => {
+test('re-exports MissingWalletProviderError by identity', () => {
   expect(MissingWalletProviderError).toBe(SourceMissingWalletProviderError);
 });
 
-test("re-exports BlueBundlesV1DeadlineExceedsWindowError by identity", () => {
+test('re-exports BlueBundlesV1DeadlineExceedsWindowError by identity', () => {
   expect(BlueBundlesV1DeadlineExceedsWindowError).toBe(
     SourceBlueBundlesV1DeadlineExceedsWindowError,
   );
 });
 
-test("re-exports UnconfirmedBroadcastError by identity", () => {
+test('re-exports UnconfirmedBroadcastError by identity', () => {
   expect(UnconfirmedBroadcastError).toBe(SourceUnconfirmedBroadcastError);
 });
 
-test("re-exports InvalidTransactionHashError by identity", () => {
+test('re-exports InvalidTransactionHashError by identity', () => {
   expect(InvalidTransactionHashError).toBe(SourceInvalidTransactionHashError);
 });
 
-test("re-exports InvalidTransactionMaxFeeError by identity", () => {
-  expect(InvalidTransactionMaxFeeError).toBe(
-    SourceInvalidTransactionMaxFeeError,
-  );
+test('re-exports InvalidTransactionMaxFeeError by identity', () => {
+  expect(InvalidTransactionMaxFeeError).toBe(SourceInvalidTransactionMaxFeeError);
 });
 
-test("re-exports MaximumFeeExceededError by identity", () => {
+test('re-exports MaximumFeeExceededError by identity', () => {
   expect(MaximumFeeExceededError).toBe(WdkMaximumFeeExceededError);
 });
 
-test("re-exports UnsupportedOperationError by identity", () => {
+test('re-exports UnsupportedOperationError by identity', () => {
   expect(UnsupportedOperationError).toBe(WdkUnsupportedOperationError);
 });
 
-test("re-exports PaymasterApprovalSpenderMismatchError by identity", () => {
-  expect(PaymasterApprovalSpenderMismatchError).toBe(
-    SourcePaymasterApprovalSpenderMismatchError,
-  );
+test('re-exports PaymasterApprovalSpenderMismatchError by identity', () => {
+  expect(PaymasterApprovalSpenderMismatchError).toBe(SourcePaymasterApprovalSpenderMismatchError);
 });
 
-test("re-exports PaymasterApprovalGuardUnavailableError by identity", () => {
-  expect(PaymasterApprovalGuardUnavailableError).toBe(
-    SourcePaymasterApprovalGuardUnavailableError,
-  );
+test('re-exports PaymasterApprovalGuardUnavailableError by identity', () => {
+  expect(PaymasterApprovalGuardUnavailableError).toBe(SourcePaymasterApprovalGuardUnavailableError);
 });
 
-test("re-exports reallocation penalty bound errors by identity", () => {
+test('re-exports reallocation penalty bound errors by identity', () => {
   expect(InputExceedsMaxError).toBe(SdkInputExceedsMaxError);
   expect(NegativeInputError).toBe(SdkNegativeInputError);
 });

@@ -7,13 +7,13 @@
  * npm's bundled node-tar directly so the collision check follows that parser.
  */
 
-import { execFileSync } from "node:child_process";
-import { createReadStream } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
-import { pipeline } from "node:stream/promises";
+import { execFileSync } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 
-import { isMain, reportCliError, writeStdout } from "../workflow.ts";
+import { isMain, reportCliError, writeStdout } from '../workflow.ts';
 
 /** A tarball entry path and node-tar entry type. */
 export interface TarEntry {
@@ -29,25 +29,19 @@ export interface TarEntry {
  * @public Also consumed by release tooling.
  */
 export interface TarStreamEntry extends TarEntry {
-  on(event: "data", listener: (chunk: Buffer) => void): unknown;
-  on(event: "end", listener: () => void): unknown;
+  on(event: 'data', listener: (chunk: Buffer) => void): unknown;
+  on(event: 'end', listener: () => void): unknown;
   resume(): unknown;
 }
 
 type TarListingStream = NodeJS.WritableStream & {
-  on(
-    event: "ignoredEntry",
-    listener: (entry: TarEntry) => void,
-  ): NodeJS.WritableStream;
+  on(event: 'ignoredEntry', listener: (entry: TarEntry) => void): NodeJS.WritableStream;
 };
 
 /** The minimal node-tar interface needed to list an archive. */
 export interface EntryLister {
   /** Creates a writable archive listing stream. */
-  list(opts: {
-    strict: boolean;
-    onReadEntry: (entry: TarStreamEntry) => void;
-  }): TarListingStream;
+  list(opts: { strict: boolean; onReadEntry: (entry: TarStreamEntry) => void }): TarListingStream;
 }
 
 /** The node-tar streaming parser, used to read entry contents. */
@@ -65,27 +59,25 @@ export class IgnoredTarballEntryError extends Error {
     super(
       `Tarball "${tgzPath}" contains entry "${entry.path}" of type "${entry.type}" that node-tar skipped.`,
     );
-    this.name = "IgnoredTarballEntryError";
+    this.name = 'IgnoredTarballEntryError';
   }
 }
 
 interface ForbiddenHeader extends TarEntry {
-  readonly type: "OldGnuLongPath" | "GlobalExtendedHeader";
+  readonly type: 'OldGnuLongPath' | 'GlobalExtendedHeader';
   affectedPath?: string;
 }
 
 /** An archive uses path metadata that tar readers interpret differently. */
 export class ForbiddenTarballHeaderError extends Error {
   constructor(tgzPath: string, header: ForbiddenHeader) {
-    const flag = header.type === "OldGnuLongPath" ? "N" : "g";
+    const flag = header.type === 'OldGnuLongPath' ? 'N' : 'g';
     const affected =
-      header.affectedPath === undefined
-        ? ""
-        : ` (affected path "${header.affectedPath}")`;
+      header.affectedPath === undefined ? '' : ` (affected path "${header.affectedPath}")`;
     super(
       `Tarball "${tgzPath}" contains forbidden "${flag}" ${header.type} header "${header.path}"${affected}.`,
     );
-    this.name = "ForbiddenTarballHeaderError";
+    this.name = 'ForbiddenTarballHeaderError';
   }
 }
 
@@ -102,14 +94,9 @@ function observeParsedEntries(
 ): void {
   // In the pinned node-tar, every parsed header sets writeEntry before dispatch.
   // Public meta events expose only the payload and omit empty headers.
-  const slot = Object.getOwnPropertySymbols(stream).find(
-    (key) => key.description === "writeEntry",
-  );
-  if (
-    slot === undefined ||
-    Object.getOwnPropertyDescriptor(stream, slot)?.writable !== true
-  ) {
-    throw new Error("Bundled node-tar does not expose its writeEntry slot.");
+  const slot = Object.getOwnPropertySymbols(stream).find((key) => key.description === 'writeEntry');
+  if (slot === undefined || Object.getOwnPropertyDescriptor(stream, slot)?.writable !== true) {
+    throw new Error('Bundled node-tar does not expose its writeEntry slot.');
   }
   let current: ParsedEntry | undefined;
   Object.defineProperty(stream, slot, {
@@ -123,12 +110,12 @@ function observeParsedEntries(
 
 function isBundledTar(value: unknown): value is EntryLister & TarParser {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "list" in value &&
-    typeof value.list === "function" &&
-    "Parser" in value &&
-    typeof value.Parser === "function"
+    'list' in value &&
+    typeof value.list === 'function' &&
+    'Parser' in value &&
+    typeof value.Parser === 'function'
   );
 }
 
@@ -140,13 +127,9 @@ function isBundledTar(value: unknown): value is EntryLister & TarParser {
  * @throws If the bundled module has no `list()` or no `Parser`.
  */
 export function loadBundledTar(npmRoot: string): EntryLister & TarParser {
-  const tar: unknown = createRequire(join(npmRoot, "npm", "package.json"))(
-    "tar",
-  );
+  const tar: unknown = createRequire(join(npmRoot, 'npm', 'package.json'))('tar');
   if (!isBundledTar(tar)) {
-    throw new Error(
-      `Bundled tar at "${npmRoot}" does not expose list() and Parser.`,
-    );
+    throw new Error(`Bundled tar at "${npmRoot}" does not expose list() and Parser.`);
   }
   return tar;
 }
@@ -163,22 +146,18 @@ export function loadBundledTar(npmRoot: string): EntryLister & TarParser {
  * @returns The normalized, case-folded path.
  */
 export function foldEntryPath(path: string): string {
-  const segments = path.replaceAll("\\", "/").split("/");
+  const segments = path.replaceAll('\\', '/').split('/');
   const foldedSegments: string[] = [];
   for (const segment of segments) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
       throw new Error(`Entry path "${path}" escapes the archive root.`);
     }
     if (!/^[\x20-\x7e]*$/.test(segment)) {
-      throw new Error(
-        `Entry path "${path}" contains a non-ASCII or control character.`,
-      );
+      throw new Error(`Entry path "${path}" contains a non-ASCII or control character.`);
     }
-    if (segment.includes("~")) {
-      throw new Error(
-        `Entry path "${path}" can alias a Windows 8.3 short name.`,
-      );
+    if (segment.includes('~')) {
+      throw new Error(`Entry path "${path}" can alias a Windows 8.3 short name.`);
     }
     if (/[. ]$/.test(segment)) {
       throw new Error(
@@ -186,11 +165,9 @@ export function foldEntryPath(path: string): string {
       );
     }
     if (/[<>:"|?*]/.test(segment)) {
-      throw new Error(
-        `Entry path "${path}" contains a character Win32 rejects.`,
-      );
+      throw new Error(`Entry path "${path}" contains a character Win32 rejects.`);
     }
-    const basename = segment.split(".", 1)[0]?.toUpperCase();
+    const basename = segment.split('.', 1)[0]?.toUpperCase();
     if (
       basename !== undefined &&
       /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|CONIN\$|CONOUT\$)$/.test(basename)
@@ -201,7 +178,7 @@ export function foldEntryPath(path: string): string {
     }
     foldedSegments.push(segment);
   }
-  return foldedSegments.join("/").toLowerCase();
+  return foldedSegments.join('/').toLowerCase();
 }
 
 /**
@@ -215,22 +192,20 @@ export function foldEntryPath(path: string): string {
  */
 export function verifyTarballEntries(entries: readonly TarEntry[]): void {
   const normalizedEntries = entries.map(({ path, type }) => {
-    if (type !== "File" && type !== "Directory") {
+    if (type !== 'File' && type !== 'Directory') {
       throw new Error(`Entry "${path}" has unsupported type "${type}".`);
     }
 
-    if (path.split("/")[0] !== "package") {
+    if (path.split('/')[0] !== 'package') {
       throw new Error(`Entry "${path}" is outside package/.`);
     }
 
-    if (path.includes("\\")) {
-      throw new Error(
-        `Entry "${path}" contains a backslash. Use forward slashes.`,
-      );
+    if (path.includes('\\')) {
+      throw new Error(`Entry "${path}" contains a backslash. Use forward slashes.`);
     }
 
     const folded = foldEntryPath(path);
-    if (folded !== "package" && !folded.startsWith("package/")) {
+    if (folded !== 'package' && !folded.startsWith('package/')) {
       throw new Error(`Entry "${path}" is outside package/.`);
     }
     return { path, type, folded };
@@ -241,15 +216,11 @@ export function verifyTarballEntries(entries: readonly TarEntry[]): void {
   const prefixes = new Set<string>();
   for (const { path, type, folded } of normalizedEntries) {
     const aliases = [folded];
-    const npmignoreSibling = path.replace(/\.gitignore$/, ".npmignore");
-    if (
-      type === "File" &&
-      path.endsWith("/.gitignore") &&
-      !npmignoreFiles.has(npmignoreSibling)
-    ) {
+    const npmignoreSibling = path.replace(/\.gitignore$/, '.npmignore');
+    if (type === 'File' && path.endsWith('/.gitignore') && !npmignoreFiles.has(npmignoreSibling)) {
       aliases.push(foldEntryPath(npmignoreSibling));
     }
-    if (type === "File" && path.endsWith("/.npmignore")) {
+    if (type === 'File' && path.endsWith('/.npmignore')) {
       npmignoreFiles.add(path);
     }
 
@@ -261,19 +232,19 @@ export function verifyTarballEntries(entries: readonly TarEntry[]): void {
         );
       }
 
-      const foldedSegments = alias.split("/");
+      const foldedSegments = alias.split('/');
       const ancestorFile = foldedSegments
         .slice(1)
-        .map((_, index) => foldedSegments.slice(0, index + 1).join("/"))
+        .map((_, index) => foldedSegments.slice(0, index + 1).join('/'))
         .map((ancestor) => originals.get(ancestor))
-        .find((entry) => entry?.type === "File");
+        .find((entry) => entry?.type === 'File');
       if (ancestorFile !== undefined) {
         throw new Error(
           `Entries "${ancestorFile.path}" and "${path}" collide: a file is an ancestor of another entry.`,
         );
       }
 
-      if (type === "File" && prefixes.has(alias)) {
+      if (type === 'File' && prefixes.has(alias)) {
         const descendant = [...originals.entries()].find(([candidate]) =>
           candidate.startsWith(`${alias}/`),
         )?.[1];
@@ -284,13 +255,13 @@ export function verifyTarballEntries(entries: readonly TarEntry[]): void {
 
       originals.set(alias, { path, type });
       for (let index = 1; index < foldedSegments.length; index += 1) {
-        prefixes.add(foldedSegments.slice(0, index).join("/"));
+        prefixes.add(foldedSegments.slice(0, index).join('/'));
       }
     }
   }
 
-  if (!originals.has("package/package.json")) {
-    throw new Error("Tarball has no package/package.json.");
+  if (!originals.has('package/package.json')) {
+    throw new Error('Tarball has no package/package.json.');
   }
 }
 
@@ -318,16 +289,16 @@ export async function listTarballEntries(
         entries.push({ path: entry.path, type: entry.type });
       },
     });
-    stream.on("ignoredEntry", (entry) => {
+    stream.on('ignoredEntry', (entry) => {
       ignoredEntry ??= new IgnoredTarballEntryError(tgzPath, entry);
     });
     observeParsedEntries(stream, (entry) => {
       const { path, type } = entry.header;
-      if (type === "OldGnuLongPath" || type === "GlobalExtendedHeader") {
+      if (type === 'OldGnuLongPath' || type === 'GlobalExtendedHeader') {
         forbiddenHeader ??= { type, path };
       } else if (forbiddenHeader !== undefined && !entry.meta) {
         const affectedPath =
-          forbiddenHeader.type === "GlobalExtendedHeader"
+          forbiddenHeader.type === 'GlobalExtendedHeader'
             ? entry.globalExtended?.path
             : entry.extended?.path && entry.path;
         if (affectedPath) forbiddenHeader.affectedPath ??= affectedPath;
@@ -355,19 +326,14 @@ export async function main(
   tarballPath: string | undefined = process.argv[2],
   writeOutput: (message: string) => void = writeStdout,
 ): Promise<void> {
-  if (tarballPath === undefined || tarballPath === "") {
-    throw new Error(
-      "Usage: node scripts/publish/verify-tarball-collisions.ts <tarball.tgz>",
-    );
+  if (tarballPath === undefined || tarballPath === '') {
+    throw new Error('Usage: node scripts/publish/verify-tarball-collisions.ts <tarball.tgz>');
   }
 
-  const npmRoot = execFileSync("npm", ["root", "-g"], {
-    encoding: "utf8",
+  const npmRoot = execFileSync('npm', ['root', '-g'], {
+    encoding: 'utf8',
   }).trim();
-  const entries = await listTarballEntries(
-    tarballPath,
-    loadBundledTar(npmRoot),
-  );
+  const entries = await listTarballEntries(tarballPath, loadBundledTar(npmRoot));
   verifyTarballEntries(entries);
   writeOutput(`${entries.length} entries OK\n`);
 }

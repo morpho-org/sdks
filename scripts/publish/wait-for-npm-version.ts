@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout as delay } from 'node:timers/promises';
 
-import { isMain, reportCliError, writeStdout } from "../workflow.ts";
-import { REGISTRY } from "./plan-npm-publish.ts";
-import { SEMVER_PATTERN } from "./verify-tarball-manifest.ts";
+import { isMain, reportCliError, writeStdout } from '../workflow.ts';
+import { REGISTRY } from './plan-npm-publish.ts';
+import { SEMVER_PATTERN } from './verify-tarball-manifest.ts';
 
 const POLL_MS = 10_000;
 const TIMEOUT_MS = 10 * 60_000;
@@ -37,7 +37,7 @@ export async function waitForNpmVersion({
     throw new Error(`Invalid SemVer version "${version}".`);
   }
 
-  const url = `${REGISTRY}/${name.replace("/", "%2F")}`;
+  const url = `${REGISTRY}/${name.replace('/', '%2F')}`;
   const deadline = now() + TIMEOUT_MS;
   let lastStatus: number | undefined;
   let lastError: unknown;
@@ -50,11 +50,9 @@ export async function waitForNpmVersion({
     try {
       response = await fetchFn(url, {
         headers: {
-          accept: "application/vnd.npm.install-v1+json",
+          accept: 'application/vnd.npm.install-v1+json',
         },
-        signal: AbortSignal.timeout(
-          Math.max(1, Math.min(POLL_MS * 3, deadline - now())),
-        ),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(POLL_MS * 3, deadline - now()))),
       });
       lastStatus = response.status;
       if (response.ok) {
@@ -70,20 +68,13 @@ export async function waitForNpmVersion({
       try {
         body = JSON.parse(bodyText);
       } catch (cause) {
-        throw new Error(
-          `GET ${url} returned an unparseable install packument.`,
-          { cause },
-        );
+        throw new Error(`GET ${url} returned an unparseable install packument.`, { cause });
       }
       const versions =
-        typeof body === "object" && body !== null && !Array.isArray(body)
+        typeof body === 'object' && body !== null && !Array.isArray(body)
           ? (body as Record<string, unknown>).versions
           : undefined;
-      if (
-        typeof versions !== "object" ||
-        versions === null ||
-        Array.isArray(versions)
-      ) {
+      if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) {
         throw new Error(`GET ${url} returned a malformed install packument.`);
       }
       if (Object.hasOwn(versions, version)) return;
@@ -94,10 +85,8 @@ export async function waitForNpmVersion({
     await sleep(Math.min(POLL_MS, remaining));
   }
 
-  const lastResponse =
-    lastStatus == null ? "no HTTP response" : `last HTTP status ${lastStatus}`;
-  const detail =
-    lastError == null ? lastResponse : `${lastResponse}; ${String(lastError)}`;
+  const lastResponse = lastStatus == null ? 'no HTTP response' : `last HTTP status ${lastStatus}`;
+  const detail = lastError == null ? lastResponse : `${lastResponse}; ${String(lastError)}`;
   throw new Error(
     `Timed out waiting for ${name}@${version} to appear on npm after ten minutes (${detail}).`,
     lastError == null ? undefined : { cause: lastError },
@@ -109,14 +98,10 @@ export async function waitForNpmVersion({
  *
  * @param argv - Command-line arguments.
  */
-async function main(
-  argv: readonly string[] = process.argv.slice(2),
-): Promise<void> {
+async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   const [name, version, ...extra] = argv;
   if (!name || !version || extra.length > 0) {
-    throw new Error(
-      "Usage: node scripts/publish/wait-for-npm-version.ts <name> <version>",
-    );
+    throw new Error('Usage: node scripts/publish/wait-for-npm-version.ts <name> <version>');
   }
   await waitForNpmVersion({ name, version });
   writeStdout(`${name}@${version} is visible on npm.\n`);

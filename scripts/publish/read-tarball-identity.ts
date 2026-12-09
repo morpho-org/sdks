@@ -9,11 +9,11 @@
  * instead of emulating its path handling.
  */
 
-import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
 
-import { isMain, reportCliError, writeStdout } from "../workflow.ts";
+import { isMain, reportCliError, writeStdout } from '../workflow.ts';
 
 /** The package identity read from a publishable tarball. */
 export interface TarballIdentity {
@@ -34,10 +34,10 @@ export interface ManifestReader {
 
 function isManifestReader(value: unknown): value is ManifestReader {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    "manifest" in value &&
-    typeof value.manifest === "function"
+    'manifest' in value &&
+    typeof value.manifest === 'function'
   );
 }
 
@@ -48,13 +48,9 @@ function isManifestReader(value: unknown): value is ManifestReader {
  * @returns A minimal manifest reader backed by npm's bundled pacote.
  */
 export function loadBundledPacote(npmRoot: string): ManifestReader {
-  const pacote: unknown = createRequire(join(npmRoot, "npm", "package.json"))(
-    "pacote",
-  );
+  const pacote: unknown = createRequire(join(npmRoot, 'npm', 'package.json'))('pacote');
   if (!isManifestReader(pacote)) {
-    throw new Error(
-      `Bundled pacote at "${npmRoot}" does not expose manifest().`,
-    );
+    throw new Error(`Bundled pacote at "${npmRoot}" does not expose manifest().`);
   }
   return pacote;
 }
@@ -83,12 +79,7 @@ export async function readTarballIdentity(
   }
 
   const name = manifest.name;
-  if (
-    typeof name !== "string" ||
-    name.length === 0 ||
-    name.includes("\t") ||
-    name.includes("\n")
-  ) {
+  if (typeof name !== 'string' || name.length === 0 || name.includes('\t') || name.includes('\n')) {
     throw new Error(
       `Tarball manifest name must be a non-empty string without tabs or newlines (got ${JSON.stringify(name)}).`,
     );
@@ -96,10 +87,10 @@ export async function readTarballIdentity(
 
   const version = manifest.version;
   if (
-    typeof version !== "string" ||
+    typeof version !== 'string' ||
     version.length === 0 ||
-    version.includes("\t") ||
-    version.includes("\n")
+    version.includes('\t') ||
+    version.includes('\n')
   ) {
     throw new Error(
       `Tarball manifest version must be a non-empty string without tabs or newlines (got ${JSON.stringify(version)}).`,
@@ -129,19 +120,14 @@ export async function main(
   tarballPath: string | undefined = process.argv[2],
   writeOutput: (message: string) => void = writeStdout,
 ): Promise<void> {
-  if (tarballPath === undefined || tarballPath === "") {
-    throw new Error(
-      "Usage: node scripts/publish/read-tarball-identity.ts <tarball.tgz>",
-    );
+  if (tarballPath === undefined || tarballPath === '') {
+    throw new Error('Usage: node scripts/publish/read-tarball-identity.ts <tarball.tgz>');
   }
 
-  const npmRoot = execFileSync("npm", ["root", "-g"], {
-    encoding: "utf8",
+  const npmRoot = execFileSync('npm', ['root', '-g'], {
+    encoding: 'utf8',
   }).trim();
-  const identity = await readTarballIdentity(
-    tarballPath,
-    loadBundledPacote(npmRoot),
-  );
+  const identity = await readTarballIdentity(tarballPath, loadBundledPacote(npmRoot));
   writeOutput(formatIdentity(identity));
 }
 

@@ -1,12 +1,12 @@
-import { exec, execSync } from "node:child_process";
+import { exec, execSync } from 'node:child_process';
 
 export const setup = async () => {
   try {
-    const data = await execSync("lsof -c anvil -t 2>/dev/null");
+    const data = await execSync('lsof -c anvil -t 2>/dev/null');
 
-    const pids = data.toString().split("\n").slice(0, -1);
+    const pids = data.toString().split('\n').slice(0, -1);
 
-    console.debug(`Clearing ports: ${pids.join(", ")}`);
+    console.debug(`Clearing ports: ${pids.join(', ')}`);
 
     for (const pid of pids) {
       exec(`kill -9 ${pid}`, (error) => {

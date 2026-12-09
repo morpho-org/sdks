@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-import { isPathInside } from "../paths.ts";
-import { getErrorMessage } from "./helpers.ts";
+import { isPathInside } from '../paths.ts';
+import { getErrorMessage } from './helpers.ts';
 
-const DEFAULT_PACKAGES_DIR = "packages";
-const PACKAGE_TAG_SEPARATORS = ["-v", "@"];
+const DEFAULT_PACKAGES_DIR = 'packages';
+const PACKAGE_TAG_SEPARATORS = ['-v', '@'];
 const VERSION_HEADING_RE =
   /^##\s+\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?(?:\s|$).*/gm;
 
@@ -28,9 +28,7 @@ interface GitHubReleaseBodyOptions extends ReadReleasePackagesOptions {
   tag: string;
 }
 
-export function readReleasePackages(
-  options: ReadReleasePackagesOptions = {},
-): ReleasePackage[] {
+export function readReleasePackages(options: ReadReleasePackagesOptions = {}): ReleasePackage[] {
   const packagesDir = options.packagesDir ?? DEFAULT_PACKAGES_DIR;
   const packagesRoot = resolve(packagesDir);
   const packages: ReleasePackage[] = [];
@@ -38,20 +36,18 @@ export function readReleasePackages(
   for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
 
-    const packageJsonPath = resolve(packagesRoot, entry.name, "package.json");
+    const packageJsonPath = resolve(packagesRoot, entry.name, 'package.json');
     if (!isPathInside(packagesRoot, packageJsonPath)) continue;
     if (!existsSync(packageJsonPath)) continue;
 
-    const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8")) as {
+    const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
       name?: unknown;
       version?: unknown;
     };
-    if (typeof packageJson.name !== "string" || packageJson.name === "")
-      continue;
-    if (typeof packageJson.version !== "string" || packageJson.version === "")
-      continue;
+    if (typeof packageJson.name !== 'string' || packageJson.name === '') continue;
+    if (typeof packageJson.version !== 'string' || packageJson.version === '') continue;
 
-    const changelogPath = resolve(packagesRoot, entry.name, "CHANGELOG.md");
+    const changelogPath = resolve(packagesRoot, entry.name, 'CHANGELOG.md');
     if (!isPathInside(packagesRoot, changelogPath)) continue;
 
     packages.push({
@@ -83,9 +79,7 @@ export function matchReleaseTag(options: {
   }
 
   if (matches.length > 1) {
-    const names = matches
-      .map((releasePackage) => `"${releasePackage.name}"`)
-      .join(", ");
+    const names = matches.map((releasePackage) => `"${releasePackage.name}"`).join(', ');
     throw new Error(`Tag "${options.tag}" is ambiguous; matches ${names}.`);
   }
 
@@ -96,10 +90,7 @@ export function extractVersionSection(options: {
   changelog: string;
   version: string;
 }): string | undefined {
-  const heading = new RegExp(
-    `^##\\s+${escapeRegExp(options.version)}(?:\\s|$).*`,
-    "m",
-  );
+  const heading = new RegExp(`^##\\s+${escapeRegExp(options.version)}(?:\\s|$).*`, 'm');
   const match = heading.exec(options.changelog);
   if (match == null) return undefined;
 
@@ -114,31 +105,24 @@ export function extractVersionSection(options: {
   return `${options.changelog.slice(sectionStart, sectionEnd).trim()}\n`;
 }
 
-export function buildGitHubReleaseBody(
-  options: GitHubReleaseBodyOptions,
-): string {
+export function buildGitHubReleaseBody(options: GitHubReleaseBodyOptions): string {
   const packages = options.packages ?? readReleasePackages(options);
   const packagesRoot = resolve(options.packagesDir ?? DEFAULT_PACKAGES_DIR);
   const releasePackage = matchReleaseTag({ tag: options.tag, packages });
   const changelogPath = resolve(releasePackage.changelogPath);
 
-  if (
-    !isPathInside(packagesRoot, changelogPath) ||
-    !existsSync(changelogPath)
-  ) {
+  if (!isPathInside(packagesRoot, changelogPath) || !existsSync(changelogPath)) {
     throw new Error(`Cannot find a changelog for "${releasePackage.name}".`);
   }
 
-  const changelog = readFileSync(changelogPath, "utf8");
+  const changelog = readFileSync(changelogPath, 'utf8');
   const section = extractVersionSection({
     changelog,
     version: releasePackage.version,
   });
 
   if (section == null) {
-    throw new Error(
-      `Cannot find version "${releasePackage.version}" in ${changelogPath}.`,
-    );
+    throw new Error(`Cannot find version "${releasePackage.version}" in ${changelogPath}.`);
   }
 
   return section;
@@ -156,18 +140,13 @@ export function main(
 ): void {
   const [tag, bodyFile] = args;
   if (tag == null || bodyFile == null) {
-    throw new Error(
-      "Usage: node scripts/publish/github-release-body.ts <tag> <body-file>",
-    );
+    throw new Error('Usage: node scripts/publish/github-release-body.ts <tag> <body-file>');
   }
 
   writeGitHubReleaseBody({ ...options, tag, bodyFile });
 }
 
-function getPackageTag(options: {
-  releasePackage: ReleasePackage;
-  separator: string;
-}): string {
+function getPackageTag(options: { releasePackage: ReleasePackage; separator: string }): string {
   return `${options.releasePackage.name}${options.separator}${options.releasePackage.version}`;
 }
 
@@ -180,13 +159,10 @@ function findNextVersionHeading(options: {
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-if (
-  process.argv[1] != null &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     main();
   } catch (error) {

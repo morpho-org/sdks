@@ -1,12 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from 'vitest';
 
-import { waitForNpmVersion } from "./wait-for-npm-version.ts";
+import { waitForNpmVersion } from './wait-for-npm-version.ts';
 
-const name = "@morpho-org/blue-sdk";
-const version = "8.0.2";
+const name = '@morpho-org/blue-sdk';
+const version = '8.0.2';
 
-describe("waitForNpmVersion", () => {
-  test("returns when the version is immediately visible to npm install", async () => {
+describe('waitForNpmVersion', () => {
+  test('returns when the version is immediately visible to npm install', async () => {
     const requests: { url: string; headers?: HeadersInit }[] = [];
     const sleeps: number[] = [];
     await waitForNpmVersion({
@@ -22,14 +22,14 @@ describe("waitForNpmVersion", () => {
     });
     expect(requests).toEqual([
       {
-        url: "https://registry.npmjs.org/@morpho-org%2Fblue-sdk",
-        headers: { accept: "application/vnd.npm.install-v1+json" },
+        url: 'https://registry.npmjs.org/@morpho-org%2Fblue-sdk',
+        headers: { accept: 'application/vnd.npm.install-v1+json' },
       },
     ]);
     expect(sleeps).toEqual([]);
   });
 
-  test("polls until the version is visible", async () => {
+  test('polls until the version is visible', async () => {
     let time = 0;
     let requests = 0;
     const sleeps: number[] = [];
@@ -43,7 +43,7 @@ describe("waitForNpmVersion", () => {
       },
       fetchFn: async () => {
         requests++;
-        if (requests === 1) return new Response("", { status: 404 });
+        if (requests === 1) return new Response('', { status: 404 });
         return Response.json({
           versions: requests < 3 ? {} : { [version]: {} },
         });
@@ -53,7 +53,7 @@ describe("waitForNpmVersion", () => {
     expect(sleeps).toEqual([10_000, 10_000]);
   });
 
-  test("continues polling after a fetch request times out", async () => {
+  test('continues polling after a fetch request times out', async () => {
     let time = 0;
     let requests = 0;
     const sleeps: number[] = [];
@@ -70,7 +70,7 @@ describe("waitForNpmVersion", () => {
         requests++;
         signals.push(init?.signal);
         if (requests === 1) {
-          throw new DOMException("The operation timed out", "TimeoutError");
+          throw new DOMException('The operation timed out', 'TimeoutError');
         }
         return Response.json({ versions: { [version]: {} } });
       },
@@ -82,7 +82,7 @@ describe("waitForNpmVersion", () => {
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
   });
 
-  test("continues polling after a response body read times out", async () => {
+  test('continues polling after a response body read times out', async () => {
     let time = 0;
     let requests = 0;
     const sleeps: number[] = [];
@@ -99,7 +99,7 @@ describe("waitForNpmVersion", () => {
         if (requests === 1) {
           const response = Response.json({ versions: {} });
           response.text = async () => {
-            throw new DOMException("The operation was aborted", "AbortError");
+            throw new DOMException('The operation was aborted', 'AbortError');
           };
           return response;
         }
@@ -111,7 +111,7 @@ describe("waitForNpmVersion", () => {
     expect(sleeps).toEqual([10_000]);
   });
 
-  test("rejects an unparseable successful response without polling again", async () => {
+  test('rejects an unparseable successful response without polling again', async () => {
     let requests = 0;
     const sleeps: number[] = [];
     let error: unknown;
@@ -121,9 +121,9 @@ describe("waitForNpmVersion", () => {
         version,
         fetchFn: async () => {
           requests++;
-          return new Response("<html>", {
+          return new Response('<html>', {
             status: 200,
-            headers: { "content-type": "text/html" },
+            headers: { 'content-type': 'text/html' },
           });
         },
         sleep: async (ms) => {
@@ -135,16 +135,16 @@ describe("waitForNpmVersion", () => {
     }
 
     expect(error).toBeInstanceOf(Error);
-    if (!(error instanceof Error)) throw new Error("Expected an error.");
+    if (!(error instanceof Error)) throw new Error('Expected an error.');
     expect(error.message).toBe(
-      "GET https://registry.npmjs.org/@morpho-org%2Fblue-sdk returned an unparseable install packument.",
+      'GET https://registry.npmjs.org/@morpho-org%2Fblue-sdk returned an unparseable install packument.',
     );
     expect(error.cause).toBeInstanceOf(SyntaxError);
     expect(requests).toBe(1);
     expect(sleeps).toEqual([]);
   });
 
-  test("rejects an array versions field without polling again", async () => {
+  test('rejects an array versions field without polling again', async () => {
     let requests = 0;
     const sleeps: number[] = [];
     await expect(
@@ -159,13 +159,13 @@ describe("waitForNpmVersion", () => {
           sleeps.push(ms);
         },
       }),
-    ).rejects.toThrow("malformed install packument");
+    ).rejects.toThrow('malformed install packument');
 
     expect(requests).toBe(1);
     expect(sleeps).toEqual([]);
   });
 
-  test("times out with the last HTTP status", async () => {
+  test('times out with the last HTTP status', async () => {
     let time = 0;
     let requests = 0;
     const sleeps: number[] = [];
@@ -180,10 +180,10 @@ describe("waitForNpmVersion", () => {
         },
         fetchFn: async () => {
           requests++;
-          return new Response("", { status: 503 });
+          return new Response('', { status: 503 });
         },
       }),
-    ).rejects.toThrow("last HTTP status 503");
+    ).rejects.toThrow('last HTTP status 503');
     expect(requests).toBe(60);
     expect(time).toBe(10 * 60_000);
     expect(sleeps).toHaveLength(60);
@@ -191,10 +191,10 @@ describe("waitForNpmVersion", () => {
   });
 
   test.each([
-    { description: "a non-Morpho package", name: "other/package", version },
-    { description: "a malformed version", name, version: "v8.0.2" },
+    { description: 'a non-Morpho package', name: 'other/package', version },
+    { description: 'a malformed version', name, version: 'v8.0.2' },
   ])(
-    "rejects $description before making a request",
+    'rejects $description before making a request',
     async ({ name: invalidName, version: invalidVersion }) => {
       let requests = 0;
       await expect(
@@ -206,7 +206,7 @@ describe("waitForNpmVersion", () => {
             return Response.json({ versions: {} });
           },
         }),
-      ).rejects.toThrow("Invalid");
+      ).rejects.toThrow('Invalid');
       expect(requests).toBe(0);
     },
   );

@@ -1,10 +1,10 @@
-import { realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 /** Reads an environment variable that the workflow must bind; unset or blank is a wiring error. */
 export function readRequiredEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name];
-  if (value == null || value === "") {
+  if (value == null || value === '') {
     throw new Error(`Missing required environment variable ${name}.`);
   }
 
@@ -16,12 +16,9 @@ export function readRequiredEnv(env: NodeJS.ProcessEnv, name: string): string {
  * realpaths the main module, so `process.argv[1]` is realpathed too before comparing; a symlinked
  * invocation path must not silently skip `main()` and exit 0.
  */
-export function isMain(
-  moduleUrl: string,
-  argv: readonly string[] = process.argv,
-): boolean {
+export function isMain(moduleUrl: string, argv: readonly string[] = process.argv): boolean {
   const entry = argv[1];
-  if (entry == null || entry === "") return false;
+  if (entry == null || entry === '') return false;
   try {
     return moduleUrl === pathToFileURL(realpathSync(entry)).href;
   } catch (cause: unknown) {
@@ -40,9 +37,7 @@ export function writeStdout(message: string): void {
  * and marks the process as failed without cutting off pending stdio flushes.
  */
 export function reportCliError(error: unknown): void {
-  process.stderr.write(
-    `::error::${sanitizeAnnotation(describeError(error))}\n`,
-  );
+  process.stderr.write(`::error::${sanitizeAnnotation(describeError(error))}\n`);
   process.exitCode = 1;
 }
 
@@ -52,7 +47,7 @@ export function reportCliError(error: unknown): void {
  * contributes its `errors` joined by `; `. Empty messages are dropped.
  */
 export function describeError(error: unknown): string {
-  return describeChain(error, new Set()).join(": ");
+  return describeChain(error, new Set()).join(': ');
 }
 
 function describeChain(error: unknown, seen: Set<unknown>): string[] {
@@ -60,14 +55,13 @@ function describeChain(error: unknown, seen: Set<unknown>): string[] {
   let current: unknown = error;
   while (current != null && !seen.has(current)) {
     seen.add(current);
-    const message =
-      current instanceof Error ? current.message : String(current);
-    if (message !== "") messages.push(message);
+    const message = current instanceof Error ? current.message : String(current);
+    if (message !== '') messages.push(message);
     if (current instanceof AggregateError) {
       const inner = current.errors
-        .map((e: unknown) => describeChain(e, seen).join(": "))
-        .filter((m) => m !== "");
-      if (inner.length > 0) messages.push(inner.join("; "));
+        .map((e: unknown) => describeChain(e, seen).join(': '))
+        .filter((m) => m !== '');
+      if (inner.length > 0) messages.push(inner.join('; '));
     }
     current = current instanceof Error ? current.cause : undefined;
   }
@@ -80,8 +74,5 @@ function describeChain(error: unknown, seen: Set<unknown>): string[] {
  * (`::error::…`), so a multi-line message is reported whole instead of truncated.
  */
 export function sanitizeAnnotation(message: string): string {
-  return message
-    .replaceAll("%", "%25")
-    .replaceAll("\r", "%0D")
-    .replaceAll("\n", "%0A");
+  return message.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 }

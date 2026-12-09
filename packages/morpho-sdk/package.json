@@ -1,39 +1,36 @@
 {
   "name": "@morpho-org/morpho-sdk",
+  "version": "10.9.0",
   "description": "Abstraction layer for Morpho's complexity.",
-  "version": "10.8.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/morpho-sdk"
-  },
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
-  "type": "module",
-  "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./abis": "./src/abis.ts",
-    "./addresses": "./src/addresses.ts",
-    "./augment": "./src/augment.ts",
-    "./augment/*": "./src/augment/*.ts",
-    "./blue/*": "./src/blue/*.ts",
-    "./constants": "./src/constants.ts",
-    "./entities": "./src/entities/index.ts",
-    "./errors": "./src/errors.ts",
-    "./fetch": "./src/fetch.ts",
-    "./format": "./src/format.ts",
-    "./midnight-api": "./src/midnight-api.ts",
-    "./midnight/*": "./src/midnight/*.ts",
-    "./types": "./src/types.ts",
-    "./unaudited": "./src/unaudited/index.ts",
-    "./utils": "./src/utils.ts"
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/morpho-sdk"
   },
+  "files": [
+    "lib",
+    "MIGRATION-v5-to-v6.md",
+    "MIGRATION-v6-to-v7.md",
+    "MIGRATION-v7-to-v8.md",
+    "MIGRATION-v8-to-v9.md",
+    "MIGRATION-v9-to-v10.md",
+    "DEAD-SHARE-PROTECTION.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./src/augment.ts",
+    "./src/augment/*.ts",
+    "./lib/*/augment.js",
+    "./lib/*/augment/*.js"
+  ],
+  "main": "src/index.ts",
   "typesVersions": {
     "*": {
       "abis": [
@@ -83,47 +80,76 @@
       ]
     }
   },
-  "sideEffects": [
-    "./src/augment.ts",
-    "./src/augment/*.ts",
-    "./lib/*/augment.js",
-    "./lib/*/augment/*.js"
-  ],
-  "files": [
-    "lib",
-    "MIGRATION-v5-to-v6.md",
-    "MIGRATION-v6-to-v7.md",
-    "MIGRATION-v7-to-v8.md",
-    "MIGRATION-v8-to-v9.md",
-    "MIGRATION-v9-to-v10.md",
-    "DEAD-SHARE-PROTECTION.md"
-  ],
-  "scripts": {
-    "prepublish": "bun run build",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json",
-    "test": "vitest --root ../.. --project morpho-sdk --project morpho-sdk-fork"
-  },
-  "dependencies": {
-    "@morpho-org/blue-sdk": "workspace:^",
-    "@morpho-org/blue-sdk-viem": "workspace:^",
-    "@morpho-org/midnight-sdk": "workspace:^",
-    "@morpho-org/morpho-ts": "workspace:^",
-    "@noble/curves": "1.9.1"
-  },
-  "peerDependencies": {
-    "viem": "^2.0.0"
-  },
-  "devDependencies": {
-    "@morpho-org/morpho-test": "workspace:^",
-    "@morpho-org/test": "workspace:^",
-    "fast-check": "catalog:",
-    "typescript": "catalog:",
-    "viem": "^2.55.10",
-    "vitest": "catalog:"
+  "exports": {
+    ".": "./src/index.ts",
+    "./abis": "./src/abis.ts",
+    "./addresses": "./src/addresses.ts",
+    "./augment": "./src/augment.ts",
+    "./augment/*": "./src/augment/*.ts",
+    "./blue/*": "./src/blue/*.ts",
+    "./constants": "./src/constants.ts",
+    "./entities": "./src/entities/index.ts",
+    "./errors": "./src/errors.ts",
+    "./fetch": "./src/fetch.ts",
+    "./format": "./src/format.ts",
+    "./midnight-api": "./src/midnight-api.ts",
+    "./midnight/*": "./src/midnight/*.ts",
+    "./types": "./src/types.ts",
+    "./unaudited": "./src/unaudited/index.ts",
+    "./utils": "./src/utils.ts"
   },
   "publishConfig": {
+    "main": "./lib/cjs/index.js",
+    "types": "./lib/esm/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "abis": [
+          "lib/esm/abis.d.ts"
+        ],
+        "addresses": [
+          "lib/esm/addresses.d.ts"
+        ],
+        "augment": [
+          "lib/esm/augment.d.ts"
+        ],
+        "augment/*": [
+          "lib/esm/augment/*.d.ts"
+        ],
+        "blue/*": [
+          "lib/esm/blue/*.d.ts"
+        ],
+        "constants": [
+          "lib/esm/constants.d.ts"
+        ],
+        "entities": [
+          "lib/esm/entities/index.d.ts"
+        ],
+        "errors": [
+          "lib/esm/errors.d.ts"
+        ],
+        "fetch": [
+          "lib/esm/fetch.d.ts"
+        ],
+        "format": [
+          "lib/esm/format.d.ts"
+        ],
+        "midnight-api": [
+          "lib/esm/midnight-api.d.ts"
+        ],
+        "midnight/*": [
+          "lib/esm/midnight/*.d.ts"
+        ],
+        "types": [
+          "lib/esm/types.d.ts"
+        ],
+        "unaudited": [
+          "lib/esm/unaudited/index.d.ts"
+        ],
+        "utils": [
+          "lib/esm/utils.d.ts"
+        ]
+      }
+    },
     "exports": {
       ".": {
         "types": "./lib/esm/index.d.ts",
@@ -205,57 +231,31 @@
         "import": "./lib/esm/utils.js",
         "require": "./lib/cjs/utils.js"
       }
-    },
-    "main": "./lib/cjs/index.js",
-    "types": "./lib/esm/index.d.ts",
-    "typesVersions": {
-      "*": {
-        "abis": [
-          "lib/esm/abis.d.ts"
-        ],
-        "addresses": [
-          "lib/esm/addresses.d.ts"
-        ],
-        "augment": [
-          "lib/esm/augment.d.ts"
-        ],
-        "augment/*": [
-          "lib/esm/augment/*.d.ts"
-        ],
-        "blue/*": [
-          "lib/esm/blue/*.d.ts"
-        ],
-        "constants": [
-          "lib/esm/constants.d.ts"
-        ],
-        "entities": [
-          "lib/esm/entities/index.d.ts"
-        ],
-        "errors": [
-          "lib/esm/errors.d.ts"
-        ],
-        "fetch": [
-          "lib/esm/fetch.d.ts"
-        ],
-        "format": [
-          "lib/esm/format.d.ts"
-        ],
-        "midnight-api": [
-          "lib/esm/midnight-api.d.ts"
-        ],
-        "midnight/*": [
-          "lib/esm/midnight/*.d.ts"
-        ],
-        "types": [
-          "lib/esm/types.d.ts"
-        ],
-        "unaudited": [
-          "lib/esm/unaudited/index.d.ts"
-        ],
-        "utils": [
-          "lib/esm/utils.d.ts"
-        ]
-      }
     }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json",
+    "test": "vitest --root ../.. --project morpho-sdk --project morpho-sdk-fork"
+  },
+  "dependencies": {
+    "@morpho-org/blue-sdk": "workspace:^",
+    "@morpho-org/blue-sdk-viem": "workspace:^",
+    "@morpho-org/midnight-sdk": "workspace:^",
+    "@morpho-org/morpho-ts": "workspace:^",
+    "@noble/curves": "1.9.1"
+  },
+  "devDependencies": {
+    "@morpho-org/morpho-test": "workspace:^",
+    "@morpho-org/test": "workspace:^",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "viem": "^2.55.10",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "viem": "^2.0.0"
   }
 }

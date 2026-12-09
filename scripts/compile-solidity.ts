@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -7,22 +7,22 @@ import {
   readFileSync,
   unlinkSync,
   writeFileSync,
-} from "node:fs";
-import { dirname, join, parse, relative } from "node:path";
-import process from "node:process";
-import { inspect } from "node:util";
-import solc from "solc";
+} from 'node:fs';
+import { dirname, join, parse, relative } from 'node:path';
+import process from 'node:process';
+import { inspect } from 'node:util';
+import solc from 'solc';
 
 const packageName = process.argv[2];
 
 if (!packageName) {
-  console.error("Usage: node scripts/compile-solidity.ts <package-name>");
+  console.error('Usage: node scripts/compile-solidity.ts <package-name>');
   process.exit(1);
 }
 
-const workspaceRoot = join(import.meta.dirname, "..");
-const packageDir = join(workspaceRoot, "packages", packageName);
-const contractsDir = join(packageDir, "contracts");
+const workspaceRoot = join(import.meta.dirname, '..');
+const packageDir = join(workspaceRoot, 'packages', packageName);
+const contractsDir = join(packageDir, 'contracts');
 
 interface PackageConfig {
   bytecodeExportName: string;
@@ -32,37 +32,37 @@ interface PackageConfig {
 }
 
 const packageConfigs: Record<string, PackageConfig> = {
-  "blue-sdk-viem": {
-    bytecodeExportName: "code",
-    deployedBytecodeExportName: "deployedCode",
+  'blue-sdk-viem': {
+    bytecodeExportName: 'code',
+    deployedBytecodeExportName: 'deployedCode',
     describeArtifact(contractName) {
       return `Deployless \`${contractName}\` query`;
     },
     resolveOutputPath(sourceName) {
-      if (sourceName.includes("/interfaces/")) return null;
+      if (sourceName.includes('/interfaces/')) return null;
 
       const parsed = parse(sourceName);
       return join(
         packageDir,
-        "src",
-        parsed.dir.replaceAll("contracts", "queries"),
+        'src',
+        parsed.dir.replaceAll('contracts', 'queries'),
         `${parsed.name}.ts`,
       );
     },
   },
-  "midnight-sdk": {
-    bytecodeExportName: "code",
+  'midnight-sdk': {
+    bytecodeExportName: 'code',
     describeArtifact(contractName) {
       return `Deployless \`${contractName}\` query`;
     },
     resolveOutputPath(sourceName) {
-      if (sourceName.includes("/interfaces/")) return null;
+      if (sourceName.includes('/interfaces/')) return null;
 
       const parsed = parse(sourceName);
       return join(
         packageDir,
-        "src",
-        parsed.dir.replaceAll("contracts", "queries"),
+        'src',
+        parsed.dir.replaceAll('contracts', 'queries'),
         `${parsed.name}.ts`,
       );
     },
@@ -86,7 +86,7 @@ const collectSoliditySources = (dir: string): string[] => {
       files.push(...collectSoliditySources(entryPath));
       continue;
     }
-    if (!entry.name.endsWith(".sol")) continue;
+    if (!entry.name.endsWith('.sol')) continue;
 
     files.push(entryPath);
   }
@@ -97,24 +97,24 @@ const collectSoliditySources = (dir: string): string[] => {
 const sourceFiles = collectSoliditySources(contractsDir);
 const sources = Object.fromEntries(
   sourceFiles.map((filePath) => {
-    const sourceName = relative(packageDir, filePath).replaceAll("\\", "/");
-    return [sourceName, { content: readFileSync(filePath, "utf8") }];
+    const sourceName = relative(packageDir, filePath).replaceAll('\\', '/');
+    return [sourceName, { content: readFileSync(filePath, 'utf8') }];
   }),
 );
 
 const input = {
-  language: "Solidity",
+  language: 'Solidity',
   sources,
   settings: {
-    evmVersion: "cancun",
+    evmVersion: 'cancun',
     optimizer: {
       enabled: true,
       runs: 200,
     },
     viaIR: true,
     outputSelection: {
-      "*": {
-        "*": ["abi", "evm.bytecode.object", "evm.deployedBytecode.object"],
+      '*': {
+        '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'],
       },
     },
   },
@@ -144,16 +144,16 @@ interface SolcOutput {
 
 const output = JSON.parse(solc.compile(JSON.stringify(input))) as SolcOutput;
 const errors = output.errors ?? [];
-const compilerErrors = errors.filter((error) => error.severity === "error");
+const compilerErrors = errors.filter((error) => error.severity === 'error');
 
 if (errors.length > 0) {
   const stream = compilerErrors.length > 0 ? process.stderr : process.stdout;
-  stream.write(`${errors.map((error) => error.formattedMessage).join("\n")}\n`);
+  stream.write(`${errors.map((error) => error.formattedMessage).join('\n')}\n`);
 }
 
 if (compilerErrors.length > 0) process.exit(1);
 
-const queriesDir = join(packageDir, "src", "queries");
+const queriesDir = join(packageDir, 'src', 'queries');
 const queriesStat = lstatSync(queriesDir, { throwIfNoEntry: false });
 const linkedEntries = !queriesStat
   ? []
@@ -164,7 +164,7 @@ const linkedEntries = !queriesStat
         .map((entry) => join(entry.parentPath, entry.name));
 if (linkedEntries.length > 0) {
   throw new Error(
-    `Symlinks or special files under src/queries:\n${linkedEntries.map((file) => `- ${relative(workspaceRoot, file)}`).join("\n")}\nReplace them with regular files and directories so compile never writes outside src/queries.`,
+    `Symlinks or special files under src/queries:\n${linkedEntries.map((file) => `- ${relative(workspaceRoot, file)}`).join('\n')}\nReplace them with regular files and directories so compile never writes outside src/queries.`,
   );
 }
 
@@ -208,7 +208,7 @@ ${
 export const ${config.deployedBytecodeExportName} =
   ${JSON.stringify(`0x${artifact.evm.deployedBytecode.object}`)};
 `
-    : ""
+    : ''
 }`,
   );
   writtenFiles.push(outputPath);
@@ -228,13 +228,13 @@ for (const entry of existsSync(queriesDir)
   }
   if (writtenFileSet.has(outputPath)) continue;
 
-  if (parse(outputPath).base === "index.ts") {
-    const barrelExports = readFileSync(outputPath, "utf8")
+  if (parse(outputPath).base === 'index.ts') {
+    const barrelExports = readFileSync(outputPath, 'utf8')
       .split(/\r?\n/)
-      .filter((line) => line.trim() !== "");
+      .filter((line) => line.trim() !== '');
     if (
       !barrelExports.every((line) =>
-        /^export \* (as [A-Za-z0-9_$]+ )?from "\.\/(?:[A-Za-z0-9_$-][A-Za-z0-9_$.-]*\/)*[A-Za-z0-9_$-][A-Za-z0-9_$.-]*\.js";$/.test(
+        /^export \* (as [A-Za-z0-9_$]+ )?from (['"])\.\/(?:[A-Za-z0-9_$-][A-Za-z0-9_$.-]*\/)*[A-Za-z0-9_$-][A-Za-z0-9_$.-]*\.js\2;$/.test(
           line,
         ),
       )
@@ -245,8 +245,8 @@ for (const entry of existsSync(queriesDir)
   }
 
   if (
-    parse(outputPath).ext === ".ts" &&
-    readFileSync(outputPath, "utf8").startsWith(
+    parse(outputPath).ext === '.ts' &&
+    readFileSync(outputPath, 'utf8').startsWith(
       `/** @internal ${config.describeArtifact(parse(outputPath).name)} ABI. */`,
     )
   ) {
@@ -259,13 +259,13 @@ for (const entry of existsSync(queriesDir)
 
 if (unexpectedFiles.length > 0) {
   throw new Error(
-    `Unexpected files under src/queries with no Solidity source in contracts/:\n${unexpectedFiles.map((file) => `- ${file}`).join("\n")}\nEvery shipped file there must be generated from a contract; delete them, add their .sol source, or move fixtures and helpers to test/ and tests to test/**/*.integration.test.ts.`,
+    `Unexpected files under src/queries with no Solidity source in contracts/:\n${unexpectedFiles.map((file) => `- ${file}`).join('\n')}\nEvery shipped file there must be generated from a contract; delete them, add their .sol source, or move fixtures and helpers to test/ and tests to test/**/*.integration.test.ts.`,
   );
 }
 
 if (writtenFiles.length > 0) {
-  execFileSync("bun", ["run", "biome", "check", "--write", ...writtenFiles], {
+  execFileSync('bun', ['run', 'oxfmt', ...writtenFiles], {
     cwd: workspaceRoot,
-    stdio: "inherit",
+    stdio: 'inherit',
   });
 }

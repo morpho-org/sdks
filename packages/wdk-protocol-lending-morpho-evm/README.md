@@ -106,49 +106,49 @@ Prepared vault deposits accept `MorphoExclusiveSupplyOptions` and Blue collatera
 
 ## Methods
 
-| Method | Description |
-|---|---|
-| `supply(options, config?)` | Deposit through VaultBundlesV1 using existing approvals or native funding |
-| `quoteSupply(options, config?)` | Quote a VaultBundlesV1 deposit using existing approvals or native funding |
-| `prepareSupply(options)` | Prepare one vault deposit handle exposing `getRequirements`, `submit`, and `quote` |
-| `withdraw(options, config?)` | Withdraw assets from the configured vault; throws `UnresolvedVaultWithdrawRequirementsError` only when the VaultBundlesV1 share allowance is below the required amount |
-| `prepareWithdraw(options)` | Prepare one vault withdrawal handle exposing `getRequirements`, `submit`, and `quote` |
-| `quoteWithdraw(options, config?)` | Quote vault withdrawal when the VaultBundlesV1 share allowance meets or exceeds the required amount |
-| `supplyCollateral(options, config?)` | Supply collateral to the configured market |
-| `getSupplyCollateralRequirements(options)` | Return SDK requirements for collateral supply |
-| `quoteSupplyCollateral(options, config?)` | Quote collateral supply |
-| `borrow(options, config?)` | Borrow from the configured market |
-| `getBorrowRequirements(options)` | Return BlueBundlesV1 authorization requirements |
-| `quoteBorrow(options, config?)` | Quote borrow |
-| `repay(options, config?)` | Repay by assets, or pass `amount: 'max'` to repay current borrow shares |
-| `getRepayRequirements(options)` | Return SDK requirements for repay |
-| `quoteRepay(options, config?)` | Quote repay |
-| `withdrawCollateral(options, config?)` | Withdraw collateral from the configured market |
-| `getWithdrawCollateralRequirements(options)` | Return BlueBundlesV1 authorization requirements for collateral withdrawal |
-| `quoteWithdrawCollateral(options, config?)` | Quote collateral withdrawal |
-| `getVaultPosition(account?)` | Read configured vault position |
-| `getMarketPosition(account?)` | Read configured market position |
-| `getAccountData(account?)` | Read combined configured vault and market position |
+| Method                                       | Description                                                                                                                                                            |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supply(options, config?)`                   | Deposit through VaultBundlesV1 using existing approvals or native funding                                                                                              |
+| `quoteSupply(options, config?)`              | Quote a VaultBundlesV1 deposit using existing approvals or native funding                                                                                              |
+| `prepareSupply(options)`                     | Prepare one vault deposit handle exposing `getRequirements`, `submit`, and `quote`                                                                                     |
+| `withdraw(options, config?)`                 | Withdraw assets from the configured vault; throws `UnresolvedVaultWithdrawRequirementsError` only when the VaultBundlesV1 share allowance is below the required amount |
+| `prepareWithdraw(options)`                   | Prepare one vault withdrawal handle exposing `getRequirements`, `submit`, and `quote`                                                                                  |
+| `quoteWithdraw(options, config?)`            | Quote vault withdrawal when the VaultBundlesV1 share allowance meets or exceeds the required amount                                                                    |
+| `supplyCollateral(options, config?)`         | Supply collateral to the configured market                                                                                                                             |
+| `getSupplyCollateralRequirements(options)`   | Return SDK requirements for collateral supply                                                                                                                          |
+| `quoteSupplyCollateral(options, config?)`    | Quote collateral supply                                                                                                                                                |
+| `borrow(options, config?)`                   | Borrow from the configured market                                                                                                                                      |
+| `getBorrowRequirements(options)`             | Return BlueBundlesV1 authorization requirements                                                                                                                        |
+| `quoteBorrow(options, config?)`              | Quote borrow                                                                                                                                                           |
+| `repay(options, config?)`                    | Repay by assets, or pass `amount: 'max'` to repay current borrow shares                                                                                                |
+| `getRepayRequirements(options)`              | Return SDK requirements for repay                                                                                                                                      |
+| `quoteRepay(options, config?)`               | Quote repay                                                                                                                                                            |
+| `withdrawCollateral(options, config?)`       | Withdraw collateral from the configured market                                                                                                                         |
+| `getWithdrawCollateralRequirements(options)` | Return BlueBundlesV1 authorization requirements for collateral withdrawal                                                                                              |
+| `quoteWithdrawCollateral(options, config?)`  | Quote collateral withdrawal                                                                                                                                            |
+| `getVaultPosition(account?)`                 | Read configured vault position                                                                                                                                         |
+| `getMarketPosition(account?)`                | Read configured market position                                                                                                                                        |
+| `getAccountData(account?)`                   | Read combined configured vault and market position                                                                                                                     |
 
 ## Presets
 
 Earn presets target Ethereum mainnet USDT vaults:
 
-| Preset | Vault |
-|---|---|
-| `sky-money-usdt-savings` | sky.money USDT Savings V2 |
+| Preset                     | Vault                       |
+| -------------------------- | --------------------------- |
+| `sky-money-usdt-savings`   | sky.money USDT Savings V2   |
 | `steakhouse-prime-instant` | Steakhouse Prime Instant V2 |
 
 This module only builds Morpho Vault V2 earn flows. `bun run check:vault-v2` verifies that code, docs, and tests do not reintroduce Morpho Vault V1 usage or an earn-flow selector.
 
 Borrow presets target Ethereum mainnet USDT loan markets:
 
-| Preset | Collateral |
-|---|---|
-| `susds` | sUSDS |
-| `wsteth` | wstETH |
-| `wbtc` | WBTC |
-| `xaut` | XAUt |
+| Preset   | Collateral |
+| -------- | ---------- |
+| `susds`  | sUSDS      |
+| `wsteth` | wstETH     |
+| `wbtc`   | WBTC       |
+| `xaut`   | XAUt       |
 
 ## Vault deposits
 

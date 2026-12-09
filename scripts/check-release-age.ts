@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { getErrorMessage, sanitizeLogLine } from "./publish/helpers.ts";
-import { isMain } from "./workflow.ts";
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+import { getErrorMessage, sanitizeLogLine } from './publish/helpers.ts';
+import { isMain } from './workflow.ts';
 
 const identityPattern =
   /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
@@ -26,18 +27,17 @@ export function isRegistryIdentity(identity: string): boolean {
 export function parseLockfile(source: string): Record<string, unknown> {
   const withoutComments = source.replace(
     /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
-    (token) => (token.startsWith('"') ? token : " "),
+    (token) => (token.startsWith('"') ? token : ' '),
   );
-  const json = withoutComments.replace(
-    /"(?:\\.|[^"\\])*"|,\s*(?=[}\]])/g,
-    (token) => (token.startsWith('"') ? token : ""),
+  const json = withoutComments.replace(/"(?:\\.|[^"\\])*"|,\s*(?=[}\]])/g, (token) =>
+    token.startsWith('"') ? token : '',
   );
   return record(JSON.parse(json));
 }
 
 function record(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("Expected a metadata object.");
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Expected a metadata object.');
   return value as Record<string, unknown>;
 }
 
@@ -52,16 +52,13 @@ export function registryIdentities(source: string): Set<string> {
   const packages = record(parseLockfile(source).packages);
   const identities = new Set<string>();
   for (const entry of Object.values(packages)) {
-    if (!Array.isArray(entry) || typeof entry[0] !== "string")
-      throw new Error("Invalid Bun package entry.");
+    if (!Array.isArray(entry) || typeof entry[0] !== 'string')
+      throw new Error('Invalid Bun package entry.');
     const identity: string = entry[0];
     if (/^[^\s]+@workspace:/.test(identity)) continue;
-    if (!isRegistryIdentity(identity))
-      throw new Error(`Unsupported locked identity: ${identity}`);
-    if (entry[1] !== "")
-      throw new Error(
-        `Non-registry resolution source for locked identity: ${identity}`,
-      );
+    if (!isRegistryIdentity(identity)) throw new Error(`Unsupported locked identity: ${identity}`);
+    if (entry[1] !== '')
+      throw new Error(`Non-registry resolution source for locked identity: ${identity}`);
     identities.add(identity);
   }
   return identities;
@@ -75,20 +72,16 @@ export function registryIdentities(source: string): Set<string> {
  * @example legacyIdentities("packages:\n  example@1.0.0: {}\n");
  */
 export function legacyIdentities(source: string): Set<string> {
-  const section = source.match(
-    /^packages:\s*\n([\s\S]*?)(?=^\S|$(?![\s\S]))/m,
-  )?.[1];
-  if (section === undefined)
-    throw new Error("Missing legacy packages section.");
+  const section = source.match(/^packages:\s*\n([\s\S]*?)(?=^\S|$(?![\s\S]))/m)?.[1];
+  if (section === undefined) throw new Error('Missing legacy packages section.');
   const identities = new Set<string>();
-  for (const line of section.split("\n")) {
+  for (const line of section.split('\n')) {
     if (!/^ {2}\S/.test(line)) continue;
     const identity = line
       .trim()
-      .replace(/:$/, "")
-      .replace(/^['"]|['"]$/g, "");
-    if (!isRegistryIdentity(identity))
-      throw new Error(`Unsupported legacy identity: ${identity}`);
+      .replace(/:$/, '')
+      .replace(/^['"]|['"]$/g, '');
+    if (!isRegistryIdentity(identity)) throw new Error(`Unsupported legacy identity: ${identity}`);
     identities.add(identity);
   }
   return identities;
@@ -102,17 +95,11 @@ export function legacyIdentities(source: string): Set<string> {
  * @example minimumReleaseAge("[install]\nminimumReleaseAge = 259200\n");
  */
 export function minimumReleaseAge(source: string): number {
-  const section = source.match(
-    /^\[install\][^\n]*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m,
-  )?.[1];
-  const values = [
-    ...(section ?? "").matchAll(/^minimumReleaseAge\s*=\s*(\d+)\s*(?:#.*)?$/gm),
-  ];
+  const section = source.match(/^\[install\][^\n]*\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m)?.[1];
+  const values = [...(section ?? '').matchAll(/^minimumReleaseAge\s*=\s*(\d+)\s*(?:#.*)?$/gm)];
   const seconds = Number(values[0]?.[1]);
   if (values.length !== 1 || !Number.isSafeInteger(seconds) || seconds <= 0)
-    throw new Error(
-      "Expected a positive install.minimumReleaseAge in seconds.",
-    );
+    throw new Error('Expected a positive install.minimumReleaseAge in seconds.');
   return seconds;
 }
 
@@ -128,16 +115,15 @@ export function releaseAgeExceptions(source: string): ReadonlySet<string> {
   if (
     !Array.isArray(identities) ||
     !identities.every((identity: unknown) => {
-      if (typeof identity !== "string" || !isRegistryIdentity(identity))
-        return false;
-      const version = identity.slice(identity.lastIndexOf("@") + 1);
+      if (typeof identity !== 'string' || !isRegistryIdentity(identity)) return false;
+      const version = identity.slice(identity.lastIndexOf('@') + 1);
       return /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(
         version,
       );
     })
   )
     throw new Error(
-      "Release-age exceptions must be exact name@version identities, not bare names, ranges or patterns.",
+      'Release-age exceptions must be exact name@version identities, not bare names, ranges or patterns.',
     );
   return new Set<string>(identities);
 }
@@ -162,13 +148,11 @@ export function assertReleaseAge({
   readonly now: number;
   readonly excluded?: boolean;
 }): void {
-  const published = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+  const published = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
   if (!Number.isFinite(published))
     throw new Error(`${identity}: missing or invalid publication timestamp.`);
   if (!excluded && now - published < seconds * 1000)
-    throw new Error(
-      `${identity}: publication age is less than ${seconds} seconds.`,
-    );
+    throw new Error(`${identity}: publication age is less than ${seconds} seconds.`);
 }
 
 /**
@@ -194,10 +178,8 @@ export async function checkReleaseAges({
   readonly exceptions?: ReadonlySet<string>;
 }): Promise<number> {
   const packages = new Map<string, string[]>();
-  for (const identity of [...current]
-    .filter((item) => !previous.has(item))
-    .sort()) {
-    const separator = identity.lastIndexOf("@");
+  for (const identity of [...current].filter((item) => !previous.has(item)).sort()) {
+    const separator = identity.lastIndexOf('@');
     const name = identity.slice(0, separator);
     const identities = packages.get(name) ?? [];
     identities.push(identity);
@@ -211,7 +193,7 @@ export async function checkReleaseAges({
         const metadata = record(await fetchMetadata(name));
         const time = metadata.time === undefined ? {} : record(metadata.time);
         for (const identity of identities) {
-          const version = identity.slice(identity.lastIndexOf("@") + 1);
+          const version = identity.slice(identity.lastIndexOf('@') + 1);
           assertReleaseAge({
             identity,
             timestamp: time[version],
@@ -249,12 +231,9 @@ export async function fetchRegistryMetadata(
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
-      response = await fetchImpl(
-        `https://registry.npmjs.org/${encodeURIComponent(name)}`,
-        {
-          signal: AbortSignal.timeout(30_000),
-        },
-      );
+      response = await fetchImpl(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
       if (response.ok) return await response.json();
     } catch (error) {
       if (error instanceof SyntaxError || attempt === 3) throw error;
@@ -264,8 +243,7 @@ export async function fetchRegistryMetadata(
     await response.body?.cancel();
     if (
       attempt === 3 ||
-      (response.status !== 429 &&
-        !(response.status >= 500 && response.status <= 599))
+      (response.status !== 429 && !(response.status >= 500 && response.status <= 599))
     ) {
       throw new Error(`Registry lookup for ${name} failed: ${response.status}`);
     }
@@ -281,35 +259,28 @@ export async function fetchRegistryMetadata(
  * @returns Resolves after validating new identities and printing their count.
  * @example await main("origin/main");
  */
-export async function main(
-  baseRef: string,
-  lockfile = "bun.lock",
-): Promise<void> {
+export async function main(baseRef: string, lockfile = 'bun.lock'): Promise<void> {
   if (!baseRef)
-    throw new Error(
-      "Usage: node scripts/check-release-age.ts <base-ref|--all> [lockfile]",
-    );
+    throw new Error('Usage: node scripts/check-release-age.ts <base-ref|--all> [lockfile]');
   const git = (args: string[]) =>
-    execFileSync("git", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
+    execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
   let previous = new Set<string>();
-  if (baseRef !== "--all") {
-    const base = git(["merge-base", "HEAD", baseRef]).trim();
-    const files = git(["ls-tree", "--name-only", base]).split("\n");
-    previous = files.includes("bun.lock")
-      ? registryIdentities(git(["show", `${base}:bun.lock`]))
-      : legacyIdentities(git(["show", `${base}:pnpm-lock.yaml`]));
+  if (baseRef !== '--all') {
+    const base = git(['merge-base', 'HEAD', baseRef]).trim();
+    const files = git(['ls-tree', '--name-only', base]).split('\n');
+    previous = files.includes('bun.lock')
+      ? registryIdentities(git(['show', `${base}:bun.lock`]))
+      : legacyIdentities(git(['show', `${base}:pnpm-lock.yaml`]));
   }
-  const config = readFileSync("bunfig.toml", "utf8");
+  const config = readFileSync('bunfig.toml', 'utf8');
   const checked = await checkReleaseAges({
-    current: registryIdentities(readFileSync(lockfile, "utf8")),
+    current: registryIdentities(readFileSync(lockfile, 'utf8')),
     previous,
     seconds: minimumReleaseAge(config),
-    exceptions: releaseAgeExceptions(
-      readFileSync("release-age-exceptions.json", "utf8"),
-    ),
+    exceptions: releaseAgeExceptions(readFileSync('release-age-exceptions.json', 'utf8')),
     now: Date.now(),
     fetchMetadata: fetchRegistryMetadata,
   });
@@ -317,7 +288,7 @@ export async function main(
 }
 
 if (isMain(import.meta.url)) {
-  main(process.argv[2] ?? "", process.argv[3]).catch((error) => {
+  main(process.argv[2] ?? '', process.argv[3]).catch((error) => {
     console.error(sanitizeLogLine(getErrorMessage(error)));
     process.exitCode = 1;
   });

@@ -1,25 +1,24 @@
 {
   "name": "@morpho-org/morpho-test",
+  "version": "4.5.1",
   "description": "Framework-agnostic extension of `@morpho-org/blue-sdk` that exports test fixtures and registry-driven E2E chain selection for tests on forks.",
-  "version": "4.5.0",
+  "homepage": "https://github.com/morpho-org/sdks",
+  "bugs": {
+    "url": "https://github.com/morpho-org/sdks/issues",
+    "email": "contact@morpho.org"
+  },
+  "license": "MIT",
   "author": "Morpho Association <contact@morpho.org>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/morpho-org/sdks.git",
     "directory": "packages/morpho-test"
   },
-  "homepage": "https://github.com/morpho-org/sdks",
-  "bugs": {
-    "url": "https://github.com/morpho-org/sdks/issues",
-    "email": "contact@morpho.org"
-  },
+  "files": [
+    "lib"
+  ],
+  "type": "module",
   "main": "src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./midnight": "./src/midnight.ts",
-    "./leverage": "./src/leverage.ts",
-    "./midnightAdapterBundle": "./src/midnightAdapterBundle.ts"
-  },
   "typesVersions": {
     "*": {
       "midnight": [
@@ -33,36 +32,11 @@
       ]
     }
   },
-  "files": [
-    "lib"
-  ],
-  "license": "MIT",
-  "type": "module",
-  "scripts": {
-    "prepublish": "bun run build",
-    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
-    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
-    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
-  },
-  "peerDependencies": {
-    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",
-    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
-    "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0 || ^2.17.0-0",
-    "viem": "^2.21.10",
-    "@morpho-org/midnight-sdk": "^2.2.0 || ^2.7.0-0 || ^2.8.0-0 || ^2.11.0-0"
-  },
-  "devDependencies": {
-    "@morpho-org/blue-sdk": "workspace:^",
-    "@morpho-org/morpho-ts": "workspace:^",
-    "@morpho-org/test": "workspace:^",
-    "typescript": "catalog:",
-    "viem": "^2.55.10",
-    "@morpho-org/midnight-sdk": "workspace:^"
-  },
-  "peerDependenciesMeta": {
-    "@morpho-org/midnight-sdk": {
-      "optional": true
-    }
+  "exports": {
+    ".": "./src/index.ts",
+    "./midnight": "./src/midnight.ts",
+    "./leverage": "./src/leverage.ts",
+    "./midnightAdapterBundle": "./src/midnightAdapterBundle.ts"
   },
   "publishConfig": {
     "main": "./lib/cjs/index.js",
@@ -101,6 +75,32 @@
         "import": "./lib/esm/midnightAdapterBundle.js",
         "require": "./lib/cjs/midnightAdapterBundle.js"
       }
+    }
+  },
+  "scripts": {
+    "prepublish": "bun run build",
+    "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
+    "build:cjs": "tsc --build tsconfig.build.cjs.json && echo '{\"type\":\"commonjs\"}' > lib/cjs/package.json",
+    "build:esm": "tsc --build tsconfig.build.esm.json && echo '{\"type\":\"module\"}' > lib/esm/package.json"
+  },
+  "devDependencies": {
+    "@morpho-org/blue-sdk": "workspace:^",
+    "@morpho-org/midnight-sdk": "workspace:^",
+    "@morpho-org/morpho-ts": "workspace:^",
+    "@morpho-org/test": "workspace:^",
+    "typescript": "catalog:",
+    "viem": "^2.55.10"
+  },
+  "peerDependencies": {
+    "@morpho-org/blue-sdk": "^6.0.0 || ^7.0.0 || ^8.0.0 || ^8.5.0-0 || ^8.6.0-0",
+    "@morpho-org/midnight-sdk": "^2.2.0 || ^2.7.0-0 || ^2.8.0-0 || ^2.11.0-0",
+    "@morpho-org/morpho-ts": "^2.7.0 || ^3.0.0 || ^4.0.0 || ^4.6.0-0",
+    "@morpho-org/test": "^2.14.0 || ^2.15.0-0 || ^2.16.0-0 || ^2.17.0-0",
+    "viem": "^2.21.10"
+  },
+  "peerDependenciesMeta": {
+    "@morpho-org/midnight-sdk": {
+      "optional": true
     }
   }
 }

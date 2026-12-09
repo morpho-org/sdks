@@ -1,9 +1,19 @@
-import {
-  type InputMarketParams,
-  type MarketId,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { fetchMarket } from "@morpho-org/blue-sdk-viem";
+import type { EvmTransaction, WalletAccountReadOnlyEvm } from '@tetherto/wdk-wallet-evm';
+import type {
+  EvmErc4337WalletNativeCoinsConfig,
+  EvmErc4337WalletPaymasterTokenConfig,
+  EvmErc4337WalletSponsorshipPolicyConfig,
+} from '@tetherto/wdk-wallet-evm-erc-4337';
+import type {
+  BorrowResult,
+  RepayResult,
+  SupplyResult,
+  WithdrawOptions,
+  WithdrawResult,
+} from '@tetherto/wdk-wallet/protocols';
+
+import { type InputMarketParams, type MarketId, MarketParams } from '@morpho-org/blue-sdk';
+import { fetchMarket } from '@morpho-org/blue-sdk-viem';
 import {
   AddressMismatchError,
   type AuthorizationRequirementSignature,
@@ -23,33 +33,14 @@ import {
   type Transaction,
   VaultAssetMismatchError,
   type VaultV2BlueReallocation,
-} from "@morpho-org/morpho-sdk";
-import {
-  MaximumFeeExceededError,
-  UnsupportedOperationError,
-} from "@tetherto/wdk-wallet";
-import type {
-  BorrowResult,
-  RepayResult,
-  SupplyResult,
-  WithdrawOptions,
-  WithdrawResult,
-} from "@tetherto/wdk-wallet/protocols";
-import { LendingProtocol } from "@tetherto/wdk-wallet/protocols";
-import type {
-  EvmTransaction,
-  WalletAccountReadOnlyEvm,
-} from "@tetherto/wdk-wallet-evm";
-import { WalletAccountEvm } from "@tetherto/wdk-wallet-evm";
-import type {
-  EvmErc4337WalletNativeCoinsConfig,
-  EvmErc4337WalletPaymasterTokenConfig,
-  EvmErc4337WalletSponsorshipPolicyConfig,
-} from "@tetherto/wdk-wallet-evm-erc-4337";
+} from '@morpho-org/morpho-sdk';
+import { MaximumFeeExceededError, UnsupportedOperationError } from '@tetherto/wdk-wallet';
+import { WalletAccountEvm } from '@tetherto/wdk-wallet-evm';
 import {
   WalletAccountEvmErc4337,
   WalletAccountReadOnlyEvmErc4337,
-} from "@tetherto/wdk-wallet-evm-erc-4337";
+} from '@tetherto/wdk-wallet-evm-erc-4337';
+import { LendingProtocol } from '@tetherto/wdk-wallet/protocols';
 import {
   type Address,
   BaseError,
@@ -76,9 +67,10 @@ import {
   TransactionNotFoundError,
   type Transport,
   zeroAddress,
-} from "viem";
-import { readContract } from "viem/actions";
-import { arbitrum, base, mainnet, optimism, polygon } from "viem/chains";
+} from 'viem';
+import { readContract } from 'viem/actions';
+import { arbitrum, base, mainnet, optimism, polygon } from 'viem/chains';
+
 import {
   BlueBundlesV1DeadlineExceedsWindowError,
   InsufficientTokenBalanceError,
@@ -95,18 +87,18 @@ import {
   ReadOnlyAccountError,
   UnconfirmedBroadcastError,
   UnsafeAmountError,
-} from "./errors.js";
+} from './errors.js';
 import {
   type MarketPresetKey,
   MORPHO_MARKET_PRESETS,
   MORPHO_VAULT_PRESETS,
   type VaultPresetKey,
-} from "./morpho-presets.js";
+} from './morpho-presets.js';
 
 /** @internal */
 export const GAS_PRICE_ORACLE_ABI = parseAbi([
-  "function getL1Fee(bytes data) view returns (uint256)",
-  "function getOperatorFee(uint256 gasUsed) view returns (uint256)",
+  'function getL1Fee(bytes data) view returns (uint256)',
+  'function getOperatorFee(uint256 gasUsed) view returns (uint256)',
 ]);
 
 /** An EVM wallet account (read-only, signer, or ERC-4337) usable with the Morpho protocol methods. */
@@ -123,34 +115,27 @@ export type MorphoEvmAccount =
  * package's typing surface.
  */
 export interface Eip1193Provider {
-  request(args: {
-    method: string;
-    params?: readonly unknown[] | object;
-  }): Promise<unknown>;
+  request(args: { method: string; params?: readonly unknown[] | object }): Promise<unknown>;
 }
 
 type WdkProvider = {
-  request?: Eip1193Provider["request"];
-  send?: (
-    method: string,
-    params: readonly unknown[] | object,
-  ) => Promise<unknown>;
+  request?: Eip1193Provider['request'];
+  send?: (method: string, params: readonly unknown[] | object) => Promise<unknown>;
 };
 
-type WdkRequestBody = Parameters<Eip1193Provider["request"]>[0];
+type WdkRequestBody = Parameters<Eip1193Provider['request']>[0];
 
-type ViemPublicClient = Client<Transport, Chain> &
-  PublicActions<Transport, Chain>;
+type ViemPublicClient = Client<Transport, Chain> & PublicActions<Transport, Chain>;
 
-const WDK_ACCOUNT_PROVIDER_URL = "wdk-account-provider";
+const WDK_ACCOUNT_PROVIDER_URL = 'wdk-account-provider';
 
 const NETWORK_ERROR_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ETIMEDOUT",
-  "EPIPE",
-  "ENOTFOUND",
-  "EAI_AGAIN",
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
 ]);
 
 const GATEWAY_UNCERTAIN_STATUSES = new Set([502, 504, 524]);
@@ -171,9 +156,7 @@ export type Erc4337TransactionConfig = Partial<
 /** An ERC-20 approval transaction returned before a token-funded action. */
 export type RequirementApproval = Readonly<Transaction<ERC20ApprovalAction>>;
 /** A Morpho authorization transaction returned before an operator action. */
-export type RequirementAuthorization = Readonly<
-  Transaction<BlueAuthorizationAction>
->;
+export type RequirementAuthorization = Readonly<Transaction<BlueAuthorizationAction>>;
 /** A signable Morpho SDK requirement that resolves to the selected signature kind. */
 export type RequirementSignatureRequest<
   TSignature extends RequirementSignature = RequirementSignature,
@@ -194,10 +177,8 @@ export type AuthorizationOrSignatureRequirement =
 /** Thrown when Blue collateral funding mixes ERC-20 and native amounts. */
 export class MixedBlueCollateralFundingError extends Error {
   constructor() {
-    super(
-      "Morpho Blue collateral supply accepts either 'amount' or 'nativeAmount', not both.",
-    );
-    this.name = "MixedBlueCollateralFundingError";
+    super("Morpho Blue collateral supply accepts either 'amount' or 'nativeAmount', not both.");
+    this.name = 'MixedBlueCollateralFundingError';
   }
 }
 
@@ -213,7 +194,7 @@ export class UnresolvedVaultWithdrawRequirementsError extends Error {
     super(
       `Vault withdrawal has unresolved VaultBundlesV1 share-allowance requirements (count ${requirementCount}). Use prepareWithdraw() to satisfy them, then quote or submit through that prepared handle.`,
     );
-    this.name = "UnresolvedVaultWithdrawRequirementsError";
+    this.name = 'UnresolvedVaultWithdrawRequirementsError';
   }
 }
 
@@ -254,13 +235,13 @@ export type MorphoExclusiveSupplyOptions = MorphoSupplyCommonOptions &
 
 /** Blue collateral supply options with mutually exclusive ERC-20 and native funding. */
 export type MorphoCollateralSupplyOptions =
-  | (Omit<MorphoSupplyCommonOptions, "nativeAmount" | "slippageTolerance"> & {
+  | (Omit<MorphoSupplyCommonOptions, 'nativeAmount' | 'slippageTolerance'> & {
       readonly amount: number | bigint;
       readonly nativeAmount?: never;
       readonly requirementSignature?: BundlesTokenRequirementSignature;
       readonly slippageTolerance?: never;
     })
-  | (Omit<MorphoSupplyCommonOptions, "amount" | "slippageTolerance"> & {
+  | (Omit<MorphoSupplyCommonOptions, 'amount' | 'slippageTolerance'> & {
       readonly nativeAmount: number | bigint;
       readonly amount?: never;
       readonly requirementSignature?: never;
@@ -288,7 +269,7 @@ export interface MorphoRepayOptions {
   /** The address of the token to repay. */
   readonly token: string;
   /** The repayment amount, in base units, or `"max"` to repay all current borrow shares. */
-  readonly amount: number | bigint | "max";
+  readonly amount: number | bigint | 'max';
   /** The address on behalf of which the repay operation should be performed. Must match the wallet account address when set. */
   readonly onBehalfOf?: string;
   /** Signature returned by a Morpho SDK approval requirement. */
@@ -476,7 +457,7 @@ export interface PreparedMorphoSupply {
   readonly quote: (
     requirementSignature?: BundlesTokenRequirementSignature,
     config?: Erc4337TransactionConfig,
-  ) => Promise<Omit<SupplyResult, "hash">>;
+  ) => Promise<Omit<SupplyResult, 'hash'>>;
 }
 
 /**
@@ -516,9 +497,7 @@ export interface PreparedMorphoWithdraw {
    * }
    * ```
    */
-  readonly getRequirements: () => Promise<
-    readonly VaultSharesApprovalOrSignatureRequirement[]
-  >;
+  readonly getRequirements: () => Promise<readonly VaultSharesApprovalOrSignatureRequirement[]>;
   /**
    * Submits this prepared withdrawal with its optional signed share permit. When no signature is
    * given, re-resolves the current VaultBundlesV1 share allowance and rejects only when it is
@@ -639,7 +618,7 @@ export interface PreparedMorphoWithdraw {
   readonly quote: (
     requirementSignature?: Erc2612RequirementSignature,
     config?: Erc4337TransactionConfig,
-  ) => Promise<Omit<WithdrawResult, "hash">>;
+  ) => Promise<Omit<WithdrawResult, 'hash'>>;
 }
 
 /** Curated Morpho vault and market preset keys selecting the instance's earn and borrow targets. */
@@ -717,7 +696,7 @@ export interface MorphoProtocolOptions {
 }
 
 type NormalizedMorphoProtocolOptions = Readonly<
-  Omit<MorphoProtocolOptions, "chainId" | "presets" | "borrowMarketParams"> & {
+  Omit<MorphoProtocolOptions, 'chainId' | 'presets' | 'borrowMarketParams'> & {
     chainId: number | undefined;
     presets: Readonly<Presets> | undefined;
     borrowMarketParams: Readonly<InputMarketParams> | undefined;
@@ -766,13 +745,10 @@ const BLUE_BUNDLES_V1_DEADLINE_WINDOW_SECONDS = 7_200n;
 const BLUE_BUNDLES_V1_DEADLINE_SKEW_ALLOWANCE_SECONDS = 300n;
 
 function getBlueBundlesV1Deadline(
-  signature?:
-    | BundlesTokenRequirementSignature
-    | AuthorizationRequirementSignature,
+  signature?: BundlesTokenRequirementSignature | AuthorizationRequirementSignature,
 ): bigint {
   const maxDeadline =
-    BigInt(Math.floor(Date.now() / 1_000)) +
-    BLUE_BUNDLES_V1_DEADLINE_WINDOW_SECONDS;
+    BigInt(Math.floor(Date.now() / 1_000)) + BLUE_BUNDLES_V1_DEADLINE_WINDOW_SECONDS;
   const deadline = signature?.args.deadline;
   if (
     deadline != null &&
@@ -795,12 +771,12 @@ function isMarketId(value: string): boolean {
   return MARKET_ID_REGEX.test(value);
 }
 
-function normalizeAmount(amount: number | bigint, field = "amount"): bigint {
-  if (typeof amount !== "bigint" && typeof amount !== "number") {
+function normalizeAmount(amount: number | bigint, field = 'amount'): bigint {
+  if (typeof amount !== 'bigint' && typeof amount !== 'number') {
     throw new InvalidAmountTypeError(field);
   }
 
-  if (typeof amount === "number" && !Number.isSafeInteger(amount)) {
+  if (typeof amount === 'number' && !Number.isSafeInteger(amount)) {
     throw new UnsafeAmountError(field);
   }
 
@@ -830,9 +806,7 @@ function snapshotRequirementSignature<TSignature extends RequirementSignature>(
       : {
           action: {
             ...signature.action,
-            ...(signature.action.args === undefined
-              ? {}
-              : { args: { ...signature.action.args } }),
+            ...(signature.action.args === undefined ? {} : { args: { ...signature.action.args } }),
           },
         }),
   } as TSignature;
@@ -841,16 +815,13 @@ function snapshotRequirementSignature<TSignature extends RequirementSignature>(
 function normalizeDepositAmounts({
   amount,
   nativeAmount,
-}: Pick<
-  MorphoExclusiveSupplyOptions,
-  "amount" | "nativeAmount"
->): NormalizedDepositAmounts {
+}: Pick<MorphoExclusiveSupplyOptions, 'amount' | 'nativeAmount'>): NormalizedDepositAmounts {
   if (amount !== undefined && nativeAmount !== undefined) {
     throw new MixedBundlesFundingError();
   }
   for (const [field, value] of [
-    ["amount", amount],
-    ["nativeAmount", nativeAmount],
+    ['amount', amount],
+    ['nativeAmount', nativeAmount],
   ] as const) {
     if (value === 0 || value === 0n) {
       throw new NonPositiveInputError(field, 0n);
@@ -858,7 +829,7 @@ function normalizeDepositAmounts({
     if (
       value !== undefined &&
       value < 0 &&
-      (typeof value === "bigint" || Number.isSafeInteger(value))
+      (typeof value === 'bigint' || Number.isSafeInteger(value))
     ) {
       throw new NegativeInputError(field, BigInt(value));
     }
@@ -867,9 +838,9 @@ function normalizeDepositAmounts({
     return { amount: normalizeAmount(amount) };
   }
   if (nativeAmount !== undefined) {
-    return { nativeAmount: normalizeAmount(nativeAmount, "nativeAmount") };
+    return { nativeAmount: normalizeAmount(nativeAmount, 'nativeAmount') };
   }
-  throw new NonPositiveInputError("amount or nativeAmount", 0n);
+  throw new NonPositiveInputError('amount or nativeAmount', 0n);
 }
 
 function snapshotRequirementSignatureOptions<
@@ -881,24 +852,18 @@ function snapshotRequirementSignatureOptions<
 
   return {
     ...options,
-    requirementSignature: snapshotRequirementSignature(
-      options.requirementSignature,
-    ),
+    requirementSignature: snapshotRequirementSignature(options.requirementSignature),
   };
 }
 
-function normalizeBorrowOptions(
-  options: MorphoBorrowOptions,
-): MorphoBorrowOptions {
+function normalizeBorrowOptions(options: MorphoBorrowOptions): MorphoBorrowOptions {
   return {
     ...options,
-    requirementSignature: snapshotRequirementSignature(
-      options.requirementSignature,
-    ),
+    requirementSignature: snapshotRequirementSignature(options.requirementSignature),
     reallocations: options.reallocations?.map((reallocation) => ({
       ...reallocation,
       from:
-        reallocation.from.type === "market"
+        reallocation.from.type === 'market'
           ? {
               ...reallocation.from,
               marketParams: new MarketParams(reallocation.from.marketParams),
@@ -916,30 +881,21 @@ function normalizeTransactionConfig(
     return undefined;
   }
 
-  return "paymasterToken" in config && config.paymasterToken !== undefined
+  return 'paymasterToken' in config && config.paymasterToken !== undefined
     ? { ...config, paymasterToken: { ...config.paymasterToken } }
     : { ...config };
 }
 
-function normalizeOptions(
-  options: MorphoProtocolOptions,
-): NormalizedMorphoProtocolOptions {
+function normalizeOptions(options: MorphoProtocolOptions): NormalizedMorphoProtocolOptions {
   const normalized: NormalizedMorphoProtocolOptions = {
     ...options,
-    chainId:
-      options.chainId === undefined ? undefined : Number(options.chainId),
-    presets:
-      options.presets === undefined
-        ? undefined
-        : Object.freeze({ ...options.presets }),
+    chainId: options.chainId === undefined ? undefined : Number(options.chainId),
+    presets: options.presets === undefined ? undefined : Object.freeze({ ...options.presets }),
     borrowMarketParams:
       options.borrowMarketParams === undefined
         ? undefined
         : Object.freeze({ ...options.borrowMarketParams }),
-    metadata:
-      options.metadata === undefined
-        ? undefined
-        : Object.freeze({ ...options.metadata }),
+    metadata: options.metadata === undefined ? undefined : Object.freeze({ ...options.metadata }),
   };
 
   return Object.freeze(normalized);
@@ -966,14 +922,8 @@ function createWdkProvider(accountProvider: WdkProvider): Eip1193Provider {
         if (currentRequest !== undefined) {
           return await currentRequest.call(accountProvider, args);
         }
-        const currentSend = accountProvider.send as NonNullable<
-          WdkProvider["send"]
-        >;
-        return await currentSend.call(
-          accountProvider,
-          args.method,
-          args.params ?? [],
-        );
+        const currentSend = accountProvider.send as NonNullable<WdkProvider['send']>;
+        return await currentSend.call(accountProvider, args.method, args.params ?? []);
       } catch (error) {
         throw normalizeWdkProviderError(error, body);
       }
@@ -981,42 +931,31 @@ function createWdkProvider(accountProvider: WdkProvider): Eip1193Provider {
   };
 }
 
-function normalizeWdkProviderError(
-  error: unknown,
-  body: WdkRequestBody,
-): unknown {
-  if (
-    error instanceof BaseError ||
-    typeof error !== "object" ||
-    error === null
-  ) {
+function normalizeWdkProviderError(error: unknown, body: WdkRequestBody): unknown {
+  if (error instanceof BaseError || typeof error !== 'object' || error === null) {
     return error;
   }
-  const errorMessage: unknown = Reflect.get(error, "message");
+  const errorMessage: unknown = Reflect.get(error, 'message');
   const providerError =
     error instanceof Error
       ? error
       : Object.assign(
           new Error(
-            typeof errorMessage === "string"
-              ? errorMessage
-              : "WDK account provider rejection",
+            typeof errorMessage === 'string' ? errorMessage : 'WDK account provider rejection',
           ),
           { cause: error },
         );
-  const errorCode: unknown = Reflect.get(error, "code");
-  const isDomException =
-    typeof DOMException !== "undefined" && error instanceof DOMException;
+  const errorCode: unknown = Reflect.get(error, 'code');
+  const isDomException = typeof DOMException !== 'undefined' && error instanceof DOMException;
   const isTimeout =
-    (isDomException &&
-      (error.name === "TimeoutError" || error.name === "AbortError")) ||
-    errorCode === "TIMEOUT";
+    (isDomException && (error.name === 'TimeoutError' || error.name === 'AbortError')) ||
+    errorCode === 'TIMEOUT';
   if (isTimeout) {
     const timeoutError = new TimeoutError({
       body,
       url: WDK_ACCOUNT_PROVIDER_URL,
     });
-    Object.defineProperty(timeoutError, "cause", {
+    Object.defineProperty(timeoutError, 'cause', {
       value: providerError,
       configurable: true,
       writable: true,
@@ -1028,9 +967,7 @@ function normalizeWdkProviderError(
   }
 
   const context = { body, providerError, errorCode, errorMessage };
-  return (
-    getWdkRpcError(error, context) ?? getWdkHttpError(error, context) ?? error
-  );
+  return getWdkRpcError(error, context) ?? getWdkHttpError(error, context) ?? error;
 }
 
 function getWdkRpcError(
@@ -1047,34 +984,32 @@ function getWdkRpcError(
     errorMessage: unknown;
   },
 ): RpcRequestError | undefined {
-  const info: unknown = Reflect.get(error, "info");
+  const info: unknown = Reflect.get(error, 'info');
   const infoError: unknown =
-    typeof info === "object" && info !== null
-      ? Reflect.get(info, "error")
-      : undefined;
-  const nestedError: unknown = Reflect.get(error, "error") ?? infoError;
+    typeof info === 'object' && info !== null ? Reflect.get(info, 'error') : undefined;
+  const nestedError: unknown = Reflect.get(error, 'error') ?? infoError;
   const nestedCode: unknown =
-    typeof nestedError === "object" && nestedError !== null
-      ? Reflect.get(nestedError, "code")
+    typeof nestedError === 'object' && nestedError !== null
+      ? Reflect.get(nestedError, 'code')
       : undefined;
   const nestedMessage: unknown =
-    typeof nestedError === "object" && nestedError !== null
-      ? Reflect.get(nestedError, "message")
+    typeof nestedError === 'object' && nestedError !== null
+      ? Reflect.get(nestedError, 'message')
       : undefined;
   for (const candidate of [
     { source: nestedError, code: nestedCode, message: nestedMessage },
     { source: error, code: errorCode, message: errorMessage },
   ]) {
     if (
-      typeof candidate.source !== "object" ||
+      typeof candidate.source !== 'object' ||
       candidate.source === null ||
-      typeof candidate.code !== "number" ||
+      typeof candidate.code !== 'number' ||
       !Number.isInteger(candidate.code) ||
-      typeof candidate.message !== "string"
+      typeof candidate.message !== 'string'
     ) {
       continue;
     }
-    const data: unknown = Reflect.get(candidate.source, "data");
+    const data: unknown = Reflect.get(candidate.source, 'data');
     const rpcError = new RpcRequestError({
       body,
       error: {
@@ -1085,7 +1020,7 @@ function getWdkRpcError(
       url: WDK_ACCOUNT_PROVIDER_URL,
     });
     // viem's RpcRequestError constructor doesn't accept a `cause`.
-    Object.defineProperty(rpcError, "cause", {
+    Object.defineProperty(rpcError, 'cause', {
       value: providerError,
       configurable: true,
       writable: true,
@@ -1107,22 +1042,19 @@ function getWdkHttpError(
     errorCode: unknown;
   },
 ): HttpRequestError | undefined {
-  const cause: unknown = Reflect.get(error, "cause");
+  const cause: unknown = Reflect.get(error, 'cause');
   const causeCode: unknown =
-    typeof cause === "object" && cause !== null
-      ? Reflect.get(cause, "code")
-      : undefined;
-  const errorName: unknown = Reflect.get(error, "name");
+    typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'code') : undefined;
+  const errorName: unknown = Reflect.get(error, 'name');
   const details =
-    typeof errorCode === "string"
+    typeof errorCode === 'string'
       ? `WDK account provider error (${errorCode})`
-      : `WDK account provider error (${typeof errorName === "string" ? errorName : "unknown"})`;
+      : `WDK account provider error (${typeof errorName === 'string' ? errorName : 'unknown'})`;
   if (
-    errorCode === "NETWORK_ERROR" ||
+    errorCode === 'NETWORK_ERROR' ||
     [errorCode, causeCode].some(
       (code) =>
-        typeof code === "string" &&
-        (NETWORK_ERROR_CODES.has(code) || code.startsWith("UND_ERR_")),
+        typeof code === 'string' && (NETWORK_ERROR_CODES.has(code) || code.startsWith('UND_ERR_')),
     )
   ) {
     return new HttpRequestError({
@@ -1133,21 +1065,19 @@ function getWdkHttpError(
     });
   }
 
-  const response: unknown = Reflect.get(error, "response");
+  const response: unknown = Reflect.get(error, 'response');
   const responseStatus: unknown =
-    typeof response === "object" && response !== null
-      ? Reflect.get(response, "status")
-      : undefined;
+    typeof response === 'object' && response !== null ? Reflect.get(response, 'status') : undefined;
   const responseStatusCode: unknown =
-    typeof response === "object" && response !== null
-      ? Reflect.get(response, "statusCode")
+    typeof response === 'object' && response !== null
+      ? Reflect.get(response, 'statusCode')
       : undefined;
   const status = [
-    Reflect.get(error, "status"),
-    Reflect.get(error, "statusCode"),
+    Reflect.get(error, 'status'),
+    Reflect.get(error, 'statusCode'),
     responseStatus,
     responseStatusCode,
-  ].find((value): value is number => typeof value === "number");
+  ].find((value): value is number => typeof value === 'number');
   return status === undefined
     ? undefined
     : new HttpRequestError({
@@ -1159,21 +1089,19 @@ function getWdkHttpError(
       });
 }
 
-function getEoaTransactionMaxFee(
-  account: WalletAccountEvm,
-): bigint | undefined {
-  const walletConfig: unknown = Reflect.get(account, "_config");
-  if (typeof walletConfig !== "object" || walletConfig === null) {
+function getEoaTransactionMaxFee(account: WalletAccountEvm): bigint | undefined {
+  const walletConfig: unknown = Reflect.get(account, '_config');
+  if (typeof walletConfig !== 'object' || walletConfig === null) {
     throw new InvalidTransactionMaxFeeError(walletConfig);
   }
-  const fee: unknown = Reflect.get(walletConfig, "transactionMaxFee");
+  const fee: unknown = Reflect.get(walletConfig, 'transactionMaxFee');
   if (fee === undefined || fee === null) {
     return undefined;
   }
-  if (typeof fee === "bigint" && fee >= 0n) {
+  if (typeof fee === 'bigint' && fee >= 0n) {
     return fee;
   }
-  if (typeof fee === "number" && Number.isInteger(fee) && fee >= 0) {
+  if (typeof fee === 'number' && Number.isInteger(fee) && fee >= 0) {
     return BigInt(fee);
   }
   throw new InvalidTransactionMaxFeeError(fee);
@@ -1200,8 +1128,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   private readonly _sendMayRetry: boolean;
   private readonly _accountConfiguredChainId: number | undefined;
   private _chainContext: ChainContext | undefined = undefined;
-  private _latestChainObservation: Promise<ChainContext> | undefined =
-    undefined;
+  private _latestChainObservation: Promise<ChainContext> | undefined = undefined;
 
   /**
    * Creates a new interface to the Morpho protocol for EVM blockchains.
@@ -1242,14 +1169,10 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
     // WDK exposes its provider config and active failover provider only through
     // protected runtime fields. Absorb that unstable boundary locally.
-    const walletConfig: unknown = Reflect.get(account, "_config");
-    const config =
-      typeof walletConfig === "object" && walletConfig !== null
-        ? walletConfig
-        : {};
-    const provider: unknown =
-      "provider" in config ? config.provider : undefined;
-    const retries: unknown = "retries" in config ? config.retries : undefined;
+    const walletConfig: unknown = Reflect.get(account, '_config');
+    const config = typeof walletConfig === 'object' && walletConfig !== null ? walletConfig : {};
+    const provider: unknown = 'provider' in config ? config.provider : undefined;
+    const retries: unknown = 'retries' in config ? config.retries : undefined;
 
     if (!provider || (Array.isArray(provider) && provider.length === 0)) {
       throw new MissingWalletProviderError();
@@ -1261,14 +1184,13 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
     this._options = normalizedOptions;
     this._sendMayRetry =
-      Array.isArray(provider) &&
-      (typeof retries === "number" ? retries : DEFAULT_RETRIES) > 0;
-    const accountProvider = Reflect.get(account, "_provider") as WdkProvider;
+      Array.isArray(provider) && (typeof retries === 'number' ? retries : DEFAULT_RETRIES) > 0;
+    const accountProvider = Reflect.get(account, '_provider') as WdkProvider;
     this._provider = createWdkProvider(accountProvider);
 
-    const accountChainId = "chainId" in config ? config.chainId : undefined;
+    const accountChainId = 'chainId' in config ? config.chainId : undefined;
     this._accountConfiguredChainId =
-      typeof accountChainId === "number" ? accountChainId : undefined;
+      typeof accountChainId === 'number' ? accountChainId : undefined;
   }
 
   /**
@@ -1334,7 +1256,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoExclusiveSupplyOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<SupplyResult> {
-    this._assertWritable("supply(options)");
+    this._assertWritable('supply(options)');
     return await (await this.prepareSupply(options)).submit(undefined, config);
   }
 
@@ -1383,7 +1305,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteSupply(
     options: MorphoExclusiveSupplyOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<SupplyResult, "hash">> {
+  ): Promise<Omit<SupplyResult, 'hash'>> {
     return await (await this.prepareSupply(options)).quote(undefined, config);
   }
 
@@ -1466,9 +1388,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * }
    * ```
    */
-  async prepareSupply(
-    options: MorphoExclusiveSupplyOptions,
-  ): Promise<PreparedMorphoSupply> {
+  async prepareSupply(options: MorphoExclusiveSupplyOptions): Promise<PreparedMorphoSupply> {
     const depositAmounts = normalizeDepositAmounts(options);
     // Snapshot the token before returning: the handle outlives this call, and rereading
     // `options.token` at submission time would let a caller mutating its own options
@@ -1498,12 +1418,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
         requirementSignature?: BundlesTokenRequirementSignature,
         config?: Erc4337TransactionConfig,
       ) => {
-        const operationSignature =
-          snapshotRequirementSignature(requirementSignature);
+        const operationSignature = snapshotRequirementSignature(requirementSignature);
         const operationConfig = normalizeTransactionConfig(config);
         // Recheck the live chain before balance checks or submission, including native funding.
         await this._revalidate(context);
-        this._assertWritable("preparedSupply.submit()");
+        this._assertWritable('preparedSupply.submit()');
         if (depositAmounts.amount != null) {
           await this._assertTokenBalance(context, {
             token,
@@ -1514,9 +1433,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
           {
             context,
             transaction: toWdkTransaction(
-              action.buildTx(
-                operationSignature ? [operationSignature] : undefined,
-              ),
+              action.buildTx(operationSignature ? [operationSignature] : undefined),
             ),
           },
           operationConfig,
@@ -1526,8 +1443,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
         requirementSignature?: BundlesTokenRequirementSignature,
         config?: Erc4337TransactionConfig,
       ) => {
-        const operationSignature =
-          snapshotRequirementSignature(requirementSignature);
+        const operationSignature = snapshotRequirementSignature(requirementSignature);
         const operationConfig = normalizeTransactionConfig(config);
         // Recheck the live chain before quoting the captured SDK action.
         await this._revalidate(context);
@@ -1535,9 +1451,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
           {
             context,
             transaction: toWdkTransaction(
-              action.buildTx(
-                operationSignature ? [operationSignature] : undefined,
-              ),
+              action.buildTx(operationSignature ? [operationSignature] : undefined),
             ),
           },
           operationConfig,
@@ -1548,17 +1462,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
   private async _getSupplyAction(
     context: ChainContext,
-    {
-      token,
-      amount,
-      nativeAmount,
-      onBehalfOf,
-      slippageTolerance,
-    }: MorphoExclusiveSupplyOptions,
+    { token, amount, nativeAmount, onBehalfOf, slippageTolerance }: MorphoExclusiveSupplyOptions,
   ) {
     const depositAmounts = normalizeDepositAmounts({ amount, nativeAmount });
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("onBehalfOf", onBehalfOf);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('onBehalfOf', onBehalfOf);
 
     const userAddress = await this._getSdkUserAddress(onBehalfOf);
     const vault = await this._getVault(context);
@@ -1636,7 +1544,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoWithdrawOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<WithdrawResult> {
-    this._assertWritable("withdraw(options)");
+    this._assertWritable('withdraw(options)');
     const prepared = await this.prepareWithdraw(options);
     const requirements = await prepared.getRequirements();
     if (requirements.length > 0) {
@@ -1691,7 +1599,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteWithdraw(
     options: MorphoWithdrawOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<WithdrawResult, "hash">> {
+  ): Promise<Omit<WithdrawResult, 'hash'>> {
     return await (await this.prepareWithdraw(options)).quote(undefined, config);
   }
 
@@ -1700,8 +1608,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     { token, amount, to }: MorphoWithdrawOptions,
   ) {
     const normalizedAmount = normalizeAmount(amount);
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("to", to);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('to', to);
 
     const userAddress = (await this._evmAccount.getAddress()) as Address;
     if (to !== undefined && !isAddressEqual(to as Address, userAddress)) {
@@ -1762,9 +1670,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
    * }
    * ```
    */
-  async prepareWithdraw(
-    options: MorphoWithdrawOptions,
-  ): Promise<PreparedMorphoWithdraw> {
+  async prepareWithdraw(options: MorphoWithdrawOptions): Promise<PreparedMorphoWithdraw> {
     const operationOptions = { ...options };
     const context = await this._getVaultContext();
     const action = await this._getWithdrawAction(context, operationOptions);
@@ -1782,27 +1688,22 @@ export default class MorphoProtocolEvm extends LendingProtocol {
         requirementSignature?: Erc2612RequirementSignature,
         config?: Erc4337TransactionConfig,
       ) => {
-        const operationSignature =
-          snapshotRequirementSignature(requirementSignature);
+        const operationSignature = snapshotRequirementSignature(requirementSignature);
         const operationConfig = normalizeTransactionConfig(config);
         // Recheck the live chain before validating requirements or submitting the captured action.
         await this._revalidate(context);
-        this._assertWritable("preparedWithdraw.submit()");
+        this._assertWritable('preparedWithdraw.submit()');
         if (operationSignature == null) {
           const requirements = await action.getRequirements();
           if (requirements.length > 0) {
-            throw new UnresolvedVaultWithdrawRequirementsError(
-              requirements.length,
-            );
+            throw new UnresolvedVaultWithdrawRequirementsError(requirements.length);
           }
         }
         return await this._sendTransaction(
           {
             context,
             transaction: toWdkTransaction(
-              action.buildTx(
-                operationSignature ? [operationSignature] : undefined,
-              ),
+              action.buildTx(operationSignature ? [operationSignature] : undefined),
             ),
           },
           operationConfig,
@@ -1812,26 +1713,21 @@ export default class MorphoProtocolEvm extends LendingProtocol {
         requirementSignature?: Erc2612RequirementSignature,
         config?: Erc4337TransactionConfig,
       ) => {
-        const operationSignature =
-          snapshotRequirementSignature(requirementSignature);
+        const operationSignature = snapshotRequirementSignature(requirementSignature);
         const operationConfig = normalizeTransactionConfig(config);
         // Recheck the live chain before reading requirements or estimating the captured action.
         await this._revalidate(context);
         if (operationSignature == null) {
           const requirements = await action.getRequirements();
           if (requirements.length > 0) {
-            throw new UnresolvedVaultWithdrawRequirementsError(
-              requirements.length,
-            );
+            throw new UnresolvedVaultWithdrawRequirementsError(requirements.length);
           }
         }
         return await this._quoteTransaction(
           {
             context,
             transaction: toWdkTransaction(
-              action.buildTx(
-                operationSignature ? [operationSignature] : undefined,
-              ),
+              action.buildTx(operationSignature ? [operationSignature] : undefined),
             ),
           },
           operationConfig,
@@ -1911,7 +1807,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoBorrowOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<BorrowResult> {
-    this._assertWritable("borrow(options)");
+    this._assertWritable('borrow(options)');
     const operationOptions = normalizeBorrowOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
@@ -2030,7 +1926,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteBorrow(
     options: MorphoBorrowOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<BorrowResult, "hash">> {
+  ): Promise<Omit<BorrowResult, 'hash'>> {
     const operationOptions = normalizeBorrowOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
@@ -2051,8 +1947,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     }: MorphoBorrowOptions,
   ) {
     const normalizedAmount = normalizeAmount(amount);
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("onBehalfOf", onBehalfOf);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('onBehalfOf', onBehalfOf);
 
     const userAddress = await this._getSdkUserAddress(onBehalfOf);
     const market = await this._getMarket(context);
@@ -2061,7 +1957,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       throw new MarketTokenMismatchError({
         token,
         expectedToken: market.params.loanToken,
-        kind: "loan",
+        kind: 'loan',
       });
     }
 
@@ -2086,11 +1982,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return {
       context,
       transaction: toWdkTransaction(
-        action.buildTx(
-          options.requirementSignature
-            ? [options.requirementSignature]
-            : undefined,
-        ),
+        action.buildTx(options.requirementSignature ? [options.requirementSignature] : undefined),
       ),
     };
   }
@@ -2159,16 +2051,14 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoRepayOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<RepayResult> {
-    this._assertWritable("repay(options)");
+    this._assertWritable('repay(options)');
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const amount =
-      operationOptions.amount === "max"
-        ? "max"
-        : normalizeAmount(operationOptions.amount);
+      operationOptions.amount === 'max' ? 'max' : normalizeAmount(operationOptions.amount);
     const context = await this._getMarketContext();
 
-    if (amount !== "max") {
+    if (amount !== 'max') {
       await this._assertTokenBalance(context, {
         token: operationOptions.token,
         amount,
@@ -2239,18 +2129,13 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoRepayOptions,
     requirementOptions?: RequirementOptions,
   ): Promise<readonly BundlesApprovalOrSignatureRequirement[]>;
-  async getRepayRequirements(
-    options: MorphoRepayOptions,
-    requirementOptions?: RequirementOptions,
-  ) {
+  async getRepayRequirements(options: MorphoRepayOptions, requirementOptions?: RequirementOptions) {
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationRequirementOptions =
       requirementOptions === undefined ? undefined : { ...requirementOptions };
     const context = await this._getMarketContext();
     const action = await this._getRepayAction(context, operationOptions);
-    const requirements = await action.getRequirements(
-      operationRequirementOptions,
-    );
+    const requirements = await action.getRequirements(operationRequirementOptions);
     await this._revalidate(context);
 
     return requirements;
@@ -2299,7 +2184,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteRepay(
     options: MorphoRepayOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<RepayResult, "hash">> {
+  ): Promise<Omit<RepayResult, 'hash'>> {
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
@@ -2312,9 +2197,9 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     context: ChainContext,
     { token, amount, onBehalfOf, requirementSignature }: MorphoRepayOptions,
   ) {
-    const normalizedAmount = amount === "max" ? "max" : normalizeAmount(amount);
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("onBehalfOf", onBehalfOf);
+    const normalizedAmount = amount === 'max' ? 'max' : normalizeAmount(amount);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('onBehalfOf', onBehalfOf);
 
     const userAddress = await this._getSdkUserAddress(onBehalfOf);
     const market = await this._getMarket(context);
@@ -2323,15 +2208,13 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       throw new MarketTokenMismatchError({
         token,
         expectedToken: market.params.loanToken,
-        kind: "loan",
+        kind: 'loan',
       });
     }
 
     const positionData = await market.entity.getPositionData(userAddress);
     const repayAmount =
-      normalizedAmount === "max"
-        ? { repayShares: maxUint256 }
-        : { repayAssets: normalizedAmount };
+      normalizedAmount === 'max' ? { repayShares: maxUint256 } : { repayAssets: normalizedAmount };
 
     return market.entity.repay({
       ...repayAmount,
@@ -2350,11 +2233,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return {
       context,
       transaction: toWdkTransaction(
-        action.buildTx(
-          options.requirementSignature
-            ? [options.requirementSignature]
-            : undefined,
-        ),
+        action.buildTx(options.requirementSignature ? [options.requirementSignature] : undefined),
       ),
     };
   }
@@ -2430,7 +2309,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoCollateralSupplyOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<SupplyResult> {
-    this._assertWritable("supplyCollateral(options)");
+    this._assertWritable('supplyCollateral(options)');
     if (options.amount !== undefined && options.nativeAmount !== undefined) {
       throw new MixedBlueCollateralFundingError();
     }
@@ -2439,7 +2318,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     const depositAmounts = normalizeDepositAmounts(operationOptions);
     const context = await this._getMarketContext();
     if (depositAmounts.amount == null) {
-      this._assertAddress("token", operationOptions.token);
+      this._assertAddress('token', operationOptions.token);
     } else {
       await this._assertTokenBalance(context, {
         token: operationOptions.token,
@@ -2447,10 +2326,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       });
     }
 
-    const tx = await this._getSupplyCollateralTransaction(
-      context,
-      operationOptions,
-    );
+    const tx = await this._getSupplyCollateralTransaction(context, operationOptions);
 
     return await this._sendTransaction(tx, operationConfig);
   }
@@ -2520,13 +2396,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     const operationRequirementOptions =
       requirementOptions === undefined ? undefined : { ...requirementOptions };
     const context = await this._getMarketContext();
-    const action = await this._getSupplyCollateralAction(
-      context,
-      operationOptions,
-    );
-    const requirements = await action.getRequirements(
-      operationRequirementOptions,
-    );
+    const action = await this._getSupplyCollateralAction(context, operationOptions);
+    const requirements = await action.getRequirements(operationRequirementOptions);
     await this._revalidate(context);
 
     return requirements;
@@ -2577,14 +2448,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteSupplyCollateral(
     options: MorphoCollateralSupplyOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<SupplyResult, "hash">> {
+  ): Promise<Omit<SupplyResult, 'hash'>> {
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
-    const tx = await this._getSupplyCollateralTransaction(
-      context,
-      operationOptions,
-    );
+    const tx = await this._getSupplyCollateralTransaction(context, operationOptions);
 
     return await this._quoteTransaction(tx, operationConfig);
   }
@@ -2603,8 +2471,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       throw new MixedBlueCollateralFundingError();
     }
     const normalizedAmounts = normalizeDepositAmounts({ amount, nativeAmount });
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("onBehalfOf", onBehalfOf);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('onBehalfOf', onBehalfOf);
 
     const userAddress = await this._getSdkUserAddress(onBehalfOf);
     const market = await this._getMarket(context);
@@ -2613,12 +2481,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       throw new MarketTokenMismatchError({
         token,
         expectedToken: market.params.collateralToken,
-        kind: "collateral",
+        kind: 'collateral',
       });
     }
 
-    const collateralAssets =
-      normalizedAmounts.nativeAmount ?? normalizedAmounts.amount;
+    const collateralAssets = normalizedAmounts.nativeAmount ?? normalizedAmounts.amount;
 
     return market.entity.supplyCollateral({
       collateralAssets,
@@ -2637,11 +2504,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return {
       context,
       transaction: toWdkTransaction(
-        action.buildTx(
-          options.requirementSignature
-            ? [options.requirementSignature]
-            : undefined,
-        ),
+        action.buildTx(options.requirementSignature ? [options.requirementSignature] : undefined),
       ),
     };
   }
@@ -2709,14 +2572,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     options: MorphoWithdrawCollateralOptions,
     config?: Erc4337TransactionConfig,
   ): Promise<WithdrawResult> {
-    this._assertWritable("withdrawCollateral(options)");
+    this._assertWritable('withdrawCollateral(options)');
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
-    const tx = await this._getWithdrawCollateralTransaction(
-      context,
-      operationOptions,
-    );
+    const tx = await this._getWithdrawCollateralTransaction(context, operationOptions);
 
     return await this._sendTransaction(tx, operationConfig);
   }
@@ -2774,15 +2634,10 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   getWithdrawCollateralRequirements(
     options: MorphoWithdrawCollateralOptions,
   ): Promise<readonly AuthorizationOrSignatureRequirement[]>;
-  async getWithdrawCollateralRequirements(
-    options: MorphoWithdrawCollateralOptions,
-  ) {
+  async getWithdrawCollateralRequirements(options: MorphoWithdrawCollateralOptions) {
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const context = await this._getMarketContext();
-    const action = await this._getWithdrawCollateralAction(
-      context,
-      operationOptions,
-    );
+    const action = await this._getWithdrawCollateralAction(context, operationOptions);
     const requirements = await action.getRequirements();
     await this._revalidate(context);
 
@@ -2834,14 +2689,11 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   async quoteWithdrawCollateral(
     options: MorphoWithdrawCollateralOptions,
     config?: Erc4337TransactionConfig,
-  ): Promise<Omit<WithdrawResult, "hash">> {
+  ): Promise<Omit<WithdrawResult, 'hash'>> {
     const operationOptions = snapshotRequirementSignatureOptions(options);
     const operationConfig = normalizeTransactionConfig(config);
     const context = await this._getMarketContext();
-    const tx = await this._getWithdrawCollateralTransaction(
-      context,
-      operationOptions,
-    );
+    const tx = await this._getWithdrawCollateralTransaction(context, operationOptions);
 
     return await this._quoteTransaction(tx, operationConfig);
   }
@@ -2855,27 +2707,18 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return {
       context,
       transaction: toWdkTransaction(
-        action.buildTx(
-          options.requirementSignature
-            ? [options.requirementSignature]
-            : undefined,
-        ),
+        action.buildTx(options.requirementSignature ? [options.requirementSignature] : undefined),
       ),
     };
   }
 
   private async _getWithdrawCollateralAction(
     context: ChainContext,
-    {
-      token,
-      amount,
-      to,
-      requirementSignature,
-    }: MorphoWithdrawCollateralOptions,
+    { token, amount, to, requirementSignature }: MorphoWithdrawCollateralOptions,
   ) {
     const normalizedAmount = normalizeAmount(amount);
-    this._assertAddress("token", token);
-    this._assertOptionalAddress("to", to);
+    this._assertAddress('token', token);
+    this._assertOptionalAddress('to', to);
 
     const userAddress = (await this._evmAccount.getAddress()) as Address;
     const market = await this._getMarket(context);
@@ -2884,7 +2727,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       throw new MarketTokenMismatchError({
         token,
         expectedToken: market.params.collateralToken,
-        kind: "collateral",
+        kind: 'collateral',
       });
     }
 
@@ -2939,22 +2782,18 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return position;
   }
 
-  private async _getVaultPosition(
-    context: ChainContext,
-    account?: string,
-  ): Promise<VaultPosition> {
-    this._assertOptionalAddress("account", account);
+  private async _getVaultPosition(context: ChainContext, account?: string): Promise<VaultPosition> {
+    this._assertOptionalAddress('account', account);
 
     const userAddress =
-      (account as Address | undefined) ??
-      ((await this._evmAccount.getAddress()) as Address);
+      (account as Address | undefined) ?? ((await this._evmAccount.getAddress()) as Address);
     const vault = await this._getVault(context);
     const data = await vault.entity.getData();
     const client = await this._getViemClient(context);
     const shares = await client.readContract({
       address: vault.address,
       abi: erc4626Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [userAddress],
     });
 
@@ -3002,11 +2841,10 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     context: ChainContext,
     account?: string,
   ): Promise<MarketPosition> {
-    this._assertOptionalAddress("account", account);
+    this._assertOptionalAddress('account', account);
 
     const userAddress =
-      (account as Address | undefined) ??
-      ((await this._evmAccount.getAddress()) as Address);
+      (account as Address | undefined) ?? ((await this._evmAccount.getAddress()) as Address);
     const market = await this._getMarket(context);
     const position = await market.entity.getPositionData(userAddress);
 
@@ -3089,7 +2927,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   getBorrowMarketId(): string {
     const target = this._resolveMarketTarget();
 
-    if ("marketParams" in target) {
+    if ('marketParams' in target) {
       return new MarketParams(target.marketParams).id;
     }
 
@@ -3098,7 +2936,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
   private async _getVault(context: ChainContext): Promise<{
     address: Address;
-    entity: ReturnType<MorphoClientType["vaultV2"]>;
+    entity: ReturnType<MorphoClientType['vaultV2']>;
   }> {
     const target = this._resolveVaultTarget();
     const { address } = target;
@@ -3111,7 +2949,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
   private async _getMarket(context: ChainContext): Promise<{
     params: MarketParams;
-    entity: ReturnType<MorphoClientType["blue"]>;
+    entity: ReturnType<MorphoClientType['blue']>;
   }> {
     const params = await this._getMarketParams(context);
     const client = await this._getMorphoClient(context);
@@ -3127,7 +2965,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
     this._assertTargetChain(target, context);
 
-    if ("marketParams" in target) {
+    if ('marketParams' in target) {
       const value =
         target.marketParams instanceof MarketParams
           ? target.marketParams
@@ -3142,16 +2980,12 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     await this._revalidate(context);
 
     const value =
-      market.params instanceof MarketParams
-        ? market.params
-        : new MarketParams(market.params);
+      market.params instanceof MarketParams ? market.params : new MarketParams(market.params);
 
     return value;
   }
 
-  private async _getMorphoClient(
-    context: ChainContext,
-  ): Promise<MorphoClientType> {
+  private async _getMorphoClient(context: ChainContext): Promise<MorphoClientType> {
     const viemClient = await this._getViemClient(context);
 
     return viemClient.extend(
@@ -3176,7 +3010,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     return {
       id: chainId,
       name: `Chain ${chainId}`,
-      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
       rpcUrls: {
         default: {
           http: [],
@@ -3185,9 +3019,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     } satisfies Chain;
   }
 
-  private async _getViemClient(
-    context: ChainContext,
-  ): Promise<ViemPublicClient> {
+  private async _getViemClient(context: ChainContext): Promise<ViemPublicClient> {
     const address = (await this._evmAccount.getAddress()) as Address;
 
     return createClient({
@@ -3202,14 +3034,14 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       .extend(publicActions)
       .getChainId()
       .then(
-        (chainId) => ({ type: "success" as const, chainId: Number(chainId) }),
-        (error: unknown) => ({ type: "failure" as const, error }),
+        (chainId) => ({ type: 'success' as const, chainId: Number(chainId) }),
+        (error: unknown) => ({ type: 'failure' as const, error }),
       );
     const previousObservation = this._latestChainObservation;
     const observation = (async () => {
       await previousObservation?.catch(() => undefined);
       const result = await observedChain;
-      if (result.type === "failure") {
+      if (result.type === 'failure') {
         throw result.error;
       }
 
@@ -3246,14 +3078,9 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   private async _revalidate(context: ChainContext): Promise<void> {
     const current = await this._getChainContext();
     // A provider that lies about eth_chainId, or a fork with the same id, is not detectable here. See THREAT_MODEL.md, RPC.
-    if (
-      current.chainId !== context.chainId ||
-      current.revision !== context.revision
-    ) {
+    if (current.chainId !== context.chainId || current.revision !== context.revision) {
       throw new ChainIdMismatchError(
-        current.chainId === context.chainId
-          ? current.previousChainId
-          : current.chainId,
+        current.chainId === context.chainId ? current.previousChainId : current.chainId,
         context.chainId,
       );
     }
@@ -3264,9 +3091,8 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       return;
     }
 
-    const cachedChainId: unknown = Reflect.get(this._evmAccount, "_chainId");
-    const accountChainId =
-      typeof cachedChainId === "bigint" ? Number(cachedChainId) : undefined;
+    const cachedChainId: unknown = Reflect.get(this._evmAccount, '_chainId');
+    const accountChainId = typeof cachedChainId === 'bigint' ? Number(cachedChainId) : undefined;
     const expectedChainId = this._accountConfiguredChainId ?? accountChainId;
 
     if (
@@ -3291,15 +3117,14 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     }
 
     if (this._options.presets?.earn) {
-      const preset =
-        MORPHO_VAULT_PRESETS[this._options.presets.earn as VaultPresetKey];
+      const preset = MORPHO_VAULT_PRESETS[this._options.presets.earn as VaultPresetKey];
       if (preset) {
         return { address: preset.address, chainId: preset.chainId };
       }
     }
 
     throw new MissingMorphoTargetError(
-      "No Morpho earn vault configured. Set earnVaultAddress or presets.earn.",
+      'No Morpho earn vault configured. Set earnVaultAddress or presets.earn.',
     );
   }
 
@@ -3319,22 +3144,18 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     }
 
     if (this._options.presets?.borrow) {
-      const preset =
-        MORPHO_MARKET_PRESETS[this._options.presets.borrow as MarketPresetKey];
+      const preset = MORPHO_MARKET_PRESETS[this._options.presets.borrow as MarketPresetKey];
       if (preset) {
         return { marketId: preset.marketId, chainId: preset.chainId };
       }
     }
 
     throw new MissingMorphoTargetError(
-      "No Morpho borrow market configured. Set borrowMarketParams, borrowMarketId, or presets.borrow.",
+      'No Morpho borrow market configured. Set borrowMarketParams, borrowMarketId, or presets.borrow.',
     );
   }
 
-  private _assertTargetChain(
-    target: { chainId: number | undefined },
-    context: ChainContext,
-  ): void {
+  private _assertTargetChain(target: { chainId: number | undefined }, context: ChainContext): void {
     if (target.chainId !== undefined && target.chainId !== context.chainId) {
       throw new ChainIdMismatchError(context.chainId, target.chainId);
     }
@@ -3345,9 +3166,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       options.chainId !== undefined &&
       (!Number.isSafeInteger(options.chainId) || options.chainId <= 0)
     ) {
-      throw new InvalidProtocolOptionError(
-        "'chainId' must be a positive safe integer.",
-      );
+      throw new InvalidProtocolOptionError("'chainId' must be a positive safe integer.");
     }
 
     const hasExplicitTarget =
@@ -3361,31 +3180,19 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       );
     }
 
-    if (
-      options.earnVaultAddress !== undefined &&
-      !isAddress(options.earnVaultAddress)
-    ) {
-      throw new InvalidProtocolOptionError(
-        "'earnVaultAddress' must be a valid address.",
-      );
+    if (options.earnVaultAddress !== undefined && !isAddress(options.earnVaultAddress)) {
+      throw new InvalidProtocolOptionError("'earnVaultAddress' must be a valid address.");
     }
 
-    if (
-      options.borrowMarketId !== undefined &&
-      !isMarketId(options.borrowMarketId)
-    ) {
-      throw new InvalidProtocolOptionError(
-        "'borrowMarketId' must be a 66-character hex string.",
-      );
+    if (options.borrowMarketId !== undefined && !isMarketId(options.borrowMarketId)) {
+      throw new InvalidProtocolOptionError("'borrowMarketId' must be a 66-character hex string.");
     }
 
     if (
       options.presets?.earn !== undefined &&
       !MORPHO_VAULT_PRESETS[options.presets.earn as VaultPresetKey]
     ) {
-      throw new InvalidProtocolOptionError(
-        `Unknown Morpho earn preset '${options.presets.earn}'.`,
-      );
+      throw new InvalidProtocolOptionError(`Unknown Morpho earn preset '${options.presets.earn}'.`);
     }
 
     if (
@@ -3399,12 +3206,9 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
     if (
       options.slippageTolerance !== undefined &&
-      (typeof options.slippageTolerance !== "bigint" ||
-        options.slippageTolerance < 0n)
+      (typeof options.slippageTolerance !== 'bigint' || options.slippageTolerance < 0n)
     ) {
-      throw new InvalidProtocolOptionError(
-        "'slippageTolerance' must be a non-negative bigint.",
-      );
+      throw new InvalidProtocolOptionError("'slippageTolerance' must be a non-negative bigint.");
     }
   }
 
@@ -3421,33 +3225,22 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     }
   }
 
-  private _assertAddress(
-    field: string,
-    value: string | undefined,
-  ): asserts value is Address {
+  private _assertAddress(field: string, value: string | undefined): asserts value is Address {
     if (!value || !isAddress(value)) {
       throw new InvalidAddressError(field);
     }
   }
 
-  private _assertOptionalAddress(
-    field: string,
-    value: string | undefined,
-  ): void {
+  private _assertOptionalAddress(field: string, value: string | undefined): void {
     if (value !== undefined && !isNonZeroAddress(value)) {
       throw new InvalidAddressError(field, true);
     }
   }
 
-  private async _getSdkUserAddress(
-    onBehalfOf: string | undefined,
-  ): Promise<Address> {
+  private async _getSdkUserAddress(onBehalfOf: string | undefined): Promise<Address> {
     const address = (await this._evmAccount.getAddress()) as Address;
 
-    if (
-      onBehalfOf !== undefined &&
-      !isAddressEqual(onBehalfOf as Address, address)
-    ) {
+    if (onBehalfOf !== undefined && !isAddressEqual(onBehalfOf as Address, address)) {
       throw new AddressMismatchError(address, onBehalfOf as Address);
     }
 
@@ -3458,7 +3251,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     context: ChainContext,
     { token, amount }: { token: string; amount: bigint },
   ): Promise<void> {
-    this._assertAddress("token", token);
+    this._assertAddress('token', token);
     let balance: bigint;
     if (this._evmAccount instanceof WalletAccountReadOnlyEvmErc4337) {
       const client = await this._getViemClient(context);
@@ -3466,7 +3259,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       balance = await client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [userAddress],
       });
     } else {
@@ -3483,72 +3276,58 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     config?: Erc4337TransactionConfig,
   ): Promise<SupplyResult> {
     if (this._evmAccount instanceof WalletAccountEvmErc4337) {
-      return await this._sendErc4337Transaction(
-        { account: this._evmAccount, prepared },
-        config,
-      );
+      return await this._sendErc4337Transaction({ account: this._evmAccount, prepared }, config);
     }
     if (this._evmAccount instanceof WalletAccountEvm) {
       return await this._sendEoaTransaction(this._evmAccount, prepared);
     }
     throw new ReadOnlyAccountError(
-      "The method requires the protocol to be initialized with a non read-only account.",
+      'The method requires the protocol to be initialized with a non read-only account.',
     );
   }
 
   private async _sendErc4337Transaction(
-    {
-      account,
-      prepared,
-    }: { account: WalletAccountEvmErc4337; prepared: PreparedTransaction },
+    { account, prepared }: { account: WalletAccountEvmErc4337; prepared: PreparedTransaction },
     config?: Erc4337TransactionConfig,
   ): Promise<SupplyResult> {
-    if (typeof Reflect.get(account, "_signUserOperation") !== "function") {
+    if (typeof Reflect.get(account, '_signUserOperation') !== 'function') {
       throw new UnsupportedOperationError(
-        "_signUserOperation (install the pinned @tetherto/wdk-wallet-evm-erc-4337 version to restore chain revalidation before signing and submission)",
+        '_signUserOperation (install the pinned @tetherto/wdk-wallet-evm-erc-4337 version to restore chain revalidation before signing and submission)',
       );
     }
-    const walletConfig: unknown = Reflect.get(account, "_config");
+    const walletConfig: unknown = Reflect.get(account, '_config');
     const effectiveConfig = {
-      ...(typeof walletConfig === "object" && walletConfig !== null
-        ? walletConfig
-        : {}),
+      ...(typeof walletConfig === 'object' && walletConfig !== null ? walletConfig : {}),
       ...config,
     };
     const isTokenPaymaster =
-      !(
-        "useNativeCoins" in effectiveConfig && effectiveConfig.useNativeCoins
-      ) && !("isSponsored" in effectiveConfig && effectiveConfig.isSponsored);
-    if (
-      isTokenPaymaster &&
-      typeof Reflect.get(account, "_getSmartAccount") !== "function"
-    ) {
-      throw new PaymasterApprovalGuardUnavailableError("_getSmartAccount");
+      !('useNativeCoins' in effectiveConfig && effectiveConfig.useNativeCoins) &&
+      !('isSponsored' in effectiveConfig && effectiveConfig.isSponsored);
+    if (isTokenPaymaster && typeof Reflect.get(account, '_getSmartAccount') !== 'function') {
+      throw new PaymasterApprovalGuardUnavailableError('_getSmartAccount');
     }
     const hasNonceLane =
-      ("nonceKey" in effectiveConfig &&
+      ('nonceKey' in effectiveConfig &&
         effectiveConfig.nonceKey !== undefined &&
         effectiveConfig.nonceKey !== null) ||
-      ("parallel" in effectiveConfig && effectiveConfig.parallel === true);
+      ('parallel' in effectiveConfig && effectiveConfig.parallel === true);
     await this._revalidate(prepared.context);
 
     // WDK's quote cache omits config; a nonce lane forces a fresh build.
     const operationConfig = hasNonceLane ? config : { ...config, nonceKey: 0n };
     const paymasterAddress =
-      "paymasterAddress" in effectiveConfig
-        ? effectiveConfig.paymasterAddress
-        : undefined;
+      'paymasterAddress' in effectiveConfig ? effectiveConfig.paymasterAddress : undefined;
     // WDK reads these protected hooks while signing. Bind the chain to the
     // validated context so a provider switch cannot change the signature
     // domain, and the fee-token approval to the configured paymaster.
     const chainBoundAccount = new Proxy(account, {
-      // biome-ignore lint/complexity/useMaxParams: standard Proxy trap signature
+      // oxlint-disable-next-line eslint/max-params -- standard Proxy trap signature
       get: (target, property, receiver) => {
-        if (property === "_getChainId") {
+        if (property === '_getChainId') {
           return async () => BigInt(prepared.context.chainId);
         }
         const value: unknown = Reflect.get(target, property, receiver);
-        if (property === "_signUserOperation" && typeof value === "function") {
+        if (property === '_signUserOperation' && typeof value === 'function') {
           return async (...args: unknown[]) => {
             // Reject switches during WDK's build before it signs.
             await this._revalidate(prepared.context);
@@ -3558,46 +3337,34 @@ export default class MorphoProtocolEvm extends LendingProtocol {
             return signed;
           };
         }
-        if (property !== "_getSmartAccount" || typeof value !== "function") {
+        if (property !== '_getSmartAccount' || typeof value !== 'function') {
           return value;
         }
         return async (...args: unknown[]) => {
-          const smartAccount: unknown = await Reflect.apply(
-            value,
-            receiver,
-            args,
-          );
-          if (typeof smartAccount !== "object" || smartAccount === null) {
+          const smartAccount: unknown = await Reflect.apply(value, receiver, args);
+          if (typeof smartAccount !== 'object' || smartAccount === null) {
             if (isTokenPaymaster) {
-              throw new PaymasterApprovalGuardUnavailableError(
-                "_getSmartAccount",
-              );
+              throw new PaymasterApprovalGuardUnavailableError('_getSmartAccount');
             }
             return smartAccount;
           }
           if (
             isTokenPaymaster &&
-            typeof Reflect.get(
-              smartAccount,
-              "prependTokenPaymasterApproveToCallData",
-            ) !== "function"
+            typeof Reflect.get(smartAccount, 'prependTokenPaymasterApproveToCallData') !==
+              'function'
           ) {
             throw new PaymasterApprovalGuardUnavailableError(
-              "prependTokenPaymasterApproveToCallData",
+              'prependTokenPaymasterApproveToCallData',
             );
           }
           // AbstractionKit takes the approval spender from the paymaster quote.
           return new Proxy(smartAccount, {
-            // biome-ignore lint/complexity/useMaxParams: standard Proxy trap signature
+            // oxlint-disable-next-line eslint/max-params -- standard Proxy trap signature
             get(innerTarget, innerProperty, innerReceiver) {
-              const method: unknown = Reflect.get(
-                innerTarget,
-                innerProperty,
-                innerReceiver,
-              );
+              const method: unknown = Reflect.get(innerTarget, innerProperty, innerReceiver);
               if (
-                innerProperty !== "prependTokenPaymasterApproveToCallData" ||
-                typeof method !== "function"
+                innerProperty !== 'prependTokenPaymasterApproveToCallData' ||
+                typeof method !== 'function'
               ) {
                 return method;
               }
@@ -3605,18 +3372,16 @@ export default class MorphoProtocolEvm extends LendingProtocol {
                 const spender = approveArgs[2];
                 if (
                   !(
-                    typeof spender === "string" &&
-                    typeof paymasterAddress === "string" &&
+                    typeof spender === 'string' &&
+                    typeof paymasterAddress === 'string' &&
                     isAddress(spender, { strict: false }) &&
                     isAddress(paymasterAddress, { strict: false }) &&
                     isAddressEqual(spender, paymasterAddress)
                   )
                 ) {
                   throw new PaymasterApprovalSpenderMismatchError(
-                    typeof spender === "string" ? spender : undefined,
-                    typeof paymasterAddress === "string"
-                      ? paymasterAddress
-                      : undefined,
+                    typeof spender === 'string' ? spender : undefined,
+                    typeof paymasterAddress === 'string' ? paymasterAddress : undefined,
                   );
                 }
                 return Reflect.apply(method, innerReceiver, approveArgs);
@@ -3627,10 +3392,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
       },
     });
 
-    const result = await chainBoundAccount.sendTransaction(
-      prepared.transaction,
-      operationConfig,
-    );
+    const result = await chainBoundAccount.sendTransaction(prepared.transaction, operationConfig);
     if (!(isHex(result.hash, { strict: true }) && result.hash.length === 66)) {
       throw new InvalidTransactionHashError(result.hash);
     }
@@ -3652,10 +3414,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     eoaSendQueues.set(key, entry);
     try {
       await previous;
-      return await this._signAndBroadcastEoaTransaction(
-        { account, prepared },
-        address,
-      );
+      return await this._signAndBroadcastEoaTransaction({ account, prepared }, address);
     } finally {
       release();
       if (eoaSendQueues.get(key) === entry) {
@@ -3665,10 +3424,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   }
 
   private async _signAndBroadcastEoaTransaction(
-    {
-      account,
-      prepared,
-    }: { account: WalletAccountEvm; prepared: PreparedTransaction },
+    { account, prepared }: { account: WalletAccountEvm; prepared: PreparedTransaction },
     address: Address,
   ): Promise<SupplyResult> {
     const maxFee = getEoaTransactionMaxFee(account);
@@ -3683,7 +3439,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     });
     const gasPriceOracle = client.chain?.contracts?.gasPriceOracle;
     const gasPriceOracleAddress =
-      gasPriceOracle !== undefined && "address" in gasPriceOracle
+      gasPriceOracle !== undefined && 'address' in gasPriceOracle
         ? gasPriceOracle.address
         : undefined;
     const feeParameters =
@@ -3708,22 +3464,19 @@ export default class MorphoProtocolEvm extends LendingProtocol {
         readContract(client, {
           address: gasPriceOracleAddress,
           abi: GAS_PRICE_ORACLE_ABI,
-          functionName: "getL1Fee",
+          functionName: 'getL1Fee',
           args: [serialized],
         }),
         readContract(client, {
           address: gasPriceOracleAddress,
           abi: GAS_PRICE_ORACLE_ABI,
-          functionName: "getOperatorFee",
+          functionName: 'getOperatorFee',
           args: [transaction.gas],
         }),
       ]);
-      const executionFeePerGas =
-        transaction.maxFeePerGas ?? transaction.gasPrice;
+      const executionFeePerGas = transaction.maxFeePerGas ?? transaction.gasPrice;
       const executionFee =
-        executionFeePerGas === undefined
-          ? fee
-          : transaction.gas * executionFeePerGas;
+        executionFeePerGas === undefined ? fee : transaction.gas * executionFeePerGas;
       const execution = fee > executionFee ? fee : executionFee;
       const totalFee = execution + l1Fee + operatorFee;
       if (totalFee > maxFee) {
@@ -3746,10 +3499,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
     if (signedChainId !== prepared.context.chainId) {
       throw new ChainIdMismatchError(signedChainId, prepared.context.chainId);
     }
-    const hash = await this._broadcastEoaTransaction(
-      client,
-      serializedTransaction,
-    );
+    const hash = await this._broadcastEoaTransaction(client, serializedTransaction);
     return { hash, fee };
   }
 
@@ -3770,8 +3520,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
           (cause) =>
             cause instanceof TimeoutError ||
             (cause instanceof HttpRequestError &&
-              (cause.status === undefined ||
-                GATEWAY_UNCERTAIN_STATUSES.has(cause.status))),
+              (cause.status === undefined || GATEWAY_UNCERTAIN_STATUSES.has(cause.status))),
         )
       ) {
         throw new UnconfirmedBroadcastError(
@@ -3797,10 +3546,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
 
   private async _reconcileEoaBroadcast(
     client: ViemPublicClient,
-    {
-      serializedTransaction,
-      error,
-    }: { serializedTransaction: `0x${string}`; error: unknown },
+    { serializedTransaction, error }: { serializedTransaction: `0x${string}`; error: unknown },
   ): Promise<Hash> {
     const isReconciliationError =
       error instanceof BaseError &&
@@ -3828,18 +3574,14 @@ export default class MorphoProtocolEvm extends LendingProtocol {
           serializedTransaction,
           new AggregateError(
             [error, lookupError],
-            "Broadcast and reconciliation lookup both failed",
+            'Broadcast and reconciliation lookup both failed',
           ),
         );
       }
     }
     if (!transactionFound) {
       if (this._sendMayRetry) {
-        throw new UnconfirmedBroadcastError(
-          localHash,
-          serializedTransaction,
-          error,
-        );
+        throw new UnconfirmedBroadcastError(localHash, serializedTransaction, error);
       }
       throw error;
     }
@@ -3852,10 +3594,7 @@ export default class MorphoProtocolEvm extends LendingProtocol {
   ): Promise<{ fee: bigint }> {
     const { fee } =
       this._evmAccount instanceof WalletAccountReadOnlyEvmErc4337
-        ? await this._evmAccount.quoteSendTransaction(
-            prepared.transaction,
-            config,
-          )
+        ? await this._evmAccount.quoteSendTransaction(prepared.transaction, config)
         : await this._evmAccount.quoteSendTransaction(prepared.transaction);
     await this._revalidate(prepared.context);
 

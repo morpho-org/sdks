@@ -1,16 +1,17 @@
-import type { RuleTester } from "oxlint/plugins-dev";
-import { getAddress } from "viem";
+import type { RuleTester } from 'oxlint/plugins-dev';
 
-type OxlintRule = Parameters<RuleTester["run"]>[1];
-type RuleContext = Parameters<NonNullable<OxlintRule["create"]>>[0];
+import { getAddress } from 'viem';
+
+type OxlintRule = Parameters<RuleTester['run']>[1];
+type RuleContext = Parameters<NonNullable<OxlintRule['create']>>[0];
 
 export default {
-  meta: { name: "morpho-sdk" },
+  meta: { name: 'morpho-sdk' },
   rules: {
-    "checksum-address": {
+    'checksum-address': {
       meta: {
-        type: "problem",
-        fixable: "code",
+        type: 'problem',
+        fixable: 'code',
       },
       create(context: RuleContext) {
         if (!/\.[jt]s$/.test(context.filename)) return {};
@@ -19,9 +20,7 @@ export default {
         return {
           Program() {
             // The old address check covered raw source, including comments and templates.
-            for (const match of sourceCode.text.matchAll(
-              /0x[0-9a-f]{40}(?![0-9a-f])/gi,
-            )) {
+            for (const match of sourceCode.text.matchAll(/0x[0-9a-f]{40}(?![0-9a-f])/gi)) {
               const [address] = match;
               const checksum = getAddress(`0x${address.slice(2)}`);
               if (address === checksum) continue;

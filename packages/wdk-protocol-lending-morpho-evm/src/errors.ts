@@ -1,4 +1,4 @@
-import type { Hash, Hex } from "viem";
+import type { Hash, Hex } from 'viem';
 
 /** Thrown when a supplied signature deadline exceeds the adapter's bounded execution window. */
 export class BlueBundlesV1DeadlineExceedsWindowError extends Error {
@@ -13,7 +13,7 @@ export class BlueBundlesV1DeadlineExceedsWindowError extends Error {
     super(
       `Signature deadline "${deadline}" exceeds the maximum "${maxDeadline}". Re-sign the requirement with a shorter deadline.`,
     );
-    this.name = "BlueBundlesV1DeadlineExceedsWindowError";
+    this.name = 'BlueBundlesV1DeadlineExceedsWindowError';
   }
 }
 
@@ -23,7 +23,7 @@ export class MissingWalletProviderError extends Error {
     super(
       'The wallet account has no usable provider. Configure "provider" with at least one RPC URL or EIP-1193 provider.',
     );
-    this.name = "MissingWalletProviderError";
+    this.name = 'MissingWalletProviderError';
   }
 }
 
@@ -44,24 +44,20 @@ export class PaymasterApprovalSpenderMismatchError extends Error {
     super(
       `The paymaster quote names "${spender}" as the fee-token spender, but the configured paymasterAddress is "${paymasterAddress}". Check the paymaster configuration before retrying the operation.`,
     );
-    this.name = "PaymasterApprovalSpenderMismatchError";
+    this.name = 'PaymasterApprovalSpenderMismatchError';
   }
 }
 
 /** Thrown when WDK or AbstractionKit no longer exposes a hook the fee-token approval check relies on. */
 export class PaymasterApprovalGuardUnavailableError extends Error {
   /** @param hook - Missing WDK or AbstractionKit method. */
-  constructor(
-    readonly hook:
-      | "_getSmartAccount"
-      | "prependTokenPaymasterApproveToCallData",
-  ) {
+  constructor(readonly hook: '_getSmartAccount' | 'prependTokenPaymasterApproveToCallData') {
     super(
-      hook === "_getSmartAccount"
+      hook === '_getSmartAccount'
         ? 'The installed @tetherto/wdk-wallet-evm-erc-4337 no longer exposes "_getSmartAccount", so the fee-token approval spender cannot be checked. Install the version this package pins before retrying the operation.'
         : 'The installed abstractionkit no longer exposes "prependTokenPaymasterApproveToCallData", so the fee-token approval spender cannot be checked. Remove any abstractionkit override so the version @tetherto/wdk-wallet-evm-erc-4337 pins is installed before retrying the operation.',
     );
-    this.name = "PaymasterApprovalGuardUnavailableError";
+    this.name = 'PaymasterApprovalGuardUnavailableError';
   }
 }
 
@@ -72,7 +68,7 @@ export class UnconfirmedBroadcastError extends Error {
    * @param serializedTransaction - Signed transaction bytes callers can look up or rebroadcast.
    * @param cause - The send failure, or an AggregateError containing send and lookup failures.
    */
-  // biome-ignore lint/complexity/useMaxParams: The public error requires hash, bytes, and cause.
+  // oxlint-disable-next-line eslint/max-params -- The public error requires hash, bytes, and cause.
   constructor(
     readonly hash: Hash,
     readonly serializedTransaction: Hex,
@@ -82,7 +78,7 @@ export class UnconfirmedBroadcastError extends Error {
       `Broadcast of transaction "${hash}" could not be confirmed; it may still be included. Look up the hash, or rebroadcast serializedTransaction, before retrying the operation.`,
       { cause },
     );
-    this.name = "UnconfirmedBroadcastError";
+    this.name = 'UnconfirmedBroadcastError';
   }
 }
 
@@ -95,7 +91,7 @@ export class InvalidTransactionMaxFeeError extends Error {
     super(
       `Invalid transactionMaxFee configuration value "${String(value)}". Use null or undefined to disable the cap, or a non-negative bigint or integer number.`,
     );
-    this.name = "InvalidTransactionMaxFeeError";
+    this.name = 'InvalidTransactionMaxFeeError';
   }
 }
 
@@ -113,15 +109,15 @@ export class InvalidTransactionHashError extends Error {
       readonly serializedTransaction: Hex;
     },
   ) {
-    const displayedHash = typeof hash === "string" ? hash : `<${typeof hash}>`;
+    const displayedHash = typeof hash === 'string' ? hash : `<${typeof hash}>`;
     super(
       `The wallet returned an invalid transaction hash "${displayedHash}". Verify the provider response before using this operation.${
         eoa === undefined
-          ? " The user operation may already be in flight (e.g. with `nonceKey` or `parallel`); look it up with the bundler or check the account nonce before retrying the operation."
+          ? ' The user operation may already be in flight (e.g. with `nonceKey` or `parallel`); look it up with the bundler or check the account nonce before retrying the operation.'
           : ` The node may have received the transaction; look up "${eoa.localHash}" before retrying the operation.`
       }`,
     );
-    this.name = "InvalidTransactionHashError";
+    this.name = 'InvalidTransactionHashError';
   }
 }
 
@@ -130,7 +126,7 @@ export class InvalidAmountTypeError extends Error {
   /** @param field - Invalid input field. */
   constructor(field: string) {
     super(`'${field}' must be a number or bigint.`);
-    this.name = "InvalidAmountTypeError";
+    this.name = 'InvalidAmountTypeError';
   }
 }
 
@@ -141,7 +137,7 @@ export class UnsafeAmountError extends Error {
     super(
       `'${field}' must be a safe integer; pass a bigint for values above Number.MAX_SAFE_INTEGER.`,
     );
-    this.name = "UnsafeAmountError";
+    this.name = 'UnsafeAmountError';
   }
 }
 
@@ -152,10 +148,8 @@ export class InvalidAddressError extends Error {
    * @param nonZero - Whether the address must also be nonzero.
    */
   constructor(field: string, nonZero = false) {
-    super(
-      `'${field}' must be a valid address${nonZero ? " (not zero address)" : ""}.`,
-    );
-    this.name = "InvalidAddressError";
+    super(`'${field}' must be a valid address${nonZero ? ' (not zero address)' : ''}.`);
+    this.name = 'InvalidAddressError';
   }
 }
 
@@ -164,7 +158,7 @@ export class InvalidProtocolOptionError extends Error {
   /** @param message - Validation failure and corrective configuration. */
   constructor(message: string) {
     super(message);
-    this.name = "InvalidProtocolOptionError";
+    this.name = 'InvalidProtocolOptionError';
   }
 }
 
@@ -173,7 +167,7 @@ export class MissingMorphoTargetError extends Error {
   /** @param message - Validation failure and corrective configuration. */
   constructor(message: string) {
     super(message);
-    this.name = "MissingMorphoTargetError";
+    this.name = 'MissingMorphoTargetError';
   }
 }
 
@@ -182,7 +176,7 @@ export class ReadOnlyAccountError extends Error {
   /** @param message - Validation failure and corrective configuration. */
   constructor(message: string) {
     super(message);
-    this.name = "ReadOnlyAccountError";
+    this.name = 'ReadOnlyAccountError';
   }
 }
 
@@ -201,19 +195,17 @@ export class MarketTokenMismatchError extends Error {
   }: {
     readonly token: string;
     readonly expectedToken: string;
-    readonly kind: "loan" | "collateral";
+    readonly kind: 'loan' | 'collateral';
   }) {
-    super(
-      `Token '${token}' does not match configured market ${kind} token '${expectedToken}'.`,
-    );
-    this.name = "MarketTokenMismatchError";
+    super(`Token '${token}' does not match configured market ${kind} token '${expectedToken}'.`);
+    this.name = 'MarketTokenMismatchError';
   }
 }
 
 /** Thrown when the wallet token balance cannot fund an operation. */
 export class InsufficientTokenBalanceError extends Error {
   constructor() {
-    super("Not enough funds to fulfill the operation.");
-    this.name = "InsufficientTokenBalanceError";
+    super('Not enough funds to fulfill the operation.');
+    this.name = 'InsufficientTokenBalanceError';
   }
 }

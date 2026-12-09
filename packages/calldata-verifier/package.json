@@ -1,25 +1,36 @@
 {
   "name": "@morpho-org/calldata-verifier",
+  "version": "0.8.0",
   "description": "Verify Morpho action calldata locally before signing.",
-  "version": "0.7.0",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git",
-    "directory": "packages/calldata-verifier"
-  },
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
-  "type": "module",
-  "sideEffects": false,
-  "main": "src/index.ts",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git",
+    "directory": "packages/calldata-verifier"
+  },
   "files": [
     "lib"
   ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "publishConfig": {
+    "main": "./lib/cjs/index.js",
+    "types": "./lib/esm/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./lib/esm/index.d.ts",
+        "import": "./lib/esm/index.js",
+        "require": "./lib/cjs/index.js"
+      }
+    }
+  },
   "scripts": {
     "prepublish": "bun run build",
     "build": "tsc --noEmit && bun run build:cjs && bun run build:esm",
@@ -34,23 +45,12 @@
     "@noble/curves": "1.9.1",
     "fflate": "0.8.3"
   },
-  "peerDependencies": {
-    "viem": "^2.9.2"
-  },
   "devDependencies": {
     "typescript": "catalog:",
     "viem": "^2.55.10",
     "vitest": "catalog:"
   },
-  "publishConfig": {
-    "main": "./lib/cjs/index.js",
-    "types": "./lib/esm/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./lib/esm/index.d.ts",
-        "import": "./lib/esm/index.js",
-        "require": "./lib/cjs/index.js"
-      }
-    }
+  "peerDependencies": {
+    "viem": "^2.9.2"
   }
 }
