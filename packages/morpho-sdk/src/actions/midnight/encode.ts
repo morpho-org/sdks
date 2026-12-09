@@ -1,8 +1,7 @@
-import { midnightAbi, midnightBundlesV2Abi } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { maxUint256, zeroAddress, zeroHash } from "viem";
-import { encodeMidnightCalldata } from "../../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
+import { midnightAbi, midnightBundlesV2Abi } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { maxUint256, zeroAddress, zeroHash } from 'viem';
+
 import type {
   MidnightCancelAndMakeAction,
   MidnightRedeemAction,
@@ -17,32 +16,35 @@ import type {
   MidnightWithdrawCollateralAction,
   MidnightWithdrawCollateralBatchAction,
   Transaction,
-} from "../../types/index.js";
-import type { ParsedMidnightCancelAndMake } from "./cancelAndMake.js";
+} from '../../types/index.js';
+import type { ParsedMidnightCancelAndMake } from './cancelAndMake.js';
 import type {
   ParsedMidnightSupplyCollateralBatch,
   ParsedMidnightWithdrawCollateralBatch,
-} from "./parseCollateralBatch.js";
-import type { ParsedMidnightRedeem } from "./redeem.js";
-import type { ParsedMidnightRepayWithdrawCollateral } from "./repayWithdrawCollateral.js";
-import type { ParsedMidnightSupplyCollateral } from "./supplyCollateral.js";
-import type { ParsedMidnightSupplyCollateralTakeBorrow } from "./supplyCollateralTakeBorrow.js";
-import type { ParsedMidnightTakeBorrow } from "./takeBorrow.js";
-import type { ParsedMidnightTakeLend } from "./takeLend.js";
-import type { ParsedMidnightTakeRepayWithdrawCollateral } from "./takeRepayWithdrawCollateral.js";
-import type { ParsedMidnightTakeWithdraw } from "./takeWithdraw.js";
-import type { ParsedMidnightWithdrawCollateral } from "./withdrawCollateral.js";
+} from './parseCollateralBatch.js';
+import type { ParsedMidnightRedeem } from './redeem.js';
+import type { ParsedMidnightRepayWithdrawCollateral } from './repayWithdrawCollateral.js';
+import type { ParsedMidnightSupplyCollateral } from './supplyCollateral.js';
+import type { ParsedMidnightSupplyCollateralTakeBorrow } from './supplyCollateralTakeBorrow.js';
+import type { ParsedMidnightTakeBorrow } from './takeBorrow.js';
+import type { ParsedMidnightTakeLend } from './takeLend.js';
+import type { ParsedMidnightTakeRepayWithdrawCollateral } from './takeRepayWithdrawCollateral.js';
+import type { ParsedMidnightTakeWithdraw } from './takeWithdraw.js';
+import type { ParsedMidnightWithdrawCollateral } from './withdrawCollateral.js';
+
+import { encodeMidnightCalldata } from '../../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
 
 /** Encodes an owned collateral supply batch without repeating static validation. @internal */
 export const encodeMidnightSupplyCollateralBatch = (
   params: ParsedMidnightSupplyCollateralBatch,
 ): Readonly<Transaction<MidnightSupplyCollateralBatchAction>> => {
   let tx = {
-    to: getChainAddress(params.chainId, "midnight"),
+    to: getChainAddress(params.chainId, 'midnight'),
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "multicall",
+      functionName: 'multicall',
       args: [params.calls],
     }),
   };
@@ -52,7 +54,7 @@ export const encodeMidnightSupplyCollateralBatch = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightSupplyCollateralBatch",
+      type: 'midnightSupplyCollateralBatch',
       args: {
         market: params.marketId,
         collateralSupplies: params.collateralSupplies,
@@ -67,11 +69,11 @@ export const encodeMidnightWithdrawCollateralBatch = (
   params: ParsedMidnightWithdrawCollateralBatch,
 ): Readonly<Transaction<MidnightWithdrawCollateralBatchAction>> => {
   let tx = {
-    to: getChainAddress(params.chainId, "midnight"),
+    to: getChainAddress(params.chainId, 'midnight'),
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "multicall",
+      functionName: 'multicall',
       args: [params.calls],
     }),
   };
@@ -81,7 +83,7 @@ export const encodeMidnightWithdrawCollateralBatch = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightWithdrawCollateralBatch",
+      type: 'midnightWithdrawCollateralBatch',
       args: {
         market: params.marketId,
         collateralWithdrawals: params.collateralWithdrawals,
@@ -97,17 +99,12 @@ export const encodeMidnightSupplyCollateral = (
   params: ParsedMidnightSupplyCollateral,
 ): Readonly<Transaction<MidnightSupplyCollateralAction>> => {
   let tx = {
-    to: getChainAddress(params.chainId, "midnight"),
+    to: getChainAddress(params.chainId, 'midnight'),
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        params.market.struct,
-        params.collateralIndex,
-        params.assets,
-        params.onBehalf,
-      ],
+      functionName: 'supplyCollateral',
+      args: [params.market.struct, params.collateralIndex, params.assets, params.onBehalf],
     }),
   };
 
@@ -118,7 +115,7 @@ export const encodeMidnightSupplyCollateral = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightSupplyCollateral",
+      type: 'midnightSupplyCollateral',
       args: {
         market: params.market.id,
         collateralIndex: params.collateralIndex,
@@ -134,11 +131,11 @@ export const encodeMidnightWithdrawCollateral = (
   params: ParsedMidnightWithdrawCollateral,
 ): Readonly<Transaction<MidnightWithdrawCollateralAction>> => {
   let tx = {
-    to: getChainAddress(params.chainId, "midnight"),
+    to: getChainAddress(params.chainId, 'midnight'),
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "withdrawCollateral",
+      functionName: 'withdrawCollateral',
       args: [
         params.market.struct,
         params.collateralIndex,
@@ -156,7 +153,7 @@ export const encodeMidnightWithdrawCollateral = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightWithdrawCollateral",
+      type: 'midnightWithdrawCollateral',
       args: {
         market: params.market.id,
         collateralIndex: params.collateralIndex,
@@ -173,17 +170,12 @@ export const encodeMidnightRedeem = (
   params: ParsedMidnightRedeem,
 ): Readonly<Transaction<MidnightRedeemAction>> => {
   let tx = {
-    to: getChainAddress(params.chainId, "midnight"),
+    to: getChainAddress(params.chainId, 'midnight'),
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "withdraw",
-      args: [
-        params.market.struct,
-        params.units,
-        params.onBehalf,
-        params.receiver,
-      ],
+      functionName: 'withdraw',
+      args: [params.market.struct, params.units, params.onBehalf, params.receiver],
     }),
   };
 
@@ -194,7 +186,7 @@ export const encodeMidnightRedeem = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightRedeem",
+      type: 'midnightRedeem',
       args: {
         market: params.market.id,
         units: params.units,
@@ -229,20 +221,18 @@ export const encodeMidnightRepayWithdrawCollateral = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: nativeFunding.value,
     data:
-      repay.type === "assets"
+      repay.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
             args: [market, repay.assets, repay.assets, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
             args: [market, maxUint256, repay.maxBuyerAssets, ...args],
           }),
   };
@@ -254,13 +244,14 @@ export const encodeMidnightRepayWithdrawCollateral = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightRepayWithdrawCollateral",
+      type: 'midnightRepayWithdrawCollateral',
       args: {
         market: params.market.id,
         repay: { ...repay },
-        collateralWithdrawals: params.collateralWithdrawals.map(
-          ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-        ),
+        collateralWithdrawals: params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
         collateralReceiver: params.collateralReceiver,
         deadline: params.deadline,
       },
@@ -276,13 +267,7 @@ export const encodeMidnightTakeLend = (
   const takeableOffers = params.takeableOffers.filter(
     (_, index) => offerIndexes === undefined || offerIndexes.includes(index),
   );
-  const {
-    target,
-    marketId,
-    referralFeePct,
-    referralFeeRecipient,
-    nativeFunding,
-  } = params;
+  const { target, marketId, referralFeePct, referralFeeRecipient, nativeFunding } = params;
   const market = params.market;
   const args = [
     false, // reduceOnly
@@ -298,20 +283,18 @@ export const encodeMidnightTakeLend = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: nativeFunding.value,
     data:
-      target.type === "assets"
+      target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
             args: [market, target.assets, target.minUnits, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
             args: [market, target.units, target.maxBuyerAssets, ...args],
           }),
   };
@@ -322,7 +305,7 @@ export const encodeMidnightTakeLend = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       args: {
         market: marketId,
         target: { ...params.target },
@@ -358,20 +341,18 @@ export const encodeMidnightTakeBorrow = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: 0n,
     data:
-      target.type === "assets"
+      target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
             args: [market, target.assets, target.maxUnits, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget',
             args: [market, target.units, target.minSellerAssets, ...args],
           }),
   };
@@ -382,7 +363,7 @@ export const encodeMidnightTakeBorrow = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightTakeBorrow",
+      type: 'midnightTakeBorrow',
       args: {
         market: marketId,
         target: { ...params.target },
@@ -418,20 +399,18 @@ export const encodeMidnightTakeWithdraw = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: 0n,
     data:
-      target.type === "assets"
+      target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
             args: [market, target.assets, target.maxUnits, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget',
             args: [market, target.units, target.minSellerAssets, ...args],
           }),
   };
@@ -442,7 +421,7 @@ export const encodeMidnightTakeWithdraw = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightTakeWithdraw",
+      type: 'midnightTakeWithdraw',
       args: {
         market: marketId,
         target: { ...params.target },
@@ -464,13 +443,7 @@ export const encodeMidnightSupplyCollateralTakeBorrow = (
   const takeableOffers = params.takeableOffers.filter(
     (_, index) => offerIndexes === undefined || offerIndexes.includes(index),
   );
-  const {
-    target,
-    marketId,
-    referralFeePct,
-    referralFeeRecipient,
-    nativeFunding,
-  } = params;
+  const { target, marketId, referralFeePct, referralFeeRecipient, nativeFunding } = params;
   const market = params.market;
   const args = [
     false, // reduceOnly
@@ -487,20 +460,18 @@ export const encodeMidnightSupplyCollateralTakeBorrow = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: nativeFunding.value,
     data:
-      target.type === "assets"
+      target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
             args: [market, target.assets, target.maxUnits, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget",
+            functionName: 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget',
             args: [market, target.units, target.minSellerAssets, ...args],
           }),
   };
@@ -511,14 +482,15 @@ export const encodeMidnightSupplyCollateralTakeBorrow = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightSupplyCollateralTakeBorrow",
+      type: 'midnightSupplyCollateralTakeBorrow',
       args: {
         market: marketId,
         target: { ...params.target },
         receiver: params.receiver,
-        collateralSupplies: params.collateralSupplies.map(
-          ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-        ),
+        collateralSupplies: params.collateralSupplies.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
         takeableOffers: takeableOffers.length,
         deadline: params.deadline,
         referralFeePct,
@@ -536,13 +508,7 @@ export const encodeMidnightTakeRepayWithdrawCollateral = (
   const takeableOffers = params.takeableOffers.filter(
     (_, index) => offerIndexes === undefined || offerIndexes.includes(index),
   );
-  const {
-    target,
-    marketId,
-    referralFeePct,
-    referralFeeRecipient,
-    nativeFunding,
-  } = params;
+  const { target, marketId, referralFeePct, referralFeeRecipient, nativeFunding } = params;
   const market = params.market;
   const args = [
     true, // reduceOnly
@@ -561,20 +527,18 @@ export const encodeMidnightTakeRepayWithdrawCollateral = (
   ] as const;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: nativeFunding.value,
     data:
-      target.type === "assets"
+      target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
             args: [market, target.assets, target.minUnits, ...args],
           })
         : encodeMidnightCalldata({
             abi: midnightBundlesV2Abi,
-            functionName:
-              "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
+            functionName: 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
             args: [market, target.units, target.maxBuyerAssets, ...args],
           }),
   };
@@ -585,14 +549,15 @@ export const encodeMidnightTakeRepayWithdrawCollateral = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightTakeRepayWithdrawCollateral",
+      type: 'midnightTakeRepayWithdrawCollateral',
       args: {
         market: marketId,
         target: { ...params.target },
         repayEnabled: params.repayEnabled,
-        collateralWithdrawals: params.collateralWithdrawals.map(
-          ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-        ),
+        collateralWithdrawals: params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+          collateralIndex,
+          assets,
+        })),
         collateralReceiver: params.collateralReceiver,
         takeableOffers: takeableOffers.length,
         maxContinuousFee: params.maxContinuousFee,
@@ -629,18 +594,16 @@ export const encodeMidnightCancelAndMake = (
   const { supplies, blueSupply, signature } = normalized;
 
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value: nativeFunding.value,
     data: encodeMidnightCalldata({
       abi: midnightBundlesV2Abi,
-      functionName: "midnightBundlesV2CancelAndMake",
+      functionName: 'midnightBundlesV2CancelAndMake',
       args: [
         normalized.blueMarket, // blueMarket
         normalized.assetsToPark, // assetsToPark
         normalized.callbackSalt, // callbackSalt
-        publication?.collateral == null
-          ? emptyMidnightMarket
-          : publication.collateral.market, // market
+        publication?.collateral == null ? emptyMidnightMarket : publication.collateral.market, // market
         supplies, // collateralSupplies
         normalized.ratifier, // ratifier
         normalized.root, // newRoot
@@ -664,7 +627,7 @@ export const encodeMidnightCancelAndMake = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightCancelAndMake",
+      type: 'midnightCancelAndMake',
       args: {
         market: publication?.collateral == null ? zeroHash : params.marketId,
         ratifier: normalized.ratifier,
@@ -673,9 +636,7 @@ export const encodeMidnightCancelAndMake = (
         cancellations,
         collateralSupplies: supplies,
         ...(blueSupply && { blueSupply }),
-        ...(nativeFunding.value > 0n
-          ? { nativeAmount: nativeFunding.value }
-          : {}),
+        ...(nativeFunding.value > 0n ? { nativeAmount: nativeFunding.value } : {}),
         deadline: params.deadline,
       },
     },

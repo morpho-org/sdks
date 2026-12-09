@@ -1,15 +1,16 @@
-import { SimulationValidationError } from "../../errors.js";
-import type { SimulationOptions } from "../../types.js";
+import type { SimulationOptions } from '../../types.js';
+
+import { SimulationValidationError } from '../../errors.js';
 
 const OPTION_KEYS: ReadonlySet<string> = new Set([
-  "blockOverrides",
-  "callGasLimit",
-  "logger",
-  "parentHashCheck",
-  "timeoutMs",
+  'blockOverrides',
+  'callGasLimit',
+  'logger',
+  'parentHashCheck',
+  'timeoutMs',
 ]);
 const MAX_TIMEOUT_MS = 2_147_483_647;
-const BLOCK_OVERRIDE_KEYS: ReadonlySet<string> = new Set(["gasLimit"]);
+const BLOCK_OVERRIDE_KEYS: ReadonlySet<string> = new Set(['gasLimit']);
 
 /**
  * Reject invalid `simulate()` options before any RPC call: an unknown key
@@ -32,48 +33,42 @@ export function validateOptions(options: SimulationOptions): void {
   ];
   if (unknownKeys.length > 0) {
     throw new SimulationValidationError(
-      `Unknown simulate() options: ${unknownKeys.map((key) => `"${key}"`).join(", ")}. Remove them; retries and endpoints are set on the caller's viem client transport.`,
+      `Unknown simulate() options: ${unknownKeys.map((key) => `"${key}"`).join(', ')}. Remove them; retries and endpoints are set on the caller's viem client transport.`,
       unknownKeys.map((key) => `${key}: unknown option`),
     );
   }
   const gasLimit: unknown = options.blockOverrides?.gasLimit;
-  if (
-    gasLimit !== undefined &&
-    (typeof gasLimit !== "bigint" || gasLimit <= 0n)
-  ) {
+  if (gasLimit !== undefined && (typeof gasLimit !== 'bigint' || gasLimit <= 0n)) {
     throw new SimulationValidationError(
       `blockOverrides.gasLimit must be a positive bigint, got "${String(gasLimit)}" (${typeof gasLimit}). Pass a bigint greater than 0n or omit gasLimit.`,
-      ["blockOverrides.gasLimit: must be a positive bigint"],
+      ['blockOverrides.gasLimit: must be a positive bigint'],
     );
   }
   const callGasLimit: unknown = options.callGasLimit;
-  if (
-    callGasLimit !== undefined &&
-    (typeof callGasLimit !== "bigint" || callGasLimit <= 0n)
-  ) {
+  if (callGasLimit !== undefined && (typeof callGasLimit !== 'bigint' || callGasLimit <= 0n)) {
     throw new SimulationValidationError(
       `callGasLimit must be a positive bigint, got "${String(callGasLimit)}" (${typeof callGasLimit}). Pass a bigint greater than 0n or omit callGasLimit.`,
-      ["callGasLimit: must be a positive bigint"],
+      ['callGasLimit: must be a positive bigint'],
     );
   }
   const timeoutMs: unknown = options.timeoutMs;
   if (
     timeoutMs !== undefined &&
-    (typeof timeoutMs !== "number" ||
+    (typeof timeoutMs !== 'number' ||
       !Number.isInteger(timeoutMs) ||
       timeoutMs <= 0 ||
       timeoutMs > MAX_TIMEOUT_MS)
   ) {
     throw new SimulationValidationError(
       `timeoutMs must be a whole number of milliseconds from 1 to 2147483647, got "${String(timeoutMs)}" (${typeof timeoutMs}). Pass a whole number of milliseconds from 1 to 2147483647 or omit timeoutMs.`,
-      ["timeoutMs: must be an integer from 1 to 2147483647"],
+      ['timeoutMs: must be an integer from 1 to 2147483647'],
     );
   }
   const parentHashCheck: unknown = options.parentHashCheck;
-  if (parentHashCheck !== undefined && typeof parentHashCheck !== "boolean") {
+  if (parentHashCheck !== undefined && typeof parentHashCheck !== 'boolean') {
     throw new SimulationValidationError(
       `parentHashCheck must be a boolean, got "${String(parentHashCheck)}" (${typeof parentHashCheck}). Pass true or false, or omit parentHashCheck.`,
-      ["parentHashCheck: must be a boolean"],
+      ['parentHashCheck: must be a boolean'],
     );
   }
 }

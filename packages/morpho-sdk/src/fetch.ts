@@ -31,11 +31,11 @@ export {
   fetchVaultV2MorphoMarketV1Adapter,
   fetchVaultV2MorphoMarketV1AdapterV2,
   fetchVaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';
 export {
   fetchAccrualPosition as fetchMidnightAccrualPosition,
   fetchMarket as fetchMidnightMarket,
   fetchMarketParams as fetchMidnightMarketParams,
   fetchPosition as fetchMidnightPosition,
   fetchRatifierInfo as fetchMidnightRatifierInfo,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

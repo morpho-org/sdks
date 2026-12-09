@@ -4,12 +4,8 @@ import {
   MarketParams as BlueMarketParams,
   MarketUtils as BlueMarketUtils,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import {
-  adaptiveCurveIrmAbi,
-  blueAbi,
-  blueOracleAbi,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk';
+import { adaptiveCurveIrmAbi, blueAbi, blueOracleAbi } from '@morpho-org/blue-sdk-viem';
 import {
   AccrualPosition,
   type IOffer,
@@ -24,13 +20,9 @@ import {
   RateRatifierV1,
   Tree,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress, MathLib, Time } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  type MockClientHandle,
-  mockRead,
-} from "@morpho-org/test/mock";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress, MathLib, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, type MockClientHandle, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   type Chain,
@@ -44,8 +36,22 @@ import {
   numberToHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+} from 'viem';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import type { MidnightTakeableOffer } from '../../actions/midnight/types.js';
+import type { MorphoClientType } from '../../types/client.js';
+import type {
+  MakeLendParams,
+  MakeOffersParams,
+  MidnightMakerTreeInput,
+  MidnightRequirementsParams,
+  RepayWithdrawCollateralParams,
+  SupplyBlueMakeLendParams,
+  SupplyCollateralMakeBorrowParams,
+  TakeRepayWithdrawCollateralParams,
+} from './types.js';
+
 import {
   midnightApiTake as fixtureApiTake,
   midnightAddresses,
@@ -55,7 +61,7 @@ import {
   midnightMarketId,
   midnightOtherMarket,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   midnightCancelAndMake,
   midnightCancelOffers,
@@ -68,25 +74,20 @@ import {
   midnightTakeRepayWithdrawCollateral,
   midnightTakeWithdraw,
   midnightWithdrawCollateral,
-} from "../../actions/midnight/index.js";
-import * as supplyCollateralBatchAction from "../../actions/midnight/supplyCollateralBatch.js";
-import type { MidnightTakeableOffer } from "../../actions/midnight/types.js";
-import * as withdrawCollateralBatchAction from "../../actions/midnight/withdrawCollateralBatch.js";
+} from '../../actions/midnight/index.js';
+import * as supplyCollateralBatchAction from '../../actions/midnight/supplyCollateralBatch.js';
+import * as withdrawCollateralBatchAction from '../../actions/midnight/withdrawCollateralBatch.js';
 import {
   InvalidMidnightOfferGroupError,
   InvalidMidnightPositionAccrualStateError,
   InvalidMidnightPositionLossFactorError,
-} from "../../errors.js";
+} from '../../errors.js';
 import {
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
-} from "../../helpers/callback.js";
-import {
-  MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
-  MIN_DEAD_SHARES,
-} from "../../helpers/constant.js";
-import { getSafeLtv } from "../../helpers/ltv.js";
-import type { MorphoClientType } from "../../types/client.js";
+} from '../../helpers/callback.js';
+import { MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY, MIN_DEAD_SHARES } from '../../helpers/constant.js';
+import { getSafeLtv } from '../../helpers/ltv.js';
 import {
   AccrualPositionUserMismatchError,
   BorrowExceedsSafeLtvError,
@@ -141,26 +142,14 @@ import {
   WithdrawExceedsCollateralError,
   WithdrawMakesPositionUnhealthyError,
   ZeroBlueParkingSharesError,
-} from "../../types/error.js";
-import { MidnightMarketMaturityTooFarError } from "../../types/midnightPublicationError.js";
-import { MorphoMidnight } from "./midnight.js";
-import { fetchMidnightMakerOfferStatesWithChainCheck } from "./publication.js";
-import type {
-  MakeLendParams,
-  MakeOffersParams,
-  MidnightMakerTreeInput,
-  MidnightRequirementsParams,
-  RepayWithdrawCollateralParams,
-  SupplyBlueMakeLendParams,
-  SupplyCollateralMakeBorrowParams,
-  TakeRepayWithdrawCollateralParams,
-} from "./types.js";
+} from '../../types/error.js';
+import { MidnightMarketMaturityTooFarError } from '../../types/midnightPublicationError.js';
+import { MorphoMidnight } from './midnight.js';
+import { fetchMidnightMakerOfferStatesWithChainCheck } from './publication.js';
 
 // Fixture takes quote 100 units near par; entity take flows reject targets the offers cannot hold
 // or the buyer cap cannot pay for.
-const midnightApiTake = (
-  overrides: Parameters<typeof fixtureApiTake>[0] = {},
-) => ({
+const midnightApiTake = (overrides: Parameters<typeof fixtureApiTake>[0] = {}) => ({
   ...fixtureApiTake({ tick: 4_000n, ...overrides }),
   units: 1_000_000n,
 });
@@ -168,7 +157,7 @@ const midnightApiTake = (
 // Fixture offers expire at 2_100 and the market matures at 2_000: run take flows before both.
 const fixtureNow = 1_000n;
 const useFixtureClock = () =>
-  vi.useFakeTimers({ toFake: ["Date"], now: Number(fixtureNow) * 1_000 });
+  vi.useFakeTimers({ toFake: ['Date'], now: Number(fixtureNow) * 1_000 });
 useFixtureClock();
 beforeEach(useFixtureClock);
 
@@ -178,27 +167,20 @@ const maturityPolicyTestData = vi.hoisted(() => {
   return { now, maturity: now + maxTimeToMaturity + 600n };
 });
 
-vi.mock("./publication.js", async (importOriginal) => {
-  const publication = await importOriginal<typeof import("./publication.js")>();
+vi.mock('./publication.js', async (importOriginal) => {
+  const publication = await importOriginal<typeof import('./publication.js')>();
   const isMaturityPolicyTree = (
-    tree: Parameters<
-      typeof publication.validateMidnightMakerOfferStates
-    >[0]["tree"],
+    tree: Parameters<typeof publication.validateMidnightMakerOfferStates>[0]['tree'],
   ) =>
     tree.offers.some((offer) => {
-      const market =
-        "params" in offer.market ? offer.market.params : offer.market;
+      const market = 'params' in offer.market ? offer.market.params : offer.market;
       return BigInt(market.maturity) === maturityPolicyTestData.maturity;
     });
 
   return {
     ...publication,
     validateMidnightMakerOfferStates: vi.fn(
-      (
-        params: Parameters<
-          typeof publication.validateMidnightMakerOfferStates
-        >[0],
-      ) => {
+      (params: Parameters<typeof publication.validateMidnightMakerOfferStates>[0]) => {
         if (isMaturityPolicyTree(params.tree)) {
           publication.validateMidnightMakerOfferStates(params);
         }
@@ -206,15 +188,13 @@ vi.mock("./publication.js", async (importOriginal) => {
     ),
     fetchMidnightMakerOfferStatesWithChainCheck: vi.fn(
       async (
-        params: Parameters<
-          typeof publication.fetchMidnightMakerOfferStatesWithChainCheck
-        >[0],
+        params: Parameters<typeof publication.fetchMidnightMakerOfferStatesWithChainCheck>[0],
       ) => {
         const isMaturityPolicy = isMaturityPolicyTree(params.tree);
         return {
           states: params.tree.offers.map((offer) => {
             const marketParams = MarketParams.from(
-              "params" in offer.market ? offer.market.params : offer.market,
+              'params' in offer.market ? offer.market.params : offer.market,
             );
             const tickSpacing = isMaturityPolicy ? 0 : 1;
             return {
@@ -233,15 +213,11 @@ vi.mock("./publication.js", async (importOriginal) => {
                 continuousFee: 0,
                 tickSpacing,
               }),
-              lltvEnabled: isMaturityPolicy
-                ? marketParams.collateralParams.map(() => true)
-                : [],
+              lltvEnabled: isMaturityPolicy ? marketParams.collateralParams.map(() => true) : [],
               liquidationCursorEnabled: isMaturityPolicy
                 ? marketParams.collateralParams.map(() => true)
                 : [],
-              oracleHasCode: isMaturityPolicy
-                ? marketParams.collateralParams.map(() => true)
-                : [],
+              oracleHasCode: isMaturityPolicy ? marketParams.collateralParams.map(() => true) : [],
             };
           }),
           now: maturityPolicyTestData.now,
@@ -255,7 +231,7 @@ const client = {
   viemClient: {
     chain: { id: midnightChainId },
     request: async ({ method }: { readonly method: string }) => {
-      if (method !== "eth_chainId") {
+      if (method !== 'eth_chainId') {
         throw new Error(`unexpected RPC ${method}`);
       }
       return `0x${midnightChainId.toString(16)}`;
@@ -266,23 +242,23 @@ const client = {
 
 const midnightTestChain = {
   id: midnightChainId,
-  name: "Midnight Test",
-  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: ["http://localhost"] } },
+  name: 'Midnight Test',
+  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: ['http://localhost'] } },
 } as const satisfies Chain;
 
 const apiValidMaturity = 1_767_279_600n;
 const offerValidation = {
-  apiUrl: "https://api.example/base/",
+  apiUrl: 'https://api.example/base/',
   fetch: async () =>
     new Response(JSON.stringify({ data: { issues: [] } }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { 'Content-Type': 'application/json' },
     }),
 };
 
-const midnightBundlesV2 = getChainAddress(midnightChainId, "midnightBundlesV2");
-const wNative = getChainAddress(midnightChainId, "wNative");
+const midnightBundlesV2 = getChainAddress(midnightChainId, 'midnightBundlesV2');
+const wNative = getChainAddress(midnightChainId, 'wNative');
 const wNativeLoanMarket = new MarketParams({
   ...midnightMarket,
   loanToken: wNative,
@@ -294,10 +270,10 @@ const wNativeCollateralMarket = new MarketParams({
     token: wNative,
   })),
 });
-const priceRatifierV1 = getChainAddress(midnightChainId, "priceRatifierV1");
-const rateRatifierV1 = getChainAddress(midnightChainId, "rateRatifierV1");
-const previousGroup = `0x${"11".repeat(32)}` as Hex;
-const makerGroup = `0x${"22".repeat(32)}` as Hex;
+const priceRatifierV1 = getChainAddress(midnightChainId, 'priceRatifierV1');
+const rateRatifierV1 = getChainAddress(midnightChainId, 'rateRatifierV1');
+const previousGroup = `0x${'11'.repeat(32)}` as Hex;
+const makerGroup = `0x${'22'.repeat(32)}` as Hex;
 
 const makerOffer = (overrides: Partial<IOffer> & { readonly buy: boolean }) =>
   Offer.create(
@@ -314,7 +290,7 @@ const makerOffer = (overrides: Partial<IOffer> & { readonly buy: boolean }) =>
 
 const rateTree = (...offers: readonly Offer[]): MidnightMakerTreeInput =>
   Tree.create({
-    type: "rateV1",
+    type: 'rateV1',
     entries: offers.map((offer) => ({ offer, rate: 1_000_000_000n })),
   });
 
@@ -405,7 +381,7 @@ const marketWithTwoCollaterals = () => {
         firstCollateral,
         {
           ...firstCollateral,
-          token: getAddress("0x0000000000000000000000000000000000007100"),
+          token: getAddress('0x0000000000000000000000000000000000007100'),
         },
       ],
     }),
@@ -423,7 +399,7 @@ type MidnightMockHandle = MockClientHandle<typeof midnightTestChain>;
 
 const midnightWithHandle = (
   handle: MidnightMockHandle,
-  options: MorphoClientType["options"] = { supportSignature: false },
+  options: MorphoClientType['options'] = { supportSignature: false },
 ) =>
   new MorphoMidnight(
     {
@@ -433,22 +409,19 @@ const midnightWithHandle = (
     midnightChainId,
   );
 
-test.each(["supply", "withdraw"] as const)(
-  "%s batch entity uses its complete constructor and never re-enters a public builder",
+test.each(['supply', 'withdraw'] as const)(
+  '%s batch entity uses its complete constructor and never re-enters a public builder',
   (operation) => {
     const spy =
-      operation === "supply"
-        ? vi.spyOn(supplyCollateralBatchAction, "midnightSupplyCollateralBatch")
-        : vi.spyOn(
-            withdrawCollateralBatchAction,
-            "midnightWithdrawCollateralBatch",
-          );
+      operation === 'supply'
+        ? vi.spyOn(supplyCollateralBatchAction, 'midnightSupplyCollateralBatch')
+        : vi.spyOn(withdrawCollateralBatchAction, 'midnightWithdrawCollateralBatch');
     try {
       const handle = createMockClient(midnightTestChain);
       const sdk = midnightWithHandle(handle);
       const market = marketData();
       const output =
-        operation === "supply"
+        operation === 'supply'
           ? sdk.supplyCollateralBatch({
               accountAddress: midnightAddresses.taker,
               marketData: market,
@@ -472,7 +445,7 @@ test.each(["supply", "withdraw"] as const)(
 const midnightWithMetadata = (handle: MidnightMockHandle) =>
   midnightWithHandle(handle, {
     supportSignature: false,
-    metadata: { origin: "a1b2c3d4" },
+    metadata: { origin: 'a1b2c3d4' },
   });
 
 type TakeableOffers = readonly ReturnType<typeof midnightApiTake>[];
@@ -481,27 +454,24 @@ const takeFlowCases: readonly {
   readonly name: string;
   readonly market: MarketParams;
   readonly expectedBuy: boolean;
-  readonly createOutput: (
-    takeableOffers: TakeableOffers,
-    deadline?: bigint,
-  ) => unknown;
+  readonly createOutput: (takeableOffers: TakeableOffers, deadline?: bigint) => unknown;
 }[] = [
   {
-    name: "takeLend",
+    name: 'takeLend',
     market: midnightMarket,
     expectedBuy: false,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeLend({
         marketData: marketData(),
         accountAddress: midnightAddresses.taker,
-        target: { type: "assets", assets: 1_000n, minUnits: 900n },
+        target: { type: 'assets', assets: 1_000n, minUnits: 900n },
         takeableOffers,
         maxContinuousFee: maxUint256,
         deadline,
       }),
   },
   {
-    name: "takeBorrow",
+    name: 'takeBorrow',
     market: borrowMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
@@ -509,13 +479,13 @@ const takeFlowCases: readonly {
         marketData: marketData({ params: borrowMarket }),
         ...positionHealthParams(marketData({ params: borrowMarket })),
         accountAddress: midnightAddresses.taker,
-        target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+        target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
         takeableOffers,
         deadline,
       }),
   },
   {
-    name: "supplyCollateralTakeBorrow",
+    name: 'supplyCollateralTakeBorrow',
     market: borrowMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
@@ -524,26 +494,26 @@ const takeFlowCases: readonly {
         ...positionHealthParams(marketData({ params: borrowMarket })),
         accountAddress: midnightAddresses.taker,
         collateralSupplies: [{ collateralIndex: 0n, assets: 2_000n }],
-        target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+        target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
         takeableOffers,
         deadline,
       }),
   },
   {
-    name: "takeWithdraw",
+    name: 'takeWithdraw',
     market: midnightMarket,
     expectedBuy: true,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
       midnight().takeWithdraw({
         marketData: marketData(),
         accountAddress: midnightAddresses.taker,
-        target: { type: "units", units: 1_000n, minSellerAssets: 900n },
+        target: { type: 'units', units: 1_000n, minSellerAssets: 900n },
         takeableOffers,
         deadline,
       }),
   },
   {
-    name: "takeRepayWithdrawCollateral",
+    name: 'takeRepayWithdrawCollateral',
     market: midnightMarket,
     expectedBuy: false,
     createOutput: (takeableOffers, deadline = Time.timestamp() + 600n) =>
@@ -551,7 +521,7 @@ const takeFlowCases: readonly {
         marketData: marketData(),
         ...positionHealthParams(marketData(), { debt: 1_000n }),
         accountAddress: midnightAddresses.taker,
-        target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+        target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
         takeableOffers,
         repayEnabled: true,
         maxContinuousFee: maxUint256,
@@ -560,54 +530,50 @@ const takeFlowCases: readonly {
   },
 ];
 
-describe.each(takeFlowCases)("deadline window: $name", (takeFlow) => {
+describe.each(takeFlowCases)('deadline window: $name', (takeFlow) => {
   const now = fixtureNow;
-  const offers = [
-    midnightApiTake({ market: takeFlow.market, buy: takeFlow.expectedBuy }),
-  ];
+  const offers = [midnightApiTake({ market: takeFlow.market, buy: takeFlow.expectedBuy })];
 
   afterEach(() => {
     vi.useRealTimers();
     useFixtureClock();
   });
 
-  test("rejects an expired deadline", () => {
+  test('rejects an expired deadline', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Number(now) * 1_000));
 
-    expect(() => takeFlow.createOutput(offers, now)).toThrow(
-      ExpiredDeadlineError,
-    );
+    expect(() => takeFlow.createOutput(offers, now)).toThrow(ExpiredDeadlineError);
   });
 
-  test("rejects a deadline more than one hour away", () => {
+  test('rejects a deadline more than one hour away', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Number(now) * 1_000));
 
     expect(() => takeFlow.createOutput(offers, now + 3_601n)).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeDeadlineTooFarError",
+        name: 'MidnightTakeDeadlineTooFarError',
         deadline: now + 3_601n,
         maxDeadline: now + 3_600n,
       }),
     );
   });
 
-  test("accepts a deadline one second away", () => {
+  test('accepts a deadline one second away', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Number(now) * 1_000));
 
     expect(() => takeFlow.createOutput(offers, now + 1n)).not.toThrow();
   });
 
-  test("accepts a deadline ten minutes away", () => {
+  test('accepts a deadline ten minutes away', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Number(now) * 1_000));
 
     expect(() => takeFlow.createOutput(offers, now + 600n)).not.toThrow();
   });
 
-  test("accepts a deadline one hour away", () => {
+  test('accepts a deadline one hour away', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Number(now) * 1_000));
 
@@ -618,20 +584,20 @@ describe.each(takeFlowCases)("deadline window: $name", (takeFlow) => {
 const nativeFundingCases = (pull: bigint) =>
   (
     [
-      { funding: "partial", nativeAmount: pull / 2n },
-      { funding: "full", nativeAmount: pull },
+      { funding: 'partial', nativeAmount: pull / 2n },
+      { funding: 'full', nativeAmount: pull },
     ] as const
   ).flatMap((funding) =>
     [
-      { allowanceLabel: "absent", allowance: 0n, needsApproval: true },
+      { allowanceLabel: 'absent', allowance: 0n, needsApproval: true },
       {
-        allowanceLabel: "insufficient",
+        allowanceLabel: 'insufficient',
         allowance: pull - 1n,
         needsApproval: true,
       },
-      { allowanceLabel: "exact", allowance: pull, needsApproval: false },
+      { allowanceLabel: 'exact', allowance: pull, needsApproval: false },
       {
-        allowanceLabel: "sufficient",
+        allowanceLabel: 'sufficient',
         allowance: pull + 1n,
         needsApproval: false,
       },
@@ -646,19 +612,16 @@ const mockAllowance = (params: {
   mockRead(params.handle, {
     address: params.token,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: params.result,
   });
 };
 
-const mockMidnightAuthorization = (
-  handle: MidnightMockHandle,
-  result: boolean,
-) => {
+const mockMidnightAuthorization = (handle: MidnightMockHandle, result: boolean) => {
   mockRead(handle, {
     address: midnightAddresses.midnight,
     abi: midnightAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result,
   });
 };
@@ -667,13 +630,13 @@ const mockMarketReads = (handle: MidnightMockHandle) => {
   mockRead(handle, {
     address: midnightAddresses.midnight,
     abi: midnightAbi,
-    functionName: "toMarket",
+    functionName: 'toMarket',
     result: MarketUtils.toStruct(midnightMarket),
   });
   mockRead(handle, {
     address: midnightAddresses.midnight,
     abi: midnightAbi,
-    functionName: "marketState",
+    functionName: 'marketState',
     result: [1_000n, 0n, 1_000n, 0n, 0, 0, 0, 0, 0, 0, 0, 0, 1],
   });
 };
@@ -682,13 +645,13 @@ const mockPositionReads = (handle: MidnightMockHandle) => {
   mockRead(handle, {
     address: midnightAddresses.midnight,
     abi: midnightAbi,
-    functionName: "position",
+    functionName: 'position',
     result: [1_000n, 0n, 0n, 1_000n, 0n, 0n],
   });
   mockRead(handle, {
     address: midnightAddresses.midnight,
     abi: midnightAbi,
-    functionName: "collateral",
+    functionName: 'collateral',
     result: 0n,
   });
   mockMarketReads(handle);
@@ -710,7 +673,7 @@ const callback = getMidnightBlueBuyCallbackAddress({
   owner: midnightAddresses.maker,
   salt: zeroHash,
 });
-const blue = getChainAddress(midnightChainId, "blue");
+const blue = getChainAddress(midnightChainId, 'blue');
 const callbackData = getMidnightBlueBuyCallbackData(blueMarket);
 const blueOffer = (overrides: Partial<IOffer> = {}) =>
   makerOffer({ buy: true, callback, callbackData, ...overrides });
@@ -742,7 +705,7 @@ const mockBlueReads = (
   mockRead(handle, {
     address: blue,
     abi: blueAbi,
-    functionName: "idToMarketParams",
+    functionName: 'idToMarketParams',
     result: [
       marketParams.loanToken,
       marketParams.collateralToken,
@@ -754,7 +717,7 @@ const mockBlueReads = (
   mockRead(handle, {
     address: blue,
     abi: blueAbi,
-    functionName: "market",
+    functionName: 'market',
     result: [
       totalSupplyAssets,
       totalSupplyShares,
@@ -767,25 +730,25 @@ const mockBlueReads = (
   mockRead(handle, {
     address: blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     result: [deadSupplyShares, 0n, 0n],
   });
   mockRead(handle, {
     address: marketParams.oracle,
     abi: blueOracleAbi,
-    functionName: "price",
+    functionName: 'price',
     result: 1n,
   });
   mockRead(handle, {
-    address: getChainAddress(midnightChainId, "adaptiveCurveIrm"),
+    address: getChainAddress(midnightChainId, 'adaptiveCurveIrm'),
     abi: adaptiveCurveIrmAbi,
-    functionName: "rateAtTarget",
+    functionName: 'rateAtTarget',
     result: rateAtTarget,
   });
 };
 
-describe("maker publication maturity policies", () => {
-  test("uses expiry for makeBorrow and now for supplyCollateralMakeBorrow", async () => {
+describe('maker publication maturity policies', () => {
+  test('uses expiry for makeBorrow and now for supplyCollateralMakeBorrow', async () => {
     const now = maturityPolicyTestData.now;
     const maxTimeToMaturity = 100n * 365n * 86_400n;
     const expiry = now + 900n;
@@ -801,7 +764,7 @@ describe("maker publication maturity policies", () => {
       tick: 4n,
     });
     const offers: MidnightMakerTreeInput = Tree.create({
-      type: "priceV1",
+      type: 'priceV1',
       entries: [{ offer }],
     });
 
@@ -816,9 +779,7 @@ describe("maker publication maturity policies", () => {
       }),
     ).resolves.toBeDefined();
     await expect(
-      midnightWithHandle(
-        createMockClient(midnightTestChain),
-      ).supplyCollateralMakeBorrow({
+      midnightWithHandle(createMockClient(midnightTestChain)).supplyCollateralMakeBorrow({
         accountAddress: midnightAddresses.maker,
         offers,
         collateral: {
@@ -832,15 +793,13 @@ describe("maker publication maturity policies", () => {
   });
 });
 
-describe("MorphoMidnight", () => {
-  describe.each(takeFlowCases)("$name takeable offers", (takeFlow) => {
-    test("error: EmptyMidnightTakeableOffersError", () => {
-      expect(() => takeFlow.createOutput([])).toThrow(
-        EmptyMidnightTakeableOffersError,
-      );
+describe('MorphoMidnight', () => {
+  describe.each(takeFlowCases)('$name takeable offers', (takeFlow) => {
+    test('error: EmptyMidnightTakeableOffersError', () => {
+      expect(() => takeFlow.createOutput([])).toThrow(EmptyMidnightTakeableOffersError);
     });
 
-    test("error: MidnightOfferSideMismatchError", () => {
+    test('error: MidnightOfferSideMismatchError', () => {
       expect(() =>
         takeFlow.createOutput([
           midnightApiTake({
@@ -851,7 +810,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightOfferSideMismatchError);
     });
 
-    test("error: MidnightTakeableOfferMarketMismatchError", () => {
+    test('error: MidnightTakeableOfferMarketMismatchError', () => {
       expect(() =>
         takeFlow.createOutput([
           midnightApiTake({
@@ -862,48 +821,42 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightTakeableOfferMarketMismatchError);
     });
 
-    test.skipIf(takeFlow.expectedBuy)(
-      "error: MidnightTakeableOfferZeroSellerReceiverError",
-      () => {
-        expect(() =>
-          takeFlow.createOutput([
-            midnightApiTake({
-              market: takeFlow.market,
-              receiverIfMakerIsSeller: zeroAddress,
-            }),
-          ]),
-        ).toThrow(MidnightTakeableOfferZeroSellerReceiverError);
-      },
-    );
+    test.skipIf(takeFlow.expectedBuy)('error: MidnightTakeableOfferZeroSellerReceiverError', () => {
+      expect(() =>
+        takeFlow.createOutput([
+          midnightApiTake({
+            market: takeFlow.market,
+            receiverIfMakerIsSeller: zeroAddress,
+          }),
+        ]),
+      ).toThrow(MidnightTakeableOfferZeroSellerReceiverError);
+    });
   });
 
   test.each([
-    ["0x123", "MidnightCalldataEncodingError"],
-    [zeroAddress, "MidnightZeroAccountError"],
-  ] as const)(
-    "error: getOffersData rejects the %s maker with %s",
-    async (accountAddress, name) => {
-      await expect(
-        midnight().getOffersData({
-          accountAddress: accountAddress as Address,
-          offers: rateTree(makerOffer({ buy: true })),
-        }),
-      ).rejects.toMatchObject({ name });
-    },
-  );
+    ['0x123', 'MidnightCalldataEncodingError'],
+    [zeroAddress, 'MidnightZeroAccountError'],
+  ] as const)('error: getOffersData rejects the %s maker with %s', async (accountAddress, name) => {
+    await expect(
+      midnight().getOffersData({
+        accountAddress: accountAddress as Address,
+        offers: rateTree(makerOffer({ buy: true })),
+      }),
+    ).rejects.toMatchObject({ name });
+  });
 
-  test.each(["makeLend", "makeBorrow", "makeWithdraw", "makeRepay"] as const)(
-    "error: %s throws a typed encoding error for an unencodable offer tree",
+  test.each(['makeLend', 'makeBorrow', 'makeWithdraw', 'makeRepay'] as const)(
+    'error: %s throws a typed encoding error for an unencodable offer tree',
     async (method) => {
       await expect(
         midnight()[method]({
           accountAddress: midnightBundlesV2,
           offers: {
-            type: "rateV1",
+            type: 'rateV1',
             entries: [
               {
                 offer: midnightBaseOffer({
-                  buy: method === "makeLend" || method === "makeRepay",
+                  buy: method === 'makeLend' || method === 'makeRepay',
                   market: { ...midnightMarket, rcfThreshold: maxUint256 + 1n },
                   expiry: apiValidMaturity - 60n,
                   maxAssets: 1_000n,
@@ -917,41 +870,38 @@ describe("MorphoMidnight", () => {
           },
         } as never),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "offers",
+        name: 'MidnightCalldataEncodingError',
+        input: 'offers',
         cause: expect.any(IntegerOutOfRangeError),
       });
     },
   );
 
-  describe("takeLend", () => {
-    test.each([-9_000n, 10_800n])(
-      "explicit reference time ignores device skew %s",
-      (skew) => {
-        vi.setSystemTime(Number(fixtureNow + skew) * 1_000);
-        const output = midnight().takeLend({ ...params, now: fixtureNow });
-        expect(output.buildTx().action.args.deadline).toBe(params.deadline);
-        expect(() =>
-          midnight().takeLend({ ...params, now: params.deadline }),
-        ).toThrow(ExpiredDeadlineError);
-      },
-    );
+  describe('takeLend', () => {
+    test.each([-9_000n, 10_800n])('explicit reference time ignores device skew %s', (skew) => {
+      vi.setSystemTime(Number(fixtureNow + skew) * 1_000);
+      const output = midnight().takeLend({ ...params, now: fixtureNow });
+      expect(output.buildTx().action.args.deadline).toBe(params.deadline);
+      expect(() => midnight().takeLend({ ...params, now: params.deadline })).toThrow(
+        ExpiredDeadlineError,
+      );
+    });
     const params = {
       marketData: marketData(),
       accountAddress: midnightAddresses.taker,
-      target: { type: "assets", assets: 1_000n, minUnits: 900n },
+      target: { type: 'assets', assets: 1_000n, minUnits: 900n },
       takeableOffers: [midnightApiTake()],
       maxContinuousFee: maxUint256,
       deadline: Time.timestamp() + 600n,
     } as const;
 
-    test("default", () => {
+    test('default', () => {
       const tx = midnight().takeLend(params).buildTx();
 
       expect(tx.to).toBe(midnightBundlesV2);
       expect(tx.action.args).toEqual({
         market: midnightMarketId,
-        target: { type: "assets", assets: 1_000n, minUnits: 900n },
+        target: { type: 'assets', assets: 1_000n, minUnits: 900n },
         takeableOffers: 1,
         maxContinuousFee: maxUint256,
         deadline: params.deadline,
@@ -960,15 +910,15 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: appends metadata from client options", () => {
+    test('behavior: appends metadata from client options', () => {
       const handle = createMockClient(midnightTestChain);
       const tx = midnightWithMetadata(handle).takeLend(params).buildTx();
 
-      expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+      expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
     });
 
     test.each(nativeFundingCases(1000n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         const market = wNativeLoanMarket;
@@ -987,7 +937,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -1007,7 +957,7 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("behavior: forwards the referral fee", async () => {
+    test('behavior: forwards the referral fee', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1028,12 +978,12 @@ describe("MorphoMidnight", () => {
         referralFeeRecipient: midnightAddresses.maker,
       });
       expect(requirements.map(({ action }) => action)).toContainEqual({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: midnightBundlesV2, amount: maxUint256 },
       });
     });
 
-    test("error: Midnight referral fee is capped at 10%", () => {
+    test('error: Midnight referral fee is capped at 10%', () => {
       expect(() =>
         midnight().takeLend({
           ...params,
@@ -1043,7 +993,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightReferralFeePctExceededError);
     });
 
-    test("behavior: requirements approve the pulled assets to MidnightBundlesV2 and authorize it", async () => {
+    test('behavior: requirements approve the pulled assets to MidnightBundlesV2 and authorize it', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1054,17 +1004,17 @@ describe("MorphoMidnight", () => {
 
       const output = midnightWithHandle(handle).takeLend({
         ...params,
-        target: { type: "units", units: 1_100n, maxBuyerAssets: 1_100n },
+        target: { type: 'units', units: 1_100n, maxBuyerAssets: 1_100n },
       });
       const requirements = await output.getRequirements();
 
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -1072,17 +1022,16 @@ describe("MorphoMidnight", () => {
           },
         },
       ]);
-      const methods = () =>
-        handle.request.mock.calls.map(([{ method }]) => method);
-      expect(methods()).toEqual(["eth_chainId", "eth_call", "eth_call"]);
+      const methods = () => handle.request.mock.calls.map(([{ method }]) => method);
+      expect(methods()).toEqual(['eth_chainId', 'eth_call', 'eth_call']);
       handle.request.mockClear();
-      expect(
-        (await output.getRequirements()).map(({ action }) => action),
-      ).toEqual(requirements.map(({ action }) => action));
-      expect(methods()).toEqual(["eth_chainId", "eth_call", "eth_call"]);
+      expect((await output.getRequirements()).map(({ action }) => action)).toEqual(
+        requirements.map(({ action }) => action),
+      );
+      expect(methods()).toEqual(['eth_chainId', 'eth_call', 'eth_call']);
     });
 
-    test("behavior: requirements approve assets target amount to MidnightBundlesV2", async () => {
+    test('behavior: requirements approve assets target amount to MidnightBundlesV2', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1094,17 +1043,17 @@ describe("MorphoMidnight", () => {
       const requirements = await midnightWithHandle(handle)
         .takeLend({
           ...params,
-          target: { type: "assets", assets: 1_000n, minUnits: 900n },
+          target: { type: 'assets', assets: 1_000n, minUnits: 900n },
         })
         .getRequirements();
 
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -1114,7 +1063,7 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("behavior: returns no requirements when approval and authorization are satisfied", async () => {
+    test('behavior: returns no requirements when approval and authorization are satisfied', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1123,53 +1072,51 @@ describe("MorphoMidnight", () => {
       });
       mockMidnightAuthorization(handle, true);
 
-      await expect(
-        midnightWithHandle(handle).takeLend(params).getRequirements(),
-      ).resolves.toEqual([]);
-    });
-
-    test("error: amount validation", () => {
-      expect(() =>
-        midnight().takeLend({
-          ...params,
-          target: { type: "assets", assets: 0n, minUnits: 900n },
-        }),
-      ).toThrow(NonPositiveInputError);
-      expect(() =>
-        midnight().takeLend({
-          ...params,
-          target: { type: "assets", assets: 1_000n, minUnits: -1n },
-        }),
-      ).toThrow(NonPositiveInputError);
-      expect(() => midnight().takeLend({ ...params, deadline: 0n })).toThrow(
-        ExpiredDeadlineError,
+      await expect(midnightWithHandle(handle).takeLend(params).getRequirements()).resolves.toEqual(
+        [],
       );
     });
 
-    test("error: MidnightMarketAddressMismatchError", () => {
+    test('error: amount validation', () => {
+      expect(() =>
+        midnight().takeLend({
+          ...params,
+          target: { type: 'assets', assets: 0n, minUnits: 900n },
+        }),
+      ).toThrow(NonPositiveInputError);
+      expect(() =>
+        midnight().takeLend({
+          ...params,
+          target: { type: 'assets', assets: 1_000n, minUnits: -1n },
+        }),
+      ).toThrow(NonPositiveInputError);
+      expect(() => midnight().takeLend({ ...params, deadline: 0n })).toThrow(ExpiredDeadlineError);
+    });
+
+    test('error: MidnightMarketAddressMismatchError', () => {
       const market = marketData();
       const foreignMarket = new Market({
         ...market,
         params: { ...market.params, midnight: midnightAddresses.taker },
       });
 
-      expect(() =>
-        midnight().takeLend({ ...params, marketData: foreignMarket }),
-      ).toThrow(MidnightMarketAddressMismatchError);
+      expect(() => midnight().takeLend({ ...params, marketData: foreignMarket })).toThrow(
+        MidnightMarketAddressMismatchError,
+      );
     });
   });
 
-  describe("takeBorrow", () => {
+  describe('takeBorrow', () => {
     const params = {
       marketData: marketData({ params: borrowMarket }),
       ...positionHealthParams(marketData({ params: borrowMarket })),
       accountAddress: midnightAddresses.taker,
-      target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+      target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
       takeableOffers: [midnightApiTake({ market: borrowMarket, buy: true })],
       deadline: Time.timestamp() + 600n,
     } as const;
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, false);
 
@@ -1184,7 +1131,7 @@ describe("MorphoMidnight", () => {
       });
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -1194,14 +1141,14 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("behavior: appends metadata from client options", () => {
+    test('behavior: appends metadata from client options', () => {
       const handle = createMockClient(midnightTestChain);
       const tx = midnightWithMetadata(handle).takeBorrow(params).buildTx();
 
-      expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+      expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
     });
 
-    test("behavior: forwards an explicit receiver", () => {
+    test('behavior: forwards an explicit receiver', () => {
       const tx = midnight()
         .takeBorrow({ ...params, receiver: midnightAddresses.maker })
         .buildTx();
@@ -1209,21 +1156,20 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.receiver).toBe(midnightAddresses.maker);
     });
 
-    test("error: MidnightContractReceiverError for a protocol receiver", () => {
-      const call = () =>
-        midnight().takeBorrow({ ...params, receiver: midnightBundlesV2 });
+    test('error: MidnightContractReceiverError for a protocol receiver', () => {
+      const call = () => midnight().takeBorrow({ ...params, receiver: midnightBundlesV2 });
 
       expect(call).toThrow(MidnightContractReceiverError);
       expect(call).toThrow(
         expect.objectContaining({
-          field: "receiver",
+          field: 'receiver',
           receiver: midnightBundlesV2,
-          contract: "midnightBundlesV2",
+          contract: 'midnightBundlesV2',
         }),
       );
     });
 
-    test("behavior: forwards the referral fee", () => {
+    test('behavior: forwards the referral fee', () => {
       const tx = midnight()
         .takeBorrow({
           ...params,
@@ -1238,7 +1184,7 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity", () => {
+    test('[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity', () => {
       const nearMaturity = {
         ...params,
         marketData: marketData(),
@@ -1252,18 +1198,14 @@ describe("MorphoMidnight", () => {
         expect.objectContaining({
           deadline: params.deadline,
           maturity: midnightMarket.maturity,
-          latestDeadline:
-            midnightMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
+          latestDeadline: midnightMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
         }),
       );
     });
 
-    test("[INV-11] behavior: accepts a deadline exactly two hours before maturity and rejects one second later", () => {
-      const cutoff =
-        borrowMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
-      expect(() =>
-        midnight().takeBorrow({ ...params, deadline: cutoff }),
-      ).not.toThrow();
+    test('[INV-11] behavior: accepts a deadline exactly two hours before maturity and rejects one second later', () => {
+      const cutoff = borrowMarket.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
+      expect(() => midnight().takeBorrow({ ...params, deadline: cutoff })).not.toThrow();
       expect(() =>
         midnight().takeBorrow({
           ...params,
@@ -1273,7 +1215,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightBorrowTooCloseToMaturityError);
     });
 
-    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError even when stored credit covers the target", () => {
+    test('[INV-11] error: MidnightBorrowTooCloseToMaturityError even when stored credit covers the target', () => {
       const market = marketData({ withdrawable: 1_100n });
       expect(() =>
         midnight().takeBorrow({
@@ -1288,7 +1230,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightBorrowTooCloseToMaturityError);
     });
 
-    test("behavior: returns no requirements when authorization is satisfied", async () => {
+    test('behavior: returns no requirements when authorization is satisfied', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, true);
 
@@ -1297,22 +1239,22 @@ describe("MorphoMidnight", () => {
       ).resolves.toEqual([]);
     });
 
-    test("error: amount validation", () => {
+    test('error: amount validation', () => {
       expect(() =>
         midnight().takeBorrow({
           ...params,
-          target: { type: "assets", assets: 0n, maxUnits: 1_100n },
+          target: { type: 'assets', assets: 0n, maxUnits: 1_100n },
         }),
       ).toThrow(NonPositiveInputError);
       expect(() =>
         midnight().takeBorrow({
           ...params,
-          target: { type: "units", units: 1_100n, minSellerAssets: -1n },
+          target: { type: 'units', units: 1_100n, minSellerAssets: -1n },
         }),
       ).toThrow(NonPositiveInputError);
     });
 
-    test("error: invalid amount is rejected before the health check", () => {
+    test('error: invalid amount is rejected before the health check', () => {
       const market = marketData({ params: borrowMarket });
 
       expect(() =>
@@ -1320,27 +1262,27 @@ describe("MorphoMidnight", () => {
           ...params,
           marketData: market,
           ...positionHealthParams(market, { collateral: [1_000n] }),
-          target: { type: "assets", assets: -1n, maxUnits: 766n },
+          target: { type: 'assets', assets: -1n, maxUnits: 766n },
         }),
       ).toThrow(NonPositiveInputError);
     });
 
-    test("error: UnboundedMidnightTakeInputError", () => {
+    test('error: UnboundedMidnightTakeInputError', () => {
       expect(() =>
         midnight().takeBorrow({
           ...params,
-          target: { type: "units", units: maxUint256, minSellerAssets: 1n },
+          target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
         }),
       ).toThrow(UnboundedMidnightTakeInputError);
       expect(() =>
         midnight().takeBorrow({
           ...params,
-          target: { type: "assets", assets: 1_000n, maxUnits: maxUint256 },
+          target: { type: 'assets', assets: 1_000n, maxUnits: maxUint256 },
         }),
       ).toThrow(UnboundedMidnightTakeInputError);
     });
 
-    test("[INV-03] behavior: requires the buffered maximum debt", () => {
+    test('[INV-03] behavior: requires the buffered maximum debt', () => {
       const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
@@ -1350,7 +1292,7 @@ describe("MorphoMidnight", () => {
           ...params,
           marketData: market,
           ...healthParams,
-          target: { type: "units", units, minSellerAssets: 1n },
+          target: { type: 'units', units, minSellerAssets: 1n },
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
@@ -1358,7 +1300,7 @@ describe("MorphoMidnight", () => {
       expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
-    test("behavior: error reports requested borrow and remaining safe room", () => {
+    test('behavior: error reports requested borrow and remaining safe room', () => {
       const market = marketData({ params: borrowMarket });
       let error: unknown;
 
@@ -1370,20 +1312,17 @@ describe("MorphoMidnight", () => {
             debt: 500n,
             collateral: [1_000n],
           }),
-          target: { type: "units", units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 1n },
         });
       } catch (caught) {
         error = caught;
       }
 
       expect(error).toBeInstanceOf(BorrowExceedsSafeLtvError);
-      expect(error).toHaveProperty(
-        "message",
-        new BorrowExceedsSafeLtvError(300n, 266n).message,
-      );
+      expect(error).toHaveProperty('message', new BorrowExceedsSafeLtvError(300n, 266n).message);
     });
 
-    test("behavior: floors remaining safe room at zero", () => {
+    test('behavior: floors remaining safe room at zero', () => {
       const market = marketData({ params: borrowMarket });
       let error: unknown;
 
@@ -1395,20 +1334,17 @@ describe("MorphoMidnight", () => {
             debt: 800n,
             collateral: [1_000n],
           }),
-          target: { type: "units", units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 1n },
         });
       } catch (caught) {
         error = caught;
       }
 
       expect(error).toBeInstanceOf(BorrowExceedsSafeLtvError);
-      expect(error).toHaveProperty(
-        "message",
-        new BorrowExceedsSafeLtvError(300n, 0n).message,
-      );
+      expect(error).toHaveProperty('message', new BorrowExceedsSafeLtvError(300n, 0n).message);
     });
 
-    test("behavior: assets target respects maxUnits at buffered LLTV", () => {
+    test('behavior: assets target respects maxUnits at buffered LLTV', () => {
       const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
@@ -1418,14 +1354,14 @@ describe("MorphoMidnight", () => {
           ...params,
           marketData: market,
           ...healthParams,
-          target: { type: "assets", assets: 700n, maxUnits },
+          target: { type: 'assets', assets: 700n, maxUnits },
         });
 
       expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
       expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
-    test("error: MissingMarketPriceError", () => {
+    test('error: MissingMarketPriceError', () => {
       const market = marketData({ params: borrowMarket });
 
       expect(() =>
@@ -1436,12 +1372,12 @@ describe("MorphoMidnight", () => {
             collateral: [1_000n],
             collateralPrices: [],
           }),
-          target: { type: "units", units: 1n, minSellerAssets: 1n },
+          target: { type: 'units', units: 1n, minSellerAssets: 1n },
         }),
       ).toThrow(MissingMarketPriceError);
     });
 
-    test("error: position owner and market must match", () => {
+    test('error: position owner and market must match', () => {
       expect(() =>
         midnight().takeBorrow({
           ...params,
@@ -1468,16 +1404,16 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("takeWithdraw", () => {
+  describe('takeWithdraw', () => {
     const params = {
       marketData: marketData(),
       accountAddress: midnightAddresses.taker,
-      target: { type: "units", units: 1_000n, minSellerAssets: 990n },
+      target: { type: 'units', units: 1_000n, minSellerAssets: 990n },
       takeableOffers: [midnightApiTake({ buy: true })],
       deadline: Time.timestamp() + 600n,
     } as const;
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, false);
 
@@ -1486,14 +1422,14 @@ describe("MorphoMidnight", () => {
       const tx = output.buildTx();
 
       expect(tx.to).toBe(midnightBundlesV2);
-      expect(tx.action.type).toBe("midnightTakeWithdraw");
+      expect(tx.action.type).toBe('midnightTakeWithdraw');
       expect(tx.action.args).toMatchObject({
         target: params.target,
         receiver: midnightAddresses.taker,
       });
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -1503,20 +1439,20 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("error: MidnightZeroReceiverError", () => {
-      expect(() =>
-        midnight().takeWithdraw({ ...params, receiver: zeroAddress }),
-      ).toThrow(MidnightZeroReceiverError);
+    test('error: MidnightZeroReceiverError', () => {
+      expect(() => midnight().takeWithdraw({ ...params, receiver: zeroAddress })).toThrow(
+        MidnightZeroReceiverError,
+      );
     });
 
-    test("behavior: appends metadata from client options", () => {
+    test('behavior: appends metadata from client options', () => {
       const handle = createMockClient(midnightTestChain);
       const tx = midnightWithMetadata(handle).takeWithdraw(params).buildTx();
 
-      expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+      expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
     });
 
-    test("behavior: returns no requirements when authorization is satisfied", async () => {
+    test('behavior: returns no requirements when authorization is satisfied', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, true);
 
@@ -1525,7 +1461,7 @@ describe("MorphoMidnight", () => {
       ).resolves.toEqual([]);
     });
 
-    test("behavior: forwards an explicit receiver", () => {
+    test('behavior: forwards an explicit receiver', () => {
       const tx = midnight()
         .takeWithdraw({ ...params, receiver: midnightAddresses.maker })
         .buildTx();
@@ -1533,7 +1469,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.receiver).toBe(midnightAddresses.maker);
     });
 
-    test("behavior: forwards the referral fee", () => {
+    test('behavior: forwards the referral fee', () => {
       const tx = midnight()
         .takeWithdraw({
           ...params,
@@ -1548,25 +1484,22 @@ describe("MorphoMidnight", () => {
 
       expect(tx.action.args.referralFeePct).toBe(10n ** 16n);
       expect(tx.action.args.referralFeeRecipient).toBe(midnightAddresses.maker);
-      expect(decoded.args.slice(7, 9)).toEqual([
-        10n ** 16n,
-        midnightAddresses.maker,
-      ]);
+      expect(decoded.args.slice(7, 9)).toEqual([10n ** 16n, midnightAddresses.maker]);
     });
   });
 
-  describe("supplyCollateralTakeBorrow", () => {
+  describe('supplyCollateralTakeBorrow', () => {
     const params = {
       marketData: marketData({ params: borrowMarket }),
       ...positionHealthParams(marketData({ params: borrowMarket })),
       accountAddress: midnightAddresses.taker,
       collateralSupplies: [{ collateralIndex: 0n, assets: 2_000n }],
-      target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+      target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
       takeableOffers: [midnightApiTake({ market: borrowMarket, buy: true })],
       deadline: Time.timestamp() + 600n,
     } as const;
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1589,11 +1522,11 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.receiver).toBe(midnightAddresses.taker);
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -1603,17 +1536,15 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("behavior: appends metadata from client options", () => {
+    test('behavior: appends metadata from client options', () => {
       const handle = createMockClient(midnightTestChain);
-      const tx = midnightWithMetadata(handle)
-        .supplyCollateralTakeBorrow(params)
-        .buildTx();
+      const tx = midnightWithMetadata(handle).supplyCollateralTakeBorrow(params).buildTx();
 
-      expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+      expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
     });
 
     test.each(nativeFundingCases(2000n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         const output = midnightWithHandle(handle, {
@@ -1646,7 +1577,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -1666,7 +1597,7 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("behavior: forwards an explicit receiver", () => {
+    test('behavior: forwards an explicit receiver', () => {
       const tx = midnight()
         .supplyCollateralTakeBorrow({
           ...params,
@@ -1677,7 +1608,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.receiver).toBe(midnightAddresses.maker);
     });
 
-    test("behavior: forwards the referral fee", () => {
+    test('behavior: forwards the referral fee', () => {
       const tx = midnight()
         .supplyCollateralTakeBorrow({
           ...params,
@@ -1692,10 +1623,8 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: requests one MidnightBundlesV2 approval per collateral token", async () => {
-      const secondCollateralToken = getAddress(
-        "0x0000000000000000000000000000000000007100",
-      );
+    test('behavior: requests one MidnightBundlesV2 approval per collateral token', async () => {
+      const secondCollateralToken = getAddress('0x0000000000000000000000000000000000007100');
       const collateralMarket = new MarketParams({
         ...borrowMarket,
         collateralParams: [
@@ -1737,21 +1666,19 @@ describe("MorphoMidnight", () => {
         ],
       });
 
-      expect(
-        (await output.getRequirements()).map(({ action }) => action),
-      ).toEqual([
+      expect((await output.getRequirements()).map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
       ]);
     });
 
-    test("behavior: sums supplies of the same collateral token into one approval", async () => {
+    test('behavior: sums supplies of the same collateral token into one approval', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1767,17 +1694,15 @@ describe("MorphoMidnight", () => {
         ],
       });
 
-      expect(
-        (await output.getRequirements()).map(({ action }) => action),
-      ).toEqual([
+      expect((await output.getRequirements()).map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
       ]);
     });
 
-    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity", () => {
+    test('[INV-11] error: MidnightBorrowTooCloseToMaturityError when the deadline is within two hours of maturity', () => {
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
@@ -1788,7 +1713,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightBorrowTooCloseToMaturityError);
     });
 
-    test("behavior: returns no requirements when approval and authorization are satisfied", async () => {
+    test('behavior: returns no requirements when approval and authorization are satisfied', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -1798,13 +1723,11 @@ describe("MorphoMidnight", () => {
       mockMidnightAuthorization(handle, true);
 
       await expect(
-        midnightWithHandle(handle)
-          .supplyCollateralTakeBorrow(params)
-          .getRequirements(),
+        midnightWithHandle(handle).supplyCollateralTakeBorrow(params).getRequirements(),
       ).resolves.toEqual([]);
     });
 
-    test("error: EmptyMidnightCollateralSuppliesError", () => {
+    test('error: EmptyMidnightCollateralSuppliesError', () => {
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
@@ -1813,19 +1736,19 @@ describe("MorphoMidnight", () => {
       ).toThrow(EmptyMidnightCollateralSuppliesError);
     });
 
-    test("error: amount validation", () => {
+    test('error: amount validation', () => {
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
           collateralSupplies: [{ collateralIndex: 0n, assets: 0n }],
         }),
       ).toThrow(NonPositiveInputError);
-      expect(() =>
-        midnight().supplyCollateralTakeBorrow({ ...params, deadline: 0n }),
-      ).toThrow(ExpiredDeadlineError);
+      expect(() => midnight().supplyCollateralTakeBorrow({ ...params, deadline: 0n })).toThrow(
+        ExpiredDeadlineError,
+      );
     });
 
-    test("error: invalid collateral is rejected before the health check", () => {
+    test('error: invalid collateral is rejected before the health check', () => {
       const market = marketData({ params: borrowMarket });
 
       expect(() =>
@@ -1834,27 +1757,27 @@ describe("MorphoMidnight", () => {
           marketData: market,
           ...positionHealthParams(market, { collateral: [1_000n] }),
           collateralSupplies: [{ collateralIndex: 0n, assets: 0n }],
-          target: { type: "assets", assets: 700n, maxUnits: 766n },
+          target: { type: 'assets', assets: 700n, maxUnits: 766n },
         }),
       ).toThrow(NonPositiveInputError);
     });
 
-    test("error: UnboundedMidnightTakeInputError", () => {
+    test('error: UnboundedMidnightTakeInputError', () => {
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
-          target: { type: "units", units: maxUint256, minSellerAssets: 1n },
+          target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
         }),
       ).toThrow(UnboundedMidnightTakeInputError);
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
-          target: { type: "assets", assets: 1_000n, maxUnits: maxUint256 },
+          target: { type: 'assets', assets: 1_000n, maxUnits: maxUint256 },
         }),
       ).toThrow(UnboundedMidnightTakeInputError);
     });
 
-    test("behavior: accounts for supplied collateral at buffered LLTV", () => {
+    test('behavior: accounts for supplied collateral at buffered LLTV', () => {
       const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [500n],
@@ -1865,7 +1788,7 @@ describe("MorphoMidnight", () => {
           marketData: market,
           ...healthParams,
           collateralSupplies: [{ collateralIndex: 0n, assets: 500n }],
-          target: { type: "units", units, minSellerAssets: 1n },
+          target: { type: 'units', units, minSellerAssets: 1n },
         });
 
       expect(() => borrow(770n)).toThrow(BorrowExceedsSafeLtvError);
@@ -1873,7 +1796,7 @@ describe("MorphoMidnight", () => {
       expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
-    test("behavior: error reports requested borrow and remaining safe room", () => {
+    test('behavior: error reports requested borrow and remaining safe room', () => {
       const market = marketData({ params: borrowMarket });
       let error: unknown;
 
@@ -1886,20 +1809,17 @@ describe("MorphoMidnight", () => {
             collateral: [999n],
           }),
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
-          target: { type: "units", units: 300n, minSellerAssets: 1n },
+          target: { type: 'units', units: 300n, minSellerAssets: 1n },
         });
       } catch (caught) {
         error = caught;
       }
 
       expect(error).toBeInstanceOf(BorrowExceedsSafeLtvError);
-      expect(error).toHaveProperty(
-        "message",
-        new BorrowExceedsSafeLtvError(300n, 266n).message,
-      );
+      expect(error).toHaveProperty('message', new BorrowExceedsSafeLtvError(300n, 266n).message);
     });
 
-    test("behavior: assets target respects maxUnits at buffered LLTV", () => {
+    test('behavior: assets target respects maxUnits at buffered LLTV', () => {
       const market = marketData({ params: borrowMarket });
       const healthParams = positionHealthParams(market, {
         collateral: [1_000n],
@@ -1910,14 +1830,14 @@ describe("MorphoMidnight", () => {
           marketData: market,
           ...healthParams,
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
-          target: { type: "assets", assets: 700n, maxUnits },
+          target: { type: 'assets', assets: 700n, maxUnits },
         });
 
       expect(() => borrow(767n)).toThrow(BorrowExceedsSafeLtvError);
       expect(() => borrow(766n).buildTx()).not.toThrow();
     });
 
-    test("behavior: sparse collateral snapshots are densified before health checks", () => {
+    test('behavior: sparse collateral snapshots are densified before health checks', () => {
       const market = new Market({
         ...marketWithTwoCollaterals(),
         params: new MarketParams({
@@ -1931,7 +1851,7 @@ describe("MorphoMidnight", () => {
         positionData: sparsePositionData(market),
         collateralPrices: [ORACLE_PRICE_SCALE, ORACLE_PRICE_SCALE],
         collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
-        target: { type: "units", units: 1n, minSellerAssets: 1n },
+        target: { type: 'units', units: 1n, minSellerAssets: 1n },
         takeableOffers: [
           midnightApiTake({
             buy: true,
@@ -1943,7 +1863,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("error: position owner and market must match", () => {
+    test('error: position owner and market must match', () => {
       expect(() =>
         midnight().supplyCollateralTakeBorrow({
           ...params,
@@ -1970,19 +1890,19 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("takeRepayWithdrawCollateral", () => {
+  describe('takeRepayWithdrawCollateral', () => {
     const params = {
       marketData: marketData(),
       ...positionHealthParams(marketData(), { debt: 1_000n }),
       accountAddress: midnightAddresses.taker,
-      target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+      target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
       takeableOffers: [midnightApiTake()],
       repayEnabled: true,
       maxContinuousFee: maxUint256,
       deadline: Time.timestamp() + 600n,
     } as const;
 
-    test("error: MidnightZeroReceiverError", () => {
+    test('error: MidnightZeroReceiverError', () => {
       const build = () =>
         midnight().takeRepayWithdrawCollateral({
           ...params,
@@ -1991,18 +1911,16 @@ describe("MorphoMidnight", () => {
         });
 
       expect(build).toThrow(MidnightZeroReceiverError);
-      expect(build).toThrow(
-        expect.objectContaining({ field: "collateralReceiver" }),
-      );
+      expect(build).toThrow(expect.objectContaining({ field: 'collateralReceiver' }));
     });
 
-    test("default", () => {
+    test('default', () => {
       const tx = midnight().takeRepayWithdrawCollateral(params).buildTx();
 
       expect(tx.to).toBe(midnightBundlesV2);
       expect(tx.action.args).toEqual({
         market: midnightMarketId,
-        target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+        target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
         repayEnabled: true,
         collateralWithdrawals: [],
         collateralReceiver: midnightAddresses.taker,
@@ -2014,17 +1932,15 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: appends metadata from client options", () => {
+    test('behavior: appends metadata from client options', () => {
       const handle = createMockClient(midnightTestChain);
-      const tx = midnightWithMetadata(handle)
-        .takeRepayWithdrawCollateral(params)
-        .buildTx();
+      const tx = midnightWithMetadata(handle).takeRepayWithdrawCollateral(params).buildTx();
 
-      expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+      expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
     });
 
     test.each(nativeFundingCases(990n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         const output = midnightWithHandle(handle, {
@@ -2035,10 +1951,9 @@ describe("MorphoMidnight", () => {
             ...marketData(),
             params: wNativeLoanMarket,
           }),
-          ...positionHealthParams(
-            new Market({ ...marketData(), params: wNativeLoanMarket }),
-            { debt: 1_000n },
-          ),
+          ...positionHealthParams(new Market({ ...marketData(), params: wNativeLoanMarket }), {
+            debt: 1_000n,
+          }),
           takeableOffers: [midnightApiTake({ market: wNativeLoanMarket })],
           nativeAmount,
         });
@@ -2049,7 +1964,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -2069,7 +1984,7 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("behavior: forwards the referral fee", async () => {
+    test('behavior: forwards the referral fee', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2103,7 +2018,7 @@ describe("MorphoMidnight", () => {
       ).toContainEqual(midnightAddresses.maker);
     });
 
-    test("behavior: forwards withdrawals and an explicit collateral receiver", () => {
+    test('behavior: forwards withdrawals and an explicit collateral receiver', () => {
       const tx = midnight()
         .takeRepayWithdrawCollateral({
           ...params,
@@ -2112,13 +2027,11 @@ describe("MorphoMidnight", () => {
         })
         .buildTx();
 
-      expect(tx.action.args.collateralWithdrawals).toEqual([
-        { collateralIndex: 0n, assets: 5n },
-      ]);
+      expect(tx.action.args.collateralWithdrawals).toEqual([{ collateralIndex: 0n, assets: 5n }]);
       expect(tx.action.args.collateralReceiver).toBe(midnightAddresses.maker);
     });
 
-    test("behavior: requirements approve the asset cap to MidnightBundlesV2 and authorize it", async () => {
+    test('behavior: requirements approve the asset cap to MidnightBundlesV2 and authorize it', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2133,11 +2046,11 @@ describe("MorphoMidnight", () => {
 
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -2146,7 +2059,7 @@ describe("MorphoMidnight", () => {
         },
       ]);
     });
-    test("behavior: assets target approves the target assets", async () => {
+    test('behavior: assets target approves the target assets', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2158,28 +2071,25 @@ describe("MorphoMidnight", () => {
       const requirements = await midnightWithHandle(handle)
         .takeRepayWithdrawCollateral({
           ...params,
-          target: { type: "assets", assets: 500n, minUnits: 450n },
+          target: { type: 'assets', assets: 500n, minUnits: 450n },
         })
         .getRequirements();
 
       expect(requirements.map((requirement) => requirement.action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
       ]);
     });
 
-    test("error: ChainIdMismatchError", () => {
+    test('error: ChainIdMismatchError', () => {
       expect(() =>
-        new MorphoMidnight(
-          client,
-          midnightChainId + 1,
-        ).takeRepayWithdrawCollateral(params),
+        new MorphoMidnight(client, midnightChainId + 1).takeRepayWithdrawCollateral(params),
       ).toThrow(ChainIdMismatchError);
     });
 
-    test("[INV-03] behavior: checks withdrawals against buffered LLTV", () => {
+    test('[INV-03] behavior: checks withdrawals against buffered LLTV', () => {
       const market = marketData();
       const takeRepay = (debt: bigint) =>
         midnight().takeRepayWithdrawCollateral({
@@ -2189,19 +2099,17 @@ describe("MorphoMidnight", () => {
             debt,
             collateral: [1_000n],
           }),
-          target: { type: "units", units: 1n, maxBuyerAssets: 1n },
+          target: { type: 'units', units: 1n, maxBuyerAssets: 1n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         });
 
-      expect(() => takeRepay(769n)).toThrow(
-        WithdrawMakesPositionUnhealthyError,
-      );
+      expect(() => takeRepay(769n)).toThrow(WithdrawMakesPositionUnhealthyError);
       const bufferedDebt = takeRepay(764n);
       expect(() => bufferedDebt.buildTx()).not.toThrow();
     });
 
-    test("behavior: units targets repay their units when direct repayment is disabled", () => {
+    test('behavior: units targets repay their units when direct repayment is disabled', () => {
       const market = marketData();
       const output = midnight().takeRepayWithdrawCollateral({
         ...params,
@@ -2212,7 +2120,7 @@ describe("MorphoMidnight", () => {
           collateralPrices: [],
         }),
         target: {
-          type: "units",
+          type: 'units',
           units: maxUint256,
           maxBuyerAssets: 1_000n,
         },
@@ -2223,7 +2131,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("behavior: partial repayment without withdrawals needs no prices", () => {
+    test('behavior: partial repayment without withdrawals needs no prices', () => {
       const market = marketData();
       const output = midnight().takeRepayWithdrawCollateral({
         ...params,
@@ -2233,13 +2141,13 @@ describe("MorphoMidnight", () => {
           collateral: [1_000n],
           collateralPrices: [],
         }),
-        target: { type: "units", units: 500n, maxBuyerAssets: 990n },
+        target: { type: 'units', units: 500n, maxBuyerAssets: 990n },
       });
 
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("behavior: assets target uses minUnits for the post-operation debt", () => {
+    test('behavior: assets target uses minUnits for the post-operation debt', () => {
       const market = marketData();
       const output = midnight().takeRepayWithdrawCollateral({
         ...params,
@@ -2248,7 +2156,7 @@ describe("MorphoMidnight", () => {
           debt: 770n,
           collateral: [1_000n],
         }),
-        target: { type: "assets", assets: 20n, minUnits: 12n },
+        target: { type: 'assets', assets: 20n, minUnits: 12n },
         repayEnabled: false,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
       });
@@ -2256,7 +2164,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("error: assets target minUnits that leaves too much debt", () => {
+    test('error: assets target minUnits that leaves too much debt', () => {
       const market = marketData();
 
       expect(() =>
@@ -2267,14 +2175,14 @@ describe("MorphoMidnight", () => {
             debt: 770n,
             collateral: [1_000n],
           }),
-          target: { type: "assets", assets: 20n, minUnits: 11n },
+          target: { type: 'assets', assets: 20n, minUnits: 11n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
         }),
       ).toThrow(WithdrawMakesPositionUnhealthyError);
     });
 
-    test("error: invalid target is rejected before the health check", () => {
+    test('error: invalid target is rejected before the health check', () => {
       const market = marketData();
 
       expect(() =>
@@ -2285,14 +2193,14 @@ describe("MorphoMidnight", () => {
             debt: 770n,
             collateral: [1_000n],
           }),
-          target: { type: "assets", assets: -1n, minUnits: 12n },
+          target: { type: 'assets', assets: -1n, minUnits: 12n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
         }),
       ).toThrow(NonPositiveInputError);
     });
 
-    test("behavior: units target reduces debt when direct repayment is enabled", () => {
+    test('behavior: units target reduces debt when direct repayment is enabled', () => {
       const market = marketData();
       const output = midnight().takeRepayWithdrawCollateral({
         ...params,
@@ -2301,7 +2209,7 @@ describe("MorphoMidnight", () => {
           debt: 770n,
           collateral: [1_000n],
         }),
-        target: { type: "units", units: 20n, maxBuyerAssets: 20n },
+        target: { type: 'units', units: 20n, maxBuyerAssets: 20n },
         repayEnabled: true,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
       });
@@ -2309,7 +2217,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("error: max withdrawal leaves debt above buffered collateral capacity", () => {
+    test('error: max withdrawal leaves debt above buffered collateral capacity', () => {
       const market = marketData();
 
       expect(() =>
@@ -2320,14 +2228,14 @@ describe("MorphoMidnight", () => {
             debt: 770n,
             collateral: [1_000n],
           }),
-          target: { type: "units", units: 1n, maxBuyerAssets: 1n },
+          target: { type: 'units', units: 1n, maxBuyerAssets: 1n },
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
         }),
       ).toThrow(WithdrawMakesPositionUnhealthyError);
     });
 
-    test("error: withdrawal cannot exceed held collateral", () => {
+    test('error: withdrawal cannot exceed held collateral', () => {
       const market = marketData();
 
       expect(() =>
@@ -2337,13 +2245,13 @@ describe("MorphoMidnight", () => {
           ...positionHealthParams(market, {
             collateral: [1_000n],
           }),
-          target: { type: "units", units: 1n, maxBuyerAssets: 1n },
+          target: { type: 'units', units: 1n, maxBuyerAssets: 1n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1_001n }],
         }),
       ).toThrow(WithdrawExceedsCollateralError);
     });
 
-    test("behavior: sparse collateral snapshots are densified before health checks", () => {
+    test('behavior: sparse collateral snapshots are densified before health checks', () => {
       const market = marketWithTwoCollaterals();
       const prices = [ORACLE_PRICE_SCALE, ORACLE_PRICE_SCALE];
       const output = midnight().takeRepayWithdrawCollateral({
@@ -2351,7 +2259,7 @@ describe("MorphoMidnight", () => {
         marketData: market,
         positionData: sparsePositionData(market),
         collateralPrices: prices,
-        target: { type: "units", units: 1n, maxBuyerAssets: 1n },
+        target: { type: 'units', units: 1n, maxBuyerAssets: 1n },
         repayEnabled: true,
         collateralWithdrawals: [{ collateralIndex: 1n, assets: 1n }],
         takeableOffers: [midnightApiTake({ market: market.params })],
@@ -2360,7 +2268,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("error: position owner and market must match", () => {
+    test('error: position owner and market must match', () => {
       expect(() =>
         midnight().takeRepayWithdrawCollateral({
           ...params,
@@ -2382,7 +2290,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("supplyCollateral", () => {
+  describe('supplyCollateral', () => {
     const nativeParams = {
       marketData: new Market({
         ...marketData(),
@@ -2395,7 +2303,7 @@ describe("MorphoMidnight", () => {
       deadline: 1_100n,
     };
 
-    test("rejects a number as collateralAssets before adding the reserve", () => {
+    test('rejects a number as collateralAssets before adding the reserve', () => {
       const entity = midnight();
       expect(() =>
         Reflect.apply(entity.supplyCollateralWithNative, entity, [
@@ -2404,14 +2312,14 @@ describe("MorphoMidnight", () => {
       ).toThrow(
         expect.objectContaining({
           constructor: InvalidBigIntInputError,
-          field: "collateralAssets",
+          field: 'collateralAssets',
           value: 2_000,
         }),
       );
     });
 
-    test.each(["0", 0])(
-      "rejects %j as reservedCollateralAssets before computing the approval amount",
+    test.each(['0', 0])(
+      'rejects %j as reservedCollateralAssets before computing the approval amount',
       (reservedCollateralAssets) => {
         const entity = midnight();
         expect(() =>
@@ -2421,27 +2329,24 @@ describe("MorphoMidnight", () => {
         ).toThrow(
           expect.objectContaining({
             constructor: InvalidBigIntInputError,
-            field: "reservedCollateralAssets",
+            field: 'reservedCollateralAssets',
             value: reservedCollateralAssets,
           }),
         );
       },
     );
 
-    const mockLatestTimestamp = (
-      handle: MockClientHandle,
-      timestamp: bigint,
-    ) => {
+    const mockLatestTimestamp = (handle: MockClientHandle, timestamp: bigint) => {
       const request = handle.request.getMockImplementation();
       handle.request.mockImplementation(async (input) =>
-        input.method === "eth_getBlockByNumber"
+        input.method === 'eth_getBlockByNumber'
           ? { timestamp: numberToHex(timestamp), transactions: [] }
           : request?.(input),
       );
     };
 
     test.each([1_000n, 2_000n])(
-      "native funding %s uses the bundle allowance for full collateral plus reserve",
+      'native funding %s uses the bundle allowance for full collateral plus reserve',
       async (nativeAmount) => {
         const handle = createMockClient(midnightTestChain);
         mockLatestTimestamp(handle, nativeParams.now);
@@ -2454,15 +2359,13 @@ describe("MorphoMidnight", () => {
         const tx = output.buildTx();
         expect(tx.to).toBe(midnightBundlesV2);
         expect(tx.value).toBe(nativeAmount);
-        expect(
-          (await output.getRequirements()).map(({ action }) => action),
-        ).toEqual([
+        expect((await output.getRequirements()).map(({ action }) => action)).toEqual([
           {
-            type: "erc20Approval",
+            type: 'erc20Approval',
             args: { spender: tx.to, amount: maxUint256 },
           },
           {
-            type: "midnightAuthorization",
+            type: 'midnightAuthorization',
             args: {
               authorized: tx.to,
               isAuthorized: true,
@@ -2470,29 +2373,18 @@ describe("MorphoMidnight", () => {
             },
           },
         ]);
-        const methods = () =>
-          handle.request.mock.calls.map(([{ method }]) => method);
-        expect(methods()).toEqual([
-          "eth_chainId",
-          "eth_getBlockByNumber",
-          "eth_call",
-          "eth_call",
-        ]);
+        const methods = () => handle.request.mock.calls.map(([{ method }]) => method);
+        expect(methods()).toEqual(['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_call']);
         handle.request.mockClear();
         mockAllowance({ handle, token: wNative, result: 2_500n });
         mockMidnightAuthorization(handle, true);
         expect(await output.getRequirements()).toEqual([]);
-        expect(methods()).toEqual([
-          "eth_chainId",
-          "eth_getBlockByNumber",
-          "eth_call",
-          "eth_call",
-        ]);
+        expect(methods()).toEqual(['eth_chainId', 'eth_getBlockByNumber', 'eth_call', 'eth_call']);
         expect(output.buildTx()).toEqual(tx);
       },
     );
 
-    test("error: native funding rejects the zero account eagerly", () => {
+    test('error: native funding rejects the zero account eagerly', () => {
       expect(() =>
         midnight().supplyCollateralWithNative({
           ...nativeParams,
@@ -2502,12 +2394,12 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightZeroOnBehalfError);
     });
 
-    test("native requirements use the token encoded in the market, not the hydrated getter", async () => {
+    test('native requirements use the token encoded in the market, not the hydrated getter', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({ handle, token: wNative, result: 0n });
       mockMidnightAuthorization(handle, true);
       const hydratedMarket = new Market(nativeParams.marketData);
-      vi.spyOn(hydratedMarket, "getCollateralByIndex").mockReturnValue(
+      vi.spyOn(hydratedMarket, 'getCollateralByIndex').mockReturnValue(
         MarketUtils.getCollateralByIndex(midnightMarket, 0n),
       );
       const output = midnightWithHandle(handle).supplyCollateralWithNative({
@@ -2522,7 +2414,7 @@ describe("MorphoMidnight", () => {
         data: output.buildTx().data,
       });
       expect(call).toMatchObject({
-        functionName: "midnightBundlesV2CancelAndMake",
+        functionName: 'midnightBundlesV2CancelAndMake',
         args: expect.arrayContaining([
           expect.objectContaining({
             collateralParams: [expect.objectContaining({ token: wNative })],
@@ -2534,7 +2426,7 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("error: expired native deadline", () => {
+    test('error: expired native deadline', () => {
       expect(() =>
         midnight().supplyCollateralWithNative({
           ...nativeParams,
@@ -2545,7 +2437,7 @@ describe("MorphoMidnight", () => {
     });
 
     test.each([0n, 1n])(
-      "expired native handles return no requirements at deadline + %s",
+      'expired native handles return no requirements at deadline + %s',
       async (offset) => {
         const handle = createMockClient(midnightTestChain);
         mockLatestTimestamp(handle, nativeParams.deadline + offset);
@@ -2554,16 +2446,15 @@ describe("MorphoMidnight", () => {
           nativeAmount: 1n,
         });
 
-        await expect(output.getRequirements()).rejects.toBeInstanceOf(
-          ExpiredDeadlineError,
-        );
-        expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(
-          ["eth_chainId", "eth_getBlockByNumber"],
-        );
+        await expect(output.getRequirements()).rejects.toBeInstanceOf(ExpiredDeadlineError);
+        expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
+          'eth_chainId',
+          'eth_getBlockByNumber',
+        ]);
       },
     );
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2583,7 +2474,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.assets).toBe(2_000n);
       expect(tx.action.args.onBehalf).toBe(midnightAddresses.taker);
       expect(requirements[0]?.action).toMatchObject({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: {
           spender: midnightAddresses.midnight,
           amount: maxUint256,
@@ -2591,7 +2482,7 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: defaults reserved collateral to zero", async () => {
+    test('behavior: defaults reserved collateral to zero', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2607,14 +2498,14 @@ describe("MorphoMidnight", () => {
       const requirements = await output.getRequirements();
 
       const approval = requirements[0];
-      expect(approval?.action.type).toBe("erc20Approval");
-      if (approval?.action.type !== "erc20Approval") {
+      expect(approval?.action.type).toBe('erc20Approval');
+      if (approval?.action.type !== 'erc20Approval') {
         return;
       }
       expect(approval.action.args.amount).toBe(maxUint256);
     });
 
-    test("error: amount validation", () => {
+    test('error: amount validation', () => {
       expect(() =>
         midnight().supplyCollateral({
           marketData: marketData(),
@@ -2631,7 +2522,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(NegativeInputError);
     });
-    test("error: MidnightZeroOnBehalfError", () => {
+    test('error: MidnightZeroOnBehalfError', () => {
       const buildTx = () =>
         midnight()
           .supplyCollateral({
@@ -2642,22 +2533,20 @@ describe("MorphoMidnight", () => {
           .buildTx();
 
       expect(buildTx).toThrow(MidnightZeroOnBehalfError);
-      expect(buildTx).toThrow(expect.objectContaining({ field: "onBehalf" }));
+      expect(buildTx).toThrow(expect.objectContaining({ field: 'onBehalf' }));
     });
 
-    test("error: collateralAssets above uint128", () => {
+    test('error: collateralAssets above uint128', () => {
       const collateralAssets = maxUint128 + 1n;
       expect(() =>
-        midnightWithHandle(
-          createMockClient(midnightTestChain),
-        ).supplyCollateral({
+        midnightWithHandle(createMockClient(midnightTestChain)).supplyCollateral({
           marketData: marketData(),
           accountAddress: midnightAddresses.taker,
           collateralAssets,
         }),
       ).toThrow(
         new InputExceedsMaxError({
-          field: "collateralAssets",
+          field: 'collateralAssets',
           value: collateralAssets,
           max: maxUint128,
         }),
@@ -2665,7 +2554,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("supplyCollateralBatch", () => {
+  describe('supplyCollateralBatch', () => {
     test.each([
       [[], EmptyMidnightCollateralSuppliesError],
       [
@@ -2675,7 +2564,7 @@ describe("MorphoMidnight", () => {
         ],
         DuplicateMidnightCollateralIndexError,
       ],
-    ])("rejects invalid lists eagerly %#", (collateralSupplies, error) => {
+    ])('rejects invalid lists eagerly %#', (collateralSupplies, error) => {
       const handle = createMockClient(midnightTestChain);
       expect(() =>
         midnightWithHandle(handle).supplyCollateralBatch({
@@ -2686,7 +2575,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(error);
     });
 
-    test("rejects negative reserved assets eagerly", () => {
+    test('rejects negative reserved assets eagerly', () => {
       expect(() =>
         midnight().supplyCollateralBatch({
           marketData: marketData(),
@@ -2702,51 +2591,48 @@ describe("MorphoMidnight", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test.each([0n, 100n])(
-      "resolves distinct tokens with first allowance %s",
-      async (allowance) => {
-        const handle = createMockClient(midnightTestChain);
-        mockAllowance({
-          handle,
-          token: midnightAddresses.collateralToken,
-          result: allowance,
-        });
-        mockAllowance({
-          handle,
-          token: midnightAddresses.secondCollateralToken,
-          result: 0n,
-        });
-        const data = new Market({
-          ...marketData(),
-          params: midnightTwoCollateralMarket,
-        });
-        const output = midnightWithHandle(handle).supplyCollateralBatch({
-          marketData: data,
-          accountAddress: midnightAddresses.taker,
-          collateralSupplies: [
-            { collateralIndex: 0n, assets: 100n },
-            { collateralIndex: 1n, assets: 200n },
-          ],
-        });
-        const before = output.buildTx();
-        const requirements = await output.getRequirements();
-        expect(requirements).toHaveLength(allowance === 0n ? 2 : 1);
-        expect(requirements.map((r) => r.action)).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              type: "erc20Approval",
-              args: expect.objectContaining({
-                amount: maxUint256,
-                spender: midnightAddresses.midnight,
-              }),
+    test.each([0n, 100n])('resolves distinct tokens with first allowance %s', async (allowance) => {
+      const handle = createMockClient(midnightTestChain);
+      mockAllowance({
+        handle,
+        token: midnightAddresses.collateralToken,
+        result: allowance,
+      });
+      mockAllowance({
+        handle,
+        token: midnightAddresses.secondCollateralToken,
+        result: 0n,
+      });
+      const data = new Market({
+        ...marketData(),
+        params: midnightTwoCollateralMarket,
+      });
+      const output = midnightWithHandle(handle).supplyCollateralBatch({
+        marketData: data,
+        accountAddress: midnightAddresses.taker,
+        collateralSupplies: [
+          { collateralIndex: 0n, assets: 100n },
+          { collateralIndex: 1n, assets: 200n },
+        ],
+      });
+      const before = output.buildTx();
+      const requirements = await output.getRequirements();
+      expect(requirements).toHaveLength(allowance === 0n ? 2 : 1);
+      expect(requirements.map((r) => r.action)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'erc20Approval',
+            args: expect.objectContaining({
+              amount: maxUint256,
+              spender: midnightAddresses.midnight,
             }),
-          ]),
-        );
-        expect(output.buildTx()).toEqual(before);
-      },
-    );
+          }),
+        ]),
+      );
+      expect(output.buildTx()).toEqual(before);
+    });
 
-    test("reserved assets raise allowance threshold without being transferred", async () => {
+    test('reserved assets raise allowance threshold without being transferred', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -2759,32 +2645,24 @@ describe("MorphoMidnight", () => {
         accountAddress: midnightAddresses.taker,
         collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
       };
-      expect(
-        await entity.supplyCollateralBatch(params).getRequirements(),
-      ).toEqual([]);
+      expect(await entity.supplyCollateralBatch(params).getRequirements()).toEqual([]);
       const output = entity.supplyCollateralBatch({
         ...params,
-        collateralSupplies: [
-          { collateralIndex: 0n, assets: 100n, reservedCollateralAssets: 1n },
-        ],
+        collateralSupplies: [{ collateralIndex: 0n, assets: 100n, reservedCollateralAssets: 1n }],
       });
       expect(await output.getRequirements()).toHaveLength(1);
-      expect(output.buildTx().action.args.collateralSupplies).toEqual(
-        params.collateralSupplies,
-      );
-      expect(midnight().supplyCollateralBatch(params).buildTx()).toEqual(
-        output.buildTx(),
-      );
+      expect(output.buildTx().action.args.collateralSupplies).toEqual(params.collateralSupplies);
+      expect(midnight().supplyCollateralBatch(params).buildTx()).toEqual(output.buildTx());
     });
 
-    test.sequential.each(["wrong chain", "transport failure"])(
-      "observes earlier chain failures when a later approval overflows: %s",
+    test.sequential.each(['wrong chain', 'transport failure'])(
+      'observes earlier chain failures when a later approval overflows: %s',
       async (failure) => {
         const handle = createMockClient(midnightTestChain);
         handle.request.mockImplementation(async ({ method }) => {
-          if (method === "eth_chainId" && failure === "wrong chain")
+          if (method === 'eth_chainId' && failure === 'wrong chain')
             return numberToHex(midnightChainId + 1);
-          throw new Error("chain probe failed");
+          throw new Error('chain probe failed');
         });
         const output = midnightWithHandle(handle).supplyCollateralBatch({
           marketData: new Market({
@@ -2802,30 +2680,26 @@ describe("MorphoMidnight", () => {
           ],
         });
         const unhandled = vi.fn();
-        process.on("unhandledRejection", unhandled);
+        process.on('unhandledRejection', unhandled);
         try {
-          await expect(output.getRequirements()).rejects.toBeInstanceOf(
-            InputExceedsMaxError,
-          );
+          await expect(output.getRequirements()).rejects.toBeInstanceOf(InputExceedsMaxError);
           await new Promise<void>((resolve) => setImmediate(resolve));
           expect(unhandled).not.toHaveBeenCalled();
-          expect(
-            handle.request.mock.calls.map(([{ method }]) => method),
-          ).toEqual(["eth_chainId"]);
+          expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
         } finally {
-          process.off("unhandledRejection", unhandled);
+          process.off('unhandledRejection', unhandled);
         }
       },
     );
 
-    test("owns batch inputs across mutation and fresh handles", async () => {
+    test('owns batch inputs across mutation and fresh handles', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
         token: midnightAddresses.collateralToken,
         result: 100n,
       });
-      const metadata = { origin: "a1b2c3d4" };
+      const metadata = { origin: 'a1b2c3d4' };
       const options = { supportSignature: false, metadata };
       const entity = midnightWithHandle(handle, options);
       const market = new Market({
@@ -2835,22 +2709,18 @@ describe("MorphoMidnight", () => {
       const raw = {
         marketData: market,
         accountAddress: midnightAddresses.taker,
-        collateralSupplies: [
-          { collateralIndex: 0n, assets: 100n, reservedCollateralAssets: 1n },
-        ],
+        collateralSupplies: [{ collateralIndex: 0n, assets: 100n, reservedCollateralAssets: 1n }],
       };
       const a = entity.supplyCollateralBatch(raw);
       const freshHandle = createMockClient(midnightTestChain);
-      const b = midnightWithHandle(freshHandle, options).supplyCollateralBatch(
-        raw,
-      );
+      const b = midnightWithHandle(freshHandle, options).supplyCollateralBatch(raw);
       const before = b.buildTx();
       expect(handle.request).not.toHaveBeenCalled();
       expect(freshHandle.request).not.toHaveBeenCalled();
       raw.collateralSupplies[0]!.assets = 1n;
       raw.collateralSupplies[0]!.reservedCollateralAssets = 0n;
       Object.assign(market.params, { maturity: 123n });
-      metadata.origin = "deadbeef";
+      metadata.origin = 'deadbeef';
       expect(await a.getRequirements()).toHaveLength(1);
       expect(a.buildTx()).toEqual(before);
       expect(b.buildTx()).toEqual(before);
@@ -2859,28 +2729,26 @@ describe("MorphoMidnight", () => {
       expect(Object.isFrozen(market.params)).toBe(false);
     });
 
-    test("zero account fails both lazy paths", async () => {
+    test('zero account fails both lazy paths', async () => {
       const output = midnight().supplyCollateralBatch({
         marketData: marketData(),
         accountAddress: zeroAddress,
         collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
       });
-      await expect(output.getRequirements()).rejects.toThrow(
-        MidnightZeroOnBehalfError,
-      );
+      await expect(output.getRequirements()).rejects.toThrow(MidnightZeroOnBehalfError);
       expect(() => output.buildTx()).toThrow(MidnightZeroOnBehalfError);
     });
   });
 
-  describe("redeem", () => {
+  describe('redeem', () => {
     test.each([-9_000n, 10_800n])(
-      "accrues at explicit reference time despite device skew %s",
+      'accrues at explicit reference time despite device skew %s',
       (skew) => {
         const data = positionData(marketData(), {
           credit: 250n,
           pendingFee: 50n,
         });
-        const accrueInterest = vi.spyOn(data, "accrueInterest");
+        const accrueInterest = vi.spyOn(data, 'accrueInterest');
         vi.setSystemTime(Number(fixtureNow + skew) * 1_000);
         midnight()
           .redeem({
@@ -2889,12 +2757,10 @@ describe("MorphoMidnight", () => {
             now: fixtureNow,
           })
           .buildTx();
-        expect(accrueInterest).toHaveBeenCalledWith(
-          MathLib.max(fixtureNow, data.lastAccrual),
-        );
+        expect(accrueInterest).toHaveBeenCalledWith(MathLib.max(fixtureNow, data.lastAccrual));
       },
     );
-    test("default", () => {
+    test('default', () => {
       const market = marketData();
       const output = midnight().redeem({
         positionData: positionData(market, { credit: 250n, pendingFee: 50n }),
@@ -2910,7 +2776,7 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: a snapshot whose lastAccrual is ahead of the clock accrues from lastAccrual", () => {
+    test('behavior: a snapshot whose lastAccrual is ahead of the clock accrues from lastAccrual', () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date(1_000 * 1_000));
       const data = new AccrualPosition(
@@ -2948,7 +2814,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("behavior: explicit units may exceed face value up to accrued credit", () => {
+    test('behavior: explicit units may exceed face value up to accrued credit', () => {
       vi.useFakeTimers();
       // Halfway from lastAccrual (0) to maturity (2_000): half of the pending fee has accrued.
       vi.setSystemTime(new Date(1_000 * 1_000));
@@ -2976,7 +2842,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("[INV-07] error: MidnightRedeemExceedsCreditError above credit net of accrued fees", () => {
+    test('[INV-07] error: MidnightRedeemExceedsCreditError above credit net of accrued fees', () => {
       // Past maturity the whole pending fee has accrued: credit 250 - 50.
       vi.setSystemTime(new Date(3_000 * 1_000));
       expect(() =>
@@ -2991,7 +2857,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightRedeemExceedsCreditError);
     });
 
-    test("[INV-07] error: MidnightRedeemExceedsCreditError above credit net of realized losses", () => {
+    test('[INV-07] error: MidnightRedeemExceedsCreditError above credit net of realized losses', () => {
       const market = new Market({ ...marketData(), lossFactor: 1n << 127n });
       const data = positionData(market, { credit: 200n });
 
@@ -3035,7 +2901,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(InvalidMidnightPositionLossFactorError);
     });
 
-    test("error: InvalidMidnightPositionAccrualStateError when the pending fee exceeds credit", () => {
+    test('error: InvalidMidnightPositionAccrualStateError when the pending fee exceeds credit', () => {
       expect(() =>
         midnight().redeem({
           positionData: positionData(marketData(), {
@@ -3047,27 +2913,25 @@ describe("MorphoMidnight", () => {
       ).toThrow(InvalidMidnightPositionAccrualStateError);
     });
 
-    test("error: a malformed positionData.user throws a typed encoding error", () => {
+    test('error: a malformed positionData.user throws a typed encoding error', () => {
       const position = positionData(marketData(), { credit: 250n });
       expect(() =>
         midnight().redeem({
-          positionData: Object.assign(
-            Object.create(Object.getPrototypeOf(position)),
-            position,
-            { user: "0x123" as Address },
-          ),
+          positionData: Object.assign(Object.create(Object.getPrototypeOf(position)), position, {
+            user: '0x123' as Address,
+          }),
           accountAddress: midnightAddresses.taker,
         }),
       ).toThrow(
         expect.objectContaining({
-          name: "MidnightCalldataEncodingError",
-          input: "positionData.user",
-          cause: expect.objectContaining({ name: "InvalidAddressError" }),
+          name: 'MidnightCalldataEncodingError',
+          input: 'positionData.user',
+          cause: expect.objectContaining({ name: 'InvalidAddressError' }),
         }),
       );
     });
 
-    test("[INV-07] error: MidnightRedeemExceedsCreditError", () => {
+    test('[INV-07] error: MidnightRedeemExceedsCreditError', () => {
       const market = marketData();
 
       expect(() =>
@@ -3082,7 +2946,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MidnightRedeemExceedsCreditError);
     });
 
-    test("error: AccrualPositionUserMismatchError", () => {
+    test('error: AccrualPositionUserMismatchError', () => {
       const market = marketData();
 
       expect(() =>
@@ -3095,7 +2959,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(AccrualPositionUserMismatchError);
     });
 
-    test("error: ownerless position snapshots are rejected", () => {
+    test('error: ownerless position snapshots are rejected', () => {
       const market = marketData();
       const ownerlessPosition = new AccrualPosition(
         {
@@ -3113,7 +2977,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(AccrualPositionUserMismatchError);
     });
 
-    test("behavior: explicit receiver and empty requirements", async () => {
+    test('behavior: explicit receiver and empty requirements', async () => {
       const market = marketData();
       const output = midnight().redeem({
         positionData: positionData(market, { credit: 250n, pendingFee: 50n }),
@@ -3133,7 +2997,7 @@ describe("MorphoMidnight", () => {
       expect(decoded.args[3]).toBe(midnightAddresses.maker);
     });
 
-    test("error: zero onBehalf is rejected before the default receiver", () => {
+    test('error: zero onBehalf is rejected before the default receiver', () => {
       const market = marketData();
       const redeem = () =>
         midnight().redeem({
@@ -3146,10 +3010,10 @@ describe("MorphoMidnight", () => {
         });
 
       expect(redeem).toThrow(MidnightZeroOnBehalfError);
-      expect(redeem).toThrow(expect.objectContaining({ field: "onBehalf" }));
+      expect(redeem).toThrow(expect.objectContaining({ field: 'onBehalf' }));
     });
 
-    test("error: MidnightZeroReceiverError", () => {
+    test('error: MidnightZeroReceiverError', () => {
       const market = marketData();
       const redeem = () =>
         midnight().redeem({
@@ -3162,10 +3026,10 @@ describe("MorphoMidnight", () => {
         });
 
       expect(redeem).toThrow(MidnightZeroReceiverError);
-      expect(redeem).toThrow(expect.objectContaining({ field: "receiver" }));
+      expect(redeem).toThrow(expect.objectContaining({ field: 'receiver' }));
     });
 
-    test("error: MissingAccrualPositionError", () => {
+    test('error: MissingAccrualPositionError', () => {
       expect(() =>
         midnight().redeem({
           positionData: undefined as unknown as AccrualPosition,
@@ -3174,7 +3038,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(MissingAccrualPositionError);
     });
 
-    test("error: ChainIdMismatchError", () => {
+    test('error: ChainIdMismatchError', () => {
       const market = marketData();
       const wrongChainMarket = new Market({
         ...market,
@@ -3192,7 +3056,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(ChainIdMismatchError);
     });
 
-    test("error: NoMidnightCreditToRedeemError", () => {
+    test('error: NoMidnightCreditToRedeemError', () => {
       const market = marketData();
 
       expect(() =>
@@ -3203,7 +3067,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(NoMidnightCreditToRedeemError);
     });
 
-    test("error: NonPositiveInputError for explicit non-positive units", () => {
+    test('error: NonPositiveInputError for explicit non-positive units', () => {
       const market = marketData();
       const data = positionData(market, { credit: 250n, pendingFee: 50n });
 
@@ -3223,7 +3087,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(NonPositiveInputError);
     });
 
-    test("error: explicit units above uint128", () => {
+    test('error: explicit units above uint128', () => {
       const market = marketData();
       const data = positionData(market, { credit: 250n, pendingFee: 50n });
       const units = maxUint128 + 1n;
@@ -3236,14 +3100,14 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(
         new InputExceedsMaxError({
-          field: "units",
+          field: 'units',
           value: units,
           max: maxUint128,
         }),
       );
     });
 
-    test("error: InsufficientMidnightWithdrawableLiquidityError", () => {
+    test('error: InsufficientMidnightWithdrawableLiquidityError', () => {
       const market = marketData({ withdrawable: 50n });
 
       expect(() =>
@@ -3257,7 +3121,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(InsufficientMidnightWithdrawableLiquidityError);
     });
 
-    test("error: MidnightContractReceiverError for a protocol receiver", () => {
+    test('error: MidnightContractReceiverError for a protocol receiver', () => {
       const market = marketData();
       const call = () =>
         midnight().redeem({
@@ -3272,26 +3136,25 @@ describe("MorphoMidnight", () => {
       expect(call).toThrow(MidnightContractReceiverError);
       expect(call).toThrow(
         expect.objectContaining({
-          field: "receiver",
-          contract: "midnightBundlesV2",
+          field: 'receiver',
+          contract: 'midnightBundlesV2',
         }),
       );
     });
   });
 
-  describe("getMarketData", () => {
-    test("default", async () => {
+  describe('getMarketData', () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMarketReads(handle);
 
-      const market =
-        await midnightWithHandle(handle).getMarketData(midnightMarketId);
+      const market = await midnightWithHandle(handle).getMarketData(midnightMarketId);
 
       expect(market.id).toBe(midnightMarketId);
       expect(market.withdrawable).toBe(1_000n);
     });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       await expect(
         new MorphoMidnight(
           {
@@ -3304,8 +3167,8 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("getPositionData", () => {
-    test("default", async () => {
+  describe('getPositionData', () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockPositionReads(handle);
 
@@ -3322,13 +3185,11 @@ describe("MorphoMidnight", () => {
 
       expect(position.lastAccrual).toBe(1_000n);
       expect(
-        handle.request.mock.calls.some(
-          ([call]) => call.method === "eth_getBlockByNumber",
-        ),
+        handle.request.mock.calls.some(([call]) => call.method === 'eth_getBlockByNumber'),
       ).toBe(false);
     });
 
-    test("behavior: forwards an explicit blockNumber to every read", async () => {
+    test('behavior: forwards an explicit blockNumber to every read', async () => {
       const handle = createMockClient(midnightTestChain);
       const requestedBlockNumber = 100n;
       mockPositionReads(handle);
@@ -3344,16 +3205,14 @@ describe("MorphoMidnight", () => {
 
       const calls = handle.request.mock.calls
         .map(([call]) => call)
-        .filter((call) => call.method === "eth_call");
+        .filter((call) => call.method === 'eth_call');
       expect(calls.length).toBeGreaterThan(0);
-      expect(
-        calls.every(
-          (call) => call.params?.[1] === numberToHex(requestedBlockNumber),
-        ),
-      ).toBe(true);
+      expect(calls.every((call) => call.params?.[1] === numberToHex(requestedBlockNumber))).toBe(
+        true,
+      );
     });
 
-    test("behavior: forwards an explicit blockTag to every read", async () => {
+    test('behavior: forwards an explicit blockTag to every read', async () => {
       const handle = createMockClient(midnightTestChain);
       mockPositionReads(handle);
 
@@ -3363,30 +3222,30 @@ describe("MorphoMidnight", () => {
       }).getPositionData({
         marketId: midnightMarketId,
         accountAddress: midnightAddresses.taker,
-        parameters: { blockTag: "pending" },
+        parameters: { blockTag: 'pending' },
       });
 
       const calls = handle.request.mock.calls
         .map(([call]) => call)
-        .filter((call) => call.method === "eth_call");
+        .filter((call) => call.method === 'eth_call');
       expect(calls.length).toBeGreaterThan(0);
-      expect(calls.every((call) => call.params?.[1] === "pending")).toBe(true);
+      expect(calls.every((call) => call.params?.[1] === 'pending')).toBe(true);
     });
   });
 
-  describe("getOffersData", () => {
-    test.each(["priceV1", "rateV1"] as const)(
-      "behavior: resumes a padded %s descriptor without treating padding as a sell offer",
+  describe('getOffersData', () => {
+    test.each(['priceV1', 'rateV1'] as const)(
+      'behavior: resumes a padded %s descriptor without treating padding as a sell offer',
       async (type) => {
         const offers = [0n, 1n, 2n].map((offset) =>
           makerOffer({
             buy: false,
             expiry: apiValidMaturity - 60n + offset,
-            ratifier: type === "priceV1" ? priceRatifierV1 : rateRatifierV1,
+            ratifier: type === 'priceV1' ? priceRatifierV1 : rateRatifierV1,
           }),
         );
         const tree =
-          type === "priceV1"
+          type === 'priceV1'
             ? Tree.create({ type, entries: offers.map((offer) => ({ offer })) })
             : Tree.create({
                 type,
@@ -3408,15 +3267,15 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("behavior: validation: false skips the mempool API and returns the same OffersData", async () => {
+    test('behavior: validation: false skips the mempool API and returns the same OffersData', async () => {
       const fetch = vi.fn<typeof globalThis.fetch>(
         async () =>
           new Response(JSON.stringify({ data: { issues: [] } }), {
             status: 200,
-            headers: { "Content-Type": "application/json" },
+            headers: { 'Content-Type': 'application/json' },
           }),
       );
-      const validation = { apiUrl: "https://sdk1520.test/base/", fetch };
+      const validation = { apiUrl: 'https://sdk1520.test/base/', fetch };
       try {
         const offers = rateTree(makerOffer({ buy: true }));
         const validated = await midnight().getOffersData({
@@ -3425,9 +3284,7 @@ describe("MorphoMidnight", () => {
           validation,
         });
         const mempoolCallsBeforeSkip = fetch.mock.calls.filter(([input]) =>
-          (input instanceof Request ? input.url : String(input)).includes(
-            "/mempool/validate",
-          ),
+          (input instanceof Request ? input.url : String(input)).includes('/mempool/validate'),
         ).length;
         expect(mempoolCallsBeforeSkip).toBeGreaterThan(0);
 
@@ -3440,9 +3297,7 @@ describe("MorphoMidnight", () => {
         expect(skipped).toEqual(validated);
         expect(
           fetch.mock.calls.filter(([input]) =>
-            (input instanceof Request ? input.url : String(input)).includes(
-              "/mempool/validate",
-            ),
+            (input instanceof Request ? input.url : String(input)).includes('/mempool/validate'),
           ),
         ).toHaveLength(mempoolCallsBeforeSkip);
       } finally {
@@ -3450,7 +3305,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("behavior: derives groups and payload from a RateRatifierV1 tree", async () => {
+    test('behavior: derives groups and payload from a RateRatifierV1 tree', async () => {
       const lend = makerOffer({ buy: true });
       const other = makerOffer({ buy: true, expiry: lend.expiry + 1n });
       const data = await midnight().getOffersData({
@@ -3460,16 +3315,14 @@ describe("MorphoMidnight", () => {
       });
 
       expect(data.groups).toEqual([lend.group]);
-      expect(data.ratifierType).toBe("rateV1");
+      expect(data.ratifierType).toBe('rateV1');
       expect(data.ratifier).toBe(rateRatifierV1);
       expect(data.payload).toBe(
-        await Payload.encode(
-          RateRatifierV1.ratify({ tree: data.tree as Tree<"rateV1"> }),
-        ),
+        await Payload.encode(RateRatifierV1.ratify({ tree: data.tree as Tree<'rateV1'> })),
       );
     });
 
-    test("error: InvalidMidnightOfferGroupError on explicit groups with mixed cap modes", async () => {
+    test('error: InvalidMidnightOfferGroupError on explicit groups with mixed cap modes', async () => {
       const units = makerOffer({
         buy: true,
         group: makerGroup,
@@ -3490,7 +3343,7 @@ describe("MorphoMidnight", () => {
         midnight().getOffersData({
           accountAddress: midnightAddresses.maker,
           offers: {
-            type: "priceV1",
+            type: 'priceV1',
             entries: [{ offer: units }, { offer: assets }],
           },
           validation: false,
@@ -3498,28 +3351,28 @@ describe("MorphoMidnight", () => {
       ).rejects.toBeInstanceOf(InvalidMidnightOfferGroupError);
     });
 
-    test("behavior: accepts a PriceRatifierV1 tree", async () => {
+    test('behavior: accepts a PriceRatifierV1 tree', async () => {
       const offer = makerOffer({ buy: true, ratifier: priceRatifierV1 });
       const data = await midnight().getOffersData({
         accountAddress: midnightAddresses.maker,
-        offers: Tree.create({ type: "priceV1", entries: [{ offer }] }),
+        offers: Tree.create({ type: 'priceV1', entries: [{ offer }] }),
         validation: offerValidation,
       });
 
-      expect(data.ratifierType).toBe("priceV1");
+      expect(data.ratifierType).toBe('priceV1');
       expect(data.ratifier).toBe(priceRatifierV1);
     });
 
-    test("error: MidnightCalldataEncodingError for a malformed maker on a zero-receiver sell", async () => {
+    test('error: MidnightCalldataEncodingError for a malformed maker on a zero-receiver sell', async () => {
       const result = midnight().getOffersData({
         accountAddress: midnightAddresses.maker,
         offers: {
-          type: "rateV1",
+          type: 'rateV1',
           entries: [
             {
               offer: {
                 ...makerOffer({ buy: false }),
-                maker: "0x123",
+                maker: '0x123',
                 receiverIfMakerIsSeller: zeroAddress,
               },
               rate: 1_000_000_000n,
@@ -3529,13 +3382,11 @@ describe("MorphoMidnight", () => {
         validation: false,
       });
 
-      await expect(result).rejects.toBeInstanceOf(
-        MidnightCalldataEncodingError,
-      );
-      await expect(result).rejects.toMatchObject({ input: "offers" });
+      await expect(result).rejects.toBeInstanceOf(MidnightCalldataEncodingError);
+      await expect(result).rejects.toMatchObject({ input: 'offers' });
     });
 
-    test("error: MidnightOfferMakerMismatchError", async () => {
+    test('error: MidnightOfferMakerMismatchError', async () => {
       await expect(
         midnight().getOffersData({
           accountAddress: midnightAddresses.taker,
@@ -3546,12 +3397,12 @@ describe("MorphoMidnight", () => {
     });
 
     test.each([midnightAddresses.taker, zeroAddress])(
-      "error: MidnightOfferMakerMismatchError for maker %s on a zero-receiver sell",
+      'error: MidnightOfferMakerMismatchError for maker %s on a zero-receiver sell',
       async (maker) => {
         const result = midnight().getOffersData({
           accountAddress: midnightAddresses.maker,
           offers: {
-            type: "rateV1",
+            type: 'rateV1',
             entries: [
               {
                 offer: {
@@ -3566,13 +3417,11 @@ describe("MorphoMidnight", () => {
           validation: false,
         });
 
-        await expect(result).rejects.toBeInstanceOf(
-          MidnightOfferMakerMismatchError,
-        );
+        await expect(result).rejects.toBeInstanceOf(MidnightOfferMakerMismatchError);
       },
     );
 
-    test("error: validation: false still throws MidnightOfferMakerMismatchError", async () => {
+    test('error: validation: false still throws MidnightOfferMakerMismatchError', async () => {
       await expect(
         midnight().getOffersData({
           accountAddress: midnightAddresses.taker,
@@ -3582,7 +3431,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMakerMismatchError);
     });
 
-    test("error: MidnightOfferMarketChainMismatchError", async () => {
+    test('error: MidnightOfferMarketChainMismatchError', async () => {
       const offer = makerOffer({
         buy: true,
         market: { ...midnightMarket, maturity: apiValidMaturity, chainId: 1n },
@@ -3597,7 +3446,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMarketChainMismatchError);
     });
 
-    test("error: MidnightOfferMarketAddressMismatchError", async () => {
+    test('error: MidnightOfferMarketAddressMismatchError', async () => {
       const offer = makerOffer({
         buy: true,
         market: {
@@ -3616,7 +3465,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMarketAddressMismatchError);
     });
 
-    test("error: MidnightOfferRatifierMismatchError", async () => {
+    test('error: MidnightOfferRatifierMismatchError', async () => {
       const offer = makerOffer({ buy: true, ratifier: priceRatifierV1 });
 
       await expect(
@@ -3629,11 +3478,8 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("makeLend", () => {
-    const prepare = (
-      handle: MidnightMockHandle,
-      overrides: Partial<MakeLendParams> = {},
-    ) =>
+  describe('makeLend', () => {
+    const prepare = (handle: MidnightMockHandle, overrides: Partial<MakeLendParams> = {}) =>
       midnightWithHandle(handle).makeLend({
         accountAddress: midnightAddresses.maker,
         offers: rateTree(makerOffer({ buy: true })),
@@ -3644,7 +3490,7 @@ describe("MorphoMidnight", () => {
         ...overrides,
       });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       await expect(
         new MorphoMidnight(client, midnightChainId + 1).makeLend({
           accountAddress: midnightAddresses.maker,
@@ -3657,28 +3503,28 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(ChainIdMismatchError);
     });
 
-    test("error: a malformed loanToken throws a typed encoding error", async () => {
+    test('error: a malformed loanToken throws a typed encoding error', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
-          loanToken: "0x123" as Address,
+          loanToken: '0x123' as Address,
         }),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "loanToken",
-        cause: expect.objectContaining({ name: "InvalidAddressError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'loanToken',
+        cause: expect.objectContaining({ name: 'InvalidAddressError' }),
       });
     });
 
-    test("error: rejects invalid cancellation groups", async () => {
+    test('error: rejects invalid cancellation groups', async () => {
       const handle = createMockClient(midnightTestChain);
 
       await expect(
         prepare(handle, {
-          cancellations: [{ group: "0x01", maxConsumed: 0n }],
+          cancellations: [{ group: '0x01', maxConsumed: 0n }],
         }),
       ).rejects.toBeInstanceOf(InvalidMidnightHexInputError);
     });
-    test("error: rejects a nonzero continuous fee cap before mempool validation", async () => {
+    test('error: rejects a nonzero continuous fee cap before mempool validation', async () => {
       const fetch = vi.fn(offerValidation.fetch);
 
       await expect(
@@ -3688,7 +3534,7 @@ describe("MorphoMidnight", () => {
         }),
       ).rejects.toThrow(
         expect.objectContaining({
-          name: "MidnightOfferContinuousFeeCapError",
+          name: 'MidnightOfferContinuousFeeCapError',
           index: 0,
           continuousFeeCap: 1n,
         }),
@@ -3696,7 +3542,7 @@ describe("MorphoMidnight", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({ handle, token: midnightAddresses.loanToken, result: 0n });
       mockMidnightAuthorization(handle, false);
@@ -3714,17 +3560,17 @@ describe("MorphoMidnight", () => {
       });
 
       expect(output.groups).toEqual([offer.group]);
-      expect(output.ratifierType).toBe("rateV1");
+      expect(output.ratifierType).toBe('rateV1');
       expect(requirements.map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: {
             spender: midnightAddresses.midnight,
             amount: maxUint256,
           },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -3735,33 +3581,22 @@ describe("MorphoMidnight", () => {
       expect(tx.to).toBe(midnightBundlesV2);
       expect(decoded.args[5]).toBe(rateRatifierV1);
       expect(decoded.args[6]).toBe(output.root);
-      expect(decoded.args.slice(7, 13)).toEqual([
-        0n,
-        0n,
-        0n,
-        0,
-        zeroHash,
-        zeroHash,
-      ]);
-      expect(decoded.args[13]).toEqual([
-        { group: previousGroup, maxConsumed: 5n },
-      ]);
+      expect(decoded.args.slice(7, 13)).toEqual([0n, 0n, 0n, 0, zeroHash, zeroHash]);
+      expect(decoded.args[13]).toEqual([{ group: previousGroup, maxConsumed: 5n }]);
       expect(decoded.args[14]).toBe(
-        await Payload.encode(
-          RateRatifierV1.ratify({ tree: rateTree(offer) as Tree<"rateV1"> }),
-        ),
+        await Payload.encode(RateRatifierV1.ratify({ tree: rateTree(offer) as Tree<'rateV1'> })),
       );
     });
 
-    test("behavior: validation: false builds the same transaction without calling the mempool API", async () => {
+    test('behavior: validation: false builds the same transaction without calling the mempool API', async () => {
       const fetch = vi.fn<typeof globalThis.fetch>(
         async () =>
           new Response(JSON.stringify({ data: { issues: [] } }), {
             status: 200,
-            headers: { "Content-Type": "application/json" },
+            headers: { 'Content-Type': 'application/json' },
           }),
       );
-      const validation = { apiUrl: "https://sdk1520.test/base/", fetch };
+      const validation = { apiUrl: 'https://sdk1520.test/base/', fetch };
       try {
         const defaultHandle = createMockClient(midnightTestChain);
         mockAllowance({
@@ -3780,9 +3615,7 @@ describe("MorphoMidnight", () => {
 
         const defaultOutput = await prepare(defaultHandle, { validation });
         const mempoolCallsBeforeSkip = fetch.mock.calls.filter(([input]) =>
-          (input instanceof Request ? input.url : String(input)).includes(
-            "/mempool/validate",
-          ),
+          (input instanceof Request ? input.url : String(input)).includes('/mempool/validate'),
         ).length;
         expect(mempoolCallsBeforeSkip).toBeGreaterThan(0);
         const skippedOutput = await prepare(skippedHandle, {
@@ -3790,9 +3623,7 @@ describe("MorphoMidnight", () => {
         });
         expect(
           fetch.mock.calls.filter(([input]) =>
-            (input instanceof Request ? input.url : String(input)).includes(
-              "/mempool/validate",
-            ),
+            (input instanceof Request ? input.url : String(input)).includes('/mempool/validate'),
           ),
         ).toHaveLength(mempoolCallsBeforeSkip);
 
@@ -3804,7 +3635,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("behavior: returns no requirements when approval and authorization are satisfied", async () => {
+    test('behavior: returns no requirements when approval and authorization are satisfied', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -3818,24 +3649,22 @@ describe("MorphoMidnight", () => {
       expect(output.buildTx().action.args.cancellations).toEqual([]);
     });
 
-    test("behavior: a fresh handle builds the same transaction", async () => {
+    test('behavior: a fresh handle builds the same transaction', async () => {
       const outputA = await prepare(createMockClient(midnightTestChain));
       const outputB = await prepare(createMockClient(midnightTestChain));
 
       expect(outputB.buildTx()).toEqual(outputA.buildTx());
     });
 
-    test("error: amount validation", async () => {
+    test('error: amount validation', async () => {
       const handle = createMockClient(midnightTestChain);
-      await expect(prepare(handle, { loanAssets: 0n })).rejects.toThrow(
-        NonPositiveInputError,
+      await expect(prepare(handle, { loanAssets: 0n })).rejects.toThrow(NonPositiveInputError);
+      await expect(prepare(handle, { reservedLoanAssets: -1n })).rejects.toThrow(
+        NegativeInputError,
       );
-      await expect(
-        prepare(handle, { reservedLoanAssets: -1n }),
-      ).rejects.toThrow(NegativeInputError);
     });
 
-    test("error: MidnightOfferSideMismatchError", async () => {
+    test('error: MidnightOfferSideMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       await expect(
         prepare(handle, {
@@ -3845,7 +3674,7 @@ describe("MorphoMidnight", () => {
       expect(handle.request).not.toHaveBeenCalled();
     });
 
-    test("error: MidnightOfferReduceOnlyError", async () => {
+    test('error: MidnightOfferReduceOnlyError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           offers: rateTree(makerOffer({ buy: true, reduceOnly: true })),
@@ -3853,7 +3682,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferReduceOnlyError);
     });
 
-    test("error: MidnightOfferMarketLoanTokenMismatchError", async () => {
+    test('error: MidnightOfferMarketLoanTokenMismatchError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           loanToken: midnightAddresses.dai,
@@ -3861,7 +3690,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMarketLoanTokenMismatchError);
     });
 
-    test("error: MidnightReplacementGroupCancelledError", async () => {
+    test('error: MidnightReplacementGroupCancelledError', async () => {
       const offer = makerOffer({ buy: true });
 
       await expect(
@@ -3873,7 +3702,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("supplyBlueMakeLend", () => {
+  describe('supplyBlueMakeLend', () => {
     const prepare = (
       handle: MidnightMockHandle,
       {
@@ -3894,36 +3723,36 @@ describe("MorphoMidnight", () => {
         ...overrides,
       });
 
-    test("error: a malformed blueMarket throws a typed encoding error", async () => {
+    test('error: a malformed blueMarket throws a typed encoding error', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
-          blueMarket: { ...blueMarket, loanToken: "0x123" as Address },
+          blueMarket: { ...blueMarket, loanToken: '0x123' as Address },
         }),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "blueMarket",
-        cause: expect.objectContaining({ name: "InvalidAddressError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'blueMarket',
+        cause: expect.objectContaining({ name: 'InvalidAddressError' }),
       });
     });
 
     test.each([
       {
-        label: "31-byte",
-        callbackSalt: `0x${"ee".repeat(31)}`,
-        reason: "wrongSize",
+        label: '31-byte',
+        callbackSalt: `0x${'ee'.repeat(31)}`,
+        reason: 'wrongSize',
       },
       {
-        label: "33-byte",
-        callbackSalt: `0x${"ee".repeat(33)}`,
-        reason: "wrongSize",
+        label: '33-byte',
+        callbackSalt: `0x${'ee'.repeat(33)}`,
+        reason: 'wrongSize',
       },
       {
-        label: "63-digit",
-        callbackSalt: `0x${"e".repeat(63)}`,
-        reason: "oddLength",
+        label: '63-digit',
+        callbackSalt: `0x${'e'.repeat(63)}`,
+        reason: 'oddLength',
       },
     ] as const)(
-      "error: a $label callbackSalt throws before any RPC read",
+      'error: a $label callbackSalt throws before any RPC read',
       async ({ callbackSalt, reason }) => {
         const handle = createMockClient(midnightTestChain);
         const error = await prepare(handle, {
@@ -3932,29 +3761,29 @@ describe("MorphoMidnight", () => {
 
         expect(error).toBeInstanceOf(InvalidMidnightHexInputError);
         expect(error).toMatchObject({
-          field: "callbackSalt",
+          field: 'callbackSalt',
           reason,
         });
         expect(handle.request).not.toHaveBeenCalled();
       },
     );
 
-    test("error: a negative blueMarket.lltv throws a typed encoding error", async () => {
+    test('error: a negative blueMarket.lltv throws a typed encoding error', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           blueMarket: { ...blueMarket, lltv: -1n },
         }),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "blueMarket",
-        cause: expect.objectContaining({ name: "IntegerOutOfRangeError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'blueMarket',
+        cause: expect.objectContaining({ name: 'IntegerOutOfRangeError' }),
       });
     });
 
-    test("error: rejects callback salts that are not 32-byte hex", async () => {
+    test('error: rejects callback salts that are not 32-byte hex', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
-      const callbackSalt = "0x01" as Hex;
+      const callbackSalt = '0x01' as Hex;
       const offerCallback = getMidnightBlueBuyCallbackAddress({
         chainId: midnightChainId,
         owner: midnightAddresses.maker,
@@ -3967,14 +3796,14 @@ describe("MorphoMidnight", () => {
           offers: rateTree(blueOffer({ callback: offerCallback })),
         }),
       ).rejects.toMatchObject({
-        name: "InvalidMidnightHexInputError",
-        field: "callbackSalt",
-        reason: "wrongSize",
+        name: 'InvalidMidnightHexInputError',
+        field: 'callbackSalt',
+        reason: 'wrongSize',
       });
     });
 
     test.each(nativeFundingCases(1000n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         mockBlueReads(handle, { marketParams: wNativeBlueMarket });
@@ -4002,7 +3831,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -4021,7 +3850,7 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("error: assetsToPark above uint128 is rejected before reads", async () => {
+    test('error: assetsToPark above uint128 is rejected before reads', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           assetsToPark: maxUint128 + 1n,
@@ -4029,7 +3858,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(InputExceedsMaxError);
     });
 
-    test("behavior: a fresh handle builds the same transaction", async () => {
+    test('behavior: a fresh handle builds the same transaction', async () => {
       const handleA = createMockClient(midnightTestChain);
       mockBlueReads(handleA);
       const handleB = createMockClient(midnightTestChain);
@@ -4040,7 +3869,7 @@ describe("MorphoMidnight", () => {
       expect(outputB.buildTx()).toEqual(outputA.buildTx());
     });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       await expect(
         new MorphoMidnight(client, midnightChainId + 1).supplyBlueMakeLend({
           accountAddress: midnightAddresses.maker,
@@ -4054,29 +3883,25 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(ChainIdMismatchError);
     });
 
-    test("[INV-05] rejects an RPC on another chain before Blue reads", async () => {
+    test('[INV-05] rejects an RPC on another chain before Blue reads', async () => {
       const handle = createMockClient(midnightTestChain);
       handle.request.mockImplementation(async ({ method }) => {
-        if (method === "eth_chainId") {
+        if (method === 'eth_chainId') {
           return `0x${(midnightChainId + 1).toString(16)}`;
         }
         throw new Error(`unexpected ${method}`);
       });
 
-      await expect(prepare(handle)).rejects.toBeInstanceOf(
-        ChainIdMismatchError,
-      );
-      expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-        "eth_chainId",
-      ]);
+      await expect(prepare(handle)).rejects.toBeInstanceOf(ChainIdMismatchError);
+      expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
     });
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
       mockAllowance({ handle, token: midnightAddresses.loanToken, result: 0n });
       mockMidnightAuthorization(handle, false);
-      const callbackSalt = `0x${"ee".repeat(32)}` as Hex;
+      const callbackSalt = `0x${'ee'.repeat(32)}` as Hex;
       const offer = blueOffer({
         callback: getMidnightBlueBuyCallbackAddress({
           chainId: midnightChainId,
@@ -4099,11 +3924,11 @@ describe("MorphoMidnight", () => {
       expect(output.groups).toEqual([offer.group]);
       expect(requirements.map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -4112,16 +3937,10 @@ describe("MorphoMidnight", () => {
         },
       ]);
       expect(tx.to).toBe(midnightBundlesV2);
-      expect(decoded.args.slice(0, 3)).toEqual([
-        blueMarket,
-        1_000n,
-        callbackSalt,
-      ]);
+      expect(decoded.args.slice(0, 3)).toEqual([blueMarket, 1_000n, callbackSalt]);
       expect(decoded.args[5]).toBe(rateRatifierV1);
       expect(decoded.args[6]).toBe(output.root);
-      expect(decoded.args[13]).toEqual([
-        { group: previousGroup, maxConsumed: 5n },
-      ]);
+      expect(decoded.args[13]).toEqual([{ group: previousGroup, maxConsumed: 5n }]);
       expect(tx.action.args.blueSupply).toEqual({
         market: blueMarket,
         assets: 1_000n,
@@ -4129,7 +3948,7 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("does not use deployless reads when supportDeployless is false", async () => {
+    test('does not use deployless reads when supportDeployless is false', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
 
@@ -4147,7 +3966,7 @@ describe("MorphoMidnight", () => {
       });
       const ethCalls = handle.request.mock.calls
         .map(([call]) => call)
-        .filter((call) => call.method === "eth_call");
+        .filter((call) => call.method === 'eth_call');
 
       expect(output).toBeDefined();
       expect(ethCalls.length).toBeGreaterThan(0);
@@ -4155,30 +3974,28 @@ describe("MorphoMidnight", () => {
         ethCalls.every((call) => {
           const transaction = call.params?.[0];
           return (
-            typeof transaction === "object" &&
+            typeof transaction === 'object' &&
             transaction !== null &&
-            "to" in transaction &&
+            'to' in transaction &&
             transaction.to != null
           );
         }),
       ).toBe(true);
     });
 
-    test("error: NonPositiveInputError", async () => {
+    test('error: NonPositiveInputError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), { assetsToPark: 0n }),
       ).rejects.toThrow(NonPositiveInputError);
     });
 
-    test("error: EmptyBlueParkingMarketError for an empty parking market", async () => {
+    test('error: EmptyBlueParkingMarketError for an empty parking market', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle, { totalSupplyShares: 0n, deadSupplyShares: 0n });
-      await expect(prepare(handle)).rejects.toBeInstanceOf(
-        EmptyBlueParkingMarketError,
-      );
+      await expect(prepare(handle)).rejects.toBeInstanceOf(EmptyBlueParkingMarketError);
     });
 
-    test("builds from a non-empty parking market with no dead supply shares", async () => {
+    test('builds from a non-empty parking market with no dead supply shares', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle, { deadSupplyShares: 0n });
 
@@ -4187,7 +4004,7 @@ describe("MorphoMidnight", () => {
       expect(output.buildTx().to).toBe(midnightBundlesV2);
     });
 
-    test("error: ZeroBlueParkingSharesError", async () => {
+    test('error: ZeroBlueParkingSharesError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle, {
         totalSupplyAssets: 2_000_000_000_000n,
@@ -4204,12 +4021,9 @@ describe("MorphoMidnight", () => {
       );
     });
 
-    test("error: ZeroBlueParkingSharesError after interest accrual", async () => {
+    test('error: ZeroBlueParkingSharesError after interest accrual', async () => {
       const handle = createMockClient(midnightTestChain);
-      const adaptiveCurveIrm = getChainAddress(
-        midnightChainId,
-        "adaptiveCurveIrm",
-      );
+      const adaptiveCurveIrm = getChainAddress(midnightChainId, 'adaptiveCurveIrm');
       const accruedBlueMarket = { ...blueMarket, irm: adaptiveCurveIrm };
       // One asset buys exactly one share before accrual; the fixtureNow seconds of interest
       // accrued since a zero lastUpdate round it down to zero shares.
@@ -4230,11 +4044,7 @@ describe("MorphoMidnight", () => {
       });
 
       expect(
-        BlueMarketUtils.toSupplyShares(
-          1n,
-          { totalSupplyAssets, totalSupplyShares },
-          "Down",
-        ),
+        BlueMarketUtils.toSupplyShares(1n, { totalSupplyAssets, totalSupplyShares }, 'Down'),
       ).toBe(1n);
       expect(
         new BlueMarket({
@@ -4248,7 +4058,7 @@ describe("MorphoMidnight", () => {
           rateAtTarget,
         })
           .accrueInterest(Time.timestamp())
-          .toSupplyShares(1n, "Down"),
+          .toSupplyShares(1n, 'Down'),
       ).toBe(0n);
 
       const promise = prepare(handle, {
@@ -4264,7 +4074,7 @@ describe("MorphoMidnight", () => {
       );
     });
 
-    test("supports Blue markets with unsupported nonzero IRMs", async () => {
+    test('supports Blue markets with unsupported nonzero IRMs', async () => {
       const handle = createMockClient(midnightTestChain);
       const unsupportedIrmMarket = {
         ...blueMarket,
@@ -4288,7 +4098,7 @@ describe("MorphoMidnight", () => {
       expect(output).toBeDefined();
     });
 
-    test("error: MidnightOfferSideMismatchError", async () => {
+    test('error: MidnightOfferSideMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
 
@@ -4300,7 +4110,7 @@ describe("MorphoMidnight", () => {
       expect(handle.request).not.toHaveBeenCalled();
     });
 
-    test("error: MidnightOfferReduceOnlyError", async () => {
+    test('error: MidnightOfferReduceOnlyError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
 
@@ -4311,7 +4121,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferReduceOnlyError);
     });
 
-    test("error: MidnightOfferMarketLoanTokenMismatchError", async () => {
+    test('error: MidnightOfferMarketLoanTokenMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle, {
         marketParams: { ...blueMarket, loanToken: midnightAddresses.dai },
@@ -4324,7 +4134,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMarketLoanTokenMismatchError);
     });
 
-    test("error: MidnightOfferCallbackMismatchError", async () => {
+    test('error: MidnightOfferCallbackMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
 
@@ -4335,23 +4145,20 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferCallbackMismatchError);
     });
 
-    test("error: MidnightOfferCallbackDataMismatchError", async () => {
+    test('error: MidnightOfferCallbackDataMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       mockBlueReads(handle);
 
       await expect(
         prepare(handle, {
-          offers: rateTree(blueOffer({ callbackData: "0x" })),
+          offers: rateTree(blueOffer({ callbackData: '0x' })),
         }),
       ).rejects.toThrow(MidnightOfferCallbackDataMismatchError);
     });
   });
 
-  describe("makeBorrow", () => {
-    const prepare = (
-      handle: MidnightMockHandle,
-      overrides: Partial<MakeOffersParams> = {},
-    ) =>
+  describe('makeBorrow', () => {
+    const prepare = (handle: MidnightMockHandle, overrides: Partial<MakeOffersParams> = {}) =>
       midnightWithHandle(handle).makeBorrow({
         accountAddress: midnightAddresses.maker,
         offers: rateTree(makerOffer({ buy: false })),
@@ -4360,14 +4167,14 @@ describe("MorphoMidnight", () => {
         ...overrides,
       });
 
-    test("behavior: a fresh handle builds the same transaction", async () => {
+    test('behavior: a fresh handle builds the same transaction', async () => {
       const outputA = await prepare(createMockClient(midnightTestChain));
       const outputB = await prepare(createMockClient(midnightTestChain));
 
       expect(outputB.buildTx()).toEqual(outputA.buildTx());
     });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       await expect(
         new MorphoMidnight(client, midnightChainId + 1).makeBorrow({
           accountAddress: midnightAddresses.maker,
@@ -4378,7 +4185,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(ChainIdMismatchError);
     });
 
-    test("error: rejects a mismatched seller receiver before mempool validation", async () => {
+    test('error: rejects a mismatched seller receiver before mempool validation', async () => {
       const fetch = vi.fn(offerValidation.fetch);
 
       await expect(
@@ -4393,7 +4200,7 @@ describe("MorphoMidnight", () => {
         }),
       ).rejects.toThrow(
         expect.objectContaining({
-          name: "MidnightOfferSellerReceiverMismatchError",
+          name: 'MidnightOfferSellerReceiverMismatchError',
           index: 0,
           expectedReceiver: midnightAddresses.maker,
           actualReceiver: midnightAddresses.taker,
@@ -4402,11 +4209,11 @@ describe("MorphoMidnight", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    test("error: MidnightOfferSellerReceiverMismatchError for a zero sell receiver in a tree request", async () => {
+    test('error: MidnightOfferSellerReceiverMismatchError for a zero sell receiver in a tree request', async () => {
       const fetch = vi.fn(offerValidation.fetch);
       const result = prepare(createMockClient(midnightTestChain), {
         offers: {
-          type: "rateV1",
+          type: 'rateV1',
           entries: [
             {
               offer: {
@@ -4421,9 +4228,7 @@ describe("MorphoMidnight", () => {
         validation: { ...offerValidation, fetch },
       });
 
-      await expect(result).rejects.toBeInstanceOf(
-        MidnightOfferSellerReceiverMismatchError,
-      );
+      await expect(result).rejects.toBeInstanceOf(MidnightOfferSellerReceiverMismatchError);
       await expect(result).rejects.toMatchObject({
         index: 0,
         expectedReceiver: midnightAddresses.maker,
@@ -4432,7 +4237,7 @@ describe("MorphoMidnight", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, false);
       const output = await prepare(handle, {
@@ -4445,12 +4250,10 @@ describe("MorphoMidnight", () => {
         data: tx.data,
       });
 
-      expect(
-        requirements.some(({ action }) => action.type === "erc20Approval"),
-      ).toBe(false);
+      expect(requirements.some(({ action }) => action.type === 'erc20Approval')).toBe(false);
       expect(requirements.map(({ action }) => action)).toEqual([
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -4469,7 +4272,7 @@ describe("MorphoMidnight", () => {
       expect(decoded.args[4]).toEqual([]);
     });
 
-    test("error: MidnightOfferSideMismatchError", async () => {
+    test('error: MidnightOfferSideMismatchError', async () => {
       const handle = createMockClient(midnightTestChain);
       await expect(
         prepare(handle, {
@@ -4479,7 +4282,7 @@ describe("MorphoMidnight", () => {
       expect(handle.request).not.toHaveBeenCalled();
     });
 
-    test("error: MidnightOfferReduceOnlyError", async () => {
+    test('error: MidnightOfferReduceOnlyError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           offers: rateTree(makerOffer({ buy: false, reduceOnly: true })),
@@ -4488,13 +4291,10 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe.each(["makeWithdraw", "makeRepay"] as const)("%s", (method) => {
-    const buy = method === "makeRepay";
+  describe.each(['makeWithdraw', 'makeRepay'] as const)('%s', (method) => {
+    const buy = method === 'makeRepay';
     const prepareWithValidation = (validation: typeof offerValidation) => {
-      const prepare = (
-        handle: MidnightMockHandle,
-        offers: MidnightMakerTreeInput,
-      ) => {
+      const prepare = (handle: MidnightMockHandle, offers: MidnightMakerTreeInput) => {
         const params = {
           accountAddress: midnightAddresses.maker,
           offers,
@@ -4503,7 +4303,7 @@ describe("MorphoMidnight", () => {
           cancellations: [{ group: previousGroup, maxConsumed: 5n }],
         };
         const entity = midnightWithHandle(handle);
-        return method === "makeRepay"
+        return method === 'makeRepay'
           ? entity.makeRepay({
               ...params,
               loanToken: midnightAddresses.loanToken,
@@ -4517,8 +4317,8 @@ describe("MorphoMidnight", () => {
     };
     const prepare = prepareWithValidation(offerValidation);
 
-    test.each(["priceV1", "rateV1"] as const)(
-      "behavior: publishes an unchanged %s units-capped exit",
+    test.each(['priceV1', 'rateV1'] as const)(
+      'behavior: publishes an unchanged %s units-capped exit',
       async (type) => {
         const handle = createMockClient(midnightTestChain);
         mockMidnightAuthorization(handle, false);
@@ -4529,7 +4329,7 @@ describe("MorphoMidnight", () => {
             result: 0n,
           });
         }
-        const ratifier = type === "priceV1" ? priceRatifierV1 : rateRatifierV1;
+        const ratifier = type === 'priceV1' ? priceRatifierV1 : rateRatifierV1;
         const offer = makerOffer({
           buy,
           reduceOnly: true,
@@ -4538,7 +4338,7 @@ describe("MorphoMidnight", () => {
           ratifier,
         });
         const tree =
-          type === "priceV1"
+          type === 'priceV1'
             ? Tree.create({ type, entries: [{ offer }] })
             : Tree.create({ type, entries: [{ offer, rate: 1_000_000_000n }] });
         const output = await prepare(handle, tree);
@@ -4553,24 +4353,15 @@ describe("MorphoMidnight", () => {
         expect(tx.to).toBe(midnightBundlesV2);
         expect(tx.value).toBe(0n);
         expect(Object.isFrozen(tx)).toBe(true);
-        expect(decoded.functionName).toBe("midnightBundlesV2CancelAndMake");
+        expect(decoded.functionName).toBe('midnightBundlesV2CancelAndMake');
         expect(decoded.args[1]).toBe(0n);
         expect(decoded.args[4]).toEqual([]);
         expect(decoded.args[5]).toBe(ratifier);
         expect(decoded.args[6]).toBe(tree.root);
-        expect(decoded.args.slice(7, 13)).toEqual([
-          0n,
-          0n,
-          0n,
-          0,
-          zeroHash,
-          zeroHash,
-        ]);
-        expect(decoded.args[13]).toEqual([
-          { group: previousGroup, maxConsumed: 5n },
-        ]);
+        expect(decoded.args.slice(7, 13)).toEqual([0n, 0n, 0n, 0, zeroHash, zeroHash]);
+        expect(decoded.args[13]).toEqual([{ group: previousGroup, maxConsumed: 5n }]);
         const items =
-          tree.type === "priceV1"
+          tree.type === 'priceV1'
             ? PriceRatifierV1.ratify({ tree })
             : RateRatifierV1.ratify({ tree });
         expect(decoded.args[14]).toBe(await Payload.encode(items));
@@ -4579,7 +4370,7 @@ describe("MorphoMidnight", () => {
           ...(buy
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: {
                     spender: midnightAddresses.midnight,
                     amount: maxUint256,
@@ -4588,7 +4379,7 @@ describe("MorphoMidnight", () => {
               ]
             : []),
           {
-            type: "midnightAuthorization",
+            type: 'midnightAuthorization',
             args: {
               authorized: midnightBundlesV2,
               isAuthorized: true,
@@ -4596,15 +4387,13 @@ describe("MorphoMidnight", () => {
             },
           },
         ]);
-        expect(
-          requirements.every((requirement) => !("sign" in requirement)),
-        ).toBe(true);
+        expect(requirements.every((requirement) => !('sign' in requirement))).toBe(true);
         const fresh = await prepare(createMockClient(midnightTestChain), tree);
         expect(fresh.buildTx()).toEqual(tx);
       },
     );
 
-    test("error: rejects a non-reduce-only offer anywhere in the tree", async () => {
+    test('error: rejects a non-reduce-only offer anywhere in the tree', async () => {
       const fetch = vi.fn(offerValidation.fetch);
       await expect(
         prepareWithValidation({ ...offerValidation, fetch })(
@@ -4623,7 +4412,7 @@ describe("MorphoMidnight", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    test("error: rejects the opposite exit side", async () => {
+    test('error: rejects the opposite exit side', async () => {
       const fetch = vi.fn(offerValidation.fetch);
       await expect(
         prepareWithValidation({ ...offerValidation, fetch })(
@@ -4641,7 +4430,7 @@ describe("MorphoMidnight", () => {
       expect(fetch).not.toHaveBeenCalled();
     });
 
-    test("error: retains maker validation", async () => {
+    test('error: retains maker validation', async () => {
       await expect(
         prepare(
           createMockClient(midnightTestChain),
@@ -4658,18 +4447,16 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferMakerMismatchError);
     });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       const entity = new MorphoMidnight(client, midnightChainId + 1);
       const params = {
         accountAddress: midnightAddresses.maker,
-        offers: rateTree(
-          makerOffer({ buy, reduceOnly: true, maxAssets: 0n, maxUnits: 100n }),
-        ),
+        offers: rateTree(makerOffer({ buy, reduceOnly: true, maxAssets: 0n, maxUnits: 100n })),
         deadline: maxUint256,
         validation: offerValidation,
       };
       await expect(
-        method === "makeRepay"
+        method === 'makeRepay'
           ? entity.makeRepay({
               ...params,
               loanToken: midnightAddresses.loanToken,
@@ -4680,7 +4467,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("supplyCollateralMakeBorrow", () => {
+  describe('supplyCollateralMakeBorrow', () => {
     const market = new MarketParams({
       ...midnightMarket,
       maturity: apiValidMaturity,
@@ -4711,14 +4498,14 @@ describe("MorphoMidnight", () => {
         ...overrides,
       });
 
-    test("behavior: a fresh handle builds the same transaction", async () => {
+    test('behavior: a fresh handle builds the same transaction', async () => {
       const outputA = await prepare(createMockClient(midnightTestChain));
       const outputB = await prepare(createMockClient(midnightTestChain));
 
       expect(outputB.buildTx()).toEqual(outputA.buildTx());
     });
 
-    test("behavior: an unencodable collateral market throws a typed encoding error", async () => {
+    test('behavior: an unencodable collateral market throws a typed encoding error', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           collateral: {
@@ -4727,18 +4514,18 @@ describe("MorphoMidnight", () => {
           },
         }),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "marketId",
+        name: 'MidnightCalldataEncodingError',
+        input: 'marketId',
         cause: expect.any(IntegerOutOfRangeError),
       });
     });
 
-    test("behavior: an unencodable offer throws a typed encoding error", async () => {
+    test('behavior: an unencodable offer throws a typed encoding error', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           // A tree request is hashed by the SDK, after the input reaches it.
           offers: {
-            type: "rateV1",
+            type: 'rateV1',
             entries: [
               {
                 offer: midnightBaseOffer({
@@ -4756,13 +4543,13 @@ describe("MorphoMidnight", () => {
           },
         }),
       ).rejects.toMatchObject({
-        name: "MidnightCalldataEncodingError",
-        input: "offers",
+        name: 'MidnightCalldataEncodingError',
+        input: 'offers',
         cause: expect.any(IntegerOutOfRangeError),
       });
     });
 
-    test("error: collateral supplies whose per-index sum exceeds uint128", async () => {
+    test('error: collateral supplies whose per-index sum exceeds uint128', async () => {
       const error = await prepare(createMockClient(midnightTestChain), {
         collateral: {
           market,
@@ -4775,11 +4562,11 @@ describe("MorphoMidnight", () => {
 
       expect(error).toBeInstanceOf(InputExceedsMaxError);
       expect(error).toMatchObject({
-        field: "collateral.supplies(collateralIndex=0)",
+        field: 'collateral.supplies(collateralIndex=0)',
       });
     });
 
-    test("behavior: collateral supplies may sum to uint128", async () => {
+    test('behavior: collateral supplies may sum to uint128', async () => {
       const output = await prepare(createMockClient(midnightTestChain), {
         collateral: {
           market,
@@ -4794,7 +4581,7 @@ describe("MorphoMidnight", () => {
     });
 
     test.each(nativeFundingCases(2000n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         const wNativeCollateralParams = new MarketParams({
@@ -4802,9 +4589,7 @@ describe("MorphoMidnight", () => {
           maturity: apiValidMaturity,
         });
         const output = await prepare(handle, {
-          offers: rateTree(
-            makerOffer({ buy: false, market: wNativeCollateralParams }),
-          ),
+          offers: rateTree(makerOffer({ buy: false, market: wNativeCollateralParams })),
           collateral: {
             market: wNativeCollateralParams,
             supplies: [{ collateralIndex: 0n, assets: 2_000n }],
@@ -4820,7 +4605,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -4839,7 +4624,7 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("error: MidnightOfferReduceOnlyError", async () => {
+    test('error: MidnightOfferReduceOnlyError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           offers: rateTree(makerOffer({ buy: false, reduceOnly: true })),
@@ -4847,7 +4632,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MidnightOfferReduceOnlyError);
     });
 
-    test("behavior: collateral supplies require approval to MidnightBundlesV2", async () => {
+    test('behavior: collateral supplies require approval to MidnightBundlesV2', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -4864,7 +4649,7 @@ describe("MorphoMidnight", () => {
 
       expect(requirements.map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: {
             spender: midnightBundlesV2,
             amount: maxUint256,
@@ -4872,12 +4657,10 @@ describe("MorphoMidnight", () => {
         },
       ]);
       expect(decoded.args[3]).toEqual(MarketUtils.toStruct(market));
-      expect(decoded.args[4]).toEqual([
-        { collateralIndex: 0n, assets: 2_000n },
-      ]);
+      expect(decoded.args[4]).toEqual([{ collateralIndex: 0n, assets: 2_000n }]);
     });
 
-    test("behavior: accepts a plain-object collateral market", async () => {
+    test('behavior: accepts a plain-object collateral market', async () => {
       const plainMarket = { ...market };
       expect(plainMarket).not.toBeInstanceOf(MarketParams);
       const supplies = [{ collateralIndex: 0n, assets: 2_000n }];
@@ -4914,7 +4697,7 @@ describe("MorphoMidnight", () => {
       );
     });
 
-    test("behavior: sums repeated supplies into one approval", async () => {
+    test('behavior: sums repeated supplies into one approval', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -4932,20 +4715,16 @@ describe("MorphoMidnight", () => {
         },
       });
 
-      expect(
-        (await output.getRequirements()).map(({ action }) => action),
-      ).toEqual([
+      expect((await output.getRequirements()).map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
       ]);
     });
 
-    test("behavior: requests one MidnightBundlesV2 approval per collateral token", async () => {
-      const secondCollateralToken = getAddress(
-        "0x0000000000000000000000000000000000007100",
-      );
+    test('behavior: requests one MidnightBundlesV2 approval per collateral token', async () => {
+      const secondCollateralToken = getAddress('0x0000000000000000000000000000000000007100');
       const collateralMarket = new MarketParams({
         ...market,
         collateralParams: [
@@ -4979,19 +4758,17 @@ describe("MorphoMidnight", () => {
         },
       });
 
-      expect(
-        (await output.getRequirements()).map(({ action }) => action),
-      ).toEqual([
+      expect((await output.getRequirements()).map(({ action }) => action)).toEqual([
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: midnightBundlesV2, amount: maxUint256 },
         },
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: {
             authorized: midnightBundlesV2,
             isAuthorized: true,
@@ -5001,7 +4778,7 @@ describe("MorphoMidnight", () => {
       ]);
     });
 
-    test("error: EmptyMidnightCollateralSuppliesError", async () => {
+    test('error: EmptyMidnightCollateralSuppliesError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           collateral: { market, supplies: [] },
@@ -5009,16 +4786,13 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(EmptyMidnightCollateralSuppliesError);
     });
 
-    test("error: ChainIdMismatchError", async () => {
+    test('error: ChainIdMismatchError', async () => {
       await expect(
-        new MorphoMidnight(
-          client,
-          midnightChainId + 1,
-        ).supplyCollateralMakeBorrow(params),
+        new MorphoMidnight(client, midnightChainId + 1).supplyCollateralMakeBorrow(params),
       ).rejects.toThrow(ChainIdMismatchError);
     });
 
-    test("error: MarketIdMismatchError", async () => {
+    test('error: MarketIdMismatchError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           collateral: {
@@ -5029,7 +4803,7 @@ describe("MorphoMidnight", () => {
       ).rejects.toThrow(MarketIdMismatchError);
     });
 
-    test("error: UnknownCollateralIndexError", async () => {
+    test('error: UnknownCollateralIndexError', async () => {
       await expect(
         prepare(createMockClient(midnightTestChain), {
           collateral: {
@@ -5041,7 +4815,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("withdrawCollateralBatch", () => {
+  describe('withdrawCollateralBatch', () => {
     const params = (debt = 0n) => {
       const market = marketWithTwoCollaterals();
       return {
@@ -5058,7 +4832,7 @@ describe("MorphoMidnight", () => {
         ],
       };
     };
-    test("two entries within health, default receiver and stateless handles", async () => {
+    test('two entries within health, default receiver and stateless handles', async () => {
       const input = params(1_000n);
       const output = midnight().withdrawCollateralBatch(input);
       const before = [...input.positionData.collateral];
@@ -5066,14 +4840,12 @@ describe("MorphoMidnight", () => {
       await expect(output.getRequirements()).resolves.toEqual([]);
       expect(output.buildTx()).toEqual(tx);
       expect(midnight().withdrawCollateralBatch(input).buildTx()).toEqual(tx);
-      expect(tx.action.args.collateralWithdrawals).toEqual(
-        input.collateralWithdrawals,
-      );
+      expect(tx.action.args.collateralWithdrawals).toEqual(input.collateralWithdrawals);
       expect(tx.action.args.receiver).toBe(input.accountAddress);
       expect(input.positionData.collateral).toEqual(before);
       expect(tx).not.toBeInstanceOf(Promise);
     });
-    test("buffer limit passes; one unit more debt fails", () => {
+    test('buffer limit passes; one unit more debt fails', () => {
       const input = params();
       const limit = [8_000n, 9_000n]
         .entries()
@@ -5087,12 +4859,10 @@ describe("MorphoMidnight", () => {
             ),
           0n,
         );
-      expect(() =>
-        midnight().withdrawCollateralBatch(params(limit)),
-      ).not.toThrow();
-      expect(() =>
-        midnight().withdrawCollateralBatch(params(limit + 1n)),
-      ).toThrow(WithdrawMakesPositionUnhealthyError);
+      expect(() => midnight().withdrawCollateralBatch(params(limit))).not.toThrow();
+      expect(() => midnight().withdrawCollateralBatch(params(limit + 1n))).toThrow(
+        WithdrawMakesPositionUnhealthyError,
+      );
       expect(() =>
         midnight().withdrawCollateralBatch({
           ...params(limit),
@@ -5103,7 +4873,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(WithdrawMakesPositionUnhealthyError);
     });
-    test("full balance plus partial, debt free without prices and explicit receiver", () => {
+    test('full balance plus partial, debt free without prices and explicit receiver', () => {
       const input = params();
       const tx = midnight()
         .withdrawCollateralBatch({
@@ -5141,31 +4911,23 @@ describe("MorphoMidnight", () => {
         { collateralWithdrawals: [{ collateralIndex: 2n, assets: 1n }] },
         UnknownCollateralIndexError,
       ],
-      [
-        { collateralWithdrawals: [{ collateralIndex: 0n, assets: 0n }] },
-        NonPositiveInputError,
-      ],
-      [
-        { collateralWithdrawals: [{ collateralIndex: 0n, assets: -1n }] },
-        NonPositiveInputError,
-      ],
+      [{ collateralWithdrawals: [{ collateralIndex: 0n, assets: 0n }] }, NonPositiveInputError],
+      [{ collateralWithdrawals: [{ collateralIndex: 0n, assets: -1n }] }, NonPositiveInputError],
       [
         {
-          collateralWithdrawals: [
-            { collateralIndex: 0n, assets: maxUint128 + 1n },
-          ],
+          collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint128 + 1n }],
         },
         InputExceedsMaxError,
       ],
       [{ receiver: zeroAddress }, MidnightZeroReceiverError],
       [{ receiver: midnightAddresses.midnight }, MidnightContractReceiverError],
       [{ accountAddress: zeroAddress }, MidnightZeroAccountError],
-    ])("rejects invalid input %#", (overrides, error) => {
-      expect(() =>
-        midnight().withdrawCollateralBatch({ ...params(), ...overrides }),
-      ).toThrow(error);
+    ])('rejects invalid input %#', (overrides, error) => {
+      expect(() => midnight().withdrawCollateralBatch({ ...params(), ...overrides })).toThrow(
+        error,
+      );
     });
-    test("requires prices for remaining held collateral with debt", () => {
+    test('requires prices for remaining held collateral with debt', () => {
       expect(() =>
         midnight().withdrawCollateralBatch({
           ...params(1n),
@@ -5173,7 +4935,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(MissingMarketPriceError);
     });
-    test("rejects full withdrawal of an empty balance", () => {
+    test('rejects full withdrawal of an empty balance', () => {
       const input = params();
       expect(() =>
         midnight().withdrawCollateralBatch({
@@ -5185,7 +4947,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(NonPositiveInputError);
     });
-    test("validates position market and owner binding", () => {
+    test('validates position market and owner binding', () => {
       const input = params();
       expect(() =>
         midnight().withdrawCollateralBatch({
@@ -5202,7 +4964,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(AccrualPositionUserMismatchError);
     });
-    test("validates market chain and deployment", () => {
+    test('validates market chain and deployment', () => {
       const input = params();
       expect(() =>
         midnight().withdrawCollateralBatch({
@@ -5231,7 +4993,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("withdrawCollateral", () => {
+  describe('withdrawCollateral', () => {
     const params = (debt = 0n) => {
       const market = marketData();
       return {
@@ -5241,20 +5003,17 @@ describe("MorphoMidnight", () => {
         assets: 1_000n,
       };
     };
-    test.each([0n, 1_000n])(
-      "withdraws safely with debt %s and no requirements",
-      async (debt) => {
-        const output = midnight().withdrawCollateral(params(debt));
-        await expect(output.getRequirements()).resolves.toEqual([]);
-        const tx = output.buildTx();
-        expect(tx.to).toBe(midnightAddresses.midnight);
-        expect(tx.action.args.assets).toBe(1_000n);
-        expect(tx.action.args.receiver).toBe(midnightAddresses.taker);
-        expect(tx.action.args.onBehalf).toBe(midnightAddresses.taker);
-        expect(tx.action.type).toBe("midnightWithdrawCollateral");
-      },
-    );
-    test("resolves full balance and explicit receiver", () => {
+    test.each([0n, 1_000n])('withdraws safely with debt %s and no requirements', async (debt) => {
+      const output = midnight().withdrawCollateral(params(debt));
+      await expect(output.getRequirements()).resolves.toEqual([]);
+      const tx = output.buildTx();
+      expect(tx.to).toBe(midnightAddresses.midnight);
+      expect(tx.action.args.assets).toBe(1_000n);
+      expect(tx.action.args.receiver).toBe(midnightAddresses.taker);
+      expect(tx.action.args.onBehalf).toBe(midnightAddresses.taker);
+      expect(tx.action.type).toBe('midnightWithdrawCollateral');
+    });
+    test('resolves full balance and explicit receiver', () => {
       const tx = midnight()
         .withdrawCollateral({
           ...params(),
@@ -5265,7 +5024,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.assets).toBe(10_000n);
       expect(tx.action.args.receiver).toBe(midnightAddresses.maker);
     });
-    test("rejects withdrawals exceeding collateral", () => {
+    test('rejects withdrawals exceeding collateral', () => {
       expect(() =>
         midnight().withdrawCollateral({
           ...params(),
@@ -5273,7 +5032,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(WithdrawExceedsCollateralError);
     });
-    test("rejects unhealthy withdrawals", () => {
+    test('rejects unhealthy withdrawals', () => {
       expect(() =>
         midnight().withdrawCollateral({
           ...params(1_000n),
@@ -5281,7 +5040,7 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(WithdrawMakesPositionUnhealthyError);
     });
-    test("rejects a zero account", () => {
+    test('rejects a zero account', () => {
       expect(() =>
         midnight().withdrawCollateral({
           ...params(),
@@ -5289,23 +5048,22 @@ describe("MorphoMidnight", () => {
         }),
       ).toThrow(MidnightZeroAccountError);
     });
-    test("rejects a partial withdrawal that only the LLTV buffer makes unhealthy", () => {
+    test('rejects a partial withdrawal that only the LLTV buffer makes unhealthy', () => {
       const input = params(6_900n);
-      const remainingCollateral =
-        input.positionData.collateral[0]! - input.assets;
+      const remainingCollateral = input.positionData.collateral[0]! - input.assets;
       const lltv = input.marketData.params.collateralParams[0]!.lltv;
       expect(remainingCollateral).toBe(9_000n);
-      expect(
-        MathLib.mulDivDown(remainingCollateral, lltv, MathLib.WAD),
-      ).toBeGreaterThanOrEqual(input.positionData.debt);
-      expect(
-        MathLib.mulDivDown(remainingCollateral, getSafeLtv(lltv), MathLib.WAD),
-      ).toBeLessThan(input.positionData.debt);
+      expect(MathLib.mulDivDown(remainingCollateral, lltv, MathLib.WAD)).toBeGreaterThanOrEqual(
+        input.positionData.debt,
+      );
+      expect(MathLib.mulDivDown(remainingCollateral, getSafeLtv(lltv), MathLib.WAD)).toBeLessThan(
+        input.positionData.debt,
+      );
       expect(() => midnight().withdrawCollateral(input)).toThrow(
         WithdrawMakesPositionUnhealthyError,
       );
     });
-    test("rejects an empty full withdrawal", () => {
+    test('rejects an empty full withdrawal', () => {
       const market = marketData();
       expect(() =>
         midnight().withdrawCollateral({
@@ -5317,61 +5075,57 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("repayWithdrawCollateral", () => {
+  describe('repayWithdrawCollateral', () => {
     const defaultMarketData = marketData();
     const defaultPositionHealth = positionHealthParams(defaultMarketData, {
       debt: 1_000n,
     });
 
-    test("error: MidnightZeroReceiverError", () => {
+    test('error: MidnightZeroReceiverError', () => {
       const build = () =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
           ...defaultPositionHealth,
           accountAddress: midnightAddresses.taker,
-          repay: { type: "full", maxBuyerAssets: 1_010n },
+          repay: { type: 'full', maxBuyerAssets: 1_010n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
           collateralReceiver: zeroAddress,
           deadline: maxUint256,
         });
 
       expect(build).toThrow(MidnightZeroReceiverError);
-      expect(build).toThrow(
-        expect.objectContaining({ field: "collateralReceiver" }),
-      );
+      expect(build).toThrow(expect.objectContaining({ field: 'collateralReceiver' }));
     });
 
-    test("error: a malformed positionData.user throws a typed encoding error", () => {
+    test('error: a malformed positionData.user throws a typed encoding error', () => {
       const position = defaultPositionHealth.positionData;
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
           ...defaultPositionHealth,
-          positionData: Object.assign(
-            Object.create(Object.getPrototypeOf(position)),
-            position,
-            { user: "0x123" as Address },
-          ),
+          positionData: Object.assign(Object.create(Object.getPrototypeOf(position)), position, {
+            user: '0x123' as Address,
+          }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "full", maxBuyerAssets: 1_010n },
+          repay: { type: 'full', maxBuyerAssets: 1_010n },
           deadline: maxUint256,
         }),
       ).toThrow(
         expect.objectContaining({
-          name: "MidnightCalldataEncodingError",
-          input: "positionData.user",
-          cause: expect.objectContaining({ name: "InvalidAddressError" }),
+          name: 'MidnightCalldataEncodingError',
+          input: 'positionData.user',
+          cause: expect.objectContaining({ name: 'InvalidAddressError' }),
         }),
       );
     });
 
-    test("behavior: accepts deadline = maxUint256 because no offers are taken", () => {
+    test('behavior: accepts deadline = maxUint256 because no offers are taken', () => {
       const tx = midnight()
         .repayWithdrawCollateral({
           marketData: defaultMarketData,
           ...defaultPositionHealth,
           accountAddress: midnightAddresses.taker,
-          repay: { type: "full", maxBuyerAssets: 1_010n },
+          repay: { type: 'full', maxBuyerAssets: 1_010n },
           deadline: maxUint256,
         })
         .buildTx();
@@ -5379,7 +5133,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.deadline).toBe(maxUint256);
     });
 
-    test("behavior: does not apply the take deadline window", () => {
+    test('behavior: does not apply the take deadline window', () => {
       const now = 1_700_000_000n;
       const deadline = now + 3_601n;
       vi.useFakeTimers();
@@ -5391,7 +5145,7 @@ describe("MorphoMidnight", () => {
             marketData: defaultMarketData,
             ...defaultPositionHealth,
             accountAddress: midnightAddresses.taker,
-            repay: { type: "full", maxBuyerAssets: 1_010n },
+            repay: { type: 'full', maxBuyerAssets: 1_010n },
             deadline,
           })
           .buildTx();
@@ -5402,7 +5156,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("default", async () => {
+    test('default', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -5415,7 +5169,7 @@ describe("MorphoMidnight", () => {
         marketData: defaultMarketData,
         ...defaultPositionHealth,
         accountAddress: midnightAddresses.taker,
-        repay: { type: "full", maxBuyerAssets: 1_010n },
+        repay: { type: 'full', maxBuyerAssets: 1_010n },
         collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
         deadline: maxUint256,
       });
@@ -5424,12 +5178,13 @@ describe("MorphoMidnight", () => {
 
       expect(tx.to).toBe(midnightBundlesV2);
       expect(tx.action.args).toMatchObject({
-        repay: { type: "full", maxBuyerAssets: 1_010n },
+        repay: { type: 'full', maxBuyerAssets: 1_010n },
         collateralReceiver: midnightAddresses.taker,
       });
-      expect(
-        requirements.map((requirement) => requirement.action.type),
-      ).toEqual(["erc20Approval", "midnightAuthorization"]);
+      expect(requirements.map((requirement) => requirement.action.type)).toEqual([
+        'erc20Approval',
+        'midnightAuthorization',
+      ]);
       expect(requirements[0]?.action.args).toMatchObject({
         spender: midnightBundlesV2,
         amount: maxUint256,
@@ -5439,7 +5194,7 @@ describe("MorphoMidnight", () => {
       });
     });
 
-    test("behavior: assets repay approves the repaid assets", async () => {
+    test('behavior: assets repay approves the repaid assets', async () => {
       const handle = createMockClient(midnightTestChain);
       mockAllowance({
         handle,
@@ -5453,19 +5208,19 @@ describe("MorphoMidnight", () => {
           marketData: defaultMarketData,
           ...defaultPositionHealth,
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 1_000n },
+          repay: { type: 'assets', assets: 1_000n },
           deadline: maxUint256,
         })
         .getRequirements();
 
       expect(requirements).toHaveLength(1);
       expect(requirements[0]?.action).toMatchObject({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: midnightBundlesV2, amount: maxUint256 },
       });
     });
 
-    test("behavior: withdraw-only flow skips loan approval", async () => {
+    test('behavior: withdraw-only flow skips loan approval', async () => {
       const handle = createMockClient(midnightTestChain);
       mockMidnightAuthorization(handle, true);
 
@@ -5473,20 +5228,18 @@ describe("MorphoMidnight", () => {
         marketData: defaultMarketData,
         ...defaultPositionHealth,
         accountAddress: midnightAddresses.taker,
-        repay: { type: "assets", assets: 0n },
+        repay: { type: 'assets', assets: 0n },
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 2_000n }],
         collateralReceiver: midnightAddresses.maker,
         deadline: maxUint256,
       });
 
       await expect(output.getRequirements()).resolves.toEqual([]);
-      expect(output.buildTx().action.args.collateralReceiver).toBe(
-        midnightAddresses.maker,
-      );
+      expect(output.buildTx().action.args.collateralReceiver).toBe(midnightAddresses.maker);
     });
 
     test.each(nativeFundingCases(1000n))(
-      "behavior: native $funding funding with $allowanceLabel allowance",
+      'behavior: native $funding funding with $allowanceLabel allowance',
       async ({ nativeAmount, allowance, needsApproval }) => {
         const handle = createMockClient(midnightTestChain);
         const wNativeMarketData = new Market({
@@ -5499,7 +5252,7 @@ describe("MorphoMidnight", () => {
           marketData: wNativeMarketData,
           ...positionHealthParams(wNativeMarketData, { debt: 1_000n }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 1_000n },
+          repay: { type: 'assets', assets: 1_000n },
           nativeAmount,
           deadline: maxUint256,
         });
@@ -5510,7 +5263,7 @@ describe("MorphoMidnight", () => {
           needsApproval
             ? [
                 {
-                  type: "erc20Approval",
+                  type: 'erc20Approval',
                   args: { spender: midnightBundlesV2, amount: maxUint256 },
                 },
               ]
@@ -5530,36 +5283,33 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("error: NonPositiveInputError when nothing is repaid or withdrawn", () => {
+    test('error: NonPositiveInputError when nothing is repaid or withdrawn', () => {
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
           ...defaultPositionHealth,
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 0n },
+          repay: { type: 'assets', assets: 0n },
           deadline: maxUint256,
         }),
       ).toThrow(NonPositiveInputError);
     });
 
-    test("error: invalid inputs", () => {
+    test('error: invalid inputs', () => {
       for (const [overrides, error] of [
         [
           { collateralWithdrawals: [{ collateralIndex: 1n, assets: 1n }] },
           UnknownCollateralIndexError,
         ],
-        [{ repay: { type: "assets", assets: -1n } }, NegativeInputError],
-        [
-          { repay: { type: "full", maxBuyerAssets: maxUint256 } },
-          InputExceedsMaxError,
-        ],
+        [{ repay: { type: 'assets', assets: -1n } }, NegativeInputError],
+        [{ repay: { type: 'full', maxBuyerAssets: maxUint256 } }, InputExceedsMaxError],
       ] as const) {
         expect(() =>
           midnight().repayWithdrawCollateral({
             marketData: defaultMarketData,
             ...defaultPositionHealth,
             accountAddress: midnightAddresses.taker,
-            repay: { type: "assets", assets: 1n },
+            repay: { type: 'assets', assets: 1n },
             deadline: maxUint256,
             ...overrides,
           }),
@@ -5567,7 +5317,7 @@ describe("MorphoMidnight", () => {
       }
     });
 
-    test("error: negative repay is rejected before the health check", () => {
+    test('error: negative repay is rejected before the health check', () => {
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5576,14 +5326,14 @@ describe("MorphoMidnight", () => {
             collateral: [1_000n],
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: -1n },
+          repay: { type: 'assets', assets: -1n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
           deadline: maxUint256,
         }),
       ).toThrow(NegativeInputError);
     });
 
-    test("error: ChainIdMismatchError", () => {
+    test('error: ChainIdMismatchError', () => {
       const market = defaultMarketData;
       const wrongMarket = new Market({
         ...market,
@@ -5594,13 +5344,13 @@ describe("MorphoMidnight", () => {
           marketData: wrongMarket,
           ...positionHealthParams(wrongMarket),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 1n },
+          repay: { type: 'assets', assets: 1n },
           deadline: maxUint256,
         }),
       ).toThrow(ChainIdMismatchError);
     });
 
-    test("behavior: withdraws only while debt stays below buffered LLTV", () => {
+    test('behavior: withdraws only while debt stays below buffered LLTV', () => {
       const withdraw = (debt: bigint) =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5609,7 +5359,7 @@ describe("MorphoMidnight", () => {
             collateral: [1_000n],
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 0n },
+          repay: { type: 'assets', assets: 0n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
           deadline: maxUint256,
         });
@@ -5619,7 +5369,7 @@ describe("MorphoMidnight", () => {
       expect(() => withdraw(765n).buildTx()).not.toThrow();
     });
 
-    test("behavior: repayment keeps a small withdrawal under buffered LLTV", () => {
+    test('behavior: repayment keeps a small withdrawal under buffered LLTV', () => {
       const withdraw = (repayAssets: bigint) =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5628,25 +5378,23 @@ describe("MorphoMidnight", () => {
             collateral: [1_000n],
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: repayAssets },
+          repay: { type: 'assets', assets: repayAssets },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
           deadline: maxUint256,
         });
 
-      expect(() => withdraw(0n).buildTx()).toThrow(
-        WithdrawMakesPositionUnhealthyError,
-      );
+      expect(() => withdraw(0n).buildTx()).toThrow(WithdrawMakesPositionUnhealthyError);
       expect(() => withdraw(5n).buildTx()).not.toThrow();
     });
 
-    test("behavior: sparse collateral snapshots are densified before health checks", () => {
+    test('behavior: sparse collateral snapshots are densified before health checks', () => {
       const market = marketWithTwoCollaterals();
       const output = midnight().repayWithdrawCollateral({
         marketData: market,
         positionData: sparsePositionData(market),
         collateralPrices: [ORACLE_PRICE_SCALE, ORACLE_PRICE_SCALE],
         accountAddress: midnightAddresses.taker,
-        repay: { type: "assets", assets: 1n },
+        repay: { type: 'assets', assets: 1n },
         collateralWithdrawals: [{ collateralIndex: 1n, assets: 1n }],
         deadline: maxUint256,
       });
@@ -5654,7 +5402,7 @@ describe("MorphoMidnight", () => {
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("behavior: partial repayment without withdrawals needs no prices", () => {
+    test('behavior: partial repayment without withdrawals needs no prices', () => {
       const output = midnight().repayWithdrawCollateral({
         marketData: defaultMarketData,
         ...positionHealthParams(defaultMarketData, {
@@ -5663,14 +5411,14 @@ describe("MorphoMidnight", () => {
           collateralPrices: [],
         }),
         accountAddress: midnightAddresses.taker,
-        repay: { type: "assets", assets: 400n },
+        repay: { type: 'assets', assets: 400n },
         deadline: maxUint256,
       });
 
       expect(() => output.buildTx()).not.toThrow();
     });
 
-    test("behavior: full repayment and debt-free withdrawals need no prices", () => {
+    test('behavior: full repayment and debt-free withdrawals need no prices', () => {
       const close = midnight().repayWithdrawCollateral({
         marketData: defaultMarketData,
         ...positionHealthParams(defaultMarketData, {
@@ -5679,7 +5427,7 @@ describe("MorphoMidnight", () => {
           collateralPrices: [],
         }),
         accountAddress: midnightAddresses.taker,
-        repay: { type: "full", maxBuyerAssets: 1_000n },
+        repay: { type: 'full', maxBuyerAssets: 1_000n },
         collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
         deadline: maxUint256,
       });
@@ -5692,14 +5440,14 @@ describe("MorphoMidnight", () => {
           collateralPrices: [],
         }),
         accountAddress: midnightAddresses.taker,
-        repay: { type: "assets", assets: 0n },
+        repay: { type: 'assets', assets: 0n },
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         deadline: maxUint256,
       });
       expect(() => debtFreeWithdraw.buildTx()).not.toThrow();
     });
 
-    test("error: MissingMarketPriceError", () => {
+    test('error: MissingMarketPriceError', () => {
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5709,14 +5457,14 @@ describe("MorphoMidnight", () => {
             collateralPrices: [],
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 1n },
+          repay: { type: 'assets', assets: 1n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
           deadline: maxUint256,
         }),
       ).toThrow(MissingMarketPriceError);
     });
 
-    test("error: withdrawal cannot exceed position collateral", () => {
+    test('error: withdrawal cannot exceed position collateral', () => {
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5724,14 +5472,14 @@ describe("MorphoMidnight", () => {
             collateral: [1_000n],
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 0n },
+          repay: { type: 'assets', assets: 0n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1_001n }],
           deadline: maxUint256,
         }),
       ).toThrow(WithdrawExceedsCollateralError);
     });
 
-    test("error: position owner and market must match", () => {
+    test('error: position owner and market must match', () => {
       expect(() =>
         midnight().repayWithdrawCollateral({
           marketData: defaultMarketData,
@@ -5739,7 +5487,7 @@ describe("MorphoMidnight", () => {
             user: midnightAddresses.maker,
           }),
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 0n },
+          repay: { type: 'assets', assets: 0n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
           deadline: maxUint256,
         }),
@@ -5752,7 +5500,7 @@ describe("MorphoMidnight", () => {
           }),
           ...defaultPositionHealth,
           accountAddress: midnightAddresses.taker,
-          repay: { type: "assets", assets: 0n },
+          repay: { type: 'assets', assets: 0n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
           deadline: maxUint256,
         }),
@@ -5760,7 +5508,7 @@ describe("MorphoMidnight", () => {
     });
   });
 
-  describe("cancelOffers", () => {
+  describe('cancelOffers', () => {
     const entityFor = (
       handle: MidnightMockHandle,
       options: { readonly metadata?: { readonly origin: string } } = {},
@@ -5770,7 +5518,7 @@ describe("MorphoMidnight", () => {
         midnightChainId,
       );
 
-    test("default: one group builds a bare setConsumed to Midnight with no requirements", async () => {
+    test('default: one group builds a bare setConsumed to Midnight with no requirements', async () => {
       const handle = createMockClient(midnightTestChain);
       const output = entityFor(handle).cancelOffers({
         accountAddress: midnightAddresses.maker,
@@ -5786,11 +5534,11 @@ describe("MorphoMidnight", () => {
       expect(tx.to).not.toBe(midnightBundlesV2);
       expect(tx.value).toBe(0n);
       expect(decodeFunctionData({ abi: midnightAbi, data: tx.data })).toEqual({
-        functionName: "setConsumed",
+        functionName: 'setConsumed',
         args: [previousGroup, maxUint128, midnightAddresses.maker],
       });
       expect(tx.action).toEqual({
-        type: "midnightCancelOffers",
+        type: 'midnightCancelOffers',
         args: {
           groups: [previousGroup],
           onBehalf: midnightAddresses.maker,
@@ -5799,7 +5547,7 @@ describe("MorphoMidnight", () => {
       expect(Object.isFrozen(tx)).toBe(true);
     });
 
-    test("behavior: several groups build one Midnight multicall with no requirements", async () => {
+    test('behavior: several groups build one Midnight multicall with no requirements', async () => {
       const handle = createMockClient(midnightTestChain);
       const groups = [previousGroup, makerGroup];
       const output = entityFor(handle).cancelOffers({
@@ -5813,37 +5561,29 @@ describe("MorphoMidnight", () => {
       expect(handle.request).not.toHaveBeenCalled();
       expect(tx.to).toBe(midnightAddresses.midnight);
       const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-      expect(decoded.functionName).toBe("multicall");
-      if (decoded.functionName !== "multicall") {
-        throw new Error("expected multicall");
+      expect(decoded.functionName).toBe('multicall');
+      if (decoded.functionName !== 'multicall') {
+        throw new Error('expected multicall');
       }
-      expect(
-        decoded.args[0].map((data) =>
-          decodeFunctionData({ abi: midnightAbi, data }),
-        ),
-      ).toEqual(
+      expect(decoded.args[0].map((data) => decodeFunctionData({ abi: midnightAbi, data }))).toEqual(
         groups.map((group) => ({
-          functionName: "setConsumed",
+          functionName: 'setConsumed',
           args: [group, maxUint128, midnightAddresses.maker],
         })),
       );
       expect(tx.action).toEqual({
-        type: "midnightCancelOffers",
+        type: 'midnightCancelOffers',
         args: { groups, onBehalf: midnightAddresses.maker },
       });
     });
 
-    test("behavior: buildTx is independent of getRequirements and identical across handles", async () => {
+    test('behavior: buildTx is independent of getRequirements and identical across handles', async () => {
       const params = {
         accountAddress: midnightAddresses.maker,
         groups: [previousGroup, makerGroup],
       };
-      const prepared = entityFor(
-        createMockClient(midnightTestChain),
-      ).cancelOffers(params);
-      const fresh = entityFor(createMockClient(midnightTestChain)).cancelOffers(
-        params,
-      );
+      const prepared = entityFor(createMockClient(midnightTestChain)).cancelOffers(params);
+      const fresh = entityFor(createMockClient(midnightTestChain)).cancelOffers(params);
 
       const beforeRequirements = prepared.buildTx();
       await prepared.getRequirements();
@@ -5853,15 +5593,13 @@ describe("MorphoMidnight", () => {
       await expect(prepared.getRequirements()).resolves.toEqual([]);
     });
 
-    test("behavior: snapshots accountAddress", () => {
+    test('behavior: snapshots accountAddress', () => {
       let accountAddressReads = 0;
       const tx = entityFor(createMockClient(midnightTestChain))
         .cancelOffers({
           get accountAddress() {
             accountAddressReads += 1;
-            return accountAddressReads === 1
-              ? midnightAddresses.maker
-              : zeroAddress;
+            return accountAddressReads === 1 ? midnightAddresses.maker : zeroAddress;
           },
           groups: [previousGroup],
         })
@@ -5871,7 +5609,7 @@ describe("MorphoMidnight", () => {
       expect(tx.action.args.onBehalf).toBe(midnightAddresses.maker);
     });
 
-    test("behavior: appends metadata", () => {
+    test('behavior: appends metadata', () => {
       const plain = entityFor(createMockClient(midnightTestChain))
         .cancelOffers({
           accountAddress: midnightAddresses.maker,
@@ -5879,7 +5617,7 @@ describe("MorphoMidnight", () => {
         })
         .buildTx();
       const tx = entityFor(createMockClient(midnightTestChain), {
-        metadata: { origin: "a1b2c3d4" },
+        metadata: { origin: 'a1b2c3d4' },
       })
         .cancelOffers({
           accountAddress: midnightAddresses.maker,
@@ -5890,7 +5628,7 @@ describe("MorphoMidnight", () => {
       expect(tx.data).toBe(`${plain.data}a1b2c3d4`);
     });
 
-    test("error: EmptyMidnightGroupCancellationsError", () => {
+    test('error: EmptyMidnightGroupCancellationsError', () => {
       expect(() =>
         new MorphoMidnight(client, midnightChainId).cancelOffers({
           accountAddress: midnightAddresses.maker,
@@ -5899,7 +5637,7 @@ describe("MorphoMidnight", () => {
       ).toThrow(EmptyMidnightGroupCancellationsError);
     });
 
-    test("error: DuplicateMidnightGroupCancellationError", () => {
+    test('error: DuplicateMidnightGroupCancellationError', () => {
       expect(() =>
         new MorphoMidnight(client, midnightChainId).cancelOffers({
           accountAddress: midnightAddresses.maker,
@@ -5908,17 +5646,17 @@ describe("MorphoMidnight", () => {
       ).toThrow(DuplicateMidnightGroupCancellationError);
     });
 
-    test("error: InvalidMidnightHexInputError", () => {
+    test('error: InvalidMidnightHexInputError', () => {
       expect(() =>
         new MorphoMidnight(client, midnightChainId).cancelOffers({
           accountAddress: midnightAddresses.maker,
-          groups: ["0x01"],
+          groups: ['0x01'],
         }),
       ).toThrow(InvalidMidnightHexInputError);
     });
 
-    test.each(["not-an-address", zeroAddress] as const)(
-      "error: MidnightInvalidAccountAddressError on %s",
+    test.each(['not-an-address', zeroAddress] as const)(
+      'error: MidnightInvalidAccountAddressError on %s',
       (accountAddress) => {
         expect(() =>
           new MorphoMidnight(client, midnightChainId).cancelOffers({
@@ -5929,11 +5667,11 @@ describe("MorphoMidnight", () => {
       },
     );
 
-    test("error: rejects a bad-checksum accountAddress synchronously", () => {
+    test('error: rejects a bad-checksum accountAddress synchronously', () => {
       // Built at runtime: the address lint checksums every hex address literal.
-      const badChecksum = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed".replace(
-        "F3E9",
-        "f3E9",
+      const badChecksum = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'.replace(
+        'F3E9',
+        'f3E9',
       ) as Address;
       let error: unknown;
       try {
@@ -5949,7 +5687,7 @@ describe("MorphoMidnight", () => {
       expect(error).toMatchObject({ value: badChecksum });
     });
 
-    test("error: ChainIdMismatchError", () => {
+    test('error: ChainIdMismatchError', () => {
       expect(() =>
         new MorphoMidnight(client, midnightChainId + 1).cancelOffers({
           accountAddress: midnightAddresses.maker,
@@ -5960,10 +5698,10 @@ describe("MorphoMidnight", () => {
   });
 });
 
-describe("parsed direct Midnight paths", () => {
+describe('parsed direct Midnight paths', () => {
   const cases = [
     {
-      name: "supplyCollateral",
+      name: 'supplyCollateral',
       prepare: (sdk: MorphoMidnight) =>
         sdk.supplyCollateral({
           marketData: marketData(),
@@ -5979,7 +5717,7 @@ describe("parsed direct Midnight paths", () => {
         }),
     },
     {
-      name: "withdrawCollateral",
+      name: 'withdrawCollateral',
       prepare: (sdk: MorphoMidnight) => {
         const market = marketData();
         return sdk.withdrawCollateral({
@@ -5999,7 +5737,7 @@ describe("parsed direct Midnight paths", () => {
         }),
     },
     {
-      name: "redeem",
+      name: 'redeem',
       prepare: (sdk: MorphoMidnight) =>
         sdk.redeem({
           positionData: positionData(marketData()),
@@ -6014,7 +5752,7 @@ describe("parsed direct Midnight paths", () => {
           units: 100n,
         }),
     },
-    ...(["assets", "full"] as const).map((mode) => ({
+    ...(['assets', 'full'] as const).map((mode) => ({
       name: `repayWithdrawCollateral ${mode}`,
       prepare: (sdk: MorphoMidnight) => {
         const market = marketData();
@@ -6023,9 +5761,9 @@ describe("parsed direct Midnight paths", () => {
           ...positionHealthParams(market, { debt: 100n }),
           accountAddress: midnightAddresses.taker,
           repay:
-            mode === "assets"
-              ? { type: "assets", assets: 100n }
-              : { type: "full", maxBuyerAssets: 100n },
+            mode === 'assets'
+              ? { type: 'assets', assets: 100n }
+              : { type: 'full', maxBuyerAssets: 100n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
           deadline: maxUint256,
         });
@@ -6035,9 +5773,9 @@ describe("parsed direct Midnight paths", () => {
           chainId: midnightChainId,
           market: midnightMarket,
           repay:
-            mode === "assets"
-              ? { type: "assets", assets: 100n }
-              : { type: "full", maxBuyerAssets: 100n },
+            mode === 'assets'
+              ? { type: 'assets', assets: 100n }
+              : { type: 'full', maxBuyerAssets: 100n },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
           collateralReceiver: midnightAddresses.taker,
           deadline: maxUint256,
@@ -6046,7 +5784,7 @@ describe("parsed direct Midnight paths", () => {
   ];
 
   test.each(cases)(
-    "$name matches the standalone builder and a fresh handle after requirements",
+    '$name matches the standalone builder and a fresh handle after requirements',
     async ({ prepare, standalone }) => {
       const handleA = createMockClient(midnightTestChain);
       mockAllowance({
@@ -6073,7 +5811,7 @@ describe("parsed direct Midnight paths", () => {
     },
   );
 
-  test("collateral supply owns the market, amounts, account and metadata before requirements or builds", async () => {
+  test('collateral supply owns the market, amounts, account and metadata before requirements or builds', async () => {
     const handle = createMockClient(midnightTestChain);
     mockAllowance({
       handle,
@@ -6090,7 +5828,7 @@ describe("parsed direct Midnight paths", () => {
       collateralAssets: 100n,
       reservedCollateralAssets: 20n,
     };
-    const metadata = { origin: "a1b2c3d4" };
+    const metadata = { origin: 'a1b2c3d4' };
     const output = midnightWithHandle(handle, {
       supportSignature: false,
       metadata,
@@ -6110,30 +5848,28 @@ describe("parsed direct Midnight paths", () => {
     Object.assign(market.params.collateralParams[0]!, {
       token: midnightAddresses.dai,
     });
-    Object.assign(metadata, { origin: "deadbeef" });
+    Object.assign(metadata, { origin: 'deadbeef' });
     await output.getRequirements();
     expect(output.buildTx()).toEqual(expected);
     expect(output.buildTx()).toEqual(expected);
     expect(Object.isFrozen(market.params)).toBe(false);
   });
 
-  test("collateral supply keeps zero-owner errors lazy", async () => {
+  test('collateral supply keeps zero-owner errors lazy', async () => {
     const output = midnight().supplyCollateral({
       marketData: marketData(),
       accountAddress: zeroAddress,
       collateralAssets: 100n,
     });
     expect(output.buildTx).toThrow(MidnightZeroOnBehalfError);
-    await expect(output.getRequirements()).rejects.toThrow(
-      MidnightZeroOnBehalfError,
-    );
+    await expect(output.getRequirements()).rejects.toThrow(MidnightZeroOnBehalfError);
   });
 });
 
-describe("approval thresholds", () => {
+describe('approval thresholds', () => {
   test.each([
     {
-      name: "supplyCollateral approves supplied plus reserved collateral",
+      name: 'supplyCollateral approves supplied plus reserved collateral',
       token: midnightAddresses.collateralToken,
       spender: midnightAddresses.midnight,
       expected: 2_500n,
@@ -6151,7 +5887,7 @@ describe("approval thresholds", () => {
           .getRequirements(requirementsParams),
     },
     {
-      name: "takeLend assets target approves assets",
+      name: 'takeLend assets target approves assets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 1_000n,
@@ -6163,7 +5899,7 @@ describe("approval thresholds", () => {
           .takeLend({
             marketData: marketData(),
             accountAddress: midnightAddresses.taker,
-            target: { type: "assets", assets: 1_000n, minUnits: 900n },
+            target: { type: 'assets', assets: 1_000n, minUnits: 900n },
             takeableOffers: [midnightApiTake()],
             maxContinuousFee: maxUint256,
             deadline: Time.timestamp() + 600n,
@@ -6171,7 +5907,7 @@ describe("approval thresholds", () => {
           .getRequirements(requirementsParams),
     },
     {
-      name: "takeLend units target approves maxBuyerAssets",
+      name: 'takeLend units target approves maxBuyerAssets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 1_100n,
@@ -6183,7 +5919,7 @@ describe("approval thresholds", () => {
           .takeLend({
             marketData: marketData(),
             accountAddress: midnightAddresses.taker,
-            target: { type: "units", units: 1_100n, maxBuyerAssets: 1_100n },
+            target: { type: 'units', units: 1_100n, maxBuyerAssets: 1_100n },
             takeableOffers: [midnightApiTake()],
             maxContinuousFee: maxUint256,
             deadline: Time.timestamp() + 600n,
@@ -6191,7 +5927,7 @@ describe("approval thresholds", () => {
           .getRequirements(requirementsParams),
     },
     {
-      name: "repayWithdrawCollateral assets repay approves assets",
+      name: 'repayWithdrawCollateral assets repay approves assets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 1_000n,
@@ -6204,13 +5940,13 @@ describe("approval thresholds", () => {
             marketData: marketData(),
             ...positionHealthParams(marketData(), { debt: 1_000n }),
             accountAddress: midnightAddresses.taker,
-            repay: { type: "assets", assets: 1_000n },
+            repay: { type: 'assets', assets: 1_000n },
             deadline: maxUint256,
           })
           .getRequirements(requirementsParams),
     },
     {
-      name: "repayWithdrawCollateral full repay approves maxBuyerAssets",
+      name: 'repayWithdrawCollateral full repay approves maxBuyerAssets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 1_010n,
@@ -6223,16 +5959,14 @@ describe("approval thresholds", () => {
             marketData: marketData(),
             ...positionHealthParams(marketData()),
             accountAddress: midnightAddresses.taker,
-            repay: { type: "full", maxBuyerAssets: 1_010n },
-            collateralWithdrawals: [
-              { collateralIndex: 0n, assets: maxUint256 },
-            ],
+            repay: { type: 'full', maxBuyerAssets: 1_010n },
+            collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
             deadline: maxUint256,
           })
           .getRequirements(requirementsParams),
     },
     {
-      name: "takeRepayWithdrawCollateral units target approves maxBuyerAssets",
+      name: 'takeRepayWithdrawCollateral units target approves maxBuyerAssets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 990n,
@@ -6245,7 +5979,7 @@ describe("approval thresholds", () => {
             marketData: marketData(),
             ...positionHealthParams(marketData(), { debt: 1_000n }),
             accountAddress: midnightAddresses.taker,
-            target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+            target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
             takeableOffers: [midnightApiTake()],
             repayEnabled: true,
             maxContinuousFee: maxUint256,
@@ -6254,7 +5988,7 @@ describe("approval thresholds", () => {
           .getRequirements(requirementsParams),
     },
     {
-      name: "takeRepayWithdrawCollateral assets target approves assets",
+      name: 'takeRepayWithdrawCollateral assets target approves assets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 500n,
@@ -6267,7 +6001,7 @@ describe("approval thresholds", () => {
             marketData: marketData(),
             ...positionHealthParams(marketData(), { debt: 1_000n }),
             accountAddress: midnightAddresses.taker,
-            target: { type: "assets", assets: 500n, minUnits: 450n },
+            target: { type: 'assets', assets: 500n, minUnits: 450n },
             takeableOffers: [midnightApiTake()],
             repayEnabled: true,
             maxContinuousFee: maxUint256,
@@ -6276,7 +6010,7 @@ describe("approval thresholds", () => {
           .getRequirements(requirementsParams),
     },
     {
-      name: "supplyBlueMakeLend approves the parked assets",
+      name: 'supplyBlueMakeLend approves the parked assets',
       token: midnightAddresses.loanToken,
       spender: midnightBundlesV2,
       expected: 1_000n,
@@ -6298,7 +6032,7 @@ describe("approval thresholds", () => {
         ).getRequirements(requirementsParams),
     },
     {
-      name: "supplyCollateralMakeBorrow approves collateral summed per token",
+      name: 'supplyCollateralMakeBorrow approves collateral summed per token',
       token: midnightAddresses.collateralToken,
       spender: midnightBundlesV2,
       expected: 2_500n,
@@ -6326,7 +6060,7 @@ describe("approval thresholds", () => {
         ).getRequirements(requirementsParams),
     },
     {
-      name: "supplyCollateralTakeBorrow approves collateral summed per token",
+      name: 'supplyCollateralTakeBorrow approves collateral summed per token',
       token: midnightAddresses.collateralToken,
       spender: midnightBundlesV2,
       expected: 2_500n,
@@ -6343,16 +6077,14 @@ describe("approval thresholds", () => {
               { collateralIndex: 0n, assets: 2_000n },
               { collateralIndex: 0n, assets: 500n },
             ],
-            target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-            takeableOffers: [
-              midnightApiTake({ market: borrowMarket, buy: true }),
-            ],
+            target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
+            takeableOffers: [midnightApiTake({ market: borrowMarket, buy: true })],
             deadline: Time.timestamp() + 600n,
           })
           .getRequirements(requirementsParams),
     },
     {
-      name: "makeLend approves offered plus reserved loan assets",
+      name: 'makeLend approves offered plus reserved loan assets',
       token: midnightAddresses.loanToken,
       spender: midnightAddresses.midnight,
       expected: 1_500n,
@@ -6373,7 +6105,7 @@ describe("approval thresholds", () => {
         ).getRequirements(requirementsParams),
     },
     {
-      name: "makeRepay approves loanAssets plus reservedLoanAssets",
+      name: 'makeRepay approves loanAssets plus reservedLoanAssets',
       token: midnightAddresses.loanToken,
       spender: midnightAddresses.midnight,
       expected: 1_500n,
@@ -6393,7 +6125,7 @@ describe("approval thresholds", () => {
           })
         ).getRequirements(requirementsParams),
     },
-  ])("$name", async ({ token, spender, expected, setup, getRequirements }) => {
+  ])('$name', async ({ token, spender, expected, setup, getRequirements }) => {
     for (const [allowance, approved] of [
       [expected - 1n, true],
       [expected, false],
@@ -6404,7 +6136,7 @@ describe("approval thresholds", () => {
       setup?.(handle);
 
       const approvals = (await getRequirements(handle)).filter(
-        ({ action }) => action.type === "erc20Approval",
+        ({ action }) => action.type === 'erc20Approval',
       );
 
       if (approved) {
@@ -6419,11 +6151,11 @@ describe("approval thresholds", () => {
     }
   });
 });
-describe("MorphoMidnight observed chain", () => {
+describe('MorphoMidnight observed chain', () => {
   const wrongChainHandle = () => {
     const handle = createMockClient(midnightTestChain);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") {
+      if (method === 'eth_chainId') {
         return `0x${(midnightChainId + 1).toString(16)}`;
       }
       throw new Error(`unexpected ${method}`);
@@ -6433,15 +6165,15 @@ describe("MorphoMidnight observed chain", () => {
   const methods = (handle: ReturnType<typeof wrongChainHandle>) =>
     handle.request.mock.calls.map(([{ method }]) => method);
 
-  test("[INV-05] getMarketData: ChainIdMismatchError when eth_chainId reports another chain", async () => {
+  test('[INV-05] getMarketData: ChainIdMismatchError when eth_chainId reports another chain', async () => {
     const handle = wrongChainHandle();
-    await expect(
-      midnightWithHandle(handle).getMarketData(midnightMarketId),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(methods(handle)).toEqual(["eth_chainId"]);
+    await expect(midnightWithHandle(handle).getMarketData(midnightMarketId)).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(methods(handle)).toEqual(['eth_chainId']);
   });
 
-  test("[INV-05] getPositionData: ChainIdMismatchError when eth_chainId reports another chain", async () => {
+  test('[INV-05] getPositionData: ChainIdMismatchError when eth_chainId reports another chain', async () => {
     const handle = wrongChainHandle();
     await expect(
       midnightWithHandle(handle).getPositionData({
@@ -6449,18 +6181,14 @@ describe("MorphoMidnight observed chain", () => {
         accountAddress: midnightAddresses.taker,
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(methods(handle)).toEqual(["eth_chainId"]);
+    expect(methods(handle)).toEqual(['eth_chainId']);
   });
 
-  test("[INV-05] getOffersData: ChainIdMismatchError before offer-state reads when eth_chainId reports another chain", async () => {
+  test('[INV-05] getOffersData: ChainIdMismatchError before offer-state reads when eth_chainId reports another chain', async () => {
     const handle = wrongChainHandle();
     const publication =
-      await vi.importActual<typeof import("./publication.js")>(
-        "./publication.js",
-      );
-    vi.mocked(
-      fetchMidnightMakerOfferStatesWithChainCheck,
-    ).mockImplementationOnce(
+      await vi.importActual<typeof import('./publication.js')>('./publication.js');
+    vi.mocked(fetchMidnightMakerOfferStatesWithChainCheck).mockImplementationOnce(
       publication.fetchMidnightMakerOfferStatesWithChainCheck,
     );
     await expect(
@@ -6470,11 +6198,11 @@ describe("MorphoMidnight observed chain", () => {
         validation: offerValidation,
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(methods(handle)).toEqual(["eth_chainId"]);
+    expect(methods(handle)).toEqual(['eth_chainId']);
   });
 });
 
-describe("take feasibility fallbacks", () => {
+describe('take feasibility fallbacks', () => {
   const selfTake = (market: MarketParams = midnightMarket) =>
     midnightApiTake({ market, buy: true, maker: midnightAddresses.taker });
   const afterMaturity = <T>(run: () => T): T => {
@@ -6485,29 +6213,27 @@ describe("take feasibility fallbacks", () => {
       useFixtureClock();
     }
   };
-  const sellParamsOn =
-    (params: MarketParams) => (withdrawable: bigint, credit: bigint) => {
-      const market = marketData({ withdrawable, params });
-      return {
-        marketData: market,
-        positionData: positionData(market, { credit, collateral: [10_000n] }),
-        collateralPrices: [ORACLE_PRICE_SCALE],
-        accountAddress: midnightAddresses.taker,
-        target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
-        takeableOffers: [selfTake(params)] as ReturnType<typeof selfTake>[],
-        deadline: 2_090n,
-      } as const;
-    };
+  const sellParamsOn = (params: MarketParams) => (withdrawable: bigint, credit: bigint) => {
+    const market = marketData({ withdrawable, params });
+    return {
+      marketData: market,
+      positionData: positionData(market, { credit, collateral: [10_000n] }),
+      collateralPrices: [ORACLE_PRICE_SCALE],
+      accountAddress: midnightAddresses.taker,
+      target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
+      takeableOffers: [selfTake(params)] as ReturnType<typeof selfTake>[],
+      deadline: 2_090n,
+    } as const;
+  };
   const sellParams = sellParamsOn(midnightMarket);
   const borrowSellParams = sellParamsOn(borrowMarket);
   const borrowFlows = [
     {
-      name: "takeBorrow",
-      build: (params: ReturnType<typeof sellParams>) =>
-        midnight().takeBorrow(params).buildTx(),
+      name: 'takeBorrow',
+      build: (params: ReturnType<typeof sellParams>) => midnight().takeBorrow(params).buildTx(),
     },
     {
-      name: "supplyCollateralTakeBorrow",
+      name: 'supplyCollateralTakeBorrow',
       build: (params: ReturnType<typeof sellParams>) =>
         midnight()
           .supplyCollateralTakeBorrow({
@@ -6518,20 +6244,18 @@ describe("take feasibility fallbacks", () => {
     },
   ] as const;
 
-  describe.each(borrowFlows)("$name", ({ build }) => {
-    test("error: MidnightTakeTargetUnreachableError when credit exceeds withdrawable before maturity", () => {
-      expect(() => build(sellParams(500n, 2_000n))).toThrow(
-        MidnightTakeTargetUnreachableError,
+  describe.each(borrowFlows)('$name', ({ build }) => {
+    test('error: MidnightTakeTargetUnreachableError when credit exceeds withdrawable before maturity', () => {
+      expect(() => build(sellParams(500n, 2_000n))).toThrow(MidnightTakeTargetUnreachableError);
+    });
+
+    test('error: EmptyMidnightTakeableOffersError with a sufficient fallback', () => {
+      expect(() => build({ ...sellParams(2_000n, 2_000n), takeableOffers: [] })).toThrow(
+        EmptyMidnightTakeableOffersError,
       );
     });
 
-    test("error: EmptyMidnightTakeableOffersError with a sufficient fallback", () => {
-      expect(() =>
-        build({ ...sellParams(2_000n, 2_000n), takeableOffers: [] }),
-      ).toThrow(EmptyMidnightTakeableOffersError);
-    });
-
-    test("behavior: a zero-price buy offer is dropped from the transaction", () => {
+    test('behavior: a zero-price buy offer is dropped from the transaction', () => {
       const market = borrowMarket;
       const live = { ...midnightApiTake({ market, buy: true }), units: 2_000n };
       const zeroPrice = {
@@ -6543,79 +6267,71 @@ describe("take feasibility fallbacks", () => {
           ...borrowSellParams(0n, 1_100n),
           takeableOffers: [zeroPrice, live],
         }).data,
-      ).toBe(
-        build({ ...borrowSellParams(0n, 1_100n), takeableOffers: [live] }).data,
-      );
+      ).toBe(build({ ...borrowSellParams(0n, 1_100n), takeableOffers: [live] }).data);
     });
 
-    test("behavior: credit within withdrawable fills dead offers", () => {
-      expect(build(borrowSellParams(2_000n, 2_000n)).to).toBe(
-        midnightBundlesV2,
-      );
+    test('behavior: credit within withdrawable fills dead offers', () => {
+      expect(build(borrowSellParams(2_000n, 2_000n)).to).toBe(midnightBundlesV2);
     });
 
-    test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when the clock reaches maturity during preparation", () => {
+    test('[INV-11] error: MidnightBorrowTooCloseToMaturityError when the clock reaches maturity during preparation', () => {
       const { maturity } = midnightMarket;
       const clock = vi
-        .spyOn(Time, "timestamp")
+        .spyOn(Time, 'timestamp')
         .mockReturnValueOnce(maturity)
         .mockReturnValueOnce(maturity)
         .mockReturnValue(maturity + 1n);
       const live = { ...midnightApiTake({ buy: true }), units: 2_000n };
       try {
-        expect(() =>
-          build({ ...sellParams(2_000n, 0n), takeableOffers: [live] }),
-        ).toThrow(MidnightBorrowTooCloseToMaturityError);
+        expect(() => build({ ...sellParams(2_000n, 0n), takeableOffers: [live] })).toThrow(
+          MidnightBorrowTooCloseToMaturityError,
+        );
       } finally {
         clock.mockRestore();
       }
     });
 
-    test("behavior: after maturity, credit is sold to live offers", () => {
+    test('behavior: after maturity, credit is sold to live offers', () => {
       const live = { ...midnightApiTake({ buy: true }), units: 2_000n };
       expect(
-        afterMaturity(() =>
-          build({ ...sellParams(0n, 2_000n), takeableOffers: [live] }),
-        ).to,
+        afterMaturity(() => build({ ...sellParams(0n, 2_000n), takeableOffers: [live] })).to,
       ).toBe(midnightBundlesV2);
     });
 
-    test("error: MidnightTakeableOffersNotFillableError after maturity when credit cannot be withdrawn and offers are dead", () => {
+    test('error: MidnightTakeableOffersNotFillableError after maturity when credit cannot be withdrawn and offers are dead', () => {
       expect(() => afterMaturity(() => build(sellParams(0n, 2_000n)))).toThrow(
         MidnightTakeableOffersNotFillableError,
       );
     });
 
-    test("error: MidnightTakeableOffersNotFillableError after maturity without credit", () => {
+    test('error: MidnightTakeableOffersNotFillableError after maturity without credit', () => {
       const live = { ...midnightApiTake({ buy: true }), units: 2_000n };
       expect(() =>
-        afterMaturity(() =>
-          build({ ...sellParams(0n, 0n), takeableOffers: [live] }),
-        ),
+        afterMaturity(() => build({ ...sellParams(0n, 0n), takeableOffers: [live] })),
       ).toThrow(
         expect.objectContaining({
-          offers: [{ index: 0, reason: "marketMatured" }],
+          offers: [{ index: 0, reason: 'marketMatured' }],
         }),
       );
     });
   });
 
-  describe("takeWithdraw", () => {
+  describe('takeWithdraw', () => {
     const params = (withdrawable: bigint, takeableOffers = [selfTake()]) => ({
       marketData: marketData({ withdrawable }),
       accountAddress: midnightAddresses.taker,
-      target: { type: "units", units: 1_000n, minSellerAssets: 990n } as const,
+      target: { type: 'units', units: 1_000n, minSellerAssets: 990n } as const,
       takeableOffers,
       deadline: 2_090n,
     });
 
-    test("error: MidnightTakeableOffersNotFillableError without withdrawable liquidity", () => {
+    test('error: MidnightTakeableOffersNotFillableError without withdrawable liquidity', () => {
       expect(() => midnight().takeWithdraw(params(0n))).toThrow(
         MidnightTakeableOffersNotFillableError,
       );
     });
 
-    test("behavior: a zero-price buy offer is dropped from the transaction", () => {
+    test('behavior: a zero-price buy offer is dropped from the transaction', () => {
       const live = { ...midnightApiTake({ buy: true }), units: 1_000n };
       const zeroPrice = {
         ...midnightApiTake({ buy: true, tick: 0n }),
@@ -6632,13 +6348,11 @@ describe("take feasibility fallbacks", () => {
       );
     });
 
-    test("behavior: withdrawable liquidity fills dead offers", () => {
-      expect(midnight().takeWithdraw(params(1_000n)).buildTx().to).toBe(
-        midnightBundlesV2,
-      );
+    test('behavior: withdrawable liquidity fills dead offers', () => {
+      expect(midnight().takeWithdraw(params(1_000n)).buildTx().to).toBe(midnightBundlesV2);
     });
 
-    test("behavior: does not reject a withdraw after maturity", () => {
+    test('behavior: does not reject a withdraw after maturity', () => {
       expect(
         afterMaturity(() =>
           midnight()
@@ -6649,14 +6363,14 @@ describe("take feasibility fallbacks", () => {
     });
   });
 
-  describe("takeRepayWithdrawCollateral", () => {
+  describe('takeRepayWithdrawCollateral', () => {
     const params = (
       overrides: Partial<TakeRepayWithdrawCollateralParams> = {},
     ): TakeRepayWithdrawCollateralParams => ({
       marketData: marketData(),
       ...positionHealthParams(marketData(), { debt: 1_000n }),
       accountAddress: midnightAddresses.taker,
-      target: { type: "units", units: 1_000n, maxBuyerAssets: 1_000n },
+      target: { type: 'units', units: 1_000n, maxBuyerAssets: 1_000n },
       takeableOffers: [midnightApiTake({ expiry: 999n })],
       repayEnabled: true,
       maxContinuousFee: maxUint256,
@@ -6664,29 +6378,27 @@ describe("take feasibility fallbacks", () => {
       ...overrides,
     });
 
-    test("error: MidnightRepayExceedsDebtError for a units target above the debt", () => {
+    test('error: MidnightRepayExceedsDebtError for a units target above the debt', () => {
       expect(() =>
         midnight().takeRepayWithdrawCollateral(
           params({
-            target: { type: "units", units: 1_001n, maxBuyerAssets: 2_000n },
+            target: { type: 'units', units: 1_001n, maxBuyerAssets: 2_000n },
           }),
         ),
       ).toThrow(MidnightRepayExceedsDebtError);
     });
 
-    test("behavior: the direct repay fills expired offers", () => {
-      expect(
-        midnight().takeRepayWithdrawCollateral(params()).buildTx().to,
-      ).toBe(midnightBundlesV2);
+    test('behavior: the direct repay fills expired offers', () => {
+      expect(midnight().takeRepayWithdrawCollateral(params()).buildTx().to).toBe(midnightBundlesV2);
     });
 
-    test("error: MidnightTakeableOffersNotFillableError for expired offers without repayEnabled", () => {
-      expect(() =>
-        midnight().takeRepayWithdrawCollateral(params({ repayEnabled: false })),
-      ).toThrow(MidnightTakeableOffersNotFillableError);
+    test('error: MidnightTakeableOffersNotFillableError for expired offers without repayEnabled', () => {
+      expect(() => midnight().takeRepayWithdrawCollateral(params({ repayEnabled: false }))).toThrow(
+        MidnightTakeableOffersNotFillableError,
+      );
     });
 
-    test("error: MidnightContinuousFeeAboveMaxError", () => {
+    test('error: MidnightContinuousFeeAboveMaxError', () => {
       const market = marketData({ continuousFee: 1 });
       expect(() =>
         midnight().takeRepayWithdrawCollateral(
@@ -6699,13 +6411,13 @@ describe("take feasibility fallbacks", () => {
       ).toThrow(MidnightContinuousFeeAboveMaxError);
     });
 
-    test("behavior: drops a zero-price offer from an assets target", () => {
+    test('behavior: drops a zero-price offer from an assets target', () => {
       const tx = midnight()
         .takeRepayWithdrawCollateral({
           marketData: marketData(),
           ...positionHealthParams(marketData(), { debt: 1_000n }),
           accountAddress: midnightAddresses.taker,
-          target: { type: "assets", assets: 500n, minUnits: 1n },
+          target: { type: 'assets', assets: 500n, minUnits: 1n },
           takeableOffers: [midnightApiTake({ tick: 0n }), midnightApiTake()],
           repayEnabled: false,
           maxContinuousFee: maxUint256,
@@ -6717,8 +6429,8 @@ describe("take feasibility fallbacks", () => {
     });
   });
 
-  describe("repayWithdrawCollateral", () => {
-    const params = (repay: RepayWithdrawCollateralParams["repay"]) => ({
+  describe('repayWithdrawCollateral', () => {
+    const params = (repay: RepayWithdrawCollateralParams['repay']) => ({
       marketData: marketData(),
       ...positionHealthParams(marketData(), { debt: 1_000n }),
       accountAddress: midnightAddresses.taker,
@@ -6727,77 +6439,70 @@ describe("take feasibility fallbacks", () => {
       deadline: maxUint256,
     });
 
-    test("error: MidnightRepayExceedsDebtError", () => {
+    test('error: MidnightRepayExceedsDebtError', () => {
       expect(() =>
-        midnight().repayWithdrawCollateral(
-          params({ type: "assets", assets: 1_001n }),
-        ),
+        midnight().repayWithdrawCollateral(params({ type: 'assets', assets: 1_001n })),
       ).toThrow(MidnightRepayExceedsDebtError);
     });
 
-    test("error: MidnightTakeTargetUnreachableError when maxBuyerAssets is below the debt", () => {
+    test('error: MidnightTakeTargetUnreachableError when maxBuyerAssets is below the debt', () => {
       expect(() =>
-        midnight().repayWithdrawCollateral(
-          params({ type: "full", maxBuyerAssets: 999n }),
-        ),
+        midnight().repayWithdrawCollateral(params({ type: 'full', maxBuyerAssets: 999n })),
       ).toThrow(MidnightTakeTargetUnreachableError);
     });
 
     test.each([
-      { type: "assets", assets: 1_000n },
-      { type: "full", maxBuyerAssets: 1_000n },
-    ] as const)("behavior: builds at exactly the debt ($type)", (repay) => {
-      expect(
-        midnight().repayWithdrawCollateral(params(repay)).buildTx().to,
-      ).toBe(midnightBundlesV2);
+      { type: 'assets', assets: 1_000n },
+      { type: 'full', maxBuyerAssets: 1_000n },
+    ] as const)('behavior: builds at exactly the debt ($type)', (repay) => {
+      expect(midnight().repayWithdrawCollateral(params(repay)).buildTx().to).toBe(
+        midnightBundlesV2,
+      );
     });
   });
 });
 
 describe.each([
-  { mode: "assets", extended: false },
-  { mode: "units", extended: false },
-  { mode: "assets", extended: true },
-  { mode: "units", extended: true },
+  { mode: 'assets', extended: false },
+  { mode: 'units', extended: false },
+  { mode: 'assets', extended: true },
+  { mode: 'units', extended: true },
 ] as const)(
-  "parsed taker paths: $mode targets, opposite-side keys: $extended",
+  'parsed taker paths: $mode targets, opposite-side keys: $extended',
   ({ mode, extended }) => {
     const buyTarget =
-      mode === "assets"
+      mode === 'assets'
         ? ({
-            type: "assets",
+            type: 'assets',
             assets: 10n,
             minUnits: 1n,
             ...(extended && { maxUnits: 999n }),
           } as const)
         : ({
-            type: "units",
+            type: 'units',
             units: 10n,
             maxBuyerAssets: 20n,
             ...(extended && { minSellerAssets: 999n }),
           } as const);
     const sellTarget =
-      mode === "assets"
+      mode === 'assets'
         ? ({
-            type: "assets",
+            type: 'assets',
             assets: 10n,
             maxUnits: 20n,
             ...(extended && { minUnits: 999n }),
           } as const)
         : ({
-            type: "units",
+            type: 'units',
             units: 10n,
             minSellerAssets: 1n,
             ...(extended && { maxBuyerAssets: 999n }),
           } as const);
     const cases = [
       {
-        name: "takeLend",
+        name: 'takeLend',
         buy: true,
-        prepare: (
-          sdk: MorphoMidnight,
-          offers: readonly MidnightTakeableOffer[],
-        ) => {
+        prepare: (sdk: MorphoMidnight, offers: readonly MidnightTakeableOffer[]) => {
           const market = marketData({ params: borrowMarket });
           return sdk.takeLend({
             accountAddress: midnightAddresses.taker,
@@ -6820,12 +6525,9 @@ describe.each([
           }),
       },
       {
-        name: "takeBorrow",
+        name: 'takeBorrow',
         buy: false,
-        prepare: (
-          sdk: MorphoMidnight,
-          offers: readonly MidnightTakeableOffer[],
-        ) => {
+        prepare: (sdk: MorphoMidnight, offers: readonly MidnightTakeableOffer[]) => {
           const market = marketData({ params: borrowMarket });
           return sdk.takeBorrow({
             accountAddress: midnightAddresses.taker,
@@ -6848,12 +6550,9 @@ describe.each([
           }),
       },
       {
-        name: "takeWithdraw",
+        name: 'takeWithdraw',
         buy: false,
-        prepare: (
-          sdk: MorphoMidnight,
-          offers: readonly MidnightTakeableOffer[],
-        ) => {
+        prepare: (sdk: MorphoMidnight, offers: readonly MidnightTakeableOffer[]) => {
           const market = marketData({ params: borrowMarket });
           return sdk.takeWithdraw({
             accountAddress: midnightAddresses.taker,
@@ -6876,12 +6575,9 @@ describe.each([
           }),
       },
       {
-        name: "supplyCollateralTakeBorrow",
+        name: 'supplyCollateralTakeBorrow',
         buy: false,
-        prepare: (
-          sdk: MorphoMidnight,
-          offers: readonly MidnightTakeableOffer[],
-        ) => {
+        prepare: (sdk: MorphoMidnight, offers: readonly MidnightTakeableOffer[]) => {
           const market = marketData({ params: borrowMarket });
           return sdk.supplyCollateralTakeBorrow({
             accountAddress: midnightAddresses.taker,
@@ -6906,12 +6602,9 @@ describe.each([
           }),
       },
       {
-        name: "takeRepayWithdrawCollateral",
+        name: 'takeRepayWithdrawCollateral',
         buy: true,
-        prepare: (
-          sdk: MorphoMidnight,
-          offers: readonly MidnightTakeableOffer[],
-        ) => {
+        prepare: (sdk: MorphoMidnight, offers: readonly MidnightTakeableOffer[]) => {
           const market = marketData({ params: borrowMarket });
           return sdk.takeRepayWithdrawCollateral({
             accountAddress: midnightAddresses.taker,
@@ -6941,10 +6634,10 @@ describe.each([
       },
     ];
     test.each(cases)(
-      "$name preserves signed offers across standalone and fresh handles",
+      '$name preserves signed offers across standalone and fresh handles',
       async ({ buy, prepare, standalone }) => {
         const offers = [midnightApiTake({ market: borrowMarket, buy: !buy })];
-        Object.assign(offers[0]!, { ratifierData: "0x1122334455667788" });
+        Object.assign(offers[0]!, { ratifierData: '0x1122334455667788' });
         const handleA = createMockClient(midnightTestChain);
         mockAllowance({
           handle: handleA,
@@ -6967,7 +6660,7 @@ describe.each([
           data: outputB.buildTx().data,
         });
         expect(decoded.args[1]).toBe(10n);
-        expect(decoded.args[2]).toBe(buy === (mode === "units") ? 20n : 1n);
+        expect(decoded.args[2]).toBe(buy === (mode === 'units') ? 20n : 1n);
         expect(decoded.args[buy ? 5 : 6]).toEqual(
           offers.map(({ offer, units, ratifierData }) => ({
             offer,
@@ -6975,8 +6668,8 @@ describe.each([
             ratifierData,
           })),
         );
-        Object.assign(offers[0]!, { ratifierData: "0xdead" });
-        Object.assign(offers[0]!.offer, { callbackData: "0xbeef" });
+        Object.assign(offers[0]!, { ratifierData: '0xdead' });
+        Object.assign(offers[0]!.offer, { callbackData: '0xbeef' });
         expect(outputB.buildTx()).toEqual(expected);
         expect(outputA.buildTx()).toEqual(expected);
         expect(Object.isFrozen(outputB.buildTx().action.args)).toBe(true);
@@ -6984,16 +6677,13 @@ describe.each([
         expect(handleB.request).not.toHaveBeenCalled();
       },
     );
-    if (mode === "assets") {
+    if (mode === 'assets') {
       test.each(cases)(
-        "$name encodes a filtered subset without altering signed payloads",
+        '$name encodes a filtered subset without altering signed payloads',
         async ({ buy, prepare, standalone }) => {
           const valid = midnightApiTake({ market: borrowMarket, buy: !buy });
-          Object.assign(valid, { ratifierData: "0xaabbccddeeff" });
-          const offers = [
-            midnightApiTake({ market: borrowMarket, buy: !buy, tick: 0n }),
-            valid,
-          ];
+          Object.assign(valid, { ratifierData: '0xaabbccddeeff' });
+          const offers = [midnightApiTake({ market: borrowMarket, buy: !buy, tick: 0n }), valid];
           const handleA = createMockClient(midnightTestChain);
           mockAllowance({
             handle: handleA,
@@ -7031,138 +6721,126 @@ describe.each([
   },
 );
 
-describe.each(["priceV1", "rateV1"] as const)(
-  "parsed maker paths: %s",
-  (type) => {
-    test.each([
-      "makeLend",
-      "makeRepay",
-      "makeBorrow",
-      "makeWithdraw",
-      "supplyCollateralMakeBorrow",
-      "supplyBlueMakeLend",
-    ] as const)(
-      "%s matches standalone and fresh handles after resolving requirements",
-      async (method) => {
-        const buy =
-          method === "makeLend" ||
-          method === "makeRepay" ||
-          method === "supplyBlueMakeLend";
-        const ratifier = type === "priceV1" ? priceRatifierV1 : rateRatifierV1;
-        const offer =
-          method === "supplyBlueMakeLend"
-            ? blueOffer({ ratifier })
-            : makerOffer({
-                buy,
-                ratifier,
-                reduceOnly: method === "makeRepay" || method === "makeWithdraw",
-              });
-        const tree =
-          type === "priceV1"
-            ? Tree.create({ type, entries: [{ offer }] })
-            : Tree.create({ type, entries: [{ offer, rate: 0n }] });
-        const collateralMarket = new MarketParams({
-          ...midnightMarket,
-          maturity: apiValidMaturity,
-        });
-        const common = {
-          accountAddress: midnightAddresses.maker,
-          offers: tree,
-          cancellations: [{ group: previousGroup, maxConsumed: 5n }],
-          deadline: maxUint256,
-          validation: false as const,
-          loanToken: midnightAddresses.loanToken,
-          loanAssets: 10n,
-          reservedLoanAssets: 1n,
-          blueMarket,
-          assetsToPark: 10n,
-          callbackSalt: zeroHash,
-          collateral: {
-            market: collateralMarket,
-            supplies: [{ collateralIndex: 0n, assets: 10n }],
-          },
-        };
-        const handleA = createMockClient(midnightTestChain);
-        mockAllowance({
-          handle: handleA,
-          token: midnightAddresses.loanToken,
-          result: 0n,
-        });
-        mockAllowance({
-          handle: handleA,
-          token: midnightAddresses.collateralToken,
-          result: 0n,
-        });
-        mockMidnightAuthorization(handleA, false);
-        if (method === "supplyBlueMakeLend") {
-          mockBlueReads(handleA);
-        }
-        const outputA = await midnightWithHandle(handleA)[method](common);
-        await outputA.getRequirements();
-        const handleB = createMockClient(midnightTestChain);
-        if (method === "supplyBlueMakeLend") {
-          mockBlueReads(handleB);
-        }
-        const outputB = await midnightWithHandle(handleB)[method](common);
-        const payload = await Payload.encode(
-          type === "priceV1"
-            ? PriceRatifierV1.ratify({ tree: tree as Tree<"priceV1"> })
-            : RateRatifierV1.ratify({ tree: tree as Tree<"rateV1"> }),
-        );
-        const expected = midnightCancelAndMake({
-          chainId: midnightChainId,
-          cancellations: common.cancellations,
-          deadline: maxUint256,
-          publication: {
-            ratifier,
-            root: tree.root,
-            groups: [makerGroup],
-            payload,
-            ...(method === "supplyCollateralMakeBorrow"
-              ? {
-                  collateral: {
-                    market: collateralMarket,
-                    supplies: [{ collateralIndex: 0n, assets: 10n }],
-                  },
-                }
-              : {}),
-            ...(method === "supplyBlueMakeLend"
-              ? {
-                  blueSupply: {
-                    market: blueMarket,
-                    assets: 10n,
-                    callbackSalt: zeroHash,
-                  },
-                }
-              : {}),
-          },
-        });
-        const tx = outputB.buildTx();
-        expect(tx).toEqual(expected);
-        expect(tx).toEqual(outputA.buildTx());
-        expect(outputA.root).toBe(tree.root);
-        expect(outputB.groups).toEqual([makerGroup]);
-        const decoded = decodeFunctionData({
-          abi: midnightBundlesV2Abi,
-          data: tx.data,
-        });
-        expect(decoded.args[6]).toBe(tree.root);
-        expect(decoded.args[14]).toBe(payload);
-        expect(decoded.args.slice(7, 13)).toEqual([
-          0n,
-          0n,
-          0n,
-          0,
-          zeroHash,
-          zeroHash,
-        ]);
-        expect(Object.isFrozen(tx.action.args)).toBe(true);
-        expect(Object.isFrozen(tree)).toBe(false);
-      },
-    );
-  },
-);
-test("parsed cancellations match standalone and fresh handles", async () => {
+describe.each(['priceV1', 'rateV1'] as const)('parsed maker paths: %s', (type) => {
+  test.each([
+    'makeLend',
+    'makeRepay',
+    'makeBorrow',
+    'makeWithdraw',
+    'supplyCollateralMakeBorrow',
+    'supplyBlueMakeLend',
+  ] as const)(
+    '%s matches standalone and fresh handles after resolving requirements',
+    async (method) => {
+      const buy =
+        method === 'makeLend' || method === 'makeRepay' || method === 'supplyBlueMakeLend';
+      const ratifier = type === 'priceV1' ? priceRatifierV1 : rateRatifierV1;
+      const offer =
+        method === 'supplyBlueMakeLend'
+          ? blueOffer({ ratifier })
+          : makerOffer({
+              buy,
+              ratifier,
+              reduceOnly: method === 'makeRepay' || method === 'makeWithdraw',
+            });
+      const tree =
+        type === 'priceV1'
+          ? Tree.create({ type, entries: [{ offer }] })
+          : Tree.create({ type, entries: [{ offer, rate: 0n }] });
+      const collateralMarket = new MarketParams({
+        ...midnightMarket,
+        maturity: apiValidMaturity,
+      });
+      const common = {
+        accountAddress: midnightAddresses.maker,
+        offers: tree,
+        cancellations: [{ group: previousGroup, maxConsumed: 5n }],
+        deadline: maxUint256,
+        validation: false as const,
+        loanToken: midnightAddresses.loanToken,
+        loanAssets: 10n,
+        reservedLoanAssets: 1n,
+        blueMarket,
+        assetsToPark: 10n,
+        callbackSalt: zeroHash,
+        collateral: {
+          market: collateralMarket,
+          supplies: [{ collateralIndex: 0n, assets: 10n }],
+        },
+      };
+      const handleA = createMockClient(midnightTestChain);
+      mockAllowance({
+        handle: handleA,
+        token: midnightAddresses.loanToken,
+        result: 0n,
+      });
+      mockAllowance({
+        handle: handleA,
+        token: midnightAddresses.collateralToken,
+        result: 0n,
+      });
+      mockMidnightAuthorization(handleA, false);
+      if (method === 'supplyBlueMakeLend') {
+        mockBlueReads(handleA);
+      }
+      const outputA = await midnightWithHandle(handleA)[method](common);
+      await outputA.getRequirements();
+      const handleB = createMockClient(midnightTestChain);
+      if (method === 'supplyBlueMakeLend') {
+        mockBlueReads(handleB);
+      }
+      const outputB = await midnightWithHandle(handleB)[method](common);
+      const payload = await Payload.encode(
+        type === 'priceV1'
+          ? PriceRatifierV1.ratify({ tree: tree as Tree<'priceV1'> })
+          : RateRatifierV1.ratify({ tree: tree as Tree<'rateV1'> }),
+      );
+      const expected = midnightCancelAndMake({
+        chainId: midnightChainId,
+        cancellations: common.cancellations,
+        deadline: maxUint256,
+        publication: {
+          ratifier,
+          root: tree.root,
+          groups: [makerGroup],
+          payload,
+          ...(method === 'supplyCollateralMakeBorrow'
+            ? {
+                collateral: {
+                  market: collateralMarket,
+                  supplies: [{ collateralIndex: 0n, assets: 10n }],
+                },
+              }
+            : {}),
+          ...(method === 'supplyBlueMakeLend'
+            ? {
+                blueSupply: {
+                  market: blueMarket,
+                  assets: 10n,
+                  callbackSalt: zeroHash,
+                },
+              }
+            : {}),
+        },
+      });
+      const tx = outputB.buildTx();
+      expect(tx).toEqual(expected);
+      expect(tx).toEqual(outputA.buildTx());
+      expect(outputA.root).toBe(tree.root);
+      expect(outputB.groups).toEqual([makerGroup]);
+      const decoded = decodeFunctionData({
+        abi: midnightBundlesV2Abi,
+        data: tx.data,
+      });
+      expect(decoded.args[6]).toBe(tree.root);
+      expect(decoded.args[14]).toBe(payload);
+      expect(decoded.args.slice(7, 13)).toEqual([0n, 0n, 0n, 0, zeroHash, zeroHash]);
+      expect(Object.isFrozen(tx.action.args)).toBe(true);
+      expect(Object.isFrozen(tree)).toBe(false);
+    },
+  );
+});
+test('parsed cancellations match standalone and fresh handles', async () => {
   const params = {
     accountAddress: midnightAddresses.maker,
     groups: [previousGroup],
@@ -7171,9 +6849,7 @@ test("parsed cancellations match standalone and fresh handles", async () => {
   mockMidnightAuthorization(handleA, false);
   const outputA = midnightWithHandle(handleA).cancelOffers(params);
   await outputA.getRequirements();
-  const outputB = midnightWithHandle(
-    createMockClient(midnightTestChain),
-  ).cancelOffers(params);
+  const outputB = midnightWithHandle(createMockClient(midnightTestChain)).cancelOffers(params);
   const expected = midnightCancelOffers({
     chainId: midnightChainId,
     groups: params.groups,

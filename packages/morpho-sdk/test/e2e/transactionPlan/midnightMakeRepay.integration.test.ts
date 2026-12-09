@@ -11,21 +11,17 @@ import {
   RateRatifierV1,
   rateRatifierV1Abi,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   type Chain,
@@ -38,9 +34,10 @@ import {
   parseEther,
   parseEventLogs,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
 import {
   buildTransactions,
   getPendingSignatureRequests,
@@ -48,30 +45,28 @@ import {
   parseTransactionPlan,
   prepareMidnightMakeRepay,
   serializeTransactionPlan,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const chain: Chain = base;
 const chainId = base.id;
 const test = createViemTest(chain, {
-  forkUrl:
-    process.env.BASE_RPC_URL ??
-    getErpcForkUrl(chainId, process.env.ERPC_SECRET),
+  forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(chainId, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_FORK_BLOCK,
   stepsTracing: false,
 });
 const { A: maker, B: lender } = E2E_MIDNIGHT_WALLETS;
-const midnight = getChainAddress(chainId, "midnight");
-const bundle = getChainAddress(chainId, "midnightBundlesV2");
+const midnight = getChainAddress(chainId, 'midnight');
+const bundle = getChainAddress(chainId, 'midnightBundlesV2');
 const oldGroup = numberToHex(1, { size: 32 });
 const newGroup = numberToHex(2, { size: 32 });
 const loanAssets = 1_000_000n;
 const reservedLoanAssets = 300_000n;
 const bound = loanAssets + reservedLoanAssets;
-const units = parseEther("0.1");
+const units = parseEther('0.1');
 const rate = 1_000_000_000n;
 
 async function seedDebt(client: AnvilTestClient<Chain>, market: MarketParams) {
-  const collateral = parseEther("10");
+  const collateral = parseEther('10');
   await fundE2eMidnightWallets(client, {
     market,
     wallets: { A: { collateralAssets: collateral }, B: { loanAssets: units } },
@@ -81,7 +76,7 @@ async function seedDebt(client: AnvilTestClient<Chain>, market: MarketParams) {
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(market), 0n, collateral, maker],
   });
   const { timestamp } = await client.getBlock();
@@ -93,7 +88,7 @@ async function seedDebt(client: AnvilTestClient<Chain>, market: MarketParams) {
       start: timestamp,
       expiry: timestamp + 7200n,
       tick: MAX_TICK,
-      ratifier: getChainAddress(chainId, "setterRatifier"),
+      ratifier: getChainAddress(chainId, 'setterRatifier'),
       maxUnits: units,
       continuousFeeCap: maxUint256,
     }),
@@ -105,23 +100,15 @@ async function seedDebt(client: AnvilTestClient<Chain>, market: MarketParams) {
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "take",
-    args: [
-      lend.offer,
-      lend.ratifierData,
-      lend.units,
-      maker,
-      maker,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'take',
+    args: [lend.offer, lend.ratifierData, lend.units, maker, maker, zeroAddress, '0x'],
   });
 }
 
 test.for([
   {
-    type: "priceV1",
-    role: "priceRatifierV1",
+    type: 'priceV1',
+    role: 'priceRatifierV1',
     abi: priceRatifierV1Abi,
     preapproved: false,
     allowanceBefore: bound - 1n,
@@ -129,8 +116,8 @@ test.for([
     deadlineOffset: 1_799n,
   },
   {
-    type: "rateV1",
-    role: "rateRatifierV1",
+    type: 'rateV1',
+    role: 'rateRatifierV1',
     abi: rateRatifierV1Abi,
     preapproved: true,
     allowanceBefore: bound,
@@ -138,18 +125,10 @@ test.for([
     deadlineOffset: 7_200n,
   },
 ] as const)(
-  "publishes a restored $type reduce-only buy offer without repaying debt or moving tokens (preapproved: $preapproved)",
+  'publishes a restored $type reduce-only buy offer without repaying debt or moving tokens (preapproved: $preapproved)',
   { timeout: 120_000 },
   async (
-    {
-      type,
-      role,
-      abi,
-      preapproved,
-      allowanceBefore,
-      expiryOffset,
-      deadlineOffset,
-    },
+    { type, role, abi, preapproved, allowanceBefore, expiryOffset, deadlineOffset },
     { client },
   ) => {
     const { timestamp: now } = await client.getBlock();
@@ -167,7 +146,7 @@ test.for([
       reduceOnly: true,
       start: now - 100n,
       expiry: now + expiryOffset,
-      tick: type === "priceV1" ? MAX_TICK : 4_000n,
+      tick: type === 'priceV1' ? MAX_TICK : 4_000n,
       maxUnits: units,
       group: newGroup,
     });
@@ -177,7 +156,7 @@ test.for([
       group: numberToHex(3, { size: 32 }),
     });
     const offers =
-      type === "priceV1"
+      type === 'priceV1'
         ? Tree.create({ type, entries: [{ offer: later }, { offer }] })
         : Tree.create({ type, entries: [{ offer, rate }] });
     const params = {
@@ -191,15 +170,15 @@ test.for([
       validation: false,
       cancellations: [{ group: oldGroup, maxConsumed: 42n }],
     } as const;
-    await expect(
-      prepareMidnightMakeRepay(client, params),
-    ).rejects.toBeInstanceOf(MidnightOfferNoDebtError);
+    await expect(prepareMidnightMakeRepay(client, params)).rejects.toBeInstanceOf(
+      MidnightOfferNoDebtError,
+    );
     await seedDebt(client, market);
     await client.writeContract({
       account: maker,
       address: loanToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, allowanceBefore],
     });
     if (preapproved) {
@@ -207,7 +186,7 @@ test.for([
         account: maker,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [bundle, true, maker],
       });
     }
@@ -220,12 +199,12 @@ test.for([
     expect(restored.account).toBe(maker);
     expect(restored.steps.map(({ action }) => action.type)).toEqual(
       preapproved
-        ? ["midnightMakeRepay"]
-        : ["erc20Approval", "midnightAuthorization", "midnightMakeRepay"],
+        ? ['midnightMakeRepay']
+        : ['erc20Approval', 'midnightAuthorization', 'midnightMakeRepay'],
     );
     if (!preapproved) {
       expect(restored.steps[0]?.action).toEqual({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         inputs: {
           chainId,
           account: maker,
@@ -238,7 +217,7 @@ test.for([
 
     const publication = restored.steps.at(-1)?.action;
     const tx = txs.at(-1);
-    assert(publication?.type === "midnightMakeRepay" && tx);
+    assert(publication?.type === 'midnightMakeRepay' && tx);
     const deadline = now + deadlineOffset;
     expect(restored.expiresAt).toBe(Number(deadline));
     expect(publication.inputs.deadline).toBe(deadline);
@@ -250,19 +229,17 @@ test.for([
       abi: midnightBundlesV2Abi,
       data: tx.data,
     });
-    assert(decoded.functionName === "midnightBundlesV2CancelAndMake");
+    assert(decoded.functionName === 'midnightBundlesV2CancelAndMake');
     expect(decoded.args[1]).toBe(0n); // assetsToPark
     expect(decoded.args[4]).toEqual([]); // collateralSupplies
     expect(decoded.args[5]).toBe(ratifier);
     expect(decoded.args[6]).toBe(offers.root);
     expect(decoded.args[15]).toBe(deadline);
     const items = await Payload.decode(decoded.args[14]);
-    expect(
-      items.map((item) => OfferUtils.toStruct({ offer: item.offer })),
-    ).toEqual(
+    expect(items.map((item) => OfferUtils.toStruct({ offer: item.offer }))).toEqual(
       offers.offers.map((item) => OfferUtils.toStruct({ offer: item })),
     );
-    if (type === "rateV1") {
+    if (type === 'rateV1') {
       const [item] = items;
       assert(item);
       const leaf = RateRatifierV1.decodeRatifierData(item.ratifierData);
@@ -273,26 +250,23 @@ test.for([
     const logAddress = await client.readContract({
       address: bundle,
       abi: midnightBundlesV2Abi,
-      functionName: "LOG",
+      functionName: 'LOG',
     });
     const allowance = (spender: Address) =>
       client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         args: [maker, spender],
       });
     const balances = () =>
       Promise.all(
-        [
-          loanToken,
-          ...market.collateralParams.map(({ token }) => token),
-        ].flatMap((address) =>
+        [loanToken, ...market.collateralParams.map(({ token }) => token)].flatMap((address) =>
           [maker, midnight, bundle].map((account) =>
             client.readContract({
               address,
               abi: erc20Abi,
-              functionName: "balanceOf",
+              functionName: 'balanceOf',
               args: [account],
             }),
           ),
@@ -302,28 +276,28 @@ test.for([
       client.readContract({
         address: ratifier,
         abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [maker, offers.root],
       });
     const authorized = (operator: Address) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [maker, operator],
       });
     const consumed = (group: typeof newGroup) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, group],
       });
     const debt = () =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, maker],
       });
     await expect(debt()).resolves.toBe(units);
@@ -345,15 +319,14 @@ test.for([
         value,
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
-      expect(receipt.status).toBe("success");
+      expect(receipt.status).toBe('success');
       expect(receipt.from.toLowerCase()).toBe(maker.toLowerCase());
       if (to === bundle) {
-        expect(
-          (await client.getBlock({ blockNumber: receipt.blockNumber }))
-            .timestamp,
-        ).toBe(deadline);
+        expect((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp).toBe(
+          deadline,
+        );
         const [published, ...others] = parseEventLogs({
-          abi: parseAbi(["event Data(bytes data)"]),
+          abi: parseAbi(['event Data(bytes data)']),
           logs: receipt.logs.filter(
             ({ address }) => address.toLowerCase() === logAddress.toLowerCase(),
           ),
@@ -369,9 +342,7 @@ test.for([
     await expect(debt()).resolves.toBe(units);
     await expect(balances()).resolves.toEqual(balancesBefore);
     await expect(allowance(bundle)).resolves.toBe(0n);
-    await expect(allowance(midnight)).resolves.toBe(
-      preapproved ? allowanceBefore : maxUint256,
-    );
+    await expect(allowance(midnight)).resolves.toBe(preapproved ? allowanceBefore : maxUint256);
     await expect(authorized(bundle)).resolves.toBe(true);
     await expect(authorized(ratifier)).resolves.toBe(true);
   },

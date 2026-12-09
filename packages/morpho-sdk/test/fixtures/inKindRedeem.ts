@@ -10,38 +10,32 @@ import {
   marketParamsAbi,
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
-} from "@morpho-org/blue-sdk";
-import { Time, ZERO_ADDRESS } from "@morpho-org/morpho-ts";
-import { type Address, encodeAbiParameters, type Hex } from "viem";
-import { mainnet } from "viem/chains";
-import { MIN_DEAD_SHARES, MIN_VAULT_V2_DEAD_ASSETS } from "../../src/index.js";
+} from '@morpho-org/blue-sdk';
+import { Time, ZERO_ADDRESS } from '@morpho-org/morpho-ts';
+import { type Address, encodeAbiParameters, type Hex } from 'viem';
+import { mainnet } from 'viem/chains';
 
-export const IN_KIND_VAULT =
-  "0x0000000000000000000000000000000000001001" as const;
-export const IN_KIND_ADAPTER =
-  "0x0000000000000000000000000000000000001002" as const;
-export const IN_KIND_ASSET =
-  "0x0000000000000000000000000000000000001003" as const;
-export const IN_KIND_USER =
-  "0x0000000000000000000000000000000000001004" as const;
-export const IN_KIND_BUNDLER = getChainAddress(
-  mainnet.id,
-  "bundles.vaultExitBundlesV1",
-);
+import { MIN_DEAD_SHARES, MIN_VAULT_V2_DEAD_ASSETS } from '../../src/index.js';
+
+export const IN_KIND_VAULT = '0x0000000000000000000000000000000000001001' as const;
+export const IN_KIND_ADAPTER = '0x0000000000000000000000000000000000001002' as const;
+export const IN_KIND_ASSET = '0x0000000000000000000000000000000000001003' as const;
+export const IN_KIND_USER = '0x0000000000000000000000000000000000001004' as const;
+export const IN_KIND_BUNDLER = getChainAddress(mainnet.id, 'bundles.vaultExitBundlesV1');
 
 export const inKindMarketParams = new MarketParams({
   loanToken: IN_KIND_ASSET,
-  collateralToken: "0x0000000000000000000000000000000000001006",
-  oracle: "0x0000000000000000000000000000000000001007",
-  irm: "0x0000000000000000000000000000000000001008",
+  collateralToken: '0x0000000000000000000000000000000000001006',
+  oracle: '0x0000000000000000000000000000000000001007',
+  irm: '0x0000000000000000000000000000000000001008',
   lltv: 860_000_000_000_000_000n,
 });
 
 export const secondInKindMarketParams = new MarketParams({
   loanToken: IN_KIND_ASSET,
-  collateralToken: "0x0000000000000000000000000000000000001009",
-  oracle: "0x0000000000000000000000000000000000001010",
-  irm: "0x0000000000000000000000000000000000001011",
+  collateralToken: '0x0000000000000000000000000000000000001009',
+  oracle: '0x0000000000000000000000000000000000001010',
+  irm: '0x0000000000000000000000000000000000001011',
   lltv: 860_000_000_000_000_000n,
 });
 
@@ -87,8 +81,8 @@ export const inKindVaultV1Data = (params?: {
   return new AccrualVault(
     {
       address: params?.address ?? IN_KIND_VAULT,
-      name: "In Kind V1",
-      symbol: "ikV1",
+      name: 'In Kind V1',
+      symbol: 'ikV1',
       asset: IN_KIND_ASSET,
       decimalsOffset: 0n,
       curator: IN_KIND_USER,
@@ -154,8 +148,7 @@ export const inKindVaultV1Data = (params?: {
 };
 
 /** Foreign liquidity adapter used to exercise the unresolvable-liquidity-adapter rejection. */
-export const IN_KIND_FOREIGN_ADAPTER =
-  "0x0000000000000000000000000000000000001005" as const;
+export const IN_KIND_FOREIGN_ADAPTER = '0x0000000000000000000000000000000000001005' as const;
 
 export const inKindVaultV2Data = (params?: {
   /** Supply shares each market holds at `DEAD_ADDRESS`. Defaults to `MIN_DEAD_SHARES`. */
@@ -184,26 +177,24 @@ export const inKindVaultV2Data = (params?: {
   readonly feeRecipient?: Address;
   readonly performanceFeeRecipient?: Address;
   readonly managementFeeRecipient?: Address;
-  readonly adapters?: "single" | "empty" | "legacy";
+  readonly adapters?: 'single' | 'empty' | 'legacy';
   readonly additionalMarket?: boolean;
   /**
    * Liquidity routing: `"none"` leaves it unset, `"sole"` routes through the vault's own adapter
    * and first market, `"foreign"` points at an unrelated adapter, `"undecodable"` keeps the sole
    * adapter but stores `liquidityData` the contract cannot ABI-decode as `MarketParams`.
    */
-  readonly liquidityAdapter?: "none" | "sole" | "foreign" | "undecodable";
+  readonly liquidityAdapter?: 'none' | 'sole' | 'foreign' | 'undecodable';
   /** Market the `"sole"` liquidity adapter routes through. Defaults to the first market. */
-  readonly liquidityMarket?: "first" | "second";
+  readonly liquidityMarket?: 'first' | 'second';
 }) => {
   const address = params?.address ?? IN_KIND_VAULT;
   const marketTotalAssets = params?.marketTotalAssets ?? 1_000n;
-  const marketTotalSupplyShares =
-    params?.marketTotalSupplyShares ?? 1_000_000_000n;
+  const marketTotalSupplyShares = params?.marketTotalSupplyShares ?? 1_000_000_000n;
   const market = new Market({
     params: inKindMarketParams,
     totalSupplyAssets: marketTotalAssets,
-    totalBorrowAssets:
-      params?.marketTotalBorrowAssets ?? (marketTotalAssets * 9n) / 10n,
+    totalBorrowAssets: params?.marketTotalBorrowAssets ?? (marketTotalAssets * 9n) / 10n,
     totalSupplyShares: marketTotalSupplyShares,
     totalBorrowShares: 900n,
     lastUpdate: snapshotTimestamp(),
@@ -224,8 +215,7 @@ export const inKindVaultV2Data = (params?: {
   });
   const markets = params?.additionalMarket ? [market, secondMarket] : [market];
   const totalAssets =
-    params?.totalAssets ??
-    (params?.additionalMarket ? 1_500n : marketTotalAssets);
+    params?.totalAssets ?? (params?.additionalMarket ? 1_500n : marketTotalAssets);
   const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
     {
       address: IN_KIND_ADAPTER,
@@ -235,9 +225,7 @@ export const inKindVaultV2Data = (params?: {
       adaptiveCurveIrm: inKindMarketParams.irm,
       supplyShares: {
         [market.id]: params?.supplyShares ?? 1_000_000_000n,
-        ...(params?.additionalMarket
-          ? { [secondMarket.id]: 500_000_000n }
-          : {}),
+        ...(params?.additionalMarket ? { [secondMarket.id]: 500_000_000n } : {}),
       },
     },
     markets,
@@ -262,37 +250,30 @@ export const inKindVaultV2Data = (params?: {
     ],
   );
   const adapters =
-    params?.adapters === "empty"
-      ? []
-      : [params?.adapters === "legacy" ? legacyAdapter : adapter];
+    params?.adapters === 'empty' ? [] : [params?.adapters === 'legacy' ? legacyAdapter : adapter];
 
   const liquidityMarketParams =
-    params?.liquidityMarket === "second"
-      ? secondInKindMarketParams
-      : inKindMarketParams;
+    params?.liquidityMarket === 'second' ? secondInKindMarketParams : inKindMarketParams;
   // Encoded the way Vault V2 stores `liquidityData`.
-  const liquidityMarketData = encodeAbiParameters(
-    [marketParamsAbi],
-    [liquidityMarketParams],
-  );
+  const liquidityMarketData = encodeAbiParameters([marketParamsAbi], [liquidityMarketParams]);
   const [liquidityAdapter, liquidityData] = ((): [Address, Hex] => {
     switch (params?.liquidityAdapter) {
-      case "sole":
+      case 'sole':
         return [IN_KIND_ADAPTER, liquidityMarketData];
-      case "foreign":
+      case 'foreign':
         return [IN_KIND_FOREIGN_ADAPTER, liquidityMarketData];
-      case "undecodable":
-        return [IN_KIND_ADAPTER, "0xdead"];
+      case 'undecodable':
+        return [IN_KIND_ADAPTER, '0xdead'];
       default:
-        return [ZERO_ADDRESS, "0x"];
+        return [ZERO_ADDRESS, '0x'];
     }
   })();
 
   return new AccrualVaultV2(
     {
       address,
-      name: "In Kind V2",
-      symbol: "ikV2",
+      name: 'In Kind V2',
+      symbol: 'ikV2',
       decimals: 18,
       asset: IN_KIND_ASSET,
       _totalAssets: totalAssets,
@@ -302,20 +283,8 @@ export const inKindVaultV2Data = (params?: {
       deadAssets: MIN_VAULT_V2_DEAD_ASSETS,
       absoluteCaps: Object.fromEntries(
         markets.flatMap(({ params: marketParams }) => [
-          [
-            VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-              IN_KIND_ADAPTER,
-              marketParams,
-            ),
-            1n,
-          ],
-          [
-            VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-              IN_KIND_ADAPTER,
-              marketParams,
-            ),
-            1n,
-          ],
+          [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(IN_KIND_ADAPTER, marketParams), 1n],
+          [VaultV2MorphoMarketV1Adapter.adapterMarketCapId(IN_KIND_ADAPTER, marketParams), 1n],
         ]),
       ),
       maxRate: params?.maxRate ?? 0n,
@@ -330,7 +299,7 @@ export const inKindVaultV2Data = (params?: {
       managementFeeRecipient:
         params?.managementFeeRecipient ?? params?.feeRecipient ?? IN_KIND_USER,
     },
-    params?.liquidityAdapter === "sole" ? adapter : undefined,
+    params?.liquidityAdapter === 'sole' ? adapter : undefined,
     adapters,
     params?.assetBalance ?? 0n,
     { [IN_KIND_ADAPTER]: params?.penalty ?? 0n },

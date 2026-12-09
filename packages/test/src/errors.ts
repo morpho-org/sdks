@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 /**
  * Error thrown when Anvil exits or fails before its RPC server starts listening.
@@ -25,7 +25,7 @@ export class AnvilStartupError extends Error {
    */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "AnvilStartupError";
+    this.name = 'AnvilStartupError';
   }
 }
 
@@ -53,7 +53,7 @@ export class AnvilProcessError extends Error {
    */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "AnvilProcessError";
+    this.name = 'AnvilProcessError';
   }
 }
 
@@ -81,7 +81,7 @@ export class AnvilCleanupError extends Error {
    */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "AnvilCleanupError";
+    this.name = 'AnvilCleanupError';
   }
 }
 
@@ -106,7 +106,7 @@ export class AnvilLeaseClosedError extends Error {
    */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "AnvilLeaseClosedError";
+    this.name = 'AnvilLeaseClosedError';
   }
 }
 
@@ -144,7 +144,7 @@ export class AnvilFeeTokenFundingError extends Error {
       `Tempo fee token "${params.token}" balance of "${params.account}" is "${params.actual}" after writing "${params.expected}" to balances slot "${params.balancesSlot}". The TIP-20 storage layout may have changed: find the new balances slot and update TEMPO_FEE_TOKEN_BALANCES_SLOT.`,
       options,
     );
-    this.name = "AnvilFeeTokenFundingError";
+    this.name = 'AnvilFeeTokenFundingError';
   }
 }
 
@@ -177,7 +177,7 @@ export class FaultProxyInternalError extends Error {
    */
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "FaultProxyInternalError";
+    this.name = 'FaultProxyInternalError';
   }
 }
 
@@ -197,7 +197,7 @@ export const createAnvilFailureCleanupError = (parameters: {
   new AnvilCleanupError(parameters.message, {
     cause: new AggregateError(
       [parameters.failure, parameters.cleanupError],
-      parameters.summary ?? "Anvil operation and cleanup both failed.",
+      parameters.summary ?? 'Anvil operation and cleanup both failed.',
     ),
   });
 
@@ -228,7 +228,7 @@ export class MidnightAdapterFactoryDeploymentError extends Error {
       `MidnightAdapterFactory deployment transaction "${hash}" has no contract address. Check that the creation code matches the fork's EVM version and that the constructor did not revert.`,
       options,
     );
-    this.name = "MidnightAdapterFactoryDeploymentError";
+    this.name = 'MidnightAdapterFactoryDeploymentError';
   }
 }
 
@@ -258,6 +258,6 @@ export class MidnightAdapterFactoryCodeError extends Error {
       `MidnightAdapterFactory deployed at "${address}" has no runtime code. Regenerate MIDNIGHT_ADAPTER_FACTORY_CREATION_CODE from the frozen vault-v2 build.`,
       options,
     );
-    this.name = "MidnightAdapterFactoryCodeError";
+    this.name = 'MidnightAdapterFactoryCodeError';
   }
 }

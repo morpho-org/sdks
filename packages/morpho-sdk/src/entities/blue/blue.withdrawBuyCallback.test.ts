@@ -1,21 +1,18 @@
-import {
-  AccrualPosition,
-  Market,
-  MarketParams,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import type { Address } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+import type { Address } from 'viem';
+
+import { AccrualPosition, Market, MarketParams, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   blueAbi,
   midnightBlueBuyCallbackAbi,
   midnightBlueBuyCallbackFactoryAbi,
-} from "../../abis.js";
-import { blueWithdrawBuyCallback } from "../../actions/blue/withdrawBuyCallback.js";
-import { morphoViemExtension } from "../../client/index.js";
+} from '../../abis.js';
+import { blueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCallback.js';
+import { morphoViemExtension } from '../../client/index.js';
 import {
   AccrualPositionUserMismatchError,
   BlueBuyCallbackOwnerMismatchError,
@@ -25,20 +22,20 @@ import {
   InsufficientBlueLiquidityError,
   MissingContractCodeError,
   NotBlueBuyCallbackError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
-const userAddress: Address = "0x00000000000000000000000000000000000000A1";
-const otherAddress: Address = "0x00000000000000000000000000000000000000A2";
-const callbackAddress: Address = "0x00000000000000000000000000000000000000C1";
+const userAddress: Address = '0x00000000000000000000000000000000000000A1';
+const otherAddress: Address = '0x00000000000000000000000000000000000000A2';
+const callbackAddress: Address = '0x00000000000000000000000000000000000000C1';
 const marketParams = new MarketParams({
-  loanToken: "0x0000000000000000000000000000000000000011",
-  collateralToken: "0x0000000000000000000000000000000000000012",
-  oracle: "0x0000000000000000000000000000000000000013",
-  irm: "0x0000000000000000000000000000000000000014",
+  loanToken: '0x0000000000000000000000000000000000000011',
+  collateralToken: '0x0000000000000000000000000000000000000012',
+  oracle: '0x0000000000000000000000000000000000000013',
+  irm: '0x0000000000000000000000000000000000000014',
   lltv: 860000000000000000n,
 });
-const blue = getChainAddress(mainnet.id, "blue");
-const factory = getChainAddress(mainnet.id, "midnightBlueBuyCallbackFactory");
+const blue = getChainAddress(mainnet.id, 'blue');
+const factory = getChainAddress(mainnet.id, 'midnightBlueBuyCallbackFactory');
 
 const makePosition = (
   params: {
@@ -78,29 +75,27 @@ const setup = (
   mockRead(handle, {
     address: factory,
     abi: midnightBlueBuyCallbackFactoryAbi,
-    functionName: "isBlueBuyCallback",
+    functionName: 'isBlueBuyCallback',
     result: reads.isBlueBuyCallback ?? true,
   });
   mockRead(handle, {
     address: callbackAddress,
     abi: midnightBlueBuyCallbackAbi,
-    functionName: "OWNER",
+    functionName: 'OWNER',
     result: reads.owner ?? userAddress,
   });
   mockRead(handle, {
     address: blue,
     abi: blueAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result: reads.isAuthorized ?? true,
   });
-  const market = handle.client
-    .extend(morphoViemExtension())
-    .morpho.blue(marketParams, mainnet.id);
+  const market = handle.client.extend(morphoViemExtension()).morpho.blue(marketParams, mainnet.id);
   return { handle, market };
 };
 
-describe("MorphoBlue.withdrawBuyCallback", () => {
-  test("default: withdraws every supply share of the callback to its owner", async () => {
+describe('MorphoBlue.withdrawBuyCallback', () => {
+  test('default: withdraws every supply share of the callback to its owner', async () => {
     const { market } = setup();
     const positionData = makePosition();
 
@@ -114,7 +109,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     const tx = action.buildTx();
     expect(tx.to).toBe(blue);
     expect(tx.action).toEqual({
-      type: "blueWithdrawBuyCallback",
+      type: 'blueWithdrawBuyCallback',
       args: {
         market: marketParams.id,
         shares: positionData.supplyShares,
@@ -124,11 +119,11 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     });
   });
 
-  test("behavior: buildTx reuses the frozen transaction with creation-time timestamp metadata", () => {
+  test('behavior: buildTx reuses the frozen transaction with creation-time timestamp metadata', () => {
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-      const metadata = { origin: "deadbeef", timestamp: true };
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const metadata = { origin: 'deadbeef', timestamp: true };
       const { client, request } = createMockClient(mainnet);
       const market = client
         .extend(morphoViemExtension({ metadata }))
@@ -165,7 +160,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     }
   });
 
-  test("error: rejects an address the factory did not create", async () => {
+  test('error: rejects an address the factory did not create', async () => {
     const { market } = setup({ isBlueBuyCallback: false });
 
     await expect(
@@ -179,7 +174,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).rejects.toThrow(NotBlueBuyCallbackError);
   });
 
-  test("error: rejects a sender that is not the callback owner", async () => {
+  test('error: rejects a sender that is not the callback owner', async () => {
     const { market } = setup({ owner: otherAddress });
 
     await expect(
@@ -193,7 +188,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).rejects.toThrow(BlueBuyCallbackOwnerMismatchError);
   });
 
-  test("error: rejects an owner that Blue no longer authorizes for the callback", async () => {
+  test('error: rejects an owner that Blue no longer authorizes for the callback', async () => {
     const { market } = setup({ isAuthorized: false });
 
     await expect(
@@ -207,16 +202,13 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).rejects.toThrow(BlueBuyCallbackUnauthorizedError);
   });
 
-  test("error: rejects a factory without code", async () => {
+  test('error: rejects a factory without code', async () => {
     const { handle, market } = setup();
     const defaultHandler = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (args) => {
       const [address] = (args.params ?? []) as [Address];
-      if (
-        args.method === "eth_getCode" &&
-        address.toLowerCase() === factory.toLowerCase()
-      ) {
-        return "0x";
+      if (args.method === 'eth_getCode' && address.toLowerCase() === factory.toLowerCase()) {
+        return '0x';
       }
       return defaultHandler(args);
     });
@@ -232,7 +224,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).rejects.toThrow(MissingContractCodeError);
   });
 
-  test("error: rejects an empty callback position", () => {
+  test('error: rejects an empty callback position', () => {
     const { market } = setup();
 
     expect(() =>
@@ -244,7 +236,7 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).toThrow(EmptyBlueSupplyPositionError);
   });
 
-  test("error: rejects a position larger than market liquidity", () => {
+  test('error: rejects a position larger than market liquidity', () => {
     const { market } = setup();
 
     expect(() =>
@@ -268,11 +260,11 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
     ).toThrow(AccrualPositionUserMismatchError);
   });
 
-  test("error: rejects an RPC that serves another chain before any ownership read", async () => {
+  test('error: rejects an RPC that serves another chain before any ownership read', async () => {
     const { handle, market } = setup();
     const defaultHandler = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (args) =>
-      args.method === "eth_chainId" ? "0x2105" : defaultHandler(args),
+      args.method === 'eth_chainId' ? '0x2105' : defaultHandler(args),
     );
 
     await expect(
@@ -284,8 +276,8 @@ describe("MorphoBlue.withdrawBuyCallback", () => {
         })
         .getRequirements(),
     ).rejects.toThrow(ChainIdMismatchError);
-    expect(
-      handle.request.mock.calls.filter(([args]) => args.method === "eth_call"),
-    ).toHaveLength(0);
+    expect(handle.request.mock.calls.filter(([args]) => args.method === 'eth_call')).toHaveLength(
+      0,
+    );
   });
 });

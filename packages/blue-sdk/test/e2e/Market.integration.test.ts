@@ -1,31 +1,26 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { parseUnits } from "viem";
-import { describe, expect } from "vitest";
-import {
-  addressesRegistry,
-  ChainId,
-  Market,
-  MarketParams,
-} from "../../src/index.js";
-import { adaptiveCurveIrmAbi, blueAbi, blueOracleAbi } from "./abis.js";
-import { test } from "./setup.js";
+import { Time } from '@morpho-org/morpho-ts';
+import { parseUnits } from 'viem';
+import { describe, expect } from 'vitest';
 
-const { blue, usdc, wstEth, adaptiveCurveIrm } =
-  addressesRegistry[ChainId.EthMainnet];
+import { addressesRegistry, ChainId, Market, MarketParams } from '../../src/index.js';
+import { adaptiveCurveIrmAbi, blueAbi, blueOracleAbi } from './abis.js';
+import { test } from './setup.js';
+
+const { blue, usdc, wstEth, adaptiveCurveIrm } = addressesRegistry[ChainId.EthMainnet];
 
 const params = new MarketParams({
   // USDC(wstETH, 86%, Chainlink, AdaptiveCurve)
   loanToken: usdc,
   collateralToken: wstEth,
-  oracle: "0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2",
+  oracle: '0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2',
   irm: adaptiveCurveIrm,
-  lltv: parseUnits("86", 16),
+  lltv: parseUnits('86', 16),
 });
 
-describe("Market", () => {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
-  test("should borrow borrowable assets", async ({ client, expect }) => {
-    const collateral = parseUnits("1", 18);
+describe('Market', () => {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
+  test('should borrow borrowable assets', async ({ client, expect }) => {
+    const collateral = parseUnits('1', 18);
     await client.deal({
       erc20: params.collateralToken,
       amount: collateral,
@@ -37,20 +32,14 @@ describe("Market", () => {
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "supplyCollateral",
-      args: [params, collateral, client.account.address, "0x"],
+      functionName: 'supplyCollateral',
+      args: [params, collateral, client.account.address, '0x'],
     });
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "borrow",
-      args: [
-        { ...params },
-        parseUnits("1", 6),
-        0n,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...params }, parseUnits('1', 6), 0n, client.account.address, client.account.address],
     });
 
     const timestamp = (await client.timestamp()) + Time.s.from.d(10n);
@@ -65,7 +54,7 @@ describe("Market", () => {
     ] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "market",
+      functionName: 'market',
       args: [params.id],
     });
 
@@ -80,12 +69,12 @@ describe("Market", () => {
       price: await client.readContract({
         abi: blueOracleAbi,
         address: params.oracle,
-        functionName: "price",
+        functionName: 'price',
       }),
       rateAtTarget: await client.readContract({
         abi: adaptiveCurveIrmAbi,
         address: params.irm,
-        functionName: "rateAtTarget",
+        functionName: 'rateAtTarget',
         args: [params.id],
       }),
     }).accrueInterest(timestamp);
@@ -95,7 +84,7 @@ describe("Market", () => {
     const [, borrowShares] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "position",
+      functionName: 'position',
       args: [params.id, client.account.address],
     });
 
@@ -110,7 +99,7 @@ describe("Market", () => {
       client.writeContract({
         abi: blueAbi,
         address: blue,
-        functionName: "borrow",
+        functionName: 'borrow',
         args: [
           { ...params },
           maxBorrowable + 10n,
@@ -124,25 +113,17 @@ describe("Market", () => {
     const hash = await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "borrow",
-      args: [
-        { ...params },
-        maxBorrowable,
-        0n,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...params }, maxBorrowable, 0n, client.account.address, client.account.address],
     });
 
     const receipt = await client.getTransactionReceipt({ hash });
 
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   });
 
-  test("should borrow borrowable assets in an extreme future", async ({
-    client,
-  }) => {
-    const collateral = parseUnits("10000000000", 18);
+  test('should borrow borrowable assets in an extreme future', async ({ client }) => {
+    const collateral = parseUnits('10000000000', 18);
     await client.deal({
       erc20: params.collateralToken,
       amount: collateral,
@@ -154,20 +135,14 @@ describe("Market", () => {
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "supplyCollateral",
-      args: [params, collateral, client.account.address, "0x"],
+      functionName: 'supplyCollateral',
+      args: [params, collateral, client.account.address, '0x'],
     });
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "borrow",
-      args: [
-        { ...params },
-        parseUnits("1", 6),
-        0n,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...params }, parseUnits('1', 6), 0n, client.account.address, client.account.address],
     });
 
     const timestamp = (await client.timestamp()) + Time.s.from.y(1_000n);
@@ -182,7 +157,7 @@ describe("Market", () => {
     ] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "market",
+      functionName: 'market',
       args: [params.id],
     });
 
@@ -197,12 +172,12 @@ describe("Market", () => {
       price: await client.readContract({
         abi: blueOracleAbi,
         address: params.oracle,
-        functionName: "price",
+        functionName: 'price',
       }),
       rateAtTarget: await client.readContract({
         abi: adaptiveCurveIrmAbi,
         address: params.irm,
-        functionName: "rateAtTarget",
+        functionName: 'rateAtTarget',
         args: [params.id],
       }),
     }).accrueInterest(timestamp);
@@ -210,7 +185,7 @@ describe("Market", () => {
     const [, borrowShares] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "position",
+      functionName: 'position',
       args: [params.id, client.account.address],
     });
 
@@ -230,8 +205,8 @@ describe("Market", () => {
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "supply",
-      args: [params, maxBorrowable, 0n, client.account.address, "0x"],
+      functionName: 'supply',
+      args: [params, maxBorrowable, 0n, client.account.address, '0x'],
     });
 
     await client.setNextBlockTimestamp({ timestamp });
@@ -239,37 +214,29 @@ describe("Market", () => {
     const hash = await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "borrow",
-      args: [
-        { ...params },
-        maxBorrowable,
-        0n,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...params }, maxBorrowable, 0n, client.account.address, client.account.address],
     });
 
     const receipt = await client.getTransactionReceipt({ hash });
 
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   });
 
-  test("should match onchain accrual on a fee-bearing market", async ({
-    client,
-  }) => {
+  test('should match onchain accrual on a fee-bearing market', async ({ client }) => {
     const owner = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "owner",
+      functionName: 'owner',
     });
-    const fee = parseUnits("10", 16);
+    const fee = parseUnits('10', 16);
 
-    await client.setBalance({ address: owner, value: parseUnits("1", 18) });
+    await client.setBalance({ address: owner, value: parseUnits('1', 18) });
     await client.writeContract({
       account: owner,
       abi: blueAbi,
       address: blue,
-      functionName: "setFee",
+      functionName: 'setFee',
       args: [{ ...params }, fee],
     });
 
@@ -285,7 +252,7 @@ describe("Market", () => {
     ] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "market",
+      functionName: 'market',
       args: [params.id],
     });
 
@@ -302,12 +269,12 @@ describe("Market", () => {
       price: await client.readContract({
         abi: blueOracleAbi,
         address: params.oracle,
-        functionName: "price",
+        functionName: 'price',
       }),
       rateAtTarget: await client.readContract({
         abi: adaptiveCurveIrmAbi,
         address: params.irm,
-        functionName: "rateAtTarget",
+        functionName: 'rateAtTarget',
         args: [params.id],
       }),
     }).accrueInterest(timestamp);
@@ -316,7 +283,7 @@ describe("Market", () => {
     await client.writeContract({
       abi: blueAbi,
       address: blue,
-      functionName: "accrueInterest",
+      functionName: 'accrueInterest',
       args: [{ ...params }],
     });
 
@@ -330,7 +297,7 @@ describe("Market", () => {
     ] = await client.readContract({
       abi: blueAbi,
       address: blue,
-      functionName: "market",
+      functionName: 'market',
       args: [params.id],
     });
 

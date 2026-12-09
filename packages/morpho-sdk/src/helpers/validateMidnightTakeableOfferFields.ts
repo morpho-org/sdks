@@ -1,4 +1,5 @@
-import type { OfferStruct } from "@morpho-org/midnight-sdk";
+import type { OfferStruct } from '@morpho-org/midnight-sdk';
+
 import {
   AbiEncodingBytesSizeMismatchError,
   BaseError,
@@ -7,28 +8,19 @@ import {
   InvalidHexValueError,
   isHex,
   maxUint256,
-} from "viem";
-import { MidnightCalldataEncodingError } from "../types/index.js";
-import { validateMidnightAddress } from "./validateMidnightAccount.js";
+} from 'viem';
 
-const OFFER_ADDRESS_FIELDS = [
-  "maker",
-  "callback",
-  "receiverIfMakerIsSeller",
-  "ratifier",
-] as const;
-const OFFER_UINT256_FIELDS = [
-  "start",
-  "expiry",
-  "tick",
-  "continuousFeeCap",
-] as const;
-const OFFER_CAP_FIELDS = ["maxUnits", "maxAssets"] as const;
+import { MidnightCalldataEncodingError } from '../types/index.js';
+import { validateMidnightAddress } from './validateMidnightAccount.js';
+
+const OFFER_ADDRESS_FIELDS = ['maker', 'callback', 'receiverIfMakerIsSeller', 'ratifier'] as const;
+const OFFER_UINT256_FIELDS = ['start', 'expiry', 'tick', 'continuousFeeCap'] as const;
+const OFFER_CAP_FIELDS = ['maxUnits', 'maxAssets'] as const;
 
 const BYTES32_PATTERN = /^0x[0-9a-fA-F]{64}$/;
 
 const validateUint256 = (field: string, value: bigint): void => {
-  if (typeof value !== "bigint") {
+  if (typeof value !== 'bigint') {
     throw new MidnightCalldataEncodingError(
       field,
       new BaseError(`Invalid bigint value: "${String(value)}".`),
@@ -39,7 +31,7 @@ const validateUint256 = (field: string, value: bigint): void => {
       field,
       new IntegerOutOfRangeError({
         max: `${maxUint256}n`,
-        min: "0n",
+        min: '0n',
         signed: false,
         size: 32,
         value: `${value}n`,
@@ -50,10 +42,7 @@ const validateUint256 = (field: string, value: bigint): void => {
 
 const validateBytes = (field: string, value: Hex): void => {
   if (!isHex(value) || value.length % 2 !== 0) {
-    throw new MidnightCalldataEncodingError(
-      field,
-      new InvalidHexValueError(value),
-    );
+    throw new MidnightCalldataEncodingError(field, new InvalidHexValueError(value));
   }
 };
 
@@ -82,17 +71,14 @@ export const validateMidnightTakeableOfferFields = (
       | (typeof OFFER_ADDRESS_FIELDS)[number]
       | (typeof OFFER_UINT256_FIELDS)[number]
       | (typeof OFFER_CAP_FIELDS)[number]
-      | "group"
-      | "callbackData"
-      | "reduceOnly"
+      | 'group'
+      | 'callbackData'
+      | 'reduceOnly'
     >;
     readonly ratifierData: Hex;
   }[],
 ): void => {
-  for (const [
-    index,
-    { units, offer, ratifierData },
-  ] of takeableOffers.entries()) {
+  for (const [index, { units, offer, ratifierData }] of takeableOffers.entries()) {
     const path = `takeableOffers[${index}]`;
     for (const field of OFFER_ADDRESS_FIELDS) {
       validateMidnightAddress(`${path}.offer.${field}`, offer[field]);
@@ -103,7 +89,7 @@ export const validateMidnightTakeableOfferFields = (
     for (const field of OFFER_CAP_FIELDS) {
       validateUint256(`${path}.offer.${field}`, offer[field]);
     }
-    if (typeof offer.group !== "string" || !BYTES32_PATTERN.test(offer.group)) {
+    if (typeof offer.group !== 'string' || !BYTES32_PATTERN.test(offer.group)) {
       throw new MidnightCalldataEncodingError(
         `${path}.offer.group`,
         isHex(offer.group, { strict: true })
@@ -115,7 +101,7 @@ export const validateMidnightTakeableOfferFields = (
       );
     }
     validateBytes(`${path}.offer.callbackData`, offer.callbackData);
-    if (typeof offer.reduceOnly !== "boolean") {
+    if (typeof offer.reduceOnly !== 'boolean') {
       throw new MidnightCalldataEncodingError(
         `${path}.offer.reduceOnly`,
         new BaseError(`Invalid boolean value: "${offer.reduceOnly}".`),

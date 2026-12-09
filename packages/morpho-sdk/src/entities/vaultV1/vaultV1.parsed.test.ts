@@ -1,27 +1,28 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
-import { maxUint256 } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
+import { maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindMarketParams,
   inKindVaultV1Data,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
+} from '../../../test/fixtures/inKindRedeem.js';
 import {
   vaultV1Deposit,
   vaultV1InKindRedeem,
   vaultV1MigrateToV2,
   vaultV1Redeem,
   vaultV1Withdraw,
-} from "../../actions/vaultV1/index.js";
-import { morphoViemExtension } from "../../client/index.js";
-import { computeVaultMaxSharePrice } from "../../helpers/index.js";
-import { InputExceedsMaxError } from "../../types/index.js";
+} from '../../actions/vaultV1/index.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { computeVaultMaxSharePrice } from '../../helpers/index.js';
+import { InputExceedsMaxError } from '../../types/index.js';
 
-describe("Vault V1 parsed handle equivalence", () => {
+describe('Vault V1 parsed handle equivalence', () => {
   const prepare = () => {
     const mock = createMockClient(mainnet);
     const entity = mock.client
@@ -40,7 +41,7 @@ describe("Vault V1 parsed handle equivalence", () => {
     return { mock, entity, vaultData, vault, common };
   };
 
-  test("behavior: deposit output equals standalone without RPC", () => {
+  test('behavior: deposit output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = { ...common, amount: 100n, slippageTolerance: 0n };
     const actual = entity.deposit({ ...args, vaultData }).buildTx();
@@ -62,7 +63,7 @@ describe("Vault V1 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: withdraw output equals standalone without RPC", () => {
+  test('behavior: withdraw output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = { ...common, amount: 100n };
     const actual = entity.withdraw({ ...args, vaultData }).buildTx();
@@ -71,7 +72,7 @@ describe("Vault V1 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: redeem output equals standalone without RPC", () => {
+  test('behavior: redeem output equals standalone without RPC', () => {
     const { mock, entity, vault, common } = prepare();
     const args = { ...common, shares: 100n };
     const actual = entity.redeem(args).buildTx();
@@ -80,7 +81,7 @@ describe("Vault V1 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: in-kind output equals standalone without RPC", () => {
+  test('behavior: in-kind output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = {
       ...common,
@@ -98,14 +99,14 @@ describe("Vault V1 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test.each(["assets", "shares"] as const)(
-    "behavior: migration %s output equals standalone without RPC",
+  test.each(['assets', 'shares'] as const)(
+    'behavior: migration %s output equals standalone without RPC',
     (mode) => {
       const { mock, entity, vaultData, vault, common } = prepare();
       const targetVault = inKindVaultV2Data({
-        address: "0x0000000000000000000000000000000000000012",
+        address: '0x0000000000000000000000000000000000000012',
       });
-      const amount = mode === "assets" ? { assets: 100n } : { shares: 100n };
+      const amount = mode === 'assets' ? { assets: 100n } : { shares: 100n };
       const actual = entity
         .migrateToV2({
           ...common,
@@ -131,7 +132,7 @@ describe("Vault V1 parsed handle equivalence", () => {
     },
   );
 
-  test("error: redeem overflow fails at handle creation without RPC", () => {
+  test('error: redeem overflow fails at handle creation without RPC', () => {
     const { mock, entity, common } = prepare();
     expect(() => entity.redeem({ ...common, shares: maxUint256 + 1n })).toThrow(
       InputExceedsMaxError,

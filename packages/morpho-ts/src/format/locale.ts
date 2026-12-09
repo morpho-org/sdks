@@ -1,4 +1,4 @@
-import { MissingLocalePartError } from "../errors.js";
+import { MissingLocalePartError } from '../errors.js';
 
 type LocaleSymbols = {
   decimalSymbol: string;
@@ -13,14 +13,11 @@ export type LocaleParts = LocaleSymbols & {
   value: string;
 };
 
-const _convertEnNumStrToLocale = (
-  numStr: string,
-  localSymbols: LocaleSymbols,
-) => {
+const _convertEnNumStrToLocale = (numStr: string, localSymbols: LocaleSymbols) => {
   return numStr
-    .replaceAll(",", "#TEMP#")
-    .replaceAll(".", localSymbols.decimalSymbol)
-    .replaceAll("#TEMP#", localSymbols.groupSymbol);
+    .replaceAll(',', '#TEMP#')
+    .replaceAll('.', localSymbols.decimalSymbol)
+    .replaceAll('#TEMP#', localSymbols.groupSymbol);
 };
 
 /**
@@ -48,18 +45,18 @@ export const getLocaleSymbols = (locale: string): LocaleSymbols => {
   try {
     formatter = new Intl.NumberFormat(locale, formatterOptions);
   } catch {
-    formatter = new Intl.NumberFormat("en-US", formatterOptions);
+    formatter = new Intl.NumberFormat('en-US', formatterOptions);
   }
 
   const parts = formatter.formatToParts(12345.6);
 
-  const decimalSymbol = parts.find((part) => part.type === "decimal")?.value;
-  const groupSymbol = parts.find((part) => part.type === "group")?.value;
+  const decimalSymbol = parts.find((part) => part.type === 'decimal')?.value;
+  const groupSymbol = parts.find((part) => part.type === 'group')?.value;
   if (decimalSymbol === undefined) {
-    throw new MissingLocalePartError(locale, "decimal");
+    throw new MissingLocalePartError(locale, 'decimal');
   }
   if (groupSymbol === undefined) {
-    throw new MissingLocalePartError(locale, "group");
+    throw new MissingLocalePartError(locale, 'group');
   }
 
   return { decimalSymbol, groupSymbol, locale };
@@ -78,17 +75,16 @@ export const getLocaleSymbols = (locale: string): LocaleSymbols => {
  * ```
  */
 export const getEffectiveLocale = () => {
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     try {
-      const locale =
-        navigator?.language || document?.documentElement?.lang || "en-US";
+      const locale = navigator?.language || document?.documentElement?.lang || 'en-US';
       new Intl.NumberFormat(locale);
       return locale;
     } catch {
-      return "en-US";
+      return 'en-US';
     }
   }
-  return "en-US";
+  return 'en-US';
 };
 
 /**
@@ -107,20 +103,16 @@ export const getEffectiveLocale = () => {
  * // "1.234,6"
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
-export const convertNumStrToLocal = (
-  numStr: string,
-  from: string,
-  to: string,
-) => {
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
+export const convertNumStrToLocal = (numStr: string, from: string, to: string) => {
   const fromSymbols = getLocaleSymbols(from);
   const toSymbols = getLocaleSymbols(to);
 
   return numStr
-    .replaceAll(fromSymbols.groupSymbol, "#GROUP#")
-    .replaceAll(fromSymbols.decimalSymbol, "#DECIMAL#")
-    .replaceAll("#GROUP#", toSymbols.groupSymbol)
-    .replaceAll("#DECIMAL#", toSymbols.decimalSymbol);
+    .replaceAll(fromSymbols.groupSymbol, '#GROUP#')
+    .replaceAll(fromSymbols.decimalSymbol, '#DECIMAL#')
+    .replaceAll('#GROUP#', toSymbols.groupSymbol)
+    .replaceAll('#DECIMAL#', toSymbols.decimalSymbol);
 };
 
 /**
@@ -159,10 +151,7 @@ export const convertNumStrFromEffectiveTo = (numStr: string, to: string) => {
  * // { decimalSymbol: ".", groupSymbol: ",", locale: "en-US", value: "1,234.6" }
  * ```
  */
-export const getEnUSNumberToLocalParts = (
-  numStr: string,
-  locale?: string,
-): LocaleParts => {
+export const getEnUSNumberToLocalParts = (numStr: string, locale?: string): LocaleParts => {
   const _locale = locale || getEffectiveLocale();
   const localSymbols = getLocaleSymbols(_locale);
   const value = _convertEnNumStrToLocale(numStr, localSymbols);

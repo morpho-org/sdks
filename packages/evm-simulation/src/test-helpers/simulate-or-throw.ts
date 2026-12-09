@@ -1,13 +1,14 @@
-import { simulate } from "../index.js";
-import type { SimulateInputParams, SimulateParams } from "../params.js";
+import type { SimulateInputParams, SimulateParams } from '../params.js';
 import type {
   SimulationFailure,
   VerifiedSimulationInputResult,
   VerifiedSimulationResult,
-} from "../result.js";
-import type { SimulationExecution } from "../simulate/backends/parse-response.js";
-import type { SimulationClient, SimulationOptions } from "../types.js";
-import type { SimulationWarning } from "../warnings.js";
+} from '../result.js';
+import type { SimulationExecution } from '../simulate/backends/parse-response.js';
+import type { SimulationClient, SimulationOptions } from '../types.js';
+import type { SimulationWarning } from '../warnings.js';
+
+import { simulate } from '../index.js';
 
 /** Test adapter: forked RPCs are slower than the SDK's 5000 ms default deadline. */
 const TEST_TIMEOUT_MS = 30_000;
@@ -24,7 +25,7 @@ export function unwrapReport<T>(
 ): T {
   if (report.ok) {
     const positionWarning = report.warnings.find(
-      ({ code }) => code === "UNEXPECTED_POSITION_CHANGE",
+      ({ code }) => code === 'UNEXPECTED_POSITION_CHANGE',
     );
     if (positionWarning) {
       throw new Error(positionWarning.message);
@@ -34,50 +35,45 @@ export function unwrapReport<T>(
   if (report.failures.length === 1) {
     throw report.failures[0];
   }
-  throw new AggregateError(
-    report.failures,
-    "Simulation reported several failures.",
-  );
+  throw new AggregateError(report.failures, 'Simulation reported several failures.');
 }
 
 /** Test adapter: the result, the only failure thrown, or every failure as an `AggregateError`. */
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulateOrThrow(
   client: SimulationClient,
   params: SimulateParams,
   options?: SimulationOptions,
 ): Promise<VerifiedSimulationResult>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulateOrThrow(
   client: SimulationClient,
   params: SimulateInputParams,
   options?: SimulationOptions,
 ): Promise<VerifiedSimulationInputResult>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export async function simulateOrThrow(
   client: SimulationClient,
   params: SimulateInputParams,
   options?: SimulationOptions,
 ): Promise<VerifiedSimulationInputResult> {
-  return unwrapReport(
-    await simulate(client, params, { timeoutMs: TEST_TIMEOUT_MS, ...options }),
-  );
+  return unwrapReport(await simulate(client, params, { timeoutMs: TEST_TIMEOUT_MS, ...options }));
 }
 
 /** Test adapter: the result, or the run's first failure in pipeline order thrown. */
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulateOrThrowFirst(
   client: SimulationClient,
   params: SimulateParams,
   options?: SimulationOptions,
 ): Promise<VerifiedSimulationResult>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulateOrThrowFirst(
   client: SimulationClient,
   params: SimulateInputParams,
   options?: SimulationOptions,
 ): Promise<VerifiedSimulationInputResult>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export async function simulateOrThrowFirst(
   client: SimulationClient,
   params: SimulateInputParams,

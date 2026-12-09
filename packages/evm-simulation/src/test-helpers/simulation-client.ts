@@ -1,5 +1,6 @@
-import { type Chain, createPublicClient, defineChain, http } from "viem";
-import type { SimulationClient } from "../types.js";
+import { type Chain, createPublicClient, defineChain, http } from 'viem';
+
+import type { SimulationClient } from '../types.js';
 
 /**
  * Test adapter: the README's opt-in `fetchFn`, which keeps the HTTP status on an
@@ -15,7 +16,7 @@ export const keepErrorStatus = async (
     return response;
   }
   const headers = new Headers(response.headers);
-  headers.delete("content-type");
+  headers.delete('content-type');
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -28,7 +29,7 @@ const testChain = (id: number): Chain =>
   defineChain({
     id,
     name: `Chain ${id}`,
-    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
     rpcUrls: { default: { http: [] } },
   });
 
@@ -37,7 +38,7 @@ const testChain = (id: number): Chain =>
  * settings the README recommends, viem's default CCIP-Read setting, and no
  * custom `fetchFn` unless one is passed.
  */
-// biome-ignore lint/complexity/useMaxParams: Test adapter mirroring the old per-chain URL config.
+// oxlint-disable-next-line eslint/max-params -- Test adapter mirroring the old per-chain URL config.
 export function simulationClientFor(
   url: string | undefined,
   chain: Chain | number,
@@ -45,7 +46,7 @@ export function simulationClientFor(
   fetchFn?: typeof fetch,
 ): SimulationClient {
   return createPublicClient({
-    chain: typeof chain === "number" ? testChain(chain) : chain,
+    chain: typeof chain === 'number' ? testChain(chain) : chain,
     transport: http(url, {
       ...(fetchFn && { fetchFn }),
       retryCount: 0,

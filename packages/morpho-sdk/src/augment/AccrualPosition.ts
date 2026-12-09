@@ -1,14 +1,11 @@
-import { AccrualPosition as BlueAccrualPosition } from "@morpho-org/blue-sdk";
-import {
-  fetchAccrualPosition,
-  fetchPreLiquidationPosition,
-} from "@morpho-org/blue-sdk-viem";
+import { AccrualPosition as BlueAccrualPosition } from '@morpho-org/blue-sdk';
+import { fetchAccrualPosition, fetchPreLiquidationPosition } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace AccrualPosition {
-    let fetch: typeof fetchAccrualPosition;
+    export let fetch: typeof fetchAccrualPosition;
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    let fetchPreLiquidation: typeof fetchPreLiquidationPosition;
+    export let fetchPreLiquidation: typeof fetchPreLiquidationPosition;
   }
 }
 

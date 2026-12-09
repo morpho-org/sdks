@@ -1,28 +1,29 @@
-import { setTimeout } from "node:timers/promises";
-import { mainnet } from "viem/chains";
-import { afterAll, describe, expect, vi } from "vitest";
-import type { AnvilTestClient } from "./client.js";
+import { setTimeout } from 'node:timers/promises';
+import { mainnet } from 'viem/chains';
+import { afterAll, describe, expect, vi } from 'vitest';
+
+import type { AnvilTestClient } from './client.js';
 
 const { createAnvilTestClientMock, spawnAnvilMock } = vi.hoisted(() => ({
   createAnvilTestClientMock: vi.fn(),
   spawnAnvilMock: vi.fn(),
 }));
 
-vi.mock("./anvil.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./anvil.js")>();
+vi.mock('./anvil.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./anvil.js')>();
   return { ...actual, spawnAnvil: spawnAnvilMock };
 });
-vi.mock("./client.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./client.js")>();
+vi.mock('./client.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./client.js')>();
   return {
     ...actual,
     createAnvilTestClient: createAnvilTestClientMock,
   };
 });
 
-import { getErpcForkUrl } from "./erpc.js";
-import { AnvilProcessError } from "./errors.js";
-import { createViemTest } from "./vitest.js";
+import { getErpcForkUrl } from './erpc.js';
+import { AnvilProcessError } from './errors.js';
+import { createViemTest } from './vitest.js';
 
 let activeProcesses = 0;
 let peakActiveProcesses = 0;
@@ -33,7 +34,7 @@ let timeoutProcesses = 0;
 const retryForkBlockNumber = 1n;
 const timeoutForkBlockNumber = 2n;
 const fakeClient = {
-  account: { address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" },
+  account: { address: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' },
   chain: mainnet,
   getCode: vi.fn().mockResolvedValue(undefined),
   setFeeTokenBalance: vi.fn().mockResolvedValue(undefined),
@@ -48,8 +49,7 @@ spawnAnvilMock.mockImplementation(async (parameters) => {
       rpcUrl: `http://localhost:${32_000 + attempt}` as const,
       stop: () => true,
       stopAndWait: async () => {
-        if (attempt === 1)
-          throw new AnvilProcessError("Anvil exited unexpectedly");
+        if (attempt === 1) throw new AnvilProcessError('Anvil exited unexpectedly');
         return true;
       },
     };
@@ -58,7 +58,7 @@ spawnAnvilMock.mockImplementation(async (parameters) => {
   if (parameters.forkBlockNumber === timeoutForkBlockNumber) {
     timeoutProcesses += 1;
     return {
-      rpcUrl: "http://localhost:32003" as const,
+      rpcUrl: 'http://localhost:32003' as const,
       stop: () => true,
       stopAndWait: async () => true,
     };
@@ -84,12 +84,12 @@ spawnAnvilMock.mockImplementation(async (parameters) => {
 });
 
 const viemTest = createViemTest(mainnet, {
-  forkUrl: "https://rpc.example",
+  forkUrl: 'https://rpc.example',
 });
 const extendedViemTest = viemTest.extend<{ readonly label: string }>({
-  label: "extended",
+  label: 'extended',
 });
-vi.stubEnv("ERPC_SECRET", "test-key");
+vi.stubEnv('ERPC_SECRET', 'test-key');
 const retryViemTest = createViemTest(mainnet, {
   forkBlockNumber: retryForkBlockNumber,
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -97,12 +97,12 @@ const retryViemTest = createViemTest(mainnet, {
 vi.unstubAllEnvs();
 const timeoutViemTest = createViemTest(mainnet, {
   forkBlockNumber: timeoutForkBlockNumber,
-  forkUrl: "https://rpc.example",
+  forkUrl: 'https://rpc.example',
 });
 
-describe("createViemTest", () => {
+describe('createViemTest', () => {
   viemTest(
-    "behavior: provisions the first concurrent case independently",
+    'behavior: provisions the first concurrent case independently',
     { concurrent: true },
     async ({ client }) => {
       expect(client).toBe(fakeClient);
@@ -111,7 +111,7 @@ describe("createViemTest", () => {
   );
 
   viemTest(
-    "behavior: provisions the next concurrent case independently",
+    'behavior: provisions the next concurrent case independently',
     { concurrent: true },
     async ({ client }) => {
       expect(client).toBe(fakeClient);
@@ -120,27 +120,27 @@ describe("createViemTest", () => {
   );
 
   extendedViemTest(
-    "behavior: provisions an extended API case independently",
+    'behavior: provisions an extended API case independently',
     { concurrent: true },
     async ({ client, label }) => {
       expect(client).toBe(fakeClient);
-      expect(label).toBe("extended");
+      expect(label).toBe('extended');
       await setTimeout(25);
     },
   );
 
   extendedViemTest(
-    "behavior: provisions the next extended case independently",
+    'behavior: provisions the next extended case independently',
     { concurrent: true },
     async ({ client, label }) => {
       expect(client).toBe(fakeClient);
-      expect(label).toBe("extended");
+      expect(label).toBe('extended');
       await setTimeout(25);
     },
   );
 
   retryViemTest(
-    "behavior: retries with a fresh Anvil after an unexpected exit",
+    'behavior: retries with a fresh Anvil after an unexpected exit',
     { retry: 1 },
     async ({ client }) => {
       retryBodies += 1;
@@ -149,7 +149,7 @@ describe("createViemTest", () => {
   );
 
   timeoutViemTest(
-    "error: does not retry a timed-out fixture context",
+    'error: does not retry a timed-out fixture context',
     { fails: true, timeout: 10 },
     async ({ client }) => {
       expect(client).toBe(fakeClient);
@@ -166,7 +166,7 @@ describe("createViemTest", () => {
     const retryOptions = spawnAnvilMock.mock.calls
       .filter(([args]) => args.forkBlockNumber === retryForkBlockNumber)
       .map(([, options]) => options.bootstrapBlock);
-    expect(retryOptions[0]).toBeTypeOf("function");
+    expect(retryOptions[0]).toBeTypeOf('function');
     expect(retryOptions[1]).toBe(retryOptions[0]);
     expect(
       spawnAnvilMock.mock.calls.find(

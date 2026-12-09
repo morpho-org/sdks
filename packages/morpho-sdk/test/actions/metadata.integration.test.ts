@@ -1,17 +1,16 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { isRequirementApproval, morphoViemExtension } from "../../src/index.js";
-import { KeyrockUsdcVaultV2 } from "../fixtures/vaultV2.js";
-import { testInvariants } from "../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../helpers/vaultBundlesV1.js";
+import { Time } from '@morpho-org/morpho-ts';
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
-describe("Metadata", () => {
-  test("should create deposit bundle with origin and timestamp metadata", async ({
-    client,
-  }) => {
-    const amount = parseUnits("1000", 6);
+import { isRequirementApproval, morphoViemExtension } from '../../src/index.js';
+import { KeyrockUsdcVaultV2 } from '../fixtures/vaultV2.js';
+import { testInvariants } from '../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../helpers/vaultBundlesV1.js';
+
+describe('Metadata', () => {
+  test('should create deposit bundle with origin and timestamp metadata', async ({ client }) => {
+    const amount = parseUnits('1000', 6);
     await client.deal({
       erc20: KeyrockUsdcVaultV2.asset,
       amount: amount,
@@ -30,7 +29,7 @@ describe("Metadata", () => {
         const morpho = client.extend(
           morphoViemExtension({
             metadata: {
-              origin: "25AFEA44",
+              origin: '25AFEA44',
               timestamp: true,
             },
           }),
@@ -44,24 +43,24 @@ describe("Metadata", () => {
         });
 
         const tx_1 = deposit.buildTx();
-        expect(tx_1.data).toContain("25AFEA44");
-        const position = tx_1.data.indexOf("25AFEA44");
+        expect(tx_1.data).toContain('25AFEA44');
+        const position = tx_1.data.indexOf('25AFEA44');
         expect(position).toBeGreaterThanOrEqual(8);
 
         const timestampHex = tx_1.data.slice(position - 8, position);
         expect(timestampHex).toMatch(/^[0-9a-fA-F]{8}$/);
         const timestampNumber = Number.parseInt(timestampHex, 16);
-        expect(typeof timestampNumber).toBe("number");
+        expect(typeof timestampNumber).toBe('number');
         expect(timestampNumber).toBeLessThanOrEqual(Number(Time.timestamp()));
 
         const requirements = await deposit.getRequirements();
 
         const approveTx = requirements[0];
         if (!approveTx) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         if (!isRequirementApproval(approveTx)) {
-          throw new Error("Approve transaction is not an approval transaction");
+          throw new Error('Approve transaction is not an approval transaction');
         }
 
         const tx_2 = deposit.buildTx();
@@ -70,21 +69,15 @@ describe("Metadata", () => {
       },
     });
 
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance - amount,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance + amount,
-    );
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance - amount);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance + amount);
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
   });
 
-  test("should not generate timestamp metadata if timestamp is not provided", async ({
+  test('should not generate timestamp metadata if timestamp is not provided', async ({
     client,
   }) => {
-    const amount = parseUnits("1000", 6);
+    const amount = parseUnits('1000', 6);
     await client.deal({
       erc20: KeyrockUsdcVaultV2.asset,
       amount: amount,
@@ -103,7 +96,7 @@ describe("Metadata", () => {
         const morpho = client.extend(
           morphoViemExtension({
             metadata: {
-              origin: "25AFEA44",
+              origin: '25AFEA44',
             },
           }),
         ).morpho;
@@ -116,21 +109,21 @@ describe("Metadata", () => {
         });
 
         const tx = deposit.buildTx();
-        expect(tx.data).toContain("25AFEA44");
-        const position = tx.data.indexOf("25AFEA44");
+        expect(tx.data).toContain('25AFEA44');
+        const position = tx.data.indexOf('25AFEA44');
         expect(position).toBeGreaterThanOrEqual(8);
 
         const timestampHex = tx.data.slice(position - 8, position);
-        expect(timestampHex).toBe("00000000");
+        expect(timestampHex).toBe('00000000');
 
         const requirements = await deposit.getRequirements();
 
         const approveTx = requirements[0];
         if (!approveTx) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         if (!isRequirementApproval(approveTx)) {
-          throw new Error("Approve transaction is not an approval transaction");
+          throw new Error('Approve transaction is not an approval transaction');
         }
 
         await client.sendTransaction(approveTx);
@@ -138,14 +131,8 @@ describe("Metadata", () => {
       },
     });
 
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance - amount,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance + amount,
-    );
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance - amount);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance + amount);
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
   });
 });

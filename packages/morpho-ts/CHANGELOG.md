@@ -1,5 +1,13 @@
 # @morpho-org/morpho-ts
 
+## 4.6.1
+
+### Patch Changes
+
+- Align the 0x leverage bundle fork bytecode with the build prepared for deployment. The SDK ABI retains its published parameter names and function selectors so existing simulation releases can decode leverage calls.
+
+  Update the Midnight adapter factory fixture's source pin. The factory bytecode and `Sell` event topic are unchanged, and decoded logs still expose `shortfall`. No chain addresses are added or changed.
+
 ## 4.6.0
 
 ### Minor Changes

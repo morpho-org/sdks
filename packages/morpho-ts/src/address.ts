@@ -1,7 +1,7 @@
-import { keccak_256 } from "@noble/hashes/sha3.js";
-import { utf8ToBytes } from "@noble/hashes/utils.js";
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { utf8ToBytes } from '@noble/hashes/utils.js';
 
-import { InvalidAddressError } from "./errors.js";
+import { InvalidAddressError } from './errors.js';
 
 /**
  * Checks whether a string has the syntactic shape of an EVM address
@@ -47,7 +47,7 @@ export function getChecksumAddress(address: string): `0x${string}` {
 
   const lowerHex = address.slice(2).toLowerCase();
   const hash = keccak_256(utf8ToBytes(lowerHex));
-  let checksum = "0x";
+  let checksum = '0x';
 
   for (let i = 0; i < 40; i++) {
     const char = lowerHex.charAt(i);

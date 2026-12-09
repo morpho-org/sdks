@@ -1,24 +1,15 @@
-import {
-  metaMorphoFactoryAbi,
-  metaMorphoAbi as vaultAbi,
-} from "@morpho-org/morpho-ts/abis";
+import { metaMorphoFactoryAbi, metaMorphoAbi as vaultAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type AnvilTestClient,
   getErpcForkUrl,
   MAINNET_FORK_BLOCK,
   testAccount,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  maxUint256,
-  numberToHex,
-  parseEther,
-  parseUnits,
-  zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { vaultInput, vaultMarketConfig } from "../../src/__test__/fixtures.js";
+} from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, maxUint256, numberToHex, parseEther, parseUnits, zeroHash } from 'viem';
+import { mainnet } from 'viem/chains';
+
+import { vaultInput, vaultMarketConfig } from '../../src/__test__/fixtures.js';
 import {
   AccrualPosition,
   AccrualVault,
@@ -26,16 +17,15 @@ import {
   Market,
   type MarketId,
   MarketParams,
-} from "../../src/index.js";
-import { adaptiveCurveIrmAbi, blueAbi } from "./abis.js";
+} from '../../src/index.js';
+import { adaptiveCurveIrmAbi, blueAbi } from './abis.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
   forkBlockNumber: MAINNET_FORK_BLOCK,
 });
-const { blue, adaptiveCurveIrm, metaMorphoFactory, usdc, wNative } =
-  addressesRegistry[mainnet.id];
-const oracle: Address = "0xE2E0000000000000000000000000000000000001";
+const { blue, adaptiveCurveIrm, metaMorphoFactory, usdc, wNative } = addressesRegistry[mainnet.id];
+const oracle: Address = '0xE2E0000000000000000000000000000000000001';
 
 /** Installs an oracle at `oracle` whose `price()` returns `usdcPerWeth` USDC per WETH. */
 const setOraclePrice = (client: AnvilTestClient, usdcPerWeth: bigint) =>
@@ -56,63 +46,63 @@ const createLossyVault = async (client: AnvilTestClient) => {
     collateralToken: wNative,
     oracle,
     irm: adaptiveCurveIrm,
-    lltv: parseUnits("0.86", 18),
+    lltv: parseUnits('0.86', 18),
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "createMarket",
+    functionName: 'createMarket',
     args: [marketParams],
   });
   const { result: vault, request } = await client.simulateContract({
     address: metaMorphoFactory,
     abi: metaMorphoFactoryAbi,
-    functionName: "createMetaMorpho",
-    args: [client.account.address, 0n, usdc, "Lossy", "LOSSY", zeroHash],
+    functionName: 'createMetaMorpho',
+    args: [client.account.address, 0n, usdc, 'Lossy', 'LOSSY', zeroHash],
   });
   await client.writeContract(request);
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "setFeeRecipient",
+    functionName: 'setFeeRecipient',
     args: [client.account.address],
   });
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "setFee",
-    args: [parseUnits("0.1", 18)],
+    functionName: 'setFee',
+    args: [parseUnits('0.1', 18)],
   });
   // A zero timelock lets the owner accept the cap in the same block it is submitted.
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "submitCap",
-    args: [marketParams, parseUnits("1000000", 6)],
+    functionName: 'submitCap',
+    args: [marketParams, parseUnits('1000000', 6)],
   });
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "acceptCap",
+    functionName: 'acceptCap',
     args: [marketParams],
   });
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "setSupplyQueue",
+    functionName: 'setSupplyQueue',
     args: [[marketParams.id]],
   });
 
-  await client.deal({ erc20: usdc, amount: parseUnits("20000", 6) });
-  await client.deal({ erc20: wNative, amount: parseEther("101") });
+  await client.deal({ erc20: usdc, amount: parseUnits('20000', 6) });
+  await client.deal({ erc20: wNative, amount: parseEther('101') });
   await client.approve({ address: usdc, args: [vault, maxUint256] });
   await client.approve({ address: usdc, args: [blue, maxUint256] });
   await client.approve({ address: wNative, args: [blue, maxUint256] });
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "deposit",
-    args: [parseUnits("10000", 6), client.account.address],
+    functionName: 'deposit',
+    args: [parseUnits('10000', 6), client.account.address],
   });
 
   // The defaulting borrower is the test account; a healthy one keeps interest accruing afterwards.
@@ -120,39 +110,27 @@ const createLossyVault = async (client: AnvilTestClient) => {
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "supplyCollateral",
-    args: [marketParams, parseEther("100"), healthyBorrower, "0x"],
+    functionName: 'supplyCollateral',
+    args: [marketParams, parseEther('100'), healthyBorrower, '0x'],
   });
   await client.writeContract({
     account: healthyBorrower,
     address: blue,
     abi: blueAbi,
-    functionName: "borrow",
-    args: [
-      marketParams,
-      parseUnits("1000", 6),
-      0n,
-      healthyBorrower,
-      healthyBorrower,
-    ],
+    functionName: 'borrow',
+    args: [marketParams, parseUnits('1000', 6), 0n, healthyBorrower, healthyBorrower],
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "supplyCollateral",
-    args: [marketParams, parseEther("1"), client.account.address, "0x"],
+    functionName: 'supplyCollateral',
+    args: [marketParams, parseEther('1'), client.account.address, '0x'],
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "borrow",
-    args: [
-      marketParams,
-      parseUnits("2000", 6),
-      0n,
-      client.account.address,
-      client.account.address,
-    ],
+    functionName: 'borrow',
+    args: [marketParams, parseUnits('2000', 6), 0n, client.account.address, client.account.address],
   });
 
   // Seizing all collateral at the crashed price leaves the remaining debt as bad debt.
@@ -160,86 +138,79 @@ const createLossyVault = async (client: AnvilTestClient) => {
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "liquidate",
-    args: [marketParams, client.account.address, parseEther("1"), 0n, "0x"],
+    functionName: 'liquidate',
+    args: [marketParams, client.account.address, parseEther('1'), 0n, '0x'],
   });
   // MetaMorpho v1.1 stores the realized loss in `lostAssets` on its next interaction.
   await client.writeContract({
     address: vault,
     abi: vaultAbi,
-    functionName: "deposit",
-    args: [parseUnits("1", 6), client.account.address],
+    functionName: 'deposit',
+    args: [parseUnits('1', 6), client.account.address],
   });
   await client.mine({ blocks: 1, interval: 86_400 });
 
   return vault;
 };
 
-test("constructor matches MetaMorpho v1.1 totalAssets with stored losses", async ({
+test('constructor matches MetaMorpho v1.1 totalAssets with stored losses', async ({
   client,
   expect,
 }) => {
   const address = await createLossyVault(client);
   const block = await client.getBlock();
-  const [
-    lostAssets,
-    lastTotalAssets,
-    totalAssets,
-    totalSupply,
-    fee,
-    asset,
-    queueLength,
-  ] = await Promise.all([
-    client.readContract({ address, abi: vaultAbi, functionName: "lostAssets" }),
-    client.readContract({
-      address,
-      abi: vaultAbi,
-      functionName: "lastTotalAssets",
-    }),
-    client.readContract({
-      address,
-      abi: vaultAbi,
-      functionName: "totalAssets",
-    }),
-    client.readContract({
-      address,
-      abi: vaultAbi,
-      functionName: "totalSupply",
-    }),
-    client.readContract({ address, abi: vaultAbi, functionName: "fee" }),
-    client.readContract({ address, abi: vaultAbi, functionName: "asset" }),
-    client.readContract({
-      address,
-      abi: vaultAbi,
-      functionName: "withdrawQueueLength",
-    }),
-  ]);
+  const [lostAssets, lastTotalAssets, totalAssets, totalSupply, fee, asset, queueLength] =
+    await Promise.all([
+      client.readContract({ address, abi: vaultAbi, functionName: 'lostAssets' }),
+      client.readContract({
+        address,
+        abi: vaultAbi,
+        functionName: 'lastTotalAssets',
+      }),
+      client.readContract({
+        address,
+        abi: vaultAbi,
+        functionName: 'totalAssets',
+      }),
+      client.readContract({
+        address,
+        abi: vaultAbi,
+        functionName: 'totalSupply',
+      }),
+      client.readContract({ address, abi: vaultAbi, functionName: 'fee' }),
+      client.readContract({ address, abi: vaultAbi, functionName: 'asset' }),
+      client.readContract({
+        address,
+        abi: vaultAbi,
+        functionName: 'withdrawQueueLength',
+      }),
+    ]);
   expect(lostAssets).toBeGreaterThan(0n);
   const allocations = await Promise.all(
     Array.from({ length: Number(queueLength) }, async (_, index) => {
       const id = (await client.readContract({
         address,
         abi: vaultAbi,
-        functionName: "withdrawQueue",
+        functionName: 'withdrawQueue',
         args: [BigInt(index)],
       })) as MarketId;
       const [params, balances, position] = await Promise.all([
         client.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "idToMarketParams",
+          functionName: 'idToMarketParams',
           args: [id],
         }),
         client.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "market",
+          functionName: 'market',
           args: [id],
         }),
         client.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "position",
+          functionName: 'position',
           args: [id, address],
         }),
       ]);
@@ -255,7 +226,7 @@ test("constructor matches MetaMorpho v1.1 totalAssets with stored losses", async
           ? await client.readContract({
               address: params[3],
               abi: adaptiveCurveIrmAbi,
-              functionName: "rateAtTarget",
+              functionName: 'rateAtTarget',
               args: [id],
             })
           : undefined;
@@ -286,7 +257,7 @@ test("constructor matches MetaMorpho v1.1 totalAssets with stored losses", async
   const assetDecimals = await client.readContract({
     address: asset,
     abi: vaultAbi,
-    functionName: "decimals",
+    functionName: 'decimals',
   });
   const vault = new AccrualVault(
     vaultInput({
@@ -306,7 +277,7 @@ test("constructor matches MetaMorpho v1.1 totalAssets with stored losses", async
     await client.readContract({
       address,
       abi: vaultAbi,
-      functionName: "convertToAssets",
+      functionName: 'convertToAssets',
       args: [shares],
     }),
   );

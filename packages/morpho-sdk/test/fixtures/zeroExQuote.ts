@@ -5,7 +5,7 @@ import {
   isZeroExLeverageChain,
   registerCustomAddresses,
   ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   type Address,
   concatHex,
@@ -22,9 +22,10 @@ import {
   sliceHex,
   toHex,
   zeroAddress,
-} from "viem";
-import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from "../../src/abis.js";
-import { shipZeroExLeverageBundle } from "../helpers/shippedZeroExLeverageBundle.js";
+} from 'viem';
+
+import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from '../../src/abis.js';
+import { shipZeroExLeverageBundle } from '../helpers/shippedZeroExLeverageBundle.js';
 
 /**
  * Base fixtures for 0x allowance-holder quotes on a ZeroExLeverageBundlesV1 swap.
@@ -37,14 +38,13 @@ import { shipZeroExLeverageBundle } from "../helpers/shippedZeroExLeverageBundle
 export const zeroExFixture = {
   chainId: ChainId.BaseMainnet,
   bundle: isZeroExLeverageChain(ChainId.BaseMainnet)
-    ? (getChainAddresses(ChainId.BaseMainnet).bundles
-        ?.zeroExLeverageBundlesV1 as Address)
-    : getAddress("0x00000000000000000000000000000000000B0d1E"),
-  user: getAddress("0x000000000000000000000000000000000000a11c"),
-  settler: getAddress("0x0000000000000000000000000000000000005E77"),
-  previousSettler: getAddress("0x0000000000000000000000000000000000005e76"),
-  loanToken: getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"),
-  collateralToken: getAddress("0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"),
+    ? (getChainAddresses(ChainId.BaseMainnet).bundles?.zeroExLeverageBundlesV1 as Address)
+    : getAddress('0x00000000000000000000000000000000000B0d1E'),
+  user: getAddress('0x000000000000000000000000000000000000a11c'),
+  settler: getAddress('0x0000000000000000000000000000000000005E77'),
+  previousSettler: getAddress('0x0000000000000000000000000000000000005e76'),
+  loanToken: getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'),
+  collateralToken: getAddress('0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf'),
   wNative: getChainAddresses(ChainId.BaseMainnet).wNative as Address,
   /** Permit deadline the fixture quotes carry: `leverageDeadline` of a leverage data block at 1_800_000_000. */
   deadline: 1_800_003_600n,
@@ -72,14 +72,14 @@ export function registerZeroExFixtureBundle() {
 }
 
 /** AllowanceHolder chains other than the fixture's with no leverage bundle registered, for refusal tests. */
-export const unregisteredZeroExChainIds = [
-  ...ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
-].filter((id) => id !== zeroExFixture.chainId && !isZeroExLeverageChain(id));
+export const unregisteredZeroExChainIds = [...ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS].filter(
+  (id) => id !== zeroExFixture.chainId && !isZeroExLeverageChain(id),
+);
 
 /** Settler `TRANSFER_FROM` selector (0x-settler f7340e6), whose first argument is its recipient. */
-export const SETTLER_TRANSFER_FROM_SELECTOR = "0xc1fb425e";
+export const SETTLER_TRANSFER_FROM_SELECTOR = '0xc1fb425e';
 /* Settler `BASIC` selector (0x-settler f7340e6). */
-const SETTLER_BASIC_SELECTOR = "0x38c9c147";
+const SETTLER_BASIC_SELECTOR = '0x38c9c147';
 
 /**
  * Encodes a Settler permit action, whose first argument is a recipient and whose second is the taker's
@@ -99,11 +99,11 @@ export function encodeSettlerPermitAction(params: {
   return concatHex([
     params.selector,
     pad(params.recipient),
-    pad(params.token ?? "0x"),
+    pad(params.token ?? '0x'),
     pad(toHex(params.amount ?? 0n)),
-    pad("0x"),
+    pad('0x'),
     pad(toHex(params.deadline)),
-    pad("0x", { size: headBytes - 5 * 32 }),
+    pad('0x', { size: headBytes - 5 * 32 }),
   ]).toLowerCase() as Hex;
 }
 
@@ -124,7 +124,7 @@ export function encodeSettlerBasicTransfer(params: {
     params.selector ?? SETTLER_BASIC_SELECTOR,
     encodeAbiParameters(
       parseAbiParameters(
-        "address sellToken, uint256 ppm, address pool, uint256 offset, bytes data",
+        'address sellToken, uint256 ppm, address pool, uint256 offset, bytes data',
       ),
       [
         params.sellToken ?? params.token,
@@ -134,7 +134,7 @@ export function encodeSettlerBasicTransfer(params: {
         params.data ??
           encodeFunctionData({
             abi: erc20Abi,
-            functionName: "transfer",
+            functionName: 'transfer',
             args: [params.to, 0n],
           }),
       ],
@@ -182,7 +182,7 @@ export function encodeZeroExSwapData(params: {
 }): Hex {
   const settlerData = encodeFunctionData({
     abi: zeroExSettlerAbi,
-    functionName: "execute",
+    functionName: 'execute',
     args: [
       {
         recipient: params.recipient,
@@ -214,19 +214,13 @@ export function encodeZeroExSwapData(params: {
             : params.recipient,
         }),
       ],
-      `0x${"ab".repeat(32)}`,
+      `0x${'ab'.repeat(32)}`,
     ],
   });
   return encodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
-    functionName: "exec",
-    args: [
-      params.operator,
-      params.token,
-      params.amount,
-      params.target,
-      settlerData,
-    ],
+    functionName: 'exec',
+    args: [params.operator, params.token, params.amount, params.target, settlerData],
   });
 }
 
@@ -234,11 +228,11 @@ const { bundle, settler, loanToken, collateralToken } = zeroExFixture;
 
 /** Exact-output quote buying 0.01 cbBTC with at most 1,010 USDC, as for a Lever. */
 export const zeroExExactOutputResponse = {
-  allowanceTarget: "0x0000000000001fF3684f28c67538d4D072C22734",
-  blockNumber: "38123456",
-  buyAmount: "1000000",
+  allowanceTarget: '0x0000000000001fF3684f28c67538d4D072C22734',
+  blockNumber: '38123456',
+  buyAmount: '1000000',
   buyToken: collateralToken,
-  estimatedNetSellAmount: "1000000000",
+  estimatedNetSellAmount: '1000000000',
   fees: { integratorFee: null, integratorFees: null, zeroExFee: null },
   issues: {
     allowance: null,
@@ -247,14 +241,14 @@ export const zeroExExactOutputResponse = {
     invalidSourcesPassed: [],
   },
   liquidityAvailable: true,
-  maxSellAmount: "1010000000",
-  mode: "exact-out",
+  maxSellAmount: '1010000000',
+  mode: 'exact-out',
   routes: {},
   sellToken: loanToken,
   tokenMetadata: {},
-  totalNetworkFee: "1000000000000",
+  totalNetworkFee: '1000000000000',
   transaction: {
-    to: "0x0000000000001fF3684f28c67538d4D072C22734",
+    to: '0x0000000000001fF3684f28c67538d4D072C22734',
     data: encodeZeroExSwapData({
       operator: settler,
       token: loanToken,
@@ -264,18 +258,18 @@ export const zeroExExactOutputResponse = {
       buyToken: collateralToken,
       minAmountOut: 1_000_000n,
     }),
-    gas: "400000",
-    gasPrice: "10000000",
-    value: "0",
+    gas: '400000',
+    gasPrice: '10000000',
+    value: '0',
   },
-  zid: "0x0123456789abcdef01234567",
+  zid: '0x0123456789abcdef01234567',
 } as const;
 
 /** Exact-input quote selling 0.01 cbBTC for at least 990 USDC, as for a Delever. */
 export const zeroExExactInputResponse = {
-  allowanceTarget: "0x0000000000001fF3684f28c67538d4D072C22734",
-  blockNumber: "38123456",
-  buyAmount: "1000000000",
+  allowanceTarget: '0x0000000000001fF3684f28c67538d4D072C22734',
+  blockNumber: '38123456',
+  buyAmount: '1000000000',
   buyToken: loanToken,
   fees: {
     integratorFee: null,
@@ -290,15 +284,15 @@ export const zeroExExactInputResponse = {
     invalidSourcesPassed: [],
   },
   liquidityAvailable: true,
-  minBuyAmount: "990000000",
-  mode: "exact-in",
+  minBuyAmount: '990000000',
+  mode: 'exact-in',
   route: { fills: [], tokens: [] },
-  sellAmount: "1000000",
+  sellAmount: '1000000',
   sellToken: collateralToken,
   tokenMetadata: {},
-  totalNetworkFee: "1000000000000",
+  totalNetworkFee: '1000000000000',
   transaction: {
-    to: "0x0000000000001fF3684f28c67538d4D072C22734",
+    to: '0x0000000000001fF3684f28c67538d4D072C22734',
     data: encodeZeroExSwapData({
       operator: settler,
       token: collateralToken,
@@ -308,9 +302,9 @@ export const zeroExExactInputResponse = {
       buyToken: loanToken,
       minAmountOut: 990_000_000n,
     }),
-    gas: "400000",
-    gasPrice: "10000000",
-    value: "0",
+    gas: '400000',
+    gasPrice: '10000000',
+    value: '0',
   },
-  zid: "0x89abcdef0123456789abcdef",
+  zid: '0x89abcdef0123456789abcdef',
 } as const;

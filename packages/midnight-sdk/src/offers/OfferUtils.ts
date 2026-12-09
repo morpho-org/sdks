@@ -3,7 +3,7 @@ import {
   type BigIntish,
   DivisionByZeroError,
   MathLib,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   type Address,
   encodeAbiParameters,
@@ -14,47 +14,35 @@ import {
   maxUint128,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { midnightAbi } from "../abis.js";
-import {
-  DEFAULT_TICK_SPACING,
-  MAX_OFFER_CAP,
-  MAX_TICK,
-  OFFER_TYPEHASH,
-} from "../constants.js";
-import {
-  InvalidOfferGroupError,
-  InvalidOfferParameterError,
-} from "../errors.js";
-import { Market, MarketParams, MarketUtils } from "../market/index.js";
-import { TakeAmountsLib, TickLib } from "../math/index.js";
-import {
-  type BuildOfferParams,
-  type IOffer,
-  Offer,
-  type OfferStruct,
-} from "./Offer.js";
-import { assertNonzeroSellReceiver } from "./offerReceiverInternal.js";
+} from 'viem';
 
-const takeOfferParam = getAbiItem({ abi: midnightAbi, name: "take" }).inputs[0];
+import { midnightAbi } from '../abis.js';
+import { DEFAULT_TICK_SPACING, MAX_OFFER_CAP, MAX_TICK, OFFER_TYPEHASH } from '../constants.js';
+import { InvalidOfferGroupError, InvalidOfferParameterError } from '../errors.js';
+import { Market, MarketParams, MarketUtils } from '../market/index.js';
+import { TakeAmountsLib, TickLib } from '../math/index.js';
+import { type BuildOfferParams, type IOffer, Offer, type OfferStruct } from './Offer.js';
+import { assertNonzeroSellReceiver } from './offerReceiverInternal.js';
+
+const takeOfferParam = getAbiItem({ abi: midnightAbi, name: 'take' }).inputs[0];
 
 const offerHashParams = [
-  { name: "typehash", type: "bytes32" },
-  { name: "marketHash", type: "bytes32" },
-  { name: "buy", type: "bool" },
-  { name: "maker", type: "address" },
-  { name: "start", type: "uint256" },
-  { name: "expiry", type: "uint256" },
-  { name: "tick", type: "uint256" },
-  { name: "group", type: "bytes32" },
-  { name: "callback", type: "address" },
-  { name: "callbackDataHash", type: "bytes32" },
-  { name: "receiverIfMakerIsSeller", type: "address" },
-  { name: "ratifier", type: "address" },
-  { name: "reduceOnly", type: "bool" },
-  { name: "maxUnits", type: "uint128" },
-  { name: "maxAssets", type: "uint128" },
-  { name: "continuousFeeCap", type: "uint256" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'marketHash', type: 'bytes32' },
+  { name: 'buy', type: 'bool' },
+  { name: 'maker', type: 'address' },
+  { name: 'start', type: 'uint256' },
+  { name: 'expiry', type: 'uint256' },
+  { name: 'tick', type: 'uint256' },
+  { name: 'group', type: 'bytes32' },
+  { name: 'callback', type: 'address' },
+  { name: 'callbackDataHash', type: 'bytes32' },
+  { name: 'receiverIfMakerIsSeller', type: 'address' },
+  { name: 'ratifier', type: 'address' },
+  { name: 'reduceOnly', type: 'bool' },
+  { name: 'maxUnits', type: 'uint128' },
+  { name: 'maxAssets', type: 'uint128' },
+  { name: 'continuousFeeCap', type: 'uint256' },
 ] as const;
 
 /**
@@ -120,10 +108,7 @@ export namespace OfferUtils {
    * console.log(struct.tick);
    * ```
    */
-  export function toStruct(params: {
-    readonly offer: IOffer;
-    readonly group?: Hash;
-  }): OfferStruct {
+  export function toStruct(params: { readonly offer: IOffer; readonly group?: Hash }): OfferStruct {
     const offer = Offer.from(params.offer);
 
     return {
@@ -258,7 +243,7 @@ export namespace OfferUtils {
    * console.log(hash);
    * ```
    */
-  export function hash(offer: IOffer & Required<Pick<IOffer, "group">>): Hash {
+  export function hash(offer: IOffer & Required<Pick<IOffer, 'group'>>): Hash {
     return hashStruct(toStruct({ offer }));
   }
 
@@ -372,9 +357,7 @@ export namespace OfferUtils {
    * console.log(offerHash);
    * ```
    */
-  export function onchainHash(
-    offer: IOffer & Required<Pick<IOffer, "group">>,
-  ): Hash {
+  export function onchainHash(offer: IOffer & Required<Pick<IOffer, 'group'>>): Hash {
     return onchainHashStruct(toStruct({ offer }));
   }
 
@@ -421,7 +404,7 @@ export namespace OfferUtils {
    * console.log(hash);
    * ```
    */
-  export function groupHash(offer: Omit<IOffer, "group">): Hash {
+  export function groupHash(offer: Omit<IOffer, 'group'>): Hash {
     return hashStruct(toStruct({ offer, group: zeroHash }));
   }
 
@@ -452,21 +435,21 @@ export namespace OfferUtils {
 
     if (tick < 0n || tick > MAX_TICK) {
       throw new InvalidOfferParameterError({
-        parameter: "tick",
+        parameter: 'tick',
         value: tick,
         instruction: `Use a tick between "0" and "${MAX_TICK}".`,
       });
     }
     if (tickSpacing <= 0n || DEFAULT_TICK_SPACING % tickSpacing !== 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "tickSpacing",
+        parameter: 'tickSpacing',
         value: tickSpacing,
         instruction: `Use a positive tick spacing that divides "${DEFAULT_TICK_SPACING}".`,
       });
     }
     if (tick % tickSpacing !== 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "tick",
+        parameter: 'tick',
         value: tick,
         instruction: `Use a tick aligned to spacing "${tickSpacing}".`,
       });
@@ -502,14 +485,14 @@ export namespace OfferUtils {
 
     if (start < 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "start",
+        parameter: 'start',
         value: start,
-        instruction: "Use a non-negative timestamp.",
+        instruction: 'Use a non-negative timestamp.',
       });
     }
     if (expiry < 0n || expiry < start) {
       throw new InvalidOfferParameterError({
-        parameter: "expiry",
+        parameter: 'expiry',
         value: expiry,
         instruction: `Use an expiry greater than or equal to start "${start}".`,
       });
@@ -545,37 +528,37 @@ export namespace OfferUtils {
 
     if (maxUnits < 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "maxUnits",
+        parameter: 'maxUnits',
         value: maxUnits,
-        instruction: "Use a non-negative cap.",
+        instruction: 'Use a non-negative cap.',
       });
     }
     if (maxAssets < 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "maxAssets",
+        parameter: 'maxAssets',
         value: maxAssets,
-        instruction: "Use a non-negative cap.",
+        instruction: 'Use a non-negative cap.',
       });
     }
     if (maxUnits > MAX_OFFER_CAP) {
       throw new InvalidOfferParameterError({
-        parameter: "maxUnits",
+        parameter: 'maxUnits',
         value: maxUnits,
         instruction: `Use a cap less than or equal to "${MAX_OFFER_CAP}".`,
       });
     }
     if (maxAssets > MAX_OFFER_CAP) {
       throw new InvalidOfferParameterError({
-        parameter: "maxAssets",
+        parameter: 'maxAssets',
         value: maxAssets,
         instruction: `Use a cap less than or equal to "${MAX_OFFER_CAP}".`,
       });
     }
     if ((maxAssets === 0n) === (maxUnits === 0n)) {
       throw new InvalidOfferParameterError({
-        parameter: "maxUnits/maxAssets",
+        parameter: 'maxUnits/maxAssets',
         value: `maxUnits=${maxUnits}, maxAssets=${maxAssets}`,
-        instruction: "Set exactly one offer cap to a non-zero value.",
+        instruction: 'Set exactly one offer cap to a non-zero value.',
       });
     }
 
@@ -600,16 +583,14 @@ export namespace OfferUtils {
    * console.log(cap.continuousFeeCap);
    * ```
    */
-  export function validateContinuousFeeCap(params: {
-    readonly continuousFeeCap?: BigIntish;
-  }) {
+  export function validateContinuousFeeCap(params: { readonly continuousFeeCap?: BigIntish }) {
     const continuousFeeCap = BigInt(params.continuousFeeCap ?? 0n);
 
     if (continuousFeeCap < 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "continuousFeeCap",
+        parameter: 'continuousFeeCap',
         value: continuousFeeCap,
-        instruction: "Use a non-negative continuous fee cap.",
+        instruction: 'Use a non-negative continuous fee cap.',
       });
     }
 
@@ -649,9 +630,9 @@ export namespace OfferUtils {
 
     if (params.buy && receiverIfMakerIsSeller !== zeroAddress) {
       throw new InvalidOfferParameterError({
-        parameter: "receiverIfMakerIsSeller",
+        parameter: 'receiverIfMakerIsSeller',
         value: receiverIfMakerIsSeller,
-        instruction: "Use the zero address for buy offers.",
+        instruction: 'Use the zero address for buy offers.',
       });
     }
 
@@ -696,16 +677,16 @@ export namespace OfferUtils {
   export function validateOfferParams(
     params: Pick<
       BuildOfferParams,
-      | "buy"
-      | "maker"
-      | "tick"
-      | "tickSpacing"
-      | "maxUnits"
-      | "maxAssets"
-      | "continuousFeeCap"
-      | "start"
-      | "expiry"
-      | "receiverIfMakerIsSeller"
+      | 'buy'
+      | 'maker'
+      | 'tick'
+      | 'tickSpacing'
+      | 'maxUnits'
+      | 'maxAssets'
+      | 'continuousFeeCap'
+      | 'start'
+      | 'expiry'
+      | 'receiverIfMakerIsSeller'
     >,
   ): {
     readonly tick: bigint;
@@ -789,9 +770,7 @@ export namespace OfferUtils {
     const offers = offerInputs.map((offer) => Offer.from(offer));
     const [first] = offers;
     if (first === undefined) {
-      throw new InvalidOfferGroupError(
-        "Provide at least one offer in the group.",
-      );
+      throw new InvalidOfferGroupError('Provide at least one offer in the group.');
     }
 
     const expectedMaker = first.maker;
@@ -804,14 +783,10 @@ export namespace OfferUtils {
 
     for (const offer of offers) {
       if (!isAddressEqual(offer.maker, expectedMaker)) {
-        throw new InvalidOfferGroupError(
-          "All offers in a group must use the same maker.",
-        );
+        throw new InvalidOfferGroupError('All offers in a group must use the same maker.');
       }
       if (offer.buy !== expectedBuy) {
-        throw new InvalidOfferGroupError(
-          "All offers in a group must use the same maker side.",
-        );
+        throw new InvalidOfferGroupError('All offers in a group must use the same maker side.');
       }
       if (
         offer.maxUnits < 0n ||
@@ -820,49 +795,27 @@ export namespace OfferUtils {
         offer.maxAssets > MAX_OFFER_CAP ||
         (offer.maxAssets === 0n) === (offer.maxUnits === 0n)
       ) {
-        throw new InvalidOfferGroupError(
-          "Every offer must set exactly one non-zero uint128 cap.",
-        );
+        throw new InvalidOfferGroupError('Every offer must set exactly one non-zero uint128 cap.');
       }
-      if (
-        !isAddressEqual(
-          MarketParams.from(offer.market).loanToken,
-          expectedLoanToken,
-        )
-      ) {
-        throw new InvalidOfferGroupError(
-          "All offers in a group must use the same loan token.",
-        );
+      if (!isAddressEqual(MarketParams.from(offer.market).loanToken, expectedLoanToken)) {
+        throw new InvalidOfferGroupError('All offers in a group must use the same loan token.');
       }
       if (MarketParams.from(offer.market).chainId !== expectedChainId) {
+        throw new InvalidOfferGroupError('All offers in a group must use the same chain id.');
+      }
+      if (!isAddressEqual(MarketParams.from(offer.market).midnight, expectedMidnight)) {
         throw new InvalidOfferGroupError(
-          "All offers in a group must use the same chain id.",
+          'All offers in a group must use the same Midnight contract.',
         );
       }
-      if (
-        !isAddressEqual(
-          MarketParams.from(offer.market).midnight,
-          expectedMidnight,
-        )
-      ) {
+      if (offer.maxUnits !== expectedMaxUnits || offer.maxAssets !== expectedMaxAssets) {
         throw new InvalidOfferGroupError(
-          "All offers in a group must use the same Midnight contract.",
+          'All offers in a group must use the same cap mode and value.',
         );
       }
-      if (
-        offer.maxUnits !== expectedMaxUnits ||
-        offer.maxAssets !== expectedMaxAssets
-      ) {
+      if (offer.buy && !isAddressEqual(offer.receiverIfMakerIsSeller, zeroAddress)) {
         throw new InvalidOfferGroupError(
-          "All offers in a group must use the same cap mode and value.",
-        );
-      }
-      if (
-        offer.buy &&
-        !isAddressEqual(offer.receiverIfMakerIsSeller, zeroAddress)
-      ) {
-        throw new InvalidOfferGroupError(
-          "Buy offers must use the zero address as receiverIfMakerIsSeller.",
+          'Buy offers must use the zero address as receiverIfMakerIsSeller.',
         );
       }
       // Reject sell offers that would route proceeds to the zero address.
@@ -890,7 +843,7 @@ export namespace OfferUtils {
    * console.log(price);
    * ```
    */
-  export function getPrice(offer: Pick<IOffer, "tick">) {
+  export function getPrice(offer: Pick<IOffer, 'tick'>) {
     return TickLib.tickToPrice(offer.tick);
   }
 
@@ -912,6 +865,8 @@ export namespace OfferUtils {
    *
    * const offer = Offer.from({
    *   market: {
+   *     chainId: 8453,
+   *     midnight: "0x0000000000000000000000000000000000001000",
    *     loanToken: "0x0000000000000000000000000000000000006000",
    *     collateralParams: [
    *       {
@@ -945,25 +900,20 @@ export namespace OfferUtils {
    * ```
    */
   export function getRate(params: {
-    readonly offer: Pick<IOffer, "market" | "tick">;
+    readonly offer: Pick<IOffer, 'market' | 'tick'>;
     readonly timestamp: BigIntish;
   }) {
     const market = MarketParams.from(params.offer.market);
     const timestamp = BigInt(params.timestamp);
-    assertNonNegative("market.maturity", market.maturity);
-    assertNonNegative("timestamp", timestamp);
+    assertNonNegative('market.maturity', market.maturity);
+    assertNonNegative('timestamp', timestamp);
 
     const timeToMaturity = MathLib.zeroFloorSub(market.maturity, timestamp);
     if (timeToMaturity === 0n) {
-      throw new DivisionByZeroError("timeToMaturity");
+      throw new DivisionByZeroError('timeToMaturity');
     }
 
-    return MathLib.mulDiv(
-      TickLib.tickToRate(params.offer.tick),
-      1n,
-      timeToMaturity,
-      "Up",
-    );
+    return MathLib.mulDiv(TickLib.tickToRate(params.offer.tick), 1n, timeToMaturity, 'Up');
   }
 
   /**
@@ -984,6 +934,8 @@ export namespace OfferUtils {
    *
    * const offer = Offer.from({
    *   market: {
+   *     chainId: 8453,
+   *     midnight: "0x0000000000000000000000000000000000001000",
    *     loanToken: "0x0000000000000000000000000000000000006000",
    *     collateralParams: [
    *       {
@@ -1017,18 +969,15 @@ export namespace OfferUtils {
    * ```
    */
   export function getApr(params: {
-    readonly offer: Pick<IOffer, "market" | "tick">;
+    readonly offer: Pick<IOffer, 'market' | 'tick'>;
     readonly timestamp: BigIntish;
   }) {
     const market = MarketParams.from(params.offer.market);
     const timestamp = BigInt(params.timestamp);
-    assertNonNegative("market.maturity", market.maturity);
-    assertNonNegative("timestamp", timestamp);
+    assertNonNegative('market.maturity', market.maturity);
+    assertNonNegative('timestamp', timestamp);
 
-    return TickLib.tickToApr(
-      params.offer.tick,
-      MathLib.zeroFloorSub(market.maturity, timestamp),
-    );
+    return TickLib.tickToApr(params.offer.tick, MathLib.zeroFloorSub(market.maturity, timestamp));
   }
 
   /**
@@ -1114,14 +1063,7 @@ export namespace OfferUtils {
   export function getConsumableUnits(params: {
     readonly offer: Pick<
       IOffer,
-      | "market"
-      | "buy"
-      | "start"
-      | "expiry"
-      | "tick"
-      | "maxUnits"
-      | "maxAssets"
-      | "continuousFeeCap"
+      'market' | 'buy' | 'start' | 'expiry' | 'tick' | 'maxUnits' | 'maxAssets' | 'continuousFeeCap'
     >;
     readonly consumed: BigIntish;
     readonly timestamp: BigIntish;
@@ -1134,21 +1076,20 @@ export namespace OfferUtils {
     const maxUnits = BigInt(offer.maxUnits);
     const maxAssets = BigInt(offer.maxAssets);
     const continuousFeeCap = BigInt(offer.continuousFeeCap);
-    assertNonNegative("consumed", consumed);
-    assertNonNegative("timestamp", timestamp);
-    assertNonNegative("offer.start", start);
-    assertNonNegative("offer.expiry", expiry);
-    assertNonNegative("offer.maxUnits", maxUnits);
-    assertNonNegative("offer.maxAssets", maxAssets);
-    assertNonNegative("offer.continuousFeeCap", continuousFeeCap);
+    assertNonNegative('consumed', consumed);
+    assertNonNegative('timestamp', timestamp);
+    assertNonNegative('offer.start', start);
+    assertNonNegative('offer.expiry', expiry);
+    assertNonNegative('offer.maxUnits', maxUnits);
+    assertNonNegative('offer.maxAssets', maxAssets);
+    assertNonNegative('offer.continuousFeeCap', continuousFeeCap);
     validateOfferCaps({ maxUnits, maxAssets });
 
-    if (!("params" in offer.market)) {
+    if (!('params' in offer.market)) {
       throw new InvalidOfferParameterError({
-        parameter: "market",
+        parameter: 'market',
         value: offer.market,
-        instruction:
-          "Provide a hydrated Market with continuous fee and settlement fee buckets.",
+        instruction: 'Provide a hydrated Market with continuous fee and settlement fee buckets.',
       });
     }
 
@@ -1164,16 +1105,12 @@ export namespace OfferUtils {
     }
     // A zero spacing marks an untouched market, which `take` creates with its default spacing.
     const tickSpacing =
-      market.tickSpacing === 0
-        ? DEFAULT_TICK_SPACING
-        : BigInt(market.tickSpacing);
+      market.tickSpacing === 0 ? DEFAULT_TICK_SPACING : BigInt(market.tickSpacing);
     if (BigInt(offer.tick) % tickSpacing !== 0n) {
       return 0n;
     }
 
-    const settlementFee = market.getSettlementFee(
-      market.timeToMaturity(timestamp),
-    );
+    const settlementFee = market.getSettlementFee(market.timeToMaturity(timestamp));
     // Validates the settlement fee against the offer price for both cap modes.
     const { sellerPrice, buyerPrice } = TakeAmountsLib.prices({
       offer,
@@ -1242,7 +1179,7 @@ export namespace OfferUtils {
    * console.log(expiry);
    * ```
    */
-  export function getOfferExpiry(offer: Pick<IOffer, "expiry">) {
+  export function getOfferExpiry(offer: Pick<IOffer, 'expiry'>) {
     return BigInt(offer.expiry);
   }
 }

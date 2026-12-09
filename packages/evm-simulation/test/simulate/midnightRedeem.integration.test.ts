@@ -1,24 +1,15 @@
-import { midnightRedeem, morphoViemExtension } from "@morpho-org/morpho-sdk";
-import { midnightAbi } from "@morpho-org/morpho-sdk/abis";
-import { setterRatifierAbi } from "@morpho-org/morpho-sdk/midnight/abis";
-import {
-  Market,
-  MarketParams,
-  Offer,
-  Tree,
-} from "@morpho-org/morpho-sdk/midnight/entities";
+import { midnightRedeem, morphoViemExtension } from '@morpho-org/morpho-sdk';
+import { midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { setterRatifierAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { Market, MarketParams, Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
 import {
   MarketUtils,
   OfferUtils,
   SetterRatifierUtils,
-} from "@morpho-org/morpho-sdk/midnight/utils";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/midnight/utils';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -33,18 +24,16 @@ import {
   parseEther,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   ConsumerLimitViolationError,
   type OperationLimit,
   toSimulationLimits,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 /** Pinned after the Base Midnight deployment, matching morpho-sdk's Midnight fork tests. */
 const test = createViemTest(base, {
@@ -53,19 +42,19 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const offerMaker: Address = "0x9000000000000000000000000000000000000000";
-const RECEIVER: Address = "0x00000000000000000000000000000000000c0E57";
-const OTHER: Address = "0x00000000000000000000000000000000000d0e57";
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const offerMaker: Address = '0x9000000000000000000000000000000000000000';
+const RECEIVER: Address = '0x00000000000000000000000000000000000c0E57';
+const OTHER: Address = '0x00000000000000000000000000000000000d0e57';
 
 const marketData = new Market({
   params: new MarketParams({
@@ -104,10 +93,7 @@ const redeem = (
   units: bigint,
   accounts: { readonly onBehalf: Address; readonly receiver?: Address },
 ) => midnightRedeem({ chainId: base.id, market, units, ...accounts });
-const asTransaction = (
-  from: Address,
-  tx: ReturnType<typeof midnightRedeem>,
-) => ({
+const asTransaction = (from: Address, tx: ReturnType<typeof midnightRedeem>) => ({
   from,
   to: tx.to,
   data: tx.data,
@@ -117,7 +103,7 @@ const readCredit = (client: AnvilTestClient<typeof base>, user: Address) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "credit",
+    functionName: 'credit',
     args: [marketId, user],
   });
 
@@ -125,38 +111,31 @@ const readCredit = (client: AnvilTestClient<typeof base>, user: Address) =>
  * Give the test account `LENT` credit units by taking a borrower's ratified
  * offer, then let the borrower repay so the market can pay the credit out.
  */
-const setUp = async (
-  client: AnvilTestClient<typeof base>,
-  continuousFee = 0n,
-) => {
+const setUp = async (client: AnvilTestClient<typeof base>, continuousFee = 0n) => {
   const user = client.account.address;
   // Returns a constant 1e36 price.
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.setBalance({ address: offerMaker, value: parseEther("1") });
+  await client.setBalance({ address: offerMaker, value: parseEther('1') });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerMaker],
   });
   await client.deal({
     erc20: wNative,
     account: offerMaker,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: offerMaker,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const entity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
@@ -165,7 +144,7 @@ const setUp = async (
       .supplyCollateral({
         marketData,
         accountAddress: offerMaker,
-        collateralAssets: parseEther("10"),
+        collateralAssets: parseEther('10'),
         reservedCollateralAssets: 0n,
       })
       .buildTx(),
@@ -175,20 +154,20 @@ const setUp = async (
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "touchMarket",
+      functionName: 'touchMarket',
       args: [MarketUtils.toStruct(market)],
     });
     const feeSetter = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "feeSetter",
+      functionName: 'feeSetter',
     });
-    await client.setBalance({ address: feeSetter, value: parseEther("1") });
+    await client.setBalance({ address: feeSetter, value: parseEther('1') });
     await client.writeContract({
       account: feeSetter,
       address: midnight,
       abi: midnightAbi,
-      functionName: "setMarketContinuousFee",
+      functionName: 'setMarketContinuousFee',
       args: [marketId, continuousFee],
     });
   }
@@ -208,7 +187,7 @@ const setUp = async (
     account: offerMaker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerMaker, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -217,7 +196,7 @@ const setUp = async (
   const lend = entity.takeLend({
     marketData,
     accountAddress: user,
-    target: { type: "units", units: LENT, maxBuyerAssets: LENT },
+    target: { type: 'units', units: LENT, maxBuyerAssets: LENT },
     takeableOffers: [
       {
         units: 2n * LENT,
@@ -229,10 +208,8 @@ const setUp = async (
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {
-    if (!("to" in requirement)) throw new Error("expected an onchain call");
-    await client.sendTransaction(
-      requirement as Parameters<typeof client.sendTransaction>[0],
-    );
+    if (!('to' in requirement)) throw new Error('expected an onchain call');
+    await client.sendTransaction(requirement as Parameters<typeof client.sendTransaction>[0]);
   }
   await client.sendTransaction(lend.buildTx());
 
@@ -241,22 +218,22 @@ const setUp = async (
     account: offerMaker,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, LENT],
   });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [MarketUtils.toStruct(market), LENT, offerMaker, zeroAddress, "0x"],
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(market), LENT, offerMaker, zeroAddress, '0x'],
   });
   await expect(readCredit(client, user)).resolves.toBe(LENT);
   return user;
 };
 
-describe.sequential("midnightRedeem limits — Base fork", () => {
-  test("a redeem to an explicit receiver verifies owner credit and receiver payout", async ({
+describe.sequential('midnightRedeem limits — Base fork', () => {
+  test('a redeem to an explicit receiver verifies owner credit and receiver payout', async ({
     client,
   }) => {
     const user = await setUp(client);
@@ -270,7 +247,7 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     });
     expect(result.verification.operations).toEqual([
       {
-        operation: "midnightRedeem",
+        operation: 'midnightRedeem',
         marketId,
         account: user,
         receiver: RECEIVER,
@@ -282,7 +259,7 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     ]);
   });
 
-  test("a redeem of the fee-accrued credit verifies against updatePositionView, not stored credit", async ({
+  test('a redeem of the fee-accrued credit verifies against updatePositionView, not stored credit', async ({
     client,
   }) => {
     // Midnight's maximum continuous fee: 1% a year.
@@ -294,24 +271,21 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     const [accrued] = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "updatePositionView",
+      functionName: 'updatePositionView',
       args: [MarketUtils.toStruct(market), marketId, user],
     });
     // A stored-credit reading would see the accrued fee as redeemed credit.
     expect(LENT - accrued).toBeGreaterThan(LENT / 1_000n);
 
     const tx = redeem(accrued, { onBehalf: user });
-    const [limit] = toSimulationLimits(tx.action, { owner: user })
-      .operations as readonly Extract<
+    const [limit] = toSimulationLimits(tx.action, { owner: user }).operations as readonly Extract<
       OperationLimit,
-      { type: "midnightRedeem" }
+      { type: 'midnightRedeem' }
     >[];
     const result = await simulateOrThrow(configFor(client), {
       transactions: [asTransaction(user, tx)],
       limits: {
-        operations: [
-          { ...limit!, slippageTolerance: 0n, position: { maxCredit: 0n } },
-        ],
+        operations: [{ ...limit!, slippageTolerance: 0n, position: { maxCredit: 0n } }],
       },
     });
     expect(result.verification.operations[0]?.checkedLimits).toEqual({
@@ -321,21 +295,16 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     });
   });
 
-  test("a redeem after a realized loss verifies against the loss-normalized credit, not stored credit", async ({
+  test('a redeem after a realized loss verifies against the loss-normalized credit, not stored credit', async ({
     client,
   }) => {
     const user = await setUp(client);
     // `marketState` is Midnight's second mapping (slot 1); its first word packs
     // `totalUnits` (low 128 bits) and `lossFactor` (high 128 bits).
     const slot = keccak256(
-      encodeAbiParameters(
-        [{ type: "bytes32" }, { type: "uint256" }],
-        [marketId, 1n],
-      ),
+      encodeAbiParameters([{ type: 'bytes32' }, { type: 'uint256' }], [marketId, 1n]),
     );
-    const word = hexToBigInt(
-      (await client.getStorageAt({ address: midnight, slot })) ?? "0x0",
-    );
+    const word = hexToBigInt((await client.getStorageAt({ address: midnight, slot })) ?? '0x0');
     expect(word & maxUint128).toBeGreaterThan(0n);
     const lossFactor = maxUint128 / 2n;
     await client.setStorageAt({
@@ -347,24 +316,23 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "lossFactor",
+        functionName: 'lossFactor',
         args: [marketId],
       }),
     ).resolves.toBe(lossFactor);
     const [normalized] = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "updatePositionView",
+      functionName: 'updatePositionView',
       args: [MarketUtils.toStruct(market), marketId, user],
     });
     expect(normalized).toBe((LENT * (maxUint128 - lossFactor)) / maxUint128);
     await expect(readCredit(client, user)).resolves.toBe(LENT);
 
     const tx = redeem(normalized, { onBehalf: user });
-    const [limit] = toSimulationLimits(tx.action, { owner: user })
-      .operations as readonly Extract<
+    const [limit] = toSimulationLimits(tx.action, { owner: user }).operations as readonly Extract<
       OperationLimit,
-      { type: "midnightRedeem" }
+      { type: 'midnightRedeem' }
     >[];
     const exact = { ...limit!, slippageTolerance: 0n };
     const result = await simulateOrThrow(configFor(client), {
@@ -394,19 +362,19 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
       },
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("creditRedeemed");
+    expect((error as Error).message).toContain('creditRedeemed');
   });
 
-  test("an authorized sender redeems onBehalf another owner to a third receiver", async ({
+  test('an authorized sender redeems onBehalf another owner to a third receiver', async ({
     client,
   }) => {
     const user = await setUp(client);
-    await client.setBalance({ address: OTHER, value: parseEther("1") });
+    await client.setBalance({ address: OTHER, value: parseEther('1') });
     await client.sendTransaction({
       to: midnight,
       data: encodeFunctionData({
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [OTHER, true, user],
       }),
     });
@@ -425,23 +393,17 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     });
   });
 
-  test("two redeems in one bundle verify one aggregate credit change and the final-zero bound", async ({
+  test('two redeems in one bundle verify one aggregate credit change and the final-zero bound', async ({
     client,
   }) => {
     const user = await setUp(client);
     const first = redeem(1_000_001n, { onBehalf: user });
     const second = redeem(LENT - 1_000_001n, { onBehalf: user });
-    const transactions = [
-      asTransaction(user, first),
-      asTransaction(user, second),
-    ];
+    const transactions = [asTransaction(user, first), asTransaction(user, second)];
     const [aggregate] = toSimulationLimits(first.action, {
       owner: user,
       expected: { assetsReceived: LENT, creditRedeemed: LENT },
-    }).operations as readonly Extract<
-      OperationLimit,
-      { type: "midnightRedeem" }
-    >[];
+    }).operations as readonly Extract<OperationLimit, { type: 'midnightRedeem' }>[];
     const result = await simulateOrThrow(configFor(client), {
       transactions,
       limits: { operations: [{ ...aggregate!, position: { maxCredit: 0n } }] },
@@ -460,15 +422,12 @@ describe.sequential("midnightRedeem limits — Base fork", () => {
     ).rejects.toThrow(/slippage for "creditRedeemed"/);
   });
 
-  test("a partial redeem against a final-zero bound is rejected", async ({
-    client,
-  }) => {
+  test('a partial redeem against a final-zero bound is rejected', async ({ client }) => {
     const user = await setUp(client);
     const tx = redeem(LENT - 1n, { onBehalf: user });
-    const [limit] = toSimulationLimits(tx.action, { owner: user })
-      .operations as readonly Extract<
+    const [limit] = toSimulationLimits(tx.action, { owner: user }).operations as readonly Extract<
       OperationLimit,
-      { type: "midnightRedeem" }
+      { type: 'midnightRedeem' }
     >[];
     const error = await simulateOrThrow(configFor(client), {
       transactions: [asTransaction(user, tx)],

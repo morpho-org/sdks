@@ -1,6 +1,7 @@
-import { midnightAdapterBundlesV1Abi } from "@morpho-org/morpho-sdk/unaudited";
-import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import { marketParamsAbi, midnightMarketAbi } from "@morpho-org/morpho-ts/abis";
+import type { ChainAddresses } from '@morpho-org/morpho-ts';
+
+import { midnightAdapterBundlesV1Abi } from '@morpho-org/morpho-sdk/unaudited';
+import { marketParamsAbi, midnightMarketAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
   decodeAbiParameters,
@@ -12,57 +13,47 @@ import {
   maxUint256,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
-import {
-  checked,
-  decode,
-  mainCall,
-  requireTarget,
-  sameAddress,
-  sameHex,
-  uint,
-} from "./checks.js";
+} from 'viem';
+
+import type { CalldataCall, MidnightAdapterBuyIntent, MidnightAdapterSellIntent } from './types.js';
+
+import { checked, decode, mainCall, requireTarget, sameAddress, sameHex, uint } from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
   CalldataDecodeError,
   CalldataTargetError,
   CalldataUnsupportedError,
-} from "./errors.js";
+} from './errors.js';
 import {
   checkAmountGuard,
   checkOfferFills,
   checkTargetAmount,
   requireGroup,
   requireMarket,
-} from "./midnight.js";
-import type {
-  CalldataCall,
-  MidnightAdapterBuyIntent,
-  MidnightAdapterSellIntent,
-} from "./types.js";
+} from './midnight.js';
 
 type Chain = {
   readonly calls: readonly CalldataCall[];
   readonly chain: ChainAddresses;
 };
-type Side = "buy" | "sell";
+type Side = 'buy' | 'sell';
 type Market = Parameters<typeof requireMarket>[0];
 
-const sellWithUnits = "midnightAdapterBundlesV1SellWithUnitsTarget";
+const sellWithUnits = 'midnightAdapterBundlesV1SellWithUnitsTarget';
 const sellAbi = [
   getAbiItem({ abi: midnightAdapterBundlesV1Abi, name: sellWithUnits }),
   getAbiItem({
     abi: midnightAdapterBundlesV1Abi,
-    name: "midnightAdapterBundlesV1SellWithAssetsTarget",
+    name: 'midnightAdapterBundlesV1SellWithAssetsTarget',
   }),
 ] as const;
-const buyWithUnits = "midnightAdapterBundlesV1BuyWithUnitsTarget";
+const buyWithUnits = 'midnightAdapterBundlesV1BuyWithUnitsTarget';
 const buyAbi = [
   getAbiItem({ abi: midnightAdapterBundlesV1Abi, name: buyWithUnits }),
   getAbiItem({
     abi: midnightAdapterBundlesV1Abi,
-    name: "midnightAdapterBundlesV1BuyWithAssetsTarget",
+    name: 'midnightAdapterBundlesV1BuyWithAssetsTarget',
   }),
 ] as const;
 const selectors = {
@@ -70,10 +61,10 @@ const selectors = {
   buy: new Set<string>(buyAbi.map((item) => toFunctionSelector(item))),
 };
 const guards = {
-  sell: { units: "min_assets", assets: "max_units" },
-  buy: { units: "max_assets", assets: "min_units" },
+  sell: { units: 'min_assets', assets: 'max_units' },
+  buy: { units: 'max_assets', assets: 'min_units' },
 } as const;
-const takerCallbackParams = [{ type: "address" }, { type: "bytes" }] as const;
+const takerCallbackParams = [{ type: 'address' }, { type: 'bytes' }] as const;
 
 /**
  * Rejects a bound the SDK builder never encodes. A `slippage` guard carries no value to compare the bound with, so
@@ -95,8 +86,8 @@ function checkSlippageBound(
   if (
     bound === 0n ||
     bound > maxUint128 ||
-    (field === "min_assets" && target !== maxUint256 && bound > target) ||
-    (field === "max_units" && bound < target)
+    (field === 'min_assets' && target !== maxUint256 && bound > target) ||
+    (field === 'max_units' && bound < target)
   ) {
     throw new CalldataAmountError(field, call.id);
   }
@@ -106,14 +97,14 @@ function checkSlippageBound(
 function orderCall(side: Side, { calls, chain }: Chain) {
   const call = mainCall(calls, 1);
   requireTarget(call, chain.bundles?.midnightAdapterBundlesV1);
-  if (call.value !== "0") {
-    throw new CalldataAmountError("value", call.id);
+  if (call.value !== '0') {
+    throw new CalldataAmountError('value', call.id);
   }
-  if (typeof call.data !== "string" || !/^0x[0-9a-f]{8}/i.test(call.data)) {
-    throw new CalldataDecodeError("data", call.id);
+  if (typeof call.data !== 'string' || !/^0x[0-9a-f]{8}/i.test(call.data)) {
+    throw new CalldataDecodeError('data', call.id);
   }
   if (!selectors[side].has(call.data.slice(0, 10).toLowerCase())) {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
   return call;
 }
@@ -129,7 +120,7 @@ function checkOrder(
     order,
   }: {
     readonly side: Side;
-    readonly unit: "assets" | "units";
+    readonly unit: 'assets' | 'units';
     readonly call: CalldataCall;
     readonly chain: ChainAddresses;
     readonly order: {
@@ -137,9 +128,7 @@ function checkOrder(
       readonly market: Market;
       readonly target: bigint;
       readonly bound: bigint;
-      readonly fills: readonly (Parameters<
-        typeof checkOfferFills
-      >[0][number] & {
+      readonly fills: readonly (Parameters<typeof checkOfferFills>[0][number] & {
         readonly offer: { readonly receiverIfMakerIsSeller: Address };
       })[];
       readonly deadline: bigint;
@@ -148,35 +137,32 @@ function checkOrder(
 ) {
   const { adapter, market, target, bound } = order;
   if (intent.vault === undefined) {
-    throw new CalldataTargetError("vault", call.id);
+    throw new CalldataTargetError('vault', call.id);
   }
   if (
     !sameAddress(adapter, intent.adapter) ||
     sameAddress(adapter, zeroAddress) ||
     sameAddress(adapter, intent.account)
   ) {
-    throw new CalldataTargetError("adapter", call.id);
+    throw new CalldataTargetError('adapter', call.id);
   }
   const context = { intent, chain, call, id: intent.market_id };
   requireMarket(market, context);
   if (!sameAddress(market.loanToken, intent.asset)) {
-    throw new CalldataTargetError("asset", call.id);
+    throw new CalldataTargetError('asset', call.id);
   }
   checkTargetAmount(intent.amount, { unit, target, call });
-  if (
-    intent.guard?.type !== "slippage" &&
-    intent.guard?.type !== guards[side][unit]
-  ) {
-    throw new CalldataUnsupportedError("guard.type", call.id);
+  if (intent.guard?.type !== 'slippage' && intent.guard?.type !== guards[side][unit]) {
+    throw new CalldataUnsupportedError('guard.type', call.id);
   }
   checkAmountGuard({ unit, target, bound }, context);
-  if (intent.guard.type === "slippage") {
+  if (intent.guard.type === 'slippage') {
     checkSlippageBound(guards[side][unit], { target, bound, call });
   }
   requireGroup(intent.group, call);
   checkOfferFills(order.fills, {
     ...context,
-    buy: side === "sell",
+    buy: side === 'sell',
     excludedMakers: [intent.account, adapter, intent.vault],
     take: intent,
   });
@@ -184,24 +170,23 @@ function checkOrder(
   // never reads it.
   if (
     order.fills.some(
-      ({ offer }) =>
-        !offer.buy && sameAddress(offer.receiverIfMakerIsSeller, zeroAddress),
+      ({ offer }) => !offer.buy && sameAddress(offer.receiverIfMakerIsSeller, zeroAddress),
     )
   ) {
-    throw new CalldataCallError("offer_fills", call.id);
+    throw new CalldataCallError('offer_fills', call.id);
   }
   if (order.deadline === 0n || order.deadline === maxUint256) {
-    throw new CalldataAmountError("deadline", call.id);
+    throw new CalldataAmountError('deadline', call.id);
   }
 }
 
 function verifyAdapterSell(intent: MidnightAdapterSellIntent, params: Chain) {
-  const call = orderCall("sell", params);
+  const call = orderCall('sell', params);
   const decoded = decode(call, { abi: sellAbi });
   const [adapter, market, target, bound, fills, deadline] = decoded.args;
   checkOrder(intent, {
-    side: "sell",
-    unit: decoded.functionName === sellWithUnits ? "units" : "assets",
+    side: 'sell',
+    unit: decoded.functionName === sellWithUnits ? 'units' : 'assets',
     call,
     chain: params.chain,
     order: { adapter, market, target, bound, fills, deadline },
@@ -252,7 +237,7 @@ function checkMidnightFunding(
   },
 ) {
   const [market] = decodeExact(data, {
-    field: "funding.data",
+    field: 'funding.data',
     call,
     decode: (encoded) => decodeAbiParameters([midnightMarketAbi], encoded),
     encode: (values) => encodeAbiParameters([midnightMarketAbi], values),
@@ -265,13 +250,13 @@ function checkMidnightFunding(
       id: intent.funding.market_id,
     });
   } catch (cause) {
-    throw new CalldataTargetError("funding.market_id", {
+    throw new CalldataTargetError('funding.market_id', {
       callId: call.id,
       cause,
     });
   }
   if (!sameAddress(market.loanToken, intent.asset)) {
-    throw new CalldataTargetError("asset", call.id);
+    throw new CalldataTargetError('asset', call.id);
   }
 }
 
@@ -293,7 +278,7 @@ function requireFundingAdapter(
     sameAddress(fundingAdapter, zeroAddress) ||
     sameAddress(fundingAdapter, adapter)
   ) {
-    throw new CalldataTargetError("funding.adapter", call.id);
+    throw new CalldataTargetError('funding.adapter', call.id);
   }
 }
 
@@ -317,24 +302,24 @@ function checkFunding(
   },
 ) {
   const [fundingAdapter, fundingData] = decodeExact(takerCallbackData, {
-    field: "taker_callback_data",
+    field: 'taker_callback_data',
     call,
     decode: (data) => decodeAbiParameters(takerCallbackParams, data),
     encode: (values) => encodeAbiParameters(takerCallbackParams, values),
   });
   const { funding } = intent;
   switch (funding?.type) {
-    case "idle":
+    case 'idle':
       if (!sameAddress(fundingAdapter, zeroAddress)) {
-        throw new CalldataTargetError("funding.adapter", call.id);
+        throw new CalldataTargetError('funding.adapter', call.id);
       }
-      if (fundingData !== "0x") {
-        throw new CalldataDecodeError("funding.data", call.id);
+      if (fundingData !== '0x') {
+        throw new CalldataDecodeError('funding.data', call.id);
       }
       return;
-    case "midnight_market":
+    case 'midnight_market':
       if (!sameAddress(fundingAdapter, adapter)) {
-        throw new CalldataTargetError("funding.adapter", call.id);
+        throw new CalldataTargetError('funding.adapter', call.id);
       }
       checkMidnightFunding(fundingData, {
         intent: { ...intent, funding },
@@ -342,10 +327,10 @@ function checkFunding(
         call,
       });
       if (funding.market_id.toLowerCase() === intent.market_id.toLowerCase()) {
-        throw new CalldataUnsupportedError("funding.market_id", call.id);
+        throw new CalldataUnsupportedError('funding.market_id', call.id);
       }
       return;
-    case "midnight_adapter":
+    case 'midnight_adapter':
       requireFundingAdapter(fundingAdapter, {
         requested: funding.adapter,
         adapter,
@@ -357,60 +342,52 @@ function checkFunding(
         call,
       });
       return;
-    case "morpho_market_v1_adapter": {
+    case 'morpho_market_v1_adapter': {
       requireFundingAdapter(fundingAdapter, {
         requested: funding.adapter,
         adapter,
         call,
       });
       const [marketParams] = decodeExact(fundingData, {
-        field: "funding.data",
+        field: 'funding.data',
         call,
         decode: (data) => decodeAbiParameters([marketParamsAbi], data),
         encode: (values) => encodeAbiParameters([marketParamsAbi], values),
       });
       if (!sameHex(keccak256(fundingData), funding.market_id)) {
-        throw new CalldataTargetError("funding.market_id", call.id);
+        throw new CalldataTargetError('funding.market_id', call.id);
       }
       if (!sameAddress(marketParams.loanToken, intent.asset)) {
-        throw new CalldataTargetError("asset", call.id);
+        throw new CalldataTargetError('asset', call.id);
       }
       return;
     }
-    case "morpho_vault_v1_adapter":
+    case 'morpho_vault_v1_adapter':
       requireFundingAdapter(fundingAdapter, {
         requested: funding.adapter,
         adapter,
         call,
       });
-      if (fundingData !== "0x") {
-        throw new CalldataDecodeError("funding.data", call.id);
+      if (fundingData !== '0x') {
+        throw new CalldataDecodeError('funding.data', call.id);
       }
       return;
     default:
-      throw new CalldataUnsupportedError("funding.type", call.id);
+      throw new CalldataUnsupportedError('funding.type', call.id);
   }
 }
 
 function verifyAdapterBuy(intent: MidnightAdapterBuyIntent, params: Chain) {
-  const call = orderCall("buy", params);
+  const call = orderCall('buy', params);
   const decoded = decode(call, { abi: buyAbi });
-  const [
-    adapter,
-    market,
-    target,
-    bound,
-    fills,
-    takerCallbackData,
-    maxContinuousFee,
-    deadline,
-  ] = decoded.args;
-  if (intent.amount?.unit !== "assets" && intent.amount?.unit !== "units") {
-    throw new CalldataAmountError("amount", call.id);
+  const [adapter, market, target, bound, fills, takerCallbackData, maxContinuousFee, deadline] =
+    decoded.args;
+  if (intent.amount?.unit !== 'assets' && intent.amount?.unit !== 'units') {
+    throw new CalldataAmountError('amount', call.id);
   }
   checkOrder(intent, {
-    side: "buy",
-    unit: decoded.functionName === buyWithUnits ? "units" : "assets",
+    side: 'buy',
+    unit: decoded.functionName === buyWithUnits ? 'units' : 'assets',
     call,
     chain: params.chain,
     order: { adapter, market, target, bound, fills, deadline },
@@ -423,10 +400,9 @@ function verifyAdapterBuy(intent: MidnightAdapterBuyIntent, params: Chain) {
   });
   if (
     intent.max_continuous_fee !== undefined &&
-    maxContinuousFee >
-      uint(intent.max_continuous_fee, { field: "max_continuous_fee", call })
+    maxContinuousFee > uint(intent.max_continuous_fee, { field: 'max_continuous_fee', call })
   ) {
-    throw new CalldataAmountError("max_continuous_fee", call.id);
+    throw new CalldataAmountError('max_continuous_fee', call.id);
   }
   return [checked(call, decoded)];
 }
@@ -436,6 +412,6 @@ function verifyAdapterBuy(intent: MidnightAdapterBuyIntent, params: Chain) {
  * @internal
  */
 export const midnightAdapterRules = {
-  "vault_v2.midnight_adapter_buy": verifyAdapterBuy,
-  "vault_v2.midnight_adapter_sell": verifyAdapterSell,
+  'vault_v2.midnight_adapter_buy': verifyAdapterBuy,
+  'vault_v2.midnight_adapter_sell': verifyAdapterSell,
 };

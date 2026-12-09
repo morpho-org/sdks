@@ -1,14 +1,16 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueRefinanceAction,
   Metadata,
   Transaction,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { encodeBlueRefinance } from "./encode.js";
-import { parseBlueRefinance } from "./refinance.internal.js";
+} from '../../types/index.js';
+
+import { encodeBlueRefinance } from './encode.js';
+import { parseBlueRefinance } from './refinance.internal.js';
 
 /** Parameters for {@link blueRefinance}. */
 export interface BlueRefinanceParams {
@@ -116,5 +118,4 @@ export interface BlueRefinanceParams {
 
 export const blueRefinance = (
   params: BlueRefinanceParams,
-): Readonly<Transaction<BlueRefinanceAction>> =>
-  encodeBlueRefinance(parseBlueRefinance(params));
+): Readonly<Transaction<BlueRefinanceAction>> => encodeBlueRefinance(parseBlueRefinance(params));

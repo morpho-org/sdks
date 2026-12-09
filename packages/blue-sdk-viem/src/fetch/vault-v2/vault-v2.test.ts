@@ -19,13 +19,9 @@ import {
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk";
-import { TEST_MIDNIGHT_ADAPTER_FACTORY } from "@morpho-org/test/midnight";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
+} from '@morpho-org/blue-sdk';
+import { TEST_MIDNIGHT_ADAPTER_FACTORY } from '@morpho-org/test/midnight';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   ContractFunctionExecutionError,
@@ -37,16 +33,17 @@ import {
   HttpRequestError,
   RawContractError,
   zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   encodeReadResult,
   extendRpc,
   mockDeploylessRead,
   mockDeploylessReads,
   mockReadFailure,
-} from "../../__test__/viem.js";
+} from '../../__test__/viem.js';
 import {
   blueAbi,
   erc5267Abi,
@@ -60,28 +57,25 @@ import {
   morphoVaultV1AdapterFactoryAbi,
   vaultV2Abi,
   vaultV2FactoryAbi,
-} from "../../abis.js";
-import { QUERY_ADDRESS } from "../../deployless.js";
-import { MarketParamsIdMismatchError } from "../../error.js";
-import { abi as marketQueryAbi } from "../../queries/GetMarket.js";
-import { abi as vaultQueryAbi } from "../../queries/GetVault.js";
-import { abi as accrualVaultV2QueryAbi } from "../../queries/vault-v2/GetAccrualVaultV2.js";
-import { abi as vaultV2QueryAbi } from "../../queries/vault-v2/GetVaultV2.js";
-import { abi as marketAdapterQueryAbi } from "../../queries/vault-v2/GetVaultV2MorphoMarketV1Adapter.js";
-import { abi as marketAdapterV2QueryAbi } from "../../queries/vault-v2/GetVaultV2MorphoMarketV1AdapterV2.js";
-import { abi as vaultAdapterQueryAbi } from "../../queries/vault-v2/GetVaultV2MorphoVaultV1Adapter.js";
-import { isTransportError } from "../../utils.js";
-import { fetchAccrualVaultV2, fetchVaultV2 } from "./VaultV2.js";
-import {
-  fetchAccrualVaultV2Adapter,
-  fetchVaultV2Adapter,
-} from "./VaultV2Adapter.js";
-import { fetchVaultV2MorphoMarketV1Adapter } from "./VaultV2MorphoMarketV1Adapter.js";
-import { fetchVaultV2MorphoMarketV1AdapterV2 } from "./VaultV2MorphoMarketV1AdapterV2.js";
+} from '../../abis.js';
+import { QUERY_ADDRESS } from '../../deployless.js';
+import { MarketParamsIdMismatchError } from '../../error.js';
+import { abi as marketQueryAbi } from '../../queries/GetMarket.js';
+import { abi as vaultQueryAbi } from '../../queries/GetVault.js';
+import { abi as accrualVaultV2QueryAbi } from '../../queries/vault-v2/GetAccrualVaultV2.js';
+import { abi as vaultV2QueryAbi } from '../../queries/vault-v2/GetVaultV2.js';
+import { abi as marketAdapterQueryAbi } from '../../queries/vault-v2/GetVaultV2MorphoMarketV1Adapter.js';
+import { abi as marketAdapterV2QueryAbi } from '../../queries/vault-v2/GetVaultV2MorphoMarketV1AdapterV2.js';
+import { abi as vaultAdapterQueryAbi } from '../../queries/vault-v2/GetVaultV2MorphoVaultV1Adapter.js';
+import { isTransportError } from '../../utils.js';
+import { fetchAccrualVaultV2, fetchVaultV2 } from './VaultV2.js';
+import { fetchAccrualVaultV2Adapter, fetchVaultV2Adapter } from './VaultV2Adapter.js';
+import { fetchVaultV2MorphoMarketV1Adapter } from './VaultV2MorphoMarketV1Adapter.js';
+import { fetchVaultV2MorphoMarketV1AdapterV2 } from './VaultV2MorphoMarketV1AdapterV2.js';
 import {
   fetchAccrualVaultV2MorphoVaultV1Adapter,
   fetchVaultV2MorphoVaultV1Adapter,
-} from "./VaultV2MorphoVaultV1Adapter.js";
+} from './VaultV2MorphoVaultV1Adapter.js';
 
 const CHAIN_ID = ChainId.EthMainnet;
 const ADDRESSES = addressesRegistry[CHAIN_ID];
@@ -92,13 +86,13 @@ const VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN = {
   id: VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN_ID,
 };
 
-const VAULT: Address = "0x1111111111111111111111111111111111111111";
-const ASSET: Address = "0x2222222222222222222222222222222222222222";
-const ADAPTER: Address = "0x3333333333333333333333333333333333333333";
-const ADAPTER_2: Address = "0x4444444444444444444444444444444444444444";
-const RECIPIENT: Address = "0x5555555555555555555555555555555555555555";
-const ORACLE: Address = "0x6666666666666666666666666666666666666666";
-const COLLATERAL: Address = "0x7777777777777777777777777777777777777777";
+const VAULT: Address = '0x1111111111111111111111111111111111111111';
+const ASSET: Address = '0x2222222222222222222222222222222222222222';
+const ADAPTER: Address = '0x3333333333333333333333333333333333333333';
+const ADAPTER_2: Address = '0x4444444444444444444444444444444444444444';
+const RECIPIENT: Address = '0x5555555555555555555555555555555555555555';
+const ORACLE: Address = '0x6666666666666666666666666666666666666666';
+const COLLATERAL: Address = '0x7777777777777777777777777777777777777777';
 
 const emptyMidnightAdapterResponse = {
   parentVault: zeroAddress,
@@ -109,7 +103,7 @@ const emptyMidnightAdapterResponse = {
   minNetBuyRate: 0n,
   maxNetSellRate: 0n,
   shortfallAllowance: 0n,
-  enterGateFactory: "0x0000000000000000000000000000000000000000",
+  enterGateFactory: '0x0000000000000000000000000000000000000000',
   durations: [],
   durationAllocations: [],
   markets: [],
@@ -117,9 +111,8 @@ const emptyMidnightAdapterResponse = {
 };
 
 if (
-  (addressesRegistry as Record<number, unknown>)[
-    VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN_ID
-  ] == null
+  (addressesRegistry as Record<number, unknown>)[VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN_ID] ==
+  null
 ) {
   registerCustomAddresses({
     addresses: {
@@ -142,19 +135,19 @@ const MARKET_PARAMS = new MarketParams({
 const ID = MARKET_PARAMS.id;
 const MARKET_DATA = encodeAbiParameters([marketParamsAbi], [MARKET_PARAMS]);
 const DOMAIN = {
-  fields: "0x1f",
-  name: "Vault",
-  version: "1",
+  fields: '0x1f',
+  name: 'Vault',
+  version: '1',
   chainId: BigInt(CHAIN_ID),
   verifyingContract: VAULT,
-  salt: "0x0000000000000000000000000000000000000000000000000000000000000000",
+  salt: '0x0000000000000000000000000000000000000000000000000000000000000000',
   extensions: [] as readonly bigint[],
 } as const;
 
 const tokenResult = {
   asset: ASSET,
-  symbol: "v2MOCK",
-  name: "Vault V2 Mock",
+  symbol: 'v2MOCK',
+  name: 'Vault V2 Mock',
   decimals: 18n,
 };
 
@@ -168,7 +161,7 @@ const vaultV2Result = {
   lastUpdate: 4n,
   adapters: [ADAPTER_2],
   liquidityAdapter: ADAPTER,
-  liquidityData: "0x",
+  liquidityData: '0x',
   isLiquidityAdapterKnown: true,
   liquidityAllocations: [
     {
@@ -207,25 +200,25 @@ function mockTokenReads(handle: ReturnType<typeof createMockClient>) {
   mockRead(handle, {
     address: VAULT,
     abi: erc20Abi,
-    functionName: "decimals",
+    functionName: 'decimals',
     result: 18,
   });
   mockRead(handle, {
     address: VAULT,
     abi: erc20Abi,
-    functionName: "symbol",
-    result: "v2MOCK",
+    functionName: 'symbol',
+    result: 'v2MOCK',
   });
   mockRead(handle, {
     address: VAULT,
     abi: erc20Abi,
-    functionName: "name",
-    result: "Vault V2 Mock",
+    functionName: 'name',
+    result: 'Vault V2 Mock',
   });
   mockReadFailure(handle, {
     address: VAULT,
     abi: erc5267Abi,
-    functionName: "eip712Domain",
+    functionName: 'eip712Domain',
   });
 }
 
@@ -247,23 +240,23 @@ function mockVaultV2BaseReads(
   mockRead(handle, {
     address: factoryAddress,
     abi: vaultV2FactoryAbi,
-    functionName: "isVaultV2",
+    functionName: 'isVaultV2',
     result: true,
   });
   for (const [functionName, result] of [
-    ["asset", ASSET],
-    ["totalSupply", 200n],
-    ["_totalAssets", 100n],
-    ["performanceFee", performanceFee],
-    ["managementFee", managementFee],
-    ["virtualShares", 1n],
-    ["lastUpdate", 4n],
-    ["maxRate", 3n],
-    ["liquidityAdapter", ADAPTER],
-    ["liquidityData", "0x"],
-    ["adaptersLength", 1n],
-    ["performanceFeeRecipient", RECIPIENT],
-    ["managementFeeRecipient", RECIPIENT],
+    ['asset', ASSET],
+    ['totalSupply', 200n],
+    ['_totalAssets', 100n],
+    ['performanceFee', performanceFee],
+    ['managementFee', managementFee],
+    ['virtualShares', 1n],
+    ['lastUpdate', 4n],
+    ['maxRate', 3n],
+    ['liquidityAdapter', ADAPTER],
+    ['liquidityData', '0x'],
+    ['adaptersLength', 1n],
+    ['performanceFeeRecipient', RECIPIENT],
+    ['managementFeeRecipient', RECIPIENT],
   ] as const) {
     mockRead(handle, {
       address: VAULT,
@@ -275,27 +268,25 @@ function mockVaultV2BaseReads(
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "adapters",
+    functionName: 'adapters',
     result: ADAPTER_2,
   });
   for (const [functionName, result] of [
-    ["balanceOf", 1_000_000_000n],
-    ["convertToAssets", 500_000_000n],
-    ["absoluteCap", 1_000n],
+    ['balanceOf', 1_000_000_000n],
+    ['convertToAssets', 500_000_000n],
+    ['absoluteCap', 1_000n],
   ] as const)
     mockRead(handle, { address: VAULT, abi: vaultV2Abi, functionName, result });
   if (performanceFee > 0n || managementFee > 0n)
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "canReceiveShares",
+      functionName: 'canReceiveShares',
       result: canReceiveShares,
     });
 }
 
-function mockAccrualVaultV2NoAdaptersReads(
-  handle: ReturnType<typeof createMockClient>,
-) {
+function mockAccrualVaultV2NoAdaptersReads(handle: ReturnType<typeof createMockClient>) {
   mockVaultV2BaseReads(handle, {
     performanceFee: 0n,
     managementFee: 0n,
@@ -303,33 +294,33 @@ function mockAccrualVaultV2NoAdaptersReads(
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "liquidityAdapter",
+    functionName: 'liquidityAdapter',
     result: zeroAddress,
   });
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "adaptersLength",
+    functionName: 'adaptersLength',
     result: 0n,
   });
   mockRead(handle, {
     address: ASSET,
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     result: 777n,
   });
 }
 
 function mockBlockNumber(handle: ReturnType<typeof createMockClient>) {
   extendRpc(handle, async (call, baseRpc) => {
-    if (call.method === "eth_blockNumber") return "0x64";
+    if (call.method === 'eth_blockNumber') return '0x64';
     return baseRpc(call);
   });
 }
 
 function getEthCallBlockTags(handle: ReturnType<typeof createMockClient>) {
   return handle.request.mock.calls
-    .filter(([call]) => call.method === "eth_call")
+    .filter(([call]) => call.method === 'eth_call')
     .map(([call]) => (call.params as readonly unknown[] | undefined)?.[1]);
 }
 
@@ -342,37 +333,35 @@ function mockVaultV2AllocationReads(
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 1_000n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "relativeCap",
+      functionName: 'relativeCap',
       result: 1_000000000000000000n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "allocation",
+      functionName: 'allocation',
       result: id === adapterCapId ? 100n : 0n,
     });
   }
 }
 
-function contractRevert(
-  errorName: "UnknownOfFactory" | "UnsupportedVaultV2Adapter",
-) {
+function contractRevert(errorName: 'UnknownOfFactory' | 'UnsupportedVaultV2Adapter') {
   const abi = [
     {
-      type: "error",
-      name: "UnknownOfFactory",
-      inputs: [{ type: "address" }, { type: "address" }],
+      type: 'error',
+      name: 'UnknownOfFactory',
+      inputs: [{ type: 'address' }, { type: 'address' }],
     },
     {
-      type: "error",
-      name: "UnsupportedVaultV2Adapter",
-      inputs: [{ type: "address" }],
+      type: 'error',
+      name: 'UnsupportedVaultV2Adapter',
+      inputs: [{ type: 'address' }],
     },
   ] as const;
 
@@ -381,17 +370,15 @@ function contractRevert(
       abi,
       errorName,
       args:
-        errorName === "UnsupportedVaultV2Adapter"
-          ? [ADAPTER]
-          : [ADDRESSES.vaultV2Factory, VAULT],
+        errorName === 'UnsupportedVaultV2Adapter' ? [ADAPTER] : [ADDRESSES.vaultV2Factory, VAULT],
     }),
   });
 }
 
-describe("fetchVaultV2", () => {
-  test("uses the deployless Vault V2 query", async () => {
+describe('fetchVaultV2', () => {
+  test('uses the deployless Vault V2 query', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, vaultV2QueryAbi, "query", vaultV2Result);
+    mockDeploylessRead(handle, vaultV2QueryAbi, 'query', vaultV2Result);
 
     const vault = await fetchVaultV2(VAULT, handle.client);
 
@@ -406,9 +393,9 @@ describe("fetchVaultV2", () => {
     expect(vault.deadAssets).toBe(500_000_000n);
   });
 
-  test("omits deployless liquidity allocations for unknown liquidity adapters", async () => {
+  test('omits deployless liquidity allocations for unknown liquidity adapters', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, vaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, vaultV2QueryAbi, 'query', {
       ...vaultV2Result,
       isLiquidityAdapterKnown: false,
     });
@@ -418,7 +405,7 @@ describe("fetchVaultV2", () => {
     expect(vault.liquidityAllocations).toBeUndefined();
   });
 
-  test("throws UnknownFactory when the chain has no Vault V2 factory", async () => {
+  test('throws UnknownFactory when the chain has no Vault V2 factory', async () => {
     const { client } = createMockClient({
       ...mainnet,
       id: ChainId.CornMainnet,
@@ -427,25 +414,23 @@ describe("fetchVaultV2", () => {
     await expect(fetchVaultV2(VAULT, client)).rejects.toThrow(UnknownFactory);
   });
 
-  test("uses multicall and Vault V1 adapter liquidity allocations", async () => {
+  test('uses multicall and Vault V1 adapter liquidity allocations', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultV2BaseReads(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
-    mockVaultV2AllocationReads(handle, [
-      VaultV2MorphoVaultV1Adapter.adapterCapId(ADAPTER),
-    ]);
+    mockVaultV2AllocationReads(handle, [VaultV2MorphoVaultV1Adapter.adapterCapId(ADAPTER)]);
 
     const vault = await fetchVaultV2(VAULT, handle.client, {});
 
@@ -457,19 +442,19 @@ describe("fetchVaultV2", () => {
     expect(vault.managementFeeRecipientCanReceiveShares).toBe(false);
   });
 
-  test("uses multicall directly when deployless is disabled", async () => {
+  test('uses multicall directly when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockVaultV2BaseReads(handle);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
 
@@ -484,12 +469,12 @@ describe("fetchVaultV2", () => {
       expectReadCall(handle, {
         address: VAULT,
         abi: vaultV2Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
       }).map(({ args }) => args),
     ).toEqual([[DEAD_ADDRESS]]);
   });
 
-  test("uses the Midnight adapter cap id for fallback liquidity allocations", async () => {
+  test('uses the Midnight adapter cap id for fallback liquidity allocations', async () => {
     registerCustomAddresses({
       addresses: {
         [ChainId.BaseMainnet]: {
@@ -504,19 +489,19 @@ describe("fetchVaultV2", () => {
     mockRead(handle, {
       address: BASE_ADDRESSES.morphoVaultV1AdapterFactory!,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: BASE_ADDRESSES.morphoMarketV1AdapterV2Factory!,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
     mockRead(handle, {
       address: TEST_MIDNIGHT_ADAPTER_FACTORY,
       abi: midnightAdapterFactoryAbi,
-      functionName: "isCreated",
+      functionName: 'isCreated',
       result: true,
     });
     const adapterCapId = VaultV2MidnightAdapter.adapterCapId(ADAPTER);
@@ -531,28 +516,28 @@ describe("fetchVaultV2", () => {
 
   test.each([
     {
-      scenario: "both",
+      scenario: 'both',
       performanceFee: 0n,
       managementFee: 0n,
       expectedPerformanceEligibility: true,
       expectedManagementEligibility: true,
     },
     {
-      scenario: "performance",
+      scenario: 'performance',
       performanceFee: 0n,
       managementFee: 6n,
       expectedPerformanceEligibility: true,
       expectedManagementEligibility: false,
     },
     {
-      scenario: "management",
+      scenario: 'management',
       performanceFee: 5n,
       managementFee: 0n,
       expectedPerformanceEligibility: false,
       expectedManagementEligibility: true,
     },
   ])(
-    "skips $scenario zero-fee recipient gate reads",
+    'skips $scenario zero-fee recipient gate reads',
     async ({
       performanceFee,
       managementFee,
@@ -564,13 +549,13 @@ describe("fetchVaultV2", () => {
       mockRead(handle, {
         address: ADDRESSES.morphoVaultV1AdapterFactory,
         abi: morphoVaultV1AdapterFactoryAbi,
-        functionName: "isMorphoVaultV1Adapter",
+        functionName: 'isMorphoVaultV1Adapter',
         result: false,
       });
       mockRead(handle, {
         address: ADDRESSES.morphoMarketV1AdapterV2Factory,
         abi: morphoMarketV1AdapterV2FactoryAbi,
-        functionName: "isMorphoMarketV1AdapterV2",
+        functionName: 'isMorphoMarketV1AdapterV2',
         result: false,
       });
 
@@ -578,38 +563,34 @@ describe("fetchVaultV2", () => {
         deployless: false,
       });
 
-      expect(vault.performanceFeeRecipientCanReceiveShares).toBe(
-        expectedPerformanceEligibility,
-      );
-      expect(vault.managementFeeRecipientCanReceiveShares).toBe(
-        expectedManagementEligibility,
-      );
+      expect(vault.performanceFeeRecipientCanReceiveShares).toBe(expectedPerformanceEligibility);
+      expect(vault.managementFeeRecipientCanReceiveShares).toBe(expectedManagementEligibility);
     },
   );
 
-  test("passes zero for missing deployless adapter factories", async () => {
+  test('passes zero for missing deployless adapter factories', async () => {
     const handle = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
-    mockDeploylessRead(handle, vaultV2QueryAbi, "query", vaultV2Result);
+    mockDeploylessRead(handle, vaultV2QueryAbi, 'query', vaultV2Result);
 
     const vault = await fetchVaultV2(VAULT, handle.client, {});
 
     expect(vault.liquidityAllocations?.[0]?.allocation).toBe(100n);
   });
 
-  test("uses multicall without liquidity allocations when no liquidity adapter is configured", async () => {
+  test('uses multicall without liquidity allocations when no liquidity adapter is configured', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultV2BaseReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "liquidityAdapter",
+      functionName: 'liquidityAdapter',
       result: zeroAddress,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "adaptersLength",
+      functionName: 'adaptersLength',
       result: 0n,
     });
 
@@ -619,26 +600,26 @@ describe("fetchVaultV2", () => {
     expect(vault.liquidityAllocations).toBeUndefined();
   });
 
-  test("throws when a Vault V1 liquidity adapter has non-empty liquidity data", async () => {
+  test('throws when a Vault V1 liquidity adapter has non-empty liquidity data', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultV2BaseReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "liquidityData",
-      result: "0x01",
+      functionName: 'liquidityData',
+      result: '0x01',
     });
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
 
@@ -647,26 +628,26 @@ describe("fetchVaultV2", () => {
     );
   });
 
-  test("uses multicall and market-v1-adapter-v2 liquidity allocations", async () => {
+  test('uses multicall and market-v1-adapter-v2 liquidity allocations', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultV2BaseReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "liquidityData",
+      functionName: 'liquidityData',
       result: MARKET_DATA,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     mockVaultV2AllocationReads(handle, [
@@ -680,104 +661,98 @@ describe("fetchVaultV2", () => {
     expect(vault.liquidityAllocations).toHaveLength(3);
   });
 
-  test("throws typed unsupported adapter errors from deployless query reverts", async () => {
+  test('throws typed unsupported adapter errors from deployless query reverts', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnsupportedVaultV2Adapter")]);
+    mockDeploylessReads(handle, [contractRevert('UnsupportedVaultV2Adapter')]);
 
     await expect(fetchVaultV2(VAULT, handle.client, {})).rejects.toThrow(
       UnsupportedVaultV2AdapterError,
     );
   });
 
-  test("rethrows HTTP 429 transport failures before adapter mapping", async () => {
+  test('rethrows HTTP 429 transport failures before adapter mapping', async () => {
     const handle = createMockClient(mainnet);
     const client = createClient({
       chain: mainnet,
       transport: custom({ request: handle.request }, { retryCount: 0 }),
     });
     const transportError = new HttpRequestError({
-      url: "http://localhost",
+      url: 'http://localhost',
       status: 429,
     });
     const baseRequest = handle.request.getMockImplementation();
-    if (baseRequest == null) throw new Error("missing mock request");
+    if (baseRequest == null) throw new Error('missing mock request');
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") throw transportError;
+      if (call.method === 'eth_call') throw transportError;
       return baseRequest(call);
     });
 
-    const error = await fetchVaultV2(VAULT, client, {}).catch(
-      (caught: unknown) => caught,
-    );
+    const error = await fetchVaultV2(VAULT, client, {}).catch((caught: unknown) => caught);
 
     expect(isTransportError(error)).toBe(true);
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(1);
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      1,
+    );
   });
 
-  test("maps unsupported adapter reverts when deployless is forced", async () => {
+  test('maps unsupported adapter reverts when deployless is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnsupportedVaultV2Adapter")]);
+    mockDeploylessReads(handle, [contractRevert('UnsupportedVaultV2Adapter')]);
 
     await expect(
-      fetchVaultV2(VAULT, handle.client, { deployless: "force" }),
+      fetchVaultV2(VAULT, handle.client, { deployless: 'force' }),
     ).rejects.toBeInstanceOf(UnsupportedVaultV2AdapterError);
   });
 
-  test("throws forced deployless failures", async () => {
+  test('throws forced deployless failures', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVaultV2(VAULT, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("propagates deployless UnknownOfFactory reverts", async () => {
+  test('propagates deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(fetchVaultV2(VAULT, handle.client, {})).rejects.toThrow(
-      "reverted",
-    );
+    await expect(fetchVaultV2(VAULT, handle.client, {})).rejects.toThrow('reverted');
   });
 
-  test("throws UnknownOfFactory when the factory does not recognize the vault", async () => {
+  test('throws UnknownOfFactory when the factory does not recognize the vault', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockTokenReads(handle);
     mockRead(handle, {
       address: ADDRESSES.vaultV2Factory,
       abi: vaultV2FactoryAbi,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
       result: false,
     });
     for (const [functionName, result] of [
-      ["asset", ASSET],
-      ["totalSupply", 200n],
-      ["_totalAssets", 100n],
-      ["performanceFee", 5n],
-      ["managementFee", 6n],
-      ["virtualShares", 1n],
-      ["lastUpdate", 4n],
-      ["maxRate", 3n],
-      ["liquidityAdapter", zeroAddress],
-      ["liquidityData", "0x"],
-      ["adaptersLength", 0n],
-      ["performanceFeeRecipient", RECIPIENT],
-      ["managementFeeRecipient", RECIPIENT],
-      ["balanceOf", 0n],
-      ["convertToAssets", 0n],
+      ['asset', ASSET],
+      ['totalSupply', 200n],
+      ['_totalAssets', 100n],
+      ['performanceFee', 5n],
+      ['managementFee', 6n],
+      ['virtualShares', 1n],
+      ['lastUpdate', 4n],
+      ['maxRate', 3n],
+      ['liquidityAdapter', zeroAddress],
+      ['liquidityData', '0x'],
+      ['adaptersLength', 0n],
+      ['performanceFeeRecipient', RECIPIENT],
+      ['managementFeeRecipient', RECIPIENT],
+      ['balanceOf', 0n],
+      ['convertToAssets', 0n],
     ] as const) {
       mockRead(handle, {
         address: VAULT,
@@ -787,39 +762,35 @@ describe("fetchVaultV2", () => {
       });
     }
 
-    await expect(fetchVaultV2(VAULT, handle.client, {})).rejects.toThrow(
-      UnknownOfFactory,
-    );
+    await expect(fetchVaultV2(VAULT, handle.client, {})).rejects.toThrow(UnknownOfFactory);
   });
 });
 
-describe("fetchVaultV2Adapter", () => {
-  test("throws when the chain has no adapter factories", async () => {
-    const { client } = createMockClient(
-      VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN,
-    );
+describe('fetchVaultV2Adapter', () => {
+  test('throws when the chain has no adapter factories', async () => {
+    const { client } = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
 
     await expect(fetchVaultV2Adapter(ADAPTER, client)).rejects.toThrow(
       UnsupportedVaultV2AdapterError,
     );
   });
 
-  test("defaults parameters and catches factory read failures", async () => {
+  test('defaults parameters and catches factory read failures', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
     });
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
     });
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
     });
 
     await expect(fetchVaultV2Adapter(ADAPTER, handle.client)).rejects.toThrow(
@@ -827,27 +798,27 @@ describe("fetchVaultV2Adapter", () => {
     );
   });
 
-  test("routes to the MorphoVaultV1 adapter fetcher", async () => {
+  test('routes to the MorphoVaultV1 adapter fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
-    mockDeploylessRead(handle, vaultAdapterQueryAbi, "query", {
+    mockDeploylessRead(handle, vaultAdapterQueryAbi, 'query', {
       morphoVaultV1: VAULT,
       parentVault: RECIPIENT,
       skimRecipient: RECIPIENT,
@@ -856,11 +827,7 @@ describe("fetchVaultV2Adapter", () => {
 
     const parameters = {};
 
-    const adapter = await fetchVaultV2Adapter(
-      ADAPTER,
-      handle.client,
-      parameters,
-    );
+    const adapter = await fetchVaultV2Adapter(ADAPTER, handle.client, parameters);
 
     expect(adapter).toBeInstanceOf(VaultV2MorphoVaultV1Adapter);
     expect((adapter as VaultV2MorphoVaultV1Adapter).morphoVaultV1).toBe(VAULT);
@@ -868,27 +835,27 @@ describe("fetchVaultV2Adapter", () => {
     expect(parameters).toStrictEqual({});
   });
 
-  test("routes to the MorphoMarketV1 adapter fetcher", async () => {
+  test('routes to the MorphoMarketV1 adapter fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
-    mockDeploylessRead(handle, marketAdapterQueryAbi, "query", {
+    mockDeploylessRead(handle, marketAdapterQueryAbi, 'query', {
       parentVault: RECIPIENT,
       skimRecipient: RECIPIENT,
       marketParamsList: [marketQueryResult.marketParams],
@@ -897,32 +864,30 @@ describe("fetchVaultV2Adapter", () => {
     const adapter = await fetchVaultV2Adapter(ADAPTER, handle.client, {});
 
     expect(adapter).toBeInstanceOf(VaultV2MorphoMarketV1Adapter);
-    expect(
-      (adapter as VaultV2MorphoMarketV1Adapter).marketParamsList[0]?.id,
-    ).toBe(ID);
+    expect((adapter as VaultV2MorphoMarketV1Adapter).marketParamsList[0]?.id).toBe(ID);
   });
 
-  test("routes to the MorphoMarketV1 adapter V2 fetcher", async () => {
+  test('routes to the MorphoMarketV1 adapter V2 fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
-    mockDeploylessRead(handle, marketAdapterV2QueryAbi, "query", {
+    mockDeploylessRead(handle, marketAdapterV2QueryAbi, 'query', {
       parentVault: RECIPIENT,
       skimRecipient: RECIPIENT,
       adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
@@ -932,64 +897,60 @@ describe("fetchVaultV2Adapter", () => {
     const adapter = await fetchVaultV2Adapter(ADAPTER, handle.client, {});
 
     expect(adapter).toBeInstanceOf(VaultV2MorphoMarketV1AdapterV2);
-    expect((adapter as VaultV2MorphoMarketV1AdapterV2).supplyShares[ID]).toBe(
-      99n,
-    );
+    expect((adapter as VaultV2MorphoMarketV1AdapterV2).supplyShares[ID]).toBe(99n);
   });
 
-  test("throws when no known adapter factory recognizes the address", async () => {
+  test('throws when no known adapter factory recognizes the address', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
 
-    await expect(
-      fetchVaultV2Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow(UnsupportedVaultV2AdapterError);
+    await expect(fetchVaultV2Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      UnsupportedVaultV2AdapterError,
+    );
   });
 
-  test("fetchAccrualVaultV2Adapter catches factory read failures", async () => {
+  test('fetchAccrualVaultV2Adapter catches factory read failures', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
     });
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
     });
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
     });
 
-    await expect(
-      fetchAccrualVaultV2Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow(UnsupportedVaultV2AdapterError);
+    await expect(fetchAccrualVaultV2Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      UnsupportedVaultV2AdapterError,
+    );
   });
 
-  test("fetchAccrualVaultV2Adapter throws when the chain has no adapter factories", async () => {
-    const { client } = createMockClient(
-      VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN,
-    );
+  test('fetchAccrualVaultV2Adapter throws when the chain has no adapter factories', async () => {
+    const { client } = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
 
     await expect(fetchAccrualVaultV2Adapter(ADAPTER, client)).rejects.toThrow(
       UnsupportedVaultV2AdapterError,
@@ -997,219 +958,203 @@ describe("fetchVaultV2Adapter", () => {
   });
 });
 
-describe("individual adapter fetchers", () => {
-  test("fetchVaultV2MorphoVaultV1Adapter throws UnknownFactory when no factory is configured", async () => {
-    const { client } = createMockClient(
-      VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN,
-    );
+describe('individual adapter fetchers', () => {
+  test('fetchVaultV2MorphoVaultV1Adapter throws UnknownFactory when no factory is configured', async () => {
+    const { client } = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
 
-    await expect(
-      fetchVaultV2MorphoVaultV1Adapter(ADAPTER, client),
-    ).rejects.toThrow(UnknownFactory);
+    await expect(fetchVaultV2MorphoVaultV1Adapter(ADAPTER, client)).rejects.toThrow(UnknownFactory);
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter throws UnknownFactory when no factory is configured", async () => {
-    const { client } = createMockClient(
-      VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN,
-    );
+  test('fetchVaultV2MorphoMarketV1Adapter throws UnknownFactory when no factory is configured', async () => {
+    const { client } = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
 
-    await expect(
-      fetchVaultV2MorphoMarketV1Adapter(ADAPTER, client),
-    ).rejects.toThrow(UnknownFactory);
+    await expect(fetchVaultV2MorphoMarketV1Adapter(ADAPTER, client)).rejects.toThrow(
+      UnknownFactory,
+    );
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 throws UnknownFactory when no factory is configured", async () => {
-    const { client } = createMockClient(
-      VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN,
-    );
+  test('fetchVaultV2MorphoMarketV1AdapterV2 throws UnknownFactory when no factory is configured', async () => {
+    const { client } = createMockClient(VAULT_V2_WITHOUT_ADAPTER_FACTORIES_CHAIN);
 
-    await expect(
-      fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, client),
-    ).rejects.toThrow(UnknownFactory);
+    await expect(fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, client)).rejects.toThrow(
+      UnknownFactory,
+    );
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter throws when deployless is forced", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter throws when deployless is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter propagates deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(
-      fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow("reverted");
+    await expect(fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      'reverted',
+    );
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter uses multicall fallback", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter uses multicall fallback', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "morphoVaultV1",
+      functionName: 'morphoVaultV1',
       result: VAULT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "allocation",
+      functionName: 'allocation',
       result: 77n,
     });
 
-    const adapter = await fetchVaultV2MorphoVaultV1Adapter(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {});
 
     expect(adapter.morphoVaultV1).toBe(VAULT);
     expect(adapter.parentAllocation).toBe(77n);
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter uses multicall directly when deployless is disabled", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter uses multicall directly when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "morphoVaultV1",
+      functionName: 'morphoVaultV1',
       result: VAULT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "allocation",
+      functionName: 'allocation',
       result: 77n,
     });
 
-    const adapter = await fetchVaultV2MorphoVaultV1Adapter(
-      ADAPTER,
-      handle.client,
-      { deployless: false },
-    );
+    const adapter = await fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {
+      deployless: false,
+    });
 
     expect(adapter.morphoVaultV1).toBe(VAULT);
     expect(adapter.parentAllocation).toBe(77n);
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter throws UnknownOfFactory on multicall", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter throws UnknownOfFactory on multicall', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "morphoVaultV1",
+      functionName: 'morphoVaultV1',
       result: VAULT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "allocation",
+      functionName: 'allocation',
       result: 0n,
     });
 
-    await expect(
-      fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow(UnknownOfFactory);
+    await expect(fetchVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      UnknownOfFactory,
+    );
   });
 
-  test("fetchVaultV2MorphoVaultV1Adapter treats factory read failures as unknown factory membership", async () => {
+  test('fetchVaultV2MorphoVaultV1Adapter treats factory read failures as unknown factory membership', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "morphoVaultV1",
+      functionName: 'morphoVaultV1',
       result: VAULT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoVaultV1AdapterAbi,
-      functionName: "allocation",
+      functionName: 'allocation',
       result: 0n,
     });
 
@@ -1220,174 +1165,166 @@ describe("individual adapter fetchers", () => {
     ).rejects.toThrow(UnknownOfFactory);
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter throws when deployless is forced", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter throws when deployless is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter propagates deployless UnknownOfFactory reverts", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter propagates deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(
-      fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow("reverted");
+    await expect(fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      'reverted',
+    );
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter uses multicall fallback", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter uses multicall fallback', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsListLength",
+      functionName: 'marketParamsListLength',
       result: 1n,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsList",
+      functionName: 'marketParamsList',
       result: marketQueryResult.marketParams,
     });
 
-    const adapter = await fetchVaultV2MorphoMarketV1Adapter(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {});
 
     expect(adapter.marketParamsList[0]?.id).toBe(ID);
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter uses multicall directly when deployless is disabled", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter uses multicall directly when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsListLength",
+      functionName: 'marketParamsListLength',
       result: 1n,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsList",
+      functionName: 'marketParamsList',
       result: marketQueryResult.marketParams,
     });
 
-    const adapter = await fetchVaultV2MorphoMarketV1Adapter(
-      ADAPTER,
-      handle.client,
-      { deployless: false },
-    );
+    const adapter = await fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {
+      deployless: false,
+    });
 
     expect(adapter.marketParamsList[0]?.id).toBe(ID);
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter throws UnknownOfFactory on multicall", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter throws UnknownOfFactory on multicall', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsListLength",
+      functionName: 'marketParamsListLength',
       result: 0n,
     });
 
-    await expect(
-      fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {}),
-    ).rejects.toThrow(UnknownOfFactory);
+    await expect(fetchVaultV2MorphoMarketV1Adapter(ADAPTER, handle.client, {})).rejects.toThrow(
+      UnknownOfFactory,
+    );
   });
 
-  test("fetchVaultV2MorphoMarketV1Adapter treats factory read failures as unknown factory membership", async () => {
+  test('fetchVaultV2MorphoMarketV1Adapter treats factory read failures as unknown factory membership', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterAbi,
-      functionName: "marketParamsListLength",
+      functionName: 'marketParamsListLength',
       result: 0n,
     });
 
@@ -1398,47 +1335,45 @@ describe("individual adapter fetchers", () => {
     ).rejects.toThrow(UnknownOfFactory);
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 throws when deployless is forced", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 throws when deployless is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 propagates deployless UnknownOfFactory reverts", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 propagates deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(
-      fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {}),
-    ).rejects.toThrow("reverted");
+    await expect(fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {})).rejects.toThrow(
+      'reverted',
+    );
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 uses multicall fallback", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 uses multicall fallback', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     for (const [functionName, result] of [
-      ["parentVault", RECIPIENT],
-      ["skimRecipient", RECIPIENT],
-      ["marketIdsLength", 1n],
-      ["adaptiveCurveIrm", ADDRESSES.adaptiveCurveIrm],
+      ['parentVault', RECIPIENT],
+      ['skimRecipient', RECIPIENT],
+      ['marketIdsLength', 1n],
+      ['adaptiveCurveIrm', ADDRESSES.adaptiveCurveIrm],
     ] as const) {
       mockRead(handle, {
         address: ADAPTER,
@@ -1450,39 +1385,35 @@ describe("individual adapter fetchers", () => {
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterV2Abi,
-      functionName: "marketIds",
+      functionName: 'marketIds',
       result: ID,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterV2Abi,
-      functionName: "supplyShares",
+      functionName: 'supplyShares',
       result: 99n,
     });
 
-    const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {});
 
     expect(adapter.marketIds).toEqual([ID]);
     expect(adapter.supplyShares[ID]).toBe(99n);
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 uses multicall directly when deployless is disabled", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 uses multicall directly when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     for (const [functionName, result] of [
-      ["parentVault", RECIPIENT],
-      ["skimRecipient", RECIPIENT],
-      ["marketIdsLength", 1n],
-      ["adaptiveCurveIrm", ADDRESSES.adaptiveCurveIrm],
+      ['parentVault', RECIPIENT],
+      ['skimRecipient', RECIPIENT],
+      ['marketIdsLength', 1n],
+      ['adaptiveCurveIrm', ADDRESSES.adaptiveCurveIrm],
     ] as const) {
       mockRead(handle, {
         address: ADAPTER,
@@ -1494,40 +1425,38 @@ describe("individual adapter fetchers", () => {
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterV2Abi,
-      functionName: "marketIds",
+      functionName: 'marketIds',
       result: ID,
     });
     mockRead(handle, {
       address: ADAPTER,
       abi: morphoMarketV1AdapterV2Abi,
-      functionName: "supplyShares",
+      functionName: 'supplyShares',
       result: 99n,
     });
 
-    const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(
-      ADAPTER,
-      handle.client,
-      { deployless: false },
-    );
+    const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {
+      deployless: false,
+    });
 
     expect(adapter.marketIds).toEqual([ID]);
     expect(adapter.supplyShares[ID]).toBe(99n);
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 throws UnknownOfFactory on multicall", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 throws UnknownOfFactory on multicall', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
     for (const [functionName, result] of [
-      ["parentVault", RECIPIENT],
-      ["skimRecipient", RECIPIENT],
-      ["marketIdsLength", 0n],
-      ["adaptiveCurveIrm", ADDRESSES.adaptiveCurveIrm],
+      ['parentVault', RECIPIENT],
+      ['skimRecipient', RECIPIENT],
+      ['marketIdsLength', 0n],
+      ['adaptiveCurveIrm', ADDRESSES.adaptiveCurveIrm],
     ] as const) {
       mockRead(handle, {
         address: ADAPTER,
@@ -1537,23 +1466,23 @@ describe("individual adapter fetchers", () => {
       });
     }
 
-    await expect(
-      fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {}),
-    ).rejects.toThrow(UnknownOfFactory);
+    await expect(fetchVaultV2MorphoMarketV1AdapterV2(ADAPTER, handle.client, {})).rejects.toThrow(
+      UnknownOfFactory,
+    );
   });
 
-  test("fetchVaultV2MorphoMarketV1AdapterV2 treats factory read failures as unknown factory membership", async () => {
+  test('fetchVaultV2MorphoMarketV1AdapterV2 treats factory read failures as unknown factory membership', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
     });
     for (const [functionName, result] of [
-      ["parentVault", RECIPIENT],
-      ["skimRecipient", RECIPIENT],
-      ["marketIdsLength", 0n],
-      ["adaptiveCurveIrm", ADDRESSES.adaptiveCurveIrm],
+      ['parentVault', RECIPIENT],
+      ['skimRecipient', RECIPIENT],
+      ['marketIdsLength', 0n],
+      ['adaptiveCurveIrm', ADDRESSES.adaptiveCurveIrm],
     ] as const) {
       mockRead(handle, {
         address: ADAPTER,
@@ -1570,129 +1499,121 @@ describe("individual adapter fetchers", () => {
     ).rejects.toThrow(UnknownOfFactory);
   });
 
-  test("fetchAccrualVaultV2Adapter routes to the V2 accrual fetcher", async () => {
+  test('fetchAccrualVaultV2Adapter routes to the V2 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     mockDeploylessReads(handle, [
-      encodeReadResult(marketAdapterV2QueryAbi, "query", {
+      encodeReadResult(marketAdapterV2QueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
         marketSupplyShares: [{ marketId: ID, supplyShares: 99n }],
       }),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
 
     const adapter = await fetchAccrualVaultV2Adapter(ADAPTER, handle.client);
 
     expect(adapter).toBeInstanceOf(VaultV2MorphoMarketV1AdapterV2);
-    expect(
-      (adapter as AccrualVaultV2MorphoMarketV1AdapterV2).markets[0]?.id,
-    ).toBe(ID);
+    expect((adapter as AccrualVaultV2MorphoMarketV1AdapterV2).markets[0]?.id).toBe(ID);
   });
 
-  test("fetchAccrualVaultV2Adapter routes to the market V1 accrual fetcher", async () => {
+  test('fetchAccrualVaultV2Adapter routes to the market V1 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
     mockDeploylessReads(handle, [
-      encodeReadResult(marketAdapterQueryAbi, "query", {
+      encodeReadResult(marketAdapterQueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         marketParamsList: [marketQueryResult.marketParams],
       }),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       result: [11n, 12n, 13n],
     });
 
-    const adapter = await fetchAccrualVaultV2Adapter(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchAccrualVaultV2Adapter(ADAPTER, handle.client, {});
 
     expect(adapter).toBeInstanceOf(VaultV2MorphoMarketV1Adapter);
-    expect(
-      (adapter as AccrualVaultV2MorphoMarketV1Adapter).positions[0]?.marketId,
-    ).toBe(ID);
+    expect((adapter as AccrualVaultV2MorphoMarketV1Adapter).positions[0]?.marketId).toBe(ID);
   });
 
-  test("fetchAccrualVaultV2Adapter routes to the Vault V1 accrual fetcher", async () => {
+  test('fetchAccrualVaultV2Adapter routes to the Vault V1 accrual fetcher', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.vaultV2Factory,
       abi: vaultV2FactoryAbi,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: true,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: false,
     });
     mockDeploylessReads(handle, [
-      encodeReadResult(vaultAdapterQueryAbi, "query", {
+      encodeReadResult(vaultAdapterQueryAbi, 'query', {
         morphoVaultV1: VAULT,
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         parentAllocation: 77n,
       }),
-      encodeReadResult(vaultQueryAbi, "query", {
+      encodeReadResult(vaultQueryAbi, 'query', {
         config: {
           asset: ASSET,
-          symbol: "vMOCK",
-          name: "Vault Mock",
+          symbol: 'vMOCK',
+          name: 'Vault Mock',
           decimals: 18n,
           decimalsOffset: 2n,
           eip5267Domain: DOMAIN,
@@ -1720,41 +1641,35 @@ describe("individual adapter fetchers", () => {
     mockRead(handle, {
       address: VAULT,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 99n,
     });
-    const adapter = await fetchAccrualVaultV2Adapter(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchAccrualVaultV2Adapter(ADAPTER, handle.client, {});
 
     expect(adapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
     expect((adapter as AccrualVaultV2MorphoVaultV1Adapter).shares).toBe(99n);
-    expect(
-      (adapter as AccrualVaultV2MorphoVaultV1Adapter).parentAllocation,
-    ).toBe(77n);
+    expect((adapter as AccrualVaultV2MorphoVaultV1Adapter).parentAllocation).toBe(77n);
   });
 
-  test("fetchAccrualVaultV2MorphoVaultV1Adapter composes the underlying Vault V1 accrual state", async () => {
+  test('fetchAccrualVaultV2MorphoVaultV1Adapter composes the underlying Vault V1 accrual state', async () => {
     const handle = createMockClient(mainnet);
     mockReadFailure(handle, {
       address: ADDRESSES.vaultV2Factory,
       abi: vaultV2FactoryAbi,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
     });
     mockDeploylessReads(handle, [
-      encodeReadResult(vaultAdapterQueryAbi, "query", {
+      encodeReadResult(vaultAdapterQueryAbi, 'query', {
         morphoVaultV1: VAULT,
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         parentAllocation: 0n,
       }),
-      encodeReadResult(vaultQueryAbi, "query", {
+      encodeReadResult(vaultQueryAbi, 'query', {
         config: {
           asset: ASSET,
-          symbol: "vMOCK",
-          name: "Vault Mock",
+          symbol: 'vMOCK',
+          name: 'Vault Mock',
           decimals: 18n,
           decimalsOffset: 2n,
           eip5267Domain: DOMAIN,
@@ -1782,14 +1697,10 @@ describe("individual adapter fetchers", () => {
     mockRead(handle, {
       address: VAULT,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 99n,
     });
-    const adapter = await fetchAccrualVaultV2MorphoVaultV1Adapter(
-      ADAPTER,
-      handle.client,
-      {},
-    );
+    const adapter = await fetchAccrualVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client, {});
 
     expect(adapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
     expect(adapter.accrualVaultV1.address).toBe(VAULT);
@@ -1798,9 +1709,9 @@ describe("individual adapter fetchers", () => {
     expect(adapter.realAssets()).toBe(0n);
   });
 
-  test("fetchAccrualVaultV2MorphoVaultV1Adapter propagates a Vault V2 factory revert", async () => {
+  test('fetchAccrualVaultV2MorphoVaultV1Adapter propagates a Vault V2 factory revert', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, vaultAdapterQueryAbi, "query", {
+    mockDeploylessRead(handle, vaultAdapterQueryAbi, 'query', {
       morphoVaultV1: VAULT,
       parentVault: RECIPIENT,
       skimRecipient: RECIPIENT,
@@ -1809,16 +1720,16 @@ describe("individual adapter fetchers", () => {
     mockRead(handle, {
       address: VAULT,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 99n,
     });
     extendRpc(handle, async (call, dispatch) => {
       const tx = call.params?.[0] as { to?: Address } | undefined;
       if (
-        call.method === "eth_call" &&
+        call.method === 'eth_call' &&
         tx?.to?.toLowerCase() === ADDRESSES.vaultV2Factory.toLowerCase()
       ) {
-        throw new RawContractError({ data: "0x" });
+        throw new RawContractError({ data: '0x' });
       }
       return dispatch(call);
     });
@@ -1827,20 +1738,20 @@ describe("individual adapter fetchers", () => {
       fetchAccrualVaultV2MorphoVaultV1Adapter(ADAPTER, handle.client),
     ).rejects.toMatchObject({
       constructor: ContractFunctionExecutionError,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
     });
   });
 });
 
-describe("fetchAccrualVaultV2 deployless path", () => {
-  test("falls back to sequential reads when the single deployless call fails", async () => {
+describe('fetchAccrualVaultV2 deployless path', () => {
+  test('falls back to sequential reads when the single deployless call fails', async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
       // GetAccrualVaultV2 single-call query fails, forcing the sequential fallback.
-      "0x",
-      "0x",
-      encodeReadResult(vaultV2QueryAbi, "query", {
+      '0x',
+      '0x',
+      encodeReadResult(vaultV2QueryAbi, 'query', {
         ...vaultV2Result,
         adapters: [],
         liquidityAdapter: zeroAddress,
@@ -1850,91 +1761,87 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockRead(handle, {
       address: ASSET,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 777n,
     });
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client);
 
     expect(
-      handle.request.mock.calls.filter(
-        ([call]) => call.method === "eth_blockNumber",
-      ),
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_blockNumber'),
     ).toHaveLength(1);
     const blockTags = getEthCallBlockTags(handle);
-    expect(blockTags.slice(0, 2)).toStrictEqual(["latest", "latest"]);
+    expect(blockTags.slice(0, 2)).toStrictEqual(['latest', 'latest']);
     const sequentialBlockTags = blockTags.slice(2);
     expect(sequentialBlockTags.length).toBeGreaterThan(0);
-    expect(sequentialBlockTags.every((blockTag) => blockTag === "0x64")).toBe(
-      true,
-    );
+    expect(sequentialBlockTags.every((blockTag) => blockTag === '0x64')).toBe(true);
     expect(vault.assetBalance).toBe(777n);
     expect(vault.accrualLiquidityAdapter).toBeUndefined();
     expect(vault.accrualAdapters).toEqual([]);
   });
 
-  test("falls back to sequential adapter and penalty reads when the single call fails", async () => {
+  test('falls back to sequential adapter and penalty reads when the single call fails', async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
       // GetAccrualVaultV2 single-call query fails, forcing the sequential fallback.
-      "0x",
-      "0x",
-      encodeReadResult(vaultV2QueryAbi, "query", {
+      '0x',
+      '0x',
+      encodeReadResult(vaultV2QueryAbi, 'query', {
         ...vaultV2Result,
         liquidityAdapter: ADAPTER,
         adapters: [ADAPTER_2],
         liquidityAllocations: [],
       }),
-      encodeReadResult(marketAdapterV2QueryAbi, "query", {
+      encodeReadResult(marketAdapterV2QueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
         marketSupplyShares: [{ marketId: ID, supplyShares: 99n }],
       }),
-      encodeReadResult(marketAdapterV2QueryAbi, "query", {
+      encodeReadResult(marketAdapterV2QueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
         marketSupplyShares: [{ marketId: ID, supplyShares: 88n }],
       }),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
     mockRead(handle, {
       address: ASSET,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 777n,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 1_000n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "forceDeallocatePenalty",
+      functionName: 'forceDeallocatePenalty',
       result: 12n,
     });
 
@@ -1945,7 +1852,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     expect(vault.forceDeallocatePenalties[ADAPTER_2]).toBe(12n);
   });
 
-  test("pins sequential reads to the latest block when deployless is disabled", async () => {
+  test('pins sequential reads to the latest block when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockAccrualVaultV2NoAdaptersReads(handle);
     mockBlockNumber(handle);
@@ -1953,48 +1860,44 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     await fetchAccrualVaultV2(VAULT, handle.client, { deployless: false });
 
     expect(
-      handle.request.mock.calls.filter(
-        ([call]) => call.method === "eth_blockNumber",
-      ),
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_blockNumber'),
     ).toHaveLength(1);
     const blockTags = getEthCallBlockTags(handle);
     expect(blockTags.length).toBeGreaterThan(0);
-    expect(blockTags.every((blockTag) => blockTag === "0x64")).toBe(true);
+    expect(blockTags.every((blockTag) => blockTag === '0x64')).toBe(true);
   });
 
-  test("replaces a latest block tag with the pinned block number", async () => {
+  test('replaces a latest block tag with the pinned block number', async () => {
     const handle = createMockClient(mainnet);
     mockAccrualVaultV2NoAdaptersReads(handle);
     mockBlockNumber(handle);
 
     await fetchAccrualVaultV2(VAULT, handle.client, {
       deployless: false,
-      blockTag: "latest",
+      blockTag: 'latest',
     });
 
     expect(
-      handle.request.mock.calls.filter(
-        ([call]) => call.method === "eth_blockNumber",
-      ),
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_blockNumber'),
     ).toHaveLength(1);
     const blockTags = getEthCallBlockTags(handle);
     expect(blockTags.length).toBeGreaterThan(0);
-    expect(blockTags.every((blockTag) => blockTag === "0x64")).toBe(true);
+    expect(blockTags.every((blockTag) => blockTag === '0x64')).toBe(true);
   });
 
   test.each([
     {
-      selector: "block number",
+      selector: 'block number',
       parameters: { blockNumber: 42n },
-      expectedBlockTag: "0x2a",
+      expectedBlockTag: '0x2a',
     },
     {
-      selector: "pending block tag",
-      parameters: { blockTag: "pending" },
-      expectedBlockTag: "pending",
+      selector: 'pending block tag',
+      parameters: { blockTag: 'pending' },
+      expectedBlockTag: 'pending',
     },
   ] as const)(
-    "preserves an explicit $selector without resolving latest",
+    'preserves an explicit $selector without resolving latest',
     async ({ parameters, expectedBlockTag }) => {
       const handle = createMockClient(mainnet);
       mockAccrualVaultV2NoAdaptersReads(handle);
@@ -2006,77 +1909,69 @@ describe("fetchAccrualVaultV2 deployless path", () => {
       });
 
       expect(
-        handle.request.mock.calls.filter(
-          ([call]) => call.method === "eth_blockNumber",
-        ),
+        handle.request.mock.calls.filter(([call]) => call.method === 'eth_blockNumber'),
       ).toHaveLength(0);
       const blockTags = getEthCallBlockTags(handle);
       expect(blockTags.length).toBeGreaterThan(0);
-      expect(blockTags.every((blockTag) => blockTag === expectedBlockTag)).toBe(
-        true,
-      );
+      expect(blockTags.every((blockTag) => blockTag === expectedBlockTag)).toBe(true);
     },
   );
 
-  test("does not fall back when the single deployless call is forced", async () => {
+  test('does not fall back when the single deployless call is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchAccrualVaultV2(VAULT, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
 
     const fallbackCalls = handle.request.mock.calls.filter(([call]) => {
-      if (call.method !== "eth_call") return false;
+      if (call.method !== 'eth_call') return false;
       const [tx] = (call.params ?? []) as [{ to?: Address }];
-      return (
-        tx?.to != null && tx.to.toLowerCase() !== QUERY_ADDRESS.toLowerCase()
-      );
+      return tx?.to != null && tx.to.toLowerCase() !== QUERY_ADDRESS.toLowerCase();
     });
     expect(fallbackCalls).toHaveLength(0);
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(2);
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      2,
+    );
   });
 
-  test("rethrows a deterministic UnknownOfFactory revert without falling back", async () => {
+  test('rethrows a deterministic UnknownOfFactory revert without falling back', async () => {
     const handle = createMockClient(mainnet);
     // No multicall reads are mocked: falling back would throw a different, non-typed error.
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toBeInstanceOf(UnknownOfFactory);
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toBeInstanceOf(
+      UnknownOfFactory,
+    );
   });
 
-  test("rethrows a deterministic UnsupportedVaultV2Adapter revert without falling back", async () => {
+  test('rethrows a deterministic UnsupportedVaultV2Adapter revert without falling back', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnsupportedVaultV2Adapter")]);
+    mockDeploylessReads(handle, [contractRevert('UnsupportedVaultV2Adapter')]);
 
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toBeInstanceOf(UnsupportedVaultV2AdapterError);
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toBeInstanceOf(
+      UnsupportedVaultV2AdapterError,
+    );
   });
 
-  test("rethrows UnknownFactory without attempting the deployless call", async () => {
+  test('rethrows UnknownFactory without attempting the deployless call', async () => {
     const { client } = createMockClient({
       ...mainnet,
       id: ChainId.CornMainnet,
     });
 
-    await expect(fetchAccrualVaultV2(VAULT, client)).rejects.toBeInstanceOf(
-      UnknownFactory,
-    );
+    await expect(fetchAccrualVaultV2(VAULT, client)).rejects.toBeInstanceOf(UnknownFactory);
   });
 });
 
 const emptyVaultV1QueryResult = {
   config: {
     asset: ASSET,
-    symbol: "MM",
-    name: "MetaMorpho Mock",
+    symbol: 'MM',
+    name: 'MetaMorpho Mock',
     decimals: 18n,
     decimalsOffset: 12n,
     eip5267Domain: DOMAIN,
@@ -2149,13 +2044,7 @@ function marketV1AdapterUncreatedQueryResult(adapter: Address) {
         marketParams: marketQueryResult.marketParams,
         position: { supplyShares: 0n, borrowShares: 0n, collateral: 0n },
         market: {
-          marketParams: [
-            zeroAddress,
-            zeroAddress,
-            zeroAddress,
-            zeroAddress,
-            0n,
-          ] as const,
+          marketParams: [zeroAddress, zeroAddress, zeroAddress, zeroAddress, 0n] as const,
           market: [0n, 0n, 0n, 0n, 0n, 0n] as const,
           hasPrice: false,
           price: 0n,
@@ -2180,7 +2069,7 @@ const accrualVaultV2Result = {
   maxRate: 3n,
   lastUpdate: 4n,
   liquidityAdapter: ADAPTER,
-  liquidityData: "0x",
+  liquidityData: '0x',
   isLiquidityAdapterKnown: true,
   liquidityAllocations: [
     {
@@ -2209,15 +2098,10 @@ const accrualVaultV2Result = {
   ],
 };
 
-describe("fetchAccrualVaultV2 deployless path", () => {
-  test("decodes the full accrual tree in a single deployless call", async () => {
+describe('fetchAccrualVaultV2 deployless path (full tree)', () => {
+  test('decodes the full accrual tree in a single deployless call', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(
-      handle,
-      accrualVaultV2QueryAbi,
-      "query",
-      accrualVaultV2Result,
-    );
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', accrualVaultV2Result);
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
@@ -2228,9 +2112,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     expect(vault.performanceFeeRecipientCanReceiveShares).toBe(false);
     expect(vault.managementFeeRecipientCanReceiveShares).toBe(false);
 
-    expect(vault.accrualLiquidityAdapter).toBeInstanceOf(
-      AccrualVaultV2MorphoMarketV1AdapterV2,
-    );
+    expect(vault.accrualLiquidityAdapter).toBeInstanceOf(AccrualVaultV2MorphoMarketV1AdapterV2);
     expect(vault.accrualLiquidityAdapter?.address).toBe(ADAPTER);
 
     expect(vault.accrualAdapters).toHaveLength(1);
@@ -2248,22 +2130,16 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     expect(vault.deadAssets).toBe(500_000_000n);
     expect(vault.absoluteCaps).toEqual({
       [VaultV2MorphoMarketV1AdapterV2.adapterCapId(ADAPTER)]: 1_000n,
-      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        ADAPTER,
-        MARKET_PARAMS,
-      )]: 1_000n,
+      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(ADAPTER, MARKET_PARAMS)]: 1_000n,
       [VaultV2MorphoMarketV1AdapterV2.adapterCapId(ADAPTER_2)]: 1_000n,
-      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        ADAPTER_2,
-        MARKET_PARAMS,
-      )]: 1_000n,
+      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(ADAPTER_2, MARKET_PARAMS)]: 1_000n,
     });
   });
 
-  test("decodes Midnight accrual adapters in deployless responses", async () => {
+  test('decodes Midnight accrual adapters in deployless responses', async () => {
     const handle = createMockClient(mainnet);
     const timestamp = 100n;
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityAdapterInfo: {
         ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
@@ -2312,7 +2188,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
 
     expect(adapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
     if (!(adapter instanceof AccrualVaultV2MidnightAdapter))
-      throw new Error("Expected a Midnight accrual adapter");
+      throw new Error('Expected a Midnight accrual adapter');
     expect(adapter.marketIds).toEqual([ID]);
     expect(adapter.lastUpdate).toBe(timestamp);
     expect(adapter.realAssets(timestamp)).toBe(100n);
@@ -2320,16 +2196,16 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     const liquidityAdapter = vault.accrualLiquidityAdapter;
     expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
     if (!(liquidityAdapter instanceof AccrualVaultV2MidnightAdapter))
-      throw new Error("Expected a Midnight accrual liquidity adapter");
+      throw new Error('Expected a Midnight accrual liquidity adapter');
     expect(liquidityAdapter.address).toBe(ADAPTER);
     expect(liquidityAdapter.marketIds).toEqual([ID]);
     expect(liquidityAdapter.realAssets(timestamp)).toBe(100n);
   });
 
-  test("hydrates a non-member Midnight liquidity adapter from its full response", async () => {
+  test('hydrates a non-member Midnight liquidity adapter from its full response', async () => {
     const handle = createMockClient(mainnet);
     const timestamp = 100n;
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityAdapterInfo: {
         ...marketV1V2AdapterQueryResult(ADAPTER, 0n),
@@ -2371,14 +2247,14 @@ describe("fetchAccrualVaultV2 deployless path", () => {
 
     expect(liquidityAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
     if (!(liquidityAdapter instanceof AccrualVaultV2MidnightAdapter))
-      throw new Error("Expected a Midnight accrual liquidity adapter");
+      throw new Error('Expected a Midnight accrual liquidity adapter');
     expect(liquidityAdapter.address).toBe(ADAPTER);
     expect(liquidityAdapter.marketIds).toEqual([ID]);
     expect(liquidityAdapter.lastUpdate).toBe(timestamp);
     expect(liquidityAdapter.realAssets(timestamp)).toBeGreaterThan(0n);
   });
 
-  test("behavior: detects the adaptive IRM case-insensitively", async () => {
+  test('behavior: detects the adaptive IRM case-insensitively', async () => {
     const lowercaseIrmChainId = 9_101_003;
     registerCustomAddresses({
       addresses: {
@@ -2390,25 +2266,17 @@ describe("fetchAccrualVaultV2 deployless path", () => {
       },
     });
     const handle = createMockClient({ ...mainnet, id: lowercaseIrmChainId });
-    mockDeploylessRead(
-      handle,
-      accrualVaultV2QueryAbi,
-      "query",
-      accrualVaultV2Result,
-    );
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', accrualVaultV2Result);
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client);
     const [adapter] = vault.accrualAdapters;
 
-    expect(
-      (adapter as AccrualVaultV2MorphoMarketV1AdapterV2).markets[0]
-        ?.rateAtTarget,
-    ).toBe(456n);
+    expect((adapter as AccrualVaultV2MorphoMarketV1AdapterV2).markets[0]?.rateAtTarget).toBe(456n);
   });
 
-  test("ignores residual nested-vault shares under a zero parent allocation", async () => {
+  test('ignores residual nested-vault shares under a zero parent allocation', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       adapters: [
         {
@@ -2436,27 +2304,18 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     const [adapter] = vault.accrualAdapters;
 
     expect(adapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
-    expect(
-      (adapter as AccrualVaultV2MorphoVaultV1Adapter).parentAllocation,
-    ).toBe(0n);
+    expect((adapter as AccrualVaultV2MorphoVaultV1Adapter).parentAllocation).toBe(0n);
     expect(adapter?.realAssets(0n)).toBe(0n);
   });
 
-  test("keeps nested V1.1 accounting equal across deployless and fallback reads", async () => {
+  test('keeps nested V1.1 accounting equal across deployless and fallback reads', async () => {
     const unit = 10n ** 18n;
     const blockTimestamp = 5n;
     const lostAssets = 10n * unit;
     const expectedTotalAssets = 60n * unit;
     const market = {
       ...marketQueryResult,
-      market: [
-        100n * unit,
-        200n * unit,
-        30n * unit,
-        40n * unit,
-        blockTimestamp,
-        0n,
-      ] as const,
+      market: [100n * unit, 200n * unit, 30n * unit, 40n * unit, blockTimestamp, 0n] as const,
       rateAtTarget: 0n,
     };
     const position = {
@@ -2477,44 +2336,44 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockRead(sequentialHandle, {
       address: ADDRESSES.vaultV2Factory,
       abi: vaultV2FactoryAbi,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
       result: false,
     });
     mockDeploylessReads(sequentialHandle, [
-      encodeReadResult(vaultAdapterQueryAbi, "query", {
+      encodeReadResult(vaultAdapterQueryAbi, 'query', {
         morphoVaultV1: VAULT,
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         parentAllocation: 30n * unit,
       }),
-      encodeReadResult(vaultQueryAbi, "query", {
+      encodeReadResult(vaultQueryAbi, 'query', {
         ...vaultV1Result,
         totalAssets: expectedTotalAssets,
       }),
-      encodeReadResult(marketQueryAbi, "query", market),
+      encodeReadResult(marketQueryAbi, 'query', market),
     ]);
     mockRead(sequentialHandle, {
       address: VAULT,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 25n * unit,
     });
     mockRead(sequentialHandle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "config",
+      functionName: 'config',
       result: [1_000n * unit, true, 0n],
     });
     mockRead(sequentialHandle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingCap",
+      functionName: 'pendingCap',
       result: [0n, 0n],
     });
     mockRead(sequentialHandle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       result: [position.supplyShares, 0n, 0n],
     });
     const sequential = await fetchAccrualVaultV2MorphoVaultV1Adapter(
@@ -2524,7 +2383,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     );
 
     const deploylessHandle = createMockClient(mainnet);
-    mockDeploylessRead(deploylessHandle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(deploylessHandle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityAdapter: zeroAddress,
       hasLiquidityAdapter: false,
@@ -2560,38 +2419,32 @@ describe("fetchAccrualVaultV2 deployless path", () => {
         },
       ],
     });
-    const deployless = await fetchAccrualVaultV2(
-      VAULT,
-      deploylessHandle.client,
-      { blockNumber: 1n },
-    );
+    const deployless = await fetchAccrualVaultV2(VAULT, deploylessHandle.client, {
+      blockNumber: 1n,
+    });
     const deploylessAdapter = deployless.accrualAdapters[0] as
       | AccrualVaultV2MorphoVaultV1Adapter
       | undefined;
 
-    expect(deploylessAdapter).toBeInstanceOf(
-      AccrualVaultV2MorphoVaultV1Adapter,
-    );
+    expect(deploylessAdapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
     expect(deploylessAdapter?.accrualVaultV1.totalAssets).toBe(
       sequential.accrualVaultV1.totalAssets,
     );
     expect(sequential.accrualVaultV1.lostAssets).toBe(lostAssets);
     expect(deploylessAdapter?.accrualVaultV1.lostAssets).toBe(lostAssets);
-    expect(
-      sequential.accrualVaultV1.accrueInterest(blockTimestamp).totalAssets,
-    ).toBe(expectedTotalAssets);
-    expect(deploylessAdapter?.maxWithdraw("0x")).toEqual(
-      sequential.maxWithdraw("0x"),
+    expect(sequential.accrualVaultV1.accrueInterest(blockTimestamp).totalAssets).toBe(
+      expectedTotalAssets,
     );
+    expect(deploylessAdapter?.maxWithdraw('0x')).toEqual(sequential.maxWithdraw('0x'));
     expect(deploylessAdapter?.realAssets(blockTimestamp)).toBe(
       sequential.realAssets(blockTimestamp),
     );
     expect(sequential.realAssets(blockTimestamp)).toBeGreaterThan(0n);
   });
 
-  test("omits liquidity allocations when the liquidity adapter is unknown", async () => {
+  test('omits liquidity allocations when the liquidity adapter is unknown', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       isLiquidityAdapterKnown: false,
     });
@@ -2601,9 +2454,9 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     expect(vault.liquidityAllocations).toBeUndefined();
   });
 
-  test("leaves the accrual liquidity adapter undefined when none is configured", async () => {
+  test('leaves the accrual liquidity adapter undefined when none is configured', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityAdapter: zeroAddress,
       hasLiquidityAdapter: false,
@@ -2619,7 +2472,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
 
   test("keeps a MorphoMarketV1 adapter's configured params for a market not yet created", async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       adapters: [marketV1AdapterUncreatedQueryResult(ADAPTER_2)],
     });
@@ -2628,18 +2481,16 @@ describe("fetchAccrualVaultV2 deployless path", () => {
 
     const [adapter] = vault.accrualAdapters;
     const marketAdapter = adapter as AccrualVaultV2MorphoMarketV1Adapter;
-    expect(marketAdapter.type).toBe("VaultV2MorphoMarketV1Adapter");
+    expect(marketAdapter.type).toBe('VaultV2MorphoMarketV1Adapter');
     // The adapter's real params survive even though idToMarketParams was zeroed.
-    expect(marketAdapter.marketParamsList[0]?.loanToken).toBe(
-      MARKET_PARAMS.loanToken,
-    );
+    expect(marketAdapter.marketParamsList[0]?.loanToken).toBe(MARKET_PARAMS.loanToken);
     expect(marketAdapter.marketParamsList[0]?.id).toBe(ID);
   });
 
-  test("adds an unallocated liquidity market and its cap, pinned to one block", async () => {
+  test('adds an unallocated liquidity market and its cap, pinned to one block', async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
-    const result = encodeReadResult(accrualVaultV2QueryAbi, "query", {
+    const result = encodeReadResult(accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityData: MARKET_DATA,
       liquidityAdapterInfo: {
@@ -2650,39 +2501,35 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockDeploylessReads(handle, [
       result,
       result,
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 4_242n,
     });
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
-    const adapter =
-      vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
+    const adapter = vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
     expect(adapter.markets.map(({ id }) => id)).toStrictEqual([ID]);
     expect(adapter.markets[0]?.deadSupplyShares).toBe(1_000_000_000n);
     expect(
       vault.absoluteCaps?.[
-        VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-          ADAPTER,
-          MARKET_PARAMS,
-        )
+        VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(ADAPTER, MARKET_PARAMS)
       ],
     ).toBe(4_242n);
     // The first query is unpinned; it is repeated with the follow-up reads at the pinned block.
     const tags = getEthCallBlockTags(handle);
     expect(tags).toHaveLength(4);
-    expect(tags.slice(1)).toStrictEqual(["0x64", "0x64", "0x64"]);
+    expect(tags.slice(1)).toStrictEqual(['0x64', '0x64', '0x64']);
   });
 
   test("adds a MorphoMarketV1Adapter's empty position in an unallocated liquidity market", async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
-    const result = encodeReadResult(accrualVaultV2QueryAbi, "query", {
+    const result = encodeReadResult(accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityData: MARKET_DATA,
       liquidityAdapterInfo: {
@@ -2693,41 +2540,36 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockDeploylessReads(handle, [
       result,
       result,
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       result: [0n, 0n, 0n],
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 4_242n,
     });
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
-    const adapter =
-      vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1Adapter;
-    expect(adapter.positions.map(({ market }) => market.id)).toStrictEqual([
-      ID,
-    ]);
+    const adapter = vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1Adapter;
+    expect(adapter.positions.map(({ market }) => market.id)).toStrictEqual([ID]);
     expect(adapter.positions[0]?.supplyShares).toBe(0n);
     expect(
-      vault.absoluteCaps?.[
-        VaultV2MorphoMarketV1Adapter.adapterMarketCapId(ADAPTER, MARKET_PARAMS)
-      ],
+      vault.absoluteCaps?.[VaultV2MorphoMarketV1Adapter.adapterMarketCapId(ADAPTER, MARKET_PARAMS)],
     ).toBe(4_242n);
   });
 
-  test("falls back to sequential reads when the pinned re-query fails", async () => {
+  test('falls back to sequential reads when the pinned re-query fails', async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
     mockDeploylessReads(handle, [
-      encodeReadResult(accrualVaultV2QueryAbi, "query", {
+      encodeReadResult(accrualVaultV2QueryAbi, 'query', {
         ...accrualVaultV2Result,
         liquidityData: MARKET_DATA,
         liquidityAdapterInfo: {
@@ -2736,87 +2578,83 @@ describe("fetchAccrualVaultV2 deployless path", () => {
         },
       }),
       // The re-query at the pinned block fails, forcing the sequential path.
-      "0x",
-      "0x",
-      encodeReadResult(vaultV2QueryAbi, "query", {
+      '0x',
+      '0x',
+      encodeReadResult(vaultV2QueryAbi, 'query', {
         ...vaultV2Result,
         liquidityAdapter: ADAPTER,
         liquidityData: MARKET_DATA,
         adapters: [ADAPTER_2],
         liquidityAllocations: [],
       }),
-      encodeReadResult(marketAdapterV2QueryAbi, "query", {
+      encodeReadResult(marketAdapterV2QueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
         marketSupplyShares: [],
       }),
-      encodeReadResult(marketAdapterV2QueryAbi, "query", {
+      encodeReadResult(marketAdapterV2QueryAbi, 'query', {
         parentVault: RECIPIENT,
         skimRecipient: RECIPIENT,
         adaptiveCurveIrm: ADDRESSES.adaptiveCurveIrm,
         marketSupplyShares: [{ marketId: ID, supplyShares: 88n }],
       }),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
-      encodeReadResult(marketQueryAbi, "query", marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
+      encodeReadResult(marketQueryAbi, 'query', marketQueryResult),
     ]);
     mockRead(handle, {
       address: ASSET,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 777n,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoVaultV1AdapterFactory,
       abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
+      functionName: 'isMorphoVaultV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterFactory,
       abi: morphoMarketV1AdapterFactoryAbi,
-      functionName: "isMorphoMarketV1Adapter",
+      functionName: 'isMorphoMarketV1Adapter',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.morphoMarketV1AdapterV2Factory,
       abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
+      functionName: 'isMorphoMarketV1AdapterV2',
       result: true,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 4_242n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "forceDeallocatePenalty",
+      functionName: 'forceDeallocatePenalty',
       result: 12n,
     });
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
-    const adapter =
-      vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
+    const adapter = vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
     expect(adapter.markets.map(({ id }) => id)).toStrictEqual([ID]);
     expect(vault.accrualAdapters[0]?.address).toBe(ADAPTER_2);
     expect(
       vault.absoluteCaps?.[
-        VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-          ADAPTER,
-          MARKET_PARAMS,
-        )
+        VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(ADAPTER, MARKET_PARAMS)
       ],
     ).toBe(4_242n);
   });
 
-  test("rejects a mismatched liquidity market without falling back", async () => {
+  test('rejects a mismatched liquidity market without falling back', async () => {
     const handle = createMockClient(mainnet);
     mockBlockNumber(handle);
-    const result = encodeReadResult(accrualVaultV2QueryAbi, "query", {
+    const result = encodeReadResult(accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityData: MARKET_DATA,
       liquidityAdapterInfo: {
@@ -2827,7 +2665,7 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockDeploylessReads(handle, [
       result,
       result,
-      encodeReadResult(marketQueryAbi, "query", {
+      encodeReadResult(marketQueryAbi, 'query', {
         ...marketQueryResult,
         marketParams: [
           MARKET_PARAMS.loanToken,
@@ -2841,45 +2679,39 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       result: 4_242n,
     });
 
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toBeInstanceOf(MarketParamsIdMismatchError);
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toBeInstanceOf(
+      MarketParamsIdMismatchError,
+    );
     // No sequential `fetchVaultV2` reads after the mismatch.
     expect(getEthCallBlockTags(handle)).toHaveLength(4);
   });
 
-  test("keeps the single deployless call when the liquidity market is listed", async () => {
+  test('keeps the single deployless call when the liquidity market is listed', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, accrualVaultV2QueryAbi, "query", {
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', {
       ...accrualVaultV2Result,
       liquidityData: MARKET_DATA,
     });
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
-    const adapter =
-      vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
+    const adapter = vault.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1AdapterV2;
     expect(adapter.markets.map(({ id }) => id)).toStrictEqual([ID]);
     expect(
       handle.request.mock.calls
         .map(([{ method }]) => method)
-        .filter((method) => method !== "eth_chainId"),
-    ).toStrictEqual(["eth_call"]);
+        .filter((method) => method !== 'eth_chainId'),
+    ).toStrictEqual(['eth_call']);
   });
 
-  test("fetchAccrualVaultV2 delegates to the single deployless call by default", async () => {
+  test('fetchAccrualVaultV2 delegates to the single deployless call by default', async () => {
     const handle = createMockClient(mainnet);
     // Only the single-call query is mocked; a sequential fan-out would need more responses.
-    mockDeploylessRead(
-      handle,
-      accrualVaultV2QueryAbi,
-      "query",
-      accrualVaultV2Result,
-    );
+    mockDeploylessRead(handle, accrualVaultV2QueryAbi, 'query', accrualVaultV2Result);
 
     const vault = await fetchAccrualVaultV2(VAULT, handle.client, {});
 
@@ -2890,41 +2722,37 @@ describe("fetchAccrualVaultV2 deployless path", () => {
     expect(vault.forceDeallocatePenalties[ADAPTER_2]).toBe(12n);
   });
 
-  test("does not fall back to multicall when the deployless read fails", async () => {
+  test('does not fall back to multicall when the deployless read fails', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toThrow();
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toThrow();
   });
 
-  test("throws UnknownFactory when the chain has no Vault V2 factory", async () => {
+  test('throws UnknownFactory when the chain has no Vault V2 factory', async () => {
     const { client } = createMockClient({
       ...mainnet,
       id: ChainId.CornMainnet,
     });
 
-    await expect(fetchAccrualVaultV2(VAULT, client)).rejects.toBeInstanceOf(
-      UnknownFactory,
+    await expect(fetchAccrualVaultV2(VAULT, client)).rejects.toBeInstanceOf(UnknownFactory);
+  });
+
+  test('maps unsupported adapter reverts to UnsupportedVaultV2AdapterError', async () => {
+    const handle = createMockClient(mainnet);
+    mockDeploylessReads(handle, [contractRevert('UnsupportedVaultV2Adapter')]);
+
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toBeInstanceOf(
+      UnsupportedVaultV2AdapterError,
     );
   });
 
-  test("maps unsupported adapter reverts to UnsupportedVaultV2AdapterError", async () => {
+  test('maps UnknownOfFactory reverts to a typed UnknownOfFactory error', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnsupportedVaultV2Adapter")]);
+    mockDeploylessReads(handle, [contractRevert('UnknownOfFactory')]);
 
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toBeInstanceOf(UnsupportedVaultV2AdapterError);
-  });
-
-  test("maps UnknownOfFactory reverts to a typed UnknownOfFactory error", async () => {
-    const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [contractRevert("UnknownOfFactory")]);
-
-    await expect(
-      fetchAccrualVaultV2(VAULT, handle.client, {}),
-    ).rejects.toBeInstanceOf(UnknownOfFactory);
+    await expect(fetchAccrualVaultV2(VAULT, handle.client, {})).rejects.toBeInstanceOf(
+      UnknownOfFactory,
+    );
   });
 });

@@ -1,7 +1,9 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { Address } from "viem";
-import type { Intent } from "./intent.js";
-import type { TransactionPlan } from "./types.js";
+import type { Address } from 'viem';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { Intent } from './intent.js';
+import type { TransactionPlan } from './types.js';
 
 /**
  * @internal The stored plan header: version, chain, account, expiry, and the calldata origin when
@@ -9,7 +11,7 @@ import type { TransactionPlan } from "./types.js";
  */
 export function planHeader(
   { chainId, account }: { readonly chainId: number; readonly account: Address },
-  { expiresAt, calldataOrigin }: Pick<Intent, "expiresAt" | "calldataOrigin">,
+  { expiresAt, calldataOrigin }: Pick<Intent, 'expiresAt' | 'calldataOrigin'>,
 ) {
   return {
     version: 2,

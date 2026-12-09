@@ -1,24 +1,21 @@
-import { MathLib } from "../../math/index.js";
-import type { BigIntish } from "../../types.js";
-import type { CapacityLimit } from "../../utils.js";
-import { CapacityLimitReason } from "../../utils.js";
-import type { IAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
-import {
-  type IVaultV2MidnightAdapter,
-  VaultV2MidnightAdapter,
-} from "./VaultV2MidnightAdapter.js";
+import type { BigIntish } from '../../types.js';
+import type { CapacityLimit } from '../../utils.js';
+import type { IAccrualVaultV2Adapter } from './VaultV2Adapter.js';
+
+import { MathLib } from '../../math/index.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { type IVaultV2MidnightAdapter, VaultV2MidnightAdapter } from './VaultV2MidnightAdapter.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
   type VaultV2MidnightAdapterAccrualMarket,
   VaultV2MidnightAdapterUtils,
-} from "./VaultV2MidnightAdapterUtils.js";
+} from './VaultV2MidnightAdapterUtils.js';
 
 /** Midnight adapter with time-projected position accrual. */
 export interface IAccrualVaultV2MidnightAdapter
-  extends Omit<IVaultV2MidnightAdapter, "type">,
-    Omit<IAccrualVaultV2Adapter, "type"> {
+  extends Omit<IVaultV2MidnightAdapter, 'type'>, Omit<IAccrualVaultV2Adapter, 'type'> {
   /** Adapter type discriminator. */
-  readonly type: "VaultV2MidnightAdapter";
+  readonly type: 'VaultV2MidnightAdapter';
   /**
    * Block timestamp in Unix seconds at which `markets` positions and `marketData` were read.
    * `accrueInterest(t)` with `t <= lastUpdate` returns an unchanged copy.
@@ -281,11 +278,7 @@ export class AccrualVaultV2MidnightAdapter
     const markets =
       requested <= this.lastUpdate
         ? this.markets
-        : VaultV2MidnightAdapterUtils.accrueMarkets(
-            this,
-            this.markets,
-            requested,
-          );
+        : VaultV2MidnightAdapterUtils.accrueMarkets(this, this.markets, requested);
     return new AccrualVaultV2MidnightAdapter({
       adapter: this,
       markets,
@@ -356,7 +349,7 @@ export class AccrualVaultV2MidnightAdapter
    * ```
    */
   public maxDeposit(
-    _data: Parameters<IAccrualVaultV2Adapter["maxDeposit"]>[0],
+    _data: Parameters<IAccrualVaultV2Adapter['maxDeposit']>[0],
     _assets: BigIntish,
   ): CapacityLimit {
     return { value: 0n, limiter: CapacityLimitReason.midnightSelfAllocation };
@@ -424,9 +417,7 @@ export class AccrualVaultV2MidnightAdapter
    * // limit is { value: 0n, limiter: CapacityLimitReason.liquidity }: "0x" is not a Midnight market
    * ```
    */
-  public maxWithdraw(
-    data: Parameters<IAccrualVaultV2Adapter["maxWithdraw"]>[0],
-  ): CapacityLimit {
+  public maxWithdraw(data: Parameters<IAccrualVaultV2Adapter['maxWithdraw']>[0]): CapacityLimit {
     return {
       value: VaultV2MidnightAdapterUtils.maxWithdraw(this, data),
       limiter: CapacityLimitReason.liquidity,

@@ -6,13 +6,14 @@ import {
   erc4626Abi,
   type Hex,
   multicall3Abi,
-} from "viem";
-import { SimulationAssertError, SimulationLogAssertError } from "../errors.js";
-import type { Assertion, LogAssertion, RawLog } from "../types.js";
-import { formatRevert } from "./backends/decode-revert.js";
+} from 'viem';
 
-const MULTICALL3_ADDRESS: Address =
-  "0xcA11bde05977b3631167028862bE2a173976CA11";
+import type { Assertion, LogAssertion, RawLog } from '../types.js';
+
+import { SimulationAssertError, SimulationLogAssertError } from '../errors.js';
+import { formatRevert } from './backends/decode-revert.js';
+
+const MULTICALL3_ADDRESS: Address = '0xcA11bde05977b3631167028862bE2a173976CA11';
 
 /**
  * Inclusive bounds for one of the built-in assertion helpers. Values use that
@@ -23,6 +24,8 @@ const MULTICALL3_ADDRESS: Address =
  *
  * @example
  * ```ts
+ * import type { AssertionBounds } from "@morpho-org/evm-simulation";
+ *
  * const bounds: AssertionBounds = { min: 1n, max: 10n };
  * ```
  */
@@ -111,18 +114,18 @@ export function erc20BalanceAssertion(
     to: token,
     data: encodeFunctionData({
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     }),
     decode: (returnData) =>
       decodeFunctionResult({
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         data: returnData,
       }),
     description: `ERC-20 balance of account "${account}" in token "${token}"`,
     undecodable: `ERC-20 balance read for account "${account}" in token "${token}" returned undecodable data`,
-    remedy: "Fund the account or reduce the amount.",
+    remedy: 'Fund the account or reduce the amount.',
     min,
     max,
   });
@@ -166,18 +169,18 @@ export function nativeBalanceAssertion(
     to: MULTICALL3_ADDRESS,
     data: encodeFunctionData({
       abi: multicall3Abi,
-      functionName: "getEthBalance",
+      functionName: 'getEthBalance',
       args: [account],
     }),
     decode: (returnData) =>
       decodeFunctionResult({
         abi: multicall3Abi,
-        functionName: "getEthBalance",
+        functionName: 'getEthBalance',
         data: returnData,
       }),
     description: `Native balance of account "${account}"`,
     undecodable: `Native balance read for account "${account}" returned undecodable data`,
-    remedy: "Fund the account or reduce the amount.",
+    remedy: 'Fund the account or reduce the amount.',
     min,
     max,
   });
@@ -229,18 +232,18 @@ export function maxDepositAssertion(
     to: vault,
     data: encodeFunctionData({
       abi: erc4626Abi,
-      functionName: "maxDeposit",
+      functionName: 'maxDeposit',
       args: [receiver],
     }),
     decode: (returnData) =>
       decodeFunctionResult({
         abi: erc4626Abi,
-        functionName: "maxDeposit",
+        functionName: 'maxDeposit',
         data: returnData,
       }),
     description: `Maximum deposit for receiver "${receiver}" in vault "${vault}"`,
     undecodable: `maxDeposit read for receiver "${receiver}" in vault "${vault}" returned undecodable data`,
-    remedy: "Reduce the deposit or pick another vault.",
+    remedy: 'Reduce the deposit or pick another vault.',
     min,
     max,
   });
@@ -264,7 +267,7 @@ export function evaluateAssertion(params: {
   readonly revertData: Hex;
   readonly cause: unknown;
   readonly transactionIndex: number;
-  readonly phase: "before" | "after";
+  readonly phase: 'before' | 'after';
   readonly assertionIndex: number;
 }): SimulationAssertError | undefined {
   const {
@@ -277,9 +280,9 @@ export function evaluateAssertion(params: {
     phase,
     assertionIndex,
   } = params;
-  const assertionLocation = `Transaction ${transactionIndex} assert${phase === "before" ? "Before" : "After"}[${assertionIndex}]`;
+  const assertionLocation = `Transaction ${transactionIndex} assert${phase === 'before' ? 'Before' : 'After'}[${assertionIndex}]`;
   if (!status) {
-    const message = formatRevert(revertData) ?? "Revert reason unavailable";
+    const message = formatRevert(revertData) ?? 'Revert reason unavailable';
     return new SimulationAssertError(
       `${assertionLocation} read reverted: ${message}.`,
       {
@@ -312,16 +315,13 @@ export function evaluateAssertion(params: {
   if (failure === undefined) {
     return;
   }
-  return new SimulationAssertError(
-    `${assertionLocation} failed ${phase} execution: ${failure}`,
-    {
-      transactionIndex,
-      phase,
-      assertionIndex,
-      assertion,
-      returnData,
-    },
-  );
+  return new SimulationAssertError(`${assertionLocation} failed ${phase} execution: ${failure}`, {
+    transactionIndex,
+    phase,
+    assertionIndex,
+    assertion,
+    returnData,
+  });
 }
 
 /**
@@ -361,13 +361,10 @@ export function evaluateLogAssertion(params: {
   if (failure === undefined) {
     return;
   }
-  return new SimulationLogAssertError(
-    `${assertionLocation} failed: ${failure}`,
-    {
-      transactionIndex,
-      assertionIndex,
-      assertion,
-      logs,
-    },
-  );
+  return new SimulationLogAssertError(`${assertionLocation} failed: ${failure}`, {
+    transactionIndex,
+    assertionIndex,
+    assertion,
+    logs,
+  });
 }

@@ -6,17 +6,13 @@ import {
   NATIVE_ADDRESS,
   permissionedBackedTokens,
   permissionedWrapperTokens,
-} from "@morpho-org/blue-sdk";
-import { fromEntries, getValue } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Client,
-  erc20Abi,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { getBalance, getChainId, getCode, readContract } from "viem/actions";
+} from '@morpho-org/blue-sdk';
+import { fromEntries, getValue } from '@morpho-org/morpho-ts';
+import { type Address, type Client, erc20Abi, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+import { getBalance, getChainId, getCode, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../types.js';
+
 import {
   erc2612Abi,
   erc3643Abi,
@@ -24,11 +20,10 @@ import {
   permissionedErc20WrapperAbi,
   whitelistControllerAggregatorV2Abi,
   wrappedBackedTokenAbi,
-} from "../abis.js";
-import { readDeploylessContract } from "../deployless.js";
-import { abi, code, deployedCode } from "../queries/GetHolding.js";
-import type { DeploylessFetchParameters, FetchParameters } from "../types.js";
-import { catchRevertOnly, isTransportError } from "../utils.js";
+} from '../abis.js';
+import { readDeploylessContract } from '../deployless.js';
+import { abi, code, deployedCode } from '../queries/GetHolding.js';
+import { catchRevertOnly, isTransportError } from '../utils.js';
 
 /** Lookup table used to decode optional deployless boolean results. */
 export const optionalBoolean = [undefined, false, true] as const;
@@ -70,7 +65,7 @@ export const optionalBoolean = [undefined, false, true] as const;
  * const holding: Holding = await fetchHolding(user, NATIVE_ADDRESS, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchHolding(
   user: Address,
   token: Address,
@@ -83,12 +78,10 @@ export async function fetchHolding(
     return new Holding({
       user,
       token,
-      erc20Allowances: fromEntries(
-        ERC20_ALLOWANCE_RECIPIENTS.map((label) => [label, maxUint256]),
-      ),
+      erc20Allowances: fromEntries(ERC20_ALLOWANCE_RECIPIENTS.map((label) => [label, maxUint256])),
       balance: ChainUtils.hasReliableNativeBalance(chainId)
         ? await getBalance(client, {
-            // biome-ignore lint/suspicious/noExplicitAny: flattened union type
+            // oxlint-disable-next-line typescript/no-explicit-any -- flattened union type
             ...(parameters as any),
             address: user,
           })
@@ -96,12 +89,12 @@ export async function fetchHolding(
     });
   }
 
-  const isPermissionedBackedToken = [
-    ...(permissionedBackedTokens[chainId] ?? []),
-  ].some((registered) => isAddressEqual(registered, token));
-  const isPermissionedWrapperToken = [
-    ...(permissionedWrapperTokens[chainId] ?? []),
-  ].some((registered) => isAddressEqual(registered, token));
+  const isPermissionedBackedToken = [...(permissionedBackedTokens[chainId] ?? [])].some(
+    (registered) => isAddressEqual(registered, token),
+  );
+  const isPermissionedWrapperToken = [...(permissionedWrapperTokens[chainId] ?? [])].some(
+    (registered) => isAddressEqual(registered, token),
+  );
 
   if (deployless) {
     const { blue, permit2 = zeroAddress } = getChainAddresses(chainId);
@@ -113,15 +106,8 @@ export async function fetchHolding(
           abi,
           code,
           deployedCode,
-          functionName: "query",
-          args: [
-            token,
-            user,
-            blue,
-            permit2,
-            isPermissionedBackedToken,
-            isPermissionedWrapperToken,
-          ],
+          functionName: 'query',
+          args: [token, user, blue, permit2, isPermissionedBackedToken, isPermissionedWrapperToken],
         });
 
       return new Holding({
@@ -133,7 +119,7 @@ export async function fetchHolding(
         canTransfer: optionalBoolean[canTransfer],
       });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
     }
@@ -153,7 +139,7 @@ export async function fetchHolding(
       ...parameters,
       abi: erc20Abi,
       address: token,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [user],
     }),
     Promise.all(
@@ -169,7 +155,7 @@ export async function fetchHolding(
             ...parameters,
             abi: erc20Abi,
             address: token,
-            functionName: "allowance",
+            functionName: 'allowance',
             args: [user, spender],
           }),
         ] as const;
@@ -179,7 +165,7 @@ export async function fetchHolding(
       ...parameters,
       abi: erc2612Abi,
       address: token,
-      functionName: "nonces",
+      functionName: 'nonces',
       args: [user],
     }).catch(catchRevertOnly(undefined)),
     isPermissionedBackedToken
@@ -187,21 +173,21 @@ export async function fetchHolding(
           ...parameters,
           abi: wrappedBackedTokenAbi,
           address: token,
-          functionName: "whitelistControllerAggregator",
+          functionName: 'whitelistControllerAggregator',
         })
       : undefined,
     readContract(client, {
       ...parameters,
       abi: permissionedErc20WrapperAbi,
       address: token,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
       args: [user],
     }).catch(catchRevertOnly(!isPermissionedWrapperToken)),
     readContract(client, {
       ...parameters,
       abi: erc3643Abi,
       address: token,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     }).catch(catchRevertOnly(undefined)),
   ]);
 
@@ -246,15 +232,12 @@ async function readHoldingTransferPermission(
       ...parameters,
       abi: whitelistControllerAggregatorV2Abi,
       address: whitelistControllerAggregator,
-      functionName: "isWhitelisted",
+      functionName: 'isWhitelisted',
       args: [user],
     }).catch(catchRevertOnly(undefined));
   }
 
-  if (
-    identityRegistry == null ||
-    isAddressEqual(identityRegistry, zeroAddress)
-  ) {
+  if (identityRegistry == null || isAddressEqual(identityRegistry, zeroAddress)) {
     return fallback;
   }
 
@@ -262,7 +245,7 @@ async function readHoldingTransferPermission(
     ...parameters,
     abi: erc3643IdentityRegistryAbi,
     address: identityRegistry,
-    functionName: "isVerified",
+    functionName: 'isVerified',
     args: [user],
   }).catch(catchRevertOnly(undefined));
 
@@ -271,9 +254,7 @@ async function readHoldingTransferPermission(
   }
 
   const registryCode =
-    parameters.stateOverride?.find(({ address }) =>
-      isAddressEqual(address, identityRegistry),
-    )?.code ??
-    (await getCode(client, { ...parameters, address: identityRegistry }));
-  return registryCode && registryCode !== "0x" ? undefined : fallback;
+    parameters.stateOverride?.find(({ address }) => isAddressEqual(address, identityRegistry))
+      ?.code ?? (await getCode(client, { ...parameters, address: identityRegistry }));
+  return registryCode && registryCode !== '0x' ? undefined : fallback;
 }

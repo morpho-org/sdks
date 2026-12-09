@@ -1,13 +1,15 @@
-import type { MarketInput, OfferStruct } from "@morpho-org/midnight-sdk";
-import { isAddressEqual, zeroAddress } from "viem";
+import type { MarketInput, OfferStruct } from '@morpho-org/midnight-sdk';
+
+import { isAddressEqual, zeroAddress } from 'viem';
+
 import {
   EmptyMidnightTakeableOffersError,
   MidnightTakeableOfferMarketMismatchError,
   MidnightTakeableOfferZeroSellerReceiverError,
-} from "../types/index.js";
-import { encodeMidnightMarketId } from "./encodeMidnightCalldata.js";
-import { validateMidnightAddress } from "./validateMidnightAccount.js";
-import { validateOfferSides } from "./validateOfferSides.js";
+} from '../types/index.js';
+import { encodeMidnightMarketId } from './encodeMidnightCalldata.js';
+import { validateMidnightAddress } from './validateMidnightAccount.js';
+import { validateOfferSides } from './validateOfferSides.js';
 
 /**
  * Validates the pure invariants shared by Midnight take entity and action layers.
@@ -25,10 +27,7 @@ import { validateOfferSides } from "./validateOfferSides.js";
 export const validateTakeableOffers = (params: {
   readonly market: MarketInput;
   readonly takeableOffers: readonly {
-    readonly offer: Pick<
-      OfferStruct,
-      "buy" | "market" | "receiverIfMakerIsSeller"
-    >;
+    readonly offer: Pick<OfferStruct, 'buy' | 'market' | 'receiverIfMakerIsSeller'>;
   }[];
   readonly expectedBuy: boolean;
 }) => {

@@ -1,21 +1,18 @@
-import { readFileSync } from "node:fs";
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import {
-  computeDeleverLimits,
-  morphoViemExtension,
-} from "@morpho-org/morpho-sdk";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { computeDeleverLimits, morphoViemExtension } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
-} from "@morpho-org/morpho-sdk/abis";
-import { markets } from "@morpho-org/morpho-test";
+} from '@morpho-org/morpho-sdk/abis';
+import { markets } from '@morpho-org/morpho-test';
 import {
   etchZeroExLeverageBundle,
   registerZeroExLeverageBundle,
-} from "@morpho-org/morpho-test/leverage";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-test/leverage';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { readFileSync } from 'node:fs';
 import {
   type Address,
   decodeErrorResult,
@@ -27,16 +24,17 @@ import {
   parseAbi,
   parseEther,
   parseUnits,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, beforeAll, describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { assert, beforeAll, describe, expect } from 'vitest';
+
 import {
   type LeverageOperationLimit,
   SimulationRevertedError,
   type SimulationTransaction,
   simulate,
-} from "../../src/index.js";
-import { simulationClientFor } from "../../src/test-helpers/index.js";
+} from '../../src/index.js';
+import { simulationClientFor } from '../../src/test-helpers/index.js';
 
 interface RecordedQuote {
   readonly blockNumber: string;
@@ -48,10 +46,7 @@ interface RecordedQuote {
 
 const readQuote = (name: string): RecordedQuote =>
   JSON.parse(
-    readFileSync(
-      new URL(`../fixtures/zeroExMovedPool/${name}.json`, import.meta.url),
-      "utf8",
-    ),
+    readFileSync(new URL(`../fixtures/zeroExMovedPool/${name}.json`, import.meta.url), 'utf8'),
   );
 
 /**
@@ -59,22 +54,22 @@ const readQuote = (name: string): RecordedQuote =>
  * (slippagePpm 5000): the user's exact-output quote buying 100 USDC with WETH, taken by the bundle at 0x1111… for
  * the user 0x2222…, and a 2,000 WETH sell from 0x3333… that moves the same pool past the user quote's slippage.
  */
-const userQuote = readQuote("b-s29-delever-exact-output-user");
-const moverQuote = readQuote("b-s29-delever-exact-output-mover-2000weth");
+const userQuote = readQuote('b-s29-delever-exact-output-user');
+const moverQuote = readQuote('b-s29-delever-exact-output-mover-2000weth');
 
 const settlerErrorsAbi = parseAbi([
-  "error TooMuchSlippage(address token, uint256 expected, uint256 actual)",
+  'error TooMuchSlippage(address token, uint256 expected, uint256 actual)',
 ]);
 
-const BUNDLE = getAddress("0x1111111111111111111111111111111111111111");
-const USER = getAddress("0x2222222222222222222222222222222222222222");
-const MOVER = getAddress("0x3333333333333333333333333333333333333333");
+const BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
+const USER = getAddress('0x2222222222222222222222222222222222222222');
+const MOVER = getAddress('0x3333333333333333333333333333333333333333');
 const market = markets[base.id].usdc_eth;
 const { blue: MORPHO } = getChainAddresses(base.id);
 const WETH = market.collateralToken;
 const USDC = market.loanToken;
-const COLLATERAL = parseEther("1");
-const DEBT = parseUnits("500", 6);
+const COLLATERAL = parseEther('1');
+const DEBT = parseUnits('500', 6);
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -98,7 +93,7 @@ const sendAs = async (
   },
 ) => {
   await client.impersonateAccount({ address: from });
-  await client.setBalance({ address: from, value: parseEther("10") });
+  await client.setBalance({ address: from, value: parseEther('10') });
   for (const { to, data } of txs) {
     await client.sendTransaction({ account: from, to, data, chain: base });
   }
@@ -121,14 +116,11 @@ const run = (
     { timeoutMs: 60_000 },
   );
 
-describe("simulate: an exact-output Delever whose 0x pool moves after the quote", () => {
+describe('simulate: an exact-output Delever whose 0x pool moves after the quote', () => {
   test("S-29 error: a pool move past the quote's slippage is reported as a revert", async ({
     client,
   }) => {
-    await etchZeroExLeverageBundle(
-      client as unknown as AnvilTestClient,
-      BUNDLE,
-    );
+    await etchZeroExLeverageBundle(client as unknown as AnvilTestClient, BUNDLE);
     await client.deal({ erc20: WETH, account: USER, amount: COLLATERAL });
     await sendAs(client, {
       from: USER,
@@ -137,7 +129,7 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
           to: WETH,
           data: encodeFunctionData({
             abi: erc20Abi,
-            functionName: "approve",
+            functionName: 'approve',
             args: [MORPHO, COLLATERAL],
           }),
         },
@@ -145,15 +137,15 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
           to: MORPHO,
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "supplyCollateral",
-            args: [market, COLLATERAL, USER, "0x"],
+            functionName: 'supplyCollateral',
+            args: [market, COLLATERAL, USER, '0x'],
           }),
         },
         {
           to: MORPHO,
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "borrow",
+            functionName: 'borrow',
             args: [market, DEBT, 0n, USER, USER],
           }),
         },
@@ -161,7 +153,7 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
           to: MORPHO,
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "setAuthorization",
+            functionName: 'setAuthorization',
             args: [BUNDLE, true],
           }),
         },
@@ -176,25 +168,22 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
     });
     const [settler] = exec.args as readonly [Address, ...unknown[]];
     const signed = computeDeleverLimits({
-      quote: { mode: "exactOutput", buyAmount, maxSellAmount },
+      quote: { mode: 'exactOutput', buyAmount, maxSellAmount },
       slippage: 0n,
       leverageData: await client
         .extend(morphoViemExtension())
         .morpho.blue(market, base.id)
         .getLeverageData({ userAddress: USER }),
     });
-    expect([signed.maxCollateralToSell, signed.minRepayAssets]).toEqual([
-      maxSellAmount,
-      buyAmount,
-    ]);
+    expect([signed.maxCollateralToSell, signed.minRepayAssets]).toEqual([maxSellAmount, buyAmount]);
     const limit: LeverageOperationLimit = {
-      type: "blueDelever",
+      type: 'blueDelever',
       marketId: market.id,
       zeroExQuote: {
         settler,
         sellToken: WETH,
         buyToken: USDC,
-        mode: "exactOutput",
+        mode: 'exactOutput',
         buyAmount,
         maxSellAmount,
       },
@@ -204,7 +193,7 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
       to: BUNDLE,
       data: encodeFunctionData({
         abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Delever",
+        functionName: 'zeroExLeverageBundlesV1Delever',
         args: [
           market,
           signed.maxCollateralToSell,
@@ -230,7 +219,7 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
           to: WETH,
           data: encodeFunctionData({
             abi: erc20Abi,
-            functionName: "approve",
+            functionName: 'approve',
             args: [allowanceHolder, moverSell],
           }),
         },
@@ -250,7 +239,7 @@ describe("simulate: an exact-output Delever whose 0x pool moves after the quote"
       abi: settlerErrorsAbi,
       data: failure.revertData,
     });
-    expect(errorName).toBe("TooMuchSlippage");
+    expect(errorName).toBe('TooMuchSlippage');
     const [token, expected, actual] = args;
     expect(token).toBe(USDC);
     expect(expected).toBe(buyAmount);

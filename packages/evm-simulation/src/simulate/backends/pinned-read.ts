@@ -4,7 +4,7 @@ import {
   ContractFunctionZeroDataError,
   ExecutionRevertedError,
   HttpRequestError,
-} from "viem";
+} from 'viem';
 
 /**
  * Settles a metadata `eth_call` read with the node's own answer when it has one: `"noData"` when the call returns
@@ -18,10 +18,8 @@ import {
  * @returns The read's result, `"revert"` or `"noData"`.
  * @throws Any other read failure, unchanged, for the caller's transport boundary to wrap.
  */
-export const readOrNodeAnswer = <T>(
-  read: Promise<T>,
-): Promise<T | "revert" | "noData"> =>
-  read.catch((error: unknown): "revert" | "noData" => {
+export const readOrNodeAnswer = <T>(read: Promise<T>): Promise<T | 'revert' | 'noData'> =>
+  read.catch((error: unknown): 'revert' | 'noData' => {
     if (!(error instanceof BaseError)) {
       throw error;
     }
@@ -32,19 +30,17 @@ export const readOrNodeAnswer = <T>(
           cause instanceof AbiDecodingDataSizeTooSmallError,
       ) !== null
     ) {
-      return "noData";
+      return 'noData';
     }
     if (
       error.walk((cause) => cause instanceof HttpRequestError) === null &&
       error.walk(
         (cause) =>
           cause instanceof ExecutionRevertedError &&
-          !/gas required exceeds allowance/i.test(
-            `${cause.details} ${cause.shortMessage}`,
-          ),
+          !/gas required exceeds allowance/i.test(`${cause.details} ${cause.shortMessage}`),
       ) !== null
     ) {
-      return "revert";
+      return 'revert';
     }
     throw error;
   });

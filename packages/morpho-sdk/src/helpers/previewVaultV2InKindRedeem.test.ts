@@ -3,27 +3,22 @@ import {
   AccrualVaultV2MorphoMarketV1AdapterV2,
   Market,
   MarketParams,
-} from "@morpho-org/blue-sdk";
-import { describe, expect, test } from "vitest";
-import {
-  inKindMarketParams,
-  inKindVaultV2Data,
-} from "../../test/fixtures/inKindRedeem.js";
-import { previewVaultV2InKindRedeem } from "./previewVaultV2InKindRedeem.js";
+} from '@morpho-org/blue-sdk';
+import { describe, expect, test } from 'vitest';
+
+import { inKindMarketParams, inKindVaultV2Data } from '../../test/fixtures/inKindRedeem.js';
+import { previewVaultV2InKindRedeem } from './previewVaultV2InKindRedeem.js';
 
 const TWO_PERCENT = 20_000_000_000_000_000n;
 
-const previewInKind = (
-  vaultData: AccrualVaultV2,
-  requestedExitAssets: bigint,
-) =>
+const previewInKind = (vaultData: AccrualVaultV2, requestedExitAssets: bigint) =>
   previewVaultV2InKindRedeem(vaultData, {
     requestedExitAssets,
     timestamp: 0n,
   });
 
-describe("previewVaultV2InKindRedeem", () => {
-  test("default", () => {
+describe('previewVaultV2InKindRedeem', () => {
+  test('default', () => {
     const preview = previewInKind(
       inKindVaultV2Data({
         supplyShares: 50_000_000n,
@@ -45,15 +40,15 @@ describe("previewVaultV2InKindRedeem", () => {
     ]);
   });
 
-  test("behavior: returns markets by descending allocation without exposing allocation", () => {
+  test('behavior: returns markets by descending allocation without exposing allocation', () => {
     const vaultData = inKindVaultV2Data({ supplyShares: 50_000_000n });
     const [adapter] = vaultData.accrualAdapters;
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Expected a MorphoMarketV1AdapterV2 fixture");
+      throw new Error('Expected a MorphoMarketV1AdapterV2 fixture');
     }
     const secondMarketParams = new MarketParams({
       ...inKindMarketParams,
-      collateralToken: "0x0000000000000000000000000000000000001999",
+      collateralToken: '0x0000000000000000000000000000000000001999',
     });
     const secondMarket = new Market({
       params: secondMarketParams,
@@ -75,28 +70,28 @@ describe("previewVaultV2InKindRedeem", () => {
       inKindMarketParams.id,
     ]);
     expect(Object.keys(preview[0] ?? {})).toEqual([
-      "marketParams",
-      "maxExitAssets",
-      "exitAssets",
-      "remainingExitAssets",
-      "idleAssets",
-      "netAssets",
-      "feeAssets",
+      'marketParams',
+      'maxExitAssets',
+      'exitAssets',
+      'remainingExitAssets',
+      'idleAssets',
+      'netAssets',
+      'feeAssets',
     ]);
   });
 
-  test.each(["empty", "legacy"] as const)(
-    "behavior: returns no choices for an %s adapter layout",
+  test.each(['empty', 'legacy'] as const)(
+    'behavior: returns no choices for an %s adapter layout',
     (adapters) => {
       expect(previewInKind(inKindVaultV2Data({ adapters }), 1n)).toEqual([]);
     },
   );
 
-  test("behavior: omits empty markets", () => {
+  test('behavior: omits empty markets', () => {
     const vaultData = inKindVaultV2Data({ supplyShares: 0n });
     const [adapter] = vaultData.accrualAdapters;
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Expected a MorphoMarketV1AdapterV2 fixture");
+      throw new Error('Expected a MorphoMarketV1AdapterV2 fixture');
     }
     adapter.markets[0] = new Market({
       ...adapter.markets[0]!,
@@ -111,7 +106,7 @@ describe("previewVaultV2InKindRedeem", () => {
     ).toEqual([]);
   });
 
-  test("behavior: omits choices that round to no effective exit", () => {
+  test('behavior: omits choices that round to no effective exit', () => {
     const preview = previewInKind(
       inKindVaultV2Data({
         supplyShares: 50_000_000n,
@@ -123,7 +118,7 @@ describe("previewVaultV2InKindRedeem", () => {
     expect(preview).toEqual([]);
   });
 
-  test("behavior: keeps an idle-only choice when in-kind assets round to zero", () => {
+  test('behavior: keeps an idle-only choice when in-kind assets round to zero', () => {
     const preview = previewInKind(
       inKindVaultV2Data({
         assetBalance: 1n,
@@ -141,7 +136,7 @@ describe("previewVaultV2InKindRedeem", () => {
     });
   });
 
-  test("behavior: accounts for idle assets before the market allocation", () => {
+  test('behavior: accounts for idle assets before the market allocation', () => {
     const preview = previewInKind(
       inKindVaultV2Data({
         assetBalance: 10n,
@@ -164,11 +159,11 @@ describe("previewVaultV2InKindRedeem", () => {
     ]);
   });
 
-  test("behavior: accrues market capacity to the supplied timestamp", () => {
+  test('behavior: accrues market capacity to the supplied timestamp', () => {
     const vaultData = inKindVaultV2Data({ supplyShares: 500_000_000n });
     const [adapter] = vaultData.accrualAdapters;
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Expected a MorphoMarketV1AdapterV2 fixture");
+      throw new Error('Expected a MorphoMarketV1AdapterV2 fixture');
     }
     const market = new Market({
       params: inKindMarketParams,
@@ -181,9 +176,7 @@ describe("previewVaultV2InKindRedeem", () => {
       rateAtTarget: 1_000_000_000_000n,
     });
     adapter.markets[0] = market;
-    const rawAllocationAssets = market.toSupplyAssets(
-      adapter.supplyShares[market.id] ?? 0n,
-    );
+    const rawAllocationAssets = market.toSupplyAssets(adapter.supplyShares[market.id] ?? 0n);
 
     const [preview] = previewVaultV2InKindRedeem(vaultData, {
       requestedExitAssets: 10_000n,
@@ -193,7 +186,7 @@ describe("previewVaultV2InKindRedeem", () => {
     expect(preview?.maxExitAssets).toBeGreaterThan(rawAllocationAssets);
   });
 
-  test("behavior: returns no choices for a non-positive amount", () => {
+  test('behavior: returns no choices for a non-positive amount', () => {
     expect(previewInKind(inKindVaultV2Data(), 0n)).toEqual([]);
   });
 });

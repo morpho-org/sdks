@@ -1,7 +1,11 @@
-import type { MarketInput } from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress } from "viem";
-import { parseNonnegative } from "../../helpers/parse.js";
+import type { MarketInput } from '@morpho-org/midnight-sdk';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual, zeroAddress } from 'viem';
+
+import type { Metadata, MidnightSupplyCollateralAction, Transaction } from '../../types/index.js';
+
+import { parseNonnegative } from '../../helpers/parse.js';
 import {
   type MidnightMarket,
   parseMidnightAddress,
@@ -11,15 +15,10 @@ import {
   parseMidnightMarketInput,
   parseMidnightOwner,
   parseMidnightPositiveAmount,
-} from "../../helpers/parseMidnight.js";
-import type {
-  Metadata,
-  MidnightSupplyCollateralAction,
-  Transaction,
-} from "../../types/index.js";
-import { MidnightZeroOnBehalfError } from "../../types/index.js";
-import { encodeMidnightSupplyCollateral } from "./encode.js";
-import { snapshotMidnightMetadata } from "./parse.js";
+} from '../../helpers/parseMidnight.js';
+import { MidnightZeroOnBehalfError } from '../../types/index.js';
+import { encodeMidnightSupplyCollateral } from './encode.js';
+import { snapshotMidnightMetadata } from './parse.js';
 
 /** Parameters for encoding a direct Midnight collateral supply. */
 export interface MidnightSupplyCollateralParams {
@@ -62,7 +61,11 @@ export interface MidnightSupplyCollateralParams {
  * @example
  * ```ts
  * import { midnightSupplyCollateral } from "@morpho-org/morpho-sdk";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { Address } from "viem";
  *
+ * declare const marketData: Market;
+ * declare const user: Address;
  * const tx = midnightSupplyCollateral({
  *   chainId: 8453,
  *   market: marketData.params,
@@ -80,8 +83,10 @@ export const midnightSupplyCollateral = (
 const parsedSupplyCollateral = Symbol();
 
 /** Complete raw collateral-supply preparation input with entity field labels. @internal */
-export interface MidnightSupplyCollateralPreparationParams
-  extends Omit<MidnightSupplyCollateralParams, "assets" | "onBehalf"> {
+export interface MidnightSupplyCollateralPreparationParams extends Omit<
+  MidnightSupplyCollateralParams,
+  'assets' | 'onBehalf'
+> {
   readonly accountAddress: Address;
   readonly collateralAssets: bigint;
   readonly reservedCollateralAssets?: bigint;
@@ -100,28 +105,16 @@ export const parseMidnightSupplyCollateralPreparation = (
       readonly token: Address;
       readonly reservedCollateralAssets: bigint;
     }) => {
-  const onBehalf = parseMidnightAddress(
-    "accountAddress",
-    params.accountAddress,
-  );
-  const deployment = parseMidnightMarketDeployment(
-    params.market,
-    params.chainId,
-  );
-  const assets = parseMidnightPositiveAmount(
-    "collateralAssets",
-    params.collateralAssets,
-  );
+  const onBehalf = parseMidnightAddress('accountAddress', params.accountAddress);
+  const deployment = parseMidnightMarketDeployment(params.market, params.chainId);
+  const assets = parseMidnightPositiveAmount('collateralAssets', params.collateralAssets);
   const reservedCollateralAssets = parseNonnegative(
-    "reservedCollateralAssets",
+    'reservedCollateralAssets',
     params.reservedCollateralAssets ?? 0n,
   );
-  const collateral = parseMidnightCollateral(
-    deployment,
-    params.collateralIndex ?? 0n,
-  );
+  const collateral = parseMidnightCollateral(deployment, params.collateralIndex ?? 0n);
   if (isAddressEqual(onBehalf, zeroAddress)) {
-    return { error: new MidnightZeroOnBehalfError("onBehalf") };
+    return { error: new MidnightZeroOnBehalfError('onBehalf') };
   }
   // ABI hashing must follow the amount/index checks and lazy zero-owner branch.
   const market = parseMidnightMarketInput(deployment);
@@ -139,8 +132,10 @@ export const parseMidnightSupplyCollateralPreparation = (
 };
 
 /** Owned inputs for the supplyCollateral encoder. @internal */
-export interface ParsedMidnightSupplyCollateral
-  extends Omit<MidnightSupplyCollateralParams, "market"> {
+export interface ParsedMidnightSupplyCollateral extends Omit<
+  MidnightSupplyCollateralParams,
+  'market'
+> {
   readonly market: MidnightMarket;
   readonly assets: bigint;
   readonly onBehalf: Address;
@@ -152,16 +147,13 @@ export interface ParsedMidnightSupplyCollateral
 export const parseMidnightSupplyCollateral = (
   params: MidnightSupplyCollateralParams,
 ): ParsedMidnightSupplyCollateral => {
-  const address = parseMidnightAddress("onBehalf", params.onBehalf);
-  const assets = parseMidnightPositiveAmount("assets", params.assets);
+  const address = parseMidnightAddress('onBehalf', params.onBehalf);
+  const assets = parseMidnightPositiveAmount('assets', params.assets);
   const onBehalf = parseMidnightOwner(address);
 
   // Reject markets from another chain deployment before encoding the call.
   const market = parseMidnightMarket(params.market, params.chainId);
-  const collateral = parseMidnightCollateral(
-    market,
-    params.collateralIndex ?? 0n,
-  );
+  const collateral = parseMidnightCollateral(market, params.collateralIndex ?? 0n);
   const collateralIndex = collateral.index;
 
   return deepFreeze({

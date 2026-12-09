@@ -1,40 +1,38 @@
-import type { E2eScenario } from "@morpho-org/morpho-test";
-import { wrapE2eNative } from "@morpho-org/morpho-test";
+import type { E2eScenario } from '@morpho-org/morpho-test';
+
+import { wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   ContractFunctionExecutionError,
   ContractFunctionRevertedError,
   ContractFunctionZeroDataError,
   maxUint256,
   parseEther,
-} from "viem";
-import { expect } from "vitest";
-import { erc2612Abi } from "../../src/blue/abis.js";
+} from 'viem';
+import { expect } from 'vitest';
+
+import { erc2612Abi } from '../../src/blue/abis.js';
 import {
   isRequirementApproval,
   isRequirementSignature,
   morphoViemExtension,
-} from "../../src/index.js";
-import { seedDeadSupply } from "../helpers/blue.js";
-import { satisfyBlueBundlesV1Requirements } from "../helpers/blueBundlesV1.js";
-import { createE2eMarket, describeE2e } from "./setup.js";
+} from '../../src/index.js';
+import { seedDeadSupply } from '../helpers/blue.js';
+import { satisfyBlueBundlesV1Requirements } from '../helpers/blueBundlesV1.js';
+import { createE2eMarket, describeE2e } from './setup.js';
 
-const blueRequires = [
-  "blue",
-  "adaptiveCurveIrm",
-  "bundles.blueBundlesV1",
-] as const;
+const blueRequires = ['blue', 'adaptiveCurveIrm', 'bundles.blueBundlesV1'] as const;
 
-const blueScenario: E2eScenario = { name: "blue", requires: blueRequires };
+const blueScenario: E2eScenario = { name: 'blue', requires: blueRequires };
 
 const blueSignedScenario: E2eScenario = {
-  name: "blueSignedSupply",
+  name: 'blueSignedSupply',
   requires: blueRequires,
 };
 
-const liquidity = parseEther("10");
+const liquidity = parseEther('10');
 
 describeE2e(blueScenario, (test, { chainId }) => {
-  test("supply then withdraw: approves the loan token, then authorizes BlueBundlesV1", async ({
+  test('supply then withdraw: approves the loan token, then authorizes BlueBundlesV1', async ({
     client,
   }) => {
     const market = await createE2eMarket(client, chainId);
@@ -42,9 +40,7 @@ describeE2e(blueScenario, (test, { chainId }) => {
       wNative: market.loanToken,
       amount: liquidity,
     });
-    const blue = client
-      .extend(morphoViemExtension())
-      .morpho.blue(market, chainId);
+    const blue = client.extend(morphoViemExtension()).morpho.blue(market, chainId);
     await seedDeadSupply({ client, chainId: chainId, market: market });
     const supply = blue.supply({
       marketData: await blue.getMarketData(),
@@ -61,7 +57,7 @@ describeE2e(blueScenario, (test, { chainId }) => {
     const supplied = await blue.getPositionData(client.account.address);
     expect(supplied.supplyAssets).toBe(liquidity);
 
-    const assets = parseEther("4");
+    const assets = parseEther('4');
     const action = blue.withdraw({
       userAddress: client.account.address,
       positionData: supplied,
@@ -78,7 +74,7 @@ describeE2e(blueScenario, (test, { chainId }) => {
     expect(await client.balanceOf({ erc20: market.loanToken })).toBe(assets);
   });
 
-  test("supplyCollateralBorrow then repayWithdrawCollateral round-trips a borrow position", async ({
+  test('supplyCollateralBorrow then repayWithdrawCollateral round-trips a borrow position', async ({
     client,
   }) => {
     const market = await createE2eMarket(client, chainId);
@@ -86,9 +82,7 @@ describeE2e(blueScenario, (test, { chainId }) => {
       wNative: market.loanToken,
       amount: liquidity,
     });
-    const blue = client
-      .extend(morphoViemExtension())
-      .morpho.blue(market, chainId);
+    const blue = client.extend(morphoViemExtension()).morpho.blue(market, chainId);
     await seedDeadSupply({ client, chainId: chainId, market: market });
     const supply = blue.supply({
       marketData: await blue.getMarketData(),
@@ -102,8 +96,8 @@ describeE2e(blueScenario, (test, { chainId }) => {
       requirements: supplyRequirements,
     });
     await client.sendTransaction(supply.buildTx());
-    const collateralAssets = parseEther("5");
-    const borrowAssets = parseEther("2");
+    const collateralAssets = parseEther('5');
+    const borrowAssets = parseEther('2');
     await wrapE2eNative(client, {
       wNative: market.collateralToken,
       amount: collateralAssets,
@@ -127,8 +121,8 @@ describeE2e(blueScenario, (test, { chainId }) => {
     expect(borrowed.collateral).toBe(collateralAssets);
     expect(borrowed.borrowAssets).toBe(borrowAssets);
 
-    const repayAssets = parseEther("1");
-    const withdrawAssets = parseEther("1");
+    const repayAssets = parseEther('1');
+    const withdrawAssets = parseEther('1');
     const marketBefore = await blue.getMarketData();
     const repay = blue.repayWithdrawCollateral({
       userAddress: client.account.address,
@@ -148,15 +142,13 @@ describeE2e(blueScenario, (test, { chainId }) => {
     const after = await blue.getPositionData(client.account.address);
     expect(after.collateral).toBe(collateralAssets - withdrawAssets);
     expect(borrowed.borrowShares - after.borrowShares).toBe(
-      marketBefore
-        .accrueInterest(await client.timestamp())
-        .toBorrowShares(repayAssets, "Down"),
+      marketBefore.accrueInterest(await client.timestamp()).toBorrowShares(repayAssets, 'Down'),
     );
   });
 });
 
 describeE2e(blueSignedScenario, (test, { chainId }) => {
-  test("supply: signs an ERC-2612 permit, or approves when the token has none", async ({
+  test('supply: signs an ERC-2612 permit, or approves when the token has none', async ({
     client,
   }) => {
     const market = await createE2eMarket(client, chainId);
@@ -186,7 +178,7 @@ describeE2e(blueSignedScenario, (test, { chainId }) => {
       .readContract({
         address: market.loanToken,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         args: [client.account.address],
       })
       .then(
@@ -204,9 +196,8 @@ describeE2e(blueSignedScenario, (test, { chainId }) => {
     if (hasErc2612) {
       expect(requirements).toHaveLength(1);
       const signature = requirements[0];
-      if (!isRequirementSignature(signature))
-        throw new Error("Expected an ERC-2612 requirement");
-      expect(signature.action.type).toBe("permit");
+      if (!isRequirementSignature(signature)) throw new Error('Expected an ERC-2612 requirement');
+      expect(signature.action.type).toBe('permit');
     } else {
       expect(requirements.every(isRequirementApproval)).toBe(true);
     }

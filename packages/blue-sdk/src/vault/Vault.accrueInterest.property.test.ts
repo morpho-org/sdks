@@ -1,20 +1,17 @@
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
 import {
   borrowRateRef,
   INITIAL_RATE_AT_TARGET,
   SECONDS_PER_YEAR,
   WAD,
-} from "../__test__/adaptiveCurveIrmReference.js";
-import { edgeBiased } from "../__test__/arbitraries.js";
-import { blueAccrualRevertsRef } from "../__test__/blueAccrualReference.js";
-import {
-  accrualPosition,
-  vaultInput,
-  vaultMarketConfig,
-} from "../__test__/fixtures.js";
-import { MathLib } from "../math/MathLib.js";
-import { AccrualVault } from "./Vault.js";
+} from '../__test__/adaptiveCurveIrmReference.js';
+import { edgeBiased } from '../__test__/arbitraries.js';
+import { blueAccrualRevertsRef } from '../__test__/blueAccrualReference.js';
+import { accrualPosition, vaultInput, vaultMarketConfig } from '../__test__/fixtures.js';
+import { MathLib } from '../math/MathLib.js';
+import { AccrualVault } from './Vault.js';
 
 const MAX_FEE = 500_000000000000000n;
 const elapsedArb = edgeBiased(0n, 10n * SECONDS_PER_YEAR);
@@ -51,10 +48,7 @@ const marketCaseArb = fc.oneof(
       .map((input) => ({ ...input, marketAssets })),
   ),
   fc
-    .oneof(
-      fc.constantFrom(10n ** 18n, 2n ** 100n),
-      fc.bigInt({ min: 10n ** 18n, max: 2n ** 100n }),
-    )
+    .oneof(fc.constantFrom(10n ** 18n, 2n ** 100n), fc.bigInt({ min: 10n ** 18n, max: 2n ** 100n }))
     .chain((marketAssets) =>
       fc
         .record({
@@ -155,11 +149,11 @@ function accrueVault(input: {
 }
 
 // metamorpho-v1.1 src/MetaMorpho.sol _accruedFeeAndAssets, _accrueInterest, _convertToSharesWithTotals
-describe("MetaMorpho V1.1 accrueInterest", () => {
+describe('MetaMorpho V1.1 accrueInterest', () => {
   test.prop([vaultCaseArb], {
     numRuns: 1_000,
     examples: [[{ ...forwardAccrualExample, lostAssets: 0n }]],
-  })("default", (input) => {
+  })('default', (input) => {
     const { vault, realTotalAssets } = accrueVault(input);
     const newLost =
       realTotalAssets < input.lastTotalAssets - input.lostAssets
@@ -181,7 +175,7 @@ describe("MetaMorpho V1.1 accrueInterest", () => {
   });
 
   test.prop([vaultCaseArb], { numRuns: 1_000 })(
-    "behavior: zero fee leaves supply unchanged",
+    'behavior: zero fee leaves supply unchanged',
     (input) => {
       const { vault } = accrueVault({ ...input, fee: 0n });
 
@@ -190,7 +184,7 @@ describe("MetaMorpho V1.1 accrueInterest", () => {
   );
 
   test.prop([vaultCaseArb], { numRuns: 1_000 })(
-    "behavior: total assets do not decrease",
+    'behavior: total assets do not decrease',
     (input) => {
       const { vault } = accrueVault(input);
 
@@ -199,7 +193,7 @@ describe("MetaMorpho V1.1 accrueInterest", () => {
   );
 
   test.prop([vaultCaseArb], { numRuns: 1_000 })(
-    "behavior: fee-share value does not exceed fee assets",
+    'behavior: fee-share value does not exceed fee assets',
     (input) => {
       const { vault, realTotalAssets } = accrueVault(input);
       const newLost =
@@ -220,16 +214,14 @@ describe("MetaMorpho V1.1 accrueInterest", () => {
 });
 
 // metamorpho src/MetaMorpho.sol _accruedFeeShares
-describe("MetaMorpho V1 accrueInterest", () => {
+describe('MetaMorpho V1 accrueInterest', () => {
   test.prop([vaultV1CaseArb], {
     numRuns: 1_000,
     examples: [[forwardAccrualExample]],
-  })("default", (input) => {
+  })('default', (input) => {
     const { vault, realTotalAssets } = accrueVault(input);
     const interest =
-      realTotalAssets > input.lastTotalAssets
-        ? realTotalAssets - input.lastTotalAssets
-        : 0n;
+      realTotalAssets > input.lastTotalAssets ? realTotalAssets - input.lastTotalAssets : 0n;
     const feeAssets = (interest * input.fee) / WAD;
     const feeShares =
       feeAssets === 0n
@@ -244,7 +236,7 @@ describe("MetaMorpho V1 accrueInterest", () => {
   });
 
   test.prop([vaultV1CaseArb], { numRuns: 1_000 })(
-    "behavior: zero fee leaves supply unchanged",
+    'behavior: zero fee leaves supply unchanged',
     (input) => {
       const { vault } = accrueVault({ ...input, fee: 0n });
 
@@ -253,13 +245,11 @@ describe("MetaMorpho V1 accrueInterest", () => {
   );
 
   test.prop([vaultV1CaseArb], { numRuns: 1_000 })(
-    "behavior: fee-share value does not exceed fee assets",
+    'behavior: fee-share value does not exceed fee assets',
     (input) => {
       const { vault, realTotalAssets } = accrueVault(input);
       const interest =
-        realTotalAssets > input.lastTotalAssets
-          ? realTotalAssets - input.lastTotalAssets
-          : 0n;
+        realTotalAssets > input.lastTotalAssets ? realTotalAssets - input.lastTotalAssets : 0n;
       const feeAssets = (interest * input.fee) / WAD;
       const feeShares = vault.totalSupply - input.totalSupply;
       const feeValue =

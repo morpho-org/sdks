@@ -11,7 +11,7 @@ import {
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   MarketUtils,
   MarketParams as MidnightMarketParams,
@@ -21,22 +21,18 @@ import {
   SetterRatifierUtils,
   setterRatifierAbi,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import {
-  ChainId,
-  getChainAddress,
-  shippedAddressesRegistry,
-} from "@morpho-org/morpho-ts";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
-import { testAccount } from "@morpho-org/test/fixtures";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, shippedAddressesRegistry } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { testAccount } from '@morpho-org/test/fixtures';
 import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
   MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
   TEST_MIDNIGHT_ADAPTER_FACTORY,
   takeVaultV2MidnightAdapterOffer,
-} from "@morpho-org/test/midnight";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/test/midnight';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   concatHex,
   createPublicClient,
@@ -53,11 +49,12 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { readContract } from "viem/actions";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import { QUERY_ADDRESS } from "../src/deployless.js";
+} from 'viem';
+import { readContract } from 'viem/actions';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { QUERY_ADDRESS } from '../src/deployless.js';
 import {
   fetchAccrualVaultV2,
   fetchAccrualVaultV2Adapter,
@@ -67,20 +64,19 @@ import {
   fetchVaultV2MidnightAdapter,
   midnightAdapterAbi,
   vaultV2Abi,
-} from "../src/index.js";
+} from '../src/index.js';
 import {
   abi as midnightAdapterQueryAbi,
   code as midnightAdapterQueryCode,
-} from "../src/queries/vault-v2/GetVaultV2MidnightAdapter.js";
-import { vaultV2Test } from "./setup.js";
-import { deployMorphoMarketV1Adapter, deployVaultV2 } from "./utils.js";
+} from '../src/queries/vault-v2/GetVaultV2MidnightAdapter.js';
+import { vaultV2Test } from './setup.js';
+import { deployMorphoMarketV1Adapter, deployVaultV2 } from './utils.js';
 
 // VaultV2 with liquidity adapter vaultV1
-const vaultV2Address = "0xfDE48B9B8568189f629Bc5209bf5FA826336557a";
-const vaultV2AdapterVaultV1Address =
-  "0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F";
-const allocator = "0xc0267A5Fa9aaaf1694283c013CBFA925BCdb5dE8";
-const curator = "0xc0267A5Fa9aaaf1694283c013CBFA925BCdb5dE8";
+const vaultV2Address = '0xfDE48B9B8568189f629Bc5209bf5FA826336557a';
+const vaultV2AdapterVaultV1Address = '0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F';
+const allocator = '0xc0267A5Fa9aaaf1694283c013CBFA925BCdb5dE8';
+const curator = '0xc0267A5Fa9aaaf1694283c013CBFA925BCdb5dE8';
 const midnightAdapterTest = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
@@ -88,10 +84,10 @@ const midnightAdapterTest = createViemTest(base, {
 });
 
 // VaultV2 with liquidity adapter marketV1
-const vaultV2ClearstarEurc = "0x4C7b69b4a82e9E5D8ec60E96516f7A0E17CBC55C";
+const vaultV2ClearstarEurc = '0x4C7b69b4a82e9E5D8ec60E96516f7A0E17CBC55C';
 
 const expectedDataVaultV1Adapter = new VaultV2MorphoVaultV1Adapter({
-  morphoVaultV1: "0xbeeF010f9cb27031ad51e3333f9aF9C6B1228183",
+  morphoVaultV1: '0xbeeF010f9cb27031ad51e3333f9aF9C6B1228183',
   address: vaultV2AdapterVaultV1Address,
   parentVault: vaultV2Address,
   skimRecipient: zeroAddress,
@@ -99,57 +95,49 @@ const expectedDataVaultV1Adapter = new VaultV2MorphoVaultV1Adapter({
 });
 
 const marketParams = new MarketParams({
-  collateralToken: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
-  irm: "0x46415998764C29aB2a25CbeA6254146D50D22687",
+  collateralToken: '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
+  irm: '0x46415998764C29aB2a25CbeA6254146D50D22687',
   lltv: 860000000000000000n,
-  loanToken: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  oracle: "0x663BECd10daE6C4A3Dcd89F1d76c1174199639B9",
+  loanToken: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+  oracle: '0x663BECd10daE6C4A3Dcd89F1d76c1174199639B9',
 });
 
-describe("VaultV2Adapter", () => {
-  describe("should fetch vaultV1 adapter", () => {
-    vaultV2Test("with deployless reads", async ({ client }) => {
-      const value = await fetchVaultV2Adapter(
-        vaultV2AdapterVaultV1Address,
-        client,
-        {
-          deployless: true,
-        },
-      );
+describe('VaultV2Adapter', () => {
+  describe('should fetch vaultV1 adapter', () => {
+    vaultV2Test('with deployless reads', async ({ client }) => {
+      const value = await fetchVaultV2Adapter(vaultV2AdapterVaultV1Address, client, {
+        deployless: true,
+      });
 
       expect(value).toStrictEqual(expectedDataVaultV1Adapter);
     });
 
-    vaultV2Test("with multicall", async ({ client }) => {
-      const value = await fetchVaultV2Adapter(
-        vaultV2AdapterVaultV1Address,
-        client,
-        {
-          deployless: false,
-        },
-      );
+    vaultV2Test('with multicall', async ({ client }) => {
+      const value = await fetchVaultV2Adapter(vaultV2AdapterVaultV1Address, client, {
+        deployless: false,
+      });
 
       expect(value).toStrictEqual(expectedDataVaultV1Adapter);
     });
   });
 
-  describe("should fetch marketV1 adapter", () => {
-    vaultV2Test("with deployless reads", async ({ client }) => {
+  describe('should fetch marketV1 adapter', () => {
+    vaultV2Test('with deployless reads', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
 
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
       const { address: adapterAddress } = await deployMorphoMarketV1Adapter(
         client as AnvilTestClient,
         vaultAddress,
-        "1",
+        '1',
         {
           marketParams,
-          deposit: parseUnits("1000", 6),
+          deposit: parseUnits('1000', 6),
         },
       );
 
       const value = await fetchVaultV2Adapter(adapterAddress, client, {
-        deployless: "force",
+        deployless: 'force',
       });
       expect(value).toStrictEqual(
         new VaultV2MorphoMarketV1Adapter({
@@ -161,17 +149,17 @@ describe("VaultV2Adapter", () => {
       );
     });
 
-    vaultV2Test("with multicall", async ({ client }) => {
+    vaultV2Test('with multicall', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
 
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
       const { address: adapterAddress } = await deployMorphoMarketV1Adapter(
         client as AnvilTestClient,
         vaultAddress,
-        "1",
+        '1',
         {
           marketParams,
-          deposit: parseUnits("1000", 6),
+          deposit: parseUnits('1000', 6),
         },
       );
 
@@ -183,16 +171,12 @@ describe("VaultV2Adapter", () => {
           async request({ method, params }) {
             const [call] = params ?? [];
             if (
-              method === "eth_call" &&
+              method === 'eth_call' &&
               call !== null &&
-              typeof call === "object" &&
-              "data" in call
+              typeof call === 'object' &&
+              'data' in call
             ) {
-              if (
-                !("to" in call) ||
-                call.to == null ||
-                call.to === QUERY_ADDRESS
-              )
+              if (!('to' in call) || call.to == null || call.to === QUERY_ADDRESS)
                 deploylessCalls++;
               else directCalls++;
             }
@@ -206,7 +190,7 @@ describe("VaultV2Adapter", () => {
       expect(deploylessCalls).toBe(0);
       expect(directCalls).toBeGreaterThan(0);
       const forced = await fetchVaultV2Adapter(adapterAddress, observedClient, {
-        deployless: "force",
+        deployless: 'force',
       });
       expect(deploylessCalls).toBeGreaterThan(0);
       expect(value).toStrictEqual(forced);
@@ -221,24 +205,23 @@ describe("VaultV2Adapter", () => {
     });
   });
 
-  describe("should fetch marketV1 adapter V2", () => {
-    vaultV2Test("with deployless reads", async ({ client }) => {
+  describe('should fetch marketV1 adapter V2', () => {
+    vaultV2Test('with deployless reads', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
 
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
-      const { address: adapterAddress, supplyShares } =
-        await deployMorphoMarketV1Adapter(
-          client as AnvilTestClient,
-          vaultAddress,
-          "2",
-          {
-            marketParams,
-            deposit: parseUnits("1000", 6),
-          },
-        );
+      const { address: adapterAddress, supplyShares } = await deployMorphoMarketV1Adapter(
+        client as AnvilTestClient,
+        vaultAddress,
+        '2',
+        {
+          marketParams,
+          deposit: parseUnits('1000', 6),
+        },
+      );
 
       const value = await fetchVaultV2Adapter(adapterAddress, client, {
-        deployless: "force",
+        deployless: 'force',
       });
       expect(value).toStrictEqual(
         new VaultV2MorphoMarketV1AdapterV2({
@@ -254,20 +237,19 @@ describe("VaultV2Adapter", () => {
       );
     });
 
-    vaultV2Test("with multicall", async ({ client }) => {
+    vaultV2Test('with multicall', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
 
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
-      const { address: adapterAddress, supplyShares } =
-        await deployMorphoMarketV1Adapter(
-          client as AnvilTestClient,
-          vaultAddress,
-          "2",
-          {
-            marketParams,
-            deposit: parseUnits("1000", 6),
-          },
-        );
+      const { address: adapterAddress, supplyShares } = await deployMorphoMarketV1Adapter(
+        client as AnvilTestClient,
+        vaultAddress,
+        '2',
+        {
+          marketParams,
+          deposit: parseUnits('1000', 6),
+        },
+      );
 
       const value = await fetchVaultV2Adapter(adapterAddress, client, {
         deployless: false,
@@ -288,17 +270,17 @@ describe("VaultV2Adapter", () => {
   });
 });
 
-describe("VaultV2 Midnight adapter", () => {
+describe('VaultV2 Midnight adapter', () => {
   vaultV2Test(
-    "loads a Blue vault without a shipped Midnight adapter factory",
+    'loads a Blue vault without a shipped Midnight adapter factory',
     async ({ client }) => {
       expect(shippedAddressesRegistry[ChainId.BaseMainnet]).not.toHaveProperty(
-        "midnightAdapterFactory",
+        'midnightAdapterFactory',
       );
       const factoryCode = await client.getCode({
         address: TEST_MIDNIGHT_ADAPTER_FACTORY,
       });
-      expect(factoryCode === undefined || factoryCode === "0x").toBe(true);
+      expect(factoryCode === undefined || factoryCode === '0x').toBe(true);
 
       const vault = await fetchVaultV2(vaultV2Address, client, {
         deployless: false,
@@ -306,25 +288,22 @@ describe("VaultV2 Midnight adapter", () => {
       expect(vault.address).toBe(vaultV2Address);
       expect(
         await fetchVaultV2(vaultV2Address, client, {
-          deployless: "force",
+          deployless: 'force',
         }),
       ).toEqual(vault);
     },
   );
 
   midnightAdapterTest(
-    "matches deployless and fallback fetches and dispatches generically",
+    'matches deployless and fallback fetches and dispatches generically',
     async ({ client }) => {
-      const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-      const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-      const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-      const setterRatifier = getChainAddress(
-        ChainId.BaseMainnet,
-        "setterRatifier",
-      );
-      const oracle = "0x0000000000000000000000000000000000080000";
+      const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+      const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+      const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+      const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+      const oracle = '0x0000000000000000000000000000000000080000';
       const offerMaker = testAccount(1);
-      const units = parseUnits("1", 6);
+      const units = parseUnits('1', 6);
       const market = new MidnightMarketParams({
         chainId: base.id,
         midnight,
@@ -349,13 +328,13 @@ describe("VaultV2 Midnight adapter", () => {
         markets: [market],
       });
       const address = adapters[0]?.address;
-      if (address === undefined) throw new Error("Expected a Midnight adapter");
+      if (address === undefined) throw new Error('Expected a Midnight adapter');
       for (const enterGate of [zeroAddress, testAccount(19).address]) {
         const gatedMarket = { ...MarketUtils.toStruct(market), enterGate };
         const ids = await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "ids",
+          functionName: 'ids',
           args: [gatedMarket],
         });
         expect(ids).toEqual(
@@ -365,19 +344,16 @@ describe("VaultV2 Midnight adapter", () => {
           }),
         );
       }
-      const factory = getChainAddress(
-        ChainId.BaseMainnet,
-        "midnightAdapterFactory",
-      );
+      const factory = getChainAddress(ChainId.BaseMainnet, 'midnightAdapterFactory');
       const traceDeploylessGas = async () => {
         const data = encodeDeployData({
-          abi: parseAbi(["constructor(bytes, bytes)"]),
+          abi: parseAbi(['constructor(bytes, bytes)']),
           bytecode: deploylessCallViaBytecodeBytecode,
           args: [
             midnightAdapterQueryCode,
             encodeFunctionData({
               abi: midnightAdapterQueryAbi,
-              functionName: "query",
+              functionName: 'query',
               args: [address, factory],
             }),
           ],
@@ -388,10 +364,10 @@ describe("VaultV2 Midnight adapter", () => {
         });
       };
       const emptyQueryGas = await traceDeploylessGas();
-      const collateralAssets = parseEther("10");
+      const collateralAssets = parseEther('10');
       await client.setBalance({
         address: offerMaker.address,
-        value: parseEther("1"),
+        value: parseEther('1'),
       });
       await client.deal({
         erc20: wNative,
@@ -402,34 +378,29 @@ describe("VaultV2 Midnight adapter", () => {
         account: offerMaker,
         address: wNative,
         abi: erc20Abi,
-        functionName: "approve",
+        functionName: 'approve',
         args: [midnight, collateralAssets],
       });
       await client.setCode({
         address: oracle,
         bytecode: concatHex([
-          "0x7f",
+          '0x7f',
           padHex(toHex(10n ** 36n), { size: 32 }),
-          "0x60005260206000f3",
+          '0x60005260206000f3',
         ]),
       });
       await client.writeContract({
         account: offerMaker,
         address: midnight,
         abi: midnightAbi,
-        functionName: "supplyCollateral",
-        args: [
-          MarketUtils.toStruct(market),
-          0n,
-          collateralAssets,
-          offerMaker.address,
-        ],
+        functionName: 'supplyCollateral',
+        args: [MarketUtils.toStruct(market), 0n, collateralAssets, offerMaker.address],
       });
       await client.writeContract({
         account: offerMaker,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [setterRatifier, true, offerMaker.address],
       });
       const tree = Tree.create([
@@ -447,17 +418,17 @@ describe("VaultV2 Midnight adapter", () => {
         account: offerMaker,
         address: setterRatifier,
         abi: setterRatifierAbi,
-        functionName: "setIsRootRatified",
+        functionName: 'setIsRootRatified',
         args: [offerMaker.address, tree.root, true],
       });
       const item = SetterRatifierUtils.ratify({ tree })[0];
-      if (item === undefined) throw new Error("Expected a ratified offer");
+      if (item === undefined) throw new Error('Expected a ratified offer');
       const vault = await client.readContract({
         address,
         abi: midnightAdapterAbi,
-        functionName: "parentVault",
+        functionName: 'parentVault',
       });
-      const depositedAssets = parseUnits("2", 6);
+      const depositedAssets = parseUnits('2', 6);
       await client.deal({ erc20: usdc, amount: depositedAssets });
       await client.approve({
         address: usdc,
@@ -466,7 +437,7 @@ describe("VaultV2 Midnight adapter", () => {
       await client.writeContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "deposit",
+        functionName: 'deposit',
         args: [depositedAssets, client.account.address],
       });
       await takeVaultV2MidnightAdapterOffer({
@@ -480,8 +451,7 @@ describe("VaultV2 Midnight adapter", () => {
         ],
       });
       const oneMarketQueryGas = await traceDeploylessGas();
-      const estimated250MarketGas =
-        emptyQueryGas + (oneMarketQueryGas - emptyQueryGas) * 250n;
+      const estimated250MarketGas = emptyQueryGas + (oneMarketQueryGas - emptyQueryGas) * 250n;
       expect(oneMarketQueryGas).toBeGreaterThan(emptyQueryGas);
       // The frozen adapter stores `minForceSellPrice` in its own slot, which puts
       // a full 250-market query just above 30M gas; it must stay under geth's
@@ -491,7 +461,7 @@ describe("VaultV2 Midnight adapter", () => {
       const [deployless, fallback, force] = await Promise.all([
         fetchVaultV2MidnightAdapter(address, client),
         fetchVaultV2MidnightAdapter(address, client, { deployless: false }),
-        fetchVaultV2MidnightAdapter(address, client, { deployless: "force" }),
+        fetchVaultV2MidnightAdapter(address, client, { deployless: 'force' }),
       ]);
 
       expect(deployless).toBeInstanceOf(VaultV2MidnightAdapter);
@@ -501,68 +471,61 @@ describe("VaultV2 Midnight adapter", () => {
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "parentVault",
+          functionName: 'parentVault',
         }),
       );
       expect(deployless.adapterId).toBe(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "adapterId",
+          functionName: 'adapterId',
         }),
       );
       expect(deployless.asset).toBe(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "asset",
+          functionName: 'asset',
         }),
       );
       expect(deployless.skimRecipient).toBe(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "skimRecipient",
+          functionName: 'skimRecipient',
         }),
       );
       expect(deployless.midnight).toBe(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "midnight",
+          functionName: 'midnight',
         }),
       );
       expect(deployless.durations).toStrictEqual(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "durations",
+          functionName: 'durations',
         }),
       );
       expect(deployless.durationAllocations).toStrictEqual(
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "durationAllocations",
+          functionName: 'durationAllocations',
           args: [BigInt(deployless.durations.length)],
         }),
       );
 
       const marketId = MarketUtils.toId(market);
-      const [
-        netCredit,
-        netRate,
-        maturity,
-        index,
-        forceSellable,
-        forceRemoved,
-        minForceSellPrice,
-      ] = await client.readContract({
-        address,
-        abi: midnightAdapterAbi,
-        functionName: "marketData",
-        args: [marketId],
-      });
+      const [netCredit, netRate, maturity, index, forceSellable, forceRemoved, minForceSellPrice] =
+        await client.readContract({
+          address,
+          abi: midnightAdapterAbi,
+          functionName: 'marketData',
+          args: [marketId],
+        });
       expect(deployless.marketData[marketId]).toStrictEqual({
         netCredit,
         netRate,
@@ -572,23 +535,19 @@ describe("VaultV2 Midnight adapter", () => {
         forceRemoved,
         minForceSellPrice,
       });
-      const [credit, pendingFee, lastLossFactor, lastAccrual] =
-        await client.readContract({
-          address: midnight,
-          abi: midnightAbi,
-          functionName: "position",
-          args: [marketId, address],
-        });
+      const [credit, pendingFee, lastLossFactor, lastAccrual] = await client.readContract({
+        address: midnight,
+        abi: midnightAbi,
+        functionName: 'position',
+        args: [marketId, address],
+      });
       const [, lossFactor, withdrawable] = await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "marketState",
+        functionName: 'marketState',
         args: [marketId],
       });
-      const accruedSnapshot = await fetchAccrualVaultV2MidnightAdapter(
-        address,
-        client,
-      );
+      const accruedSnapshot = await fetchAccrualVaultV2MidnightAdapter(address, client);
       expect(accruedSnapshot.markets[0]).toStrictEqual({
         id: marketId,
         position: { credit, pendingFee, lastLossFactor, lastAccrual },
@@ -602,17 +561,16 @@ describe("VaultV2 Midnight adapter", () => {
       const allocationTimestamp = await client.timestamp();
       const durationsLength = BigInt(deployless.durations.length);
       for (let length = 0n; length <= durationsLength; length++) {
-        const expectedAllocations =
-          VaultV2MidnightAdapterUtils.durationAllocations({
-            marketData: deployless.marketData,
-            durations: deployless.durations,
-            length: Number(length),
-            timestamp: allocationTimestamp,
-          });
+        const expectedAllocations = VaultV2MidnightAdapterUtils.durationAllocations({
+          marketData: deployless.marketData,
+          durations: deployless.durations,
+          length: Number(length),
+          timestamp: allocationTimestamp,
+        });
         const onchainAllocations = await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "durationAllocations",
+          functionName: 'durationAllocations',
           args: [length],
         });
         expect(expectedAllocations).toStrictEqual(onchainAllocations);
@@ -624,7 +582,7 @@ describe("VaultV2 Midnight adapter", () => {
           deployless: false,
         }),
         fetchAccrualVaultV2MidnightAdapter(address, client, {
-          deployless: "force",
+          deployless: 'force',
         }),
       ]);
       expect(accrued).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
@@ -633,24 +591,22 @@ describe("VaultV2 Midnight adapter", () => {
         await client.readContract({
           address,
           abi: midnightAdapterAbi,
-          functionName: "realAssets",
+          functionName: 'realAssets',
         }),
       );
-      expect(
-        accruedFallback.realAssets((await client.getBlock()).timestamp),
-      ).toBe(accrued.realAssets((await client.getBlock()).timestamp));
+      expect(accruedFallback.realAssets((await client.getBlock()).timestamp)).toBe(
+        accrued.realAssets((await client.getBlock()).timestamp),
+      );
       const assertAccruedAssetsMatch = async () => {
         const block = await client.getBlock();
-        const snapshot = await fetchAccrualVaultV2MidnightAdapter(
-          address,
-          client,
-          { blockNumber: block.number },
-        );
+        const snapshot = await fetchAccrualVaultV2MidnightAdapter(address, client, {
+          blockNumber: block.number,
+        });
         expect(snapshot.realAssets(block.timestamp)).toBe(
           await client.readContract({
             address,
             abi: midnightAdapterAbi,
-            functionName: "realAssets",
+            functionName: 'realAssets',
           }),
         );
       };
@@ -658,8 +614,7 @@ describe("VaultV2 Midnight adapter", () => {
       const timestampBeforeMaturity = await client.timestamp();
       expect(timestampBeforeMaturity).toBeLessThan(market.maturity);
       const timestampAtMidlife =
-        timestampBeforeMaturity +
-        (market.maturity - timestampBeforeMaturity) / 2n;
+        timestampBeforeMaturity + (market.maturity - timestampBeforeMaturity) / 2n;
       await client.setNextBlockTimestamp({ timestamp: timestampAtMidlife });
       await client.mine({
         blocks: 1,
@@ -676,17 +631,15 @@ describe("VaultV2 Midnight adapter", () => {
       });
       expect(await client.timestamp()).toBeGreaterThan(market.maturity);
       await assertAccruedAssetsMatch();
-      expect(await fetchVaultV2Adapter(address, client)).toBeInstanceOf(
-        VaultV2MidnightAdapter,
-      );
+      expect(await fetchVaultV2Adapter(address, client)).toBeInstanceOf(VaultV2MidnightAdapter);
       expect(await fetchAccrualVaultV2Adapter(address, client)).toBeInstanceOf(
         AccrualVaultV2MidnightAdapter,
       );
       await client.writeContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "setLiquidityAdapterAndData",
-        args: [address, "0x"],
+        functionName: 'setLiquidityAdapterAndData',
+        args: [address, '0x'],
       });
       const fallbackLiquidityVault = await fetchVaultV2(vault, client, {
         deployless: false,
@@ -695,18 +648,18 @@ describe("VaultV2 Midnight adapter", () => {
       expect(fallbackLiquidityVault.liquidityAllocations?.[0]?.id).toBe(
         VaultV2MidnightAdapter.adapterCapId(address),
       );
-      expect(
-        await fetchVaultV2Adapter(address, client, { deployless: "force" }),
-      ).toBeInstanceOf(VaultV2MidnightAdapter);
+      expect(await fetchVaultV2Adapter(address, client, { deployless: 'force' })).toBeInstanceOf(
+        VaultV2MidnightAdapter,
+      );
       const [accrualAdapter, accrualAdapterFallback] = await Promise.all([
-        fetchAccrualVaultV2Adapter(address, client, { deployless: "force" }),
+        fetchAccrualVaultV2Adapter(address, client, { deployless: 'force' }),
         fetchAccrualVaultV2Adapter(address, client, { deployless: false }),
       ]);
       expect(accrualAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
       expect(accrualAdapter).toStrictEqual(accrualAdapterFallback);
 
       const [deploylessVault, fallbackVault] = await Promise.all([
-        fetchVaultV2(vault, client, { deployless: "force" }),
+        fetchVaultV2(vault, client, { deployless: 'force' }),
         fetchVaultV2(vault, client, { deployless: false }),
       ]);
       expect(deploylessVault).toEqual(fallbackVault);
@@ -717,35 +670,27 @@ describe("VaultV2 Midnight adapter", () => {
   );
 });
 
-describe("LiquidityAdapter vaultV1", () => {
-  describe("maxDeposit function", () => {
-    vaultV2Test("should be limited by absolute cap", async ({ client }) => {
+describe('LiquidityAdapter vaultV1', () => {
+  describe('maxDeposit function', () => {
+    vaultV2Test('should be limited by absolute cap', async ({ client }) => {
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
       const [absoluteCap, allocation] = await Promise.all([
         readContract(client, {
           address: vaultV2Address,
           abi: vaultV2Abi,
-          functionName: "absoluteCap",
-          args: [
-            VaultV2MorphoVaultV1Adapter.adapterCapId(
-              vaultV2AdapterVaultV1Address,
-            ),
-          ],
+          functionName: 'absoluteCap',
+          args: [VaultV2MorphoVaultV1Adapter.adapterCapId(vaultV2AdapterVaultV1Address)],
         }),
         readContract(client, {
           address: vaultV2Address,
           abi: vaultV2Abi,
-          functionName: "allocation",
-          args: [
-            VaultV2MorphoVaultV1Adapter.adapterCapId(
-              vaultV2AdapterVaultV1Address,
-            ),
-          ],
+          functionName: 'allocation',
+          args: [VaultV2MorphoVaultV1Adapter.adapterCapId(vaultV2AdapterVaultV1Address)],
         }),
       ]);
 
-      const depositAmount = parseUnits("2000000", 6); // 1M
+      const depositAmount = parseUnits('2000000', 6); // 1M
       const result = accrualVaultV2.maxDeposit(depositAmount);
       const adapter = accrualVaultV2.accrualLiquidityAdapter;
       expect(adapter).toBeInstanceOf(AccrualVaultV2MorphoVaultV1Adapter);
@@ -753,7 +698,7 @@ describe("LiquidityAdapter vaultV1", () => {
       const currentAssets = await readContract(client, {
         address: vaultV1Adapter.morphoVaultV1,
         abi: erc4626Abi,
-        functionName: "previewRedeem",
+        functionName: 'previewRedeem',
         args: [vaultV1Adapter.shares],
       });
       expect(currentAssets).toBeGreaterThan(allocation);
@@ -764,38 +709,38 @@ describe("LiquidityAdapter vaultV1", () => {
       });
     });
 
-    vaultV2Test("should be limited by relative cap", async ({ client }) => {
+    vaultV2Test('should be limited by relative cap', async ({ client }) => {
       await client.deal({
         account: curator,
-        amount: parseEther("1"),
+        amount: parseEther('1'),
       });
       const idData = encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }],
-        ["this", vaultV2AdapterVaultV1Address],
+        [{ type: 'string' }, { type: 'address' }],
+        ['this', vaultV2AdapterVaultV1Address],
       );
       const data = encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "decreaseRelativeCap",
-        args: [idData, parseEther("200000")],
+        functionName: 'decreaseRelativeCap',
+        args: [idData, parseEther('200000')],
       });
       await client.writeContract({
         account: curator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "submit",
+        functionName: 'submit',
         args: [data],
       });
       await client.writeContract({
         account: curator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "decreaseRelativeCap",
+        functionName: 'decreaseRelativeCap',
         args: [idData, 1n],
       });
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-      const depositAmount = parseUnits("100000", 6); // 100K
+      const depositAmount = parseUnits('100000', 6); // 100K
       const result = accrualVaultV2.maxDeposit(depositAmount);
 
       expect(result).toStrictEqual({
@@ -804,25 +749,25 @@ describe("LiquidityAdapter vaultV1", () => {
       });
     });
 
-    vaultV2Test("should be limited by metamorpho", async ({ client }) => {
+    vaultV2Test('should be limited by metamorpho', async ({ client }) => {
       await client.deal({
         account: curator,
-        amount: parseEther("1"),
+        amount: parseEther('1'),
       });
       const idData = encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }],
-        ["this", vaultV2AdapterVaultV1Address],
+        [{ type: 'string' }, { type: 'address' }],
+        ['this', vaultV2AdapterVaultV1Address],
       );
       const data = encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
-        args: [idData, parseEther("200000")],
+        functionName: 'increaseAbsoluteCap',
+        args: [idData, parseEther('200000')],
       });
       await client.writeContract({
         account: curator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "submit",
+        functionName: 'submit',
         args: [data],
       });
 
@@ -830,8 +775,8 @@ describe("LiquidityAdapter vaultV1", () => {
         account: curator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
-        args: [idData, parseEther("200000")],
+        functionName: 'increaseAbsoluteCap',
+        args: [idData, parseEther('200000')],
       });
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
@@ -844,54 +789,42 @@ describe("LiquidityAdapter vaultV1", () => {
     });
   });
 
-  describe("maxWithdraw function", () => {
-    vaultV2Test(
-      "should be limited by liquidity when assets > liquidity",
-      async ({ client }) => {
-        const accrualVaultV2 = await fetchAccrualVaultV2(
-          vaultV2Address,
-          client,
-        );
+  describe('maxWithdraw function', () => {
+    vaultV2Test('should be limited by liquidity when assets > liquidity', async ({ client }) => {
+      const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-        const shares = parseUnits("1000000", 18); // 1M shares
-        const result = accrualVaultV2.maxWithdraw(shares);
+      const shares = parseUnits('1000000', 18); // 1M shares
+      const result = accrualVaultV2.maxWithdraw(shares);
 
-        expect(result).toStrictEqual({
-          value: 16733835n,
-          limiter: CapacityLimitReason.liquidity,
-        });
-      },
-    );
+      expect(result).toStrictEqual({
+        value: 16733835n,
+        limiter: CapacityLimitReason.liquidity,
+      });
+    });
 
-    vaultV2Test(
-      "should be limited by balance when assets <= liquidity",
-      async ({ client }) => {
-        const accrualVaultV2 = await fetchAccrualVaultV2(
-          vaultV2Address,
-          client,
-        );
+    vaultV2Test('should be limited by balance when assets <= liquidity', async ({ client }) => {
+      const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-        const shares = parseUnits("10", 18); // 10 shares
-        const result = accrualVaultV2.maxWithdraw(shares);
+      const shares = parseUnits('10', 18); // 10 shares
+      const result = accrualVaultV2.maxWithdraw(shares);
 
-        expect(result).toStrictEqual({
-          value: accrualVaultV2.toAssets(shares),
-          limiter: CapacityLimitReason.balance,
-        });
-      },
-    );
+      expect(result).toStrictEqual({
+        value: accrualVaultV2.toAssets(shares),
+        limiter: CapacityLimitReason.balance,
+      });
+    });
   });
 });
 
-describe("LiquidityAdapter marketV1", () => {
-  describe("maxDeposit function", () => {
-    vaultV2Test("should be limited by balance", async ({ client }) => {
+describe('LiquidityAdapter marketV1', () => {
+  describe('maxDeposit function', () => {
+    vaultV2Test('should be limited by balance', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultAddress, client);
 
-      const assets = parseUnits("100000", 6); // 100K assets
+      const assets = parseUnits('100000', 6); // 100K assets
       const result = accrualVaultV2.maxDeposit(assets);
       expect(result).toStrictEqual({
         value: assets,
@@ -900,14 +833,14 @@ describe("LiquidityAdapter marketV1", () => {
     });
   });
 
-  describe("maxWithdraw function", () => {
-    vaultV2Test("should be limited by balance", async ({ client }) => {
+  describe('maxWithdraw function', () => {
+    vaultV2Test('should be limited by balance', async ({ client }) => {
       const { usdc } = addressesRegistry[client.chain.id];
       const vaultAddress = await deployVaultV2(client as AnvilTestClient, usdc);
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultAddress, client);
 
-      const shares = parseUnits("100000", 6); // 100K shares
+      const shares = parseUnits('100000', 6); // 100K shares
       const result = accrualVaultV2.maxWithdraw(shares);
       expect(result).toStrictEqual({
         value: 0n,
@@ -917,37 +850,31 @@ describe("LiquidityAdapter marketV1", () => {
   });
 });
 
-describe("LiquidityAdapter marketV1 V2", () => {
-  describe("maxDeposit function", () => {
-    vaultV2Test(
-      "should be limited by absolute cap on marketV1",
-      async ({ client }) => {
-        const accrualVaultV2 = await fetchAccrualVaultV2(
-          vaultV2ClearstarEurc,
-          client,
-        );
+describe('LiquidityAdapter marketV1 V2', () => {
+  describe('maxDeposit function', () => {
+    vaultV2Test('should be limited by absolute cap on marketV1', async ({ client }) => {
+      const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2ClearstarEurc, client);
 
-        const assets = parseUnits("30000000", 6); // 30M assets
+      const assets = parseUnits('30000000', 6); // 30M assets
 
-        const result = accrualVaultV2.maxDeposit(assets);
-        expect(result.value).toBeLessThanOrEqual(parseUnits("20000000", 6)); // Should be inferior or equal to 20M
-        expect(result.limiter).toBe(CapacityLimitReason.vaultV2_absoluteCap);
-      },
-    );
+      const result = accrualVaultV2.maxDeposit(assets);
+      expect(result.value).toBeLessThanOrEqual(parseUnits('20000000', 6)); // Should be inferior or equal to 20M
+      expect(result.limiter).toBe(CapacityLimitReason.vaultV2_absoluteCap);
+    });
   });
 });
 
-describe("LiquidityAdapter zero address", () => {
+describe('LiquidityAdapter zero address', () => {
   vaultV2Test(
-    "should deposit full amount when liquidityAdapter is zero address",
+    'should deposit full amount when liquidityAdapter is zero address',
     async ({ client }) => {
       // Set liquidity adapter to zero address
       await client.writeContract({
         account: allocator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "setLiquidityAdapterAndData",
-        args: [zeroAddress, "0x"],
+        functionName: 'setLiquidityAdapterAndData',
+        args: [zeroAddress, '0x'],
       });
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
@@ -961,20 +888,20 @@ describe("LiquidityAdapter zero address", () => {
   );
 
   vaultV2Test(
-    "should be bounded by assetBalance when liquidityAdapter is zero address",
+    'should be bounded by assetBalance when liquidityAdapter is zero address',
     async ({ client }) => {
       // Set liquidity adapter to zero address
       await client.writeContract({
         account: allocator,
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "setLiquidityAdapterAndData",
-        args: [zeroAddress, "0x"],
+        functionName: 'setLiquidityAdapterAndData',
+        args: [zeroAddress, '0x'],
       });
 
       const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-      const shares = parseUnits("10000000000", 18);
+      const shares = parseUnits('10000000000', 18);
       const result = accrualVaultV2.maxWithdraw(shares);
 
       expect(result).toStrictEqual({
@@ -985,47 +912,41 @@ describe("LiquidityAdapter zero address", () => {
   );
 });
 
-describe("LiquidityAdapter undefined", () => {
-  vaultV2Test(
-    "should throw error for undefined liquidity adapter",
-    async ({ client }) => {
-      const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
+describe('LiquidityAdapter undefined', () => {
+  vaultV2Test('should throw error for undefined liquidity adapter', async ({ client }) => {
+    const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-      const modified1AccrualVaultV2 = new AccrualVaultV2(
-        accrualVaultV2,
-        undefined,
-        accrualVaultV2.accrualAdapters,
-        accrualVaultV2.assetBalance,
-        accrualVaultV2.forceDeallocatePenalties,
-      );
+    const modified1AccrualVaultV2 = new AccrualVaultV2(
+      accrualVaultV2,
+      undefined,
+      accrualVaultV2.accrualAdapters,
+      accrualVaultV2.assetBalance,
+      accrualVaultV2.forceDeallocatePenalties,
+    );
 
-      const depositAmount = parseUnits("1000", 6);
-      expect(() => modified1AccrualVaultV2.maxDeposit(depositAmount)).toThrow(
-        "unsupported liquidity adapter",
-      );
-    },
-  );
+    const depositAmount = parseUnits('1000', 6);
+    expect(() => modified1AccrualVaultV2.maxDeposit(depositAmount)).toThrow(
+      'unsupported liquidity adapter',
+    );
+  });
 
-  vaultV2Test(
-    "should throw error for undefined liquidity allocations",
-    async ({ client }) => {
-      const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
+  vaultV2Test('should throw error for undefined liquidity allocations', async ({ client }) => {
+    const accrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
 
-      const modified1AccrualVaultV2 = new AccrualVaultV2(
-        {
-          ...accrualVaultV2,
-          liquidityAllocations: undefined,
-        },
-        accrualVaultV2.accrualLiquidityAdapter,
-        accrualVaultV2.accrualAdapters,
-        accrualVaultV2.assetBalance,
-        accrualVaultV2.forceDeallocatePenalties,
-      );
+    const modified1AccrualVaultV2 = new AccrualVaultV2(
+      {
+        ...accrualVaultV2,
+        liquidityAllocations: undefined,
+      },
+      accrualVaultV2.accrualLiquidityAdapter,
+      accrualVaultV2.accrualAdapters,
+      accrualVaultV2.assetBalance,
+      accrualVaultV2.forceDeallocatePenalties,
+    );
 
-      const depositAmount = parseUnits("1000", 6);
-      expect(() => modified1AccrualVaultV2.maxDeposit(depositAmount)).toThrow(
-        "unsupported liquidity adapter",
-      );
-    },
-  );
+    const depositAmount = parseUnits('1000', 6);
+    expect(() => modified1AccrualVaultV2.maxDeposit(depositAmount)).toThrow(
+      'unsupported liquidity adapter',
+    );
+  });
 });

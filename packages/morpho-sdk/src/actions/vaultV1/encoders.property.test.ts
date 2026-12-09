@@ -1,13 +1,9 @@
-import { fc, test } from "@fast-check/vitest";
-import {
-  type AccrualVault,
-  addressesRegistry,
-  MathLib,
-  Vault,
-} from "@morpho-org/blue-sdk";
-import { decodeFunctionData, maxUint256, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { type AccrualVault, addressesRegistry, MathLib, Vault } from '@morpho-org/blue-sdk';
+import { decodeFunctionData, maxUint256, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   addressArbitrary as address,
   amountArbitrary as amount,
@@ -19,40 +15,30 @@ import {
   referralFeeArbitrary as referralFee,
   shareAllowanceStateArbitrary,
   UINT128_MAX,
-} from "../../../test/fixtures/properties.js";
-import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from "../../abis.js";
-import {
-  MAX_ABSOLUTE_SHARE_PRICE,
-  MAX_SLIPPAGE_TOLERANCE,
-} from "../../helpers/constant.js";
+} from '../../../test/fixtures/properties.js';
+import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from '../../abis.js';
+import { MAX_ABSOLUTE_SHARE_PRICE, MAX_SLIPPAGE_TOLERANCE } from '../../helpers/constant.js';
 import {
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
-} from "../../helpers/slippage.js";
-import { vaultV1Deposit } from "./deposit.js";
-import { vaultV1InKindRedeem } from "./inKindRedeem.js";
-import { vaultV1MigrateToV2 } from "./migrateToV2.js";
-import { vaultV1Redeem } from "./redeem.js";
-import { vaultV1Withdraw } from "./withdraw.js";
+} from '../../helpers/slippage.js';
+import { vaultV1Deposit } from './deposit.js';
+import { vaultV1InKindRedeem } from './inKindRedeem.js';
+import { vaultV1MigrateToV2 } from './migrateToV2.js';
+import { vaultV1Redeem } from './redeem.js';
+import { vaultV1Withdraw } from './withdraw.js';
 
 const chainId = mainnet.id;
 const { usdc, bundles } = addressesRegistry[chainId];
 const vaultBundlesV1 = bundles?.vaultBundlesV1;
-if (vaultBundlesV1 == null) throw new Error("VaultBundlesV1 is not registered");
+if (vaultBundlesV1 == null) throw new Error('VaultBundlesV1 is not registered');
 const vaultExitBundlesV1 = bundles?.vaultExitBundlesV1;
-if (vaultExitBundlesV1 == null)
-  throw new Error("VaultExitBundlesV1 is not registered");
+if (vaultExitBundlesV1 == null) throw new Error('VaultExitBundlesV1 is not registered');
 const { mulDivDown, mulDivUp } = MathLib;
 
 const vaultState = fc.record({
-  totalAssets: fc.oneof(
-    fc.constant(0n),
-    fc.bigInt({ min: 0n, max: UINT128_MAX }),
-  ),
-  totalSupply: fc.oneof(
-    fc.constant(0n),
-    fc.bigInt({ min: 0n, max: UINT128_MAX }),
-  ),
+  totalAssets: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
+  totalSupply: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
   // MetaMorpho DECIMALS_OFFSET = 18 - asset decimals.
   decimalsOffset: fc.bigInt({ min: 0n, max: 18n }),
 });
@@ -61,18 +47,14 @@ type VaultState = typeof vaultState extends fc.Arbitrary<infer T> ? T : never;
 // metamorpho MetaMorpho.sol _convertToSharesWithTotals:
 // assets.mulDiv(totalSupply + 10 ** DECIMALS_OFFSET, newTotalAssets + 1, rounding).
 const depositShares = (assets: bigint, vault: VaultState) =>
-  mulDivDown(
-    assets,
-    vault.totalSupply + 10n ** vault.decimalsOffset,
-    vault.totalAssets + 1n,
-  );
+  mulDivDown(assets, vault.totalSupply + 10n ** vault.decimalsOffset, vault.totalAssets + 1n);
 // SDK MetaMorpho share math (Vault.toShares), checked against the reference formulas; the snapshot
 // is taken as already accrued at the deadline, since accrual has its own property tests.
 const snapshot = (vault: VaultState) => {
   const sdkVault = new Vault({
     address: zeroAddress,
-    name: "Vault",
-    symbol: "V",
+    name: 'Vault',
+    symbol: 'V',
     asset: zeroAddress,
     decimalsOffset: vault.decimalsOffset,
     curator: zeroAddress,
@@ -100,7 +82,7 @@ const snapshot = (vault: VaultState) => {
 // shares = vault.deposit(assets - fee), require(toDeposit.mulDivUp(1e27, shares) <= maxSharePriceE27).
 pinPropertyClock();
 
-describe("vaultV1Deposit", () => {
+describe('vaultV1Deposit', () => {
   test.prop(
     [
       fc.record({
@@ -115,16 +97,8 @@ describe("vaultV1Deposit", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args match inputs and the max share price is an upper bound within tolerance",
-    ({
-      gross,
-      referralFeePct,
-      tolerance,
-      vault,
-      vaultAddress,
-      user,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args match inputs and the max share price is an upper bound within tolerance',
+    ({ gross, referralFeePct, tolerance, vault, vaultAddress, user, feeRecipient }) => {
       const toDeposit = gross - mulDivDown(gross, referralFeePct, MathLib.WAD);
       const shares = depositShares(toDeposit, vault);
       fc.pre(toDeposit > 0n && shares > 0n);
@@ -147,15 +121,13 @@ describe("vaultV1Deposit", () => {
       });
       expect(transaction.to).toBe(vaultBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Deposit",
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Deposit',
         args: [
           vaultAddress,
           gross,
           maxSharePrice,
-          { kind: 0, data: "0x" },
+          { kind: 0, data: '0x' },
           referralFeePct,
           feeRecipient,
           deadline,
@@ -180,7 +152,7 @@ describe("vaultV1Deposit", () => {
 
 // bundles VaultBundlesV1.sol vaultBundlesV1Migrate: exactly one of assetsWithdrawn / sharesRedeemed
 // is non-zero, then require(toDeposit.mulDivUp(1e27, sharesMinted) <= maxSharePriceE27) on the target.
-describe("vaultV1MigrateToV2", () => {
+describe('vaultV1MigrateToV2', () => {
   test.prop(
     [
       fc.record({
@@ -199,17 +171,8 @@ describe("vaultV1MigrateToV2", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry exactly one source leg and the target max share price",
-    ({
-      byShares,
-      value,
-      maxSharePrice,
-      referralFeePct,
-      source,
-      target,
-      user,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args carry exactly one source leg and the target max share price',
+    ({ byShares, value, maxSharePrice, referralFeePct, source, target, user, feeRecipient }) => {
       const transaction = vaultV1MigrateToV2({
         vault: { chainId, address: source, asset: usdc },
         args: {
@@ -224,10 +187,8 @@ describe("vaultV1MigrateToV2", () => {
         },
       });
       expect(transaction.to).toBe(vaultBundlesV1);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Migrate",
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Migrate',
         args: [
           source,
           target,
@@ -247,15 +208,11 @@ describe("vaultV1MigrateToV2", () => {
 // metamorpho MetaMorpho.sol previewWithdraw rounds the burn up:
 // assets.mulDivUp(totalSupply + 10 ** DECIMALS_OFFSET, newTotalAssets + 1).
 const withdrawShares = (assets: bigint, vault: VaultState) =>
-  mulDivUp(
-    assets,
-    vault.totalSupply + 10n ** vault.decimalsOffset,
-    vault.totalAssets + 1n,
-  );
+  mulDivUp(assets, vault.totalSupply + 10n ** vault.decimalsOffset, vault.totalAssets + 1n);
 
 // bundles VaultBundlesV1.sol vaultBundlesV1Withdraw(vault, assets, 0, ...): MetaMorpho.withdraw burns
 // previewWithdraw(assets) from the share allowance VaultBundlesV1 holds; fee = assets.mulDivDown(pct, WAD).
-describe("vaultV1Withdraw", () => {
+describe('vaultV1Withdraw', () => {
   test.prop(
     [
       fc.record({
@@ -271,7 +228,7 @@ describe("vaultV1Withdraw", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args match inputs and the share approval covers the burn within tolerance",
+    'behavior: decoded args match inputs and the share approval covers the burn within tolerance',
     async ({
       rawAssets,
       referralFeePct,
@@ -292,13 +249,11 @@ describe("vaultV1Withdraw", () => {
         slippageTolerance: tolerance,
       });
       expect(cap).toBeGreaterThanOrEqual(burn);
-      expect(cap).toBeLessThanOrEqual(
-        mulDivUp(burn, MathLib.WAD, MathLib.WAD - tolerance),
-      );
+      expect(cap).toBeLessThanOrEqual(mulDivUp(burn, MathLib.WAD, MathLib.WAD - tolerance));
       expect(cap).toBeLessThan(maxUint256);
       await expectVaultBundlesShareRequirements({
         vault: vaultAddress,
-        version: "vaultV1",
+        version: 'vaultV1',
         owner: user,
         cap,
         state: shareState,
@@ -316,19 +271,9 @@ describe("vaultV1Withdraw", () => {
       });
       expect(transaction.to).toBe(vaultBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Withdraw",
-        args: [
-          vaultAddress,
-          assets,
-          0n,
-          emptySharesPermit,
-          referralFeePct,
-          feeRecipient,
-          deadline,
-        ],
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Withdraw',
+        args: [vaultAddress, assets, 0n, emptySharesPermit, referralFeePct, feeRecipient, deadline],
       });
     },
   );
@@ -336,7 +281,7 @@ describe("vaultV1Withdraw", () => {
 
 // bundles VaultBundlesV1.sol vaultBundlesV1Withdraw: require((assets == 0) != (shares == 0)); a
 // redeem encodes the exact share burn, while the separate approval requirement is unlimited.
-describe("vaultV1Redeem", () => {
+describe('vaultV1Redeem', () => {
   test.prop(
     [
       fc.record({
@@ -349,7 +294,7 @@ describe("vaultV1Redeem", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args set the share leg only",
+    'behavior: decoded args set the share leg only',
     ({ shares, referralFeePct, vaultAddress, user, feeRecipient }) => {
       const transaction = vaultV1Redeem({
         vault: { chainId, address: vaultAddress },
@@ -363,19 +308,9 @@ describe("vaultV1Redeem", () => {
       });
       expect(transaction.to).toBe(vaultBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Withdraw",
-        args: [
-          vaultAddress,
-          0n,
-          shares,
-          emptySharesPermit,
-          referralFeePct,
-          feeRecipient,
-          deadline,
-        ],
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Withdraw',
+        args: [vaultAddress, 0n, shares, emptySharesPermit, referralFeePct, feeRecipient, deadline],
       });
     },
   );
@@ -384,7 +319,7 @@ describe("vaultV1Redeem", () => {
 // bundles VaultExitBundlesV1.sol vaultExitBundlesV1InKindRedemptionVaultV1: flash-loans exitAssets,
 // supplies them on behalf of the sender across marketParamsList, then MetaMorpho.withdraw(exitAssets);
 // no share-price check, the share allowance given to VaultExitBundlesV1 bounds the burn.
-describe("vaultV1InKindRedeem", () => {
+describe('vaultV1InKindRedeem', () => {
   test.prop(
     [
       fc.record({
@@ -399,7 +334,7 @@ describe("vaultV1InKindRedeem", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry the vault, every market and the exit amount",
+    'behavior: decoded args carry the vault, every market and the exit amount',
     ({ exitAssets, marketParamsList, vaultAddress, user }) => {
       const transaction = vaultV1InKindRedeem({
         vault: { chainId, address: vaultAddress },
@@ -418,14 +353,8 @@ describe("vaultV1InKindRedeem", () => {
           data: transaction.data,
         }),
       ).toEqual({
-        functionName: "vaultExitBundlesV1InKindRedemptionVaultV1",
-        args: [
-          vaultAddress,
-          marketParamsList,
-          exitAssets,
-          emptySharesPermit,
-          deadline,
-        ],
+        functionName: 'vaultExitBundlesV1InKindRedemptionVaultV1',
+        args: [vaultAddress, marketParamsList, exitAssets, emptySharesPermit, deadline],
       });
     },
   );

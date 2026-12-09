@@ -4,13 +4,10 @@ import {
   DivisionByZeroError,
   MathLib,
   type RoundingDirection,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 
-import {
-  PriceGreaterThanOneError,
-  SettlementFeeExceedsPriceError,
-} from "../errors.js";
-import { TickLib } from "./TickLib.js";
+import { PriceGreaterThanOneError, SettlementFeeExceedsPriceError } from '../errors.js';
+import { TickLib } from './TickLib.js';
 
 /**
  * TypeScript port of Midnight `TakeAmountsLib`.
@@ -54,15 +51,13 @@ export namespace TakeAmountsLib {
     readonly settlementFee: BigIntish;
   }) {
     const settlementFee = BigInt(params.settlementFee);
-    assertNonNegative("settlementFee", settlementFee);
+    assertNonNegative('settlementFee', settlementFee);
 
     const offerPrice = TickLib.tickToPrice(params.offer.tick);
     if (params.offer.buy && offerPrice < settlementFee) {
       throw new SettlementFeeExceedsPriceError(settlementFee, offerPrice);
     }
-    const sellerPrice = params.offer.buy
-      ? offerPrice - settlementFee
-      : offerPrice;
+    const sellerPrice = params.offer.buy ? offerPrice - settlementFee : offerPrice;
     const buyerPrice = sellerPrice + settlementFee;
 
     return { buyerPrice, sellerPrice } as const;
@@ -110,11 +105,11 @@ export namespace TakeAmountsLib {
   }) {
     const settlementFee = BigInt(params.settlementFee);
     const targetBuyerAssets = BigInt(params.targetBuyerAssets);
-    assertNonNegative("targetBuyerAssets", targetBuyerAssets);
+    assertNonNegative('targetBuyerAssets', targetBuyerAssets);
 
     const { buyerPrice } = prices({ offer: params.offer, settlementFee });
     if (buyerPrice === 0n) {
-      throw new DivisionByZeroError("buyerPrice");
+      throw new DivisionByZeroError('buyerPrice');
     }
     if (buyerPrice > MathLib.WAD) {
       throw new PriceGreaterThanOneError(buyerPrice);
@@ -124,7 +119,7 @@ export namespace TakeAmountsLib {
       targetBuyerAssets,
       MathLib.WAD,
       buyerPrice,
-      params.offer.buy ? "Up" : "Down",
+      params.offer.buy ? 'Up' : 'Down',
     );
   }
 
@@ -169,18 +164,18 @@ export namespace TakeAmountsLib {
   }) {
     const settlementFee = BigInt(params.settlementFee);
     const targetSellerAssets = BigInt(params.targetSellerAssets);
-    assertNonNegative("targetSellerAssets", targetSellerAssets);
+    assertNonNegative('targetSellerAssets', targetSellerAssets);
 
     const { sellerPrice } = prices({ offer: params.offer, settlementFee });
     if (sellerPrice === 0n) {
-      throw new DivisionByZeroError("sellerPrice");
+      throw new DivisionByZeroError('sellerPrice');
     }
 
     return MathLib.mulDiv(
       targetSellerAssets,
       MathLib.WAD,
       sellerPrice,
-      params.offer.buy ? "Up" : "Down",
+      params.offer.buy ? 'Up' : 'Down',
     );
   }
 
@@ -211,10 +206,10 @@ export namespace TakeAmountsLib {
   }) {
     const assets = BigInt(params.assets);
     const price = BigInt(params.price);
-    assertNonNegative("assets", assets);
-    assertNonNegative("price", price);
+    assertNonNegative('assets', assets);
+    assertNonNegative('price', price);
     if (price === 0n) {
-      throw new DivisionByZeroError("price");
+      throw new DivisionByZeroError('price');
     }
 
     return MathLib.mulDiv(assets, MathLib.WAD, price, params.rounding);

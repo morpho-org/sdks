@@ -6,7 +6,6 @@
 > `permit2Nonce` option is deprecated and ignored; builders still accept previously collected
 > signatures. Permit2 requirement descriptions below document historical behavior.
 
-
 Version 9 removes exact-amount approval controls. Classic ERC-20 approvals and vault-share
 approvals or permits now use `maxUint256` when the existing allowance is below the required amount.
 An allowance at or above the required amount satisfies the requirement; larger leftovers are
@@ -16,14 +15,14 @@ reused. `MAX_TOKEN_APPROVALS`, USDT-style zero-reset behavior, and spender allow
 
 Remove `approvalAmount` from these public inputs:
 
-| Before | After |
-| --- | --- |
-| `BlueTokenRequirementsParams.approvalAmount` | Remove the property. |
-| `GetBundlesTokenRequirementsParams.approvalAmount` | Remove the property; approvals no longer default to the pull amount. |
-| `GetMidnightApprovalRequirementsParams.approvalAmount` | Remove the property. |
-| `MidnightRequirementsParams.approvalAmount` | Use the retyped requirements params without the approval amount. |
-| `RequirementOptions.approvalAmount` | Remove the property from WDK requirements options. |
-| `EncodeVaultSharesPermitParams.amount` | Remove the property; vault-share permits authorize `maxUint256`. |
+| Before                                                 | After                                                                |
+| ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `BlueTokenRequirementsParams.approvalAmount`           | Remove the property.                                                 |
+| `GetBundlesTokenRequirementsParams.approvalAmount`     | Remove the property; approvals no longer default to the pull amount. |
+| `GetMidnightApprovalRequirementsParams.approvalAmount` | Remove the property.                                                 |
+| `MidnightRequirementsParams.approvalAmount`            | Use the retyped requirements params without the approval amount.     |
+| `RequirementOptions.approvalAmount`                    | Remove the property from WDK requirements options.                   |
+| `EncodeVaultSharesPermitParams.amount`                 | Remove the property; vault-share permits authorize `maxUint256`.     |
 
 JavaScript callers that keep passing `approvalAmount` will not receive a warning: the extra
 property is silently ignored and the SDK may return an unlimited approval when one is needed.

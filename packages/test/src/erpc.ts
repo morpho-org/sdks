@@ -17,6 +17,6 @@
  * ```
  */
 export const getErpcForkUrl = (chainId: number, secret: string | undefined) =>
-  secret == null || secret === ""
+  secret == null || secret === ''
     ? undefined
     : `https://rpc.morpho.dev/cache/evm/${chainId}?secret=${encodeURIComponent(secret)}`;

@@ -1,1 +1,1 @@
-export * as GetPosition from "./GetPosition.js";
+export * as GetPosition from './GetPosition.js';

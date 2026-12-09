@@ -1,6 +1,8 @@
-import type { InputMarketParams, MarketId } from "@morpho-org/blue-sdk";
-import { type Address, encodeFunctionData, type Hex } from "viem";
-import { metaMorphoAbi } from "./abis.js";
+import type { InputMarketParams, MarketId } from '@morpho-org/blue-sdk';
+
+import { type Address, encodeFunctionData, type Hex } from 'viem';
+
+import { metaMorphoAbi } from './abis.js';
 
 /** ABI-encoded calldata for one MetaMorpho vault call. */
 export type MetaMorphoCall = Hex;
@@ -27,7 +29,7 @@ export namespace MetaMorphoAction {
   export function setCurator(newCurator: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setCurator",
+      functionName: 'setCurator',
       args: [newCurator],
     });
   }
@@ -47,13 +49,10 @@ export namespace MetaMorphoAction {
    * );
    * ```
    */
-  export function setIsAllocator(
-    newAllocator: Address,
-    newIsAllocator: boolean,
-  ): MetaMorphoCall {
+  export function setIsAllocator(newAllocator: Address, newIsAllocator: boolean): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [newAllocator, newIsAllocator],
     });
   }
@@ -74,7 +73,7 @@ export namespace MetaMorphoAction {
   export function setFeeRecipient(newFeeRecipient: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setFeeRecipient",
+      functionName: 'setFeeRecipient',
       args: [newFeeRecipient],
     });
   }
@@ -95,7 +94,7 @@ export namespace MetaMorphoAction {
   export function setSkimRecipient(newSkimRecipient: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setSkimRecipient",
+      functionName: 'setSkimRecipient',
       args: [newSkimRecipient],
     });
   }
@@ -114,7 +113,7 @@ export namespace MetaMorphoAction {
   export function setFee(fee: bigint): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setFee",
+      functionName: 'setFee',
       args: [fee],
     });
   }
@@ -133,7 +132,7 @@ export namespace MetaMorphoAction {
   export function submitTimelock(newTimelock: bigint): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "submitTimelock",
+      functionName: 'submitTimelock',
       args: [newTimelock],
     });
   }
@@ -151,7 +150,7 @@ export namespace MetaMorphoAction {
   export function acceptTimelock(): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "acceptTimelock",
+      functionName: 'acceptTimelock',
     });
   }
 
@@ -168,7 +167,7 @@ export namespace MetaMorphoAction {
   export function revokePendingTimelock(): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "revokePendingTimelock",
+      functionName: 'revokePendingTimelock',
     });
   }
 
@@ -194,13 +193,10 @@ export namespace MetaMorphoAction {
    * const call = MetaMorphoAction.submitCap(marketParams, 1_000_000_000_000_000_000n);
    * ```
    */
-  export function submitCap(
-    marketParams: InputMarketParams,
-    newSupplyCap: bigint,
-  ): MetaMorphoCall {
+  export function submitCap(marketParams: InputMarketParams, newSupplyCap: bigint): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "submitCap",
+      functionName: 'submitCap',
       args: [marketParams, newSupplyCap],
     });
   }
@@ -229,7 +225,7 @@ export namespace MetaMorphoAction {
   export function acceptCap(marketParams: InputMarketParams): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "acceptCap",
+      functionName: 'acceptCap',
       args: [marketParams],
     });
   }
@@ -252,7 +248,7 @@ export namespace MetaMorphoAction {
   export function revokePendingCap(id: MarketId): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "revokePendingCap",
+      functionName: 'revokePendingCap',
       args: [id],
     });
   }
@@ -278,12 +274,10 @@ export namespace MetaMorphoAction {
    * const call = MetaMorphoAction.submitMarketRemoval(marketParams);
    * ```
    */
-  export function submitMarketRemoval(
-    marketParams: InputMarketParams,
-  ): MetaMorphoCall {
+  export function submitMarketRemoval(marketParams: InputMarketParams): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "submitMarketRemoval",
+      functionName: 'submitMarketRemoval',
       args: [marketParams],
     });
   }
@@ -306,7 +300,7 @@ export namespace MetaMorphoAction {
   export function revokePendingMarketRemoval(id: MarketId): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "revokePendingMarketRemoval",
+      functionName: 'revokePendingMarketRemoval',
       args: [id],
     });
   }
@@ -327,7 +321,7 @@ export namespace MetaMorphoAction {
   export function submitGuardian(newGuardian: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "submitGuardian",
+      functionName: 'submitGuardian',
       args: [newGuardian],
     });
   }
@@ -345,7 +339,7 @@ export namespace MetaMorphoAction {
   export function acceptGuardian(): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "acceptGuardian",
+      functionName: 'acceptGuardian',
     });
   }
 
@@ -362,7 +356,7 @@ export namespace MetaMorphoAction {
   export function revokePendingGuardian(): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "revokePendingGuardian",
+      functionName: 'revokePendingGuardian',
     });
   }
 
@@ -380,7 +374,7 @@ export namespace MetaMorphoAction {
   export function skim(erc20: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "skim",
+      functionName: 'skim',
       args: [erc20],
     });
   }
@@ -403,7 +397,7 @@ export namespace MetaMorphoAction {
   export function setSupplyQueue(supplyQueue: MarketId[]): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "setSupplyQueue",
+      functionName: 'setSupplyQueue',
       args: [supplyQueue],
     });
   }
@@ -422,7 +416,7 @@ export namespace MetaMorphoAction {
   export function updateWithdrawQueue(indexes: bigint[]): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "updateWithdrawQueue",
+      functionName: 'updateWithdrawQueue',
       args: [indexes],
     });
   }
@@ -451,7 +445,7 @@ export namespace MetaMorphoAction {
   export function reallocate(allocations: InputAllocation[]): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "reallocate",
+      functionName: 'reallocate',
       args: [allocations],
     });
   }
@@ -474,7 +468,7 @@ export namespace MetaMorphoAction {
   export function mint(shares: bigint, receiver: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "mint",
+      functionName: 'mint',
       args: [shares, receiver],
     });
   }
@@ -497,7 +491,7 @@ export namespace MetaMorphoAction {
   export function deposit(assets: bigint, receiver: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "deposit",
+      functionName: 'deposit',
       args: [assets, receiver],
     });
   }
@@ -516,15 +510,11 @@ export namespace MetaMorphoAction {
    * const call = MetaMorphoAction.withdraw(1_000_000n, receiver, receiver);
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
-  export function withdraw(
-    assets: bigint,
-    receiver: Address,
-    owner: Address,
-  ): MetaMorphoCall {
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
+  export function withdraw(assets: bigint, receiver: Address, owner: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "withdraw",
+      functionName: 'withdraw',
       args: [assets, receiver, owner],
     });
   }
@@ -543,15 +533,11 @@ export namespace MetaMorphoAction {
    * const call = MetaMorphoAction.redeem(1_000_000n, receiver, receiver);
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
-  export function redeem(
-    shares: bigint,
-    receiver: Address,
-    owner: Address,
-  ): MetaMorphoCall {
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
+  export function redeem(shares: bigint, receiver: Address, owner: Address): MetaMorphoCall {
     return encodeFunctionData({
       abi: metaMorphoAbi,
-      functionName: "redeem",
+      functionName: 'redeem',
       args: [shares, receiver, owner],
     });
   }

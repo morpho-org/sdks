@@ -1,6 +1,7 @@
-import { type Address, MathLib } from "@morpho-org/blue-sdk";
-import { getAddress, isAddressEqual, maxUint256 } from "viem";
-import { APPROVE_ONLY_ONCE_TOKENS, MAX_TOKEN_APPROVALS } from "./constant.js";
+import { type Address, MathLib } from '@morpho-org/blue-sdk';
+import { getAddress, isAddressEqual, maxUint256 } from 'viem';
+
+import { APPROVE_ONLY_ONCE_TOKENS, MAX_TOKEN_APPROVALS } from './constant.js';
 
 /** @internal Returns the requested approval amounts in execution order. */
 export function getTokenApprovalAmounts({
@@ -19,9 +20,7 @@ export function getTokenApprovalAmounts({
   }
   const needsReset =
     allowance > 0n &&
-    APPROVE_ONLY_ONCE_TOKENS[chainId]?.some((address) =>
-      isAddressEqual(token, address),
-    );
+    APPROVE_ONLY_ONCE_TOKENS[chainId]?.some((address) => isAddressEqual(token, address));
   return needsReset ? [0n, maxUint256] : [maxUint256];
 }
 
@@ -35,8 +34,5 @@ export function capTokenApproval({
   readonly chainId: number;
   readonly amount: bigint;
 }): bigint {
-  return MathLib.min(
-    amount,
-    MAX_TOKEN_APPROVALS[chainId]?.[getAddress(token)] ?? maxUint256,
-  );
+  return MathLib.min(amount, MAX_TOKEN_APPROVALS[chainId]?.[getAddress(token)] ?? maxUint256);
 }

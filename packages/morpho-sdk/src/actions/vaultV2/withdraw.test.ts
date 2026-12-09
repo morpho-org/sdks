@@ -1,24 +1,22 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { decodeFunctionData, maxUint256, zeroHash } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import {
-  InputExceedsMaxError,
-  NonPositiveInputError,
-} from "../../types/index.js";
-import { vaultV2Withdraw } from "./withdraw.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { decodeFunctionData, maxUint256, zeroHash } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { InputExceedsMaxError, NonPositiveInputError } from '../../types/index.js';
+import { vaultV2Withdraw } from './withdraw.js';
 
 const chainId = mainnet.id;
-const vault = "0x0000000000000000000000000000000000000041" as const;
-const userAddress = "0x0000000000000000000000000000000000000042" as const;
-const feeRecipient = "0x0000000000000000000000000000000000000043" as const;
+const vault = '0x0000000000000000000000000000000000000041' as const;
+const userAddress = '0x0000000000000000000000000000000000000042' as const;
+const feeRecipient = '0x0000000000000000000000000000000000000043' as const;
 const positiveUint256 = fc.bigInt({ min: 1n, max: maxUint256 });
 
-describe("vaultV2Withdraw", () => {
-  test("default", () => {
+describe('vaultV2Withdraw', () => {
+  test('default', () => {
     const deadline = 1_900_000_000n;
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = vaultV2Withdraw({
@@ -31,13 +29,9 @@ describe("vaultV2Withdraw", () => {
         deadline,
       },
     });
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.vaultBundlesV1"),
-    );
-    expect(
-      decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "vaultBundlesV1Withdraw",
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.vaultBundlesV1'));
+    expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'vaultBundlesV1Withdraw',
       args: [
         vault,
         100n,
@@ -52,7 +46,7 @@ describe("vaultV2Withdraw", () => {
     expect(transaction.action.args.netAssets).toBe(90n);
   });
 
-  test("behavior: calldata round-trips across uint256 inputs", () => {
+  test('behavior: calldata round-trips across uint256 inputs', () => {
     fc.assert(
       fc.property(positiveUint256, positiveUint256, (amount, deadline) => {
         const transaction = vaultV2Withdraw({
@@ -63,7 +57,7 @@ describe("vaultV2Withdraw", () => {
           abi: vaultBundlesV1Abi,
           data: transaction.data,
         });
-        expect(decoded.functionName).toBe("vaultBundlesV1Withdraw");
+        expect(decoded.functionName).toBe('vaultBundlesV1Withdraw');
         expect(decoded.args?.[1]).toBe(amount);
         expect(decoded.args?.[2]).toBe(0n);
         expect(decoded.args?.[6]).toBe(deadline);
@@ -72,19 +66,18 @@ describe("vaultV2Withdraw", () => {
     );
   });
 
-  test("behavior: accepts maxUint256 assets", () => {
+  test('behavior: accepts maxUint256 assets', () => {
     const transaction = vaultV2Withdraw({
       vault: { chainId, address: vault },
       args: { amount: maxUint256, userAddress, deadline: 1n },
     });
 
-    expect(
-      decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })
-        .args?.[1],
-    ).toBe(maxUint256);
+    expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }).args?.[1]).toBe(
+      maxUint256,
+    );
   });
 
-  test("error: InputExceedsMaxError", () => {
+  test('error: InputExceedsMaxError', () => {
     expect(() =>
       vaultV2Withdraw({
         vault: { chainId, address: vault },
@@ -93,7 +86,7 @@ describe("vaultV2Withdraw", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: NonPositiveInputError", () => {
+  test('error: NonPositiveInputError', () => {
     expect(() =>
       vaultV2Withdraw({
         vault: { chainId, address: vault },

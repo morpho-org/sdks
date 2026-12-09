@@ -1,10 +1,6 @@
-import {
-  DEFAULT_SLIPPAGE_TOLERANCE,
-  type MarketId,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
-import { deepFreeze } from "@morpho-org/morpho-ts";
+import { DEFAULT_SLIPPAGE_TOLERANCE, type MarketId, MathLib } from '@morpho-org/blue-sdk';
+import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import { deepFreeze } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type BlockTag,
@@ -15,13 +11,12 @@ import {
   isHex,
   maxUint256,
   zeroAddress,
-} from "viem";
-import type {
-  Eip712Domain,
-  Eip712Field,
-  SimulationAuthorization,
-} from "../../authorizations.js";
-import { SimulationValidationError } from "../../errors.js";
+} from 'viem';
+
+import type { Eip712Domain, Eip712Field, SimulationAuthorization } from '../../authorizations.js';
+import type { Assertion, LogAssertion } from '../../types.js';
+
+import { SimulationValidationError } from '../../errors.js';
 import {
   type ApprovalLimit,
   type CheckedInputOperationLimit,
@@ -41,26 +36,22 @@ import {
   type ScalarQuoteField,
   type SimulationLimits,
   type SlippageQuote,
-} from "../../limits.js";
+} from '../../limits.js';
 import {
   SIMULATION_MODES,
   type SimulateInputParams,
   type SimulationMode,
   type SimulationStateOverrides,
   type StateBlock,
-} from "../../params.js";
-import type { Assertion, LogAssertion } from "../../types.js";
+} from '../../params.js';
 import {
   operationMeasurementPlan,
   positionBoundsMarketField,
   sharePriceMeasurement,
-} from "../measurement-plan.js";
-import { parseEffects } from "./effects.js";
-import { INPUT_FIELDS, validateOperationInputs } from "./operation-inputs.js";
-import {
-  isLeverageOperationType,
-  parseLeverageLimit,
-} from "./parse-leverage.js";
+} from '../measurement-plan.js';
+import { parseEffects } from './effects.js';
+import { INPUT_FIELDS, validateOperationInputs } from './operation-inputs.js';
+import { isLeverageOperationType, parseLeverageLimit } from './parse-leverage.js';
 
 /** A normalized user transaction: checksummed addresses, `value` defaulted to `0n`.
  * @internal
@@ -80,27 +71,21 @@ type CheckedLimit = CheckedOperationLimit | CheckedInputOperationLimit;
 /** An operation whose collateral supply quote has been validated. @internal */
 type ParsedCollateralTakeBorrowLimit = Extract<
   CheckedLimit,
-  { readonly type: "midnightSupplyCollateralTakeBorrow" }
+  { readonly type: 'midnightSupplyCollateralTakeBorrow' }
 > & {
   readonly quote: SlippageQuote & {
     readonly assetsReceived: bigint;
-    readonly collateralSupplies: readonly [
-      MidnightCollateralAmount,
-      ...MidnightCollateralAmount[],
-    ];
+    readonly collateralSupplies: readonly [MidnightCollateralAmount, ...MidnightCollateralAmount[]];
   };
 };
 
 /** A batch whose non-empty collateral supply quote has been validated. @internal */
 type ParsedCollateralSupplyBatchLimit = Extract<
   CheckedLimit,
-  { readonly type: "midnightSupplyCollateralBatch" }
+  { readonly type: 'midnightSupplyCollateralBatch' }
 > & {
   readonly quote: SlippageQuote & {
-    readonly collateralSupplies: readonly [
-      MidnightCollateralAmount,
-      ...MidnightCollateralAmount[],
-    ];
+    readonly collateralSupplies: readonly [MidnightCollateralAmount, ...MidnightCollateralAmount[]];
   };
 };
 
@@ -113,9 +98,7 @@ export type ParsedOperationLimit = (
   | Exclude<
       CheckedLimit,
       {
-        readonly type:
-          | "midnightSupplyCollateralTakeBorrow"
-          | "midnightSupplyCollateralBatch";
+        readonly type: 'midnightSupplyCollateralTakeBorrow' | 'midnightSupplyCollateralBatch';
       }
     >
   | ParsedCollateralTakeBorrowLimit
@@ -142,57 +125,56 @@ export interface ParsedRequest {
   readonly transactions: readonly [ParsedTransaction, ...ParsedTransaction[]];
   /** Pending preview permissions or final-mode signed requests to check. */
   readonly authorizations: readonly SimulationAuthorization[];
-  readonly blockNumber?: bigint | Exclude<BlockTag, "pending">;
+  readonly blockNumber?: bigint | Exclude<BlockTag, 'pending'>;
   readonly block?: StateBlock;
   readonly stateOverrides?: SimulationStateOverrides;
   /** `"none"` when the caller explicitly opted out of every check. */
   readonly limits:
-    | (Omit<SimulationLimits, "operations"> & {
+    | (Omit<SimulationLimits, 'operations'> & {
         readonly operations: readonly ParsedOperationLimit[];
         /** The request's ZeroExLeverageBundlesV1 operation, its only operation when present. */
         readonly leverage?: LeverageOperationLimit;
       })
-    | "none";
+    | 'none';
 }
 
 // `input` is the typed public request, but JS callers can still pass wrong
 // values: every scalar is checked at runtime and reports into `fieldErrors`.
 
-const readField = (object: object, key: string): unknown =>
-  Reflect.get(object, key);
+const readField = (object: object, key: string): unknown => Reflect.get(object, key);
 
 const isRecord = (value: unknown): value is object =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // "pending" is rejected: only canonical (mined) blocks can be pinned.
-const BLOCK_TAGS = ["latest", "earliest", "safe", "finalized"] as const;
+const BLOCK_TAGS = ['latest', 'earliest', 'safe', 'finalized'] as const;
 
 const ERC2612_PERMIT_FIELDS = [
-  { name: "owner", type: "address" },
-  { name: "spender", type: "address" },
-  { name: "value", type: "uint256" },
-  { name: "nonce", type: "uint256" },
-  { name: "deadline", type: "uint256" },
+  { name: 'owner', type: 'address' },
+  { name: 'spender', type: 'address' },
+  { name: 'value', type: 'uint256' },
+  { name: 'nonce', type: 'uint256' },
+  { name: 'deadline', type: 'uint256' },
 ] as const;
 
 const PERMIT2_TRANSFER_FIELDS = [
-  { name: "permitted", type: "TokenPermissions" },
-  { name: "spender", type: "address" },
-  { name: "nonce", type: "uint256" },
-  { name: "deadline", type: "uint256" },
+  { name: 'permitted', type: 'TokenPermissions' },
+  { name: 'spender', type: 'address' },
+  { name: 'nonce', type: 'uint256' },
+  { name: 'deadline', type: 'uint256' },
 ] as const;
 
 const PERMIT2_TOKEN_PERMISSIONS_FIELDS = [
-  { name: "token", type: "address" },
-  { name: "amount", type: "uint256" },
+  { name: 'token', type: 'address' },
+  { name: 'amount', type: 'uint256' },
 ] as const;
 
 const BLUE_AUTHORIZATION_FIELDS = [
-  { name: "authorizer", type: "address" },
-  { name: "authorized", type: "address" },
-  { name: "isAuthorized", type: "bool" },
-  { name: "nonce", type: "uint256" },
-  { name: "deadline", type: "uint256" },
+  { name: 'authorizer', type: 'address' },
+  { name: 'authorized', type: 'address' },
+  { name: 'isAuthorized', type: 'bool' },
+  { name: 'nonce', type: 'uint256' },
+  { name: 'deadline', type: 'uint256' },
 ] as const;
 
 interface FieldChecks {
@@ -204,17 +186,11 @@ interface FieldChecks {
   uint256(value: unknown, path: string): bigint | undefined;
   bool(value: unknown, path: string): boolean | undefined;
   nonNegInt(value: unknown, path: string): number | undefined;
-  keys(
-    value: unknown,
-    args: { readonly allow: readonly string[]; readonly path: string },
-  ): void;
+  keys(value: unknown, args: { readonly allow: readonly string[]; readonly path: string }): void;
   assertion(value: unknown, path: string): Assertion | undefined;
   assertions(value: unknown, path: string): readonly Assertion[] | undefined;
   logAssertion(value: unknown, path: string): LogAssertion | undefined;
-  logAssertions(
-    value: unknown,
-    path: string,
-  ): readonly LogAssertion[] | undefined;
+  logAssertions(value: unknown, path: string): readonly LogAssertion[] | undefined;
   domain(value: unknown, path: string): Eip712Domain | undefined;
   fields(args: {
     readonly actual: unknown;
@@ -224,56 +200,38 @@ interface FieldChecks {
     }[];
     readonly path: string;
   }): readonly Eip712Field[] | undefined;
-  authorization(
-    value: unknown,
-    path: string,
-  ): SimulationAuthorization | undefined;
+  authorization(value: unknown, path: string): SimulationAuthorization | undefined;
   approvalLimit(value: unknown, path: string): ApprovalLimit | undefined;
   operation(value: unknown, path: string): ParsedOperationLimit | undefined;
 }
 
-const DOMAIN_KEYS = [
-  "name",
-  "version",
-  "chainId",
-  "verifyingContract",
-  "salt",
-] as const;
-const TYPED_DATA_KEYS = ["domain", "primaryType", "types", "message"] as const;
+const DOMAIN_KEYS = ['name', 'version', 'chainId', 'verifyingContract', 'salt'] as const;
+const TYPED_DATA_KEYS = ['domain', 'primaryType', 'types', 'message'] as const;
 const ERC2612_MESSAGE_KEYS = ERC2612_PERMIT_FIELDS.map((field) => field.name);
 const PERMIT2_MESSAGE_KEYS = PERMIT2_TRANSFER_FIELDS.map((field) => field.name);
-const PERMIT2_PERMITTED_KEYS = ["token", "amount"] as const;
-const BLUE_AUTHORIZATION_MESSAGE_KEYS = BLUE_AUTHORIZATION_FIELDS.map(
-  (field) => field.name,
-);
+const PERMIT2_PERMITTED_KEYS = ['token', 'amount'] as const;
+const BLUE_AUTHORIZATION_MESSAGE_KEYS = BLUE_AUTHORIZATION_FIELDS.map((field) => field.name);
 const TRANSACTION_KEYS = [
-  "from",
-  "to",
-  "data",
-  "value",
-  "assertBefore",
-  "assertAfter",
-  "assertLogs",
+  'from',
+  'to',
+  'data',
+  'value',
+  'assertBefore',
+  'assertAfter',
+  'assertLogs',
 ] as const;
-const POSITION_BOUNDS_FIELDS = [
-  "maxBorrowShares",
-  "minSupplyShares",
-  "minCollateral",
-] as const;
-const MIDNIGHT_POSITION_BOUNDS_FIELDS = ["maxCredit"] as const;
-const MIDNIGHT_DEBT_POSITION_BOUNDS_FIELDS = [
-  "maxDebt",
-  "maxCollateral",
-] as const;
-const BLOCK_KEYS = ["number", "hash", "timestamp"] as const;
-const LIMITS_KEYS = ["operations", "approvals", "effects"] as const;
+const POSITION_BOUNDS_FIELDS = ['maxBorrowShares', 'minSupplyShares', 'minCollateral'] as const;
+const MIDNIGHT_POSITION_BOUNDS_FIELDS = ['maxCredit'] as const;
+const MIDNIGHT_DEBT_POSITION_BOUNDS_FIELDS = ['maxDebt', 'maxCollateral'] as const;
+const BLOCK_KEYS = ['number', 'hash', 'timestamp'] as const;
+const LIMITS_KEYS = ['operations', 'approvals', 'effects'] as const;
 const AUTHORIZATION_KEYS: Readonly<Record<string, readonly string[]>> = {
-  erc20Approval: ["type", "token", "owner", "spender", "amount"],
-  erc2612Permit: ["type", "typedData"],
-  permit2SignatureTransfer: ["type", "owner", "typedData"],
-  blueAuthorization: ["type", "authorizer", "authorized", "isAuthorized"],
-  blueAuthorizationSignature: ["type", "typedData"],
-  midnightAuthorizationSignature: ["type", "typedData"],
+  erc20Approval: ['type', 'token', 'owner', 'spender', 'amount'],
+  erc2612Permit: ['type', 'typedData'],
+  permit2SignatureTransfer: ['type', 'owner', 'typedData'],
+  blueAuthorization: ['type', 'authorizer', 'authorized', 'isAuthorized'],
+  blueAuthorizationSignature: ['type', 'typedData'],
+  midnightAuthorizationSignature: ['type', 'typedData'],
 };
 
 /** Field validators closing over one `errors` accumulator. @internal */
@@ -290,22 +248,20 @@ const createChecks = (): FieldChecks => {
         errors.push(`${path}: must be an object`);
         return undefined;
       }
-      check.keys(value, { allow: ["to", "data", "check"], path });
-      const rawTo = readField(value, "to");
+      check.keys(value, { allow: ['to', 'data', 'check'], path });
+      const rawTo = readField(value, 'to');
       const to = check.address(rawTo, `${path}.to`);
-      const data = check.hex(readField(value, "data"), `${path}.data`);
-      const assertionCheck = readField(value, "check");
-      if (typeof assertionCheck !== "function") {
+      const data = check.hex(readField(value, 'data'), `${path}.data`);
+      const assertionCheck = readField(value, 'check');
+      if (typeof assertionCheck !== 'function') {
         errors.push(`${path}.check: must be a function`);
       }
-      return to === undefined ||
-        data === undefined ||
-        typeof assertionCheck !== "function"
+      return to === undefined || data === undefined || typeof assertionCheck !== 'function'
         ? undefined
         : {
             to: rawTo as Address,
             data,
-            check: assertionCheck as Assertion["check"],
+            check: assertionCheck as Assertion['check'],
           };
     },
 
@@ -318,9 +274,7 @@ const createChecks = (): FieldChecks => {
         return undefined;
       }
       return value
-        .map((assertion, index) =>
-          check.assertion(assertion, `${path}[${index}]`),
-        )
+        .map((assertion, index) => check.assertion(assertion, `${path}[${index}]`))
         .filter((assertion): assertion is Assertion => assertion !== undefined);
     },
 
@@ -329,13 +283,13 @@ const createChecks = (): FieldChecks => {
         errors.push(`${path}: must be an object`);
         return undefined;
       }
-      check.keys(value, { allow: ["check"], path });
-      const assertionCheck = readField(value, "check");
-      if (typeof assertionCheck !== "function") {
+      check.keys(value, { allow: ['check'], path });
+      const assertionCheck = readField(value, 'check');
+      if (typeof assertionCheck !== 'function') {
         errors.push(`${path}.check: must be a function`);
       }
-      return typeof assertionCheck === "function"
-        ? { check: assertionCheck as LogAssertion["check"] }
+      return typeof assertionCheck === 'function'
+        ? { check: assertionCheck as LogAssertion['check'] }
         : undefined;
     },
 
@@ -348,12 +302,8 @@ const createChecks = (): FieldChecks => {
         return undefined;
       }
       return value
-        .map((assertion, index) =>
-          check.logAssertion(assertion, `${path}[${index}]`),
-        )
-        .filter(
-          (assertion): assertion is LogAssertion => assertion !== undefined,
-        );
+        .map((assertion, index) => check.logAssertion(assertion, `${path}[${index}]`))
+        .filter((assertion): assertion is LogAssertion => assertion !== undefined);
     },
 
     domain: (value, path) => parseDomain(check, { domain: value, path }),
@@ -364,24 +314,20 @@ const createChecks = (): FieldChecks => {
         Array.isArray(fields) &&
         fields.length === expected.length &&
         expected.every(
-          (field, i) =>
-            fields[i]?.name === field.name && fields[i]?.type === field.type,
+          (field, i) => fields[i]?.name === field.name && fields[i]?.type === field.type,
         );
       if (!equal) {
         errors.push(
-          `${path}: must list exactly ${expected.map((f) => `${f.name}: ${f.type}`).join(", ")}`,
+          `${path}: must list exactly ${expected.map((f) => `${f.name}: ${f.type}`).join(', ')}`,
         );
         return undefined;
       }
       return fields;
     },
 
-    authorization: (value, path) =>
-      parseAuthorization(check, { authorization: value, path }),
-    approvalLimit: (value, path) =>
-      parseApprovalLimit(check, { approval: value, path }),
-    operation: (value, path) =>
-      parseOperationLimit(check, { operation: value, path }),
+    authorization: (value, path) => parseAuthorization(check, { authorization: value, path }),
+    approvalLimit: (value, path) => parseApprovalLimit(check, { approval: value, path }),
+    operation: (value, path) => parseOperationLimit(check, { operation: value, path }),
   };
   return check;
 };
@@ -390,28 +336,14 @@ function createScalarChecks(
   errors: string[],
 ): Pick<
   FieldChecks,
-  | "address"
-  | "hex"
-  | "bytes32"
-  | "marketId"
-  | "uint256"
-  | "bool"
-  | "nonNegInt"
-  | "keys"
+  'address' | 'hex' | 'bytes32' | 'marketId' | 'uint256' | 'bool' | 'nonNegInt' | 'keys'
 > {
   const check: Pick<
     FieldChecks,
-    | "address"
-    | "hex"
-    | "bytes32"
-    | "marketId"
-    | "uint256"
-    | "bool"
-    | "nonNegInt"
-    | "keys"
+    'address' | 'hex' | 'bytes32' | 'marketId' | 'uint256' | 'bool' | 'nonNegInt' | 'keys'
   > = {
     address: (value, path) => {
-      if (typeof value === "string" && isAddress(value)) {
+      if (typeof value === 'string' && isAddress(value)) {
         return getAddress(value);
       }
       errors.push(`${path}: must be a valid address`);
@@ -427,7 +359,7 @@ function createScalarChecks(
     },
 
     bytes32: (value, path) => {
-      if (typeof value === "string" && /^0x[0-9a-fA-F]{64}$/.test(value)) {
+      if (typeof value === 'string' && /^0x[0-9a-fA-F]{64}$/.test(value)) {
         return value as Hex;
       }
       errors.push(`${path}: must be 32-byte hex`);
@@ -440,7 +372,7 @@ function createScalarChecks(
     },
 
     uint256: (value, path) => {
-      if (typeof value !== "bigint") {
+      if (typeof value !== 'bigint') {
         errors.push(`${path}: must be a bigint`);
         return undefined;
       }
@@ -456,7 +388,7 @@ function createScalarChecks(
     },
 
     bool: (value, path) => {
-      if (typeof value === "boolean") {
+      if (typeof value === 'boolean') {
         return value;
       }
       errors.push(`${path}: must be a boolean`);
@@ -465,7 +397,7 @@ function createScalarChecks(
 
     nonNegInt: (value, path) => {
       if (
-        typeof value === "number" &&
+        typeof value === 'number' &&
         Number.isInteger(value) &&
         Number.isSafeInteger(value) &&
         value >= 0
@@ -503,34 +435,33 @@ function parseDomain(
     allow: DOMAIN_KEYS,
     path,
   });
-  const name = readField(domain, "name");
-  if (name !== undefined && typeof name !== "string") {
+  const name = readField(domain, 'name');
+  if (name !== undefined && typeof name !== 'string') {
     errors.push(`${path}.name: must be a string`);
   }
-  const version = readField(domain, "version");
-  if (version !== undefined && typeof version !== "string") {
+  const version = readField(domain, 'version');
+  if (version !== undefined && typeof version !== 'string') {
     errors.push(`${path}.version: must be a string`);
   }
-  const chainId = readField(domain, "chainId");
+  const chainId = readField(domain, 'chainId');
   const validChainId =
-    (typeof chainId === "number" && Number.isInteger(chainId) && chainId > 0) ||
-    (typeof chainId === "bigint" && chainId >= 0n && chainId <= maxUint256);
+    (typeof chainId === 'number' && Number.isInteger(chainId) && chainId > 0) ||
+    (typeof chainId === 'bigint' && chainId >= 0n && chainId <= maxUint256);
   if (!validChainId) {
     errors.push(`${path}.chainId: must be a positive integer or uint256`);
   }
   const verifyingContract = check.address(
-    readField(domain, "verifyingContract"),
+    readField(domain, 'verifyingContract'),
     `${path}.verifyingContract`,
   );
-  const rawSalt = readField(domain, "salt");
-  const salt =
-    rawSalt === undefined ? undefined : check.bytes32(rawSalt, `${path}.salt`);
+  const rawSalt = readField(domain, 'salt');
+  const salt = rawSalt === undefined ? undefined : check.bytes32(rawSalt, `${path}.salt`);
   if (!validChainId || verifyingContract === undefined) {
     return undefined;
   }
   return {
-    ...(typeof name === "string" ? { name } : {}),
-    ...(typeof version === "string" ? { version } : {}),
+    ...(typeof name === 'string' ? { name } : {}),
+    ...(typeof version === 'string' ? { version } : {}),
     chainId: chainId as number | bigint,
     verifyingContract,
     ...(salt === undefined ? {} : { salt }),
@@ -566,29 +497,22 @@ const typedDataEnvelope = (
     return undefined;
   }
   check.keys(value, { allow: TYPED_DATA_KEYS, path: typedDataPath });
-  const domain = check.domain(
-    readField(value, "domain"),
-    `${typedDataPath}.domain`,
-  );
-  if (readField(value, "primaryType") !== options.primaryType) {
+  const domain = check.domain(readField(value, 'domain'), `${typedDataPath}.domain`);
+  if (readField(value, 'primaryType') !== options.primaryType) {
     errors.push(
-      `${typedDataPath}.primaryType: must be "${options.primaryType}" (got ${String(readField(value, "primaryType"))})`,
+      `${typedDataPath}.primaryType: must be "${options.primaryType}" (got ${String(readField(value, 'primaryType'))})`,
     );
   }
-  const types = readField(value, "types");
-  const fields = isRecord(types)
-    ? readField(types, options.primaryType)
-    : undefined;
+  const types = readField(value, 'types');
+  const fields = isRecord(types) ? readField(types, options.primaryType) : undefined;
   const checkedFields = check.fields({
     actual: fields,
     expected: options.fields,
     path: `${typedDataPath}.types.${options.primaryType}`,
   });
-  const message = readField(value, "message");
+  const message = readField(value, 'message');
   if (!isRecord(message)) {
-    errors.push(
-      `${typedDataPath}.message: ${options.messageError ?? "must be an object"}`,
-    );
+    errors.push(`${typedDataPath}.message: ${options.messageError ?? 'must be an object'}`);
     return undefined;
   }
   return { domain, message, fields: checkedFields };
@@ -596,16 +520,11 @@ const typedDataEnvelope = (
 
 function parseAuthorization(
   check: FieldChecks,
-  {
-    authorization,
-    path,
-  }: { readonly authorization: unknown; readonly path: string },
+  { authorization, path }: { readonly authorization: unknown; readonly path: string },
 ): SimulationAuthorization | undefined {
   const { errors } = check;
-  const type = isRecord(authorization)
-    ? readField(authorization, "type")
-    : undefined;
-  if (!isRecord(authorization) || typeof type !== "string") {
+  const type = isRecord(authorization) ? readField(authorization, 'type') : undefined;
+  if (!isRecord(authorization) || typeof type !== 'string') {
     errors.push(`${path}.type: must name an authorization type`);
     return undefined;
   }
@@ -619,20 +538,20 @@ function parseAuthorization(
   check.keys(authorization, { allow: allowedKeys, path });
   const errorsBefore = errors.length;
   switch (type) {
-    case "erc20Approval":
+    case 'erc20Approval':
       return parseErc20Approval(check, { authorization, path });
-    case "erc2612Permit":
+    case 'erc2612Permit':
       return parseErc2612Permit(check, { authorization, path, errorsBefore });
-    case "permit2SignatureTransfer":
+    case 'permit2SignatureTransfer':
       return parsePermit2Authorization(check, {
         authorization,
         path,
         errorsBefore,
       });
-    case "blueAuthorization":
+    case 'blueAuthorization':
       return parseBlueAuthorization(check, { authorization, path });
-    case "blueAuthorizationSignature":
-    case "midnightAuthorizationSignature":
+    case 'blueAuthorizationSignature':
+    case 'midnightAuthorizationSignature':
       return parseAuthorizationSignature(check, {
         authorization,
         path,
@@ -654,31 +573,14 @@ function parseErc20Approval(
     readonly path: string;
   },
 ): SimulationAuthorization | undefined {
-  const token = check.address(
-    readField(authorization, "token"),
-    `${path}.token`,
-  );
-  const owner = check.address(
-    readField(authorization, "owner"),
-    `${path}.owner`,
-  );
-  const spender = check.address(
-    readField(authorization, "spender"),
-    `${path}.spender`,
-  );
-  const amount = check.uint256(
-    readField(authorization, "amount"),
-    `${path}.amount`,
-  );
-  if (
-    token === undefined ||
-    owner === undefined ||
-    spender === undefined ||
-    amount === undefined
-  ) {
+  const token = check.address(readField(authorization, 'token'), `${path}.token`);
+  const owner = check.address(readField(authorization, 'owner'), `${path}.owner`);
+  const spender = check.address(readField(authorization, 'spender'), `${path}.spender`);
+  const amount = check.uint256(readField(authorization, 'amount'), `${path}.amount`);
+  if (token === undefined || owner === undefined || spender === undefined || amount === undefined) {
     return undefined;
   }
-  return { type: "erc20Approval", token, owner, spender, amount };
+  return { type: 'erc20Approval', token, owner, spender, amount };
 }
 
 function parseErc2612Permit(
@@ -695,9 +597,9 @@ function parseErc2612Permit(
 ): SimulationAuthorization | undefined {
   const { errors } = check;
   const envelope = typedDataEnvelope(check, {
-    value: readField(authorization, "typedData"),
+    value: readField(authorization, 'typedData'),
     path,
-    primaryType: "Permit",
+    primaryType: 'Permit',
     fields: ERC2612_PERMIT_FIELDS,
   });
   if (envelope === undefined) {
@@ -709,26 +611,11 @@ function parseErc2612Permit(
     allow: ERC2612_MESSAGE_KEYS,
     path: messagePath,
   });
-  const owner = check.address(
-    readField(message, "owner"),
-    `${messagePath}.owner`,
-  );
-  const spender = check.address(
-    readField(message, "spender"),
-    `${messagePath}.spender`,
-  );
-  const value = check.uint256(
-    readField(message, "value"),
-    `${messagePath}.value`,
-  );
-  const nonce = check.uint256(
-    readField(message, "nonce"),
-    `${messagePath}.nonce`,
-  );
-  const deadline = check.uint256(
-    readField(message, "deadline"),
-    `${messagePath}.deadline`,
-  );
+  const owner = check.address(readField(message, 'owner'), `${messagePath}.owner`);
+  const spender = check.address(readField(message, 'spender'), `${messagePath}.spender`);
+  const value = check.uint256(readField(message, 'value'), `${messagePath}.value`);
+  const nonce = check.uint256(readField(message, 'nonce'), `${messagePath}.nonce`);
+  const deadline = check.uint256(readField(message, 'deadline'), `${messagePath}.deadline`);
   if (
     errors.length !== errorsBefore ||
     domain === undefined ||
@@ -742,10 +629,10 @@ function parseErc2612Permit(
     return undefined;
   }
   return {
-    type: "erc2612Permit",
+    type: 'erc2612Permit',
     typedData: {
       domain,
-      primaryType: "Permit",
+      primaryType: 'Permit',
       types: {
         Permit: copyFields(permitFields),
       },
@@ -767,38 +654,29 @@ function parsePermit2Authorization(
   },
 ): SimulationAuthorization | undefined {
   const { errors } = check;
-  const owner = check.address(
-    readField(authorization, "owner"),
-    `${path}.owner`,
-  );
+  const owner = check.address(readField(authorization, 'owner'), `${path}.owner`);
   const envelope = typedDataEnvelope(check, {
-    value: readField(authorization, "typedData"),
+    value: readField(authorization, 'typedData'),
     path,
-    primaryType: "PermitTransferFrom",
+    primaryType: 'PermitTransferFrom',
     fields: PERMIT2_TRANSFER_FIELDS,
-    messageError: "must carry permitted token and amount",
+    messageError: 'must carry permitted token and amount',
   });
   if (envelope === undefined) {
     return undefined;
   }
   const { domain, message, fields: transferFields } = envelope;
-  const rawTypedData = readField(authorization, "typedData");
-  const types = isRecord(rawTypedData)
-    ? readField(rawTypedData, "types")
-    : undefined;
-  const permissionFields = isRecord(types)
-    ? readField(types, "TokenPermissions")
-    : undefined;
+  const rawTypedData = readField(authorization, 'typedData');
+  const types = isRecord(rawTypedData) ? readField(rawTypedData, 'types') : undefined;
+  const permissionFields = isRecord(types) ? readField(types, 'TokenPermissions') : undefined;
   const checkedPermissionFields = check.fields({
     actual: permissionFields,
     expected: PERMIT2_TOKEN_PERMISSIONS_FIELDS,
     path: `${path}.typedData.types.TokenPermissions`,
   });
-  const permitted = readField(message, "permitted");
+  const permitted = readField(message, 'permitted');
   if (!isRecord(permitted)) {
-    errors.push(
-      `${path}.typedData.message: must carry permitted token and amount`,
-    );
+    errors.push(`${path}.typedData.message: must carry permitted token and amount`);
     return undefined;
   }
   const messagePath = `${path}.typedData.message`;
@@ -811,25 +689,16 @@ function parsePermit2Authorization(
     path: `${messagePath}.permitted`,
   });
   const permittedToken = check.address(
-    readField(permitted, "token"),
+    readField(permitted, 'token'),
     `${messagePath}.permitted.token`,
   );
   const permittedAmount = check.uint256(
-    readField(permitted, "amount"),
+    readField(permitted, 'amount'),
     `${messagePath}.permitted.amount`,
   );
-  const spender = check.address(
-    readField(message, "spender"),
-    `${messagePath}.spender`,
-  );
-  const nonce = check.uint256(
-    readField(message, "nonce"),
-    `${messagePath}.nonce`,
-  );
-  const deadline = check.uint256(
-    readField(message, "deadline"),
-    `${messagePath}.deadline`,
-  );
+  const spender = check.address(readField(message, 'spender'), `${messagePath}.spender`);
+  const nonce = check.uint256(readField(message, 'nonce'), `${messagePath}.nonce`);
+  const deadline = check.uint256(readField(message, 'deadline'), `${messagePath}.deadline`);
   if (
     errors.length !== errorsBefore ||
     domain === undefined ||
@@ -845,11 +714,11 @@ function parsePermit2Authorization(
     return undefined;
   }
   return {
-    type: "permit2SignatureTransfer",
+    type: 'permit2SignatureTransfer',
     owner,
     typedData: {
       domain,
-      primaryType: "PermitTransferFrom",
+      primaryType: 'PermitTransferFrom',
       types: {
         PermitTransferFrom: copyFields(transferFields),
         TokenPermissions: copyFields(checkedPermissionFields),
@@ -877,27 +746,14 @@ function parseBlueAuthorization(
     readonly path: string;
   },
 ): SimulationAuthorization | undefined {
-  const authorizer = check.address(
-    readField(authorization, "authorizer"),
-    `${path}.authorizer`,
-  );
-  const authorized = check.address(
-    readField(authorization, "authorized"),
-    `${path}.authorized`,
-  );
-  const isAuthorized = check.bool(
-    readField(authorization, "isAuthorized"),
-    `${path}.isAuthorized`,
-  );
-  if (
-    authorizer === undefined ||
-    authorized === undefined ||
-    isAuthorized === undefined
-  ) {
+  const authorizer = check.address(readField(authorization, 'authorizer'), `${path}.authorizer`);
+  const authorized = check.address(readField(authorization, 'authorized'), `${path}.authorized`);
+  const isAuthorized = check.bool(readField(authorization, 'isAuthorized'), `${path}.isAuthorized`);
+  if (authorizer === undefined || authorized === undefined || isAuthorized === undefined) {
     return undefined;
   }
   return {
-    type: "blueAuthorization",
+    type: 'blueAuthorization',
     authorizer,
     authorized,
     isAuthorized,
@@ -915,16 +771,14 @@ function parseAuthorizationSignature(
     readonly authorization: object;
     readonly path: string;
     readonly errorsBefore: number;
-    readonly type:
-      | "blueAuthorizationSignature"
-      | "midnightAuthorizationSignature";
+    readonly type: 'blueAuthorizationSignature' | 'midnightAuthorizationSignature';
   },
 ): SimulationAuthorization | undefined {
   const { errors } = check;
   const envelope = typedDataEnvelope(check, {
-    value: readField(authorization, "typedData"),
+    value: readField(authorization, 'typedData'),
     path,
-    primaryType: "Authorization",
+    primaryType: 'Authorization',
     fields: BLUE_AUTHORIZATION_FIELDS,
   });
   if (envelope === undefined) {
@@ -936,26 +790,14 @@ function parseAuthorizationSignature(
     allow: BLUE_AUTHORIZATION_MESSAGE_KEYS,
     path: messagePath,
   });
-  const authorizer = check.address(
-    readField(message, "authorizer"),
-    `${messagePath}.authorizer`,
-  );
-  const authorized = check.address(
-    readField(message, "authorized"),
-    `${messagePath}.authorized`,
-  );
+  const authorizer = check.address(readField(message, 'authorizer'), `${messagePath}.authorizer`);
+  const authorized = check.address(readField(message, 'authorized'), `${messagePath}.authorized`);
   const isAuthorized = check.bool(
-    readField(message, "isAuthorized"),
+    readField(message, 'isAuthorized'),
     `${messagePath}.isAuthorized`,
   );
-  const nonce = check.uint256(
-    readField(message, "nonce"),
-    `${messagePath}.nonce`,
-  );
-  const deadline = check.uint256(
-    readField(message, "deadline"),
-    `${messagePath}.deadline`,
-  );
+  const nonce = check.uint256(readField(message, 'nonce'), `${messagePath}.nonce`);
+  const deadline = check.uint256(readField(message, 'deadline'), `${messagePath}.deadline`);
   if (
     errors.length !== errorsBefore ||
     domain === undefined ||
@@ -970,12 +812,12 @@ function parseAuthorizationSignature(
   }
   return {
     type:
-      type === "midnightAuthorizationSignature"
-        ? "midnightAuthorizationSignature"
-        : "blueAuthorizationSignature",
+      type === 'midnightAuthorizationSignature'
+        ? 'midnightAuthorizationSignature'
+        : 'blueAuthorizationSignature',
     typedData: {
       domain,
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: {
         Authorization: copyFields(authorizationFields),
       },
@@ -995,58 +837,43 @@ function parseApprovalLimit(
   { approval, path }: { readonly approval: unknown; readonly path: string },
 ): ApprovalLimit | undefined {
   const { errors } = check;
-  const type = isRecord(approval) ? readField(approval, "type") : undefined;
-  if (!isRecord(approval) || typeof type !== "string") {
+  const type = isRecord(approval) ? readField(approval, 'type') : undefined;
+  if (!isRecord(approval) || typeof type !== 'string') {
     errors.push(`${path}.type: must name an approval limit type`);
     return undefined;
   }
-  if (type === "token") {
+  if (type === 'token') {
     check.keys(approval, {
-      allow: ["type", "token", "owner", "spender"],
+      allow: ['type', 'token', 'owner', 'spender'],
       path,
     });
-    const token = check.address(readField(approval, "token"), `${path}.token`);
-    const owner = check.address(readField(approval, "owner"), `${path}.owner`);
-    const spender = check.address(
-      readField(approval, "spender"),
-      `${path}.spender`,
-    );
+    const token = check.address(readField(approval, 'token'), `${path}.token`);
+    const owner = check.address(readField(approval, 'owner'), `${path}.owner`);
+    const spender = check.address(readField(approval, 'spender'), `${path}.spender`);
     if (token === undefined || owner === undefined || spender === undefined) {
       return undefined;
     }
     return { type, token, owner, spender };
   }
-  if (type === "morphoAuthorization") {
+  if (type === 'morphoAuthorization') {
     check.keys(approval, {
-      allow: ["type", "authorizer", "authorized"],
+      allow: ['type', 'authorizer', 'authorized'],
       path,
     });
-    const authorizer = check.address(
-      readField(approval, "authorizer"),
-      `${path}.authorizer`,
-    );
-    const authorized = check.address(
-      readField(approval, "authorized"),
-      `${path}.authorized`,
-    );
+    const authorizer = check.address(readField(approval, 'authorizer'), `${path}.authorizer`);
+    const authorized = check.address(readField(approval, 'authorized'), `${path}.authorized`);
     if (authorizer === undefined || authorized === undefined) {
       return undefined;
     }
     return { type, authorizer, authorized };
   }
-  if (type === "midnightAuthorization") {
+  if (type === 'midnightAuthorization') {
     check.keys(approval, {
-      allow: ["type", "onBehalf", "authorized"],
+      allow: ['type', 'onBehalf', 'authorized'],
       path,
     });
-    const onBehalf = check.address(
-      readField(approval, "onBehalf"),
-      `${path}.onBehalf`,
-    );
-    const authorized = check.address(
-      readField(approval, "authorized"),
-      `${path}.authorized`,
-    );
+    const onBehalf = check.address(readField(approval, 'onBehalf'), `${path}.onBehalf`);
+    const authorized = check.address(readField(approval, 'authorized'), `${path}.authorized`);
     if (onBehalf === undefined || authorized === undefined) {
       return undefined;
     }
@@ -1061,12 +888,8 @@ function parseOperationLimit(
   { operation, path }: { readonly operation: unknown; readonly path: string },
 ): ParsedOperationLimit | undefined {
   const { errors } = check;
-  const type = isRecord(operation) ? readField(operation, "type") : undefined;
-  if (
-    !isRecord(operation) ||
-    typeof type !== "string" ||
-    !Object.hasOwn(OPERATION_SPECS, type)
-  ) {
+  const type = isRecord(operation) ? readField(operation, 'type') : undefined;
+  if (!isRecord(operation) || typeof type !== 'string' || !Object.hasOwn(OPERATION_SPECS, type)) {
     errors.push(`${path}.type: unsupported operation type "${String(type)}"`);
     return undefined;
   }
@@ -1077,27 +900,26 @@ function parseOperationLimit(
   );
   check.keys(operation, {
     allow: [
-      "type",
+      'type',
       ...spec.markets,
       ...spec.addresses,
-      ...(acceptsMarket ? ["market"] : []),
-      ...(type === "midnightSupplyCollateral" ||
-      type === "midnightSupplyCollateralMakeBorrow"
-        ? ["collateralIndex"]
+      ...(acceptsMarket ? ['market'] : []),
+      ...(type === 'midnightSupplyCollateral' || type === 'midnightSupplyCollateralMakeBorrow'
+        ? ['collateralIndex']
         : []),
-      ...(type === "midnightSupplyBlueMakeLend" ? ["callbackSalt"] : []),
-      ...(type === "midnightAdapterBuy" ? ["fundingWithdrawal"] : []),
-      "quote",
-      "slippageTolerance",
-      ...(type === "midnightAdapterSell" || type === "midnightAdapterBuy"
+      ...(type === 'midnightSupplyBlueMakeLend' ? ['callbackSalt'] : []),
+      ...(type === 'midnightAdapterBuy' ? ['fundingWithdrawal'] : []),
+      'quote',
+      'slippageTolerance',
+      ...(type === 'midnightAdapterSell' || type === 'midnightAdapterBuy'
         ? []
         : [
-            "sharePrice",
-            "position",
-            "inputs",
-            "referralFee",
-            "reallocationPenalty",
-            "maxReallocationPenaltyBps",
+            'sharePrice',
+            'position',
+            'inputs',
+            'referralFee',
+            'reallocationPenalty',
+            'maxReallocationPenaltyBps',
           ]),
     ],
     path,
@@ -1114,27 +936,28 @@ function parseOperationLimit(
     requiredAddresses,
   });
   const quote = checkOperationInputQuote(check, { operation, path, out });
-  const cap = readField(operation, "maxReallocationPenaltyBps");
+  const cap = readField(operation, 'maxReallocationPenaltyBps');
   if (cap !== undefined) {
     if (
-      typeof cap !== "number" ||
+      typeof cap !== 'number' ||
       !Number.isInteger(cap) ||
       cap < 0 ||
       cap > 200 ||
-      (type !== "blueRefinance" &&
+      (type !== 'blueRefinance' &&
         !REALLOCATION_PENALTY_TYPES.some((candidate) => candidate === type))
     ) {
       errors.push(
         `${path}.maxReallocationPenaltyBps: requires a Blue reallocation operation and an integer in [0, 200]`,
       );
     } else {
-      Reflect.set(out, "maxReallocationPenaltyBps", cap);
+      Reflect.set(out, 'maxReallocationPenaltyBps', cap);
     }
   }
-  const { normalizedQuote, collateralWithdrawals } = parseOperationQuote(
-    check,
-    { quote, path, out },
-  );
+  const { normalizedQuote, collateralWithdrawals } = parseOperationQuote(check, {
+    quote,
+    path,
+    out,
+  });
   // Fill optional bounds and append any remaining field errors in order.
   checkOperationSharePrice(check, { operation, path, out, normalizedQuote });
   checkOperationPosition(check, { operation, path, out });
@@ -1156,15 +979,12 @@ function checkFundingWithdrawal(
     check.errors.push(`${path}: must be an object`);
     return undefined;
   }
-  check.keys(raw, { allow: ["adapter", "marketId"], path });
-  const adapter = check.address(readField(raw, "adapter"), `${path}.adapter`);
+  check.keys(raw, { allow: ['adapter', 'marketId'], path });
+  const adapter = check.address(readField(raw, 'adapter'), `${path}.adapter`);
   if (adapter !== undefined && isAddressEqual(adapter, zeroAddress)) {
     check.errors.push(`${path}.adapter: must be a non-zero address`);
   }
-  const marketId = check.marketId(
-    readField(raw, "marketId"),
-    `${path}.marketId`,
-  );
+  const marketId = check.marketId(readField(raw, 'marketId'), `${path}.marketId`);
   if (adapter === undefined || marketId === undefined) {
     return undefined;
   }
@@ -1192,41 +1012,38 @@ function checkOperationSubject(
   const { errors } = check;
   const { type } = out;
   for (const field of spec.markets) {
-    const value = check.marketId(
-      readField(operation, field),
-      `${path}.${field}`,
-    );
+    const value = check.marketId(readField(operation, field), `${path}.${field}`);
     if (value !== undefined) {
       Reflect.set(out, field, value);
     }
   }
-  const rawFundingWithdrawal = readField(operation, "fundingWithdrawal");
-  if (type === "midnightAdapterBuy" && rawFundingWithdrawal !== undefined) {
+  const rawFundingWithdrawal = readField(operation, 'fundingWithdrawal');
+  if (type === 'midnightAdapterBuy' && rawFundingWithdrawal !== undefined) {
     const fundingWithdrawal = checkFundingWithdrawal(check, {
       raw: rawFundingWithdrawal,
       path: `${path}.fundingWithdrawal`,
     });
     if (fundingWithdrawal !== undefined) {
-      Reflect.set(out, "fundingWithdrawal", fundingWithdrawal);
+      Reflect.set(out, 'fundingWithdrawal', fundingWithdrawal);
     }
   }
-  const rawMarket = readField(operation, "market");
+  const rawMarket = readField(operation, 'market');
   if (acceptsMarket && rawMarket !== undefined) {
     const invalidMarket = `${path}.market: must be a valid Midnight market struct; pass the struct used to build the operation.`;
     if (isRecord(rawMarket)) {
       try {
         const market = rawMarket as MidnightMarketStruct;
         const resolvedMarketId = MidnightMarketUtils.toId(market);
-        const operationMarketId = readField(operation, "marketId");
+        const operationMarketId = readField(operation, 'marketId');
         if (
-          typeof operationMarketId === "string" &&
+          typeof operationMarketId === 'string' &&
           resolvedMarketId.toLowerCase() !== operationMarketId.toLowerCase()
         ) {
           errors.push(
             `${path}.market: must identify the same Midnight market as marketId; pass the struct used to build the operation.`,
           );
         } else {
-          Reflect.set(out, "market", MidnightMarketUtils.toStruct(market));
+          Reflect.set(out, 'market', MidnightMarketUtils.toStruct(market));
         }
       } catch {
         errors.push(invalidMarket);
@@ -1243,10 +1060,9 @@ function checkOperationSubject(
     const value = check.address(raw, `${path}.${field}`);
     if (value !== undefined) {
       if (
-        (field === "adapter" ||
-          (field === "vault" &&
-            (type === "midnightAdapterSell" ||
-              type === "midnightAdapterBuy"))) &&
+        (field === 'adapter' ||
+          (field === 'vault' &&
+            (type === 'midnightAdapterSell' || type === 'midnightAdapterBuy'))) &&
         isAddressEqual(value, zeroAddress)
       ) {
         errors.push(`${path}.${field}: must be a non-zero address`);
@@ -1254,37 +1070,34 @@ function checkOperationSubject(
       Reflect.set(out, field, value);
     }
   }
-  if (type === "midnightSupplyBlueMakeLend") {
+  if (type === 'midnightSupplyBlueMakeLend') {
     const callbackSalt = check.bytes32(
-      readField(operation, "callbackSalt"),
+      readField(operation, 'callbackSalt'),
       `${path}.callbackSalt`,
     );
     if (callbackSalt !== undefined) {
-      Reflect.set(out, "callbackSalt", callbackSalt);
+      Reflect.set(out, 'callbackSalt', callbackSalt);
     }
   }
-  if (
-    type === "midnightSupplyCollateral" ||
-    type === "midnightSupplyCollateralMakeBorrow"
-  ) {
+  if (type === 'midnightSupplyCollateral' || type === 'midnightSupplyCollateralMakeBorrow') {
     const collateralIndex = check.uint256(
-      readField(operation, "collateralIndex"),
+      readField(operation, 'collateralIndex'),
       `${path}.collateralIndex`,
     );
     if (collateralIndex !== undefined) {
-      Reflect.set(out, "collateralIndex", collateralIndex);
+      Reflect.set(out, 'collateralIndex', collateralIndex);
     }
   }
-  const rawTolerance = readField(operation, "slippageTolerance");
+  const rawTolerance = readField(operation, 'slippageTolerance');
   if (rawTolerance === undefined) {
-    Reflect.set(out, "slippageTolerance", DEFAULT_SLIPPAGE_TOLERANCE);
+    Reflect.set(out, 'slippageTolerance', DEFAULT_SLIPPAGE_TOLERANCE);
   } else {
     const tolerance = check.uint256(rawTolerance, `${path}.slippageTolerance`);
     if (tolerance !== undefined) {
       if (tolerance >= MathLib.WAD) {
         errors.push(`${path}.slippageTolerance: must be below 100% (1e18)`);
       }
-      Reflect.set(out, "slippageTolerance", tolerance);
+      Reflect.set(out, 'slippageTolerance', tolerance);
     }
   }
 }
@@ -1303,10 +1116,10 @@ function checkOperationInputQuote(
 ): unknown {
   const { errors } = check;
   const { type } = out;
-  const inputs = readField(operation, "inputs");
-  const referralFee = readField(operation, "referralFee");
-  const reallocationPenalty = readField(operation, "reallocationPenalty");
-  const suppliedQuote = readField(operation, "quote");
+  const inputs = readField(operation, 'inputs');
+  const referralFee = readField(operation, 'referralFee');
+  const reallocationPenalty = readField(operation, 'reallocationPenalty');
+  const suppliedQuote = readField(operation, 'quote');
   let quote = suppliedQuote;
   if (inputs === undefined) {
     if (referralFee !== undefined) {
@@ -1325,36 +1138,33 @@ function checkOperationInputQuote(
       errors,
       path,
     });
-    const repay = isRecord(inputs) ? readField(inputs, "repay") : undefined;
+    const repay = isRecord(inputs) ? readField(inputs, 'repay') : undefined;
     Reflect.set(
       out,
-      "inputs",
+      'inputs',
       isRecord(inputs)
         ? { ...inputs, ...(isRecord(repay) ? { repay: { ...repay } } : {}) }
         : inputs,
     );
     if (referralFee !== undefined) {
-      Reflect.set(out, "referralFee", referralFee);
+      Reflect.set(out, 'referralFee', referralFee);
     }
     if (reallocationPenalty !== undefined) {
-      Reflect.set(out, "reallocationPenalty", reallocationPenalty);
+      Reflect.set(out, 'reallocationPenalty', reallocationPenalty);
     }
     if (Object.hasOwn(INPUT_FIELDS, type)) {
       const fields = INPUT_FIELDS[type as keyof typeof INPUT_FIELDS];
       const derivedFields = fields.filter(
         (field) =>
-          !isRecord(suppliedQuote ?? {}) ||
-          readField(suppliedQuote ?? {}, field) === undefined,
+          !isRecord(suppliedQuote ?? {}) || readField(suppliedQuote ?? {}, field) === undefined,
       );
-      Reflect.set(out, "derivedFields", derivedFields);
+      Reflect.set(out, 'derivedFields', derivedFields);
       // Combined-collateral checks treat these placeholders as inactive legs.
       quote = {
         ...Object.fromEntries(fields.map((field) => [field, INACTIVE_LEG_CAP])),
         ...(isRecord(suppliedQuote)
           ? Object.fromEntries(
-              Object.entries(suppliedQuote).filter(
-                ([, value]) => value !== undefined,
-              ),
+              Object.entries(suppliedQuote).filter(([, value]) => value !== undefined),
             )
           : {}),
       };
@@ -1384,9 +1194,7 @@ function parseOperationQuote(
   const { errors } = check;
   const { type } = out;
   if (!isRecord(quote)) {
-    errors.push(
-      `${path}.quote: must be an object containing at least one quoted amount`,
-    );
+    errors.push(`${path}.quote: must be an object containing at least one quoted amount`);
     return {};
   }
   const spec = OPERATION_SPECS[type];
@@ -1395,10 +1203,10 @@ function parseOperationQuote(
       ? spec.requiredQuotes.flat()
       : [
           ...QUOTE_FIELDS,
-          "positions",
-          "deallocations",
-          "collateralWithdrawals",
-          "collateralSupplies",
+          'positions',
+          'deallocations',
+          'collateralWithdrawals',
+          'collateralSupplies',
         ],
     path: `${path}.quote`,
   });
@@ -1412,7 +1220,7 @@ function parseOperationQuote(
     if (value === undefined) {
       continue;
     }
-    if (value === 0n && field !== "penalty") {
+    if (value === 0n && field !== 'penalty') {
       errors.push(`${path}.quote.${field}: must be positive (got "${raw}")`);
     }
     normalizedQuote[field] = value;
@@ -1457,7 +1265,7 @@ function parseOperationQuote(
       path,
     }),
   );
-  Reflect.set(out, "quote", {
+  Reflect.set(out, 'quote', {
     ...quoteRecord,
     ...(positions === undefined ? {} : { positions }),
     ...(deallocations === undefined ? {} : { deallocations }),
@@ -1482,10 +1290,10 @@ function parseInKindQuotePositions(
   },
 ): InKindPositionQuote[] | undefined {
   const { errors } = check;
-  const rawPositions = readField(quote, "positions");
+  const rawPositions = readField(quote, 'positions');
   let positions: InKindPositionQuote[] | undefined;
   if (rawPositions !== undefined) {
-    if (type !== "vaultV1InKindRedeem" && type !== "vaultV2InKindRedeem") {
+    if (type !== 'vaultV1InKindRedeem' && type !== 'vaultV2InKindRedeem') {
       errors.push(`${path}.quote.positions: cannot be measured for "${type}"`);
     } else if (Array.isArray(rawPositions)) {
       positions = [];
@@ -1500,29 +1308,19 @@ function parseInKindQuotePositions(
           continue;
         }
         check.keys(entry, {
-          allow: ["marketId", "supplyShares"],
+          allow: ['marketId', 'supplyShares'],
           path: entryPath,
         });
-        const entryMarketId = check.marketId(
-          readField(entry, "marketId"),
-          `${entryPath}.marketId`,
-        );
-        const rawSupplyShares = readField(entry, "supplyShares");
-        const supplyShares = check.uint256(
-          rawSupplyShares,
-          `${entryPath}.supplyShares`,
-        );
+        const entryMarketId = check.marketId(readField(entry, 'marketId'), `${entryPath}.marketId`);
+        const rawSupplyShares = readField(entry, 'supplyShares');
+        const supplyShares = check.uint256(rawSupplyShares, `${entryPath}.supplyShares`);
         if (supplyShares === 0n) {
-          errors.push(
-            `${entryPath}.supplyShares: must be positive (got "${rawSupplyShares}")`,
-          );
+          errors.push(`${entryPath}.supplyShares: must be positive (got "${rawSupplyShares}")`);
         }
         if (entryMarketId !== undefined) {
           const key = entryMarketId.toLowerCase();
           if (seen.has(key)) {
-            errors.push(
-              `${entryPath}.marketId: duplicate market "${entryMarketId}"`,
-            );
+            errors.push(`${entryPath}.marketId: duplicate market "${entryMarketId}"`);
           } else {
             seen.add(key);
           }
@@ -1532,21 +1330,17 @@ function parseInKindQuotePositions(
         }
       }
     } else {
-      errors.push(
-        `${path}.quote.positions: must be an array of { marketId, supplyShares }`,
-      );
+      errors.push(`${path}.quote.positions: must be an array of { marketId, supplyShares }`);
     }
   }
   if (
-    (type === "vaultV1InKindRedeem" || type === "vaultV2InKindRedeem") &&
+    (type === 'vaultV1InKindRedeem' || type === 'vaultV2InKindRedeem') &&
     missingInKindProceeds(type, {
       positions,
       assetsReceived: normalizedQuote.assetsReceived,
     })
   ) {
-    errors.push(
-      `${path}.quote: "positions" or "assetsReceived" required for "${type}"`,
-    );
+    errors.push(`${path}.quote: "positions" or "assetsReceived" required for "${type}"`);
   }
   return positions;
 }
@@ -1568,18 +1362,16 @@ function parseForceExitDeallocations(
   const { errors } = check;
   if (
     normalizedQuote.penalty !== undefined &&
-    type !== "vaultV2ForceWithdraw" &&
-    type !== "vaultV2ForceRedeem"
+    type !== 'vaultV2ForceWithdraw' &&
+    type !== 'vaultV2ForceRedeem'
   ) {
     errors.push(`${path}.quote.penalty: cannot be measured for "${type}"`);
   }
-  const rawDeallocations = readField(quote, "deallocations");
+  const rawDeallocations = readField(quote, 'deallocations');
   let deallocations: ForceExitDeallocationQuote[] | undefined;
   if (rawDeallocations !== undefined) {
-    if (type !== "vaultV2ForceWithdraw" && type !== "vaultV2ForceRedeem") {
-      errors.push(
-        `${path}.quote.deallocations: cannot be measured for "${type}"`,
-      );
+    if (type !== 'vaultV2ForceWithdraw' && type !== 'vaultV2ForceRedeem') {
+      errors.push(`${path}.quote.deallocations: cannot be measured for "${type}"`);
     } else if (Array.isArray(rawDeallocations)) {
       deallocations = [];
       if (rawDeallocations.length === 0) {
@@ -1593,23 +1385,15 @@ function parseForceExitDeallocations(
           continue;
         }
         check.keys(entry, {
-          allow: ["marketId", "assets"],
+          allow: ['marketId', 'assets'],
           path: entryPath,
         });
-        const entryMarketId = check.marketId(
-          readField(entry, "marketId"),
-          `${entryPath}.marketId`,
-        );
-        const assets = check.uint256(
-          readField(entry, "assets"),
-          `${entryPath}.assets`,
-        );
+        const entryMarketId = check.marketId(readField(entry, 'marketId'), `${entryPath}.marketId`);
+        const assets = check.uint256(readField(entry, 'assets'), `${entryPath}.assets`);
         if (entryMarketId !== undefined) {
           const key = entryMarketId.toLowerCase();
           if (seen.has(key)) {
-            errors.push(
-              `${entryPath}.marketId: duplicate market "${entryMarketId}"`,
-            );
+            errors.push(`${entryPath}.marketId: duplicate market "${entryMarketId}"`);
           } else {
             seen.add(key);
           }
@@ -1619,9 +1403,7 @@ function parseForceExitDeallocations(
         }
       }
     } else {
-      errors.push(
-        `${path}.quote.deallocations: must be an array of { marketId, assets }`,
-      );
+      errors.push(`${path}.quote.deallocations: must be an array of { marketId, assets }`);
     }
   }
   return deallocations;
@@ -1641,24 +1423,17 @@ function parseCollateralWithdrawalQuote(
 ): MidnightCollateralAmount[] | undefined {
   const { errors } = check;
   let collateralWithdrawals: MidnightCollateralAmount[] | undefined;
-  const rawCollateralWithdrawals = readField(quote, "collateralWithdrawals");
-  if (
-    rawCollateralWithdrawals !== undefined ||
-    type === "midnightWithdrawCollateralBatch"
-  ) {
+  const rawCollateralWithdrawals = readField(quote, 'collateralWithdrawals');
+  if (rawCollateralWithdrawals !== undefined || type === 'midnightWithdrawCollateralBatch') {
     if (
-      type !== "midnightWithdrawCollateralBatch" &&
-      type !== "midnightRepayWithdrawCollateral" &&
-      type !== "midnightTakeRepayWithdrawCollateral"
+      type !== 'midnightWithdrawCollateralBatch' &&
+      type !== 'midnightRepayWithdrawCollateral' &&
+      type !== 'midnightTakeRepayWithdrawCollateral'
     ) {
-      errors.push(
-        `${path}.quote.collateralWithdrawals: cannot be measured for "${type}"`,
-      );
+      errors.push(`${path}.quote.collateralWithdrawals: cannot be measured for "${type}"`);
     } else if (Array.isArray(rawCollateralWithdrawals)) {
       if (rawCollateralWithdrawals.length === 0) {
-        errors.push(
-          `${path}.quote.collateralWithdrawals: must be a non-empty array`,
-        );
+        errors.push(`${path}.quote.collateralWithdrawals: must be a non-empty array`);
       }
       collateralWithdrawals = [];
       const seen = new Set<bigint>();
@@ -1669,25 +1444,21 @@ function parseCollateralWithdrawalQuote(
           continue;
         }
         check.keys(entry, {
-          allow: ["collateralIndex", "assets"],
+          allow: ['collateralIndex', 'assets'],
           path: entryPath,
         });
         const collateralIndex = check.uint256(
-          readField(entry, "collateralIndex"),
+          readField(entry, 'collateralIndex'),
           `${entryPath}.collateralIndex`,
         );
-        const rawAssets = readField(entry, "assets");
+        const rawAssets = readField(entry, 'assets');
         const assets = check.uint256(rawAssets, `${entryPath}.assets`);
         if (assets === 0n) {
-          errors.push(
-            `${entryPath}.assets: must be positive (got "${rawAssets}")`,
-          );
+          errors.push(`${entryPath}.assets: must be positive (got "${rawAssets}")`);
         }
         if (collateralIndex !== undefined) {
           if (seen.has(collateralIndex)) {
-            errors.push(
-              `${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`,
-            );
+            errors.push(`${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`);
           } else {
             seen.add(collateralIndex);
           }
@@ -1719,24 +1490,17 @@ function parseCollateralSupplyQuote(
 ): MidnightCollateralAmount[] | undefined {
   const { errors } = check;
   let collateralSupplies: MidnightCollateralAmount[] | undefined;
-  const rawCollateralSupplies = readField(quote, "collateralSupplies");
+  const rawCollateralSupplies = readField(quote, 'collateralSupplies');
   if (
     rawCollateralSupplies !== undefined ||
-    type === "midnightSupplyCollateralTakeBorrow" ||
-    type === "midnightSupplyCollateralBatch"
+    type === 'midnightSupplyCollateralTakeBorrow' ||
+    type === 'midnightSupplyCollateralBatch'
   ) {
-    if (
-      type !== "midnightSupplyCollateralTakeBorrow" &&
-      type !== "midnightSupplyCollateralBatch"
-    ) {
-      errors.push(
-        `${path}.quote.collateralSupplies: cannot be measured for "${type}"`,
-      );
+    if (type !== 'midnightSupplyCollateralTakeBorrow' && type !== 'midnightSupplyCollateralBatch') {
+      errors.push(`${path}.quote.collateralSupplies: cannot be measured for "${type}"`);
     } else if (Array.isArray(rawCollateralSupplies)) {
       if (rawCollateralSupplies.length === 0) {
-        errors.push(
-          `${path}.quote.collateralSupplies: must be a non-empty array`,
-        );
+        errors.push(`${path}.quote.collateralSupplies: must be a non-empty array`);
       }
       collateralSupplies = [];
       const seen = new Set<bigint>();
@@ -1747,25 +1511,21 @@ function parseCollateralSupplyQuote(
           continue;
         }
         check.keys(entry, {
-          allow: ["collateralIndex", "assets"],
+          allow: ['collateralIndex', 'assets'],
           path: entryPath,
         });
         const collateralIndex = check.uint256(
-          readField(entry, "collateralIndex"),
+          readField(entry, 'collateralIndex'),
           `${entryPath}.collateralIndex`,
         );
-        const rawAssets = readField(entry, "assets");
+        const rawAssets = readField(entry, 'assets');
         const assets = check.uint256(rawAssets, `${entryPath}.assets`);
         if (assets === 0n) {
-          errors.push(
-            `${entryPath}.assets: must be positive (got "${rawAssets}")`,
-          );
+          errors.push(`${entryPath}.assets: must be positive (got "${rawAssets}")`);
         }
         if (collateralIndex !== undefined) {
           if (seen.has(collateralIndex)) {
-            errors.push(
-              `${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`,
-            );
+            errors.push(`${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`);
           } else {
             seen.add(collateralIndex);
           }
@@ -1799,28 +1559,26 @@ function checkOperationSharePrice(
 ): void {
   const { errors } = check;
   const { type } = out;
-  const rawSharePrice = readField(operation, "sharePrice");
+  const rawSharePrice = readField(operation, 'sharePrice');
   if (rawSharePrice !== undefined) {
     if (isRecord(rawSharePrice)) {
       check.keys(rawSharePrice, {
-        allow: ["expected", "tolerance"],
+        allow: ['expected', 'tolerance'],
         path: `${path}.sharePrice`,
       });
       const expected = check.uint256(
-        readField(rawSharePrice, "expected"),
+        readField(rawSharePrice, 'expected'),
         `${path}.sharePrice.expected`,
       );
       const priceTolerance = check.uint256(
-        readField(rawSharePrice, "tolerance"),
+        readField(rawSharePrice, 'tolerance'),
         `${path}.sharePrice.tolerance`,
       );
       if (expected !== undefined && expected <= 0n) {
         errors.push(`${path}.sharePrice.expected: must be positive`);
       }
       if (priceTolerance !== undefined && priceTolerance > MathLib.WAD) {
-        errors.push(
-          `${path}.sharePrice.tolerance: must not exceed 100% (1e18)`,
-        );
+        errors.push(`${path}.sharePrice.tolerance: must not exceed 100% (1e18)`);
       }
       const pair = sharePriceMeasurement(type as OperationType);
       if (pair === undefined) {
@@ -1833,7 +1591,7 @@ function checkOperationSharePrice(
         }
       }
       if (expected !== undefined && priceTolerance !== undefined) {
-        Reflect.set(out, "sharePrice", {
+        Reflect.set(out, 'sharePrice', {
           expected,
           tolerance: priceTolerance,
         });
@@ -1858,23 +1616,23 @@ function checkOperationPosition(
 ): void {
   const { errors } = check;
   const { type } = out;
-  const rawPosition = readField(operation, "position");
+  const rawPosition = readField(operation, 'position');
   if (rawPosition !== undefined) {
     if (isRecord(rawPosition)) {
       let positionFields: readonly string[] = POSITION_BOUNDS_FIELDS;
-      if (type === "midnightRedeem") {
+      if (type === 'midnightRedeem') {
         positionFields = MIDNIGHT_POSITION_BOUNDS_FIELDS;
       } else if (
-        type === "midnightRepayWithdrawCollateral" ||
-        type === "midnightTakeRepayWithdrawCollateral"
+        type === 'midnightRepayWithdrawCollateral' ||
+        type === 'midnightTakeRepayWithdrawCollateral'
       ) {
         positionFields = MIDNIGHT_DEBT_POSITION_BOUNDS_FIELDS;
       } else if (
-        type === "midnightTakeBorrow" ||
-        type === "midnightTakeWithdraw" ||
-        type === "midnightSupplyCollateralTakeBorrow" ||
-        type === "midnightSupplyCollateralBatch" ||
-        type === "midnightWithdrawCollateralBatch"
+        type === 'midnightTakeBorrow' ||
+        type === 'midnightTakeWithdraw' ||
+        type === 'midnightSupplyCollateralTakeBorrow' ||
+        type === 'midnightSupplyCollateralBatch' ||
+        type === 'midnightWithdrawCollateralBatch'
       ) {
         positionFields = [];
       }
@@ -1891,7 +1649,7 @@ function checkOperationPosition(
           continue;
         }
         hasPositionBound = true;
-        if (field === "maxCollateral") {
+        if (field === 'maxCollateral') {
           maxCollateral = parseMaxCollateralBound(check, { raw, path });
           continue;
         }
@@ -1901,9 +1659,9 @@ function checkOperationPosition(
         }
       }
       if (
-        type !== "midnightRedeem" &&
-        type !== "midnightRepayWithdrawCollateral" &&
-        type !== "midnightTakeRepayWithdrawCollateral" &&
+        type !== 'midnightRedeem' &&
+        type !== 'midnightRepayWithdrawCollateral' &&
+        type !== 'midnightTakeRepayWithdrawCollateral' &&
         positionBoundsMarketField(type as OperationType) === undefined
       ) {
         errors.push(`${path}.position: cannot be measured for "${type}"`);
@@ -1912,7 +1670,7 @@ function checkOperationPosition(
         errors.push(`${path}.position: supply at least one bound`);
       }
       if (Object.keys(bounds).length > 0 || maxCollateral !== undefined) {
-        Reflect.set(out, "position", {
+        Reflect.set(out, 'position', {
           ...bounds,
           ...(maxCollateral === undefined ? {} : { maxCollateral }),
         });
@@ -1929,9 +1687,7 @@ function parseMaxCollateralBound(
 ): MidnightCollateralAmount[] | undefined {
   const { errors } = check;
   if (!Array.isArray(raw)) {
-    errors.push(
-      `${path}.position.maxCollateral: must be an array of { collateralIndex, assets }`,
-    );
+    errors.push(`${path}.position.maxCollateral: must be an array of { collateralIndex, assets }`);
     return undefined;
   }
   if (raw.length === 0) {
@@ -1946,22 +1702,17 @@ function parseMaxCollateralBound(
       continue;
     }
     check.keys(entry, {
-      allow: ["collateralIndex", "assets"],
+      allow: ['collateralIndex', 'assets'],
       path: entryPath,
     });
     const collateralIndex = check.uint256(
-      readField(entry, "collateralIndex"),
+      readField(entry, 'collateralIndex'),
       `${entryPath}.collateralIndex`,
     );
-    const assets = check.uint256(
-      readField(entry, "assets"),
-      `${entryPath}.assets`,
-    );
+    const assets = check.uint256(readField(entry, 'assets'), `${entryPath}.assets`);
     if (collateralIndex !== undefined) {
       if (seen.has(collateralIndex)) {
-        errors.push(
-          `${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`,
-        );
+        errors.push(`${entryPath}.collateralIndex: duplicate index "${collateralIndex}"`);
       } else {
         seen.add(collateralIndex);
       }
@@ -1990,27 +1741,18 @@ function checkRepaymentLegs(
   const { errors } = check;
   const { type } = out;
   if (
-    type === "midnightRepayWithdrawCollateral" ||
-    type === "midnightTakeRepayWithdrawCollateral"
+    type === 'midnightRepayWithdrawCollateral' ||
+    type === 'midnightTakeRepayWithdrawCollateral'
   ) {
-    const position = readField(out, "position");
-    const maxCollateral = isRecord(position)
-      ? readField(position, "maxCollateral")
-      : undefined;
+    const position = readField(out, 'position');
+    const maxCollateral = isRecord(position) ? readField(position, 'maxCollateral') : undefined;
     if (Array.isArray(maxCollateral)) {
       const quotedIndexes = new Set(
-        (collateralWithdrawals ?? []).map(
-          ({ collateralIndex }) => collateralIndex,
-        ),
+        (collateralWithdrawals ?? []).map(({ collateralIndex }) => collateralIndex),
       );
       for (const [i, bound] of maxCollateral.entries()) {
-        const collateralIndex = isRecord(bound)
-          ? readField(bound, "collateralIndex")
-          : undefined;
-        if (
-          typeof collateralIndex === "bigint" &&
-          !quotedIndexes.has(collateralIndex)
-        ) {
+        const collateralIndex = isRecord(bound) ? readField(bound, 'collateralIndex') : undefined;
+        if (typeof collateralIndex === 'bigint' && !quotedIndexes.has(collateralIndex)) {
           errors.push(
             `${path}.position.maxCollateral[${i}].collateralIndex: requires a matching quote.collateralWithdrawals entry`,
           );
@@ -2018,30 +1760,23 @@ function checkRepaymentLegs(
       }
     }
     const maxDebt =
-      isRecord(position) && typeof readField(position, "maxDebt") === "bigint"
-        ? readField(position, "maxDebt")
+      isRecord(position) && typeof readField(position, 'maxDebt') === 'bigint'
+        ? readField(position, 'maxDebt')
         : undefined;
-    const hasRepayLeg =
-      normalizedQuote?.debtRepaid !== undefined || maxDebt !== undefined;
+    const hasRepayLeg = normalizedQuote?.debtRepaid !== undefined || maxDebt !== undefined;
     const hasWithdrawLeg = (collateralWithdrawals?.length ?? 0) > 0;
-    if (type === "midnightTakeRepayWithdrawCollateral" && !hasRepayLeg) {
-      errors.push(
-        `${path}: quote.debtRepaid or position.maxDebt is required for "${type}"`,
-      );
+    if (type === 'midnightTakeRepayWithdrawCollateral' && !hasRepayLeg) {
+      errors.push(`${path}: quote.debtRepaid or position.maxDebt is required for "${type}"`);
     } else if (!hasRepayLeg && !hasWithdrawLeg) {
       errors.push(
         `${path}: quote.debtRepaid, position.maxDebt, or a non-empty quote.collateralWithdrawals is required`,
       );
     }
     if (hasRepayLeg && normalizedQuote?.assetsPaid === undefined) {
-      errors.push(
-        `${path}.quote.assetsPaid: required when the repayment leg is active`,
-      );
+      errors.push(`${path}.quote.assetsPaid: required when the repayment leg is active`);
     }
     if (!hasRepayLeg && normalizedQuote?.assetsPaid !== undefined) {
-      errors.push(
-        `${path}.quote.assetsPaid: cannot be measured without an active repayment leg`,
-      );
+      errors.push(`${path}.quote.assetsPaid: cannot be measured without an active repayment leg`);
     }
   } else if (normalizedQuote?.debtRepaid !== undefined) {
     errors.push(`${path}.quote.debtRepaid: cannot be measured for "${type}"`);
@@ -2053,15 +1788,15 @@ type LimitKey<L = OperationLimit> = L extends unknown ? keyof L : never;
 
 const QUOTE_FIELDS = [
   ...(Object.keys(QUOTE_FIELD_DIRECTION) as (keyof SlippageQuote)[]),
-  "penalty",
+  'penalty',
 ] as const satisfies readonly (keyof SlippageQuote)[];
 
 /** Quote fields an operation must carry: each inner list is an any-of group. */
 type RequiredQuotes = readonly (readonly ScalarQuoteField[])[];
 
 const MARKET_SUBJECT = {
-  markets: ["marketId"],
-  addresses: ["account", "receiver", "assetPaid", "assetReceived"],
+  markets: ['marketId'],
+  addresses: ['account', 'receiver', 'assetPaid', 'assetReceived'],
   requiredAddresses: [],
 } as const satisfies {
   readonly markets: readonly LimitKey[];
@@ -2070,8 +1805,8 @@ const MARKET_SUBJECT = {
 };
 const VAULT_SUBJECT = {
   markets: [],
-  addresses: ["vault", "account", "receiver", "assetPaid", "assetReceived"],
-  requiredAddresses: ["vault"],
+  addresses: ['vault', 'account', 'receiver', 'assetPaid', 'assetReceived'],
+  requiredAddresses: ['vault'],
 } as const satisfies {
   readonly markets: readonly LimitKey[];
   readonly addresses: readonly LimitKey[];
@@ -2095,103 +1830,87 @@ const OPERATION_SPECS: Record<
     readonly onlyRequiredQuotes?: boolean;
   }
 > = {
-  blueSupply: marketSpec([["sharesMinted"], ["assetsPaid"]]),
-  blueWithdraw: marketSpec([["sharesBurned"], ["assetsReceived"]]),
-  blueSupplyCollateral: marketSpec([["collateralSupplied"], ["assetsPaid"]]),
-  blueBorrow: marketSpec([["sharesMinted"], ["assetsReceived"]]),
+  blueSupply: marketSpec([['sharesMinted'], ['assetsPaid']]),
+  blueWithdraw: marketSpec([['sharesBurned'], ['assetsReceived']]),
+  blueSupplyCollateral: marketSpec([['collateralSupplied'], ['assetsPaid']]),
+  blueBorrow: marketSpec([['sharesMinted'], ['assetsReceived']]),
   blueSupplyCollateralBorrow: marketSpec([
-    ["collateralSupplied", "assetsReceived"],
+    ['collateralSupplied', 'assetsReceived'],
     // Debt shares are a cap; a collateral-only use quotes a small positive cap
     // (e.g. 1n, since 0 is rejected) on the inactive leg.
-    ["sharesMinted"],
+    ['sharesMinted'],
     // The pay-in cap is unconditional; a borrow-only use quotes `1n` on it.
-    ["assetsPaid"],
+    ['assetsPaid'],
   ]),
-  blueRepay: marketSpec([["sharesBurned"], ["assetsPaid"]]),
-  blueWithdrawCollateral: marketSpec([
-    ["collateralWithdrawn"],
-    ["assetsReceived"],
-  ]),
+  blueRepay: marketSpec([['sharesBurned'], ['assetsPaid']]),
+  blueWithdrawCollateral: marketSpec([['collateralWithdrawn'], ['assetsReceived']]),
   blueRepayWithdrawCollateral: marketSpec([
-    ["sharesBurned", "assetsReceived"],
+    ['sharesBurned', 'assetsReceived'],
     // Withdrawn collateral is a cap; a repay-only use quotes a small positive
     // cap (e.g. 1n, since 0 is rejected) on the inactive leg.
-    ["collateralWithdrawn"],
+    ['collateralWithdrawn'],
     // The pay-in cap is unconditional; a withdraw-only use quotes `1n` on it.
-    ["assetsPaid"],
+    ['assetsPaid'],
   ]),
   blueRefinance: {
     // `sharesMinted` is the target-market debt-share cap; the collateral a
     // refinance moves between markets is not verified.
-    ...marketSpec([["sharesBurned"], ["sharesMinted"]]),
-    markets: ["sourceMarketId", "targetMarketId"],
+    ...marketSpec([['sharesBurned'], ['sharesMinted']]),
+    markets: ['sourceMarketId', 'targetMarketId'],
   },
-  vaultV1Deposit: vaultSpec([["sharesMinted"], ["assetsPaid"]]),
-  vaultV2Deposit: vaultSpec([["sharesMinted"], ["assetsPaid"]]),
-  vaultV1Withdraw: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV2Withdraw: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV1Redeem: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV2Redeem: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV2ForceWithdraw: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV2ForceRedeem: vaultSpec([["sharesBurned"], ["assetsReceived"]]),
-  vaultV1InKindRedeem: vaultSpec([["sharesBurned"]]),
-  vaultV2InKindRedeem: vaultSpec([["sharesBurned"]]),
+  vaultV1Deposit: vaultSpec([['sharesMinted'], ['assetsPaid']]),
+  vaultV2Deposit: vaultSpec([['sharesMinted'], ['assetsPaid']]),
+  vaultV1Withdraw: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV2Withdraw: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV1Redeem: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV2Redeem: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV2ForceWithdraw: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV2ForceRedeem: vaultSpec([['sharesBurned'], ['assetsReceived']]),
+  vaultV1InKindRedeem: vaultSpec([['sharesBurned']]),
+  vaultV2InKindRedeem: vaultSpec([['sharesBurned']]),
   vaultV1MigrateToV2: {
-    requiredQuotes: [["sharesMinted"], ["sharesBurned"]],
+    requiredQuotes: [['sharesMinted'], ['sharesBurned']],
     markets: [],
-    addresses: [
-      "sourceVault",
-      "targetVault",
-      "account",
-      "receiver",
-      "assetPaid",
-      "assetReceived",
-    ],
-    requiredAddresses: ["sourceVault", "targetVault"],
+    addresses: ['sourceVault', 'targetVault', 'account', 'receiver', 'assetPaid', 'assetReceived'],
+    requiredAddresses: ['sourceVault', 'targetVault'],
   },
   // `marketId` is the Midnight market id; `collateralIndex` is parsed apart
   // because it is the only integer subject field.
-  midnightSupplyCollateral: marketSpec([
-    ["collateralSupplied"],
-    ["assetsPaid"],
-  ]),
-  midnightSupplyCollateralMakeBorrow: marketSpec([
-    ["collateralSupplied"],
-    ["assetsPaid"],
-  ]),
+  midnightSupplyCollateral: marketSpec([['collateralSupplied'], ['assetsPaid']]),
+  midnightSupplyCollateralMakeBorrow: marketSpec([['collateralSupplied'], ['assetsPaid']]),
   midnightSupplyBlueMakeLend: {
     onlyRequiredQuotes: true,
-    requiredQuotes: [["assetsPaid"], ["sharesMinted"]],
-    markets: ["marketId"],
-    addresses: ["loanToken", "account"],
-    requiredAddresses: ["loanToken"],
+    requiredQuotes: [['assetsPaid'], ['sharesMinted']],
+    markets: ['marketId'],
+    addresses: ['loanToken', 'account'],
+    requiredAddresses: ['loanToken'],
   },
   // Credit is measured on `account` (the position owner, `onBehalf`), the
   // payout on `receiver`.
-  midnightRedeem: marketSpec([["creditRedeemed"], ["assetsReceived"]]),
+  midnightRedeem: marketSpec([['creditRedeemed'], ['assetsReceived']]),
   midnightTakeLend: {
-    ...marketSpec([["assetsPaid"], ["unitsBought"]]),
+    ...marketSpec([['assetsPaid'], ['unitsBought']]),
     addresses: [],
   },
   midnightTakeBorrow: {
-    ...marketSpec([["unitsSold"], ["assetsReceived"]]),
-    addresses: ["receiver", "assetPaid", "assetReceived"] as const,
+    ...marketSpec([['unitsSold'], ['assetsReceived']]),
+    addresses: ['receiver', 'assetPaid', 'assetReceived'] as const,
   },
   midnightTakeWithdraw: {
-    ...marketSpec([["creditRedeemed"], ["assetsReceived"]]),
-    addresses: ["receiver", "assetPaid", "assetReceived"] as const,
+    ...marketSpec([['creditRedeemed'], ['assetsReceived']]),
+    addresses: ['receiver', 'assetPaid', 'assetReceived'] as const,
   },
   midnightAdapterSell: {
     onlyRequiredQuotes: true,
-    ...marketSpec([["creditRedeemed"], ["assetsReceived"]]),
-    addresses: ["adapter", "vault"],
-    requiredAddresses: ["adapter", "vault"],
+    ...marketSpec([['creditRedeemed'], ['assetsReceived']]),
+    addresses: ['adapter', 'vault'],
+    requiredAddresses: ['adapter', 'vault'],
   },
   midnightAdapterBuy: {
     onlyRequiredQuotes: true,
-    ...marketSpec([["assetsPaid"], ["unitsBought"]]),
-    addresses: ["adapter", "vault"],
-    requiredAddresses: ["adapter", "vault"],
+    ...marketSpec([['assetsPaid'], ['unitsBought']]),
+    addresses: ['adapter', 'vault'],
+    requiredAddresses: ['adapter', 'vault'],
   },
   midnightSupplyCollateralBatch: {
     ...marketSpec([]),
@@ -2199,19 +1918,19 @@ const OPERATION_SPECS: Record<
   },
   midnightWithdrawCollateralBatch: {
     ...marketSpec([]),
-    addresses: ["receiver"],
+    addresses: ['receiver'],
   },
   midnightSupplyCollateralTakeBorrow: {
-    ...marketSpec([["unitsSold"], ["assetsReceived"]]),
-    addresses: ["receiver"],
+    ...marketSpec([['unitsSold'], ['assetsReceived']]),
+    addresses: ['receiver'],
   },
   midnightRepayWithdrawCollateral: {
     ...marketSpec([]),
-    addresses: ["receiver"],
+    addresses: ['receiver'],
   },
   midnightTakeRepayWithdrawCollateral: {
     ...marketSpec([]),
-    addresses: ["receiver"],
+    addresses: ['receiver'],
   },
 };
 
@@ -2222,9 +1941,9 @@ const OPERATION_SPECS: Record<
  */
 export const missingInKindProceeds = (
   type: OperationType,
-  quote: Pick<SlippageQuote, "positions" | "assetsReceived">,
+  quote: Pick<SlippageQuote, 'positions' | 'assetsReceived'>,
 ): boolean =>
-  (type === "vaultV1InKindRedeem" || type === "vaultV2InKindRedeem") &&
+  (type === 'vaultV1InKindRedeem' || type === 'vaultV2InKindRedeem') &&
   quote.positions === undefined &&
   quote.assetsReceived === undefined;
 
@@ -2249,42 +1968,33 @@ export const conditionalQuoteViolations = (
     field: ScalarQuoteField;
     reason: string;
   }[] = [];
-  if (type === "blueSupplyCollateralBorrow") {
-    if (
-      (quote.sharesMinted ?? 0n) > INACTIVE_LEG_CAP &&
-      quote.assetsReceived === undefined
-    ) {
+  if (type === 'blueSupplyCollateralBorrow') {
+    if ((quote.sharesMinted ?? 0n) > INACTIVE_LEG_CAP && quote.assetsReceived === undefined) {
       violations.push({
-        field: "assetsReceived",
+        field: 'assetsReceived',
         reason: 'the borrow leg is active ("sharesMinted" above 1n)',
       });
     }
-    if (
-      (quote.assetsPaid ?? 0n) > INACTIVE_LEG_CAP &&
-      (quote.collateralSupplied ?? 0n) === 0n
-    ) {
+    if ((quote.assetsPaid ?? 0n) > INACTIVE_LEG_CAP && (quote.collateralSupplied ?? 0n) === 0n) {
       violations.push({
-        field: "collateralSupplied",
+        field: 'collateralSupplied',
         reason: 'the supply leg is active ("assetsPaid" above 1n)',
       });
     }
   }
-  if (type === "blueRepayWithdrawCollateral") {
+  if (type === 'blueRepayWithdrawCollateral') {
     if (
       (quote.collateralWithdrawn ?? 0n) > INACTIVE_LEG_CAP &&
       quote.assetsReceived === undefined
     ) {
       violations.push({
-        field: "assetsReceived",
+        field: 'assetsReceived',
         reason: 'the collateral leg is active ("collateralWithdrawn" above 1n)',
       });
     }
-    if (
-      (quote.assetsPaid ?? 0n) > INACTIVE_LEG_CAP &&
-      quote.sharesBurned === undefined
-    ) {
+    if ((quote.assetsPaid ?? 0n) > INACTIVE_LEG_CAP && quote.sharesBurned === undefined) {
       violations.push({
-        field: "sharesBurned",
+        field: 'sharesBurned',
         reason: 'the repay leg is active ("assetsPaid" above 1n)',
       });
     }
@@ -2318,13 +2028,11 @@ export function requiredQuoteErrors({
     errors.push(
       required.length === 1
         ? `${path}.quote.${required[0]}: required for "${type}"`
-        : `${path}.quote: supply at least one of ${required.map((field) => `"${field}"`).join(", ")} for "${type}"`,
+        : `${path}.quote: supply at least one of ${required.map((field) => `"${field}"`).join(', ')} for "${type}"`,
     );
   }
   for (const { field, reason } of conditionalQuoteViolations(type, quote)) {
-    errors.push(
-      `${path}.quote.${field}: required for "${type}" when ${reason}`,
-    );
+    errors.push(`${path}.quote.${field}: required for "${type}" when ${reason}`);
   }
   return errors;
 }
@@ -2349,53 +2057,47 @@ export function requiredQuoteErrors({
  *   violation.
  * @internal
  */
-export function parseRequest(
-  input: SimulateInputParams,
-  chainId: unknown,
-): ParsedRequest {
+export function parseRequest(input: SimulateInputParams, chainId: unknown): ParsedRequest {
   const check = createChecks();
   const fieldErrors = check.errors;
 
   if (!isRecord(input)) {
-    throw new SimulationValidationError("Invalid simulation input", [
-      "input: must be a request object",
+    throw new SimulationValidationError('Invalid simulation input', [
+      'input: must be a request object',
     ]);
   }
   check.keys(input, {
     allow: [
-      "transactions",
-      "blockNumber",
-      "block",
-      "stateOverrides",
-      "mode",
-      "authorizations",
-      "limits",
+      'transactions',
+      'blockNumber',
+      'block',
+      'stateOverrides',
+      'mode',
+      'authorizations',
+      'limits',
     ],
-    path: "input",
+    path: 'input',
   });
 
   const stateOverrides = structuredClone(input.stateOverrides);
 
   if (
-    typeof chainId !== "number" ||
+    typeof chainId !== 'number' ||
     !Number.isInteger(chainId) ||
     !Number.isSafeInteger(chainId) ||
     chainId <= 0
   ) {
-    fieldErrors.push("client.chain.id: must be a positive safe integer");
+    fieldErrors.push('client.chain.id: must be a positive safe integer');
   }
-  const { transactions, transactionIndices } = parseTransactions(
-    check,
-    input.transactions,
-  );
+  const { transactions, transactionIndices } = parseTransactions(check, input.transactions);
 
   const rawMode = input.mode;
-  let mode: SimulationMode = "final";
+  let mode: SimulationMode = 'final';
   if (rawMode !== undefined) {
     const found = SIMULATION_MODES.find((m) => m === rawMode);
     if (found === undefined) {
       fieldErrors.push(
-        `mode: must be one of ${SIMULATION_MODES.map((m) => `"${m}"`).join(", ")} (got ${String(rawMode)})`,
+        `mode: must be one of ${SIMULATION_MODES.map((m) => `"${m}"`).join(', ')} (got ${String(rawMode)})`,
       );
     } else {
       mode = found;
@@ -2409,11 +2111,10 @@ export function parseRequest(
     transactionCount: transactions.length,
   });
   const adapterOrder =
-    normalizedLimits === "none"
+    normalizedLimits === 'none'
       ? undefined
       : normalizedLimits.operations.find(
-          ({ type }) =>
-            type === "midnightAdapterSell" || type === "midnightAdapterBuy",
+          ({ type }) => type === 'midnightAdapterSell' || type === 'midnightAdapterBuy',
         );
   if (adapterOrder !== undefined) {
     for (const [i, transaction] of transactions.entries()) {
@@ -2424,7 +2125,7 @@ export function parseRequest(
       }
     }
   }
-  if (normalizedLimits !== "none") {
+  if (normalizedLimits !== 'none') {
     checkAdapterBuyFunding(fieldErrors, normalizedLimits.operations);
   }
   // Append cross-field errors after the per-field errors.
@@ -2437,10 +2138,7 @@ export function parseRequest(
 
   const [firstTransaction, ...remainingTransactions] = transactions;
   if (fieldErrors.length > 0 || firstTransaction === undefined) {
-    throw new SimulationValidationError(
-      "Invalid simulation input",
-      fieldErrors,
-    );
+    throw new SimulationValidationError('Invalid simulation input', fieldErrors);
   }
 
   const request: Omit<ParsedRequest, typeof parsedRequestBrand> = {
@@ -2467,7 +2165,7 @@ function parseTransactions(
   // caller's index rather than the filtered position.
   const transactionIndices: number[] = [];
   if (!Array.isArray(rawTransactions) || rawTransactions.length === 0) {
-    fieldErrors.push("transactions: must be a non-empty array");
+    fieldErrors.push('transactions: must be a non-empty array');
   } else {
     for (const [i, tx] of rawTransactions.entries()) {
       const path = `transactions[${i}]`;
@@ -2479,29 +2177,28 @@ function parseTransactions(
         allow: TRANSACTION_KEYS,
         path,
       });
-      const from = check.address(readField(tx, "from"), `${path}.from`);
-      const to = check.address(readField(tx, "to"), `${path}.to`);
+      const from = check.address(readField(tx, 'from'), `${path}.from`);
+      const to = check.address(readField(tx, 'to'), `${path}.to`);
       if (from !== undefined && isAddressEqual(from, zeroAddress)) {
         fieldErrors.push(`${path}.from: must be a non-zero address`);
       }
       if (to !== undefined && isAddressEqual(to, zeroAddress)) {
         fieldErrors.push(`${path}.to: must be a non-zero address`);
       }
-      const data = check.hex(readField(tx, "data"), `${path}.data`);
-      const rawValue = readField(tx, "value");
-      const value =
-        rawValue === undefined ? 0n : check.uint256(rawValue, `${path}.value`);
-      const rawAssertBefore = readField(tx, "assertBefore");
+      const data = check.hex(readField(tx, 'data'), `${path}.data`);
+      const rawValue = readField(tx, 'value');
+      const value = rawValue === undefined ? 0n : check.uint256(rawValue, `${path}.value`);
+      const rawAssertBefore = readField(tx, 'assertBefore');
       const assertBefore =
         rawAssertBefore === undefined
           ? undefined
           : check.assertions(rawAssertBefore, `${path}.assertBefore`);
-      const rawAssertAfter = readField(tx, "assertAfter");
+      const rawAssertAfter = readField(tx, 'assertAfter');
       const assertAfter =
         rawAssertAfter === undefined
           ? undefined
           : check.assertions(rawAssertAfter, `${path}.assertAfter`);
-      const rawAssertLogs = readField(tx, "assertLogs");
+      const rawAssertLogs = readField(tx, 'assertLogs');
       const assertLogs =
         rawAssertLogs === undefined
           ? undefined
@@ -2526,21 +2223,21 @@ function parseTransactions(
 function parseBlockSelection(
   check: FieldChecks,
   input: SimulateInputParams,
-): { blockNumber?: ParsedRequest["blockNumber"]; block?: StateBlock } {
+): { blockNumber?: ParsedRequest['blockNumber']; block?: StateBlock } {
   const fieldErrors = check.errors;
   const rawBlockNumber = input.blockNumber;
-  let blockNumber: bigint | Exclude<BlockTag, "pending"> | undefined;
+  let blockNumber: bigint | Exclude<BlockTag, 'pending'> | undefined;
   if (rawBlockNumber !== undefined) {
-    if (typeof rawBlockNumber === "bigint" && rawBlockNumber >= 0n) {
+    if (typeof rawBlockNumber === 'bigint' && rawBlockNumber >= 0n) {
       blockNumber = rawBlockNumber;
     } else {
       const tag =
-        typeof rawBlockNumber === "string"
+        typeof rawBlockNumber === 'string'
           ? BLOCK_TAGS.find((t) => t === rawBlockNumber)
           : undefined;
       if (tag === undefined) {
         fieldErrors.push(
-          `blockNumber: must be a non-negative bigint or one of ${BLOCK_TAGS.map((t) => `"${t}"`).join(", ")}`,
+          `blockNumber: must be a non-negative bigint or one of ${BLOCK_TAGS.map((t) => `"${t}"`).join(', ')}`,
         );
       } else {
         blockNumber = tag;
@@ -2552,28 +2249,18 @@ function parseBlockSelection(
   let block: StateBlock | undefined;
   if (rawBlock !== undefined) {
     if (isRecord(rawBlock)) {
-      check.keys(rawBlock, { allow: BLOCK_KEYS, path: "block" });
-      const number = check.uint256(
-        readField(rawBlock, "number"),
-        "block.number",
-      );
-      const hash = check.bytes32(readField(rawBlock, "hash"), "block.hash");
-      const timestamp = check.uint256(
-        readField(rawBlock, "timestamp"),
-        "block.timestamp",
-      );
-      if (
-        number !== undefined &&
-        hash !== undefined &&
-        timestamp !== undefined
-      ) {
+      check.keys(rawBlock, { allow: BLOCK_KEYS, path: 'block' });
+      const number = check.uint256(readField(rawBlock, 'number'), 'block.number');
+      const hash = check.bytes32(readField(rawBlock, 'hash'), 'block.hash');
+      const timestamp = check.uint256(readField(rawBlock, 'timestamp'), 'block.timestamp');
+      if (number !== undefined && hash !== undefined && timestamp !== undefined) {
         block = { number, hash: hash.toLowerCase() as Hex, timestamp };
       }
     } else {
-      fieldErrors.push("block: must be an object");
+      fieldErrors.push('block: must be an object');
     }
     if (rawBlockNumber !== undefined) {
-      fieldErrors.push("block: cannot be combined with blockNumber");
+      fieldErrors.push('block: cannot be combined with blockNumber');
     }
   }
   return { blockNumber, block };
@@ -2588,16 +2275,13 @@ function parseAuthorizations(
   if (rawAuthorizations !== undefined) {
     if (Array.isArray(rawAuthorizations)) {
       for (const [i, authorization] of rawAuthorizations.entries()) {
-        const parsed = check.authorization(
-          authorization,
-          `authorizations[${i}]`,
-        );
+        const parsed = check.authorization(authorization, `authorizations[${i}]`);
         if (parsed !== undefined) {
           authorizations.push(parsed);
         }
       }
     } else {
-      fieldErrors.push("authorizations: must be an array");
+      fieldErrors.push('authorizations: must be an array');
     }
   }
   return authorizations;
@@ -2605,25 +2289,19 @@ function parseAuthorizations(
 
 function parseLimits(
   check: FieldChecks,
-  {
-    limits,
-    transactionCount,
-  }: { readonly limits: unknown; readonly transactionCount: number },
-): ParsedRequest["limits"] {
+  { limits, transactionCount }: { readonly limits: unknown; readonly transactionCount: number },
+): ParsedRequest['limits'] {
   const fieldErrors = check.errors;
   const operations: ParsedOperationLimit[] = [];
   const leverage: LeverageOperationLimit[] = [];
   // Assigned on every branch: never defaulting to the opt-out.
-  let normalizedLimits: ParsedRequest["limits"];
-  if (limits === "none") {
-    normalizedLimits = "none";
+  let normalizedLimits: ParsedRequest['limits'];
+  if (limits === 'none') {
+    normalizedLimits = 'none';
   } else if (isRecord(limits)) {
-    check.keys(limits, { allow: LIMITS_KEYS, path: "limits" });
-    const effects = parseEffects(
-      readField(limits, "effects"),
-      transactionCount,
-    );
-    const rawOperations = readField(limits, "operations");
+    check.keys(limits, { allow: LIMITS_KEYS, path: 'limits' });
+    const effects = parseEffects(readField(limits, 'effects'), transactionCount);
+    const rawOperations = readField(limits, 'operations');
     if (!Array.isArray(rawOperations)) {
       fieldErrors.push('limits.operations: must be an array (or pass "none")');
     } else if (rawOperations.length === 0 && !effects?.length) {
@@ -2632,10 +2310,7 @@ function parseLimits(
       );
     } else {
       for (const [i, operation] of rawOperations.entries()) {
-        if (
-          isRecord(operation) &&
-          isLeverageOperationType(readField(operation, "type"))
-        ) {
+        if (isRecord(operation) && isLeverageOperationType(readField(operation, 'type'))) {
           const parsedLeverage = parseLeverageLimit(check, {
             operation: operation as Record<string, unknown>,
             path: `limits.operations[${i}]`,
@@ -2645,10 +2320,7 @@ function parseLimits(
           }
           continue;
         }
-        const parsedOperation = check.operation(
-          operation,
-          `limits.operations[${i}]`,
-        );
+        const parsedOperation = check.operation(operation, `limits.operations[${i}]`);
         if (parsedOperation !== undefined) {
           operations.push(parsedOperation);
         }
@@ -2657,8 +2329,7 @@ function parseLimits(
         rawOperations.length > 1 &&
         rawOperations.some(
           (operation) =>
-            isRecord(operation) &&
-            isLeverageOperationType(readField(operation, "type")),
+            isRecord(operation) && isLeverageOperationType(readField(operation, 'type')),
         )
       ) {
         fieldErrors.push(
@@ -2666,22 +2337,19 @@ function parseLimits(
         );
       }
     }
-    const rawApprovals = readField(limits, "approvals");
+    const rawApprovals = readField(limits, 'approvals');
     let approvals: ApprovalLimit[] | undefined;
     if (rawApprovals !== undefined) {
       if (Array.isArray(rawApprovals)) {
         approvals = [];
         for (const [i, approval] of rawApprovals.entries()) {
-          const parsedApproval = check.approvalLimit(
-            approval,
-            `limits.approvals[${i}]`,
-          );
+          const parsedApproval = check.approvalLimit(approval, `limits.approvals[${i}]`);
           if (parsedApproval !== undefined) {
             approvals.push(parsedApproval);
           }
         }
       } else {
-        fieldErrors.push("limits.approvals: must be an array");
+        fieldErrors.push('limits.approvals: must be an array');
       }
     }
     normalizedLimits = {
@@ -2691,7 +2359,7 @@ function parseLimits(
       ...(approvals === undefined ? {} : { approvals }),
     };
   } else {
-    normalizedLimits = "none";
+    normalizedLimits = 'none';
     fieldErrors.push(
       limits === undefined
         ? 'limits: is required; pass limits or "none"'
@@ -2716,13 +2384,13 @@ function checkAdapterBuyFunding(
     `${adapter.toLowerCase()}:${marketId.toLowerCase()}`;
   const fundingByBuy = new Map<string, { index: number; funding: string }>();
   for (const [index, operation] of operations.entries()) {
-    if (operation.type !== "midnightAdapterBuy") {
+    if (operation.type !== 'midnightAdapterBuy') {
       continue;
     }
     const { fundingWithdrawal } = operation;
     const funding =
       fundingWithdrawal === undefined
-        ? "none"
+        ? 'none'
         : routeKey(fundingWithdrawal.adapter, fundingWithdrawal.marketId);
     const buy = routeKey(operation.adapter, operation.marketId);
     const first = fundingByBuy.get(buy);
@@ -2735,8 +2403,7 @@ function checkAdapterBuyFunding(
     }
     const sell = operations.findIndex(
       (other) =>
-        other.type === "midnightAdapterSell" &&
-        routeKey(other.adapter, other.marketId) === funding,
+        other.type === 'midnightAdapterSell' && routeKey(other.adapter, other.marketId) === funding,
     );
     if (sell !== -1) {
       fieldErrors.push(
@@ -2745,8 +2412,7 @@ function checkAdapterBuyFunding(
     }
     const sameVault = operations.findIndex(
       (other) =>
-        other.type === "midnightAdapterSell" &&
-        isAddressEqual(other.vault, operation.vault),
+        other.type === 'midnightAdapterSell' && isAddressEqual(other.vault, operation.vault),
     );
     if (sameVault !== -1) {
       fieldErrors.push(
@@ -2784,22 +2450,22 @@ function checkBundleIdentity(
   for (const [i, authorization] of authorizations.entries()) {
     const { owner: authorizationOwnerAddress, domainChainId } = (() => {
       switch (authorization.type) {
-        case "erc20Approval":
+        case 'erc20Approval':
           return { owner: authorization.owner, domainChainId: undefined };
-        case "permit2SignatureTransfer":
+        case 'permit2SignatureTransfer':
           return {
             owner: authorization.owner,
             domainChainId: authorization.typedData.domain.chainId,
           };
-        case "erc2612Permit":
+        case 'erc2612Permit':
           return {
             owner: authorization.typedData.message.owner,
             domainChainId: authorization.typedData.domain.chainId,
           };
-        case "blueAuthorization":
+        case 'blueAuthorization':
           return { owner: authorization.authorizer, domainChainId: undefined };
-        case "blueAuthorizationSignature":
-        case "midnightAuthorizationSignature":
+        case 'blueAuthorizationSignature':
+        case 'midnightAuthorizationSignature':
           return {
             owner: authorization.typedData.message.authorizer,
             domainChainId: authorization.typedData.domain.chainId,
@@ -2810,17 +2476,14 @@ function checkBundleIdentity(
         }
       }
     })();
-    if (
-      owner !== undefined &&
-      !isAddressEqual(authorizationOwnerAddress, owner)
-    ) {
+    if (owner !== undefined && !isAddressEqual(authorizationOwnerAddress, owner)) {
       fieldErrors.push(
         `authorizations[${i}]: owner must equal the bundle sender ${owner} (got ${authorizationOwnerAddress})`,
       );
     }
     if (
       domainChainId !== undefined &&
-      typeof chainId === "number" &&
+      typeof chainId === 'number' &&
       BigInt(domainChainId) !== BigInt(chainId)
     ) {
       fieldErrors.push(

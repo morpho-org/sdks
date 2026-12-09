@@ -37,4 +37,4 @@ export type {
   SetterRatifierDataVerificationParams,
   SetterRatifierRatifyRequest,
   VerifiedEcrecoverRatifierData,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

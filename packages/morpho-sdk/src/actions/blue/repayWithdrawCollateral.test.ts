@@ -1,6 +1,6 @@
-import { type MarketId, MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
+import { type MarketId, MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
 import {
   decodeFunctionData,
   getAddress,
@@ -9,10 +9,11 @@ import {
   toHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { blueBundlesV1Abi } from "../../abis.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   type AuthorizationRequirementSignature,
   type BundlesTokenRequirementSignature,
@@ -23,29 +24,27 @@ import {
   NativeFundingAmountMismatchError,
   NonPositiveInputError,
   UnexpectedRequirementSignatureError,
-} from "../../types/index.js";
-import { blueRepay } from "./repay.js";
-import { blueRepayWithdrawCollateral } from "./repayWithdrawCollateral.js";
-import { blueWithdrawCollateral } from "./withdrawCollateral.js";
+} from '../../types/index.js';
+import { blueRepay } from './repay.js';
+import { blueRepayWithdrawCollateral } from './repayWithdrawCollateral.js';
+import { blueWithdrawCollateral } from './withdrawCollateral.js';
 
 const chainId = mainnet.id;
-const userAddress = getAddress("0x00000000000000000000000000000000000000A1");
-const referralFeeRecipient = getAddress(
-  "0x00000000000000000000000000000000000000f1",
-);
+const userAddress = getAddress('0x00000000000000000000000000000000000000A1');
+const referralFeeRecipient = getAddress('0x00000000000000000000000000000000000000f1');
 const marketParamsInput = {
-  loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-  collateralToken: getAddress("0x0000000000000000000000000000000000000012"),
-  oracle: getAddress("0x0000000000000000000000000000000000000013"),
-  irm: getAddress("0x0000000000000000000000000000000000000014"),
+  loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+  collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+  oracle: getAddress('0x0000000000000000000000000000000000000013'),
+  irm: getAddress('0x0000000000000000000000000000000000000014'),
   lltv: 860000000000000000n,
 } as const;
 const marketParams = new MarketParams(marketParamsInput);
 const market = { chainId, marketParams };
 const maxLtv = 850000000000000000n;
 const deadline = 1_900_000_000n;
-const metadata = { origin: "a1b2c3d4" } as const;
-const emptyPermit = { kind: 0, data: "0x" } as const;
+const metadata = { origin: 'a1b2c3d4' } as const;
+const emptyPermit = { kind: 0, data: '0x' } as const;
 const emptyAuthorization = {
   signature: { v: 0, r: zeroHash, s: zeroHash },
   nonce: 0n,
@@ -55,8 +54,8 @@ const positiveUint256Arbitrary = fc.bigInt({ min: 1n, max: maxUint256 });
 const uint256Arbitrary = fc.bigInt({ min: 0n, max: maxUint256 });
 const ltvArbitrary = fc.bigInt({ min: 0n, max: MathLib.WAD });
 
-describe("blueRepayWithdrawCollateral", () => {
-  test("default", () => {
+describe('blueRepayWithdrawCollateral', () => {
+  test('default', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const plain = blueRepayWithdrawCollateral({
       market,
@@ -88,15 +87,11 @@ describe("blueRepayWithdrawCollateral", () => {
       metadata,
     });
 
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.blueBundlesV1"),
-    );
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.blueBundlesV1'));
     expect(transaction.value).toBe(0n);
     expect(transaction.data).toBe(`${plain.data}${metadata.origin}`);
-    expect(
-      decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "blueBundlesV1RepayAndWithdrawCollateral",
+    expect(decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'blueBundlesV1RepayAndWithdrawCollateral',
       args: [
         marketParamsInput,
         5n,
@@ -112,7 +107,7 @@ describe("blueRepayWithdrawCollateral", () => {
       ],
     });
     expect(transaction.action).toEqual({
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       args: {
         market: marketParams.id,
         repayAssets: 5n,
@@ -132,7 +127,7 @@ describe("blueRepayWithdrawCollateral", () => {
     expect(Object.isFrozen(transaction.action.args)).toBe(true);
   });
 
-  test("behavior: calldata round-trips across bounded primitive inputs", () => {
+  test('behavior: calldata round-trips across bounded primitive inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -163,11 +158,9 @@ describe("blueRepayWithdrawCollateral", () => {
             abi: blueBundlesV1Abi,
             data: transaction.data,
           });
-          if (
-            decoded.functionName !== "blueBundlesV1RepayAndWithdrawCollateral"
-          ) {
+          if (decoded.functionName !== 'blueBundlesV1RepayAndWithdrawCollateral') {
             throw new TypeError(
-              "Unexpected BlueBundlesV1 repay and collateral withdrawal function",
+              'Unexpected BlueBundlesV1 repay and collateral withdrawal function',
             );
           }
 
@@ -197,7 +190,7 @@ describe("blueRepayWithdrawCollateral", () => {
     );
   });
 
-  test("behavior: composes either leg independently and normalizes fees", () => {
+  test('behavior: composes either leg independently and normalizes fees', () => {
     const repayOnly = decodeFunctionData({
       abi: blueBundlesV1Abi,
       data: blueRepayWithdrawCollateral({
@@ -249,13 +242,13 @@ describe("blueRepayWithdrawCollateral", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: InputExceedsMaxError when a uint256 argument overflows", () => {
+  test('error: InputExceedsMaxError when a uint256 argument overflows', () => {
     for (const field of [
-      "repayAssets",
-      "repayShares",
-      "maxRepayAssets",
-      "collateralAssets",
-      "maxLtv",
+      'repayAssets',
+      'repayShares',
+      'maxRepayAssets',
+      'collateralAssets',
+      'maxLtv',
     ] as const) {
       expect(() =>
         blueRepayWithdrawCollateral({
@@ -275,7 +268,7 @@ describe("blueRepayWithdrawCollateral", () => {
     }
   });
 
-  test("error: InputExceedsMaxError when a withdrawal-only call carries repay funding", () => {
+  test('error: InputExceedsMaxError when a withdrawal-only call carries repay funding', () => {
     expect(() =>
       blueRepayWithdrawCollateral({
         market,
@@ -292,7 +285,7 @@ describe("blueRepayWithdrawCollateral", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("behavior: preserves the saturated full-repay sentinel and refund cap", () => {
+  test('behavior: preserves the saturated full-repay sentinel and refund cap', () => {
     const transaction = blueRepayWithdrawCollateral({
       market,
       args: {
@@ -310,21 +303,15 @@ describe("blueRepayWithdrawCollateral", () => {
       data: transaction.data,
     });
 
-    expect(decoded.args?.slice(1, 6)).toEqual([
-      0n,
-      maxUint256,
-      123n,
-      0n,
-      maxUint256,
-    ]);
+    expect(decoded.args?.slice(1, 6)).toEqual([0n, maxUint256, 123n, 0n, maxUint256]);
     expect(transaction.action.args.repayShares).toBe(maxUint256);
     expect(transaction.action.args.maxRepayAssets).toBe(123n);
   });
 
-  test("behavior: native repayment funds the full refund cap", () => {
+  test('behavior: native repayment funds the full refund cap', () => {
     const nativeMarketParams = new MarketParams({
       ...marketParamsInput,
-      loanToken: getChainAddress(chainId, "wNative"),
+      loanToken: getChainAddress(chainId, 'wNative'),
     });
     const nativeMarket = { chainId, marketParams: nativeMarketParams };
     const transaction = blueRepayWithdrawCollateral({
@@ -390,8 +377,8 @@ describe("blueRepayWithdrawCollateral", () => {
     ).toThrow(MaxRepayAssetsBelowRepayAssetsError);
   });
 
-  test("error: rejects mutually exclusive amounts and inactive signatures", () => {
-    const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
+  test('error: rejects mutually exclusive amounts and inactive signatures', () => {
+    const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
     const signature = serializeSignature({
       r: toHex(1n, { size: 32 }),
       s: toHex(2n, { size: 32 }),
@@ -402,12 +389,12 @@ describe("blueRepayWithdrawCollateral", () => {
         owner: userAddress,
         nonce: 1n,
         asset: marketParams.loanToken,
-        signature: "0x1234",
+        signature: '0x1234',
         amount: 5n,
         deadline,
       },
       action: {
-        type: "permit2SignatureTransfer",
+        type: 'permit2SignatureTransfer',
         args: { spender: blueBundlesV1, amount: 5n, nonce: 1n, deadline },
       },
     } satisfies BundlesTokenRequirementSignature;
@@ -421,7 +408,7 @@ describe("blueRepayWithdrawCollateral", () => {
         signature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: { authorized: blueBundlesV1, isAuthorized: true, deadline },
       },
     } satisfies AuthorizationRequirementSignature;
@@ -473,8 +460,8 @@ describe("blueRepayWithdrawCollateral", () => {
   });
 });
 
-describe("blueRepayWithdrawCollateral — action metadata", () => {
-  test("behavior: referralFeeAssets is the fee charged on top of the repay", () => {
+describe('blueRepayWithdrawCollateral — action metadata', () => {
+  test('behavior: referralFeeAssets is the fee charged on top of the repay', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = blueRepayWithdrawCollateral({
       market,
@@ -492,7 +479,7 @@ describe("blueRepayWithdrawCollateral — action metadata", () => {
     });
     expect(transaction.action.args.referralFeeAssets).toBe(10n);
   });
-  test("behavior: referralFeeAssets is omitted in exact-shares mode", () => {
+  test('behavior: referralFeeAssets is omitted in exact-shares mode', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = blueRepayWithdrawCollateral({
       market,
@@ -512,7 +499,7 @@ describe("blueRepayWithdrawCollateral — action metadata", () => {
   });
 });
 
-describe("blueRepayWithdrawCollateral market identity", () => {
+describe('blueRepayWithdrawCollateral market identity', () => {
   const withStaleId = (tuple: MarketParams, id: MarketId): MarketParams =>
     Object.assign(Object.create(MarketParams.prototype), tuple, { id });
   const staleMarket = {
@@ -520,13 +507,13 @@ describe("blueRepayWithdrawCollateral market identity", () => {
     marketParams: withStaleId(
       new MarketParams({
         ...marketParamsInput,
-        oracle: getAddress("0x0000000000000000000000000000000000000023"),
+        oracle: getAddress('0x0000000000000000000000000000000000000023'),
       }),
       marketParams.id,
     ),
   };
 
-  test("error: rejects market params whose id does not hash from the tuple", () => {
+  test('error: rejects market params whose id does not hash from the tuple', () => {
     expect(() =>
       blueRepayWithdrawCollateral({
         market: staleMarket,

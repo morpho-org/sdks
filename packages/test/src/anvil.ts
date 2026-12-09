@@ -1,31 +1,28 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import _kebabCase from "lodash.kebabcase";
+import _kebabCase from 'lodash.kebabcase';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   AnvilCleanupError,
   AnvilProcessError,
   AnvilStartupError,
   createAnvilFailureCleanupError,
-} from "./errors.js";
-import { isolateForkCache } from "./forkCache.js";
-import {
-  type createForkBootstrapBlock,
-  type ForkProxy,
-  startForkProxy,
-} from "./forkProxy.js";
+} from './errors.js';
+import { isolateForkCache } from './forkCache.js';
+import { type createForkBootstrapBlock, type ForkProxy, startForkProxy } from './forkProxy.js';
 
 type ForkCache = Awaited<ReturnType<typeof isolateForkCache>>;
 
 // The fork proxy's fetch ignores these, so Anvil forks directly when one is set.
 const EGRESS_PROXY_VARIABLES = [
-  "HTTP_PROXY",
-  "http_proxy",
-  "HTTPS_PROXY",
-  "https_proxy",
-  "ALL_PROXY",
-  "all_proxy",
+  'HTTP_PROXY',
+  'http_proxy',
+  'HTTPS_PROXY',
+  'https_proxy',
+  'ALL_PROXY',
+  'all_proxy',
 ];
 
 const ANVIL_FORCE_KILL_TIMEOUT_MS = 5_000;
@@ -174,27 +171,27 @@ export interface AnvilArgs {
    * The EVM hardfork to use.
    */
   hardfork?:
-    | "Frontier"
-    | "Homestead"
-    | "Dao"
-    | "Tangerine"
-    | "SpuriousDragon"
-    | "Byzantium"
-    | "Constantinople"
-    | "Petersburg"
-    | "Istanbul"
-    | "Muirglacier"
-    | "Berlin"
-    | "London"
-    | "ArrowGlacier"
-    | "GrayGlacier"
-    | "Paris"
-    | "Shanghai"
-    | "Cancun"
-    | "Prague"
-    | "Osaka"
-    | "Karst"
-    | "Latest"
+    | 'Frontier'
+    | 'Homestead'
+    | 'Dao'
+    | 'Tangerine'
+    | 'SpuriousDragon'
+    | 'Byzantium'
+    | 'Constantinople'
+    | 'Petersburg'
+    | 'Istanbul'
+    | 'Muirglacier'
+    | 'Berlin'
+    | 'London'
+    | 'ArrowGlacier'
+    | 'GrayGlacier'
+    | 'Paris'
+    | 'Shanghai'
+    | 'Cancun'
+    | 'Prague'
+    | 'Osaka'
+    | 'Karst'
+    | 'Latest'
     | undefined;
   /**
    * The host the server will listen on.
@@ -325,32 +322,32 @@ export interface AnvilArgs {
 function toArgs(obj: AnvilArgs) {
   return Object.entries(obj).flatMap<string>(([key, value]) => {
     // Output is already captured; --silent would hide the readiness banner.
-    if (key === "silent") {
+    if (key === 'silent') {
       return [];
     }
     if (value === undefined) {
       return [];
     }
 
-    if (key === "forkHeader") {
+    if (key === 'forkHeader') {
       return Object.entries(obj.forkHeader ?? {}).flatMap(([name, header]) => [
-        "--fork-header",
+        '--fork-header',
         `${name}: ${header}`,
       ]);
     }
 
     if (Array.isArray(value)) {
-      return [`--${_kebabCase(key)}`, value.join(",")];
+      return [`--${_kebabCase(key)}`, value.join(',')];
     }
 
-    if (typeof value === "object" && value !== null) {
+    if (typeof value === 'object' && value !== null) {
       return Object.entries(value).flatMap(([subKey, subValue]) => {
         if (subValue === undefined) {
           return [];
         }
 
         const flag = `--${_kebabCase(`${key}.${subKey}`)}`;
-        return [flag, Array.isArray(subValue) ? subValue.join(",") : subValue];
+        return [flag, Array.isArray(subValue) ? subValue.join(',') : subValue];
       });
     }
 
@@ -364,7 +361,7 @@ function toArgs(obj: AnvilArgs) {
     }
 
     const stringified = value.toString();
-    if (stringified === "") {
+    if (stringified === '') {
       return [flag];
     }
 
@@ -377,9 +374,7 @@ export interface SpawnAnvilOptions {
   /** Cancels startup when aborted. */
   readonly signal?: AbortSignal | undefined;
   /** @internal A historical block cache scoped to one upstream and Vitest fixture. */
-  readonly bootstrapBlock?:
-    | ReturnType<typeof createForkBootstrapBlock>
-    | undefined;
+  readonly bootstrapBlock?: ReturnType<typeof createForkBootstrapBlock> | undefined;
   /**
    * Maximum time in milliseconds to wait for Anvil to start listening.
    *
@@ -413,25 +408,21 @@ export interface SpawnedAnvil {
 }
 
 function createAnvilDiagnostics(args: AnvilArgs) {
-  const shouldRedactForkCredentials =
-    args.redactForkUrl ?? process.env.CI === "true";
+  const shouldRedactForkCredentials = args.redactForkUrl ?? process.env.CI === 'true';
   const diagnosticRedactions: {
     readonly replacement: string;
     readonly value: string;
   }[] = [];
   if (args.forkUrl) {
     diagnosticRedactions.push({
-      replacement: "<redacted-fork-url>",
+      replacement: '<redacted-fork-url>',
       value: args.forkUrl,
     });
   }
   for (const value of Object.values(args.forkHeader ?? {})) {
-    if (
-      value !== "" &&
-      !diagnosticRedactions.some((redaction) => redaction.value === value)
-    ) {
+    if (value !== '' && !diagnosticRedactions.some((redaction) => redaction.value === value)) {
       diagnosticRedactions.push({
-        replacement: "<redacted-fork-header>",
+        replacement: '<redacted-fork-header>',
         value,
       });
     }
@@ -457,21 +448,18 @@ function createAnvilDiagnostics(args: AnvilArgs) {
         continue;
       }
 
-      formatted.push(
-        diagnostics.slice(plainStart, cursor),
-        redaction.replacement,
-      );
+      formatted.push(diagnostics.slice(plainStart, cursor), redaction.replacement);
       cursor += redaction.value.length;
       plainStart = cursor;
     }
     formatted.push(diagnostics.slice(plainStart));
-    return formatted.join("");
+    return formatted.join('');
   };
   const formatAnvilCause = (cause: unknown) => {
     if (!shouldRedactForkCredentials || diagnosticRedactions.length === 0) {
       return cause;
     }
-    if (typeof cause === "string") {
+    if (typeof cause === 'string') {
       return formatAnvilDiagnostics(cause);
     }
     if (!(cause instanceof Error)) {
@@ -485,15 +473,13 @@ function createAnvilDiagnostics(args: AnvilArgs) {
     ) as Error;
     for (const property of Reflect.ownKeys(formattedCause)) {
       const value = Reflect.get(formattedCause, property);
-      if (typeof value === "string") {
+      if (typeof value === 'string') {
         Reflect.set(formattedCause, property, formatAnvilDiagnostics(value));
       } else if (Array.isArray(value)) {
         Reflect.set(
           formattedCause,
           property,
-          value.map((item) =>
-            typeof item === "string" ? formatAnvilDiagnostics(item) : item,
-          ),
+          value.map((item) => (typeof item === 'string' ? formatAnvilDiagnostics(item) : item)),
         );
       }
     }
@@ -514,12 +500,11 @@ function trackAnvilStderr({
   maxRedactionLength,
   formatAnvilDiagnostics,
 }: ReturnType<typeof createAnvilDiagnostics>) {
-  let stderr = "";
-  let stderrCarry = "";
-  let stderrLine = "";
+  let stderr = '';
+  let stderrCarry = '';
+  let stderrLine = '';
   const diagnosticCarryLength = Math.max(maxRedactionLength - 1, 0);
-  const stderrLineBufferLength =
-    ANVIL_DIAGNOSTICS_MAX_LENGTH + diagnosticCarryLength;
+  const stderrLineBufferLength = ANVIL_DIAGNOSTICS_MAX_LENGTH + diagnosticCarryLength;
 
   function append(dataString: string, warnPort: number | undefined) {
     // Startup warnings are diagnostic; only timeout, error, or early close is fatal.
@@ -535,10 +520,9 @@ function trackAnvilStderr({
         );
         cursor += redaction?.value.length ?? 1;
       }
-      stderr =
-        `${stderr}${formatAnvilDiagnostics(rawDiagnostics.slice(0, cursor))}`.slice(
-          -ANVIL_DIAGNOSTICS_MAX_LENGTH,
-        );
+      stderr = `${stderr}${formatAnvilDiagnostics(rawDiagnostics.slice(0, cursor))}`.slice(
+        -ANVIL_DIAGNOSTICS_MAX_LENGTH,
+      );
       stderrCarry = rawDiagnostics.slice(cursor);
     }
     if (warnPort === undefined) {
@@ -546,16 +530,16 @@ function trackAnvilStderr({
     }
 
     if (!shouldRedactForkCredentials || diagnosticRedactions.length === 0) {
-      console.warn(`[port ${warnPort || "??"}] ${dataString}`);
+      console.warn(`[port ${warnPort || '??'}] ${dataString}`);
       return;
     }
 
     // Buffer complete lines so stream chunks cannot split a credential around replacement.
     stderrLine += dataString;
-    const lastLineBreak = stderrLine.lastIndexOf("\n");
+    const lastLineBreak = stderrLine.lastIndexOf('\n');
     if (lastLineBreak !== -1) {
       console.warn(
-        `[port ${warnPort || "??"}] ${formatAnvilDiagnostics(stderrLine.slice(0, lastLineBreak + 1))}`,
+        `[port ${warnPort || '??'}] ${formatAnvilDiagnostics(stderrLine.slice(0, lastLineBreak + 1))}`,
       );
       stderrLine = stderrLine.slice(lastLineBreak + 1);
     }
@@ -569,7 +553,7 @@ function trackAnvilStderr({
         cursor += redaction?.value.length ?? 1;
       }
       console.warn(
-        `[port ${warnPort || "??"}] ${formatAnvilDiagnostics(stderrLine.slice(0, cursor))}`,
+        `[port ${warnPort || '??'}] ${formatAnvilDiagnostics(stderrLine.slice(0, cursor))}`,
       );
       stderrLine = stderrLine.slice(cursor);
     }
@@ -577,16 +561,11 @@ function trackAnvilStderr({
   return {
     append,
     getDetails: () =>
-      `${stderr}${formatAnvilDiagnostics(stderrCarry)}`
-        .slice(-ANVIL_DIAGNOSTICS_MAX_LENGTH)
-        .trim(),
+      `${stderr}${formatAnvilDiagnostics(stderrCarry)}`.slice(-ANVIL_DIAGNOSTICS_MAX_LENGTH).trim(),
   };
 }
 
-function getProcessCloseTimeout(
-  forceKillAfterMs: number | false,
-  signalSent: boolean,
-) {
+function getProcessCloseTimeout(forceKillAfterMs: number | false, signalSent: boolean) {
   if (forceKillAfterMs === false) {
     return signalSent ? undefined : ANVIL_PROCESS_CLOSE_GRACE_MS;
   }
@@ -603,9 +582,7 @@ function createAnvilStop(
   }: {
     readonly forceKillAfterMs: number | false;
     readonly rejectProcessClosed: (error: AnvilCleanupError) => void;
-    readonly formatAnvilCause: ReturnType<
-      typeof createAnvilDiagnostics
-    >["formatAnvilCause"];
+    readonly formatAnvilCause: ReturnType<typeof createAnvilDiagnostics>['formatAnvilCause'];
     readonly getProcessError: () => unknown;
   },
 ) {
@@ -631,12 +608,9 @@ function createAnvilStop(
     if (subprocess.exitCode === null && subprocess.signalCode === null) {
       stopRequested = true;
       try {
-        signalSent = subprocess.kill("SIGINT");
+        signalSent = subprocess.kill('SIGINT');
       } catch (error) {
-        console.warn(
-          "Failed to send SIGINT to Anvil.",
-          formatAnvilCause(error),
-        );
+        console.warn('Failed to send SIGINT to Anvil.', formatAnvilCause(error));
       }
 
       if (forceKillAfterMs !== false) {
@@ -646,30 +620,21 @@ function createAnvilStop(
           }
 
           try {
-            forceKillSent = subprocess.kill("SIGKILL");
+            forceKillSent = subprocess.kill('SIGKILL');
             if (!forceKillSent) {
-              console.warn("Failed to send SIGKILL to Anvil after timeout.");
+              console.warn('Failed to send SIGKILL to Anvil after timeout.');
             }
           } catch (error) {
-            console.warn(
-              "Failed to send SIGKILL to Anvil after timeout.",
-              formatAnvilCause(error),
-            );
+            console.warn('Failed to send SIGKILL to Anvil after timeout.', formatAnvilCause(error));
           }
         }, forceKillAfterMs);
-        if (
-          typeof forceKillTimeout === "object" &&
-          "unref" in forceKillTimeout
-        ) {
+        if (typeof forceKillTimeout === 'object' && 'unref' in forceKillTimeout) {
           forceKillTimeout.unref();
         }
       }
     }
 
-    const processCloseTimeoutMs = getProcessCloseTimeout(
-      forceKillAfterMs,
-      signalSent,
-    );
+    const processCloseTimeoutMs = getProcessCloseTimeout(forceKillAfterMs, signalSent);
     if (processCloseTimeoutMs !== undefined) {
       processCloseTimeout = globalThis.setTimeout(() => {
         if (processCloseObserved) {
@@ -683,10 +648,7 @@ function createAnvilStop(
           ),
         );
       }, processCloseTimeoutMs);
-      if (
-        typeof processCloseTimeout === "object" &&
-        "unref" in processCloseTimeout
-      ) {
+      if (typeof processCloseTimeout === 'object' && 'unref' in processCloseTimeout) {
         processCloseTimeout.unref();
       }
     }
@@ -721,9 +683,7 @@ function trackAnvilProcess(
     readonly forkCache: ForkCache;
     readonly forkProxy: ForkProxy | undefined;
     readonly forceKillAfterMs: number | false;
-    readonly formatAnvilCause: ReturnType<
-      typeof createAnvilDiagnostics
-    >["formatAnvilCause"];
+    readonly formatAnvilCause: ReturnType<typeof createAnvilDiagnostics>['formatAnvilCause'];
   },
 ) {
   let processError: unknown;
@@ -744,7 +704,7 @@ function trackAnvilProcess(
   void processClosed.catch((error) => {
     if (!cleanupAwaited) {
       console.warn(
-        "Anvil process lifecycle failed. Use stopAndWait() to handle process and cleanup failures.",
+        'Anvil process lifecycle failed. Use stopAndWait() to handle process and cleanup failures.',
         error,
       );
     }
@@ -780,23 +740,19 @@ function trackAnvilProcess(
         readonly code: number | null;
         readonly signal: NodeJS.Signals | null;
       },
-      {
-        listening,
-        details,
-      }: { readonly listening: boolean; readonly details: string },
+      { listening, details }: { readonly listening: boolean; readonly details: string },
     ) {
       const { stopRequested, forceKillSent } = shutdown.noteClose();
       const expectedShutdown =
         stopRequested &&
         (code === 0 ||
-          (code === null &&
-            (signal === "SIGINT" || (signal === "SIGKILL" && forceKillSent))));
+          (code === null && (signal === 'SIGINT' || (signal === 'SIGKILL' && forceKillSent))));
       const processExitError =
         // A close before the listening banner confirms cleanup for a startup failure.
         listening && (processError !== undefined || !expectedShutdown)
           ? new AnvilProcessError(
-              `Anvil ${stopRequested ? "failed during shutdown" : "exited unexpectedly after startup"} (code "${code}", signal "${signal}"). Retry the test and inspect the process logs.${
-                details ? ` ${details}` : ""
+              `Anvil ${stopRequested ? 'failed during shutdown' : 'exited unexpectedly after startup'} (code "${code}", signal "${signal}"). Retry the test and inspect the process logs.${
+                details ? ` ${details}` : ''
               }`,
               processError === undefined ? undefined : { cause: processError },
             )
@@ -833,12 +789,12 @@ function waitForAnvilListening(
   return new Promise<number>((resolve, reject) => {
     let listening = false;
     let settled = false;
-    let stdout = "";
+    let stdout = '';
     const startupTimeout = globalThis.setTimeout(() => {
       const details = getDetails();
       fail(
         new AnvilStartupError(
-          `Anvil did not start listening within "${startupTimeoutMs}" ms. Check the fork URL and Anvil arguments.${details ? ` ${details}` : ""}`,
+          `Anvil did not start listening within "${startupTimeoutMs}" ms. Check the fork URL and Anvil arguments.${details ? ` ${details}` : ''}`,
         ),
       );
     }, startupTimeoutMs);
@@ -849,7 +805,7 @@ function waitForAnvilListening(
       }
       settled = true;
       globalThis.clearTimeout(startupTimeout);
-      signal?.removeEventListener("abort", abortStartup);
+      signal?.removeEventListener('abort', abortStartup);
       lifecycle.stopForCleanup();
       void lifecycle.processClosed.then(
         () => reject(error),
@@ -859,7 +815,7 @@ function waitForAnvilListening(
               cleanupError,
               failure: error,
               message:
-                "Anvil failed during startup and cleanup also failed. Inspect both failures and stop the process manually before retrying.",
+                'Anvil failed during startup and cleanup also failed. Inspect both failures and stop the process manually before retrying.',
             }),
           ),
       );
@@ -868,12 +824,12 @@ function waitForAnvilListening(
     function abortStartup() {
       fail(
         new AnvilStartupError(
-          "Anvil startup was cancelled before its RPC server began listening. Retry when startup can continue.",
+          'Anvil startup was cancelled before its RPC server began listening. Retry when startup can continue.',
           { cause: signal?.reason },
         ),
       );
     }
-    subprocess.stdout.on("data", (data) => {
+    subprocess.stdout.on('data', (data) => {
       // Anvil can split its listening message across stdout chunks.
       stdout = `${stdout}${data.toString()}`.slice(-1_024);
       const listenMatch = stdout.match(/Listening on 127\.0\.0\.1:(\d+)\r?\n/);
@@ -889,18 +845,15 @@ function waitForAnvilListening(
       listening = true;
       settled = true;
       globalThis.clearTimeout(startupTimeout);
-      signal?.removeEventListener("abort", abortStartup);
+      signal?.removeEventListener('abort', abortStartup);
       resolve(port);
     });
 
-    subprocess.stderr.on("data", (data) => {
-      append(
-        data.toString(),
-        settled && !lifecycle.stopRequested() ? port : undefined,
-      );
+    subprocess.stderr.on('data', (data) => {
+      append(data.toString(), settled && !lifecycle.stopRequested() ? port : undefined);
     });
 
-    subprocess.on("error", (error) => {
+    subprocess.on('error', (error) => {
       // Node spawn errors retain raw CLI arguments in `spawnargs`, including fork credentials.
       const cause = formatAnvilCause(error);
       if (listening) {
@@ -910,30 +863,27 @@ function waitForAnvilListening(
       }
       fail(
         new AnvilStartupError(
-          `Anvil failed to start on port "${port || "auto"}". Check that the binary and arguments are valid.`,
+          `Anvil failed to start on port "${port || 'auto'}". Check that the binary and arguments are valid.`,
           { cause },
         ),
       );
     });
 
-    subprocess.once("close", (code, killSignal) => {
+    subprocess.once('close', (code, killSignal) => {
       const details = getDetails();
-      void lifecycle.finish(
-        { code, signal: killSignal },
-        { listening, details },
-      );
+      void lifecycle.finish({ code, signal: killSignal }, { listening, details });
       if (settled) {
         return;
       }
       fail(
         new AnvilStartupError(
-          `Anvil exited before listening on port "${port || "auto"}" (code "${code}", signal "${killSignal}").${details ? ` ${details}` : ""}`,
+          `Anvil exited before listening on port "${port || 'auto'}" (code "${code}", signal "${killSignal}").${details ? ` ${details}` : ''}`,
         ),
       );
     });
 
     if (!settled) {
-      signal?.addEventListener("abort", abortStartup, { once: true });
+      signal?.addEventListener('abort', abortStartup, { once: true });
       if (signal?.aborted) {
         abortStartup();
       }
@@ -945,27 +895,26 @@ function getAnvilEnv(forkProxy: ForkProxy | undefined, forkCache: ForkCache) {
   const originalHome = homedir();
   const dataHome =
     process.env.XDG_DATA_HOME ??
-    (process.platform === "win32"
-      ? (process.env.LOCALAPPDATA ?? join(originalHome, "AppData/Local"))
-      : join(originalHome, ".local/share"));
-  const configHome =
-    process.env.XDG_CONFIG_HOME ?? join(originalHome, ".config");
+    (process.platform === 'win32'
+      ? (process.env.LOCALAPPDATA ?? join(originalHome, 'AppData/Local'))
+      : join(originalHome, '.local/share'));
+  const configHome = process.env.XDG_CONFIG_HOME ?? join(originalHome, '.config');
   return {
     ...process.env,
     ...(forkCache && {
       XDG_DATA_HOME: dataHome,
       XDG_CONFIG_HOME: configHome,
-      ASDF_DATA_DIR: process.env.ASDF_DATA_DIR ?? join(originalHome, ".asdf"),
-      MISE_DATA_DIR: process.env.MISE_DATA_DIR ?? join(dataHome, "mise"),
-      MISE_CONFIG_DIR: process.env.MISE_CONFIG_DIR ?? join(configHome, "mise"),
+      ASDF_DATA_DIR: process.env.ASDF_DATA_DIR ?? join(originalHome, '.asdf'),
+      MISE_DATA_DIR: process.env.MISE_DATA_DIR ?? join(dataHome, 'mise'),
+      MISE_CONFIG_DIR: process.env.MISE_CONFIG_DIR ?? join(configHome, 'mise'),
       HOME: forkCache.home,
-      ...(process.platform === "win32" && { USERPROFILE: forkCache.home }),
+      ...(process.platform === 'win32' && { USERPROFILE: forkCache.home }),
     }),
     ...(forkProxy && {
       HTTP_PROXY: forkProxy.url,
       http_proxy: forkProxy.url,
-      NO_PROXY: "",
-      no_proxy: "",
+      NO_PROXY: '',
+      no_proxy: '',
     }),
   };
 }
@@ -996,16 +945,12 @@ export const spawnAnvil = async (
 ): Promise<SpawnedAnvil> => {
   if (options.signal?.aborted) {
     throw new AnvilStartupError(
-      "Anvil startup was cancelled before the process launched. Retry when startup can continue.",
+      'Anvil startup was cancelled before the process launched. Retry when startup can continue.',
       { cause: options.signal.reason },
     );
   }
 
-  const {
-    binary = "anvil",
-    redactForkUrl: _redactForkUrl,
-    ...anvilArgs
-  } = args;
+  const { binary = 'anvil', redactForkUrl: _redactForkUrl, ...anvilArgs } = args;
   const diagnostics = createAnvilDiagnostics(args);
   const forceKillAfterMs =
     options.forceKillAfterMs ??
@@ -1027,9 +972,7 @@ export const spawnAnvil = async (
 
   try {
     // Keep a trailing `@<block>` on the URL passed to Anvil, which parses it.
-    const forkUrlParts = anvilArgs.forkUrl?.match(
-      /^((?:https?|wss?):\/\/.*?)(@[^@:./]+)?$/i,
-    );
+    const forkUrlParts = anvilArgs.forkUrl?.match(/^((?:https?|wss?):\/\/.*?)(@[^@:./]+)?$/i);
     const upstreamUrl = forkUrlParts?.[1];
     if (
       upstreamUrl !== undefined &&
@@ -1041,13 +984,8 @@ export const spawnAnvil = async (
     if (upstreamUrl !== undefined && !anvilArgs.noStorageCaching) {
       const blockSuffix = forkUrlParts?.[2];
       const pinnedBlock =
-        blockSuffix && /^@\d+$/.test(blockSuffix)
-          ? BigInt(blockSuffix.slice(1))
-          : undefined;
-      forkCache = await isolateForkCache(
-        undefined,
-        anvilArgs.forkBlockNumber ?? pinnedBlock,
-      );
+        blockSuffix && /^@\d+$/.test(blockSuffix) ? BigInt(blockSuffix.slice(1)) : undefined;
+      forkCache = await isolateForkCache(undefined, anvilArgs.forkBlockNumber ?? pinnedBlock);
     }
     const subprocess = spawn(
       binary,
@@ -1059,16 +997,16 @@ export const spawnAnvil = async (
             ? anvilArgs.forkUrl
             : // Anvil names its fork disk cache after the fork URL. Behind the proxy, which it reaches
               // as its HTTP proxy, it gets a URL derived from the upstream, not from the proxy's port.
-              `http://fork-${createHash("sha256")
-                .update(upstreamUrl ?? "")
-                .digest("hex")
-                .slice(0, 16)}.invalid${forkUrlParts?.[2] ?? ""}`,
+              `http://fork-${createHash('sha256')
+                .update(upstreamUrl ?? '')
+                .digest('hex')
+                .slice(0, 16)}.invalid${forkUrlParts?.[2] ?? ''}`,
         port,
       }),
       { env: getAnvilEnv(forkProxy, forkCache) },
     );
     childLaunched = true;
-    subprocess.stderr.setEncoding("utf8");
+    subprocess.stderr.setEncoding('utf8');
     const lifecycle = trackAnvilProcess(subprocess, {
       forkCache,
       forkProxy,
@@ -1097,7 +1035,7 @@ export const spawnAnvil = async (
       error instanceof AnvilStartupError || error instanceof AnvilCleanupError
         ? error
         : new AnvilStartupError(
-            "Anvil failed before startup completed. Check the binary, arguments, and temporary directory.",
+            'Anvil failed before startup completed. Check the binary, arguments, and temporary directory.',
             { cause: diagnostics.formatAnvilCause(error) },
           );
 

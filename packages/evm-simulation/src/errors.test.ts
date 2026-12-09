@@ -1,4 +1,5 @@
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
 import {
   AdapterVaultMismatchError,
   AmbiguousExpectedQuoteError,
@@ -41,8 +42,8 @@ import {
   UnsupportedLimitActionError,
   UnsupportedOperationError,
   UnusedAuthorizationError,
-} from "./errors.js";
-import * as entryPoint from "./index.js";
+} from './errors.js';
+import * as entryPoint from './index.js';
 import {
   AmbiguousExpectedQuoteError as EntryAmbiguousExpectedQuoteError,
   LimitAccountMismatchError as EntryLimitAccountMismatchError,
@@ -50,7 +51,7 @@ import {
   SlippageCheckUnavailableError as EntrySlippageCheckUnavailableError,
   SLIPPAGE_CHECK_UNAVAILABLE_REASONS as EntryUnavailableReasons,
   UnsupportedLimitActionError as EntryUnsupportedLimitActionError,
-} from "./index.js";
+} from './index.js';
 
 const ERROR_GROUPS = [
   SimulationSafetyError,
@@ -91,62 +92,62 @@ const ERROR_GROUP_BY_CODE = {
 } satisfies Record<SimulationErrorCode, (typeof ERROR_GROUPS)[number]>;
 
 const SEVERITY_BY_CLASS = {
-  BlacklistViolationError: "fatal",
-  LeverageOracleDeviationError: "fatal",
-  LeverageOraclePriceUnavailableError: "fatal",
-  LeverageOperationMismatchError: "fatal",
-  AdapterVaultMismatchError: "fatal",
-  SimulationEffectError: "fatal",
-  UnexpectedTokenApprovalError: "fatal",
-  UnexpectedTokenTransferError: "fatal",
-  UnexpectedPositionChangeError: "fatal",
-  UnexpectedMorphoAuthorizationError: "fatal",
-  UnexpectedMidnightAuthorizationError: "fatal",
-  ConsumerLimitViolationError: "warn",
-  LeverageLimitViolationError: "warn",
-  SimulationRevertedError: "warn",
-  SimulationAssertError: "warn",
-  SimulationLogAssertError: "warn",
-  UnusedAuthorizationError: "error",
-  SimulationValidationError: "error",
-  UnsupportedChainError: "error",
-  UnsupportedOperationError: "error",
-  AuthorizationRequestMismatchError: "error",
-  LimitAccountMismatchError: "error",
-  MissingExpectedQuoteError: "error",
-  AmbiguousExpectedQuoteError: "error",
-  UnsupportedLimitActionError: "error",
-  RpcTransportError: "error",
-  InvalidSimulationResponseError: "error",
-  SlippageCheckUnavailableError: "error",
-  ApprovalCheckUnavailableError: "error",
-  UnexpectedSimulationError: "error",
+  BlacklistViolationError: 'fatal',
+  LeverageOracleDeviationError: 'fatal',
+  LeverageOraclePriceUnavailableError: 'fatal',
+  LeverageOperationMismatchError: 'fatal',
+  AdapterVaultMismatchError: 'fatal',
+  SimulationEffectError: 'fatal',
+  UnexpectedTokenApprovalError: 'fatal',
+  UnexpectedTokenTransferError: 'fatal',
+  UnexpectedPositionChangeError: 'fatal',
+  UnexpectedMorphoAuthorizationError: 'fatal',
+  UnexpectedMidnightAuthorizationError: 'fatal',
+  ConsumerLimitViolationError: 'warn',
+  LeverageLimitViolationError: 'warn',
+  SimulationRevertedError: 'warn',
+  SimulationAssertError: 'warn',
+  SimulationLogAssertError: 'warn',
+  UnusedAuthorizationError: 'error',
+  SimulationValidationError: 'error',
+  UnsupportedChainError: 'error',
+  UnsupportedOperationError: 'error',
+  AuthorizationRequestMismatchError: 'error',
+  LimitAccountMismatchError: 'error',
+  MissingExpectedQuoteError: 'error',
+  AmbiguousExpectedQuoteError: 'error',
+  UnsupportedLimitActionError: 'error',
+  RpcTransportError: 'error',
+  InvalidSimulationResponseError: 'error',
+  SlippageCheckUnavailableError: 'error',
+  ApprovalCheckUnavailableError: 'error',
+  UnexpectedSimulationError: 'error',
 } as const satisfies Record<string, SimulationErrorSeverity>;
 
-const A = "0x0000000000000000000000000000000000000001";
+const A = '0x0000000000000000000000000000000000000001';
 const ASSERTION_FAILURE = {
   transactionIndex: 0,
-  phase: "before",
+  phase: 'before',
   assertionIndex: 0,
-  assertion: { to: A, data: "0x", check: () => "failed" },
-  returnData: "0x",
+  assertion: { to: A, data: '0x', check: () => 'failed' },
+  returnData: '0x',
 } as const;
 
 const errors = [
   new UnusedAuthorizationError(0, {
-    type: "erc2612Permit",
+    type: 'erc2612Permit',
     typedData: {
       domain: { chainId: 1, verifyingContract: A },
-      primaryType: "Permit",
+      primaryType: 'Permit',
       types: { Permit: [] },
       message: { owner: A, spender: A, value: 1n, nonce: 0n, deadline: 1n },
     },
   }),
   new UnusedAuthorizationError(1, {
-    type: "midnightAuthorizationSignature",
+    type: 'midnightAuthorizationSignature',
     typedData: {
       domain: { chainId: 1, verifyingContract: A },
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: { Authorization: [] },
       message: {
         authorizer: A,
@@ -157,15 +158,15 @@ const errors = [
       },
     },
   }),
-  new SimulationRevertedError("reverted"),
-  new SimulationAssertError("assertion failed", ASSERTION_FAILURE),
-  new SimulationLogAssertError("log assertion failed", {
+  new SimulationRevertedError('reverted'),
+  new SimulationAssertError('assertion failed', ASSERTION_FAILURE),
+  new SimulationLogAssertError('log assertion failed', {
     transactionIndex: 0,
     assertionIndex: 0,
-    assertion: { check: () => "failed" },
+    assertion: { check: () => 'failed' },
     logs: [],
   }),
-  new BlacklistViolationError("retained"),
+  new BlacklistViolationError('retained'),
   new LeverageOracleDeviationError(0, {
     worstPrice: 2n,
     oraclePrice: 1n,
@@ -173,25 +174,25 @@ const errors = [
     max: 15n * 10n ** 16n,
   }),
   new LeverageOraclePriceUnavailableError(0, A),
-  new LeverageOperationMismatchError("mismatch", {
-    operationType: "blueLever",
-    reason: "calldata",
+  new LeverageOperationMismatchError('mismatch', {
+    operationType: 'blueLever',
+    reason: 'calldata',
   }),
   new SimulationEffectError(0, {
-    effectType: "erc20Approval",
-    reason: "expected event missing",
+    effectType: 'erc20Approval',
+    reason: 'expected event missing',
   }),
-  new SimulationValidationError("invalid"),
+  new SimulationValidationError('invalid'),
   new UnsupportedChainError(1),
-  new RpcTransportError("unavailable"),
-  new UnsupportedOperationError("unsupported"),
-  new InvalidSimulationResponseError("malformed"),
-  new SlippageCheckUnavailableError("missing"),
-  new ApprovalCheckUnavailableError("unavailable"),
+  new RpcTransportError('unavailable'),
+  new UnsupportedOperationError('unsupported'),
+  new InvalidSimulationResponseError('malformed'),
+  new SlippageCheckUnavailableError('missing'),
+  new ApprovalCheckUnavailableError('unavailable'),
   new UnexpectedMorphoAuthorizationError({
     authorizer: A,
     authorized: A,
-    source: "event",
+    source: 'event',
   }),
   new UnexpectedMidnightAuthorizationError({
     onBehalf: A,
@@ -201,70 +202,70 @@ const errors = [
     token: A,
     owner: A,
     spender: A,
-    source: "event",
+    source: 'event',
   }),
-  new AuthorizationRequestMismatchError("mismatch"),
-  new ConsumerLimitViolationError("limit"),
-  new LeverageLimitViolationError("limit", {
-    operationType: "blueLever",
-    field: "collateral",
-    check: "slippageTolerance",
+  new AuthorizationRequestMismatchError('mismatch'),
+  new ConsumerLimitViolationError('limit'),
+  new LeverageLimitViolationError('limit', {
+    operationType: 'blueLever',
+    field: 'collateral',
+    check: 'slippageTolerance',
     expected: 2n,
     observed: 1n,
     bound: 2n,
   }),
-  new UnexpectedSimulationError("unexpected"),
+  new UnexpectedSimulationError('unexpected'),
   new AdapterVaultMismatchError({
     operationIndex: 0,
     adapter: A,
     expected: A,
     actual: A,
   }),
-  new LimitAccountMismatchError({ field: "onBehalf", expected: A, actual: A }),
+  new LimitAccountMismatchError({ field: 'onBehalf', expected: A, actual: A }),
   new MissingExpectedQuoteError({
-    actionType: "blueSupply",
-    field: "sharesMinted",
-    expectedHint: "hint",
+    actionType: 'blueSupply',
+    field: 'sharesMinted',
+    expectedHint: 'hint',
   }),
   new AmbiguousExpectedQuoteError({
-    actionType: "midnightCancelAndMake",
+    actionType: 'midnightCancelAndMake',
     operations: 2,
   }),
-  new UnsupportedLimitActionError("unknownAction"),
+  new UnsupportedLimitActionError('unknownAction'),
   new UnexpectedTokenTransferError({ token: A, sender: A, recipients: [A] }),
   new UnexpectedPositionChangeError({
-    protocol: "Blue",
-    event: "Borrow",
+    protocol: 'Blue',
+    event: 'Borrow',
     owner: A,
   }),
 ];
 
-describe("SlippageCheckUnavailableError", () => {
-  test("behavior: exposes operation facts without changing message or cause", () => {
-    const cause = new Error("original");
-    const error = new EntrySlippageCheckUnavailableError("missing", {
+describe('SlippageCheckUnavailableError', () => {
+  test('behavior: exposes operation facts without changing message or cause', () => {
+    const cause = new Error('original');
+    const error = new EntrySlippageCheckUnavailableError('missing', {
       cause,
       operationIndex: 2,
-      operationType: "blueSupply",
-      field: "sharesMinted",
-      reason: "missingRead",
+      operationType: 'blueSupply',
+      field: 'sharesMinted',
+      reason: 'missingRead',
     });
     expect(error).toBeInstanceOf(SlippageCheckUnavailableError);
     expect(error).toMatchObject({
-      message: "missing",
+      message: 'missing',
       cause,
-      code: "SLIPPAGE_CHECK_UNAVAILABLE",
+      code: 'SLIPPAGE_CHECK_UNAVAILABLE',
       operationIndex: 2,
-      operationType: "blueSupply",
-      field: "sharesMinted",
-      reason: "missingRead",
+      operationType: 'blueSupply',
+      field: 'sharesMinted',
+      reason: 'missingRead',
     });
   });
 
-  test("behavior: legacy constructors keep optional fields", () => {
-    const cause = new Error("original");
-    const error = new SlippageCheckUnavailableError("missing", { cause });
-    expect(error.message).toBe("missing");
+  test('behavior: legacy constructors keep optional fields', () => {
+    const cause = new Error('original');
+    const error = new SlippageCheckUnavailableError('missing', { cause });
+    expect(error.message).toBe('missing');
     expect(error.cause).toBe(cause);
     expect(error.operationIndex).toBeUndefined();
     expect(error.operationType).toBeUndefined();
@@ -273,53 +274,53 @@ describe("SlippageCheckUnavailableError", () => {
     expectTypeOf(error.operationIndex).toEqualTypeOf<number | undefined>();
   });
 
-  test("behavior: reasons are a fixed exported set", () => {
+  test('behavior: reasons are a fixed exported set', () => {
     expect(EntryUnavailableReasons).toBe(SLIPPAGE_CHECK_UNAVAILABLE_REASONS);
     expect(SLIPPAGE_CHECK_UNAVAILABLE_REASONS).toEqual([
-      "missingRead",
-      "emptyData",
-      "zeroDerivedAmount",
-      "missingEvent",
-      "unmatchedEvent",
-      "accountMismatch",
-      "noRegisteredWrappedNative",
+      'missingRead',
+      'emptyData',
+      'zeroDerivedAmount',
+      'missingEvent',
+      'unmatchedEvent',
+      'accountMismatch',
+      'noRegisteredWrappedNative',
     ]);
   });
 });
 
-describe("ConsumerLimitViolationError", () => {
-  test("behavior: exposes the structured violation it is given", () => {
-    const error = new ConsumerLimitViolationError("limit", {
+describe('ConsumerLimitViolationError', () => {
+  test('behavior: exposes the structured violation it is given', () => {
+    const error = new ConsumerLimitViolationError('limit', {
       operationIndex: 1,
-      operationType: "blueSupply",
-      field: "sharesMinted",
-      check: "slippageTolerance",
+      operationType: 'blueSupply',
+      field: 'sharesMinted',
+      check: 'slippageTolerance',
       expected: 100n,
       observed: 98n,
       tolerance: 10_000000000000000n,
       bound: 99n,
     });
     expect({ ...error }).toMatchObject({
-      code: "CONSUMER_LIMIT_VIOLATION",
+      code: 'CONSUMER_LIMIT_VIOLATION',
       operationIndex: 1,
-      operationType: "blueSupply",
-      field: "sharesMinted",
-      check: "slippageTolerance",
+      operationType: 'blueSupply',
+      field: 'sharesMinted',
+      check: 'slippageTolerance',
       expected: 100n,
       observed: 98n,
       tolerance: 10_000000000000000n,
       bound: 99n,
     });
-    expect(error.message).toBe("limit");
+    expect(error.message).toBe('limit');
     expect(error.entry).toBeUndefined();
     expect(
-      new ConsumerLimitViolationError("limit", {
+      new ConsumerLimitViolationError('limit', {
         entry: { collateralIndex: 2n },
       }).entry,
     ).toEqual({ collateralIndex: 2n });
   });
 
-  test("behavior: check kinds are a fixed exported set", () => {
+  test('behavior: check kinds are a fixed exported set', () => {
     expect(CONSUMER_LIMIT_CHECKS).toMatchInlineSnapshot(`
       [
         "slippageTolerance",
@@ -329,6 +330,7 @@ describe("ConsumerLimitViolationError", () => {
         "noMovement",
         "unquotedMarket",
         "positionBound",
+        "callbackAlreadyFunded",
         "unchangedState",
         "shareTransfer",
       ]
@@ -336,8 +338,8 @@ describe("ConsumerLimitViolationError", () => {
   });
 });
 
-describe("SimulationPackageError", () => {
-  test("the code list and group map cover the stable error surface", () => {
+describe('SimulationPackageError', () => {
+  test('the code list and group map cover the stable error surface', () => {
     expect(SIMULATION_ERROR_CODES).toMatchInlineSnapshot(`
       [
         "VALIDATION_ERROR",
@@ -371,39 +373,28 @@ describe("SimulationPackageError", () => {
         "ADAPTER_VAULT_MISMATCH",
       ]
     `);
-    expectTypeOf<
-      keyof typeof ERROR_GROUP_BY_CODE
-    >().toEqualTypeOf<SimulationErrorCode>();
-    expectTypeOf<
-      (typeof errors)[number]["code"]
-    >().toEqualTypeOf<SimulationErrorCode>();
+    expectTypeOf<keyof typeof ERROR_GROUP_BY_CODE>().toEqualTypeOf<SimulationErrorCode>();
+    expectTypeOf<(typeof errors)[number]['code']>().toEqualTypeOf<SimulationErrorCode>();
   });
-  test.each(errors)(
-    "behavior: $name exposes standard Error fields and code",
-    (error) => {
-      expect(error).toBeInstanceOf(Error);
-      expect(error).toBeInstanceOf(SimulationPackageError);
-      expect(error.message).not.toBe("");
-      expect(error.stack).toContain(error.name);
-      expect(error).not.toHaveProperty("context");
-      expect(ERROR_GROUPS.filter((Group) => error instanceof Group)).toEqual([
-        ERROR_GROUP_BY_CODE[error.code],
-      ]);
-      expect(error).not.toHaveProperty("type");
-    },
-  );
+  test.each(errors)('behavior: $name exposes standard Error fields and code', (error) => {
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toBeInstanceOf(SimulationPackageError);
+    expect(error.message).not.toBe('');
+    expect(error.stack).toContain(error.name);
+    expect(error).not.toHaveProperty('context');
+    expect(ERROR_GROUPS.filter((Group) => error instanceof Group)).toEqual([
+      ERROR_GROUP_BY_CODE[error.code],
+    ]);
+    expect(error).not.toHaveProperty('type');
+  });
 
-  test("codes are grouped under exactly one public parent class", () => {
+  test('codes are grouped under exactly one public parent class', () => {
     expect(
       Object.fromEntries(
         ERROR_GROUPS.map((Group) => [
           Group.name,
           [
-            ...new Set(
-              errors
-                .filter((error) => error instanceof Group)
-                .map((error) => error.code),
-            ),
+            ...new Set(errors.filter((error) => error instanceof Group).map((error) => error.code)),
           ].sort(),
         ]),
       ),
@@ -450,16 +441,14 @@ describe("SimulationPackageError", () => {
     `);
   });
 
-  test("behavior: codes cover every concrete failure", () => {
-    expect(new Set(errors.map((error) => error.code))).toEqual(
-      new Set(SIMULATION_ERROR_CODES),
-    );
+  test('behavior: codes cover every concrete failure', () => {
+    expect(new Set(errors.map((error) => error.code))).toEqual(new Set(SIMULATION_ERROR_CODES));
   });
 
-  test("explains that a native collateral supply must use the simulation owner as its sender", () => {
-    const actual = "0x0000000000000000000000000000000000000002";
+  test('explains that a native collateral supply must use the simulation owner as its sender', () => {
+    const actual = '0x0000000000000000000000000000000000000002';
     const error = new LimitAccountMismatchError({
-      field: "args.accountAddress",
+      field: 'args.accountAddress',
       expected: A,
       actual,
     });
@@ -468,14 +457,14 @@ describe("SimulationPackageError", () => {
     );
   });
 
-  test("behavior: every constructor preserves the original cause", () => {
-    const cause = new Error("original");
+  test('behavior: every constructor preserves the original cause', () => {
+    const cause = new Error('original');
     const options = { cause };
     const wrapped = [
-      new SimulationRevertedError("reverted", undefined, options),
-      new SimulationAssertError("assertion failed", ASSERTION_FAILURE, options),
-      new BlacklistViolationError("retained", undefined, options),
-      new SimulationValidationError("invalid", undefined, options),
+      new SimulationRevertedError('reverted', undefined, options),
+      new SimulationAssertError('assertion failed', ASSERTION_FAILURE, options),
+      new BlacklistViolationError('retained', undefined, options),
+      new SimulationValidationError('invalid', undefined, options),
       new UnsupportedChainError(1, options),
       ...[
         RpcTransportError,
@@ -486,46 +475,41 @@ describe("SimulationPackageError", () => {
         AuthorizationRequestMismatchError,
         ConsumerLimitViolationError,
         UnexpectedSimulationError,
-      ].map((Ctor) => new Ctor("failure", options)),
+      ].map((Ctor) => new Ctor('failure', options)),
     ];
     for (const error of wrapped) expect(error.cause).toBe(cause);
   });
 
-  test("behavior: specialized fields remain available", () => {
-    expect(
-      new SimulationValidationError("invalid", ["transactions"]).fieldErrors,
-    ).toEqual(["transactions"]);
+  test('behavior: specialized fields remain available', () => {
+    expect(new SimulationValidationError('invalid', ['transactions']).fieldErrors).toEqual([
+      'transactions',
+    ]);
     expect(new UnsupportedChainError(123).chainId).toBe(123);
     const assets = [
       {
         address: A,
-        token: "0x0000000000000000000000000000000000000002",
+        token: '0x0000000000000000000000000000000000000002',
         netRetained: 101n,
       },
     ] as const;
-    expect(
-      new BlacklistViolationError("retained", assets).assetChanges,
-    ).toEqual(assets);
-    const error = new SimulationAssertError(
-      "assertion failed",
-      ASSERTION_FAILURE,
-    );
+    expect(new BlacklistViolationError('retained', assets).assetChanges).toEqual(assets);
+    const error = new SimulationAssertError('assertion failed', ASSERTION_FAILURE);
     expect(error).toMatchObject({
       transactionIndex: 0,
-      phase: "before",
+      phase: 'before',
       assertionIndex: 0,
       assertion: ASSERTION_FAILURE.assertion,
-      returnData: "0x",
+      returnData: '0x',
     });
   });
 
-  test("behavior: unexpected approval messages instruct consumers not to sign", () => {
+  test('behavior: unexpected approval messages instruct consumers not to sign', () => {
     expect(
       new UnexpectedTokenApprovalError({
         token: A,
         owner: A,
-        spender: "0x0000000000000000000000000000000000000002",
-        source: "event",
+        spender: '0x0000000000000000000000000000000000000002',
+        source: 'event',
       }).message,
     ).toBe(
       `Token approval for "${A}" from "${A}" to "0x0000000000000000000000000000000000000002" is not part of the requested operation. Do not sign this request; if the approval is intended, add it to limits.approvals.`,
@@ -533,8 +517,8 @@ describe("SimulationPackageError", () => {
     expect(
       new UnexpectedMorphoAuthorizationError({
         authorizer: A,
-        authorized: "0x0000000000000000000000000000000000000002",
-        source: "authorization",
+        authorized: '0x0000000000000000000000000000000000000002',
+        source: 'authorization',
       }).message,
     ).toBe(
       `Morpho authorization from "${A}" to "0x0000000000000000000000000000000000000002" is not part of the requested operation. Do not sign this request; if the authorization is intended, add it to limits.approvals.`,
@@ -542,14 +526,14 @@ describe("SimulationPackageError", () => {
     expect(
       new UnexpectedMidnightAuthorizationError({
         onBehalf: A,
-        authorized: "0x0000000000000000000000000000000000000002",
+        authorized: '0x0000000000000000000000000000000000000002',
       }).message,
     ).toBe(
       `Midnight authorization from "${A}" to "0x0000000000000000000000000000000000000002" is not part of the requested operation. Do not sign this request; if the authorization is intended, add it to limits.approvals.`,
     );
     const unexpectedMidnight = new UnexpectedMidnightAuthorizationError({
       onBehalf: A,
-      authorized: "0x0000000000000000000000000000000000000002",
+      authorized: '0x0000000000000000000000000000000000000002',
       allowlistable: false,
     });
     expect(unexpectedMidnight.allowlistable).toBe(false);
@@ -565,8 +549,8 @@ describe("SimulationPackageError", () => {
     const nft = new UnexpectedTokenApprovalError({
       token: A,
       owner: A,
-      spender: "0x0000000000000000000000000000000000000002",
-      source: "event",
+      spender: '0x0000000000000000000000000000000000000002',
+      source: 'event',
       allowlistable: false,
     });
     expect(nft.allowlistable).toBe(false);
@@ -578,13 +562,13 @@ describe("SimulationPackageError", () => {
         token: A,
         owner: A,
         spender: A,
-        source: "event",
+        source: 'event',
       }).allowlistable,
     ).toBe(true);
     const foreignDomain = new UnexpectedMorphoAuthorizationError({
       authorizer: A,
       authorized: A,
-      source: "authorization",
+      source: 'authorization',
       allowlistable: false,
     });
     expect(foreignDomain.allowlistable).toBe(false);
@@ -593,10 +577,10 @@ describe("SimulationPackageError", () => {
     );
     expect(
       new UnusedAuthorizationError(0, {
-        type: "midnightAuthorizationSignature",
+        type: 'midnightAuthorizationSignature',
         typedData: {
           domain: { chainId: 1, verifyingContract: A },
-          primaryType: "Authorization",
+          primaryType: 'Authorization',
           types: { Authorization: [] },
           message: {
             authorizer: A,
@@ -607,51 +591,43 @@ describe("SimulationPackageError", () => {
           },
         },
       }).message,
-    ).toContain("SetIsAuthorized");
+    ).toContain('SetIsAuthorized');
   });
 });
 
-describe("severity", () => {
-  test("behavior: every exported concrete error class has a pinned severity", () => {
-    const abstractClasses = new Set<unknown>([
-      SimulationPackageError,
-      ...ERROR_GROUPS,
-    ]);
+describe('severity', () => {
+  test('behavior: every exported concrete error class has a pinned severity', () => {
+    const abstractClasses = new Set<unknown>([SimulationPackageError, ...ERROR_GROUPS]);
     const exportedClasses = Object.entries(entryPoint)
       .filter(
         ([, value]) =>
-          typeof value === "function" &&
+          typeof value === 'function' &&
           value.prototype instanceof SimulationPackageError &&
           !abstractClasses.has(value),
       )
       .map(([name]) => name)
       .sort();
     expect(exportedClasses).toEqual(Object.keys(SEVERITY_BY_CLASS).sort());
-    expect(
-      [...new Set(errors.map((error) => error.constructor.name))].sort(),
-    ).toEqual(exportedClasses);
+    expect([...new Set(errors.map((error) => error.constructor.name))].sort()).toEqual(
+      exportedClasses,
+    );
     for (const error of errors)
       expect([error.constructor.name, error.severity]).toEqual([
         error.constructor.name,
-        SEVERITY_BY_CLASS[
-          error.constructor.name as keyof typeof SEVERITY_BY_CLASS
-        ],
+        SEVERITY_BY_CLASS[error.constructor.name as keyof typeof SEVERITY_BY_CLASS],
       ]);
-    const severities: SimulationErrorSeverity[] =
-      Object.values(SEVERITY_BY_CLASS);
+    const severities: SimulationErrorSeverity[] = Object.values(SEVERITY_BY_CLASS);
     const count = (level: SimulationErrorSeverity) =>
       severities.filter((severity) => severity === level).length;
-    expect([count("fatal"), count("error"), count("warn")]).toEqual([
-      11, 14, 5,
-    ]);
+    expect([count('fatal'), count('error'), count('warn')]).toEqual([11, 14, 5]);
   });
 
-  test("behavior: groups set the default and only UnusedAuthorizationError overrides it", () => {
+  test('behavior: groups set the default and only UnusedAuthorizationError overrides it', () => {
     const defaults = new Map<unknown, SimulationErrorSeverity>([
-      [SimulationSafetyError, "fatal"],
-      [SimulationExecutionError, "warn"],
-      [SimulationInvalidRequestError, "error"],
-      [SimulationInfrastructureError, "error"],
+      [SimulationSafetyError, 'fatal'],
+      [SimulationExecutionError, 'warn'],
+      [SimulationInvalidRequestError, 'error'],
+      [SimulationInfrastructureError, 'error'],
     ]);
     const overrides = errors
       .filter((error) => {
@@ -659,95 +635,93 @@ describe("severity", () => {
         return error.severity !== defaults.get(group);
       })
       .map((error) => error.constructor.name);
-    expect([...new Set(overrides)]).toEqual(["UnusedAuthorizationError"]);
+    expect([...new Set(overrides)]).toEqual(['UnusedAuthorizationError']);
   });
 
-  test("behavior: severity is required on the base type, the groups and the failed report", () => {
+  test('behavior: severity is required on the base type, the groups and the failed report', () => {
     expectTypeOf<
-      entryPoint.SimulationPackageError["severity"]
+      entryPoint.SimulationPackageError['severity']
     >().toEqualTypeOf<entryPoint.SimulationErrorSeverity>();
     expectTypeOf<
-      entryPoint.SimulationFailure["severity"]
+      entryPoint.SimulationFailure['severity']
     >().toEqualTypeOf<entryPoint.SimulationErrorSeverity>();
-    expectTypeOf<entryPoint.SimulationErrorSeverity>().toEqualTypeOf<
-      "fatal" | "error" | "warn"
-    >();
+    expectTypeOf<entryPoint.SimulationErrorSeverity>().toEqualTypeOf<'fatal' | 'error' | 'warn'>();
     expectTypeOf<
-      entryPoint.SimulationSafetyError["severity"]
+      entryPoint.SimulationSafetyError['severity']
     >().toEqualTypeOf<SimulationErrorSeverity>();
     expectTypeOf<
-      entryPoint.SimulationExecutionError["severity"]
+      entryPoint.SimulationExecutionError['severity']
     >().toEqualTypeOf<SimulationErrorSeverity>();
     expectTypeOf<
-      entryPoint.SimulationInvalidRequestError["severity"]
+      entryPoint.SimulationInvalidRequestError['severity']
     >().toEqualTypeOf<SimulationErrorSeverity>();
     expectTypeOf<
-      entryPoint.SimulationInfrastructureError["severity"]
+      entryPoint.SimulationInfrastructureError['severity']
     >().toEqualTypeOf<SimulationErrorSeverity>();
     expectTypeOf<
-      entryPoint.UnusedAuthorizationError["severity"]
+      entryPoint.UnusedAuthorizationError['severity']
     >().toEqualTypeOf<SimulationErrorSeverity>();
   });
 });
 
-describe("error names match class names", () => {
+describe('error names match class names', () => {
   test.each([
     {
-      error: new SimulationRevertedError("x"),
-      expected: "SimulationRevertedError",
+      error: new SimulationRevertedError('x'),
+      expected: 'SimulationRevertedError',
     },
     {
-      error: new SimulationAssertError("assertion failed", ASSERTION_FAILURE),
-      expected: "SimulationAssertError",
+      error: new SimulationAssertError('assertion failed', ASSERTION_FAILURE),
+      expected: 'SimulationAssertError',
     },
     {
-      error: new SimulationLogAssertError("log assertion failed", {
+      error: new SimulationLogAssertError('log assertion failed', {
         transactionIndex: 0,
         assertionIndex: 0,
-        assertion: { check: () => "failed" },
+        assertion: { check: () => 'failed' },
         logs: [],
       }),
-      expected: "SimulationLogAssertError",
+      expected: 'SimulationLogAssertError',
     },
     {
-      error: new BlacklistViolationError("x"),
-      expected: "BlacklistViolationError",
+      error: new BlacklistViolationError('x'),
+      expected: 'BlacklistViolationError',
     },
-    { error: new RpcTransportError("x"), expected: "RpcTransportError" },
+    { error: new RpcTransportError('x'), expected: 'RpcTransportError' },
     {
-      error: new SimulationValidationError("x"),
-      expected: "SimulationValidationError",
+      error: new SimulationValidationError('x'),
+      expected: 'SimulationValidationError',
     },
     {
       error: new UnsupportedChainError(1),
-      expected: "UnsupportedChainError",
+      expected: 'UnsupportedChainError',
     },
-  ])("name: $expected", ({ error, expected }) => {
+  ])('name: $expected', ({ error, expected }) => {
     expect(error.name).toBe(expected);
   });
 });
 
-describe("SimulationAssertError", () => {
-  test("is not a transaction revert", () => {
-    expect(
-      new SimulationAssertError("assertion failed", ASSERTION_FAILURE),
-    ).not.toBeInstanceOf(SimulationRevertedError);
+describe('SimulationAssertError', () => {
+  test('is not a transaction revert', () => {
+    expect(new SimulationAssertError('assertion failed', ASSERTION_FAILURE)).not.toBeInstanceOf(
+      SimulationRevertedError,
+    );
   });
 });
 
-describe("SimulationLogAssertError", () => {
-  test("copies the assertion and logs while preserving coordinates", () => {
-    const assertion = { check: () => "failed" };
+describe('SimulationLogAssertError', () => {
+  test('copies the assertion and logs while preserving coordinates', () => {
+    const assertion = { check: () => 'failed' };
     const logs = [] as const;
-    const error = new SimulationLogAssertError("log assertion failed", {
+    const error = new SimulationLogAssertError('log assertion failed', {
       transactionIndex: 1,
       assertionIndex: 2,
       assertion,
       logs,
     });
     expect(error).toMatchObject({
-      name: "SimulationLogAssertError",
-      code: "SIMULATION_ASSERT_FAILED",
+      name: 'SimulationLogAssertError',
+      code: 'SIMULATION_ASSERT_FAILED',
       transactionIndex: 1,
       assertionIndex: 2,
       assertion,
@@ -755,29 +729,27 @@ describe("SimulationLogAssertError", () => {
     });
     expect(error.assertion).not.toBe(assertion);
     expect(error.logs).not.toBe(logs);
-    expect(SIMULATION_ERROR_CODES).not.toContain(
-      "SIMULATION_LOG_ASSERT_FAILED",
-    );
+    expect(SIMULATION_ERROR_CODES).not.toContain('SIMULATION_LOG_ASSERT_FAILED');
   });
 });
 
-describe("SimulationRevertedError", () => {
-  test("default", () => {
-    const error = new SimulationRevertedError("Transaction 0 reverted");
-    expect(error.message).toBe("Transaction 0 reverted");
+describe('SimulationRevertedError', () => {
+  test('default', () => {
+    const error = new SimulationRevertedError('Transaction 0 reverted');
+    expect(error.message).toBe('Transaction 0 reverted');
     expect(error.revertData).toBeUndefined();
     expect(error.transactionIndex).toBeUndefined();
     expect(error.cause).toBeUndefined();
-    expect(error.code).toBe("SIMULATION_REVERTED");
-    for (const field of ["context", "reason", "details"]) {
+    expect(error.code).toBe('SIMULATION_REVERTED');
+    for (const field of ['context', 'reason', 'details']) {
       expect(error).not.toHaveProperty(field);
     }
-    expectTypeOf<SimulationPackageError>().not.toHaveProperty("context");
+    expectTypeOf<SimulationPackageError>().not.toHaveProperty('context');
   });
 
-  test("behavior: preserves transaction index and original cause", () => {
-    const cause = { message: "provider diagnostic" };
-    const error = new SimulationRevertedError("reverted", "0x", {
+  test('behavior: preserves transaction index and original cause', () => {
+    const cause = { message: 'provider diagnostic' };
+    const error = new SimulationRevertedError('reverted', '0x', {
       transactionIndex: 0,
       cause,
     });
@@ -785,37 +757,35 @@ describe("SimulationRevertedError", () => {
     expect(error.cause).toBe(cause);
   });
 
-  test.each(["0x", "0xDEADBEEF", "0x1234"] as const)(
-    "behavior: preserves exact bytes %s",
+  test.each(['0x', '0xDEADBEEF', '0x1234'] as const)(
+    'behavior: preserves exact bytes %s',
     (data) => {
-      expect(new SimulationRevertedError("reverted", data).revertData).toBe(
-        data,
-      );
+      expect(new SimulationRevertedError('reverted', data).revertData).toBe(data);
     },
   );
 });
 
-describe("isSimulationPackageError", () => {
-  test.each([undefined, "info", 1])(
-    "behavior: rejects a structural error with severity %s",
+describe('isSimulationPackageError', () => {
+  test.each([undefined, 'info', 1])(
+    'behavior: rejects a structural error with severity %s',
     (severity) => {
       expect(
         isSimulationPackageError({
-          name: "SimulationRevertedError",
-          code: "SIMULATION_REVERTED",
-          message: "reverted",
+          name: 'SimulationRevertedError',
+          code: 'SIMULATION_REVERTED',
+          message: 'reverted',
           severity,
         }),
       ).toBe(false);
     },
   );
 
-  test("behavior: narrows legacy objects to assignable package errors", () => {
+  test('behavior: narrows legacy objects to assignable package errors', () => {
     const value: unknown = {
-      name: "SimulationRevertedError",
-      code: "SIMULATION_REVERTED",
-      message: "reverted",
-      severity: "warn",
+      name: 'SimulationRevertedError',
+      code: 'SIMULATION_REVERTED',
+      message: 'reverted',
+      severity: 'warn',
     };
     expect(isSimulationPackageError(value)).toBe(true);
     if (isSimulationPackageError(value)) {
@@ -826,13 +796,10 @@ describe("isSimulationPackageError", () => {
     }
   });
 
-  test("behavior: unused authorization identity survives a renamed constructor", () => {
+  test('behavior: unused authorization identity survives a renamed constructor', () => {
     class Renamed extends UnusedAuthorizationError {}
-    const error = new Renamed(
-      0,
-      (errors[0] as UnusedAuthorizationError).authorization,
-    );
-    expect(error.name).toBe("UnusedAuthorizationError");
+    const error = new Renamed(0, (errors[0] as UnusedAuthorizationError).authorization);
+    expect(error.name).toBe('UnusedAuthorizationError');
     expect(
       isSimulationPackageError({
         name: error.name,
@@ -843,7 +810,7 @@ describe("isSimulationPackageError", () => {
     ).toBe(true);
   });
 
-  test.each(errors)("behavior: recognizes $name across bundles", (error) => {
+  test.each(errors)('behavior: recognizes $name across bundles', (error) => {
     expect(isSimulationPackageError(error)).toBe(true);
     expect(
       isSimulationPackageError({
@@ -855,7 +822,7 @@ describe("isSimulationPackageError", () => {
     ).toBe(true);
     expect(
       isSimulationPackageError({
-        name: "ForeignError",
+        name: 'ForeignError',
         code: error.code,
         message: error.message,
         severity: error.severity,
@@ -867,38 +834,38 @@ describe("isSimulationPackageError", () => {
     null,
     undefined,
     [],
-    "failure",
+    'failure',
     1,
-    new Error("failure"),
+    new Error('failure'),
     {},
-    { name: "SimulationRevertedError", code: "SIMULATION_REVERTED" },
+    { name: 'SimulationRevertedError', code: 'SIMULATION_REVERTED' },
     {
-      name: "SimulationRevertedError",
-      code: "UNKNOWN",
-      message: "failure",
-      severity: "warn",
+      name: 'SimulationRevertedError',
+      code: 'UNKNOWN',
+      message: 'failure',
+      severity: 'warn',
     },
     {
-      name: "SimulationLogAssertError",
-      code: "SIMULATION_REVERTED",
-      message: "failure",
+      name: 'SimulationLogAssertError',
+      code: 'SIMULATION_REVERTED',
+      message: 'failure',
 
-      severity: "warn",
+      severity: 'warn',
     },
     {
-      name: "RpcTransportError",
-      code: "SIMULATION_REVERTED",
-      message: "failure",
+      name: 'RpcTransportError',
+      code: 'SIMULATION_REVERTED',
+      message: 'failure',
 
-      severity: "warn",
+      severity: 'warn',
     },
-    { code: "SIMULATION_REVERTED", message: "failure" },
-  ])("behavior: rejects unrelated or malformed values", (value) => {
+    { code: 'SIMULATION_REVERTED', message: 'failure' },
+  ])('behavior: rejects unrelated or malformed values', (value) => {
     expect(isSimulationPackageError(value)).toBe(false);
   });
 });
 
-test("the entry point exports the toSimulationLimits errors", () => {
+test('the entry point exports the toSimulationLimits errors', () => {
   expect(EntryAmbiguousExpectedQuoteError).toBe(AmbiguousExpectedQuoteError);
   expect(EntryLimitAccountMismatchError).toBe(LimitAccountMismatchError);
   expect(EntryMissingExpectedQuoteError).toBe(MissingExpectedQuoteError);

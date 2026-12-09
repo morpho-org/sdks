@@ -1,12 +1,14 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   BlueRepayAction,
   BundlesTokenRequirementSignature,
   Metadata,
   Transaction,
-} from "../../types/index.js";
-import { buildBlueRepay, parseBlueRepay } from "./repay.internal.js";
+} from '../../types/index.js';
+
+import { buildBlueRepay, parseBlueRepay } from './repay.internal.js';
 
 /** Parameters for {@link blueRepay}. */
 export interface BlueRepayParams {
@@ -100,7 +102,5 @@ export interface BlueRepayParams {
  * // tx satisfies Readonly<Transaction<BlueRepayAction>>
  * ```
  */
-export const blueRepay = (
-  params: BlueRepayParams,
-): Readonly<Transaction<BlueRepayAction>> =>
+export const blueRepay = (params: BlueRepayParams): Readonly<Transaction<BlueRepayAction>> =>
   buildBlueRepay(parseBlueRepay(params));

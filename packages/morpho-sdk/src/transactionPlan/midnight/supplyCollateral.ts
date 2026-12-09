@@ -1,31 +1,28 @@
-import type { IMarketParams } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import type { IMarketParams } from '@morpho-org/midnight-sdk';
+import type { Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   midnightSupplyCollateral,
   parseMidnightSupplyCollateralPreparation,
-} from "../../actions/midnight/supplyCollateral.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import {
-  InvalidBigIntInputError,
-  type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
-import { storedMarketTuple, validateStoredCollateralOrder } from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from '../../actions/midnight/supplyCollateral.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { InvalidBigIntInputError, type ReferenceTimestampParams } from '../../types/index.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
+import { storedMarketTuple, validateStoredCollateralOrder } from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
-type SupplyCollateralAction = Extract<
-  Action,
-  { type: "midnightSupplyCollateral" }
->;
-const actionId = "midnightSupplyCollateral";
+type SupplyCollateralAction = Extract<Action, { type: 'midnightSupplyCollateral' }>;
+const actionId = 'midnightSupplyCollateral';
 
 /**
  * Represents an intent to deposit collateral directly into Midnight for the submitting account.
@@ -38,10 +35,8 @@ const actionId = "midnightSupplyCollateral";
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightSupplyCollateralPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Market configuration on the target chain. */
   readonly market: IMarketParams;
@@ -131,20 +126,11 @@ export async function prepareMidnightSupplyCollateral(
     },
     now,
   );
-  if (typeof params.collateralAssets !== "bigint") {
-    throw new InvalidBigIntInputError(
-      "collateralAssets",
-      params.collateralAssets,
-    );
+  if (typeof params.collateralAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('collateralAssets', params.collateralAssets);
   }
-  if (
-    params.collateralIndex !== undefined &&
-    typeof params.collateralIndex !== "bigint"
-  ) {
-    throw new InvalidBigIntInputError(
-      "collateralIndex",
-      params.collateralIndex,
-    );
+  if (params.collateralIndex !== undefined && typeof params.collateralIndex !== 'bigint') {
+    throw new InvalidBigIntInputError('collateralIndex', params.collateralIndex);
   }
   const parsed = parseMidnightSupplyCollateralPreparation({
     chainId,
@@ -153,17 +139,17 @@ export async function prepareMidnightSupplyCollateral(
     collateralAssets: params.collateralAssets,
     collateralIndex: params.collateralIndex,
   });
-  if ("error" in parsed) {
+  if ('error' in parsed) {
     throw parsed.error;
   }
-  const spender = getChainAddress(chainId, "midnight");
+  const spender = getChainAddress(chainId, 'midnight');
   const chainCheck = createChainCheck(client, chainId);
   await chainCheck();
   // A code-less core makes the deposit a no-op and leaves an allowance to it.
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
-    [{ role: "midnight", address: spender }],
+    [{ role: 'midnight', address: spender }],
     chainCheck,
   );
   const { approvals } = await getTokenRequirements(client, {
@@ -184,7 +170,7 @@ export async function prepareMidnightSupplyCollateral(
       ...approvals,
       {
         id: actionId,
-        label: "Supply Midnight collateral",
+        label: 'Supply Midnight collateral',
         action: {
           type: actionId,
           inputs: {
@@ -202,15 +188,9 @@ export async function prepareMidnightSupplyCollateral(
 }
 
 /** @internal Encodes a stored direct Midnight collateral deposit. */
-export function buildMidnightSupplyCollateral({
-  inputs,
-}: SupplyCollateralAction) {
-  const { account, chainId, market, collateralIndex, collateralAssets } =
-    inputs;
-  validateStoredCollateralOrder(
-    market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+export function buildMidnightSupplyCollateral({ inputs }: SupplyCollateralAction) {
+  const { account, chainId, market, collateralIndex, collateralAssets } = inputs;
+  validateStoredCollateralOrder(market.collateralParams, '$.inputs.market.collateralParams');
   return midnightSupplyCollateral({
     chainId,
     market: storedMarketTuple(market),
@@ -230,8 +210,8 @@ export function validateMidnightSupplyCollateralPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      collateralAssets: "uint128 bigint",
-      collateralIndex: "uint256 bigint",
+      collateralAssets: 'uint128 bigint',
+      collateralIndex: 'uint256 bigint',
     },
   });
   const marketPath = `${inputsPath}.market`;
@@ -242,12 +222,12 @@ export function validateMidnightSupplyCollateralPlanAction(
     chainId: inputs.chainId as number,
   });
   const collaterals =
-    market.collateralParams as SupplyCollateralAction["inputs"]["market"]["collateralParams"];
+    market.collateralParams as SupplyCollateralAction['inputs']['market']['collateralParams'];
   validateStoredCollateralOrder(collaterals, `${marketPath}.collateralParams`);
   if ((inputs.collateralIndex as bigint) >= BigInt(collaterals.length)) {
     throw new InvalidTransactionPlanError({
       path: `${inputsPath}.collateralIndex`,
-      reason: "expected an index configured in the market",
+      reason: 'expected an index configured in the market',
     });
   }
   // Midnight never consumes a signature reference.

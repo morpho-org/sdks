@@ -1,9 +1,11 @@
-import type { Address } from "viem";
-import { ORACLE_PRICE_SCALE } from "../constants.js";
-import { type IMarket, Market, MarketUtils } from "../market/index.js";
-import { MathLib, SharesMath } from "../math/index.js";
-import type { BigIntish } from "../types.js";
-import { AccrualPosition, type IAccrualPosition } from "./Position.js";
+import type { Address } from 'viem';
+
+import type { BigIntish } from '../types.js';
+
+import { ORACLE_PRICE_SCALE } from '../constants.js';
+import { type IMarket, Market, MarketUtils } from '../market/index.js';
+import { MathLib, SharesMath } from '../math/index.js';
+import { AccrualPosition, type IAccrualPosition } from './Position.js';
 
 /**
  * Plain input shape for PreLiquidation contract parameters.
@@ -49,15 +51,11 @@ export class PreLiquidationParams implements IPreLiquidationParams {
   }
 
   public getCloseFactor(quotient: BigIntish) {
-    return (
-      this.preLCF1 + MathLib.wMulDown(quotient, this.preLCF2 - this.preLCF1)
-    );
+    return this.preLCF1 + MathLib.wMulDown(quotient, this.preLCF2 - this.preLCF1);
   }
 
   public getIncentiveFactor(quotient: BigIntish) {
-    return (
-      this.preLIF1 + MathLib.wMulDown(quotient, this.preLIF2 - this.preLIF1)
-    );
+    return this.preLIF1 + MathLib.wMulDown(quotient, this.preLIF2 - this.preLIF1);
   }
 }
 
@@ -87,10 +85,7 @@ export interface IPreLiquidationPosition extends IAccrualPosition {
  *
  * @deprecated Pre-liquidation support is deprecated and will be removed in the next major.
  */
-export class PreLiquidationPosition
-  extends AccrualPosition
-  implements IPreLiquidationPosition
-{
+export class PreLiquidationPosition extends AccrualPosition implements IPreLiquidationPosition {
   public readonly preLiquidationParams: PreLiquidationParams;
   public readonly preLiquidation;
   public readonly preLiquidationOraclePrice?: bigint;
@@ -112,10 +107,7 @@ export class PreLiquidationPosition
         ...market.params,
         lltv: BigInt(preLiquidationParams.preLltv),
       },
-      price:
-        preLiquidationOraclePrice == null
-          ? undefined
-          : BigInt(preLiquidationOraclePrice),
+      price: preLiquidationOraclePrice == null ? undefined : BigInt(preLiquidationOraclePrice),
     });
 
     this.preLiquidationParams = new PreLiquidationParams(preLiquidationParams);
@@ -164,10 +156,7 @@ export class PreLiquidationPosition
       return;
     }
 
-    return (
-      borrowAssets <=
-      MathLib.wMulDown(collateralValue, this.preLiquidationParams.preLltv)
-    );
+    return borrowAssets <= MathLib.wMulDown(collateralValue, this.preLiquidationParams.preLltv);
   }
 
   /**
@@ -182,8 +171,7 @@ export class PreLiquidationPosition
     const { borrowAssets } = this;
 
     return (
-      borrowAssets >
-        MathLib.wMulDown(collateralValue, this.preLiquidationParams.preLltv) &&
+      borrowAssets > MathLib.wMulDown(collateralValue, this.preLiquidationParams.preLltv) &&
       borrowAssets <= MathLib.wMulDown(collateralValue, this._lltv)
     );
   }
@@ -215,10 +203,7 @@ export class PreLiquidationPosition
 
     const repayableShares = MathLib.min(
       this.borrowShares,
-      MathLib.wMulDown(
-        this.borrowShares,
-        this.preLiquidationParams.getCloseFactor(quotient),
-      ),
+      MathLib.wMulDown(this.borrowShares, this.preLiquidationParams.getCloseFactor(quotient)),
     );
 
     const repayableAssets = MathLib.wMulDown(
@@ -226,7 +211,7 @@ export class PreLiquidationPosition
         repayableShares,
         this._market.totalBorrowAssets,
         this._market.totalBorrowShares,
-        "Down",
+        'Down',
       ),
       this.preLiquidationParams.getIncentiveFactor(quotient),
     );
@@ -247,10 +232,7 @@ export class PreLiquidationPosition
       { collateral: this.collateral - seizedCollateral, borrowShares },
       {
         ...this._baseMarket,
-        totalBorrowAssets: MathLib.max(
-          this._baseMarket.totalBorrowAssets - repaidAssets,
-          0n,
-        ),
+        totalBorrowAssets: MathLib.max(this._baseMarket.totalBorrowAssets - repaidAssets, 0n),
         totalBorrowShares: this._baseMarket.totalBorrowShares - repayableShares,
       },
       this._baseMarket.params,

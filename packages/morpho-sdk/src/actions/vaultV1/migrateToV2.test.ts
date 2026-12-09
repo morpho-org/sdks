@@ -1,28 +1,29 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { decodeFunctionData, maxUint256, zeroHash } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { vaultBundlesV1Abi } from "../../abis.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { decodeFunctionData, maxUint256, zeroHash } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
 import {
   AmountAndSharesExclusiveError,
   InputExceedsMaxError,
   SameVaultMigrationError,
   type VaultV1MigrateToV2AmountArgs,
-} from "../../types/index.js";
-import { vaultV1MigrateToV2 } from "./migrateToV2.js";
+} from '../../types/index.js';
+import { vaultV1MigrateToV2 } from './migrateToV2.js';
 
 const chainId = mainnet.id;
-const sourceVault = "0x0000000000000000000000000000000000000061" as const;
-const targetVault = "0x0000000000000000000000000000000000000062" as const;
-const asset = "0x0000000000000000000000000000000000000063" as const;
-const userAddress = "0x0000000000000000000000000000000000000064" as const;
-const feeRecipient = "0x0000000000000000000000000000000000000065" as const;
+const sourceVault = '0x0000000000000000000000000000000000000061' as const;
+const targetVault = '0x0000000000000000000000000000000000000062' as const;
+const asset = '0x0000000000000000000000000000000000000063' as const;
+const userAddress = '0x0000000000000000000000000000000000000064' as const;
+const feeRecipient = '0x0000000000000000000000000000000000000065' as const;
 const positiveUint256 = fc.bigInt({ min: 1n, max: maxUint256 });
 
-describe("vaultV1MigrateToV2", () => {
-  test("default", () => {
+describe('vaultV1MigrateToV2', () => {
+  test('default', () => {
     const deadline = 1_900_000_000n;
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = vaultV1MigrateToV2({
@@ -38,14 +39,10 @@ describe("vaultV1MigrateToV2", () => {
         deadline,
       },
     });
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.vaultBundlesV1"),
-    );
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.vaultBundlesV1'));
     expect(transaction.value).toBe(0n);
-    expect(
-      decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "vaultBundlesV1Migrate",
+    expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'vaultBundlesV1Migrate',
       args: [
         sourceVault,
         targetVault,
@@ -64,7 +61,7 @@ describe("vaultV1MigrateToV2", () => {
     });
   });
 
-  test("behavior: assets and shares modes round-trip across uint256 inputs", () => {
+  test('behavior: assets and shares modes round-trip across uint256 inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -92,16 +89,14 @@ describe("vaultV1MigrateToV2", () => {
             abi: vaultBundlesV1Abi,
             data: transaction.data,
           });
-          expect(decoded.functionName).toBe("vaultBundlesV1Migrate");
+          expect(decoded.functionName).toBe('vaultBundlesV1Migrate');
           expect(decoded.args?.[2]).toBe(byShares ? 0n : amount);
           expect(decoded.args?.[3]).toBe(byShares ? amount : 0n);
           expect(decoded.args?.[4]).toBe(maxSharePrice);
           expect(decoded.args?.[8]).toBe(deadline);
           if (byShares) {
-            expect(transaction.action.args).not.toHaveProperty(
-              "referralFeeAssets",
-            );
-            expect(transaction.action.args).not.toHaveProperty("netAssets");
+            expect(transaction.action.args).not.toHaveProperty('referralFeeAssets');
+            expect(transaction.action.args).not.toHaveProperty('netAssets');
           }
         },
       ),
@@ -109,7 +104,7 @@ describe("vaultV1MigrateToV2", () => {
     );
   });
 
-  test("error: assets and shares are exclusive", () => {
+  test('error: assets and shares are exclusive', () => {
     const invalidAmounts = {
       assets: 1n,
       shares: 1n,
@@ -129,14 +124,12 @@ describe("vaultV1MigrateToV2", () => {
     ).toThrow(AmountAndSharesExclusiveError);
   });
 
-  test.each(["assets", "shares", "maxSharePriceVaultV2"] as const)(
-    "error: InputExceedsMaxError for %s above uint256",
+  test.each(['assets', 'shares', 'maxSharePriceVaultV2'] as const)(
+    'error: InputExceedsMaxError for %s above uint256',
     (field) => {
       const value = maxUint256 + 1n;
       const amountArgs: VaultV1MigrateToV2AmountArgs =
-        field === "shares"
-          ? { shares: value }
-          : { assets: field === "assets" ? value : 1n };
+        field === 'shares' ? { shares: value } : { assets: field === 'assets' ? value : 1n };
       expect(() =>
         vaultV1MigrateToV2({
           vault: { chainId, address: sourceVault, asset },
@@ -144,7 +137,7 @@ describe("vaultV1MigrateToV2", () => {
             targetVault,
             targetAsset: asset,
             ...amountArgs,
-            maxSharePriceVaultV2: field === "maxSharePriceVaultV2" ? value : 1n,
+            maxSharePriceVaultV2: field === 'maxSharePriceVaultV2' ? value : 1n,
             userAddress,
             deadline: 1_900_000_000n,
           },
@@ -153,7 +146,7 @@ describe("vaultV1MigrateToV2", () => {
     },
   );
 
-  test("error: SameVaultMigrationError", () => {
+  test('error: SameVaultMigrationError', () => {
     expect(() =>
       vaultV1MigrateToV2({
         vault: { chainId, address: sourceVault, asset },

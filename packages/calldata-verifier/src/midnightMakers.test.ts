@@ -1,4 +1,3 @@
-import { gzipSync } from "node:zlib";
 import {
   Group,
   MarketUtils,
@@ -11,13 +10,11 @@ import {
   PriceRatifierV1,
   RateRatifierV1,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import {
-  getMidnightBlueBuyCallbackAddress,
-  midnightCancelAndMake,
-} from "@morpho-org/morpho-sdk";
-import { addressesRegistry, getChainAddress } from "@morpho-org/morpho-ts";
-import { marketParamsAbi } from "@morpho-org/morpho-ts/abis";
+} from '@morpho-org/midnight-sdk';
+import { getMidnightBlueBuyCallbackAddress, midnightCancelAndMake } from '@morpho-org/morpho-sdk';
+import { addressesRegistry, getChainAddress } from '@morpho-org/morpho-ts';
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis';
+import { gzipSync } from 'node:zlib';
 import {
   type Address,
   bytesToHex,
@@ -32,8 +29,9 @@ import {
   maxUint256,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   CalldataAmountError,
   type CalldataCall,
@@ -44,28 +42,27 @@ import {
   CalldataTargetError,
   CalldataUnsupportedError,
   verifyCalldata,
-} from "./index.js";
-import { midnightMakerCases } from "./test/midnightMakers.fixtures.js";
-import { sdkCall } from "./test/sdkCall.js";
+} from './index.js';
+import { midnightMakerCases } from './test/midnightMakers.fixtures.js';
+import { sdkCall } from './test/sdkCall.js';
 
 type Action =
-  | "midnight.make_lend"
-  | "midnight.make_borrow"
-  | "midnight.make_repay"
-  | "midnight.make_withdraw";
+  | 'midnight.make_lend'
+  | 'midnight.make_borrow'
+  | 'midnight.make_repay'
+  | 'midnight.make_withdraw';
 
 const chainId = 1;
 const chain = {
-  midnight: getChainAddress(chainId, "midnight"),
-  midnightBundlesV2: getChainAddress(chainId, "midnightBundlesV2"),
-  priceRatifierV1: getChainAddress(chainId, "priceRatifierV1"),
-  rateRatifierV1: getChainAddress(chainId, "rateRatifierV1"),
-  wNative: getChainAddress(chainId, "wNative"),
+  midnight: getChainAddress(chainId, 'midnight'),
+  midnightBundlesV2: getChainAddress(chainId, 'midnightBundlesV2'),
+  priceRatifierV1: getChainAddress(chainId, 'priceRatifierV1'),
+  rateRatifierV1: getChainAddress(chainId, 'rateRatifierV1'),
+  wNative: getChainAddress(chainId, 'wNative'),
 };
-const account = "0x1000000000000000000000000000000000000001" as const;
-const other = "0x3000000000000000000000000000000000000003" as const;
-const otherHash =
-  "0x0000000000000000000000000000000000000000000000000000000000000001" as const;
+const account = '0x1000000000000000000000000000000000000001' as const;
+const other = '0x3000000000000000000000000000000000000003' as const;
+const otherHash = '0x0000000000000000000000000000000000000000000000000000000000000001' as const;
 const cap = 1_000_000n;
 const rate = 1_000_000_000n;
 const expiry = 1_767_200_000n;
@@ -74,13 +71,13 @@ const collateralAssets = 5_000n;
 const market = {
   chainId: BigInt(chainId),
   midnight: chain.midnight,
-  loanToken: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+  loanToken: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
   collateralParams: [
     {
       token: chain.wNative,
       lltv: 770_000_000_000_000_000n,
       liquidationCursor: 250_000_000_000_000_000n,
-      oracle: "0x2000000000000000000000000000000000000002",
+      oracle: '0x2000000000000000000000000000000000000002',
     },
   ],
   maturity: 1_767_279_600n,
@@ -93,7 +90,7 @@ const blueMarket = {
   loanToken: market.loanToken,
   collateralToken: market.collateralParams[0].token,
   oracle: market.collateralParams[0].oracle,
-  irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+  irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
   lltv: 860_000_000_000_000_000n,
 } as const;
 const twoCollateralMarket = {
@@ -102,34 +99,26 @@ const twoCollateralMarket = {
     ...market.collateralParams,
     {
       ...market.collateralParams[0],
-      token: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599" as Address,
+      token: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599' as Address,
     },
   ].sort(MarketUtils.compareCollateralTokens),
 } as unknown as typeof market;
 const sides = {
-  "midnight.make_lend": { buy: true, reduceOnly: false, unit: "assets" },
-  "midnight.make_borrow": { buy: false, reduceOnly: false, unit: "assets" },
-  "midnight.make_repay": { buy: true, reduceOnly: true, unit: "units" },
-  "midnight.make_withdraw": { buy: false, reduceOnly: true, unit: "units" },
+  'midnight.make_lend': { buy: true, reduceOnly: false, unit: 'assets' },
+  'midnight.make_borrow': { buy: false, reduceOnly: false, unit: 'assets' },
+  'midnight.make_repay': { buy: true, reduceOnly: true, unit: 'units' },
+  'midnight.make_withdraw': { buy: false, reduceOnly: true, unit: 'units' },
 } as const;
 
-function approve({
-  token,
-  spender,
-  amount,
-}: {
-  token: Address;
-  spender: Address;
-  amount: bigint;
-}) {
+function approve({ token, spender, amount }: { token: Address; spender: Address; amount: bigint }) {
   return {
-    id: "approval",
-    kind: "approval",
+    id: 'approval',
+    kind: 'approval',
     to: token,
-    value: "0",
+    value: '0',
     data: encodeFunctionData({
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [spender, amount],
     }),
   } satisfies CalldataCall;
@@ -137,8 +126,8 @@ function approve({
 
 /** Builds an SDK maker publication; `tamper` changes offers after the intent is fixed. */
 async function publication({
-  action = "midnight.make_lend",
-  type = "price",
+  action = 'midnight.make_lend',
+  type = 'price',
   tamper = (offer) => offer,
   extraOffers = 0,
   allowedTaker = zeroAddress,
@@ -149,10 +138,10 @@ async function publication({
   blueFunding = false,
   blue = blueMarket,
   collateralToken = chain.wNative,
-  saltMaxAssets = cap,
+  salt,
 }: {
   action?: Action;
-  type?: "price" | "rate";
+  type?: 'price' | 'rate';
   tamper?: (offer: OfferStruct, index: number) => OfferStruct;
   extraOffers?: number;
   allowedTaker?: Address;
@@ -161,13 +150,12 @@ async function publication({
   payload?: (encoded: Hex) => Hex;
   offerMarket?: typeof market;
   blueFunding?: boolean;
-  blue?: Omit<typeof blueMarket, "loanToken"> & { loanToken: Address };
+  blue?: Omit<typeof blueMarket, 'loanToken'> & { loanToken: Address };
   collateralToken?: Address;
-  saltMaxAssets?: bigint;
+  salt?: Hex;
 } = {}) {
   const { buy, reduceOnly, unit } = sides[action];
-  const ratifier =
-    type === "rate" ? chain.rateRatifierV1 : chain.priceRatifierV1;
+  const ratifier = type === 'rate' ? chain.rateRatifierV1 : chain.priceRatifierV1;
   const callbackFree = Array.from({ length: 2 + extraOffers }, (_, index) =>
     Offer.create({
       market: offerMarket,
@@ -178,17 +166,11 @@ async function publication({
       expiry: expiry - BigInt(index),
       ratifier,
       reduceOnly,
-      maxAssets: unit === "assets" ? cap : 0n,
-      maxUnits: unit === "units" ? cap : 0n,
+      maxAssets: unit === 'assets' ? cap : 0n,
+      maxUnits: unit === 'units' ? cap : 0n,
     }),
   );
-  const callbackSalt = blueFunding
-    ? Group.create(
-        callbackFree.map((offer) =>
-          Offer.create({ ...offer, maxAssets: saltMaxAssets }),
-        ),
-      ).id
-    : zeroHash;
+  const callbackSalt = blueFunding ? (salt ?? Group.create(callbackFree).id) : zeroHash;
   const callback = blueFunding
     ? getMidnightBlueBuyCallbackAddress({
         chainId,
@@ -208,9 +190,7 @@ async function publication({
   );
   const ungrouped = base.map((offer) => ({ offer, rate, allowedTaker }));
   const group =
-    type === "rate"
-      ? RateRatifierV1.groupId(ungrouped)
-      : PriceRatifierV1.groupId(ungrouped);
+    type === 'rate' ? RateRatifierV1.groupId(ungrouped) : PriceRatifierV1.groupId(ungrouped);
   const entries = base.map((offer, index) => ({
     offer: tamper(OfferUtils.toStruct({ offer, group }), index),
     rate,
@@ -218,12 +198,12 @@ async function publication({
   }));
   let root: Hex;
   let items: readonly Payload.Item[];
-  if (type === "rate") {
-    const tree = Tree.create({ type: "rateV1", entries });
+  if (type === 'rate') {
+    const tree = Tree.create({ type: 'rateV1', entries });
     root = tree.root;
     items = RateRatifierV1.ratify({ tree });
   } else {
-    const tree = Tree.create({ type: "priceV1", entries });
+    const tree = Tree.create({ type: 'priceV1', entries });
     root = tree.root;
     items = PriceRatifierV1.ratify({ tree });
   }
@@ -240,20 +220,18 @@ async function publication({
         tick: offer.tick.toString(),
         starts_at: Number(offer.start),
         expires_at: Number(offer.expiry),
-        ...(type === "rate" ? { rate_wad: rate.toString() } : {}),
+        ...(type === 'rate' ? { rate_wad: rate.toString() } : {}),
       })),
     },
     ...(blueFunding
       ? {
           funding_source: {
-            type: "variable_rate_market",
-            market_id: keccak256(
-              encodeAbiParameters([marketParamsAbi], [blue]),
-            ),
+            type: 'variable_rate_market',
+            market_id: keccak256(encodeAbiParameters([marketParamsAbi], [blue])),
           },
           ...(nativeAmount == null
             ? {}
-            : { funding: { type: "native", max_native_assets: "10000" } }),
+            : { funding: { type: 'native', max_native_assets: '10000' } }),
         }
       : {}),
     ...(collateral
@@ -261,10 +239,10 @@ async function publication({
           collateral_supplies: [
             {
               collateral: { address: collateralToken },
-              amount: { unit: "assets", value: collateralAssets.toString() },
+              amount: { unit: 'assets', value: collateralAssets.toString() },
             },
           ],
-          funding: { type: "native", max_native_assets: "10000" },
+          funding: { type: 'native', max_native_assets: '10000' },
         }
       : {}),
   } as CalldataIntent;
@@ -278,9 +256,7 @@ async function publication({
       root,
       groups: [group],
       payload: payload(await Payload.encode(items)),
-      ...(blueFunding
-        ? { blueSupply: { market: blue, assets: cap, callbackSalt } }
-        : {}),
+      ...(blueFunding ? { blueSupply: { market: blue, assets: cap, callbackSalt } } : {}),
       ...(collateral
         ? {
             collateral: {
@@ -302,13 +278,13 @@ async function publication({
   });
   const calls: CalldataCall[] = [
     {
-      id: "authorization",
-      kind: "authorization",
+      id: 'authorization',
+      kind: 'authorization',
       to: chain.midnight,
-      value: "0",
+      value: '0',
       data: encodeFunctionData({
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [chain.midnightBundlesV2, true, account],
       }),
     },
@@ -331,7 +307,7 @@ async function publication({
       }),
     );
   }
-  calls.push({ ...sdkCall(tx), id: "make" });
+  calls.push({ ...sdkCall(tx), id: 'make' });
   return { intent, calls };
 }
 
@@ -350,53 +326,44 @@ function withArg(
       ...call,
       data: encodeFunctionData({
         abi: midnightBundlesV2Abi,
-        functionName: "midnightBundlesV2CancelAndMake",
-        args: (args ?? []).map((arg, position) =>
-          position === index ? value : arg,
-        ) as never,
+        functionName: 'midnightBundlesV2CancelAndMake',
+        args: (args ?? []).map((arg, position) => (position === index ? value : arg)) as never,
       }),
     },
   ];
 }
 
-describe("verifyCalldata Midnight maker actions", () => {
+describe('verifyCalldata Midnight maker actions', () => {
   test.each(Object.keys(midnightMakerCases))(
-    "default: accepts the Actions API %s fixture",
+    'default: accepts the Actions API %s fixture',
     (name) => {
-      const { intent, calls } = midnightMakerCases[
-        name
-      ] as (typeof midnightMakerCases)[string];
+      const { intent, calls } = midnightMakerCases[name] as (typeof midnightMakerCases)[string];
       const verified = verifyCalldata(intent, calls);
       expect(verified).toHaveLength(calls.length);
-      expect(verified.at(-1)?.functionName).toBe(
-        "midnightBundlesV2CancelAndMake",
-      );
+      expect(verified.at(-1)?.functionName).toBe('midnightBundlesV2CancelAndMake');
     },
   );
 
   test.each(
     (Object.keys(sides) as Action[]).flatMap((action) =>
-      (["price", "rate"] as const).map((type) => ({ action, type })),
+      (['price', 'rate'] as const).map((type) => ({ action, type })),
     ),
-  )(
-    "behavior: accepts an SDK-built $action $type publication",
-    async ({ action, type }) => {
-      const { intent, calls } = await publication({ action, type });
-      expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
-    },
-  );
+  )('behavior: accepts an SDK-built $action $type publication', async ({ action, type }) => {
+    const { intent, calls } = await publication({ action, type });
+    expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
+  });
 
-  test("behavior: accepts collateral supplied with native funding on make_borrow", async () => {
+  test('behavior: accepts collateral supplied with native funding on make_borrow', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
       nativeAmount: collateralAssets,
     });
     expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
   });
 
-  test("behavior: verifies a variable-rate funded make_lend", async () => {
-    for (const type of ["price", "rate"] as const) {
+  test('behavior: verifies a variable-rate funded make_lend', async () => {
+    for (const type of ['price', 'rate'] as const) {
       const { intent, calls } = await publication({ type, blueFunding: true });
       expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
     }
@@ -409,73 +376,62 @@ describe("verifyCalldata Midnight maker actions", () => {
     error: unknown;
   }>([
     {
-      mutation: "another Blue market",
+      mutation: 'another Blue market',
       index: 0,
       value: { ...blueMarket, lltv: 0n },
       error: CalldataTargetError,
     },
     {
-      mutation: "fewer parked assets",
+      mutation: 'fewer parked assets',
       index: 1,
       value: cap - 1n,
       error: CalldataAmountError,
     },
     {
-      mutation: "another callback salt",
+      mutation: 'another callback salt',
       index: 2,
-      value: `0x${"11".repeat(32)}`,
+      value: `0x${'11'.repeat(32)}`,
       error: CalldataCallError,
     },
-  ])(
-    "error: variable-rate make_lend with $mutation",
-    async ({ index, value, error }) => {
-      const { intent, calls } = await publication({ blueFunding: true });
-      expect(() =>
-        verifyCalldata(intent, withArg(calls, { index, value })),
-      ).toThrow(error as never);
-    },
-  );
+  ])('error: variable-rate make_lend with $mutation', async ({ index, value, error }) => {
+    const { intent, calls } = await publication({ blueFunding: true });
+    expect(() => verifyCalldata(intent, withArg(calls, { index, value }))).toThrow(error as never);
+  });
 
-  test("behavior: variable-rate make_lend offers carry an unbounded asset cap", async () => {
+  test('behavior: variable-rate make_lend offers carry an unbounded asset cap', async () => {
     const { intent, calls } = await publication({ blueFunding: true });
     const { args } = decodeFunctionData({
       abi: midnightBundlesV2Abi,
       data: (calls.at(-1) as CalldataCall).data,
     });
     const items = await Payload.decode(args?.[14] as Hex);
-    expect(items.map(({ offer }) => offer.maxAssets)).toEqual(
-      items.map(() => maxUint128),
-    );
+    expect(items.map(({ offer }) => offer.maxAssets)).toEqual(items.map(() => maxUint128));
     expect(verifyCalldata(intent, calls)).toBeDefined();
   });
 
-  test("error: rejects a callback salt hashed over the published asset caps", async () => {
-    const { intent, calls } = await publication({
-      blueFunding: true,
-      saltMaxAssets: maxUint128,
-    });
-    expect(() => verifyCalldata(intent, calls)).toThrow(
-      new CalldataCallError("callback_salt", (calls.at(-1) as CalldataCall).id),
-    );
-  });
-
-  test.each([
-    { mutation: "no amount", amount: undefined },
-    { mutation: "a null amount", amount: null },
-  ])(
-    "error: rejects a variable-rate make_lend with $mutation",
-    async ({ amount }) => {
-      const { intent, calls } = await publication({ blueFunding: true });
-      expect(() =>
-        verifyCalldata(
-          { ...intent, amount } as unknown as CalldataIntent,
-          calls,
-        ),
-      ).toThrow(CalldataAmountError);
+  test.each(['price', 'rate'] as const)(
+    'behavior: verifies %s offers with an arbitrary salt and matching callback',
+    async (type) => {
+      const { intent, calls } = await publication({
+        type,
+        blueFunding: true,
+        salt: `0x${'11'.repeat(32)}`,
+      });
+      expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
     },
   );
 
-  test("error: rejects variable-rate offers capped at the funded amount", async () => {
+  test.each([
+    { mutation: 'no amount', amount: undefined },
+    { mutation: 'a null amount', amount: null },
+  ])('error: rejects a variable-rate make_lend with $mutation', async ({ amount }) => {
+    const { intent, calls } = await publication({ blueFunding: true });
+    expect(() => verifyCalldata({ ...intent, amount } as unknown as CalldataIntent, calls)).toThrow(
+      CalldataAmountError,
+    );
+  });
+
+  test('error: rejects variable-rate offers capped at the funded amount', async () => {
     const { intent, calls } = await publication({
       blueFunding: true,
       tamper: (offer) => ({ ...offer, maxAssets: cap }),
@@ -483,26 +439,23 @@ describe("verifyCalldata Midnight maker actions", () => {
     expect(() => verifyCalldata(intent, calls)).toThrow(CalldataAmountError);
   });
 
-  test("error: rejects variable-rate offers without the derived callback", async () => {
+  test('error: rejects variable-rate offers without the derived callback', async () => {
     const { intent, calls } = await publication({
       blueFunding: true,
-      tamper: (offer, index) =>
-        index === 0 ? { ...offer, callback: other } : offer,
+      tamper: (offer, index) => (index === 0 ? { ...offer, callback: other } : offer),
     });
     expect(() => verifyCalldata(intent, calls)).toThrow(CalldataCallError);
   });
 
-  test("error: rejects Blue parking without a variable-rate funding source", async () => {
+  test('error: rejects Blue parking without a variable-rate funding source', async () => {
     const { intent, calls } = await publication({ blueFunding: true });
     const { funding_source: _, ...walletIntent } = intent as {
       funding_source?: unknown;
     };
-    expect(() => verifyCalldata(walletIntent as CalldataIntent, calls)).toThrow(
-      CalldataCallError,
-    );
+    expect(() => verifyCalldata(walletIntent as CalldataIntent, calls)).toThrow(CalldataCallError);
   });
 
-  test("error: rejects a wallet approval to Midnight on a variable-rate make_lend", async () => {
+  test('error: rejects a wallet approval to Midnight on a variable-rate make_lend', async () => {
     const { intent, calls } = await publication({ blueFunding: true });
     expect(() =>
       verifyCalldata(intent, [
@@ -523,12 +476,12 @@ describe("verifyCalldata Midnight maker actions", () => {
     error: unknown;
   }>([
     {
-      mutation: "another maker",
+      mutation: 'another maker',
       tamper: (offer) => ({ ...offer, maker: other }),
       error: CalldataRecipientError,
     },
     {
-      mutation: "another market",
+      mutation: 'another market',
       tamper: (offer) => ({
         ...offer,
         market: { ...offer.market, rcfThreshold: 1n },
@@ -536,94 +489,93 @@ describe("verifyCalldata Midnight maker actions", () => {
       error: CalldataTargetError,
     },
     {
-      mutation: "a higher cap",
+      mutation: 'a higher cap',
       tamper: (offer) => ({ ...offer, maxAssets: cap + 1n }),
       error: CalldataAmountError,
     },
     {
-      mutation: "a different tick",
-      tamper: (offer, index) =>
-        index === 1 ? { ...offer, tick: offer.tick + 4n } : offer,
+      mutation: 'a different tick',
+      tamper: (offer, index) => (index === 1 ? { ...offer, tick: offer.tick + 4n } : offer),
       error: CalldataAmountError,
     },
     {
-      mutation: "a later start",
+      mutation: 'a later start',
       tamper: (offer) => ({ ...offer, start: 1n }),
       error: CalldataAmountError,
     },
     {
-      mutation: "a reduce-only flag",
+      mutation: 'a reduce-only flag',
       tamper: (offer) => ({ ...offer, reduceOnly: true }),
       error: CalldataCallError,
     },
     {
-      mutation: "a callback",
+      mutation: 'a callback',
       tamper: (offer) => ({ ...offer, callback: other }),
       error: CalldataCallError,
     },
     {
-      mutation: "a continuous fee cap",
+      mutation: 'a continuous fee cap',
       tamper: (offer) => ({ ...offer, continuousFeeCap: 1n }),
       error: CalldataCallError,
     },
     {
-      mutation: "a different group",
+      mutation: 'a different group',
       tamper: (offer) => ({ ...offer, group: otherHash }),
       error: CalldataCallError,
     },
     {
-      mutation: "the rate ratifier",
+      mutation: 'the rate ratifier',
       tamper: (offer) => ({ ...offer, ratifier: chain.rateRatifierV1 }),
       error: CalldataCallError,
     },
-  ])("error: rejects an offer with $mutation", async ({ tamper, error }) => {
+  ])('error: rejects an offer with $mutation', async ({ tamper, error }) => {
     const { intent, calls } = await publication({ tamper });
     expect(() => verifyCalldata(intent, calls)).toThrow(error as never);
   });
 
-  test("error: rejects a sell offer paying another receiver", async () => {
+  test('error: rejects a sell offer paying another receiver', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       tamper: (offer) => ({ ...offer, receiverIfMakerIsSeller: other }),
     });
     expect(() => verifyCalldata(intent, calls)).toThrow(CalldataRecipientError);
   });
 
-  test("error: rejects a rate leaf committing another rate", async () => {
-    const { intent, calls } = await publication({ type: "rate" });
+  test('error: rejects a rate leaf committing another rate', async () => {
+    const { intent, calls } = await publication({ type: 'rate' });
     const { offers } = intent as unknown as {
-      offers: { type: "rate"; entries: { rate_wad: string }[] };
+      offers: { type: 'rate'; entries: { rate_wad: string }[] };
     };
     const lower = {
       ...intent,
       offers: {
         ...offers,
-        entries: offers.entries.map((entry) => ({ ...entry, rate_wad: "1" })),
+        entries: offers.entries.map((entry) => ({ ...entry, rate_wad: '1' })),
       },
     } as unknown as CalldataIntent;
     expect(() => verifyCalldata(lower, calls)).toThrow(CalldataAmountError);
   });
 
-  test("error: rejects a restricted taker", async () => {
+  test('error: rejects a restricted taker', async () => {
     const { intent, calls } = await publication({
-      type: "rate",
+      type: 'rate',
       allowedTaker: other,
     });
     expect(() => verifyCalldata(intent, calls)).toThrow(CalldataCallError);
   });
 
-  test("error: rejects a hidden extra offer before decoding it", async () => {
+  test('error: rejects a hidden extra offer before decoding it', async () => {
     const { intent, calls } = await publication({ extraOffers: 1 });
     expect(() => verifyCalldata(intent, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataDecodeError,
-        field: "payload",
-        cause: expect.objectContaining({ name: "PayloadDecodeError" }),
+        field: 'payload',
+        cause: expect.objectContaining({ name: 'PayloadDecodeError' }),
       }),
     );
   });
 
-  test("error: rejects a payload with fewer offers than entries", async () => {
+  test('error: rejects a payload with fewer offers than entries', async () => {
     const { intent, calls } = await publication();
     const { args } = decodeFunctionData({
       abi: midnightBundlesV2Abi,
@@ -631,61 +583,56 @@ describe("verifyCalldata Midnight maker actions", () => {
     });
     const items = await Payload.decode(args?.[14] as Hex);
     const fewer = await Payload.encode(items.slice(0, 1));
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 14, value: fewer })),
-    ).toThrow(
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 14, value: fewer }))).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "offers.entries",
+        field: 'offers.entries',
       }),
     );
   });
 
-  test("error: CalldataUnsupportedError for an unknown funding source", async () => {
+  test('error: CalldataUnsupportedError for an unknown funding source', async () => {
     const { intent, calls } = await publication();
     expect(() =>
       verifyCalldata(
         {
           ...intent,
-          funding_source: { type: "vault" },
+          funding_source: { type: 'vault' },
         } as unknown as CalldataIntent,
         calls,
       ),
     ).toThrow(
       expect.objectContaining({
         constructor: CalldataUnsupportedError,
-        field: "funding_source",
+        field: 'funding_source',
       }),
     );
   });
 
-  test("error: rejects a root that does not commit to the payload", async () => {
+  test('error: rejects a root that does not commit to the payload', async () => {
     const { intent, calls } = await publication();
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 6, value: otherHash })),
-    ).toThrow(
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 6, value: otherHash }))).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "root",
+        field: 'root',
       }),
     );
   });
 
   test.each<{ mutation: string; payload: (encoded: Hex) => Hex }>([
     {
-      mutation: "an attribution suffix",
-      payload: (encoded) => concat([encoded, "0xff"]),
+      mutation: 'an attribution suffix',
+      payload: (encoded) => concat([encoded, '0xff']),
     },
     {
-      mutation: "a corrupt gzip stream",
-      payload: (encoded) =>
-        concat([encoded.slice(0, 12) as Hex, "0x00", `0x${encoded.slice(14)}`]),
+      mutation: 'a corrupt gzip stream',
+      payload: (encoded) => concat([encoded.slice(0, 12) as Hex, '0x00', `0x${encoded.slice(14)}`]),
     },
     {
-      mutation: "an unknown version",
-      payload: (encoded) => concat(["0x02", `0x${encoded.slice(4)}`]),
+      mutation: 'an unknown version',
+      payload: (encoded) => concat(['0x02', `0x${encoded.slice(4)}`]),
     },
-  ])("error: CalldataDecodeError on $mutation", async ({ payload }) => {
+  ])('error: CalldataDecodeError on $mutation', async ({ payload }) => {
     const { intent, calls } = await publication({ payload });
     expect(() => verifyCalldata(intent, calls)).toThrow(CalldataDecodeError);
   });
@@ -697,64 +644,56 @@ describe("verifyCalldata Midnight maker actions", () => {
     error: unknown;
   }>([
     {
-      mutation: "the rate ratifier on a price request",
+      mutation: 'the rate ratifier on a price request',
       index: 5,
       value: chain.rateRatifierV1,
       error: CalldataTargetError,
     },
     {
-      mutation: "a root signature",
+      mutation: 'a root signature',
       index: 7,
       value: 1n,
       error: CalldataCallError,
     },
     {
-      mutation: "cancellations",
+      mutation: 'cancellations',
       index: 13,
       value: [{ group: zeroHash, maxConsumed: 0n }],
       error: CalldataCallError,
     },
     {
-      mutation: "a zero deadline",
+      mutation: 'a zero deadline',
       index: 15,
       value: 0n,
       error: CalldataAmountError,
     },
-    { mutation: "Blue parking", index: 1, value: 1n, error: CalldataCallError },
+    { mutation: 'Blue parking', index: 1, value: 1n, error: CalldataCallError },
     {
-      mutation: "a wrapped-native pull",
+      mutation: 'a wrapped-native pull',
       index: 16,
       value: chain.wNative,
       error: CalldataCallError,
     },
-  ])(
-    "error: rejects a publication with $mutation",
-    async ({ error, ...arg }) => {
-      const { intent, calls } = await publication();
-      expect(() => verifyCalldata(intent, withArg(calls, arg))).toThrow(
-        error as never,
-      );
-    },
-  );
+  ])('error: rejects a publication with $mutation', async ({ error, ...arg }) => {
+    const { intent, calls } = await publication();
+    expect(() => verifyCalldata(intent, withArg(calls, arg))).toThrow(error as never);
+  });
 
-  test("error: rejects a publication sent to Midnight directly", async () => {
+  test('error: rejects a publication sent to Midnight directly', async () => {
     const { intent, calls } = await publication();
     const call = calls.at(-1) as CalldataCall;
     expect(() =>
-      verifyCalldata(intent, [
-        ...calls.slice(0, -1),
-        { ...call, to: chain.midnight },
-      ]),
+      verifyCalldata(intent, [...calls.slice(0, -1), { ...call, to: chain.midnight }]),
     ).toThrow(CalldataTargetError);
   });
 
-  test("error: rejects a mismatched amount unit", async () => {
+  test('error: rejects a mismatched amount unit', async () => {
     const { intent, calls } = await publication();
     expect(() =>
       verifyCalldata(
         {
           ...intent,
-          amount: { unit: "units", value: cap.toString() },
+          amount: { unit: 'units', value: cap.toString() },
         } as CalldataIntent,
         calls,
       ),
@@ -763,7 +702,7 @@ describe("verifyCalldata Midnight maker actions", () => {
 
   test.each<{ mutation: string; approval: CalldataCall; error: unknown }>([
     {
-      mutation: "to the bundle",
+      mutation: 'to the bundle',
       approval: approve({
         token: market.loanToken,
         spender: chain.midnightBundlesV2,
@@ -772,7 +711,7 @@ describe("verifyCalldata Midnight maker actions", () => {
       error: CalldataTargetError,
     },
     {
-      mutation: "of another token",
+      mutation: 'of another token',
       approval: approve({
         token: chain.wNative,
         spender: chain.midnight,
@@ -781,7 +720,7 @@ describe("verifyCalldata Midnight maker actions", () => {
       error: CalldataTargetError,
     },
     {
-      mutation: "below the lend amount",
+      mutation: 'below the lend amount',
       approval: approve({
         token: market.loanToken,
         spender: chain.midnight,
@@ -789,23 +728,16 @@ describe("verifyCalldata Midnight maker actions", () => {
       }),
       error: CalldataAmountError,
     },
-  ])(
-    "error: rejects a loan-token approval $mutation",
-    async ({ approval, error }) => {
-      const { intent, calls } = await publication();
-      expect(() =>
-        verifyCalldata(intent, [
-          calls[0] as CalldataCall,
-          approval,
-          calls.at(-1) as CalldataCall,
-        ]),
-      ).toThrow(error as never);
-    },
-  );
+  ])('error: rejects a loan-token approval $mutation', async ({ approval, error }) => {
+    const { intent, calls } = await publication();
+    expect(() =>
+      verifyCalldata(intent, [calls[0] as CalldataCall, approval, calls.at(-1) as CalldataCall]),
+    ).toThrow(error as never);
+  });
 
-  test("error: rejects a loan-token approval on make_borrow", async () => {
+  test('error: rejects a loan-token approval on make_borrow', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
     });
     expect(() =>
       verifyCalldata(intent, [
@@ -819,23 +751,20 @@ describe("verifyCalldata Midnight maker actions", () => {
     ).toThrow(CalldataTargetError);
   });
 
-  test("error: rejects collateral on a request without collateral_supplies", async () => {
+  test('error: rejects collateral on a request without collateral_supplies', async () => {
     const { calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
     });
-    const { intent } = await publication({ action: "midnight.make_borrow" });
+    const { intent } = await publication({ action: 'midnight.make_borrow' });
     expect(() =>
-      verifyCalldata(intent, [
-        calls[0] as CalldataCall,
-        calls.at(-1) as CalldataCall,
-      ]),
+      verifyCalldata(intent, [calls[0] as CalldataCall, calls.at(-1) as CalldataCall]),
     ).toThrow(CalldataCallError);
   });
 
-  test("error: rejects native value above the collateral amount", async () => {
+  test('error: rejects native value above the collateral amount', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
       nativeAmount: collateralAssets,
     });
@@ -848,30 +777,29 @@ describe("verifyCalldata Midnight maker actions", () => {
     ).toThrow(CalldataAmountError);
   });
 
-  test("error: rejects a rate request entry without rate_wad", async () => {
-    const { intent, calls } = await publication({ type: "rate" });
+  test('error: rejects a rate request entry without rate_wad', async () => {
+    const { intent, calls } = await publication({ type: 'rate' });
     const { offers } = intent as unknown as {
-      offers: { type: "rate"; entries: { rate_wad?: string }[] };
+      offers: { type: 'rate'; entries: { rate_wad?: string }[] };
     };
     const missing = {
       ...intent,
       offers: {
         ...offers,
+        // oxlint-disable-next-line eslint/no-unused-vars -- omits the field from the copied entry
         entries: offers.entries.map(({ rate_wad: _, ...entry }) => entry),
       },
     } as unknown as CalldataIntent;
     expect(() => verifyCalldata(missing, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataAmountError,
-        field: "offers.rate_wad",
+        field: 'offers.rate_wad',
       }),
     );
   });
 
-  test("error: CalldataDecodeError on a payload that inflates past the size cap", async () => {
-    const bomb = gzipSync(
-      new Uint8Array(Payload.MAX_DECOMPRESSED_ITEMS_BYTES + 1),
-    );
+  test('error: CalldataDecodeError on a payload that inflates past the size cap', async () => {
+    const bomb = gzipSync(new Uint8Array(Payload.MAX_DECOMPRESSED_ITEMS_BYTES + 1));
     const header = new Uint8Array(5);
     header[0] = Payload.CURRENT_VERSION;
     new DataView(header.buffer).setUint32(1, bomb.length);
@@ -892,15 +820,14 @@ describe("verifyCalldata Midnight maker actions", () => {
     );
   });
 
-  test("error: rejects a non-object offer entry", async () => {
+  test('error: rejects a non-object offer entry', async () => {
     const { intent, calls } = await publication();
     const malformed = {
       ...intent,
       offers: {
         ...(intent as unknown as { offers: { entries: unknown[] } }).offers,
         entries: [
-          (intent as unknown as { offers: { entries: unknown[] } }).offers
-            .entries[0],
+          (intent as unknown as { offers: { entries: unknown[] } }).offers.entries[0],
           null,
         ],
       },
@@ -908,14 +835,14 @@ describe("verifyCalldata Midnight maker actions", () => {
     expect(() => verifyCalldata(malformed, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "offers.entries",
+        field: 'offers.entries',
       }),
     );
   });
 
-  test("error: rejects an unsorted collateral tuple on make_borrow", async () => {
+  test('error: rejects an unsorted collateral tuple on make_borrow', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
       offerMarket: twoCollateralMarket,
     });
@@ -927,63 +854,62 @@ describe("verifyCalldata Midnight maker actions", () => {
           index: 3,
           value: {
             ...twoCollateralMarket,
-            collateralParams: [
-              ...twoCollateralMarket.collateralParams,
-            ].reverse(),
+            collateralParams: [...twoCollateralMarket.collateralParams].reverse(),
           },
         }),
       ),
     ).toThrow(
       expect.objectContaining({
         constructor: CalldataTargetError,
-        field: "market",
+        field: 'market',
       }),
     );
   });
 
-  test("behavior: every MidnightBundlesV2 chain can derive the BlueBuyCallback", () => {
+  test('behavior: every MidnightBundlesV2 chain can derive the BlueBuyCallback', () => {
     const chains = Object.values(addressesRegistry).filter(
-      (addresses) => "midnightBundlesV2" in addresses,
+      (addresses) => 'midnightBundlesV2' in addresses,
     );
     expect(chains.length).toBeGreaterThan(0);
     for (const addresses of chains) {
-      expect(addresses).toHaveProperty("midnightBlueBuyCallbackFactory");
-      expect(addresses).toHaveProperty("midnight");
-      expect(addresses).toHaveProperty("blue");
+      expect(addresses).toHaveProperty('midnightBlueBuyCallbackFactory');
+      expect(addresses).toHaveProperty('midnight');
+      expect(addresses).toHaveProperty('blue');
     }
   });
 
-  test("behavior: accepts a rate entry without a tick", async () => {
-    const { intent, calls } = await publication({ type: "rate" });
+  test('behavior: accepts a rate entry without a tick', async () => {
+    const { intent, calls } = await publication({ type: 'rate' });
     const { offers } = intent as unknown as {
-      offers: { type: "rate"; entries: { tick?: string }[] };
+      offers: { type: 'rate'; entries: { tick?: string }[] };
     };
     const tickless = {
       ...intent,
       offers: {
         ...offers,
+        // oxlint-disable-next-line eslint/no-unused-vars -- omits the field from the copied entry
         entries: offers.entries.map(({ tick: _, ...entry }) => entry),
       },
     } as unknown as CalldataIntent;
     expect(verifyCalldata(tickless, calls)).toHaveLength(calls.length);
   });
 
-  test("error: rejects an unknown offers type", async () => {
+  test('error: rejects an unknown offers type', async () => {
     const { intent, calls } = await publication();
     const { offers } = intent as unknown as { offers: object };
     const unknown = {
       ...intent,
-      offers: { ...offers, type: "dutch" },
+      offers: { ...offers, type: 'dutch' },
     } as unknown as CalldataIntent;
     expect(() => verifyCalldata(unknown, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataTargetError,
-        field: "ratifier",
+        field: 'ratifier',
       }),
     );
   });
 
-  test("error: rejects a proof sibling that does not match the activated root", async () => {
+  test('error: rejects a proof sibling that does not match the activated root', async () => {
     const { intent, calls } = await publication();
     const { args } = decodeFunctionData({
       abi: midnightBundlesV2Abi,
@@ -1000,41 +926,36 @@ describe("verifyCalldata Midnight maker actions", () => {
           ...item,
           ratifierData: PriceRatifierV1.encodeRatifierData({
             ...data,
-            proof: [keccak256("0x01"), ...data.proof.slice(1)],
+            proof: [keccak256('0x01'), ...data.proof.slice(1)],
           }),
         };
       }),
     );
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 14, value: tampered })),
-    ).toThrow(new CalldataCallError("root", (calls.at(-1) as CalldataCall).id));
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 14, value: tampered }))).toThrow(
+      new CalldataCallError('root', (calls.at(-1) as CalldataCall).id),
+    );
   });
 
   test.each([
-    { mutation: "zero assets", assets: 0n },
+    { mutation: 'zero assets', assets: 0n },
     {
-      mutation: "more assets than a uint128 offer cap",
+      mutation: 'more assets than a uint128 offer cap',
       assets: maxUint128 + 1n,
     },
-  ])(
-    "error: rejects a variable-rate make_lend that parks $mutation",
-    async ({ assets }) => {
-      const { intent, calls } = await publication({ blueFunding: true });
-      expect(() =>
-        verifyCalldata(
-          {
-            ...intent,
-            amount: { unit: "assets", value: assets.toString() },
-          } as CalldataIntent,
-          withArg(calls, { index: 1, value: assets }),
-        ),
-      ).toThrow(
-        new CalldataAmountError("amount", (calls.at(-1) as CalldataCall).id),
-      );
-    },
-  );
+  ])('error: rejects a variable-rate make_lend that parks $mutation', async ({ assets }) => {
+    const { intent, calls } = await publication({ blueFunding: true });
+    expect(() =>
+      verifyCalldata(
+        {
+          ...intent,
+          amount: { unit: 'assets', value: assets.toString() },
+        } as CalldataIntent,
+        withArg(calls, { index: 1, value: assets }),
+      ),
+    ).toThrow(new CalldataAmountError('amount', (calls.at(-1) as CalldataCall).id));
+  });
 
-  test("error: rejects payload items whose ratifier data cannot rebuild the tree", async () => {
+  test('error: rejects payload items whose ratifier data cannot rebuild the tree', async () => {
     const { intent, calls } = await publication();
     const { args } = decodeFunctionData({
       abi: midnightBundlesV2Abi,
@@ -1042,22 +963,20 @@ describe("verifyCalldata Midnight maker actions", () => {
     });
     const items = await Payload.decode(args?.[14] as Hex);
     const broken = await Payload.encode(
-      items.map((item) => ({ ...item, ratifierData: "0x01" as Hex })),
+      items.map((item) => ({ ...item, ratifierData: '0x01' as Hex })),
     );
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 14, value: broken })),
-    ).toThrow(
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 14, value: broken }))).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "payload",
+        field: 'payload',
         cause: expect.anything(),
       }),
     );
   });
 
-  test("error: rejects a collateral market whose id cannot be computed", async () => {
+  test('error: rejects a collateral market whose id cannot be computed', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
     });
     expect(() =>
@@ -1071,52 +990,50 @@ describe("verifyCalldata Midnight maker actions", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: CalldataTargetError,
-        field: "market",
+        field: 'market',
         cause: expect.anything(),
       }),
     );
   });
 
   test.each([
-    { mutation: "another chain", value: { ...market, chainId: 2n } },
-    { mutation: "another Midnight", value: { ...market, midnight: other } },
+    { mutation: 'another chain', value: { ...market, chainId: 2n } },
+    { mutation: 'another Midnight', value: { ...market, midnight: other } },
     {
-      mutation: "another maturity",
+      mutation: 'another maturity',
       value: { ...market, maturity: market.maturity + 1n },
     },
-  ])("error: rejects a collateral market on $mutation", async ({ value }) => {
+  ])('error: rejects a collateral market on $mutation', async ({ value }) => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
     });
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 3, value })),
-    ).toThrow(
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 3, value }))).toThrow(
       expect.objectContaining({
         constructor: CalldataTargetError,
-        field: "market",
+        field: 'market',
       }),
     );
   });
 
-  test("error: rejects native value without wrapped-native collateral", async () => {
+  test('error: rejects native value without wrapped-native collateral', async () => {
     const { intent, calls } = await publication({
-      action: "midnight.make_borrow",
+      action: 'midnight.make_borrow',
       collateral: true,
       offerMarket: twoCollateralMarket,
-      collateralToken: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+      collateralToken: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599',
     });
     expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
     const tampered = withArg(calls, { index: 16, value: chain.wNative });
     expect(() =>
       verifyCalldata(intent, [
         ...tampered.slice(0, -1),
-        { ...(tampered.at(-1) as CalldataCall), value: "1" },
+        { ...(tampered.at(-1) as CalldataCall), value: '1' },
       ]),
     ).toThrow(
       expect.objectContaining({
         constructor: CalldataAmountError,
-        field: "value",
+        field: 'value',
       }),
     );
   });
@@ -1129,12 +1046,12 @@ describe("verifyCalldata Midnight maker actions", () => {
     expect(() => verifyCalldata(intent, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataTargetError,
-        field: "funding_source.market_id",
+        field: 'funding_source.market_id',
       }),
     );
   });
 
-  describe("native-funded variable-rate make_lend", () => {
+  describe('native-funded variable-rate make_lend', () => {
     const wNativeMarket = {
       ...market,
       loanToken: chain.wNative,
@@ -1155,60 +1072,54 @@ describe("verifyCalldata Midnight maker actions", () => {
       { ...(calls.at(-1) as CalldataCall), value },
     ];
 
-    test("default", async () => {
+    test('default', async () => {
       const { intent, calls } = await nativePublication();
       expect(verifyCalldata(intent, calls)).toHaveLength(calls.length);
     });
 
     test.each([
       {
-        mutation: "more value than parked assets",
+        mutation: 'more value than parked assets',
         value: (cap + 1n).toString(),
         wrapped: chain.wNative,
       },
       {
-        mutation: "a wrapped-native address without value",
-        value: "0",
+        mutation: 'a wrapped-native address without value',
+        value: '0',
         wrapped: chain.wNative,
       },
-      { mutation: "another wrapped native", value: "1000", wrapped: other },
-    ])("error: rejects $mutation", async ({ value, wrapped }) => {
+      { mutation: 'another wrapped native', value: '1000', wrapped: other },
+    ])('error: rejects $mutation', async ({ value, wrapped }) => {
       const { intent, calls } = await nativePublication();
       expect(() =>
-        verifyCalldata(
-          intent,
-          withValue(withArg(calls, { index: 16, value: wrapped }), value),
-        ),
+        verifyCalldata(intent, withValue(withArg(calls, { index: 16, value: wrapped }), value)),
       ).toThrow(
         expect.objectContaining({
           constructor: CalldataAmountError,
-          field: "value",
+          field: 'value',
         }),
       );
     });
 
-    test("error: rejects native value on a non-wrapped-native loan token", async () => {
+    test('error: rejects native value on a non-wrapped-native loan token', async () => {
       const { intent, calls } = await publication({ blueFunding: true });
       expect(() =>
-        verifyCalldata(
-          intent,
-          withValue(withArg(calls, { index: 16, value: chain.wNative }), "1"),
-        ),
+        verifyCalldata(intent, withValue(withArg(calls, { index: 16, value: chain.wNative }), '1')),
       ).toThrow(
         expect.objectContaining({
           constructor: CalldataAmountError,
-          field: "value",
+          field: 'value',
         }),
       );
     });
 
-    test("error: rejects native value above the funding budget", async () => {
+    test('error: rejects native value above the funding budget', async () => {
       const { intent, calls } = await nativePublication();
       expect(() =>
         verifyCalldata(
           {
             ...intent,
-            funding: { type: "native", max_native_assets: "999" },
+            funding: { type: 'native', max_native_assets: '999' },
           } as CalldataIntent,
           calls,
         ),
@@ -1216,24 +1127,12 @@ describe("verifyCalldata Midnight maker actions", () => {
     });
   });
 
-  test("error: rejects another MidnightBundlesV2 function", async () => {
+  test('error: rejects another MidnightBundlesV2 function', async () => {
     const { intent, calls } = await publication();
     const sell = encodeFunctionData({
       abi: midnightBundlesV2Abi,
-      functionName: "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
-      args: [
-        market,
-        1n,
-        0n,
-        false,
-        account,
-        [],
-        [],
-        0n,
-        zeroAddress,
-        deadline,
-        zeroAddress,
-      ],
+      functionName: 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
+      args: [market, 1n, 0n, false, account, [], [], 0n, zeroAddress, deadline, zeroAddress],
     });
     expect(() =>
       verifyCalldata(intent, [
@@ -1243,32 +1142,33 @@ describe("verifyCalldata Midnight maker actions", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "function",
+        field: 'function',
       }),
     );
   });
 
-  test("error: rejects a price entry without a tick", async () => {
+  test('error: rejects a price entry without a tick', async () => {
     const { intent, calls } = await publication();
     const { offers } = intent as unknown as {
-      offers: { type: "price"; entries: { tick?: string }[] };
+      offers: { type: 'price'; entries: { tick?: string }[] };
     };
     const tickless = {
       ...intent,
       offers: {
         ...offers,
+        // oxlint-disable-next-line eslint/no-unused-vars -- omits the field from the copied entry
         entries: offers.entries.map(({ tick: _, ...entry }) => entry),
       },
     } as unknown as CalldataIntent;
     expect(() => verifyCalldata(tickless, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataAmountError,
-        field: "offers.tick",
+        field: 'offers.tick',
       }),
     );
   });
 
-  test("error: rejects grouped offers that mix loan tokens", async () => {
+  test('error: rejects grouped offers that mix loan tokens', async () => {
     const { intent, calls } = await publication();
     const { args } = decodeFunctionData({
       abi: midnightBundlesV2Abi,
@@ -1280,9 +1180,7 @@ describe("verifyCalldata Midnight maker actions", () => {
       offer: {
         ...item.offer,
         market:
-          index === 1
-            ? { ...item.offer.market, loanToken: chain.wNative }
-            : item.offer.market,
+          index === 1 ? { ...item.offer.market, loanToken: chain.wNative } : item.offer.market,
       },
     }));
     const group = PriceRatifierV1.groupId(
@@ -1294,18 +1192,16 @@ describe("verifyCalldata Midnight maker actions", () => {
     const payload = await Payload.encode(
       mixed.map((item) => ({ ...item, offer: { ...item.offer, group } })),
     );
-    expect(() =>
-      verifyCalldata(intent, withArg(calls, { index: 14, value: payload })),
-    ).toThrow(
+    expect(() => verifyCalldata(intent, withArg(calls, { index: 14, value: payload }))).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "payload",
-        cause: expect.objectContaining({ name: "InvalidOfferGroupError" }),
+        field: 'payload',
+        cause: expect.objectContaining({ name: 'InvalidOfferGroupError' }),
       }),
     );
   });
 
-  test("error: rejects a sparse offer entry list", async () => {
+  test('error: rejects a sparse offer entry list', async () => {
     const { intent, calls } = await publication();
     const { offers } = intent as unknown as { offers: { entries: unknown[] } };
     const entries = [...offers.entries];
@@ -1317,12 +1213,12 @@ describe("verifyCalldata Midnight maker actions", () => {
     expect(() => verifyCalldata(sparse, calls)).toThrow(
       expect.objectContaining({
         constructor: CalldataCallError,
-        field: "offers.entries",
+        field: 'offers.entries',
       }),
     );
   });
 
-  test("error: rejects a native-funded variable-rate approval that covers only the ERC-20 part", async () => {
+  test('error: rejects a native-funded variable-rate approval that covers only the ERC-20 part', async () => {
     const { intent, calls } = await publication({
       blueFunding: true,
       offerMarket: {

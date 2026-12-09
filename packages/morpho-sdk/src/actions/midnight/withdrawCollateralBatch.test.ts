@@ -1,16 +1,13 @@
-import { fc, test as propertyTest } from "@fast-check/vitest";
-import {
-  MarketUtils,
-  midnightAbi,
-  UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { decodeFunctionData, maxUint128, zeroAddress } from "viem";
-import { expect, test } from "vitest";
+import { fc, test as propertyTest } from '@fast-check/vitest';
+import { MarketUtils, midnightAbi, UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { decodeFunctionData, maxUint128, zeroAddress } from 'viem';
+import { expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   DuplicateMidnightCollateralIndexError,
@@ -22,9 +19,9 @@ import {
   MidnightZeroOnBehalfError,
   MidnightZeroReceiverError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { midnightWithdrawCollateral } from "./withdrawCollateral.js";
-import { midnightWithdrawCollateralBatch } from "./withdrawCollateralBatch.js";
+} from '../../types/index.js';
+import { midnightWithdrawCollateral } from './withdrawCollateral.js';
+import { midnightWithdrawCollateralBatch } from './withdrawCollateralBatch.js';
 
 const params = {
   chainId: midnightChainId,
@@ -37,12 +34,10 @@ const params = {
   ],
 };
 
-test("does not freeze caller-owned collateral withdrawals", () => {
-  const collateralWithdrawals = params.collateralWithdrawals.map(
-    (withdrawal) => ({
-      ...withdrawal,
-    }),
-  );
+test('does not freeze caller-owned collateral withdrawals', () => {
+  const collateralWithdrawals = params.collateralWithdrawals.map((withdrawal) => ({
+    ...withdrawal,
+  }));
   midnightWithdrawCollateralBatch({ ...params, collateralWithdrawals });
   expect(Object.isFrozen(collateralWithdrawals)).toBe(false);
   for (const withdrawal of collateralWithdrawals) {
@@ -50,19 +45,14 @@ test("does not freeze caller-owned collateral withdrawals", () => {
   }
 });
 
-test("ordered multicall and frozen transaction shape", () => {
+test('ordered multicall and frozen transaction shape', () => {
   const tx = midnightWithdrawCollateralBatch(params);
   const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-  expect(decoded.functionName).toBe("multicall");
-  if (decoded.functionName !== "multicall")
-    throw new Error("expected multicall");
-  expect(
-    decoded.args[0].map((data) =>
-      decodeFunctionData({ abi: midnightAbi, data }),
-    ),
-  ).toEqual(
+  expect(decoded.functionName).toBe('multicall');
+  if (decoded.functionName !== 'multicall') throw new Error('expected multicall');
+  expect(decoded.args[0].map((data) => decodeFunctionData({ abi: midnightAbi, data }))).toEqual(
     params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
-      functionName: "withdrawCollateral",
+      functionName: 'withdrawCollateral',
       args: [
         MarketUtils.toStruct(params.market),
         collateralIndex,
@@ -105,70 +95,47 @@ test.each([
   [{ collateralWithdrawals: [] }, EmptyMidnightCollateralWithdrawalsError],
   [
     {
-      collateralWithdrawals: [
-        params.collateralWithdrawals[0]!,
-        params.collateralWithdrawals[0]!,
-      ],
+      collateralWithdrawals: [params.collateralWithdrawals[0]!, params.collateralWithdrawals[0]!],
     },
     DuplicateMidnightCollateralIndexError,
   ],
   [{ receiver: zeroAddress }, MidnightZeroReceiverError],
   [{ receiver: midnightAddresses.midnight }, MidnightContractReceiverError],
-  [
-    { receiver: params.market.collateralParams[0]!.token },
-    MidnightContractReceiverError,
-  ],
-  [{ receiver: "bad" as typeof zeroAddress }, MidnightCalldataEncodingError],
+  [{ receiver: params.market.collateralParams[0]!.token }, MidnightContractReceiverError],
+  [{ receiver: 'bad' as typeof zeroAddress }, MidnightCalldataEncodingError],
   [{ onBehalf: zeroAddress }, MidnightZeroOnBehalfError],
-  [{ onBehalf: "bad" as typeof zeroAddress }, MidnightCalldataEncodingError],
+  [{ onBehalf: 'bad' as typeof zeroAddress }, MidnightCalldataEncodingError],
   [{ market: { ...params.market, chainId: 1n } }, ChainIdMismatchError],
-  [
-    { market: { ...params.market, midnight: zeroAddress } },
-    MidnightMarketAddressMismatchError,
-  ],
-  [
-    { collateralWithdrawals: [{ collateralIndex: 0n, assets: 0n }] },
-    NonPositiveInputError,
-  ],
-  [
-    { collateralWithdrawals: [{ collateralIndex: 0n, assets: -1n }] },
-    NonPositiveInputError,
-  ],
+  [{ market: { ...params.market, midnight: zeroAddress } }, MidnightMarketAddressMismatchError],
+  [{ collateralWithdrawals: [{ collateralIndex: 0n, assets: 0n }] }, NonPositiveInputError],
+  [{ collateralWithdrawals: [{ collateralIndex: 0n, assets: -1n }] }, NonPositiveInputError],
   [
     {
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint128 + 1n }],
     },
     InputExceedsMaxError,
   ],
-  [
-    { collateralWithdrawals: [{ collateralIndex: 2n, assets: 1n }] },
-    UnknownCollateralIndexError,
-  ],
-])("rejects invalid batch %#", (overrides, error) => {
-  expect(() =>
-    midnightWithdrawCollateralBatch({ ...params, ...overrides }),
-  ).toThrow(error);
+  [{ collateralWithdrawals: [{ collateralIndex: 2n, assets: 1n }] }, UnknownCollateralIndexError],
+])('rejects invalid batch %#', (overrides, error) => {
+  expect(() => midnightWithdrawCollateralBatch({ ...params, ...overrides })).toThrow(error);
 });
 
-test("duplicate message names index and metadata matches single action suffix", () => {
+test('duplicate message names index and metadata matches single action suffix', () => {
   expect(() =>
     midnightWithdrawCollateralBatch({
       ...params,
-      collateralWithdrawals: [
-        params.collateralWithdrawals[0]!,
-        params.collateralWithdrawals[0]!,
-      ],
+      collateralWithdrawals: [params.collateralWithdrawals[0]!, params.collateralWithdrawals[0]!],
     }),
   ).toThrow('index "1"');
-  const metadata = { origin: "a1b2c3d4" };
+  const metadata = { origin: 'a1b2c3d4' };
   const single = midnightWithdrawCollateral({
     ...params,
     assets: 1n,
     metadata,
   });
-  expect(
-    midnightWithdrawCollateralBatch({ ...params, metadata }).data.slice(-8),
-  ).toBe(single.data.slice(-8));
+  expect(midnightWithdrawCollateralBatch({ ...params, metadata }).data.slice(-8)).toBe(
+    single.data.slice(-8),
+  );
 });
 
 propertyTest.prop(
@@ -186,19 +153,16 @@ propertyTest.prop(
     ),
   ],
   { numRuns: 200 },
-)("round trips unique withdrawals", (collateralWithdrawals) => {
+)('round trips unique withdrawals', (collateralWithdrawals) => {
   const tx = midnightWithdrawCollateralBatch({
     ...params,
     collateralWithdrawals,
   });
   const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-  expect(decoded.functionName).toBe("multicall");
-  if (decoded.functionName !== "multicall")
-    throw new Error("expected multicall");
+  expect(decoded.functionName).toBe('multicall');
+  if (decoded.functionName !== 'multicall') throw new Error('expected multicall');
   expect(
-    decoded.args[0].map(
-      (data) => decodeFunctionData({ abi: midnightAbi, data }).args,
-    ),
+    decoded.args[0].map((data) => decodeFunctionData({ abi: midnightAbi, data }).args),
   ).toEqual(
     collateralWithdrawals.map(({ collateralIndex, assets }) => [
       MarketUtils.toStruct(params.market),
@@ -210,14 +174,13 @@ propertyTest.prop(
   );
 });
 
-test("one entry still uses multicall", () => {
+test('one entry still uses multicall', () => {
   const tx = midnightWithdrawCollateralBatch({
     ...params,
     collateralWithdrawals: [params.collateralWithdrawals[0]!],
   });
   const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-  expect(decoded.functionName).toBe("multicall");
-  if (decoded.functionName !== "multicall")
-    throw new Error("expected multicall");
+  expect(decoded.functionName).toBe('multicall');
+  if (decoded.functionName !== 'multicall') throw new Error('expected multicall');
   expect(decoded.args[0]).toHaveLength(1);
 });

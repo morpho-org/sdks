@@ -1,15 +1,7 @@
-import {
-  MarketParams,
-  MathLib,
-  VaultV2MorphoMarketV1AdapterV2,
-} from "@morpho-org/blue-sdk";
-import {
-  type Address,
-  decodeFunctionData,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { beforeAll, describe, expect, test, vi } from "vitest";
+import { MarketParams, MathLib, VaultV2MorphoMarketV1AdapterV2 } from '@morpho-org/blue-sdk';
+import { type Address, decodeFunctionData, maxUint256, zeroAddress } from 'viem';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+
 import {
   LEVER_BLOCK,
   LEVER_SLIPPAGE,
@@ -19,13 +11,10 @@ import {
   makeLeverQuote,
   WETH_USDC_PRICE,
   wNativeLeverMarketParams,
-} from "../../../test/fixtures/lever.js";
-import {
-  registerZeroExFixtureBundle,
-  zeroExFixture,
-} from "../../../test/fixtures/zeroExQuote.js";
-import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { getExecutionMaxLtv, getSafeLtv } from "../../helpers/ltv.js";
+} from '../../../test/fixtures/lever.js';
+import { registerZeroExFixtureBundle, zeroExFixture } from '../../../test/fixtures/zeroExQuote.js';
+import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { getExecutionMaxLtv, getSafeLtv } from '../../helpers/ltv.js';
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -51,14 +40,13 @@ import {
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
   ZeroExQuoteUndecodableCalldataError,
-} from "../../types/index.js";
-import { type BlueLeverParams, blueLever } from "./lever.js";
+} from '../../types/index.js';
+import { type BlueLeverParams, blueLever } from './lever.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../../test/helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../../test/helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
@@ -75,9 +63,7 @@ beforeAll(() => {
   registerZeroExFixtureBundle();
 });
 
-const leverParams = (
-  overrides: Partial<BlueLeverParams["args"]> = {},
-): BlueLeverParams => ({
+const leverParams = (overrides: Partial<BlueLeverParams['args']> = {}): BlueLeverParams => ({
   market: { chainId, marketParams: leverMarketParams },
   args: {
     userAddress: user,
@@ -96,13 +82,13 @@ const decodeLever = (data: `0x${string}`) => {
     data,
   });
   if (args === undefined) {
-    throw new TypeError("Lever calldata decodes to no arguments.");
+    throw new TypeError('Lever calldata decodes to no arguments.');
   }
   return args;
 };
 
-const vault: Address = "0x0000000000000000000000000000000000000456";
-const adapter: Address = "0x0000000000000000000000000000000000000123";
+const vault: Address = '0x0000000000000000000000000000000000000456';
+const adapter: Address = '0x0000000000000000000000000000000000000123';
 const penalty = MathLib.WAD / 1_000n;
 
 const allocator = (vaultPenalty = penalty) => ({
@@ -112,10 +98,7 @@ const allocator = (vaultPenalty = penalty) => ({
   activeAdapters: { [vault]: new Set([adapter]) },
   marketPublicAllocatorConfigs: {
     [vault]: {
-      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        adapter,
-        leverMarketParams,
-      )]: {
+      [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, leverMarketParams)]: {
         vault,
         adapter,
         absoluteCap: 10n ** 15n,
@@ -125,23 +108,18 @@ const allocator = (vaultPenalty = penalty) => ({
   },
 });
 
-const idleReallocation = (
-  assets: bigint,
-  rate = penalty,
-): VaultV2BlueReallocation => ({
+const idleReallocation = (assets: bigint, rate = penalty): VaultV2BlueReallocation => ({
   vault,
-  from: { type: "idle" },
+  from: { type: 'idle' },
   to: { adapter },
   assets,
   penalty: rate,
 });
 
-describe("blueLever", () => {
-  describe("nativeAmount", () => {
+describe('blueLever', () => {
+  describe('nativeAmount', () => {
     const wNative = zeroExFixture.wNative;
-    const wNativeParams = (
-      overrides: Partial<BlueLeverParams["args"]> = {},
-    ): BlueLeverParams => ({
+    const wNativeParams = (overrides: Partial<BlueLeverParams['args']> = {}): BlueLeverParams => ({
       market: { chainId, marketParams: wNativeLeverMarketParams },
       args: {
         userAddress: user,
@@ -162,7 +140,7 @@ describe("blueLever", () => {
       },
     });
 
-    test("error: LeverageUnsupportedChainError before the wNative lookup on a chain without a bundle", () => {
+    test('error: LeverageUnsupportedChainError before the wNative lookup on a chain without a bundle', () => {
       const unsupported = 999_999;
       const params = wNativeParams({ nativeAmount: 1n });
       expect(() =>
@@ -187,14 +165,14 @@ describe("blueLever", () => {
       expect(tx.action.args.collateralAssets).toBe(2n * 10n ** 17n);
     });
 
-    test("behavior: a nativeAmount below the wNative pull wraps only that part", () => {
+    test('behavior: a nativeAmount below the wNative pull wraps only that part', () => {
       const tx = blueLever(wNativeParams({ nativeAmount: 1n }));
 
       expect(tx.value).toBe(1n);
       expect(decodeLever(tx.data)[10]).toBe(wNative);
     });
 
-    test("behavior: an omitted or zero nativeAmount sends no value and the zero address", () => {
+    test('behavior: an omitted or zero nativeAmount sends no value and the zero address', () => {
       for (const nativeAmount of [undefined, 0n]) {
         const tx = blueLever(wNativeParams({ nativeAmount }));
         expect(tx.value).toBe(0n);
@@ -202,13 +180,13 @@ describe("blueLever", () => {
       }
     });
 
-    test("error: InputExceedsMaxError when nativeAmount exceeds the wNative pull", () => {
-      expect(() =>
-        blueLever(wNativeParams({ nativeAmount: 2n * 10n ** 17n + 1n })),
-      ).toThrow(InputExceedsMaxError);
+    test('error: InputExceedsMaxError when nativeAmount exceeds the wNative pull', () => {
+      expect(() => blueLever(wNativeParams({ nativeAmount: 2n * 10n ** 17n + 1n }))).toThrow(
+        InputExceedsMaxError,
+      );
     });
 
-    test("error: NativeAmountOnNonWNativeAssetError when neither market token is wNative", () => {
+    test('error: NativeAmountOnNonWNativeAssetError when neither market token is wNative', () => {
       expect(() => blueLever(leverParams({ nativeAmount: 1n }))).toThrow(
         NativeAmountOnNonWNativeAssetError,
       );
@@ -218,15 +196,12 @@ describe("blueLever", () => {
       [1 as unknown as bigint, InvalidBigIntInputError],
       [-1n, NegativeInputError],
       [maxUint256 + 1n, InputExceedsMaxError],
-    ])(
-      "error: a malformed nativeAmount %s throws %o",
-      (nativeAmount, error) => {
-        expect(() => blueLever(wNativeParams({ nativeAmount }))).toThrow(error);
-      },
-    );
+    ])('error: a malformed nativeAmount %s throws %o', (nativeAmount, error) => {
+      expect(() => blueLever(wNativeParams({ nativeAmount }))).toThrow(error);
+    });
   });
 
-  test("error: LeverageReallocationExceedsBorrowError on any reallocation of a Lever that borrows nothing, which the bundle refuses with InconsistentBorrowInput", () => {
+  test('error: LeverageReallocationExceedsBorrowError on any reallocation of a Lever that borrows nothing, which the bundle refuses with InconsistentBorrowInput', () => {
     // The deposit covers the quote's whole swap cap plus the reallocation's 1 wei penalty: the Lever borrows nothing.
     const quote = makeLeverQuote();
     const params = leverParams({
@@ -235,12 +210,9 @@ describe("blueLever", () => {
       reallocations: [idleReallocation(1n)],
     });
 
-    expect(() => blueLever(params)).toThrow(
-      LeverageReallocationExceedsBorrowError,
-    );
+    expect(() => blueLever(params)).toThrow(LeverageReallocationExceedsBorrowError);
     expect(
-      blueLever(leverParams({ loanAssets: quote.maxSellAmount })).action.args
-        .maxBorrowAssets,
+      blueLever(leverParams({ loanAssets: quote.maxSellAmount })).action.args.maxBorrowAssets,
     ).toBe(0n);
   });
 
@@ -283,7 +255,7 @@ describe("blueLever", () => {
     ]);
     expect(tx.value).toBe(0n);
     expect(tx.action).toEqual({
-      type: "blueLever",
+      type: 'blueLever',
       args: {
         market: leverMarketParams.id,
         onBehalf: user,
@@ -298,7 +270,7 @@ describe("blueLever", () => {
         settler,
         // At most 1,005 USDC for 0.01 cbBTC at an oracle of 100,000 USDC per cbBTC: 0.5% above it.
         oracleDeviation: expect.objectContaining({
-          status: "measured",
+          status: 'measured',
           deviation: 5_000_000_000_000_000n,
         }),
         deadline: LEVER_TIMESTAMP + 3_600n,
@@ -307,33 +279,29 @@ describe("blueLever", () => {
     });
   });
 
-  test("behavior: identical inputs give identical calldata", () => {
+  test('behavior: identical inputs give identical calldata', () => {
     expect(blueLever(leverParams())).toEqual(blueLever(leverParams()));
   });
 
   test("behavior: a smart account's txOrigin only changes which quote is accepted, never the transaction", () => {
-    const eoa: Address = "0x00000000000000000000000000000000000000eE";
+    const eoa: Address = '0x00000000000000000000000000000000000000eE';
     const quote = { ...makeLeverQuote(), txOrigin: eoa };
 
-    expect(blueLever(leverParams({ quote, txOrigin: eoa }))).toEqual(
-      blueLever(leverParams()),
-    );
-    expect(() => blueLever(leverParams({ quote }))).toThrow(
-      ZeroExQuoteTxOriginMismatchError,
-    );
+    expect(blueLever(leverParams({ quote, txOrigin: eoa }))).toEqual(blueLever(leverParams()));
+    expect(() => blueLever(leverParams({ quote }))).toThrow(ZeroExQuoteTxOriginMismatchError);
     expect(() => blueLever(leverParams({ txOrigin: eoa }))).toThrow(
       ZeroExQuoteTxOriginMismatchError,
     );
   });
 
-  test("behavior: deposited loan assets lower the borrow, not the swap cap", () => {
+  test('behavior: deposited loan assets lower the borrow, not the swap cap', () => {
     const tx = blueLever(leverParams({ loanAssets: 5_000_000n }));
 
     expect(tx.action.args.maxBorrowAssets).toBe(1_000_000_000n);
     expect(tx.action.args.maxSwapIn).toBe(1_005_000_000n);
   });
 
-  test("behavior: planner reallocations sign their per-entry rounded-up penalty and raise the borrow by it", () => {
+  test('behavior: planner reallocations sign their per-entry rounded-up penalty and raise the borrow by it', () => {
     const tx = blueLever(
       leverParams({
         leverageData: makeLeverData({ reallocationData: allocator() }),
@@ -352,7 +320,7 @@ describe("blueLever", () => {
           loanToken: leverMarketParams.loanToken,
         }),
         fromIdle: true,
-        sourceAdapter: "0x0000000000000000000000000000000000000000",
+        sourceAdapter: '0x0000000000000000000000000000000000000000',
         sourceMarketParams: expect.any(Object),
         assets: 500_000_001n,
         penalty,
@@ -364,15 +332,15 @@ describe("blueLever", () => {
     });
   });
 
-  test("behavior: appends transaction metadata", () => {
+  test('behavior: appends transaction metadata', () => {
     const plain = blueLever(leverParams());
     const tagged = blueLever({
       ...leverParams(),
-      metadata: { origin: "cafe" },
+      metadata: { origin: 'cafe' },
     });
 
     expect(tagged.data.startsWith(plain.data)).toBe(true);
-    expect(tagged.data.endsWith("cafe")).toBe(true);
+    expect(tagged.data.endsWith('cafe')).toBe(true);
   });
 
   test("[INV-12] S-11: maxLtv is the worst fill's LTV over the execution buffer, never type(uint256).max", () => {
@@ -384,7 +352,7 @@ describe("blueLever", () => {
     expect(decodeLever(tx.data)[6]).toBe(SIGNED_MAX_LTV);
   });
 
-  test("[INV-12] S-11 error: LeverageWorstFillLtvError (maxLtv) when the worst fill passes the LLTV but not maxLtv", () => {
+  test('[INV-12] S-11 error: LeverageWorstFillLtvError (maxLtv) when the worst fill passes the LLTV but not maxLtv', () => {
     // 1,005 USDC borrowed against 1,172.012 USDC of collateral: 85.75% LTV, between 85.57% and 86%.
     const error = (() => {
       try {
@@ -395,13 +363,13 @@ describe("blueLever", () => {
     })();
 
     expect(error).toBeInstanceOf(LeverageWorstFillLtvError);
-    expect(error).toMatchObject({ operation: "lever", check: "maxLtv" });
+    expect(error).toMatchObject({ operation: 'lever', check: 'maxLtv' });
   });
 
-  test("error: LeverageOraclePriceUnavailableError when the oracle price is zero, before any maxLtv is derived", () => {
-    expect(() =>
-      blueLever(leverParams({ leverageData: makeLeverData({ price: 0n }) })),
-    ).toThrow(LeverageOraclePriceUnavailableError);
+  test('error: LeverageOraclePriceUnavailableError when the oracle price is zero, before any maxLtv is derived', () => {
+    expect(() => blueLever(leverParams({ leverageData: makeLeverData({ price: 0n }) }))).toThrow(
+      LeverageOraclePriceUnavailableError,
+    );
   });
 
   test("[INV-16] error: LeverageOraclePriceDeviationError when the quote's price is 20% above the market oracle, and nothing is encoded", () => {
@@ -423,9 +391,7 @@ describe("blueLever", () => {
         }),
       ).action.args.maxSwapIn,
     ).toBe(makeLeverQuote().maxSellAmount);
-    expect(blueLever(leverParams()).action.args.maxSwapIn).toBe(
-      makeLeverQuote().maxSellAmount,
-    );
+    expect(blueLever(leverParams()).action.args.maxSwapIn).toBe(makeLeverQuote().maxSellAmount);
   });
 
   test("S-12 error: LeverageWorstFillLtvError (health) when the full borrow fails Blue's health check though the expected fill ends healthy", () => {
@@ -448,16 +414,14 @@ describe("blueLever", () => {
 
     expect(error).toBeInstanceOf(LeverageWorstFillLtvError);
     expect(error).toMatchObject({
-      operation: "lever",
-      check: "health",
+      operation: 'lever',
+      check: 'health',
       maxLtv: leverMarketParams.lltv,
     });
-    expect(
-      MathLib.wDivDown(1_000_000_000n, 1_172_000_000n),
-    ).toBeLessThanOrEqual(MAX_LTV);
+    expect(MathLib.wDivDown(1_000_000_000n, 1_172_000_000n)).toBeLessThanOrEqual(MAX_LTV);
   });
 
-  test("behavior: a penalty within the 1% rate cap builds on top of the slippage, with no combined price limit", () => {
+  test('behavior: a penalty within the 1% rate cap builds on top of the slippage, with no combined price limit', () => {
     const rate = (6n * MathLib.WAD) / 1_000n;
     const tx = blueLever(
       leverParams({
@@ -470,7 +434,7 @@ describe("blueLever", () => {
     expect(tx.action.args.maxBorrowAssets).toBe(1_011_000_000n);
   });
 
-  test("error: LeverageReallocationPenaltyAboveLimitError on a penalty rate above 1%", () => {
+  test('error: LeverageReallocationPenaltyAboveLimitError on a penalty rate above 1%', () => {
     const rate = (2n * MathLib.WAD) / 100n;
     expect(() =>
       blueLever(
@@ -482,7 +446,7 @@ describe("blueLever", () => {
     ).toThrow(LeverageReallocationPenaltyAboveLimitError);
   });
 
-  test("error: LeverageReallocationExceedsBorrowError when the reallocations move more than the borrow", () => {
+  test('error: LeverageReallocationExceedsBorrowError when the reallocations move more than the borrow', () => {
     expect(() =>
       blueLever(
         leverParams({
@@ -534,9 +498,7 @@ describe("blueLever", () => {
     const encoded = decodeLever(tx.data)[7]?.[0];
 
     expect(encoded).toBeDefined();
-    expect(new MarketParams(encoded!.marketParams).id).toBe(
-      leverMarketParams.id,
-    );
+    expect(new MarketParams(encoded!.marketParams).id).toBe(leverMarketParams.id);
   });
 
   test("behavior: the swap cap is the quote's own maxSellAmount, not the estimate plus the caller's slippage", () => {
@@ -551,12 +513,10 @@ describe("blueLever", () => {
     const leverQuote = makeLeverQuote();
     const quote = {
       ...leverQuote,
-      transaction: { ...leverQuote.transaction, data: "0xdeadbeef" as const },
+      transaction: { ...leverQuote.transaction, data: '0xdeadbeef' as const },
     };
 
-    expect(() => blueLever(leverParams({ quote }))).toThrow(
-      ZeroExQuoteUndecodableCalldataError,
-    );
+    expect(() => blueLever(leverParams({ quote }))).toThrow(ZeroExQuoteUndecodableCalldataError);
   });
 
   test("error: ZeroExQuoteAmountExceedsCapError when the calldata pulls more than the quote's maxSellAmount", () => {
@@ -568,30 +528,26 @@ describe("blueLever", () => {
       maxSellAmount: makeLeverQuote().maxSellAmount,
     };
 
-    expect(() => blueLever(leverParams({ quote }))).toThrow(
-      ZeroExQuoteAmountExceedsCapError,
-    );
+    expect(() => blueLever(leverParams({ quote }))).toThrow(ZeroExQuoteAmountExceedsCapError);
   });
 
   test("error: LeverageSlippageAboveLimitError, not a quote mismatch, when the caller's slippage exceeds 10% and the quote's does not", () => {
-    expect(() =>
-      blueLever(leverParams({ slippage: MathLib.WAD / 10n + 1n })),
-    ).toThrow(LeverageSlippageAboveLimitError);
-  });
-
-  test("error: NegativeInputError, not a quote mismatch, on a negative slippage", () => {
-    expect(() => blueLever(leverParams({ slippage: -1n }))).toThrow(
-      NegativeInputError,
+    expect(() => blueLever(leverParams({ slippage: MathLib.WAD / 10n + 1n }))).toThrow(
+      LeverageSlippageAboveLimitError,
     );
   });
 
-  test("error: LeverageQuoteSlippageMismatchError when the quote was fetched with another slippage", () => {
-    expect(() =>
-      blueLever(leverParams({ quote: makeLeverQuote({ slippage: ONE_PCT }) })),
-    ).toThrow(LeverageQuoteSlippageMismatchError);
+  test('error: NegativeInputError, not a quote mismatch, on a negative slippage', () => {
+    expect(() => blueLever(leverParams({ slippage: -1n }))).toThrow(NegativeInputError);
   });
 
-  test("error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage", () => {
+  test('error: LeverageQuoteSlippageMismatchError when the quote was fetched with another slippage', () => {
+    expect(() => blueLever(leverParams({ quote: makeLeverQuote({ slippage: ONE_PCT }) }))).toThrow(
+      LeverageQuoteSlippageMismatchError,
+    );
+  });
+
+  test('error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage', () => {
     for (const quoteSlippage of [undefined, 5e15]) {
       expect(() =>
         blueLever(
@@ -602,22 +558,18 @@ describe("blueLever", () => {
             },
           }),
         ),
-      ).toThrow(new InvalidBigIntInputError("quote.slippage", quoteSlippage));
+      ).toThrow(new InvalidBigIntInputError('quote.slippage', quoteSlippage));
     }
   });
 
-  test("error: ZeroExQuoteTypeMismatchError on an exact-input quote", () => {
-    const {
-      maxSellAmount: _,
-      estimatedNetSellAmount: __,
-      ...rest
-    } = makeLeverQuote();
+  test('error: ZeroExQuoteTypeMismatchError on an exact-input quote', () => {
+    const { maxSellAmount: _, estimatedNetSellAmount: __, ...rest } = makeLeverQuote();
     expect(() =>
       blueLever(
         leverParams({
           quote: {
             ...rest,
-            mode: "exactInput",
+            mode: 'exactInput',
             sellAmount: 1_000_000_000n,
             minBuyAmount: 1_000_000n,
           },
@@ -631,15 +583,15 @@ describe("blueLever", () => {
 
     expect(() => blueLever(leverParams({ quote }))).toThrow(
       expect.objectContaining({
-        name: "ZeroExQuoteDeadlineMismatchError",
+        name: 'ZeroExQuoteDeadlineMismatchError',
         expected: LEVER_TIMESTAMP + 3_600n,
         actual: LEVER_TIMESTAMP + 300n,
       }),
     );
   });
 
-  test("error: InputExceedsMaxError when an intent amount exceeds uint256", () => {
-    for (const field of ["collateralAssets", "loanAssets"] as const) {
+  test('error: InputExceedsMaxError when an intent amount exceeds uint256', () => {
+    for (const field of ['collateralAssets', 'loanAssets'] as const) {
       const error = (() => {
         try {
           blueLever(leverParams({ [field]: maxUint256 + 1n }));
@@ -652,23 +604,21 @@ describe("blueLever", () => {
     }
   });
 
-  test("error: InvalidBigIntInputError and NegativeInputError on malformed intent amounts", () => {
-    expect(() =>
-      blueLever(leverParams({ collateralAssets: 1 as unknown as bigint })),
-    ).toThrow(InvalidBigIntInputError);
-    expect(() => blueLever(leverParams({ loanAssets: -1n }))).toThrow(
-      NegativeInputError,
+  test('error: InvalidBigIntInputError and NegativeInputError on malformed intent amounts', () => {
+    expect(() => blueLever(leverParams({ collateralAssets: 1 as unknown as bigint }))).toThrow(
+      InvalidBigIntInputError,
     );
+    expect(() => blueLever(leverParams({ loanAssets: -1n }))).toThrow(NegativeInputError);
   });
 
-  test("error: InvalidBigIntInputError, not a RangeError or TypeError, on a fractional or missing reallocation field", () => {
+  test('error: InvalidBigIntInputError, not a RangeError or TypeError, on a fractional or missing reallocation field', () => {
     expect(() =>
       blueLever(
         leverParams({
           reallocations: [idleReallocation(1.5 as unknown as bigint)],
         }),
       ),
-    ).toThrow(new InvalidBigIntInputError("reallocation.assets", 1.5));
+    ).toThrow(new InvalidBigIntInputError('reallocation.assets', 1.5));
     expect(() =>
       blueLever(
         leverParams({
@@ -680,10 +630,10 @@ describe("blueLever", () => {
           ],
         }),
       ),
-    ).toThrow(new InvalidBigIntInputError("reallocation.penalty", undefined));
+    ).toThrow(new InvalidBigIntInputError('reallocation.penalty', undefined));
   });
 
-  test("error: InvalidVaultV2BlueReallocationShapeError, not a TypeError, on a null reallocation entry", () => {
+  test('error: InvalidVaultV2BlueReallocationShapeError, not a TypeError, on a null reallocation entry', () => {
     expect(() =>
       blueLever(
         leverParams({
@@ -693,7 +643,7 @@ describe("blueLever", () => {
     ).toThrow(InvalidVaultV2BlueReallocationShapeError);
   });
 
-  test("error: InvalidVaultV2BlueReallocationShapeError, not InvalidBigIntInputError, on a Vault V1-shaped reallocation", () => {
+  test('error: InvalidVaultV2BlueReallocationShapeError, not InvalidBigIntInputError, on a Vault V1-shaped reallocation', () => {
     expect(() =>
       blueLever(
         leverParams({
@@ -709,23 +659,21 @@ describe("blueLever", () => {
     ).toThrow(InvalidVaultV2BlueReallocationShapeError);
   });
 
-  test("error: InvalidBigIntInputError, not a quote mismatch, on a number slippage", () => {
-    expect(() =>
-      blueLever(leverParams({ slippage: 5e15 as unknown as bigint })),
-    ).toThrow(new InvalidBigIntInputError("slippage", 5e15));
+  test('error: InvalidBigIntInputError, not a quote mismatch, on a number slippage', () => {
+    expect(() => blueLever(leverParams({ slippage: 5e15 as unknown as bigint }))).toThrow(
+      new InvalidBigIntInputError('slippage', 5e15),
+    );
   });
 
-  test("error: ZeroExQuoteRequiredError, not a TypeError, when no quote is given", () => {
-    expect(() =>
-      blueLever(leverParams({ quote: undefined as unknown as ZeroExQuote })),
-    ).toThrow(ZeroExQuoteRequiredError);
+  test('error: ZeroExQuoteRequiredError, not a TypeError, when no quote is given', () => {
+    expect(() => blueLever(leverParams({ quote: undefined as unknown as ZeroExQuote }))).toThrow(
+      ZeroExQuoteRequiredError,
+    );
   });
 
-  test("error: ChainIdMismatchError when the leverage data was read on another chain", () => {
+  test('error: ChainIdMismatchError when the leverage data was read on another chain', () => {
     expect(() =>
-      blueLever(
-        leverParams({ leverageData: { ...makeLeverData(), chainId: 1 } }),
-      ),
+      blueLever(leverParams({ leverageData: { ...makeLeverData(), chainId: 1 } })),
     ).toThrow(ChainIdMismatchError);
   });
 
@@ -734,19 +682,17 @@ describe("blueLever", () => {
       blueLever(
         leverParams({
           leverageData: makeLeverData({
-            user: "0x0000000000000000000000000000000000000B0b",
+            user: '0x0000000000000000000000000000000000000B0b',
           }),
         }),
       ),
     ).toThrow(AccrualPositionUserMismatchError);
   });
 
-  test("error: MarketIdMismatchError when the encoded tuple does not hash to its cached id", () => {
-    const staleParams = Object.assign(
-      Object.create(MarketParams.prototype),
-      leverMarketParams,
-      { oracle: "0x0000000000000000000000000000000000000023" },
-    ) as MarketParams;
+  test('error: MarketIdMismatchError when the encoded tuple does not hash to its cached id', () => {
+    const staleParams = Object.assign(Object.create(MarketParams.prototype), leverMarketParams, {
+      oracle: '0x0000000000000000000000000000000000000023',
+    }) as MarketParams;
     expect(staleParams.id).toBe(leverMarketParams.id);
 
     expect(() =>
@@ -759,11 +705,9 @@ describe("blueLever", () => {
 
   test("error: MarketIdMismatchError when the position's nested market tuple does not hash to its cached id", () => {
     const data = leverParams().args.leverageData;
-    const staleParams = Object.assign(
-      Object.create(MarketParams.prototype),
-      leverMarketParams,
-      { lltv: leverMarketParams.lltv - 1n },
-    ) as MarketParams;
+    const staleParams = Object.assign(Object.create(MarketParams.prototype), leverMarketParams, {
+      lltv: leverMarketParams.lltv - 1n,
+    }) as MarketParams;
     expect(staleParams.id).toBe(leverMarketParams.id);
     const market = Object.assign(
       Object.create(Object.getPrototypeOf(data.position.market)),
@@ -776,16 +720,16 @@ describe("blueLever", () => {
       { _market: market },
     ) as typeof data.position;
 
-    expect(() =>
-      blueLever(leverParams({ leverageData: { ...data, position } })),
-    ).toThrow(MarketIdMismatchError);
+    expect(() => blueLever(leverParams({ leverageData: { ...data, position } }))).toThrow(
+      MarketIdMismatchError,
+    );
   });
 
   test("error: MarketIdMismatchError when only the position's nested market tuple is another market's", () => {
     const data = makeLeverData();
     const otherParams = new MarketParams({
       ...leverMarketParams,
-      oracle: "0x0000000000000000000000000000000000000023",
+      oracle: '0x0000000000000000000000000000000000000023',
     });
     const market = Object.assign(
       Object.create(Object.getPrototypeOf(data.position.market)),
@@ -800,8 +744,8 @@ describe("blueLever", () => {
     expect(position.marketId).toBe(leverMarketParams.id);
     expect(position.market.params.id).toBe(otherParams.id);
 
-    expect(() =>
-      blueLever(leverParams({ leverageData: { ...data, position } })),
-    ).toThrow(MarketIdMismatchError);
+    expect(() => blueLever(leverParams({ leverageData: { ...data, position } }))).toThrow(
+      MarketIdMismatchError,
+    );
   });
 });

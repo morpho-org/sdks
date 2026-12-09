@@ -1,8 +1,4 @@
-import {
-  blueAbi,
-  midnightEventsAbi,
-  permit2Abi,
-} from "@morpho-org/morpho-sdk/abis";
+import { blueAbi, midnightEventsAbi, permit2Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   encodeAbiParameters,
@@ -13,41 +9,40 @@ import {
   type Hex,
   isHex,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import type { SimulationAuthorization } from "../authorizations.js";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import type { SimulationAuthorization } from '../authorizations.js';
+import type { ApprovalLimit } from '../limits.js';
+import type { RawLog } from '../types.js';
+
 import {
   ApprovalCheckUnavailableError,
   UnexpectedMidnightAuthorizationError,
   UnexpectedMorphoAuthorizationError,
   UnexpectedTokenApprovalError,
-} from "../errors.js";
-import type { ApprovalLimit } from "../limits.js";
-import type { RawLog } from "../types.js";
+} from '../errors.js';
 import {
   assertApprovalEvents,
   assertPendingApprovals,
   findApprovalEventFailures,
-} from "./approvals.js";
+} from './approvals.js';
 
-const OWNER: Address = "0x1111111111111111111111111111111111111111";
-const OTHER: Address = "0x2222222222222222222222222222222222222222";
-const SPENDER: Address = "0x3333333333333333333333333333333333333333";
-const TOKEN: Address = "0x4444444444444444444444444444444444444444";
-const MORPHO: Address = "0x5555555555555555555555555555555555555555";
-const PERMIT2: Address = "0x6666666666666666666666666666666666666666";
-const MIDNIGHT: Address = "0x7777777777777777777777777777777777777777";
-const ECRECOVER_AUTHORIZER: Address =
-  "0x8888888888888888888888888888888888888888";
+const OWNER: Address = '0x1111111111111111111111111111111111111111';
+const OTHER: Address = '0x2222222222222222222222222222222222222222';
+const SPENDER: Address = '0x3333333333333333333333333333333333333333';
+const TOKEN: Address = '0x4444444444444444444444444444444444444444';
+const MORPHO: Address = '0x5555555555555555555555555555555555555555';
+const PERMIT2: Address = '0x6666666666666666666666666666666666666666';
+const MIDNIGHT: Address = '0x7777777777777777777777777777777777777777';
+const ECRECOVER_AUTHORIZER: Address = '0x8888888888888888888888888888888888888888';
 const ADDRESSES = {
   morpho: MORPHO,
   permit2: PERMIT2,
   midnight: MIDNIGHT,
   ecrecoverAuthorizer: ECRECOVER_AUTHORIZER,
 } as const;
-const PERMIT2_WITHOUT_REGISTRY: Address = getAddress(
-  "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-);
+const PERMIT2_WITHOUT_REGISTRY: Address = getAddress('0x000000000022D473030F116dDEE9F6B43aC78BA3');
 
 const normalizeTopics = (topics: readonly unknown[]): readonly Hex[] =>
   topics.flatMap((topic) => {
@@ -71,11 +66,11 @@ const erc20Approval = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: erc20Abi,
-          eventName: "Approval",
+          eventName: 'Approval',
           args: { owner: params.eventOwner, spender: params.spender },
         }),
       ),
-      data: encodeAbiParameters([{ type: "uint256" }] as const, [params.value]),
+      data: encodeAbiParameters([{ type: 'uint256' }] as const, [params.value]),
     },
     params.address ?? TOKEN,
   );
@@ -90,7 +85,7 @@ const erc721Approval = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: erc721Abi,
-          eventName: "Approval",
+          eventName: 'Approval',
           args: {
             owner: params.eventOwner,
             spender: params.approved,
@@ -98,7 +93,7 @@ const erc721Approval = (params: {
           },
         }),
       ),
-      data: "0x",
+      data: '0x',
     },
     params.address ?? TOKEN,
   );
@@ -113,11 +108,11 @@ const approvalForAll = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: erc721Abi,
-          eventName: "ApprovalForAll",
+          eventName: 'ApprovalForAll',
           args: { owner: params.eventOwner, operator: params.operator },
         }),
       ),
-      data: encodeAbiParameters([{ type: "bool" }] as const, [params.approved]),
+      data: encodeAbiParameters([{ type: 'bool' }] as const, [params.approved]),
     },
     TOKEN,
   );
@@ -133,7 +128,7 @@ const permit2Approval = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: permit2Abi,
-          eventName: "Approval",
+          eventName: 'Approval',
           args: {
             owner: params.eventOwner,
             token: TOKEN,
@@ -141,10 +136,10 @@ const permit2Approval = (params: {
           },
         }),
       ),
-      data: encodeAbiParameters(
-        [{ type: "uint160" }, { type: "uint48" }] as const,
-        [params.amount, 1_000],
-      ),
+      data: encodeAbiParameters([{ type: 'uint160' }, { type: 'uint48' }] as const, [
+        params.amount,
+        1_000,
+      ]),
     },
     params.address ?? PERMIT2,
   );
@@ -160,7 +155,7 @@ const permit2Permit = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: permit2Abi,
-          eventName: "Permit",
+          eventName: 'Permit',
           args: {
             owner: params.eventOwner,
             token: TOKEN,
@@ -169,7 +164,7 @@ const permit2Permit = (params: {
         }),
       ),
       data: encodeAbiParameters(
-        [{ type: "uint160" }, { type: "uint48" }, { type: "uint48" }] as const,
+        [{ type: 'uint160' }, { type: 'uint48' }, { type: 'uint48' }] as const,
         [params.amount, 1_000, 1],
       ),
     },
@@ -187,7 +182,7 @@ const setAuthorization = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: blueAbi,
-          eventName: "SetAuthorization",
+          eventName: 'SetAuthorization',
           args: {
             caller: OWNER,
             authorizer: params.authorizer,
@@ -195,9 +190,7 @@ const setAuthorization = (params: {
           },
         }),
       ),
-      data: encodeAbiParameters([{ type: "bool" }] as const, [
-        params.newIsAuthorized,
-      ]),
+      data: encodeAbiParameters([{ type: 'bool' }] as const, [params.newIsAuthorized]),
     },
     params.address ?? MORPHO,
   );
@@ -214,7 +207,7 @@ const setIsAuthorized = (params: {
       topics: normalizeTopics(
         encodeEventTopics({
           abi: midnightEventsAbi,
-          eventName: "SetIsAuthorized",
+          eventName: 'SetIsAuthorized',
           args: {
             caller: params.caller ?? OTHER,
             authorized: params.authorized,
@@ -222,28 +215,23 @@ const setIsAuthorized = (params: {
           },
         }),
       ),
-      data: encodeAbiParameters([{ type: "bool" }] as const, [
-        params.newIsAuthorized,
-      ]),
+      data: encodeAbiParameters([{ type: 'bool' }] as const, [params.newIsAuthorized]),
     },
     params.address ?? MIDNIGHT,
   );
 
 const limits: readonly ApprovalLimit[] = [
-  { type: "token", token: TOKEN, owner: OWNER, spender: SPENDER },
-  { type: "morphoAuthorization", authorizer: OWNER, authorized: SPENDER },
-  { type: "midnightAuthorization", onBehalf: OWNER, authorized: SPENDER },
+  { type: 'token', token: TOKEN, owner: OWNER, spender: SPENDER },
+  { type: 'morphoAuthorization', authorizer: OWNER, authorized: SPENDER },
+  { type: 'midnightAuthorization', onBehalf: OWNER, authorized: SPENDER },
 ];
 
 const assertEvents = (logs: readonly RawLog[], allowed = limits) =>
   assertApprovalEvents({ logs, owner: OWNER, allowed, addresses: ADDRESSES });
 
-test("rejects sender ERC-20 approvals, accepts other owners, zero and explicit entries", () => {
+test('rejects sender ERC-20 approvals, accepts other owners, zero and explicit entries', () => {
   expect(() =>
-    assertEvents(
-      [erc20Approval({ eventOwner: OWNER, spender: OTHER, value: 2n })],
-      [],
-    ),
+    assertEvents([erc20Approval({ eventOwner: OWNER, spender: OTHER, value: 2n })], []),
   ).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
     assertEvents(
@@ -270,19 +258,14 @@ test("rejects sender ERC-20 approvals, accepts other owners, zero and explicit e
     ),
   ).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
-    assertEvents(
-      [erc20Approval({ eventOwner: OWNER, spender: OTHER, value: 0n })],
-      [],
-    ),
+    assertEvents([erc20Approval({ eventOwner: OWNER, spender: OTHER, value: 0n })], []),
   ).not.toThrow();
   expect(() =>
-    assertEvents([
-      erc20Approval({ eventOwner: OWNER, spender: SPENDER, value: 2n }),
-    ]),
+    assertEvents([erc20Approval({ eventOwner: OWNER, spender: SPENDER, value: 2n })]),
   ).not.toThrow();
 });
 
-test("accepts repeated unchanged non-zero allowances on an allowlisted tuple", () => {
+test('accepts repeated unchanged non-zero allowances on an allowlisted tuple', () => {
   expect(() =>
     assertEvents([
       erc20Approval({ eventOwner: OWNER, spender: SPENDER, value: 100n }),
@@ -292,44 +275,30 @@ test("accepts repeated unchanged non-zero allowances on an allowlisted tuple", (
   ).not.toThrow();
 });
 
-test("rejects ERC-721 token and operator approvals, but accepts revocations", () => {
+test('rejects ERC-721 token and operator approvals, but accepts revocations', () => {
+  expect(() => assertEvents([erc721Approval({ eventOwner: OWNER, approved: SPENDER })])).toThrow(
+    UnexpectedTokenApprovalError,
+  );
   expect(() =>
-    assertEvents([erc721Approval({ eventOwner: OWNER, approved: SPENDER })]),
-  ).toThrow(UnexpectedTokenApprovalError);
-  expect(() =>
-    assertEvents([
-      erc721Approval({ eventOwner: OWNER, approved: zeroAddress }),
-    ]),
+    assertEvents([erc721Approval({ eventOwner: OWNER, approved: zeroAddress })]),
   ).not.toThrow();
   expect(() =>
-    assertEvents([
-      approvalForAll({ eventOwner: OWNER, operator: SPENDER, approved: true }),
-    ]),
+    assertEvents([approvalForAll({ eventOwner: OWNER, operator: SPENDER, approved: true })]),
   ).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
-    assertEvents([
-      approvalForAll({ eventOwner: OWNER, operator: SPENDER, approved: false }),
-    ]),
+    assertEvents([approvalForAll({ eventOwner: OWNER, operator: SPENDER, approved: false })]),
   ).not.toThrow();
   expect(() =>
-    assertEvents([
-      approvalForAll({ eventOwner: OTHER, operator: SPENDER, approved: true }),
-    ]),
+    assertEvents([approvalForAll({ eventOwner: OTHER, operator: SPENDER, approved: true })]),
   ).not.toThrow();
 });
 
-test("checks Permit2 Approval and Permit events only from the registered emitter", () => {
+test('checks Permit2 Approval and Permit events only from the registered emitter', () => {
   expect(() =>
-    assertEvents(
-      [permit2Approval({ eventOwner: OWNER, spender: OTHER, amount: 2n })],
-      [],
-    ),
+    assertEvents([permit2Approval({ eventOwner: OWNER, spender: OTHER, amount: 2n })], []),
   ).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
-    assertEvents(
-      [permit2Permit({ eventOwner: OWNER, spender: OTHER, amount: 2n })],
-      [],
-    ),
+    assertEvents([permit2Permit({ eventOwner: OWNER, spender: OTHER, amount: 2n })], []),
   ).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
     assertEvents(
@@ -358,30 +327,19 @@ test("checks Permit2 Approval and Permit events only from the registered emitter
     ),
   ).not.toThrow();
   expect(() =>
-    assertEvents(
-      [permit2Approval({ eventOwner: OWNER, spender: OTHER, amount: 0n })],
-      [],
-    ),
+    assertEvents([permit2Approval({ eventOwner: OWNER, spender: OTHER, amount: 0n })], []),
   ).not.toThrow();
   expect(() =>
-    assertEvents([
-      permit2Permit({ eventOwner: OWNER, spender: OTHER, amount: 0n }),
-    ]),
+    assertEvents([permit2Permit({ eventOwner: OWNER, spender: OTHER, amount: 0n })]),
   ).not.toThrow();
   expect(() =>
-    assertEvents(
-      [permit2Approval({ eventOwner: OTHER, spender: OTHER, amount: 2n })],
-      [],
-    ),
+    assertEvents([permit2Approval({ eventOwner: OTHER, spender: OTHER, amount: 2n })], []),
   ).not.toThrow();
 });
 
-test("checks Permit2 events from any emitter when no Permit2 address is registered", () => {
+test('checks Permit2 events from any emitter when no Permit2 address is registered', () => {
   const addresses = { morpho: MORPHO } as const;
-  const assertEventsWithoutRegisteredPermit2 = (
-    logs: readonly RawLog[],
-    allowed = limits,
-  ) =>
+  const assertEventsWithoutRegisteredPermit2 = (logs: readonly RawLog[], allowed = limits) =>
     assertApprovalEvents({
       logs,
       owner: OWNER,
@@ -411,7 +369,7 @@ test("checks Permit2 events from any emitter when no Permit2 address is register
   ).not.toThrow();
 });
 
-test("checks Morpho authorizations only from Morpho and accepts revocations", () => {
+test('checks Morpho authorizations from any authorizer only from Morpho and accepts revocations', () => {
   expect(() =>
     assertEvents(
       [
@@ -455,10 +413,34 @@ test("checks Morpho authorizations only from Morpho and accepts revocations", ()
         setAuthorization({
           authorizer: OTHER,
           authorized: OTHER,
+          newIsAuthorized: false,
+        }),
+      ],
+      [],
+    ),
+  ).not.toThrow();
+  expect(() =>
+    assertEvents(
+      [
+        setAuthorization({
+          authorizer: OTHER,
+          authorized: OTHER,
           newIsAuthorized: true,
         }),
       ],
       [],
+    ),
+  ).toThrow(UnexpectedMorphoAuthorizationError);
+  expect(() =>
+    assertEvents(
+      [
+        setAuthorization({
+          authorizer: OTHER,
+          authorized: OWNER,
+          newIsAuthorized: true,
+        }),
+      ],
+      [{ type: 'morphoAuthorization', authorizer: OTHER, authorized: OWNER }],
     ),
   ).not.toThrow();
   expect(() =>
@@ -472,7 +454,7 @@ test("checks Morpho authorizations only from Morpho and accepts revocations", ()
   ).not.toThrow();
 });
 
-test("checks Midnight authorizations only from Midnight and accepts revocations", () => {
+test('checks Midnight authorizations only from Midnight and accepts revocations', () => {
   const grant = setIsAuthorized({
     onBehalf: OWNER,
     authorized: OTHER,
@@ -524,16 +506,10 @@ test("checks Midnight authorizations only from Midnight and accepts revocations"
     ),
   ).not.toThrow();
   expect(() =>
-    assertEvents(
-      [grant],
-      [{ type: "midnightAuthorization", onBehalf: OWNER, authorized: OTHER }],
-    ),
+    assertEvents([grant], [{ type: 'midnightAuthorization', onBehalf: OWNER, authorized: OTHER }]),
   ).not.toThrow();
   expect(() =>
-    assertEvents(
-      [grant],
-      [{ type: "morphoAuthorization", authorizer: OWNER, authorized: OTHER }],
-    ),
+    assertEvents([grant], [{ type: 'morphoAuthorization', authorizer: OWNER, authorized: OTHER }]),
   ).toThrow(UnexpectedMidnightAuthorizationError);
   expect(() =>
     assertApprovalEvents({
@@ -543,12 +519,10 @@ test("checks Midnight authorizations only from Midnight and accepts revocations"
       addresses: { morpho: MORPHO },
     }),
   ).not.toThrow();
-  expect(() => assertEvents([{ ...grant, data: "0x" }], [])).toThrow(
-    ApprovalCheckUnavailableError,
-  );
+  expect(() => assertEvents([{ ...grant, data: '0x' }], [])).toThrow(ApprovalCheckUnavailableError);
 });
 
-test("matches Midnight authorizations by onBehalf and authorized", () => {
+test('matches Midnight authorizations by onBehalf and authorized', () => {
   const grant = setIsAuthorized({
     onBehalf: OWNER,
     authorized: OTHER,
@@ -559,7 +533,7 @@ test("matches Midnight authorizations by onBehalf and authorized", () => {
       [grant],
       [
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           onBehalf: OTHER,
           authorized: OTHER,
         },
@@ -568,7 +542,7 @@ test("matches Midnight authorizations by onBehalf and authorized", () => {
   ).toThrow(UnexpectedMidnightAuthorizationError);
 });
 
-test("checks grants made by the sender on another account", () => {
+test('checks grants made by the sender on another account', () => {
   const grant = setIsAuthorized({
     caller: OWNER,
     onBehalf: OTHER,
@@ -592,7 +566,7 @@ test("checks grants made by the sender on another account", () => {
       [grant],
       [
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           onBehalf: OTHER,
           authorized: SPENDER,
         },
@@ -614,26 +588,26 @@ test("checks grants made by the sender on another account", () => {
   ).not.toThrow();
 });
 
-test("checks pending token and Morpho authorizations against the same allowlist", () => {
+test('checks pending token and Morpho authorizations against the same allowlist', () => {
   const tokenAuthorization: SimulationAuthorization = {
-    type: "erc20Approval",
+    type: 'erc20Approval',
     token: TOKEN,
     owner: OWNER,
     spender: SPENDER,
     amount: 1n,
   };
   const permit: SimulationAuthorization = {
-    type: "erc2612Permit",
+    type: 'erc2612Permit',
     typedData: {
       domain: { chainId: 1, verifyingContract: TOKEN },
-      primaryType: "Permit",
+      primaryType: 'Permit',
       types: {
         Permit: [
-          { name: "owner", type: "address" },
-          { name: "spender", type: "address" },
-          { name: "value", type: "uint256" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -646,21 +620,21 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     },
   };
   const permit2: SimulationAuthorization = {
-    type: "permit2SignatureTransfer",
+    type: 'permit2SignatureTransfer',
     owner: OWNER,
     typedData: {
       domain: { chainId: 1, verifyingContract: PERMIT2 },
-      primaryType: "PermitTransferFrom",
+      primaryType: 'PermitTransferFrom',
       types: {
         PermitTransferFrom: [
-          { name: "permitted", type: "TokenPermissions" },
-          { name: "spender", type: "address" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'permitted', type: 'TokenPermissions' },
+          { name: 'spender', type: 'address' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
         TokenPermissions: [
-          { name: "token", type: "address" },
-          { name: "amount", type: "uint256" },
+          { name: 'token', type: 'address' },
+          { name: 'amount', type: 'uint256' },
         ],
       },
       message: {
@@ -672,23 +646,23 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     },
   };
   const authorization: SimulationAuthorization = {
-    type: "blueAuthorization",
+    type: 'blueAuthorization',
     authorizer: OWNER,
     authorized: SPENDER,
     isAuthorized: true,
   };
   const authorizationSignature: SimulationAuthorization = {
-    type: "blueAuthorizationSignature",
+    type: 'blueAuthorizationSignature',
     typedData: {
       domain: { chainId: 1, verifyingContract: MORPHO },
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: {
         Authorization: [
-          { name: "authorizer", type: "address" },
-          { name: "authorized", type: "address" },
-          { name: "isAuthorized", type: "bool" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'authorizer', type: 'address' },
+          { name: 'authorized', type: 'address' },
+          { name: 'isAuthorized', type: 'bool' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -701,17 +675,17 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     },
   };
   const midnightAuthorizationSignature: SimulationAuthorization = {
-    type: "midnightAuthorizationSignature",
+    type: 'midnightAuthorizationSignature',
     typedData: {
       domain: { chainId: 1, verifyingContract: ECRECOVER_AUTHORIZER },
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: {
         Authorization: [
-          { name: "authorizer", type: "address" },
-          { name: "authorized", type: "address" },
-          { name: "isAuthorized", type: "bool" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'authorizer', type: 'address' },
+          { name: 'authorized', type: 'address' },
+          { name: 'isAuthorized', type: 'bool' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -848,7 +822,7 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     }),
   ).toThrow(
     expect.objectContaining({
-      name: "UnexpectedMidnightAuthorizationError",
+      name: 'UnexpectedMidnightAuthorizationError',
       allowlistable: false,
     }),
   );
@@ -911,7 +885,7 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     }),
   ).toThrow(
     expect.objectContaining({
-      name: "UnexpectedMorphoAuthorizationError",
+      name: 'UnexpectedMorphoAuthorizationError',
       allowlistable: false,
     }),
   );
@@ -938,36 +912,32 @@ test("checks pending token and Morpho authorizations against the same allowlist"
     }),
   ).toThrow(
     expect.objectContaining({
-      name: "UnexpectedTokenApprovalError",
+      name: 'UnexpectedTokenApprovalError',
       allowlistable: false,
     }),
   );
 });
 
-test("fails closed for malformed approval logs", () => {
+test('fails closed for malformed approval logs', () => {
   const valid = erc20Approval({ eventOwner: OWNER, spender: OTHER, value: 1n });
-  expect(() =>
-    assertEvents([{ ...valid, topics: valid.topics.slice(0, 2) }]),
-  ).toThrow(ApprovalCheckUnavailableError);
-  expect(() => assertEvents([{ ...valid, data: "0x" }])).toThrow(
+  expect(() => assertEvents([{ ...valid, topics: valid.topics.slice(0, 2) }])).toThrow(
     ApprovalCheckUnavailableError,
   );
+  expect(() => assertEvents([{ ...valid, data: '0x' }])).toThrow(ApprovalCheckUnavailableError);
   const permit = permit2Approval({
     eventOwner: OWNER,
     spender: OTHER,
     amount: 1n,
   });
-  expect(() => assertEvents([{ ...permit, data: "0x" }])).toThrow(
-    ApprovalCheckUnavailableError,
-  );
+  expect(() => assertEvents([{ ...permit, data: '0x' }])).toThrow(ApprovalCheckUnavailableError);
 });
 
-describe("findApprovalEventFailures", () => {
+describe('findApprovalEventFailures', () => {
   test.each([permit2Approval, permit2Permit])(
-    "direct token effects never allow Permit2 grants for the same pair",
+    'direct token effects never allow Permit2 grants for the same pair',
     (permit2Event) => {
       const pair = {
-        type: "token" as const,
+        type: 'token' as const,
         token: TOKEN,
         owner: OWNER,
         spender: SPENDER,
@@ -988,12 +958,10 @@ describe("findApprovalEventFailures", () => {
         addresses: ADDRESSES,
         directTokenApprovals: [pair],
       };
-      expect(
-        findApprovalEventFailures({ ...params, logs: [approval] }),
-      ).toEqual([]);
-      expect(
-        findApprovalEventFailures({ ...params, logs: [approval, permit] }),
-      ).toEqual([expect.any(UnexpectedTokenApprovalError)]);
+      expect(findApprovalEventFailures({ ...params, logs: [approval] })).toEqual([]);
+      expect(findApprovalEventFailures({ ...params, logs: [approval, permit] })).toEqual([
+        expect.any(UnexpectedTokenApprovalError),
+      ]);
       expect(
         findApprovalEventFailures({
           ...params,
@@ -1004,34 +972,34 @@ describe("findApprovalEventFailures", () => {
     },
   );
   const owner = zeroAddress;
-  const spender = "0x1111111111111111111111111111111111111111" as const;
+  const spender = '0x1111111111111111111111111111111111111111' as const;
   const approval = {
     address: spender,
     topics: encodeEventTopics({
       abi: erc20Abi,
-      eventName: "Approval",
+      eventName: 'Approval',
       args: { owner, spender },
     }) as Hex[],
-    data: encodeAbiParameters([{ type: "uint256" }], [1n]),
+    data: encodeAbiParameters([{ type: 'uint256' }], [1n]),
   };
   const params = { owner, allowed: [], addresses: { morpho: zeroAddress } };
 
-  test("returns no failures for empty logs and allowed approvals", () => {
+  test('returns no failures for empty logs and allowed approvals', () => {
     expect(findApprovalEventFailures({ ...params, logs: [] })).toEqual([]);
     expect(
       findApprovalEventFailures({
         ...params,
         logs: [approval],
-        allowed: [{ type: "token", token: spender, owner, spender }],
+        allowed: [{ type: 'token', token: spender, owner, spender }],
       }),
     ).toEqual([]);
   });
 
-  test("continues after malformed logs and returns failures in emission order", () => {
+  test('continues after malformed logs and returns failures in emission order', () => {
     const input = {
       ...params,
       logs: [
-        { ...approval, data: "0x" as const },
+        { ...approval, data: '0x' as const },
         approval,
         { ...approval, topics: approval.topics.slice(0, 1) },
       ],

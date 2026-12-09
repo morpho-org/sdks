@@ -1,1 +1,1 @@
-export * from "./vaultV1.js";
+export * from './vaultV1.js';

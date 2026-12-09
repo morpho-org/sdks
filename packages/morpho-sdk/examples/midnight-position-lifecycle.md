@@ -123,11 +123,11 @@ transactions, and onchain state after each operation.
 The lifecycle covers one route. The operation suites remain the place to check
 alternate funding, authorization and offer branches:
 
-| Operation | Focused fork proof |
-| --- | --- |
-| Supply collateral | [midnightSupplyCollateral](../test/e2e/transactionPlan/midnightSupplyCollateral.integration.test.ts) |
-| Publish borrow offer | [midnightMakeBorrow](../test/e2e/transactionPlan/midnightMakeBorrow.integration.test.ts) |
-| Fill with a lend plan | [midnightTakeLend](../test/e2e/transactionPlan/midnightTakeLend.integration.test.ts) |
-| Cancel offer capacity | [midnightCancelOffers](../test/e2e/transactionPlan/midnightCancelOffers.integration.test.ts) |
+| Operation                     | Focused fork proof                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Supply collateral             | [midnightSupplyCollateral](../test/e2e/transactionPlan/midnightSupplyCollateral.integration.test.ts)               |
+| Publish borrow offer          | [midnightMakeBorrow](../test/e2e/transactionPlan/midnightMakeBorrow.integration.test.ts)                           |
+| Fill with a lend plan         | [midnightTakeLend](../test/e2e/transactionPlan/midnightTakeLend.integration.test.ts)                               |
+| Cancel offer capacity         | [midnightCancelOffers](../test/e2e/transactionPlan/midnightCancelOffers.integration.test.ts)                       |
 | Repay and withdraw collateral | [midnightRepayWithdrawCollateral](../test/e2e/transactionPlan/midnightRepayWithdrawCollateral.integration.test.ts) |
-| Redeem | [midnightRedeem](../test/e2e/transactionPlan/midnightRedeem.integration.test.ts) |
+| Redeem                        | [midnightRedeem](../test/e2e/transactionPlan/midnightRedeem.integration.test.ts)                                   |

@@ -50,10 +50,10 @@ address-bearing Monerium excerpts above establish the Ethereum identities.
 
 [StakedHYPE deployment list](https://docs.valantis.xyz/stakedhype/integrate/contract-addresses):
 
-> | Contract | Proxy |
-> | --- | --- |
-> | stHYPE | 0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1 |
-> | OverseerV1 | 0xB96f07367e69e86d6e9C3F29215885104813eeAE |
+> | Contract      | Proxy                                      |
+> | ------------- | ------------------------------------------ |
+> | stHYPE        | 0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1 |
+> | OverseerV1    | 0xB96f07367e69e86d6e9C3F29215885104813eeAE |
 > | wstHYPE proxy | 0x94e8396e0869c9F2200760aF0621aFd240E1CF38 |
 
 [StakedHYPE interface specification](https://docs.valantis.xyz/stakedhype/integrate/wsthype):
@@ -66,10 +66,10 @@ address-bearing Monerium excerpts above establish the Ethereum identities.
 
 [Arc USDC system-event specification](https://docs.arc.io/arc/references/usdc-system-events):
 
-> | Source | Emitter address | Events | Decimals |
-> | --- | --- | --- | --- |
-> | Native USDC (system, EIP-7708) | `0xffffFFFfFFffffffffffffffFfFFFfffFFFfFFfE` | `Transfer` | 18 |
-> | ERC-20 USDC (NativeFiatToken) | `0x3600000000000000000000000000000000000000` | `Transfer` | 6 |
+> | Source                         | Emitter address                              | Events     | Decimals |
+> | ------------------------------ | -------------------------------------------- | ---------- | -------- |
+> | Native USDC (system, EIP-7708) | `0xffffFFFfFFffffffffffffffFfFFFfffFFFfFFfE` | `Transfer` | 18       |
+> | ERC-20 USDC (NativeFiatToken)  | `0x3600000000000000000000000000000000000000` | `Transfer` | 6        |
 
 [Arc EVM specification](https://docs.arc.io/arc/references/evm-differences):
 
@@ -84,25 +84,25 @@ were excluded. This avoids mistaking embedded bytecode for an address constant.
 These repository occurrences corroborate identities and chain assignments;
 they do not replace issuer evidence or prove the shared-ledger behavior.
 
-| Snapshot | Repository | Commit on `main` used for every path below |
-| --- | --- | --- |
-| SDK | This repository | `47a45e1ff68895dbf861008ff9a3a81ad661364e` |
-| Apps | `morpho-apps` | `e3e30038883b0c78755f18d82bf01d5acbb849a1` |
-| Backend | `backend` | `7adfded3d318f499d4f8cfb18e25af64c28f4c34` |
+| Snapshot | Repository      | Commit on `main` used for every path below |
+| -------- | --------------- | ------------------------------------------ |
+| SDK      | This repository | `47a45e1ff68895dbf861008ff9a3a81ad661364e` |
+| Apps     | `morpho-apps`   | `e3e30038883b0c78755f18d82bf01d5acbb849a1` |
+| Backend  | `backend`       | `7adfded3d318f499d4f8cfb18e25af64c28f4c34` |
 
 The Backend anchor for all six addresses is
 `services/actions-attestor/package/src/simulation/simulation.adapter.ts` at the
 Backend snapshot above. Its chain-keyed definitions are `_MIRRORED_TOKEN_EVENTS`
 (Ethereum/HyperEVM) and `_NATIVE_ASSET_ALIASES` / `_NATIVE_ASSET_SENTINEL` (Arc).
 
-| Address | SDK main | Apps main reviewed anchor | Backend main anchor (same file above) |
-| --- | --- | --- | --- |
-| Legacy EURe `0x3231Cb76718CDeF2155FC47b5286d82e6eDA273f` | None found | None found | Line 200, chain 1 `token` |
-| EURe v2 `0x39b8B6385416f4cA36a20319F70D28621895279D` | None found | None found | Line 201, chain 1 `mirror` |
-| wstHYPE `0x94e8396e0869c9F2200760aF0621aFd240E1CF38` | None found | `apps/documentation-v3-app/components/MarketIdGenerator.tsx:22` | Line 193, chain 999 `token` |
-| stHYPE `0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1` | None found | None found | Line 194, chain 999 `mirror` |
-| Arc USDC `0x3600000000000000000000000000000000000000` | None found | `packages/web3/src/configs/chains/arc.ts:29` (`gasToken`, 6 decimals) | Line 178, chain 5042 `token` |
-| Arc native emitter `0xffffFFFfFFffffffffffffffFfFFFfffFFFfFFfE` | None found | None found | Line 173, `_NATIVE_ASSET_SENTINEL` |
+| Address                                                         | SDK main   | Apps main reviewed anchor                                             | Backend main anchor (same file above) |
+| --------------------------------------------------------------- | ---------- | --------------------------------------------------------------------- | ------------------------------------- |
+| Legacy EURe `0x3231Cb76718CDeF2155FC47b5286d82e6eDA273f`        | None found | None found                                                            | Line 200, chain 1 `token`             |
+| EURe v2 `0x39b8B6385416f4cA36a20319F70D28621895279D`            | None found | None found                                                            | Line 201, chain 1 `mirror`            |
+| wstHYPE `0x94e8396e0869c9F2200760aF0621aFd240E1CF38`            | None found | `apps/documentation-v3-app/components/MarketIdGenerator.tsx:22`       | Line 193, chain 999 `token`           |
+| stHYPE `0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1`             | None found | None found                                                            | Line 194, chain 999 `mirror`          |
+| Arc USDC `0x3600000000000000000000000000000000000000`           | None found | `packages/web3/src/configs/chains/arc.ts:29` (`gasToken`, 6 decimals) | Line 178, chain 5042 `token`          |
+| Arc native emitter `0xffffFFFfFFffffffffffffffFfFFFfffFFFfFFfE` | None found | None found                                                            | Line 173, `_NATIVE_ASSET_SENTINEL`    |
 
 Review provenance was checked separately from presence on main:
 
@@ -181,11 +181,11 @@ records byte lengths and Keccak-256 hashes of the returned runtime code, includi
 the empty-code hash for Arc's event-only system emitter. Code presence alone is
 not identity evidence; the published identities above establish the addresses.
 
-| Chain | Block | Primary bytes | Paired bytes |
-| --- | --- | --- | --- |
-| Ethereum (1) | 26456605 | 6318 | 170 |
-| HyperEVM (999) | 51773096 | 1115 | 1115 |
-| Arc (5042) | 32229724 | 1798 | **0** |
+| Chain          | Block    | Primary bytes | Paired bytes |
+| -------------- | -------- | ------------- | ------------ |
+| Ethereum (1)   | 26456605 | 6318          | 170          |
+| HyperEVM (999) | 51773096 | 1115          | 1115         |
+| Arc (5042)     | 32229724 | 1798          | **0**        |
 
 Hashes: [`paired-emitter-code.json`](./paired-emitter-code.json).
 The integration tests recheck these hashes at the same pins, then exercise the
@@ -215,25 +215,25 @@ proxies delegating to the same implementation or sharing proxy storage.
 
 The EIP-1967 slots (`keccak256(label) - 1`) are:
 
-| Label | Slot |
-| --- | --- |
+| Label                          | Slot                                                                 |
+| ------------------------------ | -------------------------------------------------------------------- |
 | `eip1967.proxy.implementation` | `0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc` |
-| `eip1967.proxy.admin` | `0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103` |
-| `eip1967.proxy.beacon` | `0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50` |
+| `eip1967.proxy.admin`          | `0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103` |
+| `eip1967.proxy.beacon`         | `0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50` |
 
 Exact 32-byte storage words at that block:
 
-| Proxy | Implementation | Admin | Beacon |
-| --- | --- | --- | --- |
+| Proxy                                                | Implementation                                                       | Admin                                                                | Beacon                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | wstHYPE `0x94e8396e0869c9F2200760aF0621aFd240E1CF38` | `0x000000000000000000000000104324863cfb2220756c60384efa9bb67a57aaf7` | `0x000000000000000000000000a29a2043b2fcbc9189beb9e6efcb2ba48bb3d586` | `0x0000000000000000000000000000000000000000000000000000000000000000` |
-| stHYPE `0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1` | `0x000000000000000000000000e71caf5c1fe56d8897c7b604295d23968049e057` | `0x000000000000000000000000e7b0f26e8e20e109441f0ad1c885fffbb27125dc` | `0x0000000000000000000000000000000000000000000000000000000000000000` |
+| stHYPE `0xfFaa4a3D97fE9107Cef8a3F48c069F577Ff76cC1`  | `0x000000000000000000000000e71caf5c1fe56d8897c7b604295d23968049e057` | `0x000000000000000000000000e7b0f26e8e20e109441f0ad1c885fffbb27125dc` | `0x0000000000000000000000000000000000000000000000000000000000000000` |
 
 The implementation runtimes are pinned too, rather than only the proxy code:
 
-| Implementation | Bytes | Runtime Keccak-256 |
-| --- | --- | --- |
-| wstHYPE `0x104324863cfb2220756c60384efa9bb67a57aaf7` | 7379 | `0x3bca1426a75e04a4fb628558e756735e1d9061cf1c4ea131998ff769ef617f3b` |
-| stHYPE `0xe71caf5c1fe56d8897c7b604295d23968049e057` | 14447 | `0xeb084a00a96688e2139c5a80963e48c3fdbf29ab3ed5fad0317658d1b898b98a` |
+| Implementation                                       | Bytes | Runtime Keccak-256                                                   |
+| ---------------------------------------------------- | ----- | -------------------------------------------------------------------- |
+| wstHYPE `0x104324863cfb2220756c60384efa9bb67a57aaf7` | 7379  | `0x3bca1426a75e04a4fb628558e756735e1d9061cf1c4ea131998ff769ef617f3b` |
+| stHYPE `0xe71caf5c1fe56d8897c7b604295d23968049e057`  | 14447 | `0xeb084a00a96688e2139c5a80963e48c3fdbf29ab3ed5fad0317658d1b898b98a` |
 
 ### Issuer deployment-record cross-check
 

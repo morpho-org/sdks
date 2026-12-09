@@ -5,22 +5,16 @@ import {
   computeCloseInterestBuffer,
   type ZeroExExactInputQuote,
   type ZeroExExactOutputQuote,
-} from "@morpho-org/morpho-sdk";
-import {
-  zeroExAllowanceHolderAbi,
-  zeroExSettlerAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import { ORACLE_PRICE_SCALE } from "@morpho-org/morpho-sdk/blue/constants";
-import {
-  AccrualPosition,
-  MarketParams,
-} from "@morpho-org/morpho-sdk/blue/entities";
+} from '@morpho-org/morpho-sdk';
+import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from '@morpho-org/morpho-sdk/abis';
+import { ORACLE_PRICE_SCALE } from '@morpho-org/morpho-sdk/blue/constants';
+import { AccrualPosition, MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
 import {
   addressesRegistry,
   getChainAddresses,
   registerCustomAddresses,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   type Address,
   concatHex,
@@ -33,16 +27,18 @@ import {
   parseAbiParameters,
   toHex,
   zeroAddress,
-} from "viem";
-import type { CalldataCall } from "../types.js";
-import { sdkCall } from "./sdkCall.js";
+} from 'viem';
+
+import type { CalldataCall } from '../types.js';
+
+import { sdkCall } from './sdkCall.js';
 
 /** Base, where the fixtures register a ZeroExLeverageBundlesV1 when none ships. */
 export const chainId = 8453;
-export const user = getAddress("0x000000000000000000000000000000000000a11c");
-const settler = getAddress("0x0000000000000000000000000000000000005E77");
-export const usdc = getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
-export const cbBtc = getAddress("0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf");
+export const user = getAddress('0x000000000000000000000000000000000000a11c');
+const settler = getAddress('0x0000000000000000000000000000000000005E77');
+export const usdc = getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+export const cbBtc = getAddress('0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf');
 export const wNative = getChainAddresses(chainId).wNative as Address;
 const timestamp = 1_800_000_000n;
 /** Deadline every fixture signs: the leverage data block plus one hour. */
@@ -55,7 +51,7 @@ function registerLeverageBundle(): Address {
   if (shipped != null) {
     return shipped;
   }
-  const bundle = getAddress("0x00000000000000000000000000000000000B0d1E");
+  const bundle = getAddress('0x00000000000000000000000000000000000B0d1E');
   registerCustomAddresses({
     addresses: {
       [chainId]: {
@@ -75,7 +71,7 @@ export const bundle = registerLeverageBundle();
 export const btcMarket = new MarketParams({
   loanToken: usdc,
   collateralToken: cbBtc,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
@@ -90,9 +86,9 @@ const prices = {
 };
 
 /** Settler TRANSFER_FROM: a permit action, whose permit deadline is word 4. */
-const TRANSFER_FROM = "0xc1fb425e";
+const TRANSFER_FROM = '0xc1fb425e';
 /** Settler BASIC: an AMM-style call to a pool. */
-const BASIC = "0x38c9c147";
+const BASIC = '0x38c9c147';
 
 /** An AllowanceHolder exec through a permit pull then a BASIC transfer, as 0x routes an AMM swap. */
 /** Integrator fee of a fixture swap: a WAD-scaled share of the swap input and the account it is paid to. */
@@ -108,11 +104,11 @@ export function pullAction(params: {
   return concatHex([
     TRANSFER_FROM,
     pad(params.operator ?? settler),
-    pad(params.token ?? "0x"),
+    pad(params.token ?? '0x'),
     pad(toHex(params.amount ?? 0n)),
-    pad("0x"),
+    pad('0x'),
     pad(toHex(params.deadline ?? deadline)),
-    pad("0x", { size: 384 - 5 * 32 }),
+    pad('0x', { size: 384 - 5 * 32 }),
   ]);
 }
 
@@ -127,7 +123,7 @@ export function transferAction(params: {
     BASIC,
     encodeAbiParameters(
       parseAbiParameters(
-        "address sellToken, uint256 ppm, address pool, uint256 offset, bytes data",
+        'address sellToken, uint256 ppm, address pool, uint256 offset, bytes data',
       ),
       [
         params.token,
@@ -136,7 +132,7 @@ export function transferAction(params: {
         params.offset ?? 36n,
         encodeFunctionData({
           abi: erc20Abi,
-          functionName: "transfer",
+          functionName: 'transfer',
           args: [params.to, 0n],
         }),
       ],
@@ -183,7 +179,7 @@ export function encodeSwapData(params: {
   ];
   return encodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
-    functionName: "exec",
+    functionName: 'exec',
     args: [
       operator,
       params.token,
@@ -191,7 +187,7 @@ export function encodeSwapData(params: {
       params.target ?? operator,
       encodeFunctionData({
         abi: zeroExSettlerAbi,
-        functionName: "execute",
+        functionName: 'execute',
         args: [
           {
             recipient,
@@ -199,7 +195,7 @@ export function encodeSwapData(params: {
             minAmountOut: params.minAmountOut,
           },
           actions,
-          pad("0xab", { size: 32 }),
+          pad('0xab', { size: 32 }),
         ],
       }),
     ],
@@ -248,7 +244,7 @@ const quoteBase = {
   txOrigin: user,
   slippage,
   blockNumber: 38_123_456n,
-  zid: "0x0123456789abcdef01234567",
+  zid: '0x0123456789abcdef01234567',
 } as const;
 
 function exactOutput({
@@ -265,7 +261,7 @@ function exactOutput({
     ...quoteBase,
     ...params,
     ...(swapFee !== undefined && { swapFee }),
-    mode: "exactOutput",
+    mode: 'exactOutput',
     estimatedNetSellAmount: params.maxSellAmount,
     transaction: {
       to: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
@@ -346,7 +342,7 @@ export function deleverCall({
     ...(swapFee !== undefined && { swapFee }),
     sellToken: cbBtc,
     buyToken: usdc,
-    mode: "exactInput",
+    mode: 'exactInput',
     sellAmount: 10_000_000n,
     buyAmount,
     minBuyAmount,
@@ -425,8 +421,7 @@ export function closeCall(swapFee?: SwapFee): CalldataCall {
         quote: exactOutput({
           sellToken: cbBtc,
           buyToken: usdc,
-          buyAmount:
-            data.position.borrowAssets + computeCloseInterestBuffer(data),
+          buyAmount: data.position.borrowAssets + computeCloseInterestBuffer(data),
           maxSellAmount: 51_000_000n,
           swapFee,
         }),

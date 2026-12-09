@@ -1,21 +1,20 @@
-import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import { type Address, erc20Abi, maxUint256 } from "viem";
-import { readContract } from "viem/actions";
-import {
-  encodeErc20Approval,
-  encodeVaultSharesPermit,
-} from "../../actions/index.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
+import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Address, erc20Abi, maxUint256 } from 'viem';
+import { readContract } from 'viem/actions';
+
+import { encodeErc20Approval, encodeVaultSharesPermit } from '../../actions/index.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
 import {
   type ActionRequirement,
   ExpiredDeadlineError,
   InsufficientBlueBalanceForInKindRedeemError,
   type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { assertRegistryTargetsHaveCode } from "./assertContractCode.js";
+} from '../../types/index.js';
+import { assertRegistryTargetsHaveCode } from './assertContractCode.js';
 /**
  * @internal Resolves exit preflight reads and share authorization without an entity handle.
  * @param client - Client serving the requested chain.
@@ -46,11 +45,8 @@ export async function getVaultV2InKindRedeemRequirements(
     supportSignature,
     peak,
   } = params;
-  const vaultExitBundlesV1 = getChainAddress(
-    chainId,
-    "bundles.vaultExitBundlesV1",
-  );
-  const blue = getChainAddress(chainId, "blue");
+  const vaultExitBundlesV1 = getChainAddress(chainId, 'bundles.vaultExitBundlesV1');
+  const blue = getChainAddress(chainId, 'blue');
   const requirementsTimestamp = params.now ?? Time.timestamp();
   if (deadline <= requirementsTimestamp) {
     throw new ExpiredDeadlineError(deadline, requirementsTimestamp);
@@ -62,10 +58,10 @@ export async function getVaultV2InKindRedeemRequirements(
     chainId,
     [
       {
-        role: "bundles.vaultExitBundlesV1",
-        address: getChainAddress(chainId, "bundles.vaultExitBundlesV1"),
+        role: 'bundles.vaultExitBundlesV1',
+        address: getChainAddress(chainId, 'bundles.vaultExitBundlesV1'),
       },
-      { role: "blue", address: getChainAddress(chainId, "blue") },
+      { role: 'blue', address: getChainAddress(chainId, 'blue') },
     ],
     chainCheck,
   );
@@ -79,19 +75,19 @@ export async function getVaultV2InKindRedeemRequirements(
     readContract(client, {
       address: vault,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       args: [userAddress, vaultExitBundlesV1],
     }),
     readContract(client, {
       address: vault,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       args: [userAddress],
     }),
     readContract(client, {
       address: vaultData.asset,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [blue],
     }),
   ]);
@@ -111,7 +107,7 @@ export async function getVaultV2InKindRedeemRequirements(
       encodeVaultSharesPermit({
         now: params.now,
         vault: vaultData,
-        version: "vaultV2",
+        version: 'vaultV2',
         spender: vaultExitBundlesV1,
         owner: userAddress,
         chainId: chainId,

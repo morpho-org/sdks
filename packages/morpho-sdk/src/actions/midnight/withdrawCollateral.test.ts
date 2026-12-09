@@ -1,17 +1,14 @@
-import {
-  MarketUtils,
-  midnightAbi,
-  UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { decodeFunctionData, maxUint128, zeroAddress } from "viem";
-import { describe, expect, test } from "vitest";
+import { MarketUtils, midnightAbi, UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { decodeFunctionData, maxUint128, zeroAddress } from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightMarket,
   midnightMarketId,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   InputExceedsMaxError,
@@ -19,14 +16,14 @@ import {
   MidnightZeroOnBehalfError,
   MidnightZeroReceiverError,
   NonPositiveInputError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   midnightWithdrawCollateral,
   parseMidnightWithdrawCollateral,
-} from "./withdrawCollateral.js";
+} from './withdrawCollateral.js';
 
-describe("midnightWithdrawCollateral", () => {
-  test("parsed input owns and freezes static transaction values", () => {
+describe('midnightWithdrawCollateral', () => {
+  test('parsed input owns and freezes static transaction values', () => {
     const parsed = parseMidnightWithdrawCollateral({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -45,7 +42,7 @@ describe("midnightWithdrawCollateral", () => {
     [midnightAddresses.midnight, MidnightContractReceiverError],
     [midnightMarket.loanToken, MidnightContractReceiverError],
     [midnightMarket.collateralParams[0]!.token, MidnightContractReceiverError],
-  ])("rejects unsafe receiver %s", (receiver, error) => {
+  ])('rejects unsafe receiver %s', (receiver, error) => {
     expect(() =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,
@@ -56,7 +53,7 @@ describe("midnightWithdrawCollateral", () => {
       }),
     ).toThrow(error);
   });
-  test("freezes transaction and metadata", () => {
+  test('freezes transaction and metadata', () => {
     const tx = midnightWithdrawCollateral({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -67,7 +64,7 @@ describe("midnightWithdrawCollateral", () => {
     expect(Object.isFrozen(tx)).toBe(true);
     expect(Object.isFrozen(tx.action.args)).toBe(true);
   });
-  test("default", () => {
+  test('default', () => {
     const tx = midnightWithdrawCollateral({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -86,7 +83,7 @@ describe("midnightWithdrawCollateral", () => {
       receiver: midnightAddresses.maker,
     });
     expect(decoded).toEqual({
-      functionName: "withdrawCollateral",
+      functionName: 'withdrawCollateral',
       args: [
         MarketUtils.toStruct(midnightMarket),
         0n,
@@ -97,7 +94,7 @@ describe("midnightWithdrawCollateral", () => {
     });
   });
 
-  test("behavior: uses explicit collateral index and appends metadata", () => {
+  test('behavior: uses explicit collateral index and appends metadata', () => {
     const tx = midnightWithdrawCollateral({
       chainId: midnightChainId,
       market: midnightTwoCollateralMarket,
@@ -105,16 +102,16 @@ describe("midnightWithdrawCollateral", () => {
       assets: 2_000n,
       onBehalf: midnightAddresses.taker,
       receiver: midnightAddresses.maker,
-      metadata: { origin: "a1b2c3d4" },
+      metadata: { origin: 'a1b2c3d4' },
     });
     const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
 
     expect(tx.action.args.collateralIndex).toBe(1n);
     expect(decoded.args[1]).toBe(1n);
-    expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+    expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
   });
 
-  test("error: NonPositiveInputError", () => {
+  test('error: NonPositiveInputError', () => {
     expect(() =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,
@@ -126,7 +123,7 @@ describe("midnightWithdrawCollateral", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: MidnightZeroOnBehalfError for zero onBehalf", () => {
+  test('error: MidnightZeroOnBehalfError for zero onBehalf', () => {
     const buildTx = () =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,
@@ -137,10 +134,10 @@ describe("midnightWithdrawCollateral", () => {
       });
 
     expect(buildTx).toThrow(MidnightZeroOnBehalfError);
-    expect(buildTx).toThrow(expect.objectContaining({ field: "onBehalf" }));
+    expect(buildTx).toThrow(expect.objectContaining({ field: 'onBehalf' }));
   });
 
-  test("error: assets above the uint128 collateral balance", () => {
+  test('error: assets above the uint128 collateral balance', () => {
     expect(() =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,
@@ -152,7 +149,7 @@ describe("midnightWithdrawCollateral", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: UnknownCollateralIndexError", () => {
+  test('error: UnknownCollateralIndexError', () => {
     expect(() =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,
@@ -165,7 +162,7 @@ describe("midnightWithdrawCollateral", () => {
     ).toThrow(UnknownCollateralIndexError);
   });
 
-  test("error: ChainIdMismatchError", () => {
+  test('error: ChainIdMismatchError', () => {
     expect(() =>
       midnightWithdrawCollateral({
         chainId: midnightChainId,

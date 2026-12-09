@@ -1,9 +1,10 @@
-import { describe, expect, test } from "vitest";
-import { vaultConfig } from "../__test__/fixtures.js";
-import { VaultToken } from "./VaultToken.js";
+import { describe, expect, test } from 'vitest';
 
-describe("VaultToken", () => {
-  test("constructor stores vault accounting fields", () => {
+import { vaultConfig } from '../__test__/fixtures.js';
+import { VaultToken } from './VaultToken.js';
+
+describe('VaultToken', () => {
+  test('constructor stores vault accounting fields', () => {
     const token = new VaultToken(vaultConfig({ decimalsOffset: 2n }), {
       totalAssets: 1_000n,
       totalSupply: 500n,
@@ -15,7 +16,7 @@ describe("VaultToken", () => {
     expect(token.totalSupply).toBe(500n);
   });
 
-  test("wrap and unwrap use VaultUtils conversions", () => {
+  test('wrap and unwrap use VaultUtils conversions', () => {
     const token = new VaultToken(vaultConfig(), {
       totalAssets: 1_000n,
       totalSupply: 500n,

@@ -1,27 +1,17 @@
-import { readFileSync } from "node:fs";
-import type { AnvilTestClient } from "@morpho-org/test";
-import {
-  type Address,
-  encodeFunctionData,
-  erc20Abi,
-  getAddress,
-  parseAbi,
-} from "viem";
-import { sendInNextBlockAs } from "../helpers/zeroExLeverageFork.js";
-import type { RecordedZeroExRoute } from "./zeroExRecordedRoutes.js";
+import type { AnvilTestClient } from '@morpho-org/test';
 
-const readMovedPool = (name: string): RecordedZeroExRoute["response"] =>
-  JSON.parse(
-    readFileSync(
-      new URL(`./zeroExRecordedQuotes/${name}.json`, import.meta.url),
-      "utf8",
-    ),
-  );
+import { readFileSync } from 'node:fs';
+import { type Address, encodeFunctionData, erc20Abi, getAddress, parseAbi } from 'viem';
+
+import type { RecordedZeroExRoute } from './zeroExRecordedRoutes.js';
+
+import { sendInNextBlockAs } from '../helpers/zeroExLeverageFork.js';
+
+const readMovedPool = (name: string): RecordedZeroExRoute['response'] =>
+  JSON.parse(readFileSync(new URL(`./zeroExRecordedQuotes/${name}.json`, import.meta.url), 'utf8'));
 
 /** Taker, recipient and txOrigin of the mover quotes: an account unrelated to the leverage user. */
-const zeroExPoolMover: Address = getAddress(
-  "0x3333333333333333333333333333333333333333",
-);
+const zeroExPoolMover: Address = getAddress('0x3333333333333333333333333333333333333333');
 
 /**
  * Base quote pairs for S-29, fetched back to back with every source but Uniswap_V3 excluded (slippagePpm 5000), so
@@ -31,21 +21,21 @@ const zeroExPoolMover: Address = getAddress(
 export const zeroExMovedPoolQuotes = {
   /** Block 64312070: exact output of 0.05 WETH for USDC, and a 1,500,000 USDC sell for WETH that raises its price. */
   lever: {
-    user: readMovedPool("b-s29-lever-user"),
-    mover: readMovedPool("b-s29-lever-mover"),
+    user: readMovedPool('b-s29-lever-user'),
+    mover: readMovedPool('b-s29-lever-mover'),
   },
   /** Blocks 64313230 and 64313231: exact input of 0.05 WETH for USDC, and a 2,000 WETH sell that lowers its price. */
   delever: {
-    user: readMovedPool("b-s29-delever-user"),
-    mover: readMovedPool("b-s29-delever-mover"),
+    user: readMovedPool('b-s29-delever-user'),
+    mover: readMovedPool('b-s29-delever-mover'),
   },
   /**
    * Block 65652479: exact output of 100 USDC for WETH, the swap of a Delever sized by its repay, and a 2,000 WETH sell
    * that lowers its price past the user quote's slippage.
    */
   deleverExactOutput: {
-    user: readMovedPool("b-s29-delever-exact-output-user"),
-    mover: readMovedPool("b-s29-delever-exact-output-mover-2000weth"),
+    user: readMovedPool('b-s29-delever-exact-output-user'),
+    mover: readMovedPool('b-s29-delever-exact-output-mover-2000weth'),
   },
 } as const;
 
@@ -55,10 +45,10 @@ export const zeroExMovedPoolQuotes = {
  */
 export const executeZeroExPoolMover = async (
   client: AnvilTestClient,
-  mover: RecordedZeroExRoute["response"],
+  mover: RecordedZeroExRoute['response'],
 ) => {
   if (mover.sellAmount === undefined) {
-    throw new TypeError("A mover quote is an exact-input quote.");
+    throw new TypeError('A mover quote is an exact-input quote.');
   }
   const sellAmount = BigInt(mover.sellAmount);
   const sellToken = getAddress(mover.sellToken);
@@ -77,7 +67,7 @@ export const executeZeroExPoolMover = async (
         to: sellToken,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [allowanceHolder, sellAmount],
         }),
       },
@@ -87,9 +77,7 @@ export const executeZeroExPoolMover = async (
 };
 
 /** Base Uniswap V3 SwapRouter02. */
-const uniswapV3SwapRouter: Address = getAddress(
-  "0x2626664c2603336E57B271c5C0b26F421741e481",
-);
+const uniswapV3SwapRouter: Address = getAddress('0x2626664c2603336E57B271c5C0b26F421741e481');
 
 /**
  * Fee tier of the Base USDC/WETH Uniswap V3 pool the S-29 lever user quote fills from: at block 64312070, Uniswap's
@@ -130,7 +118,7 @@ export const executeUniswapV3PoolMover = async (
         to: tokenIn,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [uniswapV3SwapRouter, amountIn],
         }),
       },
@@ -138,9 +126,9 @@ export const executeUniswapV3PoolMover = async (
         to: uniswapV3SwapRouter,
         data: encodeFunctionData({
           abi: parseAbi([
-            "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) payable returns (uint256)",
+            'function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) payable returns (uint256)',
           ]),
-          functionName: "exactInputSingle",
+          functionName: 'exactInputSingle',
           args: [
             {
               tokenIn,

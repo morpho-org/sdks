@@ -1,14 +1,14 @@
-import { fc, test } from "@fast-check/vitest";
-import { MarketParams as BlueMarketParams } from "@morpho-org/blue-sdk";
-import { MarketUtils } from "@morpho-org/midnight-sdk";
+import { fc, test } from '@fast-check/vitest';
+import { MarketParams as BlueMarketParams } from '@morpho-org/blue-sdk';
+import { MarketUtils } from '@morpho-org/midnight-sdk';
 import {
   ChainId,
   getChainAddresses,
   registerCustomAddresses,
   UnknownAddressError,
   UnsupportedChainIdError,
-} from "@morpho-org/morpho-ts";
-import { marketParamsAbi, midnightMarketAbi } from "@morpho-org/morpho-ts/abis";
+} from '@morpho-org/morpho-ts';
+import { marketParamsAbi, midnightMarketAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
   decodeAbiParameters,
@@ -18,8 +18,9 @@ import {
   maxUint128,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { describe, expect } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
@@ -27,7 +28,7 @@ import {
   midnightMarket,
   midnightMarketId,
   midnightOtherMarket,
-} from "../../test/fixtures/midnight.js";
+} from '../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   EmptyMidnightTakeableOffersError,
@@ -41,25 +42,25 @@ import {
   NegativeInputError,
   NonPositiveInputError,
   UnboundedMidnightTakeInputError,
-} from "../types/index.js";
-import { midnightAdapterBundlesV1Abi } from "./abis.js";
+} from '../types/index.js';
+import { midnightAdapterBundlesV1Abi } from './abis.js';
 import {
   MidnightAdapterFundingLoanTokenMismatchError,
   MidnightAdapterInvalidVariantError,
   MidnightAdapterSameMarketFundingError,
   MidnightAdapterSelfFundingError,
   MidnightAdapterZeroAddressError,
-} from "./errors.js";
+} from './errors.js';
 import {
   type MidnightAdapterBuyFunding,
   type MidnightAdapterBuyParams,
   midnightAdapterBuy,
-} from "./midnightAdapterBuy.js";
+} from './midnightAdapterBuy.js';
 
-const bundle: Address = "0x0000000000000000000000000000000000090000";
-const adapter: Address = "0x000000000000000000000000000000000000ada0";
-const vault: Address = "0x000000000000000000000000000000000000000A";
-const otherAdapter = getAddress("0x000000000000000000000000000000000000aDA1");
+const bundle: Address = '0x0000000000000000000000000000000000090000';
+const adapter: Address = '0x000000000000000000000000000000000000ada0';
+const vault: Address = '0x000000000000000000000000000000000000000A';
+const otherAdapter = getAddress('0x000000000000000000000000000000000000aDA1');
 
 registerCustomAddresses({
   addresses: {
@@ -85,50 +86,45 @@ const params = {
   vault,
   adapter,
   market: midnightMarket,
-  target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
-  funding: { type: "idle" },
+  target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
+  funding: { type: 'idle' },
   takeableOffers: [midnightApiTake({ buy: false })],
   maxContinuousFee: 7n,
   deadline: 600n,
 } as const satisfies MidnightAdapterBuyParams;
 
-const decode = (data: Hex) =>
-  decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data });
+const decode = (data: Hex) => decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data });
 
 const decodeFunding = (data: Hex) =>
-  decodeAbiParameters([{ type: "address" }, { type: "bytes" }], data);
+  decodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], data);
 
 const fundings = {
-  idle: { type: "idle" },
-  midnightMarket: { type: "midnightMarket", market: midnightOtherMarket },
+  idle: { type: 'idle' },
+  midnightMarket: { type: 'midnightMarket', market: midnightOtherMarket },
   morphoMarketV1Adapter: {
-    type: "morphoMarketV1Adapter",
+    type: 'morphoMarketV1Adapter',
     adapter: otherAdapter,
     marketParams: blueMarket,
   },
-  morphoVaultV1Adapter: { type: "morphoVaultV1Adapter", adapter: otherAdapter },
+  morphoVaultV1Adapter: { type: 'morphoVaultV1Adapter', adapter: otherAdapter },
   midnightAdapter: {
-    type: "midnightAdapter",
+    type: 'midnightAdapter',
     adapter: otherAdapter,
     market: midnightOtherMarket,
   },
-} as const satisfies Record<
-  MidnightAdapterBuyFunding["type"],
-  MidnightAdapterBuyFunding
->;
+} as const satisfies Record<MidnightAdapterBuyFunding['type'], MidnightAdapterBuyFunding>;
 
 const otherStruct = MarketUtils.toStruct(midnightOtherMarket);
 const otherMarketId = MarketUtils.toId(midnightOtherMarket);
-const decodeMarketData = (data: Hex) =>
-  decodeAbiParameters([midnightMarketAbi], data)[0];
+const decodeMarketData = (data: Hex) => decodeAbiParameters([midnightMarketAbi], data)[0];
 
 /** Expected `(fundingAdapter, decoded fundingData)` and action summary per funding variant. */
 const expectedFunding = {
-  idle: { fundingAdapter: zeroAddress, data: "0x", args: { type: "idle" } },
+  idle: { fundingAdapter: zeroAddress, data: '0x', args: { type: 'idle' } },
   midnightMarket: {
     fundingAdapter: adapter,
     data: otherStruct,
-    args: { type: "midnightMarket", market: otherMarketId },
+    args: { type: 'midnightMarket', market: otherMarketId },
   },
   morphoMarketV1Adapter: {
     fundingAdapter: otherAdapter,
@@ -140,21 +136,21 @@ const expectedFunding = {
       lltv: blueMarket.lltv,
     },
     args: {
-      type: "morphoMarketV1Adapter",
+      type: 'morphoMarketV1Adapter',
       adapter: otherAdapter,
       marketId: blueMarket.id,
     },
   },
   morphoVaultV1Adapter: {
     fundingAdapter: otherAdapter,
-    data: "0x",
-    args: { type: "morphoVaultV1Adapter", adapter: otherAdapter },
+    data: '0x',
+    args: { type: 'morphoVaultV1Adapter', adapter: otherAdapter },
   },
   midnightAdapter: {
     fundingAdapter: otherAdapter,
     data: otherStruct,
     args: {
-      type: "midnightAdapter",
+      type: 'midnightAdapter',
       adapter: otherAdapter,
       market: otherMarketId,
     },
@@ -162,30 +158,27 @@ const expectedFunding = {
 } as const;
 
 /** Decodes the funding data with the layout its funding adapter kind reads. */
-const decodeFundingData = (
-  type: MidnightAdapterBuyFunding["type"],
-  data: Hex,
-) => {
+const decodeFundingData = (type: MidnightAdapterBuyFunding['type'], data: Hex) => {
   switch (type) {
-    case "idle":
-    case "morphoVaultV1Adapter":
+    case 'idle':
+    case 'morphoVaultV1Adapter':
       return data;
-    case "morphoMarketV1Adapter":
+    case 'morphoMarketV1Adapter':
       return decodeAbiParameters([marketParamsAbi], data)[0];
     default:
       return decodeAbiParameters([midnightMarketAbi], data)[0];
   }
 };
 
-describe("midnightAdapterBuy", () => {
-  test("default: a units target encodes BuyWithUnitsTarget with idle funding to the registered bundle", () => {
+describe('midnightAdapterBuy', () => {
+  test('default: a units target encodes BuyWithUnitsTarget with idle funding to the registered bundle', () => {
     const tx = midnightAdapterBuy(params);
     const market = MarketUtils.toStruct(midnightMarket);
 
     expect(tx.to).toBe(bundle);
     expect(tx.value).toBe(0n);
     expect(decode(tx.data)).toStrictEqual({
-      functionName: "midnightAdapterBundlesV1BuyWithUnitsTarget",
+      functionName: 'midnightAdapterBundlesV1BuyWithUnitsTarget',
       args: [
         adapter,
         market,
@@ -196,23 +189,20 @@ describe("midnightAdapterBuy", () => {
           offer: { ...offer, market },
           ratifierData,
         })),
-        `0x${"00".repeat(63)}40${"00".repeat(32)}`,
+        `0x${'00'.repeat(63)}40${'00'.repeat(32)}`,
         7n,
         600n,
       ],
     });
-    expect(decodeFunding(decode(tx.data).args[5] as Hex)).toStrictEqual([
-      zeroAddress,
-      "0x",
-    ]);
+    expect(decodeFunding(decode(tx.data).args[5] as Hex)).toStrictEqual([zeroAddress, '0x']);
     expect(tx.action).toStrictEqual({
-      type: "midnightAdapterBuy",
+      type: 'midnightAdapterBuy',
       args: {
         vault,
         adapter,
         market: midnightMarketId,
         target: params.target,
-        funding: { type: "idle" },
+        funding: { type: 'idle' },
         takeableOffers: 1,
         maxContinuousFee: 7n,
         deadline: 600n,
@@ -222,29 +212,27 @@ describe("midnightAdapterBuy", () => {
     expect(Object.isFrozen(tx.action.args.funding)).toBe(true);
   });
 
-  test("behavior: an assets target encodes BuyWithAssetsTarget", () => {
+  test('behavior: an assets target encodes BuyWithAssetsTarget', () => {
     const tx = midnightAdapterBuy({
       ...params,
-      target: { type: "assets", assets: 1_000n, minUnits: 1_100n },
+      target: { type: 'assets', assets: 1_000n, minUnits: 1_100n },
     });
 
     const { functionName, args } = decode(tx.data);
-    expect(functionName).toBe("midnightAdapterBundlesV1BuyWithAssetsTarget");
+    expect(functionName).toBe('midnightAdapterBundlesV1BuyWithAssetsTarget');
     expect(args.slice(2, 4)).toStrictEqual([1_000n, 1_100n]);
     expect(tx.action.args.target).toStrictEqual({
-      type: "assets",
+      type: 'assets',
       assets: 1_000n,
       minUnits: 1_100n,
     });
   });
 
-  test.each(Object.keys(fundings) as MidnightAdapterBuyFunding["type"][])(
+  test.each(Object.keys(fundings) as MidnightAdapterBuyFunding['type'][])(
     "behavior: %s funding encodes the adapter's takerCallbackData",
     (type) => {
       const tx = midnightAdapterBuy({ ...params, funding: fundings[type] });
-      const [fundingAdapter, data] = decodeFunding(
-        decode(tx.data).args[5] as Hex,
-      );
+      const [fundingAdapter, data] = decodeFunding(decode(tx.data).args[5] as Hex);
       const expected = expectedFunding[type];
 
       expect(fundingAdapter).toBe(expected.fundingAdapter);
@@ -258,7 +246,7 @@ describe("midnightAdapterBuy", () => {
       try {
         midnightAdapterBuy({
           ...params,
-          funding: { type: "midnightMarket", market: midnightMarket },
+          funding: { type: 'midnightMarket', market: midnightMarket },
         });
       } catch (cause) {
         return cause;
@@ -267,7 +255,7 @@ describe("midnightAdapterBuy", () => {
 
     expect(error).toBeInstanceOf(MidnightAdapterSameMarketFundingError);
     expect(error).toMatchObject({
-      field: "funding.market",
+      field: 'funding.market',
       marketId: midnightMarketId,
     });
   });
@@ -276,24 +264,22 @@ describe("midnightAdapterBuy", () => {
     const tx = midnightAdapterBuy({
       ...params,
       funding: {
-        type: "midnightAdapter",
+        type: 'midnightAdapter',
         adapter: otherAdapter,
         market: midnightMarket,
       },
     });
-    const [fundingAdapter, data] = decodeFunding(
-      decode(tx.data).args[5] as Hex,
-    );
+    const [fundingAdapter, data] = decodeFunding(decode(tx.data).args[5] as Hex);
 
     expect(fundingAdapter).toBe(otherAdapter);
     expect(MarketUtils.toId(decodeMarketData(data))).toBe(midnightMarketId);
   });
 
-  test("behavior: metadata is appended after the calldata", () => {
+  test('behavior: metadata is appended after the calldata', () => {
     const plain = midnightAdapterBuy(params);
     const tx = midnightAdapterBuy({
       ...params,
-      metadata: { origin: "a1b2c3d4" },
+      metadata: { origin: 'a1b2c3d4' },
     });
 
     expect(tx.data.startsWith(plain.data)).toBe(true);
@@ -301,10 +287,10 @@ describe("midnightAdapterBuy", () => {
     expect(decode(tx.data).args).toStrictEqual(decode(plain.data).args);
   });
 
-  test("behavior: later mutation of caller inputs does not change the transaction", () => {
-    const target = { type: "units" as const, units: 5n, maxBuyerAssets: 4n };
+  test('behavior: later mutation of caller inputs does not change the transaction', () => {
+    const target = { type: 'units' as const, units: 5n, maxBuyerAssets: 4n };
     const funding = {
-      type: "morphoVaultV1Adapter" as const,
+      type: 'morphoVaultV1Adapter' as const,
       adapter: otherAdapter,
     };
     const takeableOffers = [midnightApiTake({ buy: false })];
@@ -322,89 +308,87 @@ describe("midnightAdapterBuy", () => {
 
     expect(tx.data).toBe(data);
     expect(tx.action.args.target).toStrictEqual({
-      type: "units",
+      type: 'units',
       units: 5n,
       maxBuyerAssets: 4n,
     });
     expect(tx.action.args.funding).toStrictEqual({
-      type: "morphoVaultV1Adapter",
+      type: 'morphoVaultV1Adapter',
       adapter: otherAdapter,
     });
   });
 
-  test("error: UnknownAddressError when the chain has no registered bundle", () => {
-    expect(() =>
-      midnightAdapterBuy({ ...params, chainId: ChainId.EthMainnet }),
-    ).toThrow(UnknownAddressError);
+  test('error: UnknownAddressError when the chain has no registered bundle', () => {
+    expect(() => midnightAdapterBuy({ ...params, chainId: ChainId.EthMainnet })).toThrow(
+      UnknownAddressError,
+    );
   });
 
-  test("error: UnsupportedChainIdError when the chain is not in the registry", () => {
-    expect(() =>
-      midnightAdapterBuy({ ...params, chainId: 999_999_999 }),
-    ).toThrow(UnsupportedChainIdError);
+  test('error: UnsupportedChainIdError when the chain is not in the registry', () => {
+    expect(() => midnightAdapterBuy({ ...params, chainId: 999_999_999 })).toThrow(
+      UnsupportedChainIdError,
+    );
   });
 
   test.each([
-    ["the order market", "market"],
-    ["a midnightMarket funding market", "midnightMarket"],
-    ["a midnightAdapter funding market", "midnightAdapter"],
+    ['the order market', 'market'],
+    ['a midnightMarket funding market', 'midnightMarket'],
+    ['a midnightAdapter funding market', 'midnightAdapter'],
   ] as const)(
-    "error: ChainIdMismatchError and MidnightMarketAddressMismatchError for %s",
+    'error: ChainIdMismatchError and MidnightMarketAddressMismatchError for %s',
     (_name, where) => {
       const struct = MarketUtils.toStruct(midnightOtherMarket);
       const build = (market: typeof struct) =>
         midnightAdapterBuy(
-          where === "market"
+          where === 'market'
             ? { ...params, market }
             : {
                 ...params,
                 funding:
-                  where === "midnightMarket"
-                    ? { type: "midnightMarket", market }
+                  where === 'midnightMarket'
+                    ? { type: 'midnightMarket', market }
                     : {
-                        type: "midnightAdapter",
+                        type: 'midnightAdapter',
                         adapter: otherAdapter,
                         market,
                       },
               },
         );
-      expect(() => build({ ...struct, chainId: 1n })).toThrow(
-        ChainIdMismatchError,
+      expect(() => build({ ...struct, chainId: 1n })).toThrow(ChainIdMismatchError);
+      expect(() => build({ ...struct, midnight: midnightAddresses.maker })).toThrow(
+        MidnightMarketAddressMismatchError,
       );
-      expect(() =>
-        build({ ...struct, midnight: midnightAddresses.maker }),
-      ).toThrow(MidnightMarketAddressMismatchError);
     },
   );
 
-  test("error: MidnightAdapterZeroAddressError when the vault is the zero address", () => {
+  test('error: MidnightAdapterZeroAddressError when the vault is the zero address', () => {
     expect(() => midnightAdapterBuy({ ...params, vault: zeroAddress })).toThrow(
       expect.objectContaining({
         constructor: MidnightAdapterZeroAddressError,
-        field: "vault",
+        field: 'vault',
       }),
     );
   });
 
-  test("error: MidnightCalldataEncodingError when the vault is malformed", () => {
-    expect(() =>
-      midnightAdapterBuy({ ...params, vault: "0x1234" as Address }),
-    ).toThrow(MidnightCalldataEncodingError);
+  test('error: MidnightCalldataEncodingError when the vault is malformed', () => {
+    expect(() => midnightAdapterBuy({ ...params, vault: '0x1234' as Address })).toThrow(
+      MidnightCalldataEncodingError,
+    );
   });
 
   test.each([
     {
-      field: "target.type",
-      value: "shares",
-      patch: { target: { type: "shares", units: 1n, maxBuyerAssets: 1n } },
+      field: 'target.type',
+      value: 'shares',
+      patch: { target: { type: 'shares', units: 1n, maxBuyerAssets: 1n } },
     },
     {
-      field: "funding.type",
-      value: "blue",
-      patch: { funding: { type: "blue", adapter } },
+      field: 'funding.type',
+      value: 'blue',
+      patch: { funding: { type: 'blue', adapter } },
     },
   ])(
-    "error: MidnightAdapterInvalidVariantError when $field is unknown",
+    'error: MidnightAdapterInvalidVariantError when $field is unknown',
     ({ field, value, patch }) => {
       expect(() =>
         midnightAdapterBuy({
@@ -417,7 +401,7 @@ describe("midnightAdapterBuy", () => {
           field,
           value,
           message: expect.stringContaining(
-            field === "target.type" ? '"units"' : '"midnightAdapter"',
+            field === 'target.type' ? '"units"' : '"midnightAdapter"',
           ),
         }),
       );
@@ -425,74 +409,68 @@ describe("midnightAdapterBuy", () => {
   );
 
   test.each([
-    { field: "target", value: null },
-    { field: "target", value: undefined },
-    { field: "target", value: "units" },
-    { field: "funding", value: null },
-    { field: "funding", value: undefined },
-    { field: "funding", value: "idle" },
-    { field: "funding", value: {} },
-  ])(
-    "error: MidnightAdapterInvalidVariantError when $field is $value",
-    ({ field, value }) => {
-      expect(() =>
-        midnightAdapterBuy({
-          ...params,
-          [field]: value,
-        } as unknown as MidnightAdapterBuyParams),
-      ).toThrow(
-        expect.objectContaining({
-          constructor: MidnightAdapterInvalidVariantError,
-          field: `${field}.type`,
-          value: undefined,
-        }),
-      );
-    },
-  );
+    { field: 'target', value: null },
+    { field: 'target', value: undefined },
+    { field: 'target', value: 'units' },
+    { field: 'funding', value: null },
+    { field: 'funding', value: undefined },
+    { field: 'funding', value: 'idle' },
+    { field: 'funding', value: {} },
+  ])('error: MidnightAdapterInvalidVariantError when $field is $value', ({ field, value }) => {
+    expect(() =>
+      midnightAdapterBuy({
+        ...params,
+        [field]: value,
+      } as unknown as MidnightAdapterBuyParams),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: MidnightAdapterInvalidVariantError,
+        field: `${field}.type`,
+        value: undefined,
+      }),
+    );
+  });
 
   test.each([
     {
-      field: "target.assets",
-      patch: { target: { type: "assets", assets: 1, minUnits: 1n } },
+      field: 'target.assets',
+      patch: { target: { type: 'assets', assets: 1, minUnits: 1n } },
     },
     {
-      field: "target.minUnits",
-      patch: { target: { type: "assets", assets: 1n, minUnits: "1" } },
+      field: 'target.minUnits',
+      patch: { target: { type: 'assets', assets: 1n, minUnits: '1' } },
     },
     {
-      field: "target.units",
-      patch: { target: { type: "units", units: 1, maxBuyerAssets: 1n } },
+      field: 'target.units',
+      patch: { target: { type: 'units', units: 1, maxBuyerAssets: 1n } },
     },
     {
-      field: "target.maxBuyerAssets",
-      patch: { target: { type: "units", units: 1n, maxBuyerAssets: 1 } },
+      field: 'target.maxBuyerAssets',
+      patch: { target: { type: 'units', units: 1n, maxBuyerAssets: 1 } },
     },
-    { field: "maxContinuousFee", patch: { maxContinuousFee: 7 } },
-    { field: "deadline", patch: { deadline: 600 } },
+    { field: 'maxContinuousFee', patch: { maxContinuousFee: 7 } },
+    { field: 'deadline', patch: { deadline: 600 } },
     {
-      field: "takeableOffers[0].units",
+      field: 'takeableOffers[0].units',
       patch: {
         takeableOffers: [{ ...midnightApiTake({ buy: false }), units: 1 }],
       },
     },
-  ])(
-    "error: InvalidBigIntInputError when $field is not a bigint",
-    ({ field, patch }) => {
-      expect(() =>
-        midnightAdapterBuy({
-          ...params,
-          ...(patch as unknown as Partial<MidnightAdapterBuyParams>),
-        }),
-      ).toThrow(
-        expect.objectContaining({
-          constructor: InvalidBigIntInputError,
-          field,
-        }),
-      );
-    },
-  );
+  ])('error: InvalidBigIntInputError when $field is not a bigint', ({ field, patch }) => {
+    expect(() =>
+      midnightAdapterBuy({
+        ...params,
+        ...(patch as unknown as Partial<MidnightAdapterBuyParams>),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: InvalidBigIntInputError,
+        field,
+      }),
+    );
+  });
 
-  test("error: NonPositiveInputError when a fill takes zero units", () => {
+  test('error: NonPositiveInputError when a fill takes zero units', () => {
     expect(() =>
       midnightAdapterBuy({
         ...params,
@@ -504,27 +482,21 @@ describe("midnightAdapterBuy", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: NonPositiveInputError,
-        field: "takeableOffers[1].units",
+        field: 'takeableOffers[1].units',
       }),
     );
   });
 
-  test("error: MidnightAdapterZeroAddressError when the adapter is the zero address", () => {
-    expect(() =>
-      midnightAdapterBuy({ ...params, adapter: zeroAddress }),
-    ).toThrow(
+  test('error: MidnightAdapterZeroAddressError when the adapter is the zero address', () => {
+    expect(() => midnightAdapterBuy({ ...params, adapter: zeroAddress })).toThrow(
       expect.objectContaining({
         constructor: MidnightAdapterZeroAddressError,
-        field: "adapter",
+        field: 'adapter',
       }),
     );
   });
 
-  test.each([
-    "morphoMarketV1Adapter",
-    "morphoVaultV1Adapter",
-    "midnightAdapter",
-  ] as const)(
+  test.each(['morphoMarketV1Adapter', 'morphoVaultV1Adapter', 'midnightAdapter'] as const)(
     "error: %s funding rejects the zero address and the order's own adapter",
     (type) => {
       expect(() =>
@@ -535,7 +507,7 @@ describe("midnightAdapterBuy", () => {
       ).toThrow(
         expect.objectContaining({
           constructor: MidnightAdapterZeroAddressError,
-          field: "funding.adapter",
+          field: 'funding.adapter',
         }),
       );
       expect(() =>
@@ -547,36 +519,36 @@ describe("midnightAdapterBuy", () => {
         expect.objectContaining({
           constructor: MidnightAdapterSelfFundingError,
           adapter,
-          field: "funding.adapter",
+          field: 'funding.adapter',
         }),
       );
       expect(() =>
         midnightAdapterBuy({
           ...params,
-          funding: { ...fundings[type], adapter: "0x1234" as Address },
+          funding: { ...fundings[type], adapter: '0x1234' as Address },
         }),
       ).toThrow(MidnightCalldataEncodingError);
     },
   );
 
-  test("error: MidnightCalldataEncodingError when the adapter is malformed", () => {
-    expect(() =>
-      midnightAdapterBuy({ ...params, adapter: "0x1234" as Address }),
-    ).toThrow(MidnightCalldataEncodingError);
+  test('error: MidnightCalldataEncodingError when the adapter is malformed', () => {
+    expect(() => midnightAdapterBuy({ ...params, adapter: '0x1234' as Address })).toThrow(
+      MidnightCalldataEncodingError,
+    );
   });
 
   test.each([
     {
-      type: "midnightMarket",
+      type: 'midnightMarket',
       market: { ...otherStruct, loanToken: midnightAddresses.dai },
     },
     {
-      type: "midnightAdapter",
+      type: 'midnightAdapter',
       adapter: otherAdapter,
       market: { ...otherStruct, loanToken: midnightAddresses.dai },
     },
     {
-      type: "morphoMarketV1Adapter",
+      type: 'morphoMarketV1Adapter',
       adapter: otherAdapter,
       marketParams: new BlueMarketParams({
         ...blueMarket,
@@ -584,7 +556,7 @@ describe("midnightAdapterBuy", () => {
       }),
     },
   ] as const satisfies readonly MidnightAdapterBuyFunding[])(
-    "error: MidnightAdapterFundingLoanTokenMismatchError for $type funding on another loan token",
+    'error: MidnightAdapterFundingLoanTokenMismatchError for $type funding on another loan token',
     (funding) => {
       expect(() => midnightAdapterBuy({ ...params, funding })).toThrow(
         expect.objectContaining({
@@ -596,12 +568,12 @@ describe("midnightAdapterBuy", () => {
     },
   );
 
-  test("error: MarketIdMismatchError when the Blue funding market params do not match their id", () => {
+  test('error: MarketIdMismatchError when the Blue funding market params do not match their id', () => {
     expect(() =>
       midnightAdapterBuy({
         ...params,
         funding: {
-          type: "morphoMarketV1Adapter",
+          type: 'morphoMarketV1Adapter',
           adapter: otherAdapter,
           marketParams: { ...blueMarket, lltv: 1n } as BlueMarketParams,
         },
@@ -609,13 +581,13 @@ describe("midnightAdapterBuy", () => {
     ).toThrow(MarketIdMismatchError);
   });
 
-  test("error: EmptyMidnightTakeableOffersError when there is no offer", () => {
+  test('error: EmptyMidnightTakeableOffersError when there is no offer', () => {
     expect(() => midnightAdapterBuy({ ...params, takeableOffers: [] })).toThrow(
       EmptyMidnightTakeableOffersError,
     );
   });
 
-  test("error: MidnightOfferSideMismatchError when an offer is lend-side", () => {
+  test('error: MidnightOfferSideMismatchError when an offer is lend-side', () => {
     expect(() =>
       midnightAdapterBuy({
         ...params,
@@ -624,18 +596,16 @@ describe("midnightAdapterBuy", () => {
     ).toThrow(MidnightOfferSideMismatchError);
   });
 
-  test("error: MidnightTakeableOfferMarketMismatchError when an offer is on another market", () => {
+  test('error: MidnightTakeableOfferMarketMismatchError when an offer is on another market', () => {
     expect(() =>
       midnightAdapterBuy({
         ...params,
-        takeableOffers: [
-          midnightApiTake({ buy: false, market: midnightOtherMarket }),
-        ],
+        takeableOffers: [midnightApiTake({ buy: false, market: midnightOtherMarket })],
       }),
     ).toThrow(MidnightTakeableOfferMarketMismatchError);
   });
 
-  test("error: NegativeInputError when an offer cap or maxContinuousFee is negative", () => {
+  test('error: NegativeInputError when an offer cap or maxContinuousFee is negative', () => {
     const take = midnightApiTake({ buy: false });
     expect(() =>
       midnightAdapterBuy({
@@ -643,70 +613,53 @@ describe("midnightAdapterBuy", () => {
         takeableOffers: [{ ...take, offer: { ...take.offer, maxUnits: -1n } }],
       }),
     ).toThrow(NegativeInputError);
-    expect(() =>
-      midnightAdapterBuy({ ...params, maxContinuousFee: -1n }),
-    ).toThrow(NegativeInputError);
-  });
-
-  test.each([
-    { type: "assets", assets: 0n, minUnits: 1n },
-    { type: "assets", assets: 1n, minUnits: 0n },
-    { type: "units", units: 0n, maxBuyerAssets: 1n },
-    { type: "units", units: 1n, maxBuyerAssets: 0n },
-  ] as const)("error: NonPositiveInputError for target %o", (target) => {
-    expect(() => midnightAdapterBuy({ ...params, target })).toThrow(
-      NonPositiveInputError,
-    );
-  });
-
-  test("error: NonPositiveInputError when the deadline is zero", () => {
-    expect(() => midnightAdapterBuy({ ...params, deadline: 0n })).toThrow(
-      NonPositiveInputError,
+    expect(() => midnightAdapterBuy({ ...params, maxContinuousFee: -1n })).toThrow(
+      NegativeInputError,
     );
   });
 
   test.each([
-    { target: { type: "assets", assets: maxUint128 + 1n, minUnits: 1n } },
-    { target: { type: "assets", assets: 1n, minUnits: maxUint128 + 1n } },
-    { target: { type: "units", units: maxUint128 + 1n, maxBuyerAssets: 1n } },
-    { target: { type: "units", units: 1n, maxBuyerAssets: maxUint128 + 1n } },
+    { type: 'assets', assets: 0n, minUnits: 1n },
+    { type: 'assets', assets: 1n, minUnits: 0n },
+    { type: 'units', units: 0n, maxBuyerAssets: 1n },
+    { type: 'units', units: 1n, maxBuyerAssets: 0n },
+  ] as const)('error: NonPositiveInputError for target %o', (target) => {
+    expect(() => midnightAdapterBuy({ ...params, target })).toThrow(NonPositiveInputError);
+  });
+
+  test('error: NonPositiveInputError when the deadline is zero', () => {
+    expect(() => midnightAdapterBuy({ ...params, deadline: 0n })).toThrow(NonPositiveInputError);
+  });
+
+  test.each([
+    { target: { type: 'assets', assets: maxUint128 + 1n, minUnits: 1n } },
+    { target: { type: 'assets', assets: 1n, minUnits: maxUint128 + 1n } },
+    { target: { type: 'units', units: maxUint128 + 1n, maxBuyerAssets: 1n } },
+    { target: { type: 'units', units: 1n, maxBuyerAssets: maxUint128 + 1n } },
     { maxContinuousFee: maxUint256 + 1n },
-  ] as const)("error: InputExceedsMaxError for %o", (override) => {
-    expect(() => midnightAdapterBuy({ ...params, ...override })).toThrow(
-      InputExceedsMaxError,
-    );
+  ] as const)('error: InputExceedsMaxError for %o', (override) => {
+    expect(() => midnightAdapterBuy({ ...params, ...override })).toThrow(InputExceedsMaxError);
   });
 
   test.each([
-    [
-      { target: { type: "units", units: maxUint256, maxBuyerAssets: 1n } },
-      "target.units",
-    ],
-    [
-      { target: { type: "units", units: 1n, maxBuyerAssets: maxUint256 } },
-      "target.maxBuyerAssets",
-    ],
-    [{ deadline: maxUint256 }, "deadline"],
-  ] as const)(
-    "error: UnboundedMidnightTakeInputError for %o",
-    (override, field) => {
-      expect(() => midnightAdapterBuy({ ...params, ...override })).toThrow(
-        expect.objectContaining({
-          constructor: UnboundedMidnightTakeInputError,
-          field,
-        }),
-      );
-    },
-  );
+    [{ target: { type: 'units', units: maxUint256, maxBuyerAssets: 1n } }, 'target.units'],
+    [{ target: { type: 'units', units: 1n, maxBuyerAssets: maxUint256 } }, 'target.maxBuyerAssets'],
+    [{ deadline: maxUint256 }, 'deadline'],
+  ] as const)('error: UnboundedMidnightTakeInputError for %o', (override, field) => {
+    expect(() => midnightAdapterBuy({ ...params, ...override })).toThrow(
+      expect.objectContaining({
+        constructor: UnboundedMidnightTakeInputError,
+        field,
+      }),
+    );
+  });
 
   test.prop(
     {
-      funding: fc.constantFrom(
-        ...(Object.keys(fundings) as MidnightAdapterBuyFunding["type"][]),
-      ),
+      funding: fc.constantFrom(...(Object.keys(fundings) as MidnightAdapterBuyFunding['type'][])),
       fundingAdapter: fc
         .bigInt({ min: 1n, max: (1n << 160n) - 1n })
-        .map((value) => `0x${value.toString(16).padStart(40, "0")}` as Address)
+        .map((value) => `0x${value.toString(16).padStart(40, '0')}` as Address)
         .filter((address) => address.toLowerCase() !== adapter),
       sameMarket: fc.boolean(),
       amount: fc.bigInt({ min: 1n, max: maxUint128 }),
@@ -717,7 +670,7 @@ describe("midnightAdapterBuy", () => {
     },
     { numRuns: 200 },
   )(
-    "behavior: build-and-decode round-trips every funding variant and encoded field",
+    'behavior: build-and-decode round-trips every funding variant and encoded field',
     ({
       funding: type,
       fundingAdapter,
@@ -730,18 +683,18 @@ describe("midnightAdapterBuy", () => {
     }) => {
       const fundingMarket = sameMarket ? midnightMarket : midnightOtherMarket;
       const funding: MidnightAdapterBuyFunding =
-        type === "idle" || type === "midnightMarket"
-          ? type === "idle"
+        type === 'idle' || type === 'midnightMarket'
+          ? type === 'idle'
             ? { type }
             : { type, market: midnightOtherMarket }
-          : type === "morphoMarketV1Adapter"
+          : type === 'morphoMarketV1Adapter'
             ? { type, adapter: fundingAdapter, marketParams: blueMarket }
-            : type === "morphoVaultV1Adapter"
+            : type === 'morphoVaultV1Adapter'
               ? { type, adapter: fundingAdapter }
               : { type, adapter: fundingAdapter, market: fundingMarket };
       const target = assetsTarget
-        ? ({ type: "assets", assets: amount, minUnits: bound } as const)
-        : ({ type: "units", units: amount, maxBuyerAssets: bound } as const);
+        ? ({ type: 'assets', assets: amount, minUnits: bound } as const)
+        : ({ type: 'units', units: amount, maxBuyerAssets: bound } as const);
       const tx = midnightAdapterBuy({
         ...params,
         target,
@@ -751,8 +704,8 @@ describe("midnightAdapterBuy", () => {
       });
       const { functionName, args } = decode(tx.data);
       if (
-        functionName !== "midnightAdapterBundlesV1BuyWithAssetsTarget" &&
-        functionName !== "midnightAdapterBundlesV1BuyWithUnitsTarget"
+        functionName !== 'midnightAdapterBundlesV1BuyWithAssetsTarget' &&
+        functionName !== 'midnightAdapterBundlesV1BuyWithUnitsTarget'
       ) {
         throw new Error(`unexpected selector ${functionName}`);
       }
@@ -761,42 +714,33 @@ describe("midnightAdapterBuy", () => {
 
       expect(functionName).toBe(
         assetsTarget
-          ? "midnightAdapterBundlesV1BuyWithAssetsTarget"
-          : "midnightAdapterBundlesV1BuyWithUnitsTarget",
+          ? 'midnightAdapterBundlesV1BuyWithAssetsTarget'
+          : 'midnightAdapterBundlesV1BuyWithUnitsTarget',
       );
       expect(args[0]).toBe(adapter);
       expect(MarketUtils.toId(args[1])).toBe(midnightMarketId);
       expect(args.slice(2, 4)).toStrictEqual([amount, bound]);
       expect(args.slice(6)).toStrictEqual([maxContinuousFee, deadline]);
       switch (funding.type) {
-        case "idle":
-          expect([encodedAdapter, decodedData]).toStrictEqual([
-            zeroAddress,
-            "0x",
-          ]);
+        case 'idle':
+          expect([encodedAdapter, decodedData]).toStrictEqual([zeroAddress, '0x']);
           break;
-        case "midnightMarket":
+        case 'midnightMarket':
           expect(encodedAdapter).toBe(adapter);
           expect(MarketUtils.toId(decodedData as typeof otherStruct)).toBe(
             MarketUtils.toId(funding.market),
           );
           break;
-        case "morphoMarketV1Adapter":
-          expect(encodedAdapter.toLowerCase()).toBe(
-            fundingAdapter.toLowerCase(),
-          );
+        case 'morphoMarketV1Adapter':
+          expect(encodedAdapter.toLowerCase()).toBe(fundingAdapter.toLowerCase());
           expect(decodedData).toStrictEqual(expectedFunding[type].data);
           break;
-        case "morphoVaultV1Adapter":
-          expect(encodedAdapter.toLowerCase()).toBe(
-            fundingAdapter.toLowerCase(),
-          );
-          expect(decodedData).toBe("0x");
+        case 'morphoVaultV1Adapter':
+          expect(encodedAdapter.toLowerCase()).toBe(fundingAdapter.toLowerCase());
+          expect(decodedData).toBe('0x');
           break;
-        case "midnightAdapter":
-          expect(encodedAdapter.toLowerCase()).toBe(
-            fundingAdapter.toLowerCase(),
-          );
+        case 'midnightAdapter':
+          expect(encodedAdapter.toLowerCase()).toBe(fundingAdapter.toLowerCase());
           expect(MarketUtils.toId(decodedData as typeof otherStruct)).toBe(
             MarketUtils.toId(funding.market),
           );

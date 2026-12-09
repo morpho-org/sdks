@@ -1,35 +1,32 @@
-import {
-  type IMarketParams,
-  type MarketId,
-  MarketUtils,
-} from "@morpho-org/blue-sdk";
-import { zeroAddress } from "viem";
-import { describe, expect, test } from "vitest";
-import { MarketParamsIdMismatchError } from "../error.js";
-import { validateMarketParamsId } from "./marketParamsId.js";
+import { type IMarketParams, type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { zeroAddress } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { MarketParamsIdMismatchError } from '../error.js';
+import { validateMarketParamsId } from './marketParamsId.js';
 
 const MARKET_PARAMS: IMarketParams = {
-  loanToken: "0x0000000000000000000000000000000000000001",
-  collateralToken: "0x0000000000000000000000000000000000000002",
-  oracle: "0x0000000000000000000000000000000000000003",
-  irm: "0x0000000000000000000000000000000000000004",
+  loanToken: '0x0000000000000000000000000000000000000001',
+  collateralToken: '0x0000000000000000000000000000000000000002',
+  oracle: '0x0000000000000000000000000000000000000003',
+  irm: '0x0000000000000000000000000000000000000004',
   lltv: 860000000000000000n,
 };
 
-describe("validateMarketParamsId", () => {
-  test("accepts params that hash to the requested id", () => {
+describe('validateMarketParamsId', () => {
+  test('accepts params that hash to the requested id', () => {
     const id = MarketUtils.getMarketId(MARKET_PARAMS);
 
     expect(() => validateMarketParamsId(id, MARKET_PARAMS)).not.toThrow();
   });
 
-  test("behavior: accepts an uppercase requested id", () => {
+  test('behavior: accepts an uppercase requested id', () => {
     const id = MarketUtils.getMarketId(MARKET_PARAMS).toUpperCase() as MarketId;
 
     expect(() => validateMarketParamsId(id, MARKET_PARAMS)).not.toThrow();
   });
 
-  test("behavior: accepts all-zero params for an uncreated market", () => {
+  test('behavior: accepts all-zero params for an uncreated market', () => {
     expect(() =>
       validateMarketParamsId(MarketUtils.getMarketId(MARKET_PARAMS), {
         loanToken: zeroAddress,
@@ -41,7 +38,7 @@ describe("validateMarketParamsId", () => {
     ).not.toThrow();
   });
 
-  test("error: MarketParamsIdMismatchError", () => {
+  test('error: MarketParamsIdMismatchError', () => {
     const marketId = MarketUtils.getMarketId({
       ...MARKET_PARAMS,
       lltv: 800000000000000000n,
@@ -59,7 +56,7 @@ describe("validateMarketParamsId", () => {
     expect(error).toMatchObject({ marketId, receivedMarketId });
   });
 
-  test("error: rejects a partly-zero idle market", () => {
+  test('error: rejects a partly-zero idle market', () => {
     const requestedId = MarketUtils.getMarketId(MARKET_PARAMS);
     const params: IMarketParams = {
       loanToken: MARKET_PARAMS.loanToken,
@@ -69,12 +66,10 @@ describe("validateMarketParamsId", () => {
       lltv: 0n,
     };
 
-    expect(() => validateMarketParamsId(requestedId, params)).toThrow(
-      MarketParamsIdMismatchError,
-    );
+    expect(() => validateMarketParamsId(requestedId, params)).toThrow(MarketParamsIdMismatchError);
   });
 
-  test("error: rejects all-zero addresses with nonzero LLTV", () => {
+  test('error: rejects all-zero addresses with nonzero LLTV', () => {
     const requestedId = MarketUtils.getMarketId(MARKET_PARAMS);
     const params: IMarketParams = {
       loanToken: zeroAddress,
@@ -84,8 +79,6 @@ describe("validateMarketParamsId", () => {
       lltv: 1n,
     };
 
-    expect(() => validateMarketParamsId(requestedId, params)).toThrow(
-      MarketParamsIdMismatchError,
-    );
+    expect(() => validateMarketParamsId(requestedId, params)).toThrow(MarketParamsIdMismatchError);
   });
 });

@@ -8,14 +8,10 @@ import {
   OfferUtils,
   RateRatifierV1,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -26,26 +22,20 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  type MockInstance,
-  vi,
-} from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { afterEach, beforeEach, describe, expect, type MockInstance, vi } from 'vitest';
+
 import {
   type ActionRequirement,
   isRequirementSignature,
   morphoViemExtension,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 import {
   MidnightOfferExpiredError,
   MidnightOfferNoCreditError,
   MidnightOfferNoDebtError,
-} from "../../../src/types/midnightPublicationError.js";
+} from '../../../src/types/midnightPublicationError.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -53,19 +43,18 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, "rateRatifierV1");
-const loanToken = getChainAddress(ChainId.BaseMainnet, "usdc");
-const collateralToken = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle = "0x0000000000000000000000000000000000080001" as Address;
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, 'rateRatifierV1');
+const loanToken = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const collateralToken = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle = '0x0000000000000000000000000000000000080001' as Address;
 const oraclePrice = 10n ** 36n;
-const taker = "0x0000000000000000000000000000000000007A4f" as Address;
-const collateralAssets = parseEther("2");
+const taker = '0x0000000000000000000000000000000000007A4f' as Address;
+const collateralAssets = parseEther('2');
 
 type Client = AnvilTestClient<typeof base>;
 
-const entity = (client: Client) =>
-  client.extend(morphoViemExtension()).morpho.midnight(base.id);
+const entity = (client: Client) => client.extend(morphoViemExtension()).morpho.midnight(base.id);
 
 const deadline = () => Time.timestamp() + 600n;
 
@@ -84,8 +73,7 @@ const freshMarket = (timestamp: bigint) =>
       },
     ],
     // Offer payloads only encode maturities at 15:00 UTC.
-    maturity:
-      ((timestamp + 365n * 86_400n) / 86_400n + 1n) * 86_400n + 15n * 3_600n,
+    maturity: ((timestamp + 365n * 86_400n) / 86_400n + 1n) * 86_400n + 15n * 3_600n,
     rcfThreshold: 0n,
     enterGate: zeroAddress,
     liquidatorGate: zeroAddress,
@@ -124,24 +112,21 @@ const readMarketState = (client: Client, id: Hex) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "marketState",
+    functionName: 'marketState',
     args: [id],
   });
 
-const readPosition = async (
-  client: Client,
-  [id, user]: readonly [Hex, Address],
-) => {
+const readPosition = async (client: Client, [id, user]: readonly [Hex, Address]) => {
   const [credit, , , , debt] = await client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [id, user],
   });
   const collateral = await client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "collateral",
+    functionName: 'collateral',
     args: [id, user, 0n],
   });
   return { credit, debt, collateral };
@@ -152,10 +137,7 @@ const expectUncreatedMarket = async (client: Client, id: Hex) => {
   expect(state.every((field) => BigInt(field) === 0n)).toBe(true);
 };
 
-const expectNoPosition = async (
-  client: Client,
-  key: readonly [Hex, Address],
-) => {
+const expectNoPosition = async (client: Client, key: readonly [Hex, Address]) => {
   await expect(readPosition(client, key)).resolves.toEqual({
     credit: 0n,
     debt: 0n,
@@ -163,13 +145,10 @@ const expectNoPosition = async (
   });
 };
 
-const send = async (
-  client: Client,
-  transaction: Parameters<Client["sendTransaction"]>[0],
-) => {
+const send = async (client: Client, transaction: Parameters<Client['sendTransaction']>[0]) => {
   const hash = await client.sendTransaction(transaction);
   const receipt = await client.waitForTransactionReceipt({ hash });
-  expect(receipt.status).toBe("success");
+  expect(receipt.status).toBe('success');
 };
 
 const sendRequirements = async (
@@ -186,7 +165,7 @@ const sendRequirements = async (
 ) => {
   for (const requirement of await output.getRequirements()) {
     if (isRequirementSignature(requirement)) {
-      expect.unreachable("expected onchain requirements");
+      expect.unreachable('expected onchain requirements');
     }
     await send(client, { ...requirement, account });
   }
@@ -195,19 +174,15 @@ const sendRequirements = async (
 const installOracle = (client: Client) =>
   client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(oraclePrice), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(oraclePrice), { size: 32 }), '0x60005260206000f3']),
   });
 
 const fundTaker = async (client: Client) => {
-  await client.setBalance({ address: taker, value: parseEther("1") });
+  await client.setBalance({ address: taker, value: parseEther('1') });
   await client.impersonateAccount({ address: taker });
 };
 
-const takeableOffersFor = (tree: Tree<"rateV1">, units: bigint) =>
+const takeableOffersFor = (tree: Tree<'rateV1'>, units: bigint) =>
   RateRatifierV1.ratify({ tree }).map((item) => ({
     ...item,
     offer: OfferUtils.toStruct({ offer: item.offer }),
@@ -232,28 +207,26 @@ const rateOffer = (params: {
     receiverIfMakerIsSeller: params.buy ? zeroAddress : params.maker,
     ratifier: rateRatifierV1,
     reduceOnly: params.reduceOnly ?? false,
-    ...(params.buy
-      ? { maxAssets: parseUnits("1", 6) }
-      : { maxUnits: parseUnits("1", 6) }),
+    ...(params.buy ? { maxAssets: parseUnits('1', 6) } : { maxUnits: parseUnits('1', 6) }),
   });
 
 let fetchSpy: MockInstance<typeof fetch>;
 const mempoolCalls = () =>
   fetchSpy.mock.calls.filter(([input]) =>
-    (input instanceof Request ? input.url : String(input)).includes("/mempool"),
+    (input instanceof Request ? input.url : String(input)).includes('/mempool'),
   );
 
 beforeEach(() => {
   // Pass-through spy: fork RPC traffic still reaches Anvil.
-  fetchSpy = vi.spyOn(globalThis, "fetch");
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
 });
 
 afterEach(() => {
   fetchSpy.mockRestore();
 });
 
-describe("Midnight P2P flows with validation: false on an uncreated market (Base fork)", () => {
-  test("makeLend publishes on an uncreated market; the first supplyCollateralTakeBorrow creates the market and both positions", async ({
+describe('Midnight P2P flows with validation: false on an uncreated market (Base fork)', () => {
+  test('makeLend publishes on an uncreated market; the first supplyCollateralTakeBorrow creates the market and both positions', async ({
     client,
   }) => {
     const block = await client.getBlock();
@@ -265,17 +238,17 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
     await expectNoPosition(client, [marketId, taker]);
 
     await installOracle(client);
-    const loanAssets = parseUnits("1", 6);
+    const loanAssets = parseUnits('1', 6);
     await client.deal({ erc20: loanToken, account: maker, amount: loanAssets });
     const lendTree = Tree.create({
-      type: "rateV1",
+      type: 'rateV1',
       entries: [
         {
           offer: rateOffer({
             market,
             maker,
             buy: true,
-            group: `0x${"e1".repeat(32)}`,
+            group: `0x${'e1'.repeat(32)}`,
           }),
           rate: 0n,
         },
@@ -300,7 +273,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
       account: taker,
       amount: collateralAssets,
     });
-    const units = parseUnits("0.5", 6);
+    const units = parseUnits('0.5', 6);
     const marketData = uncreatedMarketData(market);
     const take = entity(client).supplyCollateralTakeBorrow({
       marketData,
@@ -308,7 +281,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
       positionData: emptyPosition(marketData, taker),
       collateralPrices: [oraclePrice],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: "units", units, minSellerAssets: 1n },
+      target: { type: 'units', units, minSellerAssets: 1n },
       takeableOffers: takeableOffersFor(lendTree, units),
       deadline: deadline(),
     });
@@ -331,7 +304,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
     expect(mempoolCalls()).toHaveLength(0);
   });
 
-  test("supplyCollateralMakeBorrow creates the market when supplying collateral; the first takeLend opens both positions", async ({
+  test('supplyCollateralMakeBorrow creates the market when supplying collateral; the first takeLend opens both positions', async ({
     client,
   }) => {
     const block = await client.getBlock();
@@ -349,14 +322,14 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
       amount: collateralAssets,
     });
     const borrowTree = Tree.create({
-      type: "rateV1",
+      type: 'rateV1',
       entries: [
         {
           offer: rateOffer({
             market,
             maker,
             buy: false,
-            group: `0x${"e2".repeat(32)}`,
+            group: `0x${'e2'.repeat(32)}`,
           }),
           rate: 1_000_000_000n,
         },
@@ -385,12 +358,12 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
     expect(suppliedMarket.totalUnits).toBe(0n);
 
     await fundTaker(client);
-    const units = parseUnits("0.5", 6);
+    const units = parseUnits('0.5', 6);
     await client.deal({ erc20: loanToken, account: taker, amount: units * 2n });
     const take = entity(client).takeLend({
       marketData: uncreatedMarketData(market),
       accountAddress: taker,
-      target: { type: "units", units, maxBuyerAssets: units * 2n },
+      target: { type: 'units', units, maxBuyerAssets: units * 2n },
       takeableOffers: takeableOffersFor(borrowTree, units),
       maxContinuousFee: maxUint256,
       deadline: deadline(),
@@ -414,7 +387,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
     expect(mempoolCalls()).toHaveLength(0);
   });
 
-  test("local maker checks still reject unfillable offers on an uncreated market", async ({
+  test('local maker checks still reject unfillable offers on an uncreated market', async ({
     client,
   }) => {
     const block = await client.getBlock();
@@ -430,13 +403,13 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
       readonly reduceOnly?: boolean;
     }) =>
       Tree.create({
-        type: "rateV1",
+        type: 'rateV1',
         entries: [
           {
             offer: rateOffer({
               market,
               maker,
-              group: `0x${"e3".repeat(32)}`,
+              group: `0x${'e3'.repeat(32)}`,
               ...params,
             }),
             rate: params.buy ? 0n : 1_000_000_000n,
@@ -449,7 +422,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
         accountAddress: maker,
         offers: tree({ buy: true, expiry: block.timestamp - 1n }),
         loanToken,
-        loanAssets: parseUnits("1", 6),
+        loanAssets: parseUnits('1', 6),
         deadline: deadline(),
         validation: false,
       }),
@@ -467,7 +440,7 @@ describe("Midnight P2P flows with validation: false on an uncreated market (Base
         accountAddress: maker,
         offers: tree({ buy: true, reduceOnly: true }),
         loanToken,
-        loanAssets: parseUnits("1", 6),
+        loanAssets: parseUnits('1', 6),
         deadline: deadline(),
         validation: false,
       }),

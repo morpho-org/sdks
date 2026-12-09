@@ -9,4 +9,4 @@ export {
   ORACLE_PRICE_SCALE,
   SECONDS_PER_YEAR,
   TransactionType,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';

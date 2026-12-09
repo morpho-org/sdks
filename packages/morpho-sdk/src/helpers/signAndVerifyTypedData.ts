@@ -1,11 +1,10 @@
-import type { Address, Hex, TypedDataDefinition, WalletClient } from "viem";
-import { verifyTypedData } from "viem";
-import { signTypedData } from "viem/actions";
-import {
-  InvalidSignatureError,
-  MalformedSignatureError,
-} from "../types/index.js";
-import { validateChainId, validateUserAddress } from "./validate.js";
+import type { Address, Hex, TypedDataDefinition, WalletClient } from 'viem';
+
+import { verifyTypedData } from 'viem';
+import { signTypedData } from 'viem/actions';
+
+import { InvalidSignatureError, MalformedSignatureError } from '../types/index.js';
+import { validateChainId, validateUserAddress } from './validate.js';
 
 /**
  * Signs EIP-712 typed data with a wallet client, verifies that the produced signature recovers
@@ -27,12 +26,34 @@ import { validateChainId, validateUserAddress } from "./validate.js";
  * @throws {MalformedSignatureError} when verification throws; preserves the original error as `cause` with redacted signature diagnostics. Extends `InvalidSignatureError`.
  * @example
  * ```ts
- * import { signAndVerifyTypedData } from "@morpho-org/morpho-sdk";
+ * import { encodeErc20Permit, signAndVerifyTypedData } from "@morpho-org/morpho-sdk";
+ * import { erc2612Abi } from "@morpho-org/morpho-sdk/abis";
+ * import { addressesRegistry, getChainAddress } from "@morpho-org/morpho-sdk/addresses";
+ * import { type Account, type Chain, type Transport, type WalletClient } from "viem";
+ * import { readContract } from "viem/actions";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const user = walletClient.account.address;
+ * const usdc = addressesRegistry[mainnet.id].usdc;
+ * const nonce = await readContract(walletClient, {
+ *   address: usdc,
+ *   abi: erc2612Abi,
+ *   functionName: "nonces",
+ *   args: [user],
+ * });
+ * const { action } = await encodeErc20Permit(walletClient, {
+ *   token: usdc,
+ *   owner: user,
+ *   spender: getChainAddress(mainnet.id, "bundles.blueBundlesV1"),
+ *   amount: 1_000_000n,
+ *   chainId: mainnet.id,
+ *   nonce,
+ * });
  * const signature = await signAndVerifyTypedData({
  *   client: walletClient,
  *   userAddress: user,
- *   typedData: permitTypedData,
+ *   typedData: action.typedData,
  * });
  * ```
  */

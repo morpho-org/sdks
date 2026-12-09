@@ -1,35 +1,33 @@
-import { fc, test } from "@fast-check/vitest";
-import { MathLib } from "@morpho-org/morpho-ts";
+import { fc, test } from '@fast-check/vitest';
+import { MathLib } from '@morpho-org/morpho-ts';
 import {
   bytesToHex,
   decodeAbiParameters,
   encodeAbiParameters,
   getAbiItem,
   zeroAddress,
-} from "viem";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { describe, expect } from 'vitest';
 
-import { midnightAbi } from "../abis.js";
-import { MAX_OFFER_CAP, MAX_TICK } from "../constants.js";
-import type { IMarket, SettlementFeeCbps } from "../market/Market.js";
-import { MarketUtils } from "../market/MarketUtils.js";
+import type { IMarket, SettlementFeeCbps } from '../market/Market.js';
+import type { IOffer } from './Offer.js';
+
+import { midnightAbi } from '../abis.js';
+import { MAX_OFFER_CAP, MAX_TICK } from '../constants.js';
+import { MarketUtils } from '../market/MarketUtils.js';
 // TickLib.tickToPrice is used as the offer-price reference here: it has its own
 // exact-port property test in ../math/TickLib.property.test.ts.
-import { TickLib } from "../math/TickLib.js";
-import type { IOffer } from "./Offer.js";
-import { Offer } from "./Offer.js";
-import { OfferUtils } from "./OfferUtils.js";
+import { TickLib } from '../math/TickLib.js';
+import { Offer } from './Offer.js';
+import { OfferUtils } from './OfferUtils.js';
 
-const takeOfferParam = getAbiItem({ abi: midnightAbi, name: "take" }).inputs[0];
+const takeOfferParam = getAbiItem({ abi: midnightAbi, name: 'take' }).inputs[0];
 const WAD = MathLib.WAD;
 
-// biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
 const mulDivDown = (x: bigint, y: bigint, d: bigint) => (x * y) / d;
-// biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
 const mulDivUp = (x: bigint, y: bigint, d: bigint) => (x * y + d - 1n) / d;
 const zeroFloorSub = (x: bigint, y: bigint) => (x > y ? x - y : 0n);
 
-// biome-ignore lint/complexity/useMaxParams: Test fixture builder.
 const marketFor = (
   maturity: bigint,
   settlementFeeCbps: SettlementFeeCbps,
@@ -37,14 +35,14 @@ const marketFor = (
 ): IMarket => ({
   params: {
     chainId: 8453,
-    midnight: "0x0000000000000000000000000000000000001000",
-    loanToken: "0x0000000000000000000000000000000000006000",
+    midnight: '0x0000000000000000000000000000000000001000',
+    loanToken: '0x0000000000000000000000000000000000006000',
     collateralParams: [
       {
-        token: "0x0000000000000000000000000000000000007000",
+        token: '0x0000000000000000000000000000000000007000',
         lltv: 770_000_000_000_000_000n,
         liquidationCursor: 250_000_000_000_000_000n,
-        oracle: "0x0000000000000000000000000000000000008000",
+        oracle: '0x0000000000000000000000000000000000008000',
       },
     ],
     maturity,
@@ -78,11 +76,7 @@ const cbpsArb: fc.Arbitrary<SettlementFeeCbps> = fc.tuple(
 );
 
 const marketArb = fc
-  .tuple(
-    fc.bigInt({ min: 0n, max: 2_000_000n }),
-    cbpsArb,
-    fc.nat({ max: 1_000 }),
-  )
+  .tuple(fc.bigInt({ min: 0n, max: 2_000_000n }), cbpsArb, fc.nat({ max: 1_000 }))
   .map(([maturity, settlementFeeCbps, continuousFee]) =>
     marketFor(maturity, settlementFeeCbps, continuousFee),
   );
@@ -104,10 +98,7 @@ const consumedArb = fc.oneof(
 
 // [start, expiry] window and a timestamp inside it.
 const windowArb = fc
-  .tuple(
-    fc.bigInt({ min: 0n, max: 1_000_000n }),
-    fc.bigInt({ min: 0n, max: 1_000_000n }),
-  )
+  .tuple(fc.bigInt({ min: 0n, max: 1_000_000n }), fc.bigInt({ min: 0n, max: 1_000_000n }))
   .chain(([a, b]) => {
     const [start, expiry] = a <= b ? [a, b] : [b, a];
     return fc
@@ -128,17 +119,10 @@ const offerFor = (
   },
 ): Pick<
   IOffer,
-  | "market"
-  | "buy"
-  | "start"
-  | "expiry"
-  | "tick"
-  | "maxUnits"
-  | "maxAssets"
-  | "continuousFeeCap"
+  'market' | 'buy' | 'start' | 'expiry' | 'tick' | 'maxUnits' | 'maxAssets' | 'continuousFeeCap'
 > => ({ market, ...fields });
 
-describe("OfferUtils.onchainHash", () => {
+describe('OfferUtils.onchainHash', () => {
   test.prop([
     fc.record({
       market: marketArb,
@@ -148,12 +132,12 @@ describe("OfferUtils.onchainHash", () => {
       group: fc.uint8Array({ minLength: 32, maxLength: 32 }).map(bytesToHex),
     }),
   ])(
-    "behavior: grouped offers match their ABI structs and round-trip encoding",
+    'behavior: grouped offers match their ABI structs and round-trip encoding',
     ({ market, buy, tick, maxUnits, group }) => {
       const offer = Offer.create({
         market: market.params,
         buy,
-        maker: "0x0000000000000000000000000000000000009000",
+        maker: '0x0000000000000000000000000000000000009000',
         start: 0n,
         expiry: 1_000_000n,
         tick,
@@ -164,14 +148,9 @@ describe("OfferUtils.onchainHash", () => {
       });
       const offerStruct = OfferUtils.toStruct({ offer });
       const encoded = encodeAbiParameters([takeOfferParam], [offerStruct]);
-      const [decodedOfferStruct] = decodeAbiParameters(
-        [takeOfferParam],
-        encoded,
-      );
+      const [decodedOfferStruct] = decodeAbiParameters([takeOfferParam], encoded);
 
-      expect(OfferUtils.onchainHash(offer)).toBe(
-        OfferUtils.onchainHashStruct(offerStruct),
-      );
+      expect(OfferUtils.onchainHash(offer)).toBe(OfferUtils.onchainHashStruct(offerStruct));
       expect(OfferUtils.onchainHashStruct(decodedOfferStruct)).toBe(
         OfferUtils.onchainHashStruct(offerStruct),
       );
@@ -180,8 +159,8 @@ describe("OfferUtils.onchainHash", () => {
 });
 
 // Midnight src/periphery/libraries/ConsumableUnitsLib.sol consumableUnits
-describe("OfferUtils.getConsumableUnits", () => {
-  test("default", () => {
+describe('OfferUtils.getConsumableUnits', () => {
+  test('default', () => {
     const market = marketFor(2_000n, [1, 2, 3, 4, 5, 6, 7], 10);
     const offer = offerFor(market, {
       buy: true,
@@ -215,15 +194,8 @@ describe("OfferUtils.getConsumableUnits", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: with a unit cap, equals zeroFloorSub(maxUnits, consumed)",
-    ({
-      market,
-      buy,
-      tick,
-      maxUnits,
-      consumed,
-      window: { start, expiry, timestamp },
-    }) => {
+    'behavior: with a unit cap, equals zeroFloorSub(maxUnits, consumed)',
+    ({ market, buy, tick, maxUnits, consumed, window: { start, expiry, timestamp } }) => {
       const offerPrice = TickLib.tickToPrice(tick);
       // prices() runs before the cap branch; a buy offer whose fee exceeds the
       // price reverts onchain and throws here — out of scope for this property.
@@ -239,9 +211,9 @@ describe("OfferUtils.getConsumableUnits", () => {
         continuousFeeCap: BigInt(market.continuousFee),
       });
 
-      expect(
-        OfferUtils.getConsumableUnits({ offer, consumed, timestamp }),
-      ).toBe(zeroFloorSub(maxUnits, consumed));
+      expect(OfferUtils.getConsumableUnits({ offer, consumed, timestamp })).toBe(
+        zeroFloorSub(maxUnits, consumed),
+      );
     },
   );
 
@@ -257,14 +229,8 @@ describe("OfferUtils.getConsumableUnits", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: sell offer under an asset cap equals ConsumableUnitsLib mulDivDown and is maximal",
-    ({
-      market,
-      tick,
-      maxAssets,
-      consumed,
-      window: { start, expiry, timestamp },
-    }) => {
+    'behavior: sell offer under an asset cap equals ConsumableUnitsLib mulDivDown and is maximal',
+    ({ market, tick, maxAssets, consumed, window: { start, expiry, timestamp } }) => {
       const sellerPrice = TickLib.tickToPrice(tick);
       const offer = offerFor(market, {
         buy: false,
@@ -307,14 +273,8 @@ describe("OfferUtils.getConsumableUnits", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: buy offer under an asset cap is the largest units take accepts",
-    ({
-      market,
-      tick,
-      maxAssets,
-      consumed,
-      window: { start, expiry, timestamp },
-    }) => {
+    'behavior: buy offer under an asset cap is the largest units take accepts',
+    ({ market, tick, maxAssets, consumed, window: { start, expiry, timestamp } }) => {
       const offerPrice = TickLib.tickToPrice(tick);
       const buyerPrice = offerPrice;
       const fee = settlementFeeOf(market, timestamp);
@@ -340,13 +300,9 @@ describe("OfferUtils.getConsumableUnits", () => {
       expect(units).toBe(((remaining + 1n) * WAD - 1n) / buyerPrice);
       // The take cap check consumes floor(units * buyerPrice / WAD) assets.
       expect(mulDivDown(units, buyerPrice, WAD)).toBeLessThanOrEqual(remaining);
-      expect(mulDivDown(units + 1n, buyerPrice, WAD)).toBeGreaterThan(
-        remaining,
-      );
+      expect(mulDivDown(units + 1n, buyerPrice, WAD)).toBeGreaterThan(remaining);
       // The contract helper's mulDivUp value is also accepted by take.
-      expect(units).toBeGreaterThanOrEqual(
-        mulDivUp(remaining, WAD, buyerPrice),
-      );
+      expect(units).toBeGreaterThanOrEqual(mulDivUp(remaining, WAD, buyerPrice));
     },
   );
 
@@ -375,14 +331,8 @@ describe("OfferUtils.getConsumableUnits", () => {
       ],
     },
   )(
-    "behavior: buy offer under an asset cap equals ConsumableUnitsLib mulDivUp",
-    ({
-      market,
-      tick,
-      maxAssets,
-      consumed,
-      window: { start, expiry, timestamp },
-    }) => {
+    'behavior: buy offer under an asset cap equals ConsumableUnitsLib mulDivUp',
+    ({ market, tick, maxAssets, consumed, window: { start, expiry, timestamp } }) => {
       const offerPrice = TickLib.tickToPrice(tick);
       const buyerPrice = offerPrice;
       const fee = settlementFeeOf(market, timestamp);
@@ -409,7 +359,7 @@ describe("OfferUtils.getConsumableUnits", () => {
     },
   );
 
-  test("behavior: buy asset cap exceeds ConsumableUnitsLib mulDivUp on the pinned example", () => {
+  test('behavior: buy asset cap exceeds ConsumableUnitsLib mulDivUp on the pinned example', () => {
     const market = marketFor(0n, [0, 0, 0, 0, 0, 0, 0], 0);
     const tick = MAX_TICK / 2n;
     const offer = offerFor(market, {
@@ -422,9 +372,7 @@ describe("OfferUtils.getConsumableUnits", () => {
       continuousFeeCap: BigInt(market.continuousFee),
     });
 
-    expect(
-      OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp: 0n }),
-    ).toBe(3n);
+    expect(OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp: 0n })).toBe(3n);
     expect(mulDivUp(1n, WAD, TickLib.tickToPrice(MAX_TICK / 2n))).toBe(2n);
   });
 
@@ -457,9 +405,7 @@ describe("OfferUtils.getConsumableUnits", () => {
         continuousFeeCap: BigInt(market.continuousFee),
       });
 
-      expect(
-        OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp }),
-      ).toBe(0n);
+      expect(OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp })).toBe(0n);
     },
   );
 
@@ -481,7 +427,7 @@ describe("OfferUtils.getConsumableUnits", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: returns zero when the continuous fee cap is below the market fee",
+    'behavior: returns zero when the continuous fee cap is below the market fee',
     ({ market, buy, tick, cap, window: { start, expiry, timestamp } }) => {
       const offer = offerFor(market, {
         buy,
@@ -493,9 +439,7 @@ describe("OfferUtils.getConsumableUnits", () => {
         continuousFeeCap: BigInt(market.continuousFee) - 1n,
       });
 
-      expect(
-        OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp }),
-      ).toBe(0n);
+      expect(OfferUtils.getConsumableUnits({ offer, consumed: 0n, timestamp })).toBe(0n);
     },
   );
 });

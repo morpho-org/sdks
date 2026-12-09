@@ -26,8 +26,8 @@ import {
   VaultMarketAllocation,
   VaultMarketConfig,
   VaultUser,
-} from "@morpho-org/blue-sdk";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
+} from '@morpho-org/blue-sdk';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   ExecutionRevertedError,
@@ -36,16 +36,17 @@ import {
   maxUint256,
   stringToHex,
   zeroAddress,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   encodeReadResult,
   mockDeploylessRead,
   mockDeploylessReads,
   mockNativeBalance,
   mockReadFailure,
-} from "../__test__/viem.js";
+} from '../__test__/viem.js';
 import {
   adaptiveCurveIrmAbi,
   blueAbi,
@@ -59,29 +60,29 @@ import {
   whitelistControllerAggregatorV2Abi,
   wrappedBackedTokenAbi,
   wstEthAbi,
-} from "../abis.js";
-import { MarketParamsIdMismatchError } from "../error.js";
-import { abi as holdingQueryAbi } from "../queries/GetHolding.js";
-import { abi as marketQueryAbi } from "../queries/GetMarket.js";
-import { abi as tokenQueryAbi } from "../queries/GetToken.js";
-import { abi as vaultQueryAbi } from "../queries/GetVault.js";
-import { abi as vaultUserQueryAbi } from "../queries/GetVaultUser.js";
-import { fetchHolding } from "./Holding.js";
-import { fetchMarket } from "./Market.js";
-import { fetchMarketParams } from "./MarketParams.js";
+} from '../abis.js';
+import { MarketParamsIdMismatchError } from '../error.js';
+import { abi as holdingQueryAbi } from '../queries/GetHolding.js';
+import { abi as marketQueryAbi } from '../queries/GetMarket.js';
+import { abi as tokenQueryAbi } from '../queries/GetToken.js';
+import { abi as vaultQueryAbi } from '../queries/GetVault.js';
+import { abi as vaultUserQueryAbi } from '../queries/GetVaultUser.js';
+import { fetchHolding } from './Holding.js';
+import { fetchMarket } from './Market.js';
+import { fetchMarketParams } from './MarketParams.js';
 import {
   fetchAccrualPosition,
   fetchPosition,
   fetchPreLiquidationParams,
   fetchPreLiquidationPosition,
-} from "./Position.js";
-import { decodeBytes32String, fetchToken } from "./Token.js";
-import { fetchUser } from "./User.js";
-import { fetchAccrualVault, fetchVault } from "./Vault.js";
-import { fetchVaultConfig } from "./VaultConfig.js";
-import { fetchVaultMarketAllocation } from "./VaultMarketAllocation.js";
-import { fetchVaultMarketConfig } from "./VaultMarketConfig.js";
-import { fetchVaultUser } from "./VaultUser.js";
+} from './Position.js';
+import { decodeBytes32String, fetchToken } from './Token.js';
+import { fetchUser } from './User.js';
+import { fetchAccrualVault, fetchVault } from './Vault.js';
+import { fetchVaultConfig } from './VaultConfig.js';
+import { fetchVaultMarketAllocation } from './VaultMarketAllocation.js';
+import { fetchVaultMarketConfig } from './VaultMarketConfig.js';
+import { fetchVaultUser } from './VaultUser.js';
 
 const CHAIN_ID = ChainId.EthMainnet;
 const ADDRESSES = addressesRegistry[CHAIN_ID];
@@ -98,13 +99,13 @@ registerCustomAddresses({
   },
 });
 
-const USER: Address = "0x1111111111111111111111111111111111111111";
-const TOKEN: Address = "0x2222222222222222222222222222222222222222";
-const COLLATERAL: Address = "0x3333333333333333333333333333333333333333";
-const ORACLE: Address = "0x4444444444444444444444444444444444444444";
-const VAULT: Address = "0x5555555555555555555555555555555555555555";
-const RECIPIENT: Address = "0x6666666666666666666666666666666666666666";
-const PRE_LIQUIDATION: Address = "0x7777777777777777777777777777777777777777";
+const USER: Address = '0x1111111111111111111111111111111111111111';
+const TOKEN: Address = '0x2222222222222222222222222222222222222222';
+const COLLATERAL: Address = '0x3333333333333333333333333333333333333333';
+const ORACLE: Address = '0x4444444444444444444444444444444444444444';
+const VAULT: Address = '0x5555555555555555555555555555555555555555';
+const RECIPIENT: Address = '0x6666666666666666666666666666666666666666';
+const PRE_LIQUIDATION: Address = '0x7777777777777777777777777777777777777777';
 
 const MARKET_PARAMS = new MarketParams({
   loanToken: TOKEN,
@@ -117,22 +118,22 @@ const MARKET_PARAMS = new MarketParams({
 const ID = MARKET_PARAMS.id;
 
 const DOMAIN = {
-  fields: "0x1f",
-  name: "Mock",
-  version: "1",
+  fields: '0x1f',
+  name: 'Mock',
+  version: '1',
   chainId: BigInt(CHAIN_ID),
   verifyingContract: TOKEN,
-  salt: "0x0000000000000000000000000000000000000000000000000000000000000000",
+  salt: '0x0000000000000000000000000000000000000000000000000000000000000000',
   extensions: [] as readonly bigint[],
 } as const;
 
 const metaMorphoFactoryIsMetaMorphoAbi = [
   {
-    inputs: [{ name: "", type: "address" }],
-    name: "isMetaMorpho",
-    outputs: [{ name: "", type: "bool" }],
-    stateMutability: "view",
-    type: "function",
+    inputs: [{ name: '', type: 'address' }],
+    name: 'isMetaMorpho',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'view',
+    type: 'function',
   },
 ] as const;
 
@@ -140,7 +141,7 @@ function rawMarketParams(seed: number): IMarketParams {
   const address = (offset: number) =>
     `0x${BigInt(seed * 10 + offset)
       .toString(16)
-      .padStart(40, "0")}` as Address;
+      .padStart(40, '0')}` as Address;
 
   return {
     loanToken: address(1),
@@ -160,49 +161,40 @@ const ZERO_MARKET_PARAMS: IMarketParams = {
 };
 
 const marketParamsTuple = (params: IMarketParams = MARKET_PARAMS) =>
-  [
-    params.loanToken,
-    params.collateralToken,
-    params.oracle,
-    params.irm,
-    params.lltv,
-  ] as const;
+  [params.loanToken, params.collateralToken, params.oracle, params.irm, params.lltv] as const;
 
 const marketTuple = [100n, 200n, 30n, 40n, 5n, 6n] as const;
 const positionTuple = [11n, 12n, 13n] as const;
 
-function mockMarketReads(
-  handle: ReturnType<typeof createMockClient>,
-  params = MARKET_PARAMS,
-) {
+function mockMarketReads(handle: ReturnType<typeof createMockClient>, params = MARKET_PARAMS) {
   mockRead(handle, {
     address: ADDRESSES.blue,
     abi: blueAbi,
-    functionName: "idToMarketParams",
+    functionName: 'idToMarketParams',
     result: marketParamsTuple(params),
   });
   mockRead(handle, {
     address: ADDRESSES.blue,
     abi: blueAbi,
-    functionName: "market",
+    functionName: 'market',
     result: marketTuple,
   });
   mockRead(handle, {
     address: ADDRESSES.blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     result: positionTuple,
   });
   mockRead(handle, {
     address: params.oracle,
     abi: blueOracleAbi,
-    functionName: "price",
+    functionName: 'price',
     result: 123n,
   });
   mockRead(handle, {
     address: ADDRESSES.adaptiveCurveIrm,
     abi: adaptiveCurveIrmAbi,
-    functionName: "rateAtTarget",
+    functionName: 'rateAtTarget',
     result: 456n,
   });
 }
@@ -211,40 +203,38 @@ function mockPositionReads(handle: ReturnType<typeof createMockClient>) {
   mockRead(handle, {
     address: ADDRESSES.blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     result: positionTuple,
   });
 }
 
 function mockVaultConfigReads(handle: ReturnType<typeof createMockClient>) {
-  mockTokenReads(handle, VAULT, { symbol: "vMOCK", name: "Vault Mock" });
+  mockTokenReads(handle, VAULT, { symbol: 'vMOCK', name: 'Vault Mock' });
   mockRead(handle, {
     address: VAULT,
     abi: metaMorphoAbi,
-    functionName: "asset",
+    functionName: 'asset',
     result: TOKEN,
   });
   mockRead(handle, {
     address: VAULT,
     abi: metaMorphoAbi,
-    functionName: "DECIMALS_OFFSET",
+    functionName: 'DECIMALS_OFFSET',
     result: 2,
   });
 }
 
-function mockVaultMarketConfigReads(
-  handle: ReturnType<typeof createMockClient>,
-) {
+function mockVaultMarketConfigReads(handle: ReturnType<typeof createMockClient>) {
   mockRead(handle, {
     address: VAULT,
     abi: metaMorphoAbi,
-    functionName: "config",
+    functionName: 'config',
     result: [29n, true, 30n],
   });
   mockRead(handle, {
     address: VAULT,
     abi: metaMorphoAbi,
-    functionName: "pendingCap",
+    functionName: 'pendingCap',
     result: [31n, 32n],
   });
 }
@@ -255,22 +245,22 @@ function mockVaultMulticallReads(
 ) {
   mockVaultConfigReads(handle);
   for (const [functionName, result] of [
-    ["curator", RECIPIENT],
-    ["owner", USER],
-    ["guardian", COLLATERAL],
-    ["timelock", 47n],
-    ["pendingTimelock", [48n, 49n]],
-    ["pendingGuardian", [ORACLE, 50n]],
-    ["pendingOwner", TOKEN],
-    ["fee", 51n],
-    ["feeRecipient", USER],
-    ["skimRecipient", RECIPIENT],
-    ["totalSupply", 52n],
-    ["totalAssets", 53n],
-    ["lastTotalAssets", 54n],
-    ["lostAssets", 55n],
-    ["supplyQueueLength", 0n],
-    ["withdrawQueueLength", 0n],
+    ['curator', RECIPIENT],
+    ['owner', USER],
+    ['guardian', COLLATERAL],
+    ['timelock', 47n],
+    ['pendingTimelock', [48n, 49n]],
+    ['pendingGuardian', [ORACLE, 50n]],
+    ['pendingOwner', TOKEN],
+    ['fee', 51n],
+    ['feeRecipient', USER],
+    ['skimRecipient', RECIPIENT],
+    ['totalSupply', 52n],
+    ['totalAssets', 53n],
+    ['lastTotalAssets', 54n],
+    ['lostAssets', 55n],
+    ['supplyQueueLength', 0n],
+    ['withdrawQueueLength', 0n],
   ] as const) {
     mockRead(handle, {
       address: VAULT,
@@ -282,18 +272,17 @@ function mockVaultMulticallReads(
   mockRead(handle, {
     address: ADDRESSES.metaMorphoFactory,
     abi: metaMorphoFactoryIsMetaMorphoAbi,
-    functionName: "isMetaMorpho",
+    functionName: 'isMetaMorpho',
     result: isMetaMorphoV1_1,
   });
   mockRead(handle, {
     address: VAULT,
     abi: metaMorphoAbi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     result: 56n,
   });
 }
 
-// biome-ignore lint/complexity/useMaxParams: Test helper keeps call sites compact.
 function mockTokenReads(
   handle: ReturnType<typeof createMockClient>,
   address: Address,
@@ -302,25 +291,25 @@ function mockTokenReads(
   mockRead(handle, {
     address,
     abi: erc20Abi,
-    functionName: "decimals",
+    functionName: 'decimals',
     result: options.decimals ?? 18,
   });
   mockRead(handle, {
     address,
     abi: erc20Abi,
-    functionName: "symbol",
-    result: options.symbol ?? "MOCK",
+    functionName: 'symbol',
+    result: options.symbol ?? 'MOCK',
   });
   mockRead(handle, {
     address,
     abi: erc20Abi,
-    functionName: "name",
-    result: options.name ?? "Mock Token",
+    functionName: 'name',
+    result: options.name ?? 'Mock Token',
   });
   mockRead(handle, {
     address,
     abi: erc5267Abi,
-    functionName: "eip712Domain",
+    functionName: 'eip712Domain',
     result: [
       DOMAIN.fields,
       DOMAIN.name,
@@ -333,34 +322,32 @@ function mockTokenReads(
   });
 }
 
-describe("decodeBytes32String", () => {
-  test("decodes bytes32 hex and leaves plain strings unchanged", () => {
-    expect(decodeBytes32String(stringToHex("MORPHO", { size: 32 }))).toBe(
-      "MORPHO",
-    );
-    expect(decodeBytes32String("MORPHO")).toBe("MORPHO");
+describe('decodeBytes32String', () => {
+  test('decodes bytes32 hex and leaves plain strings unchanged', () => {
+    expect(decodeBytes32String(stringToHex('MORPHO', { size: 32 }))).toBe('MORPHO');
+    expect(decodeBytes32String('MORPHO')).toBe('MORPHO');
   });
 });
 
-describe("fetchToken", () => {
-  test("returns the native token without RPC reads", async () => {
+describe('fetchToken', () => {
+  test('returns the native token without RPC reads', async () => {
     const { client } = createMockClient(mainnet);
 
     const token = await fetchToken(NATIVE_ADDRESS, client);
 
     expect(token).toBeInstanceOf(Token);
     expect(token.address).toBe(NATIVE_ADDRESS);
-    expect(token.symbol).toBe("ETH");
+    expect(token.symbol).toBe('ETH');
   });
 
-  test("uses deployless token metadata and EIP-5267 data", async () => {
+  test('uses deployless token metadata and EIP-5267 data', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, tokenQueryAbi, "query", {
+    mockDeploylessRead(handle, tokenQueryAbi, 'query', {
       decimals: 18n,
       hasSymbol: true,
-      symbol: "MOCK",
+      symbol: 'MOCK',
       hasName: true,
-      name: "Mock Token",
+      name: 'Mock Token',
       stEthPerWstEth: 0n,
       eip5267Domain: DOMAIN,
       hasEip5267Domain: true,
@@ -369,19 +356,19 @@ describe("fetchToken", () => {
     const token = await fetchToken(TOKEN, handle.client, {});
 
     expect(token).toBeInstanceOf(Token);
-    expect(token.symbol).toBe("MOCK");
-    expect(token.name).toBe("Mock Token");
+    expect(token.symbol).toBe('MOCK');
+    expect(token.name).toBe('Mock Token');
     expect(token.eip5267Domain).toBeInstanceOf(Eip5267Domain);
   });
 
-  test("returns an exchange-rate wrapper for wstETH deployless metadata", async () => {
+  test('returns an exchange-rate wrapper for wstETH deployless metadata', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, tokenQueryAbi, "query", {
+    mockDeploylessRead(handle, tokenQueryAbi, 'query', {
       decimals: 18n,
       hasSymbol: false,
-      symbol: "",
+      symbol: '',
       hasName: false,
-      name: "",
+      name: '',
       stEthPerWstEth: 1_000000000000000000n,
       eip5267Domain: DOMAIN,
       hasEip5267Domain: false,
@@ -390,46 +377,44 @@ describe("fetchToken", () => {
     const token = await fetchToken(ADDRESSES.wstEth, handle.client, {});
 
     expect(token).toBeInstanceOf(ExchangeRateWrappedToken);
-    expect((token as ExchangeRateWrappedToken).underlying).toBe(
-      ADDRESSES.stEth,
-    );
+    expect((token as ExchangeRateWrappedToken).underlying).toBe(ADDRESSES.stEth);
   });
 
-  test("falls back to bytes32 metadata and wraps known wrapped tokens", async () => {
+  test('falls back to bytes32 metadata and wraps known wrapped tokens', async () => {
     const handle = createMockClient(mainnet);
     const address = ADDRESSES.wbIB01;
     mockRead(handle, {
       address,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
       result: 6,
     });
     mockReadFailure(handle, {
       address,
       abi: erc20Abi,
-      functionName: "symbol",
+      functionName: 'symbol',
     });
     mockRead(handle, {
       address,
       abi: erc20Abi_bytes32,
-      functionName: "symbol",
-      result: stringToHex("wBIB01", { size: 32 }),
+      functionName: 'symbol',
+      result: stringToHex('wBIB01', { size: 32 }),
     });
     mockReadFailure(handle, {
       address,
       abi: erc20Abi,
-      functionName: "name",
+      functionName: 'name',
     });
     mockRead(handle, {
       address,
       abi: erc20Abi_bytes32,
-      functionName: "name",
-      result: stringToHex("Wrapped BIB01", { size: 32 }),
+      functionName: 'name',
+      result: stringToHex('Wrapped BIB01', { size: 32 }),
     });
     mockReadFailure(handle, {
       address,
       abi: erc5267Abi,
-      functionName: "eip712Domain",
+      functionName: 'eip712Domain',
     });
 
     const token = await fetchToken(address, handle.client, {
@@ -437,20 +422,20 @@ describe("fetchToken", () => {
     });
 
     expect(token).toBeInstanceOf(ConstantWrappedToken);
-    expect(token.symbol).toBe("wBIB01");
-    expect(token.name).toBe("Wrapped BIB01");
+    expect(token.symbol).toBe('wBIB01');
+    expect(token.name).toBe('Wrapped BIB01');
   });
 
-  test("uses multicall wstETH exchange-rate metadata", async () => {
+  test('uses multicall wstETH exchange-rate metadata', async () => {
     const handle = createMockClient(mainnet);
     mockTokenReads(handle, ADDRESSES.wstEth, {
-      symbol: "wstETH",
-      name: "Wrapped liquid staked Ether 2.0",
+      symbol: 'wstETH',
+      name: 'Wrapped liquid staked Ether 2.0',
     });
     mockRead(handle, {
       address: ADDRESSES.wstEth,
       abi: wstEthAbi,
-      functionName: "stEthPerToken",
+      functionName: 'stEthPerToken',
       result: 1_000000000000000000n,
     });
 
@@ -459,28 +444,26 @@ describe("fetchToken", () => {
     });
 
     expect(token).toBeInstanceOf(ExchangeRateWrappedToken);
-    expect((token as ExchangeRateWrappedToken).underlying).toBe(
-      ADDRESSES.stEth,
-    );
+    expect((token as ExchangeRateWrappedToken).underlying).toBe(ADDRESSES.stEth);
   });
 
-  test("behavior: matches wstETH and unwrap tokens case-insensitively", async () => {
+  test('behavior: matches wstETH and unwrap tokens case-insensitively', async () => {
     const handle = createMockClient(mainnet);
     const wstEth = ADDRESSES.wstEth.toLowerCase() as Address;
     mockTokenReads(handle, wstEth, {
-      symbol: "wstETH",
-      name: "Wrapped liquid staked Ether 2.0",
+      symbol: 'wstETH',
+      name: 'Wrapped liquid staked Ether 2.0',
     });
     mockRead(handle, {
       address: ADDRESSES.wstEth,
       abi: wstEthAbi,
-      functionName: "stEthPerToken",
+      functionName: 'stEthPerToken',
       result: 1_000000000000000000n,
     });
     const wbIB01 = ADDRESSES.wbIB01.toLowerCase() as Address;
     mockTokenReads(handle, wbIB01, {
-      symbol: "wBIB01",
-      name: "Wrapped BIB01",
+      symbol: 'wBIB01',
+      name: 'Wrapped BIB01',
     });
 
     const [wstEthToken, wbIB01Token] = await Promise.all([
@@ -495,26 +478,24 @@ describe("fetchToken", () => {
     expect(wstEthToken).toBeInstanceOf(ExchangeRateWrappedToken);
     expect(wstEthToken.address).toBe(wstEth);
     expect(wbIB01Token).toBeInstanceOf(ConstantWrappedToken);
-    expect((wbIB01Token as ConstantWrappedToken).underlying).toBe(
-      ADDRESSES.bIB01,
-    );
+    expect((wbIB01Token as ConstantWrappedToken).underlying).toBe(ADDRESSES.bIB01);
   });
 
-  test("rejects with UnknownTokenError when every ERC20 read fails", async () => {
+  test('rejects with UnknownTokenError when every ERC20 read fails', async () => {
     const handle = createMockClient(mainnet);
     for (const abi of [erc20Abi, erc20Abi_bytes32]) {
-      mockReadFailure(handle, { address: TOKEN, abi, functionName: "symbol" });
-      mockReadFailure(handle, { address: TOKEN, abi, functionName: "name" });
+      mockReadFailure(handle, { address: TOKEN, abi, functionName: 'symbol' });
+      mockReadFailure(handle, { address: TOKEN, abi, functionName: 'name' });
     }
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc5267Abi,
-      functionName: "eip712Domain",
+      functionName: 'eip712Domain',
     });
 
     await expect(
@@ -524,22 +505,22 @@ describe("fetchToken", () => {
     ).rejects.toBeInstanceOf(UnknownTokenError);
   });
 
-  test("returns undefined optional metadata when only name, symbol and eip712Domain fail", async () => {
+  test('returns undefined optional metadata when only name, symbol and eip712Domain fail', async () => {
     const handle = createMockClient(mainnet);
     for (const abi of [erc20Abi, erc20Abi_bytes32]) {
-      mockReadFailure(handle, { address: TOKEN, abi, functionName: "symbol" });
-      mockReadFailure(handle, { address: TOKEN, abi, functionName: "name" });
+      mockReadFailure(handle, { address: TOKEN, abi, functionName: 'symbol' });
+      mockReadFailure(handle, { address: TOKEN, abi, functionName: 'name' });
     }
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
       result: 18,
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc5267Abi,
-      functionName: "eip712Domain",
+      functionName: 'eip712Domain',
     });
 
     const token = await fetchToken(TOKEN, handle.client, {
@@ -551,14 +532,14 @@ describe("fetchToken", () => {
     expect(token.name).toBeUndefined();
   });
 
-  test("returns a deployless constant wrapper for known wrapped tokens", async () => {
+  test('returns a deployless constant wrapper for known wrapped tokens', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, tokenQueryAbi, "query", {
+    mockDeploylessRead(handle, tokenQueryAbi, 'query', {
       decimals: 6n,
       hasSymbol: true,
-      symbol: "wBIB01",
+      symbol: 'wBIB01',
       hasName: true,
-      name: "Wrapped BIB01",
+      name: 'Wrapped BIB01',
       stEthPerWstEth: 0n,
       eip5267Domain: DOMAIN,
       hasEip5267Domain: false,
@@ -569,7 +550,7 @@ describe("fetchToken", () => {
     expect(token).toBeInstanceOf(ConstantWrappedToken);
   });
 
-  test("falls through when the chain has no wstETH unwrap token", async () => {
+  test('falls through when the chain has no wstETH unwrap token', async () => {
     const handle = createMockClient({
       ...mainnet,
       id: ChainId.ZeroGMainnet,
@@ -584,33 +565,33 @@ describe("fetchToken", () => {
     expect(token.address).toBe(TOKEN);
   });
 
-  test("falls back from a failing deployless read to multicall", async () => {
+  test('falls back from a failing deployless read to multicall', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
-    mockTokenReads(handle, TOKEN, { symbol: "FALL", name: "Fallback Token" });
+    mockDeploylessReads(handle, ['0x']);
+    mockTokenReads(handle, TOKEN, { symbol: 'FALL', name: 'Fallback Token' });
 
     const token = await fetchToken(TOKEN, handle.client, {});
 
-    expect(token.symbol).toBe("FALL");
-    expect(token.name).toBe("Fallback Token");
+    expect(token.symbol).toBe('FALL');
+    expect(token.name).toBe('Fallback Token');
   });
 
-  test("throws the deployless failure when deployless is forced", async () => {
+  test('throws the deployless failure when deployless is forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchToken(TOKEN, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 });
 
-describe("fetchMarket", () => {
-  test("uses the deployless market query", async () => {
+describe('fetchMarket', () => {
+  test('uses the deployless market query', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, marketQueryAbi, "query", {
+    mockDeploylessRead(handle, marketQueryAbi, 'query', {
       marketParams: marketParamsTuple(),
       market: marketTuple,
       hasPrice: true,
@@ -628,10 +609,10 @@ describe("fetchMarket", () => {
     expect(market.deadSupplyShares).toBe(1_000_000_000n);
   });
 
-  test("error: deployless mismatch does not fall back to multicall", async () => {
+  test('error: deployless mismatch does not fall back to multicall', async () => {
     const handle = createMockClient(mainnet);
     const receivedParams = rawMarketParams(201);
-    mockDeploylessRead(handle, marketQueryAbi, "query", {
+    mockDeploylessRead(handle, marketQueryAbi, 'query', {
       marketParams: marketParamsTuple(receivedParams),
       market: marketTuple,
       hasPrice: true,
@@ -646,10 +627,10 @@ describe("fetchMarket", () => {
     );
   });
 
-  test("error: forced deployless mismatch", async () => {
+  test('error: forced deployless mismatch', async () => {
     const handle = createMockClient(mainnet);
     const receivedParams = rawMarketParams(203);
-    mockDeploylessRead(handle, marketQueryAbi, "query", {
+    mockDeploylessRead(handle, marketQueryAbi, 'query', {
       marketParams: marketParamsTuple(receivedParams),
       market: marketTuple,
       hasPrice: true,
@@ -659,48 +640,46 @@ describe("fetchMarket", () => {
     });
     mockMarketReads(handle);
 
-    await expect(
-      fetchMarket(ID, handle.client, { deployless: "force" }),
-    ).rejects.toBeInstanceOf(MarketParamsIdMismatchError);
+    await expect(fetchMarket(ID, handle.client, { deployless: 'force' })).rejects.toBeInstanceOf(
+      MarketParamsIdMismatchError,
+    );
   });
 
-  test("error: multicall mismatch is rejected before reading the oracle", async () => {
+  test('error: multicall mismatch is rejected before reading the oracle', async () => {
     const handle = createMockClient(mainnet);
     const receivedParams = rawMarketParams(205);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "idToMarketParams",
+      functionName: 'idToMarketParams',
       result: marketParamsTuple(receivedParams),
     });
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "market",
+      functionName: 'market',
       result: marketTuple,
     });
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       result: positionTuple,
     });
 
-    await expect(
-      fetchMarket(ID, handle.client, { deployless: false }),
-    ).rejects.toBeInstanceOf(MarketParamsIdMismatchError);
+    await expect(fetchMarket(ID, handle.client, { deployless: false })).rejects.toBeInstanceOf(
+      MarketParamsIdMismatchError,
+    );
   });
 
   test.each([true, false])(
-    "behavior: accepts all-zero params when deployless=%s",
+    'behavior: accepts all-zero params when deployless=%s',
     async (deployless) => {
       const handle = createMockClient(mainnet);
-      const requestedId = MarketUtils.getMarketId(
-        rawMarketParams(deployless ? 208 : 209),
-      );
+      const requestedId = MarketUtils.getMarketId(rawMarketParams(deployless ? 208 : 209));
 
       if (deployless) {
-        mockDeploylessRead(handle, marketQueryAbi, "query", {
+        mockDeploylessRead(handle, marketQueryAbi, 'query', {
           marketParams: marketParamsTuple(ZERO_MARKET_PARAMS),
           market: marketTuple,
           hasPrice: false,
@@ -712,19 +691,19 @@ describe("fetchMarket", () => {
         mockRead(handle, {
           address: ADDRESSES.blue,
           abi: blueAbi,
-          functionName: "idToMarketParams",
+          functionName: 'idToMarketParams',
           result: marketParamsTuple(ZERO_MARKET_PARAMS),
         });
         mockRead(handle, {
           address: ADDRESSES.blue,
           abi: blueAbi,
-          functionName: "market",
+          functionName: 'market',
           result: marketTuple,
         });
         mockRead(handle, {
           address: ADDRESSES.blue,
           abi: blueAbi,
-          functionName: "position",
+          functionName: 'position',
           result: positionTuple,
         });
       }
@@ -733,16 +712,14 @@ describe("fetchMarket", () => {
         deployless,
       });
 
-      expect(market.params.id).toBe(
-        MarketUtils.getMarketId(ZERO_MARKET_PARAMS),
-      );
+      expect(market.params.id).toBe(MarketUtils.getMarketId(ZERO_MARKET_PARAMS));
     },
   );
 
-  test("omits optional deployless price and rate when unavailable", async () => {
+  test('omits optional deployless price and rate when unavailable', async () => {
     const handle = createMockClient(mainnet);
     const idle = MarketParams.idle(TOKEN);
-    mockDeploylessRead(handle, marketQueryAbi, "query", {
+    mockDeploylessRead(handle, marketQueryAbi, 'query', {
       marketParams: marketParamsTuple(idle),
       market: marketTuple,
       hasPrice: false,
@@ -757,7 +734,7 @@ describe("fetchMarket", () => {
     expect(market.rateAtTarget).toBeUndefined();
   });
 
-  test("behavior: detects the adaptive IRM case-insensitively", async () => {
+  test('behavior: detects the adaptive IRM case-insensitively', async () => {
     const lowercaseIrm = ADDRESSES.adaptiveCurveIrm.toLowerCase() as Address;
     registerCustomAddresses({
       addresses: {
@@ -770,7 +747,7 @@ describe("fetchMarket", () => {
 
     const lowercaseIrmChain = { ...mainnet, id: LOWERCASE_IRM_CHAIN_ID };
     const deploylessHandle = createMockClient(lowercaseIrmChain);
-    mockDeploylessRead(deploylessHandle, marketQueryAbi, "query", {
+    mockDeploylessRead(deploylessHandle, marketQueryAbi, 'query', {
       marketParams: marketParamsTuple(),
       market: marketTuple,
       hasPrice: true,
@@ -789,7 +766,7 @@ describe("fetchMarket", () => {
     expect(multicallMarket.rateAtTarget).toBe(456n);
   });
 
-  test("uses multicall when deployless is disabled", async () => {
+  test('uses multicall when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockMarketReads(handle);
 
@@ -801,13 +778,13 @@ describe("fetchMarket", () => {
     expect(market.rateAtTarget).toBe(456n);
   });
 
-  test("continues when the oracle price read reverts", async () => {
+  test('continues when the oracle price read reverts', async () => {
     const handle = createMockClient(mainnet);
     mockMarketReads(handle);
     mockReadFailure(handle, {
       address: ORACLE,
       abi: blueOracleAbi,
-      functionName: "price",
+      functionName: 'price',
     });
 
     const market = await fetchMarket(ID, handle.client, {
@@ -818,9 +795,9 @@ describe("fetchMarket", () => {
     expect(market.rateAtTarget).toBe(456n);
   });
 
-  test("falls back from a failing deployless market query to multicall", async () => {
+  test('falls back from a failing deployless market query to multicall', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockMarketReads(handle);
 
     const market = await fetchMarket(ID, handle.client, {});
@@ -829,36 +806,36 @@ describe("fetchMarket", () => {
     expect(market.rateAtTarget).toBe(456n);
   });
 
-  test("throws the deployless market failure when forced", async () => {
+  test('throws the deployless market failure when forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchMarket(ID, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 
-  test("skips oracle and IRM reads for idle multicall markets", async () => {
+  test('skips oracle and IRM reads for idle multicall markets', async () => {
     const handle = createMockClient(mainnet);
     const idle = MarketParams.idle(TOKEN);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "idToMarketParams",
+      functionName: 'idToMarketParams',
       result: marketParamsTuple(idle),
     });
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "market",
+      functionName: 'market',
       result: marketTuple,
     });
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       result: positionTuple,
     });
 
@@ -871,8 +848,8 @@ describe("fetchMarket", () => {
   });
 });
 
-describe("fetchPosition", () => {
-  test("fetches a position", async () => {
+describe('fetchPosition', () => {
+  test('fetches a position', async () => {
     const handle = createMockClient(mainnet);
     mockPositionReads(handle);
 
@@ -885,14 +862,14 @@ describe("fetchPosition", () => {
     expect(position.collateral).toBe(13n);
   });
 
-  test("fetches a pre-liquidation position with oracle price", async () => {
+  test('fetches a pre-liquidation position with oracle price', async () => {
     const handle = createMockClient(mainnet);
     mockPositionReads(handle);
     mockMarketReads(handle);
     mockRead(handle, {
       address: PRE_LIQUIDATION,
       abi: preLiquidationAbi,
-      functionName: "preLiquidationParams",
+      functionName: 'preLiquidationParams',
       result: [
         800000000000000000n,
         900000000000000000n,
@@ -912,13 +889,11 @@ describe("fetchPosition", () => {
     );
 
     expect(preLiquidationPosition).toBeInstanceOf(PreLiquidationPosition);
-    expect(preLiquidationPosition.preLiquidationParams).toBeInstanceOf(
-      PreLiquidationParams,
-    );
+    expect(preLiquidationPosition.preLiquidationParams).toBeInstanceOf(PreLiquidationParams);
     expect(preLiquidationPosition.preLiquidationOraclePrice).toBe(123n);
   });
 
-  test("fetchAccrualPosition composes position and market", async () => {
+  test('fetchAccrualPosition composes position and market', async () => {
     const handle = createMockClient(mainnet);
     mockPositionReads(handle);
     mockMarketReads(handle);
@@ -931,12 +906,12 @@ describe("fetchPosition", () => {
     expect(position.supplyShares).toBe(11n);
   });
 
-  test("fetchPreLiquidationParams returns typed pre-liquidation params", async () => {
+  test('fetchPreLiquidationParams returns typed pre-liquidation params', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: PRE_LIQUIDATION,
       abi: preLiquidationAbi,
-      functionName: "preLiquidationParams",
+      functionName: 'preLiquidationParams',
       result: [
         800000000000000000n,
         900000000000000000n,
@@ -947,23 +922,20 @@ describe("fetchPosition", () => {
       ],
     });
 
-    const params = await fetchPreLiquidationParams(
-      PRE_LIQUIDATION,
-      handle.client,
-    );
+    const params = await fetchPreLiquidationParams(PRE_LIQUIDATION, handle.client);
 
     expect(params).toBeInstanceOf(PreLiquidationParams);
     expect(params.preLiquidationOracle).toBe(ORACLE);
   });
 
-  test("returns undefined pre-liquidation oracle price when the read fails", async () => {
+  test('returns undefined pre-liquidation oracle price when the read fails', async () => {
     const handle = createMockClient(mainnet);
     mockPositionReads(handle);
     mockMarketReads(handle);
     mockRead(handle, {
       address: PRE_LIQUIDATION,
       abi: preLiquidationAbi,
-      functionName: "preLiquidationParams",
+      functionName: 'preLiquidationParams',
       result: [
         800000000000000000n,
         900000000000000000n,
@@ -976,7 +948,7 @@ describe("fetchPosition", () => {
     mockReadFailure(handle, {
       address: ORACLE,
       abi: blueOracleAbi,
-      functionName: "price",
+      functionName: 'price',
     });
 
     const preLiquidationPosition = await fetchPreLiquidationPosition(
@@ -991,8 +963,8 @@ describe("fetchPosition", () => {
   });
 });
 
-describe("fetchHolding", () => {
-  test("returns native holding balances and unlimited ERC20 allowances", async () => {
+describe('fetchHolding', () => {
+  test('returns native holding balances and unlimited ERC20 allowances', async () => {
     const handle = createMockClient(mainnet);
     mockNativeBalance(handle, 99n);
 
@@ -1003,7 +975,7 @@ describe("fetchHolding", () => {
     expect(holding.erc20Allowances.blue).toBe(maxUint256);
   });
 
-  test("uses zero native balance on chains with unreliable native balances", async () => {
+  test('uses zero native balance on chains with unreliable native balances', async () => {
     const { client } = createMockClient({
       ...mainnet,
       id: ChainId.TempoMainnet,
@@ -1014,9 +986,9 @@ describe("fetchHolding", () => {
     expect(holding.balance).toBe(0n);
   });
 
-  test("uses the deployless ERC20 holding query", async () => {
+  test('uses the deployless ERC20 holding query', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, holdingQueryAbi, "query", {
+    mockDeploylessRead(handle, holdingQueryAbi, 'query', {
       balance: 10n,
       erc20Allowances: {
         blue: 11n,
@@ -1035,9 +1007,9 @@ describe("fetchHolding", () => {
     expect(holding.canTransfer).toBe(true);
   });
 
-  test("omits the deployless ERC2612 nonce when the token is not permit-capable", async () => {
+  test('omits the deployless ERC2612 nonce when the token is not permit-capable', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, holdingQueryAbi, "query", {
+    mockDeploylessRead(handle, holdingQueryAbi, 'query', {
       balance: 10n,
       erc20Allowances: {
         blue: 11n,
@@ -1054,7 +1026,7 @@ describe("fetchHolding", () => {
     expect(holding.canTransfer).toBe(false);
   });
 
-  test("uses multicall and backed-token whitelist reads", async () => {
+  test('uses multicall and backed-token whitelist reads', async () => {
     const handle = createMockClient(mainnet);
     const token = ADDRESSES.wbIB01;
     const whitelist = RECIPIENT;
@@ -1062,42 +1034,42 @@ describe("fetchHolding", () => {
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 20n,
     });
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 21n,
     });
     mockRead(handle, {
       address: token,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 25n,
     });
     mockReadFailure(handle, {
       address: token,
       abi: erc3643Abi,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     });
     mockRead(handle, {
       address: token,
       abi: wrappedBackedTokenAbi,
-      functionName: "whitelistControllerAggregator",
+      functionName: 'whitelistControllerAggregator',
       result: whitelist,
     });
     mockRead(handle, {
       address: token,
       abi: permissionedErc20WrapperAbi,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
       result: true,
     });
     mockRead(handle, {
       address: whitelist,
       abi: whitelistControllerAggregatorV2Abi,
-      functionName: "isWhitelisted",
+      functionName: 'isWhitelisted',
       result: false,
     });
 
@@ -1111,7 +1083,7 @@ describe("fetchHolding", () => {
     expect(holding.canTransfer).toBe(false);
   });
 
-  test("behavior: matches permissioned backed tokens case-insensitively", async () => {
+  test('behavior: matches permissioned backed tokens case-insensitively', async () => {
     const handle = createMockClient(mainnet);
     const token = ADDRESSES.wbIB01.toLowerCase() as Address;
     const whitelist = RECIPIENT;
@@ -1119,41 +1091,41 @@ describe("fetchHolding", () => {
     mockReadFailure(handle, {
       address: token,
       abi: erc3643Abi,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     });
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 20n,
     });
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 21n,
     });
     mockReadFailure(handle, {
       address: token,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
     });
     mockRead(handle, {
       address: token,
       abi: wrappedBackedTokenAbi,
-      functionName: "whitelistControllerAggregator",
+      functionName: 'whitelistControllerAggregator',
       result: whitelist,
     });
     mockRead(handle, {
       address: token,
       abi: permissionedErc20WrapperAbi,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
       result: true,
     });
     mockRead(handle, {
       address: whitelist,
       abi: whitelistControllerAggregatorV2Abi,
-      functionName: "isWhitelisted",
+      functionName: 'isWhitelisted',
       result: false,
     });
 
@@ -1165,7 +1137,7 @@ describe("fetchHolding", () => {
     expect(holding.canTransfer).toBe(false);
   });
 
-  test("uses zero permit2 allowance when the chain has no Permit2 address", async () => {
+  test('uses zero permit2 allowance when the chain has no Permit2 address', async () => {
     const handle = createMockClient({
       ...mainnet,
       id: ChainId.ZeroGMainnet,
@@ -1175,29 +1147,29 @@ describe("fetchHolding", () => {
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc3643Abi,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     });
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 20n,
     });
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 21n,
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
     });
     mockRead(handle, {
       address: TOKEN,
       abi: permissionedErc20WrapperAbi,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
       result: true,
     });
 
@@ -1207,10 +1179,10 @@ describe("fetchHolding", () => {
 
     expect(holding.erc20Allowances.blue).toBe(21n);
     expect(holding.erc20Allowances.permit2).toBe(0n);
-    expect("permit2" in zeroGAddresses).toBe(false);
+    expect('permit2' in zeroGAddresses).toBe(false);
   });
 
-  test("sets backed-token transfer permission to undefined when the whitelist read fails", async () => {
+  test('sets backed-token transfer permission to undefined when the whitelist read fails', async () => {
     const handle = createMockClient(mainnet);
     const token = ADDRESSES.wbIB01;
     const whitelist = RECIPIENT;
@@ -1218,41 +1190,41 @@ describe("fetchHolding", () => {
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 20n,
     });
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 21n,
     });
     mockReadFailure(handle, {
       address: token,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
     });
     mockRead(handle, {
       address: token,
       abi: wrappedBackedTokenAbi,
-      functionName: "whitelistControllerAggregator",
+      functionName: 'whitelistControllerAggregator',
       result: whitelist,
     });
     mockRead(handle, {
       address: token,
       abi: permissionedErc20WrapperAbi,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
       result: true,
     });
     mockReadFailure(handle, {
       address: whitelist,
       abi: whitelistControllerAggregatorV2Abi,
-      functionName: "isWhitelisted",
+      functionName: 'isWhitelisted',
     });
     mockReadFailure(handle, {
       address: token,
       abi: erc3643Abi,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     });
 
     const holding = await fetchHolding(USER, token, handle.client, {
@@ -1263,48 +1235,48 @@ describe("fetchHolding", () => {
   });
 
   test.each([
-    { code: "0x01", canTransfer: undefined },
-    { code: "0x", canTransfer: true },
+    { code: '0x01', canTransfer: undefined },
+    { code: '0x', canTransfer: true },
   ] as const)(
-    "checks registry code after isVerified reverts (code: $code)",
+    'checks registry code after isVerified reverts (code: $code)',
     async ({ code, canTransfer }) => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: TOKEN,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         result: 20n,
       });
       mockRead(handle, {
         address: TOKEN,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 21n,
       });
       mockReadFailure(handle, {
         address: TOKEN,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
       });
       mockRead(handle, {
         address: TOKEN,
         abi: permissionedErc20WrapperAbi,
-        functionName: "hasPermission",
+        functionName: 'hasPermission',
         result: true,
       });
       mockRead(handle, {
         address: TOKEN,
         abi: erc3643Abi,
-        functionName: "identityRegistry",
+        functionName: 'identityRegistry',
         result: RECIPIENT,
       });
       const base = handle.request.getMockImplementation()!;
       handle.request.mockImplementation(async (call) => {
-        if (call.method === "eth_getCode") return code;
-        if (call.method === "eth_call") {
+        if (call.method === 'eth_getCode') return code;
+        if (call.method === 'eth_call') {
           const [tx] = call.params as [{ to?: Address }];
           if (tx.to === RECIPIENT)
-            throw new ExecutionRevertedError({ message: "execution reverted" });
+            throw new ExecutionRevertedError({ message: 'execution reverted' });
         }
         return base(call);
       });
@@ -1315,41 +1287,41 @@ describe("fetchHolding", () => {
 
       expect(holding.canTransfer).toBe(canTransfer);
       expect(handle.request.mock.calls.map(([call]) => call)).toContainEqual({
-        method: "eth_getCode",
-        params: [RECIPIENT, "latest"],
+        method: 'eth_getCode',
+        params: [RECIPIENT, 'latest'],
       });
     },
   );
 
-  test("falls back from deployless holding reads and tolerates optional read failures", async () => {
+  test('falls back from deployless holding reads and tolerates optional read failures', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 20n,
     });
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 21n,
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: permissionedErc20WrapperAbi,
-      functionName: "hasPermission",
+      functionName: 'hasPermission',
     });
     mockReadFailure(handle, {
       address: TOKEN,
       abi: erc3643Abi,
-      functionName: "identityRegistry",
+      functionName: 'identityRegistry',
     });
 
     const holding = await fetchHolding(USER, TOKEN, handle.client);
@@ -1358,20 +1330,20 @@ describe("fetchHolding", () => {
     expect(holding.canTransfer).toBe(true);
   });
 
-  test("throws the deployless holding failure when forced", async () => {
+  test('throws the deployless holding failure when forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchHolding(USER, TOKEN, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 });
 
-describe("fetchMarketParams", () => {
-  test("returns known market params without reading RPC", async () => {
+describe('fetchMarketParams', () => {
+  test('returns known market params without reading RPC', async () => {
     const { client } = createMockClient(mainnet);
 
     const params = await fetchMarketParams(ID, client);
@@ -1379,14 +1351,14 @@ describe("fetchMarketParams", () => {
     expect(params.id).toBe(ID);
   });
 
-  test("fetches unknown market params from Morpho", async () => {
+  test('fetches unknown market params from Morpho', async () => {
     const handle = createMockClient(mainnet);
     const rawParams = rawMarketParams(207);
     const id = MarketUtils.getMarketId(rawParams);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "idToMarketParams",
+      functionName: 'idToMarketParams',
       result: marketParamsTuple(rawParams),
     });
 
@@ -1396,13 +1368,13 @@ describe("fetchMarketParams", () => {
   });
 });
 
-describe("fetchUser", () => {
-  test("fetches the Morpho nonce", async () => {
+describe('fetchUser', () => {
+  test('fetches the Morpho nonce', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "nonce",
+      functionName: 'nonce',
       result: 26n,
     });
 
@@ -1412,12 +1384,12 @@ describe("fetchUser", () => {
     expect(user.morphoNonce).toBe(26n);
   });
 
-  test("defaults chainId from the client", async () => {
+  test('defaults chainId from the client', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: ADDRESSES.blue,
       abi: blueAbi,
-      functionName: "nonce",
+      functionName: 'nonce',
       result: 0n,
     });
 
@@ -1427,8 +1399,8 @@ describe("fetchUser", () => {
   });
 });
 
-describe("vault fetchers", () => {
-  test("fetchVaultConfig composes token metadata with vault asset data", async () => {
+describe('vault fetchers', () => {
+  test('fetchVaultConfig composes token metadata with vault asset data', async () => {
     const handle = createMockClient(mainnet);
     mockVaultConfigReads(handle);
 
@@ -1441,7 +1413,7 @@ describe("vault fetchers", () => {
     expect(config.decimalsOffset).toBe(2n);
   });
 
-  test("fetchVaultMarketConfig composes vault cap data", async () => {
+  test('fetchVaultMarketConfig composes vault cap data', async () => {
     const handle = createMockClient(mainnet);
     mockVaultMarketConfigReads(handle);
 
@@ -1452,9 +1424,9 @@ describe("vault fetchers", () => {
     expect(config.pendingCap).toEqual({ value: 31n, validAt: 32n });
   });
 
-  test("fetchVaultUser uses the deployless vault-user query", async () => {
+  test('fetchVaultUser uses the deployless vault-user query', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, vaultUserQueryAbi, "query", {
+    mockDeploylessRead(handle, vaultUserQueryAbi, 'query', {
       isAllocator: true,
       allowance: 35n,
     });
@@ -1466,20 +1438,20 @@ describe("vault fetchers", () => {
     expect(vaultUser.allowance).toBe(35n);
   });
 
-  test("fetchVaultUser falls back to asset allowance and allocator status", async () => {
+  test('fetchVaultUser falls back to asset allowance and allocator status', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultConfigReads(handle);
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 36n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       result: false,
     });
 
@@ -1489,19 +1461,19 @@ describe("vault fetchers", () => {
     expect(vaultUser.isAllocator).toBe(false);
   });
 
-  test("fetchVaultUser uses multicall directly when deployless is disabled", async () => {
+  test('fetchVaultUser uses multicall directly when deployless is disabled', async () => {
     const handle = createMockClient(mainnet);
     mockVaultConfigReads(handle);
     mockRead(handle, {
       address: TOKEN,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 36n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       result: true,
     });
 
@@ -1513,24 +1485,24 @@ describe("vault fetchers", () => {
     expect(vaultUser.isAllocator).toBe(true);
   });
 
-  test("fetchVaultUser throws the deployless failure when forced", async () => {
+  test('fetchVaultUser throws the deployless failure when forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVaultUser(VAULT, USER, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 
-  test("fetchVault uses the deployless vault query", async () => {
+  test('fetchVault uses the deployless vault query', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, vaultQueryAbi, "query", {
+    mockDeploylessRead(handle, vaultQueryAbi, 'query', {
       config: {
         asset: TOKEN,
-        symbol: "vMOCK",
-        name: "Vault Mock",
+        symbol: 'vMOCK',
+        name: 'Vault Mock',
         decimals: 18n,
         decimalsOffset: 2n,
         eip5267Domain: DOMAIN,
@@ -1564,7 +1536,7 @@ describe("vault fetchers", () => {
     expect(vault.deadShares).toBe(1_000_000_000n);
   });
 
-  test("fetchVault throws UnknownFactory when the chain has no MetaMorpho factory", async () => {
+  test('fetchVault throws UnknownFactory when the chain has no MetaMorpho factory', async () => {
     const { client } = createMockClient({
       ...mainnet,
       id: ChainId.TempoMainnet,
@@ -1573,20 +1545,20 @@ describe("vault fetchers", () => {
     await expect(fetchVault(VAULT, client)).rejects.toThrow(UnknownFactory);
   });
 
-  test("fetchVault throws the deployless failure when forced", async () => {
+  test('fetchVault throws the deployless failure when forced', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
 
     await expect(
       fetchVault(VAULT, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 
-  test("fetchVault skips the legacy factory fallback when the v1.1 factory recognizes the vault", async () => {
+  test('fetchVault skips the legacy factory fallback when the v1.1 factory recognizes the vault', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultMulticallReads(handle);
 
     const vault = await fetchVault(VAULT, handle.client, {
@@ -1596,12 +1568,12 @@ describe("vault fetchers", () => {
     expect(vault.totalAssets).toBe(53n);
   });
 
-  test("fetchVault does not use the legacy factory fallback on unsupported chains", async () => {
+  test('fetchVault does not use the legacy factory fallback on unsupported chains', async () => {
     const handle = createMockClient({
       ...mainnet,
       id: META_MORPHO_WITHOUT_LEGACY_FALLBACK_CHAIN_ID,
     });
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultMulticallReads(handle, { isMetaMorphoV1_1: false });
 
     await expect(
@@ -1611,139 +1583,139 @@ describe("vault fetchers", () => {
     ).rejects.toThrow(UnknownOfFactory);
   });
 
-  test("fetchVault uses multicall and the MetaMorpho v1.0 factory fallback", async () => {
+  test('fetchVault uses multicall and the MetaMorpho v1.0 factory fallback', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultConfigReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "curator",
+      functionName: 'curator',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "owner",
+      functionName: 'owner',
       result: USER,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "guardian",
+      functionName: 'guardian',
       result: COLLATERAL,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "timelock",
+      functionName: 'timelock',
       result: 47n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingTimelock",
+      functionName: 'pendingTimelock',
       result: [48n, 49n],
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingGuardian",
+      functionName: 'pendingGuardian',
       result: [ORACLE, 50n],
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingOwner",
+      functionName: 'pendingOwner',
       result: TOKEN,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "fee",
+      functionName: 'fee',
       result: 51n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "feeRecipient",
+      functionName: 'feeRecipient',
       result: USER,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "totalSupply",
+      functionName: 'totalSupply',
       result: 52n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "totalAssets",
+      functionName: 'totalAssets',
       result: 53n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "lastTotalAssets",
+      functionName: 'lastTotalAssets',
       result: 54n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "lostAssets",
+      functionName: 'lostAssets',
       result: 55n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "supplyQueueLength",
+      functionName: 'supplyQueueLength',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "withdrawQueueLength",
+      functionName: 'withdrawQueueLength',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       result: true,
     });
     mockReadFailure(handle, {
       address: ADDRESSES.metaMorphoFactory,
       abi: metaMorphoFactoryIsMetaMorphoAbi,
-      functionName: "isMetaMorpho",
+      functionName: 'isMetaMorpho',
     });
     mockRead(handle, {
-      address: "0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101",
+      address: '0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101',
       abi: metaMorphoFactoryIsMetaMorphoAbi,
-      functionName: "isMetaMorpho",
+      functionName: 'isMetaMorpho',
       result: true,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 56n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "supplyQueue",
+      functionName: 'supplyQueue',
       result: ID,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "withdrawQueue",
+      functionName: 'withdrawQueue',
       result: ID,
     });
 
@@ -1756,161 +1728,156 @@ describe("vault fetchers", () => {
     expect(vault.supplyQueue).toEqual([ID]);
   });
 
-  test("fetchVault throws UnknownOfFactory when neither factory recognizes the vault", async () => {
+  test('fetchVault throws UnknownOfFactory when neither factory recognizes the vault', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockVaultConfigReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "curator",
+      functionName: 'curator',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "owner",
+      functionName: 'owner',
       result: USER,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "guardian",
+      functionName: 'guardian',
       result: COLLATERAL,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "timelock",
+      functionName: 'timelock',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingTimelock",
+      functionName: 'pendingTimelock',
       result: [1n, 2n],
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingGuardian",
+      functionName: 'pendingGuardian',
       result: [ORACLE, 3n],
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "pendingOwner",
+      functionName: 'pendingOwner',
       result: TOKEN,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "fee",
+      functionName: 'fee',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "feeRecipient",
+      functionName: 'feeRecipient',
       result: USER,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
       result: RECIPIENT,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "totalSupply",
+      functionName: 'totalSupply',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "totalAssets",
+      functionName: 'totalAssets',
       result: 1n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "lastTotalAssets",
+      functionName: 'lastTotalAssets',
       result: 1n,
     });
     mockReadFailure(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "lostAssets",
+      functionName: 'lostAssets',
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "supplyQueueLength",
+      functionName: 'supplyQueueLength',
       result: 0n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "withdrawQueueLength",
+      functionName: 'withdrawQueueLength',
       result: 0n,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       result: false,
     });
     mockRead(handle, {
       address: ADDRESSES.metaMorphoFactory,
       abi: metaMorphoFactoryIsMetaMorphoAbi,
-      functionName: "isMetaMorpho",
+      functionName: 'isMetaMorpho',
       result: false,
     });
     mockRead(handle, {
-      address: "0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101",
+      address: '0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101',
       abi: metaMorphoFactoryIsMetaMorphoAbi,
-      functionName: "isMetaMorpho",
+      functionName: 'isMetaMorpho',
       result: false,
     });
     mockRead(handle, {
       address: VAULT,
       abi: metaMorphoAbi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       result: 56n,
     });
 
-    await expect(fetchVault(VAULT, handle.client, {})).rejects.toThrow(
-      UnknownOfFactory,
-    );
+    await expect(fetchVault(VAULT, handle.client, {})).rejects.toThrow(UnknownOfFactory);
   });
 
-  test("fetchVaultMarketAllocation composes market config and accrual position", async () => {
+  test('fetchVaultMarketAllocation composes market config and accrual position', async () => {
     const handle = createMockClient(mainnet);
     mockVaultMarketConfigReads(handle);
     mockPositionReads(handle);
     mockMarketReads(handle);
 
-    const allocation = await fetchVaultMarketAllocation(
-      VAULT,
-      ID,
-      handle.client,
-      { deployless: false },
-    );
+    const allocation = await fetchVaultMarketAllocation(VAULT, ID, handle.client, {
+      deployless: false,
+    });
 
     expect(allocation).toBeInstanceOf(VaultMarketAllocation);
     expect(allocation.config.cap).toBe(29n);
     expect(allocation.position.market.price).toBe(123n);
   });
 
-  test("fetchAccrualVault preserves direct latest state without pinning reads", async () => {
+  test('fetchAccrualVault preserves direct latest state without pinning reads', async () => {
     const handle = createMockClient(mainnet);
     mockDeploylessReads(handle, [
-      encodeReadResult(vaultQueryAbi, "query", {
+      encodeReadResult(vaultQueryAbi, 'query', {
         config: {
           asset: TOKEN,
-          symbol: "vMOCK",
-          name: "Vault Mock",
+          symbol: 'vMOCK',
+          name: 'Vault Mock',
           decimals: 18n,
           decimalsOffset: 2n,
           eip5267Domain: DOMAIN,
@@ -1934,7 +1901,7 @@ describe("vault fetchers", () => {
         withdrawQueue: [ID],
         deadShares: 1_000_000_000n,
       }),
-      encodeReadResult(marketQueryAbi, "query", {
+      encodeReadResult(marketQueryAbi, 'query', {
         marketParams: marketParamsTuple(),
         market: marketTuple,
         hasPrice: true,
@@ -1946,7 +1913,7 @@ describe("vault fetchers", () => {
     mockVaultMarketConfigReads(handle);
     mockPositionReads(handle);
 
-    const parameters = { blockTag: "latest" } as const;
+    const parameters = { blockTag: 'latest' } as const;
     const vault = await fetchAccrualVault(VAULT, handle.client, parameters);
 
     expect(vault).toBeInstanceOf(AccrualVault);
@@ -1957,14 +1924,12 @@ describe("vault fetchers", () => {
     expect(
       handle.request.mock.calls
         .map(([call]) => call)
-        .filter((call) => call.method === "eth_call")
-        .every((call) => call.params?.[1] === "latest"),
+        .filter((call) => call.method === 'eth_call')
+        .every((call) => call.params?.[1] === 'latest'),
     ).toBe(true);
-    expect(
-      handle.request.mock.calls.some(
-        ([call]) => call.method === "eth_getBlockByNumber",
-      ),
-    ).toBe(false);
-    expect(parameters).toStrictEqual({ blockTag: "latest" });
+    expect(handle.request.mock.calls.some(([call]) => call.method === 'eth_getBlockByNumber')).toBe(
+      false,
+    );
+    expect(parameters).toStrictEqual({ blockTag: 'latest' });
   });
 });

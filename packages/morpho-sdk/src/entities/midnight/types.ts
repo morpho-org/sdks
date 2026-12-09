@@ -1,4 +1,4 @@
-import type { InputMarketParams as BlueMarketParams } from "@morpho-org/blue-sdk";
+import type { InputMarketParams as BlueMarketParams } from '@morpho-org/blue-sdk';
 import type {
   AccrualPosition,
   Market,
@@ -7,13 +7,14 @@ import type {
   RateRatifierV1TreeCreateRequest,
   Tree,
   TreeMempoolValidateParams,
-} from "@morpho-org/midnight-sdk";
-import type { Address, Hex } from "viem";
-import type { MidnightMakeBorrowCollateral } from "../../actions/midnight/cancelAndMake.js";
+} from '@morpho-org/midnight-sdk';
+import type { Address, Hex } from 'viem';
+
+import type { MidnightMakeBorrowCollateral } from '../../actions/midnight/cancelAndMake.js';
 import type {
   MidnightReferralFeeParams,
   MidnightTakeableOffer,
-} from "../../actions/midnight/types.js";
+} from '../../actions/midnight/types.js';
 import type {
   ActionOutput,
   BaseAction,
@@ -24,13 +25,10 @@ import type {
   MidnightRepay,
   MidnightSellTarget,
   ReferenceTimestampParams,
-} from "../../types/action.js";
+} from '../../types/action.js';
 
 /** Optional Midnight API validation controls for make-offer flows. */
-export type OfferValidationParams = Omit<
-  TreeMempoolValidateParams,
-  "chainId" | "ratification"
->;
+export type OfferValidationParams = Omit<TreeMempoolValidateParams, 'chainId' | 'ratification'>;
 
 /**
  * Offers accepted by Midnight maker flows: a PriceRatifierV1 or RateRatifierV1 tree, or
@@ -39,8 +37,8 @@ export type OfferValidationParams = Omit<
 export type MidnightMakerTreeInput =
   | PriceRatifierV1TreeCreateRequest
   | RateRatifierV1TreeCreateRequest
-  | Tree<"priceV1">
-  | Tree<"rateV1">;
+  | Tree<'priceV1'>
+  | Tree<'rateV1'>;
 
 /** Parameters for building and validating Midnight offer data. */
 export interface GetOffersDataParams {
@@ -58,8 +56,8 @@ export interface GetOffersDataParams {
 export interface OffersData {
   readonly accountAddress: Address;
   readonly groups: readonly Hex[];
-  readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
-  readonly ratifierType: "priceV1" | "rateV1";
+  readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
+  readonly ratifierType: 'priceV1' | 'rateV1';
   readonly ratifier: Address;
   /** Encoded offer payload for `tree.root`. */
   readonly payload: Hex;
@@ -141,6 +139,26 @@ export type MidnightRequirementsParams = Record<string, never>;
  *
  * @example
  * ```ts
+ * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+ * import type { MidnightTakeLendParams } from "@morpho-org/morpho-sdk/entities";
+ * import {
+ *   createPublicClient,
+ *   http,
+ *   type Account,
+ *   type Chain,
+ *   type Transport,
+ *   type WalletClient,
+ * } from "viem";
+ * import { base } from "viem/chains";
+ *
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const lender = walletClient.account.address;
+ * declare const inputs: Omit<MidnightTakeLendParams, "accountAddress">;
+ * const params: MidnightTakeLendParams = { ...inputs, accountAddress: lender };
+ * const client = createPublicClient({ chain: base, transport: http() }).extend(
+ *   morphoViemExtension(),
+ * );
+ * const midnight = client.morpho.midnight(base.id);
  * const output = midnight.takeLend(params);
  * const requirements = await output.getRequirements();
  * for (const requirement of requirements) {
@@ -168,6 +186,26 @@ export type MidnightActionOutput<
  *
  * @example
  * ```ts
+ * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+ * import type { MidnightMakeOffersParams } from "@morpho-org/morpho-sdk/entities";
+ * import {
+ *   createPublicClient,
+ *   http,
+ *   type Account,
+ *   type Chain,
+ *   type Transport,
+ *   type WalletClient,
+ * } from "viem";
+ * import { base } from "viem/chains";
+ *
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const maker = walletClient.account.address;
+ * declare const inputs: Omit<MidnightMakeOffersParams, "accountAddress">;
+ * const params: MidnightMakeOffersParams = { ...inputs, accountAddress: maker };
+ * const client = createPublicClient({ chain: base, transport: http() }).extend(
+ *   morphoViemExtension(),
+ * );
+ * const midnight = client.morpho.midnight(base.id);
  * const output = await midnight.makeBorrow(params);
  * console.log(output.root, output.groups);
  * for (const requirement of await output.getRequirements()) {
@@ -182,11 +220,10 @@ export type MidnightActionOutput<
  * await walletClient.sendTransaction(output.buildTx());
  * ```
  */
-export interface MakeOffersOutput
-  extends MidnightActionOutput<MidnightCancelAndMakeAction> {
+export interface MakeOffersOutput extends MidnightActionOutput<MidnightCancelAndMakeAction> {
   readonly groups: readonly Hex[];
   readonly root: Hex;
-  readonly ratifierType: "priceV1" | "rateV1";
+  readonly ratifierType: 'priceV1' | 'rateV1';
 }
 
 /** Parameters shared by Midnight market action flows. */
@@ -209,9 +246,7 @@ export interface MidnightPositionHealthParams {
 }
 
 /** Parameters for the Midnight take-lend taker flow. */
-export interface TakeLendParams
-  extends MarketActionParams,
-    MidnightReferralFeeParams {
+export interface TakeLendParams extends MarketActionParams, MidnightReferralFeeParams {
   /** Loan assets paid with a unit floor, or units bought with a loan-asset cap. */
   readonly target: MidnightBuyTarget;
   /** Optional native ETH sent as `value`; the bundle wraps it into the chain's wNative and transfers
@@ -228,9 +263,7 @@ export interface TakeLendParams
 
 /** Parameters for the Midnight take-borrow taker flow. */
 export interface TakeBorrowParams
-  extends MarketActionParams,
-    MidnightPositionHealthParams,
-    MidnightReferralFeeParams {
+  extends MarketActionParams, MidnightPositionHealthParams, MidnightReferralFeeParams {
   /** Loan assets received with a unit cap, or units sold with a loan-asset floor. */
   readonly target: MidnightSellTarget;
   /** Recipient of the borrowed loan assets. Defaults to `accountAddress`. */
@@ -241,9 +274,7 @@ export interface TakeBorrowParams
 }
 
 /** Parameters for the Midnight credit-withdrawal taker flow. */
-export interface TakeWithdrawParams
-  extends MarketActionParams,
-    MidnightReferralFeeParams {
+export interface TakeWithdrawParams extends MarketActionParams, MidnightReferralFeeParams {
   /** Loan assets received with a credit-unit cap, or credit units sold with a loan-asset floor. */
   readonly target: MidnightSellTarget;
   /** Recipient of the withdrawn loan assets. Defaults to `accountAddress`. */
@@ -266,9 +297,7 @@ export interface SupplyCollateralTakeBorrowParams extends TakeBorrowParams {
 
 /** Parameters for the Midnight offer-based repay-and-withdraw-collateral taker flow. */
 export interface TakeRepayWithdrawCollateralParams
-  extends MarketActionParams,
-    MidnightPositionHealthParams,
-    MidnightReferralFeeParams {
+  extends MarketActionParams, MidnightPositionHealthParams, MidnightReferralFeeParams {
   /** Loan assets paid with a unit floor, or debt units repaid with a loan-asset cap. `units: maxUint256` targets the whole debt; `assets` and `maxBuyerAssets` bound the loan assets pulled and must be below `maxUint256`. */
   readonly target: MidnightBuyTarget;
   /** Optional native ETH sent as `value`; the bundle wraps it into the chain's wNative and transfers
@@ -298,8 +327,7 @@ export interface SupplyCollateralParams extends MarketActionParams {
 }
 
 /** Parameters for a Midnight collateral supply with native wrapping. */
-export interface SupplyCollateralWithNativeParams
-  extends SupplyCollateralParams {
+export interface SupplyCollateralWithNativeParams extends SupplyCollateralParams {
   /** Positive native funding in wei, capped at the supplied wNative collateral. */
   readonly nativeAmount: bigint;
   /** Bundle execution deadline. Pass `maxUint256` explicitly for no expiry. */
@@ -317,9 +345,7 @@ export interface SupplyCollateralBatchParams extends MarketActionParams {
 }
 
 /** Parameters for a direct Midnight collateral withdrawal. */
-export interface WithdrawCollateralParams
-  extends MarketActionParams,
-    MidnightPositionHealthParams {
+export interface WithdrawCollateralParams extends MarketActionParams, MidnightPositionHealthParams {
   readonly collateralIndex?: bigint;
   /** Collateral assets to withdraw; maxUint256 resolves the snapshot's whole balance. */
   readonly assets: bigint;
@@ -329,8 +355,7 @@ export interface WithdrawCollateralParams
 
 /** Parameters for an atomic direct Midnight collateral withdrawal batch. */
 export interface WithdrawCollateralBatchParams
-  extends MarketActionParams,
-    MidnightPositionHealthParams {
+  extends MarketActionParams, MidnightPositionHealthParams {
   /** Ordered unique indexes; maxUint256 resolves that index's whole snapshot balance. */
   readonly collateralWithdrawals: readonly MidnightCollateralTransfer[];
   /** Defaults to accountAddress for every withdrawal. */
@@ -348,8 +373,7 @@ export interface RedeemParams extends ReferenceTimestampParams {
 
 /** Parameters for the Midnight repay-and-withdraw-collateral flow. */
 export interface RepayWithdrawCollateralParams
-  extends MarketActionParams,
-    MidnightPositionHealthParams {
+  extends MarketActionParams, MidnightPositionHealthParams {
   /** `{ type: "assets", assets }` repays exactly `assets` (`0n` only withdraws); `{ type: "full", maxBuyerAssets }` repays the whole debt at execution with a finite asset cap. */
   readonly repay: MidnightRepay;
   /** Optional native ETH sent as `value`; the bundle wraps it into the chain's wNative and transfers

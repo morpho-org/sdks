@@ -1,8 +1,11 @@
-import type { BlockTag, Client } from "viem";
-import { getBlock } from "viem/actions";
-import { InvalidSimulationResponseError } from "../../errors.js";
-import type { StateBlock } from "../../params.js";
-import { rpc } from "./eth-simulate-v1.js";
+import type { BlockTag, Client } from 'viem';
+
+import { getBlock } from 'viem/actions';
+
+import type { StateBlock } from '../../params.js';
+
+import { InvalidSimulationResponseError } from '../../errors.js';
+import { rpc } from './eth-simulate-v1.js';
 
 /** A resolved {@link StateBlock} with the block gas limit the node reported, if any. @internal */
 export interface PinnedBlock extends StateBlock {
@@ -37,18 +40,13 @@ export async function resolvePinnedBlock(params: {
 }): Promise<PinnedBlock> {
   const { client, blockNumber, block: supplied } = params;
   const selection =
-    typeof blockNumber === "bigint"
-      ? { blockNumber }
-      : { blockTag: blockNumber ?? "latest" };
-  const block = await rpc("eth_getBlock", () =>
-    getBlock(
-      client,
-      supplied === undefined ? selection : { blockHash: supplied.hash },
-    ),
+    typeof blockNumber === 'bigint' ? { blockNumber } : { blockTag: blockNumber ?? 'latest' };
+  const block = await rpc('eth_getBlock', () =>
+    getBlock(client, supplied === undefined ? selection : { blockHash: supplied.hash }),
   );
   if (block.number === null || block.hash === null) {
     throw new InvalidSimulationResponseError(
-      "eth_getBlock returned a block without number or hash. Check that the endpoint resolved the requested state block.",
+      'eth_getBlock returned a block without number or hash. Check that the endpoint resolved the requested state block.',
     );
   }
   if (
@@ -58,13 +56,13 @@ export async function resolvePinnedBlock(params: {
       block.hash.toLowerCase() !== supplied.hash.toLowerCase())
   ) {
     throw new InvalidSimulationResponseError(
-      "The supplied block fields do not match the block returned for its hash. Supply the number, hash and timestamp from the same block.",
+      'The supplied block fields do not match the block returned for its hash. Supply the number, hash and timestamp from the same block.',
     );
   }
   return {
     number: block.number,
     hash: block.hash,
     timestamp: block.timestamp,
-    ...(typeof block.gasLimit === "bigint" && { gasLimit: block.gasLimit }),
+    ...(typeof block.gasLimit === 'bigint' && { gasLimit: block.gasLimit }),
   };
 }

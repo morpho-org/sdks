@@ -1,3 +1,5 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
   Market,
   MarketParams,
@@ -8,23 +10,22 @@ import {
   Offer,
   rateRatifierV1Abi,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 import {
   type E2eScenario,
   getE2eAsset,
   installE2eAsset,
   installE2eOracle,
   wrapE2eNative,
-} from "@morpho-org/morpho-test";
+} from '@morpho-org/morpho-test';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnight';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Chain,
@@ -37,9 +38,11 @@ import {
   parseEther,
   parseEventLogs,
   zeroAddress,
-} from "viem";
-import { expect } from "vitest";
-import type { MidnightActionOutput } from "../../src/entities/midnight/types.js";
+} from 'viem';
+import { expect } from 'vitest';
+
+import type { MidnightActionOutput } from '../../src/entities/midnight/types.js';
+
 import {
   type ActionRequirement,
   type BaseAction,
@@ -51,31 +54,26 @@ import {
   isRequirementSignature,
   midnightCancelAndMake,
   morphoViemExtension,
-} from "../../src/index.js";
-import { createE2eMarket, describeE2e } from "./setup.js";
+} from '../../src/index.js';
+import { createE2eMarket, describeE2e } from './setup.js';
 
 const scenario: E2eScenario = {
-  name: "midnight-native",
-  requires: [
-    "midnight",
-    "midnightBundlesV2",
-    "setterRatifier",
-    "rateRatifierV1",
-  ],
+  name: 'midnight-native',
+  requires: ['midnight', 'midnightBundlesV2', 'setterRatifier', 'rateRatifierV1'],
 };
 const liveOfferScenario: E2eScenario = {
-  name: "midnight-native-live-offer",
-  requires: ["midnight", "midnightBundlesV2", "rateRatifierV1", "wNative"],
+  name: 'midnight-native-live-offer',
+  requires: ['midnight', 'midnightBundlesV2', 'rateRatifierV1', 'wNative'],
 };
 const blueScenario: E2eScenario = {
-  name: "midnight-native-blue",
+  name: 'midnight-native-blue',
   requires: [
-    "midnight",
-    "midnightBundlesV2",
-    "blue",
-    "adaptiveCurveIrm",
-    "midnightBlueBuyCallbackFactory",
-    "rateRatifierV1",
+    'midnight',
+    'midnightBundlesV2',
+    'blue',
+    'adaptiveCurveIrm',
+    'midnightBlueBuyCallbackFactory',
+    'rateRatifierV1',
   ],
 };
 
@@ -83,18 +81,17 @@ type Client = AnvilTestClient<Chain>;
 type Output = MidnightActionOutput<BaseAction>;
 
 const { A, B, C, D } = E2E_MIDNIGHT_WALLETS;
-const units = parseEther("1");
+const units = parseEther('1');
 const collateralAssets = 4n * units;
 const oraclePrice = 10n ** 36n;
 const takeGas = 8_000_000n;
 const deadline = () => Time.timestamp() + 600n;
-const wethCollateralLoanToken =
-  "0xE2e0000000000000000000000000000000000004" as Address;
+const wethCollateralLoanToken = '0xE2e0000000000000000000000000000000000004' as Address;
 
 const setUp = async (params: {
   readonly client: Client;
   readonly chainId: number;
-  readonly wallets: Parameters<typeof fundE2eMidnightWallets>[1]["wallets"];
+  readonly wallets: Parameters<typeof fundE2eMidnightWallets>[1]['wallets'];
   readonly maturity?: bigint;
   readonly nativeCollateral?: boolean;
 }) => {
@@ -109,7 +106,7 @@ const setUp = async (params: {
         ...initial.params,
         collateralParams: initial.params.collateralParams.map((collateral) => ({
           ...collateral,
-          token: getChainAddress(chainId, "wNative"),
+          token: getChainAddress(chainId, 'wNative'),
         })),
       })
     : initial.params;
@@ -132,13 +129,13 @@ const position = async (ctx: Ctx, user: Address) => {
   const [credit, , , , debt] = await ctx.client.readContract({
     address: ctx.market.midnight,
     abi: midnightAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [ctx.marketId, user],
   });
   const collateral = await ctx.client.readContract({
     address: ctx.market.midnight,
     abi: midnightAbi,
-    functionName: "collateral",
+    functionName: 'collateral',
     args: [ctx.marketId, user, 0n],
   });
   return { credit, debt, collateral };
@@ -152,17 +149,14 @@ const tokenBalance = (params: {
   params.client.readContract({
     address: params.token,
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     args: [params.account],
   });
 
-const send = async (
-  client: Client,
-  transaction: Parameters<Client["sendTransaction"]>[0],
-) => {
+const send = async (client: Client, transaction: Parameters<Client['sendTransaction']>[0]) => {
   const hash = await client.sendTransaction(transaction);
   const receipt = await client.waitForTransactionReceipt({ hash });
-  expect(receipt.status).toBe("success");
+  expect(receipt.status).toBe('success');
   return receipt;
 };
 
@@ -174,12 +168,11 @@ const sendRequirements = async (
   },
 ) => {
   for (const requirement of params.requirements) {
-    if (isRequirementSignature(requirement))
-      expect.unreachable("expected onchain requirements");
+    if (isRequirementSignature(requirement)) expect.unreachable('expected onchain requirements');
     await send(client, {
       ...requirement,
       account: params.account,
-    } as Parameters<Client["sendTransaction"]>[0]);
+    } as Parameters<Client['sendTransaction']>[0]);
   }
 };
 
@@ -195,7 +188,7 @@ const execute = async (
     ...params.output.buildTx(),
     account: params.account,
     gas: takeGas,
-  } as Parameters<Client["sendTransaction"]>[0]);
+  } as Parameters<Client['sendTransaction']>[0]);
 };
 
 const executeNative = async (
@@ -208,8 +201,8 @@ const executeNative = async (
   },
 ) => {
   const { account, nativeAmount, output, maxPull } = params;
-  const wNative = getChainAddress(ctx.chainId, "wNative");
-  const bundles = getChainAddress(ctx.chainId, "midnightBundlesV2");
+  const wNative = getChainAddress(ctx.chainId, 'wNative');
+  const bundles = getChainAddress(ctx.chainId, 'midnightBundlesV2');
   const existing = await tokenBalance({
     client: ctx.client,
     token: wNative,
@@ -219,8 +212,8 @@ const executeNative = async (
     await ctx.client.writeContract({
       account,
       address: wNative,
-      abi: parseAbi(["function withdraw(uint256) external"]),
-      functionName: "withdraw",
+      abi: parseAbi(['function withdraw(uint256) external']),
+      functionName: 'withdraw',
       args: [existing],
     });
   if (nativeAmount < maxPull)
@@ -233,7 +226,7 @@ const executeNative = async (
     account,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [bundles, maxPull - nativeAmount],
   });
   const approval = (await output.getRequirements()).find(
@@ -252,13 +245,13 @@ const executeNative = async (
     await ctx.client.readContract({
       address: wNative,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       args: [account, bundles],
     }),
   ).toBeGreaterThanOrEqual(maxPull);
   await ctx.client.setBalance({
     address: account,
-    value: nativeAmount + parseEther("1"),
+    value: nativeAmount + parseEther('1'),
   });
   const nativeBefore = await ctx.client.getBalance({ address: account });
   const wNativeEthBefore = await ctx.client.getBalance({ address: wNative });
@@ -272,7 +265,7 @@ const executeNative = async (
     ...output.buildTx(),
     account,
     gas: takeGas,
-  } as Parameters<Client["sendTransaction"]>[0];
+  } as Parameters<Client['sendTransaction']>[0];
   expect(transaction.value).toBe(nativeAmount);
   const receipt = await send(ctx.client, transaction);
   const nativeAfter = await ctx.client.getBalance({ address: account });
@@ -286,7 +279,7 @@ const executeNative = async (
   const transfers = parseEventLogs({
     abi: erc20Abi,
     logs: receipt.logs.filter((log) => isAddressEqual(log.address, wNative)),
-    eventName: "Transfer",
+    eventName: 'Transfer',
   });
   const pulled = transfers.reduce((total, { args }) => {
     if (
@@ -330,10 +323,7 @@ const executeNative = async (
   return { pulled, receipt };
 };
 
-const openLoan = async (
-  ctx: Ctx,
-  params: { readonly nativeAmount?: bigint } = {},
-) => {
+const openLoan = async (ctx: Ctx, params: { readonly nativeAmount?: bigint } = {}) => {
   await execute(ctx, {
     account: B,
     output: ctx.midnight.supplyCollateral({
@@ -350,7 +340,7 @@ const openLoan = async (
       maker: B,
       expiry: ctx.market.maturity,
       tick: 5_000n,
-      ratifier: getChainAddress(ctx.chainId, "setterRatifier"),
+      ratifier: getChainAddress(ctx.chainId, 'setterRatifier'),
       receiverIfMakerIsSeller: B,
       maxUnits: units,
     }),
@@ -364,13 +354,11 @@ const openLoan = async (
   const take = ctx.midnight.takeLend({
     marketData: ctx.marketData,
     accountAddress: A,
-    target: { type: "units", units, maxBuyerAssets: 2n * units },
+    target: { type: 'units', units, maxBuyerAssets: 2n * units },
     takeableOffers: getE2eTakeableOffers({ tree, units }),
     maxContinuousFee: maxUint256,
     deadline: deadline(),
-    ...(params.nativeAmount === undefined
-      ? {}
-      : { nativeAmount: params.nativeAmount }),
+    ...(params.nativeAmount === undefined ? {} : { nativeAmount: params.nativeAmount }),
   });
   if (params.nativeAmount === undefined) {
     await execute(ctx, { account: A, output: take });
@@ -396,15 +384,15 @@ const positionData = async (ctx: Ctx, accountAddress: Address) =>
 
 describeE2e(
   {
-    name: "midnight-native-standalone-collateral",
-    requires: ["midnight", "midnightBundlesV2", "wNative"],
+    name: 'midnight-native-standalone-collateral',
+    requires: ['midnight', 'midnightBundlesV2', 'wNative'],
   },
   (test, { chainId }) => {
     for (const [funding, nativeAmount] of [
-      ["direct", 0n],
-      ["full", collateralAssets],
-      ["partial", collateralAssets / 4n],
-      ["one wei", 1n],
+      ['direct', 0n],
+      ['full', collateralAssets],
+      ['partial', collateralAssets / 4n],
+      ['one wei', 1n],
     ] as const) {
       test(`standalone collateral supply accounts for every wei (${funding})`, async ({
         client,
@@ -416,8 +404,8 @@ describeE2e(
           nativeCollateral: true,
         });
         const account = client.account;
-        const wNative = getChainAddress(chainId, "wNative");
-        const bundles = getChainAddress(chainId, "midnightBundlesV2");
+        const wNative = getChainAddress(chainId, 'wNative');
+        const bundles = getChainAddress(chainId, 'midnightBundlesV2');
         await client.setBalance({
           address: account.address,
           value: 3n * collateralAssets,
@@ -437,18 +425,18 @@ describeE2e(
           now,
         };
         const output =
-          funding === "direct"
+          funding === 'direct'
             ? ctx.midnight.supplyCollateral(params)
             : ctx.midnight.supplyCollateralWithNative({
                 ...params,
                 nativeAmount,
                 deadline: now + 600n,
               });
-        const spender = funding === "direct" ? ctx.market.midnight : bundles;
+        const spender = funding === 'direct' ? ctx.market.midnight : bundles;
         const requirements = await output.getRequirements();
-        if (funding === "direct") {
+        if (funding === 'direct') {
           expect(requirements.map(({ action }) => action)).toEqual([
-            { type: "erc20Approval", args: { spender, amount: maxUint256 } },
+            { type: 'erc20Approval', args: { spender, amount: maxUint256 } },
           ]);
           expect(output.buildTx()).toMatchObject({ to: spender, value: 0n });
         }
@@ -479,10 +467,10 @@ describeE2e(
         const rollupFees = async () =>
           chainId === ChainId.BaseMainnet
             ? (await client.getBalance({
-                address: "0x420000000000000000000000000000000000001A",
+                address: '0x420000000000000000000000000000000000001A',
               })) +
               (await client.getBalance({
-                address: "0x420000000000000000000000000000000000001b",
+                address: '0x420000000000000000000000000000000000001b',
               }))
             : 0n;
         const before = await balances();
@@ -515,7 +503,7 @@ describeE2e(
               isAddressEqual(address, ctx.market.midnight),
             ),
           }).map(({ eventName }) => eventName),
-        ).toEqual(["MarketCreated", "SupplyCollateral"]);
+        ).toEqual(['MarketCreated', 'SupplyCollateral']);
 
         if (nativeAmount < collateralAssets) {
           await wrapE2eNative(client, {
@@ -528,14 +516,12 @@ describeE2e(
           account,
           address: wNative,
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [spender, 0n],
         });
         const beforeRevert = await balances();
         const feesBeforeRevert = await rollupFees();
-        expect(beforeRevert.weth + nativeAmount).toBeGreaterThanOrEqual(
-          collateralAssets,
-        );
+        expect(beforeRevert.weth + nativeAmount).toBeGreaterThanOrEqual(collateralAssets);
         const beforeRevertPosition = await position(ctx, account.address);
         const failedHash = await client.sendTransaction({
           ...output.buildTx(),
@@ -545,7 +531,7 @@ describeE2e(
         const failed = await client.waitForTransactionReceipt({
           hash: failedHash,
         });
-        expect(failed.status).toBe("reverted");
+        expect(failed.status).toBe('reverted');
         expect(failed.logs).toEqual([]);
         expect(await balances()).toEqual({
           ...beforeRevert,
@@ -554,13 +540,11 @@ describeE2e(
             failed.gasUsed * failed.effectiveGasPrice -
             ((await rollupFees()) - feesBeforeRevert),
         });
-        expect(await position(ctx, account.address)).toEqual(
-          beforeRevertPosition,
-        );
+        expect(await position(ctx, account.address)).toEqual(beforeRevertPosition);
       });
     }
 
-    test("standalone native collateral supply refuses requirements after expiry", async ({
+    test('standalone native collateral supply refuses requirements after expiry', async ({
       client,
     }) => {
       const ctx = await setUp({
@@ -584,15 +568,13 @@ describeE2e(
       expect(await output.getRequirements()).toHaveLength(2);
       await client.setNextBlockTimestamp({ timestamp: supplyDeadline + 1n });
       await client.mine({ blocks: 1 });
-      await expect(output.getRequirements()).rejects.toBeInstanceOf(
-        ExpiredDeadlineError,
-      );
+      await expect(output.getRequirements()).rejects.toBeInstanceOf(ExpiredDeadlineError);
     });
   },
 );
 
 describeE2e(liveOfferScenario, (test, { chainId }) => {
-  test("standalone native collateral supply preserves a published, fillable borrow offer", async ({
+  test('standalone native collateral supply preserves a published, fillable borrow offer', async ({
     client,
   }) => {
     const { timestamp: now } = await client.getBlock();
@@ -604,12 +586,12 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
       nativeCollateral: true,
       wallets: { A: {}, B: {} },
     });
-    const wNative = getChainAddress(chainId, "wNative");
-    const bundles = getChainAddress(chainId, "midnightBundlesV2");
-    const ratifier = getChainAddress(chainId, "rateRatifierV1");
-    const group = `0x${"b".repeat(64)}` as Hex;
+    const wNative = getChainAddress(chainId, 'wNative');
+    const bundles = getChainAddress(chainId, 'midnightBundlesV2');
+    const ratifier = getChainAddress(chainId, 'rateRatifierV1');
+    const group = `0x${'b'.repeat(64)}` as Hex;
     const tree = Tree.create({
-      type: "rateV1",
+      type: 'rateV1',
       entries: [
         {
           offer: Offer.create({
@@ -623,7 +605,7 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
             receiverIfMakerIsSeller: B,
             maxUnits: units,
           }),
-          rate: parseEther("1"),
+          rate: parseEther('1'),
         },
       ],
     });
@@ -653,7 +635,7 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
     const take = ctx.midnight.takeLend({
       marketData,
       accountAddress: A,
-      target: { type: "units", units, maxBuyerAssets: 2n * units },
+      target: { type: 'units', units, maxBuyerAssets: 2n * units },
       takeableOffers: getE2eTakeableOffers({ tree, units }),
       maxContinuousFee: maxUint256,
       now,
@@ -670,21 +652,21 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
       client.readContract({
         address: ctx.market.midnight,
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [B, operator],
       });
     const readConsumed = () =>
       client.readContract({
         address: ctx.market.midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [B, group],
       });
     const publicationState = async () => ({
       rootRatified: await client.readContract({
         address: ratifier,
         abi: rateRatifierV1Abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [B, tree.root],
       }),
       consumed: await readConsumed(),
@@ -723,11 +705,11 @@ describeE2e(liveOfferScenario, (test, { chainId }) => {
 });
 
 describeE2e(scenario, (test, { chainId }) => {
-  for (const funding of ["full", "partial"] as const) {
-    const nativeFor = (cap: bigint) => (funding === "full" ? cap : cap / 4n);
+  for (const funding of ['full', 'partial'] as const) {
+    const nativeFor = (cap: bigint) => (funding === 'full' ? cap : cap / 4n);
     test.skipIf(getE2eAsset(chainId).requiresInstall)(
       `L1-T8: takeLend wraps native ETH and keeps unpulled WETH (${funding} native)`,
-      { tags: ["nightly"] },
+      { tags: ['nightly'] },
       async ({ client }) => {
         const ctx = await setUp({
           client,
@@ -748,7 +730,7 @@ describeE2e(scenario, (test, { chainId }) => {
 
     test.skipIf(getE2eAsset(chainId).requiresInstall)(
       `L1-T8: takeRepayWithdrawCollateral wraps native ETH and keeps unpulled WETH (${funding} native)`,
-      { tags: ["nightly"] },
+      { tags: ['nightly'] },
       async ({ client }) => {
         const ctx = await setUp({
           client,
@@ -776,7 +758,7 @@ describeE2e(scenario, (test, { chainId }) => {
             maker: D,
             expiry: ctx.market.maturity,
             tick: 5_000n,
-            ratifier: getChainAddress(chainId, "setterRatifier"),
+            ratifier: getChainAddress(chainId, 'setterRatifier'),
             receiverIfMakerIsSeller: D,
             maxUnits: units,
           }),
@@ -795,7 +777,7 @@ describeE2e(scenario, (test, { chainId }) => {
           marketData,
           positionData: borrowerPosition,
           collateralPrices: [oraclePrice],
-          target: { type: "units", units, maxBuyerAssets: 2n * units },
+          target: { type: 'units', units, maxBuyerAssets: 2n * units },
           takeableOffers: getE2eTakeableOffers({ tree, units }),
           repayEnabled: false,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -828,7 +810,7 @@ describeE2e(scenario, (test, { chainId }) => {
 
     test.skipIf(getE2eAsset(chainId).requiresInstall)(
       `L1-T8: direct full repayment wraps native ETH and keeps unpulled WETH (${funding} native)`,
-      { tags: ["nightly"] },
+      { tags: ['nightly'] },
       async ({ client }) => {
         const ctx = await setUp({
           client,
@@ -848,7 +830,7 @@ describeE2e(scenario, (test, { chainId }) => {
           positionData: borrowerPosition,
           collateralPrices: [],
           repay: {
-            type: "full",
+            type: 'full',
             maxBuyerAssets: borrowerPosition.debt + units / 5n,
           },
           collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -874,21 +856,23 @@ describeE2e(scenario, (test, { chainId }) => {
 
     test.skipIf(getE2eAsset(chainId).requiresInstall)(
       `L1-T8: supplyCollateralTakeBorrow wraps native ETH into WETH collateral on the fly (${funding} native)`,
-      { tags: ["nightly"] },
+      { tags: ['nightly'] },
       async ({ client }) => {
-        const wallets: Parameters<typeof fundE2eMidnightWallets>[1]["wallets"] =
-          { A: { loanAssets: 2n * units }, B: {} };
+        const wallets: Parameters<typeof fundE2eMidnightWallets>[1]['wallets'] = {
+          A: { loanAssets: 2n * units },
+          B: {},
+        };
         await installE2eAsset(client, wethCollateralLoanToken);
         const oracle = await installE2eOracle(client);
         const { timestamp } = await client.getBlock();
         const day = 86_400n;
         const market = new MarketParams({
           chainId,
-          midnight: getChainAddress(chainId, "midnight"),
+          midnight: getChainAddress(chainId, 'midnight'),
           loanToken: wethCollateralLoanToken,
           collateralParams: [
             {
-              token: getChainAddress(chainId, "wNative"),
+              token: getChainAddress(chainId, 'wNative'),
               lltv: 770000000000000000n,
               liquidationCursor: 300000000000000000n,
               oracle,
@@ -910,7 +894,7 @@ describeE2e(scenario, (test, { chainId }) => {
           tickSpacing: 1,
         });
         await fundE2eMidnightWallets(client, { wallets: { A: {}, B: {} } });
-        for (const walletName of ["A", "B"] as const) {
+        for (const walletName of ['A', 'B'] as const) {
           const loanAssets = wallets[walletName]?.loanAssets;
           if (loanAssets == null) continue;
           await client.deal({
@@ -925,13 +909,11 @@ describeE2e(scenario, (test, { chainId }) => {
           market,
           marketData: initialMarketData,
           marketId: MarketUtils.toId(market),
-          midnight: client
-            .extend(morphoViemExtension())
-            .morpho.midnight(chainId),
+          midnight: client.extend(morphoViemExtension()).morpho.midnight(chainId),
         };
         await fundE2eMidnightWallets(client, { wallets: { C: {} } });
         await wrapE2eNative(client, {
-          wNative: getChainAddress(chainId, "wNative"),
+          wNative: getChainAddress(chainId, 'wNative'),
           amount: 1n,
           account: C,
         });
@@ -947,7 +929,7 @@ describeE2e(scenario, (test, { chainId }) => {
           account: A,
           address: ctx.market.loanToken,
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [ctx.market.midnight, maxUint256],
         });
         const tree = Tree.create([
@@ -957,7 +939,7 @@ describeE2e(scenario, (test, { chainId }) => {
             maker: A,
             expiry: ctx.market.maturity,
             tick: 5_000n,
-            ratifier: getChainAddress(chainId, "setterRatifier"),
+            ratifier: getChainAddress(chainId, 'setterRatifier'),
             receiverIfMakerIsSeller: zeroAddress,
             maxUnits: units,
           }),
@@ -969,13 +951,11 @@ describeE2e(scenario, (test, { chainId }) => {
           marketData,
           positionData: await positionData(ctx, B),
           collateralPrices: [oraclePrice],
-          collateralSupplies: [
-            { collateralIndex: 0n, assets: collateralAssets },
-          ],
+          collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
           target:
-            funding === "full"
-              ? { type: "units", units, minSellerAssets: 1n }
-              : { type: "assets", assets: units / 2n, maxUnits: units },
+            funding === 'full'
+              ? { type: 'units', units, minSellerAssets: 1n }
+              : { type: 'assets', assets: units / 2n, maxUnits: units },
           takeableOffers: getE2eTakeableOffers({ tree, units }),
           deadline: deadline(),
           nativeAmount: nativeFor(collateralAssets),
@@ -1027,7 +1007,7 @@ describeE2e(scenario, (test, { chainId }) => {
         const lender = await position(ctx, A);
         expect(borrower.collateral).toBe(collateralAssets);
         expect(borrower.debt).toBe(lender.credit);
-        if (funding === "full") expect(borrower.debt).toBe(units);
+        if (funding === 'full') expect(borrower.debt).toBe(units);
         else {
           expect(paid).toBe(units / 2n);
           expect(borrower.debt).toBeGreaterThan(0n);
@@ -1038,21 +1018,20 @@ describeE2e(scenario, (test, { chainId }) => {
 
     test.skipIf(getE2eAsset(chainId).requiresInstall)(
       `L1-T8: supplyCollateralMakeBorrow wraps native ETH into WETH collateral on the fly (${funding} native)`,
-      { tags: ["nightly"] },
+      { tags: ['nightly'] },
       async ({ client }) => {
-        const wallets: Parameters<typeof fundE2eMidnightWallets>[1]["wallets"] =
-          { A: {}, B: {} };
+        const wallets: Parameters<typeof fundE2eMidnightWallets>[1]['wallets'] = { A: {}, B: {} };
         await installE2eAsset(client, wethCollateralLoanToken);
         const oracle = await installE2eOracle(client);
         const { timestamp } = await client.getBlock();
         const day = 86_400n;
         const market = new MarketParams({
           chainId,
-          midnight: getChainAddress(chainId, "midnight"),
+          midnight: getChainAddress(chainId, 'midnight'),
           loanToken: wethCollateralLoanToken,
           collateralParams: [
             {
-              token: getChainAddress(chainId, "wNative"),
+              token: getChainAddress(chainId, 'wNative'),
               lltv: 770000000000000000n,
               liquidationCursor: 300000000000000000n,
               oracle,
@@ -1074,7 +1053,7 @@ describeE2e(scenario, (test, { chainId }) => {
           tickSpacing: 1,
         });
         await fundE2eMidnightWallets(client, { wallets: { A: {}, B: {} } });
-        for (const walletName of ["A", "B"] as const) {
+        for (const walletName of ['A', 'B'] as const) {
           const loanAssets = wallets[walletName]?.loanAssets;
           if (loanAssets == null) continue;
           await client.deal({
@@ -1089,14 +1068,12 @@ describeE2e(scenario, (test, { chainId }) => {
           market,
           marketData: initialMarketData,
           marketId: MarketUtils.toId(market),
-          midnight: client
-            .extend(morphoViemExtension())
-            .morpho.midnight(chainId),
+          midnight: client.extend(morphoViemExtension()).morpho.midnight(chainId),
         };
         const output = await ctx.midnight.supplyCollateralMakeBorrow({
           accountAddress: B,
           offers: Tree.create({
-            type: "rateV1",
+            type: 'rateV1',
             entries: [
               {
                 offer: Offer.create({
@@ -1105,17 +1082,14 @@ describeE2e(scenario, (test, { chainId }) => {
                   maker: B,
                   expiry: ctx.market.maturity,
                   tick: 5_000n,
-                  group: `0x${"b".repeat(64)}` as Hex,
-                  ratifier: getChainAddress(
-                    Number(ctx.market.chainId),
-                    "rateRatifierV1",
-                  ),
+                  group: `0x${'b'.repeat(64)}` as Hex,
+                  ratifier: getChainAddress(Number(ctx.market.chainId), 'rateRatifierV1'),
                   continuousFeeCap: 0n,
                   receiverIfMakerIsSeller: B,
                   maxUnits: units,
                   maxAssets: 0n,
                   callback: zeroAddress,
-                  callbackData: "0x",
+                  callbackData: '0x',
                 }),
                 rate: 1_000_000_000n,
               },
@@ -1143,9 +1117,9 @@ describeE2e(scenario, (test, { chainId }) => {
         });
         await expect(
           ctx.client.readContract({
-            address: getChainAddress(ctx.chainId, "rateRatifierV1"),
+            address: getChainAddress(ctx.chainId, 'rateRatifierV1'),
             abi: rateRatifierV1Abi,
-            functionName: "isRootRatified",
+            functionName: 'isRootRatified',
             args: [B, output.root],
           }),
         ).resolves.toBe(true);
@@ -1154,34 +1128,31 @@ describeE2e(scenario, (test, { chainId }) => {
   }
 });
 describeE2e(blueScenario, (test, { chainId }) => {
-  for (const funding of ["full", "partial"] as const) {
+  for (const funding of ['full', 'partial'] as const) {
     for (const combined of [false, true]) {
-      const nativeFor = (cap: bigint) => (funding === "full" ? cap : cap / 4n);
+      const nativeFor = (cap: bigint) => (funding === 'full' ? cap : cap / 4n);
       test.skipIf(getE2eAsset(chainId).requiresInstall)(
         `L1-T8: supplyBlueMakeLend wraps native ETH into WETH parked on Blue (${funding} native, combined collateral: ${combined})`,
-        { tags: ["nightly"] },
+        { tags: ['nightly'] },
         async ({ client }) => {
           const { timestamp } = await client.getBlock();
           const day = 86_400n;
           const ctx = await setUp({
             client,
             chainId,
-            maturity:
-              ((timestamp + 365n * day) / day + 1n) * day + 15n * 3_600n,
+            maturity: ((timestamp + 365n * day) / day + 1n) * day + 15n * 3_600n,
             nativeCollateral: combined,
             wallets: { A: {}, B: {}, C: {} },
           });
           const blueMarket = await createE2eMarket(client, chainId);
-          const blue = client
-            .extend(morphoViemExtension())
-            .morpho.blue(blueMarket, chainId);
+          const blue = client.extend(morphoViemExtension()).morpho.blue(blueMarket, chainId);
           const seed = blue.supply({
             userAddress: C,
             assets: 2n * units,
             deadline: maxUint256,
           });
           await wrapE2eNative(client, {
-            wNative: getChainAddress(chainId, "wNative"),
+            wNative: getChainAddress(chainId, 'wNative'),
             amount: 2n * units,
             account: C,
           });
@@ -1193,12 +1164,10 @@ describeE2e(blueScenario, (test, { chainId }) => {
             ...seed.buildTx(),
             account: C,
             gas: takeGas,
-          } as Parameters<Client["sendTransaction"]>[0]);
+          } as Parameters<Client['sendTransaction']>[0]);
           const assetsToPark = units;
-          const maxPull = combined
-            ? assetsToPark + collateralAssets
-            : assetsToPark;
-          const callbackSalt = `0x${"c".repeat(64)}` as Hex;
+          const maxPull = combined ? assetsToPark + collateralAssets : assetsToPark;
+          const callbackSalt = `0x${'c'.repeat(64)}` as Hex;
           const callback = getMidnightBlueBuyCallbackAddress({
             chainId,
             owner: A,
@@ -1207,7 +1176,7 @@ describeE2e(blueScenario, (test, { chainId }) => {
           const blueOutput = await ctx.midnight.supplyBlueMakeLend({
             accountAddress: A,
             offers: Tree.create({
-              type: "rateV1",
+              type: 'rateV1',
               entries: [
                 {
                   offer: Offer.create({
@@ -1216,11 +1185,8 @@ describeE2e(blueScenario, (test, { chainId }) => {
                     maker: A,
                     expiry: ctx.market.maturity,
                     tick: 5_000n,
-                    group: `0x${"a".repeat(64)}` as Hex,
-                    ratifier: getChainAddress(
-                      Number(ctx.market.chainId),
-                      "rateRatifierV1",
-                    ),
+                    group: `0x${'a'.repeat(64)}` as Hex,
+                    ratifier: getChainAddress(Number(ctx.market.chainId), 'rateRatifierV1'),
                     continuousFeeCap: 0n,
                     receiverIfMakerIsSeller: zeroAddress,
                     maxUnits: 0n,
@@ -1245,15 +1211,14 @@ describeE2e(blueScenario, (test, { chainId }) => {
               abi: midnightBundlesV2Abi,
               data: blueOutput.buildTx().data,
             });
-            if (decoded.functionName !== "midnightBundlesV2CancelAndMake")
-              expect.unreachable();
+            if (decoded.functionName !== 'midnightBundlesV2CancelAndMake') expect.unreachable();
             const tx = midnightCancelAndMake({
               chainId,
               cancellations: [],
               deadline: deadline(),
               nativeAmount: nativeFor(maxPull),
               publication: {
-                ratifier: getChainAddress(chainId, "rateRatifierV1"),
+                ratifier: getChainAddress(chainId, 'rateRatifierV1'),
                 root: blueOutput.root,
                 groups: blueOutput.groups,
                 payload: decoded.args[14],
@@ -1275,9 +1240,9 @@ describeE2e(blueScenario, (test, { chainId }) => {
                 ...(await getMidnightApprovalRequirements({
                   viemClient: client,
                   chainId,
-                  token: getChainAddress(chainId, "wNative"),
+                  token: getChainAddress(chainId, 'wNative'),
                   owner: A,
-                  spender: getChainAddress(chainId, "midnightBundlesV2"),
+                  spender: getChainAddress(chainId, 'midnightBundlesV2'),
                   amount: maxPull,
                 })),
               ],
@@ -1301,9 +1266,9 @@ describeE2e(blueScenario, (test, { chainId }) => {
           expect(callbackPosition.supplyShares).toBeGreaterThan(0n);
           await expect(
             ctx.client.readContract({
-              address: getChainAddress(ctx.chainId, "rateRatifierV1"),
+              address: getChainAddress(ctx.chainId, 'rateRatifierV1'),
               abi: rateRatifierV1Abi,
-              functionName: "isRootRatified",
+              functionName: 'isRootRatified',
               args: [A, blueOutput.root],
             }),
           ).resolves.toBe(true);

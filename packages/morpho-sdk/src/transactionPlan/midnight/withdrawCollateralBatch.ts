@@ -1,41 +1,31 @@
-import {
-  type AccrualPosition,
-  type Market,
-  MarketUtils,
-} from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { parseMidnightWithdrawCollateralBatchPreparation } from "../../actions/midnight/parseCollateralBatch.js";
-import { midnightWithdrawCollateralBatch } from "../../actions/midnight/withdrawCollateralBatch.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { computeMidnightPostWithdrawalCollateral } from "../../helpers/computeMidnightPostWithdrawalCollateral.js";
-import {
-  validateMidnightWithdrawHealth,
-  validateReferenceTime,
-} from "../../helpers/validate.js";
-import type {
-  MidnightCollateralTransfer,
-  ReferenceTimestampParams,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
+import type { Address, Client } from 'viem';
+
+import { type AccrualPosition, type Market, MarketUtils } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { MidnightCollateralTransfer, ReferenceTimestampParams } from '../../types/index.js';
+import type { Action, TransactionPlan } from '../types.js';
+
+import { parseMidnightWithdrawCollateralBatchPreparation } from '../../actions/midnight/parseCollateralBatch.js';
+import { midnightWithdrawCollateralBatch } from '../../actions/midnight/withdrawCollateralBatch.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { computeMidnightPostWithdrawalCollateral } from '../../helpers/computeMidnightPostWithdrawalCollateral.js';
+import { validateMidnightWithdrawHealth, validateReferenceTime } from '../../helpers/validate.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
 import {
   storedMarketTuple,
   validateCollateralPriceTypes,
   validateCollateralTransferInputs,
   validateStoredCollateralOrder,
-} from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
-type WithdrawCollateralBatchAction = Extract<
-  Action,
-  { type: "midnightWithdrawCollateralBatch" }
->;
-const actionId = "midnightWithdrawCollateralBatch";
+type WithdrawCollateralBatchAction = Extract<Action, { type: 'midnightWithdrawCollateralBatch' }>;
+const actionId = 'midnightWithdrawCollateralBatch';
 
 /**
  * Represents an intent to withdraw several collaterals atomically from the submitting account's
@@ -55,10 +45,8 @@ const actionId = "midnightWithdrawCollateralBatch";
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightWithdrawCollateralBatchPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Hydrated market snapshot from the same block as `positionData`. */
   readonly marketData: Market;
@@ -188,10 +176,7 @@ export async function prepareMidnightWithdrawCollateralBatch(
     now,
   );
   const { collateralWithdrawals } = params;
-  validateCollateralTransferInputs(
-    "collateralWithdrawals",
-    collateralWithdrawals,
-  );
+  validateCollateralTransferInputs('collateralWithdrawals', collateralWithdrawals);
   validateCollateralPriceTypes(params.collateralPrices);
   const parsed = parseMidnightWithdrawCollateralBatchPreparation({
     chainId,
@@ -202,13 +187,12 @@ export async function prepareMidnightWithdrawCollateralBatch(
     collateralWithdrawals,
     receiver: params.receiver,
   });
-  const { postCollateral, withdrawAmount } =
-    computeMidnightPostWithdrawalCollateral({
-      market: marketData.params,
-      marketId: marketData.id,
-      collateral: positionData.collateral,
-      withdrawals: parsed.collateralWithdrawals,
-    });
+  const { postCollateral, withdrawAmount } = computeMidnightPostWithdrawalCollateral({
+    market: marketData.params,
+    marketId: marketData.id,
+    collateral: positionData.collateral,
+    withdrawals: parsed.collateralWithdrawals,
+  });
   validateMidnightWithdrawHealth({
     market: marketData,
     collateral: postCollateral,
@@ -224,7 +208,7 @@ export async function prepareMidnightWithdrawCollateralBatch(
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
-    [{ role: "midnight", address: getChainAddress(chainId, "midnight") }],
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
     chainCheck,
   );
   return deepFreeze({
@@ -236,7 +220,7 @@ export async function prepareMidnightWithdrawCollateralBatch(
     steps: [
       {
         id: actionId,
-        label: "Withdraw Midnight collateral batch",
+        label: 'Withdraw Midnight collateral batch',
         action: {
           type: actionId,
           inputs: {
@@ -256,19 +240,11 @@ export async function prepareMidnightWithdrawCollateralBatch(
 }
 
 /** @internal Encodes the stored direct withdrawal batch without retaining the snapshot. */
-export function buildMidnightWithdrawCollateralBatch({
-  inputs,
-}: WithdrawCollateralBatchAction) {
+export function buildMidnightWithdrawCollateralBatch({ inputs }: WithdrawCollateralBatchAction) {
   const { account, chainId, market, collateralWithdrawals, receiver } = inputs;
   // A directly built step skips restore, so check each entry's shape and index type here.
-  validateCollateralTransferInputs(
-    "inputs.collateralWithdrawals",
-    collateralWithdrawals,
-  );
-  validateStoredCollateralOrder(
-    market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+  validateCollateralTransferInputs('inputs.collateralWithdrawals', collateralWithdrawals);
+  validateStoredCollateralOrder(market.collateralParams, '$.inputs.market.collateralParams');
   return midnightWithdrawCollateralBatch({
     chainId,
     market: storedMarketTuple(market),
@@ -287,7 +263,7 @@ export function validateMidnightWithdrawCollateralBatchPlanAction(
   const inputs = getPlanObject(action.inputs, inputsPath);
   validatePlanFields(inputs, {
     path: inputsPath,
-    fields: { receiver: "address" },
+    fields: { receiver: 'address' },
   });
   const marketPath = `${inputsPath}.market`;
   const market = getPlanObject(inputs.market, marketPath);
@@ -297,13 +273,13 @@ export function validateMidnightWithdrawCollateralBatchPlanAction(
     chainId: inputs.chainId as number,
   });
   const collaterals =
-    market.collateralParams as WithdrawCollateralBatchAction["inputs"]["market"]["collateralParams"];
+    market.collateralParams as WithdrawCollateralBatchAction['inputs']['market']['collateralParams'];
   validateStoredCollateralOrder(collaterals, `${marketPath}.collateralParams`);
   const withdrawalsPath = `${inputsPath}.collateralWithdrawals`;
   if (!Array.isArray(inputs.collateralWithdrawals)) {
     throw new InvalidTransactionPlanError({
       path: withdrawalsPath,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, withdrawal] of inputs.collateralWithdrawals.entries()) {
@@ -311,12 +287,12 @@ export function validateMidnightWithdrawCollateralBatchPlanAction(
     const item = getPlanObject(withdrawal, itemPath);
     validatePlanFields(item, {
       path: itemPath,
-      fields: { collateralIndex: "uint256 bigint", assets: "uint128 bigint" },
+      fields: { collateralIndex: 'uint256 bigint', assets: 'uint128 bigint' },
     });
     if ((item.collateralIndex as bigint) >= BigInt(collaterals.length)) {
       throw new InvalidTransactionPlanError({
         path: `${itemPath}.collateralIndex`,
-        reason: "expected an index configured in the market",
+        reason: 'expected an index configured in the market',
       });
     }
   }

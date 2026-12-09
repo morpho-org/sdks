@@ -1,26 +1,27 @@
-import type { MarketInput } from "@morpho-org/midnight-sdk";
-import { type ChainAddresses, getChainAddresses } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress } from "viem";
+import type { MarketInput } from '@morpho-org/midnight-sdk';
+
+import { type ChainAddresses, getChainAddresses } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual, zeroAddress } from 'viem';
+
 import {
   MidnightContractReceiverError,
   MidnightZeroReceiverError,
   ReferralFeeRecipientMissingError,
-} from "../types/index.js";
-import { validateMidnightAddress } from "./validateMidnightAccount.js";
+} from '../types/index.js';
+import { validateMidnightAddress } from './validateMidnightAccount.js';
 
 /** Registry keys of the Midnight protocol contracts that cannot forward received assets. */
 const MIDNIGHT_CONTRACT_KEYS = [
-  "midnight",
-  "midnightBundlesV2",
-  "midnightBlueBuyCallbackFactory",
-  "midnightMempool",
-  "ecrecoverRatifier",
-  "ecrecoverAuthorizer",
-  "setterRatifier",
-  "priceRatifierV1",
-  "rateRatifierV1",
-] as const satisfies readonly (keyof ChainAddresses &
-  MidnightContractReceiverError["contract"])[];
+  'midnight',
+  'midnightBundlesV2',
+  'midnightBlueBuyCallbackFactory',
+  'midnightMempool',
+  'ecrecoverRatifier',
+  'ecrecoverAuthorizer',
+  'setterRatifier',
+  'priceRatifierV1',
+  'rateRatifierV1',
+] as const satisfies readonly (keyof ChainAddresses & MidnightContractReceiverError['contract'])[];
 
 /**
  * Validates that a Midnight receiver field names an account that can forward received assets.
@@ -47,22 +48,21 @@ const MIDNIGHT_CONTRACT_KEYS = [
 export const validateMidnightReceiver = (params: {
   readonly chainId: number;
   readonly market: MarketInput;
-  readonly field: "receiver" | "collateralReceiver" | "referralFeeRecipient";
+  readonly field: 'receiver' | 'collateralReceiver' | 'referralFeeRecipient';
   readonly receiver: Address;
 }): void => {
   const { field, receiver } = params;
-  const market =
-    "params" in params.market ? params.market.params : params.market;
+  const market = 'params' in params.market ? params.market.params : params.market;
 
   // Validate addresses before comparing them so malformed values stay a typed SDK error.
   validateMidnightAddress(field, receiver);
-  validateMidnightAddress("market.loanToken", market.loanToken);
+  validateMidnightAddress('market.loanToken', market.loanToken);
   for (const [index, { token }] of market.collateralParams.entries()) {
     validateMidnightAddress(`market.collateralParams[${index}].token`, token);
   }
 
   if (isAddressEqual(receiver, zeroAddress)) {
-    if (field === "referralFeeRecipient") {
+    if (field === 'referralFeeRecipient') {
       throw new ReferralFeeRecipientMissingError();
     }
     throw new MidnightZeroReceiverError(field);
@@ -73,7 +73,7 @@ export const validateMidnightReceiver = (params: {
     throw new MidnightContractReceiverError({
       field,
       receiver,
-      contract: "midnight",
+      contract: 'midnight',
     });
   }
   for (const key of MIDNIGHT_CONTRACT_KEYS) {
@@ -91,7 +91,7 @@ export const validateMidnightReceiver = (params: {
     throw new MidnightContractReceiverError({
       field,
       receiver,
-      contract: "loanToken",
+      contract: 'loanToken',
     });
   }
   for (const [index, { token }] of market.collateralParams.entries()) {

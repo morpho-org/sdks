@@ -1,5 +1,5 @@
-import { VaultV2, VaultV2MorphoVaultV1Adapter } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
+import { VaultV2, VaultV2MorphoVaultV1Adapter } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   createPublicClient,
@@ -8,27 +8,25 @@ import {
   isAddressEqual,
   parseUnits,
   zeroAddress,
-} from "viem";
-import { getBlockNumber, readContract } from "viem/actions";
-import { describe, expect } from "vitest";
-import {
-  fetchAccrualVaultV2,
-  fetchVaultV2,
-} from "../src/fetch/vault-v2/VaultV2.js";
-import { vaultV2Abi } from "../src/index.js";
-import { vaultV2Test } from "./setup.js";
+} from 'viem';
+import { getBlockNumber, readContract } from 'viem/actions';
+import { describe, expect } from 'vitest';
 
-const vaultV2Address = "0xfDE48B9B8568189f629Bc5209bf5FA826336557a";
+import { fetchAccrualVaultV2, fetchVaultV2 } from '../src/fetch/vault-v2/VaultV2.js';
+import { vaultV2Abi } from '../src/index.js';
+import { vaultV2Test } from './setup.js';
 
-describe("AccrualVaultV2", () => {
+const vaultV2Address = '0xfDE48B9B8568189f629Bc5209bf5FA826336557a';
+
+describe('AccrualVaultV2', () => {
   vaultV2Test(
-    "pins sequential reads to one block when state changes mid-fetch",
+    'pins sequential reads to one block when state changes mid-fetch',
     async ({ client }) => {
-      const asset = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-      const depositedAssets = parseUnits("1", 6);
+      const asset = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+      const depositedAssets = parseUnits('1', 6);
       const totalSupplyCallData = encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "totalSupply",
+        functionName: 'totalSupply',
       });
       const approval = await client.approve({
         address: asset,
@@ -45,22 +43,22 @@ describe("AccrualVaultV2", () => {
           async request({ method, params }) {
             const [call] = params ?? [];
             const isTotalSupplyCall =
-              method === "eth_call" &&
+              method === 'eth_call' &&
               call !== null &&
-              typeof call === "object" &&
-              "to" in call &&
-              "data" in call &&
-              typeof call.to === "string" &&
-              typeof call.data === "string" &&
+              typeof call === 'object' &&
+              'to' in call &&
+              'data' in call &&
+              typeof call.to === 'string' &&
+              typeof call.data === 'string' &&
               isAddressEqual(call.to as Address, vaultV2Address) &&
               call.data === totalSupplyCallData;
 
-            if (!triggered && totalSupplyRead && method === "eth_call") {
+            if (!triggered && totalSupplyRead && method === 'eth_call') {
               triggered = true;
               const hash = await client.writeContract({
                 address: vaultV2Address,
                 abi: vaultV2Abi,
-                functionName: "deposit",
+                functionName: 'deposit',
                 args: [depositedAssets, client.account.address],
               });
               await client.waitForTransactionReceipt({ hash });
@@ -91,36 +89,36 @@ describe("AccrualVaultV2", () => {
     },
   );
 
-  vaultV2Test("should accrue interest", async ({ client }) => {
-    const managementFee = parseUnits("2", 16) / Time.s.from.y(1n);
-    const performanceFee = parseUnits("5", 16);
+  vaultV2Test('should accrue interest', async ({ client }) => {
+    const managementFee = parseUnits('2', 16) / Time.s.from.y(1n);
+    const performanceFee = parseUnits('5', 16);
 
     const owner = await readContract(client, {
       address: vaultV2Address,
       abi: vaultV2Abi,
-      functionName: "owner",
+      functionName: 'owner',
     });
     await client.deal({ account: owner, amount: BigInt(1e18) });
 
     const timelockedMulticall = [
       {
-        functionName: "setCurator",
+        functionName: 'setCurator',
         args: [owner],
       },
       {
-        functionName: "setManagementFeeRecipient",
+        functionName: 'setManagementFeeRecipient',
         args: [owner],
       },
       {
-        functionName: "setPerformanceFeeRecipient",
+        functionName: 'setPerformanceFeeRecipient',
         args: [owner],
       },
       {
-        functionName: "setManagementFee",
+        functionName: 'setManagementFee',
         args: [managementFee],
       },
       {
-        functionName: "setPerformanceFee",
+        functionName: 'setPerformanceFee',
         args: [performanceFee],
       },
     ] as const;
@@ -128,7 +126,7 @@ describe("AccrualVaultV2", () => {
     await client.writeContract({
       address: vaultV2Address,
       abi: vaultV2Abi,
-      functionName: "multicall",
+      functionName: 'multicall',
       account: owner,
       args: [
         timelockedMulticall.flatMap((timelockedCall) => {
@@ -140,7 +138,7 @@ describe("AccrualVaultV2", () => {
           return [
             encodeFunctionData({
               abi: vaultV2Abi,
-              functionName: "submit",
+              functionName: 'submit',
               args: [encoded],
             }),
             encoded,
@@ -154,22 +152,24 @@ describe("AccrualVaultV2", () => {
     expect(vaultV2.managementFee).toEqual(managementFee);
     expect(vaultV2.performanceFee).toEqual(performanceFee);
 
-    const currentBlock = await client.getBlock({ blockTag: "latest" });
+    const currentBlock = await client.getBlock({ blockTag: 'latest' });
     await client.setNextBlockTimestamp({
       timestamp: currentBlock.timestamp + 1_000_000n,
     });
     await client.mine({ blocks: 1 });
 
-    const block = await client.getBlock({ blockTag: "latest" });
+    const block = await client.getBlock({ blockTag: 'latest' });
 
     const { vault: accruedVaultV2 } = vaultV2.accrueInterest(block.timestamp);
-    const [expectedTotalAssets, performanceFeeShares, managementFeeShares] =
-      await readContract(client, {
+    const [expectedTotalAssets, performanceFeeShares, managementFeeShares] = await readContract(
+      client,
+      {
         address: vaultV2Address,
         abi: vaultV2Abi,
-        functionName: "accrueInterestView",
+        functionName: 'accrueInterestView',
         blockNumber: block.number,
-      });
+      },
+    );
 
     expect(accruedVaultV2._totalAssets).toEqual(expectedTotalAssets);
     expect(accruedVaultV2.totalSupply).toEqual(
@@ -178,22 +178,22 @@ describe("AccrualVaultV2", () => {
     expect(accruedVaultV2.lastUpdate).toEqual(block.timestamp);
   });
 
-  describe("should fetch vault V2", () => {
-    vaultV2Test("with deployless reads", async ({ client }) => {
+  describe('should fetch vault V2', () => {
+    vaultV2Test('with deployless reads', async ({ client }) => {
       const expectedData = new VaultV2({
         deadShares: 0n,
         deadAssets: 0n,
-        adapters: ["0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F"],
+        adapters: ['0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F'],
         address: vaultV2Address,
-        asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
         decimals: 18,
         lastUpdate: 1763994035n,
-        liquidityAdapter: "0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F",
-        liquidityData: "0x",
+        liquidityAdapter: '0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F',
+        liquidityData: '0x',
         liquidityAllocations: [
           {
             id: VaultV2MorphoVaultV1Adapter.adapterCapId(
-              "0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F",
+              '0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F',
             ),
             absoluteCap: 1000000000000n,
             relativeCap: 1000000000000000000n,
@@ -203,10 +203,10 @@ describe("AccrualVaultV2", () => {
         managementFee: 0n,
         managementFeeRecipient: zeroAddress,
         maxRate: 0n,
-        name: "test Vault USDC",
+        name: 'test Vault USDC',
         performanceFee: 0n,
         performanceFeeRecipient: zeroAddress,
-        symbol: "tvUSDC",
+        symbol: 'tvUSDC',
         _totalAssets: 16474000n,
         totalSupply: 16474000000000000000n,
         virtualShares: 1000000000000n,
@@ -219,21 +219,21 @@ describe("AccrualVaultV2", () => {
       expect(value).toStrictEqual(expectedData);
     });
 
-    vaultV2Test("with multicall", async ({ client }) => {
+    vaultV2Test('with multicall', async ({ client }) => {
       const expectedData = new VaultV2({
         deadShares: 0n,
         deadAssets: 0n,
-        adapters: ["0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F"],
+        adapters: ['0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F'],
         address: vaultV2Address,
-        asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
         decimals: 18,
         lastUpdate: 1763994035n,
-        liquidityAdapter: "0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F",
-        liquidityData: "0x",
+        liquidityAdapter: '0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F',
+        liquidityData: '0x',
         liquidityAllocations: [
           {
             id: VaultV2MorphoVaultV1Adapter.adapterCapId(
-              "0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F",
+              '0x2C32fF5E1d976015AdbeA8cC73c7Da3A6677C25F',
             ),
             absoluteCap: 1000000000000n,
             relativeCap: 1000000000000000000n,
@@ -243,10 +243,10 @@ describe("AccrualVaultV2", () => {
         managementFee: 0n,
         managementFeeRecipient: zeroAddress,
         maxRate: 0n,
-        name: "test Vault USDC",
+        name: 'test Vault USDC',
         performanceFee: 0n,
         performanceFeeRecipient: zeroAddress,
-        symbol: "tvUSDC",
+        symbol: 'tvUSDC',
         _totalAssets: 16474000n,
         totalSupply: 16474000000000000000n,
         virtualShares: 1000000000000n,

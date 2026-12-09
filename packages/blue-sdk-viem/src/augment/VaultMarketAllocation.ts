@@ -1,11 +1,11 @@
-import { VaultMarketAllocation } from "@morpho-org/blue-sdk";
+import { VaultMarketAllocation } from '@morpho-org/blue-sdk';
 
-import { fetchVaultMarketAllocation } from "../fetch/index.js";
+import { fetchVaultMarketAllocation } from '../fetch/index.js';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace VaultMarketAllocation {
-    let fetch: typeof fetchVaultMarketAllocation;
+    export let fetch: typeof fetchVaultMarketAllocation;
   }
 }
 

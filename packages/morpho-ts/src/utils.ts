@@ -1,14 +1,10 @@
-import {
-  NegativeValueError,
-  RetriesExhaustedError,
-  RetryStoppedError,
-} from "./errors.js";
-import { Time } from "./time/index.js";
-import type { FieldType, PartialDottedKeys } from "./types.js";
+import type { FieldType, PartialDottedKeys } from './types.js';
+
+import { NegativeValueError, RetriesExhaustedError, RetryStoppedError } from './errors.js';
+import { Time } from './time/index.js';
 
 /** Canonical zero address constant. */
-export const ZERO_ADDRESS =
-  "0x0000000000000000000000000000000000000000" as const;
+export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
 
 /**
  * Compares hex strings case-insensitively.
@@ -89,10 +85,7 @@ export const isDefined = <T>(v?: T | null): v is T => v != null;
  * ```
  */
 export const bigIntComparator =
-  <T>(
-    getter: (x: T) => bigint | undefined | null,
-    order: "asc" | "desc" = "asc",
-  ) =>
+  <T>(getter: (x: T) => bigint | undefined | null, order: 'asc' | 'desc' = 'asc') =>
   (a: T, b: T) => {
     const xA = getter(a);
     const xB = getter(b);
@@ -107,7 +100,7 @@ export const bigIntComparator =
       return -1;
     }
 
-    if (order === "asc") {
+    if (order === 'asc') {
       return xA > xB ? 1 : -1;
     }
 
@@ -145,10 +138,7 @@ const _get = (data: unknown, path: string[]): unknown => {
  * // true
  * ```
  */
-export const hasValue = <
-  T,
-  Path extends PartialDottedKeys<T> = PartialDottedKeys<T>,
->(
+export const hasValue = <T, Path extends PartialDottedKeys<T> = PartialDottedKeys<T>>(
   data: T,
   path: Path,
 ): data is T & { [path in Path]: NonNullable<FieldType<T, path>> } =>
@@ -187,13 +177,10 @@ export const createHasValue =
  * // "Ada"
  * ```
  */
-export const getValue = <
-  T,
-  Path extends PartialDottedKeys<T> = PartialDottedKeys<T>,
->(
+export const getValue = <T, Path extends PartialDottedKeys<T> = PartialDottedKeys<T>>(
   data: T,
   path: Path,
-) => _get(data, path.split(".")) as FieldType<T, Path>;
+) => _get(data, path.split('.')) as FieldType<T, Path>;
 
 /**
  * Applies a transform to a defined value while preserving nullish inputs.
@@ -209,10 +196,8 @@ export const getValue = <
  * // 6
  * ```
  */
-export const transformValue = <T, R>(
-  value: T | null | undefined,
-  _transform: (v: T) => R,
-) => (isDefined(value) ? _transform(value) : value);
+export const transformValue = <T, R>(value: T | null | undefined, _transform: (v: T) => R) =>
+  isDefined(value) ? _transform(value) : value;
 
 /**
  * Creates a reusable getter for a dot-separated path.
@@ -281,10 +266,7 @@ export const values = <T>(o?: T) =>
  * ```
  */
 export const entries = <T>(o?: T) =>
-  Object.entries(o ?? {}) as [
-    keyof T,
-    T extends ArrayLike<infer U> ? U : T[keyof T],
-  ][];
+  Object.entries(o ?? {}) as [keyof T, T extends ArrayLike<infer U> ? U : T[keyof T]][];
 
 /**
  * Builds a typed record from key-value entries.
@@ -299,9 +281,8 @@ export const entries = <T>(o?: T) =>
  * // { a: 1 }
  * ```
  */
-export const fromEntries = <K extends PropertyKey, T>(
-  srcEntries: Iterable<readonly [K, T]>,
-) => Object.fromEntries(srcEntries) as Record<K, T>;
+export const fromEntries = <K extends PropertyKey, T>(srcEntries: Iterable<readonly [K, T]>) =>
+  Object.fromEntries(srcEntries) as Record<K, T>;
 
 /**
  * Builds a record from entries, merging duplicate keys.
@@ -446,9 +427,7 @@ export function getLast<T>(array: T[]) {
  * // [1, 2]
  * ```
  */
-export function filterDefined<T>(
-  array: [T, ...(T | null | undefined)[]],
-): [T, ...T[]];
+export function filterDefined<T>(array: [T, ...(T | null | undefined)[]]): [T, ...T[]];
 
 /**
  * Removes nullish values from an array.
@@ -510,9 +489,7 @@ export function getLastDefined<T>(array: [T, ...(T | null | undefined)[]]): T;
  * // 2
  * ```
  */
-export function getLastDefined<T>(
-  array: (T | null | undefined)[],
-): T | undefined;
+export function getLastDefined<T>(array: (T | null | undefined)[]): T | undefined;
 
 /**
  * Returns the last defined item from an array.
@@ -574,7 +551,7 @@ export function deepFreeze<T>(obj: T): T {
   for (const name of propNames) {
     const value = (obj as Record<string, unknown>)[name];
 
-    if (value && typeof value === "object") {
+    if (value && typeof value === 'object') {
       deepFreeze(value);
     }
   }

@@ -1,4 +1,4 @@
-import type { Hex } from "viem";
+import type { Hex } from 'viem';
 
 /** `MidnightBundlesV2` group cancellation: marks `group` fully consumed if its consumption is at most `maxConsumed`. */
 export interface GroupCancellation {

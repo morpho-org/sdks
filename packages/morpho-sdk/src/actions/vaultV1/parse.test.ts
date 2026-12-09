@@ -1,6 +1,7 @@
-import { getChainAddresses } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256, zeroAddress } from "viem";
-import { describe, expect, expectTypeOf, test } from "vitest";
+import { getChainAddresses } from '@morpho-org/morpho-ts';
+import { type Address, maxUint256, zeroAddress } from 'viem';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
 import {
   AmountAndSharesExclusiveError,
   EmptyMarketParamsListError,
@@ -14,35 +15,31 @@ import {
   ReferralFeeRecipientMissingError,
   SameVaultMigrationError,
   VaultAssetMismatchError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   buildVaultV1Deposit,
   parseVaultV1DepositInput,
   type VaultV1DepositParams,
   vaultV1Deposit,
-} from "./deposit.js";
+} from './deposit.js';
 import {
   buildVaultV1InKindRedeem,
   parseVaultV1InKindRedeem,
   type VaultV1InKindRedeemParams,
-} from "./inKindRedeem.js";
+} from './inKindRedeem.js';
 import {
   buildVaultV1MigrateToV2,
   parseVaultV1MigrateToV2,
   type VaultV1MigrateToV2Params,
-} from "./migrateToV2.js";
-import {
-  buildVaultV1Redeem,
-  parseVaultV1Redeem,
-  type VaultV1RedeemParams,
-} from "./redeem.js";
+} from './migrateToV2.js';
+import { buildVaultV1Redeem, parseVaultV1Redeem, type VaultV1RedeemParams } from './redeem.js';
 import {
   buildVaultV1Withdraw,
   parseVaultV1Withdraw,
   type VaultV1WithdrawParams,
-} from "./withdraw.js";
+} from './withdraw.js';
 
-const target = "0x0000000000000000000000000000000000000012";
+const target = '0x0000000000000000000000000000000000000012';
 const vault = {
   chainId: 1,
   address: zeroAddress,
@@ -67,8 +64,8 @@ const migration = {
   },
 } as const;
 
-describe("Vault V1 complete raw params", () => {
-  test("error: complete inputs transport optional signatures, but no signature is permanently trusted", () => {
+describe('Vault V1 complete raw params', () => {
+  test('error: complete inputs transport optional signatures, but no signature is permanently trusted', () => {
     const signature = {
       args: {
         owner: zeroAddress,
@@ -76,10 +73,10 @@ describe("Vault V1 complete raw params", () => {
         amount: 1n,
         nonce: 0n,
         deadline: 0n,
-        signature: "0x",
+        signature: '0x',
       },
       action: {
-        type: "permit",
+        type: 'permit',
         args: { spender: zeroAddress, amount: 1n, deadline: 0n },
       },
     } as const satisfies Erc2612RequirementSignature;
@@ -110,40 +107,33 @@ describe("Vault V1 complete raw params", () => {
       () => buildVaultV1InKindRedeem(inKind),
       () => buildVaultV1MigrateToV2(migrate),
       () =>
-        buildVaultV1Redeem(
-          parseVaultV1Redeem({ vault, args: { ...common, shares: 1n } }),
-          { requirementSignature: signature },
-        ),
+        buildVaultV1Redeem(parseVaultV1Redeem({ vault, args: { ...common, shares: 1n } }), {
+          requirementSignature: signature,
+        }),
     ])
       expect(encode).toThrow(NonPositiveInputError);
     // A fresh override does not inherit the earlier invalid signature.
     expect(() => buildVaultV1Redeem(redeem, {})).not.toThrow();
   });
-  test("types: every constructor accepts raw public params; no raw operation can reach an internal builder", () => {
+  test('types: every constructor accepts raw public params; no raw operation can reach an internal builder', () => {
     expectTypeOf<
       Parameters<typeof parseVaultV1DepositInput>[0]
     >().toEqualTypeOf<VaultV1DepositParams>();
     expectTypeOf<
       Parameters<typeof parseVaultV1Withdraw>[0]
     >().toEqualTypeOf<VaultV1WithdrawParams>();
-    expectTypeOf<
-      Parameters<typeof parseVaultV1Redeem>[0]
-    >().toEqualTypeOf<VaultV1RedeemParams>();
+    expectTypeOf<Parameters<typeof parseVaultV1Redeem>[0]>().toEqualTypeOf<VaultV1RedeemParams>();
     expectTypeOf<
       Parameters<typeof parseVaultV1InKindRedeem>[0]
     >().toEqualTypeOf<VaultV1InKindRedeemParams>();
     expectTypeOf<
       Parameters<typeof parseVaultV1MigrateToV2>[0]
     >().toEqualTypeOf<VaultV1MigrateToV2Params>();
-    expectTypeOf<VaultV1DepositParams>().not.toExtend<
-      Parameters<typeof buildVaultV1Deposit>[0]
-    >();
+    expectTypeOf<VaultV1DepositParams>().not.toExtend<Parameters<typeof buildVaultV1Deposit>[0]>();
     expectTypeOf<VaultV1WithdrawParams>().not.toExtend<
       Parameters<typeof buildVaultV1Withdraw>[0]
     >();
-    expectTypeOf<VaultV1RedeemParams>().not.toExtend<
-      Parameters<typeof buildVaultV1Redeem>[0]
-    >();
+    expectTypeOf<VaultV1RedeemParams>().not.toExtend<Parameters<typeof buildVaultV1Redeem>[0]>();
     expectTypeOf<VaultV1InKindRedeemParams>().not.toExtend<
       Parameters<typeof buildVaultV1InKindRedeem>[0]
     >();
@@ -152,7 +142,7 @@ describe("Vault V1 complete raw params", () => {
     >();
   });
 
-  test("behavior: complete deposit normalizes defaults and snapshots raw params without changing calldata", () => {
+  test('behavior: complete deposit normalizes defaults and snapshots raw params without changing calldata', () => {
     const params = {
       vault: { ...vault, address: vault.address as Address },
       args: { ...common, amount: maxUint256, maxSharePrice: maxUint256 },
@@ -169,7 +159,7 @@ describe("Vault V1 complete raw params", () => {
   });
 
   test.each([-1n, 0n])(
-    "error: deposit bound positivity precedes funding overflow (%s)",
+    'error: deposit bound positivity precedes funding overflow (%s)',
     (bound) => {
       expect(() =>
         parseVaultV1DepositInput({
@@ -180,7 +170,7 @@ describe("Vault V1 complete raw params", () => {
     },
   );
 
-  test("error: deposit preserves funding, ABI, native and common precedence", () => {
+  test('error: deposit preserves funding, ABI, native and common precedence', () => {
     expect(() =>
       vaultV1Deposit({
         vault,
@@ -220,30 +210,26 @@ describe("Vault V1 complete raw params", () => {
 
   test.each([
     [
-      "withdraw",
+      'withdraw',
       (amount: bigint, deadline: bigint) =>
         parseVaultV1Withdraw({ vault, args: { ...common, amount, deadline } }),
     ],
     [
-      "redeem",
+      'redeem',
       (shares: bigint, deadline: bigint) =>
         parseVaultV1Redeem({ vault, args: { ...common, shares, deadline } }),
     ],
-  ] as const)(
-    "behavior/error: %s positive uint256 and first-error contract",
-    (_name, parse) => {
-      for (const amount of [-1n, 0n])
-        expect(() => parse(amount, 0n)).toThrow(NonPositiveInputError);
-      expect(() => parse(maxUint256 + 1n, 0n)).toThrow(InputExceedsMaxError);
-      expect(() => parse(1n, 0n)).toThrow(NonPositiveInputError);
-      expect(() => parse(1n, maxUint256 + 1n)).toThrow(InputExceedsMaxError);
-      expect(() => parse(maxUint256, maxUint256)).not.toThrow();
-    },
-  );
+  ] as const)('behavior/error: %s positive uint256 and first-error contract', (_name, parse) => {
+    for (const amount of [-1n, 0n]) expect(() => parse(amount, 0n)).toThrow(NonPositiveInputError);
+    expect(() => parse(maxUint256 + 1n, 0n)).toThrow(InputExceedsMaxError);
+    expect(() => parse(1n, 0n)).toThrow(NonPositiveInputError);
+    expect(() => parse(1n, maxUint256 + 1n)).toThrow(InputExceedsMaxError);
+    expect(() => parse(maxUint256, maxUint256)).not.toThrow();
+  });
 
   test.each([
     [
-      "withdraw",
+      'withdraw',
       (referralFeePct: bigint) =>
         parseVaultV1Withdraw({
           vault,
@@ -251,20 +237,20 @@ describe("Vault V1 complete raw params", () => {
         }),
     ],
     [
-      "redeem",
+      'redeem',
       (referralFeePct: bigint) =>
         parseVaultV1Redeem({
           vault,
           args: { ...common, shares: 1n, referralFeePct },
         }),
     ],
-  ] as const)("error: %s common fee contract", (_name, parse) => {
+  ] as const)('error: %s common fee contract', (_name, parse) => {
     expect(() => parse(-1n)).toThrow(NegativeInputError);
     expect(() => parse(1n)).toThrow(ReferralFeeRecipientMissingError);
     expect(() => parse(10n ** 18n)).toThrow(ReferralFeePctExceededError);
   });
 
-  test("behavior/error: in-kind owns plain market tuples and keeps positive-only amounts", () => {
+  test('behavior/error: in-kind owns plain market tuples and keeps positive-only amounts', () => {
     const params = {
       vault,
       args: { ...common, amount: 1n, marketParamsList: [{ ...market }] },
@@ -306,13 +292,11 @@ describe("Vault V1 complete raw params", () => {
     expect(buildVaultV1InKindRedeem(parsed)).toEqual(tx);
     expect(parsed.args.marketParamsList).toEqual([market]);
     expect(Object.isFrozen(parsed.args.marketParamsList[0])).toBe(true);
-    expect(Object.getPrototypeOf(parsed.args.marketParamsList[0])).toBe(
-      Object.prototype,
-    );
+    expect(Object.getPrototypeOf(parsed.args.marketParamsList[0])).toBe(Object.prototype);
   });
 
-  test("error: complete migration owns cross-field vault, amount, price and ABI checks", () => {
-    const parse = (args: VaultV1MigrateToV2Params["args"]) =>
+  test('error: complete migration owns cross-field vault, amount, price and ABI checks', () => {
+    const parse = (args: VaultV1MigrateToV2Params['args']) =>
       parseVaultV1MigrateToV2({ vault, args });
     expect(() =>
       parse({
@@ -322,34 +306,27 @@ describe("Vault V1 complete raw params", () => {
         assets: 0n,
       }),
     ).toThrow(VaultAssetMismatchError);
-    expect(() =>
-      parse({ ...migration.args, targetVault: vault.address, assets: 0n }),
-    ).toThrow(SameVaultMigrationError);
+    expect(() => parse({ ...migration.args, targetVault: vault.address, assets: 0n })).toThrow(
+      SameVaultMigrationError,
+    );
     expect(() => parse({ ...migration.args, shares: 1n } as never)).toThrow(
       AmountAndSharesExclusiveError,
     );
     const { assets: _assets, ...base } = migration.args;
     expect(() => parse(base as never)).toThrow(AmountAndSharesExclusiveError);
     for (const amount of [-1n, 0n]) {
-      expect(() => parse({ ...base, assets: amount })).toThrow(
-        NonPositiveInputError,
-      );
-      expect(() => parse({ ...base, shares: amount })).toThrow(
-        NonPositiveInputError,
-      );
+      expect(() => parse({ ...base, assets: amount })).toThrow(NonPositiveInputError);
+      expect(() => parse({ ...base, shares: amount })).toThrow(NonPositiveInputError);
     }
-    expect(() =>
-      parse({ ...base, assets: maxUint256 + 1n, maxSharePriceVaultV2: 0n }),
-    ).toThrow(NonPositiveInputError);
-    expect(() => parse({ ...base, assets: maxUint256 + 1n })).toThrow(
+    expect(() => parse({ ...base, assets: maxUint256 + 1n, maxSharePriceVaultV2: 0n })).toThrow(
+      NonPositiveInputError,
+    );
+    expect(() => parse({ ...base, assets: maxUint256 + 1n })).toThrow(InputExceedsMaxError);
+    expect(() => parse({ ...base, shares: 1n, maxSharePriceVaultV2: maxUint256 + 1n })).toThrow(
       InputExceedsMaxError,
     );
-    expect(() =>
-      parse({ ...base, shares: 1n, maxSharePriceVaultV2: maxUint256 + 1n }),
-    ).toThrow(InputExceedsMaxError);
     expect(
-      parse({ ...base, shares: maxUint256, maxSharePriceVaultV2: maxUint256 })
-        .bounds.shares,
+      parse({ ...base, shares: maxUint256, maxSharePriceVaultV2: maxUint256 }).bounds.shares,
     ).toBe(maxUint256);
   });
 });

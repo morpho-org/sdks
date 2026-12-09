@@ -1,13 +1,10 @@
-import {
-  type AccrualPosition,
-  getChainAddresses,
-  type MarketParams,
-} from "@morpho-org/blue-sdk";
-import { fetchAccrualPosition } from "@morpho-org/blue-sdk-viem";
-import { entries } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { type Address, type Block, type Chain, erc4626Abi } from "viem";
-import { expect } from "vitest";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { type AccrualPosition, getChainAddresses, type MarketParams } from '@morpho-org/blue-sdk';
+import { fetchAccrualPosition } from '@morpho-org/blue-sdk-viem';
+import { entries } from '@morpho-org/morpho-ts';
+import { type Address, type Block, type Chain, erc4626Abi } from 'viem';
+import { expect } from 'vitest';
 
 interface MarketInvariant {
   block: Block;
@@ -126,16 +123,11 @@ export interface InvariantCheck<
  * @param chainId - The chain id to resolve the bundle contracts for
  * @returns The named, defined bundle contract addresses
  */
-const _getBundleContracts = (
-  chainId: number,
-): { name: string; address: Address }[] => {
+const _getBundleContracts = (chainId: number): { name: string; address: Address }[] => {
   const { bundles } = getChainAddresses(chainId);
   return entries(bundles)
     .map(([name, address]) => ({ name: String(name), address }))
-    .filter(
-      (contract): contract is { name: string; address: Address } =>
-        contract.address != null,
-    );
+    .filter((contract): contract is { name: string; address: Address } => contract.address != null);
 };
 
 /**
@@ -158,10 +150,9 @@ const _validateBundleBalances = ({
   balanceType: string;
 }): void => {
   for (const [index, value] of initialBalances.entries()) {
-    expect(
-      value,
-      `${contracts[index]?.name} ${balanceType} should be 0`,
-    ).toEqual(finalBalances[index]);
+    expect(value, `${contracts[index]?.name} ${balanceType} should be 0`).toEqual(
+      finalBalances[index],
+    );
   }
 };
 
@@ -202,9 +193,7 @@ const _fetchMarketOperationState = async ({
     client.balanceOf({ erc20: collateralToken }),
     fetchAccrualPosition(client.account.address, market.id, client),
     Promise.all(
-      bundleContracts.map(({ address }) =>
-        client.balanceOf({ erc20: loanToken, owner: address }),
-      ),
+      bundleContracts.map(({ address }) => client.balanceOf({ erc20: loanToken, owner: address })),
     ),
     Promise.all(
       bundleContracts.map(({ address }) =>
@@ -268,35 +257,30 @@ const _fetchVaultOperationState = async ({
     client.balanceOf({ erc20: address }),
     client.balanceOf({}),
     Promise.all(
-      bundleContracts.map(({ address: owner }) =>
-        client.balanceOf({ erc20: asset, owner }),
-      ),
+      bundleContracts.map(({ address: owner }) => client.balanceOf({ erc20: asset, owner })),
     ),
     Promise.all(
-      bundleContracts.map(({ address: owner }) =>
-        client.balanceOf({ erc20: address, owner }),
-      ),
+      bundleContracts.map(({ address: owner }) => client.balanceOf({ erc20: address, owner })),
     ),
     client.maxWithdraw({ erc4626: address }),
     client.readContract({
       abi: erc4626Abi,
       address: vault.address,
-      functionName: "maxRedeem",
+      functionName: 'maxRedeem',
       args: [client.account.address],
     }),
   ]);
 
-  const [userAssetBalanceInShares, userSharesBalanceInAssets] =
-    await Promise.all([
-      client.convertToShares({
-        erc4626: vault.address,
-        assets: userAssetBalance,
-      }),
-      client.convertToAssets({
-        erc4626: vault.address,
-        shares: userSharesBalance,
-      }),
-    ]);
+  const [userAssetBalanceInShares, userSharesBalanceInAssets] = await Promise.all([
+    client.convertToShares({
+      erc4626: vault.address,
+      assets: userAssetBalance,
+    }),
+    client.convertToAssets({
+      erc4626: vault.address,
+      shares: userSharesBalance,
+    }),
+  ]);
 
   return {
     block,
@@ -330,24 +314,18 @@ const _fetchHoldingOperationState = async ({
 }): Promise<HoldingInvariant> => {
   const { blue: morpho } = getChainAddresses(client.chain.id);
   const bundleContracts = _getBundleContracts(client.chain.id);
-  const [block, morphoBalance, userBalance, bundleBalances] = await Promise.all(
-    [
-      client.getBlock(),
-      client.balanceOf({
-        erc20: address,
-        owner: morpho,
-      }),
-      client.balanceOf({
-        erc20: address,
-        owner: client.account.address,
-      }),
-      Promise.all(
-        bundleContracts.map(({ address: owner }) =>
-          client.balanceOf({ owner }),
-        ),
-      ),
-    ],
-  );
+  const [block, morphoBalance, userBalance, bundleBalances] = await Promise.all([
+    client.getBlock(),
+    client.balanceOf({
+      erc20: address,
+      owner: morpho,
+    }),
+    client.balanceOf({
+      erc20: address,
+      owner: client.account.address,
+    }),
+    Promise.all(bundleContracts.map(({ address: owner }) => client.balanceOf({ owner }))),
+  ]);
 
   return {
     block,
@@ -369,17 +347,12 @@ const _buildMarketInitialState = async <TMarketName extends string>({
 }: {
   client: AnvilTestClient<Chain>;
   markets?: MarketParamsMap<TMarketName>;
-}): Promise<
-  Map<TMarketName, { params: MarketParams; initialState: MarketInvariant }>
-> => {
+}): Promise<Map<TMarketName, { params: MarketParams; initialState: MarketInvariant }>> => {
   const marketMap = new Map();
 
   if (!markets) return marketMap;
 
-  for (const [name, marketParams] of Object.entries(markets) as [
-    TMarketName,
-    MarketParams,
-  ][]) {
+  for (const [name, marketParams] of Object.entries(markets) as [TMarketName, MarketParams][]) {
     const initialState = await _fetchMarketOperationState({
       client,
       market: marketParams,
@@ -402,17 +375,12 @@ const _buildVaultInitialState = async <TVaultName extends string>({
 }: {
   client: AnvilTestClient<Chain>;
   vaults?: VaultParamsMap<TVaultName>;
-}): Promise<
-  Map<TVaultName, { params: VaultParams; initialState: VaultInvariant }>
-> => {
+}): Promise<Map<TVaultName, { params: VaultParams; initialState: VaultInvariant }>> => {
   const vaultMap = new Map();
 
   if (!vaults) return vaultMap;
 
-  for (const [name, vaultParams] of Object.entries(vaults) as [
-    TVaultName,
-    VaultParams,
-  ][]) {
+  for (const [name, vaultParams] of Object.entries(vaults) as [TVaultName, VaultParams][]) {
     const initialState = await _fetchVaultOperationState({
       client,
       vault: vaultParams,
@@ -435,17 +403,12 @@ const _buildHoldingInitialState = async <THoldingName extends string>({
 }: {
   client: AnvilTestClient<Chain>;
   holdings?: HoldingParamsMap<THoldingName>;
-}): Promise<
-  Map<THoldingName, { params: Address; initialState: HoldingInvariant }>
-> => {
+}): Promise<Map<THoldingName, { params: Address; initialState: HoldingInvariant }>> => {
   const holdingMap = new Map();
 
   if (!holdings) return holdingMap;
 
-  for (const [name, holdingParams] of Object.entries(holdings) as [
-    THoldingName,
-    Address,
-  ][]) {
+  for (const [name, holdingParams] of Object.entries(holdings) as [THoldingName, Address][]) {
     const initialState = await _fetchHoldingOperationState({
       client,
       address: holdingParams,
@@ -467,10 +430,7 @@ const _buildMarketFinalState = async <TMarketName extends string>({
   marketMap,
 }: {
   client: AnvilTestClient<Chain>;
-  marketMap: Map<
-    TMarketName,
-    { params: MarketParams; initialState: MarketInvariant }
-  >;
+  marketMap: Map<TMarketName, { params: MarketParams; initialState: MarketInvariant }>;
 }): Promise<MarketInvariantResults<TMarketName>> => {
   const results = {} as MarketInvariantResults<TMarketName>;
 
@@ -486,28 +446,24 @@ const _buildMarketFinalState = async <TMarketName extends string>({
       contracts: bundleContracts,
       initialBalances: initialState.bundleLoanTokenBalances,
       finalBalances: finalState.bundleLoanTokenBalances,
-      balanceType: "loan token balance",
+      balanceType: 'loan token balance',
     });
 
     _validateBundleBalances({
       contracts: bundleContracts,
       initialBalances: initialState.bundleCollateralTokenBalances,
       finalBalances: finalState.bundleCollateralTokenBalances,
-      balanceType: "collateral token balance",
+      balanceType: 'collateral token balance',
     });
 
-    const accrued = initialState.position.accrueInterest(
-      finalState.block.timestamp,
-    );
+    const accrued = initialState.position.accrueInterest(finalState.block.timestamp);
 
     results[name] = {
       initialState,
       finalState,
-      accruedInterest:
-        accrued.borrowAssets - initialState.position.borrowAssets,
+      accruedInterest: accrued.borrowAssets - initialState.position.borrowAssets,
       marketAccruedInterest:
-        accrued.market.totalSupplyAssets -
-        initialState.position.market.totalSupplyAssets,
+        accrued.market.totalSupplyAssets - initialState.position.market.totalSupplyAssets,
     };
   }
 
@@ -525,10 +481,7 @@ const _buildVaultFinalState = async <TVaultName extends string>({
   vaultMap,
 }: {
   client: AnvilTestClient<Chain>;
-  vaultMap: Map<
-    TVaultName,
-    { params: VaultParams; initialState: VaultInvariant }
-  >;
+  vaultMap: Map<TVaultName, { params: VaultParams; initialState: VaultInvariant }>;
 }): Promise<VaultInvariantResults<TVaultName>> => {
   const results = {} as VaultInvariantResults<TVaultName>;
 
@@ -544,14 +497,14 @@ const _buildVaultFinalState = async <TVaultName extends string>({
       contracts: bundleContracts,
       initialBalances: initialState.bundleAssetBalances,
       finalBalances: finalState.bundleAssetBalances,
-      balanceType: "asset balance",
+      balanceType: 'asset balance',
     });
 
     _validateBundleBalances({
       contracts: bundleContracts,
       initialBalances: initialState.bundleSharesBalances,
       finalBalances: finalState.bundleSharesBalances,
-      balanceType: "shares balance",
+      balanceType: 'shares balance',
     });
 
     results[name] = {
@@ -574,10 +527,7 @@ const _buildHoldingFinalState = async <THoldingName extends string>({
   holdingMap,
 }: {
   client: AnvilTestClient<Chain>;
-  holdingMap: Map<
-    THoldingName,
-    { params: Address; initialState: HoldingInvariant }
-  >;
+  holdingMap: Map<THoldingName, { params: Address; initialState: HoldingInvariant }>;
 }): Promise<HoldingInvariantResults<THoldingName>> => {
   const results = {} as HoldingInvariantResults<THoldingName>;
 
@@ -614,21 +564,20 @@ export const testInvariants = async <
 }: InvariantCheck<TMarketName, TVaultName, THoldingName>): Promise<
   InvariantCheckResult<TMarketName, TVaultName, THoldingName>
 > => {
-  const [marketInitialState, vaultInitialState, holdingInitialState] =
-    await Promise.all([
-      _buildMarketInitialState<TMarketName>({
-        client,
-        markets: params.markets,
-      }),
-      _buildVaultInitialState<TVaultName>({
-        client,
-        vaults: params.vaults,
-      }),
-      _buildHoldingInitialState<THoldingName>({
-        client,
-        holdings: params.holdings,
-      }),
-    ]);
+  const [marketInitialState, vaultInitialState, holdingInitialState] = await Promise.all([
+    _buildMarketInitialState<TMarketName>({
+      client,
+      markets: params.markets,
+    }),
+    _buildVaultInitialState<TVaultName>({
+      client,
+      vaults: params.vaults,
+    }),
+    _buildHoldingInitialState<THoldingName>({
+      client,
+      holdings: params.holdings,
+    }),
+  ]);
 
   await actionFn();
 

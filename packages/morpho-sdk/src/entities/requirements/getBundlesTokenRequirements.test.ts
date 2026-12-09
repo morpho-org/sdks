@@ -1,12 +1,8 @@
-import { addressesRegistry, UnknownTokenError } from "@morpho-org/blue-sdk";
-import { erc2612Abi, erc5267Abi } from "@morpho-org/blue-sdk-viem";
-import { Time } from "@morpho-org/morpho-ts";
-import { expectFailClosed } from "@morpho-org/test/chaos";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
+import { addressesRegistry, UnknownTokenError } from '@morpho-org/blue-sdk';
+import { erc2612Abi, erc5267Abi } from '@morpho-org/blue-sdk-viem';
+import { Time } from '@morpho-org/morpho-ts';
+import { expectFailClosed } from '@morpho-org/test/chaos';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   ContractFunctionRevertedError,
@@ -20,11 +16,12 @@ import {
   RpcRequestError,
   type TypedData,
   zeroAddress,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { MalformedTokenMetadataError } from "../../errors.js";
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { MalformedTokenMetadataError } from '../../errors.js';
 import {
   ChainIdMismatchError,
   ExpiredDeadlineError,
@@ -34,23 +31,23 @@ import {
   NegativeInputError,
   NonPositiveInputError,
   UnsupportedErc20ApprovalSpenderError,
-} from "../../types/index.js";
-import { getBundlesTokenRequirements } from "./getBundlesTokenRequirements.js";
+} from '../../types/index.js';
+import { getBundlesTokenRequirements } from './getBundlesTokenRequirements.js';
 
 const account = privateKeyToAccount(
-  "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 );
-const ERC2612_NONCES_SELECTOR = "0x7ecebe00";
+const ERC2612_NONCES_SELECTOR = '0x7ecebe00';
 
-describe("getBundlesTokenRequirements", () => {
-  test("DAI uses a direct allowance without probing nonces even when simple permits are enabled", async () => {
+describe('getBundlesTokenRequirements', () => {
+  test('DAI uses a direct allowance without probing nonces even when simple permits are enabled', async () => {
     const handle = createMockClient(mainnet);
     const token = addressesRegistry[mainnet.id].dai;
     const spender = addressesRegistry[mainnet.id].bundles.blueBundlesV1;
     mockRead(handle, {
       address: token,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
     expect(
@@ -66,14 +63,12 @@ describe("getBundlesTokenRequirements", () => {
       }),
     ).toEqual([]);
     expect(
-      handle.request.mock.calls
-        .map(([call]) => call)
-        .filter((call) => call.method === "eth_call"),
+      handle.request.mock.calls.map(([call]) => call).filter((call) => call.method === 'eth_call'),
     ).toHaveLength(1);
   });
   const { usdc, permit2, bundles } = addressesRegistry[mainnet.id];
   if (permit2 == null || bundles?.blueBundlesV1 == null) {
-    throw new Error("BlueBundlesV1 requirements are not registered");
+    throw new Error('BlueBundlesV1 requirements are not registered');
   }
   const blueBundlesV1 = bundles.blueBundlesV1;
   test.each(
@@ -84,13 +79,13 @@ describe("getBundlesTokenRequirements", () => {
       })),
     ),
   )(
-    "reuses sufficient allowance $allowance without probing nonces with useSimplePermit=$useSimplePermit",
+    'reuses sufficient allowance $allowance without probing nonces with useSimplePermit=$useSimplePermit',
     async ({ allowance, useSimplePermit }) => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: allowance,
       });
       expect(
@@ -109,24 +104,18 @@ describe("getBundlesTokenRequirements", () => {
         expectReadCall(handle, {
           address: usdc,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         }),
-      ).toEqual([
-        { functionName: "allowance", args: [account.address, blueBundlesV1] },
-      ]);
-      expect(
-        handle.request.mock.calls.filter(
-          ([call]) => call.method === "eth_call",
-        ),
-      ).toHaveLength(1);
+      ).toEqual([{ functionName: 'allowance', args: [account.address, blueBundlesV1] }]);
+      expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+        1,
+      );
     },
   );
-  const rejectNonceProbeWithRevert = (
-    handle: ReturnType<typeof createMockClient>,
-  ) => {
+  const rejectNonceProbeWithRevert = (handle: ReturnType<typeof createMockClient>) => {
     const base = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         const [tx] = (call.params ?? []) as [{ to?: Address; data?: string }];
         if (
           tx?.to?.toLowerCase() === usdc.toLowerCase() &&
@@ -134,17 +123,17 @@ describe("getBundlesTokenRequirements", () => {
         )
           throw new ContractFunctionRevertedError({
             abi: erc2612Abi,
-            functionName: "nonces",
+            functionName: 'nonces',
           });
       }
       return base(call);
     });
   };
 
-  test("[INV-05] rejects a client on another RPC chain before other requests", async () => {
+  test('[INV-05] rejects a client on another RPC chain before other requests', async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") return "0x2105";
+      if (method === 'eth_chainId') return '0x2105';
       throw new Error(`unexpected ${method}`);
     });
 
@@ -159,9 +148,7 @@ describe("getBundlesTokenRequirements", () => {
         supportSignature: false,
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-      "eth_chainId",
-    ]);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   });
 
   test.each([
@@ -170,35 +157,32 @@ describe("getBundlesTokenRequirements", () => {
     { supportSignature: false, amount: 1n, allowance: maxUint256 },
     { supportSignature: true, amount: 1n, useSimplePermit: true },
     { supportSignature: true, amount: 1n, useSimplePermit: false },
-  ])(
-    "error: UnsupportedErc20ApprovalSpenderError before RPC reads (case %#)",
-    async (options) => {
-      for (const spender of [permit2, zeroAddress]) {
-        const handle = createMockClient(mainnet);
-        mockRead(handle, {
-          address: usdc,
-          abi: erc20Abi,
-          functionName: "allowance",
-          result: options.allowance ?? 0n,
-        });
+  ])('error: UnsupportedErc20ApprovalSpenderError before RPC reads (case %#)', async (options) => {
+    for (const spender of [permit2, zeroAddress]) {
+      const handle = createMockClient(mainnet);
+      mockRead(handle, {
+        address: usdc,
+        abi: erc20Abi,
+        functionName: 'allowance',
+        result: options.allowance ?? 0n,
+      });
 
-        await expect(
-          getBundlesTokenRequirements(handle.client, {
-            token: usdc,
-            spender,
-            owner: account.address,
-            chainId: mainnet.id,
-            deadline: maxUint256,
-            permit2Nonce: 0n,
-            ...options,
-          }),
-        ).rejects.toBeInstanceOf(UnsupportedErc20ApprovalSpenderError);
-        expect(handle.request).not.toHaveBeenCalled();
-      }
-    },
-  );
+      await expect(
+        getBundlesTokenRequirements(handle.client, {
+          token: usdc,
+          spender,
+          owner: account.address,
+          chainId: mainnet.id,
+          deadline: maxUint256,
+          permit2Nonce: 0n,
+          ...options,
+        }),
+      ).rejects.toBeInstanceOf(UnsupportedErc20ApprovalSpenderError);
+      expect(handle.request).not.toHaveBeenCalled();
+    }
+  });
 
-  test("error: an overridden now rejects a live deadline before any RPC request", async () => {
+  test('error: an overridden now rejects a live deadline before any RPC request', async () => {
     const handle = createMockClient(mainnet);
     // Live on the wall clock but already past the supplied `now`.
     const deadline = Time.timestamp() + Time.s.from.h(1n);
@@ -217,12 +201,12 @@ describe("getBundlesTokenRequirements", () => {
     expect(handle.request).not.toHaveBeenCalled();
   });
 
-  test("returns an unlimited direct approval when signatures are disabled", async () => {
+  test('returns an unlimited direct approval when signatures are disabled', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
 
@@ -239,7 +223,7 @@ describe("getBundlesTokenRequirements", () => {
     expect(requirements).toHaveLength(1);
     expect(isRequirementApproval(requirements[0])).toBe(true);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1, amount: maxUint256 },
     });
 
@@ -248,21 +232,18 @@ describe("getBundlesTokenRequirements", () => {
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 2_000_000n,
     });
-    const coveredRequirements = await getBundlesTokenRequirements(
-      handle.client,
-      {
-        token: usdc,
-        spender: blueBundlesV1,
-        amount: 1_000_000n,
-        owner: account.address,
-        chainId: mainnet.id,
-        deadline: maxUint256,
-        supportSignature: false,
-      },
-    );
+    const coveredRequirements = await getBundlesTokenRequirements(handle.client, {
+      token: usdc,
+      spender: blueBundlesV1,
+      amount: 1_000_000n,
+      owner: account.address,
+      chainId: mainnet.id,
+      deadline: maxUint256,
+      supportSignature: false,
+    });
     expect(coveredRequirements).toHaveLength(0);
 
     // When the existing allowance does not cover the pull, request the
@@ -270,34 +251,31 @@ describe("getBundlesTokenRequirements", () => {
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
-    const reusableRequirements = await getBundlesTokenRequirements(
-      handle.client,
-      {
-        token: usdc,
-        spender: blueBundlesV1,
-        amount: 1_000_000n,
-        owner: account.address,
-        chainId: mainnet.id,
-        deadline: maxUint256,
-        supportSignature: false,
-      },
-    );
+    const reusableRequirements = await getBundlesTokenRequirements(handle.client, {
+      token: usdc,
+      spender: blueBundlesV1,
+      amount: 1_000_000n,
+      owner: account.address,
+      chainId: mainnet.id,
+      deadline: maxUint256,
+      supportSignature: false,
+    });
     expect(reusableRequirements).toHaveLength(1);
     expect(reusableRequirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1, amount: maxUint256 },
     });
   });
 
-  test("falls back from a failed ERC-2612 nonce probe to direct approval", async () => {
+  test('falls back from a failed ERC-2612 nonce probe to direct approval', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     rejectNonceProbeWithRevert(handle);
@@ -315,7 +293,7 @@ describe("getBundlesTokenRequirements", () => {
     });
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1, amount: maxUint256 },
     });
   });
@@ -323,35 +301,33 @@ describe("getBundlesTokenRequirements", () => {
   // A token with a working nonces() probe but no name()/eip712Domain() must not
   // reject with MissingPermitDomainNameError: the documented simple-permit
   // fallback resolves direct approval instead.
-  const mockMissingPermitDomain = (
-    handle: ReturnType<typeof createMockClient>,
-  ) => {
+  const mockMissingPermitDomain = (handle: ReturnType<typeof createMockClient>) => {
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     mockRead(handle, {
       address: usdc,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
       result: 6,
     });
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "symbol",
-      result: "USDC",
+      functionName: 'symbol',
+      result: 'USDC',
     });
-    handle.dispatch.set(`${usdc.toLowerCase()}|0x06fdde03`, "0x");
-    handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, "0x");
+    handle.dispatch.set(`${usdc.toLowerCase()}|0x06fdde03`, '0x');
+    handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, '0x');
   };
 
   test("nested ERC-2612 fallback shares the SDK preflight but retains fetchToken's chain lookup", async () => {
@@ -369,36 +345,28 @@ describe("getBundlesTokenRequirements", () => {
       useSimplePermit: true,
       supportDeployless: false,
     });
-    expect(requirements.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-    ]);
+    expect(requirements.map(({ action }) => action.type)).toEqual(['erc20Approval']);
     const methods = handle.request.mock.calls.map(([{ method }]) => method);
     // One validateClientChainId preflight, plus fetchToken's independent getChainId.
-    expect(methods.filter((method) => method === "eth_chainId")).toHaveLength(
-      2,
-    );
-    expect(methods.slice(0, 3)).toEqual([
-      "eth_chainId",
-      "eth_call",
-      "eth_call",
-    ]);
+    expect(methods.filter((method) => method === 'eth_chainId')).toHaveLength(2);
+    expect(methods.slice(0, 3)).toEqual(['eth_chainId', 'eth_call', 'eth_call']);
   });
 
-  test("a concurrent public invocation validates its own chain while the first allowance read is pending", async () => {
+  test('a concurrent public invocation validates its own chain while the first allowance read is pending', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const base = handle.request.getMockImplementation()!;
     const enteredRead = Promise.withResolvers<void>();
     const releaseRead = Promise.withResolvers<void>();
-    let servedChain = "0x1";
+    let servedChain = '0x1';
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_chainId") return servedChain;
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_chainId') return servedChain;
+      if (call.method === 'eth_call') {
         enteredRead.resolve();
         await releaseRead.promise;
       }
@@ -415,36 +383,34 @@ describe("getBundlesTokenRequirements", () => {
     } as const;
     const first = getBundlesTokenRequirements(handle.client, params);
     await enteredRead.promise;
-    servedChain = "0x2105";
+    servedChain = '0x2105';
     try {
-      await expect(
-        getBundlesTokenRequirements(handle.client, params),
-      ).rejects.toBeInstanceOf(ChainIdMismatchError);
+      await expect(getBundlesTokenRequirements(handle.client, params)).rejects.toBeInstanceOf(
+        ChainIdMismatchError,
+      );
       expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-        "eth_chainId",
-        "eth_call",
-        "eth_chainId",
+        'eth_chainId',
+        'eth_call',
+        'eth_chainId',
       ]);
     } finally {
       releaseRead.resolve();
     }
-    expect((await first).map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-    ]);
+    expect((await first).map(({ action }) => action.type)).toEqual(['erc20Approval']);
   });
 
-  test("error: a 429 on nonces() propagates", async () => {
+  test('error: a 429 on nonces() propagates', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     const base = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         const [tx] = (call.params ?? []) as [{ to?: Address; data?: string }];
         if (
           tx?.to?.toLowerCase() === usdc.toLowerCase() &&
           tx?.data?.slice(0, 10).toLowerCase() === ERC2612_NONCES_SELECTOR
         )
-          throw new LimitExceededRpcError(new Error("request rate limited"));
+          throw new LimitExceededRpcError(new Error('request rate limited'));
       }
       return base(call);
     });
@@ -461,16 +427,16 @@ describe("getBundlesTokenRequirements", () => {
         useSimplePermit: true,
         supportDeployless: false,
       }),
-      "infra",
+      'infra',
     );
   });
 
-  test("error: a non-revert JSON-RPC error on nonces() rejects without Permit2 fallback", async () => {
+  test('error: a non-revert JSON-RPC error on nonces() rejects without Permit2 fallback', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     const base = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         const [tx] = (call.params ?? []) as [{ to?: Address; data?: string }];
         if (
           tx?.to?.toLowerCase() === usdc.toLowerCase() &&
@@ -478,8 +444,8 @@ describe("getBundlesTokenRequirements", () => {
         )
           throw new RpcRequestError({
             body: {},
-            url: "http://rpc.test",
-            error: { code: -32000, message: "header not found" },
+            url: 'http://rpc.test',
+            error: { code: -32000, message: 'header not found' },
           });
       }
       return base(call);
@@ -499,19 +465,18 @@ describe("getBundlesTokenRequirements", () => {
     }).catch((failure: unknown) => failure);
     expect(error).toBeInstanceOf(Error);
     let cause: unknown = error;
-    while (cause instanceof Error && !(cause instanceof RpcRequestError))
-      cause = cause.cause;
+    while (cause instanceof Error && !(cause instanceof RpcRequestError)) cause = cause.cause;
     expect(cause).toBeInstanceOf(RpcRequestError);
     if (cause instanceof RpcRequestError) expect(cause.code).toBe(-32000);
   });
 
-  test("behavior: a reverting nonces() probe falls back to direct approval", async () => {
+  test('behavior: a reverting nonces() probe falls back to direct approval', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     rejectNonceProbeWithRevert(handle);
@@ -530,24 +495,21 @@ describe("getBundlesTokenRequirements", () => {
     });
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1 },
     });
   });
 
-  test("behavior: undecodable nonces() return data falls back to direct approval", async () => {
+  test('behavior: undecodable nonces() return data falls back to direct approval', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
-    handle.dispatch.set(
-      `${usdc.toLowerCase()}|${ERC2612_NONCES_SELECTOR}`,
-      "0x12",
-    );
+    handle.dispatch.set(`${usdc.toLowerCase()}|${ERC2612_NONCES_SELECTOR}`, '0x12');
 
     const requirements = await getBundlesTokenRequirements(handle.client, {
       token: usdc,
@@ -563,17 +525,17 @@ describe("getBundlesTokenRequirements", () => {
     });
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1 },
     });
   });
 
   // A working nonces() probe with a garbled eip712Domain() result is a token
   // defect, not a missing domain: it must not fall back to Permit2.
-  test("error: a malformed eip712Domain() result rejects", async () => {
+  test('error: a malformed eip712Domain() result rejects', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
-    handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, "0xdeadbeef");
+    handle.dispatch.set(`${usdc.toLowerCase()}|0x84b0196e`, '0xdeadbeef');
 
     const error = await getBundlesTokenRequirements(handle.client, {
       token: usdc,
@@ -589,18 +551,18 @@ describe("getBundlesTokenRequirements", () => {
     expect(error).toBeInstanceOf(MalformedTokenMetadataError);
   });
 
-  test("error: an HTTP 503 body saying execution reverted on nonces() propagates", async () => {
+  test('error: an HTTP 503 body saying execution reverted on nonces() propagates', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const base = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         const [tx] = (call.params ?? []) as [{ to?: Address; data?: string }];
         if (
           tx?.to?.toLowerCase() === usdc.toLowerCase() &&
@@ -613,7 +575,7 @@ describe("getBundlesTokenRequirements", () => {
           throw new ExecutionRevertedError({
             cause: new HttpRequestError({
               status: 503,
-              url: "http://rpc.test",
+              url: 'http://rpc.test',
             }),
           });
       }
@@ -634,19 +596,18 @@ describe("getBundlesTokenRequirements", () => {
     }).catch((failure: unknown) => failure);
     expect(error).toBeInstanceOf(Error);
     let cause: unknown = error;
-    while (cause instanceof Error && !(cause instanceof HttpRequestError))
-      cause = cause.cause;
+    while (cause instanceof Error && !(cause instanceof HttpRequestError)) cause = cause.cause;
     expect(cause).toBeInstanceOf(HttpRequestError);
     if (cause instanceof HttpRequestError) expect(cause.status).toBe(503);
   });
 
-  test("behavior: a token without a permit domain falls back to direct approval", async () => {
+  test('behavior: a token without a permit domain falls back to direct approval', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
 
@@ -665,18 +626,18 @@ describe("getBundlesTokenRequirements", () => {
 
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1 },
     });
   });
 
-  test("behavior: an overridden now lets an approval fallback outlive the wall clock", async () => {
+  test('behavior: an overridden now lets an approval fallback outlive the wall clock', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
 
@@ -699,156 +660,153 @@ describe("getBundlesTokenRequirements", () => {
 
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: blueBundlesV1 },
     });
   });
 
   test.each([
-    "revert",
-    "mismatch",
-    "matching",
-    "wrong chain",
-    "wrong token",
-    "extensions",
-    "transport",
-  ])(
-    "checks the token permit domain before selecting ERC-2612: %s",
-    async (scenario) => {
-      const handle = createMockClient(mainnet);
-      mockMissingPermitDomain(handle);
+    'revert',
+    'mismatch',
+    'matching',
+    'wrong chain',
+    'wrong token',
+    'extensions',
+    'transport',
+  ])('checks the token permit domain before selecting ERC-2612: %s', async (scenario) => {
+    const handle = createMockClient(mainnet);
+    mockMissingPermitDomain(handle);
+    mockRead(handle, {
+      address: usdc,
+      abi: erc20Abi,
+      functionName: 'name',
+      result: 'USD Coin',
+    });
+    const domain = {
+      name: 'USD Coin',
+      version: '2',
+      chainId: mainnet.id,
+      verifyingContract: usdc,
+    };
+    if (['wrong chain', 'wrong token', 'extensions'].includes(scenario))
       mockRead(handle, {
+        address: usdc,
+        abi: erc5267Abi,
+        functionName: 'eip712Domain',
+        result: [
+          '0x0f',
+          'USD Coin',
+          '2',
+          scenario === 'wrong chain' ? 8453n : BigInt(mainnet.id),
+          scenario === 'wrong token' ? zeroAddress : usdc,
+          `0x${'00'.repeat(32)}`,
+          scenario === 'extensions' ? [1n] : [],
+        ],
+      });
+    mockRead(handle, {
+      address: usdc,
+      abi: erc2612Abi,
+      functionName: 'DOMAIN_SEPARATOR',
+      result:
+        scenario === 'mismatch'
+          ? `0x${'00'.repeat(32)}`
+          : hashDomain<TypedData>({
+              domain,
+              types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
+            }),
+    });
+    if (scenario === 'revert' || scenario === 'transport') {
+      const base = handle.request.getMockImplementation()!;
+      handle.request.mockImplementation(async (call) => {
+        if (call.method === 'eth_call') {
+          const [tx] = (call.params ?? []) as [{ data?: string }];
+          if (tx?.data?.startsWith('0x3644e515')) {
+            if (scenario === 'transport')
+              throw new HttpRequestError({
+                status: 503,
+                url: 'http://rpc.test',
+              });
+            throw new ContractFunctionRevertedError({
+              abi: erc2612Abi,
+              functionName: 'DOMAIN_SEPARATOR',
+            });
+          }
+        }
+        return base(call);
+      });
+    }
+    const result = getBundlesTokenRequirements(handle.client, {
+      token: usdc,
+      spender: blueBundlesV1,
+      amount: 1n,
+      owner: account.address,
+      chainId: mainnet.id,
+      deadline: maxUint256,
+      supportSignature: true,
+      supportDeployless: false,
+    });
+    if (scenario === 'transport') {
+      await expectFailClosed(result, 'infra');
+      return;
+    }
+    expect((await result).map(({ action }) => action.type)).toEqual([
+      scenario === 'matching' ? 'permit' : 'erc20Approval',
+    ]);
+    expect(
+      expectReadCall(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "name",
-        result: "USD Coin",
-      });
-      const domain = {
-        name: "USD Coin",
-        version: "2",
-        chainId: mainnet.id,
-        verifyingContract: usdc,
-      };
-      if (["wrong chain", "wrong token", "extensions"].includes(scenario))
-        mockRead(handle, {
-          address: usdc,
-          abi: erc5267Abi,
-          functionName: "eip712Domain",
-          result: [
-            "0x0f",
-            "USD Coin",
-            "2",
-            scenario === "wrong chain" ? 8453n : BigInt(mainnet.id),
-            scenario === "wrong token" ? zeroAddress : usdc,
-            `0x${"00".repeat(32)}`,
-            scenario === "extensions" ? [1n] : [],
-          ],
-        });
-      mockRead(handle, {
-        address: usdc,
-        abi: erc2612Abi,
-        functionName: "DOMAIN_SEPARATOR",
-        result:
-          scenario === "mismatch"
-            ? `0x${"00".repeat(32)}`
-            : hashDomain<TypedData>({
-                domain,
-                types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
-              }),
-      });
-      if (scenario === "revert" || scenario === "transport") {
-        const base = handle.request.getMockImplementation()!;
-        handle.request.mockImplementation(async (call) => {
-          if (call.method === "eth_call") {
-            const [tx] = (call.params ?? []) as [{ data?: string }];
-            if (tx?.data?.startsWith("0x3644e515")) {
-              if (scenario === "transport")
-                throw new HttpRequestError({
-                  status: 503,
-                  url: "http://rpc.test",
-                });
-              throw new ContractFunctionRevertedError({
-                abi: erc2612Abi,
-                functionName: "DOMAIN_SEPARATOR",
-              });
-            }
-          }
-          return base(call);
-        });
-      }
-      const result = getBundlesTokenRequirements(handle.client, {
-        token: usdc,
-        spender: blueBundlesV1,
-        amount: 1n,
-        owner: account.address,
-        chainId: mainnet.id,
-        deadline: maxUint256,
-        supportSignature: true,
-        supportDeployless: false,
-      });
-      if (scenario === "transport") {
-        await expectFailClosed(result, "infra");
-        return;
-      }
-      expect((await result).map(({ action }) => action.type)).toEqual([
-        scenario === "matching" ? "permit" : "erc20Approval",
-      ]);
+        functionName: 'allowance',
+      }),
+    ).toHaveLength(1);
+    if (['matching', 'mismatch'].includes(scenario))
       expect(
         expectReadCall(handle, {
           address: usdc,
-          abi: erc20Abi,
-          functionName: "allowance",
+          abi: erc2612Abi,
+          functionName: 'DOMAIN_SEPARATOR',
         }),
       ).toHaveLength(1);
-      if (["matching", "mismatch"].includes(scenario))
-        expect(
-          expectReadCall(handle, {
-            address: usdc,
-            abi: erc2612Abi,
-            functionName: "DOMAIN_SEPARATOR",
-          }),
-        ).toHaveLength(1);
-    },
-  );
+  });
 
   test.each([undefined, true, false])(
-    "behavior: a working permit domain with useSimplePermit=%s honours the selection and overridden now",
+    'behavior: a working permit domain with useSimplePermit=%s honours the selection and overridden now',
     async (useSimplePermit) => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: usdc,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "decimals",
+        functionName: 'decimals',
         result: 6,
       });
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "symbol",
-        result: "USDC",
+        functionName: 'symbol',
+        result: 'USDC',
       });
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "name",
-        result: "USD Coin",
+        functionName: 'name',
+        result: 'USD Coin',
       });
       const domain = {
-        name: "USD Coin",
-        version: "2",
+        name: 'USD Coin',
+        version: '2',
         chainId: mainnet.id,
         verifyingContract: usdc,
       };
       mockRead(handle, {
         address: usdc,
         abi: erc2612Abi,
-        functionName: "DOMAIN_SEPARATOR",
+        functionName: 'DOMAIN_SEPARATOR',
         result: hashDomain<TypedData>({
           domain,
           types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
@@ -857,22 +815,14 @@ describe("getBundlesTokenRequirements", () => {
       mockRead(handle, {
         address: usdc,
         abi: erc5267Abi,
-        functionName: "eip712Domain",
-        result: [
-          "0x0f",
-          "USD Coin",
-          "2",
-          BigInt(mainnet.id),
-          usdc,
-          `0x${"00".repeat(32)}`,
-          [],
-        ],
+        functionName: 'eip712Domain',
+        result: ['0x0f', 'USD Coin', '2', BigInt(mainnet.id), usdc, `0x${'00'.repeat(32)}`, []],
       });
 
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       // Expired on the wall clock but live at the supplied `now`: the ERC-2612
@@ -894,38 +844,34 @@ describe("getBundlesTokenRequirements", () => {
       if (useSimplePermit === false) {
         expect(requirements).toHaveLength(1);
         expect(requirements[0]?.action).toMatchObject({
-          type: "erc20Approval",
+          type: 'erc20Approval',
           args: { spender: blueBundlesV1 },
         });
         expect(
           expectReadCall(handle, {
             address: usdc,
             abi: erc20Abi,
-            functionName: "allowance",
+            functionName: 'allowance',
           }),
-        ).toEqual([
-          { functionName: "allowance", args: [account.address, blueBundlesV1] },
-        ]);
+        ).toEqual([{ functionName: 'allowance', args: [account.address, blueBundlesV1] }]);
         expect(
-          handle.request.mock.calls.filter(
-            ([call]) => call.method === "eth_call",
-          ),
+          handle.request.mock.calls.filter(([call]) => call.method === 'eth_call'),
         ).toHaveLength(1);
         return;
       }
 
       const signatureRequirement = requirements.at(-1);
       if (!isRequirementSignature(signatureRequirement)) {
-        throw new Error("permit requirement is missing");
+        throw new Error('permit requirement is missing');
       }
-      expect(signatureRequirement.action.type).toBe("permit");
+      expect(signatureRequirement.action.type).toBe('permit');
     },
   );
 
-  test("error: a token without a permit domain and reverting decimals() rejects with UnknownTokenError", async () => {
+  test('error: a token without a permit domain and reverting decimals() rejects with UnknownTokenError', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
-    handle.dispatch.set(`${usdc.toLowerCase()}|0x313ce567`, "0x");
+    handle.dispatch.set(`${usdc.toLowerCase()}|0x313ce567`, '0x');
 
     const error = await expectFailClosed(
       getBundlesTokenRequirements(handle.client, {
@@ -940,20 +886,20 @@ describe("getBundlesTokenRequirements", () => {
         supportDeployless: false,
         permit2Nonce: 0n,
       }),
-      "config",
+      'config',
     );
     expect(error).toBeInstanceOf(UnknownTokenError);
   });
 
-  test("error: a 429 on name() still rejects as infra", async () => {
+  test('error: a 429 on name() still rejects as infra', async () => {
     const handle = createMockClient(mainnet);
     mockMissingPermitDomain(handle);
     const base = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         const [tx] = (call.params ?? []) as [{ to?: Address; data?: string }];
-        if (tx?.data?.slice(0, 10).toLowerCase() === "0x06fdde03")
-          throw new LimitExceededRpcError(new Error("request rate limited"));
+        if (tx?.data?.slice(0, 10).toLowerCase() === '0x06fdde03')
+          throw new LimitExceededRpcError(new Error('request rate limited'));
       }
       return base(call);
     });
@@ -971,19 +917,19 @@ describe("getBundlesTokenRequirements", () => {
         supportDeployless: false,
         permit2Nonce: 0n,
       }),
-      "infra",
+      'infra',
     );
   });
 
   test.each([undefined, -1n, maxUint256 + 1n])(
-    "returns a direct approval without Permit2 reads, ignoring legacy nonce %s",
+    'returns a direct approval without Permit2 reads, ignoring legacy nonce %s',
     async (permit2Nonce) => {
       const handle = createMockClient(mainnet);
       rejectNonceProbeWithRevert(handle);
       mockRead(handle, {
         address: usdc,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       const requirements = await getBundlesTokenRequirements(handle.client, {
@@ -998,27 +944,24 @@ describe("getBundlesTokenRequirements", () => {
       });
       expect(requirements).toHaveLength(1);
       expect(requirements[0]?.action).toMatchObject({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: blueBundlesV1, amount: maxUint256 },
       });
       expect(
         expectReadCall(handle, {
           address: usdc,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         }),
-      ).toEqual([
-        { functionName: "allowance", args: [account.address, blueBundlesV1] },
-      ]);
+      ).toEqual([{ functionName: 'allowance', args: [account.address, blueBundlesV1] }]);
       expect(
         handle.request.mock.calls
           .map(([call]) => call)
-          .filter((call) => call.method === "eth_call")
+          .filter((call) => call.method === 'eth_call')
           .every(
             (call) =>
-              (
-                call.params?.[0] as { to?: string } | undefined
-              )?.to?.toLowerCase() === usdc.toLowerCase(),
+              (call.params?.[0] as { to?: string } | undefined)?.to?.toLowerCase() ===
+              usdc.toLowerCase(),
           ),
       ).toBe(true);
       expect(
@@ -1027,15 +970,13 @@ describe("getBundlesTokenRequirements", () => {
           .some(
             (call) =>
               call.params?.[0] != null &&
-              JSON.stringify(call.params[0])
-                .toLowerCase()
-                .includes(permit2.toLowerCase()),
+              JSON.stringify(call.params[0]).toLowerCase().includes(permit2.toLowerCase()),
           ),
       ).toBe(false);
     },
   );
 
-  test("rejects invalid amounts", async () => {
+  test('rejects invalid amounts', async () => {
     const handle = createMockClient(mainnet);
     await expect(
       getBundlesTokenRequirements(handle.client, {

@@ -1,4 +1,4 @@
-import { MidnightOfferSideMismatchError } from "../types/index.js";
+import { MidnightOfferSideMismatchError } from '../types/index.js';
 
 /**
  * Validates that Midnight offers match a named flow's maker side.

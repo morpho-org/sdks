@@ -1,9 +1,7 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import {
-  NegativeInputError,
-  ReferralFeePctExceededError,
-} from "../types/index.js";
-import { validateMidnightReferralFeeCap } from "./validateMidnightBounds.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+
+import { NegativeInputError, ReferralFeePctExceededError } from '../types/index.js';
+import { validateMidnightReferralFeeCap } from './validateMidnightBounds.js';
 
 /**
  * Computes the gross amount whose post-referral-fee proceeds equal `netAssets` exactly.
@@ -28,19 +26,15 @@ export const grossFromNetAssets = (params: {
   readonly referralFeePct: bigint;
 }): bigint => {
   if (params.netAssets < 0n) {
-    throw new NegativeInputError("netAssets", params.netAssets);
+    throw new NegativeInputError('netAssets', params.netAssets);
   }
   if (params.referralFeePct < 0n) {
-    throw new NegativeInputError("referralFeePct", params.referralFeePct);
+    throw new NegativeInputError('referralFeePct', params.referralFeePct);
   }
   if (params.referralFeePct >= MathLib.WAD) {
     throw new ReferralFeePctExceededError(params.referralFeePct);
   }
   // Reject fees that the SDK's bundle builders would reject.
   validateMidnightReferralFeeCap(params.referralFeePct);
-  return MathLib.mulDivDown(
-    params.netAssets,
-    MathLib.WAD,
-    MathLib.WAD - params.referralFeePct,
-  );
+  return MathLib.mulDivDown(params.netAssets, MathLib.WAD, MathLib.WAD - params.referralFeePct);
 };

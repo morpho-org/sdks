@@ -1,17 +1,19 @@
-import { InvalidTreeError } from "@morpho-org/midnight-sdk";
-import { getChainAddresses } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress, zeroHash } from "viem";
+import { InvalidTreeError } from '@morpho-org/midnight-sdk';
+import { getChainAddresses } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual, zeroAddress, zeroHash } from 'viem';
+
+import type { MidnightCancelAndMakeParams } from '../types/midnightCancelAndMake.js';
+
 import {
   EmptyMidnightCollateralSuppliesError,
   MidnightReplacementGroupCancelledError,
   UnsupportedMidnightAuthorizationTargetError,
-} from "../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../types/midnightCancelAndMake.js";
-import { validateMidnightAddress } from "./validateMidnightAccount.js";
-import { validateMidnightUint128Field } from "./validateMidnightBounds.js";
-import { validateMidnightCollateralSupplies } from "./validateMidnightCollateralSupplies.js";
-import { validateMidnightMarket } from "./validateMidnightMarket.js";
-import { validatePositiveInput } from "./validatePositiveInput.js";
+} from '../types/index.js';
+import { validateMidnightAddress } from './validateMidnightAccount.js';
+import { validateMidnightUint128Field } from './validateMidnightBounds.js';
+import { validateMidnightCollateralSupplies } from './validateMidnightCollateralSupplies.js';
+import { validateMidnightMarket } from './validateMidnightMarket.js';
+import { validatePositiveInput } from './validatePositiveInput.js';
 
 /** Blue market argument for `MidnightBundlesV2` calls that park no loan assets. @internal */
 export const emptyBlueMarket = {
@@ -45,29 +47,25 @@ export const validateMidnightCancelAndMakePublication = ({
   chainId,
   cancelledGroups,
 }: {
-  readonly publication: NonNullable<MidnightCancelAndMakeParams["publication"]>;
+  readonly publication: NonNullable<MidnightCancelAndMakeParams['publication']>;
   readonly chainId: number;
   readonly cancelledGroups: ReadonlySet<string>;
 }): void => {
   if (publication.root === zeroHash) {
-    throw new InvalidTreeError("Offer root cannot be zero.");
+    throw new InvalidTreeError('Offer root cannot be zero.');
   }
-  if (publication.payload === "0x") {
-    throw new InvalidTreeError("Offer payload cannot be empty.");
+  if (publication.payload === '0x') {
+    throw new InvalidTreeError('Offer payload cannot be empty.');
   }
   if (publication.groups.length === 0) {
-    throw new InvalidTreeError("Offer groups cannot be empty.");
+    throw new InvalidTreeError('Offer groups cannot be empty.');
   }
   const { priceRatifierV1, rateRatifierV1 } = getChainAddresses(chainId);
   const supportedTargets = [priceRatifierV1, rateRatifierV1].filter(
     (target): target is Address => target != null,
   );
-  validateMidnightAddress("publication.ratifier", publication.ratifier);
-  if (
-    !supportedTargets.some((target) =>
-      isAddressEqual(publication.ratifier, target),
-    )
-  ) {
+  validateMidnightAddress('publication.ratifier', publication.ratifier);
+  if (!supportedTargets.some((target) => isAddressEqual(publication.ratifier, target))) {
     throw new UnsupportedMidnightAuthorizationTargetError({
       authorized: publication.ratifier,
       chainId,
@@ -81,11 +79,8 @@ export const validateMidnightCancelAndMakePublication = ({
   }
   if (publication.blueSupply != null) {
     // Validation only; rejects non-positive Blue supply amounts.
-    validatePositiveInput("blueSupply.assets", publication.blueSupply.assets);
-    validateMidnightUint128Field(
-      "blueSupply.assets",
-      publication.blueSupply.assets,
-    );
+    validatePositiveInput('blueSupply.assets', publication.blueSupply.assets);
+    validateMidnightUint128Field('blueSupply.assets', publication.blueSupply.assets);
   }
   if (publication.collateral != null) {
     if (publication.collateral.supplies.length === 0) {
@@ -98,7 +93,7 @@ export const validateMidnightCancelAndMakePublication = ({
     // Validation only; checks supply entries and their per-index totals.
     validateMidnightCollateralSupplies({
       market: publication.collateral.market,
-      field: "collateral.supplies",
+      field: 'collateral.supplies',
       supplies: publication.collateral.supplies,
     });
   }
@@ -112,11 +107,12 @@ export const validateMidnightCancelAndMakePublication = ({
  * @internal
  */
 export const normalizeMidnightCancelAndMakePublication = (
-  publication: MidnightCancelAndMakeParams["publication"],
+  publication: MidnightCancelAndMakeParams['publication'],
 ) => {
-  const supplies = (publication?.collateral?.supplies ?? []).map(
-    ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-  );
+  const supplies = (publication?.collateral?.supplies ?? []).map(({ collateralIndex, assets }) => ({
+    collateralIndex,
+    assets,
+  }));
   const blueSupply =
     publication?.blueSupply == null
       ? undefined
@@ -149,6 +145,6 @@ export const normalizeMidnightCancelAndMakePublication = (
     ratifier: publication?.ratifier ?? zeroAddress,
     root: publication?.root ?? zeroHash,
     groups: [...(publication?.groups ?? [])],
-    payload: publication?.payload ?? "0x",
+    payload: publication?.payload ?? '0x',
   };
 };

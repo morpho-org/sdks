@@ -1,24 +1,23 @@
-import {
-  type AccrualVaultV2,
-  DEFAULT_SLIPPAGE_TOLERANCE,
-  Token,
-} from "@morpho-org/blue-sdk";
-import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi, maxUint256, toHex, zeroAddress } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+import { type AccrualVaultV2, DEFAULT_SLIPPAGE_TOLERANCE, Token } from '@morpho-org/blue-sdk';
+import { getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { erc20Abi, maxUint256, toHex, zeroAddress } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
+import type { TransactionPlan } from '../types.js';
+
 import {
   IN_KIND_ASSET,
   IN_KIND_VAULT,
   inKindVaultV1Data,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { vaultV1MigrateToV2 } from "../../actions/vaultV1/migrateToV2.js";
-import { computeVaultV1MigrateToV2Quote } from "../../entities/vaultV1/migrateToV2Quote.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { vaultV1MigrateToV2 } from '../../actions/vaultV1/migrateToV2.js';
+import { computeVaultV1MigrateToV2Quote } from '../../entities/vaultV1/migrateToV2Quote.js';
 import {
   AmountAndSharesExclusiveError,
   ExpiredDeadlineError,
@@ -27,23 +26,15 @@ import {
   NonPositiveInputError,
   SameVaultMigrationError,
   VaultAssetMismatchError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   IncompleteTransactionPlanError,
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import {
-  applySignatures,
-  buildTransactions,
-  getPendingSignatureRequests,
-} from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
-import type { TransactionPlan } from "../types.js";
-import {
-  prepareVaultV1MigrateToV2,
-  type VaultV1MigrateToV2PlanParams,
-} from "./migrateToV2.js";
+} from '../error.js';
+import { applySignatures, buildTransactions, getPendingSignatureRequests } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
+import { prepareVaultV1MigrateToV2, type VaultV1MigrateToV2PlanParams } from './migrateToV2.js';
 
 const IN_KIND_USER = privateKeyToAccount(toHex(1n, { size: 32 })).address;
 const target = IN_KIND_USER;
@@ -54,7 +45,7 @@ test.each([
   { explicitNow: false, customExpiry: false },
   { explicitNow: false, customExpiry: true },
 ])(
-  "migration uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry",
+  'migration uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry',
   async ({ explicitNow, customExpiry }) => {
     const sourceVault = inKindVaultV1Data();
     const targetVault = inKindVaultV2Data({ address: target });
@@ -66,7 +57,7 @@ test.each([
     mockRead(mock, {
       address: sourceVault.address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
     const preparation = withChainTimestamp(deviceNow, () =>
@@ -116,30 +107,30 @@ const plan: TransactionPlan = {
   expiresAt: Number(inputs.deadline),
   steps: [
     {
-      id: "migrate",
-      label: "Migrate to Vault V2",
+      id: 'migrate',
+      label: 'Migrate to Vault V2',
       action: {
-        type: "vaultV1MigrateToV2",
+        type: 'vaultV1MigrateToV2',
         inputs,
-        signatureRequestIds: { tokenPermit: "migrationPermit" },
+        signatureRequestIds: { tokenPermit: 'migrationPermit' },
       },
     },
   ],
   signatureRequests: [],
 };
 const args = {
-  spender: getChainAddress(1, "bundles.vaultBundlesV1"),
+  spender: getChainAddress(1, 'bundles.vaultBundlesV1'),
   amount: maxUint256,
   deadline: inputs.deadline,
   nonce: 0n,
 };
 const request = {
-  id: "migrationPermit",
-  kind: "permit",
+  id: 'migrationPermit',
+  kind: 'permit',
   args,
   typedData: getPermitTypedData(
     {
-      erc20: new Token({ address: IN_KIND_VAULT, name: "Vault" }),
+      erc20: new Token({ address: IN_KIND_VAULT, name: 'Vault' }),
       owner: IN_KIND_USER,
       allowance: args.amount,
       ...args,
@@ -148,18 +139,18 @@ const request = {
   ),
 } as const;
 
-describe("Vault V1 migration plans", () => {
-  test.each(["assets", "shares"] as const)(
-    "%s mode stores snapshot addresses and preserves entity calldata",
+describe('Vault V1 migration plans', () => {
+  test.each(['assets', 'shares'] as const)(
+    '%s mode stores snapshot addresses and preserves entity calldata',
     async (mode) => {
       const handle = createMockClient(mainnet);
       const sourceVault = inKindVaultV1Data();
       const targetVault = inKindVaultV2Data({ address: target });
-      const amount = mode === "assets" ? { assets: 10n } : { shares: 10n };
+      const amount = mode === 'assets' ? { assets: 10n } : { shares: 10n };
       mockRead(handle, {
         address: sourceVault.address,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: maxUint256,
       });
       const prepared = await prepareVaultV1MigrateToV2(handle.client, {
@@ -197,22 +188,20 @@ describe("Vault V1 migration plans", () => {
           ...amount,
         },
       });
-      expect(
-        buildTransactions(
-          parseTransactionPlan(serializeTransactionPlan(prepared)),
-        ),
-      ).toEqual([entity]);
+      expect(buildTransactions(parseTransactionPlan(serializeTransactionPlan(prepared)))).toEqual([
+        entity,
+      ]);
     },
   );
 
-  test("stored migration inputs reject malformed amounts, addresses and role maps", () => {
+  test('stored migration inputs reject malformed amounts, addresses and role maps', () => {
     const { shares: _shares, ...noAmount } = inputs;
     for (const [patch, roleMap] of [
       [noAmount, {}],
       [{ ...inputs, assets: 10n }, {}],
       [{ ...inputs, shares: -1n }, {}],
       [{ ...inputs, shares: maxUint256 + 1n }, {}],
-      [{ ...inputs, sourceVault: "invalid" }, {}],
+      [{ ...inputs, sourceVault: 'invalid' }, {}],
       [{ ...inputs, vault: zeroAddress }, {}],
       [
         {
@@ -230,24 +219,22 @@ describe("Vault V1 migration plans", () => {
           {
             ...plan.steps[0]!,
             action: {
-              type: "vaultV1MigrateToV2",
+              type: 'vaultV1MigrateToV2',
               inputs: patch,
               signatureRequestIds: roleMap,
             },
           },
         ],
       } as TransactionPlan);
-      expect(() => parseTransactionPlan(saved)).toThrow(
-        InvalidTransactionPlanError,
-      );
+      expect(() => parseTransactionPlan(saved)).toThrow(InvalidTransactionPlanError);
     }
   });
-  test("parsed migration plans support inspection, verification and signature updates", async () => {
+  test('parsed migration plans support inspection, verification and signature updates', async () => {
     const owner = privateKeyToAccount(toHex(1n, { size: 32 }));
     const other = privateKeyToAccount(toHex(2n, { size: 32 }));
     const typedData = getPermitTypedData(
       {
-        erc20: new Token({ address: IN_KIND_VAULT, name: "Vault" }),
+        erc20: new Token({ address: IN_KIND_VAULT, name: 'Vault' }),
         owner: owner.address,
         allowance: args.amount,
         ...args,
@@ -262,7 +249,7 @@ describe("Vault V1 migration plans", () => {
           {
             ...plan.steps[0]!,
             action: {
-              type: "vaultV1MigrateToV2",
+              type: 'vaultV1MigrateToV2',
               inputs: { ...inputs, account: owner.address },
               signatureRequestIds: { tokenPermit: request.id },
             },
@@ -277,12 +264,12 @@ describe("Vault V1 migration plans", () => {
     const signed = applySignatures(parsed, signatures);
     expect(getPendingSignatureRequests(signed)).toEqual([]);
     const [transaction] = buildTransactions(signed);
-    expect(transaction).not.toHaveProperty("id");
-    expect(transaction).not.toHaveProperty("kind");
+    expect(transaction).not.toHaveProperty('id');
+    expect(transaction).not.toHaveProperty('kind');
     const wrongSignature = await other.signTypedData(typedData);
-    expect(() =>
-      applySignatures(parsed, [{ id: request.id, signature: wrongSignature }]),
-    ).toThrow(InvalidSignatureError);
+    expect(() => applySignatures(parsed, [{ id: request.id, signature: wrongSignature }])).toThrow(
+      InvalidSignatureError,
+    );
     const tampered = {
       ...parsed,
       signatureRequests: [
@@ -299,17 +286,17 @@ describe("Vault V1 migration plans", () => {
       TransactionPlanSignatureMismatchError,
     );
   });
-  test("missing and unsigned requests report their ID", () => {
+  test('missing and unsigned requests report their ID', () => {
     for (const signatureRequests of [[], [request]]) {
       expect(() => buildTransactions({ ...plan, signatureRequests })).toThrow(
-        new IncompleteTransactionPlanError("migrationPermit"),
+        new IncompleteTransactionPlanError('migrationPermit'),
       );
     }
   });
-  test("signed and allowance-only plans round-trip to identical bytes", async () => {
-    const signature = await privateKeyToAccount(
-      toHex(1n, { size: 32 }),
-    ).signTypedData(request.typedData);
+  test('signed and allowance-only plans round-trip to identical bytes', async () => {
+    const signature = await privateKeyToAccount(toHex(1n, { size: 32 })).signTypedData(
+      request.typedData,
+    );
     const signed = { ...plan, signatureRequests: [{ ...request, signature }] };
     const noPermit: TransactionPlan = {
       ...plan,
@@ -317,7 +304,7 @@ describe("Vault V1 migration plans", () => {
         {
           ...plan.steps[0]!,
           action: {
-            type: "vaultV1MigrateToV2",
+            type: 'vaultV1MigrateToV2',
             inputs,
             signatureRequestIds: {},
           },
@@ -325,15 +312,13 @@ describe("Vault V1 migration plans", () => {
       ],
     };
     for (const prepared of [signed, noPermit])
-      expect(
-        buildTransactions(
-          parseTransactionPlan(serializeTransactionPlan(prepared)),
-        ),
-      ).toEqual(buildTransactions(prepared));
+      expect(buildTransactions(parseTransactionPlan(serializeTransactionPlan(prepared)))).toEqual(
+        buildTransactions(prepared),
+      );
   });
-  test("invalid snapshots and amounts fail before RPC", async () => {
+  test('invalid snapshots and amounts fail before RPC', async () => {
     const { client } = createMockClient(mainnet);
-    const rpc = vi.spyOn(client, "request");
+    const rpc = vi.spyOn(client, 'request');
     const params: VaultV1MigrateToV2PlanParams = {
       chainId: 1,
       account: IN_KIND_USER,
@@ -362,10 +347,7 @@ describe("Vault V1 migration plans", () => {
     ] as const;
     for (const [invalid, error] of cases)
       await expect(
-        prepareVaultV1MigrateToV2(
-          client,
-          invalid as VaultV1MigrateToV2PlanParams,
-        ),
+        prepareVaultV1MigrateToV2(client, invalid as VaultV1MigrateToV2PlanParams),
       ).rejects.toBeInstanceOf(error);
     expect(rpc).not.toHaveBeenCalled();
   });

@@ -1,18 +1,17 @@
-import { type Address, type Client, erc20Abi } from "viem";
-import { readContract } from "viem/actions";
-import {
-  capTokenApproval,
-  getTokenApprovalAmounts,
-} from "../helpers/tokenApproval.js";
-import { UnexpectedRequirementSignatureError } from "../types/error.js";
+import { type Address, type Client, erc20Abi } from 'viem';
+import { readContract } from 'viem/actions';
+
 import type {
   ERC20ApprovalAction,
   Erc2612RequirementSignature,
   Requirement,
   Transaction,
-} from "../types/index.js";
-import { getTokenPermit } from "./getTokenPermit.js";
-import type { Action, SignatureRequest, Step } from "./types.js";
+} from '../types/index.js';
+import type { Action, SignatureRequest, Step } from './types.js';
+
+import { capTokenApproval, getTokenApprovalAmounts } from '../helpers/tokenApproval.js';
+import { UnexpectedRequirementSignatureError } from '../types/error.js';
+import { getTokenPermit } from './getTokenPermit.js';
 
 /**
  * @internal Converts an ERC-2612 requirement into a plan-local signature request.
@@ -22,16 +21,16 @@ import type { Action, SignatureRequest, Step } from "./types.js";
  * @throws {UnexpectedRequirementSignatureError} If the permit requirement has no nonce.
  */
 export function buildPermitSignatureRequest(
-  requirement: Pick<Requirement<Erc2612RequirementSignature>, "action">,
+  requirement: Pick<Requirement<Erc2612RequirementSignature>, 'action'>,
   id: string,
-): Extract<SignatureRequest, { kind: "permit" }> {
+): Extract<SignatureRequest, { kind: 'permit' }> {
   const { nonce, ...args } = requirement.action.args;
   if (nonce === undefined) {
     throw new UnexpectedRequirementSignatureError(requirement.action.type);
   }
   return {
     id,
-    kind: "permit",
+    kind: 'permit',
     typedData: requirement.action.typedData,
     args: { ...args, nonce },
   };
@@ -54,18 +53,18 @@ export function buildApprovalStep(
     readonly id: string;
     readonly chainId: number;
     readonly account: Address;
-    readonly denomination: "assets" | "shares";
+    readonly denomination: 'assets' | 'shares';
   },
-): Step<Extract<Action, { type: "erc20Approval" }>> {
+): Step<Extract<Action, { type: 'erc20Approval' }>> {
   return {
     id,
-    label: "Approve token spending",
+    label: 'Approve token spending',
     action: {
-      type: "erc20Approval",
+      type: 'erc20Approval',
       inputs: {
         token: requirement.to,
         spender: requirement.action.args.spender,
-        ...(denomination === "assets"
+        ...(denomination === 'assets'
           ? { assets: requirement.action.args.amount }
           : { shares: requirement.action.args.amount }),
         chainId,
@@ -102,15 +101,15 @@ export async function getTokenRequirements(
   client: Client,
   params: TokenRequirementsParams,
 ): Promise<{
-  readonly approvals: Step<Extract<Action, { type: "erc20Approval" }>>[];
-  readonly permit?: Extract<SignatureRequest, { kind: "permit" }>;
+  readonly approvals: Step<Extract<Action, { type: 'erc20Approval' }>>[];
+  readonly permit?: Extract<SignatureRequest, { kind: 'permit' }>;
 }> {
   const { token, spender, amount, owner, chainId, approvalId } = params;
   // The allowance is trusted as returned by the RPC. See THREAT_MODEL.md, RPC.
   const allowance = await readContract(client, {
     abi: erc20Abi,
     address: token,
-    functionName: "allowance",
+    functionName: 'allowance',
     args: [owner, spender],
   });
   if (allowance >= amount) {
@@ -135,9 +134,9 @@ export async function getTokenRequirements(
   return {
     approvals: amounts.map((approvalAmount, index) => ({
       id: approvalId(index),
-      label: "Approve token spending",
+      label: 'Approve token spending',
       action: {
-        type: "erc20Approval",
+        type: 'erc20Approval',
         inputs: {
           token,
           spender,

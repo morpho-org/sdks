@@ -8,14 +8,10 @@ import {
   SetterRatifierUtils,
   setterRatifierAbi,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -27,13 +23,11 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  MidnightContractReceiverError,
-  morphoViemExtension,
-} from "../../../src/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { MidnightContractReceiverError, morphoViemExtension } from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -41,19 +35,16 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
 
-const ORACLE = "0x0000000000000000000000000000000000080000" as Address;
+const ORACLE = '0x0000000000000000000000000000000000080000' as Address;
 const ORACLE_PRICE = 10n ** 36n;
 
-const offerMaker = "0x9000000000000000000000000000000000000000" as Address;
+const offerMaker = '0x9000000000000000000000000000000000000000' as Address;
 
 interface MarketFixture {
   readonly params: MarketParams;
@@ -131,11 +122,7 @@ const installTestOracle = (params: {
 }) =>
   params.client.setCode({
     address: params.address,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(params.price), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(params.price), { size: 32 }), '0x60005260206000f3']),
   });
 
 const sendRequirements = async (
@@ -143,12 +130,10 @@ const sendRequirements = async (
   output: { getRequirements: () => Promise<readonly object[]> },
 ) => {
   for (const requirement of await output.getRequirements()) {
-    if (!("to" in requirement)) {
-      throw new Error("expected an onchain call requirement");
+    if (!('to' in requirement)) {
+      throw new Error('expected an onchain call requirement');
     }
-    await client.sendTransaction(
-      requirement as Parameters<typeof client.sendTransaction>[0],
-    );
+    await client.sendTransaction(requirement as Parameters<typeof client.sendTransaction>[0]);
   }
 };
 
@@ -161,11 +146,11 @@ const prepareTakeableOffer = async (params: {
 }) => {
   const { client, market, buy, units } = params;
   const maker = offerMaker;
-  await client.setBalance({ address: maker, value: parseEther("1") });
+  await client.setBalance({ address: maker, value: parseEther('1') });
   await client.writeContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, maker],
     account: maker,
   });
@@ -179,14 +164,12 @@ const prepareTakeableOffer = async (params: {
       account: maker,
       address: market.loanToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
   } else {
     const collateralAssets =
-      market.collateralToken === wNative
-        ? parseEther("10")
-        : parseUnits("1000", 6);
+      market.collateralToken === wNative ? parseEther('10') : parseUnits('1000', 6);
     await client.deal({
       erc20: market.collateralToken,
       account: maker,
@@ -196,7 +179,7 @@ const prepareTakeableOffer = async (params: {
       account: maker,
       address: market.collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     const supply = entity(client).supplyCollateral({
@@ -223,11 +206,11 @@ const prepareTakeableOffer = async (params: {
     account: maker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [maker, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0];
-  if (!item) throw new Error("expected a ratified offer");
+  if (!item) throw new Error('expected a ratified offer');
 
   return {
     units,
@@ -263,7 +246,7 @@ const lendCredit = async (params: {
   const output = entity(client).takeLend({
     marketData: market.marketData,
     accountAddress: account,
-    target: { type: "units", units, maxBuyerAssets: units * 2n },
+    target: { type: 'units', units, maxBuyerAssets: units * 2n },
     takeableOffers: [takeableOffer],
     maxContinuousFee: maxUint256,
     deadline: deadline(),
@@ -288,21 +271,15 @@ const repayDebt = async (params: {
     account: offerMaker,
     address: market.loanToken,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, units],
   });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [
-      MarketUtils.toStruct(market.params),
-      units,
-      offerMaker,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(market.params), units, offerMaker, zeroAddress, '0x'],
   });
 };
 
@@ -332,9 +309,7 @@ const borrowPosition = async (params: {
     price: ORACLE_PRICE,
   });
   const collateralAssets =
-    market.collateralToken === wNative
-      ? parseEther("10")
-      : parseUnits("1000", 6);
+    market.collateralToken === wNative ? parseEther('10') : parseUnits('1000', 6);
   await client.deal({
     erc20: market.collateralToken,
     account,
@@ -344,7 +319,7 @@ const borrowPosition = async (params: {
     account,
     address: market.collateralToken,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, collateralAssets],
   });
   const supply = entity(client).supplyCollateral({
@@ -365,7 +340,7 @@ const borrowPosition = async (params: {
     marketData: market.marketData,
     accountAddress: account,
     ...(await positionHealthParams({ client, market, account })),
-    target: { type: "units", units, minSellerAssets: 1n },
+    target: { type: 'units', units, minSellerAssets: 1n },
     takeableOffers: [takeableOffer],
     deadline: deadline(),
   });
@@ -373,8 +348,8 @@ const borrowPosition = async (params: {
   await client.sendTransaction(output.buildTx());
 };
 
-describe("Midnight receiver guard", () => {
-  test("error: MorphoMidnight.redeem rejects a zero receiver on a WETH market", async ({
+describe('Midnight receiver guard', () => {
+  test('error: MorphoMidnight.redeem rejects a zero receiver on a WETH market', async ({
     client,
   }) => {
     const market = M_WETH();
@@ -393,13 +368,13 @@ describe("Midnight receiver guard", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightZeroReceiverError",
-        field: "receiver",
+        name: 'MidnightZeroReceiverError',
+        field: 'receiver',
       }),
     );
   });
 
-  test("behavior: MorphoMidnight.redeem to the lender pays out the loan token", async ({
+  test('behavior: MorphoMidnight.redeem to the lender pays out the loan token', async ({
     client,
   }) => {
     const market = M_WETH();
@@ -413,7 +388,7 @@ describe("Midnight receiver guard", () => {
     const balanceBefore = await client.readContract({
       address: market.loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
 
@@ -425,20 +400,18 @@ describe("Midnight receiver guard", () => {
     const hash = await client.sendTransaction(output.buildTx());
     const receipt = await client.waitForTransactionReceipt({ hash });
 
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
     await expect(
       client.readContract({
         address: market.loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       }),
     ).resolves.toBeGreaterThan(balanceBefore);
   });
 
-  test("error: MorphoMidnight.redeem rejects midnightBundlesV2 as receiver", async ({
-    client,
-  }) => {
+  test('error: MorphoMidnight.redeem rejects midnightBundlesV2 as receiver', async ({ client }) => {
     const market = M_WETH();
     await lendCredit({ client, market, units: 1_000_000n });
     await repayDebt({ client, market, units: 1_000_000n });
@@ -455,14 +428,14 @@ describe("Midnight receiver guard", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "receiver",
-        contract: "midnightBundlesV2",
+        name: 'MidnightContractReceiverError',
+        field: 'receiver',
+        contract: 'midnightBundlesV2',
       }),
     );
   });
 
-  test("error: MorphoMidnight.takeBorrow rejects midnightBundlesV2 as receiver", async ({
+  test('error: MorphoMidnight.takeBorrow rejects midnightBundlesV2 as receiver', async ({
     client,
   }) => {
     const market = M_USDC();
@@ -481,23 +454,21 @@ describe("Midnight receiver guard", () => {
         marketData: market.marketData,
         accountAddress: account,
         ...health,
-        target: { type: "units", units: 500_000n, minSellerAssets: 1n },
+        target: { type: 'units', units: 500_000n, minSellerAssets: 1n },
         receiver: midnightBundlesV2,
         takeableOffers: [takeableOffer],
         deadline: deadline(),
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "receiver",
-        contract: "midnightBundlesV2",
+        name: 'MidnightContractReceiverError',
+        field: 'receiver',
+        contract: 'midnightBundlesV2',
       }),
     );
   });
 
-  test("error: MorphoMidnight.takeWithdraw rejects midnight as receiver", async ({
-    client,
-  }) => {
+  test('error: MorphoMidnight.takeWithdraw rejects midnight as receiver', async ({ client }) => {
     const market = M_USDC();
     await lendCredit({ client, market, units: 1_000_000n });
     const takeableOffer = await prepareTakeableOffer({
@@ -511,21 +482,21 @@ describe("Midnight receiver guard", () => {
       entity(client).takeWithdraw({
         marketData: market.marketData,
         accountAddress: client.account.address,
-        target: { type: "units", units: 500_000n, minSellerAssets: 1n },
+        target: { type: 'units', units: 500_000n, minSellerAssets: 1n },
         receiver: midnight,
         takeableOffers: [takeableOffer],
         deadline: deadline(),
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "receiver",
-        contract: "midnight",
+        name: 'MidnightContractReceiverError',
+        field: 'receiver',
+        contract: 'midnight',
       }),
     );
   });
 
-  test("error: MorphoMidnight.supplyCollateralTakeBorrow rejects midnightBundlesV2 as receiver", async ({
+  test('error: MorphoMidnight.supplyCollateralTakeBorrow rejects midnightBundlesV2 as receiver', async ({
     client,
   }) => {
     const market = M_USDC();
@@ -535,7 +506,7 @@ describe("Midnight receiver guard", () => {
       price: ORACLE_PRICE,
     });
     const account = client.account.address;
-    const collateralAssets = parseEther("10");
+    const collateralAssets = parseEther('10');
     await client.deal({
       erc20: market.collateralToken,
       account,
@@ -551,7 +522,7 @@ describe("Midnight receiver guard", () => {
       account,
       address: market.collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     const seed = entity(client).supplyCollateral({
@@ -569,7 +540,7 @@ describe("Midnight receiver guard", () => {
         accountAddress: account,
         ...health,
         collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-        target: { type: "units", units: 500_000n, minSellerAssets: 1n },
+        target: { type: 'units', units: 500_000n, minSellerAssets: 1n },
         receiver: midnightBundlesV2,
         takeableOffers: [takeableOffer],
         deadline: deadline(),
@@ -577,7 +548,7 @@ describe("Midnight receiver guard", () => {
     ).toThrow(MidnightContractReceiverError);
   });
 
-  test("error: MorphoMidnight.takeRepayWithdrawCollateral rejects midnightBundlesV2 as collateralReceiver", async ({
+  test('error: MorphoMidnight.takeRepayWithdrawCollateral rejects midnightBundlesV2 as collateralReceiver', async ({
     client,
   }) => {
     const market = M_USDC();
@@ -596,7 +567,7 @@ describe("Midnight receiver guard", () => {
         marketData: market.marketData,
         accountAddress: account,
         ...health,
-        target: { type: "units", units: 100_000n, maxBuyerAssets: 200_000n },
+        target: { type: 'units', units: 100_000n, maxBuyerAssets: 200_000n },
         takeableOffers: [takeableOffer],
         repayEnabled: true,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
@@ -606,14 +577,14 @@ describe("Midnight receiver guard", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "collateralReceiver",
-        contract: "midnightBundlesV2",
+        name: 'MidnightContractReceiverError',
+        field: 'collateralReceiver',
+        contract: 'midnightBundlesV2',
       }),
     );
   });
 
-  test("error: MorphoMidnight.repayWithdrawCollateral rejects midnight as collateralReceiver", async ({
+  test('error: MorphoMidnight.repayWithdrawCollateral rejects midnight as collateralReceiver', async ({
     client,
   }) => {
     const market = M_USDC();
@@ -626,31 +597,31 @@ describe("Midnight receiver guard", () => {
         marketData: market.marketData,
         accountAddress: account,
         ...health,
-        repay: { type: "assets", assets: 0n },
+        repay: { type: 'assets', assets: 0n },
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         collateralReceiver: midnight,
         deadline: maxUint256,
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "collateralReceiver",
-        contract: "midnight",
+        name: 'MidnightContractReceiverError',
+        field: 'collateralReceiver',
+        contract: 'midnight',
       }),
     );
   });
 
-  test("behavior: MorphoMidnight.repayWithdrawCollateral to the account mines", async ({
+  test('behavior: MorphoMidnight.repayWithdrawCollateral to the account mines', async ({
     client,
   }) => {
     const market = M_USDC();
     await borrowPosition({ client, market, units: 1_000_000n });
     const account = client.account.address;
-    const withdrawAssets = parseEther("0.5");
+    const withdrawAssets = parseEther('0.5');
     const balanceBefore = await client.readContract({
       address: market.collateralToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
 
@@ -658,7 +629,7 @@ describe("Midnight receiver guard", () => {
       marketData: market.marketData,
       accountAddress: account,
       ...(await positionHealthParams({ client, market, account })),
-      repay: { type: "assets", assets: 0n },
+      repay: { type: 'assets', assets: 0n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: withdrawAssets }],
       collateralReceiver: account,
       deadline: maxUint256,
@@ -667,18 +638,18 @@ describe("Midnight receiver guard", () => {
     const hash = await client.sendTransaction(output.buildTx());
     const receipt = await client.waitForTransactionReceipt({ hash });
 
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
     await expect(
       client.readContract({
         address: market.collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       }),
     ).resolves.toBe(balanceBefore + withdrawAssets);
   });
 
-  test("error: MorphoMidnight.takeLend rejects midnightBundlesV2 as referralFeeRecipient", async ({
+  test('error: MorphoMidnight.takeLend rejects midnightBundlesV2 as referralFeeRecipient', async ({
     client,
   }) => {
     const market = M_USDC();
@@ -699,7 +670,7 @@ describe("Midnight receiver guard", () => {
         marketData: market.marketData,
         accountAddress: client.account.address,
         target: {
-          type: "units",
+          type: 'units',
           units: 1_000_000n,
           maxBuyerAssets: 2_000_000n,
         },
@@ -711,9 +682,9 @@ describe("Midnight receiver guard", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightContractReceiverError",
-        field: "referralFeeRecipient",
-        contract: "midnightBundlesV2",
+        name: 'MidnightContractReceiverError',
+        field: 'referralFeeRecipient',
+        contract: 'midnightBundlesV2',
       }),
     );
   });

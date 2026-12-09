@@ -4,10 +4,11 @@ import {
   type MarketParams,
   MarketUtils,
   MathLib,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual } from "viem";
-import { validateDeadline } from "../../helpers/validate.js";
+} from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual } from 'viem';
+
+import { validateDeadline } from '../../helpers/validate.js';
 import {
   AdapterNotPartOfVaultError,
   EmptyMarketParamsListError,
@@ -18,7 +19,7 @@ import {
   NonPositiveInputError,
   VaultV2SingleAdapterRequiredError,
   VaultV2UnsupportedExitAdapterError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /**
  * @internal Computes the fixed exit quote from a snapshot without reads or signing.
@@ -43,7 +44,7 @@ export function computeVaultV2InKindRedeemQuote({
   readonly vault: Address;
 }) {
   if (amount <= 0n) {
-    throw new NonPositiveInputError("amount", amount);
+    throw new NonPositiveInputError('amount', amount);
   }
   const marketParamsListSnapshot = Object.freeze(
     marketParamsList.map(({ loanToken, collateralToken, oracle, irm, lltv }) =>
@@ -62,10 +63,7 @@ export function computeVaultV2InKindRedeemQuote({
     throw new ExpiredDeadlineError(deadline, now);
   }
   if (vaultData.accrualAdapters.length !== 1) {
-    throw new VaultV2SingleAdapterRequiredError(
-      vault,
-      vaultData.accrualAdapters.length,
-    );
+    throw new VaultV2SingleAdapterRequiredError(vault, vaultData.accrualAdapters.length);
   }
 
   const soleAdapter = vaultData.accrualAdapters[0];
@@ -80,19 +78,14 @@ export function computeVaultV2InKindRedeemQuote({
     throw new VaultV2UnsupportedExitAdapterError(adapter);
   }
   const adapterMarketIds = new Set<string>(soleAdapter.marketIds);
-  const unlistedMarketId = marketIdListSnapshot.find(
-    (id) => !adapterMarketIds.has(id),
-  );
+  const unlistedMarketId = marketIdListSnapshot.find((id) => !adapterMarketIds.has(id));
   if (unlistedMarketId != null) {
     throw new InKindRedeemMarketNotInAdapterError(adapter, unlistedMarketId);
   }
 
   const penalty = vaultData.forceDeallocatePenalties[soleAdapter.address] ?? 0n;
   const idleAssets = MathLib.min(vaultData.assetBalance, amount);
-  const assetsToDeallocate = MathLib.wDivDown(
-    amount - idleAssets,
-    MathLib.WAD + penalty,
-  );
+  const assetsToDeallocate = MathLib.wDivDown(amount - idleAssets, MathLib.WAD + penalty);
   if (idleAssets === 0n && assetsToDeallocate === 0n) {
     throw new InKindRedeemZeroDeallocationError({
       vault: vault,
@@ -109,9 +102,7 @@ export function computeVaultV2InKindRedeemQuote({
       .filter((market) => (soleAdapter.supplyShares[market.id] ?? 0n) !== 0n)
       .map((market) => [
         market.id,
-        market
-          .accrueInterest(now)
-          .toSupplyAssets(soleAdapter.supplyShares[market.id] ?? 0n),
+        market.accrueInterest(now).toSupplyAssets(soleAdapter.supplyShares[market.id] ?? 0n),
       ]),
   );
   const uniqueMarketIds = new Set(marketIdListSnapshot);
@@ -137,20 +128,13 @@ export function computeVaultV2InKindRedeemQuote({
   const { vault: allowanceVault } = vaultData.accrueInterest(deadline);
   // Interest can lower the burn, while management fees can raise it; bound both endpoints.
   const previewAllowance = (assets: bigint) =>
-    MathLib.max(
-      vaultData.toShares(assets, "Up"),
-      allowanceVault.toShares(assets, "Up"),
-    );
+    MathLib.max(vaultData.toShares(assets, 'Up'), allowanceVault.toShares(assets, 'Up'));
 
-  let requiredShareAllowance = previewAllowance(
-    BigInt(marketParamsListSnapshot.length),
-  );
+  let requiredShareAllowance = previewAllowance(BigInt(marketParamsListSnapshot.length));
   // Pre-burn previews upper-bound each separately rounded idle, penalty, and main burn.
   requiredShareAllowance += previewAllowance(idleAssets);
   for (const id of marketIdListSnapshot) {
-    const available = consumedMarketIds.has(id)
-      ? 0n
-      : (assetsByMarket.get(id) ?? 0n);
+    const available = consumedMarketIds.has(id) ? 0n : (assetsByMarket.get(id) ?? 0n);
     consumedMarketIds.add(id);
     const chunk = MathLib.min(available, remaining);
     peak = MathLib.max(peak, chunk);

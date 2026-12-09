@@ -1,5 +1,6 @@
-import { MathLib, type RoundingDirection } from "../math/index.js";
-import type { BigIntish } from "../types.js";
+import type { BigIntish } from '../types.js';
+
+import { MathLib, type RoundingDirection } from '../math/index.js';
 
 /** ERC-4626 virtual share and asset conversion helpers for MetaMorpho vaults. */
 export namespace VaultUtils {
@@ -40,20 +41,20 @@ export namespace VaultUtils {
    * // assets satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toAssets(
     shares: BigIntish,
     {
       totalAssets,
       totalSupply,
-      // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+      // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
       decimalsOffset,
     }: {
       totalAssets: BigIntish;
       totalSupply: BigIntish;
       decimalsOffset: BigIntish;
     },
-    rounding: RoundingDirection = "Down",
+    rounding: RoundingDirection = 'Down',
   ) {
     return MathLib.mulDiv(
       shares,
@@ -80,20 +81,20 @@ export namespace VaultUtils {
    * // shares satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toShares(
     assets: BigIntish,
     {
       totalAssets,
       totalSupply,
-      // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+      // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
       decimalsOffset,
     }: {
       totalAssets: BigIntish;
       totalSupply: BigIntish;
       decimalsOffset: BigIntish;
     },
-    rounding: RoundingDirection = "Up",
+    rounding: RoundingDirection = 'Up',
   ) {
     return MathLib.mulDiv(
       assets,

@@ -1,23 +1,19 @@
-import { describe, expect } from "vitest";
-import { fetchMarket } from "../../src/fetch/Market.js";
-import {
-  fetchAccrualPosition,
-  fetchPosition,
-} from "../../src/fetch/Position.js";
-import { midnightMarket } from "./fixtures.js";
-import { test } from "./setup.js";
+import { describe, expect } from 'vitest';
+
+import { fetchMarket } from '../../src/fetch/Market.js';
+import { fetchAccrualPosition, fetchPosition } from '../../src/fetch/Position.js';
+import { midnightMarket } from './fixtures.js';
+import { test } from './setup.js';
 
 const params = {
   marketId: midnightMarket.id,
   user: midnightMarket.borrower,
 } as const;
 
-describe("fetchPosition on fork", () => {
-  test("deployless query matches the direct-read fallback", async ({
-    client,
-  }) => {
+describe('fetchPosition on fork', () => {
+  test('deployless query matches the direct-read fallback', async ({ client }) => {
     const [deployless, direct] = await Promise.all([
-      fetchPosition(client, { ...params, deployless: "force" }),
+      fetchPosition(client, { ...params, deployless: 'force' }),
       fetchPosition(client, { ...params, deployless: false }),
     ]);
 
@@ -30,8 +26,8 @@ describe("fetchPosition on fork", () => {
   });
 });
 
-describe("fetchAccrualPosition on fork", () => {
-  test("pairs the position with its own market", async ({ client }) => {
+describe('fetchAccrualPosition on fork', () => {
+  test('pairs the position with its own market', async ({ client }) => {
     const [accrual, position, market] = await Promise.all([
       fetchAccrualPosition(client, params),
       fetchPosition(client, params),

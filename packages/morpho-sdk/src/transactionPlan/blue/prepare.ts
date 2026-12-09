@@ -1,22 +1,22 @@
-import type { AccrualPosition, Market, MarketId } from "@morpho-org/blue-sdk";
-import { blueAbi, getAuthorizationTypedData } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, isHexEqual, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { isAddressEqual } from "viem";
-import { readContract } from "viem/actions";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateMarketParamsId } from "../../helpers/validate.js";
-import {
-  AccrualPositionUserMismatchError,
-  MarketIdMismatchError,
-} from "../../types/index.js";
-import { BlueSnapshotChainMismatchError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { validateTokenPermitRequest } from "../permit.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { SignatureRequest, Step } from "../types.js";
-import { validateMorphoAuthorizationRequest } from "./authorization.js";
+import type { AccrualPosition, Market, MarketId } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
+import { blueAbi, getAuthorizationTypedData } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, isHexEqual, Time } from '@morpho-org/morpho-ts';
+import { isAddressEqual } from 'viem';
+import { readContract } from 'viem/actions';
+
+import type { SignatureRequest, Step } from '../types.js';
+
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateMarketParamsId } from '../../helpers/validate.js';
+import { AccrualPositionUserMismatchError, MarketIdMismatchError } from '../../types/index.js';
+import { BlueSnapshotChainMismatchError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { validateTokenPermitRequest } from '../permit.js';
+import { getTokenRequirements } from '../requirements.js';
+import { validateMorphoAuthorizationRequest } from './authorization.js';
 
 /**
  * Caller-fetched Blue market with the chain it was read from.
@@ -93,10 +93,7 @@ interface BluePrepareParams extends IntentParams {
  */
 export function validateBlueMarketSnapshot(
   marketData: BlueMarketSnapshot,
-  {
-    chainId,
-    marketId,
-  }: { readonly chainId: number; readonly marketId: MarketId },
+  { chainId, marketId }: { readonly chainId: number; readonly marketId: MarketId },
 ): void {
   if (marketData.chainId !== chainId) {
     throw new BlueSnapshotChainMismatchError(marketData.chainId, chainId);
@@ -139,10 +136,7 @@ function validateSnapshots(params: BluePrepareParams): void {
  * in its action and encode the signed authorization in the BlueBundlesV1 call.
  */
 export async function prepareBlue(
-  {
-    client,
-    params,
-  }: { readonly client: Client; readonly params: BluePrepareParams },
+  { client, params }: { readonly client: Client; readonly params: BluePrepareParams },
   resolve: (intent: ReturnType<typeof resolveIntent>) => {
     readonly id: string;
     readonly tokenPull?: { readonly token: Address; readonly amount: bigint };
@@ -156,12 +150,12 @@ export async function prepareBlue(
   const { id, tokenPull, needsAuthorization } = resolve(intent);
   const { chainId, account } = params;
   const { deadline, supportSignature, deployless } = intent;
-  const spender = getChainAddress(chainId, "bundles.blueBundlesV1");
-  const morpho = getChainAddress(chainId, "blue");
+  const spender = getChainAddress(chainId, 'bundles.blueBundlesV1');
+  const morpho = getChainAddress(chainId, 'blue');
   // Reject missing targets before allowance or authorization reads can fail decoding empty data.
   await assertRegistryTargetsHaveCode(client, chainId, [
-    { role: "bundles.blueBundlesV1", address: spender },
-    { role: "blue", address: morpho },
+    { role: 'bundles.blueBundlesV1', address: spender },
+    { role: 'blue', address: morpho },
   ]);
   const steps: Step[] = [];
   const signatureRequests: SignatureRequest[] = [];
@@ -187,7 +181,7 @@ export async function prepareBlue(
         chainId,
         account,
         deadline,
-        bundler: "bundles.blueBundlesV1",
+        bundler: 'bundles.blueBundlesV1',
         asset: tokenPull.token,
         amount: tokenPull.amount,
         exact: true,
@@ -202,7 +196,7 @@ export async function prepareBlue(
     const isAuthorized = await readContract(client, {
       abi: blueAbi,
       address: morpho,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       args: [account, spender],
     });
     if (!isAuthorized) {
@@ -211,12 +205,12 @@ export async function prepareBlue(
         const nonce = await readContract(client, {
           abi: blueAbi,
           address: morpho,
-          functionName: "nonce",
+          functionName: 'nonce',
           args: [account],
         });
         const request = {
           id: authorizationId,
-          kind: "morphoAuthorization",
+          kind: 'morphoAuthorization',
           args: { authorized: spender, owner: account, nonce, deadline },
           typedData: getAuthorizationTypedData(
             {
@@ -241,8 +235,8 @@ export async function prepareBlue(
       } else {
         steps.push({
           id: authorizationId,
-          label: "Authorize BlueBundlesV1 on Morpho",
-          action: { type: "morphoAuthorization", inputs: { chainId, account } },
+          label: 'Authorize BlueBundlesV1 on Morpho',
+          action: { type: 'morphoAuthorization', inputs: { chainId, account } },
         });
       }
     }

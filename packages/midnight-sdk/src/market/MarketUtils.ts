@@ -3,66 +3,64 @@ import {
   type BigIntish,
   MathLib,
   MidnightMarketLib,
-} from "@morpho-org/morpho-ts";
-import { type Address, concat, encodeAbiParameters, keccak256 } from "viem";
+} from '@morpho-org/morpho-ts';
+import { type Address, concat, encodeAbiParameters, keccak256 } from 'viem';
+
 import {
   CBP,
   COLLATERAL_PARAMS_TYPEHASH,
   MARKET_TYPEHASH,
   SETTLEMENT_FEE_BREAKPOINTS,
-} from "../constants.js";
-import {
-  InvalidMarketParameterError,
-  UnknownCollateralIndexError,
-} from "../errors.js";
+} from '../constants.js';
+import { InvalidMarketParameterError, UnknownCollateralIndexError } from '../errors.js';
 import {
   type CollateralParams,
   type ICollateralParams,
   type MarketInput,
   MarketParams,
   type SettlementFeeCbps,
-} from "./Market.js";
+} from './Market.js';
 
 const collateralParamsHashParams = [
-  { name: "typehash", type: "bytes32" },
-  { name: "token", type: "address" },
-  { name: "lltv", type: "uint256" },
-  { name: "liquidationCursor", type: "uint256" },
-  { name: "oracle", type: "address" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'token', type: 'address' },
+  { name: 'lltv', type: 'uint256' },
+  { name: 'liquidationCursor', type: 'uint256' },
+  { name: 'oracle', type: 'address' },
 ] as const;
 
 const marketHashParams = [
-  { name: "typehash", type: "bytes32" },
-  { name: "chainId", type: "uint256" },
-  { name: "midnight", type: "address" },
-  { name: "loanToken", type: "address" },
-  { name: "collateralParamsHash", type: "bytes32" },
-  { name: "maturity", type: "uint256" },
-  { name: "rcfThreshold", type: "uint256" },
-  { name: "enterGate", type: "address" },
-  { name: "liquidatorGate", type: "address" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'chainId', type: 'uint256' },
+  { name: 'midnight', type: 'address' },
+  { name: 'loanToken', type: 'address' },
+  { name: 'collateralParamsHash', type: 'bytes32' },
+  { name: 'maturity', type: 'uint256' },
+  { name: 'rcfThreshold', type: 'uint256' },
+  { name: 'enterGate', type: 'address' },
+  { name: 'liquidatorGate', type: 'address' },
 ] as const;
 
 const marketParamsAbiParameter = {
-  type: "tuple",
+  type: 'tuple',
   components: [
-    { name: "chainId", type: "uint256" },
-    { name: "midnight", type: "address" },
-    { name: "loanToken", type: "address" },
+    { name: 'chainId', type: 'uint256' },
+    { name: 'midnight', type: 'address' },
+    { name: 'loanToken', type: 'address' },
     {
-      name: "collateralParams",
-      type: "tuple[]",
+      name: 'collateralParams',
+      type: 'tuple[]',
       components: [
-        { name: "token", type: "address" },
-        { name: "lltv", type: "uint256" },
-        { name: "liquidationCursor", type: "uint256" },
-        { name: "oracle", type: "address" },
+        { name: 'token', type: 'address' },
+        { name: 'lltv', type: 'uint256' },
+        { name: 'liquidationCursor', type: 'uint256' },
+        { name: 'oracle', type: 'address' },
       ],
     },
-    { name: "maturity", type: "uint256" },
-    { name: "rcfThreshold", type: "uint256" },
-    { name: "enterGate", type: "address" },
-    { name: "liquidatorGate", type: "address" },
+    { name: 'maturity', type: 'uint256' },
+    { name: 'rcfThreshold', type: 'uint256' },
+    { name: 'enterGate', type: 'address' },
+    { name: 'liquidatorGate', type: 'address' },
   ],
 } as const;
 
@@ -120,9 +118,7 @@ export namespace MarketUtils {
    * console.log(collateral.liquidationCursor);
    * ```
    */
-  export function toCollateralParams(
-    params: CollateralParamsInput,
-  ): CollateralParams {
+  export function toCollateralParams(params: CollateralParamsInput): CollateralParams {
     let lltv: bigint;
     let liquidationCursor: bigint;
     try {
@@ -130,10 +126,9 @@ export namespace MarketUtils {
       liquidationCursor = BigInt(params.liquidationCursor);
     } catch (cause) {
       throw new InvalidMarketParameterError({
-        parameter: "collateralParams",
+        parameter: 'collateralParams',
         value: params,
-        instruction:
-          "Provide bigint-compatible lltv and liquidationCursor values.",
+        instruction: 'Provide bigint-compatible lltv and liquidationCursor values.',
         cause,
       });
     }
@@ -230,8 +225,7 @@ export namespace MarketUtils {
     const normalizedIndex = BigInt(index);
     const params = MarketParams.from(market);
     const collateral =
-      normalizedIndex >= 0n &&
-      normalizedIndex <= BigInt(Number.MAX_SAFE_INTEGER)
+      normalizedIndex >= 0n && normalizedIndex <= BigInt(Number.MAX_SAFE_INTEGER)
         ? params.collateralParams[Number(normalizedIndex)]
         : undefined;
     if (collateral == null) {
@@ -262,21 +256,15 @@ export namespace MarketUtils {
    * ```
    */
   export function getLiquidationIncentiveFactor(
-    input: BigIntish | Pick<CollateralParamsInput, "lltv">,
+    input: BigIntish | Pick<CollateralParamsInput, 'lltv'>,
     cursor: BigIntish,
   ) {
-    const lltv = typeof input === "object" ? input.lltv : input;
+    const lltv = typeof input === 'object' ? input.lltv : input;
     const cursorValue = BigInt(cursor);
     const denominator =
-      MathLib.WAD -
-      MathLib.mulDiv(
-        cursorValue,
-        MathLib.WAD - BigInt(lltv),
-        MathLib.WAD,
-        "Down",
-      );
+      MathLib.WAD - MathLib.mulDiv(cursorValue, MathLib.WAD - BigInt(lltv), MathLib.WAD, 'Down');
 
-    return MathLib.mulDiv(MathLib.WAD, MathLib.WAD, denominator, "Down");
+    return MathLib.mulDiv(MathLib.WAD, MathLib.WAD, denominator, 'Down');
   }
 
   /**
@@ -306,7 +294,7 @@ export namespace MarketUtils {
     readonly timeToMaturity: BigIntish;
   }) {
     const timeToMaturity = BigInt(params.timeToMaturity);
-    assertNonNegative("timeToMaturity", timeToMaturity);
+    assertNonNegative('timeToMaturity', timeToMaturity);
 
     const upperBucketIndices = [1, 2, 3, 4, 5, 6] as const;
     let lowerIndex: 0 | (typeof upperBucketIndices)[number] = 0;
@@ -317,9 +305,7 @@ export namespace MarketUtils {
         const feeLower = BigInt(params.settlementFeeCbps[lowerIndex]) * CBP;
         const feeUpper = BigInt(params.settlementFeeCbps[upperIndex]) * CBP;
         return (
-          (feeLower * (end - timeToMaturity) +
-            feeUpper * (timeToMaturity - start)) /
-          (end - start)
+          (feeLower * (end - timeToMaturity) + feeUpper * (timeToMaturity - start)) / (end - start)
         );
       }
       lowerIndex = upperIndex;
@@ -363,7 +349,7 @@ export namespace MarketUtils {
    * ```
    */
   export function hash(market: MarketInput) {
-    const marketParams = "params" in market ? market.params : market;
+    const marketParams = 'params' in market ? market.params : market;
     const collateralParams =
       marketParams.collateralParams.length === 0
         ? marketParams.collateralParams
@@ -428,10 +414,7 @@ export namespace MarketUtils {
    */
   export function toId(market: MarketInput) {
     const marketParams = MarketParams.from(market);
-    const encodedMarket = encodeAbiParameters(
-      [marketParamsAbiParameter],
-      [toStruct(marketParams)],
-    );
+    const encodedMarket = encodeAbiParameters([marketParamsAbiParameter], [toStruct(marketParams)]);
     return MidnightMarketLib.id(marketParams.midnight, encodedMarket);
   }
 }

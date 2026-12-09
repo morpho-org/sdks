@@ -1,28 +1,20 @@
+import type { Address, Client, Hex } from 'viem';
+
 import {
   MarketUtils as BlueMarketUtils,
   MathLib,
   UnsupportedMarketIrmError,
-} from "@morpho-org/blue-sdk";
-import { fetchMarket as fetchBlueMarket } from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk';
+import { fetchMarket as fetchBlueMarket } from '@morpho-org/blue-sdk-viem';
 import {
   MarketParams,
   MarketUtils,
   Payload,
   PriceRatifierV1,
   RateRatifierV1,
-} from "@morpho-org/midnight-sdk";
-import { _try, deepFreeze } from "@morpho-org/morpho-ts";
-import type { Address, Client, Hex } from "viem";
-import { parseMidnightCancelAndMake } from "../../actions/midnight/cancelAndMake.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import { validateMidnightDeadline } from "../../entities/midnight/deadline.js";
-import {
-  validateMidnightMakerOfferCallbacks,
-  validateMidnightMakerOfferStates,
-} from "../../entities/midnight/publication.js";
+} from '@morpho-org/midnight-sdk';
+import { _try, deepFreeze } from '@morpho-org/morpho-ts';
+
 import type {
   GetOffersDataParams,
   MakeLendParams,
@@ -30,36 +22,45 @@ import type {
   OffersData,
   SupplyBlueMakeLendParams,
   SupplyCollateralMakeBorrowParams,
-} from "../../entities/midnight/types.js";
+} from '../../entities/midnight/types.js';
+import type { MidnightCancelAndMakeParams } from '../../types/midnightCancelAndMake.js';
+
+import { parseMidnightCancelAndMake } from '../../actions/midnight/cancelAndMake.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { validateMidnightDeadline } from '../../entities/midnight/deadline.js';
+import {
+  validateMidnightMakerOfferCallbacks,
+  validateMidnightMakerOfferStates,
+} from '../../entities/midnight/publication.js';
 import {
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
-} from "../../helpers/callback.js";
+} from '../../helpers/callback.js';
 import {
   encodeMidnightMarketId,
   wrapMidnightEncoding,
-} from "../../helpers/encodeMidnightCalldata.js";
-import { validateChainId } from "../../helpers/index.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import { parseNonnegative } from "../../helpers/parse.js";
+} from '../../helpers/encodeMidnightCalldata.js';
+import { validateChainId } from '../../helpers/index.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
+import { parseNonnegative } from '../../helpers/parse.js';
 import {
   parseMidnightAccount,
   parseMidnightNativeFunding,
   parseMidnightPositiveAmount,
-} from "../../helpers/parseMidnight.js";
+} from '../../helpers/parseMidnight.js';
 import {
   parseMidnightMakerBinding,
   parseMidnightMakerFundingBinding,
   parseMidnightMakerIntent,
   parseMidnightMakerTree,
   validateMidnightMakerCancellations,
-} from "../../helpers/parseMidnightMaker.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightCollateralSupplies } from "../../helpers/validateMidnightCollateralSupplies.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
-import { validateMidnightBytes32 } from "../../helpers/validateMidnightPublication.js";
-import { validateOfferSides } from "../../helpers/validateOfferSides.js";
-import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
+} from '../../helpers/parseMidnightMaker.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightCollateralSupplies } from '../../helpers/validateMidnightCollateralSupplies.js';
+import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
+import { validateMidnightBytes32 } from '../../helpers/validateMidnightPublication.js';
+import { validateOfferSides } from '../../helpers/validateOfferSides.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import {
   EmptyBlueParkingMarketError,
   EmptyMidnightCollateralSuppliesError,
@@ -68,11 +69,10 @@ import {
   MarketIdMismatchError,
   type Metadata,
   ZeroBlueParkingSharesError,
-} from "../../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../../types/midnightCancelAndMake.js";
-import { getPlanObject, validatePlanField } from "../validation.js";
-import { validateCollateralIndexTypes } from "./market.js";
-import { fetchMidnightMakerOfferStatesBeforeDeadline } from "./publicationState.js";
+} from '../../types/index.js';
+import { getPlanObject, validatePlanField } from '../validation.js';
+import { validateCollateralIndexTypes } from './market.js';
+import { fetchMidnightMakerOfferStatesBeforeDeadline } from './publicationState.js';
 
 /** Plain viem client and chain used to prepare maker offers for a TransactionPlan. @internal */
 export type MakerOffersContext = {
@@ -114,10 +114,7 @@ export const parseGetOffersDataParams = (
   { client, chainId }: MakerOffersContext,
 ) => {
   validateChainId(client.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   const tree = parseMidnightMakerTree({
     offers: params.offers,
     accountAddress,
@@ -160,28 +157,24 @@ export const getOffersDataInternal = async (
   {
     client,
     chainId,
-    marketCreationTime = "expiry",
+    marketCreationTime = 'expiry',
     chainCheck = createChainCheck(client, chainId),
     bundleDeadline,
     validateFunding,
     rejectAfterPinnedChecks,
   }: MakerOffersContext & {
-    readonly marketCreationTime?: "expiry" | "now";
+    readonly marketCreationTime?: 'expiry' | 'now';
     readonly chainCheck?: ChainCheck;
     readonly bundleDeadline?: bigint;
-    readonly validateFunding?: (
-      blockNumber: bigint,
-      timestamp: bigint,
-    ) => Promise<void>;
+    readonly validateFunding?: (blockNumber: bigint, timestamp: bigint) => Promise<void>;
     readonly rejectAfterPinnedChecks?: ExpiredDeadlineError;
   },
 ): Promise<OffersData> => {
   const { tree, accountAddress, ratifier, ratifierType } = params;
-  const { states, now, blockNumber } =
-    await fetchMidnightMakerOfferStatesBeforeDeadline(
-      { client, chainId, tree, bundleDeadline },
-      chainCheck,
-    );
+  const { states, now, blockNumber } = await fetchMidnightMakerOfferStatesBeforeDeadline(
+    { client, chainId, tree, bundleDeadline },
+    chainCheck,
+  );
   validateMidnightMakerOfferStates({ tree, states, now, marketCreationTime });
   if (bundleDeadline !== undefined && bundleDeadline <= now) {
     throw new ExpiredDeadlineError(bundleDeadline, now);
@@ -204,9 +197,7 @@ export const getOffersDataInternal = async (
     await tree.mempoolValidate({ ...params.validation, chainId });
   }
   const items =
-    tree.type === "priceV1"
-      ? PriceRatifierV1.ratify({ tree })
-      : RateRatifierV1.ratify({ tree });
+    tree.type === 'priceV1' ? PriceRatifierV1.ratify({ tree }) : RateRatifierV1.ratify({ tree });
   return {
     accountAddress,
     groups,
@@ -230,12 +221,10 @@ type Funding = { readonly loanToken: Address; readonly approvalAmount: bigint };
  * included, with a typed error; an untyped JavaScript `null` is treated as omitted.
  * @internal
  */
-function copyMakerCancellations(
-  cancellations: MakeOffersParams["cancellations"],
-) {
+function copyMakerCancellations(cancellations: MakeOffersParams['cancellations']) {
   validatePlanField(cancellations ?? [], {
-    path: "$.cancellations",
-    type: "array",
+    path: '$.cancellations',
+    type: 'array',
   });
   // Array.from visits holes too, so a sparse entry reaches the object check.
   return Array.from(cancellations ?? [], (cancellation, index) => {
@@ -254,14 +243,14 @@ function copyMakerCancellations(
 function parseMakeParams(
   input: {
     readonly params: MakeLendParams;
-    readonly operation: "makeLend" | "makeRepay";
+    readonly operation: 'makeLend' | 'makeRepay';
   },
   context: MakerParamsContext,
 ): Promise<ParsedMakeParams & Funding>;
 function parseMakeParams(
   input: {
     readonly params: MakeOffersParams;
-    readonly operation: "makeBorrow" | "makeWithdraw";
+    readonly operation: 'makeBorrow' | 'makeWithdraw';
   },
   context: MakerParamsContext,
 ): Promise<ParsedMakeParams>;
@@ -272,52 +261,44 @@ async function parseMakeParams(
   }:
     | {
         readonly params: MakeLendParams;
-        readonly operation: "makeLend" | "makeRepay";
+        readonly operation: 'makeLend' | 'makeRepay';
       }
     | {
         readonly params: MakeOffersParams;
-        readonly operation: "makeBorrow" | "makeWithdraw";
+        readonly operation: 'makeBorrow' | 'makeWithdraw';
       },
   context: MakerParamsContext,
 ): Promise<ParsedMakeParams> {
   const { client, chainId, chainCheck, rejectAfterPinnedChecks } = context;
   validateChainId(client.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve account and local expiry precedence before constructing the tree.
   validateMidnightDeadline(params.deadline, params.now);
-  const lend = operation === "makeLend" || operation === "makeRepay";
+  const lend = operation === 'makeLend' || operation === 'makeRepay';
   const intent = parseMidnightMakerIntent({
     offers: params.offers,
     accountAddress,
-    side: lend ? "lend" : "borrow",
-    reduceOnly: operation === "makeRepay" || operation === "makeWithdraw",
+    side: lend ? 'lend' : 'borrow',
+    reduceOnly: operation === 'makeRepay' || operation === 'makeWithdraw',
   });
   const metadata = resolveTransactionMetadata(context.metadata, params.now);
 
   let loanToken: Address | undefined;
   let approvalAmount = 0n;
-  if (operation === "makeLend" || operation === "makeRepay") {
+  if (operation === 'makeLend' || operation === 'makeRepay') {
     loanToken = params.loanToken;
     // Address and amounts precede opening-side and callback checks for lenders.
-    validateMidnightAddress("loanToken", loanToken);
-    if (typeof params.loanAssets !== "bigint") {
-      throw new InvalidBigIntInputError("loanAssets", params.loanAssets);
+    validateMidnightAddress('loanToken', loanToken);
+    if (typeof params.loanAssets !== 'bigint') {
+      throw new InvalidBigIntInputError('loanAssets', params.loanAssets);
     }
     // Validation only; funding positivity precedes the reserved amount and opening side.
-    validatePositiveInput("loanAssets", params.loanAssets);
+    validatePositiveInput('loanAssets', params.loanAssets);
     const reservedLoanAssets = params.reservedLoanAssets ?? 0n;
-    if (typeof reservedLoanAssets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        "reservedLoanAssets",
-        reservedLoanAssets,
-      );
+    if (typeof reservedLoanAssets !== 'bigint') {
+      throw new InvalidBigIntInputError('reservedLoanAssets', reservedLoanAssets);
     }
-    approvalAmount =
-      params.loanAssets +
-      parseNonnegative("reservedLoanAssets", reservedLoanAssets);
+    approvalAmount = params.loanAssets + parseNonnegative('reservedLoanAssets', reservedLoanAssets);
   }
   if (!intent.reduceOnly) {
     validateOfferSides(intent.tree.offers, lend);
@@ -373,12 +354,9 @@ async function parseMakeParams(
  * @throws {viem.BaseError} when a publication-state read fails.
  * @internal
  */
-export const parseMakeLendParams = (
-  params: MakeLendParams,
-  context: MakerParamsContext,
-) =>
-  parseMakeParams({ params, operation: "makeLend" }, context).then((parsed) =>
-    Object.freeze({ ...parsed, [preparedMake]: "makeLend" as const }),
+export const parseMakeLendParams = (params: MakeLendParams, context: MakerParamsContext) =>
+  parseMakeParams({ params, operation: 'makeLend' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeLend' as const }),
   );
 
 /**
@@ -399,12 +377,9 @@ export const parseMakeLendParams = (
  * @throws {viem.BaseError} when a publication-state read fails.
  * @internal
  */
-export const parseMakeRepayParams = (
-  params: MakeLendParams,
-  context: MakerParamsContext,
-) =>
-  parseMakeParams({ params, operation: "makeRepay" }, context).then((parsed) =>
-    Object.freeze({ ...parsed, [preparedMake]: "makeRepay" as const }),
+export const parseMakeRepayParams = (params: MakeLendParams, context: MakerParamsContext) =>
+  parseMakeParams({ params, operation: 'makeRepay' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeRepay' as const }),
   );
 
 /**
@@ -424,12 +399,9 @@ export const parseMakeRepayParams = (
  * @throws {viem.BaseError} when a publication-state read fails.
  * @internal
  */
-export const parseMakeBorrowParams = (
-  params: MakeOffersParams,
-  context: MakerParamsContext,
-) =>
-  parseMakeParams({ params, operation: "makeBorrow" }, context).then((parsed) =>
-    Object.freeze({ ...parsed, [preparedMake]: "makeBorrow" as const }),
+export const parseMakeBorrowParams = (params: MakeOffersParams, context: MakerParamsContext) =>
+  parseMakeParams({ params, operation: 'makeBorrow' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeBorrow' as const }),
   );
 
 /**
@@ -450,24 +422,17 @@ export const parseMakeBorrowParams = (
  * @throws {viem.BaseError} when a publication-state read fails.
  * @internal
  */
-export const parseMakeWithdrawParams = (
-  params: MakeOffersParams,
-  context: MakerParamsContext,
-) =>
-  parseMakeParams({ params, operation: "makeWithdraw" }, context).then(
-    (parsed) =>
-      Object.freeze({ ...parsed, [preparedMake]: "makeWithdraw" as const }),
+export const parseMakeWithdrawParams = (params: MakeOffersParams, context: MakerParamsContext) =>
+  parseMakeParams({ params, operation: 'makeWithdraw' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeWithdraw' as const }),
   );
 
 const validateCollateralAssetsTypes = (
-  supplies: SupplyCollateralMakeBorrowParams["collateral"]["supplies"],
+  supplies: SupplyCollateralMakeBorrowParams['collateral']['supplies'],
 ) => {
   for (const [index, { assets }] of supplies.entries()) {
-    if (typeof assets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        `collateral.supplies[${index}].assets`,
-        assets,
-      );
+    if (typeof assets !== 'bigint') {
+      throw new InvalidBigIntInputError(`collateral.supplies[${index}].assets`, assets);
     }
   }
 };
@@ -492,7 +457,7 @@ const parseMidnightCollateralPulls = ({
   chainId,
 }: {
   readonly collateral: NonNullable<
-    NonNullable<MidnightCancelAndMakeParams["publication"]>["collateral"]
+    NonNullable<MidnightCancelAndMakeParams['publication']>['collateral']
   >;
   readonly chainId: number;
 }): readonly { readonly token: Address; readonly assets: bigint }[] => {
@@ -503,12 +468,11 @@ const parseMidnightCollateralPulls = ({
   // Validation only; checks supply entries and their per-index totals.
   validateMidnightCollateralSupplies({
     market: collateral.market,
-    field: "collateral.supplies",
+    field: 'collateral.supplies',
     supplies: collateral.supplies,
   });
   return collateral.supplies.map(({ collateralIndex, assets }) => ({
-    token: MarketUtils.getCollateralByIndex(collateral.market, collateralIndex)
-      .token,
+    token: MarketUtils.getCollateralByIndex(collateral.market, collateralIndex).token,
     assets,
   }));
 };
@@ -542,10 +506,7 @@ export const parseSupplyCollateralMakeBorrowParams = async (
   const metadata = resolveTransactionMetadata(context.metadata, params.now);
 
   validateChainId(client.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve local expiry before market/tree construction.
   validateMidnightDeadline(params.deadline, params.now);
   const market =
@@ -562,17 +523,14 @@ export const parseSupplyCollateralMakeBorrowParams = async (
   const intent = parseMidnightMakerIntent({
     offers: tree,
     accountAddress,
-    side: "borrow",
+    side: 'borrow',
     reduceOnly: false,
   });
   const cancellations = copyMakerCancellations(params.cancellations);
   validateMidnightMakerCancellations({ cancellations, tree: intent.tree });
   const offersContext = { client, chainId };
   // Offer bindings keep their place before the collateral market comparison.
-  const offersRequest = parseGetOffersDataParams(
-    { ...params, offers: intent.tree },
-    offersContext,
-  );
+  const offersRequest = parseGetOffersDataParams({ ...params, offers: intent.tree }, offersContext);
   // Market, collateral and native funding need no state, so they precede every network read.
   const marketId = encodeMidnightMarketId(market);
   for (const offer of intent.tree.offers) {
@@ -581,10 +539,7 @@ export const parseSupplyCollateralMakeBorrowParams = async (
       throw new MarketIdMismatchError(offerMarketId, marketId);
     }
   }
-  validateCollateralIndexTypes(
-    "collateral.supplies",
-    params.collateral.supplies,
-  );
+  validateCollateralIndexTypes('collateral.supplies', params.collateral.supplies);
   validateCollateralAssetsTypes(params.collateral.supplies);
   const pulls = parseMidnightCollateralPulls({
     collateral: { market, supplies: params.collateral.supplies },
@@ -603,7 +558,7 @@ export const parseSupplyCollateralMakeBorrowParams = async (
   parseMidnightNativeFunding({ chainId, nativeAmount, pulls });
   const data = await getOffersDataInternal(offersRequest, {
     ...offersContext,
-    marketCreationTime: "now",
+    marketCreationTime: 'now',
     chainCheck,
     bundleDeadline: params.deadline,
     rejectAfterPinnedChecks,
@@ -626,7 +581,7 @@ export const parseSupplyCollateralMakeBorrowParams = async (
     action,
     data,
     collateral,
-    [preparedMake]: "supplyCollateralMakeBorrow" as const,
+    [preparedMake]: 'supplyCollateralMakeBorrow' as const,
   });
 };
 
@@ -660,22 +615,16 @@ export const parseSupplyBlueMakeLendParams = async (
   const metadata = resolveTransactionMetadata(context.metadata, suppliedNow);
 
   validateChainId(client.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve salt and amount error context before constructing the tree.
-  validateMidnightBytes32("callbackSalt", params.callbackSalt);
-  if (typeof params.assetsToPark !== "bigint") {
-    throw new InvalidBigIntInputError("assetsToPark", params.assetsToPark);
+  validateMidnightBytes32('callbackSalt', params.callbackSalt);
+  if (typeof params.assetsToPark !== 'bigint') {
+    throw new InvalidBigIntInputError('assetsToPark', params.assetsToPark);
   }
-  const assets = parseMidnightPositiveAmount(
-    "assetsToPark",
-    params.assetsToPark,
-  );
+  const assets = parseMidnightPositiveAmount('assetsToPark', params.assetsToPark);
   const { loanToken, collateralToken, oracle, irm, lltv } = params.blueMarket;
-  if (typeof lltv !== "bigint") {
-    throw new InvalidBigIntInputError("blueMarket.lltv", lltv);
+  if (typeof lltv !== 'bigint') {
+    throw new InvalidBigIntInputError('blueMarket.lltv', lltv);
   }
   const blueSupply = deepFreeze({
     market: { loanToken, collateralToken, oracle, irm, lltv },
@@ -691,14 +640,14 @@ export const parseSupplyBlueMakeLendParams = async (
   const intent = parseMidnightMakerIntent({
     offers: tree,
     accountAddress,
-    side: "lend",
+    side: 'lend',
     reduceOnly: false,
   });
   const cancellations = copyMakerCancellations(params.cancellations);
   validateMidnightMakerCancellations({ cancellations, tree: intent.tree });
   validateMidnightDeadline(params.deadline, suppliedNow);
   const { callbackSalt, market: blueMarket, assets: assetsToPark } = blueSupply;
-  const callbackData = wrapMidnightEncoding("blueMarket", () =>
+  const callbackData = wrapMidnightEncoding('blueMarket', () =>
     getMidnightBlueBuyCallbackData(blueMarket),
   );
   const blueMarketId = BlueMarketUtils.getMarketId(blueMarket);
@@ -736,14 +685,13 @@ export const parseSupplyBlueMakeLendParams = async (
       });
       const market =
         _try(
-          () =>
-            fetched.accrueInterest(MathLib.max(timestamp, fetched.lastUpdate)),
+          () => fetched.accrueInterest(MathLib.max(timestamp, fetched.lastUpdate)),
           UnsupportedMarketIrmError,
         ) ?? fetched;
       if (market.totalSupplyShares === 0n) {
         throw new EmptyBlueParkingMarketError({ marketId: blueMarketId });
       }
-      if (market.toSupplyShares(assetsToPark, "Down") === 0n) {
+      if (market.toSupplyShares(assetsToPark, 'Down') === 0n) {
         throw new ZeroBlueParkingSharesError({
           marketId: blueMarketId,
           assets: assetsToPark,
@@ -771,6 +719,6 @@ export const parseSupplyBlueMakeLendParams = async (
     loanToken: blueMarket.loanToken,
     approvalAmount: assetsToPark,
     blueSupply,
-    [preparedMake]: "supplyBlueMakeLend" as const,
+    [preparedMake]: 'supplyBlueMakeLend' as const,
   });
 };

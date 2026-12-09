@@ -1,23 +1,14 @@
-import { UnknownTokenError } from "@morpho-org/blue-sdk";
-import {
-  fetchMarket,
-  fetchToken,
-  fetchVault,
-  fetchVaultV2,
-} from "@morpho-org/blue-sdk-viem";
+import { UnknownTokenError } from '@morpho-org/blue-sdk';
+import { fetchMarket, fetchToken, fetchVault, fetchVaultV2 } from '@morpho-org/blue-sdk-viem';
 import {
   getChainAddress,
   getChainAddresses,
   RegistryValueAlreadyRegisteredError,
   registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { expectFailClosed } from "@morpho-org/test/chaos";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { expectFailClosed } from '@morpho-org/test/chaos';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   ContractFunctionExecutionError,
@@ -25,21 +16,15 @@ import {
   maxUint256,
   parseUnits,
   zeroAddress,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  MissingContractCodeError,
-  morphoViemExtension,
-} from "../../src/index.js";
-import {
-  CbbtcUsdcBlue,
-  deadSeededMarketData,
-  WbtcUsdcSourceMarket,
-} from "../fixtures/blue.js";
-import { SteakhouseUsdcVaultV1 } from "../fixtures/vaultV1.js";
-import { KeyrockUsdcVaultV2, KpkWETHVaultV2 } from "../fixtures/vaultV2.js";
-import { setUpSingleAdapterVaultV2 } from "../helpers/vaultV2.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { MissingContractCodeError, morphoViemExtension } from '../../src/index.js';
+import { CbbtcUsdcBlue, deadSeededMarketData, WbtcUsdcSourceMarket } from '../fixtures/blue.js';
+import { SteakhouseUsdcVaultV1 } from '../fixtures/vaultV1.js';
+import { KeyrockUsdcVaultV2, KpkWETHVaultV2 } from '../fixtures/vaultV2.js';
+import { setUpSingleAdapterVaultV2 } from '../helpers/vaultV2.js';
 
 /**
  * Chaos S8: a registry address with no contract code. `anvil_setCode` wipes the
@@ -55,32 +40,28 @@ const test = createViemTest(mainnet, {
   client: async ({ client }, use) => {
     await client.setCode({
       address: client.account.address,
-      bytecode: "0x",
+      bytecode: '0x',
     });
     await use(client);
   },
 });
 
 type RegistryRole =
-  | "bundles.blueBundlesV1"
-  | "bundles.vaultBundlesV1"
-  | "bundles.vaultExitBundlesV1"
-  | "blue";
+  | 'bundles.blueBundlesV1'
+  | 'bundles.vaultBundlesV1'
+  | 'bundles.vaultExitBundlesV1'
+  | 'blue';
 
-const roleAddress = (role: RegistryRole): Address =>
-  getChainAddress(mainnet.id, role);
+const roleAddress = (role: RegistryRole): Address => getChainAddress(mainnet.id, role);
 
 const wipeCode = (client: AnvilTestClient, address: Address) =>
-  client.setCode({ address, bytecode: "0x" }).then(() => {});
+  client.setCode({ address, bytecode: '0x' }).then(() => {});
 
 const morphoOf = (client: AnvilTestClient) =>
   client.extend(morphoViemExtension({ supportSignature: true })).morpho;
 
-const expectMissingCode = async (
-  promise: Promise<unknown>,
-  role: RegistryRole,
-) => {
-  await expectFailClosed(promise, "config");
+const expectMissingCode = async (promise: Promise<unknown>, role: RegistryRole) => {
+  await expectFailClosed(promise, 'config');
   await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
   await expect(promise).rejects.toMatchObject({
     address: roleAddress(role),
@@ -89,59 +70,53 @@ const expectMissingCode = async (
   });
 };
 
-describe("chaos: S8 missing contract", () => {
-  test("Blue funding does not require Permit2 code", async ({ client }) => {
+describe('chaos: S8 missing contract', () => {
+  test('Blue funding does not require Permit2 code', async ({ client }) => {
     await wipeCode(client, getChainAddresses(mainnet.id).permit2!);
     const action = morphoOf(client)
       .blue(CbbtcUsdcBlue, mainnet.id)
       .supply({
         userAddress: client.account.address,
         marketData: deadSeededMarketData(CbbtcUsdcBlue),
-        assets: parseUnits("1", 6),
+        assets: parseUnits('1', 6),
         deadline: maxUint256,
       });
     const requirements = await action.getRequirements();
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "permit",
-      args: { spender: roleAddress("bundles.blueBundlesV1") },
+      type: 'permit',
+      args: { spender: roleAddress('bundles.blueBundlesV1') },
     });
   });
 
-  describe.each(["bundles.blueBundlesV1", "blue"] as const)(
-    "Blue supply: MissingContractCodeError when %s has no code",
+  describe.each(['bundles.blueBundlesV1', 'blue'] as const)(
+    'Blue supply: MissingContractCodeError when %s has no code',
     (role) => {
-      test("rejects at getRequirements", async ({ client }) => {
+      test('rejects at getRequirements', async ({ client }) => {
         await wipeCode(client, roleAddress(role));
         const market = morphoOf(client).blue(CbbtcUsdcBlue, mainnet.id);
         const action = market.supply({
           userAddress: client.account.address,
           marketData: deadSeededMarketData(CbbtcUsdcBlue),
-          assets: parseUnits("1", 6),
+          assets: parseUnits('1', 6),
           deadline: maxUint256,
         });
-        await expectMissingCode(
-          action.getRequirements({ useSimplePermit: true }),
-          role,
-        );
+        await expectMissingCode(action.getRequirements({ useSimplePermit: true }), role);
       });
     },
   );
 
-  describe.each(["bundles.vaultBundlesV1"] as const)(
-    "deposit ERC-20: MissingContractCodeError when %s has no code",
+  describe.each(['bundles.vaultBundlesV1'] as const)(
+    'deposit ERC-20: MissingContractCodeError when %s has no code',
     (role) => {
-      test("VaultV1", async ({ client }) => {
-        const vault = morphoOf(client).vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+      test('VaultV1', async ({ client }) => {
+        const vault = morphoOf(client).vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const vaultData = await vault.getData();
         await wipeCode(client, roleAddress(role));
         await expectMissingCode(
           vault
             .deposit({
-              amount: parseUnits("1", 6),
+              amount: parseUnits('1', 6),
               userAddress: client.account.address,
               vaultData,
             })
@@ -150,17 +125,14 @@ describe("chaos: S8 missing contract", () => {
         );
       });
 
-      test("VaultV2", async ({ client }) => {
-        const vault = morphoOf(client).vaultV2(
-          KeyrockUsdcVaultV2.address,
-          mainnet.id,
-        );
+      test('VaultV2', async ({ client }) => {
+        const vault = morphoOf(client).vaultV2(KeyrockUsdcVaultV2.address, mainnet.id);
         const vaultData = await vault.getData();
         await wipeCode(client, roleAddress(role));
         await expectMissingCode(
           vault
             .deposit({
-              amount: parseUnits("1", 6),
+              amount: parseUnits('1', 6),
               userAddress: client.account.address,
               vaultData,
             })
@@ -171,17 +143,15 @@ describe("chaos: S8 missing contract", () => {
     },
   );
 
-  test("VaultV2 native deposit: the funding.value > 0n branch still checks", async ({
-    client,
-  }) => {
-    const role = "bundles.vaultBundlesV1";
+  test('VaultV2 native deposit: the funding.value > 0n branch still checks', async ({ client }) => {
+    const role = 'bundles.vaultBundlesV1';
     const vault = morphoOf(client).vaultV2(KpkWETHVaultV2.address, mainnet.id);
     const vaultData = await vault.getData();
     await wipeCode(client, roleAddress(role));
     await expectMissingCode(
       vault
         .deposit({
-          nativeAmount: parseUnits("0.001", 18),
+          nativeAmount: parseUnits('0.001', 18),
           userAddress: client.account.address,
           vaultData,
         })
@@ -191,21 +161,20 @@ describe("chaos: S8 missing contract", () => {
   });
 });
 
-test.describe("chaos: S8 missing contract", () => {
-  test("VaultV2 forceWithdraw: MissingContractCodeError when vaultExitBundlesV1 has no code", async ({
+test.describe('chaos: S8 missing contract', () => {
+  test('VaultV2 forceWithdraw: MissingContractCodeError when vaultExitBundlesV1 has no code', async ({
     client,
   }) => {
-    const role = "bundles.vaultExitBundlesV1";
+    const role = 'bundles.vaultExitBundlesV1';
 
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: CbbtcUsdcBlue.loanToken,
-        markets: [CbbtcUsdcBlue, WbtcUsdcSourceMarket],
-        liquidityMarket: CbbtcUsdcBlue,
-      });
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: CbbtcUsdcBlue.loanToken,
+      markets: [CbbtcUsdcBlue, WbtcUsdcSourceMarket],
+      liquidityMarket: CbbtcUsdcBlue,
+    });
     await depositAndAllocate({
-      assets: parseUnits("100", 6),
-      perMarket: [{ market: CbbtcUsdcBlue, assets: parseUnits("60", 6) }],
+      assets: parseUnits('100', 6),
+      perMarket: [{ market: CbbtcUsdcBlue, assets: parseUnits('60', 6) }],
     });
     const vault = morphoOf(client).vaultV2(vaultAddress, mainnet.id);
     const vaultData = await vault.getData();
@@ -214,7 +183,7 @@ test.describe("chaos: S8 missing contract", () => {
     await expectMissingCode(
       vault
         .forceWithdraw({
-          exitAssets: parseUnits("90", 6),
+          exitAssets: parseUnits('90', 6),
           vaultData,
           userAddress: client.account.address,
         })
@@ -226,44 +195,35 @@ test.describe("chaos: S8 missing contract", () => {
   test("unexpected contract: a non-adapter contract at the vault's adapter rejects the read", async ({
     client,
   }) => {
-    const { vault: vaultAddress, adapter } = await setUpSingleAdapterVaultV2(
-      client,
-      {
-        asset: CbbtcUsdcBlue.loanToken,
-        markets: [CbbtcUsdcBlue, WbtcUsdcSourceMarket],
-        liquidityMarket: CbbtcUsdcBlue,
-      },
-    );
+    const { vault: vaultAddress, adapter } = await setUpSingleAdapterVaultV2(client, {
+      asset: CbbtcUsdcBlue.loanToken,
+      markets: [CbbtcUsdcBlue, WbtcUsdcSourceMarket],
+      liquidityMarket: CbbtcUsdcBlue,
+    });
     const usdcRuntime = await client.getCode({
       address: CbbtcUsdcBlue.loanToken,
     });
-    expect(usdcRuntime).not.toBe("0x");
+    expect(usdcRuntime).not.toBe('0x');
     await client.setCode({ address: adapter, bytecode: usdcRuntime! });
 
     const vault = morphoOf(client).vaultV2(vaultAddress, mainnet.id);
     const promise = vault.getData();
-    await expect(promise).rejects.toBeInstanceOf(
-      ContractFunctionExecutionError,
-    );
+    await expect(promise).rejects.toBeInstanceOf(ContractFunctionExecutionError);
   });
 });
 
-describe("chaos: S8 reads on code-less contracts", () => {
-  test("fetchMarket rejects when blue has no code", async ({ client }) => {
-    await wipeCode(client, getChainAddress(mainnet.id, "blue"));
+describe('chaos: S8 reads on code-less contracts', () => {
+  test('fetchMarket rejects when blue has no code', async ({ client }) => {
+    await wipeCode(client, getChainAddress(mainnet.id, 'blue'));
     const promise = fetchMarket(CbbtcUsdcBlue.id, client);
-    await expectFailClosed(promise, "config");
-    await expect(promise).rejects.toBeInstanceOf(
-      ContractFunctionExecutionError,
-    );
+    await expectFailClosed(promise, 'config');
+    await expect(promise).rejects.toBeInstanceOf(ContractFunctionExecutionError);
   });
 
-  test("fetchVault rejects when the VaultV1 has no code", async ({
-    client,
-  }) => {
+  test('fetchVault rejects when the VaultV1 has no code', async ({ client }) => {
     await wipeCode(client, SteakhouseUsdcVaultV1.address);
     const promise = fetchVault(SteakhouseUsdcVaultV1.address, client);
-    const error = await expectFailClosed(promise, "config");
+    const error = await expectFailClosed(promise, 'config');
     // Fallback reads race: the vault read or the share token's decimals can fail first.
     if (error instanceof UnknownTokenError) {
       expect(error.address).toBe(SteakhouseUsdcVaultV1.address);
@@ -273,26 +233,22 @@ describe("chaos: S8 reads on code-less contracts", () => {
     }
   });
 
-  test("fetchVaultV2 rejects when the VaultV2 has no code", async ({
-    client,
-  }) => {
+  test('fetchVaultV2 rejects when the VaultV2 has no code', async ({ client }) => {
     await wipeCode(client, KeyrockUsdcVaultV2.address);
     const promise = fetchVaultV2(KeyrockUsdcVaultV2.address, client);
-    await expectFailClosed(promise, "config");
-    await expect(promise).rejects.toBeInstanceOf(
-      ContractFunctionExecutionError,
-    );
+    await expectFailClosed(promise, 'config');
+    await expect(promise).rejects.toBeInstanceOf(ContractFunctionExecutionError);
   });
 
-  test("fetchToken rejects on a code-less address", async ({ client }) => {
+  test('fetchToken rejects on a code-less address', async ({ client }) => {
     const promise = fetchToken(zeroAddress, client);
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(UnknownTokenError);
   });
 });
 
-describe("chaos: S8 registry protection", () => {
-  test("registerCustomAddresses refuses to repoint mainnet blue at an EOA", () => {
+describe('chaos: S8 registry protection', () => {
+  test('registerCustomAddresses refuses to repoint mainnet blue at an EOA', () => {
     // The "EOA-chain variant" cannot be constructed on a pinned mainnet fork:
     // the registry rejects overrides of already-registered addresses, so the
     // only way `blue` can lack code on mainnet is a wiped deployment, covered
@@ -301,7 +257,7 @@ describe("chaos: S8 registry protection", () => {
       registerCustomAddresses({
         addresses: {
           [mainnet.id]: {
-            blue: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+            blue: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',
           },
         },
       }),

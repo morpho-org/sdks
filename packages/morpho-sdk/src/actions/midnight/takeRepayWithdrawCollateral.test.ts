@@ -1,14 +1,11 @@
+import type { Address } from 'viem';
+
 import {
   MarketUtils,
   midnightBundlesV2Abi,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import {
-  getChainAddress,
-  getChainAddresses,
-  registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
-import type { Address } from "viem";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress, getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
 import {
   BaseError,
   decodeFunctionData,
@@ -16,8 +13,9 @@ import {
   maxUint128,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
@@ -26,7 +24,7 @@ import {
   midnightMarketId,
   midnightOtherMarket,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   ChainWNativeMissingError,
@@ -44,18 +42,18 @@ import {
   ReferralFeePctExceededError,
   ReferralFeeRecipientMissingError,
   UnboundedMidnightTakeInputError,
-} from "../../types/index.js";
-import { midnightTakeRepayWithdrawCollateral } from "./takeRepayWithdrawCollateral.js";
+} from '../../types/index.js';
+import { midnightTakeRepayWithdrawCollateral } from './takeRepayWithdrawCollateral.js';
 
-const midnightBundlesV2 = getChainAddress(midnightChainId, "midnightBundlesV2");
-const wNative = getChainAddress(midnightChainId, "wNative");
+const midnightBundlesV2 = getChainAddress(midnightChainId, 'midnightBundlesV2');
+const wNative = getChainAddress(midnightChainId, 'wNative');
 const wNativeLoanMarket = { ...midnightMarket, loanToken: wNative };
-const borrower = getAddress("0x00000000000000000000000000000000000B0b00");
+const borrower = getAddress('0x00000000000000000000000000000000000B0b00');
 
 const params = {
   chainId: midnightChainId,
   market: midnightMarket,
-  target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+  target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
   takeableOffers: [midnightApiTake()],
   repayEnabled: true,
   collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -64,25 +62,25 @@ const params = {
   deadline: 600n,
 } as const;
 
-describe("midnightTakeRepayWithdrawCollateral", () => {
-  test("error: a malformed offer group throws a typed encoding error", () => {
+describe('midnightTakeRepayWithdrawCollateral', () => {
+  test('error: a malformed offer group throws a typed encoding error', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
         takeableOffers: params.takeableOffers.map((take) => ({
           ...take,
-          offer: { ...take.offer, group: "0x01" },
+          offer: { ...take.offer, group: '0x01' },
         })),
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightCalldataEncodingError",
+        name: 'MidnightCalldataEncodingError',
         cause: expect.any(BaseError),
       }),
     );
   });
 
-  test("error: MidnightZeroReceiverError", () => {
+  test('error: MidnightZeroReceiverError', () => {
     const build = () =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -90,12 +88,10 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
       });
 
     expect(build).toThrow(MidnightZeroReceiverError);
-    expect(build).toThrow(
-      expect.objectContaining({ field: "collateralReceiver" }),
-    );
+    expect(build).toThrow(expect.objectContaining({ field: 'collateralReceiver' }));
   });
 
-  test("behavior: accepts zero collateralReceiver without withdrawals", () => {
+  test('behavior: accepts zero collateralReceiver without withdrawals', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
       collateralWithdrawals: [],
@@ -109,7 +105,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(decoded.args[7]).toBe(zeroAddress);
   });
 
-  test("default", () => {
+  test('default', () => {
     const tx = midnightTakeRepayWithdrawCollateral(params);
     const decoded = decodeFunctionData({
       abi: midnightBundlesV2Abi,
@@ -120,10 +116,10 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(tx.value).toBe(0n);
     expect(Object.isFrozen(tx)).toBe(true);
     expect(tx.action).toEqual({
-      type: "midnightTakeRepayWithdrawCollateral",
+      type: 'midnightTakeRepayWithdrawCollateral',
       args: {
         market: midnightMarketId,
-        target: { type: "units", units: 1_000n, maxBuyerAssets: 990n },
+        target: { type: 'units', units: 1_000n, maxBuyerAssets: 990n },
         repayEnabled: true,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
         collateralReceiver: borrower,
@@ -134,16 +130,14 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
         referralFeeRecipient: zeroAddress,
       },
     });
-    expect(decoded.functionName).toBe(
-      "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
-    );
+    expect(decoded.functionName).toBe('midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral');
     expect(decoded.args).toEqual([
       MarketUtils.toStruct(midnightMarket),
       1_000n,
       990n,
       true,
       true,
-      [expect.objectContaining({ units: 100n, ratifierData: "0x1234" })],
+      [expect.objectContaining({ units: 100n, ratifierData: '0x1234' })],
       [{ collateralIndex: 0n, assets: maxUint256 }],
       borrower,
       0n,
@@ -154,7 +148,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ]);
   });
 
-  test("behavior: wraps native ETH for the wNative loan-token pull", () => {
+  test('behavior: wraps native ETH for the wNative loan-token pull', () => {
     const market = wNativeLoanMarket;
     const nativeAmount = 500n;
     const tx = midnightTakeRepayWithdrawCollateral({
@@ -172,7 +166,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(decoded.args.at(-1)).toBe(wNative);
   });
 
-  test("error: native funding exceeds the units-target maxBuyerAssets pull", () => {
+  test('error: native funding exceeds the units-target maxBuyerAssets pull', () => {
     const market = wNativeLoanMarket;
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
@@ -183,14 +177,14 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
       }),
     ).toThrow(
       new InputExceedsMaxError({
-        field: "nativeAmount",
+        field: 'nativeAmount',
         value: 991n,
         max: 990n,
       }),
     );
   });
 
-  test("behavior: funds the full units-target maxBuyerAssets pull natively", () => {
+  test('behavior: funds the full units-target maxBuyerAssets pull natively', () => {
     const market = wNativeLoanMarket;
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
@@ -202,32 +196,32 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(tx.value).toBe(990n);
   });
 
-  test("error: native funding exceeds the assets-target pull", () => {
+  test('error: native funding exceeds the assets-target pull', () => {
     const market = wNativeLoanMarket;
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
         market,
-        target: { type: "assets", assets: 500n, minUnits: 450n },
+        target: { type: 'assets', assets: 500n, minUnits: 450n },
         nativeAmount: 501n,
         takeableOffers: [midnightApiTake({ market })],
       }),
     ).toThrow(
       new InputExceedsMaxError({
-        field: "nativeAmount",
+        field: 'nativeAmount',
         value: 501n,
         max: 500n,
       }),
     );
   });
 
-  test("error: NativeAmountOnNonWNativeAssetError", () => {
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, nativeAmount: 1n }),
-    ).toThrow(NativeAmountOnNonWNativeAssetError);
+  test('error: NativeAmountOnNonWNativeAssetError', () => {
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, nativeAmount: 1n })).toThrow(
+      NativeAmountOnNonWNativeAssetError,
+    );
   });
 
-  test("behavior: encodes the referral fee", () => {
+  test('behavior: encodes the referral fee', () => {
     const decoded = decodeFunctionData({
       abi: midnightBundlesV2Abi,
       data: midnightTakeRepayWithdrawCollateral({
@@ -237,16 +231,13 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
       }).data,
     });
 
-    expect(decoded.args.slice(8, 10)).toEqual([
-      10n ** 16n,
-      midnightAddresses.maker,
-    ]);
+    expect(decoded.args.slice(8, 10)).toEqual([10n ** 16n, midnightAddresses.maker]);
   });
 
-  test("behavior: assets target without fallback or withdrawals", () => {
+  test('behavior: assets target without fallback or withdrawals', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
-      target: { type: "assets", assets: 500n, minUnits: 450n },
+      target: { type: 'assets', assets: 500n, minUnits: 450n },
       repayEnabled: false,
       collateralWithdrawals: [],
     });
@@ -255,9 +246,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
       data: tx.data,
     });
 
-    expect(decoded.functionName).toBe(
-      "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
-    );
+    expect(decoded.functionName).toBe('midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral');
     expect(decoded.args.slice(1, 7)).toEqual([
       500n,
       450n,
@@ -268,13 +257,11 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ]);
   });
 
-  test("behavior: encodes collateral withdrawal at index 1", () => {
+  test('behavior: encodes collateral withdrawal at index 1', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
       market: midnightTwoCollateralMarket,
-      takeableOffers: [
-        midnightApiTake({ market: midnightTwoCollateralMarket }),
-      ],
+      takeableOffers: [midnightApiTake({ market: midnightTwoCollateralMarket })],
       collateralWithdrawals: [{ collateralIndex: 1n, assets: 2_000n }],
     });
     const decoded = decodeFunctionData({
@@ -285,11 +272,11 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(decoded.args[6]).toEqual([{ collateralIndex: 1n, assets: 2_000n }]);
   });
 
-  test("behavior: units max sentinel uses a finite pull cap", () => {
+  test('behavior: units max sentinel uses a finite pull cap', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
       target: {
-        type: "units",
+        type: 'units',
         units: maxUint256,
         maxBuyerAssets: 990n,
       },
@@ -302,44 +289,43 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(decoded.args.slice(1, 3)).toEqual([maxUint256, 990n]);
   });
 
-  test("behavior: appends metadata", () => {
+  test('behavior: appends metadata', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
-      metadata: { origin: "a1b2c3d4" },
+      metadata: { origin: 'a1b2c3d4' },
     });
 
-    expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
-    expect(
-      decodeFunctionData({ abi: midnightBundlesV2Abi, data: tx.data })
-        .functionName,
-    ).toBe("midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral");
+    expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
+    expect(decodeFunctionData({ abi: midnightBundlesV2Abi, data: tx.data }).functionName).toBe(
+      'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
+    );
   });
 
-  test("error: zero assets target", () => {
+  test('error: zero assets target', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: 0n, minUnits: 0n },
+        target: { type: 'assets', assets: 0n, minUnits: 0n },
       }),
     ).toThrow(NonPositiveInputError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: 500n, minUnits: 0n },
+        target: { type: 'assets', assets: 500n, minUnits: 0n },
       }),
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: zero units target", () => {
+  test('error: zero units target', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: 0n, maxBuyerAssets: 1n },
+        target: { type: 'units', units: 0n, maxBuyerAssets: 1n },
       }),
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: zero withdrawal amount", () => {
+  test('error: zero withdrawal amount', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -348,16 +334,16 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: zero assets target", () => {
+  test('error: zero assets target with positive minUnits', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: 0n, minUnits: 1n },
+        target: { type: 'assets', assets: 0n, minUnits: 1n },
       }),
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: unknown collateral index", () => {
+  test('error: unknown collateral index', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -366,13 +352,13 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(UnknownCollateralIndexError);
   });
 
-  test("error: no offers", () => {
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, takeableOffers: [] }),
-    ).toThrow(EmptyMidnightTakeableOffersError);
+  test('error: no offers', () => {
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, takeableOffers: [] })).toThrow(
+      EmptyMidnightTakeableOffersError,
+    );
   });
 
-  test("error: lend-side offer", () => {
+  test('error: lend-side offer', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -381,31 +367,31 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(MidnightOfferSideMismatchError);
   });
 
-  test("error: NonPositiveInputError", () => {
+  test('error: NonPositiveInputError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: 0n, maxBuyerAssets: 1n },
+        target: { type: 'units', units: 0n, maxBuyerAssets: 1n },
       }),
     ).toThrow(NonPositiveInputError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: 1n, maxBuyerAssets: 0n },
+        target: { type: 'units', units: 1n, maxBuyerAssets: 0n },
       }),
     ).toThrow(NonPositiveInputError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: 1n, maxBuyerAssets: -1n },
+        target: { type: 'units', units: 1n, maxBuyerAssets: -1n },
       }),
     ).toThrow(NonPositiveInputError);
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, deadline: 0n }),
-    ).toThrow(NonPositiveInputError);
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, deadline: 0n })).toThrow(
+      NonPositiveInputError,
+    );
   });
 
-  test("error: UnboundedMidnightTakeInputError deadline", () => {
+  test('error: UnboundedMidnightTakeInputError deadline', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -414,16 +400,16 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(UnboundedMidnightTakeInputError);
   });
 
-  test("error: InputExceedsMaxError", () => {
+  test('error: InputExceedsMaxError', () => {
     // There is no "whole debt" sentinel for an assets target; the pull stays finite.
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: maxUint256, minUnits: 1n },
+        target: { type: 'assets', assets: maxUint256, minUnits: 1n },
       }),
     ).toThrow(
       new InputExceedsMaxError({
-        field: "target.assets",
+        field: 'target.assets',
         value: maxUint256,
         max: maxUint128,
       }),
@@ -431,14 +417,14 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: maxUint256 + 1n, minUnits: 1n },
+        target: { type: 'assets', assets: maxUint256 + 1n, minUnits: 1n },
       }),
     ).toThrow(InputExceedsMaxError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
         target: {
-          type: "assets",
+          type: 'assets',
           assets: 1_000n,
           minUnits: maxUint256 + 1n,
         },
@@ -447,14 +433,14 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: maxUint256 + 1n, maxBuyerAssets: 1n },
+        target: { type: 'units', units: maxUint256 + 1n, maxBuyerAssets: 1n },
       }),
     ).toThrow(InputExceedsMaxError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
         target: {
-          type: "units",
+          type: 'units',
           units: 1n,
           maxBuyerAssets: maxUint256 + 1n,
         },
@@ -465,14 +451,14 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
       midnightTakeRepayWithdrawCollateral({
         ...params,
         target: {
-          type: "units",
+          type: 'units',
           units: maxUint256,
           maxBuyerAssets: maxUint256,
         },
       }),
     ).toThrow(
       new InputExceedsMaxError({
-        field: "target.maxBuyerAssets",
+        field: 'target.maxBuyerAssets',
         value: maxUint256,
         max: maxUint128,
       }),
@@ -486,9 +472,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        collateralWithdrawals: [
-          { collateralIndex: 0n, assets: maxUint256 + 1n },
-        ],
+        collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 + 1n }],
       }),
     ).toThrow(InputExceedsMaxError);
     expect(() =>
@@ -499,22 +483,22 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: NegativeInputError", () => {
+  test('error: NegativeInputError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "assets", assets: 1_000n, minUnits: -1n },
+        target: { type: 'assets', assets: 1_000n, minUnits: -1n },
       }),
     ).toThrow(NonPositiveInputError);
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, maxContinuousFee: -1n }),
-    ).toThrow(NegativeInputError);
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, referralFeePct: -1n }),
-    ).toThrow(NegativeInputError);
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, maxContinuousFee: -1n })).toThrow(
+      NegativeInputError,
+    );
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, referralFeePct: -1n })).toThrow(
+      NegativeInputError,
+    );
   });
 
-  test("error: ChainIdMismatchError", () => {
+  test('error: ChainIdMismatchError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -523,7 +507,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(ChainIdMismatchError);
   });
 
-  test("error: MidnightTakeableOfferMarketMismatchError", () => {
+  test('error: MidnightTakeableOfferMarketMismatchError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -532,18 +516,16 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(MidnightTakeableOfferMarketMismatchError);
   });
 
-  test("error: MidnightTakeableOfferZeroSellerReceiverError", () => {
+  test('error: MidnightTakeableOfferZeroSellerReceiverError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        takeableOffers: [
-          midnightApiTake({ receiverIfMakerIsSeller: zeroAddress }),
-        ],
+        takeableOffers: [midnightApiTake({ receiverIfMakerIsSeller: zeroAddress })],
       }),
     ).toThrow(MidnightTakeableOfferZeroSellerReceiverError);
   });
 
-  test("error: ReferralFeePctExceededError", () => {
+  test('error: ReferralFeePctExceededError', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -552,31 +534,27 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).toThrow(ReferralFeePctExceededError);
   });
 
-  test("error: ReferralFeeRecipientMissingError", () => {
-    expect(() =>
-      midnightTakeRepayWithdrawCollateral({ ...params, referralFeePct: 1n }),
-    ).toThrow(ReferralFeeRecipientMissingError);
+  test('error: ReferralFeeRecipientMissingError', () => {
+    expect(() => midnightTakeRepayWithdrawCollateral({ ...params, referralFeePct: 1n })).toThrow(
+      ReferralFeeRecipientMissingError,
+    );
   });
 
-  test("error: MidnightContractReceiverError for protocol collateral receivers", () => {
-    for (const collateralReceiver of [
-      midnightAddresses.midnight,
-      midnightBundlesV2,
-    ]) {
-      const call = () =>
-        midnightTakeRepayWithdrawCollateral({ ...params, collateralReceiver });
+  test('error: MidnightContractReceiverError for protocol collateral receivers', () => {
+    for (const collateralReceiver of [midnightAddresses.midnight, midnightBundlesV2]) {
+      const call = () => midnightTakeRepayWithdrawCollateral({ ...params, collateralReceiver });
 
       expect(call).toThrow(MidnightContractReceiverError);
       expect(call).toThrow(
         expect.objectContaining({
-          field: "collateralReceiver",
+          field: 'collateralReceiver',
           receiver: collateralReceiver,
         }),
       );
     }
   });
 
-  test("behavior: a contract collateralReceiver builds with no withdrawals", () => {
+  test('behavior: a contract collateralReceiver builds with no withdrawals', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -586,7 +564,7 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     ).not.toThrow();
   });
 
-  test("error: MidnightContractReceiverError for a contract referralFeeRecipient", () => {
+  test('error: MidnightContractReceiverError for a contract referralFeeRecipient', () => {
     const call = () =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -597,39 +575,35 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
     expect(call).toThrow(MidnightContractReceiverError);
     expect(call).toThrow(
       expect.objectContaining({
-        field: "referralFeeRecipient",
+        field: 'referralFeeRecipient',
         receiver: midnightBundlesV2,
       }),
     );
   });
 
-  test("error: uint128 target, withdrawal, and offer bounds", () => {
+  test('error: uint128 target, withdrawal, and offer bounds', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        target: { type: "units", units: maxUint128 + 1n, maxBuyerAssets: 1n },
+        target: { type: 'units', units: maxUint128 + 1n, maxBuyerAssets: 1n },
       }),
     ).toThrow(InputExceedsMaxError);
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        collateralWithdrawals: [
-          { collateralIndex: 0n, assets: maxUint128 + 1n },
-        ],
+        collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint128 + 1n }],
       }),
     ).toThrow(InputExceedsMaxError);
     const offer = midnightApiTake();
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        takeableOffers: [
-          { ...offer, offer: { ...offer.offer, maxAssets: maxUint128 + 1n } },
-        ],
+        takeableOffers: [{ ...offer, offer: { ...offer.offer, maxAssets: maxUint128 + 1n } }],
       }),
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: Midnight referral fee cap", () => {
+  test('error: Midnight referral fee cap', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
@@ -640,66 +614,60 @@ describe("midnightTakeRepayWithdrawCollateral", () => {
   });
 });
 
-describe("midnightTakeRepayWithdrawCollateral malformed address", () => {
-  test("error: a malformed collateralReceiver throws a typed encoding error", () => {
+describe('midnightTakeRepayWithdrawCollateral malformed address', () => {
+  test('error: a malformed collateralReceiver throws a typed encoding error', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
-        collateralReceiver: "0x123" as Address,
+        collateralReceiver: '0x123' as Address,
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightCalldataEncodingError",
-        input: "collateralReceiver",
-        cause: expect.objectContaining({ name: "InvalidAddressError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'collateralReceiver',
+        cause: expect.objectContaining({ name: 'InvalidAddressError' }),
       }),
     );
   });
 
-  test("error: a malformed referralFeeRecipient throws a typed encoding error", () => {
+  test('error: a malformed referralFeeRecipient throws a typed encoding error', () => {
     expect(() =>
       midnightTakeRepayWithdrawCollateral({
         ...params,
         referralFeePct: 1n,
-        referralFeeRecipient: "0x123" as Address,
+        referralFeeRecipient: '0x123' as Address,
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightCalldataEncodingError",
-        input: "referralFeeRecipient",
-        cause: expect.objectContaining({ name: "InvalidAddressError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'referralFeeRecipient',
+        cause: expect.objectContaining({ name: 'InvalidAddressError' }),
       }),
     );
   });
 });
 
-describe("midnightTakeRepayWithdrawCollateral native funding validation", () => {
-  test("behavior: explicit zero native funding disables wrapping", () => {
+describe('midnightTakeRepayWithdrawCollateral native funding validation', () => {
+  test('behavior: explicit zero native funding disables wrapping', () => {
     const tx = midnightTakeRepayWithdrawCollateral({
       ...params,
       nativeAmount: 0n,
     });
     expect(tx.value).toBe(0n);
-    expect(
-      decodeFunctionData({ abi: midnightBundlesV2Abi, data: tx.data }).args.at(
-        -1,
-      ),
-    ).toBe(zeroAddress);
-  });
-
-  test("error: negative native funding", () => {
-    const build = () =>
-      midnightTakeRepayWithdrawCollateral({ ...params, nativeAmount: -1n });
-    expect(build).toThrow(NegativeInputError);
-    expect(build).toThrow(
-      expect.objectContaining({ field: "nativeAmount", value: -1n }),
+    expect(decodeFunctionData({ abi: midnightBundlesV2Abi, data: tx.data }).args.at(-1)).toBe(
+      zeroAddress,
     );
   });
 
-  test("error: native funding requires a registered wrapped-native token", () => {
+  test('error: negative native funding', () => {
+    const build = () => midnightTakeRepayWithdrawCollateral({ ...params, nativeAmount: -1n });
+    expect(build).toThrow(NegativeInputError);
+    expect(build).toThrow(expect.objectContaining({ field: 'nativeAmount', value: -1n }));
+  });
+
+  test('error: native funding requires a registered wrapped-native token', () => {
     const chainId = 999102;
-    const { wNative: _wNative, ...addresses } =
-      getChainAddresses(midnightChainId);
+    const { wNative: _wNative, ...addresses } = getChainAddresses(midnightChainId);
     registerCustomAddresses({ addresses: { [chainId]: addresses } });
     const market = { ...midnightMarket, chainId: BigInt(chainId) };
     expect(() =>
@@ -714,16 +682,14 @@ describe("midnightTakeRepayWithdrawCollateral native funding validation", () => 
   });
 });
 
-test("unknown target tags retain units-branch validation", () => {
+test('unknown target tags retain units-branch validation', () => {
   const target = {
-    type: "unit",
+    type: 'unit',
     units: 0n,
     maxBuyerAssets: 1n,
     minSellerAssets: 1n,
-  } as unknown as Parameters<
-    typeof midnightTakeRepayWithdrawCollateral
-  >[0]["target"];
-  expect(() =>
-    midnightTakeRepayWithdrawCollateral({ ...params, target }),
-  ).toThrow(new NonPositiveInputError("target.units", 0n));
+  } as unknown as Parameters<typeof midnightTakeRepayWithdrawCollateral>[0]['target'];
+  expect(() => midnightTakeRepayWithdrawCollateral({ ...params, target })).toThrow(
+    new NonPositiveInputError('target.units', 0n),
+  );
 });

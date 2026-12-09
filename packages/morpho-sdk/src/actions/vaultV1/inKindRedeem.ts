@@ -1,9 +1,11 @@
-import type { InputMarketParams } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { vaultExitBundlesV1Abi } from "../../abis.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { parseDeadline } from "../../helpers/parse.js";
+import type { InputMarketParams } from '@morpho-org/blue-sdk';
+
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { vaultExitBundlesV1Abi } from '../../abis.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { parseDeadline } from '../../helpers/parse.js';
 import {
   EmptyMarketParamsListError,
   type Metadata,
@@ -11,8 +13,8 @@ import {
   type PermitRequirementSignature,
   type Transaction,
   type VaultV1InKindRedeemAction,
-} from "../../types/index.js";
-import { getParsedBundlesSharesPermit } from "../bundles/common.js";
+} from '../../types/index.js';
+import { getParsedBundlesSharesPermit } from '../bundles/common.js';
 
 /** Parameters for {@link vaultV1InKindRedeem}. */
 export interface VaultV1InKindRedeemParams {
@@ -30,13 +32,13 @@ export interface VaultV1InKindRedeemParams {
 declare const vaultV1InKindRedeemInput: unique symbol;
 /** Checked static in-kind fields; signatures and snapshots remain untrusted. @internal */
 export type VaultV1InKindRedeemInput = {
-  readonly vault: Readonly<VaultV1InKindRedeemParams["vault"]>;
+  readonly vault: Readonly<VaultV1InKindRedeemParams['vault']>;
   readonly args: Omit<
-    VaultV1InKindRedeemParams["args"],
-    "requirementSignature" | "amount" | "deadline"
+    VaultV1InKindRedeemParams['args'],
+    'requirementSignature' | 'amount' | 'deadline'
   > & { readonly amount: bigint; readonly deadline: bigint };
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV1InKindRedeemParams["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV1InKindRedeemParams['args']['requirementSignature'];
   readonly [vaultV1InKindRedeemInput]: true;
 };
 
@@ -69,11 +71,20 @@ export type VaultV1InKindRedeemInput = {
  *   action nonce disagree.
  * @example
  * ```ts
+ * import { markets, vaults } from "@morpho-org/morpho-test";
  * import { vaultV1InKindRedeem } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
  * const tx = vaultV1InKindRedeem({
- *   vault: { chainId: 1, address: vault },
- *   args: { amount: 1_000_000n, marketParamsList, userAddress, deadline },
+ *   vault: { chainId: mainnet.id, address: vaults[mainnet.id].steakUsdc.address },
+ *   args: {
+ *     amount: 1_000_000n,
+ *     marketParamsList: [markets[mainnet.id].usdc_wstEth],
+ *     userAddress: owner,
+ *     deadline: BigInt(Math.floor(Date.now() / 1000)) + 3_600n,
+ *   },
  * });
  * // tx satisfies Readonly<Transaction<VaultV1InKindRedeemAction>>
  * ```
@@ -89,47 +100,42 @@ export const parseVaultV1InKindRedeem = (
 ): VaultV1InKindRedeemInput => {
   const amount = params.args.amount;
   if (amount <= 0n) {
-    throw new NonPositiveInputError("amount", amount);
+    throw new NonPositiveInputError('amount', amount);
   }
   const deadline = parseDeadline(params.args.deadline);
   if (params.args.marketParamsList.length === 0) {
     throw new EmptyMarketParamsListError();
   }
   const marketParamsList = Object.freeze(
-    params.args.marketParamsList.map(
-      ({ loanToken, collateralToken, oracle, irm, lltv }) =>
-        Object.freeze({ loanToken, collateralToken, oracle, irm, lltv }),
+    params.args.marketParamsList.map(({ loanToken, collateralToken, oracle, irm, lltv }) =>
+      Object.freeze({ loanToken, collateralToken, oracle, irm, lltv }),
     ),
   );
-  const input: Omit<VaultV1InKindRedeemInput, typeof vaultV1InKindRedeemInput> =
-    {
-      vault: { chainId: params.vault.chainId, address: params.vault.address },
-      args: {
-        userAddress: params.args.userAddress,
-        amount,
-        deadline,
-        marketParamsList: Object.freeze(marketParamsList),
-      },
-      metadata: params.metadata,
-      requirementSignature: params.args.requirementSignature,
-    };
+  const input: Omit<VaultV1InKindRedeemInput, typeof vaultV1InKindRedeemInput> = {
+    vault: { chainId: params.vault.chainId, address: params.vault.address },
+    args: {
+      userAddress: params.args.userAddress,
+      amount,
+      deadline,
+      marketParamsList: Object.freeze(marketParamsList),
+    },
+    metadata: params.metadata,
+    requirementSignature: params.args.requirementSignature,
+  };
   return input as VaultV1InKindRedeemInput;
 };
 
 /** Encodes parsed fields and independently binds a fresh share permit. @internal */
 export const buildVaultV1InKindRedeem = (
   parsed: VaultV1InKindRedeemInput,
-  signatures: Pick<
-    VaultV1InKindRedeemParams["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV1InKindRedeemParams['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV1InKindRedeemAction>> => {
   const { vault, metadata } = parsed;
   const args = {
     ...parsed.args,
     requirementSignature: signatures.requirementSignature,
   };
-  const to = getChainAddress(vault.chainId, "bundles.vaultExitBundlesV1");
+  const to = getChainAddress(vault.chainId, 'bundles.vaultExitBundlesV1');
   const marketParamsList = args.marketParamsList;
   const sharesPermit = getParsedBundlesSharesPermit({
     vault: vault.address,
@@ -143,14 +149,8 @@ export const buildVaultV1InKindRedeem = (
     value: 0n,
     data: encodeFunctionData({
       abi: vaultExitBundlesV1Abi,
-      functionName: "vaultExitBundlesV1InKindRedemptionVaultV1",
-      args: [
-        vault.address,
-        marketParamsList,
-        args.amount,
-        sharesPermit,
-        args.deadline,
-      ],
+      functionName: 'vaultExitBundlesV1InKindRedemptionVaultV1',
+      args: [vault.address, marketParamsList, args.amount, sharesPermit, args.deadline],
     }),
   };
   if (metadata) {
@@ -160,7 +160,7 @@ export const buildVaultV1InKindRedeem = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "vaultV1InKindRedeem",
+      type: 'vaultV1InKindRedeem',
       args: {
         vault: vault.address,
         amount: args.amount,

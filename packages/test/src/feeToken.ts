@@ -5,12 +5,14 @@ import {
   erc20Abi,
   keccak256,
   numberToHex,
-} from "viem";
-import type { AnvilTestClient } from "./client.js";
-import { AnvilFeeTokenFundingError } from "./errors.js";
+} from 'viem';
+
+import type { AnvilTestClient } from './client.js';
+
+import { AnvilFeeTokenFundingError } from './errors.js';
 
 const TEMPO_CHAIN_ID = 4217;
-const TEMPO_FEE_TOKEN: Address = "0x20C0000000000000000000000000000000000000";
+const TEMPO_FEE_TOKEN: Address = '0x20C0000000000000000000000000000000000000';
 const TEMPO_FEE_TOKEN_BALANCES_SLOT = 9n;
 
 /**
@@ -33,10 +35,7 @@ const TEMPO_FEE_TOKEN_BALANCES_SLOT = 9n;
  * ```
  */
 export const setFeeTokenBalance = async (
-  client: Pick<
-    AnvilTestClient<Chain>,
-    "chain" | "setStorageAt" | "readContract"
-  >,
+  client: Pick<AnvilTestClient<Chain>, 'chain' | 'setStorageAt' | 'readContract'>,
   params: { readonly account: Address; readonly amount: bigint },
 ): Promise<void> => {
   if (client.chain.id !== TEMPO_CHAIN_ID) {
@@ -45,7 +44,7 @@ export const setFeeTokenBalance = async (
 
   const index = keccak256(
     encodeAbiParameters(
-      [{ type: "address" }, { type: "uint256" }],
+      [{ type: 'address' }, { type: 'uint256' }],
       [params.account, TEMPO_FEE_TOKEN_BALANCES_SLOT],
     ),
   );
@@ -57,7 +56,7 @@ export const setFeeTokenBalance = async (
   const actual = await client.readContract({
     address: TEMPO_FEE_TOKEN,
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     args: [params.account],
   });
 

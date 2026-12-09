@@ -1,8 +1,10 @@
-import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
-import type { Address, Client, Hex } from "viem";
-import { rpc } from "./eth-simulate-v1.js";
-import { readOrNodeAnswer } from "./pinned-read.js";
-import { readContract } from "./resolve-assets.js";
+import type { Address, Client, Hex } from 'viem';
+
+import { blueOracleAbi } from '@morpho-org/morpho-sdk/abis';
+
+import { rpc } from './eth-simulate-v1.js';
+import { readOrNodeAnswer } from './pinned-read.js';
+import { readContract } from './resolve-assets.js';
 
 /**
  * Reads each distinct oracle's `price()` at the simulation block, pinned by hash with `requireCanonical: true`, run
@@ -27,23 +29,21 @@ export async function readLeverOraclePrices(params: {
 }): Promise<ReadonlyMap<string, bigint | null>> {
   const { client, blockHash, signal } = params;
   const direct: Client = { ...client, batch: undefined };
-  const oracles = [
-    ...new Set(params.oracles.map((oracle) => oracle.toLowerCase() as Address)),
-  ];
+  const oracles = [...new Set(params.oracles.map((oracle) => oracle.toLowerCase() as Address))];
   const prices = await Promise.all(
     oracles.map((oracle) =>
-      rpc("eth_call", async () => {
+      rpc('eth_call', async () => {
         signal?.throwIfAborted();
         const price = await readOrNodeAnswer(
           readContract(direct, {
             address: oracle,
             abi: blueOracleAbi,
-            functionName: "price",
+            functionName: 'price',
             blockHash,
             requireCanonical: true,
           }),
         );
-        return [oracle, typeof price === "bigint" ? price : null] as const;
+        return [oracle, typeof price === 'bigint' ? price : null] as const;
       }),
     ),
   );

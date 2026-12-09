@@ -1,46 +1,32 @@
-import {
-  addressesRegistry,
-  ChainId,
-  MathLib,
-  NATIVE_ADDRESS,
-} from "@morpho-org/blue-sdk";
-
+import { addressesRegistry, ChainId, MathLib, NATIVE_ADDRESS } from '@morpho-org/blue-sdk';
 import {
   type Address,
   ContractFunctionExecutionError,
   erc20Abi,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { describe, expect } from "vitest";
-import { erc3643Abi } from "../src/abis.js";
-import { Holding } from "../src/augment/Holding.js";
-import { fetchHolding } from "../src/fetch/Holding.js";
-import {
-  abi as getHoldingAbi,
-  code as getHoldingCode,
-} from "../src/queries/GetHolding.js";
-import { erc3643Test, test } from "./setup.js";
+} from 'viem';
+import { describe, expect } from 'vitest';
 
-const {
-  blue: morpho,
-  permit2,
-  wNative,
-  wbC3M,
-} = addressesRegistry[ChainId.EthMainnet];
+import { erc3643Abi } from '../src/abis.js';
+import { Holding } from '../src/augment/Holding.js';
+import { fetchHolding } from '../src/fetch/Holding.js';
+import { abi as getHoldingAbi, code as getHoldingCode } from '../src/queries/GetHolding.js';
+import { erc3643Test, test } from './setup.js';
+
+const { blue: morpho, permit2, wNative, wbC3M } = addressesRegistry[ChainId.EthMainnet];
 const {
   blue: morphoBlue,
   bundles: { blueBundlesV1 },
 } = addressesRegistry[ChainId.BaseMainnet];
 // Base deployment (token and registry): https://basescan.org/tx/0xb6ea1a1dd39a02dacdeb4d07e4bf107207fd382b1bf328da33011c07a74ada0f
 // Supporting onchain evidence only; an issuer address record or human identity check is still required.
-const gro: Address = "0x3dCce9e05Fc9c30A6a4E9FC1c0ec1Ff15C16e0b5";
-const groIdentityRegistry: Address =
-  "0x98bFde16AD8Fd5eB43Cf218A4e8A112870d9659D";
-const usdcBase: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const gro: Address = '0x3dCce9e05Fc9c30A6a4E9FC1c0ec1Ff15C16e0b5';
+const groIdentityRegistry: Address = '0x98bFde16AD8Fd5eB43Cf218A4e8A112870d9659D';
+const usdcBase: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 
-describe("augment/Holding", () => {
-  test("should fetch user WETH data with deployless", async ({ client }) => {
+describe('augment/Holding', () => {
+  test('should fetch user WETH data with deployless', async ({ client }) => {
     const expectedData = new Holding({
       token: wNative,
       user: client.account.address,
@@ -70,7 +56,7 @@ describe("augment/Holding", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch user WETH data without deployless", async ({ client }) => {
+  test('should fetch user WETH data without deployless', async ({ client }) => {
     const expectedData = new Holding({
       token: wNative,
       user: client.account.address,
@@ -102,7 +88,7 @@ describe("augment/Holding", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch native user holding", async ({ client }) => {
+  test('should fetch native user holding', async ({ client }) => {
     const token = NATIVE_ADDRESS;
 
     const expectedData = new Holding({
@@ -121,9 +107,7 @@ describe("augment/Holding", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch backed token user holding with deployless", async ({
-    client,
-  }) => {
+  test('should fetch backed token user holding with deployless', async ({ client }) => {
     const expectedData = new Holding({
       token: wbC3M,
       user: client.account.address,
@@ -154,9 +138,7 @@ describe("augment/Holding", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch backed token user holding without deployless", async ({
-    client,
-  }) => {
+  test('should fetch backed token user holding without deployless', async ({ client }) => {
     const expectedData = new Holding({
       token: wbC3M,
       user: client.account.address,
@@ -189,9 +171,7 @@ describe("augment/Holding", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("deployless query does not revert when Permit2 is absent", async ({
-    client,
-  }) => {
+  test('deployless query does not revert when Permit2 is absent', async ({ client }) => {
     // Some chains have no Permit2 deployment; `fetchHolding` then passes `address(0)`.
     // The deployless query must skip the Permit2 allowance read instead of reverting on an
     // addressless contract, leaving its ERC20 allowance at zero so it matches the multicall
@@ -204,15 +184,8 @@ describe("augment/Holding", () => {
     const res = await client.readContract({
       abi: getHoldingAbi,
       code: getHoldingCode,
-      functionName: "query",
-      args: [
-        wNative,
-        client.account.address,
-        morpho,
-        zeroAddress,
-        false,
-        false,
-      ],
+      functionName: 'query',
+      args: [wNative, client.account.address, morpho, zeroAddress, false, false],
     });
 
     expect(res.balance).toBe(10n * MathLib.WAD);
@@ -223,52 +196,47 @@ describe("augment/Holding", () => {
   });
 });
 
-describe("fetchHolding ERC-3643", () => {
-  erc3643Test(
-    "verifies GRO identity and registry wiring on Base",
-    async ({ client }) => {
-      expect(
-        await client.readContract({
-          address: gro,
-          abi: erc20Abi,
-          functionName: "name",
-        }),
-      ).toBe("GromaCoin");
-      expect(
-        await client.readContract({
-          address: gro,
-          abi: erc20Abi,
-          functionName: "symbol",
-        }),
-      ).toBe("GRO");
-      expect(
-        await client.readContract({
-          address: gro,
-          abi: erc3643Abi,
-          functionName: "identityRegistry",
-        }),
-      ).toBe(groIdentityRegistry);
-      expect(await client.getCode({ address: groIdentityRegistry })).not.toBe(
-        "0x",
-      );
-    },
-  );
+describe('fetchHolding ERC-3643', () => {
+  erc3643Test('verifies GRO identity and registry wiring on Base', async ({ client }) => {
+    expect(
+      await client.readContract({
+        address: gro,
+        abi: erc20Abi,
+        functionName: 'name',
+      }),
+    ).toBe('GromaCoin');
+    expect(
+      await client.readContract({
+        address: gro,
+        abi: erc20Abi,
+        functionName: 'symbol',
+      }),
+    ).toBe('GRO');
+    expect(
+      await client.readContract({
+        address: gro,
+        abi: erc3643Abi,
+        functionName: 'identityRegistry',
+      }),
+    ).toBe(groIdentityRegistry);
+    expect(await client.getCode({ address: groIdentityRegistry })).not.toBe('0x');
+  });
 
   const cases = [
     {
-      name: "unverified BlueBundlesV1 recipient",
+      name: 'unverified BlueBundlesV1 recipient',
       user: blueBundlesV1,
       token: gro,
       canTransfer: false,
     },
     {
-      name: "verified Morpho Blue recipient",
+      name: 'verified Morpho Blue recipient',
       user: morphoBlue,
       token: gro,
       canTransfer: true,
     },
     {
-      name: "non-ERC-3643 USDC recipient",
+      name: 'non-ERC-3643 USDC recipient',
       user: blueBundlesV1,
       token: usdcBase,
       canTransfer: true,
@@ -276,8 +244,8 @@ describe("fetchHolding ERC-3643", () => {
   ] as const;
 
   for (const { name, deployless } of [
-    { name: "multicall", deployless: false },
-    { name: "deployless", deployless: "force" },
+    { name: 'multicall', deployless: false },
+    { name: 'deployless', deployless: 'force' },
   ] as const) {
     erc3643Test.for(cases)(
       `${name}: reports transfer eligibility for $name`,
@@ -289,17 +257,17 @@ describe("fetchHolding ERC-3643", () => {
     );
   }
 
-  for (const deployless of [false, true, "force"] as const) {
+  for (const deployless of [false, true, 'force'] as const) {
     erc3643Test.for([
       {
-        name: "identityRegistry",
+        name: 'identityRegistry',
         address: gro,
-        code: "0x60003560e01c63134e18f414601957600160005260206000f35b600160005360016000f3",
+        code: '0x60003560e01c63134e18f414601957600160005260206000f35b600160005360016000f3',
       },
       {
-        name: "isVerified",
+        name: 'isVerified',
         address: groIdentityRegistry,
-        code: "0x600160005360016000f3",
+        code: '0x600160005360016000f3',
       },
     ] as const)(
       `rejects malformed $name replies (deployless: ${deployless})`,
@@ -316,14 +284,14 @@ describe("fetchHolding ERC-3643", () => {
 
     erc3643Test.for([
       {
-        name: "identityRegistry",
+        name: 'identityRegistry',
         address: gro,
-        code: "0x60003560e01c63134e18f414601957600160005260206000f35b60006000f3",
+        code: '0x60003560e01c63134e18f414601957600160005260206000f35b60006000f3',
       },
       {
-        name: "isVerified",
+        name: 'isVerified',
         address: groIdentityRegistry,
-        code: "0x60006000f3",
+        code: '0x60006000f3',
       },
     ] as const)(
       `handles empty $name replies (deployless: ${deployless})`,
@@ -332,9 +300,7 @@ describe("fetchHolding ERC-3643", () => {
           deployless,
           stateOverride: [{ address, code }],
         });
-        expect(holding.canTransfer).toBe(
-          name === "isVerified" ? undefined : true,
-        );
+        expect(holding.canTransfer).toBe(name === 'isVerified' ? undefined : true);
       },
     );
 
@@ -343,9 +309,7 @@ describe("fetchHolding ERC-3643", () => {
       async ({ client }) => {
         const holding = await fetchHolding(blueBundlesV1, gro, client, {
           deployless,
-          stateOverride: [
-            { address: groIdentityRegistry, code: "0x60006000fd" },
-          ],
+          stateOverride: [{ address: groIdentityRegistry, code: '0x60006000fd' }],
         });
         expect(holding.canTransfer).toBeUndefined();
       },
@@ -356,7 +320,7 @@ describe("fetchHolding ERC-3643", () => {
       async ({ client }) => {
         const holding = await fetchHolding(blueBundlesV1, gro, client, {
           deployless,
-          stateOverride: [{ address: groIdentityRegistry, code: "0x" }],
+          stateOverride: [{ address: groIdentityRegistry, code: '0x' }],
         });
         expect(holding.canTransfer).toBe(true);
       },

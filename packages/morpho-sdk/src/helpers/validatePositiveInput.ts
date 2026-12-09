@@ -1,4 +1,4 @@
-import { NonPositiveInputError } from "../types/error.js";
+import { NonPositiveInputError } from '../types/error.js';
 
 /**
  * Requires a strictly positive input amount.

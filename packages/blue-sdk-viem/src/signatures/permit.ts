@@ -1,16 +1,12 @@
-import {
-  type Address,
-  type ChainId,
-  getChainAddresses,
-  type Token,
-} from "@morpho-org/blue-sdk";
-import { isAddressEqual, type TypedDataDefinition } from "viem";
+import { type Address, type ChainId, getChainAddresses, type Token } from '@morpho-org/blue-sdk';
+import { isAddressEqual, type TypedDataDefinition } from 'viem';
+
 import {
   InvalidPermitDomainChainIdError,
   InvalidPermitDomainVerifyingContractError,
   MissingPermitDomainNameError,
   UnsupportedPermitDomainExtensionsError,
-} from "../error.js";
+} from '../error.js';
 
 /** Message fields for ERC-2612 permit typed data. */
 export interface PermitArgs {
@@ -24,11 +20,11 @@ export interface PermitArgs {
 
 const permitTypes = {
   Permit: [
-    { name: "owner", type: "address" },
-    { name: "spender", type: "address" },
-    { name: "value", type: "uint256" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
+    { name: 'owner', type: 'address' },
+    { name: 'spender', type: 'address' },
+    { name: 'value', type: 'uint256' },
+    { name: 'nonce', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' },
   ],
 } as const;
 
@@ -45,8 +41,18 @@ const permitTypes = {
  * @throws InvalidPermitDomainVerifyingContractError when fetched EIP-5267 metadata targets another token or omits `verifyingContract`.
  * @throws UnsupportedPermitDomainExtensionsError when fetched EIP-5267 metadata advertises extension fields unsupported by this helper.
  * @example
+ * ```ts
+ * import { ChainId, type Token } from "@morpho-org/blue-sdk";
  * import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
+ * import type { Account, Address, Chain, Transport, WalletClient } from "viem";
  *
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * declare const token: Token;
+ * declare const spender: Address;
+ * declare const nonce: bigint;
+ * declare const deadline: bigint;
+ *
+ * const owner = walletClient.account.address;
  * const typedData = getPermitTypedData(
  *   {
  *     erc20: token,
@@ -58,42 +64,36 @@ const permitTypes = {
  *   },
  *   ChainId.EthMainnet,
  * );
- * const signature = await walletClient.signTypedData(typedData);
+ * const signature = await walletClient.signTypedData({
+ *   ...typedData,
+ *   account: walletClient.account,
+ * });
+ * ```
  */
 export const getPermitTypedData = (
   { deadline, owner, nonce, spender, erc20, allowance }: PermitArgs,
   chainId: ChainId,
-): TypedDataDefinition<typeof permitTypes, "Permit"> => {
+): TypedDataDefinition<typeof permitTypes, 'Permit'> => {
   const { usdc, eurc } = getChainAddresses(chainId);
 
   const eip5267Domain = erc20.eip5267Domain;
 
   if (eip5267Domain?.extensions.length) {
-    throw new UnsupportedPermitDomainExtensionsError(
-      erc20.address,
-      eip5267Domain.extensions,
-    );
+    throw new UnsupportedPermitDomainExtensionsError(erc20.address, eip5267Domain.extensions);
   }
 
   const domain = eip5267Domain?.eip712Domain;
 
   if (domain != null) {
     if (domain.chainId !== chainId) {
-      throw new InvalidPermitDomainChainIdError(
-        erc20.address,
-        chainId,
-        domain.chainId,
-      );
+      throw new InvalidPermitDomainChainIdError(erc20.address, chainId, domain.chainId);
     }
 
     if (
       domain.verifyingContract == null ||
       !isAddressEqual(domain.verifyingContract, erc20.address)
     ) {
-      throw new InvalidPermitDomainVerifyingContractError(
-        erc20.address,
-        domain.verifyingContract,
-      );
+      throw new InvalidPermitDomainVerifyingContractError(erc20.address, domain.verifyingContract);
     }
   }
 
@@ -107,7 +107,7 @@ export const getPermitTypedData = (
 
   const permitDomain = domain ?? {
     name: erc20.name,
-    version: isCirclePermitV2Token ? "2" : "1",
+    version: isCirclePermitV2Token ? '2' : '1',
     chainId,
     verifyingContract: erc20.address,
   };
@@ -130,6 +130,6 @@ export const getPermitTypedData = (
       nonce,
       deadline,
     },
-    primaryType: "Permit",
+    primaryType: 'Permit',
   };
 };

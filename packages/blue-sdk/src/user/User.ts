@@ -1,4 +1,4 @@
-import type { Address } from "../types.js";
+import type { Address } from '../types.js';
 
 /** Represents a Morpho Blue user's nonce state. */
 export class User {
@@ -12,13 +12,7 @@ export class User {
    */
   public morphoNonce: bigint;
 
-  constructor({
-    address,
-    morphoNonce,
-  }: {
-    address: Address;
-    morphoNonce: bigint;
-  }) {
+  constructor({ address, morphoNonce }: { address: Address; morphoNonce: bigint }) {
     this.address = address;
     this.morphoNonce = morphoNonce;
   }

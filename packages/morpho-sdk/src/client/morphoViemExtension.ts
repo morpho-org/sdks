@@ -1,13 +1,11 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import {
-  MorphoBlue,
-  MorphoMidnight,
-  MorphoVaultV1,
-  MorphoVaultV2,
-} from "../entities/index.js";
-import type { Metadata, MorphoClientType } from "../types/index.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { Metadata, MorphoClientType } from '../types/index.js';
+
+import { MorphoBlue, MorphoMidnight, MorphoVaultV1, MorphoVaultV2 } from '../entities/index.js';
 
 /**
  * Builds the stateless `morpho` namespace exposed on an extended viem client. Wraps the supplied
@@ -30,8 +28,7 @@ function createMorphoNamespace(
     viemClient,
     options: deepFreeze({
       ...options,
-      metadata:
-        options?.metadata === undefined ? undefined : { ...options.metadata },
+      metadata: options?.metadata === undefined ? undefined : { ...options.metadata },
       supportSignature: options?.supportSignature ?? false,
       supportDeployless: options?.supportDeployless,
     }),
@@ -76,21 +73,20 @@ function createMorphoNamespace(
  *   `client.morpho`.
  * @example
  * ```ts
- * import { createWalletClient, http, publicActions } from "viem";
+ * import { vaults } from "@morpho-org/morpho-test";
+ * import { publicActions, type Account, type Chain, type Transport, type WalletClient } from "viem";
  * import { mainnet } from "viem/chains";
  * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
  *
- * const client = createWalletClient({
- *   chain: mainnet,
- *   transport: http(),
- *   account: user,
- * })
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const client = walletClient
  *   .extend(publicActions)
  *   .extend(morphoViemExtension({ supportSignature: true }));
+ * const user = client.account.address;
  *
  * // Native viem reads and Morpho factories share the same client:
  * const block = await client.getBlockNumber();
- * const vault = client.morpho.vaultV1(vaultAddress, 1);
+ * const vault = client.morpho.vaultV1(vaults[mainnet.id].steakUsdc.address, mainnet.id);
  * const vaultData = await vault.getData();
  * const { buildTx } = vault.deposit({
  *   amount: 1_000_000n,

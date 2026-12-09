@@ -1,16 +1,17 @@
-import {
-  MarketUtils,
-  midnightAbi,
-  midnightBundlesV2Abi,
-} from "@morpho-org/midnight-sdk";
-import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  maxUint256,
-  zeroAddress,
-  zeroHash,
-} from "viem";
+import type { ChainAddresses } from '@morpho-org/morpho-ts';
+
+import { MarketUtils, midnightAbi, midnightBundlesV2Abi } from '@morpho-org/midnight-sdk';
+import { type Address, type Hex, maxUint256, zeroAddress, zeroHash } from 'viem';
+
+import type {
+  CalldataCall,
+  DecodedCalldataCall,
+  MidnightAdapterBuyIntent,
+  MidnightAdapterSellIntent,
+  MidnightMarketIntent,
+  MidnightTakeIntent,
+} from './types.js';
+
 import {
   approval,
   checked,
@@ -25,29 +26,18 @@ import {
   sameAddress,
   sameHex,
   uint,
-} from "./checks.js";
+} from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
   CalldataFeeError,
   CalldataTargetError,
   CalldataUnsupportedError,
-} from "./errors.js";
-import type {
-  CalldataCall,
-  DecodedCalldataCall,
-  MidnightAdapterBuyIntent,
-  MidnightAdapterSellIntent,
-  MidnightMarketIntent,
-  MidnightTakeIntent,
-} from "./types.js";
+} from './errors.js';
 
 type Intent = MidnightMarketIntent | MidnightTakeIntent;
 type GuardContext = {
-  readonly intent:
-    | Intent
-    | MidnightAdapterSellIntent
-    | MidnightAdapterBuyIntent;
+  readonly intent: Intent | MidnightAdapterSellIntent | MidnightAdapterBuyIntent;
   readonly call: CalldataCall;
 };
 type MarketContext = {
@@ -72,43 +62,35 @@ type TokenPull = {
 };
 type RequestedTransfer = {
   readonly collateral: { readonly address: Address };
-  readonly amount:
-    | { readonly unit: "all" }
-    | { readonly unit: "assets"; readonly value: string };
+  readonly amount: { readonly unit: 'all' } | { readonly unit: 'assets'; readonly value: string };
 };
 type Market = Extract<
   BundleCall,
-  { functionName: "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral" }
->["args"][0];
+  { functionName: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral' }
+>['args'][0];
 
 function isTake(intent: Intent): intent is MidnightTakeIntent {
   return (
-    intent.action === "midnight.take_borrow" ||
-    intent.action === "midnight.supply_collateral_take_borrow" ||
-    intent.action === "midnight.take_lend"
+    intent.action === 'midnight.take_borrow' ||
+    intent.action === 'midnight.supply_collateral_take_borrow' ||
+    intent.action === 'midnight.take_lend'
   );
 }
 
 /** Requires a bytes32 group even when no offer fills reference it. @internal */
 export function requireGroup(group: Hex, call: CalldataCall) {
-  if (typeof group !== "string" || !/^0x[0-9a-f]{64}$/i.test(group)) {
-    throw new CalldataTargetError("group", call.id);
+  if (typeof group !== 'string' || !/^0x[0-9a-f]{64}$/i.test(group)) {
+    throw new CalldataTargetError('group', call.id);
   }
 }
 
 /** @internal */
-export function requireMarket(
-  market: Market,
-  { intent, chain, call, id }: MarketContext,
-) {
+export function requireMarket(market: Market, { intent, chain, call, id }: MarketContext) {
   try {
     if (
       market.collateralParams.every((collateral, index) => {
         const previous = market.collateralParams[index - 1];
-        return (
-          previous == null ||
-          MarketUtils.compareCollateralTokens(previous, collateral) < 0
-        );
+        return previous == null || MarketUtils.compareCollateralTokens(previous, collateral) < 0;
       }) &&
       BigInt(market.chainId) === BigInt(intent.chain_id) &&
       sameAddress(market.midnight, chain.midnight) &&
@@ -117,9 +99,9 @@ export function requireMarket(
       return;
     }
   } catch (cause) {
-    throw new CalldataTargetError("market", { callId: call.id, cause });
+    throw new CalldataTargetError('market', { callId: call.id, cause });
   }
-  throw new CalldataTargetError("market", call.id);
+  throw new CalldataTargetError('market', call.id);
 }
 
 function assetsMatch(
@@ -129,28 +111,25 @@ function assetsMatch(
     withdrawal,
     call,
   }: {
-    requested: RequestedTransfer["amount"];
-    withdrawal: "core" | "bundle" | undefined;
+    requested: RequestedTransfer['amount'];
+    withdrawal: 'core' | 'bundle' | undefined;
     call: CalldataCall;
   },
 ) {
-  const all = requested?.unit === "all" && withdrawal !== undefined;
-  if (requested?.unit !== "assets" && !all) {
-    throw new CalldataAmountError("collateral.amount.unit", call.id);
+  const all = requested?.unit === 'all' && withdrawal !== undefined;
+  if (requested?.unit !== 'assets' && !all) {
+    throw new CalldataAmountError('collateral.amount.unit', call.id);
   }
-  if (
-    assets === 0n ||
-    (withdrawal === "bundle" && assets === maxUint256 && !all)
-  ) {
-    throw new CalldataAmountError("collateral.amount", call.id);
+  if (assets === 0n || (withdrawal === 'bundle' && assets === maxUint256 && !all)) {
+    throw new CalldataAmountError('collateral.amount', call.id);
   }
-  if (requested.unit === "all") {
+  if (requested.unit === 'all') {
     return;
   }
   requireAmount(assets, {
-    expected: uint(requested.value, { field: "collateral.amount", call }),
+    expected: uint(requested.value, { field: 'collateral.amount', call }),
     call,
-    field: "collateral.amount",
+    field: 'collateral.amount',
   });
 }
 
@@ -166,20 +145,18 @@ export function checkCollateral(
     requested: readonly RequestedTransfer[];
     market: Market;
     call: CalldataCall;
-    withdrawal?: "core" | "bundle";
+    withdrawal?: 'core' | 'bundle';
   },
 ) {
   if (!Array.isArray(requested) || transfers.length !== requested.length) {
-    throw new CalldataCallError("collateral", call.id);
+    throw new CalldataCallError('collateral', call.id);
   }
   const seen = new Set<string>();
   return transfers.map(({ collateralIndex, assets }) => {
     const token = market.collateralParams[Number(collateralIndex)]?.token;
-    const match = requested.find((item) =>
-      sameAddress(item?.collateral?.address, token),
-    );
+    const match = requested.find((item) => sameAddress(item?.collateral?.address, token));
     if (token == null || match == null || seen.has(token.toLowerCase())) {
-      throw new CalldataTargetError("collateral", call.id);
+      throw new CalldataTargetError('collateral', call.id);
     }
     seen.add(token.toLowerCase());
     assetsMatch(assets, { requested: match.amount, withdrawal, call });
@@ -188,10 +165,10 @@ export function checkCollateral(
 }
 
 function noValue(call: CalldataCall) {
-  requireAmount(uint(call.value, { field: "value", call }), {
+  requireAmount(uint(call.value, { field: 'value', call }), {
     expected: 0n,
     call,
-    field: "value",
+    field: 'value',
   });
 }
 
@@ -221,28 +198,26 @@ export function checkPrerequisites(
       if (
         !allowAuthorization ||
         authorized ||
-        decoded.functionName !== "setIsAuthorized" ||
+        decoded.functionName !== 'setIsAuthorized' ||
         !decoded.args[1]
       ) {
-        throw new CalldataCallError("authorization", call.id);
+        throw new CalldataCallError('authorization', call.id);
       }
       const [spender, , owner] = decoded.args;
       if (!sameAddress(spender, chain.midnightBundlesV2)) {
-        throw new CalldataTargetError("authorization.spender", call.id);
+        throw new CalldataTargetError('authorization.spender', call.id);
       }
       requireAccount(owner, {
         expected: intent.account,
         call,
-        field: "on_behalf",
+        field: 'on_behalf',
       });
       authorized = true;
       return checked(call, decoded);
     }
-    const pull = pulls.find((candidate) =>
-      sameAddress(call.to, candidate.token),
-    );
+    const pull = pulls.find((candidate) => sameAddress(call.to, candidate.token));
     if (pull == null) {
-      throw new CalldataTargetError("approval.token", call.id);
+      throw new CalldataTargetError('approval.token', call.id);
     }
     const { token, assets, spender = main.to } = pull;
     const verified = approval(call, {
@@ -255,7 +230,7 @@ export function checkPrerequisites(
     const key = token.toLowerCase();
     const previous = approved.get(key);
     if (previous != null && (previous !== 0n || amount === 0n)) {
-      throw new CalldataCallError("approval", call.id);
+      throw new CalldataCallError('approval', call.id);
     }
     approved.set(key, amount);
     return verified.call;
@@ -268,15 +243,15 @@ function checkCore(calls: readonly CalldataCall[], context: Context) {
   noValue(call);
   const decoded = decode(call, { abi: midnightAbi });
   if (
-    intent.action === "midnight.supply_collateral" &&
-    decoded.functionName === "supplyCollateral"
+    intent.action === 'midnight.supply_collateral' &&
+    decoded.functionName === 'supplyCollateral'
   ) {
     const [market, collateralIndex, assets, owner] = decoded.args;
     requireMarket(market, context);
     requireAccount(owner, {
       expected: intent.account,
       call,
-      field: "on_behalf",
+      field: 'on_behalf',
     });
     const collateral = checkCollateral([{ collateralIndex, assets }], {
       requested: [intent],
@@ -293,9 +268,9 @@ function checkCore(calls: readonly CalldataCall[], context: Context) {
     ];
   }
   if (calls.length !== 0) {
-    throw new CalldataCallError("calls", call.id);
+    throw new CalldataCallError('calls', call.id);
   }
-  if (intent.action === "midnight.withdraw_collateral") {
+  if (intent.action === 'midnight.withdraw_collateral') {
     return [
       checkCoreWithdrawals(decoded, {
         ...context,
@@ -304,43 +279,38 @@ function checkCore(calls: readonly CalldataCall[], context: Context) {
     ];
   }
   if (
-    (intent.action === "midnight.withdraw" ||
-      intent.action === "midnight.redeem") &&
-    decoded.functionName === "withdraw"
+    (intent.action === 'midnight.withdraw' || intent.action === 'midnight.redeem') &&
+    decoded.functionName === 'withdraw'
   ) {
     const [market, units, owner, receiver] = decoded.args;
     requireMarket(market, context);
     requireAccount(owner, {
       expected: intent.account,
       call,
-      field: "on_behalf",
+      field: 'on_behalf',
     });
     requireAccount(receiver, {
       expected: intent.account,
       call,
-      field: "receiver",
+      field: 'receiver',
     });
     const amount = intent.amount;
-    if (
-      amount?.unit !== "all" &&
-      amount?.unit !== "units" &&
-      amount?.unit !== "assets"
-    ) {
-      throw new CalldataAmountError("amount.unit", call.id);
+    if (amount?.unit !== 'all' && amount?.unit !== 'units' && amount?.unit !== 'assets') {
+      throw new CalldataAmountError('amount.unit', call.id);
     }
     if (units === 0n) {
-      throw new CalldataAmountError("amount", call.id);
+      throw new CalldataAmountError('amount', call.id);
     }
-    if (amount.unit !== "all") {
+    if (amount.unit !== 'all') {
       requireAmount(units, {
-        expected: uint(amount.value, { field: "amount", call }),
+        expected: uint(amount.value, { field: 'amount', call }),
         call,
       });
     }
-    checkAmountGuard({ unit: "units", target: units, bound: units }, context);
+    checkAmountGuard({ unit: 'units', target: units, bound: units }, context);
     return [checked(call, decoded)];
   }
-  throw new CalldataCallError("function", call.id);
+  throw new CalldataCallError('function', call.id);
 }
 
 function checkCoreWithdrawals(
@@ -349,7 +319,7 @@ function checkCoreWithdrawals(
 ) {
   const { call, intent, requested } = context;
   const entries =
-    decoded.functionName === "multicall"
+    decoded.functionName === 'multicall'
       ? decoded.args[0].map((data, index) => {
           const child = innerCall(call, { data, index });
           return {
@@ -359,34 +329,34 @@ function checkCoreWithdrawals(
         })
       : [{ call, decoded }];
   const transfers = entries.map(({ call: child, decoded: entry }) => {
-    if (entry.functionName !== "withdrawCollateral") {
-      throw new CalldataCallError("function", child.id);
+    if (entry.functionName !== 'withdrawCollateral') {
+      throw new CalldataCallError('function', child.id);
     }
     const [market, collateralIndex, assets, owner, receiver] = entry.args;
     requireMarket(market, { ...context, call: child });
     requireAccount(owner, {
       expected: intent.account,
       call: child,
-      field: "on_behalf",
+      field: 'on_behalf',
     });
     requireAccount(receiver, {
       expected: intent.account,
       call: child,
-      field: "receiver",
+      field: 'receiver',
     });
     return { market, collateralIndex, assets, result: checked(child, entry) };
   });
   const [first] = transfers;
   if (!first) {
-    throw new CalldataCallError("collateral", call.id);
+    throw new CalldataCallError('collateral', call.id);
   }
   checkCollateral(transfers, {
     requested,
     market: first.market,
     call,
-    withdrawal: "core",
+    withdrawal: 'core',
   });
-  return decoded.functionName === "multicall"
+  return decoded.functionName === 'multicall'
     ? checked(call, {
         ...decoded,
         calls: transfers.map(({ result }) => result),
@@ -404,59 +374,45 @@ function checkNative(
     requireValue = false,
   }: Context & { cap: bigint; requireValue?: boolean },
 ) {
-  const value = uint(call.value, { field: "value", call });
-  if (
-    !requireValue &&
-    value === 0n &&
-    sameAddress(wrappedNative, zeroAddress)
-  ) {
+  const value = uint(call.value, { field: 'value', call });
+  if (!requireValue && value === 0n && sameAddress(wrappedNative, zeroAddress)) {
     return;
   }
-  if (
-    value === 0n ||
-    !sameAddress(wrappedNative, chain.wNative) ||
-    value > cap
-  ) {
-    throw new CalldataAmountError("value", call.id);
+  if (value === 0n || !sameAddress(wrappedNative, chain.wNative) || value > cap) {
+    throw new CalldataAmountError('value', call.id);
   }
   requireNativeBudget(value, {
-    funding: "funding" in intent ? intent.funding : undefined,
+    funding: 'funding' in intent ? intent.funding : undefined,
     call,
   });
 }
 
 /** @internal */
 export function checkTargetAmount(
-  amount:
-    | { readonly unit: "assets" | "units"; readonly value: string }
-    | { readonly unit: "all" },
+  amount: { readonly unit: 'assets' | 'units'; readonly value: string } | { readonly unit: 'all' },
   {
     unit,
     target,
     call,
     allowZero = false,
   }: {
-    unit: "assets" | "units";
+    unit: 'assets' | 'units';
     target: bigint;
     call: CalldataCall;
     allowZero?: boolean;
   },
 ) {
-  if (amount?.unit === "all") {
-    if (unit !== "units" || target !== maxUint256) {
-      throw new CalldataAmountError("amount", call.id);
+  if (amount?.unit === 'all') {
+    if (unit !== 'units' || target !== maxUint256) {
+      throw new CalldataAmountError('amount', call.id);
     }
     return;
   }
-  if (
-    amount?.unit !== unit ||
-    target === maxUint256 ||
-    (target === 0n && !allowZero)
-  ) {
-    throw new CalldataAmountError("amount", call.id);
+  if (amount?.unit !== unit || target === maxUint256 || (target === 0n && !allowZero)) {
+    throw new CalldataAmountError('amount', call.id);
   }
   requireAmount(target, {
-    expected: uint(amount.value, { field: "amount", call }),
+    expected: uint(amount.value, { field: 'amount', call }),
     call,
   });
 }
@@ -469,74 +425,68 @@ function checkAmountBound(
   }: {
     call: CalldataCall;
     guard: {
-      readonly type: "min_units" | "min_assets" | "max_assets" | "max_units";
+      readonly type: 'min_units' | 'min_assets' | 'max_assets' | 'max_units';
       readonly value: string;
     };
   },
 ) {
-  const requested = uint(guard.value, { field: "guard.value", call });
-  const minimum = guard.type === "min_units" || guard.type === "min_assets";
+  const requested = uint(guard.value, { field: 'guard.value', call });
+  const minimum = guard.type === 'min_units' || guard.type === 'min_assets';
   if (minimum ? bound < requested : bound > requested) {
-    throw new CalldataAmountError("guard.value", call.id);
+    throw new CalldataAmountError('guard.value', call.id);
   }
 }
 
-const guardSides: Partial<Record<Intent["action"], "buy" | "sell">> = {
-  "midnight.lend": "buy",
-  "midnight.market_repay": "buy",
-  "midnight.take_lend": "buy",
-  "midnight.borrow": "sell",
-  "midnight.take_borrow": "sell",
-  "midnight.supply_collateral_take_borrow": "sell",
-  "midnight.withdraw": "sell",
-  "midnight.redeem": "sell",
+const guardSides: Partial<Record<Intent['action'], 'buy' | 'sell'>> = {
+  'midnight.lend': 'buy',
+  'midnight.market_repay': 'buy',
+  'midnight.take_lend': 'buy',
+  'midnight.borrow': 'sell',
+  'midnight.take_borrow': 'sell',
+  'midnight.supply_collateral_take_borrow': 'sell',
+  'midnight.withdraw': 'sell',
+  'midnight.redeem': 'sell',
 };
 
 function checkGuardType({ intent, call }: Context) {
-  const guard = "guard" in intent ? intent.guard : undefined;
-  if (guard === undefined || guard?.type === "slippage") {
+  const guard = 'guard' in intent ? intent.guard : undefined;
+  if (guard === undefined || guard?.type === 'slippage') {
     return;
   }
   const side = guardSides[intent.action];
   if (
-    (side === "buy" &&
-      (guard?.type === "min_units" || guard?.type === "max_assets")) ||
-    (side === "sell" &&
-      (guard?.type === "max_units" || guard?.type === "min_assets"))
+    (side === 'buy' && (guard?.type === 'min_units' || guard?.type === 'max_assets')) ||
+    (side === 'sell' && (guard?.type === 'max_units' || guard?.type === 'min_assets'))
   ) {
     return;
   }
-  throw new CalldataUnsupportedError("guard.type", call.id);
+  throw new CalldataUnsupportedError('guard.type', call.id);
 }
 
 /** @internal */
 export function checkAmountGuard(
-  {
-    unit,
-    target,
-    bound,
-  }: { unit: "assets" | "units"; target: bigint; bound: bigint },
+  { unit, target, bound }: { unit: 'assets' | 'units'; target: bigint; bound: bigint },
   { intent, call }: GuardContext,
 ) {
-  const guard = "guard" in intent ? intent.guard : undefined;
+  const guard = 'guard' in intent ? intent.guard : undefined;
   switch (guard?.type) {
-    case "min_assets":
-    case "max_assets":
-      checkAmountBound(unit === "assets" ? target : bound, {
+    case 'min_assets':
+    case 'max_assets':
+      checkAmountBound(unit === 'assets' ? target : bound, {
         guard: { type: guard.type, value: guard.value },
         call,
       });
       break;
-    case "min_units":
-    case "max_units":
-      checkAmountBound(unit === "units" ? target : bound, {
+    case 'min_units':
+    case 'max_units':
+      checkAmountBound(unit === 'units' ? target : bound, {
         guard: { type: guard.type, value: guard.value },
         call,
       });
       break;
-    case "slippage":
-    case "min_rate":
-    case "max_rate":
+    case 'slippage':
+    case 'min_rate':
+    case 'max_rate':
     case undefined:
       break;
   }
@@ -547,20 +497,20 @@ function checkBuy(
     BundleCall,
     {
       functionName:
-        | "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral"
-        | "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral";
+        | 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral'
+        | 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral';
     }
   >,
   context: Context,
 ) {
   const { intent, call } = context;
   if (
-    intent.action !== "midnight.lend" &&
-    intent.action !== "midnight.take_lend" &&
-    intent.action !== "midnight.repay" &&
-    intent.action !== "midnight.market_repay"
+    intent.action !== 'midnight.lend' &&
+    intent.action !== 'midnight.take_lend' &&
+    intent.action !== 'midnight.repay' &&
+    intent.action !== 'midnight.market_repay'
   ) {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
   const [
     market,
@@ -578,27 +528,25 @@ function checkBuy(
     wrappedNative,
   ] = decoded.args;
   requireMarket(market, context);
-  const direct = intent.action === "midnight.repay";
-  const lend =
-    intent.action === "midnight.lend" || intent.action === "midnight.take_lend";
+  const direct = intent.action === 'midnight.repay';
+  const lend = intent.action === 'midnight.lend' || intent.action === 'midnight.take_lend';
   if (
     reduceOnly === lend ||
     repayEnabled !== direct ||
     (direct ? fills.length !== 0 : fills.length === 0)
   ) {
-    throw new CalldataCallError("repay", call.id);
+    throw new CalldataCallError('repay', call.id);
   }
   const unit =
-    decoded.functionName ===
-    "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral"
-      ? "assets"
-      : "units";
+    decoded.functionName === 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral'
+      ? 'assets'
+      : 'units';
   if (
     direct
-      ? intent.amount?.unit !== "all" && intent.amount?.unit !== "assets"
-      : intent.amount?.unit !== "assets" && intent.amount?.unit !== "units"
+      ? intent.amount?.unit !== 'all' && intent.amount?.unit !== 'assets'
+      : intent.amount?.unit !== 'assets' && intent.amount?.unit !== 'units'
   ) {
-    throw new CalldataAmountError("amount.unit", call.id);
+    throw new CalldataAmountError('amount.unit', call.id);
   }
   checkTargetAmount(intent.amount, {
     unit,
@@ -606,20 +554,15 @@ function checkBuy(
     call,
     allowZero: direct && withdrawals.length > 0,
   });
-  if (direct && unit === "assets") {
-    requireAmount(bound, { expected: target, call, field: "min_units" });
+  if (direct && unit === 'assets') {
+    requireAmount(bound, { expected: target, call, field: 'min_units' });
   }
-  if (
-    direct &&
-    intent.amount.unit === "all" &&
-    (bound === 0n || bound === maxUint256)
-  ) {
-    throw new CalldataAmountError("max_assets", call.id);
+  if (direct && intent.amount.unit === 'all' && (bound === 0n || bound === maxUint256)) {
+    throw new CalldataAmountError('max_assets', call.id);
   }
   checkAmountGuard({ unit, target, bound }, context);
   const requested =
-    (intent.action === "midnight.repay" ||
-      intent.action === "midnight.market_repay") &&
+    (intent.action === 'midnight.repay' || intent.action === 'midnight.market_repay') &&
     intent.collateral_withdrawals !== undefined
       ? intent.collateral_withdrawals
       : [];
@@ -627,25 +570,23 @@ function checkBuy(
     requested,
     market,
     call,
-    withdrawal: "bundle",
+    withdrawal: 'bundle',
   });
   if (withdrawals.length !== 0 || !sameAddress(receiver, zeroAddress)) {
     requireAccount(receiver, {
       expected: intent.account,
       call,
-      field: "collateral_receiver",
+      field: 'collateral_receiver',
     });
   }
   checkFills(fills, { ...context, buy: false });
   checkFee({ pct, recipient }, context);
-  const maxAssets = unit === "assets" ? target : bound;
+  const maxAssets = unit === 'assets' ? target : bound;
   checkNative(wrappedNative, {
     ...context,
     cap: sameAddress(wrappedNative, market.loanToken) ? maxAssets : 0n,
   });
-  return maxAssets === 0n
-    ? []
-    : [{ token: market.loanToken, assets: maxAssets }];
+  return maxAssets === 0n ? [] : [{ token: market.loanToken, assets: maxAssets }];
 }
 
 function checkSell(
@@ -653,20 +594,20 @@ function checkSell(
     BundleCall,
     {
       functionName:
-        | "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget"
-        | "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget";
+        | 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget'
+        | 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget';
     }
   >,
   context: Context,
 ) {
   const { intent, call } = context;
   if (
-    intent.action !== "midnight.borrow" &&
-    intent.action !== "midnight.take_borrow" &&
-    intent.action !== "midnight.supply_collateral_take_borrow" &&
-    intent.action !== "midnight.withdraw"
+    intent.action !== 'midnight.borrow' &&
+    intent.action !== 'midnight.take_borrow' &&
+    intent.action !== 'midnight.supply_collateral_take_borrow' &&
+    intent.action !== 'midnight.withdraw'
   ) {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
   const [
     market,
@@ -682,49 +623,39 @@ function checkSell(
     wrappedNative,
   ] = decoded.args;
   requireMarket(market, context);
-  const withdraw = intent.action === "midnight.withdraw";
-  if (
-    reduceOnly !== withdraw ||
-    fills.length === 0 ||
-    intent.amount?.unit === "all"
-  ) {
-    throw new CalldataCallError("offers", call.id);
+  const withdraw = intent.action === 'midnight.withdraw';
+  if (reduceOnly !== withdraw || fills.length === 0 || intent.amount?.unit === 'all') {
+    throw new CalldataCallError('offers', call.id);
   }
   // Without a clock, a borrow deadline past this cutoff can't be told apart from a pre-maturity
   // borrow that the SDK rejects, so it fails closed.
-  if (
-    !withdraw &&
-    deadline > market.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY
-  ) {
-    throw new CalldataAmountError("deadline", call.id);
+  if (!withdraw && deadline > market.maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY) {
+    throw new CalldataAmountError('deadline', call.id);
   }
   const unit =
-    decoded.functionName ===
-    "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget"
-      ? "assets"
-      : "units";
+    decoded.functionName === 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget'
+      ? 'assets'
+      : 'units';
   checkTargetAmount(intent.amount, { unit, target, call });
   checkAmountGuard({ unit, target, bound }, context);
   requireAccount(receiver, {
     expected: intent.account,
     call,
-    field: "receiver",
+    field: 'receiver',
   });
   checkFills(fills, { ...context, buy: true });
   checkFee({ pct, recipient }, context);
   const collateral = checkCollateral(supplies, {
     requested:
-      (intent.action === "midnight.borrow" ||
-        intent.action === "midnight.supply_collateral_take_borrow") &&
+      (intent.action === 'midnight.borrow' ||
+        intent.action === 'midnight.supply_collateral_take_borrow') &&
       intent.collateral_supplies !== undefined
         ? intent.collateral_supplies
         : [],
     market,
     call,
   });
-  const nativeCollateral = collateral.find(({ token }) =>
-    sameAddress(token, wrappedNative),
-  );
+  const nativeCollateral = collateral.find(({ token }) => sameAddress(token, wrappedNative));
   checkNative(wrappedNative, {
     ...context,
     cap: nativeCollateral?.assets ?? 0n,
@@ -733,15 +664,12 @@ function checkSell(
 }
 
 function checkSupplyCollateralWithNative(
-  decoded: Extract<
-    BundleCall,
-    { functionName: "midnightBundlesV2CancelAndMake" }
-  >,
+  decoded: Extract<BundleCall, { functionName: 'midnightBundlesV2CancelAndMake' }>,
   context: Context,
 ) {
   const { intent, call } = context;
-  if (intent.action !== "midnight.supply_collateral") {
-    throw new CalldataCallError("function", call.id);
+  if (intent.action !== 'midnight.supply_collateral') {
+    throw new CalldataCallError('function', call.id);
   }
   const [
     blueMarket,
@@ -778,17 +706,17 @@ function checkSupplyCollateralWithNative(
     sameHex(r, zeroHash) &&
     sameHex(s, zeroHash) &&
     groupsToCancel.length === 0 &&
-    sameHex(payload, "0x");
+    sameHex(payload, '0x');
   if (
     !emptyBlueMarket ||
     assetsToPark !== 0n ||
     !sameHex(callbackSalt, zeroHash) ||
     !emptyPublication
   ) {
-    throw new CalldataCallError("cancel_and_make", call.id);
+    throw new CalldataCallError('cancel_and_make', call.id);
   }
   if (deadline === 0n) {
-    throw new CalldataAmountError("deadline", call.id);
+    throw new CalldataAmountError('deadline', call.id);
   }
   requireMarket(market, context);
   const collateral = checkCollateral(supplies, {
@@ -796,9 +724,7 @@ function checkSupplyCollateralWithNative(
     market,
     call,
   });
-  const nativeCollateral = collateral.find(({ token }) =>
-    sameAddress(token, wrappedNative),
-  );
+  const nativeCollateral = collateral.find(({ token }) => sameAddress(token, wrappedNative));
   checkNative(wrappedNative, {
     ...context,
     cap: nativeCollateral?.assets ?? 0n,
@@ -833,9 +759,7 @@ export function checkOfferFills(
   context: MarketContext & {
     readonly buy: boolean;
     readonly excludedMakers: readonly Address[];
-    readonly take:
-      | { readonly group: Hex; readonly maker?: Address }
-      | undefined;
+    readonly take: { readonly group: Hex; readonly maker?: Address } | undefined;
   },
 ) {
   for (const { offer, units } of fills) {
@@ -845,21 +769,18 @@ export function checkOfferFills(
       units === 0n ||
       context.excludedMakers.some((maker) => sameAddress(offer.maker, maker))
     ) {
-      throw new CalldataCallError("offer_fills", context.call.id);
+      throw new CalldataCallError('offer_fills', context.call.id);
     }
     if (context.take !== undefined) {
       const { group, maker } = context.take;
       if (!sameHex(offer.group, group)) {
-        throw new CalldataTargetError("group", context.call.id);
+        throw new CalldataTargetError('group', context.call.id);
       }
       if (offer.reduceOnly) {
-        throw new CalldataUnsupportedError(
-          "offer.reduce_only",
-          context.call.id,
-        );
+        throw new CalldataUnsupportedError('offer.reduce_only', context.call.id);
       }
       if (!sameAddress(offer.maker, maker ?? fills[0]?.offer.maker)) {
-        throw new CalldataCallError("offer_fills", context.call.id);
+        throw new CalldataCallError('offer_fills', context.call.id);
       }
     }
   }
@@ -870,7 +791,7 @@ function checkFee(
   { intent, call }: Context,
 ) {
   if (pct >= 10n ** 18n) {
-    throw new CalldataFeeError("referral_fee", call.id);
+    throw new CalldataFeeError('referral_fee', call.id);
   }
   requireFee(
     { pct, recipient },
@@ -878,9 +799,9 @@ function checkFee(
       intent: {
         ...intent,
         referral_fee:
-          intent.action !== "midnight.repay" &&
-          intent.action !== "midnight.market_repay" &&
-          "referral_fee" in intent
+          intent.action !== 'midnight.repay' &&
+          intent.action !== 'midnight.market_repay' &&
+          'referral_fee' in intent
             ? intent.referral_fee
             : undefined,
       },
@@ -909,7 +830,7 @@ function verifyMidnight(
   checkGuardType(context);
   if (isTake(intent)) {
     if (intent.market_id == null) {
-      throw new CalldataUnsupportedError("market_id", call.id);
+      throw new CalldataUnsupportedError('market_id', call.id);
     }
     requireGroup(intent.group, call);
   }
@@ -921,19 +842,19 @@ function verifyMidnight(
   const decoded = decode(call, { abi: midnightBundlesV2Abi });
   let pulls: readonly TokenPull[];
   switch (decoded.functionName) {
-    case "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral":
-    case "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral":
+    case 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral':
+    case 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral':
       pulls = checkBuy(decoded, context);
       break;
-    case "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget":
-    case "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget":
+    case 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget':
+    case 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget':
       pulls = checkSell(decoded, context);
       break;
-    case "midnightBundlesV2CancelAndMake":
+    case 'midnightBundlesV2CancelAndMake':
       pulls = checkSupplyCollateralWithNative(decoded, context);
       break;
     default:
-      throw new CalldataCallError("function", call.id);
+      throw new CalldataCallError('function', call.id);
   }
   return [
     ...checkPrerequisites(prerequisites, {
@@ -946,40 +867,37 @@ function verifyMidnight(
 }
 
 function verifyRepay(
-  intent: Extract<Intent, { type: "direct" | "market" }>,
+  intent: Extract<Intent, { type: 'direct' | 'market' }>,
   context: Parameters<typeof verifyMidnight>[1],
 ) {
-  const expected = intent.action === "midnight.repay" ? "direct" : "market";
+  const expected = intent.action === 'midnight.repay' ? 'direct' : 'market';
   if (intent.type !== expected) {
     const call = mainCall(context.calls, Number.MAX_SAFE_INTEGER);
-    throw new CalldataCallError("type", call.id);
+    throw new CalldataCallError('type', call.id);
   }
   return verifyMidnight(intent, context);
 }
 
 /** @internal */
 export const midnightRules = {
-  "midnight.borrow": verifyMidnight,
-  "midnight.lend": verifyMidnight,
-  "midnight.repay": verifyRepay,
-  "midnight.market_repay": verifyRepay,
-  "midnight.withdraw": verifyMidnight,
-  "midnight.redeem": verifyMidnight,
-  "midnight.supply_collateral": verifyMidnight,
-  "midnight.withdraw_collateral": verifyMidnight,
-  "midnight.take_borrow": verifyMidnight,
-  "midnight.supply_collateral_take_borrow": (
-    intent: Extract<
-      Intent,
-      { action: "midnight.supply_collateral_take_borrow" }
-    >,
+  'midnight.borrow': verifyMidnight,
+  'midnight.lend': verifyMidnight,
+  'midnight.repay': verifyRepay,
+  'midnight.market_repay': verifyRepay,
+  'midnight.withdraw': verifyMidnight,
+  'midnight.redeem': verifyMidnight,
+  'midnight.supply_collateral': verifyMidnight,
+  'midnight.withdraw_collateral': verifyMidnight,
+  'midnight.take_borrow': verifyMidnight,
+  'midnight.supply_collateral_take_borrow': (
+    intent: Extract<Intent, { action: 'midnight.supply_collateral_take_borrow' }>,
     context: Parameters<typeof verifyMidnight>[1],
   ) => {
     if (!intent.collateral_supplies?.length) {
       const call = mainCall(context.calls, Number.MAX_SAFE_INTEGER);
-      throw new CalldataCallError("collateral_supplies", call.id);
+      throw new CalldataCallError('collateral_supplies', call.id);
     }
     return verifyMidnight(intent, context);
   },
-  "midnight.take_lend": verifyMidnight,
+  'midnight.take_lend': verifyMidnight,
 };

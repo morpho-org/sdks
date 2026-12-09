@@ -1,5 +1,6 @@
+import type { ChainAddresses } from '@morpho-org/morpho-ts';
+
 import {
-  GroupUtils,
   getBlueBuyCallbackAddress,
   MarketUtils,
   midnightBundlesV2Abi,
@@ -9,10 +10,9 @@ import {
   PriceRatifierV1,
   RateRatifierV1,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import { marketParamsAbi } from "@morpho-org/morpho-ts/abis";
-import { Gunzip } from "fflate";
+} from '@morpho-org/midnight-sdk';
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis';
+import { Gunzip } from 'fflate';
 import {
   type Address,
   encodeAbiParameters,
@@ -22,7 +22,10 @@ import {
   maxUint128,
   zeroAddress,
   zeroHash,
-} from "viem";
+} from 'viem';
+
+import type { CalldataCall, DecodedCalldataCall, MidnightOfferManagementIntent } from './types.js';
+
 import {
   checked,
   decode,
@@ -34,35 +37,23 @@ import {
   sameAddress,
   sameHex,
   uint,
-} from "./checks.js";
+} from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
   CalldataDecodeError,
   CalldataTargetError,
   CalldataUnsupportedError,
-} from "./errors.js";
-import { checkCollateral, checkPrerequisites } from "./midnight.js";
-import type {
-  CalldataCall,
-  DecodedCalldataCall,
-  MidnightOfferManagementIntent,
-} from "./types.js";
+} from './errors.js';
+import { checkCollateral, checkPrerequisites } from './midnight.js';
 
-type MakeIntent = Extract<
-  MidnightOfferManagementIntent,
-  { readonly offers: unknown }
->;
-type Entry = MakeIntent["offers"]["entries"][number];
-type MakeLendIntent = Extract<
-  MakeIntent,
-  { readonly action: "midnight.make_lend" }
->;
+type MakeIntent = Extract<MidnightOfferManagementIntent, { readonly offers: unknown }>;
+type Entry = MakeIntent['offers']['entries'][number];
+type MakeLendIntent = Extract<MakeIntent, { readonly action: 'midnight.make_lend' }>;
 type BlueFunding = {
-  readonly funding: MakeLendIntent["funding"];
+  readonly funding: MakeLendIntent['funding'];
   readonly loanToken: Address;
   readonly assets: bigint;
-  readonly salt: Hex;
   readonly callback: Address;
   readonly callbackData: Hex;
 };
@@ -75,8 +66,8 @@ type Context = {
 };
 type PublicationArgs = Extract<
   ReturnType<typeof decode<typeof midnightBundlesV2Abi>>,
-  { functionName: "midnightBundlesV2CancelAndMake" }
->["args"];
+  { functionName: 'midnightBundlesV2CancelAndMake' }
+>['args'];
 type Leaf = {
   readonly offer: OfferStruct;
   readonly allowedTaker: Address;
@@ -84,10 +75,10 @@ type Leaf = {
 };
 
 const sides = {
-  "midnight.make_lend": { buy: true, reduceOnly: false, unit: "assets" },
-  "midnight.make_borrow": { buy: false, reduceOnly: false, unit: "assets" },
-  "midnight.make_repay": { buy: true, reduceOnly: true, unit: "units" },
-  "midnight.make_withdraw": { buy: false, reduceOnly: true, unit: "units" },
+  'midnight.make_lend': { buy: true, reduceOnly: false, unit: 'assets' },
+  'midnight.make_borrow': { buy: false, reduceOnly: false, unit: 'assets' },
+  'midnight.make_repay': { buy: true, reduceOnly: true, unit: 'units' },
+  'midnight.make_withdraw': { buy: false, reduceOnly: true, unit: 'units' },
 } as const;
 
 const GUNZIP_SLICE_BYTES = 1_024;
@@ -103,11 +94,7 @@ function gunzip(compressed: Uint8Array, maxBytes: number) {
     chunks.push(chunk);
   });
   // fflate inflates a whole push before reporting output, so small slices bound the work done past the cap.
-  for (
-    let offset = 0;
-    offset < compressed.length;
-    offset += GUNZIP_SLICE_BYTES
-  ) {
+  for (let offset = 0; offset < compressed.length; offset += GUNZIP_SLICE_BYTES) {
     const end = offset + GUNZIP_SLICE_BYTES;
     stream.push(compressed.subarray(offset, end), end >= compressed.length);
   }
@@ -120,44 +107,36 @@ function gunzip(compressed: Uint8Array, maxBytes: number) {
   return output;
 }
 
-function decodePayload(
-  payload: Hex,
-  { call, maxItems }: { call: CalldataCall; maxItems: number },
-) {
+function decodePayload(payload: Hex, { call, maxItems }: { call: CalldataCall; maxItems: number }) {
   try {
     const bytes = hexToBytes(payload);
     // The API never appends an attribution suffix after the gzip stream.
     if (bytes.length !== 5 + new DataView(bytes.buffer).getUint32(1)) {
-      throw new CalldataDecodeError("payload", call.id);
+      throw new CalldataDecodeError('payload', call.id);
     }
     return Payload.decodeSync(payload, { gunzip, maxItems });
   } catch (cause) {
     if (cause instanceof CalldataDecodeError) {
       throw cause;
     }
-    throw new CalldataDecodeError("payload", { callId: call.id, cause });
+    throw new CalldataDecodeError('payload', { callId: call.id, cause });
   }
 }
 
-function rebuildTree(
-  items: readonly Payload.Item[],
-  { intent, call }: Context,
-) {
+function rebuildTree(items: readonly Payload.Item[], { intent, call }: Context) {
   try {
-    if (intent.offers.type === "rate") {
+    if (intent.offers.type === 'rate') {
       const entries = items.map(({ offer, ratifierData }) => ({
         offer,
         ...RateRatifierV1.decodeRatifierData(ratifierData),
       }));
-      const tree = Tree.create({ type: "rateV1", entries });
+      const tree = Tree.create({ type: 'rateV1', entries });
       return {
-        leaves: entries.map(
-          ({ offer, rate, allowedTaker }): Leaf => ({
-            offer: OfferUtils.toStruct({ offer }),
-            rate,
-            allowedTaker,
-          }),
-        ),
+        leaves: entries.map(({ offer, rate, allowedTaker }): Leaf => ({
+          offer: OfferUtils.toStruct({ offer }),
+          rate,
+          allowedTaker,
+        })),
         root: tree.root,
         group: RateRatifierV1.groupId(entries),
         items: RateRatifierV1.ratify({ tree }),
@@ -167,24 +146,22 @@ function rebuildTree(
       offer,
       ...PriceRatifierV1.decodeRatifierData(ratifierData),
     }));
-    const tree = Tree.create({ type: "priceV1", entries });
+    const tree = Tree.create({ type: 'priceV1', entries });
     return {
-      leaves: entries.map(
-        ({ offer, allowedTaker }): Leaf => ({
-          offer: OfferUtils.toStruct({ offer }),
-          allowedTaker,
-        }),
-      ),
+      leaves: entries.map(({ offer, allowedTaker }): Leaf => ({
+        offer: OfferUtils.toStruct({ offer }),
+        allowedTaker,
+      })),
       root: tree.root,
       group: PriceRatifierV1.groupId(entries),
       items: PriceRatifierV1.ratify({ tree }),
     };
   } catch (cause) {
-    throw new CalldataCallError("payload", { callId: call.id, cause });
+    throw new CalldataCallError('payload', { callId: call.id, cause });
   }
 }
 
-function marketId(market: OfferStruct["market"], call: CalldataCall) {
+function marketId(market: OfferStruct['market'], call: CalldataCall) {
   try {
     const sorted = market.collateralParams.every(
       (collateral, index) =>
@@ -198,9 +175,9 @@ function marketId(market: OfferStruct["market"], call: CalldataCall) {
       return MarketUtils.toId(market);
     }
   } catch (cause) {
-    throw new CalldataTargetError("market", { callId: call.id, cause });
+    throw new CalldataTargetError('market', { callId: call.id, cause });
   }
-  throw new CalldataTargetError("market", call.id);
+  throw new CalldataTargetError('market', call.id);
 }
 
 function checkOffer(
@@ -223,16 +200,16 @@ function checkOffer(
     !sameAddress(offer.market.midnight, chain.midnight) ||
     !sameHex(marketId(offer.market, call), entry.market_id)
   ) {
-    throw new CalldataTargetError("offers.market_id", call.id);
+    throw new CalldataTargetError('offers.market_id', call.id);
   }
   requireAccount(offer.maker, {
     expected: intent.account,
-    field: "offers.maker",
+    field: 'offers.maker',
     call,
   });
   requireAccount(offer.receiverIfMakerIsSeller, {
     expected: buy ? zeroAddress : intent.account,
-    field: "offers.receiver",
+    field: 'offers.receiver',
     call,
   });
   if (
@@ -240,43 +217,41 @@ function checkOffer(
     offer.reduceOnly !== reduceOnly ||
     !sameAddress(offer.ratifier, ratifier) ||
     !sameAddress(offer.callback, blue?.callback ?? zeroAddress) ||
-    !sameHex(offer.callbackData, blue?.callbackData ?? "0x") ||
+    !sameHex(offer.callbackData, blue?.callbackData ?? '0x') ||
     offer.continuousFeeCap !== 0n
   ) {
-    throw new CalldataCallError("offers", call.id);
+    throw new CalldataCallError('offers', call.id);
   }
   if (
-    offer.start !==
-      uint(String(entry.starts_at), { field: "offers.starts_at", call }) ||
-    offer.expiry !==
-      uint(String(entry.expires_at), { field: "offers.expires_at", call })
+    offer.start !== uint(String(entry.starts_at), { field: 'offers.starts_at', call }) ||
+    offer.expiry !== uint(String(entry.expires_at), { field: 'offers.expires_at', call })
   ) {
-    throw new CalldataAmountError("offers.expires_at", call.id);
+    throw new CalldataAmountError('offers.expires_at', call.id);
   }
   if (
-    (intent.offers.type === "price" || entry.tick != null) &&
-    offer.tick !== uint(entry.tick ?? "", { field: "offers.tick", call })
+    (intent.offers.type === 'price' || entry.tick != null) &&
+    offer.tick !== uint(entry.tick ?? '', { field: 'offers.tick', call })
   ) {
-    throw new CalldataAmountError("offers.tick", call.id);
+    throw new CalldataAmountError('offers.tick', call.id);
   }
   if (
-    intent.offers.type === "rate" &&
+    intent.offers.type === 'rate' &&
     rate !==
-      uint(("rate_wad" in entry ? entry.rate_wad : undefined) ?? "", {
-        field: "offers.rate_wad",
+      uint(('rate_wad' in entry ? entry.rate_wad : undefined) ?? '', {
+        field: 'offers.rate_wad',
         call,
       })
   ) {
-    throw new CalldataAmountError("offers.rate_wad", call.id);
+    throw new CalldataAmountError('offers.rate_wad', call.id);
   }
-  requireAmount(unit === "assets" ? offer.maxAssets : offer.maxUnits, {
+  requireAmount(unit === 'assets' ? offer.maxAssets : offer.maxUnits, {
     expected: blue == null ? cap : maxUint128,
-    field: "amount",
+    field: 'amount',
     call,
   });
-  requireAmount(unit === "assets" ? offer.maxUnits : offer.maxAssets, {
+  requireAmount(unit === 'assets' ? offer.maxUnits : offer.maxAssets, {
     expected: 0n,
-    field: "amount",
+    field: 'amount',
     call,
   });
 }
@@ -286,61 +261,37 @@ function checkOffers(args: PublicationArgs, context: Context) {
   const [, , , , , ratifier, root, , , , , , , , payload] = args;
   const { offers } = intent;
   const expectedRatifier =
-    offers?.type === "rate" || offers?.type === "price"
-      ? { rate: chain.rateRatifierV1, price: chain.priceRatifierV1 }[
-          offers.type
-        ]
+    offers?.type === 'rate' || offers?.type === 'price'
+      ? { rate: chain.rateRatifierV1, price: chain.priceRatifierV1 }[offers.type]
       : undefined;
   if (expectedRatifier == null || !sameAddress(ratifier, expectedRatifier)) {
-    throw new CalldataTargetError("ratifier", call.id);
+    throw new CalldataTargetError('ratifier', call.id);
   }
   if (
     !Array.isArray(offers.entries) ||
     offers.entries.length === 0 ||
-    Array.from(offers.entries).some(
-      (entry) => typeof entry !== "object" || entry == null,
-    )
+    Array.from(offers.entries).some((entry) => typeof entry !== 'object' || entry == null)
   ) {
-    throw new CalldataCallError("offers.entries", call.id);
+    throw new CalldataCallError('offers.entries', call.id);
   }
   const items = decodePayload(payload, {
     call,
     maxItems: offers.entries.length,
   });
   if (items.length !== offers.entries.length) {
-    throw new CalldataCallError("offers.entries", call.id);
-  }
-  const { blue } = context;
-  if (
-    blue != null &&
-    !sameHex(
-      blue.salt,
-      GroupUtils.hash(
-        items.map(({ offer }) => ({
-          ...offer,
-          maxAssets: cap,
-          callback: zeroAddress,
-          callbackData: "0x" as const,
-        })),
-      ),
-    )
-  ) {
-    throw new CalldataCallError("callback_salt", call.id);
+    throw new CalldataCallError('offers.entries', call.id);
   }
   const tree = rebuildTree(items, context);
   if (
     !sameHex(tree.root, root) ||
-    tree.items.some(
-      ({ ratifierData }, index) =>
-        !sameHex(ratifierData, items[index]?.ratifierData),
-    )
+    tree.items.some(({ ratifierData }, index) => !sameHex(ratifierData, items[index]?.ratifierData))
   ) {
-    throw new CalldataCallError("root", call.id);
+    throw new CalldataCallError('root', call.id);
   }
   const entries: readonly Entry[] = offers.entries;
   tree.leaves.forEach((leaf, index) => {
     if (!sameAddress(leaf.allowedTaker, zeroAddress)) {
-      throw new CalldataCallError("offers.allowed_taker", call.id);
+      throw new CalldataCallError('offers.allowed_taker', call.id);
     }
     checkOffer(leaf, {
       entry: entries[index] as Entry,
@@ -350,30 +301,14 @@ function checkOffers(args: PublicationArgs, context: Context) {
     });
   });
   if (tree.leaves.some(({ offer }) => !sameHex(offer.group, tree.group))) {
-    throw new CalldataCallError("offers.group", call.id);
+    throw new CalldataCallError('offers.group', call.id);
   }
   return tree.leaves.map(({ offer }) => offer);
 }
 
 function checkEnvelope(args: PublicationArgs, { call }: Context) {
-  const [
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    height,
-    nonce,
-    signatureDeadline,
-    v,
-    r,
-    s,
-    groupsToCancel,
-    ,
-    deadline,
-  ] = args;
+  const [, , , , , , , height, nonce, signatureDeadline, v, r, s, groupsToCancel, , deadline] =
+    args;
   if (
     height !== 0n ||
     nonce !== 0n ||
@@ -382,32 +317,28 @@ function checkEnvelope(args: PublicationArgs, { call }: Context) {
     !sameHex(r, zeroHash) ||
     !sameHex(s, zeroHash)
   ) {
-    throw new CalldataCallError("root_signature", call.id);
+    throw new CalldataCallError('root_signature', call.id);
   }
   if (groupsToCancel.length !== 0) {
-    throw new CalldataCallError("cancellations", call.id);
+    throw new CalldataCallError('cancellations', call.id);
   }
   if (deadline === 0n) {
-    throw new CalldataAmountError("deadline", call.id);
+    throw new CalldataAmountError('deadline', call.id);
   }
 }
 
 function checkBlueFunding(
   args: PublicationArgs,
-  { intent, call, cap }: Omit<Context, "blue">,
+  { intent, call, cap }: Omit<Context, 'blue'>,
 ): BlueFunding | undefined {
   const [market, assets, salt] = args;
-  const source =
-    intent.action === "midnight.make_lend" ? intent.funding_source : undefined;
-  if (
-    source != null &&
-    !["wallet", "variable_rate_market"].includes(source.type)
-  ) {
-    throw new CalldataUnsupportedError("funding_source", call.id);
+  const source = intent.action === 'midnight.make_lend' ? intent.funding_source : undefined;
+  if (source != null && !['wallet', 'variable_rate_market'].includes(source.type)) {
+    throw new CalldataUnsupportedError('funding_source', call.id);
   }
   if (
-    intent.action !== "midnight.make_lend" ||
-    intent.funding_source?.type !== "variable_rate_market"
+    intent.action !== 'midnight.make_lend' ||
+    intent.funding_source?.type !== 'variable_rate_market'
   ) {
     if (
       !sameAddress(market.loanToken, zeroAddress) ||
@@ -418,27 +349,26 @@ function checkBlueFunding(
       assets !== 0n ||
       !sameHex(salt, zeroHash)
     ) {
-      throw new CalldataCallError("funding_source", call.id);
+      throw new CalldataCallError('funding_source', call.id);
     }
     return undefined;
   }
   const callbackData = encodeAbiParameters([marketParamsAbi], [market]);
   if (!sameHex(keccak256(callbackData), intent.funding_source.market_id)) {
-    throw new CalldataTargetError("funding_source.market_id", call.id);
+    throw new CalldataTargetError('funding_source.market_id', call.id);
   }
   if (cap === 0n || cap > maxUint128) {
-    throw new CalldataAmountError("amount", call.id);
+    throw new CalldataAmountError('amount', call.id);
   }
   requireAmount(assets, {
     expected: cap,
-    field: "amount",
+    field: 'amount',
     call,
   });
   return {
     funding: intent.funding,
     loanToken: market.loanToken,
     assets,
-    salt,
     callback: getBlueBuyCallbackAddress({
       chainId: intent.chain_id,
       owner: intent.account,
@@ -454,9 +384,9 @@ function checkCollateralSupplies(
 ) {
   const { intent, chain, call, blue } = context;
   const [, , , market, supplies, , , , , , , , , , , , wrappedNative] = args;
-  const value = uint(call.value, { field: "value", call });
+  const value = uint(call.value, { field: 'value', call });
   const { requested, funding } =
-    intent.action === "midnight.make_borrow"
+    intent.action === 'midnight.make_borrow'
       ? { requested: intent.collateral_supplies, funding: intent.funding }
       : { requested: undefined, funding: undefined };
   if (requested == null) {
@@ -470,15 +400,11 @@ function checkCollateralSupplies(
       !sameAddress(market.enterGate, zeroAddress) ||
       !sameAddress(market.liquidatorGate, zeroAddress) ||
       supplies.length !== 0 ||
-      (blue == null &&
-        (value !== 0n || !sameAddress(wrappedNative, zeroAddress)))
+      (blue == null && (value !== 0n || !sameAddress(wrappedNative, zeroAddress)))
     ) {
-      throw new CalldataCallError("collateral_supplies", call.id);
+      throw new CalldataCallError('collateral_supplies', call.id);
     }
-    if (
-      blue == null ||
-      (value === 0n && sameAddress(wrappedNative, zeroAddress))
-    ) {
+    if (blue == null || (value === 0n && sameAddress(wrappedNative, zeroAddress))) {
       return [];
     }
     if (
@@ -487,7 +413,7 @@ function checkCollateralSupplies(
       !sameAddress(wrappedNative, chain.wNative) ||
       value > blue.assets
     ) {
-      throw new CalldataAmountError("value", call.id);
+      throw new CalldataAmountError('value', call.id);
     }
     requireNativeBudget(value, { funding: blue.funding, call });
     return [];
@@ -496,25 +422,17 @@ function checkCollateralSupplies(
   if (
     market.chainId !== BigInt(intent.chain_id) ||
     !sameAddress(market.midnight, chain.midnight) ||
-    offers.some(
-      (offer) => !sameHex(marketId(offer.market, call), collateralMarketId),
-    )
+    offers.some((offer) => !sameHex(marketId(offer.market, call), collateralMarketId))
   ) {
-    throw new CalldataTargetError("market", call.id);
+    throw new CalldataTargetError('market', call.id);
   }
   const collateral = checkCollateral(supplies, { requested, market, call });
   if (value === 0n && sameAddress(wrappedNative, zeroAddress)) {
     return collateral;
   }
-  const nativeCap =
-    collateral.find(({ token }) => sameAddress(token, chain.wNative))?.assets ??
-    0n;
-  if (
-    value === 0n ||
-    !sameAddress(wrappedNative, chain.wNative) ||
-    value > nativeCap
-  ) {
-    throw new CalldataAmountError("value", call.id);
+  const nativeCap = collateral.find(({ token }) => sameAddress(token, chain.wNative))?.assets ?? 0n;
+  if (value === 0n || !sameAddress(wrappedNative, chain.wNative) || value > nativeCap) {
+    throw new CalldataAmountError('value', call.id);
   }
   requireNativeBudget(value, { funding, call });
   return collateral;
@@ -529,13 +447,13 @@ function loanTokenPulls(
   }
   const token = (offers[0] as OfferStruct).market.loanToken;
   if (blue != null && !sameAddress(blue.loanToken, token)) {
-    throw new CalldataTargetError("funding_source.market_id", call.id);
+    throw new CalldataTargetError('funding_source.market_id', call.id);
   }
   return [
     {
       token,
       spender: blue == null ? chain.midnight : chain.midnightBundlesV2,
-      assets: intent.action === "midnight.make_lend" ? cap : 0n,
+      assets: intent.action === 'midnight.make_lend' ? cap : 0n,
     },
   ];
 }
@@ -553,17 +471,17 @@ function verifyMake(
   const call = mainCall(calls, Number.MAX_SAFE_INTEGER);
   requireTarget(call, chain.midnightBundlesV2);
   const decoded = decode(call, { abi: midnightBundlesV2Abi });
-  if (decoded.functionName !== "midnightBundlesV2CancelAndMake") {
-    throw new CalldataCallError("function", call.id);
+  if (decoded.functionName !== 'midnightBundlesV2CancelAndMake') {
+    throw new CalldataCallError('function', call.id);
   }
   if (intent.amount?.unit !== sides[intent.action].unit) {
-    throw new CalldataAmountError("amount.unit", call.id);
+    throw new CalldataAmountError('amount.unit', call.id);
   }
   const base = {
     intent,
     chain,
     call,
-    cap: uint(intent.amount.value, { field: "amount", call }),
+    cap: uint(intent.amount.value, { field: 'amount', call }),
   };
   const context = { ...base, blue: checkBlueFunding(decoded.args, base) };
   checkEnvelope(decoded.args, context);
@@ -581,8 +499,8 @@ function verifyMake(
 
 /** @internal */
 export const midnightMakerRules = {
-  "midnight.make_borrow": verifyMake,
-  "midnight.make_lend": verifyMake,
-  "midnight.make_repay": verifyMake,
-  "midnight.make_withdraw": verifyMake,
+  'midnight.make_borrow': verifyMake,
+  'midnight.make_lend': verifyMake,
+  'midnight.make_repay': verifyMake,
+  'midnight.make_withdraw': verifyMake,
 };

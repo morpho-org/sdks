@@ -1,29 +1,31 @@
-import type { AnvilTestClient } from "@morpho-org/test";
-import { type Address, encodeFunctionData, parseEther } from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
-import { RpcTransportError } from "../../../src/errors.js";
-import { executePlan } from "../../../src/simulate/backends/eth-simulate-v1.js";
-import { planExecution } from "../../../src/simulate/plan/plan-execution.js";
-import { parseRequest } from "../../../src/simulate/request/parse-request.js";
-import { test } from "../../setup.js";
+import type { AnvilTestClient } from '@morpho-org/test';
 
-const WETH: Address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
-const RECIPIENT: Address = "0x000000000000000000000000000000000000dEaD";
+import { type Address, encodeFunctionData, parseEther } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { RpcTransportError } from '../../../src/errors.js';
+import { executePlan } from '../../../src/simulate/backends/eth-simulate-v1.js';
+import { planExecution } from '../../../src/simulate/plan/plan-execution.js';
+import { parseRequest } from '../../../src/simulate/request/parse-request.js';
+import { test } from '../../setup.js';
+
+const WETH: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+const RECIPIENT: Address = '0x000000000000000000000000000000000000dEaD';
 
 const wethAbi = [
   {
-    type: "function",
-    name: "deposit",
-    stateMutability: "payable",
+    type: 'function',
+    name: 'deposit',
+    stateMutability: 'payable',
     inputs: [],
     outputs: [],
   },
   {
-    type: "function",
-    name: "withdraw",
-    stateMutability: "nonpayable",
-    inputs: [{ name: "wad", type: "uint256" }],
+    type: 'function',
+    name: 'withdraw',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'wad', type: 'uint256' }],
     outputs: [],
   },
 ] as const;
@@ -35,7 +37,7 @@ function planFor(
   return planExecution({
     request: parseRequest(
       {
-        limits: "none",
+        limits: 'none',
         transactions: transactions.map((tx) => ({ ...tx, from: owner })),
       },
       mainnet.id,
@@ -52,8 +54,8 @@ const pin = async (client: AnvilTestClient<typeof mainnet>) => {
   return { number, hash: block.hash!, timestamp: block.timestamp };
 };
 
-describe.sequential("executePlan — pinned execution on a mainnet fork", () => {
-  test("error: RpcTransportError when the node rejects a different call chainId", async ({
+describe.sequential('executePlan — pinned execution on a mainnet fork', () => {
+  test('error: RpcTransportError when the node rejects a different call chainId', async ({
     client,
   }) => {
     const chainId = 8453;
@@ -61,8 +63,8 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
     const plan = planExecution({
       request: parseRequest(
         {
-          limits: "none",
-          transactions: [{ from: owner, to: RECIPIENT, data: "0x" }],
+          limits: 'none',
+          transactions: [{ from: owner, to: RECIPIENT, data: '0x' }],
         },
         chainId,
       ),
@@ -81,15 +83,12 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
     ).rejects.toBeInstanceOf(RpcTransportError);
   });
 
-  test("deterministic pinned metadata", async ({ client }) => {
+  test('deterministic pinned metadata', async ({ client }) => {
     // Anvil requires the eth_simulateV1 pin to equal node head and reports
     // block.number === the pin (no base+1 advancement like geth).
     const stateBlock = await pin(client);
     const head = stateBlock.number;
-    const plan = planFor(
-      [{ to: RECIPIENT, data: "0x" }],
-      client.account.address,
-    );
+    const plan = planFor([{ to: RECIPIENT, data: '0x' }], client.account.address);
 
     const execution = await executePlan({
       client,
@@ -119,20 +118,15 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
     expect(again.stateReads).toEqual(execution.stateReads);
   });
 
-  test("native value moves report as traceTransfers logs", async ({
-    client,
-  }) => {
-    const amount = parseEther("0.5");
+  test('native value moves report as traceTransfers logs', async ({ client }) => {
+    const amount = parseEther('0.5');
     const before = await client.getBalance({
       address: client.account.address,
     });
     const stateBlock = await pin(client);
     const execution = await executePlan({
       client,
-      plan: planFor(
-        [{ to: RECIPIENT, data: "0x", value: amount }],
-        client.account.address,
-      ),
+      plan: planFor([{ to: RECIPIENT, data: '0x', value: amount }], client.account.address),
       stateBlock,
       validation: false,
       parentHashCheck: true,
@@ -146,10 +140,8 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
     expect(before - after).toBe(0n); // simulate does not persist state
   });
 
-  test("sequential state: deposit then withdraw emits native transfer logs", async ({
-    client,
-  }) => {
-    const amount = parseEther("0.5");
+  test('sequential state: deposit then withdraw emits native transfer logs', async ({ client }) => {
+    const amount = parseEther('0.5');
     const stateBlock = await pin(client);
     const execution = await executePlan({
       client,
@@ -159,7 +151,7 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
             to: WETH,
             data: encodeFunctionData({
               abi: wethAbi,
-              functionName: "deposit",
+              functionName: 'deposit',
             }),
             value: amount,
           },
@@ -167,7 +159,7 @@ describe.sequential("executePlan — pinned execution on a mainnet fork", () => 
             to: WETH,
             data: encodeFunctionData({
               abi: wethAbi,
-              functionName: "withdraw",
+              functionName: 'withdraw',
               args: [amount],
             }),
           },

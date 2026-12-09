@@ -1,16 +1,11 @@
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type {
-  Metadata,
-  MidnightBuyTarget,
-  MidnightSellTarget,
-} from "../../types/index.js";
-import type { MidnightTakeableOffer } from "./types.js";
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { Metadata, MidnightBuyTarget, MidnightSellTarget } from '../../types/index.js';
+import type { MidnightTakeableOffer } from './types.js';
 
 /** Owns only supported analytics fields without retaining caller context. @internal */
-export const snapshotMidnightMetadata = (
-  metadata: Metadata | undefined,
-): Metadata | undefined => {
+export const snapshotMidnightMetadata = (metadata: Metadata | undefined): Metadata | undefined => {
   if (metadata == null) {
     return undefined;
   }
@@ -33,14 +28,14 @@ type TakeSnapshot<Target> = {
 /** Owns supported buy fields without freezing caller-owned classes or extra context. @internal */
 export function snapshotMidnightTakeParams(
   params: SnapshotInput & {
-    readonly direction: "buy";
+    readonly direction: 'buy';
     readonly target: MidnightBuyTarget;
   },
 ): TakeSnapshot<MidnightBuyTarget>;
 /** Owns supported sell fields without freezing caller-owned classes or extra context. @internal */
 export function snapshotMidnightTakeParams(
   params: SnapshotInput & {
-    readonly direction: "sell";
+    readonly direction: 'sell';
     readonly target: MidnightSellTarget;
   },
 ): TakeSnapshot<MidnightSellTarget>;
@@ -48,42 +43,42 @@ export function snapshotMidnightTakeParams(
 export function snapshotMidnightTakeParams(
   params: SnapshotInput &
     (
-      | { readonly direction: "buy"; readonly target: MidnightBuyTarget }
-      | { readonly direction: "sell"; readonly target: MidnightSellTarget }
+      | { readonly direction: 'buy'; readonly target: MidnightBuyTarget }
+      | { readonly direction: 'sell'; readonly target: MidnightSellTarget }
     ),
 ): TakeSnapshot<MidnightBuyTarget | MidnightSellTarget>;
 /** Copies only the fields required for the selected direction. @internal */
 export function snapshotMidnightTakeParams(
   params: SnapshotInput &
     (
-      | { readonly direction: "buy"; readonly target: MidnightBuyTarget }
-      | { readonly direction: "sell"; readonly target: MidnightSellTarget }
+      | { readonly direction: 'buy'; readonly target: MidnightBuyTarget }
+      | { readonly direction: 'sell'; readonly target: MidnightSellTarget }
     ),
 ): TakeSnapshot<MidnightBuyTarget | MidnightSellTarget> {
   let target: MidnightBuyTarget | MidnightSellTarget;
-  if (params.direction === "buy") {
+  if (params.direction === 'buy') {
     target =
-      params.target.type === "assets"
+      params.target.type === 'assets'
         ? {
-            type: "assets",
+            type: 'assets',
             assets: params.target.assets,
             minUnits: params.target.minUnits,
           }
         : {
-            type: "units",
+            type: 'units',
             units: params.target.units,
             maxBuyerAssets: params.target.maxBuyerAssets,
           };
   } else {
     target =
-      params.target.type === "assets"
+      params.target.type === 'assets'
         ? {
-            type: "assets",
+            type: 'assets',
             assets: params.target.assets,
             maxUnits: params.target.maxUnits,
           }
         : {
-            type: "units",
+            type: 'units',
             units: params.target.units,
             minSellerAssets: params.target.minSellerAssets,
           };

@@ -1,4 +1,4 @@
-import { fc } from "@fast-check/vitest";
+import { fc } from '@fast-check/vitest';
 
 /** @internal Largest uint128 value. */
 export const MAX_UINT_128 = 2n ** 128n - 1n;

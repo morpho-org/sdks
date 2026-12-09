@@ -8,11 +8,11 @@ SDK over time.
 
 ## What lives where
 
-| Type                                      | Where it lives                                                                  | Relationship                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **ADRs** (Architectural Decision Records) | This repo — `docs/adrs/`                                                        | Frozen record of a hard-to-revert decision or a new standard; plans link them |
-| **Technical Project Plans**               | Linear — the project description ([reference copy](./templates/TECHNICAL-PROJECT-PLAN.md)) | Mutable; hold context, judgement calls, milestones, rollout; link their ADRs  |
-| **Implementation tickets**                | Linear                                                                          | One per PR, flowing from the plan's milestones                                |
+| Type                                      | Where it lives                                                                                           | Relationship                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **ADRs** (Architectural Decision Records) | This repo — `docs/adrs/`                                                                                 | Frozen record of a hard-to-revert decision or a new standard; plans link them |
+| **Technical Project Plans**               | Linear — the project description ([reference copy](./templates/TECHNICAL-PROJECT-PLAN.md))               | Mutable; hold context, judgement calls, milestones, rollout; link their ADRs  |
+| **Implementation tickets**                | Linear                                                                                                   | One per PR, flowing from the plan's milestones                                |
 | **Retrospectives**                        | Linear — the project's final update; [`retros/`](./retros/) when kept ([template](./retros/TEMPLATE.md)) | Compare delivered work against the plan; check ADR invariants held            |
 
 This repo is the home for **architectural decisions** and **code-level documentation** (READMEs,
@@ -79,7 +79,7 @@ The plan links any ADR it produced. An ADR never links the plan.
 
 The structural rules ADRs follow are executable. From the repository root:
 
-```sh
+````sh
 records() { git ls-files --cached --others --exclude-standard 'docs/adrs/*.md' | grep . || echo 'ERROR: no ADR records found; run from the repository root' >&2; }
 new_records() { records | awk -F/ '$NF >= "ADR-2026-09-23"'; }
 prose() { awk '/^ *```/{f=!f;next} !f{print} END{if(f){print "ERROR: unclosed fence in " FILENAME > "/dev/stderr"}}' "$1" | sed 's/`[^`]*`//g'; }
@@ -98,7 +98,7 @@ for f in $(records); do prose "$f" | grep -q '| \*\*Status\*\*' && echo "$f"; do
 
 # Every record filename matches the convention — prints nothing
 for f in $(records); do basename "$f" | grep -vqE '^ADR-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+\.md$' && echo "$f"; done
-```
+````
 
 ---
 

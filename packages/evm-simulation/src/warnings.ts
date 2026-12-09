@@ -1,5 +1,6 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
 
 /**
  * Why a ZeroExLeverageBundlesV1 swap's 0x Settler is not verified at the simulation block: its call or `swapData` does
@@ -9,44 +10,44 @@ import type { Address, Hex } from "viem";
  * (`notOfficial`), or the target is not the operator (`operatorTargetMismatch`).
  */
 export type ZeroExSettlerUnverifiedReason =
-  | "malformedSwapData"
-  | "settlerUndecodable"
-  | "paused"
-  | "registryUnreadable"
-  | "notOfficial"
-  | "operatorTargetMismatch";
+  | 'malformedSwapData'
+  | 'settlerUndecodable'
+  | 'paused'
+  | 'registryUnreadable'
+  | 'notOfficial'
+  | 'operatorTargetMismatch';
 
 /** Non-blocking simulation diagnostic. Context uses token base units and transaction indexes. */
 export type SimulationWarning = {
-  readonly severity: "warn";
+  readonly severity: 'warn';
   readonly chainId: number;
   readonly message: string;
 } & (
   | {
-      readonly code: "UNEXPECTED_TOKEN_TRANSFER";
+      readonly code: 'UNEXPECTED_TOKEN_TRANSFER';
       readonly token: Address;
       readonly sender: Address;
       readonly recipients: readonly Address[];
     }
   | {
-      readonly code: "UNEXPECTED_POSITION_CHANGE";
-      readonly protocol: "Blue" | "Midnight";
+      readonly code: 'UNEXPECTED_POSITION_CHANGE';
+      readonly protocol: 'Blue' | 'Midnight';
       readonly event: string;
       readonly marketId?: Hex;
       readonly owner: Address;
     }
   | {
-      readonly code: "RETENTION_CHECK_SKIPPED";
-      readonly reason: "unsupported-chain" | "missing-restricted-addresses";
+      readonly code: 'RETENTION_CHECK_SKIPPED';
+      readonly reason: 'unsupported-chain' | 'missing-restricted-addresses';
     }
   | {
-      readonly code: "BUNDLES_BALANCE_SWEPT";
+      readonly code: 'BUNDLES_BALANCE_SWEPT';
       readonly address: Address;
       readonly token: Address;
       readonly netSwept: bigint;
     }
   | {
-      readonly code: "MALFORMED_TRANSFER_LOG";
+      readonly code: 'MALFORMED_TRANSFER_LOG';
       readonly address: Address;
       readonly topics: readonly Hex[];
       readonly data: Hex;
@@ -54,14 +55,14 @@ export type SimulationWarning = {
       readonly reason: string;
     }
   | {
-      readonly code: "WRAPPED_NATIVE_DEDUP_MISS";
+      readonly code: 'WRAPPED_NATIVE_DEDUP_MISS';
       readonly token: Address;
-      readonly kind: "mint" | "burn";
+      readonly kind: 'mint' | 'burn';
       readonly txIdx: number;
       readonly data: Hex;
     }
   | {
-      readonly code: "ZERO_EX_SETTLER_UNVERIFIED";
+      readonly code: 'ZERO_EX_SETTLER_UNVERIFIED';
       /** Why the swap's 0x Settler is not verified. The warning never blocks the run itself; another failure still can. */
       readonly reason: ZeroExSettlerUnverifiedReason;
       readonly txIdx: number;
@@ -71,9 +72,9 @@ export type SimulationWarning = {
       readonly target: Address | null;
     }
   | {
-      readonly code: "WRAPPED_NATIVE_MIRROR_DETECTED";
+      readonly code: 'WRAPPED_NATIVE_MIRROR_DETECTED';
       readonly token: Address;
-      readonly kind: "mint" | "burn";
+      readonly kind: 'mint' | 'burn';
       readonly txIdx: number;
       readonly data: Hex;
     }

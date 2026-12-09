@@ -1,44 +1,33 @@
-import type { MarketId, MarketParams } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import {
-  parseBlueAllocations,
-  parseBlueBundlesV1Common,
-} from "../../actions/blue/common.js";
-import { blueRefinance } from "../../actions/blue/refinance.js";
-import {
-  validateBlueRefinanceQuote,
-  validateBlueRefinanceSource,
-} from "../../actions/blue/refinanceValidation.js";
-import { parseBlueMarket } from "../../helpers/parse.js";
+import type { MarketId, MarketParams } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import { Time } from '@morpho-org/morpho-ts';
+
 import type {
   AuthorizationRequirementSignature,
   BlueRefinanceAction,
   ReferenceTimestampParams,
   Transaction,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  IncompleteTransactionPlanError,
-  InvalidTransactionPlanError,
-} from "../error.js";
-import type { IntentParams } from "../intent.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
-import { validateBlueRefinanceDestination } from "./refinanceValidation.js";
-import { BUNDLES_COMMON_FIELDS, signatureRoles } from "./stored.js";
+} from '../../types/index.js';
+import type { IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
 
-type RefinanceAction = Extract<Action, { type: "blueRefinance" }>;
+import { parseBlueAllocations, parseBlueBundlesV1Common } from '../../actions/blue/common.js';
+import { blueRefinance } from '../../actions/blue/refinance.js';
+import {
+  validateBlueRefinanceQuote,
+  validateBlueRefinanceSource,
+} from '../../actions/blue/refinanceValidation.js';
+import { parseBlueMarket } from '../../helpers/parse.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { IncompleteTransactionPlanError, InvalidTransactionPlanError } from '../error.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import { validateBlueRefinanceDestination } from './refinanceValidation.js';
+import { BUNDLES_COMMON_FIELDS, signatureRoles } from './stored.js';
+
+type RefinanceAction = Extract<Action, { type: 'blueRefinance' }>;
 
 interface RefinanceMarket {
   readonly marketId: MarketId;
@@ -59,8 +48,7 @@ interface RefinanceMarket {
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface BlueRefinancePlanParams
-  extends Omit<IntentParams, "deployless">,
-    ReferenceTimestampParams {
+  extends Omit<IntentParams, 'deployless'>, ReferenceTimestampParams {
   /** Request a Morpho authorization signature instead of a direct transaction when needed. Defaults to `false`. */
   readonly supportSignature?: boolean;
   /** Source market and borrowing account's position. */
@@ -137,89 +125,76 @@ export async function prepareBlueRefinance(
   const { maxPenalty } = params;
   const now = params.now ?? Time.timestamp();
   const sourceMarketParams = structuredClone(source.marketData.market.params);
-  const destinationMarketParams = structuredClone(
-    destination.marketData.market.params,
-  );
+  const destinationMarketParams = structuredClone(destination.marketData.market.params);
   const reallocations = structuredClone(params.reallocations ?? []);
-  const id = "blueRefinance";
+  const id = 'blueRefinance';
   let maxLtv = 0n;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
-    await prepareBlue(
-      {
-        client,
-        params: {
-          ...params,
-          marketId: source.marketId,
-          marketData: source.marketData,
-          positionData: source.positionData,
-          now,
-        },
+  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
+    {
+      client,
+      params: {
+        ...params,
+        marketId: source.marketId,
+        marketData: source.marketData,
+        positionData: source.positionData,
+        now,
       },
-      ({ deadline, referralFeePct, referralFeeRecipient }) => {
-        // Reject malformed market tuples before quoting or resolving authorization.
-        validatePlanMarketParams(
-          sourceMarketParams,
-          "$.source.marketData.market.params",
-        );
-        validatePlanMarketParams(
-          destinationMarketParams,
-          "$.destination.marketData.market.params",
-        );
-        // Validate destination identity and fee before using them to quote migration health.
-        validateBlueRefinanceDestination({
-          chainId,
-          account,
-          marketId: destination.marketId,
-          marketData: destination.marketData,
-          positionData: destination.positionData,
+    },
+    ({ deadline, referralFeePct, referralFeeRecipient }) => {
+      // Reject malformed market tuples before quoting or resolving authorization.
+      validatePlanMarketParams(sourceMarketParams, '$.source.marketData.market.params');
+      validatePlanMarketParams(destinationMarketParams, '$.destination.marketData.market.params');
+      // Validate destination identity and fee before using them to quote migration health.
+      validateBlueRefinanceDestination({
+        chainId,
+        account,
+        marketId: destination.marketId,
+        marketData: destination.marketData,
+        positionData: destination.positionData,
+      });
+      if (referralFeeRecipient !== undefined) {
+        validatePlanField(referralFeeRecipient, {
+          path: '$.referralFee.recipient',
+          type: 'address',
         });
-        if (referralFeeRecipient !== undefined) {
-          validatePlanField(referralFeeRecipient, {
-            path: "$.referralFee.recipient",
-            type: "address",
-          });
-        }
-        parseBlueBundlesV1Common({
-          chainId,
-          userAddress: account,
-          deadline,
-          referralFeePct,
-          referralFeeRecipient,
-        });
-        // Check that the source debt can move into this destination market.
-        validateBlueRefinanceSource({
-          sourceMarketParams,
-          destinationMarketParams,
-          borrowShares: source.positionData.position.borrowShares,
-        });
-        // The quote only gates preparation; the contract migrates the actual live position.
-        const { penaltyAssets } = parseBlueAllocations(reallocations, {
-          marketParams: parseBlueMarket(destinationMarketParams),
-          maxPenalty,
-        });
-        for (const [index, reallocation] of reallocations.entries()) {
-          validatePlanReallocationShape(
-            reallocation,
-            `$.reallocations[${index}]`,
-          );
-        }
-        maxLtv = validateBlueRefinanceQuote({
-          destinationMarketParams,
-          sourcePosition: source.positionData.position,
-          destinationPosition: destination.positionData.position,
-          penaltyAssets,
-          referralFeePct,
-          now,
-          deadline,
-        });
-        return { id, needsAuthorization: true };
-      },
-    );
+      }
+      parseBlueBundlesV1Common({
+        chainId,
+        userAddress: account,
+        deadline,
+        referralFeePct,
+        referralFeeRecipient,
+      });
+      // Check that the source debt can move into this destination market.
+      validateBlueRefinanceSource({
+        sourceMarketParams,
+        destinationMarketParams,
+        borrowShares: source.positionData.position.borrowShares,
+      });
+      // The quote only gates preparation; the contract migrates the actual live position.
+      const { penaltyAssets } = parseBlueAllocations(reallocations, {
+        marketParams: parseBlueMarket(destinationMarketParams),
+        maxPenalty,
+      });
+      for (const [index, reallocation] of reallocations.entries()) {
+        validatePlanReallocationShape(reallocation, `$.reallocations[${index}]`);
+      }
+      maxLtv = validateBlueRefinanceQuote({
+        destinationMarketParams,
+        sourcePosition: source.positionData.position,
+        destinationPosition: destination.positionData.position,
+        penaltyAssets,
+        referralFeePct,
+        now,
+        deadline,
+      });
+      return { id, needsAuthorization: true };
+    },
+  );
 
   const request = signatureRequests.find(
     (candidate) =>
-      candidate.kind === "morphoAuthorization" &&
-      candidate.id === morphoAuthorizationRequestId,
+      candidate.kind === 'morphoAuthorization' && candidate.id === morphoAuthorizationRequestId,
   );
   const common = parseBlueBundlesV1Common({
     chainId,
@@ -227,7 +202,7 @@ export async function prepareBlueRefinance(
     ...intent,
   });
   const action: RefinanceAction = {
-    type: "blueRefinance",
+    type: 'blueRefinance',
     inputs: {
       chainId,
       account,
@@ -246,10 +221,7 @@ export async function prepareBlueRefinance(
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
-      steps: [
-        ...steps,
-        { id, label: "Refinance Blue borrow position", action },
-      ],
+      steps: [...steps, { id, label: 'Refinance Blue borrow position', action }],
       signatureRequests,
     } satisfies TransactionPlan,
     { detach: true },
@@ -261,36 +233,30 @@ function validatePlanMarketParams(value: unknown, path: string): void {
   validatePlanFields(params, {
     path,
     fields: {
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
-      id: "hex",
-      liquidationIncentiveFactor: "uint256 bigint",
-    } satisfies Record<
-      keyof MarketParams,
-      Parameters<typeof validatePlanField>[1]["type"]
-    >,
+      loanToken: 'address',
+      collateralToken: 'address',
+      oracle: 'address',
+      irm: 'address',
+      lltv: 'uint256 bigint',
+      id: 'hex',
+      liquidationIncentiveFactor: 'uint256 bigint',
+    } satisfies Record<keyof MarketParams, Parameters<typeof validatePlanField>[1]['type']>,
   });
-  if (typeof params.id !== "string" || params.id.length !== 66) {
+  if (typeof params.id !== 'string' || params.id.length !== 66) {
     throw new InvalidTransactionPlanError({
       path: `${path}.id`,
-      reason: "expected a 32-byte market ID",
+      reason: 'expected a 32-byte market ID',
     });
   }
 }
 
-function validatePlanReallocations(
-  legs: readonly unknown[],
-  path: string,
-): void {
+function validatePlanReallocations(legs: readonly unknown[], path: string): void {
   for (const [index, leg] of legs.entries()) {
     const legPath = `${path}[${index}]`;
     validatePlanReallocationShape(leg, legPath);
     validatePlanFields(getPlanObject(leg, legPath), {
       path: legPath,
-      fields: { assets: "uint256 bigint", penalty: "uint256 bigint" },
+      fields: { assets: 'uint256 bigint', penalty: 'uint256 bigint' },
     });
   }
 }
@@ -300,84 +266,72 @@ function validatePlanReallocationShape(value: unknown, path: string): void {
   validatePlanFields(leg, {
     path,
     fields: {
-      vault: "address",
-      assets: "bigint",
-      penalty: "bigint",
+      vault: 'address',
+      assets: 'bigint',
+      penalty: 'bigint',
     },
   });
   validatePlanField(getPlanObject(leg.to, `${path}.to`).adapter, {
     path: `${path}.to.adapter`,
-    type: "address",
+    type: 'address',
   });
   const from = getPlanObject(leg.from, `${path}.from`);
-  if (from.type === "idle") {
+  if (from.type === 'idle') {
     return;
   }
-  if (from.type !== "market") {
+  if (from.type !== 'market') {
     throw new InvalidTransactionPlanError({
       path: `${path}.from.type`,
-      reason: "expected idle or market",
+      reason: 'expected idle or market',
     });
   }
   validatePlanField(from.adapter, {
     path: `${path}.from.adapter`,
-    type: "address",
+    type: 'address',
   });
   validatePlanMarketParams(from.marketParams, `${path}.from.marketParams`);
 }
 
 /** @internal Validates the stored migration inputs and optional authorization binding. */
-export function validateRefinancePlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateRefinancePlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
   if (inputs.maxPenalty !== undefined) {
     validatePlanField(inputs.maxPenalty, {
       path: `${path}.inputs.maxPenalty`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      maxLtv: "uint256 bigint",
+      maxLtv: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
-      reallocations: "array",
+      reallocations: 'array',
     },
   });
-  validatePlanMarketParams(
-    inputs.sourceMarketParams,
-    `${path}.inputs.sourceMarketParams`,
-  );
+  validatePlanMarketParams(inputs.sourceMarketParams, `${path}.inputs.sourceMarketParams`);
   validatePlanMarketParams(
     inputs.destinationMarketParams,
     `${path}.inputs.destinationMarketParams`,
   );
-  validatePlanReallocations(
-    inputs.reallocations as unknown[],
-    `${path}.inputs.reallocations`,
-  );
+  validatePlanReallocations(inputs.reallocations as unknown[], `${path}.inputs.reallocations`);
 
-  const ids = getPlanObject(
-    action.signatureRequestIds,
-    `${path}.signatureRequestIds`,
-  );
-  if (Object.keys(ids).some((role) => role !== "morphoAuthorization")) {
+  const ids = getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
+  if (Object.keys(ids).some((role) => role !== 'morphoAuthorization')) {
     throw new InvalidTransactionPlanError({
       path: `${path}.signatureRequestIds`,
-      reason: "expected only a Morpho authorization role",
+      reason: 'expected only a Morpho authorization role',
     });
   }
   if (ids.morphoAuthorization !== undefined) {
     validatePlanField(inputs.authorizationNonce, {
       path: `${path}.inputs.authorizationNonce`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   } else if (inputs.authorizationNonce !== undefined) {
     throw new InvalidTransactionPlanError({
       path: `${path}.inputs.authorizationNonce`,
-      reason: "expected a referenced authorization request",
+      reason: 'expected a referenced authorization request',
     });
   }
 }
@@ -387,21 +341,12 @@ export function buildBlueRefinance(
   action: RefinanceAction,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<BlueRefinanceAction>> {
-  const {
-    account,
-    chainId,
-    sourceMarketParams,
-    destinationMarketParams,
-    ...args
-  } = action.inputs;
+  const { account, chainId, sourceMarketParams, destinationMarketParams, ...args } = action.inputs;
   const id = action.signatureRequestIds.morphoAuthorization;
   let authorizationSignature: AuthorizationRequirementSignature | undefined;
   if (id !== undefined) {
     const request = requests.find((candidate) => candidate.id === id);
-    if (
-      request?.kind !== "morphoAuthorization" ||
-      request.signature === undefined
-    ) {
+    if (request?.kind !== 'morphoAuthorization' || request.signature === undefined) {
       throw new IncompleteTransactionPlanError(id);
     }
     const { authorized, deadline } = request.args;
@@ -412,7 +357,7 @@ export function buildBlueRefinance(
         signature: request.signature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: { authorized, isAuthorized: true, deadline },
       },
     };

@@ -1,7 +1,8 @@
-import type { MarketId, MarketParams } from "@morpho-org/blue-sdk";
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { marketParamsAbi, midnightMarketAbi } from "@morpho-org/morpho-ts/abis";
+import type { MarketId, MarketParams } from '@morpho-org/blue-sdk';
+
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { marketParamsAbi, midnightMarketAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
   encodeAbiParameters,
@@ -9,47 +10,42 @@ import {
   isAddressEqual,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { snapshotMidnightTakeParams } from "../actions/midnight/parse.js";
-import type { MidnightTakeableOffer } from "../actions/midnight/types.js";
+} from 'viem';
+
+import type { MidnightTakeableOffer } from '../actions/midnight/types.js';
+
+import { snapshotMidnightTakeParams } from '../actions/midnight/parse.js';
 import {
   encodeMidnightCalldata,
   encodeMidnightMarketId,
   wrapMidnightEncoding,
-} from "../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../helpers/index.js";
-import {
-  parseBlueMarket,
-  parseDeadline,
-  parseUint256,
-} from "../helpers/parse.js";
-import { validateMidnightAddress } from "../helpers/validateMidnightAccount.js";
+} from '../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../helpers/index.js';
+import { parseBlueMarket, parseDeadline, parseUint256 } from '../helpers/parse.js';
+import { validateMidnightAddress } from '../helpers/validateMidnightAccount.js';
 import {
   validateMidnightTakeableOfferBounds,
   validateMidnightUint128Field,
-} from "../helpers/validateMidnightBounds.js";
-import { validateMidnightMarket } from "../helpers/validateMidnightMarket.js";
-import { validatePositiveInput } from "../helpers/validatePositiveInput.js";
-import { validateTakeableOffers } from "../helpers/validateTakeableOffers.js";
+} from '../helpers/validateMidnightBounds.js';
+import { validateMidnightMarket } from '../helpers/validateMidnightMarket.js';
+import { validatePositiveInput } from '../helpers/validatePositiveInput.js';
+import { validateTakeableOffers } from '../helpers/validateTakeableOffers.js';
 import {
   type BaseAction,
   type Metadata,
   type MidnightBuyTarget,
   type Transaction,
   UnboundedMidnightTakeInputError,
-} from "../types/index.js";
-import { midnightAdapterBundlesV1Abi } from "./abis.js";
+} from '../types/index.js';
+import { midnightAdapterBundlesV1Abi } from './abis.js';
 import {
   MidnightAdapterFundingLoanTokenMismatchError,
   MidnightAdapterInvalidVariantError,
   MidnightAdapterSameMarketFundingError,
   MidnightAdapterSelfFundingError,
   MidnightAdapterZeroAddressError,
-} from "./errors.js";
-import {
-  requireAdapterBigInt,
-  validateAdapterFillUnits,
-} from "./validateOrder.js";
+} from './errors.js';
+import { requireAdapterBigInt, validateAdapterFillUnits } from './validateOrder.js';
 
 /**
  * Where the vault finds the loan assets a {@link midnightAdapterBuy} pays, encoded as the MidnightAdapter's
@@ -75,23 +71,29 @@ import {
  * @example
  * ```ts
  * import type { MidnightAdapterBuyFunding } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { Address } from "viem";
+ * import type { MarketInput } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
  *
+ * declare const otherMarket: MarketInput; // Midnight market the vault exits to fund the buy.
+ * declare const blueAdapter: Address; // The vault's MorphoMarketV1Adapter.
+ * declare const marketParams: MarketParams;
  * const idle: MidnightAdapterBuyFunding = { type: "idle" };
  * const repaid: MidnightAdapterBuyFunding = { type: "midnightMarket", market: otherMarket };
  * const blue: MidnightAdapterBuyFunding = { type: "morphoMarketV1Adapter", adapter: blueAdapter, marketParams };
  * ```
  */
 export type MidnightAdapterBuyFunding =
-  | { readonly type: "idle" }
-  | { readonly type: "midnightMarket"; readonly market: MarketInput }
+  | { readonly type: 'idle' }
+  | { readonly type: 'midnightMarket'; readonly market: MarketInput }
   | {
-      readonly type: "morphoMarketV1Adapter";
+      readonly type: 'morphoMarketV1Adapter';
       readonly adapter: Address;
       readonly marketParams: MarketParams;
     }
-  | { readonly type: "morphoVaultV1Adapter"; readonly adapter: Address }
+  | { readonly type: 'morphoVaultV1Adapter'; readonly adapter: Address }
   | {
-      readonly type: "midnightAdapter";
+      readonly type: 'midnightAdapter';
       readonly adapter: Address;
       readonly market: MarketInput;
     };
@@ -104,7 +106,14 @@ export type MidnightAdapterBuyFunding =
  * @example
  * ```ts
  * import type { MidnightAdapterBuyParams } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { Address } from "viem";
+ * import type { MarketInput } from "@morpho-org/morpho-sdk/midnight/entities";
  *
+ * declare const vault: Address;
+ * declare const adapter: Address;
+ * declare const market: MarketInput;
+ * declare const takeableOffers: MidnightAdapterBuyParams["takeableOffers"];
+ * declare const now: bigint; // Latest block timestamp, in seconds.
  * const params: MidnightAdapterBuyParams = {
  *   chainId: 8453,
  *   vault,
@@ -156,58 +165,58 @@ export interface MidnightAdapterBuyParams {
  *
  * @example
  * ```ts
- * import type { MidnightAdapterBuyAction } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { MidnightAdapterBuyAction, midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const tx: ReturnType<typeof midnightAdapterBuy>;
  * const { vault, adapter, market, funding } = (tx.action satisfies MidnightAdapterBuyAction).args;
  * ```
  */
-export interface MidnightAdapterBuyAction
-  extends BaseAction<
-    "midnightAdapterBuy",
-    {
-      /** Vault V2 the order buys for, which must be the adapter's parent vault. */
-      readonly vault: Address;
-      /** MidnightAdapter that buys the credit. */
-      readonly adapter: Address;
-      /** Midnight market id. */
-      readonly market: Hex;
-      readonly target: MidnightBuyTarget;
-      readonly funding:
-        | { readonly type: "idle" }
-        | {
-            readonly type: "midnightMarket";
-            /** Midnight market id whose repaid credit the adapter withdraws. */
-            readonly market: Hex;
-          }
-        | {
-            readonly type: "morphoMarketV1Adapter";
-            readonly adapter: Address;
-            /** Morpho Blue market id the adapter deallocates from. */
-            readonly marketId: MarketId;
-          }
-        | { readonly type: "morphoVaultV1Adapter"; readonly adapter: Address }
-        | {
-            readonly type: "midnightAdapter";
-            readonly adapter: Address;
-            /** Midnight market id the other adapter withdraws from. */
-            readonly market: Hex;
-          };
-      /** Number of encoded offer fills. */
-      readonly takeableOffers: number;
-      readonly maxContinuousFee: bigint;
-      readonly deadline: bigint;
-    }
-  > {}
+export interface MidnightAdapterBuyAction extends BaseAction<
+  'midnightAdapterBuy',
+  {
+    /** Vault V2 the order buys for, which must be the adapter's parent vault. */
+    readonly vault: Address;
+    /** MidnightAdapter that buys the credit. */
+    readonly adapter: Address;
+    /** Midnight market id. */
+    readonly market: Hex;
+    readonly target: MidnightBuyTarget;
+    readonly funding:
+      | { readonly type: 'idle' }
+      | {
+          readonly type: 'midnightMarket';
+          /** Midnight market id whose repaid credit the adapter withdraws. */
+          readonly market: Hex;
+        }
+      | {
+          readonly type: 'morphoMarketV1Adapter';
+          readonly adapter: Address;
+          /** Morpho Blue market id the adapter deallocates from. */
+          readonly marketId: MarketId;
+        }
+      | { readonly type: 'morphoVaultV1Adapter'; readonly adapter: Address }
+      | {
+          readonly type: 'midnightAdapter';
+          readonly adapter: Address;
+          /** Midnight market id the other adapter withdraws from. */
+          readonly market: Hex;
+        };
+    /** Number of encoded offer fills. */
+    readonly takeableOffers: number;
+    readonly maxContinuousFee: bigint;
+    readonly deadline: bigint;
+  }
+> {}
 
-type FundingArgs = MidnightAdapterBuyAction["args"]["funding"];
+type FundingArgs = MidnightAdapterBuyAction['args']['funding'];
 
 const BUY_FUNDING_TYPES: readonly unknown[] = [
-  "idle",
-  "midnightMarket",
-  "morphoMarketV1Adapter",
-  "morphoVaultV1Adapter",
-  "midnightAdapter",
-] satisfies readonly MidnightAdapterBuyFunding["type"][];
+  'idle',
+  'midnightMarket',
+  'morphoMarketV1Adapter',
+  'morphoVaultV1Adapter',
+  'midnightAdapter',
+] satisfies readonly MidnightAdapterBuyFunding['type'][];
 
 /** Encodes `abi.encode(fundingAdapter, fundingData)` and the action's id-only funding summary. */
 const encodeFunding = ({
@@ -224,32 +233,26 @@ const encodeFunding = ({
   readonly marketId: Hex;
 }): { readonly data: Hex; readonly args: FundingArgs } => {
   const encode = (fundingAdapter: Address, fundingData: Hex) =>
-    wrapMidnightEncoding("takerCallbackData", () =>
-      encodeAbiParameters(
-        [{ type: "address" }, { type: "bytes" }],
-        [fundingAdapter, fundingData],
-      ),
+    wrapMidnightEncoding('takerCallbackData', () =>
+      encodeAbiParameters([{ type: 'address' }, { type: 'bytes' }], [fundingAdapter, fundingData]),
     );
   const midnightFunding = (market: MarketInput) => {
     validateMidnightMarket({ market, chainId });
     const struct = MarketUtils.toStruct(market);
     if (!isAddressEqual(struct.loanToken, loanToken)) {
-      throw new MidnightAdapterFundingLoanTokenMismatchError(
-        loanToken,
-        struct.loanToken,
-      );
+      throw new MidnightAdapterFundingLoanTokenMismatchError(loanToken, struct.loanToken);
     }
     return {
       id: encodeMidnightMarketId(market),
-      data: wrapMidnightEncoding("funding.market", () =>
+      data: wrapMidnightEncoding('funding.market', () =>
         encodeAbiParameters([midnightMarketAbi], [struct]),
       ),
     };
   };
   const checkFundingAdapter = (address: Address) => {
-    validateMidnightAddress("funding.adapter", address);
+    validateMidnightAddress('funding.adapter', address);
     if (isAddressEqual(address, zeroAddress)) {
-      throw new MidnightAdapterZeroAddressError("funding.adapter");
+      throw new MidnightAdapterZeroAddressError('funding.adapter');
     }
     if (isAddressEqual(address, adapter)) {
       throw new MidnightAdapterSelfFundingError(adapter);
@@ -257,9 +260,9 @@ const encodeFunding = ({
     return address;
   };
   switch (funding.type) {
-    case "idle":
-      return { data: encode(zeroAddress, "0x"), args: { type: funding.type } };
-    case "midnightMarket": {
+    case 'idle':
+      return { data: encode(zeroAddress, '0x'), args: { type: funding.type } };
+    case 'midnightMarket': {
       const { id, data } = midnightFunding(funding.market);
       if (id.toLowerCase() === marketId.toLowerCase()) {
         throw new MidnightAdapterSameMarketFundingError(marketId);
@@ -269,16 +272,13 @@ const encodeFunding = ({
         args: { type: funding.type, market: id },
       };
     }
-    case "morphoMarketV1Adapter": {
+    case 'morphoMarketV1Adapter': {
       const address = checkFundingAdapter(funding.adapter);
       const marketParams = parseBlueMarket(funding.marketParams);
       if (!isAddressEqual(marketParams.loanToken, loanToken)) {
-        throw new MidnightAdapterFundingLoanTokenMismatchError(
-          loanToken,
-          marketParams.loanToken,
-        );
+        throw new MidnightAdapterFundingLoanTokenMismatchError(loanToken, marketParams.loanToken);
       }
-      const data = wrapMidnightEncoding("funding.marketParams", () =>
+      const data = wrapMidnightEncoding('funding.marketParams', () =>
         encodeAbiParameters([marketParamsAbi], [marketParams]),
       );
       return {
@@ -290,14 +290,14 @@ const encodeFunding = ({
         },
       };
     }
-    case "morphoVaultV1Adapter": {
+    case 'morphoVaultV1Adapter': {
       const address = checkFundingAdapter(funding.adapter);
       return {
-        data: encode(address, "0x"),
+        data: encode(address, '0x'),
         args: { type: funding.type, adapter: address },
       };
     }
-    case "midnightAdapter": {
+    case 'midnightAdapter': {
       const address = checkFundingAdapter(funding.adapter);
       const { id, data } = midnightFunding(funding.market);
       return {
@@ -310,9 +310,7 @@ const encodeFunding = ({
 
 /** Reads a variant's `type` tag, or `undefined` when the variant is not an object. */
 const variantType = (variant: unknown): unknown =>
-  typeof variant === "object" && variant !== null && "type" in variant
-    ? variant.type
-    : undefined;
+  typeof variant === 'object' && variant !== null && 'type' in variant ? variant.type : undefined;
 
 /**
  * Encodes a MidnightAdapterBundlesV1 buy of Midnight credit for a Vault V2 MidnightAdapter.
@@ -370,8 +368,15 @@ const variantType = (variant: unknown): unknown =>
  *   `bytes32` or out-of-range integer.
  * @example
  * ```ts
- * import { midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+ * import { midnightAdapterBuy, type MidnightAdapterBuyParams } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { Address, PublicClient } from "viem";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
  *
+ * declare const client: PublicClient;
+ * declare const vault: Address;
+ * declare const adapter: Address;
+ * declare const marketData: Market;
+ * declare const takeableOffers: MidnightAdapterBuyParams["takeableOffers"];
  * const tx = midnightAdapterBuy({
  *   chainId: 8453,
  *   vault,
@@ -394,25 +399,25 @@ export const midnightAdapterBuy = (
   params: MidnightAdapterBuyParams,
 ): Readonly<Transaction<MidnightAdapterBuyAction>> => {
   const { chainId, vault, adapter, market, target, takeableOffers } = params;
-  const bundle = getChainAddress(chainId, "bundles.midnightAdapterBundlesV1");
+  const bundle = getChainAddress(chainId, 'bundles.midnightAdapterBundlesV1');
   // Reject markets from another chain deployment before checking offers against them.
   validateMidnightMarket({ market, chainId });
-  validateMidnightAddress("vault", vault);
+  validateMidnightAddress('vault', vault);
   if (isAddressEqual(vault, zeroAddress)) {
-    throw new MidnightAdapterZeroAddressError("vault");
+    throw new MidnightAdapterZeroAddressError('vault');
   }
-  validateMidnightAddress("adapter", adapter);
+  validateMidnightAddress('adapter', adapter);
   if (isAddressEqual(adapter, zeroAddress)) {
     throw new MidnightAdapterZeroAddressError();
   }
   // A JavaScript caller can pass a missing or non-object variant; report it as an unknown variant.
   const targetType = variantType(target);
-  if (targetType !== "assets" && targetType !== "units") {
-    throw new MidnightAdapterInvalidVariantError("target.type", targetType);
+  if (targetType !== 'assets' && targetType !== 'units') {
+    throw new MidnightAdapterInvalidVariantError('target.type', targetType);
   }
   const fundingType = variantType(params.funding);
   if (!BUY_FUNDING_TYPES.includes(fundingType)) {
-    throw new MidnightAdapterInvalidVariantError("funding.type", fundingType);
+    throw new MidnightAdapterInvalidVariantError('funding.type', fundingType);
   }
   const funding = encodeFunding({
     funding: params.funding,
@@ -429,62 +434,51 @@ export const midnightAdapterBuy = (
   validateMidnightTakeableOfferBounds(takeableOffers);
   validateAdapterFillUnits(takeableOffers);
 
-  if (target.type === "assets") {
-    requireAdapterBigInt("target.assets", target.assets);
-    requireAdapterBigInt("target.minUnits", target.minUnits);
-    validatePositiveInput("target.assets", target.assets);
-    validatePositiveInput("target.minUnits", target.minUnits);
-    validateMidnightUint128Field("target.assets", target.assets);
-    validateMidnightUint128Field("target.minUnits", target.minUnits);
+  if (target.type === 'assets') {
+    requireAdapterBigInt('target.assets', target.assets);
+    requireAdapterBigInt('target.minUnits', target.minUnits);
+    validatePositiveInput('target.assets', target.assets);
+    validatePositiveInput('target.minUnits', target.minUnits);
+    validateMidnightUint128Field('target.assets', target.assets);
+    validateMidnightUint128Field('target.minUnits', target.minUnits);
   } else {
-    requireAdapterBigInt("target.units", target.units);
-    requireAdapterBigInt("target.maxBuyerAssets", target.maxBuyerAssets);
+    requireAdapterBigInt('target.units', target.units);
+    requireAdapterBigInt('target.maxBuyerAssets', target.maxBuyerAssets);
     if (target.units === maxUint256) {
-      throw new UnboundedMidnightTakeInputError("target.units");
+      throw new UnboundedMidnightTakeInputError('target.units');
     }
     if (target.maxBuyerAssets === maxUint256) {
-      throw new UnboundedMidnightTakeInputError("target.maxBuyerAssets");
+      throw new UnboundedMidnightTakeInputError('target.maxBuyerAssets');
     }
-    validatePositiveInput("target.units", target.units);
-    validatePositiveInput("target.maxBuyerAssets", target.maxBuyerAssets);
-    validateMidnightUint128Field("target.units", target.units);
-    validateMidnightUint128Field(
-      "target.maxBuyerAssets",
-      target.maxBuyerAssets,
-    );
+    validatePositiveInput('target.units', target.units);
+    validatePositiveInput('target.maxBuyerAssets', target.maxBuyerAssets);
+    validateMidnightUint128Field('target.units', target.units);
+    validateMidnightUint128Field('target.maxBuyerAssets', target.maxBuyerAssets);
   }
-  requireAdapterBigInt("maxContinuousFee", params.maxContinuousFee);
-  const maxContinuousFee = parseUint256(
-    "maxContinuousFee",
-    params.maxContinuousFee,
-  );
-  requireAdapterBigInt("deadline", params.deadline);
+  requireAdapterBigInt('maxContinuousFee', params.maxContinuousFee);
+  const maxContinuousFee = parseUint256('maxContinuousFee', params.maxContinuousFee);
+  requireAdapterBigInt('deadline', params.deadline);
   if (params.deadline === maxUint256) {
-    throw new UnboundedMidnightTakeInputError("deadline");
+    throw new UnboundedMidnightTakeInputError('deadline');
   }
   const deadline = parseDeadline(params.deadline);
 
   const snapshot = snapshotMidnightTakeParams({
-    direction: "buy",
+    direction: 'buy',
     market,
     target,
     takeableOffers,
     metadata: params.metadata,
   });
-  const common = [
-    snapshot.takeableOffers,
-    funding.data,
-    maxContinuousFee,
-    deadline,
-  ] as const;
+  const common = [snapshot.takeableOffers, funding.data, maxContinuousFee, deadline] as const;
   let tx = {
     to: bundle,
     value: 0n,
     data:
-      snapshot.target.type === "assets"
+      snapshot.target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightAdapterBundlesV1Abi,
-            functionName: "midnightAdapterBundlesV1BuyWithAssetsTarget",
+            functionName: 'midnightAdapterBundlesV1BuyWithAssetsTarget',
             args: [
               adapter, // adapter
               snapshot.market, // market
@@ -495,7 +489,7 @@ export const midnightAdapterBuy = (
           })
         : encodeMidnightCalldata({
             abi: midnightAdapterBundlesV1Abi,
-            functionName: "midnightAdapterBundlesV1BuyWithUnitsTarget",
+            functionName: 'midnightAdapterBundlesV1BuyWithUnitsTarget',
             args: [
               adapter, // adapter
               snapshot.market, // market
@@ -512,7 +506,7 @@ export const midnightAdapterBuy = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightAdapterBuy",
+      type: 'midnightAdapterBuy',
       args: {
         vault,
         adapter,

@@ -1,17 +1,7 @@
-import {
-  Market,
-  MarketParams,
-  MarketUtils,
-  Offer,
-  Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+import { Market, MarketParams, MarketUtils, Offer, Tree } from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -23,15 +13,16 @@ import {
   toFunctionSelector,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   ExpiredDeadlineError,
   midnightCancelAndMake,
   midnightRepayWithdrawCollateral,
   morphoViemExtension,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -39,12 +30,12 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, "rateRatifierV1");
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle = "0x0000000000000000000000000000000000080000" as Address;
-const groupA = `0x${"aa".repeat(32)}` as Hex;
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, 'rateRatifierV1');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle = '0x0000000000000000000000000000000000080000' as Address;
+const groupA = `0x${'aa'.repeat(32)}` as Hex;
 const market = new MarketParams({
   chainId: base.id,
   midnight,
@@ -66,10 +57,10 @@ const blueMarket = {
   loanToken: usdc,
   collateralToken: wNative,
   oracle,
-  irm: getChainAddress(ChainId.BaseMainnet, "adaptiveCurveIrm"),
+  irm: getChainAddress(ChainId.BaseMainnet, 'adaptiveCurveIrm'),
   lltv: 860000000000000000n,
 };
-const deadlinePassed = toFunctionSelector("DeadlinePassed()");
+const deadlinePassed = toFunctionSelector('DeadlinePassed()');
 
 /** A deadline already behind both the fork's clock and the local clock. */
 const pastDeadline = async (client: AnvilTestClient<typeof base>) => {
@@ -86,7 +77,7 @@ const offers = (
   params: { readonly buy: boolean; readonly reduceOnly?: boolean },
 ) =>
   Tree.create({
-    type: "rateV1",
+    type: 'rateV1',
     entries: [
       {
         offer: Offer.create({
@@ -98,14 +89,12 @@ const offers = (
           group: groupA,
           ratifier: rateRatifierV1,
           continuousFeeCap: 0n,
-          receiverIfMakerIsSeller: params.buy
-            ? zeroAddress
-            : client.account.address,
+          receiverIfMakerIsSeller: params.buy ? zeroAddress : client.account.address,
           reduceOnly: params.reduceOnly ?? false,
-          maxUnits: params.reduceOnly ? parseUnits("1", 6) : 0n,
-          maxAssets: params.reduceOnly ? 0n : parseUnits("1", 6),
+          maxUnits: params.reduceOnly ? parseUnits('1', 6) : 0n,
+          maxAssets: params.reduceOnly ? 0n : parseUnits('1', 6),
           callback: zeroAddress,
-          callbackData: "0x",
+          callbackData: '0x',
         }),
         rate: 1_000_000_000n,
       },
@@ -118,19 +107,19 @@ const countingValidation = () => {
   return {
     calls,
     validation: {
-      apiUrl: "https://api.example/base/",
+      apiUrl: 'https://api.example/base/',
       fetch: async () => {
         calls.count += 1;
         return new Response(JSON.stringify({ data: { issues: [] } }), {
-          headers: { "content-type": "application/json" },
+          headers: { 'content-type': 'application/json' },
         });
       },
     },
   };
 };
 
-describe("Midnight deadline guard on fork", () => {
-  test("behavior: an expired cancelAndMake deadline reverts DeadlinePassed onchain", async ({
+describe('Midnight deadline guard on fork', () => {
+  test('behavior: an expired cancelAndMake deadline reverts DeadlinePassed onchain', async ({
     client,
   }) => {
     const deadline = await pastDeadline(client);
@@ -140,16 +129,16 @@ describe("Midnight deadline guard on fork", () => {
       cancellations,
       deadline,
     });
-    await expect(
-      client.call({ ...raw, account: client.account.address }),
-    ).rejects.toThrow(deadlinePassed);
+    await expect(client.call({ ...raw, account: client.account.address })).rejects.toThrow(
+      deadlinePassed,
+    );
   });
 
-  test("behavior: an expired repayWithdrawCollateral deadline reverts DeadlinePassed onchain; the entity rejects it first", async ({
+  test('behavior: an expired repayWithdrawCollateral deadline reverts DeadlinePassed onchain; the entity rejects it first', async ({
     client,
   }) => {
     const deadline = await pastDeadline(client);
-    const repay = { type: "assets", assets: 1n } as const;
+    const repay = { type: 'assets', assets: 1n } as const;
     const raw = midnightRepayWithdrawCollateral({
       chainId: base.id,
       market,
@@ -158,26 +147,22 @@ describe("Midnight deadline guard on fork", () => {
       collateralReceiver: zeroAddress,
       deadline,
     });
-    await expect(
-      client.call({ ...raw, account: client.account.address }),
-    ).rejects.toThrow(deadlinePassed);
+    await expect(client.call({ ...raw, account: client.account.address })).rejects.toThrow(
+      deadlinePassed,
+    );
 
     // Creates the market with a constant oracle so the entity can read its state.
     await client.setCode({
       address: oracle,
-      bytecode: concatHex([
-        "0x7f",
-        padHex(toHex(10n ** 36n), { size: 32 }),
-        "0x60005260206000f3",
-      ]),
+      bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
     });
-    const collateralAssets = parseEther("1");
+    const collateralAssets = parseEther('1');
     await client.deal({ erc20: wNative, amount: collateralAssets });
     await client.writeContract({
       account: client.account.address,
       address: wNative,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     const entity = midnightEntity(client);
@@ -218,7 +203,7 @@ describe("Midnight deadline guard on fork", () => {
     ).toThrow(ExpiredDeadlineError);
   });
 
-  test("behavior: maker flows reject an expired deadline before any API read", async ({
+  test('behavior: maker flows reject an expired deadline before any API read', async ({
     client,
   }) => {
     const deadline = await pastDeadline(client);
@@ -232,17 +217,16 @@ describe("Midnight deadline guard on fork", () => {
           ...lend,
           offers: offers(client, { buy: true }),
           loanToken: usdc,
-          loanAssets: parseUnits("1", 6),
+          loanAssets: parseUnits('1', 6),
         }),
-      makeBorrow: () =>
-        entity.makeBorrow({ ...lend, offers: offers(client, { buy: false }) }),
+      makeBorrow: () => entity.makeBorrow({ ...lend, offers: offers(client, { buy: false }) }),
       supplyBlueMakeLend: () =>
         entity.supplyBlueMakeLend({
           ...lend,
           offers: offers(client, { buy: true }),
           blueMarket,
-          assetsToPark: parseUnits("1", 6),
-          callbackSalt: `0x${"cc".repeat(32)}`,
+          assetsToPark: parseUnits('1', 6),
+          callbackSalt: `0x${'cc'.repeat(32)}`,
         }),
       makeWithdraw: () =>
         entity.makeWithdraw({
@@ -254,7 +238,7 @@ describe("Midnight deadline guard on fork", () => {
           ...lend,
           offers: offers(client, { buy: true, reduceOnly: true }),
           loanToken: usdc,
-          loanAssets: parseUnits("1", 6),
+          loanAssets: parseUnits('1', 6),
         }),
       supplyCollateralMakeBorrow: () =>
         entity.supplyCollateralMakeBorrow({
@@ -262,7 +246,7 @@ describe("Midnight deadline guard on fork", () => {
           offers: offers(client, { buy: false }),
           collateral: {
             market,
-            supplies: [{ collateralIndex: 0n, assets: parseEther("1") }],
+            supplies: [{ collateralIndex: 0n, assets: parseEther('1') }],
           },
         }),
     };

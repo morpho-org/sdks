@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs";
-import type { ChainId } from "@morpho-org/morpho-ts";
-import { type Address, getAddress } from "viem";
-import type { ZeroExLeverageSwapKind } from "../../src/types/zeroEx.js";
+import type { ChainId } from '@morpho-org/morpho-ts';
+
+import { readFileSync } from 'node:fs';
+import { type Address, getAddress } from 'viem';
+
+import type { ZeroExLeverageSwapKind } from '../../src/types/zeroEx.js';
 
 /** One recorded 0x quote and the leverage swap it was requested for. */
 export interface RecordedZeroExRoute {
@@ -26,40 +28,32 @@ export interface RecordedZeroExRoute {
   };
 }
 
-const readRecorded = (name: string): RecordedZeroExRoute["response"] =>
-  JSON.parse(
-    readFileSync(
-      new URL(`./zeroExRecordedQuotes/${name}.json`, import.meta.url),
-      "utf8",
-    ),
-  );
+const readRecorded = (name: string): RecordedZeroExRoute['response'] =>
+  JSON.parse(readFileSync(new URL(`./zeroExRecordedQuotes/${name}.json`, import.meta.url), 'utf8'));
 
-const baseCbbtcUsdcIn = readRecorded("b-cbbtc-usdc-in");
-const baseCbbtcUsdcOut = readRecorded("b-cbbtc-usdc-out");
-const baseWethUsdcInSmall = readRecorded("b-weth-usdc-in-small");
-const baseWstethWethOut = readRecorded("b-wsteth-weth-out");
-const mainnetCbbtcUsdcInSmall = readRecorded("m-cbbtc-usdc-in-small");
-const mainnetUsdtWethOut = readRecorded("m-usdt-weth-out");
-const mainnetWbtcUsdcIn = readRecorded("m-wbtc-usdc-in");
-const mainnetWethUsdcInLarge = readRecorded("m-weth-usdc-in-large");
-const mainnetWstethWethIn = readRecorded("m-wsteth-weth-in");
-const mainnetWstethWethOut = readRecorded("m-wsteth-weth-out");
+const baseCbbtcUsdcIn = readRecorded('b-cbbtc-usdc-in');
+const baseCbbtcUsdcOut = readRecorded('b-cbbtc-usdc-out');
+const baseWethUsdcInSmall = readRecorded('b-weth-usdc-in-small');
+const baseWstethWethOut = readRecorded('b-wsteth-weth-out');
+const mainnetCbbtcUsdcInSmall = readRecorded('m-cbbtc-usdc-in-small');
+const mainnetUsdtWethOut = readRecorded('m-usdt-weth-out');
+const mainnetWbtcUsdcIn = readRecorded('m-wbtc-usdc-in');
+const mainnetWethUsdcInLarge = readRecorded('m-weth-usdc-in-large');
+const mainnetWstethWethIn = readRecorded('m-wsteth-weth-in');
+const mainnetWstethWethOut = readRecorded('m-wsteth-weth-out');
 
 const route = ({
   label,
   chainId,
   response,
-}: Pick<
-  RecordedZeroExRoute,
-  "label" | "chainId" | "response"
->): RecordedZeroExRoute => {
+}: Pick<RecordedZeroExRoute, 'label' | 'chainId' | 'response'>): RecordedZeroExRoute => {
   const sellToken = getAddress(response.sellToken);
   const buyToken = getAddress(response.buyToken);
   if (response.maxSellAmount !== undefined) {
     return {
       label,
       chainId,
-      kind: "lever",
+      kind: 'lever',
       marketParams: { loanToken: sellToken, collateralToken: buyToken },
       amount: BigInt(response.buyAmount),
       response,
@@ -68,9 +62,9 @@ const route = ({
   return {
     label,
     chainId,
-    kind: "delever",
+    kind: 'delever',
     marketParams: { loanToken: buyToken, collateralToken: sellToken },
-    amount: BigInt(response.sellAmount ?? "0"),
+    amount: BigInt(response.sellAmount ?? '0'),
     response,
   };
 };
@@ -84,52 +78,52 @@ const route = ({
  */
 export const recordedZeroExRoutes: readonly RecordedZeroExRoute[] = [
   route({
-    label: "Ethereum wstETH to WETH exact input (5 fills)",
+    label: 'Ethereum wstETH to WETH exact input (5 fills)',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetWstethWethIn,
   }),
   route({
-    label: "Ethereum WETH to wstETH exact output",
+    label: 'Ethereum WETH to wstETH exact output',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetWstethWethOut,
   }),
   route({
-    label: "Ethereum WBTC to USDC exact input (5 fills)",
+    label: 'Ethereum WBTC to USDC exact input (5 fills)',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetWbtcUsdcIn,
   }),
   route({
-    label: "Ethereum USDT to WETH exact output",
+    label: 'Ethereum USDT to WETH exact output',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetUsdtWethOut,
   }),
   route({
-    label: "Ethereum cbBTC to USDC small exact input (RFQ)",
+    label: 'Ethereum cbBTC to USDC small exact input (RFQ)',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetCbbtcUsdcInSmall,
   }),
   route({
-    label: "Ethereum 500 WETH to USDC exact input (11 fills)",
+    label: 'Ethereum 500 WETH to USDC exact input (11 fills)',
     chainId: 1 satisfies ChainId.EthMainnet,
     response: mainnetWethUsdcInLarge,
   }),
   route({
-    label: "Base cbBTC to USDC exact input",
+    label: 'Base cbBTC to USDC exact input',
     chainId: 8453 satisfies ChainId.BaseMainnet,
     response: baseCbbtcUsdcIn,
   }),
   route({
-    label: "Base USDC to cbBTC exact output",
+    label: 'Base USDC to cbBTC exact output',
     chainId: 8453 satisfies ChainId.BaseMainnet,
     response: baseCbbtcUsdcOut,
   }),
   route({
-    label: "Base WETH to wstETH exact output",
+    label: 'Base WETH to wstETH exact output',
     chainId: 8453 satisfies ChainId.BaseMainnet,
     response: baseWstethWethOut,
   }),
   route({
-    label: "Base WETH to USDC small exact input",
+    label: 'Base WETH to USDC small exact input',
     chainId: 8453 satisfies ChainId.BaseMainnet,
     response: baseWethUsdcInSmall,
   }),

@@ -1,25 +1,23 @@
-import { fc, test } from "@fast-check/vitest";
+import { fc, test } from '@fast-check/vitest';
 import {
   type AccrualPosition,
   type MarketId,
   MathLib,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { describe, expect } from "vitest";
-import { UINT128_MAX } from "../../test/fixtures/properties.js";
+} from '@morpho-org/blue-sdk';
+import { describe, expect } from 'vitest';
+
+import { UINT128_MAX } from '../../test/fixtures/properties.js';
 import {
   BorrowExceedsSafeLtvError,
   WithdrawExceedsCollateralError,
   WithdrawMakesPositionUnhealthyError,
-} from "../types/index.js";
-import { DEFAULT_LLTV_BUFFER } from "./constant.js";
-import { getSafeLtv } from "./ltv.js";
-import {
-  validatePositionHealth,
-  validatePositionHealthAfterWithdraw,
-} from "./validate.js";
+} from '../types/index.js';
+import { DEFAULT_LLTV_BUFFER } from './constant.js';
+import { getSafeLtv } from './ltv.js';
+import { validatePositionHealth, validatePositionHealthAfterWithdraw } from './validate.js';
 
-const marketId = `0x${"11".repeat(32)}` as MarketId;
+const marketId = `0x${'11'.repeat(32)}` as MarketId;
 const amount = fc.oneof(
   fc.constantFrom(0n, 1n, UINT128_MAX),
   fc.bigInt({ min: 0n, max: UINT128_MAX }),
@@ -41,10 +39,8 @@ const maxBorrow = (
 ) => (((collateral * oraclePrice) / ORACLE_PRICE_SCALE) * ltv) / MathLib.WAD;
 // morpho-blue SharesMathLib.sol: VIRTUAL_SHARES = 1e6, VIRTUAL_ASSETS = 1.
 const VIRTUAL_SHARES = 10n ** 6n;
-const toAssetsUp = (
-  shares: bigint,
-  { assets, supply }: { assets: bigint; supply: bigint },
-) => MathLib.mulDivUp(shares, assets + 1n, supply + VIRTUAL_SHARES);
+const toAssetsUp = (shares: bigint, { assets, supply }: { assets: bigint; supply: bigint }) =>
+  MathLib.mulDivUp(shares, assets + 1n, supply + VIRTUAL_SHARES);
 const toSharesUp = (
   assets: bigint,
   { totalAssets, supply }: { totalAssets: bigint; supply: bigint },
@@ -64,9 +60,7 @@ const borrowMarket = fc
   })
   .map(({ totalBorrowShares, assetsRaw, sharesRaw, pricedAtOne }) => {
     const assetsCap = totalBorrowShares + VIRTUAL_SHARES - 1n;
-    const totalBorrowAssets = pricedAtOne
-      ? assetsCap
-      : assetsRaw % (assetsCap + 1n);
+    const totalBorrowAssets = pricedAtOne ? assetsCap : assetsRaw % (assetsCap + 1n);
     const borrowShares = sharesRaw % (totalBorrowShares + 1n);
     return {
       totalBorrowAssets,
@@ -92,7 +86,7 @@ const position = (
 // The SDK checks borrowAssets + borrowAmount + 1 against getSafeLtv(lltv). Morpho.sol
 // borrow mints toSharesUp(assets) and _isHealthy prices the new shares with toAssetsUp, so every
 // accepted borrow must stay within that +1 allowance and be healthy at the market LLTV.
-describe("validatePositionHealth", () => {
+describe('validatePositionHealth', () => {
   test.prop(
     [
       fc.record({
@@ -107,7 +101,7 @@ describe("validatePositionHealth", () => {
     ],
     { numRuns: 1_000 },
   )(
-    "behavior: accepts exactly the buffered bound, and accepted borrows are healthy on-chain",
+    'behavior: accepts exactly the buffered bound, and accepted borrows are healthy on-chain',
     ({
       collateral,
       extraCollateral,
@@ -133,8 +127,7 @@ describe("validatePositionHealth", () => {
             );
       const borrowedAfter = borrowAssets + borrowAmount + 1n;
       const accepts =
-        borrowedAfter <=
-        maxBorrow(totalCollateral, { oraclePrice, ltv: bufferedLltv });
+        borrowedAfter <= maxBorrow(totalCollateral, { oraclePrice, ltv: bufferedLltv });
       const run = () =>
         validatePositionHealth({
           positionData: position(collateral, { borrowAssets, oraclePrice }),
@@ -167,7 +160,7 @@ describe("validatePositionHealth", () => {
 // Same Morpho.sol _isHealthy check, on the collateral left after a withdrawal. The debt is the
 // position's toAssetsUp(borrowShares) and a withdrawal leaves it unchanged, so accepting at
 // getSafeLtv(lltv) implies health at the market LLTV; the property pins the exact bound.
-describe("validatePositionHealthAfterWithdraw", () => {
+describe('validatePositionHealthAfterWithdraw', () => {
   test.prop(
     [
       fc.record({
@@ -182,7 +175,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ],
     { numRuns: 1_000 },
   )(
-    "behavior: accepts exactly the buffered bound",
+    'behavior: accepts exactly the buffered bound',
     ({
       collateral: collateralRaw,
       withdrawRaw,
@@ -206,24 +199,16 @@ describe("validatePositionHealthAfterWithdraw", () => {
           : null;
       if (minLeft != null) {
         const ltv = bufferedLltv;
-        expect(maxBorrow(minLeft, { oraclePrice, ltv })).toBeGreaterThanOrEqual(
-          borrowAssets,
-        );
-        expect(maxBorrow(minLeft - 1n, { oraclePrice, ltv })).toBeLessThan(
-          borrowAssets,
-        );
+        expect(maxBorrow(minLeft, { oraclePrice, ltv })).toBeGreaterThanOrEqual(borrowAssets);
+        expect(maxBorrow(minLeft - 1n, { oraclePrice, ltv })).toBeLessThan(borrowAssets);
       }
       // Boundary arm: withdraw down to minLeft (accepted) or one more (rejected).
-      const collateral =
-        minLeft == null ? collateralRaw : minLeft + collateralRaw;
+      const collateral = minLeft == null ? collateralRaw : minLeft + collateralRaw;
       const withdrawAmount =
-        minLeft == null
-          ? withdrawRaw % (collateral + 1n)
-          : collateral - minLeft + boundaryDelta;
+        minLeft == null ? withdrawRaw % (collateral + 1n) : collateral - minLeft + boundaryDelta;
       const left = collateral - withdrawAmount;
       const accepts =
-        borrowAssets === 0n ||
-        borrowAssets <= maxBorrow(left, { oraclePrice, ltv: bufferedLltv });
+        borrowAssets === 0n || borrowAssets <= maxBorrow(left, { oraclePrice, ltv: bufferedLltv });
       const run = () =>
         validatePositionHealthAfterWithdraw({
           positionData: position(collateral, { borrowAssets, oraclePrice }),

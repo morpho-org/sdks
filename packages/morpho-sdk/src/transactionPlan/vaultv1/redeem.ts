@@ -1,9 +1,11 @@
-import type { Client } from "viem";
-import { vaultV1Redeem } from "../../actions/vaultV1/redeem.js";
-import type { Transaction, VaultV1RedeemAction } from "../../types/index.js";
-import { selectVaultPermit } from "../permit.js";
-import { prepareVaultRedeem, type RedeemPlanParams } from "../redeem.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
+import type { Client } from 'viem';
+
+import type { Transaction, VaultV1RedeemAction } from '../../types/index.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV1Redeem } from '../../actions/vaultV1/redeem.js';
+import { selectVaultPermit } from '../permit.js';
+import { prepareVaultRedeem, type RedeemPlanParams } from '../redeem.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -69,12 +71,12 @@ export async function prepareVaultV1Redeem(
   client: Client,
   params: VaultV1RedeemPlanParams,
 ): Promise<TransactionPlan> {
-  return prepareVaultRedeem(client, { ...params, type: "vaultV1Redeem" });
+  return prepareVaultRedeem(client, { ...params, type: 'vaultV1Redeem' });
 }
 
 /** @internal Encodes a redemption from fixed inputs and the referenced share permit. */
 export function buildVaultV1Redeem(
-  action: Extract<Action, { type: "vaultV1Redeem" }>,
+  action: Extract<Action, { type: 'vaultV1Redeem' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1RedeemAction>> {
   const { chainId, account, ...args } = action.inputs;

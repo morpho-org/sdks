@@ -1,11 +1,11 @@
-import { VaultUser } from "@morpho-org/blue-sdk";
+import { VaultUser } from '@morpho-org/blue-sdk';
 
-import { fetchVaultUser } from "../fetch/index.js";
+import { fetchVaultUser } from '../fetch/index.js';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace VaultUser {
-    let fetch: typeof fetchVaultUser;
+    export let fetch: typeof fetchVaultUser;
   }
 }
 

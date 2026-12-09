@@ -1,28 +1,26 @@
-import { describe, expect, test } from "vitest";
-import {
-  midnightAddresses,
-  midnightChainId,
-} from "../../test/fixtures/midnight.js";
-import { UnsupportedErc20ApprovalSpenderError } from "../types/index.js";
-import { validateRequirementSpender } from "./validateRequirementSpender.js";
+import { describe, expect, test } from 'vitest';
 
-describe("validateRequirementSpender", () => {
-  test("default", () => {
+import { midnightAddresses, midnightChainId } from '../../test/fixtures/midnight.js';
+import { UnsupportedErc20ApprovalSpenderError } from '../types/index.js';
+import { validateRequirementSpender } from './validateRequirementSpender.js';
+
+describe('validateRequirementSpender', () => {
+  test('default', () => {
     expect(() =>
       validateRequirementSpender({
         chainId: midnightChainId,
         spender: midnightAddresses.midnight,
-        allowed: ["midnight"],
+        allowed: ['midnight'],
       }),
     ).not.toThrow();
   });
 
-  test("error: UnsupportedErc20ApprovalSpenderError", () => {
+  test('error: UnsupportedErc20ApprovalSpenderError', () => {
     expect(() =>
       validateRequirementSpender({
         chainId: midnightChainId,
         spender: midnightAddresses.taker,
-        allowed: ["midnight"],
+        allowed: ['midnight'],
       }),
     ).toThrow(UnsupportedErc20ApprovalSpenderError);
   });

@@ -1,17 +1,17 @@
-import type { Address, BigIntish, Hash } from "../../types.js";
-import { type IVaultV2Adapter, VaultV2Adapter } from "./VaultV2Adapter.js";
+import type { Address, BigIntish, Hash } from '../../types.js';
+
+import { type IVaultV2Adapter, VaultV2Adapter } from './VaultV2Adapter.js';
 import {
   type IVaultV2MidnightAdapterMarket,
   type IVaultV2MidnightAdapterMarketData,
   type VaultV2MidnightAdapterMarketData,
   VaultV2MidnightAdapterUtils,
-} from "./VaultV2MidnightAdapterUtils.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+} from './VaultV2MidnightAdapterUtils.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
 /** Plain input shape for a Vault V2 Midnight adapter. */
-export interface IVaultV2MidnightAdapter
-  extends Omit<IVaultV2Adapter, "adapterId" | "type"> {
-  readonly type?: "VaultV2MidnightAdapter";
+export interface IVaultV2MidnightAdapter extends Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
+  readonly type?: 'VaultV2MidnightAdapter';
   /** Vault asset address. */
   readonly asset: Address;
   /** Midnight contract address. */
@@ -19,9 +19,7 @@ export interface IVaultV2MidnightAdapter
   /** Midnight market ids the adapter holds positions in (at most 250). */
   readonly marketIds: readonly Hash[];
   /** Stored per-market data keyed by Midnight market id: `netCredit` in asset units, `netRate` WAD-scaled per second, `maturity` as a Unix timestamp in seconds. */
-  readonly marketData: Readonly<
-    Record<Hash, IVaultV2MidnightAdapterMarketData>
-  >;
+  readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
   /** Ascending duration-cap thresholds in seconds. */
   readonly durations: readonly BigIntish[];
   /** Stored cumulative net-credit totals in asset units: entry `i` sums `marketData.netCredit` over markets with `max(maturity - block.timestamp, 0) >= durations[i]` (inclusive, overlapping, not disjoint buckets). */
@@ -43,12 +41,9 @@ export interface IVaultV2MidnightAdapter
  * Midnight market IDs is face-value net credit, which can exceed discounted
  * `realAssets` before maturity; cap headroom is consumed at face value.
  */
-export class VaultV2MidnightAdapter
-  extends VaultV2Adapter
-  implements IVaultV2MidnightAdapter
-{
+export class VaultV2MidnightAdapter extends VaultV2Adapter implements IVaultV2MidnightAdapter {
   /** Adapter type discriminator. */
-  public declare readonly type: "VaultV2MidnightAdapter";
+  declare public readonly type: 'VaultV2MidnightAdapter';
   /** Vault asset address. */
   public readonly asset: Address;
   /** Midnight contract address. */
@@ -56,9 +51,7 @@ export class VaultV2MidnightAdapter
   /** Midnight market ids the adapter holds positions in (at most 250). */
   public readonly marketIds: readonly Hash[];
   /** Stored per-market data keyed by Midnight market id: `netCredit` in asset units, `netRate` WAD-scaled per second, `maturity` as a Unix timestamp in seconds. */
-  public readonly marketData: Readonly<
-    Record<Hash, VaultV2MidnightAdapterMarketData>
-  >;
+  public readonly marketData: Readonly<Record<Hash, VaultV2MidnightAdapterMarketData>>;
   /** Ascending duration-cap thresholds in seconds. */
   public readonly durations: readonly bigint[];
   /** Stored cumulative net-credit totals in asset units: entry `i` sums `marketData.netCredit` over markets with `max(maturity - block.timestamp, 0) >= durations[i]` (inclusive, overlapping, not disjoint buckets). */
@@ -135,7 +128,7 @@ export class VaultV2MidnightAdapter
   static familyCapId(
     market: Pick<
       IVaultV2MidnightAdapterMarket,
-      "collateralParams" | "rcfThreshold" | "liquidatorGate" | "enterGate"
+      'collateralParams' | 'rcfThreshold' | 'liquidatorGate' | 'enterGate'
     >,
   ): Hash {
     return VaultV2MidnightAdapterUtils.familyCapId(market);
@@ -180,7 +173,7 @@ export class VaultV2MidnightAdapter
     shortfallAllowance,
   }: IVaultV2MidnightAdapter) {
     super({
-      type: "VaultV2MidnightAdapter",
+      type: 'VaultV2MidnightAdapter',
       address,
       parentVault,
       skimRecipient,

@@ -1,27 +1,23 @@
-import { addressesRegistry } from "@morpho-org/blue-sdk";
-import { getPermit2TransferFromTypedData } from "@morpho-org/blue-sdk-viem";
-import {
-  ChainId,
-  getChainAddress,
-  Time,
-  UnknownAddressError,
-} from "@morpho-org/morpho-ts";
-import { createWalletClient, http, maxUint256, verifyTypedData } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { signTypedData } from "viem/actions";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { addressesRegistry } from '@morpho-org/blue-sdk';
+import { getPermit2TransferFromTypedData } from '@morpho-org/blue-sdk-viem';
+import { ChainId, getChainAddress, Time, UnknownAddressError } from '@morpho-org/morpho-ts';
+import { createWalletClient, http, maxUint256, verifyTypedData } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { signTypedData } from 'viem/actions';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
   NegativeInputError,
   NonPositiveInputError,
   UnsupportedErc20ApprovalSpenderError,
-} from "../../../types/index.js";
-import { encodeErc20Permit2SignatureTransfer } from "./encodeErc20Permit2SignatureTransfer.js";
+} from '../../../types/index.js';
+import { encodeErc20Permit2SignatureTransfer } from './encodeErc20Permit2SignatureTransfer.js';
 
 const account = privateKeyToAccount(
-  "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 );
 const walletClient = createWalletClient({
   account,
@@ -29,11 +25,11 @@ const walletClient = createWalletClient({
   transport: http(),
 });
 
-describe("encodeErc20Permit2SignatureTransfer", () => {
-  test("signs an exact uint256 SignatureTransfer for BlueBundlesV1", async () => {
+describe('encodeErc20Permit2SignatureTransfer', () => {
+  test('signs an exact uint256 SignatureTransfer for BlueBundlesV1', async () => {
     const { usdc, bundles } = addressesRegistry[mainnet.id];
     const spender = bundles?.blueBundlesV1;
-    if (spender == null) throw new Error("BlueBundlesV1 is not registered");
+    if (spender == null) throw new Error('BlueBundlesV1 is not registered');
 
     const requirement = encodeErc20Permit2SignatureTransfer({
       token: usdc,
@@ -46,7 +42,7 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     const signed = await requirement.sign(walletClient, account.address);
 
     expect(signed.action).toMatchObject({
-      type: "permit2SignatureTransfer",
+      type: 'permit2SignatureTransfer',
       args: {
         spender,
         amount: maxUint256,
@@ -56,7 +52,7 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     });
     expect(signed.args.amount).toBe(maxUint256);
     expect(signed.args.nonce).toBe(maxUint256);
-    expect("expiration" in signed.args).toBe(false);
+    expect('expiration' in signed.args).toBe(false);
     expect(Object.isFrozen(signed)).toBe(true);
     await expect(
       verifyTypedData({
@@ -79,7 +75,7 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
   const base = () => {
     const { usdc, bundles } = addressesRegistry[mainnet.id];
     const spender = bundles?.blueBundlesV1;
-    if (spender == null) throw new Error("BlueBundlesV1 is not registered");
+    if (spender == null) throw new Error('BlueBundlesV1 is not registered');
     return {
       token: usdc,
       spender,
@@ -90,13 +86,13 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     };
   };
 
-  test("error: NegativeInputError when amount is negative", () => {
-    expect(() =>
-      encodeErc20Permit2SignatureTransfer({ ...base(), amount: -1n }),
-    ).toThrow(NegativeInputError);
+  test('error: NegativeInputError when amount is negative', () => {
+    expect(() => encodeErc20Permit2SignatureTransfer({ ...base(), amount: -1n })).toThrow(
+      NegativeInputError,
+    );
   });
 
-  test("error: InputExceedsMaxError when amount exceeds uint256", () => {
+  test('error: InputExceedsMaxError when amount exceeds uint256', () => {
     expect(() =>
       encodeErc20Permit2SignatureTransfer({
         ...base(),
@@ -105,13 +101,13 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: NegativeInputError when nonce is negative", () => {
-    expect(() =>
-      encodeErc20Permit2SignatureTransfer({ ...base(), nonce: -1n }),
-    ).toThrow(NegativeInputError);
+  test('error: NegativeInputError when nonce is negative', () => {
+    expect(() => encodeErc20Permit2SignatureTransfer({ ...base(), nonce: -1n })).toThrow(
+      NegativeInputError,
+    );
   });
 
-  test("error: InputExceedsMaxError when nonce exceeds uint256", () => {
+  test('error: InputExceedsMaxError when nonce exceeds uint256', () => {
     expect(() =>
       encodeErc20Permit2SignatureTransfer({
         ...base(),
@@ -120,13 +116,13 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: NonPositiveInputError when deadline is not positive", () => {
-    expect(() =>
-      encodeErc20Permit2SignatureTransfer({ ...base(), deadline: 0n }),
-    ).toThrow(NonPositiveInputError);
+  test('error: NonPositiveInputError when deadline is not positive', () => {
+    expect(() => encodeErc20Permit2SignatureTransfer({ ...base(), deadline: 0n })).toThrow(
+      NonPositiveInputError,
+    );
   });
 
-  test("error: InputExceedsMaxError when deadline exceeds uint256", () => {
+  test('error: InputExceedsMaxError when deadline exceeds uint256', () => {
     expect(() =>
       encodeErc20Permit2SignatureTransfer({
         ...base(),
@@ -135,13 +131,13 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: ExpiredDeadlineError when deadline is in the past", () => {
-    expect(() =>
-      encodeErc20Permit2SignatureTransfer({ ...base(), deadline: 1n }),
-    ).toThrow(ExpiredDeadlineError);
+  test('error: ExpiredDeadlineError when deadline is in the past', () => {
+    expect(() => encodeErc20Permit2SignatureTransfer({ ...base(), deadline: 1n })).toThrow(
+      ExpiredDeadlineError,
+    );
   });
 
-  test("behavior: a deadline that has passed on the wall clock is accepted with an earlier now", () => {
+  test('behavior: a deadline that has passed on the wall clock is accepted with an earlier now', () => {
     const deadline = Time.timestamp() - Time.s.from.h(1n);
     const requirement = encodeErc20Permit2SignatureTransfer({
       ...base(),
@@ -149,17 +145,17 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
       now: deadline - 1n,
     });
 
-    expect(requirement.action.type).toBe("permit2SignatureTransfer");
+    expect(requirement.action.type).toBe('permit2SignatureTransfer');
   });
 
-  test("error: UnknownAddressError when the chain has no registered Permit2", () => {
+  test('error: UnknownAddressError when the chain has no registered Permit2', () => {
     // HyperliquidMainnet registers BlueBundlesV1 but no canonical Permit2, so the SignatureTransfer
     // domain would sign a domain-less separator. The encoder must reject it before signing.
     const chainId = ChainId.HyperliquidMainnet;
-    const spender = getChainAddress(chainId, "bundles.blueBundlesV1");
+    const spender = getChainAddress(chainId, 'bundles.blueBundlesV1');
     expect(() =>
       encodeErc20Permit2SignatureTransfer({
-        token: "0x0000000000000000000000000000000000000001",
+        token: '0x0000000000000000000000000000000000000001',
         spender,
         amount: 1_000_000n,
         chainId,
@@ -169,18 +165,18 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     ).toThrow(UnknownAddressError);
   });
 
-  test("error: UnsupportedErc20ApprovalSpenderError when spender is not BlueBundlesV1", () => {
+  test('error: UnsupportedErc20ApprovalSpenderError when spender is not BlueBundlesV1', () => {
     // Permit2 SignatureTransfer for a direct Blue write must name BlueBundlesV1; any other spender
     // is rejected before signing.
     expect(() =>
       encodeErc20Permit2SignatureTransfer({
         ...base(),
-        spender: "0x1111111111111111111111111111111111111111",
+        spender: '0x1111111111111111111111111111111111111111',
       }),
     ).toThrow(UnsupportedErc20ApprovalSpenderError);
   });
 
-  test("action.typedData carries the SignatureTransfer payload", () => {
+  test('action.typedData carries the SignatureTransfer payload', () => {
     const params = base();
     const requirement = encodeErc20Permit2SignatureTransfer(params);
 
@@ -198,7 +194,7 @@ describe("encodeErc20Permit2SignatureTransfer", () => {
     );
   });
 
-  test("behavior: signing action.typedData externally matches sign()", async () => {
+  test('behavior: signing action.typedData externally matches sign()', async () => {
     const requirement = encodeErc20Permit2SignatureTransfer(base());
 
     const typedData = requirement.action.typedData;

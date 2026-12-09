@@ -1,29 +1,19 @@
-import { fc, test } from "@fast-check/vitest";
-import { MathLib } from "@morpho-org/morpho-ts";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { MathLib } from '@morpho-org/morpho-ts';
+import { describe, expect } from 'vitest';
 
-import { CBP } from "../constants.js";
-import type { SettlementFeeCbps } from "./Market.js";
-import { MarketUtils } from "./MarketUtils.js";
+import type { SettlementFeeCbps } from './Market.js';
+
+import { CBP } from '../constants.js';
+import { MarketUtils } from './MarketUtils.js';
 
 const WAD = MathLib.WAD;
 const DAY = 86_400n;
 
 // Midnight src/Midnight.sol settlementFee breakpoints.
-const BREAKPOINTS = [
-  0n,
-  DAY,
-  7n * DAY,
-  30n * DAY,
-  90n * DAY,
-  180n * DAY,
-  360n * DAY,
-] as const;
+const BREAKPOINTS = [0n, DAY, 7n * DAY, 30n * DAY, 90n * DAY, 180n * DAY, 360n * DAY] as const;
 
-const refSettlementFee = (
-  cbps: SettlementFeeCbps,
-  timeToMaturity: bigint,
-): bigint => {
+const refSettlementFee = (cbps: SettlementFeeCbps, timeToMaturity: bigint): bigint => {
   if (timeToMaturity >= BREAKPOINTS[6]) return BigInt(cbps[6]) * CBP;
 
   const [start, end, cbpLower, cbpUpper] =
@@ -41,10 +31,7 @@ const refSettlementFee = (
   const feeLower = BigInt(cbpLower) * CBP;
   const feeUpper = BigInt(cbpUpper) * CBP;
 
-  return (
-    (feeLower * (end - timeToMaturity) + feeUpper * (timeToMaturity - start)) /
-    (end - start)
-  );
+  return (feeLower * (end - timeToMaturity) + feeUpper * (timeToMaturity - start)) / (end - start);
 };
 
 const refAdjacentFees = (cbps: SettlementFeeCbps, timeToMaturity: bigint) => {
@@ -56,14 +43,13 @@ const refAdjacentFees = (cbps: SettlementFeeCbps, timeToMaturity: bigint) => {
       return [fees[i - 1]!, fees[i]!] as const;
     }
   }
-  throw new Error("unreachable");
+  throw new Error('unreachable');
 };
 
 // Midnight src/libraries/ConstantsLib.sol maxLif.
 const refLif = (lltv: bigint, cursor: bigint) =>
   mulDivDownRef(WAD, WAD, WAD - mulDivDownRef(cursor, WAD - lltv, WAD));
 
-// biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
 const mulDivDownRef = (x: bigint, y: bigint, d: bigint) => (x * y) / d;
 
 const cbpsArb: fc.Arbitrary<SettlementFeeCbps> = fc.tuple(
@@ -81,23 +67,14 @@ const ttmEdges = BREAKPOINTS.flatMap((breakpoint) => [
   breakpoint,
   breakpoint + 1n,
 ]);
-const ttmArb = fc.oneof(
-  fc.constantFrom(...ttmEdges),
-  fc.bigInt({ min: 0n, max: 2n * 360n * DAY }),
-);
+const ttmArb = fc.oneof(fc.constantFrom(...ttmEdges), fc.bigInt({ min: 0n, max: 2n * 360n * DAY }));
 
-const lltvArb = fc.oneof(
-  fc.constantFrom(1n, WAD - 1n, WAD),
-  fc.bigInt({ min: 1n, max: WAD }),
-);
-const cursorArb = fc.oneof(
-  fc.constantFrom(0n, WAD - 1n),
-  fc.bigInt({ min: 0n, max: WAD - 1n }),
-);
+const lltvArb = fc.oneof(fc.constantFrom(1n, WAD - 1n, WAD), fc.bigInt({ min: 1n, max: WAD }));
+const cursorArb = fc.oneof(fc.constantFrom(0n, WAD - 1n), fc.bigInt({ min: 0n, max: WAD - 1n }));
 
 // Midnight src/Midnight.sol settlementFee
-describe("MarketUtils.getSettlementFee", () => {
-  test("default", () => {
+describe('MarketUtils.getSettlementFee', () => {
+  test('default', () => {
     const cbps: SettlementFeeCbps = [1, 2, 3, 4, 5, 6, 7];
 
     // At each breakpoint the fee equals that bucket's cbp scaled by CBP.
@@ -112,7 +89,7 @@ describe("MarketUtils.getSettlementFee", () => {
   });
 
   test.prop([cbpsArb, ttmArb], { numRuns: 1000 })(
-    "behavior: equals the Solidity settlementFee port, bounded by adjacent buckets",
+    'behavior: equals the Solidity settlementFee port, bounded by adjacent buckets',
     (settlementFeeCbps, timeToMaturity) => {
       const fee = MarketUtils.getSettlementFee({
         settlementFeeCbps,
@@ -130,18 +107,10 @@ describe("MarketUtils.getSettlementFee", () => {
   test.prop([fc.record({ cbps: cbpsArb, a: ttmArb, b: ttmArb })], {
     numRuns: 1000,
   })(
-    "behavior: non-decreasing in time to maturity when cbp buckets are sorted",
+    'behavior: non-decreasing in time to maturity when cbp buckets are sorted',
     ({ cbps, a, b }) => {
       const s = [...cbps].sort((x, y) => x - y);
-      const sorted: SettlementFeeCbps = [
-        s[0]!,
-        s[1]!,
-        s[2]!,
-        s[3]!,
-        s[4]!,
-        s[5]!,
-        s[6]!,
-      ];
+      const sorted: SettlementFeeCbps = [s[0]!, s[1]!, s[2]!, s[3]!, s[4]!, s[5]!, s[6]!];
       const [t1, t2] = a <= b ? [a, b] : [b, a];
 
       expect(
@@ -160,24 +129,18 @@ describe("MarketUtils.getSettlementFee", () => {
 });
 
 // Midnight src/libraries/ConstantsLib.sol maxLif
-describe("MarketUtils.getLiquidationIncentiveFactor", () => {
-  test("default", () => {
+describe('MarketUtils.getLiquidationIncentiveFactor', () => {
+  test('default', () => {
     expect(
-      MarketUtils.getLiquidationIncentiveFactor(
-        770_000_000_000_000_000n,
-        250_000_000_000_000_000n,
-      ),
+      MarketUtils.getLiquidationIncentiveFactor(770_000_000_000_000_000n, 250_000_000_000_000_000n),
     ).toBe(refLif(770_000_000_000_000_000n, 250_000_000_000_000_000n));
   });
 
   test.prop([lltvArb, cursorArb], { numRuns: 1000 })(
-    "behavior: equals the Solidity maxLif port in both input forms, at least WAD",
+    'behavior: equals the Solidity maxLif port in both input forms, at least WAD',
     (lltv, cursor) => {
       const lif = MarketUtils.getLiquidationIncentiveFactor(lltv, cursor);
-      const objectForm = MarketUtils.getLiquidationIncentiveFactor(
-        { lltv },
-        cursor,
-      );
+      const objectForm = MarketUtils.getLiquidationIncentiveFactor({ lltv }, cursor);
 
       expect(lif).toBe(refLif(lltv, cursor));
       expect(objectForm).toBe(lif);
@@ -188,20 +151,18 @@ describe("MarketUtils.getLiquidationIncentiveFactor", () => {
 
   test.prop([fc.record({ lltv: lltvArb, a: cursorArb, b: cursorArb })], {
     numRuns: 1000,
-  })("behavior: non-decreasing in liquidation cursor", ({ lltv, a, b }) => {
+  })('behavior: non-decreasing in liquidation cursor', ({ lltv, a, b }) => {
     const [c1, c2] = a <= b ? [a, b] : [b, a];
-    expect(
-      MarketUtils.getLiquidationIncentiveFactor(lltv, c1),
-    ).toBeLessThanOrEqual(MarketUtils.getLiquidationIncentiveFactor(lltv, c2));
+    expect(MarketUtils.getLiquidationIncentiveFactor(lltv, c1)).toBeLessThanOrEqual(
+      MarketUtils.getLiquidationIncentiveFactor(lltv, c2),
+    );
   });
 
   test.prop([fc.record({ a: lltvArb, b: lltvArb, cursor: cursorArb })], {
     numRuns: 1000,
-  })("behavior: non-increasing in lltv", ({ a, b, cursor }) => {
+  })('behavior: non-increasing in lltv', ({ a, b, cursor }) => {
     const [l1, l2] = a <= b ? [a, b] : [b, a];
-    expect(
-      MarketUtils.getLiquidationIncentiveFactor(l1, cursor),
-    ).toBeGreaterThanOrEqual(
+    expect(MarketUtils.getLiquidationIncentiveFactor(l1, cursor)).toBeGreaterThanOrEqual(
       MarketUtils.getLiquidationIncentiveFactor(l2, cursor),
     );
   });

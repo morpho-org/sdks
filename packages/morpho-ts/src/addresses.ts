@@ -1,19 +1,20 @@
-import { getChecksumAddress } from "./address.js";
-import { ChainId } from "./chain.js";
+import type { DeepPartial, DottedKeys } from './types.js';
+
+import { getChecksumAddress } from './address.js';
+import { ChainId } from './chain.js';
 import {
   IncompleteChainRegistryError,
   RegistryValueAlreadyRegisteredError,
   UnknownAddressError,
   UnsupportedChainIdError,
-} from "./errors.js";
-import type { DeepPartial, DottedKeys } from "./types.js";
-import { deepFreeze, entries, fromEntries, isHexEqual, keys } from "./utils.js";
+} from './errors.js';
+import { deepFreeze, entries, fromEntries, isHexEqual, keys } from './utils.js';
 
 /** Address used to replicate an erc20-behaviour for native token.
  *
  * NB: data might differ from expected onchain native token data
  */
-export const NATIVE_ADDRESS = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
+export const NATIVE_ADDRESS = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE';
 
 /** Registry entry for protocol, adapter, factory, and token addresses on one chain. */
 export interface ChainAddresses {
@@ -121,994 +122,934 @@ export interface ChainAddresses {
 
 const _addressesRegistry = {
   [ChainId.EthMainnet]: {
-    blue: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0xaf85aF286637A033BE7d59ED8cC566afa3309B02",
-      vaultBundlesV1: "0x02912516d49dE997db75B9D7858faAE59209650B",
-      blueBundlesV1: "0x38B0C12AB81976e9417D4ebfe2A34DB6DF22e6AD",
+      vaultExitBundlesV1: '0xaf85aF286637A033BE7d59ED8cC566afa3309B02',
+      vaultBundlesV1: '0x02912516d49dE997db75B9D7858faAE59209650B',
+      blueBundlesV1: '0x38B0C12AB81976e9417D4ebfe2A34DB6DF22e6AD',
     },
-    adaptiveCurveIrm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
-    vaultV2BluePublicAllocator: "0x00b8e1509398ED692C3F326CbAf1694F9A881e27",
-    metaMorphoFactory: "0x1897A8997241C1cD4bD0698647e4EB7213535c24",
-    vaultV2Factory: "0xA1D94F746dEfa1928926b84fB2596c06926C0405",
-    morphoMarketV1AdapterFactory: "0xb049465969ac6355127cDf9E88deE63d25204d5D",
-    morphoMarketV1AdapterV2Factory:
-      "0x32BB1c0D48D8b1B3363e86eeB9A0300BAd61ccc1",
-    morphoVaultV1AdapterFactory: "0xD1B8E2dee25c2b89DCD2f98448a7ce87d6F63394",
-    registryList: "0x3696c5eAe4a7Ffd04Ea163564571E9CD8Ed9364e",
-    chainlinkOracleFactory: "0x3A7bB36Ee3f3eE32A60e9f2b33c1e5f2E83ad766",
+    adaptiveCurveIrm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
+    vaultV2BluePublicAllocator: '0x00b8e1509398ED692C3F326CbAf1694F9A881e27',
+    metaMorphoFactory: '0x1897A8997241C1cD4bD0698647e4EB7213535c24',
+    vaultV2Factory: '0xA1D94F746dEfa1928926b84fB2596c06926C0405',
+    morphoMarketV1AdapterFactory: '0xb049465969ac6355127cDf9E88deE63d25204d5D',
+    morphoMarketV1AdapterV2Factory: '0x32BB1c0D48D8b1B3363e86eeB9A0300BAd61ccc1',
+    morphoVaultV1AdapterFactory: '0xD1B8E2dee25c2b89DCD2f98448a7ce87d6F63394',
+    registryList: '0x3696c5eAe4a7Ffd04Ea163564571E9CD8Ed9364e',
+    chainlinkOracleFactory: '0x3A7bB36Ee3f3eE32A60e9f2b33c1e5f2E83ad766',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x6FF33615e792E35ed1026ea7cACCf42D9BF83476",
+    preLiquidationFactory: '0x6FF33615e792E35ed1026ea7cACCf42D9BF83476',
 
-    wNative: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+    wNative: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
     /** DAI token with the DAI-specific permit implementation required by permit flows. */
-    dai: "0x6B175474E89094C44Da98b954EedeAC495271d0F",
+    dai: '0x6B175474E89094C44Da98b954EedeAC495271d0F',
     /** Spark Savings DAI ERC4626 vault token mapped as a known Ethereum asset. */
-    sDai: "0x83F20F44975D03b1b09e64809B757c47f942BEeA",
+    sDai: '0x83F20F44975D03b1b09e64809B757c47f942BEeA',
     /** Maker token mapped as a known Ethereum asset. */
-    mkr: "0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2",
-    stEth: "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84",
-    wstEth: "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
+    mkr: '0x9f8F72aA9304c8B593d555F12eF6589cC3A579A2',
+    stEth: '0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84',
+    wstEth: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0',
     /** StakeWise osETH token mapped as a known Ethereum liquid staking asset. */
-    osEth: "0xf1C9acDc66974dFB6dEcB12aA385b9cD01190E38",
+    osEth: '0xf1C9acDc66974dFB6dEcB12aA385b9cD01190E38',
     /** Backed bIB01 token mapped as the underlying asset for its wrapped permissioned token. */
-    bIB01: "0xCA30c93B02514f86d5C86a6e375E3A330B435Fb5",
+    bIB01: '0xCA30c93B02514f86d5C86a6e375E3A330B435Fb5',
     /**
      * Wrapped Backed bIB01 permissioned token.
      *
      * If this address changes, verify whether the replacement has simple permit support.
      */
-    wbIB01: "0xcA2A7068e551d5C4482eb34880b194E4b945712F",
+    wbIB01: '0xcA2A7068e551d5C4482eb34880b194E4b945712F',
     /** Backed bC3M token mapped as the underlying asset for its wrapped permissioned token. */
-    bC3M: "0x2F123cF3F37CE3328CC9B5b8415f9EC5109b45e7",
+    bC3M: '0x2F123cF3F37CE3328CC9B5b8415f9EC5109b45e7',
     /**
      * Wrapped Backed bC3M permissioned token.
      *
      * If this address changes, verify whether the replacement has simple permit support.
      */
-    wbC3M: "0x95D7337d43340E2721960Dc402D9b9117f0d81a2",
+    wbC3M: '0x95D7337d43340E2721960Dc402D9b9117f0d81a2',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
     /** EURC token with permit version 2 support required by permit flows. */
-    eurc: "0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c",
+    eurc: '0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c',
     /** USDT token mapped as a known Ethereum stablecoin asset. */
-    usdt: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+    usdt: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
     /** crvUSD token mapped as a known Ethereum stablecoin asset. */
-    crvUsd: "0xf939E0A03FB07F59A73314E73794Be0E57ac1b4E",
+    crvUsd: '0xf939E0A03FB07F59A73314E73794Be0E57ac1b4E',
 
     /** Morpho-specific staked Convex wrapper for the Curve USDT/WBTC/WETH pool token. */
-    "stkcvxcrvUSDTWBTCWETH-morpho":
-      "0xb0Ce26C88e4e7DCa51968b6047f44646f5064278",
+    'stkcvxcrvUSDTWBTCWETH-morpho': '0xb0Ce26C88e4e7DCa51968b6047f44646f5064278',
     /** Curve USDT/WBTC/WETH pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    crvUSDTWBTCWETH: "0xf5f5B97624542D72A9E06f04804Bf81baA15e2B4",
+    crvUSDTWBTCWETH: '0xf5f5B97624542D72A9E06f04804Bf81baA15e2B4',
     /** Morpho-specific staked Convex wrapper for the Curve USDC/WBTC/WETH pool token. */
-    "stkcvxcrvUSDCWBTCWETH-morpho":
-      "0x0ea1a65A2c255f24Ee8D81eA6AaC54Decd9d269e",
+    'stkcvxcrvUSDCWBTCWETH-morpho': '0x0ea1a65A2c255f24Ee8D81eA6AaC54Decd9d269e',
     /** Curve USDC/WBTC/WETH pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    crvUSDCWBTCWETH: "0x7F86Bf177Dd4F3494b841a37e810A34dD56c829B",
+    crvUSDCWBTCWETH: '0x7F86Bf177Dd4F3494b841a37e810A34dD56c829B',
     /** Morpho-specific staked Convex wrapper for the Curve CRV/USDT/BTC/wstETH pool token. */
-    "stkcvxcrvCRVUSDTBTCWSTETH-morpho":
-      "0x3ce8Ec9f3d89aD0A2DdbCC3FDB8991BD241Fc82E",
+    'stkcvxcrvCRVUSDTBTCWSTETH-morpho': '0x3ce8Ec9f3d89aD0A2DdbCC3FDB8991BD241Fc82E',
     /** Curve CRV/USDT/BTC/wstETH pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    crvCRVUSDTBTCWSTETH: "0x2889302a794dA87fBF1D6Db415C1492194663D13",
+    crvCRVUSDTBTCWSTETH: '0x2889302a794dA87fBF1D6Db415C1492194663D13',
     /** Morpho-specific staked Convex wrapper for the Curve TryLSD pool token. */
-    "stkcvxTryLSD-morpho": "0x6BA072F0d22806F2C52e9792AF47f2D59103BEBE",
+    'stkcvxTryLSD-morpho': '0x6BA072F0d22806F2C52e9792AF47f2D59103BEBE',
     /** Curve TryLSD pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    tryLSD: "0x2570f1bD5D2735314FC102eb12Fc1aFe9e6E7193",
+    tryLSD: '0x2570f1bD5D2735314FC102eb12Fc1aFe9e6E7193',
     /** Morpho-specific staked Convex wrapper for the Curve crvUSD/ETH/CRV pool token. */
-    "stkcvxcrvUSDETHCRV-morpho": "0xAc904BAfBb5FB04Deb2b6198FdCEedE75a78Ce5a",
+    'stkcvxcrvUSDETHCRV-morpho': '0xAc904BAfBb5FB04Deb2b6198FdCEedE75a78Ce5a',
     /** Curve crvUSD/ETH/CRV pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    crvUSDETHCRV: "0x4eBdF703948ddCEA3B11f675B4D1Fba9d2414A14",
+    crvUSDETHCRV: '0x4eBdF703948ddCEA3B11f675B4D1Fba9d2414A14',
     /** Morpho-specific staked Convex wrapper for the Curve 2BTC-f pool token. */
-    "stkcvx2BTC-f-morpho": "0x385E12cf4040543Bc8C18e05C1298Be5B04f3f5e",
+    'stkcvx2BTC-f-morpho': '0x385E12cf4040543Bc8C18e05C1298Be5B04f3f5e',
     /** Curve 2BTC-f pool token mapped as the unwrapped asset for its Morpho Convex wrapper. */
-    "2BTC-f": "0xB7ECB2AA52AA64a717180E030241bC75Cd946726",
+    '2BTC-f': '0xB7ECB2AA52AA64a717180E030241bC75Cd946726',
 
-    midnight: "0x471686c42792F93528B000beF54bC10E3aa2045f",
-    midnightBundlesV2: "0x78edB268D228529715744211E11A5d50fd2BDbA4",
-    midnightBlueBuyCallbackFactory:
-      "0x172d1FdC5f79bFe1ED46448f18541E591E5c93a7",
-    midnightMempool: "0xde2d62449301a09A51EbF9326EA60d2e8BF4A8F7",
-    ecrecoverRatifier: "0xAC439c81CAA6ef4C7B7E8F0110F8CE63A4b6D43e",
-    ecrecoverAuthorizer: "0xfC3303119E46AF831CacdBDB6e1A04C9C369ffF7",
-    setterRatifier: "0xb72c416382c8A6399D0765CebfB032F040B00B3c",
-    priceRatifierV1: "0x5A7CbC4458344fd11E1ED81D7834082a1138f975",
-    rateRatifierV1: "0x14A4cd3D7a28d90D37fd0917EDeaa496E5931095",
+    midnight: '0x471686c42792F93528B000beF54bC10E3aa2045f',
+    midnightBundlesV2: '0x78edB268D228529715744211E11A5d50fd2BDbA4',
+    midnightBlueBuyCallbackFactory: '0x172d1FdC5f79bFe1ED46448f18541E591E5c93a7',
+    midnightMempool: '0xde2d62449301a09A51EbF9326EA60d2e8BF4A8F7',
+    ecrecoverRatifier: '0xAC439c81CAA6ef4C7B7E8F0110F8CE63A4b6D43e',
+    ecrecoverAuthorizer: '0xfC3303119E46AF831CacdBDB6e1A04C9C369ffF7',
+    setterRatifier: '0xb72c416382c8A6399D0765CebfB032F040B00B3c',
+    priceRatifierV1: '0x5A7CbC4458344fd11E1ED81D7834082a1138f975',
+    rateRatifierV1: '0x14A4cd3D7a28d90D37fd0917EDeaa496E5931095',
   },
   [ChainId.BaseMainnet]: {
-    blue: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0xE52E169C342C096C4949ABb944DC9f30E3F5Ea84",
-      vaultBundlesV1: "0x2B08A911f48dE25A7e305D910Afb5597aBE8ea7B",
-      blueBundlesV1: "0x4D28D900e381eCE4B351302f1Abe588496793A2b",
+      vaultExitBundlesV1: '0xE52E169C342C096C4949ABb944DC9f30E3F5Ea84',
+      vaultBundlesV1: '0x2B08A911f48dE25A7e305D910Afb5597aBE8ea7B',
+      blueBundlesV1: '0x4D28D900e381eCE4B351302f1Abe588496793A2b',
     },
-    adaptiveCurveIrm: "0x46415998764C29aB2a25CbeA6254146D50D22687",
-    vaultV2BluePublicAllocator: "0xAED282B8aD9257BB1272e93aE63A32A53621e412",
-    metaMorphoFactory: "0xFf62A7c278C62eD665133147129245053Bbf5918",
-    vaultV2Factory: "0x4501125508079A99ebBebCE205DeC9593C2b5857",
-    morphoMarketV1AdapterFactory: "0x133baC94306B99f6dAD85c381a5be851d8DD717c",
-    morphoMarketV1AdapterV2Factory:
-      "0x9a1B378C43BA535cDB89934230F0D3890c51C0EB",
-    morphoVaultV1AdapterFactory: "0xF42D9c36b34c9c2CF3Bc30eD2a52a90eEB604642",
-    registryList: "0x5C2531Cbd2cf112Cf687da3Cd536708aDd7DB10a",
-    chainlinkOracleFactory: "0x2DC205F24BCb6B311E5cdf0745B0741648Aebd3d",
+    adaptiveCurveIrm: '0x46415998764C29aB2a25CbeA6254146D50D22687',
+    vaultV2BluePublicAllocator: '0xAED282B8aD9257BB1272e93aE63A32A53621e412',
+    metaMorphoFactory: '0xFf62A7c278C62eD665133147129245053Bbf5918',
+    vaultV2Factory: '0x4501125508079A99ebBebCE205DeC9593C2b5857',
+    morphoMarketV1AdapterFactory: '0x133baC94306B99f6dAD85c381a5be851d8DD717c',
+    morphoMarketV1AdapterV2Factory: '0x9a1B378C43BA535cDB89934230F0D3890c51C0EB',
+    morphoVaultV1AdapterFactory: '0xF42D9c36b34c9c2CF3Bc30eD2a52a90eEB604642',
+    registryList: '0x5C2531Cbd2cf112Cf687da3Cd536708aDd7DB10a',
+    chainlinkOracleFactory: '0x2DC205F24BCb6B311E5cdf0745B0741648Aebd3d',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x8cd16b62E170Ee0bA83D80e1F80E6085367e2aef",
+    preLiquidationFactory: '0x8cd16b62E170Ee0bA83D80e1F80E6085367e2aef',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
     /** EURC token with permit version 2 support required by permit flows. */
-    eurc: "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+    eurc: '0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42',
     /** Coinbase-attested wrapped USDC token mapped to canonical USDC when unwrapped. */
-    verUsdc: "0x59aaF835D34b1E3dF2170e4872B785f11E2a964b",
+    verUsdc: '0x59aaF835D34b1E3dF2170e4872B785f11E2a964b',
     /** Permissioned test USDC wrapper mapped to canonical Base USDC when unwrapped. */
-    testUsdc: "0xBC77067f829979812d795d516E523C4033b66409",
+    testUsdc: '0xBC77067f829979812d795d516E523C4033b66409',
 
-    midnight: "0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A",
-    midnightBundlesV2: "0x0bF30B530f816a619C3F28a3b9f44C441122555D",
-    midnightBlueBuyCallbackFactory:
-      "0x7337f119Eca028bD39E0e543cEf71631D2333425",
-    midnightMempool: "0xdD6DCE32e21f7b020898a8258dA37355b4017993",
-    ecrecoverRatifier: "0xd6e70365C8E8DDa9a4ca662C07bbE663b017755E",
-    ecrecoverAuthorizer: "0x292bEa9f1443d54E0E509120c919106765c6a493",
-    setterRatifier: "0x800B5F12A61B8198a5a6EfD794Cac6699B294d63",
-    priceRatifierV1: "0x08a0e69772315652165921D722B3caAea4C326e6",
-    rateRatifierV1: "0x3B2FbA901C88f026BF50A12c8B28484Cd81F9526",
+    midnight: '0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A',
+    midnightBundlesV2: '0x0bF30B530f816a619C3F28a3b9f44C441122555D',
+    midnightBlueBuyCallbackFactory: '0x7337f119Eca028bD39E0e543cEf71631D2333425',
+    midnightMempool: '0xdD6DCE32e21f7b020898a8258dA37355b4017993',
+    ecrecoverRatifier: '0xd6e70365C8E8DDa9a4ca662C07bbE663b017755E',
+    ecrecoverAuthorizer: '0x292bEa9f1443d54E0E509120c919106765c6a493',
+    setterRatifier: '0x800B5F12A61B8198a5a6EfD794Cac6699B294d63',
+    priceRatifierV1: '0x08a0e69772315652165921D722B3caAea4C326e6',
+    rateRatifierV1: '0x3B2FbA901C88f026BF50A12c8B28484Cd81F9526',
   },
   [ChainId.PolygonMainnet]: {
-    blue: "0x1bF0c2541F820E775182832f06c0B7Fc27A25f67",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x1bF0c2541F820E775182832f06c0B7Fc27A25f67',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x7Ae2B7012c82ea18a6BeE98ad09a684C88d6e36a",
-      vaultBundlesV1: "0x386ABE0188b7FADA897cE4dF9d72E8F57915B103",
-      blueBundlesV1: "0x93a1B342f3DF2c2bb5D0d8D5AF819450fFA4bE78",
+      vaultExitBundlesV1: '0x7Ae2B7012c82ea18a6BeE98ad09a684C88d6e36a',
+      vaultBundlesV1: '0x386ABE0188b7FADA897cE4dF9d72E8F57915B103',
+      blueBundlesV1: '0x93a1B342f3DF2c2bb5D0d8D5AF819450fFA4bE78',
     },
-    adaptiveCurveIrm: "0xe675A2161D4a6E2de2eeD70ac98EEBf257FBF0B0",
-    vaultV2BluePublicAllocator: "0xAb06a92cd253Bc12Dec8f719a693a6b472CCDfF4",
-    metaMorphoFactory: "0xa9c87daB340631C34BB738625C70499e29ddDC98",
-    vaultV2Factory: "0xC11a53eE9B1eCc7a068D8e40F8F17926584F97Cf",
-    morphoMarketV1AdapterFactory: "0xD1A0C86F28ecD1657Ad06415c2B230cC89D9b6dd",
-    morphoMarketV1AdapterV2Factory:
-      "0xc0006f52B38625C283dd2f972dD9B779A5851Dd0",
-    morphoVaultV1AdapterFactory: "0xEb174FEA51Da241eB3B516959B216e013de2888a",
-    registryList: "0xb70a43821d2707fA9d0EDd9511CC499F468Ba564",
-    chainlinkOracleFactory: "0x1ff7895Eb842794c5d07C4c547b6730e61295215",
+    adaptiveCurveIrm: '0xe675A2161D4a6E2de2eeD70ac98EEBf257FBF0B0',
+    vaultV2BluePublicAllocator: '0xAb06a92cd253Bc12Dec8f719a693a6b472CCDfF4',
+    metaMorphoFactory: '0xa9c87daB340631C34BB738625C70499e29ddDC98',
+    vaultV2Factory: '0xC11a53eE9B1eCc7a068D8e40F8F17926584F97Cf',
+    morphoMarketV1AdapterFactory: '0xD1A0C86F28ecD1657Ad06415c2B230cC89D9b6dd',
+    morphoMarketV1AdapterV2Factory: '0xc0006f52B38625C283dd2f972dD9B779A5851Dd0',
+    morphoVaultV1AdapterFactory: '0xEb174FEA51Da241eB3B516959B216e013de2888a',
+    registryList: '0xb70a43821d2707fA9d0EDd9511CC499F468Ba564',
+    chainlinkOracleFactory: '0x1ff7895Eb842794c5d07C4c547b6730e61295215',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xeDadDe37D76c72b98725614d0b41C20Fe612d304",
+    preLiquidationFactory: '0xeDadDe37D76c72b98725614d0b41C20Fe612d304',
 
-    wNative: "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270",
+    wNative: '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
+    usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
 
-    midnight: "0xe715dff7A05D566a1A662FB4C6FE55368107CA4E",
-    midnightBundlesV2: "0xb1eDe7d8Cb2AaC5AAc0d92916D8AC1cFCA645091",
-    midnightBlueBuyCallbackFactory:
-      "0x324249F50375f781B6bf1076fC461Aa6E51870BF",
-    midnightMempool: "0x145ea0Fc43ED9532732Dfe88aee3d166F447f3f6",
-    ecrecoverAuthorizer: "0x422E86bCAB20466fb1D1dC939dF38183A3266Cf6",
-    priceRatifierV1: "0x80484EdeF02D7f49E4dFEbBC842cc3feB670ea92",
-    rateRatifierV1: "0xDCfF34279CB157F5c81A21C028762a121959bcCF",
+    midnight: '0xe715dff7A05D566a1A662FB4C6FE55368107CA4E',
+    midnightBundlesV2: '0xb1eDe7d8Cb2AaC5AAc0d92916D8AC1cFCA645091',
+    midnightBlueBuyCallbackFactory: '0x324249F50375f781B6bf1076fC461Aa6E51870BF',
+    midnightMempool: '0x145ea0Fc43ED9532732Dfe88aee3d166F447f3f6',
+    ecrecoverAuthorizer: '0x422E86bCAB20466fb1D1dC939dF38183A3266Cf6',
+    priceRatifierV1: '0x80484EdeF02D7f49E4dFEbBC842cc3feB670ea92',
+    rateRatifierV1: '0xDCfF34279CB157F5c81A21C028762a121959bcCF',
   },
   [ChainId.ArbitrumMainnet]: {
-    blue: "0x6c247b1F6182318877311737BaC0844bAa518F5e",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x6c247b1F6182318877311737BaC0844bAa518F5e',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x7B885a940164eD51A068725f577a12197b76109b",
-      vaultBundlesV1: "0x5afAb0B2414E30c92a708234ea1b383Ce6317ED5",
-      blueBundlesV1: "0x30a388A64b99192702a83D2CA9B95D79702afbf2",
+      vaultExitBundlesV1: '0x7B885a940164eD51A068725f577a12197b76109b',
+      vaultBundlesV1: '0x5afAb0B2414E30c92a708234ea1b383Ce6317ED5',
+      blueBundlesV1: '0x30a388A64b99192702a83D2CA9B95D79702afbf2',
     },
-    adaptiveCurveIrm: "0x66F30587FB8D4206918deb78ecA7d5eBbafD06DA",
-    vaultV2BluePublicAllocator: "0x85b66Fe31e6788E5a6825EAe689f4c6c38AF3704",
-    metaMorphoFactory: "0x878988f5f561081deEa117717052164ea1Ef0c82",
-    vaultV2Factory: "0x6b46fa3cc9EBF8aB230aBAc664E37F2966Bf7971",
-    morphoMarketV1AdapterFactory: "0x96456Bf888D4de607Bf3ca0b3C8e4DF9b0d0Ad47",
-    morphoMarketV1AdapterV2Factory:
-      "0xeF84b1ecEbe43283ec5AF95D7a5c4D7dE0a9859b",
-    morphoVaultV1AdapterFactory: "0xD8Fc8a85779551e78B516da9f74061cb3b086793",
-    registryList: "0xc00eb3c7aD1aE986A7f05F5A9d71aCa39c763C65",
-    chainlinkOracleFactory: "0x98Ce5D183DC0c176f54D37162F87e7eD7f2E41b5",
+    adaptiveCurveIrm: '0x66F30587FB8D4206918deb78ecA7d5eBbafD06DA',
+    vaultV2BluePublicAllocator: '0x85b66Fe31e6788E5a6825EAe689f4c6c38AF3704',
+    metaMorphoFactory: '0x878988f5f561081deEa117717052164ea1Ef0c82',
+    vaultV2Factory: '0x6b46fa3cc9EBF8aB230aBAc664E37F2966Bf7971',
+    morphoMarketV1AdapterFactory: '0x96456Bf888D4de607Bf3ca0b3C8e4DF9b0d0Ad47',
+    morphoMarketV1AdapterV2Factory: '0xeF84b1ecEbe43283ec5AF95D7a5c4D7dE0a9859b',
+    morphoVaultV1AdapterFactory: '0xD8Fc8a85779551e78B516da9f74061cb3b086793',
+    registryList: '0xc00eb3c7aD1aE986A7f05F5A9d71aCa39c763C65',
+    chainlinkOracleFactory: '0x98Ce5D183DC0c176f54D37162F87e7eD7f2E41b5',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x635c31B5DF1F7EFbCbC07E302335Ef4230758e3d",
+    preLiquidationFactory: '0x635c31B5DF1F7EFbCbC07E302335Ef4230758e3d',
 
-    wNative: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    wNative: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
 
-    midnight: "0xD2bBF921881c5BeF86D6181EaEd3da7c4661ccfE",
-    midnightBundlesV2: "0x1AFF3b2a49265a5CDCD7B89f44c597fC072EcE1E",
-    midnightBlueBuyCallbackFactory:
-      "0x56048A5edf961c12603c4640493Af9FF99042ea2",
-    midnightMempool: "0xAE729a8D5601bE36be85e4c0Ff5b0C32D127E59a",
-    ecrecoverAuthorizer: "0x34090e2B8109C2111F3017058476229331A65315",
-    priceRatifierV1: "0x76E1F7d8BCD3DC147652F75581f9D2070d918ceD",
-    rateRatifierV1: "0x0a22087f474539c0d5753F127df599Ac739f94c1",
+    midnight: '0xD2bBF921881c5BeF86D6181EaEd3da7c4661ccfE',
+    midnightBundlesV2: '0x1AFF3b2a49265a5CDCD7B89f44c597fC072EcE1E',
+    midnightBlueBuyCallbackFactory: '0x56048A5edf961c12603c4640493Af9FF99042ea2',
+    midnightMempool: '0xAE729a8D5601bE36be85e4c0Ff5b0C32D127E59a',
+    ecrecoverAuthorizer: '0x34090e2B8109C2111F3017058476229331A65315',
+    priceRatifierV1: '0x76E1F7d8BCD3DC147652F75581f9D2070d918ceD',
+    rateRatifierV1: '0x0a22087f474539c0d5753F127df599Ac739f94c1',
   },
   [ChainId.OptimismMainnet]: {
-    blue: "0xce95AfbB8EA029495c66020883F87aaE8864AF92",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xce95AfbB8EA029495c66020883F87aaE8864AF92',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x80De0F063aC662a4ee86c2F4Db0b52746094ad62",
-      vaultBundlesV1: "0x112088363eE4CcF3F37EaBD98FDDeEd98F0Be485",
-      blueBundlesV1: "0x317ca3534f8Cf92Accb4b4366F48017E596bc34a",
+      vaultExitBundlesV1: '0x80De0F063aC662a4ee86c2F4Db0b52746094ad62',
+      vaultBundlesV1: '0x112088363eE4CcF3F37EaBD98FDDeEd98F0Be485',
+      blueBundlesV1: '0x317ca3534f8Cf92Accb4b4366F48017E596bc34a',
     },
-    adaptiveCurveIrm: "0x8cD70A8F399428456b29546BC5dBe10ab6a06ef6",
-    vaultV2BluePublicAllocator: "0xc6945A915Bb7e2A365469f120A33D2FA42951cF3",
-    metaMorphoFactory: "0x3Bb6A6A0Bc85b367EFE0A5bAc81c5E52C892839a",
-    vaultV2Factory: "0x6128b680b277Bf4Df80DFE9D8c55A498660870ef",
-    morphoMarketV1AdapterFactory: "0x65956d5Ba4974983ecCe111612FC0A0c22650A11",
-    morphoMarketV1AdapterV2Factory:
-      "0x71B299bDb52b6396429cd1E11c418324502CB434",
-    morphoVaultV1AdapterFactory: "0xEe9F7C64dD827ED7b5CAA2272936366FAca00CF3",
-    registryList: "0xD1346be260cd22Eab9E6163010b0D5CbfAAAD32b",
-    chainlinkOracleFactory: "0x1ec408D4131686f727F3Fd6245CF85Bc5c9DAD70",
+    adaptiveCurveIrm: '0x8cD70A8F399428456b29546BC5dBe10ab6a06ef6',
+    vaultV2BluePublicAllocator: '0xc6945A915Bb7e2A365469f120A33D2FA42951cF3',
+    metaMorphoFactory: '0x3Bb6A6A0Bc85b367EFE0A5bAc81c5E52C892839a',
+    vaultV2Factory: '0x6128b680b277Bf4Df80DFE9D8c55A498660870ef',
+    morphoMarketV1AdapterFactory: '0x65956d5Ba4974983ecCe111612FC0A0c22650A11',
+    morphoMarketV1AdapterV2Factory: '0x71B299bDb52b6396429cd1E11c418324502CB434',
+    morphoVaultV1AdapterFactory: '0xEe9F7C64dD827ED7b5CAA2272936366FAca00CF3',
+    registryList: '0xD1346be260cd22Eab9E6163010b0D5CbfAAAD32b',
+    chainlinkOracleFactory: '0x1ec408D4131686f727F3Fd6245CF85Bc5c9DAD70',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x3d05C01EE8e97361b9E19D172128255eaE5F98B9",
+    preLiquidationFactory: '0x3d05C01EE8e97361b9E19D172128255eaE5F98B9',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
+    usdc: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85',
 
-    midnight: "0xD50AeDE57Bf54A8f612C271e38aA2F9E0c23B311",
-    midnightBundlesV2: "0x3Ac9c3e53cd43787291F1C8b0BD7A9b5dd87343A",
-    midnightBlueBuyCallbackFactory:
-      "0xb7c042b2b9214E69cA9F524b115920010675806C",
-    midnightMempool: "0xF7e45F914f1eC60E39e4C7ea576AdBBdF4E0E630",
-    ecrecoverAuthorizer: "0x355f590B67CD03dF15375c64338f4A177E07d4d6",
-    priceRatifierV1: "0x1c81a458Deb95D6777F9CA6e09c409a3b7354BA2",
-    rateRatifierV1: "0xc7B77FD7d2b05136735553A3aE937140e55c1874",
+    midnight: '0xD50AeDE57Bf54A8f612C271e38aA2F9E0c23B311',
+    midnightBundlesV2: '0x3Ac9c3e53cd43787291F1C8b0BD7A9b5dd87343A',
+    midnightBlueBuyCallbackFactory: '0xb7c042b2b9214E69cA9F524b115920010675806C',
+    midnightMempool: '0xF7e45F914f1eC60E39e4C7ea576AdBBdF4E0E630',
+    ecrecoverAuthorizer: '0x355f590B67CD03dF15375c64338f4A177E07d4d6',
+    priceRatifierV1: '0x1c81a458Deb95D6777F9CA6e09c409a3b7354BA2',
+    rateRatifierV1: '0xc7B77FD7d2b05136735553A3aE937140e55c1874',
   },
   [ChainId.WorldChainMainnet]: {
-    blue: "0xE741BC7c34758b4caE05062794E8Ae24978AF432",
+    blue: '0xE741BC7c34758b4caE05062794E8Ae24978AF432',
     bundles: {
-      vaultExitBundlesV1: "0xcf7b4a40f25A6b839A93b8A8b45297F2a5383E73",
-      vaultBundlesV1: "0x768BBD5F6c22b2498cC9C19832d3AEE08240755a",
-      blueBundlesV1: "0xEd44094c917D891D68f46E8cc2fd50D790707a65",
+      vaultExitBundlesV1: '0xcf7b4a40f25A6b839A93b8A8b45297F2a5383E73',
+      vaultBundlesV1: '0x768BBD5F6c22b2498cC9C19832d3AEE08240755a',
+      blueBundlesV1: '0xEd44094c917D891D68f46E8cc2fd50D790707a65',
     },
-    adaptiveCurveIrm: "0x34E99D604751a72cF8d0CFDf87069292d82De472",
-    vaultV2BluePublicAllocator: "0x5Fe47f63ACd84f8A69b97E0a5122fCBff08Df48F",
-    metaMorphoFactory: "0x4DBB3a642a2146d5413750Cca3647086D9ba5F12",
-    vaultV2Factory: "0x6846EA318B6B987Ee6b28eBFd87c3409F1d13108",
-    morphoMarketV1AdapterFactory: "0xAf93F2d8508053432659d509b0210fdF1472493D",
-    morphoMarketV1AdapterV2Factory:
-      "0xEd0b06fcdDB6dD0985e2de9D22ad034d313b7dBd",
-    morphoVaultV1AdapterFactory: "0xbF7DEa3756668C7E396C655D646C039826ba8416",
-    registryList: "0x06A47994B4890dcA28C076969cedE1151d86EFCF",
-    chainlinkOracleFactory: "0xd706690BA1Fe26b70c4AD89e60ff62cEB3A2eD02",
+    adaptiveCurveIrm: '0x34E99D604751a72cF8d0CFDf87069292d82De472',
+    vaultV2BluePublicAllocator: '0x5Fe47f63ACd84f8A69b97E0a5122fCBff08Df48F',
+    metaMorphoFactory: '0x4DBB3a642a2146d5413750Cca3647086D9ba5F12',
+    vaultV2Factory: '0x6846EA318B6B987Ee6b28eBFd87c3409F1d13108',
+    morphoMarketV1AdapterFactory: '0xAf93F2d8508053432659d509b0210fdF1472493D',
+    morphoMarketV1AdapterV2Factory: '0xEd0b06fcdDB6dD0985e2de9D22ad034d313b7dBd',
+    morphoVaultV1AdapterFactory: '0xbF7DEa3756668C7E396C655D646C039826ba8416',
+    registryList: '0x06A47994B4890dcA28C076969cedE1151d86EFCF',
+    chainlinkOracleFactory: '0xd706690BA1Fe26b70c4AD89e60ff62cEB3A2eD02',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xe3cE2051a24e58DBFC0eFBe4c2d9e89c5eAe4695",
+    preLiquidationFactory: '0xe3cE2051a24e58DBFC0eFBe4c2d9e89c5eAe4695',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x79A02482A880bCE3F13e09Da970dC34db4CD24d1",
+    usdc: '0x79A02482A880bCE3F13e09Da970dC34db4CD24d1',
     /** EURC token with permit version 2 support required by permit flows. */
-    eurc: "0x1C60ba0A0eD1019e8Eb035E6daF4155A5cE2380B",
+    eurc: '0x1C60ba0A0eD1019e8Eb035E6daF4155A5cE2380B',
 
-    midnight: "0x6bAE5f4B7C93C5f3d70C609807F469BC2035e645",
-    midnightBundlesV2: "0x3C55C95d259e48218CcD0a837F1f51BB76F8Fa24",
-    midnightBlueBuyCallbackFactory:
-      "0x6f0a57554F3b31245FB4D6b503D3d232bB5a47D0",
-    midnightMempool: "0x7aCa5a6A89821818c74eED73d44B80B56861bF2d",
-    ecrecoverAuthorizer: "0xc7c20797d3bb26151B353B5B70D2eC43546f293B",
-    priceRatifierV1: "0x23E29311813c9A8D48D5B571151Bb0FfEc671177",
-    rateRatifierV1: "0x89BE8Af8B5018D6b8d1dfe7149B6a7B8e28fe934",
+    midnight: '0x6bAE5f4B7C93C5f3d70C609807F469BC2035e645',
+    midnightBundlesV2: '0x3C55C95d259e48218CcD0a837F1f51BB76F8Fa24',
+    midnightBlueBuyCallbackFactory: '0x6f0a57554F3b31245FB4D6b503D3d232bB5a47D0',
+    midnightMempool: '0x7aCa5a6A89821818c74eED73d44B80B56861bF2d',
+    ecrecoverAuthorizer: '0xc7c20797d3bb26151B353B5B70D2eC43546f293B',
+    priceRatifierV1: '0x23E29311813c9A8D48D5B571151Bb0FfEc671177',
+    rateRatifierV1: '0x89BE8Af8B5018D6b8d1dfe7149B6a7B8e28fe934',
   },
   [ChainId.FraxtalMainnet]: {
-    blue: "0xa6030627d724bA78a59aCf43Be7550b4C5a0653b",
-    adaptiveCurveIrm: "0xA0D4D77b5D9933073572E19C172BFE866312673b",
-    metaMorphoFactory: "0x27D4Af0AC9E7FDfA6D0853236f249CC27AE79488",
-    chainlinkOracleFactory: "0x39d8622C607A691D7705E8842fbB12E3c38dCD41",
+    blue: '0xa6030627d724bA78a59aCf43Be7550b4C5a0653b',
+    adaptiveCurveIrm: '0xA0D4D77b5D9933073572E19C172BFE866312673b',
+    metaMorphoFactory: '0x27D4Af0AC9E7FDfA6D0853236f249CC27AE79488',
+    chainlinkOracleFactory: '0x39d8622C607A691D7705E8842fbB12E3c38dCD41',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x373ccddcd3F09D2e1430B3F2b290B9bF56Ae7336",
-    vaultV2Factory: "0x711bCE12269a3a496eFaABB8B9AD5A4485E08A24",
-    morphoMarketV1AdapterV2Factory:
-      "0xa036C78AE8e162feD4db4abbD41f79995F28bC4b",
-    registryList: "0x50d4e8af118db0D5b301B18Ef37435F987Fe2D2B",
+    preLiquidationFactory: '0x373ccddcd3F09D2e1430B3F2b290B9bF56Ae7336',
+    vaultV2Factory: '0x711bCE12269a3a496eFaABB8B9AD5A4485E08A24',
+    morphoMarketV1AdapterV2Factory: '0xa036C78AE8e162feD4db4abbD41f79995F28bC4b',
+    registryList: '0x50d4e8af118db0D5b301B18Ef37435F987Fe2D2B',
 
-    wNative: "0xFC00000000000000000000000000000000000006",
+    wNative: '0xFC00000000000000000000000000000000000006',
   },
   [ChainId.ScrollMainnet]: {
-    blue: "0x2d012EdbAdc37eDc2BC62791B666f9193FDF5a55",
-    adaptiveCurveIrm: "0xa5EA7500A27C0079961D93366A6e93aafF18CB90",
-    metaMorphoFactory: "0x56b65742ade55015e6480959808229Ad6dbc9295",
-    chainlinkOracleFactory: "0xb5961902E60b188b1c665B7b72Ef616656A9e24E",
+    blue: '0x2d012EdbAdc37eDc2BC62791B666f9193FDF5a55',
+    adaptiveCurveIrm: '0xa5EA7500A27C0079961D93366A6e93aafF18CB90',
+    metaMorphoFactory: '0x56b65742ade55015e6480959808229Ad6dbc9295',
+    chainlinkOracleFactory: '0xb5961902E60b188b1c665B7b72Ef616656A9e24E',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xeD960178e4aDA0296786Fa79D84e8FDF7bd44B25",
-    vaultV2Factory: "0x474cdCF6B3be2eb770065b88d2F7c57A9BC609E0",
-    morphoMarketV1AdapterV2Factory:
-      "0x3199Ddb2aA394B175a814EB79BB654822Ee1100F",
-    registryList: "0x0ED73cc76a0ebd7C5a6a95397718D8F1dCC219b1",
+    preLiquidationFactory: '0xeD960178e4aDA0296786Fa79D84e8FDF7bd44B25',
+    vaultV2Factory: '0x474cdCF6B3be2eb770065b88d2F7c57A9BC609E0',
+    morphoMarketV1AdapterV2Factory: '0x3199Ddb2aA394B175a814EB79BB654822Ee1100F',
+    registryList: '0x0ED73cc76a0ebd7C5a6a95397718D8F1dCC219b1',
 
-    wNative: "0x5300000000000000000000000000000000000004",
+    wNative: '0x5300000000000000000000000000000000000004',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x06eFdBFf2a14a7c8E15944D1F4A48F9F95F663A4",
+    usdc: '0x06eFdBFf2a14a7c8E15944D1F4A48F9F95F663A4',
   },
   [ChainId.InkMainnet]: {
-    blue: "0x857f3EefE8cbda3Bc49367C996cd664A880d3042",
-    adaptiveCurveIrm: "0x9515407b1512F53388ffE699524100e7270Ee57B",
-    metaMorphoFactory: "0xd3f39505d0c48AFED3549D625982FdC38Ea9904b",
-    chainlinkOracleFactory: "0x3FFFE273ee348b9E1ef89533025C7f165B17B439",
+    blue: '0x857f3EefE8cbda3Bc49367C996cd664A880d3042',
+    adaptiveCurveIrm: '0x9515407b1512F53388ffE699524100e7270Ee57B',
+    metaMorphoFactory: '0xd3f39505d0c48AFED3549D625982FdC38Ea9904b',
+    chainlinkOracleFactory: '0x3FFFE273ee348b9E1ef89533025C7f165B17B439',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x30607fEa77168d2c0401B6f60F0B40E32F9339E3",
-    vaultV2Factory: "0x35587F8d98eA305FB762934a63F3c1564037F9C7",
-    morphoMarketV1AdapterV2Factory:
-      "0x92A070b2b4Af436ba4a168451fb360e45b849355",
-    registryList: "0xe7D687a017B549fe723E78a6Bc1206216C701821",
+    preLiquidationFactory: '0x30607fEa77168d2c0401B6f60F0B40E32F9339E3',
+    vaultV2Factory: '0x35587F8d98eA305FB762934a63F3c1564037F9C7',
+    morphoMarketV1AdapterV2Factory: '0x92A070b2b4Af436ba4a168451fb360e45b849355',
+    registryList: '0xe7D687a017B549fe723E78a6Bc1206216C701821',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xF1815bd50389c46847f0Bda824eC8da914045D14",
+    usdc: '0xF1815bd50389c46847f0Bda824eC8da914045D14',
   },
   [ChainId.Unichain]: {
-    blue: "0x8f5ae9CddB9f68de460C77730b018Ae7E04a140A",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x8f5ae9CddB9f68de460C77730b018Ae7E04a140A',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x0628B860947fA0c195988F65d53850546A489732",
-      vaultBundlesV1: "0x40755e3e2513D71cB79DC3Eeefd8Eb848d9cd899",
-      blueBundlesV1: "0x2c4331BC5EC245da744F35832C8797456cFC8045",
+      vaultExitBundlesV1: '0x0628B860947fA0c195988F65d53850546A489732',
+      vaultBundlesV1: '0x40755e3e2513D71cB79DC3Eeefd8Eb848d9cd899',
+      blueBundlesV1: '0x2c4331BC5EC245da744F35832C8797456cFC8045',
     },
-    adaptiveCurveIrm: "0x9a6061d51743B31D2c3Be75D83781Fa423f53F0E",
-    vaultV2BluePublicAllocator: "0x2b7Bf2f2027bcfE3A1F6Bc93EA80220a883a6851",
-    metaMorphoFactory: "0xe9EdE3929F43a7062a007C3e8652e4ACa610Bdc0",
-    vaultV2Factory: "0xC9b34c108014B44e5a189A830e7e04c56704a0c9",
-    morphoMarketV1AdapterFactory: "0x117b92Ab1C025B175ED38a0CDe5A067a745224a0",
-    morphoMarketV1AdapterV2Factory:
-      "0x9a13bdA35F98811fbAcf097966b2C838f3F9c58C",
-    morphoVaultV1AdapterFactory: "0xf1Ab9e885C0faa0cbCEd407498BBA895537aD754",
-    registryList: "0xB9130D2A87d7c60ED7E7e4b25bdA6e3E6841becB",
-    chainlinkOracleFactory: "0x43269546e1D586a1f7200a0AC07e26f9631f7539",
+    adaptiveCurveIrm: '0x9a6061d51743B31D2c3Be75D83781Fa423f53F0E',
+    vaultV2BluePublicAllocator: '0x2b7Bf2f2027bcfE3A1F6Bc93EA80220a883a6851',
+    metaMorphoFactory: '0xe9EdE3929F43a7062a007C3e8652e4ACa610Bdc0',
+    vaultV2Factory: '0xC9b34c108014B44e5a189A830e7e04c56704a0c9',
+    morphoMarketV1AdapterFactory: '0x117b92Ab1C025B175ED38a0CDe5A067a745224a0',
+    morphoMarketV1AdapterV2Factory: '0x9a13bdA35F98811fbAcf097966b2C838f3F9c58C',
+    morphoVaultV1AdapterFactory: '0xf1Ab9e885C0faa0cbCEd407498BBA895537aD754',
+    registryList: '0xB9130D2A87d7c60ED7E7e4b25bdA6e3E6841becB',
+    chainlinkOracleFactory: '0x43269546e1D586a1f7200a0AC07e26f9631f7539',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xb04e4D3D59Ee47Ca9BA192707AF13A7D02969911",
+    preLiquidationFactory: '0xb04e4D3D59Ee47Ca9BA192707AF13A7D02969911',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x078D782b760474a361dDA0AF3839290b0EF57AD6",
+    usdc: '0x078D782b760474a361dDA0AF3839290b0EF57AD6',
 
-    midnight: "0x9B46f89Ac855b9CED6818b98b36D1a017d7bBF0A",
-    midnightBundlesV2: "0xaF8CC59AB16E33df13913E6938b37DC70B7E6e3d",
-    midnightBlueBuyCallbackFactory:
-      "0x77Bc63E043700D3a0b093dfE07Cb5C1772844e62",
-    midnightMempool: "0xc3efB86c09fc2f23bA4DfC61Df2CE2a458cFdcb7",
-    ecrecoverAuthorizer: "0x9E55d4e67E43BBD7f9d7eCa9c29d129441bd263E",
-    priceRatifierV1: "0x6adcF33CA20f14Fba8a5732b88aF42ecF7877204",
-    rateRatifierV1: "0x092F6Fae5A292bc8a9c9A026235B70CEDc5ba833",
+    midnight: '0x9B46f89Ac855b9CED6818b98b36D1a017d7bBF0A',
+    midnightBundlesV2: '0xaF8CC59AB16E33df13913E6938b37DC70B7E6e3d',
+    midnightBlueBuyCallbackFactory: '0x77Bc63E043700D3a0b093dfE07Cb5C1772844e62',
+    midnightMempool: '0xc3efB86c09fc2f23bA4DfC61Df2CE2a458cFdcb7',
+    ecrecoverAuthorizer: '0x9E55d4e67E43BBD7f9d7eCa9c29d129441bd263E',
+    priceRatifierV1: '0x6adcF33CA20f14Fba8a5732b88aF42ecF7877204',
+    rateRatifierV1: '0x092F6Fae5A292bc8a9c9A026235B70CEDc5ba833',
   },
   [ChainId.SonicMainnet]: {
-    blue: "0xd6c916eB7542D0Ad3f18AEd0FCBD50C582cfa95f",
-    adaptiveCurveIrm: "0xDEfCf242226425f93d8DD0e314735C28517C473F",
-    metaMorphoFactory: "0x0cE9e3512CB4df8ae7e265e62Fb9258dc14f12e8",
-    chainlinkOracleFactory: "0x7DA59Fa482F1F49fADc486d8e47BADc506fEb86d",
+    blue: '0xd6c916eB7542D0Ad3f18AEd0FCBD50C582cfa95f',
+    adaptiveCurveIrm: '0xDEfCf242226425f93d8DD0e314735C28517C473F',
+    metaMorphoFactory: '0x0cE9e3512CB4df8ae7e265e62Fb9258dc14f12e8',
+    chainlinkOracleFactory: '0x7DA59Fa482F1F49fADc486d8e47BADc506fEb86d',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xc72129DA4CC808e955699111b8c22B22Ca8A10b8",
-    vaultV2Factory: "0xc8BE2FD6f65FB3ce25Dd6a50F21A9245B9E399d7",
-    morphoMarketV1AdapterV2Factory:
-      "0xc49224e28992E693aFaa778a6F54c329E5Ac9704",
-    registryList: "0x1fbF65D5C905ac9144afbB2f410F4e12F69edF5D",
+    preLiquidationFactory: '0xc72129DA4CC808e955699111b8c22B22Ca8A10b8',
+    vaultV2Factory: '0xc8BE2FD6f65FB3ce25Dd6a50F21A9245B9E399d7',
+    morphoMarketV1AdapterV2Factory: '0xc49224e28992E693aFaa778a6F54c329E5Ac9704',
+    registryList: '0x1fbF65D5C905ac9144afbB2f410F4e12F69edF5D',
 
-    wNative: "0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38",
+    wNative: '0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38',
   },
   [ChainId.HemiMainnet]: {
-    blue: "0xa4Ca2c2e25b97DA19879201bA49422bc6f181f42",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0xdEbdEa31624552DF904A065221cD14088ABDeD70",
-    metaMorphoFactory: "0x8e52179BeB18E882040b01632440d8Ca0f01da82",
-    chainlinkOracleFactory: "0xB3cb32E6185446a6Bc7A047E4FfA138fA939e133",
+    blue: '0xa4Ca2c2e25b97DA19879201bA49422bc6f181f42',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0xdEbdEa31624552DF904A065221cD14088ABDeD70',
+    metaMorphoFactory: '0x8e52179BeB18E882040b01632440d8Ca0f01da82',
+    chainlinkOracleFactory: '0xB3cb32E6185446a6Bc7A047E4FfA138fA939e133',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x40F2896C551194e364F7C846046C34d8a9FE97e4",
-    vaultV2Factory: "0x3c75C433e7902193497617EaFCc8385A3D031836",
-    morphoMarketV1AdapterV2Factory:
-      "0x0d9E428075b8A691e12237984b8284E40ab9363A",
-    registryList: "0xbd30B731C881149e2BA23C7fd375D5608208Ecb3",
+    preLiquidationFactory: '0x40F2896C551194e364F7C846046C34d8a9FE97e4',
+    vaultV2Factory: '0x3c75C433e7902193497617EaFCc8385A3D031836',
+    morphoMarketV1AdapterV2Factory: '0x0d9E428075b8A691e12237984b8284E40ab9363A',
+    registryList: '0xbd30B731C881149e2BA23C7fd375D5608208Ecb3',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xad11a8BEb98bbf61dbb1aa0F6d6F2ECD87b35afA",
+    usdc: '0xad11a8BEb98bbf61dbb1aa0F6d6F2ECD87b35afA',
   },
   [ChainId.ModeMainnet]: {
-    blue: "0xd85cE6BD68487E0AaFb0858FDE1Cd18c76840564",
-    adaptiveCurveIrm: "0xE3d46Ae190Cb39ccA3655E966DcEF96b4eAe1d1c",
-    metaMorphoFactory: "0xae5b0884bfff430493D6C844B9fd052Af7d79278",
-    chainlinkOracleFactory: "0xf9380f7898423Bd7FDe3C9fDD1b2671A2471f39D",
+    blue: '0xd85cE6BD68487E0AaFb0858FDE1Cd18c76840564',
+    adaptiveCurveIrm: '0xE3d46Ae190Cb39ccA3655E966DcEF96b4eAe1d1c',
+    metaMorphoFactory: '0xae5b0884bfff430493D6C844B9fd052Af7d79278',
+    chainlinkOracleFactory: '0xf9380f7898423Bd7FDe3C9fDD1b2671A2471f39D',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x249E4808264c545861e43728186a731dE7c7D745",
-    vaultV2Factory: "0x68DCEA6df0f07385946AA0cDA2648c27a050e26e",
-    morphoMarketV1AdapterV2Factory:
-      "0x97CF0f15bf580838900161F2a4D7CE9BC88E8d5D",
-    registryList: "0x8dBDae88260aAE80f195c0CBFBa5b0917E8B3296",
+    preLiquidationFactory: '0x249E4808264c545861e43728186a731dE7c7D745',
+    vaultV2Factory: '0x68DCEA6df0f07385946AA0cDA2648c27a050e26e',
+    morphoMarketV1AdapterV2Factory: '0x97CF0f15bf580838900161F2a4D7CE9BC88E8d5D',
+    registryList: '0x8dBDae88260aAE80f195c0CBFBa5b0917E8B3296',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
   },
   [ChainId.CornMainnet]: {
-    blue: "0xc2B1E031540e3F3271C5F3819F0cC7479a8DdD90",
-    adaptiveCurveIrm: "0x58a42117d753a0e69694545DfA19d64c2fB759fB",
-    metaMorphoFactory: "0xe430821595602eA5DD0cD350f86987437c7362fA",
-    chainlinkOracleFactory: "0x16278156D366fC91536b6b81482ffaC47EEa06D6",
+    blue: '0xc2B1E031540e3F3271C5F3819F0cC7479a8DdD90',
+    adaptiveCurveIrm: '0x58a42117d753a0e69694545DfA19d64c2fB759fB',
+    metaMorphoFactory: '0xe430821595602eA5DD0cD350f86987437c7362fA',
+    chainlinkOracleFactory: '0x16278156D366fC91536b6b81482ffaC47EEa06D6',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xb9065AC18d3EBdb3263B77B587f9c5CD570545D1",
+    preLiquidationFactory: '0xb9065AC18d3EBdb3263B77B587f9c5CD570545D1',
 
-    wNative: "0xda5dDd7270381A7C2717aD10D1c0ecB19e3CDFb2",
+    wNative: '0xda5dDd7270381A7C2717aD10D1c0ecB19e3CDFb2',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xDF0B24095e15044538866576754F3C964e902Ee6",
+    usdc: '0xDF0B24095e15044538866576754F3C964e902Ee6',
   },
   [ChainId.PlumeMainnet]: {
-    blue: "0x42b18785CE0Aed7BF7Ca43a39471ED4C0A3e0bB5",
-    adaptiveCurveIrm: "0x7420302Ddd469031Cd2282cd64225cCd46F581eA",
-    metaMorphoFactory: "0x2525D453D9BA13921D5aB5D8c12F9202b0e19456",
-    vaultV2Factory: "0x4f0a370bb367843CFd914c4d9972523aD2f8FCc9",
-    morphoMarketV1AdapterFactory: "0x1675357fdA9e6784DdAD7AD5b3C3DF1fdD4dc4C9",
-    morphoMarketV1AdapterV2Factory:
-      "0xB7c243AfACb25870775ADFdAe9D0EAc2324dD152",
-    morphoVaultV1AdapterFactory: "0x5935fFcD1C5D269840ae7c685bC957A73E04AEDB",
-    registryList: "0x60d3184BDD31BAE7De973894B3bA0b3B6900B79a",
-    chainlinkOracleFactory: "0x133F742c0D36864F37e15C33a18bA6fdc950ED0f",
+    blue: '0x42b18785CE0Aed7BF7Ca43a39471ED4C0A3e0bB5',
+    adaptiveCurveIrm: '0x7420302Ddd469031Cd2282cd64225cCd46F581eA',
+    metaMorphoFactory: '0x2525D453D9BA13921D5aB5D8c12F9202b0e19456',
+    vaultV2Factory: '0x4f0a370bb367843CFd914c4d9972523aD2f8FCc9',
+    morphoMarketV1AdapterFactory: '0x1675357fdA9e6784DdAD7AD5b3C3DF1fdD4dc4C9',
+    morphoMarketV1AdapterV2Factory: '0xB7c243AfACb25870775ADFdAe9D0EAc2324dD152',
+    morphoVaultV1AdapterFactory: '0x5935fFcD1C5D269840ae7c685bC957A73E04AEDB',
+    registryList: '0x60d3184BDD31BAE7De973894B3bA0b3B6900B79a',
+    chainlinkOracleFactory: '0x133F742c0D36864F37e15C33a18bA6fdc950ED0f',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xF184156Cf6Ad4D3dA7F6449D40755A0f9de97ef3",
+    preLiquidationFactory: '0xF184156Cf6Ad4D3dA7F6449D40755A0f9de97ef3',
 
-    usdc: "0xc98E8c6cB80AC48E4bbD3B56f5895DD64dA7d10a",
-    wNative: "0xEa237441c92CAe6FC17Caaf9a7acB3f953be4bd1",
+    usdc: '0xc98E8c6cB80AC48E4bbD3B56f5895DD64dA7d10a',
+    wNative: '0xEa237441c92CAe6FC17Caaf9a7acB3f953be4bd1',
   },
   [ChainId.CampMainnet]: {
-    blue: "0xea4f2979D7A99B40404b447Cf71c008e3805760F",
-    adaptiveCurveIrm: "0xd5661D965cc60ed1954d4f6725b766051De3ef97",
-    metaMorphoFactory: "0x3F4b9246b7Cd3F7671c70BeBd5AAFC08e5bb5f16",
-    chainlinkOracleFactory: "0x391A3fd481743FE48409e2e31eDac8a5f4C7653A",
+    blue: '0xea4f2979D7A99B40404b447Cf71c008e3805760F',
+    adaptiveCurveIrm: '0xd5661D965cc60ed1954d4f6725b766051De3ef97',
+    metaMorphoFactory: '0x3F4b9246b7Cd3F7671c70BeBd5AAFC08e5bb5f16',
+    chainlinkOracleFactory: '0x391A3fd481743FE48409e2e31eDac8a5f4C7653A',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xD55fA5DF6F1A21C2B93009A702aad3a0891C1B48",
+    preLiquidationFactory: '0xD55fA5DF6F1A21C2B93009A702aad3a0891C1B48',
 
-    wNative: "0x3bd5C81a8Adf3355078Dc5F73c41d3194B316690",
+    wNative: '0x3bd5C81a8Adf3355078Dc5F73c41d3194B316690',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x8a2B28364102Bea189D99A475C494330Ef2bDD0B",
+    usdc: '0x8a2B28364102Bea189D99A475C494330Ef2bDD0B',
   },
   [ChainId.KatanaMainnet]: {
-    blue: "0xD50F2DffFd62f94Ee4AEd9ca05C61d0753268aBc",
+    blue: '0xD50F2DffFd62f94Ee4AEd9ca05C61d0753268aBc',
     bundles: {
-      vaultExitBundlesV1: "0xa434ABcc7e945b804c87B4f3c0a76b20651d4863",
-      vaultBundlesV1: "0x2464F4d0a4481732e7cC90ADD5abF986A48A06Dd",
-      blueBundlesV1: "0xCA52e5B901D9939013Fa8744dCbDeE0B6BdD5B39",
+      vaultExitBundlesV1: '0xa434ABcc7e945b804c87B4f3c0a76b20651d4863',
+      vaultBundlesV1: '0x2464F4d0a4481732e7cC90ADD5abF986A48A06Dd',
+      blueBundlesV1: '0xCA52e5B901D9939013Fa8744dCbDeE0B6BdD5B39',
     },
-    adaptiveCurveIrm: "0x4F708C0ae7deD3d74736594C2109C2E3c065B428",
-    vaultV2BluePublicAllocator: "0xd952175e940D97775cBC5a523977a6f091D0d702",
-    metaMorphoFactory: "0x1c8De6889acee12257899BFeAa2b7e534de32E16",
-    vaultV2Factory: "0xFcb8b57E56787bB29e130Fca67f3c5a1232975D1",
-    morphoMarketV1AdapterFactory: "0x2e6BE3a3A27fb45c6AbA2D1833eeA48E8788538e",
-    morphoMarketV1AdapterV2Factory:
-      "0x6d6A3ba62836d6B40277767dCAc8fd390d4BcedC",
-    morphoVaultV1AdapterFactory: "0xc8D22B1adD3D176600E9952e7876e9249254cAAF",
-    registryList: "0xA9132a09838fD20304dF2B2892679d06A4cc6371",
-    chainlinkOracleFactory: "0x7D047fB910Bc187C18C81a69E30Fa164f8c536eC",
+    adaptiveCurveIrm: '0x4F708C0ae7deD3d74736594C2109C2E3c065B428',
+    vaultV2BluePublicAllocator: '0xd952175e940D97775cBC5a523977a6f091D0d702',
+    metaMorphoFactory: '0x1c8De6889acee12257899BFeAa2b7e534de32E16',
+    vaultV2Factory: '0xFcb8b57E56787bB29e130Fca67f3c5a1232975D1',
+    morphoMarketV1AdapterFactory: '0x2e6BE3a3A27fb45c6AbA2D1833eeA48E8788538e',
+    morphoMarketV1AdapterV2Factory: '0x6d6A3ba62836d6B40277767dCAc8fd390d4BcedC',
+    morphoVaultV1AdapterFactory: '0xc8D22B1adD3D176600E9952e7876e9249254cAAF',
+    registryList: '0xA9132a09838fD20304dF2B2892679d06A4cc6371',
+    chainlinkOracleFactory: '0x7D047fB910Bc187C18C81a69E30Fa164f8c536eC',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x678EB53A3bB79111263f47B84989d16D81c36D85",
+    preLiquidationFactory: '0x678EB53A3bB79111263f47B84989d16D81c36D85',
 
-    wNative: "0xEE7D8BCFb72bC1880D0Cf19822eB0A2e6577aB62",
+    wNative: '0xEE7D8BCFb72bC1880D0Cf19822eB0A2e6577aB62',
 
-    midnight: "0x39a45D199F1C923A22247938F946AF6939DC1eE1",
-    midnightBundlesV2: "0xEE6fD9ccaC24A05A1641D17571cB0E5eFF2714A9",
-    midnightBlueBuyCallbackFactory:
-      "0x591dd6Fb680DaE0bA8D68578486d63453f07C22d",
-    midnightMempool: "0x1798Bf105dee761838fEbcf2553F00Ffe35A0FC3",
-    ecrecoverAuthorizer: "0x00C3314D375A33F933Bbd2B575B278d04f20c725",
-    priceRatifierV1: "0xE63dfC4663a889c270d91d41E06263a17E9cB23E",
-    rateRatifierV1: "0x3531199Dc4a92E0376d7BedE89698b5dbAee6E59",
+    midnight: '0x39a45D199F1C923A22247938F946AF6939DC1eE1',
+    midnightBundlesV2: '0xEE6fD9ccaC24A05A1641D17571cB0E5eFF2714A9',
+    midnightBlueBuyCallbackFactory: '0x591dd6Fb680DaE0bA8D68578486d63453f07C22d',
+    midnightMempool: '0x1798Bf105dee761838fEbcf2553F00Ffe35A0FC3',
+    ecrecoverAuthorizer: '0x00C3314D375A33F933Bbd2B575B278d04f20c725',
+    priceRatifierV1: '0xE63dfC4663a889c270d91d41E06263a17E9cB23E',
+    rateRatifierV1: '0x3531199Dc4a92E0376d7BedE89698b5dbAee6E59',
   },
   [ChainId.EtherlinkMainnet]: {
-    blue: "0xbCE7364E63C3B13C73E9977a83c9704E2aCa876e",
-    adaptiveCurveIrm: "0xC1523BE776e66ba07b609b1914D0925278f21FE5",
-    metaMorphoFactory: "0x997a79c3C04c5B9eb27d343ae126bcCFb5D74781",
-    chainlinkOracleFactory: "0x12FA40f687a35611720E1DcB59976B6e51247298",
+    blue: '0xbCE7364E63C3B13C73E9977a83c9704E2aCa876e',
+    adaptiveCurveIrm: '0xC1523BE776e66ba07b609b1914D0925278f21FE5',
+    metaMorphoFactory: '0x997a79c3C04c5B9eb27d343ae126bcCFb5D74781',
+    chainlinkOracleFactory: '0x12FA40f687a35611720E1DcB59976B6e51247298',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xd1c37fDd941256FC184eF3A07Be540a90b81Ec21",
-    vaultV2Factory: "0xDa4C5e0f8830002750f788eA729891B4B38EC1c2",
-    morphoMarketV1AdapterV2Factory:
-      "0x588737013F0302a2fa82Dc03DA06126a81B8be45",
-    registryList: "0xEe583Ac409a12cc6BD97DD5ca6d2c0ecC8fA86FF",
+    preLiquidationFactory: '0xd1c37fDd941256FC184eF3A07Be540a90b81Ec21',
+    vaultV2Factory: '0xDa4C5e0f8830002750f788eA729891B4B38EC1c2',
+    morphoMarketV1AdapterV2Factory: '0x588737013F0302a2fa82Dc03DA06126a81B8be45',
+    registryList: '0xEe583Ac409a12cc6BD97DD5ca6d2c0ecC8fA86FF',
 
-    wNative: "0xc9B53AB2679f573e480d01e0f49e2B5CFB7a3EAb",
+    wNative: '0xc9B53AB2679f573e480d01e0f49e2B5CFB7a3EAb',
   },
   [ChainId.TacMainnet]: {
-    blue: "0x918B9F2E4B44E20c6423105BB6cCEB71473aD35c",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x7E82b16496fA8CC04935528dA7F5A2C684A3C7A3",
-    metaMorphoFactory: "0xcDA78f4979d17Ec93052A84A12001fe0088AD734",
-    chainlinkOracleFactory: "0xbf10eD52dD60C60E901BF022c3675303ad4a56b1",
+    blue: '0x918B9F2E4B44E20c6423105BB6cCEB71473aD35c',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x7E82b16496fA8CC04935528dA7F5A2C684A3C7A3',
+    metaMorphoFactory: '0xcDA78f4979d17Ec93052A84A12001fe0088AD734',
+    chainlinkOracleFactory: '0xbf10eD52dD60C60E901BF022c3675303ad4a56b1',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x5851C1e423A2F93aFb821834a63cA052D19ae4Ef",
-    vaultV2Factory: "0x0437C5B0CF1edFb8309613E4fEBE2a512D9a735d",
-    morphoMarketV1AdapterV2Factory:
-      "0xabA00365C6284548F90480993fc46dbB7775FB96",
-    registryList: "0x784125737238e058B646FDB502F5B6d940713B95",
+    preLiquidationFactory: '0x5851C1e423A2F93aFb821834a63cA052D19ae4Ef',
+    vaultV2Factory: '0x0437C5B0CF1edFb8309613E4fEBE2a512D9a735d',
+    morphoMarketV1AdapterV2Factory: '0xabA00365C6284548F90480993fc46dbB7775FB96',
+    registryList: '0x784125737238e058B646FDB502F5B6d940713B95',
 
-    wNative: "0xB63B9f0eb4A6E6f191529D71d4D88cc8900Df2C9",
+    wNative: '0xB63B9f0eb4A6E6f191529D71d4D88cc8900Df2C9',
   },
   [ChainId.LiskMainnet]: {
-    blue: "0x00cD58DEEbd7A2F1C55dAec715faF8aed5b27BF8",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x5576629f21D528A8c3e06C338dDa907B94563902",
-    metaMorphoFactory: "0x01dD876130690469F685a65C2B295A90a81BaD91",
-    chainlinkOracleFactory: "0x2eb4D17C2AAf1EA62Bf83Fb49Dd1128b14AF4D93",
+    blue: '0x00cD58DEEbd7A2F1C55dAec715faF8aed5b27BF8',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x5576629f21D528A8c3e06C338dDa907B94563902',
+    metaMorphoFactory: '0x01dD876130690469F685a65C2B295A90a81BaD91',
+    chainlinkOracleFactory: '0x2eb4D17C2AAf1EA62Bf83Fb49Dd1128b14AF4D93',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xF2c325F26691b6556e6f66451bb38bDa37FEbaa7",
-    vaultV2Factory: "0x8DB1483C64384FA8581D6e6e82C6F44812090c2d",
-    morphoMarketV1AdapterV2Factory:
-      "0x382d00918B744Bd91B906f38CAe54e67649E770C",
-    registryList: "0x3f4A754Af683a1b9AD7E20608630bED3B459d230",
+    preLiquidationFactory: '0xF2c325F26691b6556e6f66451bb38bDa37FEbaa7',
+    vaultV2Factory: '0x8DB1483C64384FA8581D6e6e82C6F44812090c2d',
+    morphoMarketV1AdapterV2Factory: '0x382d00918B744Bd91B906f38CAe54e67649E770C',
+    registryList: '0x3f4A754Af683a1b9AD7E20608630bED3B459d230',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xF242275d3a6527d877f2c927a82D9b057609cc71",
+    usdc: '0xF242275d3a6527d877f2c927a82D9b057609cc71',
   },
   [ChainId.HyperliquidMainnet]: {
-    blue: "0x68e37dE8d93d3496ae143F2E900490f6280C57cD",
+    blue: '0x68e37dE8d93d3496ae143F2E900490f6280C57cD',
     bundles: {
-      vaultExitBundlesV1: "0xC1749C8d50bc645D5116ccf4C858Bc45cB981Ac4",
-      vaultBundlesV1: "0xB5173417e28482c61C14A4C2e217b158fF0db666",
-      blueBundlesV1: "0x84849171E1783630E1C4253b9C9d4b4208b0D86A",
+      vaultExitBundlesV1: '0xC1749C8d50bc645D5116ccf4C858Bc45cB981Ac4',
+      vaultBundlesV1: '0xB5173417e28482c61C14A4C2e217b158fF0db666',
+      blueBundlesV1: '0x84849171E1783630E1C4253b9C9d4b4208b0D86A',
     },
-    adaptiveCurveIrm: "0xD4a426F010986dCad727e8dd6eed44cA4A9b7483",
-    vaultV2BluePublicAllocator: "0x056dd7D4B373ED26c788190085CC6C52B8e7479d",
-    metaMorphoFactory: "0xec051b19d654C48c357dC974376DeB6272f24e53",
-    vaultV2Factory: "0xD7217E5687FF1071356C780b5fe4803D9D967da7",
-    morphoMarketV1AdapterFactory: "0xc6b8B565C715134b0Ca3D6fa3D29B25759D0b9e2",
-    morphoMarketV1AdapterV2Factory:
-      "0xaEff6Ef4B7bbfbAadB18b634A8F11392CBeB72Be",
-    morphoVaultV1AdapterFactory: "0xdf5202e29654e02011611A086f15477880580CAc",
-    registryList: "0x857B55cEb57dA0C2A83EE08a8dB529B931089aee",
-    chainlinkOracleFactory: "0xeb476f124FaD625178759d13557A72394A6f9aF5",
+    adaptiveCurveIrm: '0xD4a426F010986dCad727e8dd6eed44cA4A9b7483',
+    vaultV2BluePublicAllocator: '0x056dd7D4B373ED26c788190085CC6C52B8e7479d',
+    metaMorphoFactory: '0xec051b19d654C48c357dC974376DeB6272f24e53',
+    vaultV2Factory: '0xD7217E5687FF1071356C780b5fe4803D9D967da7',
+    morphoMarketV1AdapterFactory: '0xc6b8B565C715134b0Ca3D6fa3D29B25759D0b9e2',
+    morphoMarketV1AdapterV2Factory: '0xaEff6Ef4B7bbfbAadB18b634A8F11392CBeB72Be',
+    morphoVaultV1AdapterFactory: '0xdf5202e29654e02011611A086f15477880580CAc',
+    registryList: '0x857B55cEb57dA0C2A83EE08a8dB529B931089aee',
+    chainlinkOracleFactory: '0xeb476f124FaD625178759d13557A72394A6f9aF5',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x1b6782Ac7A859503cE953FBf4736311CC335B8f0",
+    preLiquidationFactory: '0x1b6782Ac7A859503cE953FBf4736311CC335B8f0',
 
-    wNative: "0x5555555555555555555555555555555555555555",
+    wNative: '0x5555555555555555555555555555555555555555',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f",
+    usdc: '0xb88339CB7199b77E23DB6E890353E22632Ba630f',
   },
   [ChainId.SeiMainnet]: {
-    blue: "0xc9cDAc20FCeAAF616f7EB0bb6Cd2c69dcfa9094c",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x6eFA8e3Aa8279eB2fd46b6083A9E52dA72EA56c4",
-    metaMorphoFactory: "0x8Dea49ec5bd5AeAc8bcf96B3E187F59354118291",
-    chainlinkOracleFactory: "0x4bD68c2FF3274207EC07ED281C915758b6F23F07",
+    blue: '0xc9cDAc20FCeAAF616f7EB0bb6Cd2c69dcfa9094c',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x6eFA8e3Aa8279eB2fd46b6083A9E52dA72EA56c4',
+    metaMorphoFactory: '0x8Dea49ec5bd5AeAc8bcf96B3E187F59354118291',
+    chainlinkOracleFactory: '0x4bD68c2FF3274207EC07ED281C915758b6F23F07',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x65eD61058cEB4895B7d62437BaCEA39b04f6D27B",
-    vaultV2Factory: "0x30f5b078C80bD06fEdc3B40b4a4441a96Dd9cf22",
-    morphoMarketV1AdapterV2Factory:
-      "0xbADd49F7db90f65fF5822681AA6B8548E8356a1D",
-    registryList: "0x26abEaee65A878E9Fe8F99fEb31aec62fbA2624E",
+    preLiquidationFactory: '0x65eD61058cEB4895B7d62437BaCEA39b04f6D27B',
+    vaultV2Factory: '0x30f5b078C80bD06fEdc3B40b4a4441a96Dd9cf22',
+    morphoMarketV1AdapterV2Factory: '0xbADd49F7db90f65fF5822681AA6B8548E8356a1D',
+    registryList: '0x26abEaee65A878E9Fe8F99fEb31aec62fbA2624E',
 
-    wNative: "0xE30feDd158A2e3b13e9badaeABaFc5516e95e8C7",
-    usdc: "0xe15fC38F6D8c56aF07bbCBe3BAf5708A2Bf42392",
+    wNative: '0xE30feDd158A2e3b13e9badaeABaFc5516e95e8C7',
+    usdc: '0xe15fC38F6D8c56aF07bbCBe3BAf5708A2Bf42392',
   },
   [ChainId.ZeroGMainnet]: {
-    blue: "0x9CDD13a2212D94C4f12190cA30783B743E83C89e",
-    adaptiveCurveIrm: "0xf52e20C42FEc624819D4184226C4777D7cbd767e",
-    metaMorphoFactory: "0x41528AadC7314658b07Ca6e7213B9b77289B477f",
-    chainlinkOracleFactory: "0x5115c1a74ABf096150593EecF3e20F016fc9dB43",
+    blue: '0x9CDD13a2212D94C4f12190cA30783B743E83C89e',
+    adaptiveCurveIrm: '0xf52e20C42FEc624819D4184226C4777D7cbd767e',
+    metaMorphoFactory: '0x41528AadC7314658b07Ca6e7213B9b77289B477f',
+    chainlinkOracleFactory: '0x5115c1a74ABf096150593EecF3e20F016fc9dB43',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x534858821653467c2ae231dc027aa1F2c8D91802",
-    vaultV2Factory: "0x9c7E1f6fc953aED9C273D8D7B17A654e70721E80",
-    morphoMarketV1AdapterFactory: "0xb76A46cC0c4E8B25Df7Df278371b3D78d95D0b2b",
-    morphoMarketV1AdapterV2Factory:
-      "0x2614BAEA6aE12117565668720aD92ca0149aBA03",
-    morphoVaultV1AdapterFactory: "0x42a147a5af2A699b323168508A039e54f5078092",
-    registryList: "0x9749cF858Ef950Eea7fA16a35f8C8817ca65066c",
+    preLiquidationFactory: '0x534858821653467c2ae231dc027aa1F2c8D91802',
+    vaultV2Factory: '0x9c7E1f6fc953aED9C273D8D7B17A654e70721E80',
+    morphoMarketV1AdapterFactory: '0xb76A46cC0c4E8B25Df7Df278371b3D78d95D0b2b',
+    morphoMarketV1AdapterV2Factory: '0x2614BAEA6aE12117565668720aD92ca0149aBA03',
+    morphoVaultV1AdapterFactory: '0x42a147a5af2A699b323168508A039e54f5078092',
+    registryList: '0x9749cF858Ef950Eea7fA16a35f8C8817ca65066c',
 
-    wNative: "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c",
+    wNative: '0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c',
   },
   [ChainId.LineaMainnet]: {
-    blue: "0x6B0D716aC0A45536172308e08fC2C40387262c9F",
-    adaptiveCurveIrm: "0x85C2Ef4Bd69f42D7Da19Fb9dcdD7Fb8d0F59cDeE",
-    metaMorphoFactory: "0xA148a8223B622A72dC36472DE1492aBb5c089BA7",
-    vaultV2Factory: "0x5DC11CF8BA4C39d1194F91218D35008d9F52A5d0",
-    morphoMarketV1AdapterFactory: "0x3267BbdC94274B4BE081c01ffc6123dA12E8c043",
-    morphoVaultV1AdapterFactory: "0x6FaF26DD640e22457cA4fd5DA702BA3E169eEd87",
-    registryList: "0x122Ea8ff8888C29F8736665d576e3fAEF15D27D5",
-    chainlinkOracleFactory: "0x3FFF726062B03BfD5BC485eeEEcc92CF1d8F0105",
+    blue: '0x6B0D716aC0A45536172308e08fC2C40387262c9F',
+    adaptiveCurveIrm: '0x85C2Ef4Bd69f42D7Da19Fb9dcdD7Fb8d0F59cDeE',
+    metaMorphoFactory: '0xA148a8223B622A72dC36472DE1492aBb5c089BA7',
+    vaultV2Factory: '0x5DC11CF8BA4C39d1194F91218D35008d9F52A5d0',
+    morphoMarketV1AdapterFactory: '0x3267BbdC94274B4BE081c01ffc6123dA12E8c043',
+    morphoVaultV1AdapterFactory: '0x6FaF26DD640e22457cA4fd5DA702BA3E169eEd87',
+    registryList: '0x122Ea8ff8888C29F8736665d576e3fAEF15D27D5',
+    chainlinkOracleFactory: '0x3FFF726062B03BfD5BC485eeEEcc92CF1d8F0105',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x05a0Ff4E564ED1ba6B42247E19edFf83545C3C40",
-    morphoMarketV1AdapterV2Factory:
-      "0xcAB7C66F7191Ad3Ef1e7fEeb67F3137BC975F8cE",
+    preLiquidationFactory: '0x05a0Ff4E564ED1ba6B42247E19edFf83545C3C40',
+    morphoMarketV1AdapterV2Factory: '0xcAB7C66F7191Ad3Ef1e7fEeb67F3137BC975F8cE',
 
-    wNative: "0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f",
-    usdc: "0x176211869cA2b568f2A7D4EE941E073a821EE1ff",
+    wNative: '0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f',
+    usdc: '0x176211869cA2b568f2A7D4EE941E073a821EE1ff',
   },
   [ChainId.MonadMainnet]: {
-    blue: "0xD5D960E8C380B724a48AC59E2DfF1b2CB4a1eAee",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xD5D960E8C380B724a48AC59E2DfF1b2CB4a1eAee',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0xB04b831893A6E2E02Be347cD259690c5Bc7D0675",
-      vaultBundlesV1: "0xcDDc5311A7ccDb2A7Bf97299149bE1D687F3C76e",
-      blueBundlesV1: "0x9C76E91bf08E712a713e3baB2F5AE01f6ec8845A",
+      vaultExitBundlesV1: '0xB04b831893A6E2E02Be347cD259690c5Bc7D0675',
+      vaultBundlesV1: '0xcDDc5311A7ccDb2A7Bf97299149bE1D687F3C76e',
+      blueBundlesV1: '0x9C76E91bf08E712a713e3baB2F5AE01f6ec8845A',
     },
-    adaptiveCurveIrm: "0x09475a3D6eA8c314c592b1a3799bDE044E2F400F",
-    vaultV2BluePublicAllocator: "0x0A503aB026EFACBC0F7feE7795F34B80b5B9a662",
-    metaMorphoFactory: "0x33f20973275B2F574488b18929cd7DCBf1AbF275",
-    vaultV2Factory: "0x8B2F922162FBb60A6a072cC784A2E4168fB0bb0c",
-    morphoMarketV1AdapterFactory: "0x8Da54fbF89B3D6fC6DCC92F31CF75a211ACF3d46",
-    morphoMarketV1AdapterV2Factory:
-      "0xa00666E86C7e2FA8d2c78d9481E687e098340180",
-    morphoVaultV1AdapterFactory: "0x9f3c0999425656fD189C69a8aD68cB64986D644A",
-    registryList: "0x6a42f8b46224baA4DbBBc2F860F4675eeA7bd52B",
-    chainlinkOracleFactory: "0xC8659Bcd5279DB664Be973aEFd752a5326653739",
+    adaptiveCurveIrm: '0x09475a3D6eA8c314c592b1a3799bDE044E2F400F',
+    vaultV2BluePublicAllocator: '0x0A503aB026EFACBC0F7feE7795F34B80b5B9a662',
+    metaMorphoFactory: '0x33f20973275B2F574488b18929cd7DCBf1AbF275',
+    vaultV2Factory: '0x8B2F922162FBb60A6a072cC784A2E4168fB0bb0c',
+    morphoMarketV1AdapterFactory: '0x8Da54fbF89B3D6fC6DCC92F31CF75a211ACF3d46',
+    morphoMarketV1AdapterV2Factory: '0xa00666E86C7e2FA8d2c78d9481E687e098340180',
+    morphoVaultV1AdapterFactory: '0x9f3c0999425656fD189C69a8aD68cB64986D644A',
+    registryList: '0x6a42f8b46224baA4DbBBc2F860F4675eeA7bd52B',
+    chainlinkOracleFactory: '0xC8659Bcd5279DB664Be973aEFd752a5326653739',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xB5b3e541abD19799E0c65905a5a42BD37d6c94c0",
-    wNative: "0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A",
-    usdc: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+    preLiquidationFactory: '0xB5b3e541abD19799E0c65905a5a42BD37d6c94c0',
+    wNative: '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A',
+    usdc: '0x754704Bc059F8C67012fEd69BC8A327a5aafb603',
 
-    midnight: "0x8D5063f8343e2F2194A5ce953e81F649c7018e40",
-    midnightBundlesV2: "0xDa5725d12829175be4bF9087ac0E5E67aE9Dd9D6",
-    midnightBlueBuyCallbackFactory:
-      "0x06F03E4E11F2ee0B0b9e8508D736e199Dbb546BB",
-    midnightMempool: "0xf1E9D113c023BE445CCE0b5022F372A6717adE79",
-    ecrecoverAuthorizer: "0xa0be2e4d3eebE521308F19f6a4905cA62672cFbd",
-    priceRatifierV1: "0x930367f68E7c91fd9538A98401A8EA3e299B66e9",
-    rateRatifierV1: "0x6694ef93D3B4C12150fF6d28E07B85363d0e6a87",
+    midnight: '0x8D5063f8343e2F2194A5ce953e81F649c7018e40',
+    midnightBundlesV2: '0xDa5725d12829175be4bF9087ac0E5E67aE9Dd9D6',
+    midnightBlueBuyCallbackFactory: '0x06F03E4E11F2ee0B0b9e8508D736e199Dbb546BB',
+    midnightMempool: '0xf1E9D113c023BE445CCE0b5022F372A6717adE79',
+    ecrecoverAuthorizer: '0xa0be2e4d3eebE521308F19f6a4905cA62672cFbd',
+    priceRatifierV1: '0x930367f68E7c91fd9538A98401A8EA3e299B66e9',
+    rateRatifierV1: '0x6694ef93D3B4C12150fF6d28E07B85363d0e6a87',
   },
   [ChainId.StableMainnet]: {
-    blue: "0xa40103088A899514E3fe474cD3cc5bf811b1102e",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xa40103088A899514E3fe474cD3cc5bf811b1102e',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x258d5c815CCE7017E24c63a7669F51ABcD0Dd4e5",
-      vaultBundlesV1: "0x2b910f5368e4939A2906ADa85c21fc0e51C4A861",
-      blueBundlesV1: "0xFB606389166c04828D6Dba36F77871489673CeA0",
+      vaultExitBundlesV1: '0x258d5c815CCE7017E24c63a7669F51ABcD0Dd4e5',
+      vaultBundlesV1: '0x2b910f5368e4939A2906ADa85c21fc0e51C4A861',
+      blueBundlesV1: '0xFB606389166c04828D6Dba36F77871489673CeA0',
     },
-    adaptiveCurveIrm: "0x41e846FC8108b8527C1D4EDB4c9564E56442940f",
-    vaultV2BluePublicAllocator: "0x5C884d4B1510EAd302EC50A2AB4DE9c0b9E407ce",
-    metaMorphoFactory: "0xb4ae5673c48621189E2bEfBA96F31912032DD1AE",
-    vaultV2Factory: "0x7fc35488803D49D00a94b206A223f7661898BE3a",
-    morphoMarketV1AdapterFactory: "0x2A5F218FE4Dac3b1f4E096e8ae83074bB1713833",
-    morphoMarketV1AdapterV2Factory:
-      "0x9282DBa3d1788f4f02B5DdFc4fc5985e70197620",
-    morphoVaultV1AdapterFactory: "0x4EF83ACD552598a1196c1aBDD0bA2EdE6f2237B4",
-    registryList: "0xCe93fcB2849EB886F1e81d45D2747dF803f843C3",
-    chainlinkOracleFactory: "0xF24C6eAB91e43EacE18a4e893a48565C09132505",
+    adaptiveCurveIrm: '0x41e846FC8108b8527C1D4EDB4c9564E56442940f',
+    vaultV2BluePublicAllocator: '0x5C884d4B1510EAd302EC50A2AB4DE9c0b9E407ce',
+    metaMorphoFactory: '0xb4ae5673c48621189E2bEfBA96F31912032DD1AE',
+    vaultV2Factory: '0x7fc35488803D49D00a94b206A223f7661898BE3a',
+    morphoMarketV1AdapterFactory: '0x2A5F218FE4Dac3b1f4E096e8ae83074bB1713833',
+    morphoMarketV1AdapterV2Factory: '0x9282DBa3d1788f4f02B5DdFc4fc5985e70197620',
+    morphoVaultV1AdapterFactory: '0x4EF83ACD552598a1196c1aBDD0bA2EdE6f2237B4',
+    registryList: '0xCe93fcB2849EB886F1e81d45D2747dF803f843C3',
+    chainlinkOracleFactory: '0xF24C6eAB91e43EacE18a4e893a48565C09132505',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x741A6604e974FeAF35a5FBb1416B3e01c33e5C0e",
+    preLiquidationFactory: '0x741A6604e974FeAF35a5FBb1416B3e01c33e5C0e',
 
-    midnight: "0x5E6d90ED20829Bc140dC870d9a72DbB631A5E3dE",
-    midnightBundlesV2: "0x86E77AcEaaa1d4b5494d6A6caA413C5711cE79A2",
-    midnightBlueBuyCallbackFactory:
-      "0x916fBEF139C4582aB05FC915BdC759d0184D0D24",
-    midnightMempool: "0x2ff8D138A153ddFb67Fd7086A138230Adab5A785",
-    ecrecoverAuthorizer: "0x88967ABBDC5e1e476eB3c38d78D984170206486c",
-    priceRatifierV1: "0xD37dD7c232b291060Beb26328F4bB48af0281f0b",
-    rateRatifierV1: "0x7628895d575e641C21c3a7f24704Cdf108c926d7",
+    midnight: '0x5E6d90ED20829Bc140dC870d9a72DbB631A5E3dE',
+    midnightBundlesV2: '0x86E77AcEaaa1d4b5494d6A6caA413C5711cE79A2',
+    midnightBlueBuyCallbackFactory: '0x916fBEF139C4582aB05FC915BdC759d0184D0D24',
+    midnightMempool: '0x2ff8D138A153ddFb67Fd7086A138230Adab5A785',
+    ecrecoverAuthorizer: '0x88967ABBDC5e1e476eB3c38d78D984170206486c',
+    priceRatifierV1: '0xD37dD7c232b291060Beb26328F4bB48af0281f0b',
+    rateRatifierV1: '0x7628895d575e641C21c3a7f24704Cdf108c926d7',
 
     // There is no wrapped native token because the native token USDT0 is already an ERC20.
   },
   [ChainId.CronosMainnet]: {
-    blue: "0xDF9a1DC07e5dEe5ccCCaBeC35e446C70fAF7434e",
-    adaptiveCurveIrm: "0x1Db002C086439d55B9f33E6c0693Eb850F7c0607",
-    metaMorphoFactory: "0xEA67e5566Ca2c0176d9db172A7f9A1e1F22E9D3A",
-    vaultV2Factory: "0x05519a0835a1bFD90f110aA7ca46e9A5F81Ed3b4",
-    morphoMarketV1AdapterFactory: "0xaCFf4ad3B357F5A43A20570cF3eb9Ba0086d4e9a",
-    morphoMarketV1AdapterV2Factory:
-      "0xE39f6B5Dd03F4ce8C201b946E662E653d94fA121",
-    morphoVaultV1AdapterFactory: "0x8840F99Bb2D4f69fb02b2d019384C5c98a11746c",
-    registryList: "0x295e0aB80f8234398cd0E51C85D873ee69E5F0DD",
-    chainlinkOracleFactory: "0x44b2c8e4474751EF2BBC57B92928aFB99DA785De",
+    blue: '0xDF9a1DC07e5dEe5ccCCaBeC35e446C70fAF7434e',
+    adaptiveCurveIrm: '0x1Db002C086439d55B9f33E6c0693Eb850F7c0607',
+    metaMorphoFactory: '0xEA67e5566Ca2c0176d9db172A7f9A1e1F22E9D3A',
+    vaultV2Factory: '0x05519a0835a1bFD90f110aA7ca46e9A5F81Ed3b4',
+    morphoMarketV1AdapterFactory: '0xaCFf4ad3B357F5A43A20570cF3eb9Ba0086d4e9a',
+    morphoMarketV1AdapterV2Factory: '0xE39f6B5Dd03F4ce8C201b946E662E653d94fA121',
+    morphoVaultV1AdapterFactory: '0x8840F99Bb2D4f69fb02b2d019384C5c98a11746c',
+    registryList: '0x295e0aB80f8234398cd0E51C85D873ee69E5F0DD',
+    chainlinkOracleFactory: '0x44b2c8e4474751EF2BBC57B92928aFB99DA785De',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x8bedC738f5F0D54dF7E003297AAc6692b870F3Ed",
+    preLiquidationFactory: '0x8bedC738f5F0D54dF7E003297AAc6692b870F3Ed',
 
-    wNative: "0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23",
+    wNative: '0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23',
   },
   [ChainId.CeloMainnet]: {
-    blue: "0xd24ECdD8C1e0E57a4E26B1a7bbeAa3e95466A569",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x683CAAADdfA2F42e24880E202676526d501a5dED",
-    metaMorphoFactory: "0x6870aA9f66C1e5Efe8Dbe8730e86E9e91f688275",
-    chainlinkOracleFactory: "0x3a4849b5174Dc6828c6Dc9BBD87e61Ed1ebE9fFA",
+    blue: '0xd24ECdD8C1e0E57a4E26B1a7bbeAa3e95466A569',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x683CAAADdfA2F42e24880E202676526d501a5dED',
+    metaMorphoFactory: '0x6870aA9f66C1e5Efe8Dbe8730e86E9e91f688275',
+    chainlinkOracleFactory: '0x3a4849b5174Dc6828c6Dc9BBD87e61Ed1ebE9fFA',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x717a3eF7D366F5ce4636011924D0Bd65ea5eCE2f",
+    preLiquidationFactory: '0x717a3eF7D366F5ce4636011924D0Bd65ea5eCE2f',
     // No wrapped native is provided as the native asset CELO is already an ERC20.
-    usdc: "0xcebA9300f2b948710d2653dD7B07f33A8B32118C",
+    usdc: '0xcebA9300f2b948710d2653dD7B07f33A8B32118C',
 
-    vaultV2Factory: "0xB237fdB403992f4AAe0963F5304799242035E22d",
-    morphoMarketV1AdapterV2Factory:
-      "0x8F5C08671A3986b2B0261FF78f5c2F291208BceC",
-    registryList: "0x448Babad091267362fe83588838Ed7b192C1dc5A",
+    vaultV2Factory: '0xB237fdB403992f4AAe0963F5304799242035E22d',
+    morphoMarketV1AdapterV2Factory: '0x8F5C08671A3986b2B0261FF78f5c2F291208BceC',
+    registryList: '0x448Babad091267362fe83588838Ed7b192C1dc5A',
   },
   [ChainId.AbstractMainnet]: {
-    blue: "0xc85CE8ffdA27b646D269516B8d0Fa6ec2E958B55",
-    adaptiveCurveIrm: "0xd334eb112CfD1EB4a50FB871b7D9895EBB955C43",
-    metaMorphoFactory: "0x83A7f60c9fc57cEf1e8001bda98783AA1A53E4b1",
-    chainlinkOracleFactory: "0x3585E3fD72F8d1b02250E1F6496b706c6e092884",
+    blue: '0xc85CE8ffdA27b646D269516B8d0Fa6ec2E958B55',
+    adaptiveCurveIrm: '0xd334eb112CfD1EB4a50FB871b7D9895EBB955C43',
+    metaMorphoFactory: '0x83A7f60c9fc57cEf1e8001bda98783AA1A53E4b1',
+    chainlinkOracleFactory: '0x3585E3fD72F8d1b02250E1F6496b706c6e092884',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x1058DA51242dF63bA3A61c838A61405ea6Edb083",
-    vaultV2Factory: "0xecCd168c7d8e40f7166Fe226B4cf2cA3Db7A9754",
-    morphoMarketV1AdapterV2Factory:
-      "0xAA2D848d759d872A45e5658B55B02e589101D9C0",
-    registryList: "0x906A0E39C8329b73011d033A3441d2f013013a1A",
+    preLiquidationFactory: '0x1058DA51242dF63bA3A61c838A61405ea6Edb083',
+    vaultV2Factory: '0xecCd168c7d8e40f7166Fe226B4cf2cA3Db7A9754',
+    morphoMarketV1AdapterV2Factory: '0xAA2D848d759d872A45e5658B55B02e589101D9C0',
+    registryList: '0x906A0E39C8329b73011d033A3441d2f013013a1A',
 
-    wNative: "0x3439153EB7AF838Ad19d56E1571FBD09333C2809",
+    wNative: '0x3439153EB7AF838Ad19d56E1571FBD09333C2809',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1",
+    usdc: '0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1',
   },
   [ChainId.BitlayerMainnet]: {
-    blue: "0xAeA7eFF1bD3c875c18ef50F0387892dF181431C6",
-    adaptiveCurveIrm: "0xefB565442B9Eb740B50Cf928C14d21c0111254F9",
-    metaMorphoFactory: "0xb95De4a9C81Ba6240378F383f88592d30937d048",
-    chainlinkOracleFactory: "0xfDc69d06De855701731D142F28bD401802DA4daF",
+    blue: '0xAeA7eFF1bD3c875c18ef50F0387892dF181431C6',
+    adaptiveCurveIrm: '0xefB565442B9Eb740B50Cf928C14d21c0111254F9',
+    metaMorphoFactory: '0xb95De4a9C81Ba6240378F383f88592d30937d048',
+    chainlinkOracleFactory: '0xfDc69d06De855701731D142F28bD401802DA4daF',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x4E28CAE07A008FF2D7D345992C969118eb253CD6",
-    vaultV2Factory: "0x20d7eAd4830b53fB29bb4C4e8a80FD5F1f7d7F2c",
-    morphoMarketV1AdapterV2Factory:
-      "0x626f8ea9b3B70C03F8cf9a29eFBb9F3b093d1599",
-    registryList: "0x9d3ce545ffC4d00e372B9733343f001085b045D2",
+    preLiquidationFactory: '0x4E28CAE07A008FF2D7D345992C969118eb253CD6',
+    vaultV2Factory: '0x20d7eAd4830b53fB29bb4C4e8a80FD5F1f7d7F2c',
+    morphoMarketV1AdapterV2Factory: '0x626f8ea9b3B70C03F8cf9a29eFBb9F3b093d1599',
+    registryList: '0x9d3ce545ffC4d00e372B9733343f001085b045D2',
 
-    wNative: "0xfF204e2681A6fA0e2C3FaDe68a1B28fb90E4Fc5F",
+    wNative: '0xfF204e2681A6fA0e2C3FaDe68a1B28fb90E4Fc5F',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xf8C374CE88A3BE3d374e8888349C7768B607c755",
+    usdc: '0xf8C374CE88A3BE3d374e8888349C7768B607c755',
   },
   [ChainId.BscMainnet]: {
-    blue: "0x01b0Bd309AA75547f7a37Ad7B1219A898E67a83a",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x7112D95cB5f6b13bF5F5B94a373bB3b2B381F979",
-    metaMorphoFactory: "0x92983687e672cA6d96530f9Dbe11a196cE905d72",
-    chainlinkOracleFactory: "0xDf2035fC15919588526dBb5560863C812F135236",
+    blue: '0x01b0Bd309AA75547f7a37Ad7B1219A898E67a83a',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x7112D95cB5f6b13bF5F5B94a373bB3b2B381F979',
+    metaMorphoFactory: '0x92983687e672cA6d96530f9Dbe11a196cE905d72',
+    chainlinkOracleFactory: '0xDf2035fC15919588526dBb5560863C812F135236',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xEB8871F0FA8aB787AbCD28d1095f7B486d241D42",
-    vaultV2Factory: "0x29955201601630f686beAF47b0B03be7b86d160F",
-    morphoMarketV1AdapterV2Factory:
-      "0x18c1b03ac8007224FE86442a91fEE3135ba767CD",
-    registryList: "0x705A9Df14b294E6d4E673520369f289bd48C4cCB",
+    preLiquidationFactory: '0xEB8871F0FA8aB787AbCD28d1095f7B486d241D42',
+    vaultV2Factory: '0x29955201601630f686beAF47b0B03be7b86d160F',
+    morphoMarketV1AdapterV2Factory: '0x18c1b03ac8007224FE86442a91fEE3135ba767CD',
+    registryList: '0x705A9Df14b294E6d4E673520369f289bd48C4cCB',
 
-    wNative: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+    wNative: '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c',
   },
   [ChainId.SoneiumMainnet]: {
-    blue: "0xE75Fc5eA6e74B824954349Ca351eb4e671ADA53a",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x68F9b666b984527A7c145Db4103Cc6d3171C797F",
-    metaMorphoFactory: "0x7026b436f294e560b3C26E731f5cac5992cA2B33",
-    chainlinkOracleFactory: "0x669F1A4cE3127740eCdB3E36adFC5Df6Db1EA74b",
+    blue: '0xE75Fc5eA6e74B824954349Ca351eb4e671ADA53a',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x68F9b666b984527A7c145Db4103Cc6d3171C797F',
+    metaMorphoFactory: '0x7026b436f294e560b3C26E731f5cac5992cA2B33',
+    chainlinkOracleFactory: '0x669F1A4cE3127740eCdB3E36adFC5Df6Db1EA74b',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xcBD0710425613d666C5Ffb4dE2eE73554F21c34B",
-    vaultV2Factory: "0x783b4853Da42DBA4A86eFa4b94ABd48100c6D982",
-    morphoMarketV1AdapterV2Factory:
-      "0xd25Ae31a2480DF33b7E5F8CfEE4229248309d519",
-    registryList: "0x01eD6405cDf9784022c5466eA1091c78f46B829f",
+    preLiquidationFactory: '0xcBD0710425613d666C5Ffb4dE2eE73554F21c34B',
+    vaultV2Factory: '0x783b4853Da42DBA4A86eFa4b94ABd48100c6D982',
+    morphoMarketV1AdapterV2Factory: '0xd25Ae31a2480DF33b7E5F8CfEE4229248309d519',
+    registryList: '0x01eD6405cDf9784022c5466eA1091c78f46B829f',
 
-    wNative: "0x4200000000000000000000000000000000000006",
+    wNative: '0x4200000000000000000000000000000000000006',
     /** USDC token with permit version 2 support required by permit flows. */
-    usdc: "0xbA9986D2381edf1DA03B0B9c1f8b00dc4AacC369",
+    usdc: '0xbA9986D2381edf1DA03B0B9c1f8b00dc4AacC369',
   },
   [ChainId.TempoMainnet]: {
-    blue: "0x10EE9AAC980A180dd4DcFc96C746d60B0EA88f97",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x10EE9AAC980A180dd4DcFc96C746d60B0EA88f97',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x8225192b8638bDe9D41a6d96aBb824F660Ef57E1",
-      vaultBundlesV1: "0xe8aA1d8f1Cb111B7f52957D662Ee310D6d2Ee9B9",
-      blueBundlesV1: "0xAE863452f44ADD237739A85eb6BB1989E2368362",
+      vaultExitBundlesV1: '0x8225192b8638bDe9D41a6d96aBb824F660Ef57E1',
+      vaultBundlesV1: '0xe8aA1d8f1Cb111B7f52957D662Ee310D6d2Ee9B9',
+      blueBundlesV1: '0xAE863452f44ADD237739A85eb6BB1989E2368362',
     },
-    adaptiveCurveIrm: "0x112fd4042E442C3C12C67AD23587b0afe36eB74E",
-    vaultV2BluePublicAllocator: "0xDC9693CE6488640faEf173Ec2635ff99fdC25a07",
-    vaultV2Factory: "0x3DE400E3F79113194fa5AF6Ae5C474947E0C82Db",
-    morphoMarketV1AdapterV2Factory:
-      "0xF85aD5f14cC903533FC409B8098B58b4C2f36697",
-    morphoVaultV1AdapterFactory: "0x669771F03ab55CebF753E90C3c9D80ad9391cf25",
-    registryList: "0xB118227C728b5ce52445a5aAee48C8a281C429E0",
-    chainlinkOracleFactory: "0xc2c167BC5cBD833ce58239e85073258F10aD4DF6",
+    adaptiveCurveIrm: '0x112fd4042E442C3C12C67AD23587b0afe36eB74E',
+    vaultV2BluePublicAllocator: '0xDC9693CE6488640faEf173Ec2635ff99fdC25a07',
+    vaultV2Factory: '0x3DE400E3F79113194fa5AF6Ae5C474947E0C82Db',
+    morphoMarketV1AdapterV2Factory: '0xF85aD5f14cC903533FC409B8098B58b4C2f36697',
+    morphoVaultV1AdapterFactory: '0x669771F03ab55CebF753E90C3c9D80ad9391cf25',
+    registryList: '0xB118227C728b5ce52445a5aAee48C8a281C429E0',
+    chainlinkOracleFactory: '0xc2c167BC5cBD833ce58239e85073258F10aD4DF6',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xB83d2D5CAE5Fc64a408cA82447445442Fe249fe3",
+    preLiquidationFactory: '0xB83d2D5CAE5Fc64a408cA82447445442Fe249fe3',
 
-    midnight: "0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D",
-    midnightBundlesV2: "0xe0d040daf1C3849FFcbea782Ea1Ce80699f05BA3",
-    midnightBlueBuyCallbackFactory:
-      "0x0b92694fA046303dB9371FD0A5722e0f3dC2C323",
-    midnightMempool: "0x947F74a8809a45edc03B6101bD40ACdFBE97553a",
-    ecrecoverAuthorizer: "0xD05f2BdEd597053bdAfe14f75365eCA4bb2f9f3D",
-    priceRatifierV1: "0xBea71461665fe20f74d1265f3B82707407dEb6A8",
-    rateRatifierV1: "0x1eAC83708c7413a697F686bcAF7B5aa2D13eA61f",
+    midnight: '0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D',
+    midnightBundlesV2: '0xe0d040daf1C3849FFcbea782Ea1Ce80699f05BA3',
+    midnightBlueBuyCallbackFactory: '0x0b92694fA046303dB9371FD0A5722e0f3dC2C323',
+    midnightMempool: '0x947F74a8809a45edc03B6101bD40ACdFBE97553a',
+    ecrecoverAuthorizer: '0xD05f2BdEd597053bdAfe14f75365eCA4bb2f9f3D',
+    priceRatifierV1: '0xBea71461665fe20f74d1265f3B82707407dEb6A8',
+    rateRatifierV1: '0x1eAC83708c7413a697F686bcAF7B5aa2D13eA61f',
   },
   [ChainId.EdenMainnet]: {
-    blue: "0xF050a2BB0468FF23cF2964AC182196C94D6815C3",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x08A7b3a39E5425d616Cc9c046cf96B5eF21a139f",
-    vaultV2Factory: "0x9aaCAA01F5e6BC876D07f023744E3E0A456a64cf",
-    morphoMarketV1AdapterV2Factory:
-      "0x59e8C53D383F22b6371b5833504dfAa4136aE6f7",
-    registryList: "0xB78BA19a8Bf3202DA7036ec1830222FDC5e0297e",
-    chainlinkOracleFactory: "0xD6202eFF2e869dc473EB13c38Cc787835Bf8B6df",
+    blue: '0xF050a2BB0468FF23cF2964AC182196C94D6815C3',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x08A7b3a39E5425d616Cc9c046cf96B5eF21a139f',
+    vaultV2Factory: '0x9aaCAA01F5e6BC876D07f023744E3E0A456a64cf',
+    morphoMarketV1AdapterV2Factory: '0x59e8C53D383F22b6371b5833504dfAa4136aE6f7',
+    registryList: '0xB78BA19a8Bf3202DA7036ec1830222FDC5e0297e',
+    chainlinkOracleFactory: '0xD6202eFF2e869dc473EB13c38Cc787835Bf8B6df',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x83346d9fc31a239Ae1739672AD84A567C7beF529",
-    wNative: "0x00000000000000000000000000000000ce1E571a",
+    preLiquidationFactory: '0x83346d9fc31a239Ae1739672AD84A567C7beF529',
+    wNative: '0x00000000000000000000000000000000ce1E571a',
   },
   [ChainId.PharosMainnet]: {
-    blue: "0x18573fA18fd17dDfD790B4a5B5b2977aad3b4Efb",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0xD5E02889C13230458506CC842347c4E62F8cDF3a",
-    vaultV2Factory: "0x8E01ed1E1A41029b3137FcE9Aa880c0A54827498",
-    morphoMarketV1AdapterV2Factory:
-      "0xe510e1fcC429943cA3455A7bfBD79f0307Cd8403",
-    registryList: "0xbe858d729548eB49BbFA05Acd3674ca8cdaAdD4b",
-    chainlinkOracleFactory: "0xb8118256d8Aa950ec0B26a0b8Be7C6c1a858f6a3",
+    blue: '0x18573fA18fd17dDfD790B4a5B5b2977aad3b4Efb',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0xD5E02889C13230458506CC842347c4E62F8cDF3a',
+    vaultV2Factory: '0x8E01ed1E1A41029b3137FcE9Aa880c0A54827498',
+    morphoMarketV1AdapterV2Factory: '0xe510e1fcC429943cA3455A7bfBD79f0307Cd8403',
+    registryList: '0xbe858d729548eB49BbFA05Acd3674ca8cdaAdD4b',
+    chainlinkOracleFactory: '0xb8118256d8Aa950ec0B26a0b8Be7C6c1a858f6a3',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x37511F85B0Eff260d429f693247339dC91C76f90",
-    wNative: "0x52C48d4213107b20bC583832b0d951FB9CA8F0B0",
+    preLiquidationFactory: '0x37511F85B0Eff260d429f693247339dC91C76f90',
+    wNative: '0x52C48d4213107b20bC583832b0d951FB9CA8F0B0',
   },
   [ChainId.GensynMainnet]: {
-    blue: "0x8c45B34999883FF4B47cD3be095D585682cd9227",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x549EFFAE58F9Db253AAF60fbCeC8B4cB74a952A8",
-    vaultV2Factory: "0xe2558155AEcEF57cAADB98e39b0538ab0ae95693",
-    morphoMarketV1AdapterV2Factory:
-      "0x155134544AE2Ec3AB23034BF620538482C5E3c40",
-    registryList: "0xdaE77f687883D656Aa4dc7fF89c0c891510C61A5",
-    chainlinkOracleFactory: "0xf9b22d1652ce918CfC5d102269801AFbfEFa85F9",
+    blue: '0x8c45B34999883FF4B47cD3be095D585682cd9227',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x549EFFAE58F9Db253AAF60fbCeC8B4cB74a952A8',
+    vaultV2Factory: '0xe2558155AEcEF57cAADB98e39b0538ab0ae95693',
+    morphoMarketV1AdapterV2Factory: '0x155134544AE2Ec3AB23034BF620538482C5E3c40',
+    registryList: '0xdaE77f687883D656Aa4dc7fF89c0c891510C61A5',
+    chainlinkOracleFactory: '0xf9b22d1652ce918CfC5d102269801AFbfEFa85F9',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x57C88ACAbd4Fa19257104ECCF64ccA34e5eB8961",
-    wNative: "0x4200000000000000000000000000000000000006",
+    preLiquidationFactory: '0x57C88ACAbd4Fa19257104ECCF64ccA34e5eB8961',
+    wNative: '0x4200000000000000000000000000000000000006',
   },
   [ChainId.FlareMainnet]: {
-    blue: "0xF4346F5132e810f80a28487a79c7559d9797E8B0",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0xE5B5627C5973AfAE1928a6b8e5c1D6AABFEC8a7a",
-    vaultV2Factory: "0x6FC83ECc0e8142635D77200e5052be8A0a9D2f42",
-    morphoMarketV1AdapterV2Factory:
-      "0xd8237ea1b5974c83C6b0c8942dc2a16F42f789dd",
-    registryList: "0x9730d0B30d9145B66a8e09D26295e36cb84F64a9",
-    chainlinkOracleFactory: "0x95cB3625598F9abf6cb8B874AA1EfEEbE7822642",
+    blue: '0xF4346F5132e810f80a28487a79c7559d9797E8B0',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0xE5B5627C5973AfAE1928a6b8e5c1D6AABFEC8a7a',
+    vaultV2Factory: '0x6FC83ECc0e8142635D77200e5052be8A0a9D2f42',
+    morphoMarketV1AdapterV2Factory: '0xd8237ea1b5974c83C6b0c8942dc2a16F42f789dd',
+    registryList: '0x9730d0B30d9145B66a8e09D26295e36cb84F64a9',
+    chainlinkOracleFactory: '0x95cB3625598F9abf6cb8B874AA1EfEEbE7822642',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xf215D05a04b97f98Bb1bF4E0E5Cb97Ef38fa8895",
-    wNative: "0x1D80c49BbBCd1C0911346656B529DF9E5c2F783d",
+    preLiquidationFactory: '0xf215D05a04b97f98Bb1bF4E0E5Cb97Ef38fa8895',
+    wNative: '0x1D80c49BbBCd1C0911346656B529DF9E5c2F783d',
   },
   [ChainId.XdcMainnet]: {
-    blue: "0xEa49B0fE898aF913A3826F9f462eE2cDcb854fD9",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x15c7312B0f26aa0AA70B24a0D2AF87B9e7D614A0",
-    vaultV2Factory: "0x227544d6989cD15c05AAB6dde4F29523dcfdbe2B",
-    morphoMarketV1AdapterV2Factory:
-      "0x5C00c99F2235439725417E9f037B7D38FfF35d31",
-    registryList: "0x79A8C4e9E502C1867cAf2E7202f0C6b89aaCd5c1",
-    chainlinkOracleFactory: "0x6Ad93a3aA829514473D3DF67382894A76c7283B4",
+    blue: '0xEa49B0fE898aF913A3826F9f462eE2cDcb854fD9',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x15c7312B0f26aa0AA70B24a0D2AF87B9e7D614A0',
+    vaultV2Factory: '0x227544d6989cD15c05AAB6dde4F29523dcfdbe2B',
+    morphoMarketV1AdapterV2Factory: '0x5C00c99F2235439725417E9f037B7D38FfF35d31',
+    registryList: '0x79A8C4e9E502C1867cAf2E7202f0C6b89aaCd5c1',
+    chainlinkOracleFactory: '0x6Ad93a3aA829514473D3DF67382894A76c7283B4',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xe3845262d726a827817C7196143CDa9a4404218d",
-    wNative: "0x951857744785E80e2De051c32EE7b25f9c458C42",
+    preLiquidationFactory: '0xe3845262d726a827817C7196143CDa9a4404218d',
+    wNative: '0x951857744785E80e2De051c32EE7b25f9c458C42',
   },
   [ChainId.KaiaMainnet]: {
-    blue: "0xA8BEebdca34d83C697c302A0594f3c41f3994cd2",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0xA4E2bA20Fc64D721D95BD5a28FF71844C5bb5cF2",
-    vaultV2BluePublicAllocator: "0x3b369B37eba1655e8c44bC08E3A604D592c4a14F",
-    vaultV2Factory: "0xf2Aecd4a4d4C21d08770e34F392C4C271aBD9144",
-    morphoMarketV1AdapterV2Factory:
-      "0x4d04C39ca604b560c50F4045c558378FD9AEBCF4",
-    registryList: "0xfCA12228DA5fba6E9c0B57a8e8322d0eBaCa03Bc",
-    chainlinkOracleFactory: "0x3e89C1071814b2c4170c90260Fcb60B903AD4602",
+    blue: '0xA8BEebdca34d83C697c302A0594f3c41f3994cd2',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0xA4E2bA20Fc64D721D95BD5a28FF71844C5bb5cF2',
+    vaultV2BluePublicAllocator: '0x3b369B37eba1655e8c44bC08E3A604D592c4a14F',
+    vaultV2Factory: '0xf2Aecd4a4d4C21d08770e34F392C4C271aBD9144',
+    morphoMarketV1AdapterV2Factory: '0x4d04C39ca604b560c50F4045c558378FD9AEBCF4',
+    registryList: '0xfCA12228DA5fba6E9c0B57a8e8322d0eBaCa03Bc',
+    chainlinkOracleFactory: '0x3e89C1071814b2c4170c90260Fcb60B903AD4602',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xe8eCe452F04117e5Fe1Ea4403097215443225440",
-    wNative: "0x19Aac5f612f524B754CA7e7c41cbFa2E981A4432",
+    preLiquidationFactory: '0xe8eCe452F04117e5Fe1Ea4403097215443225440',
+    wNative: '0x19Aac5f612f524B754CA7e7c41cbFa2E981A4432',
   },
   [ChainId.ArcMainnet]: {
-    blue: "0x34CD04070dD72b14E241112F6d83812Df5Af7fCD",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x34CD04070dD72b14E241112F6d83812Df5Af7fCD',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x2095B5974101A94B726593f0E81d177B058849C7",
-      vaultBundlesV1: "0x76c1dEefAe48523E14903085081Bda2999450b68",
-      blueBundlesV1: "0x3c4BaE2a2Ef708ddaAE40A0b66623afE44eF4A7F",
+      vaultExitBundlesV1: '0x2095B5974101A94B726593f0E81d177B058849C7',
+      vaultBundlesV1: '0x76c1dEefAe48523E14903085081Bda2999450b68',
+      blueBundlesV1: '0x3c4BaE2a2Ef708ddaAE40A0b66623afE44eF4A7F',
     },
-    adaptiveCurveIrm: "0xF02615d094Fc02fC031C35fe705e175aA4653f20",
-    vaultV2BluePublicAllocator: "0x4c2ff4D792d0a03A0e461e4B9B00Bc812A0147C2",
-    vaultV2Factory: "0x3b0eefaBfa22ec7CF2c73877ac16e78D76749f12",
-    morphoMarketV1AdapterV2Factory:
-      "0x6C2FF5114E45b50bc7195c2F1f87C98cbdad62Cc",
-    morphoVaultV1AdapterFactory: "0x77788033B22CEaB8D51Ec8F9dFD4a40E54F380B0",
-    registryList: "0xdEBC92370Cd74d55DA144116138681dbbb528765",
-    chainlinkOracleFactory: "0xbFc8D6167a02889D5EB08a023d9aB712B44f7dE8",
+    adaptiveCurveIrm: '0xF02615d094Fc02fC031C35fe705e175aA4653f20',
+    vaultV2BluePublicAllocator: '0x4c2ff4D792d0a03A0e461e4B9B00Bc812A0147C2',
+    vaultV2Factory: '0x3b0eefaBfa22ec7CF2c73877ac16e78D76749f12',
+    morphoMarketV1AdapterV2Factory: '0x6C2FF5114E45b50bc7195c2F1f87C98cbdad62Cc',
+    morphoVaultV1AdapterFactory: '0x77788033B22CEaB8D51Ec8F9dFD4a40E54F380B0',
+    registryList: '0xdEBC92370Cd74d55DA144116138681dbbb528765',
+    chainlinkOracleFactory: '0xbFc8D6167a02889D5EB08a023d9aB712B44f7dE8',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x8edf6Ac769a7E7D81d571aC0FB8733aD724f6922",
-    midnight: "0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0",
-    midnightBundlesV2: "0xEC9FE35d70E770De5f55392Cc0E8D3125f225f91",
-    midnightBlueBuyCallbackFactory:
-      "0x9bD11e1EC7bf3520896F8e3e63d4B70f8d6d177E",
-    midnightMempool: "0x26bded5Fb01373CE875dEa14E52799D04C839C1A",
-    ecrecoverRatifier: "0xA3B53aDe6668b6ceC03a9E56a993B47034F43715",
-    ecrecoverAuthorizer: "0xe1dccAdc10c35AE9e2207059B233fE5c634CF20f",
-    setterRatifier: "0x3915156EBFC246Ee9aC3236af561546B7D9D924c",
-    priceRatifierV1: "0x55163660Ff35955712339d465dc6D9D583dA8ac2",
-    rateRatifierV1: "0x9b11e691E79d6978c78BF8de8B898CDeb89bEADf",
+    preLiquidationFactory: '0x8edf6Ac769a7E7D81d571aC0FB8733aD724f6922',
+    midnight: '0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0',
+    midnightBundlesV2: '0xEC9FE35d70E770De5f55392Cc0E8D3125f225f91',
+    midnightBlueBuyCallbackFactory: '0x9bD11e1EC7bf3520896F8e3e63d4B70f8d6d177E',
+    midnightMempool: '0x26bded5Fb01373CE875dEa14E52799D04C839C1A',
+    ecrecoverRatifier: '0xA3B53aDe6668b6ceC03a9E56a993B47034F43715',
+    ecrecoverAuthorizer: '0xe1dccAdc10c35AE9e2207059B233fE5c634CF20f',
+    setterRatifier: '0x3915156EBFC246Ee9aC3236af561546B7D9D924c',
+    priceRatifierV1: '0x55163660Ff35955712339d465dc6D9D583dA8ac2',
+    rateRatifierV1: '0x9b11e691E79d6978c78BF8de8B898CDeb89bEADf',
   },
   [ChainId.MorphMainnet]: {
-    blue: "0xAd10d07901Dc3195c3cb5e78E061F4EA8D9B4905",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0xfB69467De332E03FF502B85bB2249d2f721F3319",
-    vaultV2BluePublicAllocator: "0x20d990D9eBf8003Df8cAD3Aa36aeF4404e3Ccb86",
-    vaultV2Factory: "0x7D8BF8B276f967F7539c9e91E1a85a33fefE612B",
-    morphoMarketV1AdapterV2Factory:
-      "0xa01D7c41cf419405d4DF2e5750d26438DCAC28a6",
-    registryList: "0x553c013d1978CF82EF6b316f5c247B73718ba481",
-    chainlinkOracleFactory: "0xE91032cE5B8D86bA4Be146c186984F49Af37fbf1",
+    blue: '0xAd10d07901Dc3195c3cb5e78E061F4EA8D9B4905',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0xfB69467De332E03FF502B85bB2249d2f721F3319',
+    vaultV2BluePublicAllocator: '0x20d990D9eBf8003Df8cAD3Aa36aeF4404e3Ccb86',
+    vaultV2Factory: '0x7D8BF8B276f967F7539c9e91E1a85a33fefE612B',
+    morphoMarketV1AdapterV2Factory: '0xa01D7c41cf419405d4DF2e5750d26438DCAC28a6',
+    registryList: '0x553c013d1978CF82EF6b316f5c247B73718ba481',
+    chainlinkOracleFactory: '0xE91032cE5B8D86bA4Be146c186984F49Af37fbf1',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x41581344ba49B07EFA758a0F2a199b90f05Cc866",
-    wNative: "0x5300000000000000000000000000000000000011",
+    preLiquidationFactory: '0x41581344ba49B07EFA758a0F2a199b90f05Cc866',
+    wNative: '0x5300000000000000000000000000000000000011',
   },
   [ChainId.MegaEthMainnet]: {
-    blue: "0x18120312A7cf44DcfEc6dCe5632a431579ED9100",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-    adaptiveCurveIrm: "0x56875764185548B0ca72A1877b3aE15E44e8A323",
-    vaultV2BluePublicAllocator: "0xB4A1B0EF18d169c19fC7617aCE898A06Dc495a7C",
-    vaultV2Factory: "0xf133FA5A78C398B31Cc4a180E6Ae84111D6DCF5B",
-    morphoMarketV1AdapterV2Factory:
-      "0x00a58b7a9B3E86CB21f5F11f29F4A12346457012",
-    registryList: "0x3aE18af9717C734820137726967bef4fBc5Ec95c",
-    chainlinkOracleFactory: "0x02522D475E7064E1d1E966e3197db050b19b2FC2",
+    blue: '0x18120312A7cf44DcfEc6dCe5632a431579ED9100',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+    adaptiveCurveIrm: '0x56875764185548B0ca72A1877b3aE15E44e8A323',
+    vaultV2BluePublicAllocator: '0xB4A1B0EF18d169c19fC7617aCE898A06Dc495a7C',
+    vaultV2Factory: '0xf133FA5A78C398B31Cc4a180E6Ae84111D6DCF5B',
+    morphoMarketV1AdapterV2Factory: '0x00a58b7a9B3E86CB21f5F11f29F4A12346457012',
+    registryList: '0x3aE18af9717C734820137726967bef4fBc5Ec95c',
+    chainlinkOracleFactory: '0x02522D475E7064E1d1E966e3197db050b19b2FC2',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xF6035B231028E61cd2283651f22ecA45f8e3ADc8",
-    wNative: "0x4200000000000000000000000000000000000006",
+    preLiquidationFactory: '0xF6035B231028E61cd2283651f22ecA45f8e3ADc8',
+    wNative: '0x4200000000000000000000000000000000000006',
   },
   [ChainId.RobinhoodMainnet]: {
-    blue: "0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0xCE29862924756584BBD0D75CA1249d22007E2813",
-      vaultBundlesV1: "0xcC108538f36242D6E0d6B9255f6D9Ccd137D70Fe",
-      blueBundlesV1: "0x53A1eB6589861F686af7c531211E35Aefe30210f",
+      vaultExitBundlesV1: '0xCE29862924756584BBD0D75CA1249d22007E2813',
+      vaultBundlesV1: '0xcC108538f36242D6E0d6B9255f6D9Ccd137D70Fe',
+      blueBundlesV1: '0x53A1eB6589861F686af7c531211E35Aefe30210f',
     },
-    adaptiveCurveIrm: "0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1",
-    vaultV2BluePublicAllocator: "0xCe5c1aFa115fF8b1D6913509bfc79D9AE08CC857",
-    vaultV2Factory: "0x0FBad98595b0186dA120E41f77C102beb49f803c",
-    morphoMarketV1AdapterV2Factory:
-      "0x79370Ed003CE325C088E530d5e8655c99c2993e1",
-    morphoVaultV1AdapterFactory: "0x7a91222F3f7B927bB8fb624593Ca86e111C2F85e",
-    registryList: "0xe785a2eFD384BA7B95BaEd3851BC76aeD67C676f",
-    chainlinkOracleFactory: "0xB7c16F6F8cF531447Bf27Ca7220f981E79C9cdF2",
+    adaptiveCurveIrm: '0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1',
+    vaultV2BluePublicAllocator: '0xCe5c1aFa115fF8b1D6913509bfc79D9AE08CC857',
+    vaultV2Factory: '0x0FBad98595b0186dA120E41f77C102beb49f803c',
+    morphoMarketV1AdapterV2Factory: '0x79370Ed003CE325C088E530d5e8655c99c2993e1',
+    morphoVaultV1AdapterFactory: '0x7a91222F3f7B927bB8fb624593Ca86e111C2F85e',
+    registryList: '0xe785a2eFD384BA7B95BaEd3851BC76aeD67C676f',
+    chainlinkOracleFactory: '0xB7c16F6F8cF531447Bf27Ca7220f981E79C9cdF2',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0x0B0cFa151c06d2342799267754b0a2c320C43D5B",
-    midnight: "0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632",
-    midnightBundlesV2: "0xf2032F94025C921E8b31511650AfA60094ceD32b",
-    midnightBlueBuyCallbackFactory:
-      "0x53cbCd884CABA07762c72F43283D3fa72de42D4f",
-    midnightMempool: "0xcEF685D4796FA80F71a97e803D2c0b6719F1b4E2",
-    ecrecoverRatifier: "0x90B800999e4ACd1bD20283BD450bBd2e06D91F7C",
-    ecrecoverAuthorizer: "0x75FCdD113fe33a8bEd3CD3C35955DE094Bd2bdf8",
-    setterRatifier: "0x708d6Bf6F847202a0755bb5636bE663B174242ea",
-    priceRatifierV1: "0xF65E0be166AAF2F8993e617189beFB452bf38DB1",
-    rateRatifierV1: "0xDd0588d7D3Aaa76a33A7d054B0b107eB3bCD3F11",
-    wNative: "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+    preLiquidationFactory: '0x0B0cFa151c06d2342799267754b0a2c320C43D5B',
+    midnight: '0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632',
+    midnightBundlesV2: '0xf2032F94025C921E8b31511650AfA60094ceD32b',
+    midnightBlueBuyCallbackFactory: '0x53cbCd884CABA07762c72F43283D3fa72de42D4f',
+    midnightMempool: '0xcEF685D4796FA80F71a97e803D2c0b6719F1b4E2',
+    ecrecoverRatifier: '0x90B800999e4ACd1bD20283BD450bBd2e06D91F7C',
+    ecrecoverAuthorizer: '0x75FCdD113fe33a8bEd3CD3C35955DE094Bd2bdf8',
+    setterRatifier: '0x708d6Bf6F847202a0755bb5636bE663B174242ea',
+    priceRatifierV1: '0xF65E0be166AAF2F8993e617189beFB452bf38DB1',
+    rateRatifierV1: '0xDd0588d7D3Aaa76a33A7d054B0b107eB3bCD3F11',
+    wNative: '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73',
   },
   [ChainId.XLayerMainnet]: {
-    blue: "0xeb00C490E888286357dC5B0a35D37D9260D11Ab5",
-    permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3",
+    blue: '0xeb00C490E888286357dC5B0a35D37D9260D11Ab5',
+    permit2: '0x000000000022D473030F116dDEE9F6B43aC78BA3',
     bundles: {
-      vaultExitBundlesV1: "0x4Eda51CdD2993fE27D8bAB57051c65D2b66C632e",
-      vaultBundlesV1: "0xB9c332379D8Fba06b55e7ecF446E03a3365be8FE",
-      blueBundlesV1: "0xF27e384A863aE4Ce9215D387C0d5dA28936590be",
+      vaultExitBundlesV1: '0x4Eda51CdD2993fE27D8bAB57051c65D2b66C632e',
+      vaultBundlesV1: '0xB9c332379D8Fba06b55e7ecF446E03a3365be8FE',
+      blueBundlesV1: '0xF27e384A863aE4Ce9215D387C0d5dA28936590be',
     },
-    adaptiveCurveIrm: "0x5688FF1aBC4089cB69dC0F56727E696A49D77E24",
-    vaultV2BluePublicAllocator: "0x1b7C60330E3aFe5bA876F518Ff14316EA497f683",
-    vaultV2Factory: "0x63D6eAc0d16D57dd131D9023ADb060277d3237d7",
-    morphoMarketV1AdapterV2Factory:
-      "0xDD0FC0c74bd89A9C6623202473E75CbF472b33A4",
-    morphoVaultV1AdapterFactory: "0xFb1887f36664AAc366FA2aCf1532d99f1743b851",
-    registryList: "0xe9F2A824Eb33B97D0F7b3266A569d71342104829",
-    chainlinkOracleFactory: "0x625Eb26d759ef8077202d4a5A63098B4B28616Db",
-    wNative: "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+    adaptiveCurveIrm: '0x5688FF1aBC4089cB69dC0F56727E696A49D77E24',
+    vaultV2BluePublicAllocator: '0x1b7C60330E3aFe5bA876F518Ff14316EA497f683',
+    vaultV2Factory: '0x63D6eAc0d16D57dd131D9023ADb060277d3237d7',
+    morphoMarketV1AdapterV2Factory: '0xDD0FC0c74bd89A9C6623202473E75CbF472b33A4',
+    morphoVaultV1AdapterFactory: '0xFb1887f36664AAc366FA2aCf1532d99f1743b851',
+    registryList: '0xe9F2A824Eb33B97D0F7b3266A569d71342104829',
+    chainlinkOracleFactory: '0x625Eb26d759ef8077202d4a5A63098B4B28616Db',
+    wNative: '0xe538905cf8410324e03A5A23C1c177a474D59b2b',
   },
   [ChainId.AlpenMainnet]: {
-    blue: "0x056Bc53136978BC5C4e5223376e5bb597acd1C7D",
-    adaptiveCurveIrm: "0xC11A0f6dB0613a088Bf73740430831647110Dcfa",
+    blue: '0x056Bc53136978BC5C4e5223376e5bb597acd1C7D',
+    adaptiveCurveIrm: '0xC11A0f6dB0613a088Bf73740430831647110Dcfa',
     bundles: {
-      vaultExitBundlesV1: "0xDD1a91fA8bC97bd7622c387F503c800125075A90",
-      vaultBundlesV1: "0x9e6F4ca37eDe2E48FcecE993F9A3D79bcc07c6D7",
-      blueBundlesV1: "0xa3e4be8fB302A9674810300775a4FA6AAF8a9335",
+      vaultExitBundlesV1: '0xDD1a91fA8bC97bd7622c387F503c800125075A90',
+      vaultBundlesV1: '0x9e6F4ca37eDe2E48FcecE993F9A3D79bcc07c6D7',
+      blueBundlesV1: '0xa3e4be8fB302A9674810300775a4FA6AAF8a9335',
     },
-    vaultV2BluePublicAllocator: "0x85e56151Bb9eE1F85d023BfCb139C2154E56a7F8",
-    vaultV2Factory: "0xB2bEE825D90B50ab4c1b4e92a6DcD089AF974e29",
-    morphoMarketV1AdapterV2Factory:
-      "0x8aFAdE9d9EB5b7960F2A55FE69947B1DE63cd040",
-    morphoVaultV1AdapterFactory: "0xDD4cf297CA60990a2f32f5f9d3277b3012EEE216",
-    registryList: "0xe267BF3DEe2a0faEC4bCB603d83025eA43CB6b30",
-    chainlinkOracleFactory: "0xfbFB4190ea9dECB297cfb7813a3BCFb03F90cbF6",
+    vaultV2BluePublicAllocator: '0x85e56151Bb9eE1F85d023BfCb139C2154E56a7F8',
+    vaultV2Factory: '0xB2bEE825D90B50ab4c1b4e92a6DcD089AF974e29',
+    morphoMarketV1AdapterV2Factory: '0x8aFAdE9d9EB5b7960F2A55FE69947B1DE63cd040',
+    morphoVaultV1AdapterFactory: '0xDD4cf297CA60990a2f32f5f9d3277b3012EEE216',
+    registryList: '0xe267BF3DEe2a0faEC4bCB603d83025eA43CB6b30',
+    chainlinkOracleFactory: '0xfbFB4190ea9dECB297cfb7813a3BCFb03F90cbF6',
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    preLiquidationFactory: "0xd4e98ec7974F21c94069B155C49fFa5178398FFc",
+    preLiquidationFactory: '0xd4e98ec7974F21c94069B155C49fFa5178398FFc',
 
-    midnight: "0xa6237B6144DEA11E2Bb84CB6417a055fd82948d8",
-    midnightBundlesV2: "0xC712289F7FF7184132daD2B0314d333b715d5cBE",
-    midnightBlueBuyCallbackFactory:
-      "0x3A3BC9444E70a7a035103047912318A9AcCa4f4E",
-    midnightMempool: "0x7117E7D13179d8dAaBCCC5bceDFbbeeB94985f48",
-    ecrecoverAuthorizer: "0xB67d25079c08Ea8341F23d5deAC536836d65828B",
-    priceRatifierV1: "0x3114cA110E06a8468e6fCCD3e4a7C0f9aD2430bc",
-    rateRatifierV1: "0x368Fa9Ca641A31b1d48920aC9102f60FeCa12fF6",
+    midnight: '0xa6237B6144DEA11E2Bb84CB6417a055fd82948d8',
+    midnightBundlesV2: '0xC712289F7FF7184132daD2B0314d333b715d5cBE',
+    midnightBlueBuyCallbackFactory: '0x3A3BC9444E70a7a035103047912318A9AcCa4f4E',
+    midnightMempool: '0x7117E7D13179d8dAaBCCC5bceDFbbeeB94985f48',
+    ecrecoverAuthorizer: '0xB67d25079c08Ea8341F23d5deAC536836d65828B',
+    priceRatifierV1: '0x3114cA110E06a8468e6fCCD3e4a7C0f9aD2430bc',
+    rateRatifierV1: '0x368Fa9Ca641A31b1d48920aC9102f60FeCa12fF6',
   },
 } as const;
 
@@ -1852,12 +1793,10 @@ export type AddressLabel =
   | DottedKeys<(typeof _addressesRegistry)[ChainId]>;
 
 /** Address registry keyed by chain id, preserving known-chain key types. */
-export type AddressRegistry = typeof _addressesRegistry &
-  Record<number, ChainAddresses>;
+export type AddressRegistry = typeof _addressesRegistry & Record<number, ChainAddresses>;
 
 /** Deployment registry keyed by chain id, preserving known-chain key types. */
-export type DeploymentRegistry = typeof _deployments &
-  Record<number, ChainDeployments>;
+export type DeploymentRegistry = typeof _deployments & Record<number, ChainDeployments>;
 
 type RegistryInput<
   Input extends Record<number, unknown>,
@@ -1911,17 +1850,14 @@ export const getChainAddresses = (chainId: number): ChainAddresses => {
  * // midnight === "0x471686c42792F93528B000beF54bC10E3aa2045f"
  * ```
  */
-export const getChainAddress = (
-  chainId: number,
-  label: AddressLabel,
-): `0x${string}` => {
+export const getChainAddress = (chainId: number, label: AddressLabel): `0x${string}` => {
   const chainAddresses = blueAddresses[chainId];
   if (chainAddresses == null) {
     throw new UnsupportedChainIdError(chainId);
   }
 
   let address: unknown = chainAddresses;
-  for (const key of label.split(".")) {
+  for (const key of label.split('.')) {
     if (!isRecord(address)) {
       address = undefined;
       break;
@@ -1930,7 +1866,7 @@ export const getChainAddress = (
     address = address[key];
   }
 
-  if (typeof address !== "string") {
+  if (typeof address !== 'string') {
     throw new UnknownAddressError({ chainId, label: String(label) });
   }
 
@@ -1941,37 +1877,29 @@ export const getChainAddress = (
  * Assumptions:
  * - unwrapped token has same number of decimals than wrapped tokens.
  */
-const _unwrappedTokensMapping: Record<
-  number,
-  Record<`0x${string}`, `0x${string}`>
-> = {
+const _unwrappedTokensMapping: Record<number, Record<`0x${string}`, `0x${string}`>> = {
   [ChainId.EthMainnet]: {
-    [_addressesRegistry[ChainId.EthMainnet].wbIB01]:
-      _addressesRegistry[ChainId.EthMainnet].bIB01,
-    [_addressesRegistry[ChainId.EthMainnet].wbC3M]:
-      _addressesRegistry[ChainId.EthMainnet].bC3M,
+    [_addressesRegistry[ChainId.EthMainnet].wbIB01]: _addressesRegistry[ChainId.EthMainnet].bIB01,
+    [_addressesRegistry[ChainId.EthMainnet].wbC3M]: _addressesRegistry[ChainId.EthMainnet].bC3M,
     [_addressesRegistry[ChainId.EthMainnet].wNative]: NATIVE_ADDRESS,
     [_addressesRegistry[ChainId.EthMainnet].stEth]: NATIVE_ADDRESS,
-    [_addressesRegistry[ChainId.EthMainnet].wstEth]:
-      _addressesRegistry[ChainId.EthMainnet].stEth,
-    [_addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDTWBTCWETH-morpho"]]:
+    [_addressesRegistry[ChainId.EthMainnet].wstEth]: _addressesRegistry[ChainId.EthMainnet].stEth,
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDTWBTCWETH-morpho']]:
       _addressesRegistry[ChainId.EthMainnet].crvUSDTWBTCWETH,
-    [_addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDCWBTCWETH-morpho"]]:
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDCWBTCWETH-morpho']]:
       _addressesRegistry[ChainId.EthMainnet].crvUSDCWBTCWETH,
-    [_addressesRegistry[ChainId.EthMainnet][
-      "stkcvxcrvCRVUSDTBTCWSTETH-morpho"
-    ]]: _addressesRegistry[ChainId.EthMainnet].crvCRVUSDTBTCWSTETH,
-    [_addressesRegistry[ChainId.EthMainnet]["stkcvxTryLSD-morpho"]]:
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvxcrvCRVUSDTBTCWSTETH-morpho']]:
+      _addressesRegistry[ChainId.EthMainnet].crvCRVUSDTBTCWSTETH,
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvxTryLSD-morpho']]:
       _addressesRegistry[ChainId.EthMainnet].tryLSD,
-    [_addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDETHCRV-morpho"]]:
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDETHCRV-morpho']]:
       _addressesRegistry[ChainId.EthMainnet].crvUSDETHCRV,
-    [_addressesRegistry[ChainId.EthMainnet]["stkcvx2BTC-f-morpho"]]:
-      _addressesRegistry[ChainId.EthMainnet]["2BTC-f"],
+    [_addressesRegistry[ChainId.EthMainnet]['stkcvx2BTC-f-morpho']]:
+      _addressesRegistry[ChainId.EthMainnet]['2BTC-f'],
   },
   [ChainId.BaseMainnet]: {
     [_addressesRegistry[ChainId.BaseMainnet].wNative]: NATIVE_ADDRESS,
-    [_addressesRegistry[ChainId.BaseMainnet].verUsdc]:
-      _addressesRegistry[ChainId.BaseMainnet].usdc,
+    [_addressesRegistry[ChainId.BaseMainnet].verUsdc]: _addressesRegistry[ChainId.BaseMainnet].usdc,
     [_addressesRegistry[ChainId.BaseMainnet].testUsdc]:
       _addressesRegistry[ChainId.BaseMainnet].usdc,
   },
@@ -2104,18 +2032,14 @@ const _unwrappedTokensMapping: Record<
  * // unwrapped === NATIVE_ADDRESS
  * ```
  */
-export function getUnwrappedToken(
-  wrappedToken: `0x${string}`,
-  chainId: number,
-) {
+export function getUnwrappedToken(wrappedToken: `0x${string}`, chainId: number) {
   const mapping = unwrappedTokensMapping[chainId];
   if (mapping == null || wrappedToken == null) {
     return undefined;
   }
 
   return (
-    mapping[wrappedToken] ??
-    entries(mapping).find(([key]) => isHexEqual(key, wrappedToken))?.[1]
+    mapping[wrappedToken] ?? entries(mapping).find(([key]) => isHexEqual(key, wrappedToken))?.[1]
   );
 }
 
@@ -2129,9 +2053,7 @@ export const erc20WrapperTokens: Record<number, Set<`0x${string}`>> = {};
  * All permissioned wrapper tokens are considered ERC20Wrapper and automatically added to the erc20WrapperTokens registry.
  */
 export const permissionedWrapperTokens: Record<number, Set<`0x${string}`>> = {
-  [ChainId.BaseMainnet]: new Set([
-    _addressesRegistry[ChainId.BaseMainnet].testUsdc,
-  ]),
+  [ChainId.BaseMainnet]: new Set([_addressesRegistry[ChainId.BaseMainnet].testUsdc]),
 };
 
 /**
@@ -2150,9 +2072,7 @@ export const permissionedBackedTokens: Record<number, Set<`0x${string}`>> = {
  * All permissioned Coinbase tokens are considered PermissionedERC20Wrapper and automatically added to the permissionedWrapperTokens registry.
  */
 export const permissionedCoinbaseTokens: Record<number, Set<`0x${string}`>> = {
-  [ChainId.BaseMainnet]: new Set([
-    _addressesRegistry[ChainId.BaseMainnet].verUsdc,
-  ]),
+  [ChainId.BaseMainnet]: new Set([_addressesRegistry[ChainId.BaseMainnet].verUsdc]),
 };
 
 /**
@@ -2172,21 +2092,15 @@ export const getPermissionedCoinbaseTokens = (chainId: number) =>
   permissionedCoinbaseTokens[chainId] ?? new Set();
 
 entries(permissionedBackedTokens).forEach(([chainId, tokens]) => {
-  tokens.forEach((token) =>
-    (erc20WrapperTokens[chainId] ??= new Set()).add(token),
-  );
+  tokens.forEach((token) => (erc20WrapperTokens[chainId] ??= new Set()).add(token));
 });
 
 entries(permissionedCoinbaseTokens).forEach(([chainId, tokens]) => {
-  tokens.forEach((token) =>
-    (permissionedWrapperTokens[chainId] ??= new Set()).add(token),
-  );
+  tokens.forEach((token) => (permissionedWrapperTokens[chainId] ??= new Set()).add(token));
 });
 
 entries(permissionedWrapperTokens).forEach(([chainId, tokens]) => {
-  tokens.forEach((token) =>
-    (erc20WrapperTokens[chainId] ??= new Set()).add(token),
-  );
+  tokens.forEach((token) => (erc20WrapperTokens[chainId] ??= new Set()).add(token));
 });
 
 /** /!\  These tokens can not be listed in `erc20WrapperTokens` because the following specs are different:
@@ -2194,12 +2108,12 @@ entries(permissionedWrapperTokens).forEach(([chainId, tokens]) => {
  */
 export const convexWrapperTokens: Record<number, Set<`0x${string}`>> = {
   [ChainId.EthMainnet]: new Set([
-    _addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDTWBTCWETH-morpho"],
-    _addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDCWBTCWETH-morpho"],
-    _addressesRegistry[ChainId.EthMainnet]["stkcvxcrvCRVUSDTBTCWSTETH-morpho"],
-    _addressesRegistry[ChainId.EthMainnet]["stkcvxTryLSD-morpho"],
-    _addressesRegistry[ChainId.EthMainnet]["stkcvxcrvUSDETHCRV-morpho"],
-    _addressesRegistry[ChainId.EthMainnet]["stkcvx2BTC-f-morpho"],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDTWBTCWETH-morpho'],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDCWBTCWETH-morpho'],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvxcrvCRVUSDTBTCWSTETH-morpho'],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvxTryLSD-morpho'],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvxcrvUSDETHCRV-morpho'],
+    _addressesRegistry[ChainId.EthMainnet]['stkcvx2BTC-f-morpho'],
   ]),
 };
 
@@ -2207,8 +2121,7 @@ export const convexWrapperTokens: Record<number, Set<`0x${string}`>> = {
  * Deep-frozen registry of the Morpho protocol addresses this package ships, keyed by chain id. Unlike
  * `addressesRegistry`, it never includes addresses registered with `registerCustomAddresses`.
  */
-export const shippedAddressesRegistry: AddressRegistry =
-  deepFreeze(_addressesRegistry);
+export const shippedAddressesRegistry: AddressRegistry = deepFreeze(_addressesRegistry);
 /** Deep-frozen registry of known Morpho protocol addresses, keyed by chain id. */
 export let addressesRegistry: AddressRegistry = shippedAddressesRegistry;
 /** Alias of `addressesRegistry` keyed by numeric chain id. */
@@ -2236,12 +2149,10 @@ export let unwrappedTokensMapping = deepFreeze(_unwrappedTokensMapping);
 type RegistryPrimitive = string | bigint | number | boolean;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value != null &&
-  typeof value === "object" &&
-  Object.getPrototypeOf(value) === Object.prototype;
+  value != null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 
 const isRegistryPrimitive = (value: unknown): value is RegistryPrimitive =>
-  ["string", "bigint", "number", "boolean"].includes(typeof value);
+  ['string', 'bigint', 'number', 'boolean'].includes(typeof value);
 
 const cloneRegistryValue = <T>(value: T): T => {
   if (!isRecord(value)) {
@@ -2257,7 +2168,7 @@ const cloneRegistryValue = <T>(value: T): T => {
 };
 
 const canonicalizeRegistryValue = <T>(value: T): T => {
-  if (typeof value === "string") {
+  if (typeof value === 'string') {
     return getChecksumAddress(value) as T;
   }
 
@@ -2282,11 +2193,7 @@ const areRegistryValuesEqual = ({
   patch: unknown;
   type: string;
 }) => {
-  if (
-    type === "address" &&
-    typeof base === "string" &&
-    typeof patch === "string"
-  ) {
+  if (type === 'address' && typeof base === 'string' && typeof patch === 'string') {
     return base.toLowerCase() === patch.toLowerCase();
   }
 
@@ -2300,9 +2207,9 @@ const assertRequiredBlueRegistry = ({
 }: {
   chainId: number;
   entry: unknown;
-  type: "address" | "deployment";
+  type: 'address' | 'deployment';
 }) => {
-  const requiredValueType = type === "address" ? "string" : "bigint";
+  const requiredValueType = type === 'address' ? 'string' : 'bigint';
 
   if (
     isRecord(entry) &&
@@ -2337,7 +2244,7 @@ const mergeRegistry = <T>({
     const next: Record<string, unknown> = { ...base };
 
     for (const [key, value] of Object.entries(patch)) {
-      const childLabel = label === "" ? key : `${label}.${key}`;
+      const childLabel = label === '' ? key : `${label}.${key}`;
       next[key] = mergeRegistry({
         base: base[key],
         patch: value,
@@ -2454,12 +2361,9 @@ export function registerCustomAddresses<
     ChainDeployments
   >;
 } = {}) {
-  const nextAddresses =
-    customAddresses && prepareCustomAddresses(customAddresses);
-  const nextDeployments =
-    customDeployments && prepareCustomDeployments(customDeployments);
-  const nextUnwrappedTokens =
-    unwrappedTokens && prepareUnwrappedTokens(unwrappedTokens);
+  const nextAddresses = customAddresses && prepareCustomAddresses(customAddresses);
+  const nextDeployments = customDeployments && prepareCustomDeployments(customDeployments);
+  const nextUnwrappedTokens = unwrappedTokens && prepareUnwrappedTokens(unwrappedTokens);
 
   if (nextAddresses) {
     addressesRegistry = nextAddresses;
@@ -2474,16 +2378,12 @@ export function registerCustomAddresses<
   }
 }
 
-function prepareCustomAddresses(
-  customAddresses: Record<number, unknown>,
-): AddressRegistry {
+function prepareCustomAddresses(customAddresses: Record<number, unknown>): AddressRegistry {
   const nextRegistry: Record<number, ChainAddresses> = {
     ...addressesRegistry,
   };
 
-  for (const [chainIdString, requestedAddresses] of Object.entries(
-    customAddresses,
-  )) {
+  for (const [chainIdString, requestedAddresses] of Object.entries(customAddresses)) {
     const chainId = Number(chainIdString);
     const registeredEntry = nextRegistry[chainId];
     const requestedEntry = canonicalizeRegistryValue(requestedAddresses);
@@ -2492,7 +2392,7 @@ function prepareCustomAddresses(
       assertRequiredBlueRegistry({
         chainId,
         entry: requestedEntry,
-        type: "address",
+        type: 'address',
       });
     }
 
@@ -2503,23 +2403,19 @@ function prepareCustomAddresses(
             base: registeredEntry,
             patch: requestedEntry,
             label: String(chainId),
-            type: "address",
+            type: 'address',
           });
   }
 
   return deepFreeze(nextRegistry) as AddressRegistry;
 }
 
-function prepareCustomDeployments(
-  customDeployments: Record<number, unknown>,
-): DeploymentRegistry {
+function prepareCustomDeployments(customDeployments: Record<number, unknown>): DeploymentRegistry {
   const nextRegistry: Record<number, ChainDeployments> = {
     ...deployments,
   };
 
-  for (const [chainIdString, requestedDeployments] of Object.entries(
-    customDeployments,
-  )) {
+  for (const [chainIdString, requestedDeployments] of Object.entries(customDeployments)) {
     const chainId = Number(chainIdString);
     const registeredEntry = nextRegistry[chainId];
     const requestedEntry = cloneRegistryValue(requestedDeployments);
@@ -2528,7 +2424,7 @@ function prepareCustomDeployments(
       assertRequiredBlueRegistry({
         chainId,
         entry: requestedEntry,
-        type: "deployment",
+        type: 'deployment',
       });
     }
 
@@ -2539,7 +2435,7 @@ function prepareCustomDeployments(
             base: registeredEntry,
             patch: requestedEntry,
             label: String(chainId),
-            type: "deployment",
+            type: 'deployment',
           });
   }
 
@@ -2568,15 +2464,12 @@ function prepareUnwrappedTokens(
           ) ?? wrappedChecksum;
         const previous = aligned[key] ?? registered[key];
 
-        if (
-          previous !== undefined &&
-          !isHexEqual(previous, unwrappedChecksum)
-        ) {
+        if (previous !== undefined && !isHexEqual(previous, unwrappedChecksum)) {
           throw new RegistryValueAlreadyRegisteredError({
             label: `unwrappedTokens.${chainIdString}.${key}`,
             registeredValue: previous,
             requestedValue: unwrappedChecksum,
-            type: "unwrapped token",
+            type: 'unwrapped token',
           });
         }
 
@@ -2591,8 +2484,8 @@ function prepareUnwrappedTokens(
     mergeRegistry({
       base: unwrappedTokensMapping,
       patch: alignedUnwrappedTokens,
-      label: "unwrappedTokens",
-      type: "unwrapped token",
+      label: 'unwrappedTokens',
+      type: 'unwrapped token',
     }),
   );
 }

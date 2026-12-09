@@ -1,7 +1,7 @@
-import { SECONDS_PER_YEAR } from "../constants.js";
-import type { BigIntish } from "../types.js";
+import type { BigIntish } from '../types.js';
 
-import { MathLib } from "./MathLib.js";
+import { SECONDS_PER_YEAR } from '../constants.js';
+import { MathLib } from './MathLib.js';
 
 /**
  * JS implementation of {@link https://github.com/morpho-org/morpho-blue-irm/blob/main/src/libraries/adaptive-curve/ExpLib.sol ExpLib} used by the Adaptive Curve IRM.
@@ -39,8 +39,7 @@ export namespace AdaptiveCurveIrmLib {
   /**
    * The value of wExp(`WEXP_UPPER_BOUND`).
    */
-  export const WEXP_UPPER_VALUE =
-    57716089161558943949701069502944508345128_422502756744429568n;
+  export const WEXP_UPPER_VALUE = 57716089161558943949701069502944508345128_422502756744429568n;
 
   /**
    * Returns an approximation of exp(x) used by the Adaptive Curve IRM.
@@ -55,7 +54,7 @@ export namespace AdaptiveCurveIrmLib {
    * ```
    */
   export function wExp(x: BigIntish) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     x = BigInt(x);
 
     // If x < ln(1e-18) then exp(x) < 1e-18 so it is rounded to zero.
@@ -102,27 +101,22 @@ export namespace AdaptiveCurveIrmLib {
    * // rates satisfies { avgBorrowRate: bigint; endBorrowRate: bigint; endRateAtTarget: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getBorrowRate(
     startUtilization: BigIntish,
     startRateAtTarget: BigIntish,
     elapsed: BigIntish,
   ) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     startUtilization = BigInt(startUtilization);
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     startRateAtTarget = BigInt(startRateAtTarget);
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     elapsed = BigInt(elapsed);
 
     const errNormFactor =
-      startUtilization > TARGET_UTILIZATION
-        ? MathLib.WAD - TARGET_UTILIZATION
-        : TARGET_UTILIZATION;
-    const err = MathLib.wDivDown(
-      startUtilization - TARGET_UTILIZATION,
-      errNormFactor,
-    );
+      startUtilization > TARGET_UTILIZATION ? MathLib.WAD - TARGET_UTILIZATION : TARGET_UTILIZATION;
+    const err = MathLib.wDivDown(startUtilization - TARGET_UTILIZATION, errNormFactor);
 
     let avgRateAtTarget: bigint;
     let endRateAtTarget: bigint;
@@ -142,7 +136,7 @@ export namespace AdaptiveCurveIrmLib {
         endRateAtTarget = startRateAtTarget;
       } else {
         // Non negative because MIN_RATE_AT_TARGET > 0.
-        // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+        // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
         const _newRateAtTarget = (linearAdaptation: BigIntish) =>
           MathLib.min(
             MathLib.max(
@@ -167,10 +161,7 @@ export namespace AdaptiveCurveIrmLib {
         // avg ~= curve([startRateAtTarget + endRateAtTarget + 2*startRateAtTarget*exp(speed*T/2)] / 4, err)
         endRateAtTarget = _newRateAtTarget(linearAdaptation);
         avgRateAtTarget =
-          (startRateAtTarget +
-            endRateAtTarget +
-            2n * _newRateAtTarget(linearAdaptation / 2n)) /
-          4n;
+          (startRateAtTarget + endRateAtTarget + 2n * _newRateAtTarget(linearAdaptation / 2n)) / 4n;
       }
     }
 
@@ -181,10 +172,7 @@ export namespace AdaptiveCurveIrmLib {
         : CURVE_STEEPNESS - MathLib.WAD;
 
     const _curve = (rateAtTarget: BigIntish) =>
-      MathLib.wMulDown(
-        MathLib.wMulDown(coeff, err) + MathLib.WAD,
-        rateAtTarget,
-      );
+      MathLib.wMulDown(MathLib.wMulDown(coeff, err) + MathLib.WAD, rateAtTarget);
 
     // Non negative if avgRateAtTarget >= 0 because if err < 0, coeff <= 1.
     return {
@@ -211,13 +199,10 @@ export namespace AdaptiveCurveIrmLib {
    * // utilization === AdaptiveCurveIrmLib.TARGET_UTILIZATION
    * ```
    */
-  export function getUtilizationAtBorrowRate(
-    borrowRate: BigIntish,
-    rateAtTarget: BigIntish,
-  ) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+  export function getUtilizationAtBorrowRate(borrowRate: BigIntish, rateAtTarget: BigIntish) {
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     borrowRate = BigInt(borrowRate);
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     rateAtTarget = BigInt(rateAtTarget);
 
     if (borrowRate >= rateAtTarget) {

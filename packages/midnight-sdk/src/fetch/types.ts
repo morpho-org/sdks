@@ -1,4 +1,4 @@
-import type { Account, Address, BlockTag, StateOverride } from "viem";
+import type { Account, Address, BlockTag, StateOverride } from 'viem';
 
 /**
  * Shared viem call parameters accepted by Midnight fetch helpers.
@@ -43,7 +43,7 @@ export interface DeploylessFetchParameters extends MidnightCallParameters {
    *
    * Default is `true` for fetchers that implement deployless reads.
    */
-  readonly deployless?: boolean | "force";
+  readonly deployless?: boolean | 'force';
 }
 
 /**

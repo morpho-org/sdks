@@ -1,21 +1,14 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
-import {
-  type Address,
-  decodeEventLog,
-  getAbiItem,
-  isAddressEqual,
-  toEventSelector,
-} from "viem";
-import { InvalidSimulationResponseError } from "../../errors.js";
-import type { RawLog } from "../../types.js";
+import type { MarketId } from '@morpho-org/blue-sdk';
 
-const BLUE_SUPPLY = toEventSelector(
-  getAbiItem({ abi: blueAbi, name: "Supply" }),
-);
-const BLUE_WITHDRAW = toEventSelector(
-  getAbiItem({ abi: blueAbi, name: "Withdraw" }),
-);
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { type Address, decodeEventLog, getAbiItem, isAddressEqual, toEventSelector } from 'viem';
+
+import type { RawLog } from '../../types.js';
+
+import { InvalidSimulationResponseError } from '../../errors.js';
+
+const BLUE_SUPPLY = toEventSelector(getAbiItem({ abi: blueAbi, name: 'Supply' }));
+const BLUE_WITHDRAW = toEventSelector(getAbiItem({ abi: blueAbi, name: 'Withdraw' }));
 
 /**
  * Count subject-market supplies before the account's first matching withdrawal.
@@ -39,15 +32,12 @@ export function countPrecedingBlueSupplies(params: {
         continue;
       }
       const topic0 = log.topics[0]?.toLowerCase();
-      const topics = [topic0, ...log.topics.slice(1)] as [
-        `0x${string}`,
-        ...`0x${string}`[],
-      ];
+      const topics = [topic0, ...log.topics.slice(1)] as [`0x${string}`, ...`0x${string}`[]];
       try {
         if (topic0 === BLUE_WITHDRAW) {
           const event = decodeEventLog({
             abi: blueAbi,
-            eventName: "Withdraw",
+            eventName: 'Withdraw',
             data: log.data,
             topics,
           });
@@ -60,7 +50,7 @@ export function countPrecedingBlueSupplies(params: {
         } else if (topic0 === BLUE_SUPPLY) {
           const event = decodeEventLog({
             abi: blueAbi,
-            eventName: "Supply",
+            eventName: 'Supply',
             data: log.data,
             topics,
           });
@@ -70,7 +60,7 @@ export function countPrecedingBlueSupplies(params: {
         }
       } catch (cause) {
         throw new InvalidSimulationResponseError(
-          "Cannot decode Blue supply/withdraw logs for subject-share rounding.",
+          'Cannot decode Blue supply/withdraw logs for subject-share rounding.',
           { cause },
         );
       }

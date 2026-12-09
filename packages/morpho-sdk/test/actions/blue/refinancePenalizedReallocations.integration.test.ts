@@ -1,29 +1,29 @@
-import { type AccrualPosition, MathLib } from "@morpho-org/blue-sdk";
-import { fetchAccrualVaultV2, vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { maxUint256, parseEther } from "viem";
-import { assert, expect } from "vitest";
-import type { VaultV2BlueReallocationData } from "../../../src/entities/vaultV2BlueReallocationData.js";
-import { InsufficientSharedLiquidityError } from "../../../src/index.js";
-import type { VaultV2BlueReallocation } from "../../../src/types/sharedLiquidity.js";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { type AccrualPosition, MathLib } from '@morpho-org/blue-sdk';
+import { fetchAccrualVaultV2, vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { maxUint256, parseEther } from 'viem';
+import { assert, expect } from 'vitest';
+
+import type { VaultV2BlueReallocationData } from '../../../src/entities/vaultV2BlueReallocationData.js';
+import type { VaultV2BlueReallocation } from '../../../src/types/sharedLiquidity.js';
+
+import { InsufficientSharedLiquidityError } from '../../../src/index.js';
 import {
   satisfyBlueBundlesV1Requirements,
   blueBundlesV1Test as test,
-} from "../../helpers/blueBundlesV1.js";
+} from '../../helpers/blueBundlesV1.js';
 import {
   createScenario,
   day,
   destinationMarket,
   referralRecipient,
   type Scenario,
-} from "../../helpers/penalizedReallocations.js";
+} from '../../helpers/penalizedReallocations.js';
 
-const penaltyAssets = (
-  reallocations: readonly { assets: bigint; penalty: bigint }[],
-) =>
+const penaltyAssets = (reallocations: readonly { assets: bigint; penalty: bigint }[]) =>
   reallocations.reduce(
-    (total, leg) =>
-      total + MathLib.mulDivUp(leg.assets, leg.penalty, MathLib.WAD),
+    (total, leg) => total + MathLib.mulDivUp(leg.assets, leg.penalty, MathLib.WAD),
     0n,
   );
 
@@ -43,12 +43,7 @@ async function executeScenario(params: {
   readonly penalties: bigint;
   readonly referralFee: bigint;
 }> {
-  const {
-    scenario,
-    referralFeePct,
-    maxPenalty,
-    operationAmount = params.scenario.amount,
-  } = params;
+  const { scenario, referralFeePct, maxPenalty, operationAmount = params.scenario.amount } = params;
   const {
     client,
     source,
@@ -63,7 +58,7 @@ async function executeScenario(params: {
     options: {
       maxPenalty,
       operation: {
-        type: "refinance",
+        type: 'refinance',
         amount: operationAmount,
         referralFeePct,
       },
@@ -108,9 +103,7 @@ async function executeScenario(params: {
   const signatures = await satisfyBlueBundlesV1Requirements(client, {
     requirements: await action.getRequirements(),
   });
-  const transactionHash = await client.sendTransaction(
-    action.buildTx(signatures),
-  );
+  const transactionHash = await client.sendTransaction(action.buildTx(signatures));
   const receipt = await client.getTransactionReceipt({ hash: transactionHash });
   const inclusionBlock = await client.getBlock({
     blockNumber: receipt.blockNumber,
@@ -120,9 +113,7 @@ async function executeScenario(params: {
     sourcePosition.market.lastUpdate,
     destinationPosition.market.lastUpdate,
   );
-  const inclusionDebt = sourcePosition.accrueInterest(
-    inclusionQuoteTimestamp,
-  ).borrowAssets;
+  const inclusionDebt = sourcePosition.accrueInterest(inclusionQuoteTimestamp).borrowAssets;
   const includedReferralFee = MathLib.mulDivDown(
     inclusionDebt,
     referralFeePct,
@@ -138,11 +129,9 @@ async function executeScenario(params: {
   ]);
   expect(sourceAfter.borrowShares).toBe(0n);
   expect(sourceAfter.collateral).toBe(0n);
-  const destinationDebtBeforeRefinance = destinationPosition.accrueInterest(
-    inclusionQuoteTimestamp,
-  ).borrowAssets;
-  const destinationDebtIncrease =
-    destinationAfter.borrowAssets - destinationDebtBeforeRefinance;
+  const destinationDebtBeforeRefinance =
+    destinationPosition.accrueInterest(inclusionQuoteTimestamp).borrowAssets;
+  const destinationDebtIncrease = destinationAfter.borrowAssets - destinationDebtBeforeRefinance;
   const expectedDebtIncrease = inclusionDebt + includedReferralFee + penalties;
   expect(destinationDebtIncrease).toBeGreaterThanOrEqual(expectedDebtIncrease);
   expect(destinationDebtIncrease).toBeLessThanOrEqual(
@@ -153,19 +142,13 @@ async function executeScenario(params: {
     const data = await fetchAccrualVaultV2(vault, client);
     const plannedPenalty = plan.reallocations
       .filter((leg) => leg.vault === vault)
-      .reduce(
-        (total, leg) =>
-          total + MathLib.mulDivUp(leg.assets, leg.penalty, MathLib.WAD),
-        0n,
-      );
+      .reduce((total, leg) => total + MathLib.mulDivUp(leg.assets, leg.penalty, MathLib.WAD), 0n);
     const assets = data.accrualAdapters.reduce(
       (total, adapter) => total + adapter.realAssets(data.lastUpdate),
       data.assetBalance,
     );
     if (plannedPenalty > 0n) {
-      const paidLegs = plan.reallocations.filter(
-        (leg) => leg.vault === vault && leg.penalty > 0n,
-      );
+      const paidLegs = plan.reallocations.filter((leg) => leg.vault === vault && leg.penalty > 0n);
       // Each destination supply can lose at most one wei to share conversion.
       expect(assets + BigInt(paidLegs.length)).toBeGreaterThanOrEqual(
         (vaultTotalsBefore.get(vault) ?? 0n) + plannedPenalty,
@@ -185,11 +168,11 @@ async function executeScenario(params: {
   };
 }
 
-test("refinances through one paid Vault V2 with quote-horizon interest and referral fee", async ({
+test('refinances through one paid Vault V2 with quote-horizon interest and referral fee', async ({
   client,
 }) => {
   const scenario = await createScenario(client as AnvilTestClient, [
-    { assets: parseEther("2"), penalty: MathLib.WAD / 100n },
+    { assets: parseEther('2'), penalty: MathLib.WAD / 100n },
   ]);
   const result = await executeScenario({
     scenario,
@@ -200,24 +183,18 @@ test("refinances through one paid Vault V2 with quote-horizon interest and refer
   expect(result.penalties).toBeGreaterThan(0n);
 });
 
-test("uses free liquidity before the paid refinance leg", async ({
-  client,
-}) => {
+test('uses free liquidity before the paid refinance leg', async ({ client }) => {
   const scenario = await createScenario(client as AnvilTestClient, [
-    { assets: parseEther("0.4"), penalty: 0n },
-    { assets: parseEther("2"), penalty: MathLib.WAD / 100n },
+    { assets: parseEther('0.4'), penalty: 0n },
+    { assets: parseEther('2'), penalty: MathLib.WAD / 100n },
   ]);
   const result = await executeScenario({
     scenario,
     referralFeePct: MathLib.WAD / 100n,
     maxPenalty: MathLib.WAD / 100n,
   });
-  const free = result.plan.reallocations.findIndex(
-    ({ penalty }) => penalty === 0n,
-  );
-  const paid = result.plan.reallocations.findIndex(
-    ({ penalty }) => penalty > 0n,
-  );
+  const free = result.plan.reallocations.findIndex(({ penalty }) => penalty === 0n);
+  const paid = result.plan.reallocations.findIndex(({ penalty }) => penalty > 0n);
   expect(free).toBeGreaterThanOrEqual(0);
   expect(paid).toBeGreaterThan(free);
   const paidLeg = result.plan.reallocations[paid];
@@ -227,9 +204,7 @@ test("uses free liquidity before the paid refinance leg", async ({
     .reduce((total, leg) => total + leg.assets, 0n);
   const planTimestamp = [
     scenario.reallocationData.timestamp ?? 0n,
-    ...Object.values(scenario.reallocationData.markets).map(
-      (market) => market?.lastUpdate ?? 0n,
-    ),
+    ...Object.values(scenario.reallocationData.markets).map((market) => market?.lastUpdate ?? 0n),
     ...Object.values(scenario.reallocationData.vaults).map(
       (vaultSnapshot) => vaultSnapshot?.lastUpdate ?? 0n,
     ),
@@ -237,25 +212,19 @@ test("uses free liquidity before the paid refinance leg", async ({
   const destinationLiquidity = scenario.reallocationData
     .getMarket(destinationMarket.id)
     .accrueInterest(planTimestamp).liquidity;
-  const required =
-    result.amount + result.referralFee - destinationLiquidity - freeAssets;
+  const required = result.amount + result.referralFee - destinationLiquidity - freeAssets;
   const paidNetAssets =
-    paidLeg.assets -
-    MathLib.mulDivUp(paidLeg.assets, paidLeg.penalty, MathLib.WAD);
+    paidLeg.assets - MathLib.mulDivUp(paidLeg.assets, paidLeg.penalty, MathLib.WAD);
   const previousPaidNetAssets =
-    paidLeg.assets -
-    1n -
-    MathLib.mulDivUp(paidLeg.assets - 1n, paidLeg.penalty, MathLib.WAD);
+    paidLeg.assets - 1n - MathLib.mulDivUp(paidLeg.assets - 1n, paidLeg.penalty, MathLib.WAD);
   expect(paidNetAssets).toBeGreaterThanOrEqual(required);
   expect(previousPaidNetAssets).toBeLessThan(required);
 });
 
-test("uses the cheaper paid tier before the more expensive tier", async ({
-  client,
-}) => {
+test('uses the cheaper paid tier before the more expensive tier', async ({ client }) => {
   const scenario = await createScenario(client as AnvilTestClient, [
-    { assets: parseEther("0.4"), penalty: MathLib.WAD / 200n },
-    { assets: parseEther("2"), penalty: MathLib.WAD / 50n },
+    { assets: parseEther('0.4'), penalty: MathLib.WAD / 200n },
+    { assets: parseEther('2'), penalty: MathLib.WAD / 50n },
   ]);
   const result = await executeScenario({
     scenario,
@@ -272,15 +241,15 @@ test("uses the cheaper paid tier before the more expensive tier", async ({
   expect(second).toBeGreaterThan(first);
   const cheaperLeg = result.plan.reallocations[first];
   assert(cheaperLeg != null);
-  expect(cheaperLeg.assets).toBe(parseEther("0.4"));
+  expect(cheaperLeg.assets).toBe(parseEther('0.4'));
 });
 
-test("rejects a stale refinance amount and succeeds with quote-horizon debt", async ({
+test('rejects a stale refinance amount and succeeds with quote-horizon debt', async ({
   client,
 }) => {
   const anvilClient = client as AnvilTestClient;
   const scenario = await createScenario(anvilClient, [
-    { assets: parseEther("2"), penalty: MathLib.WAD / 100n },
+    { assets: parseEther('2'), penalty: MathLib.WAD / 100n },
   ]);
   const staleAmount = scenario.sourcePosition.borrowAssets;
   const snapshot = await anvilClient.snapshot();
@@ -294,17 +263,16 @@ test("rejects a stale refinance amount and succeeds with quote-horizon debt", as
     scenario.source.getPositionData(anvilClient.account.address),
     scenario.destination.getPositionData(anvilClient.account.address),
   ]);
-  const reallocationData =
-    await scenario.destination.getVaultV2BlueReallocationData({
-      vaultAddresses: scenario.vaults.map(({ vault }) => vault),
-      block,
-    });
+  const reallocationData = await scenario.destination.getVaultV2BlueReallocationData({
+    vaultAddresses: scenario.vaults.map(({ vault }) => vault),
+    block,
+  });
   const stalePlan = scenario.destination.getVaultV2BlueReallocations({
     reallocationData,
     options: {
       maxPenalty: MathLib.WAD / 100n,
       operation: {
-        type: "refinance",
+        type: 'refinance',
         amount: staleAmount,
         referralFeePct: MathLib.WAD / 100n,
       },
@@ -326,9 +294,9 @@ test("rejects a stale refinance amount and succeeds with quote-horizon debt", as
   const staleSignatures = await satisfyBlueBundlesV1Requirements(anvilClient, {
     requirements: await staleAction.getRequirements(),
   });
-  await expect(
-    anvilClient.sendTransaction(staleAction.buildTx(staleSignatures)),
-  ).rejects.toThrow(/insufficient liquidity/i);
+  await expect(anvilClient.sendTransaction(staleAction.buildTx(staleSignatures))).rejects.toThrow(
+    /insufficient liquidity/i,
+  );
   await anvilClient.revert({ id: snapshot });
   await executeScenario({
     scenario,
@@ -337,39 +305,31 @@ test("rejects a stale refinance amount and succeeds with quote-horizon debt", as
   });
 });
 
-test("skips 100% penalty vaults and rejects when they are the only source", async ({
-  client,
-}) => {
+test('skips 100% penalty vaults and rejects when they are the only source', async ({ client }) => {
   const scenario = await createScenario(client as AnvilTestClient, [
-    { assets: parseEther("2"), penalty: MathLib.WAD },
-    { assets: parseEther("2"), penalty: MathLib.WAD / 100n },
+    { assets: parseEther('2'), penalty: MathLib.WAD },
+    { assets: parseEther('2'), penalty: MathLib.WAD / 100n },
   ]);
   const result = await executeScenario({
     scenario,
     referralFeePct: MathLib.WAD / 100n,
     maxPenalty: MathLib.WAD,
   });
-  expect(
-    result.plan.reallocations.every(({ penalty }) => penalty < MathLib.WAD),
-  ).toBe(true);
+  expect(result.plan.reallocations.every(({ penalty }) => penalty < MathLib.WAD)).toBe(true);
 
-  const onlyWadVault = scenario.vaults.find(
-    ({ penalty }) => penalty === MathLib.WAD,
-  );
+  const onlyWadVault = scenario.vaults.find(({ penalty }) => penalty === MathLib.WAD);
   assert(onlyWadVault != null);
-  const onlyWadData = await scenario.destination.getVaultV2BlueReallocationData(
-    {
-      vaultAddresses: [onlyWadVault.vault],
-      block: await client.getBlock(),
-    },
-  );
+  const onlyWadData = await scenario.destination.getVaultV2BlueReallocationData({
+    vaultAddresses: [onlyWadVault.vault],
+    block: await client.getBlock(),
+  });
   expect(() =>
     scenario.destination.getVaultV2BlueReallocations({
       reallocationData: onlyWadData,
       options: {
         maxPenalty: MathLib.WAD,
         operation: {
-          type: "refinance",
+          type: 'refinance',
           amount: scenario.amount,
           referralFeePct: MathLib.WAD / 100n,
         },
@@ -378,10 +338,8 @@ test("skips 100% penalty vaults and rejects when they are the only source", asyn
   ).toThrow(InsufficientSharedLiquidityError);
 });
 
-test("reports penalties when paid liquidity cannot cover refinance debt", async ({
-  client,
-}) => {
-  const initialIdleAssets = parseEther("2");
+test('reports penalties when paid liquidity cannot cover refinance debt', async ({ client }) => {
+  const initialIdleAssets = parseEther('2');
   const penalty = MathLib.WAD / 100n;
   const scenario = await createScenario(client as AnvilTestClient, [
     { assets: initialIdleAssets, penalty },
@@ -393,9 +351,7 @@ test("reports penalties when paid liquidity cannot cover refinance debt", async 
   );
   const initialPlanTimestamp = [
     scenario.reallocationData.timestamp ?? 0n,
-    ...Object.values(scenario.reallocationData.markets).map(
-      (market) => market?.lastUpdate ?? 0n,
-    ),
+    ...Object.values(scenario.reallocationData.markets).map((market) => market?.lastUpdate ?? 0n),
     ...Object.values(scenario.reallocationData.vaults).map(
       (vaultSnapshot) => vaultSnapshot?.lastUpdate ?? 0n,
     ),
@@ -407,31 +363,23 @@ test("reports penalties when paid liquidity cannot cover refinance debt", async 
     scenario.amount + referralFee,
     initialDestinationLiquidity,
   );
-  const penaltyMargin =
-    MathLib.mulDivUp(initialBaseShortfall, penalty, MathLib.WAD) / 10n;
+  const penaltyMargin = MathLib.mulDivUp(initialBaseShortfall, penalty, MathLib.WAD) / 10n;
   const targetIdleAssets = initialBaseShortfall + penaltyMargin;
   const vault = scenario.vaults[0];
   assert(vault != null);
   await client.writeContract({
     address: vault.vault,
     abi: vaultV2Abi,
-    functionName: "withdraw",
-    args: [
-      initialIdleAssets - targetIdleAssets,
-      client.account.address,
-      client.account.address,
-    ],
+    functionName: 'withdraw',
+    args: [initialIdleAssets - targetIdleAssets, client.account.address, client.account.address],
   });
-  const reallocationData =
-    await scenario.destination.getVaultV2BlueReallocationData({
-      vaultAddresses: [vault.vault],
-      block: await client.getBlock(),
-    });
+  const reallocationData = await scenario.destination.getVaultV2BlueReallocationData({
+    vaultAddresses: [vault.vault],
+    block: await client.getBlock(),
+  });
   const planTimestamp = [
     reallocationData.timestamp ?? 0n,
-    ...Object.values(reallocationData.markets).map(
-      (market) => market?.lastUpdate ?? 0n,
-    ),
+    ...Object.values(reallocationData.markets).map((market) => market?.lastUpdate ?? 0n),
     ...Object.values(reallocationData.vaults).map(
       (vaultSnapshot) => vaultSnapshot?.lastUpdate ?? 0n,
     ),
@@ -439,10 +387,7 @@ test("reports penalties when paid liquidity cannot cover refinance debt", async 
   const destinationLiquidity = reallocationData
     .getMarket(destinationMarket.id)
     .accrueInterest(planTimestamp).liquidity;
-  const baseShortfall = MathLib.zeroFloorSub(
-    scenario.amount + referralFee,
-    destinationLiquidity,
-  );
+  const baseShortfall = MathLib.zeroFloorSub(scenario.amount + referralFee, destinationLiquidity);
   let thrown: unknown;
   try {
     scenario.destination.getVaultV2BlueReallocations({
@@ -450,7 +395,7 @@ test("reports penalties when paid liquidity cannot cover refinance debt", async 
       options: {
         maxPenalty: MathLib.WAD / 100n,
         operation: {
-          type: "refinance",
+          type: 'refinance',
           amount: scenario.amount,
           referralFeePct: MathLib.WAD / 100n,
         },

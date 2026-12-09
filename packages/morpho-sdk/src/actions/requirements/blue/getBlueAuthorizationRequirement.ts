@@ -1,17 +1,11 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import {
-  type Address,
-  encodeFunctionData,
-  isAddressEqual,
-  publicActions,
-} from "viem";
-import {
-  validateChainId,
-  validateDeadline,
-} from "../../../helpers/validate.js";
+import type { Client } from 'viem';
+
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, isAddressEqual, publicActions } from 'viem';
+
+import { validateChainId, validateDeadline } from '../../../helpers/validate.js';
 import {
   type AuthorizationRequirementSignature,
   type BlueAuthorizationAction,
@@ -20,12 +14,12 @@ import {
   type Requirement,
   type Transaction,
   UnsupportedAuthorizationOperatorError,
-} from "../../../types/index.js";
-import { type ChainCheck, createChainCheck } from "../chainCheck.js";
+} from '../../../types/index.js';
+import { type ChainCheck, createChainCheck } from '../chainCheck.js';
 import {
   encodeParsedBlueSignatureAuthorization,
   parseBlueSignatureAuthorization,
-} from "../encode/encodeBlueSignatureAuthorization.js";
+} from '../encode/encodeBlueSignatureAuthorization.js';
 
 declare const blueAuthorizationRequirementInput: unique symbol;
 /** Complete checked authorization resolver invocation. @internal */
@@ -52,7 +46,7 @@ export const parseBlueAuthorizationRequirement = (
   };
   validateChainId(input.viemClient.chain?.id, input.chainId);
   const { blue: morpho } = getChainAddresses(input.chainId);
-  const blueBundlesV1 = getChainAddress(input.chainId, "bundles.blueBundlesV1");
+  const blueBundlesV1 = getChainAddress(input.chainId, 'bundles.blueBundlesV1');
   const authorized = input.authorized ?? blueBundlesV1;
   if (!isAddressEqual(blueBundlesV1, authorized)) {
     throw new UnsupportedAuthorizationOperatorError(authorized, input.chainId);
@@ -132,9 +126,7 @@ export const getBlueAuthorizationRequirement = async (
   | Requirement<AuthorizationRequirementSignature>
   | null
 > => {
-  return getParsedBlueAuthorizationRequirement(
-    parseBlueAuthorizationRequirement(params),
-  );
+  return getParsedBlueAuthorizationRequirement(parseBlueAuthorizationRequirement(params));
 };
 
 /** Reads authorization from the complete checked invocation, preserving RPC order. @internal */
@@ -146,14 +138,7 @@ export const getParsedBlueAuthorizationRequirement = async (
   | Requirement<AuthorizationRequirementSignature>
   | null
 > => {
-  const {
-    viemClient,
-    chainId,
-    userAddress,
-    supportSignature,
-    morpho,
-    authorized,
-  } = params;
+  const { viemClient, chainId, userAddress, supportSignature, morpho, authorized } = params;
   const pc = viemClient.extend(publicActions);
 
   if (supportSignature) {
@@ -175,13 +160,13 @@ export const getParsedBlueAuthorizationRequirement = async (
       pc.readContract({
         address: morpho,
         abi: blueAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [userAddress, authorized],
       }),
       pc.readContract({
         address: morpho,
         abi: blueAbi,
-        functionName: "nonce",
+        functionName: 'nonce',
         args: [userAddress],
       }),
     ]);
@@ -208,7 +193,7 @@ export const getParsedBlueAuthorizationRequirement = async (
   const isAuthorized = await pc.readContract({
     address: morpho,
     abi: blueAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     args: [userAddress, authorized],
   });
 
@@ -220,12 +205,12 @@ export const getParsedBlueAuthorizationRequirement = async (
     to: morpho,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "setAuthorization",
+      functionName: 'setAuthorization',
       args: [authorized, true],
     }),
     value: 0n,
     action: {
-      type: "blueAuthorization" as const,
+      type: 'blueAuthorization' as const,
       args: {
         authorized,
         isAuthorized: true,

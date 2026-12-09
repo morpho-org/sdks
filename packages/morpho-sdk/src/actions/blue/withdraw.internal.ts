@@ -1,26 +1,27 @@
-import { parseBlueMarket, parseUint256 } from "../../helpers/parse.js";
+import type { BlueAllocations, BlueOperationInput } from './common.js';
+import type { BlueWithdrawParams } from './withdraw.js';
+
+import { parseBlueMarket, parseUint256 } from '../../helpers/parse.js';
 import {
   type BlueWithdrawAction,
   InputExceedsMaxError,
   MutuallyExclusiveWithdrawAmountsError,
   NonPositiveInputError,
   type Transaction,
-} from "../../types/index.js";
-import type { BlueAllocations, BlueOperationInput } from "./common.js";
+} from '../../types/index.js';
 import {
   getBlueBundlesV1SignedAuthorization,
   parseBlueAllocations,
   parseBlueBundlesV1Common,
-} from "./common.js";
-import { encodeBlueWithdraw } from "./encode.js";
-import type { BlueWithdrawParams } from "./withdraw.js";
+} from './common.js';
+import { encodeBlueWithdraw } from './encode.js';
 
 declare const blueWithdrawBrand: unique symbol;
 /** Validated withdrawal inputs. @internal */
 export interface BlueWithdrawInput extends BlueOperationInput {
   readonly withdrawAssets: bigint;
   readonly withdrawShares: bigint;
-  readonly publicAllocations: BlueAllocations["publicAllocations"];
+  readonly publicAllocations: BlueAllocations['publicAllocations'];
   readonly reallocationPenaltyAssets: bigint;
   readonly [blueWithdrawBrand]: true;
 }
@@ -50,12 +51,9 @@ export const parseBlueWithdrawPenalty = (
   allocations: ReturnType<typeof parseBlueAllocations>,
   mode: ReturnType<typeof parseBlueWithdrawMode>,
 ) => {
-  if (
-    mode.withdrawAssets > 0n &&
-    allocations.penaltyAssets > mode.withdrawAssets
-  ) {
+  if (mode.withdrawAssets > 0n && allocations.penaltyAssets > mode.withdrawAssets) {
     throw new InputExceedsMaxError({
-      field: "reallocationPenaltyAssets",
+      field: 'reallocationPenaltyAssets',
       value: allocations.penaltyAssets,
       max: mode.withdrawAssets,
     });
@@ -68,12 +66,12 @@ export const parseBlueWithdraw = (params: BlueWithdrawParams) => {
   const marketParams = parseBlueMarket(params.market.marketParams);
 
   const amounts = {
-    withdrawAssets: parseUint256("withdrawAssets", params.args.withdrawAssets),
-    withdrawShares: parseUint256("withdrawShares", params.args.withdrawShares),
+    withdrawAssets: parseUint256('withdrawAssets', params.args.withdrawAssets),
+    withdrawShares: parseUint256('withdrawShares', params.args.withdrawShares),
   };
   const mode = parseBlueWithdrawMode(marketParams, {
     ...amounts,
-    field: "withdrawAssets or withdrawShares",
+    field: 'withdrawAssets or withdrawShares',
   });
   const common = {
     chainId: params.market.chainId,
@@ -112,7 +110,7 @@ export const parseBlueWithdraw = (params: BlueWithdrawParams) => {
 /** Encodes parsed inputs and independently validates supplied signatures. @internal */
 export const buildBlueWithdraw = (
   parsed: BlueWithdrawInput,
-  signatures: Pick<BlueWithdrawParams["args"], "authorizationSignature"> = {},
+  signatures: Pick<BlueWithdrawParams['args'], 'authorizationSignature'> = {},
 ): Readonly<Transaction<BlueWithdrawAction>> => {
   return encodeBlueWithdraw({
     ...parsed,

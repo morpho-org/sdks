@@ -1,21 +1,14 @@
-import {
-  AccrualVaultV2,
-  DEFAULT_SLIPPAGE_TOLERANCE,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  type MockClientHandle,
-  mockRead,
-} from "@morpho-org/test/mock";
-import { type Address, type Chain, decodeFunctionData, erc20Abi } from "viem";
-import { mainnet } from "viem/chains";
-import { assert, describe, expect, test, vi } from "vitest";
-import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from "../../src/abis.js";
-import { morphoViemExtension } from "../../src/client/index.js";
-import { computeVaultMaxShareAllowance } from "../../src/helpers/index.js";
+import { AccrualVaultV2, DEFAULT_SLIPPAGE_TOLERANCE, MarketParams } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, type MockClientHandle, mockRead } from '@morpho-org/test/mock';
+import { type Address, type Chain, decodeFunctionData, erc20Abi } from 'viem';
+import { mainnet } from 'viem/chains';
+import { assert, describe, expect, test, vi } from 'vitest';
+
+import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from '../../src/abis.js';
+import { morphoViemExtension } from '../../src/client/index.js';
+import { computeVaultMaxShareAllowance } from '../../src/helpers/index.js';
 import {
   buildTransactions,
   getPendingSignatureRequests,
@@ -25,7 +18,7 @@ import {
   prepareVaultV2InKindRedeem,
   prepareVaultV2Redeem,
   prepareVaultV2Withdraw,
-} from "../../src/transactionPlan/index.js";
+} from '../../src/transactionPlan/index.js';
 import {
   IN_KIND_ADAPTER,
   IN_KIND_ASSET,
@@ -33,7 +26,7 @@ import {
   inKindMarketParams,
   inKindVaultV2Data,
   secondInKindMarketParams,
-} from "../fixtures/inKindRedeem.js";
+} from '../fixtures/inKindRedeem.js';
 import {
   callOf,
   caseAllowance,
@@ -44,9 +37,9 @@ import {
   mockPermitDomain,
   mockSpending,
   nonceProbes,
-} from "../helpers/parity.js";
-import { signerAddress } from "../helpers/signer.js";
-import { withChainTimestamp } from "../helpers/time.js";
+} from '../helpers/parity.js';
+import { signerAddress } from '../helpers/signer.js';
+import { withChainTimestamp } from '../helpers/time.js';
 import {
   DEADLINE,
   type DepositCase,
@@ -57,7 +50,7 @@ import {
   type VaultCase,
   type VaultV2Fixture,
   type WithdrawCase,
-} from "./cases/vault.js";
+} from './cases/vault.js';
 import {
   type ForceRedeemCase,
   type ForceWithdrawCase,
@@ -73,13 +66,10 @@ import {
   vaultV2RedeemRejections,
   vaultV2WithdrawCases,
   vaultV2WithdrawRejections,
-} from "./cases/vaultV2.js";
+} from './cases/vaultV2.js';
 
-const VAULT_BUNDLES = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
-const VAULT_EXIT_BUNDLES = getChainAddress(
-  mainnet.id,
-  "bundles.vaultExitBundlesV1",
-);
+const VAULT_BUNDLES = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
+const VAULT_EXIT_BUNDLES = getChainAddress(mainnet.id, 'bundles.vaultExitBundlesV1');
 const MARKETS = {
   first: inKindMarketParams,
   second: secondInKindMarketParams,
@@ -94,18 +84,10 @@ const vaultV2Data = (params?: VaultV2Fixture, age = 0n): AccrualVaultV2 =>
   withChainTimestamp(NOW - age, () => inKindVaultV2Data(params));
 
 function idleVault(asset: Address, params?: VaultV2Fixture) {
-  return new AccrualVaultV2(
-    { ...vaultV2Data(params), asset },
-    undefined,
-    [],
-    1_000n,
-    {},
-  );
+  return new AccrualVaultV2({ ...vaultV2Data(params), asset }, undefined, [], 1_000n, {});
 }
 
-function setup(
-  row: Pick<VaultCase, "chainId"> & Parameters<typeof intentsFor>[0],
-) {
+function setup(row: Pick<VaultCase, 'chainId'> & Parameters<typeof intentsFor>[0]) {
   const intents = intentsFor(row, { now: NOW, defaultDeadline: DEADLINE });
   const handle = createMockClient(mainnet);
   const chainId = row.chainId ?? mainnet.id;
@@ -141,16 +123,14 @@ function mockShareSpending({
 }
 
 const noMinimum = () => {
-  throw new Error("This case states its allowance explicitly");
+  throw new Error('This case states its allowance explicitly');
 };
 
 function deposit(row: DepositCase<VaultV2Fixture>) {
   const { handle, intents, chainId, deadline, vault } = setup(row);
   const asset = row.asset ?? IN_KIND_ASSET;
   const assets = row.assets ?? 1_000n;
-  const vaultData = row.asset
-    ? idleVault(asset, row.vault)
-    : vaultV2Data(row.vault);
+  const vaultData = row.asset ? idleVault(asset, row.vault) : vaultV2Data(row.vault);
   if (!row.native) {
     mockSpending(handle, {
       token: asset,
@@ -161,7 +141,7 @@ function deposit(row: DepositCase<VaultV2Fixture>) {
     });
     mockPermitDomain(handle, {
       token: asset,
-      permitDomain: row.permitDomain ?? "eip712Domain",
+      permitDomain: row.permitDomain ?? 'eip712Domain',
     });
   }
   return {
@@ -176,7 +156,7 @@ function deposit(row: DepositCase<VaultV2Fixture>) {
         account: signerAddress,
         assets,
         slippageTolerance: row.slippageTolerance,
-        ...(row.native && { funding: { type: "native" } }),
+        ...(row.native && { funding: { type: 'native' } }),
         ...intents.plan,
       }),
     entity: () =>
@@ -249,7 +229,7 @@ function redeem(row: RedeemCase<VaultV2Fixture>) {
       // The entity re-fetches the vault for share-permit metadata; serve it the snapshot the plan caller supplies.
       vi.spyOn(
         entity as unknown as { getDataWithChainCheck: typeof entity.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(vaultData);
       return entity.redeem({
         shares,
@@ -264,9 +244,7 @@ function inKindRedeem(row: InKindRedeemCase<VaultV2Fixture>) {
   const { handle, intents, chainId, vault } = setup(row);
   const assets = row.assets ?? 500n;
   const vaultData = vaultV2Data(row.vault);
-  const marketParamsList = (row.markets ?? ["first"]).map(
-    (market) => MARKETS[market],
-  );
+  const marketParamsList = (row.markets ?? ['first']).map((market) => MARKETS[market]);
   mockShareSpending({
     handle,
     row,
@@ -276,7 +254,7 @@ function inKindRedeem(row: InKindRedeemCase<VaultV2Fixture>) {
   mockRead(handle, {
     address: IN_KIND_ASSET,
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     result: row.blueBalance ?? 10_000n,
   });
   return {
@@ -305,10 +283,7 @@ function inKindRedeem(row: InKindRedeemCase<VaultV2Fixture>) {
 function forceWithdraw(row: ForceWithdrawCase) {
   const { handle, intents, chainId, vault } = setup(row);
   const assets = row.assets ?? 51n;
-  const vaultData = vaultV2Data(
-    row.vault ?? { penalty: 20_000_000_000_000_000n },
-    row.vaultAge,
-  );
+  const vaultData = vaultV2Data(row.vault ?? { penalty: 20_000_000_000_000_000n }, row.vaultAge);
   mockShareSpending({
     handle,
     row,
@@ -371,10 +346,10 @@ function forceRedeem(row: ForceRedeemCase) {
   };
 }
 
-describe("Vault V2 deposit parity", () => {
-  test.each(vaultV2DepositCases)("$name", async (row) => {
+describe('Vault V2 deposit parity', () => {
+  test.each(vaultV2DepositCases)('$name', async (row) => {
     const { plan, entity, handle, asset, deadline, vaultData } = deposit(row);
-    const forecasts = vi.spyOn(vaultData, "accrueInterest");
+    const forecasts = vi.spyOn(vaultData, 'accrueInterest');
     const prepared = await plan();
     const planForecasts = new Set(forecasts.mock.calls.map(([to]) => to));
     const planNonceProbes = nonceProbes(handle, asset);
@@ -391,24 +366,20 @@ describe("Vault V2 deposit parity", () => {
     }
     if (row.forecastsDeadline) {
       expect(planForecasts).toEqual(new Set([deadline]));
-      expect(new Set(forecasts.mock.calls.map(([to]) => to))).toEqual(
-        new Set([deadline]),
-      );
+      expect(new Set(forecasts.mock.calls.map(([to]) => to))).toEqual(new Set([deadline]));
     }
     if (row.native) {
-      expect(buildTransactions(prepared).at(-1)?.value).toBe(
-        row.assets ?? 1_000n,
-      );
+      expect(buildTransactions(prepared).at(-1)?.value).toBe(row.assets ?? 1_000n);
     }
   });
 
-  test.each(vaultV2DepositRejections)("rejects $name", async (row) => {
+  test.each(vaultV2DepositRejections)('rejects $name', async (row) => {
     await expectBothReject(deposit(row), row.errors);
   });
 });
 
-describe("Vault V2 withdraw parity", () => {
-  test.each(vaultV2WithdrawCases)("$name", async (row) => {
+describe('Vault V2 withdraw parity', () => {
+  test.each(vaultV2WithdrawCases)('$name', async (row) => {
     const { plan, entity } = withdraw(row);
     await expectParity({
       plan: await plan(),
@@ -418,13 +389,13 @@ describe("Vault V2 withdraw parity", () => {
     });
   });
 
-  test.each(vaultV2WithdrawRejections)("rejects $name", async (row) => {
+  test.each(vaultV2WithdrawRejections)('rejects $name', async (row) => {
     await expectBothReject(withdraw(row), row.errors);
   });
 });
 
-describe("Vault V2 redeem parity", () => {
-  test.each(vaultV2RedeemCases)("$name", async (row) => {
+describe('Vault V2 redeem parity', () => {
+  test.each(vaultV2RedeemCases)('$name', async (row) => {
     const { plan, entity } = redeem(row);
     await expectParity({
       plan: await plan(),
@@ -434,13 +405,13 @@ describe("Vault V2 redeem parity", () => {
     });
   });
 
-  test.each(vaultV2RedeemRejections)("rejects $name", async (row) => {
+  test.each(vaultV2RedeemRejections)('rejects $name', async (row) => {
     await expectBothReject(redeem(row), row.errors);
   });
 });
 
-describe("Vault V2 inKindRedeem parity", () => {
-  test.each(vaultV2InKindRedeemCases)("$name", async (row) => {
+describe('Vault V2 inKindRedeem parity', () => {
+  test.each(vaultV2InKindRedeemCases)('$name', async (row) => {
     const { plan, entity } = inKindRedeem(row);
     await expectParity({
       plan: await plan(),
@@ -450,13 +421,13 @@ describe("Vault V2 inKindRedeem parity", () => {
     });
   });
 
-  test.each(vaultV2InKindRedeemRejections)("rejects $name", async (row) => {
+  test.each(vaultV2InKindRedeemRejections)('rejects $name', async (row) => {
     await expectBothReject(inKindRedeem(row), row.errors);
   });
 });
 
-describe("Vault V2 forceWithdraw parity", () => {
-  test.each(vaultV2ForceWithdrawCases)("$name", async (row) => {
+describe('Vault V2 forceWithdraw parity', () => {
+  test.each(vaultV2ForceWithdrawCases)('$name', async (row) => {
     const { plan, entity } = forceWithdraw(row);
     await expectParity({
       plan: await plan(),
@@ -466,17 +437,17 @@ describe("Vault V2 forceWithdraw parity", () => {
     });
   });
 
-  test.each(vaultV2ForceWithdrawRejections)("rejects $name", async (row) => {
+  test.each(vaultV2ForceWithdrawRejections)('rejects $name', async (row) => {
     await expectBothReject(forceWithdraw(row), row.errors);
   });
 });
 
-describe("Vault V2 forceRedeem parity", () => {
-  test.each(vaultV2ForceRedeemCases)("$name", async (row) => {
+describe('Vault V2 forceRedeem parity', () => {
+  test.each(vaultV2ForceRedeemCases)('$name', async (row) => {
     const { plan, entity } = forceRedeem(row);
     const prepared = await plan();
     const output = entity();
-    expect(output).not.toHaveProperty("getRequirements");
+    expect(output).not.toHaveProperty('getRequirements');
     expect(getPendingSignatureRequests(prepared)).toEqual([]);
     expect(prepared.steps).toHaveLength(1);
     const planTxs = buildTransactions(prepared);
@@ -489,7 +460,7 @@ describe("Vault V2 forceRedeem parity", () => {
     expect(planTxs.map(callOf)).toEqual([entityTx].map(callOf));
   });
 
-  test.each(vaultV2ForceRedeemRejections)("rejects $name", async (row) => {
+  test.each(vaultV2ForceRedeemRejections)('rejects $name', async (row) => {
     await expectBothReject(forceRedeem(row), row.errors);
   });
 });

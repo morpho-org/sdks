@@ -1,54 +1,50 @@
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import { describe, expect, test } from "vitest";
-import { createFixtures, group as staleGroup } from "../__test__/fixtures.js";
-import { InvalidTreeError, InvalidTreeHeightError } from "../errors.js";
-import { Ratifier as RootRatifier } from "../index.js";
-import { OfferUtils } from "../offers/index.js";
-import { Group } from "./Group.js";
-import { GroupUtils } from "./GroupUtils.js";
-import { EMPTY_OFFER_STRUCT } from "./offerStructInternal.js";
-import { Ratifier } from "./Ratifier.js";
-import { Tree } from "./Tree.js";
-import { TreeUtils } from "./TreeUtils.js";
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
 
-const ecrecoverRatifier = getChainAddress(
-  ChainId.BaseMainnet,
-  "ecrecoverRatifier",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
+import { createFixtures, group as staleGroup } from '../__test__/fixtures.js';
+import { InvalidTreeError, InvalidTreeHeightError } from '../errors.js';
+import { Ratifier as RootRatifier } from '../index.js';
+import { OfferUtils } from '../offers/index.js';
+import { Group } from './Group.js';
+import { GroupUtils } from './GroupUtils.js';
+import { EMPTY_OFFER_STRUCT } from './offerStructInternal.js';
+import { Ratifier } from './Ratifier.js';
+import { Tree } from './Tree.js';
+import { TreeUtils } from './TreeUtils.js';
+
+const ecrecoverRatifier = getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
 const { baseOffer } = createFixtures({
-  midnight: getChainAddress(ChainId.BaseMainnet, "midnight"),
+  midnight: getChainAddress(ChainId.BaseMainnet, 'midnight'),
   ecrecoverRatifier,
 });
 
-describe("Ratifier.getRatifierInfo", () => {
-  test("default", () => {
+describe('Ratifier.getRatifierInfo', () => {
+  test('default', () => {
     expect(
       Ratifier.getRatifierInfo({
-        bytecode: "0x",
+        bytecode: '0x',
         ecrecoverRatifier,
         setterRatifier,
       }),
-    ).toEqual({ type: "ecrecover", ratifier: ecrecoverRatifier });
+    ).toEqual({ type: 'ecrecover', ratifier: ecrecoverRatifier });
 
     expect(
       Ratifier.getRatifierInfo({
-        bytecode: "0x6000",
+        bytecode: '0x6000',
         ecrecoverRatifier,
         setterRatifier,
       }).type,
-    ).toBe("setter");
+    ).toBe('setter');
   });
 });
 
-describe("Ratifier.normalizeRatifierTree", () => {
-  test("behavior: exported from package root", () => {
-    expect(RootRatifier.normalizeRatifierTree).toBe(
-      Ratifier.normalizeRatifierTree,
-    );
+describe('Ratifier.normalizeRatifierTree', () => {
+  test('behavior: exported from package root', () => {
+    expect(RootRatifier.normalizeRatifierTree).toBe(Ratifier.normalizeRatifierTree);
   });
 
-  test("default", () => {
+  test('default', () => {
     const offer = baseOffer({
       maxAssets: 0n,
       ratifier: ecrecoverRatifier,
@@ -58,7 +54,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(
       Ratifier.normalizeRatifierTree({
         tree,
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toEqual({
       tree,
@@ -66,7 +62,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
     });
   });
 
-  test("behavior: accepts plain tree input", () => {
+  test('behavior: accepts plain tree input', () => {
     const offer = baseOffer({
       maxAssets: 0n,
       ratifier: setterRatifier,
@@ -74,7 +70,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
 
     const { tree, ratifier } = Ratifier.normalizeRatifierTree({
       tree: [offer],
-      label: "Setter",
+      label: 'Setter',
     });
 
     expect(tree.offers).toHaveLength(1);
@@ -83,23 +79,21 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(ratifier).toBe(setterRatifier);
   });
 
-  test("behavior: preserves grouped TreeLike descriptors", () => {
+  test('behavior: preserves grouped TreeLike descriptors', () => {
     const first = baseOffer({ maxAssets: 0n, tick: 4_000n });
     const second = baseOffer({ maxAssets: 0n, tick: 5_000n });
     const groupedTree = Tree.create([Group.create([first, second])]);
 
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: groupedTree,
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
 
     expect(tree.root).toBe(groupedTree.root);
-    expect(tree.paddedOffers[0]!.group).toBe(
-      groupedTree.paddedOffers[0]!.group,
-    );
+    expect(tree.paddedOffers[0]!.group).toBe(groupedTree.paddedOffers[0]!.group);
   });
 
-  test("behavior: preserves caller-provided TreeLike root and padding", () => {
+  test('behavior: preserves caller-provided TreeLike root and padding', () => {
     const group = Group.create([
       baseOffer({
         maxAssets: 0n,
@@ -111,9 +105,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
         ratifier: ecrecoverRatifier,
       }),
     ]);
-    const paddedOffers = group.offers.map((offer) =>
-      OfferUtils.toStruct({ offer }),
-    );
+    const paddedOffers = group.offers.map((offer) => OfferUtils.toStruct({ offer }));
     const leaves = paddedOffers.map(OfferUtils.hashStruct);
     const root = TreeUtils.hashNode(leaves[0]!, leaves[1]!);
     const treeLike = {
@@ -126,7 +118,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
 
     const { tree, ratifier } = Ratifier.normalizeRatifierTree({
       tree: treeLike,
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
 
     expect(tree.paddedOffers).toBe(paddedOffers);
@@ -136,10 +128,9 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(ratifier).toBe(ecrecoverRatifier);
   });
 
-  test("error: hidden padded offer", () => {
+  test('error: hidden padded offer', () => {
     const visible = Group.create([baseOffer({ maxAssets: 0n })]).offers[0]!;
-    const hidden = Group.create([baseOffer({ maxAssets: 0n, tick: 6_000n })])
-      .offers[0]!;
+    const hidden = Group.create([baseOffer({ maxAssets: 0n, tick: 6_000n })]).offers[0]!;
     const paddedOffers = [
       OfferUtils.toStruct({ offer: visible }),
       OfferUtils.toStruct({ offer: hidden }),
@@ -155,17 +146,17 @@ describe("Ratifier.normalizeRatifierTree", () => {
           root: TreeUtils.hashNode(leaves[0]!, leaves[1]!),
           height: 1,
         },
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: empty visible offer", () => {
+  test('error: empty visible offer', () => {
     const visible = Group.create([baseOffer({ maxAssets: 0n })]).offers[0]!;
     const { group, market, ...fields } = EMPTY_OFFER_STRUCT;
     Object.assign(visible.market, market);
     Object.assign(visible, fields);
-    Object.defineProperty(visible, "group", { value: group });
+    Object.defineProperty(visible, 'group', { value: group });
     const leaf = OfferUtils.hashStruct(EMPTY_OFFER_STRUCT);
 
     expect(() =>
@@ -177,12 +168,12 @@ describe("Ratifier.normalizeRatifierTree", () => {
           root: leaf,
           height: 0,
         },
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: empty visible standalone offer", () => {
+  test('error: empty visible standalone offer', () => {
     const visible = baseOffer({ maxAssets: 0n });
     const { group, market, ...fields } = EMPTY_OFFER_STRUCT;
     Object.assign(visible.market, market);
@@ -192,37 +183,33 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(() =>
       Ratifier.normalizeRatifierTree({
         tree: visible,
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeError);
   });
 
-  test.each(["offer", "leaf", "root", "height"] as const)(
-    "error: altered %s",
-    (field) => {
-      const tree = Tree.create([
-        baseOffer({ maxAssets: 0n, tick: 4_000n }),
-        baseOffer({ maxAssets: 0n, tick: 5_000n }),
-      ]);
-      const altered = {
-        offers: field === "offer" ? tree.offers.slice().reverse() : tree.offers,
-        paddedOffers: tree.paddedOffers,
-        leaves:
-          field === "leaf" ? [tree.leaves[1]!, tree.leaves[0]!] : tree.leaves,
-        root: field === "root" ? tree.leaves[0]! : tree.root,
-        height: field === "height" ? 0 : tree.height,
-      };
+  test.each(['offer', 'leaf', 'root', 'height'] as const)('error: altered %s', (field) => {
+    const tree = Tree.create([
+      baseOffer({ maxAssets: 0n, tick: 4_000n }),
+      baseOffer({ maxAssets: 0n, tick: 5_000n }),
+    ]);
+    const altered = {
+      offers: field === 'offer' ? tree.offers.slice().reverse() : tree.offers,
+      paddedOffers: tree.paddedOffers,
+      leaves: field === 'leaf' ? [tree.leaves[1]!, tree.leaves[0]!] : tree.leaves,
+      root: field === 'root' ? tree.leaves[0]! : tree.root,
+      height: field === 'height' ? 0 : tree.height,
+    };
 
-      expect(() =>
-        Ratifier.normalizeRatifierTree({
-          tree: altered,
-          label: "Ecrecover",
-        }),
-      ).toThrow(InvalidTreeError);
-    },
-  );
+    expect(() =>
+      Ratifier.normalizeRatifierTree({
+        tree: altered,
+        label: 'Ecrecover',
+      }),
+    ).toThrow(InvalidTreeError);
+  });
 
-  test("error: InvalidTreeError for a missing leaf in a sparse array", () => {
+  test('error: InvalidTreeError for a missing leaf in a sparse array', () => {
     const tree = Tree.create([baseOffer({ maxAssets: 0n })]);
     const leaves = tree.leaves.slice();
     delete leaves[0];
@@ -230,29 +217,29 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(() =>
       Ratifier.normalizeRatifierTree({
         tree: { ...tree, leaves },
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeHeightError", () => {
+  test('error: InvalidTreeHeightError', () => {
     const tree = Tree.create([baseOffer({ maxAssets: 0n })]);
 
     expect(() =>
       Ratifier.normalizeRatifierTree({
         tree: { ...tree, height: 21 },
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeHeightError);
   });
 
-  test("behavior: normalizes stale standalone groups in raw inputs", () => {
+  test('behavior: normalizes stale standalone groups in raw inputs', () => {
     const offer = baseOffer({ group: staleGroup, maxAssets: 0n });
     const expectedGroup = GroupUtils.hash([offer]);
 
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: [offer],
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
 
     expect(tree.offers[0]!.group).toBe(expectedGroup);
@@ -260,7 +247,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(tree.paddedOffers[0]!.group).toBe(expectedGroup);
   });
 
-  test("error: InvalidTreeError mixed ratifiers", () => {
+  test('error: InvalidTreeError mixed ratifiers', () => {
     const tree = Tree.create([
       baseOffer({
         maxAssets: 0n,
@@ -275,7 +262,7 @@ describe("Ratifier.normalizeRatifierTree", () => {
     expect(() =>
       Ratifier.normalizeRatifierTree({
         tree,
-        label: "Ecrecover",
+        label: 'Ecrecover',
       }),
     ).toThrow(InvalidTreeError);
   });

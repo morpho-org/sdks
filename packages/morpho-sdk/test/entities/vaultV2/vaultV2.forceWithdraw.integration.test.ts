@@ -1,12 +1,8 @@
-import { AccrualVaultV2MorphoMarketV1AdapterV2 } from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import { MathLib, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+import { AccrualVaultV2MorphoMarketV1AdapterV2 } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { MathLib, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -19,11 +15,12 @@ import {
   parseUnits,
   RpcRequestError,
   zeroAddress,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { vaultExitBundlesV1Abi } from "../../../src/abis.js";
-import { DEFAULT_SLIPPAGE_TOLERANCE } from "../../../src/constants.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { vaultExitBundlesV1Abi } from '../../../src/abis.js';
+import { DEFAULT_SLIPPAGE_TOLERANCE } from '../../../src/constants.js';
 import {
   applySignatures,
   buildTransactions,
@@ -43,16 +40,16 @@ import {
   VaultV2ForceWithdrawCoverageError,
   VaultV2ForceWithdrawFeeSharesExceedBurnError,
   vaultV2ForceWithdraw,
-} from "../../../src/index.js";
-import { CbbtcUsdcBlue, WbtcUsdcSourceMarket } from "../../fixtures/blue.js";
-import { withChainTimestamp } from "../../helpers/time.js";
-import { setUpSingleAdapterVaultV2 } from "../../helpers/vaultV2.js";
+} from '../../../src/index.js';
+import { CbbtcUsdcBlue, WbtcUsdcSourceMarket } from '../../fixtures/blue.js';
+import { withChainTimestamp } from '../../helpers/time.js';
+import { setUpSingleAdapterVaultV2 } from '../../helpers/vaultV2.js';
 
-const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const ONE_PERCENT = parseUnits("0.01", 18);
-const TEN_PERCENT = parseUnits("0.1", 18);
+const USDC = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const ONE_PERCENT = parseUnits('0.01', 18);
+const TEN_PERCENT = parseUnits('0.1', 18);
 /** Vault V2 rejects a `forceDeallocatePenalty` above 2%. */
-const MAX_FORCE_DEALLOCATE_PENALTY = parseUnits("0.02", 18);
+const MAX_FORCE_DEALLOCATE_PENALTY = parseUnits('0.02', 18);
 const setupMarkets = [CbbtcUsdcBlue, WbtcUsdcSourceMarket] as const;
 
 // VaultExitBundlesV1 is deployed at this block. Keep the newer fork local so the shared fork stays
@@ -68,13 +65,13 @@ const balances = async (client: AnvilTestClient, vault: Address) => {
     client.readContract({
       address: vault,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     }),
     client.readContract({
       address: USDC,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     }),
   ]);
@@ -93,11 +90,7 @@ const requiredForceWithdrawAllowance = ({
 }) => {
   const allowanceSharePriceE27 = MathLib.max(
     MathLib.min(
-      MathLib.mulDivDown(
-        minSharePriceE27,
-        MathLib.WAD - DEFAULT_SLIPPAGE_TOLERANCE,
-        MathLib.WAD,
-      ),
+      MathLib.mulDivDown(minSharePriceE27, MathLib.WAD - DEFAULT_SLIPPAGE_TOLERANCE, MathLib.WAD),
       minSharePriceE27 - 1n,
     ),
     1n,
@@ -111,11 +104,9 @@ const requiredForceWithdrawAllowance = ({
   );
 };
 
-describe("MorphoVaultV2.forceWithdraw integration", () => {
-  for (const branch of ["allowance", "approval", "permit"] as const) {
-    test(`TransactionPlan executes a restored forced exit with ${branch}`, async ({
-      client,
-    }) => {
+describe('MorphoVaultV2.forceWithdraw integration', () => {
+  for (const branch of ['allowance', 'approval', 'permit'] as const) {
+    test(`TransactionPlan executes a restored forced exit with ${branch}`, async ({ client }) => {
       const {
         vault: vaultAddress,
         adapter,
@@ -126,22 +117,22 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
         forceDeallocatePenalty: ONE_PERCENT,
       });
       await depositAndAllocate({
-        assets: parseUnits("1000", 6),
+        assets: parseUnits('1000', 6),
         perMarket: [
-          { market: CbbtcUsdcBlue, assets: parseUnits("600", 6) },
-          { market: WbtcUsdcSourceMarket, assets: parseUnits("400", 6) },
+          { market: CbbtcUsdcBlue, assets: parseUnits('600', 6) },
+          { market: WbtcUsdcSourceMarket, assets: parseUnits('400', 6) },
         ],
       });
       // Permit encoding checks wall time after async reads; advance only the local fork clock.
       await client.setNextBlockTimestamp({ timestamp: Time.timestamp() });
       await client.mine({ blocks: 1 });
       const vault = client
-        .extend(morphoViemExtension({ supportSignature: branch === "permit" }))
+        .extend(morphoViemExtension({ supportSignature: branch === 'permit' }))
         .morpho.vaultV2(vaultAddress, mainnet.id);
       const vaultData = await vault.getData();
       expect(vaultData.assetBalance).toBe(0n);
       const now = await client.timestamp();
-      const exitAssets = parseUnits("900", 6);
+      const exitAssets = parseUnits('900', 6);
       const deadline = now + 7200n;
       const handle = withChainTimestamp(now, () =>
         vault.forceWithdraw({
@@ -151,11 +142,11 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
           deadline,
         }),
       );
-      if (branch === "allowance") {
+      if (branch === 'allowance') {
         const hash = await client.writeContract({
           address: vaultAddress,
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [handle.buildTx().to, maxUint256],
         });
         await client.waitForTransactionReceipt({ hash });
@@ -167,31 +158,27 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
           assets: exitAssets,
           vault: vaultData,
           expiresAt: Number(deadline),
-          supportSignature: branch === "permit",
+          supportSignature: branch === 'permit',
         }),
       );
       expect(plan.steps.map(({ action }) => action.type)).toEqual(
-        branch === "approval"
-          ? ["erc20Approval", "vaultV2ForceWithdraw"]
-          : ["vaultV2ForceWithdraw"],
+        branch === 'approval'
+          ? ['erc20Approval', 'vaultV2ForceWithdraw']
+          : ['vaultV2ForceWithdraw'],
       );
       expect(plan.signatureRequests.map(({ kind }) => kind)).toEqual(
-        branch === "permit" ? ["permit"] : [],
+        branch === 'permit' ? ['permit'] : [],
       );
-      if (branch === "approval") {
+      if (branch === 'approval') {
         expect(plan.steps[0]?.action).toMatchObject({
           inputs: { spender: handle.buildTx().to, shares: maxUint256 },
         });
       }
-      const requirements = await withChainTimestamp(now, () =>
-        handle.getRequirements(),
-      );
+      const requirements = await withChainTimestamp(now, () => handle.getRequirements());
       const signatures = await Promise.all(
         requirements
           .filter(isRequirementSignature)
-          .map((requirement) =>
-            requirement.sign(client, client.account.address),
-          ),
+          .map((requirement) => requirement.sign(client, client.account.address)),
       );
       const planSignatures = await Promise.all(
         getPendingSignatureRequests(plan).map(async ({ id, typedData }) => ({
@@ -217,39 +204,33 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
         requestedExitAssets: exitAssets,
         timestamp: now,
       });
-      if (!preview) throw new Error("Expected an exitable vault");
+      if (!preview) throw new Error('Expected an exitable vault');
       const initial = await balances(client, vaultAddress);
       for (const transaction of transactions) {
         const hash = await client.sendTransaction(transaction);
         const receipt = await client.waitForTransactionReceipt({ hash });
-        if (transaction.action.type === "vaultV2ForceWithdraw") {
+        if (transaction.action.type === 'vaultV2ForceWithdraw') {
           const deallocations = parseEventLogs({
             abi: vaultV2Abi,
             logs: receipt.logs,
-            eventName: "ForceDeallocate",
+            eventName: 'ForceDeallocate',
           });
           expect(deallocations.length).toBeGreaterThan(0);
-          expect(
-            deallocations.every(({ args }) =>
-              isAddressEqual(args.adapter, adapter),
-            ),
-          ).toBe(true);
-          expect(
-            deallocations.reduce((total, { args }) => total + args.assets, 0n),
-          ).toBe(exitAssets - preview.penaltyAssets);
+          expect(deallocations.every(({ args }) => isAddressEqual(args.adapter, adapter))).toBe(
+            true,
+          );
+          expect(deallocations.reduce((total, { args }) => total + args.assets, 0n)).toBe(
+            exitAssets - preview.penaltyAssets,
+          );
           for (const { args } of deallocations) {
-            expect(args.penaltyAssets).toBe(
-              MathLib.wMulUp(args.assets, ONE_PERCENT),
-            );
+            expect(args.penaltyAssets).toBe(MathLib.wMulUp(args.assets, ONE_PERCENT));
           }
           const penaltyAssets = deallocations.reduce(
             (total, { args }) => total + args.penaltyAssets,
             0n,
           );
           expect(penaltyAssets).toBeGreaterThanOrEqual(preview.penaltyAssets);
-          expect(penaltyAssets - preview.penaltyAssets).toBeLessThan(
-            BigInt(deallocations.length),
-          );
+          expect(penaltyAssets - preview.penaltyAssets).toBeLessThan(BigInt(deallocations.length));
         }
       }
       const final = await balances(client, vaultAddress);
@@ -262,9 +243,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     });
   }
 
-  test("delivers the penalty-adjusted assets across two markets", async ({
-    client,
-  }) => {
+  test('delivers the penalty-adjusted assets across two markets', async ({ client }) => {
     const {
       vault: vaultAddress,
       adapter,
@@ -274,12 +253,12 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       markets: setupMarkets,
       forceDeallocatePenalty: ONE_PERCENT,
     });
-    const deposit = parseUnits("1000", 6);
+    const deposit = parseUnits('1000', 6);
     await depositAndAllocate({
       assets: deposit,
       perMarket: [
-        { market: CbbtcUsdcBlue, assets: parseUnits("600", 6) },
-        { market: WbtcUsdcSourceMarket, assets: parseUnits("400", 6) },
+        { market: CbbtcUsdcBlue, assets: parseUnits('600', 6) },
+        { market: WbtcUsdcSourceMarket, assets: parseUnits('400', 6) },
       ],
     });
 
@@ -290,12 +269,12 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     expect(vaultData.forceDeallocatePenalties[adapter]).toBe(ONE_PERCENT);
     expect(vaultData.assetBalance).toBe(0n);
 
-    const exitAssets = parseUnits("900", 6);
+    const exitAssets = parseUnits('900', 6);
     const preview = previewVaultV2ForceWithdraw(vaultData, {
       requestedExitAssets: exitAssets,
       timestamp: await client.timestamp(),
     });
-    if (preview == null) throw new Error("Expected an exitable vault");
+    if (preview == null) throw new Error('Expected an exitable vault');
     // The penalty is charged on the deallocated leg, so the payout is below `exitAssets`.
     expect(preview.exitAssets).toBe(exitAssets);
     expect(preview.netAssets).toBeLessThan(exitAssets);
@@ -322,13 +301,11 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     await client.writeContract({
       address: vaultAddress,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [tx.to, requiredAllowance],
     });
     await expect(
-      withChainTimestamp(await client.timestamp(), () =>
-        exit.getRequirements(),
-      ),
+      withChainTimestamp(await client.timestamp(), () => exit.getRequirements()),
     ).resolves.toEqual([]);
     await client.sendTransaction(tx);
 
@@ -336,34 +313,31 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     expect(final.assets - initial.assets).toBe(preview.netAssets);
     const sharesBurnt = initial.shares - final.shares;
     expect(sharesBurnt).toBeGreaterThan(0n);
-    expect(
-      (preview.netAssets * 10n ** 27n) / sharesBurnt,
-    ).toBeGreaterThanOrEqual(exit.buildTx().action.args.minSharePriceE27);
+    expect((preview.netAssets * 10n ** 27n) / sharesBurnt).toBeGreaterThanOrEqual(
+      exit.buildTx().action.args.minSharePriceE27,
+    );
     // Nothing is left stranded in the periphery.
     await expect(
       client.readContract({
         address: USDC,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [exit.buildTx().to],
       }),
     ).resolves.toBe(0n);
   });
 
-  test("behavior: pays no penalty on idle and liquidity-adapter assets", async ({
-    client,
-  }) => {
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: MAX_FORCE_DEALLOCATE_PENALTY,
-        liquidityMarket: CbbtcUsdcBlue,
-      });
-    const deposit = parseUnits("1000", 6);
+  test('behavior: pays no penalty on idle and liquidity-adapter assets', async ({ client }) => {
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: MAX_FORCE_DEALLOCATE_PENALTY,
+      liquidityMarket: CbbtcUsdcBlue,
+    });
+    const deposit = parseUnits('1000', 6);
     await depositAndAllocate({
       assets: deposit,
-      perMarket: [{ market: CbbtcUsdcBlue, assets: parseUnits("600", 6) }],
+      perMarket: [{ market: CbbtcUsdcBlue, assets: parseUnits('600', 6) }],
     });
 
     const vault = client
@@ -371,14 +345,14 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       .morpho.vaultV2(vaultAddress, mainnet.id);
     const vaultData = await vault.getData();
     // 400 idle plus the liquidity market's 600, all reachable without a penalty.
-    expect(vaultData.assetBalance).toBe(parseUnits("400", 6));
+    expect(vaultData.assetBalance).toBe(parseUnits('400', 6));
 
-    const exitAssets = parseUnits("900", 6);
+    const exitAssets = parseUnits('900', 6);
     const preview = previewVaultV2ForceWithdraw(vaultData, {
       requestedExitAssets: exitAssets,
       timestamp: await client.timestamp(),
     });
-    if (preview == null) throw new Error("Expected an exitable vault");
+    if (preview == null) throw new Error('Expected an exitable vault');
     expect(preview.assetsToWithdraw).toBe(exitAssets);
     expect(preview.penaltyAssets).toBe(0n);
     expect(preview.netAssets).toBe(exitAssets);
@@ -395,7 +369,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       exit.getRequirements(),
     );
     if (!isRequirementApproval(approval)) {
-      throw new Error("VaultExitBundlesV1 approval requirement not found");
+      throw new Error('VaultExitBundlesV1 approval requirement not found');
     }
     await client.sendTransaction(approval);
     await client.sendTransaction(exit.buildTx());
@@ -404,18 +378,15 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     expect(final.assets - initial.assets).toBe(exitAssets);
   });
 
-  test("behavior: accepts the two-field-domain permit end to end", async ({
-    client,
-  }) => {
+  test('behavior: accepts the two-field-domain permit end to end', async ({ client }) => {
     // Clear the test account's mainnet EIP-7702 delegation so permit validation uses ECDSA.
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-      });
-    const deposit = parseUnits("500", 6);
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+    });
+    const deposit = parseUnits('500', 6);
     await depositAndAllocate({
       assets: deposit,
       perMarket: [{ market: CbbtcUsdcBlue, assets: deposit }],
@@ -425,12 +396,12 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       .extend(morphoViemExtension({ supportSignature: true }))
       .morpho.vaultV2(vaultAddress, mainnet.id);
     const vaultData = await vault.getData();
-    const exitAssets = parseUnits("400", 6);
+    const exitAssets = parseUnits('400', 6);
     const preview = previewVaultV2ForceWithdraw(vaultData, {
       requestedExitAssets: exitAssets,
       timestamp: await client.timestamp(),
     });
-    if (preview == null) throw new Error("Expected an exitable vault");
+    if (preview == null) throw new Error('Expected an exitable vault');
 
     const initial = await balances(client, vaultAddress);
     // The permit deadline is freshness-checked against the wall clock, not the
@@ -444,12 +415,11 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
         deadline,
       }),
     );
-    const [permitRequirement] = await withChainTimestamp(
-      await client.timestamp(),
-      () => exit.getRequirements(),
+    const [permitRequirement] = await withChainTimestamp(await client.timestamp(), () =>
+      exit.getRequirements(),
     );
     if (!isRequirementSignature(permitRequirement)) {
-      throw new Error("Vault V2 shares permit requirement not found");
+      throw new Error('Vault V2 shares permit requirement not found');
     }
     const permit = await permitRequirement.sign(client, client.account.address);
     await client.sendTransaction(exit.buildTx([permit]));
@@ -458,18 +428,14 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     expect(final.assets - initial.assets).toBe(preview.netAssets);
   });
 
-  test("behavior: routes the referral fee to its recipient", async ({
-    client,
-  }) => {
-    const referralFeeRecipient =
-      "0x000000000000000000000000000000000000dEaD" as const;
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-      });
-    const deposit = parseUnits("500", 6);
+  test('behavior: routes the referral fee to its recipient', async ({ client }) => {
+    const referralFeeRecipient = '0x000000000000000000000000000000000000dEaD' as const;
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+    });
+    const deposit = parseUnits('500', 6);
     await depositAndAllocate({
       assets: deposit,
       perMarket: [{ market: CbbtcUsdcBlue, assets: deposit }],
@@ -479,14 +445,14 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.vaultV2(vaultAddress, mainnet.id);
     const vaultData = await vault.getData();
-    const exitAssets = parseUnits("400", 6);
+    const exitAssets = parseUnits('400', 6);
     const preview = previewVaultV2ForceWithdraw(vaultData, {
       requestedExitAssets: exitAssets,
       timestamp: await client.timestamp(),
       referralFeePct: TEN_PERCENT,
       referralFeeRecipient,
     });
-    if (preview == null) throw new Error("Expected an exitable vault");
+    if (preview == null) throw new Error('Expected an exitable vault');
     expect(preview.referralFeeAssets).toBeGreaterThan(0n);
 
     const initial = await balances(client, vaultAddress);
@@ -494,7 +460,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     const initialRecipientAssets = await client.readContract({
       address: USDC,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [referralFeeRecipient],
     });
     const exit = withChainTimestamp(await client.timestamp(), () =>
@@ -510,7 +476,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       exit.getRequirements(),
     );
     if (!isRequirementApproval(approval)) {
-      throw new Error("VaultExitBundlesV1 approval requirement not found");
+      throw new Error('VaultExitBundlesV1 approval requirement not found');
     }
     await client.sendTransaction(approval);
     await client.sendTransaction(exit.buildTx());
@@ -520,31 +486,28 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     const finalRecipientAssets = await client.readContract({
       address: USDC,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [referralFeeRecipient],
     });
-    expect(finalRecipientAssets - initialRecipientAssets).toBe(
-      preview.referralFeeAssets,
-    );
+    expect(finalRecipientAssets - initialRecipientAssets).toBe(preview.referralFeeAssets);
   });
 
-  test("behavior: a fee-recipient exit stays faithful to the on-chain fee mint", async ({
+  test('behavior: a fee-recipient exit stays faithful to the on-chain fee mint', async ({
     client,
   }) => {
-    const requestedExitAssets = parseUnits("900", 6);
-    const managementFee = parseUnits("4", 16) / Time.s.from.y(1n);
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-        managementFee,
-      });
+    const requestedExitAssets = parseUnits('900', 6);
+    const managementFee = parseUnits('4', 16) / Time.s.from.y(1n);
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+      managementFee,
+    });
     await depositAndAllocate({
-      assets: parseUnits("1000", 6),
+      assets: parseUnits('1000', 6),
       perMarket: [
-        { market: CbbtcUsdcBlue, assets: parseUnits("600", 6) },
-        { market: WbtcUsdcSourceMarket, assets: parseUnits("400", 6) },
+        { market: CbbtcUsdcBlue, assets: parseUnits('600', 6) },
+        { market: WbtcUsdcSourceMarket, assets: parseUnits('400', 6) },
       ],
     });
 
@@ -573,7 +536,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       userAddress: client.account.address,
       feeProjectionTimestamp: deadline,
     });
-    if (preview == null) throw new Error("Expected an exitable vault");
+    if (preview == null) throw new Error('Expected an exitable vault');
     const feeSharesNow = computeVaultV2ForceWithdrawFeeSharesMinted({
       vaultData,
       owner: client.account.address,
@@ -595,12 +558,10 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     await client.writeContract({
       address: vaultAddress,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [tx.to, requiredAllowance],
     });
-    await expect(
-      withChainTimestamp(now, () => exit.getRequirements()),
-    ).resolves.toEqual([]);
+    await expect(withChainTimestamp(now, () => exit.getRequirements())).resolves.toEqual([]);
     await client.setNextBlockTimestamp({ timestamp: now });
     const receipt = await client.waitForTransactionReceipt({
       hash: await client.sendTransaction(tx),
@@ -608,23 +569,19 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
 
     const transfers = parseEventLogs({
       abi: erc20Abi,
-      eventName: "Transfer",
-      logs: receipt.logs.filter((log) =>
-        isAddressEqual(log.address, vaultAddress),
-      ),
+      eventName: 'Transfer',
+      logs: receipt.logs.filter((log) => isAddressEqual(log.address, vaultAddress)),
     });
     const minted = transfers
       .filter(
         ({ args }) =>
-          isAddressEqual(args.from, zeroAddress) &&
-          isAddressEqual(args.to, client.account.address),
+          isAddressEqual(args.from, zeroAddress) && isAddressEqual(args.to, client.account.address),
       )
       .reduce((total, { args }) => total + args.value, 0n);
     const grossBurnt = transfers
       .filter(
         ({ args }) =>
-          isAddressEqual(args.from, client.account.address) &&
-          isAddressEqual(args.to, zeroAddress),
+          isAddressEqual(args.from, client.account.address) && isAddressEqual(args.to, zeroAddress),
       )
       .reduce((total, { args }) => total + args.value, 0n);
 
@@ -639,23 +596,22 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     );
   });
 
-  test("error: VaultV2ForceWithdrawFeeSharesExceedBurnError when the fee mint reaches the burn bound", async ({
+  test('error: VaultV2ForceWithdrawFeeSharesExceedBurnError when the fee mint reaches the burn bound', async ({
     client,
   }) => {
-    const requestedExitAssets = parseUnits("1", 6);
-    const managementFee = parseUnits("4", 16) / Time.s.from.y(1n);
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-        managementFee,
-      });
+    const requestedExitAssets = parseUnits('1', 6);
+    const managementFee = parseUnits('4', 16) / Time.s.from.y(1n);
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+      managementFee,
+    });
     await depositAndAllocate({
-      assets: parseUnits("1000", 6),
+      assets: parseUnits('1000', 6),
       perMarket: [
-        { market: CbbtcUsdcBlue, assets: parseUnits("600", 6) },
-        { market: WbtcUsdcSourceMarket, assets: parseUnits("400", 6) },
+        { market: CbbtcUsdcBlue, assets: parseUnits('600', 6) },
+        { market: WbtcUsdcSourceMarket, assets: parseUnits('400', 6) },
       ],
     });
 
@@ -694,16 +650,15 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     ).toThrow(VaultV2ForceWithdrawFeeSharesExceedBurnError);
   });
 
-  test("behavior: the derived minSharePriceE27 does not reject a faithful exit", async ({
+  test('behavior: the derived minSharePriceE27 does not reject a faithful exit', async ({
     client,
   }) => {
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: MAX_FORCE_DEALLOCATE_PENALTY,
-      });
-    const deposit = parseUnits("500", 6);
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: MAX_FORCE_DEALLOCATE_PENALTY,
+    });
+    const deposit = parseUnits('500', 6);
     await depositAndAllocate({
       assets: deposit,
       perMarket: [{ market: CbbtcUsdcBlue, assets: deposit }],
@@ -714,7 +669,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       .morpho.vaultV2(vaultAddress, mainnet.id);
     const vaultData = await vault.getData();
     // Nearly the whole position, at the largest penalty the protocol allows.
-    const exitAssets = parseUnits("495", 6);
+    const exitAssets = parseUnits('495', 6);
     const exit = withChainTimestamp(await client.timestamp(), () =>
       vault.forceWithdraw({
         exitAssets,
@@ -729,29 +684,28 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
       exit.getRequirements(),
     );
     if (!isRequirementApproval(approval)) {
-      throw new Error("VaultExitBundlesV1 approval requirement not found");
+      throw new Error('VaultExitBundlesV1 approval requirement not found');
     }
     await client.sendTransaction(approval);
 
     await expect(client.sendTransaction(tx)).resolves.toBeDefined();
   });
 
-  test("behavior: a stale fee-bearing vault with the wall clock ahead of the chain exits at the true floor", async ({
+  test('behavior: a stale fee-bearing vault with the wall clock ahead of the chain exits at the true floor', async ({
     client,
   }) => {
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-        managementFee: parseUnits("1", 16) / Time.s.from.y(1n),
-        maxRate: parseUnits("2", 18) / Time.s.from.y(1n),
-      });
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+      managementFee: parseUnits('1', 16) / Time.s.from.y(1n),
+      maxRate: parseUnits('2', 18) / Time.s.from.y(1n),
+    });
     await depositAndAllocate({
-      assets: parseUnits("1000", 6),
+      assets: parseUnits('1000', 6),
       perMarket: [
-        { market: CbbtcUsdcBlue, assets: parseUnits("600", 6) },
-        { market: WbtcUsdcSourceMarket, assets: parseUnits("400", 6) },
+        { market: CbbtcUsdcBlue, assets: parseUnits('600', 6) },
+        { market: WbtcUsdcSourceMarket, assets: parseUnits('400', 6) },
       ],
     });
 
@@ -770,7 +724,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     // off the `now` accrual alone projects interest and fee shares the chain has not realized.
     const now = chainNow + Time.s.from.d(60n);
     const deadline = now + 3_600n;
-    const exitAssets = parseUnits("900", 6);
+    const exitAssets = parseUnits('900', 6);
     const exit = withChainTimestamp(now, () =>
       vault.forceWithdraw({
         exitAssets,
@@ -781,12 +735,9 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     );
     const derivedFloor = exit.buildTx().action.args.minSharePriceE27;
 
-    const eligibility = resolveVaultV2ForceWithdrawEligibility(
-      vaultData,
-      undefined,
-    );
-    if (eligibility.type !== "eligible") {
-      throw new Error("Expected an exitable vault");
+    const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData, undefined);
+    if (eligibility.type !== 'eligible') {
+      throw new Error('Expected an exitable vault');
     }
     const plan = computeVaultV2ForceWithdrawPlan({
       vaultData,
@@ -827,12 +778,10 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     await client.writeContract({
       address: vaultAddress,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [tx.to, requiredAllowance],
     });
-    await expect(
-      withChainTimestamp(now, () => exit.getRequirements()),
-    ).resolves.toEqual([]);
+    await expect(withChainTimestamp(now, () => exit.getRequirements())).resolves.toEqual([]);
     const initial = await balances(client, vaultAddress);
 
     // With the exact required allowance in place, the projection-only floor still false-reverts on the
@@ -869,10 +818,9 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     if (!(revert instanceof RpcRequestError) || !isHex(revert.data)) {
       throw new Error(`Expected revert data, got: ${thrown.shortMessage}`);
     }
-    expect(
-      decodeErrorResult({ abi: vaultExitBundlesV1Abi, data: revert.data })
-        .errorName,
-    ).toBe("SlippageExceeded");
+    expect(decodeErrorResult({ abi: vaultExitBundlesV1Abi, data: revert.data }).errorName).toBe(
+      'SlippageExceeded',
+    );
 
     // The faithful exit — same snapshot, same wall clock — settles at the realized price: chain
     // time stays near `chainNow`, far inside `deadline`, so no projection is ever realized.
@@ -881,23 +829,19 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     });
     const transfers = parseEventLogs({
       abi: erc20Abi,
-      eventName: "Transfer",
-      logs: receipt.logs.filter((log) =>
-        isAddressEqual(log.address, vaultAddress),
-      ),
+      eventName: 'Transfer',
+      logs: receipt.logs.filter((log) => isAddressEqual(log.address, vaultAddress)),
     });
     const minted = transfers
       .filter(
         ({ args }) =>
-          isAddressEqual(args.from, zeroAddress) &&
-          isAddressEqual(args.to, client.account.address),
+          isAddressEqual(args.from, zeroAddress) && isAddressEqual(args.to, client.account.address),
       )
       .reduce((total, { args }) => total + args.value, 0n);
     const grossBurnt = transfers
       .filter(
         ({ args }) =>
-          isAddressEqual(args.from, client.account.address) &&
-          isAddressEqual(args.to, zeroAddress),
+          isAddressEqual(args.from, client.account.address) && isAddressEqual(args.to, zeroAddress),
       )
       .reduce((total, { args }) => total + args.value, 0n);
 
@@ -905,8 +849,7 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     const measured = initial.shares - final.shares;
     expect(measured).toBe(grossBurnt - minted);
     expect(measured).toBeGreaterThan(0n);
-    const realizedPrice =
-      ((final.assets - initial.assets) * 10n ** 27n) / measured;
+    const realizedPrice = ((final.assets - initial.assets) * 10n ** 27n) / measured;
     // The realized exit clears the fixed floor…
     expect(realizedPrice).toBeGreaterThanOrEqual(derivedFloor);
     // …yet sits below the projection-only floor: this is exactly the stale-clock regime, where the
@@ -914,16 +857,15 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     expect(realizedPrice).toBeLessThan(projectedFloor);
   });
 
-  test("error: VaultV2ForceWithdrawCoverageError when the markets cannot cover the exit", async ({
+  test('error: VaultV2ForceWithdrawCoverageError when the markets cannot cover the exit', async ({
     client,
   }) => {
-    const { vault: vaultAddress, depositAndAllocate } =
-      await setUpSingleAdapterVaultV2(client, {
-        asset: USDC,
-        markets: setupMarkets,
-        forceDeallocatePenalty: ONE_PERCENT,
-      });
-    const deposit = parseUnits("500", 6);
+    const { vault: vaultAddress, depositAndAllocate } = await setUpSingleAdapterVaultV2(client, {
+      asset: USDC,
+      markets: setupMarkets,
+      forceDeallocatePenalty: ONE_PERCENT,
+    });
+    const deposit = parseUnits('500', 6);
     await depositAndAllocate({
       assets: deposit,
       perMarket: [{ market: CbbtcUsdcBlue, assets: deposit }],
@@ -935,11 +877,11 @@ describe("MorphoVaultV2.forceWithdraw integration", () => {
     const vaultData = await vault.getData();
     const [accrualAdapter] = vaultData.accrualAdapters;
     if (!(accrualAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Expected a MorphoMarketV1AdapterV2 snapshot");
+      throw new Error('Expected a MorphoMarketV1AdapterV2 snapshot');
     }
 
     // Twice the vault's whole position: unreachable however the loop walks the markets.
-    const exitAssets = parseUnits("1000", 6);
+    const exitAssets = parseUnits('1000', 6);
     expect(() =>
       withChainTimestamp(0n, () =>
         vault.forceWithdraw({

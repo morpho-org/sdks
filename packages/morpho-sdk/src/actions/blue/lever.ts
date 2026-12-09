@@ -1,30 +1,29 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { MAX_REALLOCATION_PENALTY } from "../../helpers/constant.js";
-import {
-  computeLeverLimits,
-  type LeverageLimitsData,
-} from "../../helpers/leverage/limits.js";
-import { validateLeveragePositionMarket } from "../../helpers/leverage/positionMarket.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { MAX_REALLOCATION_PENALTY } from '../../helpers/constant.js';
+import { computeLeverLimits, type LeverageLimitsData } from '../../helpers/leverage/limits.js';
+import { validateLeveragePositionMarket } from '../../helpers/leverage/positionMarket.js';
 import {
   computeLeveragePenaltyAssets,
   type LeverageAllocatorState,
   validateLeverageReallocations,
-} from "../../helpers/leverage/reallocations.js";
-import { addTransactionMetadata } from "../../helpers/metadata.js";
-import { parseBlueMarket } from "../../helpers/parse.js";
+} from '../../helpers/leverage/reallocations.js';
+import { addTransactionMetadata } from '../../helpers/metadata.js';
+import { parseBlueMarket } from '../../helpers/parse.js';
 import {
   validateAccrualPosition,
   validateChainId,
   validateMarketParamsId,
-} from "../../helpers/validate.js";
+} from '../../helpers/validate.js';
 import {
   getZeroExLeverageBundle,
   leverageActionSwapFee,
   validateZeroExQuote,
-} from "../../helpers/zeroExQuote.js";
+} from '../../helpers/zeroExQuote.js';
 import {
   type BlueLeverAction,
   InvalidBigIntInputError,
@@ -34,14 +33,14 @@ import {
   type VaultV2BlueReallocation,
   type ZeroExQuote,
   ZeroExQuoteRequiredError,
-} from "../../types/index.js";
-import { parseBlueAllocations } from "./common.js";
+} from '../../types/index.js';
+import { parseBlueAllocations } from './common.js';
 import {
   validateLeverageIntentAmount,
   validateLeverageQuoteSlippage,
   validateLeverNativeAmount,
   validateLeverSlippage,
-} from "./leverageIntent.js";
+} from './leverageIntent.js';
 
 /**
  * One-block state a Lever is built from: the limits data plus the chain, the block number and the
@@ -108,23 +107,18 @@ export interface BlueLeverParams {
 
 // Refuses a reallocation leg whose `assets` or `penalty` is not a bigint.
 function assertReallocationAmounts(
-  requested: NonNullable<BlueLeverParams["args"]["reallocations"]>,
+  requested: NonNullable<BlueLeverParams['args']['reallocations']>,
 ) {
   for (const leg of requested) {
     // Non-object and Vault V1-shaped legs are left to the shared shape check, which throws its typed error.
-    if (
-      typeof leg !== "object" ||
-      leg === null ||
-      "withdrawals" in leg ||
-      "fee" in leg
-    ) {
+    if (typeof leg !== 'object' || leg === null || 'withdrawals' in leg || 'fee' in leg) {
       continue;
     }
-    if (typeof leg.assets !== "bigint") {
-      throw new InvalidBigIntInputError("reallocation.assets", leg.assets);
+    if (typeof leg.assets !== 'bigint') {
+      throw new InvalidBigIntInputError('reallocation.assets', leg.assets);
     }
-    if (typeof leg.penalty !== "bigint") {
-      throw new InvalidBigIntInputError("reallocation.penalty", leg.penalty);
+    if (typeof leg.penalty !== 'bigint') {
+      throw new InvalidBigIntInputError('reallocation.penalty', leg.penalty);
     }
   }
 }
@@ -162,8 +156,8 @@ function assertReallocationAmounts(
  * Each guard's typed error surfaces unchanged and nothing is encoded when one fails. The builder is
  * synchronous and pure: identical inputs give identical calldata.
  *
- * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `3bf5314` keeps its transient initiator
- * set until the transaction ends (L36, L49), so a second Lever, Delever or Close to the bundle in the same smart-account
+ * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `9fc07a3` keeps its transient initiator
+ * set until the transaction ends (L37, L50), so a second Lever, Delever or Close to the bundle in the same smart-account
  * batch or ERC-4337 bundle reverts with `Reentrancy`. Send each one in its own transaction.
  *
  * @param params - Lever encoding parameters.
@@ -235,13 +229,22 @@ function assertReallocationAmounts(
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
  *   calldata does not encode exactly the declared fee.
  * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
+ * @throws {ZeroExQuoteUnpaidZeroExFeeError} when a reported 0x fee is paid by no checked Settler transfer.
  * @throws {ZeroExQuoteError} for any other quote mismatch documented on `validateZeroExQuote`.
  * @throws {LeverageUnsupportedChainError} when the chain has no usable leverage bundle.
  * @example
  * ```ts
  * import { blueLever, fetchZeroExQuote, leverageDeadline } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
+ * import type { BlueLeverageData } from "@morpho-org/morpho-sdk/entities";
+ * import type { Address } from "viem";
  *
- * // leverageData = await client.morpho.blue(marketParams, chainId).getLeverageData({ userAddress });
+ * declare const chainId: number;
+ * declare const marketParams: MarketParams;
+ * declare const userAddress: Address;
+ * declare const apiKey: string; // 0x API key
+ * // From `await client.morpho.blue(marketParams, chainId).getLeverageData({ userAddress })`.
+ * declare const leverageData: BlueLeverageData;
  * const quote = await fetchZeroExQuote({
  *   chainId,
  *   kind: "lever",
@@ -266,19 +269,10 @@ function assertReallocationAmounts(
  * // tx.to is the registered ZeroExLeverageBundlesV1; tx.action.args.maxBorrowAssets is the borrow.
  * ```
  */
-export const blueLever = (
-  params: BlueLeverParams,
-): Readonly<Transaction<BlueLeverAction>> => {
+export const blueLever = (params: BlueLeverParams): Readonly<Transaction<BlueLeverAction>> => {
   const {
     market: { chainId, marketParams },
-    args: {
-      userAddress,
-      leverageData,
-      quote,
-      slippage,
-      collateralAssets,
-      loanAssets,
-    },
+    args: { userAddress, leverageData, quote, slippage, collateralAssets, loanAssets },
   } = params;
   validateMarketParamsId(marketParams);
   validateChainId(leverageData.chainId, chainId);
@@ -292,15 +286,15 @@ export const blueLever = (
   // Checked before the quote's slippage, so a requote advice never names a slippage the quote fetch refuses.
   validateLeverSlippage(slippage);
   if (quote == null) {
-    throw new ZeroExQuoteRequiredError({ operation: "lever" });
+    throw new ZeroExQuoteRequiredError({ operation: 'lever' });
   }
   validateLeverageQuoteSlippage({
-    operation: "lever",
+    operation: 'lever',
     slippage,
     quoteSlippage: quote.slippage,
   });
-  validateLeverageIntentAmount("collateralAssets", collateralAssets);
-  validateLeverageIntentAmount("loanAssets", loanAssets);
+  validateLeverageIntentAmount('collateralAssets', collateralAssets);
+  validateLeverageIntentAmount('loanAssets', loanAssets);
   const bundle = getZeroExLeverageBundle(chainId);
   const nativeFunding = validateLeverNativeAmount({
     ...params.args,
@@ -328,10 +322,7 @@ export const blueLever = (
     allocator: leverageData.reallocationData,
     maxBorrowAssets: limits.maxBorrowAssets,
   });
-  const reallocatedAssets = reallocations.reduce(
-    (total, { assets }) => total + assets,
-    0n,
-  );
+  const reallocatedAssets = reallocations.reduce((total, { assets }) => total + assets, 0n);
   const { liquidity } = leverageData.position.market;
   if (liquidity + reallocatedAssets < limits.maxBorrowAssets) {
     throw new LeverageInsufficientLiquidityError({
@@ -342,7 +333,7 @@ export const blueLever = (
   }
   const swap = validateZeroExQuote({
     quote,
-    kind: "lever",
+    kind: 'lever',
     chainId,
     marketParams,
     userAddress,
@@ -358,7 +349,7 @@ export const blueLever = (
     value: nativeFunding.value,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Lever",
+      functionName: 'zeroExLeverageBundlesV1Lever',
       args: [
         marketParams,
         collateralAssets,
@@ -380,7 +371,7 @@ export const blueLever = (
       ? transaction
       : addTransactionMetadata(transaction, params.metadata)),
     action: {
-      type: "blueLever",
+      type: 'blueLever',
       args: {
         market: marketParams.id,
         onBehalf: userAddress,
@@ -394,7 +385,7 @@ export const blueLever = (
         penaltyAssets: limits.penaltyAssets,
         settler: swap.settler,
         ...leverageActionSwapFee(swap),
-        oracleDeviation: { status: "measured", ...limits.oracleDeviation },
+        oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
         deadline: limits.deadline,
         block: {
           number: leverageData.block.number,

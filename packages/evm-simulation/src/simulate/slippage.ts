@@ -1,9 +1,10 @@
-import { deepFreeze, MathLib } from "@morpho-org/morpho-ts";
+import { deepFreeze, MathLib } from '@morpho-org/morpho-ts';
+
 import {
   type ConsumerLimitViolation,
   ConsumerLimitViolationError,
   SlippageCheckUnavailableError,
-} from "../errors.js";
+} from '../errors.js';
 import {
   type BluePositionBounds,
   type CheckedSlippageLimits,
@@ -17,17 +18,15 @@ import {
   type ScalarQuoteField,
   type SharePriceLimit,
   type SlippageQuote,
-} from "../limits.js";
-import { sharePriceMeasurement } from "./measurement-plan.js";
+} from '../limits.js';
+import { sharePriceMeasurement } from './measurement-plan.js';
 
 type SlippageParams = Parameters<typeof findSlippageFailures>[0];
-type SlippageFailure =
-  | ConsumerLimitViolationError
-  | SlippageCheckUnavailableError;
+type SlippageFailure = ConsumerLimitViolationError | SlippageCheckUnavailableError;
 type FieldChecks = {
-  -readonly [K in keyof NonNullable<
-    CheckedSlippageLimits["fieldChecks"]
-  >]: NonNullable<CheckedSlippageLimits["fieldChecks"]>[K];
+  -readonly [K in keyof NonNullable<CheckedSlippageLimits['fieldChecks']>]: NonNullable<
+    CheckedSlippageLimits['fieldChecks']
+  >[K];
 };
 
 /** One `findSlippageFailures` call: its inputs, plus the failures and checked quote it accumulates in check order. */
@@ -37,7 +36,7 @@ interface SlippageCheck {
   readonly quote: { -readonly [K in keyof SlippageQuote]: SlippageQuote[K] };
   readonly violation: (
     message: string,
-    facts: Omit<ConsumerLimitViolation, "operationIndex" | "operationType">,
+    facts: Omit<ConsumerLimitViolation, 'operationIndex' | 'operationType'>,
   ) => ConsumerLimitViolationError;
 }
 
@@ -56,20 +55,22 @@ function checkInactiveFields(check: SlippageCheck): void {
               operationIndex: params.operationIndex,
               operationType: limits.type,
               field: field,
-              reason: "missingRead",
+              reason: 'missingRead',
             },
           ),
         );
       }
       continue;
     }
-    const output = field === "collateralSupplied";
+    const output = field === 'collateralSupplied';
     if (output ? amount < 0n : amount > 0n) {
       failures.push(
-        violation(
-          `${label}: inactive "${field}" must not move adversely, got "${amount}".`,
-          { field, check: "inactiveLeg", expected: 0n, observed: amount },
-        ),
+        violation(`${label}: inactive "${field}" must not move adversely, got "${amount}".`, {
+          field,
+          check: 'inactiveLeg',
+          expected: 0n,
+          observed: amount,
+        }),
       );
     }
   }
@@ -86,7 +87,7 @@ function checkScalarAmount(
     derived,
     exact,
   }: {
-    readonly field: ScalarQuoteField | "penalty";
+    readonly field: ScalarQuoteField | 'penalty';
     readonly output: boolean;
     readonly expected: bigint;
     readonly amount: bigint;
@@ -101,7 +102,7 @@ function checkScalarAmount(
   // by one share wei.
   if (
     derived &&
-    field === "sharesBurned" &&
+    field === 'sharesBurned' &&
     params.subjectShareRoundingAllowance !== undefined &&
     amount + params.subjectShareRoundingAllowance < expected
   ) {
@@ -110,7 +111,7 @@ function checkScalarAmount(
         `${label}: subject shares for "${field}" expected at least "${expected - (params.subjectShareRoundingAllowance ?? 0n)}", got "${amount}". Check the operation subject.`,
         {
           field,
-          check: "derivedBound",
+          check: 'derivedBound',
           expected,
           observed: amount,
           bound: expected - params.subjectShareRoundingAllowance,
@@ -122,16 +123,16 @@ function checkScalarAmount(
     limits.inputs !== undefined &&
     expected > 0n &&
     amount === 0n &&
-    (field === "sharesMinted" ||
-      field === "sharesBurned" ||
-      field === "collateralSupplied" ||
-      field === "collateralWithdrawn") &&
+    (field === 'sharesMinted' ||
+      field === 'sharesBurned' ||
+      field === 'collateralSupplied' ||
+      field === 'collateralWithdrawn') &&
     !params.inactiveFields?.includes(field)
   ) {
     failures.push(
       violation(
         `${label}: no position movement on the selected subject for "${field}"; expected "${expected}", got "${amount}". Check the operation subject.`,
-        { field, check: "noMovement", expected, observed: amount },
+        { field, check: 'noMovement', expected, observed: amount },
       ),
     );
   }
@@ -139,13 +140,13 @@ function checkScalarAmount(
     failures.push(
       violation(
         `${label}: exact input "${field}" expected "${expected}", got "${amount}". Adjust the transaction or inputs.`,
-        { field, check: "exactQuote", expected, observed: amount },
+        { field, check: 'exactQuote', expected, observed: amount },
       ),
     );
   }
   const tolerance = derived ? 0n : slippageTolerance;
   if (
-    field === "collateralSupplied" &&
+    field === 'collateralSupplied' &&
     !(derived && (exact || params.inactiveFields?.includes(field)))
   ) {
     const maximum = MathLib.wMulDown(expected, MathLib.WAD + tolerance);
@@ -155,7 +156,7 @@ function checkScalarAmount(
           `${label}: collateral supplied exceeds maximum "${maximum}" against quote "${expected}"; got "${amount}". Reduce collateral supply or adjust the quote.`,
           {
             field,
-            check: derived ? "derivedBound" : "slippageTolerance",
+            check: derived ? 'derivedBound' : 'slippageTolerance',
             expected,
             observed: amount,
             tolerance,
@@ -172,14 +173,14 @@ function checkScalarAmount(
       : MathLib.wMulDown(expected, MathLib.WAD + tolerance);
   }
   if (
-    limits.type === "midnightSupplyBlueMakeLend" &&
-    field === "assetsPaid" &&
+    limits.type === 'midnightSupplyBlueMakeLend' &&
+    field === 'assetsPaid' &&
     amount !== expected
   ) {
     failures.push(
       violation(
         `${label}: wallet debit for "${field}" must equal quote "${expected}", got "${amount}". Adjust the transaction or quote.`,
-        { field, check: "exactQuote", expected, observed: amount },
+        { field, check: 'exactQuote', expected, observed: amount },
       ),
     );
   }
@@ -187,19 +188,19 @@ function checkScalarAmount(
     failures.push(
       violation(
         derived
-          ? `${label}: derived ${output ? "minimum" : "maximum"} for "${field}" is "${expected}", got "${amount}". Check the transaction against the typed inputs, or quote "${field}" explicitly.`
+          ? `${label}: derived ${output ? 'minimum' : 'maximum'} for "${field}" is "${expected}", got "${amount}". Check the transaction against the typed inputs, or quote "${field}" explicitly.`
           : `${label}: slippage for "${field}" exceeds tolerance "${tolerance}" against quote "${expected}"; allowed bound "${bound}", got "${amount}". Adjust the transaction or tolerance.`,
         derived
           ? {
               field,
-              check: "derivedBound",
+              check: 'derivedBound',
               expected,
               observed: amount,
               bound,
             }
           : {
               field,
-              check: "slippageTolerance",
+              check: 'slippageTolerance',
               expected,
               observed: amount,
               tolerance,
@@ -211,10 +212,7 @@ function checkScalarAmount(
 }
 
 /** Check every scalar quote field in direction-table order. */
-function checkScalarFields(
-  check: SlippageCheck,
-  fieldChecks: FieldChecks,
-): void {
+function checkScalarFields(check: SlippageCheck, fieldChecks: FieldChecks): void {
   const { params, failures, quote } = check;
   const { label, limits, observed } = params;
   const { debtShares = false, skipFields = [] } = params;
@@ -223,18 +221,18 @@ function checkScalarFields(
       ScalarQuoteField,
       { readonly output: boolean },
     ][]),
-    ["penalty", { output: false } as const],
+    ['penalty', { output: false } as const],
   ] as const) {
     // Debt shares flip the direction: minted debt is a cap, burned debt a minimum.
     const output =
-      (field === "sharesMinted" || field === "sharesBurned") && debtShares
+      (field === 'sharesMinted' || field === 'sharesBurned') && debtShares
         ? !spec.output
         : spec.output;
     const expected = limits.quote[field];
     if (expected === undefined) {
       continue;
     }
-    if (field !== "penalty" && skipFields.includes(field)) {
+    if (field !== 'penalty' && skipFields.includes(field)) {
       quote[field] = expected;
       continue;
     }
@@ -248,17 +246,15 @@ function checkScalarFields(
               operationIndex: params.operationIndex,
               operationType: limits.type,
               field: field,
-              reason: "missingRead",
+              reason: 'missingRead',
             },
           ),
         );
       }
       continue;
     }
-    const derived =
-      field !== "penalty" && (params.derivedFields?.includes(field) ?? false);
-    const exact =
-      field !== "penalty" && (params.exactFields?.includes(field) ?? false);
+    const derived = field !== 'penalty' && (params.derivedFields?.includes(field) ?? false);
+    const exact = field !== 'penalty' && (params.exactFields?.includes(field) ?? false);
     // Record the amount and any failure in the shared result.
     checkScalarAmount(check, {
       field,
@@ -269,14 +265,14 @@ function checkScalarFields(
       exact,
     });
     quote[field] = expected;
-    if (field !== "penalty") {
+    if (field !== 'penalty') {
       if (derived) {
-        fieldChecks[field] = output ? "minimum" : "maximum";
+        fieldChecks[field] = output ? 'minimum' : 'maximum';
         if (params.exactFields?.includes(field)) {
-          fieldChecks[field] = "exact";
+          fieldChecks[field] = 'exact';
         }
       } else {
-        fieldChecks[field] = "quoted";
+        fieldChecks[field] = 'quoted';
       }
     }
   }
@@ -291,36 +287,32 @@ function checkInKindPositions(check: SlippageCheck): void {
     const checkedPositions: InKindPositionQuote[] = [];
     for (const expected of limits.quote.positions) {
       const amount = observedPositions.find(
-        (position) =>
-          position.marketId.toLowerCase() === expected.marketId.toLowerCase(),
+        (position) => position.marketId.toLowerCase() === expected.marketId.toLowerCase(),
       )?.supplyShares;
       if (amount === undefined) {
-        if (!params.unavailableFields?.includes("positions")) {
+        if (!params.unavailableFields?.includes('positions')) {
           failures.push(
             new SlippageCheckUnavailableError(
               `${label}: missing observation for "positions" in market "${expected.marketId}". Supply the matching asset or position.`,
               {
                 operationIndex: params.operationIndex,
                 operationType: limits.type,
-                field: "positions",
-                reason: "missingRead",
+                field: 'positions',
+                reason: 'missingRead',
               },
             ),
           );
         }
         continue;
       }
-      const bound = MathLib.wMulUp(
-        expected.supplyShares,
-        MathLib.WAD - limits.slippageTolerance,
-      );
+      const bound = MathLib.wMulUp(expected.supplyShares, MathLib.WAD - limits.slippageTolerance);
       if (amount < bound) {
         failures.push(
           violation(
             `${label}: slippage for "positions" in market "${expected.marketId}" exceeds tolerance "${limits.slippageTolerance}" against quote "${expected.supplyShares}"; allowed bound "${bound}", got "${amount}". Adjust the transaction or tolerance.`,
             {
-              field: "positions",
-              check: "slippageTolerance",
+              field: 'positions',
+              check: 'slippageTolerance',
               expected: expected.supplyShares,
               observed: amount,
               tolerance: limits.slippageTolerance,
@@ -346,7 +338,7 @@ function checkCollateralWithdrawals(check: SlippageCheck): void {
   if (limits.quote.collateralWithdrawals !== undefined) {
     if (
       observed.collateralWithdrawals === undefined &&
-      !params.unavailableFields?.includes("collateralWithdrawals")
+      !params.unavailableFields?.includes('collateralWithdrawals')
     ) {
       failures.push(
         new SlippageCheckUnavailableError(
@@ -354,15 +346,13 @@ function checkCollateralWithdrawals(check: SlippageCheck): void {
           {
             operationIndex: params.operationIndex,
             operationType: limits.type,
-            field: "collateralWithdrawals",
-            reason: "missingRead",
+            field: 'collateralWithdrawals',
+            reason: 'missingRead',
           },
         ),
       );
     }
-    quote.collateralWithdrawals = limits.quote.collateralWithdrawals.map(
-      (entry) => ({ ...entry }),
-    );
+    quote.collateralWithdrawals = limits.quote.collateralWithdrawals.map((entry) => ({ ...entry }));
   }
 }
 
@@ -373,60 +363,58 @@ function checkCollateralSupplies(check: SlippageCheck): void {
   if (limits.quote.collateralSupplies !== undefined) {
     const observedSupplies = observed.collateralSupplies;
     if (observedSupplies === undefined) {
-      if (!params.unavailableFields?.includes("collateralSupplies")) {
+      if (!params.unavailableFields?.includes('collateralSupplies')) {
         failures.push(
           new SlippageCheckUnavailableError(
             `${label}: missing observation for "collateralSupplies".`,
             {
               operationIndex: params.operationIndex,
               operationType: limits.type,
-              field: "collateralSupplies",
-              reason: "missingRead",
+              field: 'collateralSupplies',
+              reason: 'missingRead',
             },
           ),
         );
       }
     } else {
-      quote.collateralSupplies = limits.quote.collateralSupplies.map(
-        (expected) => {
-          const amount = observedSupplies.find(
-            (entry) => entry.collateralIndex === expected.collateralIndex,
-          )?.assets;
-          if (amount === undefined) {
-            if (!params.unavailableFields?.includes("collateralSupplies")) {
-              failures.push(
-                new SlippageCheckUnavailableError(
-                  `${label}: missing observation for collateral index "${expected.collateralIndex}".`,
-                  {
-                    operationIndex: params.operationIndex,
-                    operationType: limits.type,
-                    field: "collateralSupplies",
-                    reason: "missingRead",
-                  },
-                ),
-              );
-            }
-            return { ...expected };
-          }
-          const minimum = expected.assets;
-          if (amount < minimum) {
+      quote.collateralSupplies = limits.quote.collateralSupplies.map((expected) => {
+        const amount = observedSupplies.find(
+          (entry) => entry.collateralIndex === expected.collateralIndex,
+        )?.assets;
+        if (amount === undefined) {
+          if (!params.unavailableFields?.includes('collateralSupplies')) {
             failures.push(
-              violation(
-                `${label}: collateral index "${expected.collateralIndex}" credit is below the exact quote "${expected.assets}"; got "${amount}".`,
+              new SlippageCheckUnavailableError(
+                `${label}: missing observation for collateral index "${expected.collateralIndex}".`,
                 {
-                  field: "collateralSupplies",
-                  check: "exactQuote",
-                  expected: expected.assets,
-                  observed: amount,
-                  bound: minimum,
-                  entry: { collateralIndex: expected.collateralIndex },
+                  operationIndex: params.operationIndex,
+                  operationType: limits.type,
+                  field: 'collateralSupplies',
+                  reason: 'missingRead',
                 },
               ),
             );
           }
           return { ...expected };
-        },
-      );
+        }
+        const minimum = expected.assets;
+        if (amount < minimum) {
+          failures.push(
+            violation(
+              `${label}: collateral index "${expected.collateralIndex}" credit is below the exact quote "${expected.assets}"; got "${amount}".`,
+              {
+                field: 'collateralSupplies',
+                check: 'exactQuote',
+                expected: expected.assets,
+                observed: amount,
+                bound: minimum,
+                entry: { collateralIndex: expected.collateralIndex },
+              },
+            ),
+          );
+        }
+        return { ...expected };
+      });
     }
   }
 }
@@ -438,15 +426,15 @@ function checkDeallocations(check: SlippageCheck): void {
   if (limits.quote.deallocations !== undefined) {
     const observedDeallocations = observed.deallocations;
     if (observedDeallocations === undefined) {
-      if (!params.unavailableFields?.includes("deallocations")) {
+      if (!params.unavailableFields?.includes('deallocations')) {
         failures.push(
           new SlippageCheckUnavailableError(
             `${label}: missing observation for "deallocations". Supply the force-exit call logs.`,
             {
               operationIndex: params.operationIndex,
               operationType: limits.type,
-              field: "deallocations",
-              reason: "missingRead",
+              field: 'deallocations',
+              reason: 'missingRead',
             },
           ),
         );
@@ -461,8 +449,8 @@ function checkDeallocations(check: SlippageCheck): void {
             violation(
               `${label}: slippage for "deallocations" exceeds tolerance "${limits.slippageTolerance}"; deallocated "${realized.assets}" assets in unquoted market "${realized.marketId}". Adjust the transaction or tolerance.`,
               {
-                field: "deallocations",
-                check: "unquotedMarket",
+                field: 'deallocations',
+                check: 'unquotedMarket',
                 expected: 0n,
                 observed: realized.assets,
                 tolerance: limits.slippageTolerance,
@@ -477,20 +465,16 @@ function checkDeallocations(check: SlippageCheck): void {
         // More than quoted is adverse: an unobserved market deallocated nothing.
         const amount =
           observedDeallocations.find(
-            (entry) =>
-              entry.marketId.toLowerCase() === expected.marketId.toLowerCase(),
+            (entry) => entry.marketId.toLowerCase() === expected.marketId.toLowerCase(),
           )?.assets ?? 0n;
-        const bound = MathLib.wMulDown(
-          expected.assets,
-          MathLib.WAD + limits.slippageTolerance,
-        );
+        const bound = MathLib.wMulDown(expected.assets, MathLib.WAD + limits.slippageTolerance);
         if (amount > bound) {
           failures.push(
             violation(
               `${label}: slippage for "deallocations" in market "${expected.marketId}" exceeds tolerance "${limits.slippageTolerance}" against quote "${expected.assets}"; allowed bound "${bound}", got "${amount}". Adjust the transaction or tolerance.`,
               {
-                field: "deallocations",
-                check: "slippageTolerance",
+                field: 'deallocations',
+                check: 'slippageTolerance',
                 expected: expected.assets,
                 observed: amount,
                 tolerance: limits.slippageTolerance,
@@ -523,9 +507,7 @@ function checkSharePrice(check: SlippageCheck): SharePriceLimit | undefined {
   if (pair === undefined || assets === undefined || shares === undefined) {
     if (
       pair === undefined ||
-      !params.unavailableFields?.some(
-        (field) => field === pair.assets || field === pair.shares,
-      )
+      !params.unavailableFields?.some((field) => field === pair.assets || field === pair.shares)
     ) {
       failures.push(
         new SlippageCheckUnavailableError(
@@ -533,8 +515,8 @@ function checkSharePrice(check: SlippageCheck): SharePriceLimit | undefined {
           {
             operationIndex: params.operationIndex,
             operationType: limits.type,
-            field: "sharePrice",
-            reason: "missingRead",
+            field: 'sharePrice',
+            reason: 'missingRead',
           },
         ),
       );
@@ -544,8 +526,8 @@ function checkSharePrice(check: SlippageCheck): SharePriceLimit | undefined {
       violation(
         `${label}: slippage for "sharePrice" exceeds tolerance "${limits.sharePrice.tolerance}" against quote "${limits.sharePrice.expected}"; no shares moved, got "${assets}" assets. Adjust the transaction or tolerance.`,
         {
-          field: "sharePrice",
-          check: "noMovement",
+          field: 'sharePrice',
+          check: 'noMovement',
           expected: limits.sharePrice.expected,
           observed: 0n,
           tolerance: limits.sharePrice.tolerance,
@@ -557,21 +539,15 @@ function checkSharePrice(check: SlippageCheck): SharePriceLimit | undefined {
       ? MathLib.mulDivUp(assets, MathLib.RAY, shares)
       : MathLib.mulDivDown(assets, MathLib.RAY, shares);
     const bound = pair.higherIsAdverse
-      ? MathLib.wMulDown(
-          limits.sharePrice.expected,
-          MathLib.WAD + limits.sharePrice.tolerance,
-        )
-      : MathLib.wMulUp(
-          limits.sharePrice.expected,
-          MathLib.WAD - limits.sharePrice.tolerance,
-        );
+      ? MathLib.wMulDown(limits.sharePrice.expected, MathLib.WAD + limits.sharePrice.tolerance)
+      : MathLib.wMulUp(limits.sharePrice.expected, MathLib.WAD - limits.sharePrice.tolerance);
     if (pair.higherIsAdverse ? realized > bound : realized < bound) {
       failures.push(
         violation(
           `${label}: slippage for "sharePrice" exceeds tolerance "${limits.sharePrice.tolerance}" against quote "${limits.sharePrice.expected}"; allowed bound "${bound}", got "${realized}". Adjust the transaction or tolerance.`,
           {
-            field: "sharePrice",
-            check: "slippageTolerance",
+            field: 'sharePrice',
+            check: 'slippageTolerance',
             expected: limits.sharePrice.expected,
             observed: realized,
             tolerance: limits.sharePrice.tolerance,
@@ -590,22 +566,22 @@ function checkSharePrice(check: SlippageCheck): SharePriceLimit | undefined {
 /** Check post-bundle Midnight debt and collateral against direct-repayment bounds. */
 function checkMidnightDebtBounds(
   check: SlippageCheck,
-  bounds: NonNullable<SlippageParams["limits"]["position"]>,
+  bounds: NonNullable<SlippageParams['limits']['position']>,
 ): MidnightDebtPositionBounds {
   const { params, failures, violation } = check;
   const { label, limits } = params;
   if (bounds.maxDebt !== undefined) {
     const amount = params.midnightDebt;
     if (amount === undefined) {
-      if (!params.unavailableBounds?.includes("position.maxDebt")) {
+      if (!params.unavailableBounds?.includes('position.maxDebt')) {
         failures.push(
           new SlippageCheckUnavailableError(
             `${label}: missing post-bundle debt observation for "position.maxDebt".`,
             {
               operationIndex: params.operationIndex,
               operationType: limits.type,
-              field: "position.maxDebt",
-              reason: "missingRead",
+              field: 'position.maxDebt',
+              reason: 'missingRead',
             },
           ),
         );
@@ -615,8 +591,8 @@ function checkMidnightDebtBounds(
         violation(
           `${label}: post-bundle position.maxDebt "${amount}" is above the maximum "${bounds.maxDebt}". Adjust the transaction or the bound.`,
           {
-            field: "position.maxDebt",
-            check: "positionBound",
+            field: 'position.maxDebt',
+            check: 'positionBound',
             expected: bounds.maxDebt,
             observed: amount,
             bound: bounds.maxDebt,
@@ -628,17 +604,15 @@ function checkMidnightDebtBounds(
   for (const expected of bounds.maxCollateral ?? []) {
     const amount = params.midnightCollateral?.get(expected.collateralIndex);
     if (amount === undefined) {
-      if (
-        !params.unavailableCollateralIndices?.includes(expected.collateralIndex)
-      ) {
+      if (!params.unavailableCollateralIndices?.includes(expected.collateralIndex)) {
         failures.push(
           new SlippageCheckUnavailableError(
             `${label}: missing post-bundle collateral observation for index "${expected.collateralIndex}".`,
             {
               operationIndex: params.operationIndex,
               operationType: limits.type,
-              field: "position.maxCollateral",
-              reason: "missingRead",
+              field: 'position.maxCollateral',
+              reason: 'missingRead',
             },
           ),
         );
@@ -648,8 +622,8 @@ function checkMidnightDebtBounds(
         violation(
           `${label}: post-bundle position.maxCollateral for index "${expected.collateralIndex}" is "${amount}", above the maximum "${expected.assets}". Adjust the transaction or the bound.`,
           {
-            field: "position.maxCollateral",
-            check: "positionBound",
+            field: 'position.maxCollateral',
+            check: 'positionBound',
             expected: expected.assets,
             observed: amount,
             bound: expected.assets,
@@ -670,22 +644,19 @@ function checkMidnightDebtBounds(
 }
 
 /** Check post-bundle Midnight credit against its maximum. */
-function checkMidnightCreditBound(
-  check: SlippageCheck,
-  maxCredit: bigint,
-): MidnightPositionBounds {
+function checkMidnightCreditBound(check: SlippageCheck, maxCredit: bigint): MidnightPositionBounds {
   const { params, failures, violation } = check;
   const { label, limits } = params;
   if (params.credit === undefined) {
-    if (!params.unavailableBounds?.includes("position.maxCredit")) {
+    if (!params.unavailableBounds?.includes('position.maxCredit')) {
       failures.push(
         new SlippageCheckUnavailableError(
           `${label}: missing post-bundle credit observation for "position"; the credit read failed or was not planned. Retry the simulation or report the RPC response.`,
           {
             operationIndex: params.operationIndex,
             operationType: limits.type,
-            field: "position.maxCredit",
-            reason: "missingRead",
+            field: 'position.maxCredit',
+            reason: 'missingRead',
           },
         ),
       );
@@ -695,8 +666,8 @@ function checkMidnightCreditBound(
       violation(
         `${label}: post-bundle position.maxCredit "${params.credit}" is above the maximum "${maxCredit}". Adjust the transaction or the bound.`,
         {
-          field: "position.maxCredit",
-          check: "positionBound",
+          field: 'position.maxCredit',
+          check: 'positionBound',
           expected: maxCredit,
           observed: params.credit,
           bound: maxCredit,
@@ -710,30 +681,30 @@ function checkMidnightCreditBound(
 /** Check the post-bundle Blue position against its bounds. */
 function checkBluePositionBounds(
   check: SlippageCheck,
-  bounds: NonNullable<SlippageParams["limits"]["position"]>,
+  bounds: NonNullable<SlippageParams['limits']['position']>,
 ): BluePositionBounds {
   const { params, failures, violation } = check;
   const { label, limits } = params;
   const after = params.position;
   if (after === undefined) {
-    if (!params.unavailableBounds?.includes("position")) {
+    if (!params.unavailableBounds?.includes('position')) {
       failures.push(
         new SlippageCheckUnavailableError(
           `${label}: missing post-bundle position observation for "position"; the position read failed or was not planned. Retry the simulation or report the RPC response.`,
           {
             operationIndex: params.operationIndex,
             operationType: limits.type,
-            field: "position",
-            reason: "missingRead",
+            field: 'position',
+            reason: 'missingRead',
           },
         ),
       );
     }
   } else {
     for (const [field, bound, amount, minimum] of [
-      ["maxBorrowShares", bounds.maxBorrowShares, after.borrowShares, false],
-      ["minSupplyShares", bounds.minSupplyShares, after.supplyShares, true],
-      ["minCollateral", bounds.minCollateral, after.collateral, true],
+      ['maxBorrowShares', bounds.maxBorrowShares, after.borrowShares, false],
+      ['minSupplyShares', bounds.minSupplyShares, after.supplyShares, true],
+      ['minCollateral', bounds.minCollateral, after.collateral, true],
     ] as const) {
       if (bound === undefined) {
         continue;
@@ -741,10 +712,10 @@ function checkBluePositionBounds(
       if (minimum ? amount < bound : amount > bound) {
         failures.push(
           violation(
-            `${label}: post-bundle position.${field} "${amount}" is ${minimum ? "below the minimum" : "above the maximum"} "${bound}". Adjust the transaction or the bound.`,
+            `${label}: post-bundle position.${field} "${amount}" is ${minimum ? 'below the minimum' : 'above the maximum'} "${bound}". Adjust the transaction or the bound.`,
             {
               field: `position.${field}`,
-              check: "positionBound",
+              check: 'positionBound',
               expected: bound,
               observed: amount,
               bound,
@@ -755,31 +726,21 @@ function checkBluePositionBounds(
     }
   }
   return {
-    ...(bounds.maxBorrowShares === undefined
-      ? {}
-      : { maxBorrowShares: bounds.maxBorrowShares }),
-    ...(bounds.minSupplyShares === undefined
-      ? {}
-      : { minSupplyShares: bounds.minSupplyShares }),
-    ...(bounds.minCollateral === undefined
-      ? {}
-      : { minCollateral: bounds.minCollateral }),
+    ...(bounds.maxBorrowShares === undefined ? {} : { maxBorrowShares: bounds.maxBorrowShares }),
+    ...(bounds.minSupplyShares === undefined ? {} : { minSupplyShares: bounds.minSupplyShares }),
+    ...(bounds.minCollateral === undefined ? {} : { minCollateral: bounds.minCollateral }),
   };
 }
 
 /** Check the post-bundle position bounds that apply to the operation. */
 function checkPositionBounds(
   check: SlippageCheck,
-):
-  | BluePositionBounds
-  | MidnightPositionBounds
-  | MidnightDebtPositionBounds
-  | undefined {
+): BluePositionBounds | MidnightPositionBounds | MidnightDebtPositionBounds | undefined {
   const { limits } = check.params;
   const maxCredit = limits.position?.maxCredit;
   if (
-    (limits.type === "midnightRepayWithdrawCollateral" ||
-      limits.type === "midnightTakeRepayWithdrawCollateral") &&
+    (limits.type === 'midnightRepayWithdrawCollateral' ||
+      limits.type === 'midnightTakeRepayWithdrawCollateral') &&
     limits.position !== undefined
   ) {
     return checkMidnightDebtBounds(check, limits.position);
@@ -836,16 +797,9 @@ export function findSlippageFailures(params: {
   /** Collateral indices whose final observation was already reported missing. */
   readonly unavailableCollateralIndices?: readonly bigint[];
   /** Bounds whose required final read was already reported missing. */
-  readonly unavailableBounds?: readonly (
-    | "position"
-    | "position.maxDebt"
-    | "position.maxCredit"
-  )[];
+  readonly unavailableBounds?: readonly ('position' | 'position.maxDebt' | 'position.maxCredit')[];
 }): {
-  readonly failures: readonly (
-    | ConsumerLimitViolationError
-    | SlippageCheckUnavailableError
-  )[];
+  readonly failures: readonly (ConsumerLimitViolationError | SlippageCheckUnavailableError)[];
   readonly checked: CheckedSlippageLimits;
 } {
   const failures: SlippageFailure[] = [];

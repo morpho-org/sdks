@@ -1,13 +1,15 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { registerCustomAddresses } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { type Address, encodeDeployData, parseAbi } from "viem";
-import { zeroExLeverageBundlesV1Bytecode } from "./zeroExLeverageBundlesV1Bytecode.js";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { registerCustomAddresses } from '@morpho-org/morpho-ts';
+import { type Address, encodeDeployData, parseAbi } from 'viem';
+
+import { zeroExLeverageBundlesV1Bytecode } from './zeroExLeverageBundlesV1Bytecode.js';
 
 export {
   ZERO_EX_LEVERAGE_BUNDLES_V1_COMMIT,
   zeroExLeverageBundlesV1Bytecode,
-} from "./zeroExLeverageBundlesV1Bytecode.js";
+} from './zeroExLeverageBundlesV1Bytecode.js';
 
 /**
  * Thrown when ZeroExLeverageBundlesV1 cannot be deployed on the fork: the chain's registry has no Vault V2 public
@@ -21,7 +23,7 @@ export class ZeroExLeverageBundleDeployError extends Error {
     super(
       `ZeroExLeverageBundlesV1 cannot be deployed on chain "${chainId}". Check the fork has Blue and the Vault V2 public allocator registered.`,
     );
-    this.name = "ZeroExLeverageBundleDeployError";
+    this.name = 'ZeroExLeverageBundleDeployError';
   }
 }
 
@@ -39,28 +41,25 @@ export class ZeroExLeverageBundleDeployError extends Error {
  * @example
  * ```ts
  * import { etchZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
+ * import type { AnvilTestClient } from "@morpho-org/test";
  *
+ * declare const client: AnvilTestClient; // Fork of a chain with a Vault V2 public allocator.
  * const bundle = await etchZeroExLeverageBundle(client, "0x1111111111111111111111111111111111111111");
  * ```
  */
-export const etchZeroExLeverageBundle = async (
-  client: AnvilTestClient,
-  at: Address,
-) => {
-  const { blue, vaultV2BluePublicAllocator } = getChainAddresses(
-    client.chain.id,
-  );
+export const etchZeroExLeverageBundle = async (client: AnvilTestClient, at: Address) => {
+  const { blue, vaultV2BluePublicAllocator } = getChainAddresses(client.chain.id);
   if (vaultV2BluePublicAllocator == null) {
     throw new ZeroExLeverageBundleDeployError(client.chain.id);
   }
   const { data } = await client.call({
     data: encodeDeployData({
-      abi: parseAbi(["constructor(address blue, address publicAllocator)"]),
+      abi: parseAbi(['constructor(address blue, address publicAllocator)']),
       bytecode: zeroExLeverageBundlesV1Bytecode,
       args: [blue, vaultV2BluePublicAllocator],
     }),
   });
-  if (data == null || data === "0x") {
+  if (data == null || data === '0x') {
     throw new ZeroExLeverageBundleDeployError(client.chain.id);
   }
   await client.setCode({ address: at, bytecode: data });
@@ -85,10 +84,7 @@ export const etchZeroExLeverageBundle = async (
  * registerZeroExLeverageBundle(8453, "0x1111111111111111111111111111111111111111");
  * ```
  */
-export const registerZeroExLeverageBundle = (
-  chainId: number,
-  bundle: Address,
-) => {
+export const registerZeroExLeverageBundle = (chainId: number, bundle: Address) => {
   const { bundles } = getChainAddresses(chainId);
   registerCustomAddresses({
     addresses: {

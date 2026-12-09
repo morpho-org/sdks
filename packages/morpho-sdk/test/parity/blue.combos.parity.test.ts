@@ -3,12 +3,13 @@ import {
   Market,
   type MarketParams,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { maxUint256 } from "viem";
-import { mainnet, polygon } from "viem/chains";
-import { afterEach, assert, beforeEach, describe, test, vi } from "vitest";
-import { morphoViemExtension } from "../../src/client/index.js";
-import { MIN_DEAD_SHARES } from "../../src/helpers/index.js";
+} from '@morpho-org/blue-sdk';
+import { maxUint256 } from 'viem';
+import { mainnet, polygon } from 'viem/chains';
+import { afterEach, assert, beforeEach, describe, test, vi } from 'vitest';
+
+import { morphoViemExtension } from '../../src/client/index.js';
+import { MIN_DEAD_SHARES } from '../../src/helpers/index.js';
 import {
   prepareBlueBorrow,
   prepareBlueRefinance,
@@ -19,15 +20,15 @@ import {
   prepareBlueSupplyCollateralBorrow,
   prepareBlueWithdraw,
   prepareBlueWithdrawCollateral,
-} from "../../src/transactionPlan/index.js";
-import { CbbtcUsdcBlue } from "../fixtures/blue.js";
+} from '../../src/transactionPlan/index.js';
+import { CbbtcUsdcBlue } from '../fixtures/blue.js';
 import {
   type BlueSpentToken,
   expectBlueParity,
   expectBothReject,
   mockBlueChain,
-} from "../helpers/parity.js";
-import { signerAddress } from "../helpers/signer.js";
+} from '../helpers/parity.js';
+import { signerAddress } from '../helpers/signer.js';
 import {
   type BlueCase,
   type BluePositionInput,
@@ -35,7 +36,7 @@ import {
   blueParityNow,
   blueRejectedCases,
   blueValidCases,
-} from "./cases/blue.js";
+} from './cases/blue.js';
 
 const now = blueParityNow;
 
@@ -64,9 +65,7 @@ function positionOf(market: MarketParams, input: BluePositionInput = {}) {
       fee: 0n,
       price: ORACLE_PRICE_SCALE,
       rateAtTarget:
-        input.rateAtTarget === null
-          ? undefined
-          : (input.rateAtTarget ?? 3_170_979_198n),
+        input.rateAtTarget === null ? undefined : (input.rateAtTarget ?? 3_170_979_198n),
       deadSupplyShares: input.deadSupplyShares ?? MIN_DEAD_SHARES,
     }),
   );
@@ -84,39 +83,34 @@ const planRepay = ({ assets, shares }: BlueRepayInput) => {
       readonly repayAssets: bigint;
     };
   }
-  return shares === undefined
-    ? { repayAssets: assets ?? 0n }
-    : { repayShares: shares };
+  return shares === undefined ? { repayAssets: assets ?? 0n } : { repayShares: shares };
 };
 
 const entityRepay = (repay: BlueRepayInput) =>
-  repay.assets === undefined && repay.shares === undefined
-    ? {}
-    : planRepay(repay);
+  repay.assets === undefined && repay.shares === undefined ? {} : planRepay(repay);
 
 const repayMode = ({ assets, shares }: BlueRepayInput) => {
   if (shares === maxUint256) {
-    return { type: "full" } as const;
+    return { type: 'full' } as const;
   }
   return shares === undefined
-    ? ({ type: "assets", amount: assets ?? 0n } as const)
-    : ({ type: "shares", amount: shares } as const);
+    ? ({ type: 'assets', amount: assets ?? 0n } as const)
+    : ({ type: 'shares', amount: shares } as const);
 };
 
-function spentOf(operation: BlueCase["operation"]): readonly BlueSpentToken[] {
+function spentOf(operation: BlueCase['operation']): readonly BlueSpentToken[] {
   switch (operation.action) {
-    case "supply":
-    case "repay":
-      return ["loanToken"];
-    case "supplyCollateral":
-      return ["collateralToken"];
-    case "repayWithdrawCollateral":
-      return operation.repay.assets === undefined &&
-        operation.repay.shares === undefined
+    case 'supply':
+    case 'repay':
+      return ['loanToken'];
+    case 'supplyCollateral':
+      return ['collateralToken'];
+    case 'repayWithdrawCollateral':
+      return operation.repay.assets === undefined && operation.repay.shares === undefined
         ? []
-        : ["loanToken"];
-    case "supplyCollateralBorrow":
-      return operation.collateralAssets === 0n ? [] : ["collateralToken"];
+        : ['loanToken'];
+    case 'supplyCollateralBorrow':
+      return operation.collateralAssets === 0n ? [] : ['collateralToken'];
     default:
       return [];
   }
@@ -126,42 +120,36 @@ function maxRepayAssetsOf(testCase: BlueCase): bigint {
   const { operation } = testCase;
   const { args } = sidesOf({
     ...testCase,
-    intent: { ...testCase.intent, prerequisites: "none", allowance: undefined },
+    intent: { ...testCase.intent, prerequisites: 'none', allowance: undefined },
     operation:
-      operation.action === "repay" ||
-      operation.action === "repayWithdrawCollateral"
+      operation.action === 'repay' || operation.action === 'repayWithdrawCollateral'
         ? { ...operation, native: false }
         : operation,
   })
     .entity()
     .buildTx().action;
-  assert("maxRepayAssets" in args);
+  assert('maxRepayAssets' in args);
   return args.maxRepayAssets;
 }
 
 function allowanceOf(testCase: BlueCase): bigint {
-  const { prerequisites = "none", allowance } = testCase.intent ?? {};
+  const { prerequisites = 'none', allowance } = testCase.intent ?? {};
   if (allowance === undefined) {
-    return prerequisites === "none" ? maxUint256 : 0n;
+    return prerequisites === 'none' ? maxUint256 : 0n;
   }
-  return typeof allowance === "bigint"
+  return typeof allowance === 'bigint'
     ? allowance
     : maxRepayAssetsOf(testCase) - allowance.belowMaxRepayAssets;
 }
 
 function sidesOf(testCase: BlueCase) {
-  const {
-    market = CbbtcUsdcBlue,
-    position: positionInput,
-    intent = {},
-    operation,
-  } = testCase;
+  const { market = CbbtcUsdcBlue, position: positionInput, intent = {}, operation } = testCase;
   const position = positionOf(market, positionInput);
-  const prerequisites = intent.prerequisites ?? "none";
-  const supportSignature = prerequisites === "signatures";
+  const prerequisites = intent.prerequisites ?? 'none';
+  const supportSignature = prerequisites === 'signatures';
   const env = {
     allowance: allowanceOf(testCase),
-    authorized: prerequisites === "none",
+    authorized: prerequisites === 'none',
     chain: intent.wrongClientChain ? polygon : mainnet,
     servedChainId: intent.servedChainId,
   };
@@ -203,11 +191,11 @@ function sidesOf(testCase: BlueCase) {
       )
       .morpho.blue(market, mainnet.id);
   const marketSnapshots = snapshots(market, position);
-  const native = { funding: { type: "native" } } as const;
+  const native = { funding: { type: 'native' } } as const;
   const nativeRepayOf = ({ assets, shares }: BlueRepayInput) =>
     shares === maxUint256 ? maxRepayAssetsOf(testCase) : (assets ?? 0n);
   switch (operation.action) {
-    case "supply":
+    case 'supply':
       return {
         plan: () =>
           prepareBlueSupply(client(), {
@@ -226,7 +214,7 @@ function sidesOf(testCase: BlueCase) {
             ...(operation.native && { nativeAmount: operation.assets }),
           }),
       };
-    case "withdraw": {
+    case 'withdraw': {
       const { action: _action, assets, shares, ...shared } = operation;
       const amounts = {
         ...shared,
@@ -248,7 +236,7 @@ function sidesOf(testCase: BlueCase) {
           }),
       };
     }
-    case "supplyCollateral":
+    case 'supplyCollateral':
       return {
         plan: () =>
           prepareBlueSupplyCollateral(client(), {
@@ -267,7 +255,7 @@ function sidesOf(testCase: BlueCase) {
             }),
           }),
       };
-    case "withdrawCollateral":
+    case 'withdrawCollateral':
       return {
         plan: () =>
           prepareBlueWithdrawCollateral(client(), {
@@ -283,7 +271,7 @@ function sidesOf(testCase: BlueCase) {
             collateralAssets: operation.collateralAssets,
           }),
       };
-    case "borrow": {
+    case 'borrow': {
       const { action: _action, ...amounts } = operation;
       return {
         plan: () =>
@@ -301,7 +289,7 @@ function sidesOf(testCase: BlueCase) {
           }),
       };
     }
-    case "repay":
+    case 'repay':
       return {
         plan: () =>
           prepareBlueRepay(client(), {
@@ -321,7 +309,7 @@ function sidesOf(testCase: BlueCase) {
             }),
           }),
       };
-    case "repayWithdrawCollateral":
+    case 'repayWithdrawCollateral':
       return {
         plan: () =>
           prepareBlueRepayWithdrawCollateral(client(), {
@@ -343,7 +331,7 @@ function sidesOf(testCase: BlueCase) {
             }),
           }),
       };
-    case "supplyCollateralBorrow": {
+    case 'supplyCollateralBorrow': {
       const { action: _action, native: isNative, ...amounts } = operation;
       return {
         plan: () =>
@@ -363,12 +351,9 @@ function sidesOf(testCase: BlueCase) {
           }),
       };
     }
-    case "refinance": {
+    case 'refinance': {
       const { action: _action, destination, ...shared } = operation;
-      const destinationPosition = positionOf(
-        destination.market,
-        destination.position,
-      );
+      const destinationPosition = positionOf(destination.market, destination.position);
       return {
         plan: () =>
           prepareBlueRefinance(client(), {
@@ -392,9 +377,9 @@ function sidesOf(testCase: BlueCase) {
   }
 }
 
-describe.sequential("Blue TransactionPlan and entity parity: entity input combinations", () => {
+describe.sequential('Blue TransactionPlan and entity parity: entity input combinations', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Number(now) * 1_000);
   });
 
@@ -402,7 +387,7 @@ describe.sequential("Blue TransactionPlan and entity parity: entity input combin
     vi.useRealTimers();
   });
 
-  test.each(blueValidCases)("accepts: $name", async (testCase) => {
+  test.each(blueValidCases)('accepts: $name', async (testCase) => {
     const { plan, entity } = sidesOf(testCase);
     await expectBlueParity({
       plan: await plan(),
@@ -411,7 +396,7 @@ describe.sequential("Blue TransactionPlan and entity parity: entity input combin
     });
   });
 
-  test.each(blueRejectedCases)("rejects: $name", async (testCase) => {
+  test.each(blueRejectedCases)('rejects: $name', async (testCase) => {
     await expectBothReject(sidesOf(testCase), testCase.errors);
   });
 });

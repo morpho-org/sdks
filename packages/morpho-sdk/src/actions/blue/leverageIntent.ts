@@ -1,15 +1,13 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { LEVERAGE_MAX_EXECUTION_LOSS } from "../../helpers/constant.js";
-import {
-  validateMidnightNativeAmount,
-  validateUint256Field,
-} from "../../helpers/validate.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { LEVERAGE_MAX_EXECUTION_LOSS } from '../../helpers/constant.js';
+import { validateMidnightNativeAmount, validateUint256Field } from '../../helpers/validate.js';
 import {
   InvalidBigIntInputError,
   LeverageQuoteSlippageMismatchError,
   LeverageSlippageAboveLimitError,
   NegativeInputError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /**
  * Refuses a Lever intent amount that is not a bigint or does not fit in `uint256`, before any bigint
@@ -22,7 +20,7 @@ import {
  * @throws {InputExceedsMaxError} when `value` exceeds `uint256`.
  */
 export const validateLeverageIntentAmount = (field: string, value: bigint) => {
-  if (typeof value !== "bigint") {
+  if (typeof value !== 'bigint') {
     throw new InvalidBigIntInputError(field, value);
   }
   validateUint256Field(field, value);
@@ -39,15 +37,15 @@ export const validateLeverageIntentAmount = (field: string, value: bigint) => {
  * @throws {LeverageSlippageAboveLimitError} when `slippage` exceeds `LEVERAGE_MAX_EXECUTION_LOSS.lever`.
  */
 export const validateLeverSlippage = (slippage: bigint) => {
-  if (typeof slippage !== "bigint") {
-    throw new InvalidBigIntInputError("slippage", slippage);
+  if (typeof slippage !== 'bigint') {
+    throw new InvalidBigIntInputError('slippage', slippage);
   }
   if (slippage < 0n) {
-    throw new NegativeInputError("slippage", slippage);
+    throw new NegativeInputError('slippage', slippage);
   }
   if (slippage > LEVERAGE_MAX_EXECUTION_LOSS.lever) {
     throw new LeverageSlippageAboveLimitError({
-      operation: "lever",
+      operation: 'lever',
       slippage,
       max: LEVERAGE_MAX_EXECUTION_LOSS.lever,
     });
@@ -65,13 +63,13 @@ export const validateLeverSlippage = (slippage: bigint) => {
  * @throws {LeverageQuoteSlippageMismatchError} when `quoteSlippage` is not `slippage`.
  */
 export const validateLeverageQuoteSlippage = (params: {
-  readonly operation: LeverageQuoteSlippageMismatchError["operation"];
+  readonly operation: LeverageQuoteSlippageMismatchError['operation'];
   readonly slippage: bigint;
   readonly quoteSlippage: bigint;
 }) => {
   const { operation, slippage, quoteSlippage } = params;
-  if (typeof quoteSlippage !== "bigint") {
-    throw new InvalidBigIntInputError("quote.slippage", quoteSlippage);
+  if (typeof quoteSlippage !== 'bigint') {
+    throw new InvalidBigIntInputError('quote.slippage', quoteSlippage);
   }
   if (quoteSlippage !== slippage) {
     throw new LeverageQuoteSlippageMismatchError({
@@ -112,7 +110,7 @@ export const validateLeverNativeAmount = ({
   readonly nativeAmount?: bigint;
 }) => {
   if (nativeAmount !== undefined) {
-    validateLeverageIntentAmount("nativeAmount", nativeAmount);
+    validateLeverageIntentAmount('nativeAmount', nativeAmount);
   }
   return validateMidnightNativeAmount({
     chainId,

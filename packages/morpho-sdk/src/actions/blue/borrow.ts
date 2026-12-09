@@ -1,13 +1,15 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueBorrowAction,
   Metadata,
   Transaction,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { buildBlueBorrow, parseBlueBorrow } from "./borrow.internal.js";
+} from '../../types/index.js';
+
+import { buildBlueBorrow, parseBlueBorrow } from './borrow.internal.js';
 
 /** Parameters for {@link blueBorrow}. */
 export interface BlueBorrowParams {
@@ -103,7 +105,5 @@ export interface BlueBorrowParams {
  * // tx satisfies Readonly<Transaction<BlueBorrowAction>>
  * ```
  */
-export const blueBorrow = (
-  params: BlueBorrowParams,
-): Readonly<Transaction<BlueBorrowAction>> =>
+export const blueBorrow = (params: BlueBorrowParams): Readonly<Transaction<BlueBorrowAction>> =>
   buildBlueBorrow(parseBlueBorrow(params));

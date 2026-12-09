@@ -1,3 +1,6 @@
+import type { E2eScenario } from '@morpho-org/morpho-test';
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
   AccrualPosition,
   MarketUtils,
@@ -6,17 +9,15 @@ import {
   Offer,
   TickLib,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import type { E2eScenario } from "@morpho-org/morpho-test";
+} from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   type E2eMidnightWallet,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress, MathLib, Time } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress, MathLib, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type BaseError,
@@ -29,26 +30,27 @@ import {
   padHex,
   parseEther,
   zeroAddress,
-} from "viem";
-import { expect } from "vitest";
+} from 'viem';
+import { expect } from 'vitest';
+
 import {
   type ActionRequirement,
   isRequirementSignature,
   morphoViemExtension,
   type Transaction,
-} from "../../src/index.js";
-import { describeE2e } from "./setup.js";
+} from '../../src/index.js';
+import { describeE2e } from './setup.js';
 
 const scenario: E2eScenario = {
-  name: "midnight-multi-wallet",
-  requires: ["midnight", "midnightBundlesV2", "priceRatifierV1"],
+  name: 'midnight-multi-wallet',
+  requires: ['midnight', 'midnightBundlesV2', 'priceRatifierV1'],
 };
 
 type Client = AnvilTestClient<Chain>;
 
 const { A, B, C, D } = E2E_MIDNIGHT_WALLETS;
 const oraclePrice = 10n ** 36n;
-const units = parseEther("1");
+const units = parseEther('1');
 const collateralAssets = 2n * units;
 const takeGas = 8_000_000n;
 const { WAD } = MathLib;
@@ -63,7 +65,7 @@ const setUpMarket = async (
   client: Client,
   params: {
     readonly chainId: number;
-    readonly wallets: Parameters<typeof fundE2eMidnightWallets>[1]["wallets"];
+    readonly wallets: Parameters<typeof fundE2eMidnightWallets>[1]['wallets'];
   },
 ) => {
   const now = Time.timestamp();
@@ -72,23 +74,19 @@ const setUpMarket = async (
     params.chainId,
     // Offer payloads only encode maturities at 15:00 UTC.
     {
-      maturity:
-        ((now + 365n * 86_400n) / 86_400n + 1n) * 86_400n + 15n * 3_600n,
+      maturity: ((now + 365n * 86_400n) / 86_400n + 1n) * 86_400n + 15n * 3_600n,
     },
   );
   await fundE2eMidnightWallets(client, { market, wallets: params.wallets });
-  for (const account of [A, B, C, D])
-    await client.setFeeTokenBalance({ account, amount: units });
+  for (const account of [A, B, C, D]) await client.setFeeTokenBalance({ account, amount: units });
 
   return {
     client,
     market,
     marketId: MarketUtils.toId(market),
     uncreatedMarketData: marketData,
-    midnight: client
-      .extend(morphoViemExtension())
-      .morpho.midnight(params.chainId),
-    priceRatifierV1: getChainAddress(params.chainId, "priceRatifierV1"),
+    midnight: client.extend(morphoViemExtension()).morpho.midnight(params.chainId),
+    priceRatifierV1: getChainAddress(params.chainId, 'priceRatifierV1'),
   };
 };
 
@@ -98,13 +96,13 @@ const position = async ({ client, market, marketId }: Ctx, user: Address) => {
   const [credit, , , , debt] = await client.readContract({
     address: market.midnight,
     abi: midnightAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [marketId, user],
   });
   const collateral = await client.readContract({
     address: market.midnight,
     abi: midnightAbi,
-    functionName: "collateral",
+    functionName: 'collateral',
     args: [marketId, user, 0n],
   });
   return { credit, debt, collateral };
@@ -124,8 +122,7 @@ const execute = async (
   const { account, output } = params;
   const transactions = [
     ...(await output.getRequirements()).map((requirement) => {
-      if (isRequirementSignature(requirement))
-        expect.unreachable("expected onchain requirements");
+      if (isRequirementSignature(requirement)) expect.unreachable('expected onchain requirements');
       return { ...requirement, account };
     }),
     { ...output.buildTx(), account, gas: takeGas },
@@ -133,7 +130,7 @@ const execute = async (
   for (const transaction of transactions) {
     const hash = await client.sendTransaction(transaction);
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   }
 };
 
@@ -150,7 +147,7 @@ const priceTree = (
   },
 ) =>
   Tree.create({
-    type: "priceV1",
+    type: 'priceV1',
     entries: [
       {
         offer: Offer.create({
@@ -181,7 +178,7 @@ const openLoan = async (
       readonly price: bigint;
     }[];
     readonly units: bigint;
-  } = { lenders: [{ maker: A, price: parseEther("0.95") }], units },
+  } = { lenders: [{ maker: A, price: parseEther('0.95') }], units },
 ) => {
   const offers: ReturnType<typeof getE2eTakeableOffers>[number][] = [];
   for (const [index, { maker, price }] of params.lenders.entries()) {
@@ -206,10 +203,7 @@ const openLoan = async (
     offers.push(...getE2eTakeableOffers({ tree, units }));
   }
   offers.sort((left, right) =>
-    Number(
-      TickLib.tickToPrice(right.offer.tick) -
-        TickLib.tickToPrice(left.offer.tick),
-    ),
+    Number(TickLib.tickToPrice(right.offer.tick) - TickLib.tickToPrice(left.offer.tick)),
   );
   await execute(ctx, {
     account: B,
@@ -231,7 +225,7 @@ const openLoan = async (
       ),
       collateralPrices: [oraclePrice],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: "units", units: params.units, minSellerAssets: 1n },
+      target: { type: 'units', units: params.units, minSellerAssets: 1n },
       takeableOffers: offers,
       deadline: deadline(),
     }),
@@ -262,8 +256,8 @@ describeE2e(scenario, (it, { chainId }) => {
     // D's worse price is posted first; the take still fills A's offer completely before D's.
     await openLoan(ctx, {
       lenders: [
-        { maker: D, price: parseEther("0.9") },
-        { maker: A, price: parseEther("0.95") },
+        { maker: D, price: parseEther('0.9') },
+        { maker: A, price: parseEther('0.95') },
       ],
       units: target,
     });
@@ -286,7 +280,7 @@ describeE2e(scenario, (it, { chainId }) => {
       wallets: { ...loanWallets, C: { loanAssets: units } },
     });
     await openLoan(ctx);
-    const cPrice = parseEther("0.96");
+    const cPrice = parseEther('0.96');
     const cTree = priceTree(ctx, {
       maker: C,
       buy: true,
@@ -308,7 +302,7 @@ describeE2e(scenario, (it, { chainId }) => {
     const before = await client.readContract({
       address: ctx.market.loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [A],
     });
 
@@ -317,7 +311,7 @@ describeE2e(scenario, (it, { chainId }) => {
       output: ctx.midnight.takeWithdraw({
         accountAddress: A,
         marketData: await ctx.midnight.getMarketData(ctx.marketId),
-        target: { type: "units", units, minSellerAssets: 1n },
+        target: { type: 'units', units, minSellerAssets: 1n },
         takeableOffers: getE2eTakeableOffers({ tree: cTree, units }),
         deadline: deadline(),
       }),
@@ -342,11 +336,10 @@ describeE2e(scenario, (it, { chainId }) => {
       (await client.readContract({
         address: ctx.market.loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [A],
       })) - before;
-    const expected =
-      (units * TickLib.tickToPrice(TickLib.priceToTick(cPrice))) / WAD;
+    const expected = (units * TickLib.tickToPrice(TickLib.priceToTick(cPrice))) / WAD;
     expect(received).toBeLessThanOrEqual(expected);
     expect(received).toBeGreaterThanOrEqual(expected - expected / 100n);
   });
@@ -366,7 +359,7 @@ describeE2e(scenario, (it, { chainId }) => {
     const dTree = priceTree(ctx, {
       maker: D,
       buy: false,
-      price: parseEther("0.97"),
+      price: parseEther('0.97'),
       maxUnits: units,
       group: 0xd12n,
     });
@@ -394,7 +387,7 @@ describeE2e(scenario, (it, { chainId }) => {
           accountAddress: B,
         }),
         collateralPrices: [oraclePrice],
-        target: { type: "units", units, maxBuyerAssets: units },
+        target: { type: 'units', units, maxBuyerAssets: units },
         takeableOffers: getE2eTakeableOffers({ tree: dTree, units }),
         repayEnabled: false,
         collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -412,7 +405,7 @@ describeE2e(scenario, (it, { chainId }) => {
       client.readContract({
         address: ctx.market.collateralParams[0]!.token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [B],
       }),
     ).resolves.toBe(collateralAssets);
@@ -455,7 +448,7 @@ describeE2e(scenario, (it, { chainId }) => {
     const aTree = priceTree(ctx, {
       maker: A,
       buy: false,
-      price: parseEther("0.96"),
+      price: parseEther('0.96'),
       maxUnits: 2n * units,
       group: 0xa13n,
       reduceOnly: true,
@@ -474,13 +467,12 @@ describeE2e(scenario, (it, { chainId }) => {
       units: 2n * units,
     });
     const [takeLendOffer] = takeLendOffers;
-    if (takeLendOffer === undefined)
-      expect.unreachable("expected the lend offer to be takeable");
+    if (takeLendOffer === undefined) expect.unreachable('expected the lend offer to be takeable');
     const takeLend = async () =>
       ctx.midnight.takeLend({
         accountAddress: C,
         marketData: await ctx.midnight.getMarketData(ctx.marketId),
-        target: { type: "units", units, maxBuyerAssets: units },
+        target: { type: 'units', units, maxBuyerAssets: units },
         takeableOffers: takeLendOffers,
         maxContinuousFee: maxUint256,
         deadline: deadline(),
@@ -499,7 +491,7 @@ describeE2e(scenario, (it, { chainId }) => {
     const bTree = priceTree(ctx, {
       maker: B,
       buy: true,
-      price: parseEther("0.94"),
+      price: parseEther('0.94'),
       maxUnits: 2n * units,
       group: 0xb13n,
       reduceOnly: true,
@@ -521,7 +513,7 @@ describeE2e(scenario, (it, { chainId }) => {
     });
     const [takeBorrowOffer] = takeBorrowOffers;
     if (takeBorrowOffer === undefined)
-      expect.unreachable("expected the borrow offer to be takeable");
+      expect.unreachable('expected the borrow offer to be takeable');
     const takeBorrow = async () =>
       ctx.midnight.takeBorrow({
         accountAddress: D,
@@ -531,7 +523,7 @@ describeE2e(scenario, (it, { chainId }) => {
           accountAddress: D,
         }),
         collateralPrices: [oraclePrice],
-        target: { type: "units", units, minSellerAssets: 1n },
+        target: { type: 'units', units, minSellerAssets: 1n },
         takeableOffers: takeBorrowOffers,
         deadline: deadline(),
       });
@@ -561,27 +553,26 @@ describeE2e(scenario, (it, { chainId }) => {
       },
     ] as const) {
       const revert = await client.call({ ...tx, account }).then(
-        () => expect.unreachable("expected the reduce-only offer to revert"),
+        () => expect.unreachable('expected the reduce-only offer to revert'),
         (failure: BaseError) =>
           failure.walk(
-            (cause) =>
-              typeof (cause as { data?: unknown } | null)?.data === "string",
+            (cause) => typeof (cause as { data?: unknown } | null)?.data === 'string',
           ) as { data: Hex } | null,
       );
-      if (revert == null) expect.unreachable("expected revert data");
+      if (revert == null) expect.unreachable('expected revert data');
       const { data } = revert;
       expect(
         decodeErrorResult({
           abi: [...midnightAbi, ...midnightBundlesV2Abi],
           data,
         }).errorName,
-      ).toBe("OutOfOffers");
+      ).toBe('OutOfOffers');
       const directRevert = await client
         .simulateContract({
           account,
           address: ctx.market.midnight,
           abi: midnightAbi,
-          functionName: "take",
+          functionName: 'take',
           args: [
             offer.offer,
             offer.ratifierData,
@@ -589,24 +580,23 @@ describeE2e(scenario, (it, { chainId }) => {
             account,
             offer.offer.buy ? account : zeroAddress,
             zeroAddress,
-            "0x",
+            '0x',
           ],
         })
         .then(
-          () => expect.unreachable("expected the reduce-only offer to revert"),
+          () => expect.unreachable('expected the reduce-only offer to revert'),
           (failure: BaseError) =>
             failure.walk(
-              (cause) =>
-                typeof (cause as { data?: unknown } | null)?.data === "string",
+              (cause) => typeof (cause as { data?: unknown } | null)?.data === 'string',
             ) as { data: Hex } | null,
         );
-      if (directRevert == null) expect.unreachable("expected revert data");
+      if (directRevert == null) expect.unreachable('expected revert data');
       expect(
         decodeErrorResult({
           abi: midnightAbi,
           data: directRevert.data,
         }).errorName,
-      ).toBe("MakerCreditOrDebtIncreased");
+      ).toBe('MakerCreditOrDebtIncreased');
     }
   });
 });

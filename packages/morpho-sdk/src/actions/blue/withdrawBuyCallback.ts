@@ -1,15 +1,12 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
-import type {
-  BlueWithdrawBuyCallbackAction,
-  Metadata,
-  Transaction,
-} from "../../types/index.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
+import type { BlueWithdrawBuyCallbackAction, Metadata, Transaction } from '../../types/index.js';
 
 import {
   buildBlueWithdrawBuyCallback,
   parseBlueWithdrawBuyCallback,
-} from "./withdrawBuyCallback.internal.js";
+} from './withdrawBuyCallback.internal.js';
 
 /** Parameters for {@link blueWithdrawBuyCallback}. */
 export interface BlueWithdrawBuyCallbackParams {

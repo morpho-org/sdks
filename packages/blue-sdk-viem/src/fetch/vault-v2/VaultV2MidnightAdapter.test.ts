@@ -1,3 +1,5 @@
+import type { Address, Hash } from 'viem';
+
 import {
   AccrualVaultV2MidnightAdapter,
   ChainId,
@@ -6,44 +8,34 @@ import {
   UnknownOfFactory,
   VaultV2MidnightAdapter,
   VaultV2MidnightAdapterUtils,
-} from "@morpho-org/blue-sdk";
-import { midnightAbi } from "@morpho-org/midnight-sdk";
-import { midnightCoreReadAbi } from "@morpho-org/morpho-ts/abis/midnight";
-import { TEST_MIDNIGHT_ADAPTER_FACTORY } from "@morpho-org/test/midnight";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import type { Address, Hash } from "viem";
-import {
-  encodeErrorResult,
-  numberToHex,
-  RawContractError,
-  zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { beforeAll, describe, expect, test } from "vitest";
-import {
-  encodeReadResult,
-  extendRpc,
-  mockDeploylessReads,
-} from "../../__test__/viem.js";
-import { midnightAdapterAbi, midnightAdapterFactoryAbi } from "../../abis.js";
-import { QUERY_ADDRESS } from "../../deployless.js";
-import { UnresolvedBlockNumberError } from "../../error.js";
-import { abi as queryAbi } from "../../queries/vault-v2/GetVaultV2MidnightAdapter.js";
+} from '@morpho-org/blue-sdk';
+import { midnightAbi } from '@morpho-org/midnight-sdk';
+import { midnightCoreReadAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { TEST_MIDNIGHT_ADAPTER_FACTORY } from '@morpho-org/test/midnight';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { encodeErrorResult, numberToHex, RawContractError, zeroAddress } from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import { encodeReadResult, extendRpc, mockDeploylessReads } from '../../__test__/viem.js';
+import { midnightAdapterAbi, midnightAdapterFactoryAbi } from '../../abis.js';
+import { QUERY_ADDRESS } from '../../deployless.js';
+import { UnresolvedBlockNumberError } from '../../error.js';
+import { abi as queryAbi } from '../../queries/vault-v2/GetVaultV2MidnightAdapter.js';
 import {
   fetchAccrualVaultV2MidnightAdapter,
   fetchVaultV2MidnightAdapter,
   toAccrualVaultV2MidnightAdapter,
   toVaultV2MidnightAdapter,
-} from "./VaultV2MidnightAdapter.js";
+} from './VaultV2MidnightAdapter.js';
 
 const FACTORY = TEST_MIDNIGHT_ADAPTER_FACTORY;
-const ADDRESS: Address = "0x3333333333333333333333333333333333333333";
-const PARENT_VAULT: Address = "0x1111111111111111111111111111111111111111";
-const ASSET: Address = "0x2222222222222222222222222222222222222222";
-const MIDNIGHT: Address = "0x4444444444444444444444444444444444444444";
-const RECIPIENT: Address = "0x5555555555555555555555555555555555555555";
-const MARKET_ID: Hash =
-  "0xabababababababababababababababababababababababababababababababab";
+const ADDRESS: Address = '0x3333333333333333333333333333333333333333';
+const PARENT_VAULT: Address = '0x1111111111111111111111111111111111111111';
+const ASSET: Address = '0x2222222222222222222222222222222222222222';
+const MIDNIGHT: Address = '0x4444444444444444444444444444444444444444';
+const RECIPIENT: Address = '0x5555555555555555555555555555555555555555';
+const MARKET_ID: Hash = '0xabababababababababababababababababababababababababababababababab';
 const POSITION = {
   credit: 100n,
   pendingFee: 2n,
@@ -54,9 +46,9 @@ const BLOCK_NUMBER = 123n;
 const BLOCK_TIMESTAMP = 456n;
 const UNKNOWN_OF_FACTORY_ABI = [
   {
-    type: "error",
-    name: "UnknownOfFactory",
-    inputs: [{ type: "address" }, { type: "address" }],
+    type: 'error',
+    name: 'UnknownOfFactory',
+    inputs: [{ type: 'address' }, { type: 'address' }],
   },
 ] as const;
 
@@ -64,35 +56,32 @@ function unknownOfFactoryRevert() {
   return new RawContractError({
     data: encodeErrorResult({
       abi: UNKNOWN_OF_FACTORY_ABI,
-      errorName: "UnknownOfFactory",
+      errorName: 'UnknownOfFactory',
       args: [FACTORY, ADDRESS],
     }),
   });
 }
 
-function mockBlock(
-  handle: ReturnType<typeof createMockClient>,
-  number: bigint | null,
-) {
-  const hash = `0x${"11".repeat(32)}`;
+function mockBlock(handle: ReturnType<typeof createMockClient>, number: bigint | null) {
+  const hash = `0x${'11'.repeat(32)}`;
   return extendRpc(handle, async (call, baseRequest) => {
-    if (call.method !== "eth_getBlockByNumber") return baseRequest(call);
+    if (call.method !== 'eth_getBlockByNumber') return baseRequest(call);
     return {
-      baseFeePerGas: "0x1",
-      difficulty: "0x0",
-      extraData: "0x",
-      gasLimit: "0x100000",
-      gasUsed: "0x1",
+      baseFeePerGas: '0x1',
+      difficulty: '0x0',
+      extraData: '0x',
+      gasLimit: '0x100000',
+      gasUsed: '0x1',
       hash,
-      logsBloom: `0x${"00".repeat(256)}`,
+      logsBloom: `0x${'00'.repeat(256)}`,
       miner: zeroAddress,
       mixHash: hash,
-      nonce: "0x0000000000000000",
+      nonce: '0x0000000000000000',
       number: number === null ? null : numberToHex(number),
       parentHash: hash,
       receiptsRoot: hash,
       sha3Uncles: hash,
-      size: "0x1",
+      size: '0x1',
       stateRoot: hash,
       timestamp: numberToHex(BLOCK_TIMESTAMP),
       transactions: [],
@@ -102,31 +91,28 @@ function mockBlock(
   });
 }
 
-function mockAdapterReads(
-  handle: ReturnType<typeof createMockClient>,
-  isAdapter = true,
-) {
+function mockAdapterReads(handle: ReturnType<typeof createMockClient>, isAdapter = true) {
   mockRead(handle, {
     address: FACTORY,
     abi: midnightAdapterFactoryAbi,
-    functionName: "isCreated",
+    functionName: 'isCreated',
     result: isAdapter,
   });
   for (const [functionName, result] of [
-    ["parentVault", PARENT_VAULT],
-    ["asset", ASSET],
-    ["skimRecipient", RECIPIENT],
-    ["midnight", MIDNIGHT],
-    ["maxTtm", 10n],
-    ["enterGateFactory", "0x0000000000000000000000000000000000000000"],
-    ["minNetBuyRate", 20n],
-    ["maxNetSellRate", 0n],
-    ["shortfallAllowance", 0n],
-    ["durations", [30n, 60n]],
-    ["marketIdsLength", 1n],
-    ["durationAllocations", [40n, 50n]],
-    ["marketIds", MARKET_ID],
-    ["marketData", [11n, 12n, 13n, 14n, true, false, 15n]],
+    ['parentVault', PARENT_VAULT],
+    ['asset', ASSET],
+    ['skimRecipient', RECIPIENT],
+    ['midnight', MIDNIGHT],
+    ['maxTtm', 10n],
+    ['enterGateFactory', '0x0000000000000000000000000000000000000000'],
+    ['minNetBuyRate', 20n],
+    ['maxNetSellRate', 0n],
+    ['shortfallAllowance', 0n],
+    ['durations', [30n, 60n]],
+    ['marketIdsLength', 1n],
+    ['durationAllocations', [40n, 50n]],
+    ['marketIds', MARKET_ID],
+    ['marketData', [11n, 12n, 13n, 14n, true, false, 15n]],
   ] as const) {
     mockRead(handle, {
       address: ADDRESS,
@@ -141,7 +127,7 @@ function mockMidnightCoreReads(handle: ReturnType<typeof createMockClient>) {
   mockRead(handle, {
     address: MIDNIGHT,
     abi: midnightCoreReadAbi,
-    functionName: "position",
+    functionName: 'position',
     result: [
       POSITION.credit,
       POSITION.pendingFee,
@@ -154,17 +140,14 @@ function mockMidnightCoreReads(handle: ReturnType<typeof createMockClient>) {
   mockRead(handle, {
     address: MIDNIGHT,
     abi: midnightCoreReadAbi,
-    functionName: "marketState",
+    functionName: 'marketState',
     result: [0n, 5n, 7n, 0n, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   });
 }
 
-function expectCallsPinned(
-  handle: ReturnType<typeof createMockClient>,
-  blockNumber: bigint,
-) {
+function expectCallsPinned(handle: ReturnType<typeof createMockClient>, blockNumber: bigint) {
   const blockTags = handle.request.mock.calls
-    .filter(([call]) => call.method === "eth_call")
+    .filter(([call]) => call.method === 'eth_call')
     .map(([call]) => (call.params as readonly unknown[] | undefined)?.[1]);
   expect(blockTags.length).toBeGreaterThan(0);
   expect(blockTags).toEqual(
@@ -172,37 +155,37 @@ function expectCallsPinned(
   );
 }
 
-describe("Vault V2 Midnight adapter fetchers", () => {
+describe('Vault V2 Midnight adapter fetchers', () => {
   beforeAll(() => {
     registerCustomAddresses({
       addresses: { [ChainId.BaseMainnet]: { midnightAdapterFactory: FACTORY } },
     });
   });
 
-  test("fallback decodes adapter configuration and market face value", async () => {
+  test('fallback decodes adapter configuration and market face value', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
     mockRead(handle, {
       address: FACTORY,
       abi: midnightAdapterFactoryAbi,
-      functionName: "isCreated",
+      functionName: 'isCreated',
       result: true,
     });
     for (const [functionName, result] of [
-      ["parentVault", PARENT_VAULT],
-      ["asset", ASSET],
-      ["skimRecipient", RECIPIENT],
-      ["midnight", MIDNIGHT],
-      ["maxTtm", 10n],
-      ["enterGateFactory", "0x0000000000000000000000000000000000000000"],
-      ["minNetBuyRate", 20n],
-      ["maxNetSellRate", 0n],
-      ["shortfallAllowance", 0n],
-      ["durations", [30n, 60n]],
-      ["marketIdsLength", 1n],
-      ["durationAllocations", [40n, 50n]],
-      ["marketIds", MARKET_ID],
-      ["marketData", [11n, 12n, 13n, 14n, true, false, 15n]],
+      ['parentVault', PARENT_VAULT],
+      ['asset', ASSET],
+      ['skimRecipient', RECIPIENT],
+      ['midnight', MIDNIGHT],
+      ['maxTtm', 10n],
+      ['enterGateFactory', '0x0000000000000000000000000000000000000000'],
+      ['minNetBuyRate', 20n],
+      ['maxNetSellRate', 0n],
+      ['shortfallAllowance', 0n],
+      ['durations', [30n, 60n]],
+      ['marketIdsLength', 1n],
+      ['durationAllocations', [40n, 50n]],
+      ['marketIds', MARKET_ID],
+      ['marketData', [11n, 12n, 13n, 14n, true, false, 15n]],
     ] as const) {
       mockRead(handle, {
         address: ADDRESS,
@@ -241,9 +224,9 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     expect(adapter.durationAllocations).toEqual([40n, 50n]);
   });
 
-  test("base fetcher falls back to direct reads when the deployless call fails", async () => {
+  test('base fetcher falls back to direct reads when the deployless call fails', async () => {
     const fallbackHandle = createMockClient(base);
-    mockDeploylessReads(fallbackHandle, ["0x"]);
+    mockDeploylessReads(fallbackHandle, ['0x']);
     mockBlock(fallbackHandle, BLOCK_NUMBER);
     mockAdapterReads(fallbackHandle);
 
@@ -261,7 +244,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     expect(fallback).toStrictEqual(direct);
   });
 
-  test("default deployless fetchers pin the requested block", async () => {
+  test('default deployless fetchers pin the requested block', async () => {
     const response = {
       parentVault: PARENT_VAULT,
       asset: ASSET,
@@ -271,7 +254,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
-      enterGateFactory: "0x0000000000000000000000000000000000000000",
+      enterGateFactory: '0x0000000000000000000000000000000000000000',
       durations: [30n],
       durationAllocations: [40n],
       markets: [
@@ -293,7 +276,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       ],
       timestamp: BLOCK_TIMESTAMP,
     };
-    const encodedResponse = encodeReadResult(queryAbi, "query", response);
+    const encodedResponse = encodeReadResult(queryAbi, 'query', response);
 
     const baseHandle = createMockClient(base);
     mockDeploylessReads(baseHandle, [encodedResponse]);
@@ -302,58 +285,44 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       blockNumber: BLOCK_NUMBER,
     });
 
-    const baseDeploylessCalls = baseHandle.request.mock.calls.filter(
-      ([call]) => {
-        if (call.method !== "eth_call") return false;
-        const [tx] = (call.params ?? []) as [{ to?: Address }];
-        return (
-          tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase()
-        );
-      },
-    );
+    const baseDeploylessCalls = baseHandle.request.mock.calls.filter(([call]) => {
+      if (call.method !== 'eth_call') return false;
+      const [tx] = (call.params ?? []) as [{ to?: Address }];
+      return tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase();
+    });
     expect(baseDeploylessCalls).toHaveLength(1);
-    expect(baseDeploylessCalls[0]?.[0].params?.[1]).toBe(
-      numberToHex(BLOCK_NUMBER),
-    );
+    expect(baseDeploylessCalls[0]?.[0].params?.[1]).toBe(numberToHex(BLOCK_NUMBER));
 
     const accrualHandle = createMockClient(base);
     mockDeploylessReads(accrualHandle, [encodedResponse]);
 
-    const accrual = await fetchAccrualVaultV2MidnightAdapter(
-      ADDRESS,
-      accrualHandle.client,
-      { blockNumber: BLOCK_NUMBER },
-    );
+    const accrual = await fetchAccrualVaultV2MidnightAdapter(ADDRESS, accrualHandle.client, {
+      blockNumber: BLOCK_NUMBER,
+    });
 
-    const accrualDeploylessCalls = accrualHandle.request.mock.calls.filter(
-      ([call]) => {
-        if (call.method !== "eth_call") return false;
-        const [tx] = (call.params ?? []) as [{ to?: Address }];
-        return (
-          tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase()
-        );
-      },
-    );
+    const accrualDeploylessCalls = accrualHandle.request.mock.calls.filter(([call]) => {
+      if (call.method !== 'eth_call') return false;
+      const [tx] = (call.params ?? []) as [{ to?: Address }];
+      return tx?.to == null || tx.to.toLowerCase() === QUERY_ADDRESS.toLowerCase();
+    });
     expect(accrualDeploylessCalls).toHaveLength(1);
-    expect(accrualDeploylessCalls[0]?.[0].params?.[1]).toBe(
-      numberToHex(BLOCK_NUMBER),
-    );
+    expect(accrualDeploylessCalls[0]?.[0].params?.[1]).toBe(numberToHex(BLOCK_NUMBER));
     expect(accrual.lastUpdate).toBe(BLOCK_TIMESTAMP);
   });
 
-  test("throws for a pending block when resolving the base read block", async () => {
+  test('throws for a pending block when resolving the base read block', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, null);
 
     await expect(
       fetchVaultV2MidnightAdapter(ADDRESS, handle.client, {
-        blockTag: "pending",
+        blockTag: 'pending',
         deployless: false,
       }),
     ).rejects.toBeInstanceOf(UnresolvedBlockNumberError);
   });
 
-  test("accrual fetcher requires a registered factory", async () => {
+  test('accrual fetcher requires a registered factory', async () => {
     const handle = createMockClient(mainnet);
     mockBlock(handle, BLOCK_NUMBER);
 
@@ -364,7 +333,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     ).rejects.toBeInstanceOf(UnknownFactory);
   });
 
-  test("accrual fetcher rejects addresses outside the registered factory", async () => {
+  test('accrual fetcher rejects addresses outside the registered factory', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
     mockAdapterReads(handle, false);
@@ -376,17 +345,16 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     ).rejects.toBeInstanceOf(UnknownOfFactory);
   });
 
-  test("accrual fetcher pins reads and decodes position and loss factor", async () => {
+  test('accrual fetcher pins reads and decodes position and loss factor', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
     mockAdapterReads(handle);
     mockMidnightCoreReads(handle);
 
-    const adapter = await fetchAccrualVaultV2MidnightAdapter(
-      ADDRESS,
-      handle.client,
-      { blockTag: "safe", deployless: false },
-    );
+    const adapter = await fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client, {
+      blockTag: 'safe',
+      deployless: false,
+    });
 
     expect(adapter.lastUpdate).toBe(BLOCK_TIMESTAMP);
     expect(adapter.markets).toMatchObject([
@@ -399,17 +367,16 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     expectCallsPinned(handle, BLOCK_NUMBER);
   });
 
-  test("accrual fetcher pins an explicit block number", async () => {
+  test('accrual fetcher pins an explicit block number', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
     mockAdapterReads(handle);
     mockMidnightCoreReads(handle);
 
-    const adapter = await fetchAccrualVaultV2MidnightAdapter(
-      ADDRESS,
-      handle.client,
-      { blockNumber: BLOCK_NUMBER, deployless: false },
-    );
+    const adapter = await fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client, {
+      blockNumber: BLOCK_NUMBER,
+      deployless: false,
+    });
 
     expect(adapter.lastUpdate).toBe(BLOCK_TIMESTAMP);
     expect(adapter.markets).toMatchObject([
@@ -422,9 +389,9 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     expectCallsPinned(handle, BLOCK_NUMBER);
   });
 
-  test("accrual fetcher falls back to direct reads when the deployless call fails", async () => {
+  test('accrual fetcher falls back to direct reads when the deployless call fails', async () => {
     const fallbackHandle = createMockClient(base);
-    mockDeploylessReads(fallbackHandle, ["0x"]);
+    mockDeploylessReads(fallbackHandle, ['0x']);
     mockBlock(fallbackHandle, BLOCK_NUMBER);
     mockAdapterReads(fallbackHandle);
     mockMidnightCoreReads(fallbackHandle);
@@ -444,19 +411,19 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     expect(fallback).toStrictEqual(direct);
   });
 
-  test("accrual fetcher throws when the resolved block is pending", async () => {
+  test('accrual fetcher throws when the resolved block is pending', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, null);
 
     await expect(
       fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client, {
-        blockTag: "pending",
+        blockTag: 'pending',
         deployless: false,
       }),
     ).rejects.toBeInstanceOf(UnresolvedBlockNumberError);
   });
 
-  test("throws for a latest block without a number in both fetchers", async () => {
+  test('throws for a latest block without a number in both fetchers', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, null);
 
@@ -472,48 +439,46 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     ).rejects.toBeInstanceOf(UnresolvedBlockNumberError);
   });
 
-  test("maps deployless UnknownOfFactory reverts", async () => {
+  test('maps deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(base);
     mockDeploylessReads(handle, [unknownOfFactoryRevert()]);
 
-    await expect(
-      fetchVaultV2MidnightAdapter(ADDRESS, handle.client),
-    ).rejects.toBeInstanceOf(UnknownOfFactory);
+    await expect(fetchVaultV2MidnightAdapter(ADDRESS, handle.client)).rejects.toBeInstanceOf(
+      UnknownOfFactory,
+    );
   });
 
-  test("rethrows forced deployless base-fetcher failures without fallback", async () => {
+  test('rethrows forced deployless base-fetcher failures without fallback', async () => {
     const handle = createMockClient(base);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockBlock(handle, BLOCK_NUMBER);
     mockAdapterReads(handle);
 
     // The full fallback path is mocked, so only the forced rethrow can make this reject.
     await expect(
       fetchVaultV2MidnightAdapter(ADDRESS, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("maps accrual deployless UnknownOfFactory reverts", async () => {
+  test('maps accrual deployless UnknownOfFactory reverts', async () => {
     const handle = createMockClient(base);
     mockDeploylessReads(handle, [unknownOfFactoryRevert()]);
 
-    await expect(
-      fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client),
-    ).rejects.toBeInstanceOf(UnknownOfFactory);
+    await expect(fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client)).rejects.toBeInstanceOf(
+      UnknownOfFactory,
+    );
   });
 
-  test("rethrows forced deployless accrual failures without fallback", async () => {
+  test('rethrows forced deployless accrual failures without fallback', async () => {
     const handle = createMockClient(base);
-    mockDeploylessReads(handle, ["0x"]);
+    mockDeploylessReads(handle, ['0x']);
     mockBlock(handle, BLOCK_NUMBER);
     mockAdapterReads(handle);
     mockMidnightCoreReads(handle);
@@ -521,19 +486,17 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     // The full fallback path is mocked, so only the forced rethrow can make this reject.
     await expect(
       fetchAccrualVaultV2MidnightAdapter(ADDRESS, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
     expect(
       handle.request.mock.calls
-        .filter(([call]) => call.method === "eth_call")
-        .map(([call]) =>
-          (call.params as [{ to?: Address }])[0].to?.toLowerCase(),
-        ),
+        .filter(([call]) => call.method === 'eth_call')
+        .map(([call]) => (call.params as [{ to?: Address }])[0].to?.toLowerCase()),
     ).toEqual([QUERY_ADDRESS.toLowerCase(), undefined]);
   });
 
-  test("requires a registered Midnight adapter factory", async () => {
+  test('requires a registered Midnight adapter factory', async () => {
     const { client } = createMockClient(mainnet);
 
     await expect(
@@ -541,7 +504,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     ).rejects.toBeInstanceOf(UnknownFactory);
   });
 
-  test("keeps market data limited to held markets", () => {
+  test('keeps market data limited to held markets', () => {
     const adapter = toVaultV2MidnightAdapter(ADDRESS, {
       parentVault: PARENT_VAULT,
       asset: ASSET,
@@ -551,7 +514,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
-      enterGateFactory: "0x0000000000000000000000000000000000000000",
+      enterGateFactory: '0x0000000000000000000000000000000000000000',
       durations: [30n],
       durationAllocations: [40n],
       markets: [
@@ -579,32 +542,30 @@ describe("Vault V2 Midnight adapter fetchers", () => {
 
     expect(adapter.marketIds).toEqual([MARKET_ID]);
     expect(Object.keys(adapter.marketData)).toEqual(adapter.marketIds);
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, markets),
-    ).not.toThrow();
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, markets)).not.toThrow();
   });
 
-  test("rejects addresses outside the registered Midnight factory", async () => {
+  test('rejects addresses outside the registered Midnight factory', async () => {
     const handle = createMockClient(base);
     mockBlock(handle, BLOCK_NUMBER);
     mockRead(handle, {
       address: FACTORY,
       abi: midnightAdapterFactoryAbi,
-      functionName: "isCreated",
+      functionName: 'isCreated',
       result: false,
     });
     for (const [functionName, result] of [
-      ["parentVault", PARENT_VAULT],
-      ["asset", ASSET],
-      ["skimRecipient", RECIPIENT],
-      ["midnight", MIDNIGHT],
-      ["maxTtm", 10n],
-      ["enterGateFactory", "0x0000000000000000000000000000000000000000"],
-      ["minNetBuyRate", 20n],
-      ["maxNetSellRate", 0n],
-      ["shortfallAllowance", 0n],
-      ["durations", []],
-      ["marketIdsLength", 0n],
+      ['parentVault', PARENT_VAULT],
+      ['asset', ASSET],
+      ['skimRecipient', RECIPIENT],
+      ['midnight', MIDNIGHT],
+      ['maxTtm', 10n],
+      ['enterGateFactory', '0x0000000000000000000000000000000000000000'],
+      ['minNetBuyRate', 20n],
+      ['maxNetSellRate', 0n],
+      ['shortfallAllowance', 0n],
+      ['durations', []],
+      ['marketIdsLength', 0n],
     ] as const) {
       mockRead(handle, {
         address: ADDRESS,
@@ -621,7 +582,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
     ).rejects.toBeInstanceOf(UnknownOfFactory);
   });
 
-  test("keeps accrued market inputs separate from onchain face-value allocation", () => {
+  test('keeps accrued market inputs separate from onchain face-value allocation', () => {
     const adapter = toVaultV2MidnightAdapter(ADDRESS, {
       parentVault: PARENT_VAULT,
       skimRecipient: RECIPIENT,
@@ -647,7 +608,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       minNetBuyRate: 20n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
-      enterGateFactory: "0x0000000000000000000000000000000000000000",
+      enterGateFactory: '0x0000000000000000000000000000000000000000',
     });
     const markets = [
       {
@@ -657,9 +618,7 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       },
     ];
     expect(Object.keys(adapter.marketData)).toEqual(adapter.marketIds);
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, markets),
-    ).not.toThrow();
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, markets)).not.toThrow();
 
     const accrued = toAccrualVaultV2MidnightAdapter(adapter, {
       markets: markets.map(({ id, position, market }) => ({
@@ -677,25 +636,22 @@ describe("Vault V2 Midnight adapter fetchers", () => {
       position: POSITION,
       market: { lossFactor: 5n, withdrawable: 7n },
     });
-    expect(accrued.markets[0]).not.toHaveProperty("rate");
-    expect(accrued.markets[0]).not.toHaveProperty("forceSellable");
-    expect(accrued.markets[0]?.market).not.toHaveProperty("maturity");
+    expect(accrued.markets[0]).not.toHaveProperty('rate');
+    expect(accrued.markets[0]).not.toHaveProperty('forceSellable');
+    expect(accrued.markets[0]?.market).not.toHaveProperty('maturity');
     expect(accrued.marketData[MARKET_ID]?.netCredit).toBe(11n);
   });
 
-  test("keeps its fallback ABI fragment in sync with the Midnight SDK", () => {
+  test('keeps its fallback ABI fragment in sync with the Midnight SDK', () => {
     const source = midnightAbi
       .filter(
         (entry) =>
-          entry.type === "function" &&
-          (entry.name === "position" || entry.name === "marketState"),
+          entry.type === 'function' && (entry.name === 'position' || entry.name === 'marketState'),
       )
       .sort((left, right) => left.name.localeCompare(right.name));
 
     expect(
-      [...midnightCoreReadAbi].sort((left, right) =>
-        left.name.localeCompare(right.name),
-      ),
+      [...midnightCoreReadAbi].sort((left, right) => left.name.localeCompare(right.name)),
     ).toEqual(source);
   });
 });

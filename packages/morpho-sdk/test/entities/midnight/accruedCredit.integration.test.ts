@@ -8,14 +8,10 @@ import {
   SetterRatifierUtils,
   setterRatifierAbi,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -27,13 +23,11 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  MidnightRedeemExceedsCreditError,
-  morphoViemExtension,
-} from "../../../src/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { MidnightRedeemExceedsCreditError, morphoViemExtension } from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -41,18 +35,18 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
 
-const ORACLE_USDC = "0x0000000000000000000000000000000000080000" as Address;
+const ORACLE_USDC = '0x0000000000000000000000000000000000080000' as Address;
 const PRICE_USDC = 10n ** 36n;
 const MAX_CONTINUOUS_FEE = 10n ** 16n / 31_536_000n; // 0.01e18 / 365 days
 
-const offerMaker = "0x9000000000000000000000000000000000000000" as Address;
-const offerMaker2 = "0x9000000000000000000000000000000000000001" as Address;
-const lender2 = "0x9000000000000000000000000000000000000002" as Address;
+const offerMaker = '0x9000000000000000000000000000000000000000' as Address;
+const offerMaker2 = '0x9000000000000000000000000000000000000001' as Address;
+const lender2 = '0x9000000000000000000000000000000000000002' as Address;
 
 interface MarketFixture {
   readonly params: MarketParams;
@@ -127,12 +121,12 @@ const M_LOSS = () =>
   });
 const send = (
   client: AnvilTestClient<typeof base>,
-  tx: Parameters<AnvilTestClient<typeof base>["sendTransaction"]>[0],
+  tx: Parameters<AnvilTestClient<typeof base>['sendTransaction']>[0],
 ) => client.sendTransaction(tx);
 
 const sendWrite = (
   client: AnvilTestClient<typeof base>,
-  args: Parameters<AnvilTestClient<typeof base>["writeContract"]>[0],
+  args: Parameters<AnvilTestClient<typeof base>['writeContract']>[0],
 ) => client.writeContract(args);
 
 const installTestOracle = (params: {
@@ -142,11 +136,7 @@ const installTestOracle = (params: {
 }) =>
   params.client.setCode({
     address: params.address,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(params.price), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(params.price), { size: 32 }), '0x60005260206000f3']),
   });
 
 const prepareTakeableOffer = async (params: {
@@ -160,11 +150,11 @@ const prepareTakeableOffer = async (params: {
 }) => {
   const { client, market } = params;
   const maker = params.maker ?? offerMaker;
-  await client.setBalance({ address: maker, value: parseEther("1") });
+  await client.setBalance({ address: maker, value: parseEther('1') });
   await sendWrite(client, {
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, maker],
     account: maker,
   });
@@ -173,20 +163,18 @@ const prepareTakeableOffer = async (params: {
     await client.deal({
       erc20: market.loanToken,
       account: maker,
-      amount: parseUnits("1000", 6) + 10n ** 30n,
+      amount: parseUnits('1000', 6) + 10n ** 30n,
     });
     await sendWrite(client, {
       account: maker,
       address: market.loanToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
   } else {
     const collateralAssets =
-      market.collateralToken === wNative
-        ? parseEther("10")
-        : parseUnits("1000", 6);
+      market.collateralToken === wNative ? parseEther('10') : parseUnits('1000', 6);
     await client.deal({
       erc20: market.collateralToken,
       account: maker,
@@ -196,18 +184,15 @@ const prepareTakeableOffer = async (params: {
       account: maker,
       address: market.collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
-    const supply = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id)
-      .supplyCollateral({
-        marketData: market.marketData,
-        accountAddress: maker,
-        collateralAssets,
-        reservedCollateralAssets: 0n,
-      });
+    const supply = client.extend(morphoViemExtension()).morpho.midnight(base.id).supplyCollateral({
+      marketData: market.marketData,
+      accountAddress: maker,
+      collateralAssets,
+      reservedCollateralAssets: 0n,
+    });
     await send(client, { ...supply.buildTx(), account: maker });
   }
 
@@ -227,12 +212,12 @@ const prepareTakeableOffer = async (params: {
     account: maker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [maker, tree.root, true],
   });
 
   const item = SetterRatifierUtils.ratify({ tree })[0];
-  if (!item) throw new Error("expected a ratified offer");
+  if (!item) throw new Error('expected a ratified offer');
 
   return {
     units: params.units,
@@ -259,7 +244,7 @@ const lend = async (params: {
   const { client, market, units } = params;
   const options = params;
   const lender = options.lender ?? client.account.address;
-  await client.setBalance({ address: lender, value: parseEther("1") });
+  await client.setBalance({ address: lender, value: parseEther('1') });
   await installTestOracle({
     client,
     address: market.oracle,
@@ -282,15 +267,15 @@ const lend = async (params: {
   const lendOut = entity(client).takeLend({
     marketData: market.marketData,
     accountAddress: lender,
-    target: { type: "units", units, maxBuyerAssets: units },
+    target: { type: 'units', units, maxBuyerAssets: units },
     takeableOffers: [takeableOffer],
     maxContinuousFee: maxUint256,
     deadline: deadline(),
   });
   const requirements = await lendOut.getRequirements();
   for (const requirement of requirements) {
-    if (!("to" in requirement)) {
-      throw new Error("expected an onchain call requirement");
+    if (!('to' in requirement)) {
+      throw new Error('expected an onchain call requirement');
     }
     // Requirements belong to the lender (approvals/authorizations are
     // owner-scoped): impersonate them so onBehalf matches msg.sender.
@@ -315,28 +300,22 @@ const repay = async (params: {
     account: payer,
     address: market.loanToken,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, units],
   });
   await sendWrite(client, {
     account: payer,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [
-      MarketUtils.toStruct(market.params),
-      units,
-      payer,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(market.params), units, payer, zeroAddress, '0x'],
   });
 };
 
 const read = (params: {
   readonly client: AnvilTestClient<typeof base>;
   readonly market: MarketFixture;
-  readonly functionName: "credit" | "debt" | "pendingFee";
+  readonly functionName: 'credit' | 'debt' | 'pendingFee';
   readonly user: Address;
 }) =>
   params.client.readContract({
@@ -353,7 +332,7 @@ const readWithdrawable = (params: {
   params.client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "withdrawable",
+    functionName: 'withdrawable',
     args: [params.market.id],
   });
 
@@ -369,14 +348,14 @@ const setMaxContinuousFee = async (client: AnvilTestClient<typeof base>) => {
   const feeSetter = await client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "feeSetter",
+    functionName: 'feeSetter',
   });
-  await client.setBalance({ address: feeSetter, value: parseEther("1") });
+  await client.setBalance({ address: feeSetter, value: parseEther('1') });
   await sendWrite(client, {
     account: feeSetter,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setDefaultContinuousFee",
+    functionName: 'setDefaultContinuousFee',
     args: [usdc, MAX_CONTINUOUS_FEE],
   });
 };
@@ -387,13 +366,13 @@ const realizeBadDebt = async (params: {
   readonly market: MarketFixture;
 }) => {
   const { client, market } = params;
-  const amount = parseUnits("1", 6);
+  const amount = parseUnits('1', 6);
   await lend({ client, market, units: amount, maker: offerMaker });
   await repay({ client, market, units: amount });
   await lend({
     client,
     market,
-    units: parseUnits("10", 6),
+    units: parseUnits('10', 6),
     lender: lender2,
     maker: offerMaker2,
   });
@@ -402,7 +381,7 @@ const realizeBadDebt = async (params: {
     account: client.account.address,
     address: midnight,
     abi: midnightAbi,
-    functionName: "liquidate",
+    functionName: 'liquidate',
     args: [
       MarketUtils.toStruct(market.params),
       0n,
@@ -412,24 +391,24 @@ const realizeBadDebt = async (params: {
       false,
       client.account.address,
       zeroAddress,
-      "0x",
+      '0x',
     ],
   });
   const lossFactor = await client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "lossFactor",
+    functionName: 'lossFactor',
     args: [market.id],
   });
   expect(lossFactor).toBeGreaterThan(0n);
 };
 
-describe("Midnight credit checks on accrued position state (Base fork)", () => {
-  test("[INV-07] redeem rejects stored credit after continuous fees accrue, and the default face value lands", async ({
+describe('Midnight credit checks on accrued position state (Base fork)', () => {
+  test('[INV-07] redeem rejects stored credit after continuous fees accrue, and the default face value lands', async ({
     client,
   }) => {
     const market = M_FEE();
-    const amount = parseUnits("100", 6);
+    const amount = parseUnits('100', 6);
     const accountAddress = client.account.address;
     await setMaxContinuousFee(client);
     await lend({ client, market, units: amount });
@@ -451,22 +430,17 @@ describe("Midnight credit checks on accrued position state (Base fork)", () => {
       }),
     ).toThrow(MidnightRedeemExceedsCreditError);
 
-    await send(
-      client,
-      entity(client).redeem({ accountAddress, positionData }).buildTx(),
-    );
+    await send(client, entity(client).redeem({ accountAddress, positionData }).buildTx());
     const creditAfter = await read({
       client,
       market,
-      functionName: "credit",
+      functionName: 'credit',
       user: accountAddress,
     });
-    expect(creditAfter).toBeLessThan(
-      positionData.credit - positionData.faceValue,
-    );
+    expect(creditAfter).toBeLessThan(positionData.credit - positionData.faceValue);
   }, 300_000);
 
-  test("[INV-07] redeem rejects stored credit after bad debt is realized, and the default face value lands", async ({
+  test('[INV-07] redeem rejects stored credit after bad debt is realized, and the default face value lands', async ({
     client,
   }) => {
     const market = M_LOSS();
@@ -488,14 +462,11 @@ describe("Midnight credit checks on accrued position state (Base fork)", () => {
       }),
     ).toThrow(MidnightRedeemExceedsCreditError);
 
-    await send(
-      client,
-      entity(client).redeem({ accountAddress, positionData }).buildTx(),
-    );
+    await send(client, entity(client).redeem({ accountAddress, positionData }).buildTx());
     const creditAfter = await read({
       client,
       market,
-      functionName: "credit",
+      functionName: 'credit',
       user: accountAddress,
     });
     expect(creditAfter).toBe(0n);

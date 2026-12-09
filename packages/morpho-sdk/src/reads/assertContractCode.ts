@@ -1,7 +1,9 @@
-import type { AddressLabel } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { getBytecode } from "viem/actions";
-import { MissingContractCodeError } from "../types/index.js";
+import type { AddressLabel } from '@morpho-org/morpho-ts';
+import type { Address, Client } from 'viem';
+
+import { getBytecode } from 'viem/actions';
+
+import { MissingContractCodeError } from '../types/index.js';
 
 /**
  * Asserts that a configured contract address holds deployed code on the client's chain.
@@ -30,11 +32,7 @@ export const assertContractCode = async (
   },
 ): Promise<void> => {
   const bytecode = await getBytecode(client, { address: params.address });
-  if (bytecode === undefined || bytecode === "0x") {
-    throw new MissingContractCodeError(
-      params.address,
-      params.chainId,
-      params.role,
-    );
+  if (bytecode === undefined || bytecode === '0x') {
+    throw new MissingContractCodeError(params.address, params.chainId, params.role);
   }
 };

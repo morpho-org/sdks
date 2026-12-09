@@ -1,9 +1,9 @@
-import { Holding as BlueHolding } from "@morpho-org/blue-sdk";
-import { fetchHolding } from "@morpho-org/blue-sdk-viem";
+import { Holding as BlueHolding } from '@morpho-org/blue-sdk';
+import { fetchHolding } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace Holding {
-    let fetch: typeof fetchHolding;
+    export let fetch: typeof fetchHolding;
   }
 }
 

@@ -21,8 +21,7 @@ export const LN_WEI_INT = -41446531673892822312n;
 /** @internal */
 export const WEXP_UPPER_BOUND = 93859467695000404319n;
 /** @internal */
-export const WEXP_UPPER_VALUE =
-  57716089161558943949701069502944508345128422502756744429568n;
+export const WEXP_UPPER_VALUE = 57716089161558943949701069502944508345128422502756744429568n;
 
 /** @internal */
 export function wExpRef(x: bigint) {
@@ -51,10 +50,7 @@ export function borrowRateRef({
   startRateAtTarget: bigint;
   elapsed: bigint;
 }) {
-  const errNorm =
-    utilization > TARGET_UTILIZATION
-      ? WAD - TARGET_UTILIZATION
-      : TARGET_UTILIZATION;
+  const errNorm = utilization > TARGET_UTILIZATION ? WAD - TARGET_UTILIZATION : TARGET_UTILIZATION;
   const err = ((utilization - TARGET_UTILIZATION) * WAD) / errNorm;
   let averageRateAtTarget: bigint;
   let endRateAtTarget: bigint;
@@ -76,21 +72,18 @@ export function borrowRateRef({
       } else if (endRate > MAX_RATE_AT_TARGET) {
         endRateAtTarget = MAX_RATE_AT_TARGET;
       }
-      const halfRate =
-        (startRateAtTarget * wExpRef(linearAdaptation / 2n)) / WAD;
+      const halfRate = (startRateAtTarget * wExpRef(linearAdaptation / 2n)) / WAD;
       let averageHalfRate = halfRate;
       if (halfRate < MIN_RATE_AT_TARGET) {
         averageHalfRate = MIN_RATE_AT_TARGET;
       } else if (halfRate > MAX_RATE_AT_TARGET) {
         averageHalfRate = MAX_RATE_AT_TARGET;
       }
-      averageRateAtTarget =
-        (startRateAtTarget + endRateAtTarget + 2n * averageHalfRate) / 4n;
+      averageRateAtTarget = (startRateAtTarget + endRateAtTarget + 2n * averageHalfRate) / 4n;
     }
   }
 
-  const coeff =
-    err < 0n ? WAD - (WAD * WAD) / CURVE_STEEPNESS : CURVE_STEEPNESS - WAD;
+  const coeff = err < 0n ? WAD - (WAD * WAD) / CURVE_STEEPNESS : CURVE_STEEPNESS - WAD;
 
   return {
     avgBorrowRate: (((coeff * err) / WAD + WAD) * averageRateAtTarget) / WAD,

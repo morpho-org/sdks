@@ -1,10 +1,6 @@
-import {
-  BASE_HISTORICAL_FORK_BLOCK,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { base, mainnet } from "viem/chains";
+import { BASE_HISTORICAL_FORK_BLOCK, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { base, mainnet } from 'viem/chains';
 
 // Exact Steakhouse USDC assets, ownership and queue snapshot.
 const LEGACY_VAULT_FORK_BLOCK = 19_530_000n;

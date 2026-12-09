@@ -1,7 +1,10 @@
-import type { IMarketParams, Market } from "@morpho-org/midnight-sdk";
-import { maxUint256 } from "viem";
-import { WithdrawExceedsCollateralError } from "../types/error.js";
-import type { MidnightCollateralTransfer } from "../types/index.js";
+import type { IMarketParams, Market } from '@morpho-org/midnight-sdk';
+
+import { maxUint256 } from 'viem';
+
+import type { MidnightCollateralTransfer } from '../types/index.js';
+
+import { WithdrawExceedsCollateralError } from '../types/error.js';
 
 /**
  * @internal Applies Midnight bundle withdrawals to a collateral snapshot in order. Callers parse the
@@ -16,7 +19,7 @@ export function computeMidnightPostWithdrawalCollateral({
   withdrawals,
 }: {
   readonly market: IMarketParams;
-  readonly marketId: Market["id"];
+  readonly marketId: Market['id'];
   readonly collateral: readonly bigint[];
   readonly withdrawals: readonly MidnightCollateralTransfer[];
 }) {

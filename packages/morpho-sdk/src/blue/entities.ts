@@ -44,7 +44,7 @@ export type {
   PeripheralBalanceType,
   VaultV2MidnightAdapterAccrualMarket,
   VaultV2MidnightAdapterMarketData,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 export {
   AccrualPosition,
   AccrualVault,
@@ -82,4 +82,4 @@ export {
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
   WrappedToken,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';

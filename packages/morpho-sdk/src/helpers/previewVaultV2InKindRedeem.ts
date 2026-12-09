@@ -3,7 +3,7 @@ import {
   AccrualVaultV2MorphoMarketV1AdapterV2,
   type MarketParams,
   MathLib,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 
 /** Inputs used to preview Vault V2 in-kind redemption market choices. */
 export interface PreviewVaultV2InKindRedeemParams {
@@ -47,9 +47,16 @@ export interface VaultV2InKindRedeemMarketPreview {
  * @example
  * ```ts
  * import { previewVaultV2InKindRedeem } from "@morpho-org/morpho-sdk";
+ * import { fetchAccrualVaultV2 } from "@morpho-org/morpho-sdk/fetch";
+ * import { createPublicClient, http } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+ * const vaultData = await fetchAccrualVaultV2(keyrockUsdcVaultV2, client);
+ * const block = await client.getBlock();
  * const [market] = previewVaultV2InKindRedeem(vaultData, {
- *   requestedExitAssets,
+ *   requestedExitAssets: 1_000_000n,
  *   timestamp: block.timestamp,
  * });
  * // market?.exitAssets is ready to pass to vault.inKindRedeem(...)
@@ -95,9 +102,7 @@ export function previewVaultV2InKindRedeem(
 
   return allocations.flatMap(({ market, allocationAssets }) => {
     const maxExitAssets =
-      availableIdleAssets +
-      MathLib.wMulUp(allocationAssets + 1n, MathLib.WAD + penalty) -
-      1n;
+      availableIdleAssets + MathLib.wMulUp(allocationAssets + 1n, MathLib.WAD + penalty) - 1n;
     const exitAssets = MathLib.min(requestedExitAssets, maxExitAssets);
     const idleAssets = MathLib.min(exitAssets, availableIdleAssets);
     const inKindExitAssets = exitAssets - idleAssets;

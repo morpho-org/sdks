@@ -4,18 +4,21 @@ import {
   DEFAULT_SLIPPAGE_TOLERANCE,
   Eip5267Domain,
   Token,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Address, type Client, isAddressEqual } from "viem";
-import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
-import { vaultV1MigrateToV2 } from "../../actions/vaultV1/migrateToV2.js";
-import { computeVaultV1MigrateToV2Quote } from "../../entities/vaultV1/migrateToV2Quote.js";
+} from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Address, type Client, isAddressEqual } from 'viem';
+
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { normalizeBundlesCommonParams } from '../../actions/bundles/common.js';
+import { vaultV1MigrateToV2 } from '../../actions/vaultV1/migrateToV2.js';
+import { computeVaultV1MigrateToV2Quote } from '../../entities/vaultV1/migrateToV2Quote.js';
 import {
   validateReferenceTime,
   validateSlippageTolerance,
   validateUint256Field,
   validateVaultDepositDeadline,
-} from "../../helpers/validate.js";
+} from '../../helpers/validate.js';
 import {
   AmountAndSharesExclusiveError,
   NonPositiveInputError,
@@ -25,52 +28,48 @@ import {
   VaultAssetMismatchError,
   type VaultV1MigrateToV2Action,
   type VaultV1MigrateToV2AmountArgs,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { selectVaultPermit } from "../permit.js";
-import { getVaultShareSpendingRequirements } from "../shareSpending.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
+} from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { selectVaultPermit } from '../permit.js';
+import { getVaultShareSpendingRequirements } from '../shareSpending.js';
 import {
   getPlanObject,
   validatePlanField,
   validatePlanFields,
   validateVaultPlanAction,
-} from "../validation.js";
+} from '../validation.js';
 
 /** @internal Validates the stored Vault V1 migration action's input shape. */
-export function validateMigrateToV2PlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateMigrateToV2PlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = validateVaultPlanAction(action, path);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      sourceVault: "address",
-      targetVault: "address",
-      asset: "address",
-      maxSharePrice: "uint256 bigint",
-      requiredShareAllowance: "uint256 bigint",
+      sourceVault: 'address',
+      targetVault: 'address',
+      asset: 'address',
+      maxSharePrice: 'uint256 bigint',
+      requiredShareAllowance: 'uint256 bigint',
     },
   });
   if (!isAddressEqual(inputs.vault as Address, inputs.sourceVault as Address)) {
     throw new InvalidTransactionPlanError({
       path: `${path}.inputs.vault`,
-      reason: "expected sourceVault",
+      reason: 'expected sourceVault',
     });
   }
   if ((inputs.assets === undefined) === (inputs.shares === undefined)) {
     throw new InvalidTransactionPlanError({
       path: `${path}.inputs`,
-      reason: "expected exactly one of assets or shares",
+      reason: 'expected exactly one of assets or shares',
     });
   }
-  const field = inputs.assets === undefined ? "shares" : "assets";
+  const field = inputs.assets === undefined ? 'shares' : 'assets';
   validatePlanField(inputs[field], {
     path: `${path}.inputs.${field}`,
-    type: "uint256 bigint",
+    type: 'uint256 bigint',
   });
   // Migration actions require a role map even when no permit is needed.
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
@@ -97,7 +96,7 @@ export function validateMigrateToV2PlanAction(
  * };
  * ```
  */
-export type VaultV1MigrateToV2PlanParams = Omit<IntentParams, "deployless"> &
+export type VaultV1MigrateToV2PlanParams = Omit<IntentParams, 'deployless'> &
   ReferenceTimestampParams &
   VaultV1MigrateToV2AmountArgs & {
     readonly sourceVault: AccrualVault;
@@ -172,9 +171,8 @@ export async function prepareVaultV1MigrateToV2(
   validateReferenceTime(now);
   const intent = resolveIntent(params, now);
   // Report the plan's public expiry field before computing the shared quote.
-  validateVaultDepositDeadline(intent.deadline, { now, field: "expiresAt" });
-  const slippageTolerance =
-    params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
+  validateVaultDepositDeadline(intent.deadline, { now, field: 'expiresAt' });
+  const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
   validateSlippageTolerance(slippageTolerance);
   if (!isAddressEqual(sourceVault.asset, targetVault.asset)) {
     throw new VaultAssetMismatchError(sourceVault.asset, targetVault.asset);
@@ -188,28 +186,24 @@ export async function prepareVaultV1MigrateToV2(
   }
   const selectedAmount = assets ?? shares ?? 0n;
   if (selectedAmount <= 0n) {
-    throw new NonPositiveInputError(
-      assets == null ? "shares" : "assets",
-      selectedAmount,
-    );
+    throw new NonPositiveInputError(assets == null ? 'shares' : 'assets', selectedAmount);
   }
   // Reject ABI overflow before any RPC request.
-  validateUint256Field(assets == null ? "shares" : "assets", selectedAmount);
+  validateUint256Field(assets == null ? 'shares' : 'assets', selectedAmount);
   const common = normalizeBundlesCommonParams(intent);
-  const { maxSharePriceVaultV2, requiredShareAllowance } =
-    computeVaultV1MigrateToV2Quote({
-      sourceVault,
-      targetVault,
-      ...(assets == null ? { shares: shares ?? 0n } : { assets }),
-      referralFeePct: common.referralFeePct,
-      deadline: intent.deadline,
-      slippageTolerance,
-      now,
-    });
+  const { maxSharePriceVaultV2, requiredShareAllowance } = computeVaultV1MigrateToV2Quote({
+    sourceVault,
+    targetVault,
+    ...(assets == null ? { shares: shares ?? 0n } : { assets }),
+    referralFeePct: common.referralFeePct,
+    deadline: intent.deadline,
+    slippageTolerance,
+    now,
+  });
   const domain = sourceVault.eip5267Domain;
   const { approvals, signatureRequests, tokenPermitRequestId } =
     await getVaultShareSpendingRequirements(client, {
-      type: "vaultV1MigrateToV2",
+      type: 'vaultV1MigrateToV2',
       shareToken: new Token({
         address: sourceVault.address,
         name: sourceVault.name,
@@ -234,10 +228,10 @@ export async function prepareVaultV1MigrateToV2(
       steps: [
         ...approvals,
         {
-          id: "vaultV1MigrateToV2",
-          label: "Migrate to Vault V2",
+          id: 'vaultV1MigrateToV2',
+          label: 'Migrate to Vault V2',
           action: {
-            type: "vaultV1MigrateToV2",
+            type: 'vaultV1MigrateToV2',
             inputs: {
               chainId,
               account,
@@ -251,9 +245,7 @@ export async function prepareVaultV1MigrateToV2(
               ...common,
             },
             signatureRequestIds:
-              signatureRequests.length > 0
-                ? { tokenPermit: tokenPermitRequestId }
-                : {},
+              signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },
         },
       ],
@@ -265,7 +257,7 @@ export async function prepareVaultV1MigrateToV2(
 
 /** @internal Maps stored maxSharePrice to the ABI maxSharePriceVaultV2 and encodes the source permit. */
 export function buildVaultV1MigrateToV2(
-  action: Extract<Action, { type: "vaultV1MigrateToV2" }>,
+  action: Extract<Action, { type: 'vaultV1MigrateToV2' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1MigrateToV2Action>> {
   const {
@@ -273,7 +265,7 @@ export function buildVaultV1MigrateToV2(
     sourceVault,
     maxSharePrice,
     asset,
-    requiredShareAllowance,
+    requiredShareAllowance: _requiredShareAllowance,
     chainId,
     account,
     ...args

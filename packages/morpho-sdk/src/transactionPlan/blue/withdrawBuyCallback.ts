@@ -1,22 +1,20 @@
-import { type Market, type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import {
-  deepFreeze,
-  getChainAddress,
-  isHexEqual,
-  Time,
-} from "@morpho-org/morpho-ts";
-import { type Address, type Client, isAddressEqual } from "viem";
-import { getBytecode, readContract } from "viem/actions";
+import { type Market, type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { deepFreeze, getChainAddress, isHexEqual, Time } from '@morpho-org/morpho-ts';
+import { type Address, type Client, isAddressEqual } from 'viem';
+import { getBytecode, readContract } from 'viem/actions';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   blueAbi,
   midnightBlueBuyCallbackAbi,
   midnightBlueBuyCallbackFactoryAbi,
-} from "../../abis.js";
-import { parseBlueWithdrawBuyCallback } from "../../actions/blue/withdrawBuyCallback.internal.js";
-import { blueWithdrawBuyCallback } from "../../actions/blue/withdrawBuyCallback.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { validateChainId } from "../../helpers/index.js";
-import { validateMarketParamsId } from "../../helpers/validate.js";
+} from '../../abis.js';
+import { parseBlueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCallback.internal.js';
+import { blueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCallback.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { validateChainId } from '../../helpers/index.js';
+import { validateMarketParamsId } from '../../helpers/validate.js';
 import {
   AccrualPositionUserMismatchError,
   BlueBuyCallbackOwnerMismatchError,
@@ -30,33 +28,25 @@ import {
   NotBlueBuyCallbackError,
   type ReferenceTimestampParams,
   type Transaction,
-} from "../../types/index.js";
-import {
-  BlueSnapshotChainMismatchError,
-  BlueSnapshotStateMismatchError,
-} from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
+} from '../../types/index.js';
+import { BlueSnapshotChainMismatchError, BlueSnapshotStateMismatchError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import {
   type BlueMarketSnapshot,
   type BluePositionSnapshot,
   validateBlueMarketSnapshot,
-} from "./prepare.js";
+} from './prepare.js';
 
 const MARKET_STATE_FIELDS = [
-  "totalSupplyAssets",
-  "totalSupplyShares",
-  "totalBorrowAssets",
-  "totalBorrowShares",
-  "lastUpdate",
-  "fee",
-  "price",
-  "rateAtTarget",
+  'totalSupplyAssets',
+  'totalSupplyShares',
+  'totalBorrowAssets',
+  'totalBorrowShares',
+  'lastUpdate',
+  'fee',
+  'price',
+  'rateAtTarget',
 ] as const satisfies readonly (keyof Market)[];
 
 /**
@@ -75,10 +65,8 @@ const MARKET_STATE_FIELDS = [
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface BlueWithdrawBuyCallbackPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   readonly marketId: MarketId;
   readonly marketData: BlueMarketSnapshot;
@@ -162,8 +150,8 @@ export async function prepareBlueWithdrawBuyCallback(
   // Reject a client declaring another chain first, as the entity does.
   validateChainId(client.chain?.id, chainId);
   validatePlanField(callbackAddress, {
-    path: "$.callbackAddress",
-    type: "address",
+    path: '$.callbackAddress',
+    type: 'address',
   });
   // Reject mismatched snapshots before deriving the withdrawal or reading chain state.
   validateBlueMarketSnapshot(marketData, { chainId, marketId });
@@ -205,19 +193,18 @@ export async function prepareBlueWithdrawBuyCallback(
   if (assets > liquidity) {
     throw new InsufficientBlueLiquidityError({ market, assets, liquidity });
   }
-  const { loanToken, collateralToken, oracle, irm, lltv } =
-    marketData.market.params;
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
   // Validate shares, the market tuple and the Blue registration before any RPC read.
   parseBlueWithdrawBuyCallback({
     market: { chainId, marketParams: marketData.market.params },
     args: { callbackAddress, userAddress: account, shares },
   });
-  const blue = getChainAddress(chainId, "blue");
-  const factory = getChainAddress(chainId, "midnightBlueBuyCallbackFactory");
+  const blue = getChainAddress(chainId, 'blue');
+  const factory = getChainAddress(chainId, 'midnightBlueBuyCallbackFactory');
   await validateClientChainId(client, chainId);
   const targets = [
-    { role: "blue", address: blue },
-    { role: "midnightBlueBuyCallbackFactory", address: factory },
+    { role: 'blue', address: blue },
+    { role: 'midnightBlueBuyCallbackFactory', address: factory },
   ] as const;
   // Start every read, then consume them in target order so a stalled or failed
   // later read cannot hide Blue's missing code, as `assertRegistryTargetsHaveCode` does.
@@ -228,7 +215,7 @@ export async function prepareBlueWithdrawBuyCallback(
   });
   for (const [index, { role, address }] of targets.entries()) {
     const bytecode = await reads[index];
-    if (bytecode === undefined || bytecode === "0x") {
+    if (bytecode === undefined || bytecode === '0x') {
       throw new MissingContractCodeError(address, chainId, role);
     }
   }
@@ -236,7 +223,7 @@ export async function prepareBlueWithdrawBuyCallback(
   const isBlueBuyCallback = await readContract(client, {
     address: factory,
     abi: midnightBlueBuyCallbackFactoryAbi,
-    functionName: "isBlueBuyCallback",
+    functionName: 'isBlueBuyCallback',
     args: [callbackAddress],
   });
   if (!isBlueBuyCallback) {
@@ -246,12 +233,12 @@ export async function prepareBlueWithdrawBuyCallback(
     readContract(client, {
       address: callbackAddress,
       abi: midnightBlueBuyCallbackAbi,
-      functionName: "OWNER",
+      functionName: 'OWNER',
     }),
     readContract(client, {
       address: blue,
       abi: blueAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       args: [callbackAddress, account],
     }),
   ]);
@@ -276,10 +263,10 @@ export async function prepareBlueWithdrawBuyCallback(
     ...(intent.calldataOrigin && { calldataOrigin: intent.calldataOrigin }),
     steps: [
       {
-        id: "blueWithdrawBuyCallback",
-        label: "Withdraw BlueBuyCallback supply from Blue",
+        id: 'blueWithdrawBuyCallback',
+        label: 'Withdraw BlueBuyCallback supply from Blue',
         action: {
-          type: "blueWithdrawBuyCallback",
+          type: 'blueWithdrawBuyCallback',
           inputs: {
             chainId,
             account,
@@ -296,18 +283,16 @@ export async function prepareBlueWithdrawBuyCallback(
 
 /** @internal Encodes the stored callback withdrawal through the same action as the entity handle. */
 export function buildBlueWithdrawBuyCallback(
-  action: Extract<Action, { type: "blueWithdrawBuyCallback" }>,
+  action: Extract<Action, { type: 'blueWithdrawBuyCallback' }>,
 ): Readonly<Transaction<BlueWithdrawBuyCallbackAction>> {
-  const { chainId, account, marketParams, callbackAddress, shares } =
-    action.inputs;
+  const { chainId, account, marketParams, callbackAddress, shares } = action.inputs;
   return blueWithdrawBuyCallback({
     market: {
       chainId,
       marketParams: {
         ...marketParams,
         id: MarketUtils.getMarketId(marketParams),
-        liquidationIncentiveFactor:
-          MarketUtils.getLiquidationIncentiveFactor(marketParams),
+        liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(marketParams),
       },
     },
     args: { callbackAddress, userAddress: account, shares },
@@ -322,19 +307,16 @@ export function validateBlueWithdrawBuyCallbackPlanAction(
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
-    fields: { callbackAddress: "address", shares: "uint256 bigint" },
+    fields: { callbackAddress: 'address', shares: 'uint256 bigint' },
   });
-  validatePlanFields(
-    getPlanObject(inputs.marketParams, `${path}.inputs.marketParams`),
-    {
-      path: `${path}.inputs.marketParams`,
-      fields: {
-        loanToken: "address",
-        collateralToken: "address",
-        oracle: "address",
-        irm: "address",
-        lltv: "uint256 bigint",
-      },
+  validatePlanFields(getPlanObject(inputs.marketParams, `${path}.inputs.marketParams`), {
+    path: `${path}.inputs.marketParams`,
+    fields: {
+      loanToken: 'address',
+      collateralToken: 'address',
+      oracle: 'address',
+      irm: 'address',
+      lltv: 'uint256 bigint',
     },
-  );
+  });
 }

@@ -1,3 +1,5 @@
+import type { Mock } from 'vitest';
+
 // This module imports `vi` from `vitest` at the top level. That's
 // intentional: `@morpho-org/test`'s `vitest` peer is *optional*, so any
 // production codebase that does not have vitest installed will fail to
@@ -19,9 +21,8 @@ import {
   type Hex,
   toFunctionSelector,
   toFunctionSignature,
-} from "viem";
-import type { Mock } from "vitest";
-import { vi } from "vitest";
+} from 'viem';
+import { vi } from 'vitest';
 
 /**
  * RPC request handler signature exposed by viem's `custom()` transport.
@@ -123,20 +124,18 @@ export interface MockClientHandle<chain extends Chain = Chain> {
  * // result === 6
  * ```
  */
-export function createMockClient<chain extends Chain>(
-  chain: chain,
-): MockClientHandle<chain> {
+export function createMockClient<chain extends Chain>(chain: chain): MockClientHandle<chain> {
   const dispatch = new Map<string, Hex>();
   const request = vi.fn<RpcHandler>(async ({ method, params }) => {
-    if (method === "eth_chainId") {
+    if (method === 'eth_chainId') {
       return `0x${chain.id.toString(16)}`;
     }
-    if (method === "eth_getCode") {
-      return "0x01";
+    if (method === 'eth_getCode') {
+      return '0x01';
     }
-    if (method === "eth_call") {
+    if (method === 'eth_call') {
       const [tx] = (params ?? []) as [{ to?: Address; data?: Hex }];
-      if (typeof tx?.to === "string" && typeof tx.data === "string") {
+      if (typeof tx?.to === 'string' && typeof tx.data === 'string') {
         const key = `${tx.to.toLowerCase()}|${tx.data.slice(0, 10).toLowerCase()}`;
         const encoded = dispatch.get(key);
         if (encoded != null) {
@@ -144,9 +143,7 @@ export function createMockClient<chain extends Chain>(
         }
       }
     }
-    throw new Error(
-      `[createMockClient] unhandled RPC ${method} ${JSON.stringify(params)}`,
-    );
+    throw new Error(`[createMockClient] unhandled RPC ${method} ${JSON.stringify(params)}`);
   });
   const client = createClient({
     chain,
@@ -155,10 +152,7 @@ export function createMockClient<chain extends Chain>(
   return { client, request, chain, dispatch };
 }
 
-interface MockReadOptions<
-  abi extends Abi,
-  fn extends ContractFunctionName<abi, "view" | "pure">,
-> {
+interface MockReadOptions<abi extends Abi, fn extends ContractFunctionName<abi, 'view' | 'pure'>> {
   address: Address;
   abi: abi;
   functionName: fn;
@@ -221,23 +215,21 @@ interface MockReadOptions<
  * });
  * ```
  */
-export function mockRead<
-  abi extends Abi,
-  fn extends ContractFunctionName<abi, "view" | "pure">,
->(handle: MockClientHandle, options: MockReadOptions<abi, fn>): void {
+export function mockRead<abi extends Abi, fn extends ContractFunctionName<abi, 'view' | 'pure'>>(
+  handle: MockClientHandle,
+  options: MockReadOptions<abi, fn>,
+): void {
   const { dispatch } = handle;
   const target = options.address.toLowerCase();
   // Compute selectors for every same-named ABI entry. Solidity allows
   // multiple `view`/`pure` overloads of the same name; whichever one
   // `readContract` encodes at the call site, the mock should still fire.
   const fnAbiItems = options.abi.filter(
-    (item): item is Extract<typeof item, { type: "function" }> =>
-      item.type === "function" && item.name === options.functionName,
+    (item): item is Extract<typeof item, { type: 'function' }> =>
+      item.type === 'function' && item.name === options.functionName,
   );
   if (fnAbiItems.length === 0) {
-    throw new Error(
-      `[mockRead] function ${String(options.functionName)} not found in abi`,
-    );
+    throw new Error(`[mockRead] function ${String(options.functionName)} not found in abi`);
   }
 
   // Encode the result **per overload** using a single-item ABI containing
@@ -257,9 +249,7 @@ export function mockRead<
   // return type, and the caller should fix the result shape.
   let registered = 0;
   for (const item of fnAbiItems) {
-    const selector = toFunctionSelector(
-      toFunctionSignature(item),
-    ).toLowerCase();
+    const selector = toFunctionSelector(toFunctionSignature(item)).toLowerCase();
     try {
       const encoded = encodeFunctionResult({
         abi: [item],
@@ -349,10 +339,7 @@ export function mockRead<
  * // calls.length === 1; calls[0].args === [HOLDER]
  * ```
  */
-export function expectReadCall<
-  abi extends Abi,
-  fn extends ContractFunctionName<abi>,
->(
+export function expectReadCall<abi extends Abi, fn extends ContractFunctionName<abi>>(
   handle: MockClientHandle<Chain>,
   match: { address: Address; abi: abi; functionName: fn },
 ) {
@@ -365,22 +352,20 @@ export function expectReadCall<
   const selectors = new Set(
     match.abi
       .filter(
-        (item): item is Extract<typeof item, { type: "function" }> =>
-          item.type === "function" && item.name === match.functionName,
+        (item): item is Extract<typeof item, { type: 'function' }> =>
+          item.type === 'function' && item.name === match.functionName,
       )
-      .map((item) =>
-        toFunctionSelector(toFunctionSignature(item)).toLowerCase(),
-      ),
+      .map((item) => toFunctionSelector(toFunctionSignature(item)).toLowerCase()),
   );
   return handle.request.mock.calls.flatMap(([call]) => {
-    if (call.method !== "eth_call") {
+    if (call.method !== 'eth_call') {
       return [];
     }
     const [tx] = (call.params ?? []) as [{ to?: Address; data?: Hex }];
     if (tx?.to?.toLowerCase() !== targetAddress) {
       return [];
     }
-    if (typeof tx.data !== "string") {
+    if (typeof tx.data !== 'string') {
       return [];
     }
     if (!selectors.has(tx.data.slice(0, 10).toLowerCase())) {

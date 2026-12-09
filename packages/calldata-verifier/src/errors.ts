@@ -9,16 +9,13 @@ class CalldataCheckError extends Error {
   /** ID of the failing call, if available. */
   readonly callId: string | undefined;
 
-  constructor(
-    field: string,
-    location?: string | (ErrorOptions & { callId?: string }),
-  ) {
-    const callId = typeof location === "string" ? location : location?.callId;
+  constructor(field: string, location?: string | (ErrorOptions & { callId?: string })) {
+    const callId = typeof location === 'string' ? location : location?.callId;
     super(
       callId === undefined
         ? `Cannot verify "${field}". Check the original intent and supplied calls.`
         : `Cannot verify "${field}" in call "${callId}". Do not sign this call.`,
-      typeof location === "object" ? location : undefined,
+      typeof location === 'object' ? location : undefined,
     );
     this.name = new.target.name;
     this.field = field;

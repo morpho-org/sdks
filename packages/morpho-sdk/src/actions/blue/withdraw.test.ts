@@ -1,6 +1,6 @@
-import { type MarketId, MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
+import { type MarketId, MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
 import {
   decodeFunctionData,
   getAddress,
@@ -9,10 +9,11 @@ import {
   toHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { blueBundlesV1Abi } from "../../abis.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   type AuthorizationRequirementSignature,
   BundlesRequirementSignatureMismatchError,
@@ -22,25 +23,23 @@ import {
   MutuallyExclusiveWithdrawAmountsError,
   ReallocationLoanTokenMismatchError,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { blueWithdraw } from "./withdraw.js";
+} from '../../types/index.js';
+import { blueWithdraw } from './withdraw.js';
 
 const chainId = mainnet.id;
-const userAddress = getAddress("0x00000000000000000000000000000000000000A1");
-const referralFeeRecipient = getAddress(
-  "0x00000000000000000000000000000000000000f1",
-);
+const userAddress = getAddress('0x00000000000000000000000000000000000000A1');
+const referralFeeRecipient = getAddress('0x00000000000000000000000000000000000000f1');
 const marketParamsInput = {
-  loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-  collateralToken: getAddress("0x0000000000000000000000000000000000000012"),
-  oracle: getAddress("0x0000000000000000000000000000000000000013"),
-  irm: getAddress("0x0000000000000000000000000000000000000014"),
+  loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+  collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+  oracle: getAddress('0x0000000000000000000000000000000000000013'),
+  irm: getAddress('0x0000000000000000000000000000000000000014'),
   lltv: 860000000000000000n,
 } as const;
 const marketParams = new MarketParams(marketParamsInput);
 const market = { chainId, marketParams };
 const deadline = 1_900_000_000n;
-const metadata = { origin: "a1b2c3d4" } as const;
+const metadata = { origin: 'a1b2c3d4' } as const;
 const emptyAuthorization = {
   signature: { v: 0, r: zeroHash, s: zeroHash },
   nonce: 0n,
@@ -48,8 +47,8 @@ const emptyAuthorization = {
 } as const;
 const positiveUint256Arbitrary = fc.bigInt({ min: 1n, max: maxUint256 });
 
-describe("blueWithdraw", () => {
-  test("default", () => {
+describe('blueWithdraw', () => {
+  test('default', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const plain = blueWithdraw({
       market,
@@ -75,15 +74,11 @@ describe("blueWithdraw", () => {
       metadata,
     });
 
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.blueBundlesV1"),
-    );
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.blueBundlesV1'));
     expect(transaction.value).toBe(0n);
     expect(transaction.data).toBe(`${plain.data}${metadata.origin}`);
-    expect(
-      decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "blueBundlesV1Withdraw",
+    expect(decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'blueBundlesV1Withdraw',
       args: [
         marketParamsInput,
         5n,
@@ -96,7 +91,7 @@ describe("blueWithdraw", () => {
       ],
     });
     expect(transaction.action).toEqual({
-      type: "blueWithdraw",
+      type: 'blueWithdraw',
       args: {
         market: marketParams.id,
         withdrawAssets: 5n,
@@ -114,7 +109,7 @@ describe("blueWithdraw", () => {
     expect(Object.isFrozen(transaction.action.args)).toBe(true);
   });
 
-  test("behavior: calldata round-trips across bounded primitive inputs", () => {
+  test('behavior: calldata round-trips across bounded primitive inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -138,8 +133,8 @@ describe("blueWithdraw", () => {
             abi: blueBundlesV1Abi,
             data: transaction.data,
           });
-          if (decoded.functionName !== "blueBundlesV1Withdraw") {
-            throw new TypeError("Unexpected BlueBundlesV1 withdraw function");
+          if (decoded.functionName !== 'blueBundlesV1Withdraw') {
+            throw new TypeError('Unexpected BlueBundlesV1 withdraw function');
           }
 
           expect(decoded.args[0]).toEqual(marketParamsInput);
@@ -160,7 +155,7 @@ describe("blueWithdraw", () => {
     );
   });
 
-  test("behavior: supports shares mode and normalizes an omitted referral fee", () => {
+  test('behavior: supports shares mode and normalizes an omitted referral fee', () => {
     const decoded = decodeFunctionData({
       abi: blueBundlesV1Abi,
       data: blueWithdraw({
@@ -174,15 +169,15 @@ describe("blueWithdraw", () => {
       }).data,
     });
 
-    expect(decoded.functionName).toBe("blueBundlesV1Withdraw");
+    expect(decoded.functionName).toBe('blueBundlesV1Withdraw');
     expect(decoded.args?.[1]).toBe(0n);
     expect(decoded.args?.[2]).toBe(7n);
     expect(decoded.args?.[5]).toBe(0n);
     expect(decoded.args?.[6]).toBe(zeroAddress);
   });
 
-  test("behavior: encodes authorization and rejects mismatched signature metadata", () => {
-    const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
+  test('behavior: encodes authorization and rejects mismatched signature metadata', () => {
+    const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
     const signature = serializeSignature({
       r: toHex(1n, { size: 32 }),
       s: toHex(2n, { size: 32 }),
@@ -198,7 +193,7 @@ describe("blueWithdraw", () => {
         signature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: {
           authorized: blueBundlesV1,
           isAuthorized: true,
@@ -248,8 +243,8 @@ describe("blueWithdraw", () => {
     ).toThrow(BundlesRequirementSignatureMismatchError);
   });
 
-  test("error: binds every authorization signature field", () => {
-    const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
+  test('error: binds every authorization signature field', () => {
+    const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
     const signature = serializeSignature({
       r: toHex(1n, { size: 32 }),
       s: toHex(2n, { size: 32 }),
@@ -265,16 +260,14 @@ describe("blueWithdraw", () => {
         signature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: { authorized: blueBundlesV1, isAuthorized: true, deadline },
       },
     } satisfies AuthorizationRequirementSignature;
-    const otherAddress = getAddress(
-      "0x00000000000000000000000000000000000000B1",
-    );
+    const otherAddress = getAddress('0x00000000000000000000000000000000000000B1');
     const cases = [
       [
-        "owner",
+        'owner',
         {
           ...authorization,
           args: { ...authorization.args, owner: otherAddress },
@@ -282,7 +275,7 @@ describe("blueWithdraw", () => {
         DepositOwnerMismatchError,
       ],
       [
-        "signed authorized",
+        'signed authorized',
         {
           ...authorization,
           args: { ...authorization.args, authorized: otherAddress },
@@ -290,7 +283,7 @@ describe("blueWithdraw", () => {
         BundlesRequirementSignatureMismatchError,
       ],
       [
-        "action authorized",
+        'action authorized',
         {
           ...authorization,
           action: {
@@ -301,7 +294,7 @@ describe("blueWithdraw", () => {
         BundlesRequirementSignatureMismatchError,
       ],
       [
-        "signed isAuthorized",
+        'signed isAuthorized',
         {
           ...authorization,
           args: { ...authorization.args, isAuthorized: false },
@@ -309,7 +302,7 @@ describe("blueWithdraw", () => {
         BundlesRequirementSignatureMismatchError,
       ],
       [
-        "action isAuthorized",
+        'action isAuthorized',
         {
           ...authorization,
           action: {
@@ -320,10 +313,10 @@ describe("blueWithdraw", () => {
         BundlesRequirementSignatureMismatchError,
       ],
       [
-        "serialized signature",
+        'serialized signature',
         {
           ...authorization,
-          args: { ...authorization.args, signature: "0x12" as const },
+          args: { ...authorization.args, signature: '0x12' as const },
         },
         BundlesRequirementSignatureMismatchError,
       ],
@@ -345,12 +338,12 @@ describe("blueWithdraw", () => {
     }
   });
 
-  test("behavior: maps Vault V2 reallocations and rounds each penalty up", () => {
-    const vault = getAddress("0x0000000000000000000000000000000000000031");
-    const adapter = getAddress("0x0000000000000000000000000000000000000032");
+  test('behavior: maps Vault V2 reallocations and rounds each penalty up', () => {
+    const vault = getAddress('0x0000000000000000000000000000000000000031');
+    const adapter = getAddress('0x0000000000000000000000000000000000000032');
     const reallocation = {
       vault,
-      from: { type: "idle" },
+      from: { type: 'idle' },
       to: { adapter },
       assets: 3n,
       penalty: MathLib.WAD / 2n,
@@ -392,7 +385,7 @@ describe("blueWithdraw", () => {
     expect(transaction.action.args.reallocationPenaltyAssets).toBe(2n);
   });
 
-  test("error: amount and reallocation invariants", () => {
+  test('error: amount and reallocation invariants', () => {
     expect(() =>
       blueWithdraw({
         market,
@@ -407,18 +400,18 @@ describe("blueWithdraw", () => {
 
     const sourceMarketParams = new MarketParams({
       ...marketParamsInput,
-      loanToken: getAddress("0x0000000000000000000000000000000000000091"),
-      oracle: getAddress("0x0000000000000000000000000000000000000093"),
+      loanToken: getAddress('0x0000000000000000000000000000000000000091'),
+      oracle: getAddress('0x0000000000000000000000000000000000000093'),
     });
     const reallocation = {
-      vault: getAddress("0x0000000000000000000000000000000000000041"),
+      vault: getAddress('0x0000000000000000000000000000000000000041'),
       from: {
-        type: "market",
-        adapter: getAddress("0x0000000000000000000000000000000000000042"),
+        type: 'market',
+        adapter: getAddress('0x0000000000000000000000000000000000000042'),
         marketParams: sourceMarketParams,
       },
       to: {
-        adapter: getAddress("0x0000000000000000000000000000000000000043"),
+        adapter: getAddress('0x0000000000000000000000000000000000000043'),
       },
       assets: 1n,
       penalty: 0n,
@@ -439,7 +432,7 @@ describe("blueWithdraw", () => {
     ).toThrow(ReallocationLoanTokenMismatchError);
   });
 
-  test("error: InputExceedsMaxError when a withdraw amount exceeds uint256", () => {
+  test('error: InputExceedsMaxError when a withdraw amount exceeds uint256', () => {
     expect(() =>
       blueWithdraw({
         market,
@@ -465,7 +458,7 @@ describe("blueWithdraw", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: InputExceedsMaxError when the deadline exceeds uint256", () => {
+  test('error: InputExceedsMaxError when the deadline exceeds uint256', () => {
     expect(() =>
       blueWithdraw({
         market,
@@ -480,8 +473,8 @@ describe("blueWithdraw", () => {
   });
 });
 
-describe("blueWithdraw — action metadata", () => {
-  test("behavior: referralFeeAssets is the fee deducted from net proceeds", () => {
+describe('blueWithdraw — action metadata', () => {
+  test('behavior: referralFeeAssets is the fee deducted from net proceeds', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = blueWithdraw({
       market,
@@ -497,12 +490,12 @@ describe("blueWithdraw — action metadata", () => {
     expect(transaction.action.args.referralFeeAssets).toBe(10n);
   });
 
-  test("behavior: referralFeeAssets is the fee on the penalty-deducted net amount", () => {
+  test('behavior: referralFeeAssets is the fee on the penalty-deducted net amount', () => {
     const reallocation = {
-      vault: getAddress("0x0000000000000000000000000000000000000031"),
-      from: { type: "idle" },
+      vault: getAddress('0x0000000000000000000000000000000000000031'),
+      from: { type: 'idle' },
       to: {
-        adapter: getAddress("0x0000000000000000000000000000000000000032"),
+        adapter: getAddress('0x0000000000000000000000000000000000000032'),
       },
       assets: 100n,
       penalty: MathLib.WAD / 10n,
@@ -525,7 +518,7 @@ describe("blueWithdraw — action metadata", () => {
     // 10% fee on the 100 - 10 net amount.
     expect(transaction.action.args.referralFeeAssets).toBe(9n);
   });
-  test("behavior: referralFeeAssets is omitted in exact-shares mode", () => {
+  test('behavior: referralFeeAssets is omitted in exact-shares mode', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = blueWithdraw({
       market,
@@ -542,14 +535,14 @@ describe("blueWithdraw — action metadata", () => {
   });
 });
 
-describe("blueWithdraw market identity", () => {
+describe('blueWithdraw market identity', () => {
   const withStaleId = (tuple: MarketParams, id: MarketId): MarketParams =>
     Object.assign(Object.create(MarketParams.prototype), tuple, { id });
 
-  test("error: rejects market params whose id does not hash from the tuple", () => {
+  test('error: rejects market params whose id does not hash from the tuple', () => {
     const otherMarketParams = new MarketParams({
       ...marketParamsInput,
-      oracle: getAddress("0x0000000000000000000000000000000000000023"),
+      oracle: getAddress('0x0000000000000000000000000000000000000023'),
     });
 
     expect(() =>

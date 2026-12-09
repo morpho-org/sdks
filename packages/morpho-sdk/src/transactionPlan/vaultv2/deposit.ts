@@ -1,17 +1,18 @@
-import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import type { Client } from "viem";
-import { vaultV2Deposit } from "../../actions/vaultV2/deposit.js";
-import type { Transaction, VaultV2DepositAction } from "../../types/index.js";
-import { type DepositPlanParams, prepareVaultDeposit } from "../deposit.js";
-import { selectVaultPermit } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
+import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import type { Transaction, VaultV2DepositAction } from '../../types/index.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV2Deposit } from '../../actions/vaultV2/deposit.js';
+import { type DepositPlanParams, prepareVaultDeposit } from '../deposit.js';
+import { selectVaultPermit } from '../permit.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Caller intent for a Vault V2 deposit, mirroring the Actions API deposit inputs, plus the snapshot.
  */
-export interface VaultV2DepositPlanParams
-  extends DepositPlanParams<AccrualVaultV2> {}
+export interface VaultV2DepositPlanParams extends DepositPlanParams<AccrualVaultV2> {}
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -68,24 +69,21 @@ export async function prepareVaultV2Deposit(
   client: Client,
   params: VaultV2DepositPlanParams,
 ): Promise<TransactionPlan> {
-  return prepareVaultDeposit(client, { ...params, type: "vaultV2Deposit" });
+  return prepareVaultDeposit(client, { ...params, type: 'vaultV2Deposit' });
 }
 
 /** @internal Encodes the deposit from its self-contained inputs and resolved signature requests. */
 export function buildVaultV2Deposit(
-  action: Extract<Action, { type: "vaultV2Deposit" }>,
+  action: Extract<Action, { type: 'vaultV2Deposit' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2DepositAction>> {
-  const { asset, chainId, account, assets, nativeAssets, ...args } =
-    action.inputs;
+  const { asset, chainId, account, assets, nativeAssets, ...args } = action.inputs;
   const requirementSignature = selectVaultPermit(action, requests);
   return vaultV2Deposit({
     vault: { chainId, address: action.inputs.vault, asset },
     args: {
       ...args,
-      ...(nativeAssets === undefined
-        ? { amount: assets }
-        : { nativeAmount: nativeAssets }),
+      ...(nativeAssets === undefined ? { amount: assets } : { nativeAmount: nativeAssets }),
       userAddress: account,
       requirementSignature,
     },

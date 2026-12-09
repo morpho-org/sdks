@@ -1,5 +1,5 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
 import {
   concatHex,
   decodeAbiParameters,
@@ -8,9 +8,10 @@ import {
   serializeSignature,
   signatureToCompactSignature,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   AmbiguousRequirementSignaturesError,
   type AuthorizationRequirementSignature,
@@ -22,27 +23,27 @@ import {
   DepositSpenderMismatchError,
   type Erc2612RequirementSignature,
   type Permit2SignatureTransferRequirementSignature,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   getBlueBundlesV1SignedAuthorization,
   getBlueBundlesV1TokenPermit,
   selectBlueBundlesV1RequirementSignatures,
-} from "./common.js";
+} from './common.js';
 
-const owner = getAddress("0x00000000000000000000000000000000000000A1");
-const spender = getAddress("0x00000000000000000000000000000000000000B1");
-const asset = getAddress("0x0000000000000000000000000000000000000011");
+const owner = getAddress('0x00000000000000000000000000000000000000A1');
+const spender = getAddress('0x00000000000000000000000000000000000000B1');
+const asset = getAddress('0x0000000000000000000000000000000000000011');
 
 const permit = {
   args: {
     owner,
     nonce: 1n,
     asset,
-    signature: "0x1234",
+    signature: '0x1234',
     amount: 5n,
     deadline: 123n,
   },
-  action: { type: "permit", args: { spender, amount: 5n, deadline: 123n } },
+  action: { type: 'permit', args: { spender, amount: 5n, deadline: 123n } },
 } satisfies BundlesTokenRequirementSignature;
 
 const permit2SignatureTransfer = {
@@ -50,34 +51,31 @@ const permit2SignatureTransfer = {
     owner,
     nonce: 2n,
     asset,
-    signature: "0x5678",
+    signature: '0x5678',
     amount: 5n,
     deadline: 123n,
   },
   action: {
-    type: "permit2SignatureTransfer",
+    type: 'permit2SignatureTransfer',
     args: { spender, amount: 5n, nonce: 2n, deadline: 123n },
   },
 } satisfies BundlesTokenRequirementSignature;
 
-describe("selectBlueBundlesV1RequirementSignatures", () => {
-  test("default: returns the single accepted token signature", () => {
+describe('selectBlueBundlesV1RequirementSignatures', () => {
+  test('default: returns the single accepted token signature', () => {
     const selected = selectBlueBundlesV1RequirementSignatures([permit], {
       token: true,
     });
     expect(selected.token).toBe(permit);
   });
 
-  test("error: AmbiguousRequirementSignaturesError when both a permit and a permit2SignatureTransfer target the single token slot", () => {
+  test('error: AmbiguousRequirementSignaturesError when both a permit and a permit2SignatureTransfer target the single token slot', () => {
     // The single BlueBundlesV1 permit slot can carry one token signature; two competing ones would
     // otherwise silently drop one and mis-fund the bundle, so the selector must reject them.
     expect(() =>
-      selectBlueBundlesV1RequirementSignatures(
-        [permit, permit2SignatureTransfer],
-        {
-          token: true,
-        },
-      ),
+      selectBlueBundlesV1RequirementSignatures([permit, permit2SignatureTransfer], {
+        token: true,
+      }),
     ).toThrow(AmbiguousRequirementSignaturesError);
   });
 });
@@ -86,33 +84,25 @@ describe("selectBlueBundlesV1RequirementSignatures", () => {
 // the fixtures below sign against the real mainnet BlueBundlesV1 address to exercise the mismatch
 // guards against a genuine value rather than an arbitrary placeholder.
 const chainId = mainnet.id;
-const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
-const otherAddress = getAddress("0x00000000000000000000000000000000000000ff");
+const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
+const otherAddress = getAddress('0x00000000000000000000000000000000000000ff');
 const permitAmount = 500n;
 const permitDeadline = 1_900_000_000n;
 
 // A single ECDSA signature expressed three ways: 65-byte with a 27/28 `v`, 65-byte with a 0/1
 // y-parity, and the 64-byte EIP-2098 compact form. All three must reshape to the same `v = 28`.
 const signatureParts = {
-  r: `0x${"11".repeat(32)}`,
-  s: `0x${"22".repeat(32)}`,
+  r: `0x${'11'.repeat(32)}`,
+  s: `0x${'22'.repeat(32)}`,
   yParity: 1,
 } as const;
 const serializedSignature = serializeSignature(signatureParts);
-const yParitySerializedSignature = concatHex([
-  signatureParts.r,
-  signatureParts.s,
-  "0x01",
-]);
-const compactSignature = serializeCompactSignature(
-  signatureToCompactSignature(signatureParts),
-);
+const yParitySerializedSignature = concatHex([signatureParts.r, signatureParts.s, '0x01']);
+const compactSignature = serializeCompactSignature(signatureToCompactSignature(signatureParts));
 
 const erc2612Permit = (
-  argsOverrides: Partial<Erc2612RequirementSignature["args"]> = {},
-  actionArgsOverrides: Partial<
-    Erc2612RequirementSignature["action"]["args"]
-  > = {},
+  argsOverrides: Partial<Erc2612RequirementSignature['args']> = {},
+  actionArgsOverrides: Partial<Erc2612RequirementSignature['action']['args']> = {},
 ): Erc2612RequirementSignature => ({
   args: {
     owner,
@@ -124,7 +114,7 @@ const erc2612Permit = (
     ...argsOverrides,
   },
   action: {
-    type: "permit",
+    type: 'permit',
     args: {
       spender: blueBundlesV1,
       amount: permitAmount,
@@ -135,12 +125,8 @@ const erc2612Permit = (
 });
 
 const permit2SignatureTransferPermit = (
-  argsOverrides: Partial<
-    Permit2SignatureTransferRequirementSignature["args"]
-  > = {},
-  actionArgsOverrides: Partial<
-    Permit2SignatureTransferRequirementSignature["action"]["args"]
-  > = {},
+  argsOverrides: Partial<Permit2SignatureTransferRequirementSignature['args']> = {},
+  actionArgsOverrides: Partial<Permit2SignatureTransferRequirementSignature['action']['args']> = {},
 ): Permit2SignatureTransferRequirementSignature => ({
   args: {
     owner,
@@ -152,7 +138,7 @@ const permit2SignatureTransferPermit = (
     ...argsOverrides,
   },
   action: {
-    type: "permit2SignatureTransfer",
+    type: 'permit2SignatureTransfer',
     args: {
       nonce: argsOverrides.nonce ?? 9n,
       spender: blueBundlesV1,
@@ -164,10 +150,8 @@ const permit2SignatureTransferPermit = (
 });
 
 const signedAuthorization = (
-  argsOverrides: Partial<AuthorizationRequirementSignature["args"]> = {},
-  actionArgsOverrides: Partial<
-    AuthorizationRequirementSignature["action"]["args"]
-  > = {},
+  argsOverrides: Partial<AuthorizationRequirementSignature['args']> = {},
+  actionArgsOverrides: Partial<AuthorizationRequirementSignature['action']['args']> = {},
 ): AuthorizationRequirementSignature => ({
   args: {
     owner,
@@ -179,7 +163,7 @@ const signedAuthorization = (
     ...argsOverrides,
   },
   action: {
-    type: "authorization",
+    type: 'authorization',
     args: {
       authorized: blueBundlesV1,
       isAuthorized: true,
@@ -189,8 +173,8 @@ const signedAuthorization = (
   },
 });
 
-describe("getBlueBundlesV1TokenPermit", () => {
-  test("default: returns the empty-permit sentinel when no requirement signature is supplied", () => {
+describe('getBlueBundlesV1TokenPermit', () => {
+  test('default: returns the empty-permit sentinel when no requirement signature is supplied', () => {
     expect(
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -198,44 +182,36 @@ describe("getBlueBundlesV1TokenPermit", () => {
         token: asset,
         amount: permitAmount,
       }),
-    ).toEqual({ kind: 0, data: "0x" });
+    ).toEqual({ kind: 0, data: '0x' });
   });
 
   test.each([
-    { label: "standard serialized", signature: serializedSignature },
-    { label: "y-parity serialized", signature: yParitySerializedSignature },
-    { label: "EIP-2098 compact", signature: compactSignature },
-  ])(
-    "behavior: encodes a $label ERC-2612 permit as kind 1",
-    ({ signature }) => {
-      const tokenPermit = getBlueBundlesV1TokenPermit({
-        chainId,
-        userAddress: owner,
-        token: asset,
-        amount: permitAmount,
-        requirementSignature: erc2612Permit({ signature }),
-      });
+    { label: 'standard serialized', signature: serializedSignature },
+    { label: 'y-parity serialized', signature: yParitySerializedSignature },
+    { label: 'EIP-2098 compact', signature: compactSignature },
+  ])('behavior: encodes a $label ERC-2612 permit as kind 1', ({ signature }) => {
+    const tokenPermit = getBlueBundlesV1TokenPermit({
+      chainId,
+      userAddress: owner,
+      token: asset,
+      amount: permitAmount,
+      requirementSignature: erc2612Permit({ signature }),
+    });
 
-      expect(tokenPermit.kind).toBe(1);
-      const [deadline, v, r, s] = decodeAbiParameters(
-        [
-          { type: "uint256" },
-          { type: "uint8" },
-          { type: "bytes32" },
-          { type: "bytes32" },
-        ],
-        tokenPermit.data,
-      );
-      expect({ deadline, v, r, s }).toEqual({
-        deadline: permitDeadline,
-        v: 28,
-        r: signatureParts.r,
-        s: signatureParts.s,
-      });
-    },
-  );
+    expect(tokenPermit.kind).toBe(1);
+    const [deadline, v, r, s] = decodeAbiParameters(
+      [{ type: 'uint256' }, { type: 'uint8' }, { type: 'bytes32' }, { type: 'bytes32' }],
+      tokenPermit.data,
+    );
+    expect({ deadline, v, r, s }).toEqual({
+      deadline: permitDeadline,
+      v: 28,
+      r: signatureParts.r,
+      s: signatureParts.s,
+    });
+  });
 
-  test("behavior: encodes a Permit2 SignatureTransfer as kind 2 carrying the raw signature", () => {
+  test('behavior: encodes a Permit2 SignatureTransfer as kind 2 carrying the raw signature', () => {
     const tokenPermit = getBlueBundlesV1TokenPermit({
       chainId,
       userAddress: owner,
@@ -246,7 +222,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
 
     expect(tokenPermit.kind).toBe(2);
     const [nonce, deadline, signature] = decodeAbiParameters(
-      [{ type: "uint256" }, { type: "uint256" }, { type: "bytes" }],
+      [{ type: 'uint256' }, { type: 'uint256' }, { type: 'bytes' }],
       tokenPermit.data,
     );
     expect({ nonce, deadline, signature }).toEqual({
@@ -256,7 +232,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     });
   });
 
-  test("error: DepositOwnerMismatchError when the permit owner differs from the user", () => {
+  test('error: DepositOwnerMismatchError when the permit owner differs from the user', () => {
     expect(() =>
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -268,7 +244,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     ).toThrow(DepositOwnerMismatchError);
   });
 
-  test("error: DepositAssetMismatchError when the permit asset differs from the token", () => {
+  test('error: DepositAssetMismatchError when the permit asset differs from the token', () => {
     expect(() =>
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -280,7 +256,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     ).toThrow(DepositAssetMismatchError);
   });
 
-  test("error: DepositAmountMismatchError when the signed amount differs from the funded amount", () => {
+  test('error: DepositAmountMismatchError when the signed amount differs from the funded amount', () => {
     expect(() =>
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -292,7 +268,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     ).toThrow(DepositAmountMismatchError);
   });
 
-  test("error: DepositAmountMismatchError when the permit action amount differs from the funded amount", () => {
+  test('error: DepositAmountMismatchError when the permit action amount differs from the funded amount', () => {
     expect(() =>
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -304,7 +280,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     ).toThrow(DepositAmountMismatchError);
   });
 
-  test("error: DepositSpenderMismatchError when the permit spender is not BlueBundlesV1", () => {
+  test('error: DepositSpenderMismatchError when the permit spender is not BlueBundlesV1', () => {
     expect(() =>
       getBlueBundlesV1TokenPermit({
         chainId,
@@ -316,7 +292,7 @@ describe("getBlueBundlesV1TokenPermit", () => {
     ).toThrow(DepositSpenderMismatchError);
   });
 
-  test("error: BundlesRequirementSignatureMismatchError on inconsistent permit deadlines", () => {
+  test('error: BundlesRequirementSignatureMismatchError on inconsistent permit deadlines', () => {
     let thrown: unknown;
     try {
       getBlueBundlesV1TokenPermit({
@@ -324,20 +300,17 @@ describe("getBlueBundlesV1TokenPermit", () => {
         userAddress: owner,
         token: asset,
         amount: permitAmount,
-        requirementSignature: erc2612Permit(
-          {},
-          { deadline: permitDeadline + 1n },
-        ),
+        requirementSignature: erc2612Permit({}, { deadline: permitDeadline + 1n }),
       });
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-    expect(thrown).toMatchObject({ field: "deadline" });
+    expect(thrown).toMatchObject({ field: 'deadline' });
   });
 
-  test("error: BundlesRequirementSignatureMismatchError preserves the parser cause for a malformed signature", () => {
+  test('error: BundlesRequirementSignatureMismatchError preserves the parser cause for a malformed signature', () => {
     let thrown: unknown;
     try {
       getBlueBundlesV1TokenPermit({
@@ -345,20 +318,19 @@ describe("getBlueBundlesV1TokenPermit", () => {
         userAddress: owner,
         token: asset,
         amount: permitAmount,
-        requirementSignature: erc2612Permit({ signature: "0x12" }),
+        requirementSignature: erc2612Permit({ signature: '0x12' }),
       });
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-    if (!(thrown instanceof BundlesRequirementSignatureMismatchError))
-      throw thrown;
-    expect(thrown.field).toBe("signature");
+    if (!(thrown instanceof BundlesRequirementSignatureMismatchError)) throw thrown;
+    expect(thrown.field).toBe('signature');
     expect(thrown.cause).toBeInstanceOf(Error);
   });
 
-  test("behavior: Permit2 SignatureTransfer tuple round-trips across valid scalar inputs", () => {
+  test('behavior: Permit2 SignatureTransfer tuple round-trips across valid scalar inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -379,11 +351,10 @@ describe("getBlueBundlesV1TokenPermit", () => {
           });
 
           expect(tokenPermit.kind).toBe(2);
-          const [decodedNonce, decodedDeadline, signature] =
-            decodeAbiParameters(
-              [{ type: "uint256" }, { type: "uint256" }, { type: "bytes" }],
-              tokenPermit.data,
-            );
+          const [decodedNonce, decodedDeadline, signature] = decodeAbiParameters(
+            [{ type: 'uint256' }, { type: 'uint256' }, { type: 'bytes' }],
+            tokenPermit.data,
+          );
           expect({ decodedNonce, decodedDeadline, signature }).toEqual({
             decodedNonce: nonce,
             decodedDeadline: deadline,
@@ -396,11 +367,9 @@ describe("getBlueBundlesV1TokenPermit", () => {
   });
 });
 
-describe("getBlueBundlesV1SignedAuthorization", () => {
-  test("default: returns the empty signed-authorization sentinel when none is supplied", () => {
-    expect(
-      getBlueBundlesV1SignedAuthorization({ chainId, userAddress: owner }),
-    ).toEqual({
+describe('getBlueBundlesV1SignedAuthorization', () => {
+  test('default: returns the empty signed-authorization sentinel when none is supplied', () => {
+    expect(getBlueBundlesV1SignedAuthorization({ chainId, userAddress: owner })).toEqual({
       signature: { v: 0, r: zeroHash, s: zeroHash },
       nonce: 0n,
       deadline: 0n,
@@ -408,10 +377,10 @@ describe("getBlueBundlesV1SignedAuthorization", () => {
   });
 
   test.each([
-    { label: "standard serialized", signature: serializedSignature },
-    { label: "y-parity serialized", signature: yParitySerializedSignature },
-    { label: "EIP-2098 compact", signature: compactSignature },
-  ])("behavior: reshapes a $label authorization signature", ({ signature }) => {
+    { label: 'standard serialized', signature: serializedSignature },
+    { label: 'y-parity serialized', signature: yParitySerializedSignature },
+    { label: 'EIP-2098 compact', signature: compactSignature },
+  ])('behavior: reshapes a $label authorization signature', ({ signature }) => {
     expect(
       getBlueBundlesV1SignedAuthorization({
         chainId,
@@ -425,7 +394,7 @@ describe("getBlueBundlesV1SignedAuthorization", () => {
     });
   });
 
-  test("error: DepositOwnerMismatchError when the authorization owner differs from the user", () => {
+  test('error: DepositOwnerMismatchError when the authorization owner differs from the user', () => {
     expect(() =>
       getBlueBundlesV1SignedAuthorization({
         chainId,
@@ -437,18 +406,15 @@ describe("getBlueBundlesV1SignedAuthorization", () => {
 
   test.each([
     {
-      label: "signed args",
+      label: 'signed args',
       authorizationSignature: signedAuthorization({ authorized: otherAddress }),
     },
     {
-      label: "action args",
-      authorizationSignature: signedAuthorization(
-        {},
-        { authorized: otherAddress },
-      ),
+      label: 'action args',
+      authorizationSignature: signedAuthorization({}, { authorized: otherAddress }),
     },
   ])(
-    "error: rejects an authorized operator that is not BlueBundlesV1 ($label)",
+    'error: rejects an authorized operator that is not BlueBundlesV1 ($label)',
     ({ authorizationSignature }) => {
       let thrown: unknown;
       try {
@@ -462,73 +428,66 @@ describe("getBlueBundlesV1SignedAuthorization", () => {
       }
 
       expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-      expect(thrown).toMatchObject({ field: "authorized" });
+      expect(thrown).toMatchObject({ field: 'authorized' });
     },
   );
 
   test.each([
     {
-      label: "signed args",
+      label: 'signed args',
       authorizationSignature: signedAuthorization({ isAuthorized: false }),
     },
     {
-      label: "action args",
+      label: 'action args',
       authorizationSignature: signedAuthorization({}, { isAuthorized: false }),
     },
-  ])(
-    "error: rejects a revoked authorization ($label)",
-    ({ authorizationSignature }) => {
-      let thrown: unknown;
-      try {
-        getBlueBundlesV1SignedAuthorization({
-          chainId,
-          userAddress: owner,
-          authorizationSignature,
-        });
-      } catch (error) {
-        thrown = error;
-      }
-
-      expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-      expect(thrown).toMatchObject({ field: "isAuthorized" });
-    },
-  );
-
-  test("error: BundlesRequirementSignatureMismatchError on inconsistent authorization deadlines", () => {
+  ])('error: rejects a revoked authorization ($label)', ({ authorizationSignature }) => {
     let thrown: unknown;
     try {
       getBlueBundlesV1SignedAuthorization({
         chainId,
         userAddress: owner,
-        authorizationSignature: signedAuthorization(
-          {},
-          { deadline: permitDeadline + 1n },
-        ),
+        authorizationSignature,
       });
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-    expect(thrown).toMatchObject({ field: "deadline" });
+    expect(thrown).toMatchObject({ field: 'isAuthorized' });
   });
 
-  test("error: BundlesRequirementSignatureMismatchError preserves the parser cause for a malformed signature", () => {
+  test('error: BundlesRequirementSignatureMismatchError on inconsistent authorization deadlines', () => {
     let thrown: unknown;
     try {
       getBlueBundlesV1SignedAuthorization({
         chainId,
         userAddress: owner,
-        authorizationSignature: signedAuthorization({ signature: "0x12" }),
+        authorizationSignature: signedAuthorization({}, { deadline: permitDeadline + 1n }),
       });
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-    if (!(thrown instanceof BundlesRequirementSignatureMismatchError))
-      throw thrown;
-    expect(thrown.field).toBe("signature");
+    expect(thrown).toMatchObject({ field: 'deadline' });
+  });
+
+  test('error: BundlesRequirementSignatureMismatchError preserves the parser cause for a malformed signature', () => {
+    let thrown: unknown;
+    try {
+      getBlueBundlesV1SignedAuthorization({
+        chainId,
+        userAddress: owner,
+        authorizationSignature: signedAuthorization({ signature: '0x12' }),
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
+    if (!(thrown instanceof BundlesRequirementSignatureMismatchError)) throw thrown;
+    expect(thrown.field).toBe('signature');
     expect(thrown.cause).toBeInstanceOf(Error);
   });
 });

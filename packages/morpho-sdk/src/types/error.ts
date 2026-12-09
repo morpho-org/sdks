@@ -1,8 +1,10 @@
-import { type MarketId, UnknownDataError } from "@morpho-org/blue-sdk";
-import { Payload } from "@morpho-org/midnight-sdk";
-import type { AddressLabel } from "@morpho-org/morpho-ts";
-import type { Address, BaseError, Hash, Hex } from "viem";
-import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from "../helpers/constant.js";
+import type { AddressLabel } from '@morpho-org/morpho-ts';
+import type { Address, BaseError, Hash, Hex } from 'viem';
+
+import { type MarketId, UnknownDataError } from '@morpho-org/blue-sdk';
+import { Payload } from '@morpho-org/midnight-sdk';
+
+import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from '../helpers/constant.js';
 
 /**
  * Thrown when a morpho-sdk input that must be non-negative is negative.
@@ -27,7 +29,7 @@ export class NegativeInputError extends Error {
     public readonly value: bigint,
   ) {
     super(`Input "${field}" must be non-negative, got "${value}".`);
-    this.name = "NegativeInputError";
+    this.name = 'NegativeInputError';
   }
 }
 
@@ -53,7 +55,7 @@ export class NonBooleanInputError extends Error {
     super(
       `Input "${field}" must be a boolean, got a value of type "${typeof value}". Pass it as a boolean.`,
     );
-    this.name = "NonBooleanInputError";
+    this.name = 'NonBooleanInputError';
   }
 }
 
@@ -80,7 +82,7 @@ export class NonPositiveInputError extends Error {
     public readonly value: bigint,
   ) {
     super(`Input "${field}" must be positive, got "${value}".`);
-    this.name = "NonPositiveInputError";
+    this.name = 'NonPositiveInputError';
   }
 }
 
@@ -95,7 +97,7 @@ export class InvalidBigIntInputError extends Error {
     public readonly value: unknown,
   ) {
     super(`Input "${field}" must be a bigint, got "${typeof value}".`);
-    this.name = "InvalidBigIntInputError";
+    this.name = 'InvalidBigIntInputError';
   }
 }
 
@@ -106,7 +108,7 @@ export class InvalidMidnightNativeAmountTypeError extends Error {
    */
   public constructor(public readonly value: unknown) {
     super(`Input "nativeAmount" must be a bigint, got "${typeof value}".`);
-    this.name = "InvalidMidnightNativeAmountTypeError";
+    this.name = 'InvalidMidnightNativeAmountTypeError';
   }
 }
 
@@ -123,13 +125,11 @@ export class InputExceedsMaxError extends Error {
     readonly value: bigint;
     readonly max: bigint;
   }) {
-    super(
-      `Input "${params.field}" must be at most "${params.max}", got "${params.value}".`,
-    );
+    super(`Input "${params.field}" must be at most "${params.max}", got "${params.value}".`);
     this.field = params.field;
     this.value = params.value;
     this.max = params.max;
-    this.name = "InputExceedsMaxError";
+    this.name = 'InputExceedsMaxError';
   }
 
   /** Public input field whose value is invalid. */
@@ -144,9 +144,9 @@ export class InputExceedsMaxError extends Error {
 export class EmptyMarketParamsListError extends Error {
   public constructor() {
     super(
-      "Market parameters list cannot be empty. Include enough ordered vault markets to cover the in-kind redemption.",
+      'Market parameters list cannot be empty. Include enough ordered vault markets to cover the in-kind redemption.',
     );
-    this.name = "EmptyMarketParamsListError";
+    this.name = 'EmptyMarketParamsListError';
   }
 }
 
@@ -163,7 +163,7 @@ export class ExpiredDeadlineError extends Error {
     super(
       `Deadline "${deadline}" has expired at timestamp "${timestamp}". Choose a future deadline and rebuild the operation.`,
     );
-    this.name = "ExpiredDeadlineError";
+    this.name = 'ExpiredDeadlineError';
   }
 }
 
@@ -190,7 +190,7 @@ export class ExpiredLeverageDeadlineError extends ExpiredDeadlineError {
   public constructor(deadline: bigint, timestamp: bigint) {
     super(deadline, timestamp);
     this.message = `Leverage deadline "${deadline}" (the leverage data block plus one hour) has expired at timestamp "${timestamp}". Read the leverage data again with getLeverageData and rebuild, fetching a new 0x quote only if the action swaps.`;
-    this.name = "ExpiredLeverageDeadlineError";
+    this.name = 'ExpiredLeverageDeadlineError';
   }
 }
 
@@ -202,11 +202,24 @@ export class ExpiredLeverageDeadlineError extends ExpiredDeadlineError {
  *
  * @example
  * ```ts
- * import { VaultV2SingleAdapterRequiredError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2SingleAdapterRequiredError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
- * const error = new VaultV2SingleAdapterRequiredError(vault, 2);
- * if (error instanceof VaultV2SingleAdapterRequiredError) {
- *   console.error(error.vault, error.adapters);
+ * declare const owner: Address;
+ * declare const vaultWithTwoAdapters: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV2(vaultWithTwoAdapters, mainnet.id);
+ * const vaultData = await vault.getData();
+ * try {
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress: owner });
+ * } catch (error) {
+ *   if (error instanceof VaultV2SingleAdapterRequiredError) {
+ *     console.error(error.vault, error.adapters);
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -222,7 +235,7 @@ export class VaultV2SingleAdapterRequiredError extends Error {
     super(
       `Vault "${vault}" has "${adapters}" adapters. VaultExitBundlesV1 exits require exactly one MorphoMarketV1AdapterV2.`,
     );
-    this.name = "VaultV2SingleAdapterRequiredError";
+    this.name = 'VaultV2SingleAdapterRequiredError';
   }
 }
 
@@ -239,7 +252,7 @@ export class AdapterNotPartOfVaultError extends Error {
     super(
       `Adapter "${adapter}" is not part of vault "${vault}". Use the vault's sole configured adapter.`,
     );
-    this.name = "AdapterNotPartOfVaultError";
+    this.name = 'AdapterNotPartOfVaultError';
   }
 }
 
@@ -251,11 +264,24 @@ export class AdapterNotPartOfVaultError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2UnsupportedExitAdapterError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2UnsupportedExitAdapterError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
- * const error = new VaultV2UnsupportedExitAdapterError(adapter);
- * if (error instanceof VaultV2UnsupportedExitAdapterError) {
- *   console.error(error.adapter);
+ * declare const owner: Address;
+ * declare const vaultWithLegacyAdapter: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV2(vaultWithLegacyAdapter, mainnet.id);
+ * const vaultData = await vault.getData();
+ * try {
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress: owner });
+ * } catch (error) {
+ *   if (error instanceof VaultV2UnsupportedExitAdapterError) {
+ *     console.error(error.adapter);
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -267,7 +293,7 @@ export class VaultV2UnsupportedExitAdapterError extends Error {
     super(
       `Adapter "${adapter}" does not support Vault V2 exits through VaultExitBundlesV1. Use a MorphoMarketV1AdapterV2-backed vault.`,
     );
-    this.name = "VaultV2UnsupportedExitAdapterError";
+    this.name = 'VaultV2UnsupportedExitAdapterError';
   }
 }
 
@@ -281,15 +307,27 @@ export class VaultV2UnsupportedExitAdapterError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2UnsupportedLiquidityAdapterError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2UnsupportedLiquidityAdapterError } from "@morpho-org/morpho-sdk";
+ * import type { AccrualVaultV2 } from "@morpho-org/morpho-sdk/entities";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
- * const error = new VaultV2UnsupportedLiquidityAdapterError({
- *   vault,
- *   liquidityAdapter,
- *   adapter,
- * });
- * if (error instanceof VaultV2UnsupportedLiquidityAdapterError) {
- *   console.error(error.liquidityAdapter, error.adapter);
+ * declare const owner: Address;
+ * // `vault.getData()` rejects a liquidity adapter it can't decode, so pass a prepared snapshot whose sole
+ * // adapter is a MorphoMarketV1AdapterV2 and whose liquidity adapter is another contract.
+ * declare const vaultDataWithOtherLiquidityAdapter: AccrualVaultV2;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vaultData = vaultDataWithOtherLiquidityAdapter;
+ * const vault = client.morpho.vaultV2(vaultData.address, mainnet.id);
+ * try {
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress: owner });
+ * } catch (error) {
+ *   if (error instanceof VaultV2UnsupportedLiquidityAdapterError) {
+ *     console.error(error.liquidityAdapter, error.adapter);
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -318,7 +356,7 @@ export class VaultV2UnsupportedLiquidityAdapterError extends Error {
     this.vault = params.vault;
     this.liquidityAdapter = params.liquidityAdapter;
     this.adapter = params.adapter;
-    this.name = "VaultV2UnsupportedLiquidityAdapterError";
+    this.name = 'VaultV2UnsupportedLiquidityAdapterError';
   }
 }
 
@@ -332,13 +370,25 @@ export class VaultV2UnsupportedLiquidityAdapterError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2UndecodableLiquidityDataError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2UndecodableLiquidityDataError } from "@morpho-org/morpho-sdk";
+ * import type { AccrualVaultV2 } from "@morpho-org/morpho-sdk/entities";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
+ * // `vault.getData()` rejects a vault whose `liquidityData` is malformed, so pass a prepared snapshot.
+ * declare const vaultDataWithMalformedLiquidityData: AccrualVaultV2;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vaultData = vaultDataWithMalformedLiquidityData;
+ * const vault = client.morpho.vaultV2(vaultData.address, mainnet.id);
  * try {
- *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress });
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress: owner });
  * } catch (error) {
  *   if (error instanceof VaultV2UndecodableLiquidityDataError) {
  *     console.error(error.liquidityData, error.cause);
+ *   } else {
+ *     throw error;
  *   }
  * }
  * ```
@@ -371,7 +421,7 @@ export class VaultV2UndecodableLiquidityDataError extends Error {
     this.vault = params.vault;
     this.liquidityAdapter = params.liquidityAdapter;
     this.liquidityData = params.liquidityData;
-    this.name = "VaultV2UndecodableLiquidityDataError";
+    this.name = 'VaultV2UndecodableLiquidityDataError';
   }
 }
 
@@ -421,7 +471,7 @@ export class VaultV2ForceWithdrawCoverageError extends Error {
     this.required = params.required;
     this.covered = params.covered;
     this.maxExitAssets = params.maxExitAssets;
-    this.name = "VaultV2ForceWithdrawCoverageError";
+    this.name = 'VaultV2ForceWithdrawCoverageError';
   }
 }
 
@@ -433,15 +483,25 @@ export class VaultV2ForceWithdrawCoverageError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2ForceWithdrawZeroWithdrawalError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2ForceWithdrawZeroWithdrawalError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
- * const error = new VaultV2ForceWithdrawZeroWithdrawalError({
- *   vault,
- *   exitAssets: 1n,
- *   penalty: 20_000000000000000n,
- * });
- * if (error instanceof VaultV2ForceWithdrawZeroWithdrawalError) {
- *   console.error(error.exitAssets, error.penalty);
+ * declare const owner: Address;
+ * // An otherwise eligible vault with no penalty-free liquidity and a positive force-deallocation penalty.
+ * declare const vaultWithPenalizedLiquidityOnly: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV2(vaultWithPenalizedLiquidityOnly, mainnet.id);
+ * const vaultData = await vault.getData();
+ * try {
+ *   vault.forceWithdraw({ exitAssets: 1n, vaultData, userAddress: owner });
+ * } catch (error) {
+ *   if (error instanceof VaultV2ForceWithdrawZeroWithdrawalError) {
+ *     console.error(error.exitAssets, error.penalty);
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -470,7 +530,7 @@ export class VaultV2ForceWithdrawZeroWithdrawalError extends Error {
     this.vault = params.vault;
     this.exitAssets = params.exitAssets;
     this.penalty = params.penalty;
-    this.name = "VaultV2ForceWithdrawZeroWithdrawalError";
+    this.name = 'VaultV2ForceWithdrawZeroWithdrawalError';
   }
 }
 
@@ -484,13 +544,23 @@ export class VaultV2ForceWithdrawZeroWithdrawalError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2ForceWithdrawZeroSharePriceError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2ForceWithdrawZeroSharePriceError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
+ * declare const vaultWithCollapsedSharePrice: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV2(vaultWithCollapsedSharePrice, mainnet.id);
+ * const vaultData = await vault.getData();
  * try {
- *   vault.forceWithdraw({ exitAssets, vaultData, userAddress });
+ *   vault.forceWithdraw({ exitAssets: 1n, vaultData, userAddress: owner });
  * } catch (error) {
  *   if (error instanceof VaultV2ForceWithdrawZeroSharePriceError) {
  *     console.error(error.withdrawnAssets, error.sharesBurnt);
+ *   } else {
+ *     throw error;
  *   }
  * }
  * ```
@@ -520,7 +590,7 @@ export class VaultV2ForceWithdrawZeroSharePriceError extends Error {
     this.withdrawnAssets = params.withdrawnAssets;
     this.sharesBurnt = params.sharesBurnt;
     this.slippageTolerance = params.slippageTolerance;
-    this.name = "VaultV2ForceWithdrawZeroSharePriceError";
+    this.name = 'VaultV2ForceWithdrawZeroSharePriceError';
   }
 }
 
@@ -533,13 +603,23 @@ export class VaultV2ForceWithdrawZeroSharePriceError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2ForceWithdrawSharePriceBelowFloorError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2ForceWithdrawSharePriceBelowFloorError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+ * const vault = client.morpho.vaultV2(keyrockUsdcVaultV2, mainnet.id);
+ * const vaultData = await vault.getData();
  * try {
- *   vault.forceWithdraw({ exitAssets, vaultData, userAddress, minSharePriceE27 });
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, minSharePriceE27: 1n, vaultData, userAddress: owner });
  * } catch (error) {
  *   if (error instanceof VaultV2ForceWithdrawSharePriceBelowFloorError) {
  *     console.error(error.minSharePriceE27, error.floorE27);
+ *   } else {
+ *     throw error;
  *   }
  * }
  * ```
@@ -555,16 +635,13 @@ export class VaultV2ForceWithdrawSharePriceBelowFloorError extends Error {
    * @param params.minSharePriceE27 - Supplied force-withdraw share-price floor, in asset base units per share base unit, scaled by 1e27.
    * @param params.floorE27 - Minimum floor derived at maximum SDK slippage tolerance, scaled by 1e27.
    */
-  public constructor(params: {
-    readonly minSharePriceE27: bigint;
-    readonly floorE27: bigint;
-  }) {
+  public constructor(params: { readonly minSharePriceE27: bigint; readonly floorE27: bigint }) {
     super(
       `Force-withdraw share price floor "${params.minSharePriceE27}" is below the minimum allowed "${params.floorE27}" (max slippage tolerance). Raise minSharePriceE27 or use slippageTolerance.`,
     );
     this.minSharePriceE27 = params.minSharePriceE27;
     this.floorE27 = params.floorE27;
-    this.name = "VaultV2ForceWithdrawSharePriceBelowFloorError";
+    this.name = 'VaultV2ForceWithdrawSharePriceBelowFloorError';
   }
 }
 
@@ -578,13 +655,24 @@ export class VaultV2ForceWithdrawSharePriceBelowFloorError extends Error {
  *
  * @example
  * ```ts
- * import { VaultV2ForceWithdrawFeeSharesExceedBurnError } from "@morpho-org/morpho-sdk";
+ * import { morphoViemExtension, VaultV2ForceWithdrawFeeSharesExceedBurnError } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * // Fee shares count only for the vault's management or performance fee recipient.
+ * declare const feeRecipient: Address;
+ * declare const vaultWithHighFeeShares: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV2(vaultWithHighFeeShares, mainnet.id);
+ * const vaultData = await vault.getData();
  * try {
- *   vault.forceWithdraw({ exitAssets, vaultData, userAddress });
+ *   vault.forceWithdraw({ exitAssets: 1_000_000n, vaultData, userAddress: feeRecipient });
  * } catch (error) {
  *   if (error instanceof VaultV2ForceWithdrawFeeSharesExceedBurnError) {
  *     console.error(error.sharesBurnt, error.feeShares);
+ *   } else {
+ *     throw error;
  *   }
  * }
  * ```
@@ -619,7 +707,7 @@ export class VaultV2ForceWithdrawFeeSharesExceedBurnError extends Error {
     this.userAddress = params.userAddress;
     this.sharesBurnt = params.sharesBurnt;
     this.feeShares = params.feeShares;
-    this.name = "VaultV2ForceWithdrawFeeSharesExceedBurnError";
+    this.name = 'VaultV2ForceWithdrawFeeSharesExceedBurnError';
   }
 }
 
@@ -646,7 +734,7 @@ export class InKindRedeemZeroDeallocationError extends Error {
     this.vault = params.vault;
     this.amount = params.amount;
     this.penalty = params.penalty;
-    this.name = "InKindRedeemZeroDeallocationError";
+    this.name = 'InKindRedeemZeroDeallocationError';
   }
 }
 
@@ -673,7 +761,7 @@ export class InKindRedeemCoverageError extends Error {
     this.required = params.required;
     this.covered = params.covered;
     this.maxExitAssets = params.maxExitAssets;
-    this.name = "InKindRedeemCoverageError";
+    this.name = 'InKindRedeemCoverageError';
   }
 }
 
@@ -696,7 +784,7 @@ export class InKindRedeemMarketNotInAdapterError extends Error {
     super(
       `Market "${marketId}" is not in the market list of adapter "${adapter}". Pass only markets from the adapter's marketIds.`,
     );
-    this.name = "InKindRedeemMarketNotInAdapterError";
+    this.name = 'InKindRedeemMarketNotInAdapterError';
   }
 }
 
@@ -723,7 +811,7 @@ export class InsufficientBlueBalanceForInKindRedeemError extends Error {
     this.asset = params.asset;
     this.available = params.available;
     this.required = params.required;
-    this.name = "InsufficientBlueBalanceForInKindRedeemError";
+    this.name = 'InsufficientBlueBalanceForInKindRedeemError';
   }
 }
 
@@ -750,7 +838,7 @@ export class VaultMorphoMismatchError extends Error {
     this.vault = params.vault;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "VaultMorphoMismatchError";
+    this.name = 'VaultMorphoMismatchError';
   }
 }
 
@@ -767,7 +855,7 @@ export class VaultIsBlueFeeRecipientError extends Error {
     super(
       `Vault "${vault}" is Morpho Blue "${blue}"'s fee recipient. Use another exit path because VaultExitBundlesV1 cannot safely account for the vault's accrued fee shares.`,
     );
-    this.name = "VaultIsBlueFeeRecipientError";
+    this.name = 'VaultIsBlueFeeRecipientError';
   }
 }
 
@@ -782,27 +870,27 @@ export class BundlesPermitMismatchError extends Error {
    * @param params.cause - Original parser failure when signature decoding is wrapped.
    */
   public readonly field:
-    | "type"
-    | "asset"
-    | "owner"
-    | "spender"
-    | "amount"
-    | "nonce"
-    | "deadline"
-    | "signature";
+    | 'type'
+    | 'asset'
+    | 'owner'
+    | 'spender'
+    | 'amount'
+    | 'nonce'
+    | 'deadline'
+    | 'signature';
   public readonly expected: string;
   public readonly actual: string;
 
   public constructor(params: {
     readonly field:
-      | "type"
-      | "asset"
-      | "owner"
-      | "spender"
-      | "amount"
-      | "nonce"
-      | "deadline"
-      | "signature";
+      | 'type'
+      | 'asset'
+      | 'owner'
+      | 'spender'
+      | 'amount'
+      | 'nonce'
+      | 'deadline'
+      | 'signature';
     readonly expected: string;
     readonly actual: string;
     readonly cause?: unknown;
@@ -814,7 +902,7 @@ export class BundlesPermitMismatchError extends Error {
     this.field = params.field;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "BundlesPermitMismatchError";
+    this.name = 'BundlesPermitMismatchError';
   }
 }
 
@@ -822,12 +910,12 @@ export class BundlesPermitMismatchError extends Error {
 export class BundlesRequirementSignatureMismatchError extends Error {
   /** Field whose signed value or encoding is invalid for the fixed bundles call. */
   public readonly field:
-    | "type"
-    | "authorized"
-    | "isAuthorized"
-    | "nonce"
-    | "deadline"
-    | "signature";
+    | 'type'
+    | 'authorized'
+    | 'isAuthorized'
+    | 'nonce'
+    | 'deadline'
+    | 'signature';
   /** Value required by the fixed bundles call. */
   public readonly expected: string;
   /** Value supplied by the signed requirement. */
@@ -841,13 +929,7 @@ export class BundlesRequirementSignatureMismatchError extends Error {
    * @param params.cause - Original signature parser failure, when applicable.
    */
   public constructor(params: {
-    field:
-      | "type"
-      | "authorized"
-      | "isAuthorized"
-      | "nonce"
-      | "deadline"
-      | "signature";
+    field: 'type' | 'authorized' | 'isAuthorized' | 'nonce' | 'deadline' | 'signature';
     expected: string;
     actual: string;
     cause?: unknown;
@@ -859,7 +941,7 @@ export class BundlesRequirementSignatureMismatchError extends Error {
     this.field = params.field;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "BundlesRequirementSignatureMismatchError";
+    this.name = 'BundlesRequirementSignatureMismatchError';
   }
 }
 
@@ -879,7 +961,7 @@ export class Permit2SignatureTransferNonceAlreadyUsedError extends Error {
     super(
       `Permit2 nonce "${nonce}" is already used for owner "${owner}". Generate a different uint256 permit2Nonce and resolve the requirements again.`,
     );
-    this.name = "Permit2SignatureTransferNonceAlreadyUsedError";
+    this.name = 'Permit2SignatureTransferNonceAlreadyUsedError';
   }
 }
 
@@ -899,7 +981,7 @@ export class NoUnusedPermit2NonceError extends Error {
     super(
       `No unused Permit2 nonce found for owner "${owner}" at or after "${startNonce}". Pass a lower startNonce.`,
     );
-    this.name = "NoUnusedPermit2NonceError";
+    this.name = 'NoUnusedPermit2NonceError';
   }
 }
 
@@ -916,7 +998,7 @@ export class NativeFundingAmountMismatchError extends Error {
     super(
       `Native funding must equal the full funded amount: expected "${requiredAmount}", got "${nativeAmount}". Use either native funding or ERC-20 funding, not both.`,
     );
-    this.name = "NativeFundingAmountMismatchError";
+    this.name = 'NativeFundingAmountMismatchError';
   }
 }
 
@@ -924,9 +1006,9 @@ export class NativeFundingAmountMismatchError extends Error {
 export class ReferralFeeRecipientMissingError extends Error {
   public constructor() {
     super(
-      "A positive referralFeePct requires referralFeeRecipient. Provide the recipient or set referralFeePct to zero.",
+      'A positive referralFeePct requires referralFeeRecipient. Provide the recipient or set referralFeePct to zero.',
     );
-    this.name = "ReferralFeeRecipientMissingError";
+    this.name = 'ReferralFeeRecipientMissingError';
   }
 }
 
@@ -942,12 +1024,12 @@ export class ReferralFeePctExceededError extends InputExceedsMaxError {
   /** @param referralFeePct - WAD-scaled referral fee percentage supplied by the caller. */
   public constructor(public readonly referralFeePct: bigint) {
     super({
-      field: "referralFeePct",
+      field: 'referralFeePct',
       value: referralFeePct,
       max: MIDNIGHT_MAX_REFERRAL_FEE_PCT,
     });
     this.message = `Referral fee percentage "${referralFeePct}" must be below WAD; the SDK also caps referral fees at 10%. Reduce referralFeePct or disable the referral fee.`;
-    this.name = "ReferralFeePctExceededError";
+    this.name = 'ReferralFeePctExceededError';
   }
 }
 
@@ -963,12 +1045,12 @@ export class MidnightReferralFeePctExceededError extends InputExceedsMaxError {
    */
   public constructor(public readonly referralFeePct: bigint) {
     super({
-      field: "referralFeePct",
+      field: 'referralFeePct',
       value: referralFeePct,
       max: MIDNIGHT_MAX_REFERRAL_FEE_PCT,
     });
     this.message = `Referral fee "${referralFeePct}" exceeds the SDK's 10% referral-fee cap "${MIDNIGHT_MAX_REFERRAL_FEE_PCT}". Reduce referralFeePct.`;
-    this.name = "MidnightReferralFeePctExceededError";
+    this.name = 'MidnightReferralFeePctExceededError';
   }
 }
 
@@ -976,9 +1058,9 @@ export class MidnightReferralFeePctExceededError extends InputExceedsMaxError {
 export class MixedBundlesFundingError extends Error {
   public constructor() {
     super(
-      "Bundles funding accepts either amount or nativeAmount, not both. Choose one funding source and rebuild the transaction.",
+      'Bundles funding accepts either amount or nativeAmount, not both. Choose one funding source and rebuild the transaction.',
     );
-    this.name = "MixedBundlesFundingError";
+    this.name = 'MixedBundlesFundingError';
   }
 }
 
@@ -986,9 +1068,9 @@ export class MixedBundlesFundingError extends Error {
 export class AmountAndSharesExclusiveError extends Error {
   public constructor() {
     super(
-      "Vault migration requires exactly one of assets or shares. Choose the desired withdrawal mode and rebuild the transaction.",
+      'Vault migration requires exactly one of assets or shares. Choose the desired withdrawal mode and rebuild the transaction.',
     );
-    this.name = "AmountAndSharesExclusiveError";
+    this.name = 'AmountAndSharesExclusiveError';
   }
 }
 
@@ -998,7 +1080,7 @@ export class SameVaultMigrationError extends Error {
     super(
       `Source and destination vault are both "${vault}". Select a different destination vault.`,
     );
-    this.name = "SameVaultMigrationError";
+    this.name = 'SameVaultMigrationError';
   }
 }
 
@@ -1015,7 +1097,7 @@ export class ReallocationLoanTokenMismatchError extends Error {
     super(
       `Reallocation source loan token "${actual}" does not match target loan token "${expected}". Recompute reallocations for the target market.`,
     );
-    this.name = "ReallocationLoanTokenMismatchError";
+    this.name = 'ReallocationLoanTokenMismatchError';
   }
 }
 
@@ -1034,7 +1116,7 @@ export class UnsupportedAuthorizationOperatorError extends Error {
     super(
       `Authorization operator "${authorized}" is not supported on chain ${chainId}. Pass the chain's registered BlueBundlesV1 address.`,
     );
-    this.name = "UnsupportedAuthorizationOperatorError";
+    this.name = 'UnsupportedAuthorizationOperatorError';
   }
 }
 
@@ -1058,14 +1140,14 @@ export class InvalidLeverageOperationError extends Error {
     public readonly field: string,
     input: unknown,
   ) {
-    const value = typeof input === "string" ? input : undefined;
-    const valueType = input === null ? "null" : typeof input;
+    const value = typeof input === 'string' ? input : undefined;
+    const valueType = input === null ? 'null' : typeof input;
     super(
       `Leverage input field "${field}" is invalid, got ${value === undefined ? `a value of type "${valueType}"` : `"${value}"`}. Pass type "lever", "delever" or "close", bigint amounts and allowances, and valid addresses.`,
     );
     this.value = value;
     this.valueType = valueType;
-    this.name = "InvalidLeverageOperationError";
+    this.name = 'InvalidLeverageOperationError';
   }
 }
 
@@ -1073,9 +1155,9 @@ export class InvalidLeverageOperationError extends Error {
 export class ReallocationsRequireBorrowError extends Error {
   public constructor() {
     super(
-      "BlueBundlesV1 reallocations require a positive borrowAssets value. Remove the reallocations or add a borrow leg.",
+      'BlueBundlesV1 reallocations require a positive borrowAssets value. Remove the reallocations or add a borrow leg.',
     );
-    this.name = "ReallocationsRequireBorrowError";
+    this.name = 'ReallocationsRequireBorrowError';
   }
 }
 
@@ -1092,15 +1174,12 @@ export class MaxRepayAssetsBelowRepayAssetsError extends Error {
     super(
       `maxRepayAssets "${maxRepayAssets}" cannot cover required repay funding "${repayAssets}". Increase maxRepayAssets to include the repayment and referral fee.`,
     );
-    this.name = "MaxRepayAssetsBelowRepayAssetsError";
+    this.name = 'MaxRepayAssetsBelowRepayAssetsError';
   }
 }
 
 /** Requirement signature kind accepted by action-output transaction builders. */
-export type RequirementSignatureKind =
-  | "permit"
-  | "permit2SignatureTransfer"
-  | "authorization";
+export type RequirementSignatureKind = 'permit' | 'permit2SignatureTransfer' | 'authorization';
 
 /**
  * Thrown when `buildTx` receives more than one requirement signature of the same kind.
@@ -1110,10 +1189,21 @@ export type RequirementSignatureKind =
  *
  * @example
  * ```ts
- * import { AmbiguousRequirementSignaturesError } from "@morpho-org/morpho-sdk";
+ * import {
+ *   AmbiguousRequirementSignaturesError,
+ *   type RequirementSignature,
+ *   selectRequirementSignatures,
+ * } from "@morpho-org/morpho-sdk";
  *
- * if (error instanceof AmbiguousRequirementSignaturesError) {
- *   // Pass a single signature per accepted kind to buildTx.
+ * declare const signatures: readonly RequirementSignature[]; // The array passed to buildTx.
+ * try {
+ *   selectRequirementSignatures(signatures, { permit: true });
+ * } catch (error) {
+ *   if (error instanceof AmbiguousRequirementSignaturesError) {
+ *     // Pass a single signature per accepted kind to buildTx.
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -1126,7 +1216,7 @@ export class AmbiguousRequirementSignaturesError extends Error {
     super(
       `Expected at most one ${kind} signature but received ${count}. Pass a single ${kind} signature to buildTx.`,
     );
-    this.name = "AmbiguousRequirementSignaturesError";
+    this.name = 'AmbiguousRequirementSignaturesError';
   }
 }
 
@@ -1136,10 +1226,21 @@ export class AmbiguousRequirementSignaturesError extends Error {
  *
  * @example
  * ```ts
- * import { UnexpectedRequirementSignatureError } from "@morpho-org/morpho-sdk";
+ * import {
+ *   UnexpectedRequirementSignatureError,
+ *   type RequirementSignature,
+ *   selectRequirementSignatures,
+ * } from "@morpho-org/morpho-sdk";
  *
- * if (error instanceof UnexpectedRequirementSignatureError) {
- *   // Remove the signature this operation does not use from the buildTx array.
+ * declare const signatures: readonly RequirementSignature[]; // The array passed to buildTx.
+ * try {
+ *   selectRequirementSignatures(signatures, { permit: true });
+ * } catch (error) {
+ *   if (error instanceof UnexpectedRequirementSignatureError) {
+ *     // Remove the signature this operation does not use from the buildTx array.
+ *   } else {
+ *     throw error;
+ *   }
  * }
  * ```
  */
@@ -1151,7 +1252,7 @@ export class UnexpectedRequirementSignatureError extends Error {
     super(
       `Received a ${kind} signature that this operation does not consume. Remove it from the buildTx signatures array.`,
     );
-    this.name = "UnexpectedRequirementSignatureError";
+    this.name = 'UnexpectedRequirementSignatureError';
   }
 }
 
@@ -1164,27 +1265,23 @@ export class UnsupportedRequirementSignatureError extends Error {
     super(
       `Received a requirement signature with unsupported action type "${type}". Re-run getRequirements() and sign the current requirements.`,
     );
-    this.name = "UnsupportedRequirementSignatureError";
+    this.name = 'UnsupportedRequirementSignatureError';
   }
 }
 
 /** Thrown when a viem client's account address does not match the address required by the call. */
 export class AddressMismatchError extends Error {
   constructor(clientAddress: Address, argsAddress: Address) {
-    super(
-      `Address mismatch between client: ${clientAddress} and args: ${argsAddress}`,
-    );
-    this.name = "AddressMismatchError";
+    super(`Address mismatch between client: ${clientAddress} and args: ${argsAddress}`);
+    this.name = 'AddressMismatchError';
   }
 }
 
 /** Thrown when a viem client's chain id does not match the chain id required by the call. */
 export class ChainIdMismatchError extends Error {
   constructor(clientChainId: number | undefined, argsChainId: number) {
-    super(
-      `Chain ID mismatch between client: ${clientChainId} and args: ${argsChainId}`,
-    );
-    this.name = "ChainIdMismatchError";
+    super(`Chain ID mismatch between client: ${clientChainId} and args: ${argsChainId}`);
+    this.name = 'ChainIdMismatchError';
   }
 }
 
@@ -1195,7 +1292,7 @@ export class ChainIdMismatchError extends Error {
 export class CryptoUnavailableError extends Error {
   constructor(feature: string) {
     super(`Crypto API is required for ${feature} but is unavailable.`);
-    this.name = "CryptoUnavailableError";
+    this.name = 'CryptoUnavailableError';
   }
 }
 
@@ -1203,7 +1300,7 @@ export class CryptoUnavailableError extends Error {
 export class MissingClientPropertyError extends Error {
   constructor(property: string) {
     super(`A required ${property} is missing from the client.`);
-    this.name = "MissingClientPropertyError";
+    this.name = 'MissingClientPropertyError';
   }
 }
 
@@ -1216,15 +1313,13 @@ export class UnsupportedErc20ApprovalSpenderError extends Error {
     readonly midnight?: Address;
     readonly supportedSpenders?: readonly (Address | undefined)[];
   }) {
-    const supported = (
-      params.supportedSpenders ?? [params.permit2, params.midnight]
-    )
+    const supported = (params.supportedSpenders ?? [params.permit2, params.midnight])
       .filter((address) => address != null)
       .join('", "');
     super(
       `Requirement spender "${params.spender}" is not supported on chain "${params.chainId}". Use "${supported}".`,
     );
-    this.name = "UnsupportedErc20ApprovalSpenderError";
+    this.name = 'UnsupportedErc20ApprovalSpenderError';
   }
 }
 
@@ -1238,7 +1333,7 @@ export class UnsupportedMidnightAuthorizationTargetError extends Error {
     super(
       `Midnight authorization target "${params.authorized}" is not supported on chain "${params.chainId}". Use "${params.supportedTargets.join('", "')}".`,
     );
-    this.name = "UnsupportedMidnightAuthorizationTargetError";
+    this.name = 'UnsupportedMidnightAuthorizationTargetError';
   }
 }
 
@@ -1247,20 +1342,18 @@ export class MissingAccrualPositionError extends Error {
   constructor(market?: string) {
     super(
       market == null
-        ? "Accrual position is missing. Fetch the position data and try again."
+        ? 'Accrual position is missing. Fetch the position data and try again.'
         : `Accrual position is missing for market: ${market}`,
     );
-    this.name = "MissingAccrualPositionError";
+    this.name = 'MissingAccrualPositionError';
   }
 }
 
 /** Thrown when a slippage tolerance exceeds `MAX_SLIPPAGE_TOLERANCE` (10%). */
 export class ExcessiveSlippageToleranceError extends Error {
   constructor(slippageTolerance: bigint) {
-    super(
-      `Slippage tolerance ${slippageTolerance} exceeds maximum allowed (10%)`,
-    );
-    this.name = "ExcessiveSlippageToleranceError";
+    super(`Slippage tolerance ${slippageTolerance} exceeds maximum allowed (10%)`);
+    this.name = 'ExcessiveSlippageToleranceError';
   }
 }
 
@@ -1268,7 +1361,7 @@ export class ExcessiveSlippageToleranceError extends Error {
 export class EmptyDeallocationsError extends Error {
   constructor(vault: Address) {
     super(`Deallocations list cannot be empty for vault: ${vault}`);
-    this.name = "EmptyDeallocationsError";
+    this.name = 'EmptyDeallocationsError';
   }
 }
 
@@ -1278,7 +1371,7 @@ export class DepositAmountMismatchError extends Error {
     super(
       `Deposit amount "${depositAmount}" does not match requirement signature amount "${signatureAmount}"`,
     );
-    this.name = "DepositAmountMismatchError";
+    this.name = 'DepositAmountMismatchError';
   }
 }
 
@@ -1288,7 +1381,7 @@ export class DepositAssetMismatchError extends Error {
     super(
       `Deposit asset "${depositAsset}" does not match requirement signature asset "${signatureAsset}"`,
     );
-    this.name = "DepositAssetMismatchError";
+    this.name = 'DepositAssetMismatchError';
   }
 }
 
@@ -1298,7 +1391,7 @@ export class DepositOwnerMismatchError extends Error {
     super(
       `Deposit owner "${depositOwner}" does not match requirement signature owner "${signatureOwner}"`,
     );
-    this.name = "DepositOwnerMismatchError";
+    this.name = 'DepositOwnerMismatchError';
   }
 }
 
@@ -1308,7 +1401,7 @@ export class DepositSpenderMismatchError extends Error {
     super(
       `Deposit spender "${depositSpender}" does not match requirement signature spender "${signatureSpender}"`,
     );
-    this.name = "DepositSpenderMismatchError";
+    this.name = 'DepositSpenderMismatchError';
   }
 }
 
@@ -1318,17 +1411,15 @@ export class NativeAmountOnNonWNativeVaultError extends Error {
     super(
       `Cannot use nativeAmount: vault asset ${vaultAsset} is not the wrapped native token ${wNative}`,
     );
-    this.name = "NativeAmountOnNonWNativeVaultError";
+    this.name = 'NativeAmountOnNonWNativeVaultError';
   }
 }
 
 /** Thrown when a `nativeAmount` is supplied but the chain has no configured wNative address. */
 export class ChainWNativeMissingError extends Error {
   constructor(chainId: number) {
-    super(
-      `Chain ${chainId} does not have a configured wrapped native token (wNative)`,
-    );
-    this.name = "ChainWNativeMissingError";
+    super(`Chain ${chainId} does not have a configured wrapped native token (wNative)`);
+    this.name = 'ChainWNativeMissingError';
   }
 }
 
@@ -1339,10 +1430,8 @@ export class VaultAddressMismatchError extends Error {
   /** Vault address found in the supplied snapshot. */
   readonly actual: Address;
   constructor(vaultAddress: Address, argsVaultAddress: Address) {
-    super(
-      `Vault address mismatch between vault: ${vaultAddress} and args: ${argsVaultAddress}`,
-    );
-    this.name = "VaultAddressMismatchError";
+    super(`Vault address mismatch between vault: ${vaultAddress} and args: ${argsVaultAddress}`);
+    this.name = 'VaultAddressMismatchError';
     this.expected = vaultAddress;
     this.actual = argsVaultAddress;
   }
@@ -1351,10 +1440,8 @@ export class VaultAddressMismatchError extends Error {
 /** Thrown when an action uses `nativeAmount` but the target asset is not the chain's wNative. */
 export class NativeAmountOnNonWNativeAssetError extends Error {
   constructor(asset: Address, wNative: Address) {
-    super(
-      `Cannot use nativeAmount: asset ${asset} is not the wrapped native token ${wNative}`,
-    );
-    this.name = "NativeAmountOnNonWNativeAssetError";
+    super(`Cannot use nativeAmount: asset ${asset} is not the wrapped native token ${wNative}`);
+    this.name = 'NativeAmountOnNonWNativeAssetError';
   }
 }
 
@@ -1364,37 +1451,31 @@ export class BorrowExceedsSafeLtvError extends Error {
     super(
       `Borrow amount ${borrowAmount} exceeds safe maximum ${maxSafeBorrow} (LLTV minus buffer). Reduce borrow or increase collateral.`,
     );
-    this.name = "BorrowExceedsSafeLtvError";
+    this.name = 'BorrowExceedsSafeLtvError';
   }
 }
 
 /** Thrown when the market's oracle price is unavailable and position health cannot be validated. */
 export class MissingMarketPriceError extends Error {
   constructor(market: string) {
-    super(
-      `Oracle price unavailable for market ${market}. Cannot validate position health.`,
-    );
-    this.name = "MissingMarketPriceError";
+    super(`Oracle price unavailable for market ${market}. Cannot validate position health.`);
+    this.name = 'MissingMarketPriceError';
   }
 }
 
 /** Thrown when a `MarketParams.id` does not match the expected market id derived from the other fields. */
 export class MarketIdMismatchError extends Error {
   constructor(marketId: string, expectedMarketId: string) {
-    super(
-      `Market ${marketId} does not match expected market ${expectedMarketId}`,
-    );
-    this.name = "MarketIdMismatchError";
+    super(`Market ${marketId} does not match expected market ${expectedMarketId}`);
+    this.name = 'MarketIdMismatchError';
   }
 }
 
 /** Thrown when an accrual position belongs to a different user than the one expected by the call. */
 export class AccrualPositionUserMismatchError extends Error {
   constructor(positionUser: string, expectedUser: string) {
-    super(
-      `Accrual position user ${positionUser} does not match expected user ${expectedUser}`,
-    );
-    this.name = "AccrualPositionUserMismatchError";
+    super(`Accrual position user ${positionUser} does not match expected user ${expectedUser}`);
+    this.name = 'AccrualPositionUserMismatchError';
   }
 }
 
@@ -1404,7 +1485,7 @@ export class ReallocationWithdrawalOnTargetMarketError extends Error {
     super(
       `Reallocation withdrawal cannot include the target market ${marketId} for vault ${vault}.`,
     );
-    this.name = "ReallocationWithdrawalOnTargetMarketError";
+    this.name = 'ReallocationWithdrawalOnTargetMarketError';
   }
 }
 
@@ -1424,10 +1505,10 @@ export class InvalidVaultV2BlueReallocationShapeError extends Error {
   /** @param options - Optional underlying failure, kept as `cause`. */
   public constructor(options?: ErrorOptions) {
     super(
-      "Reallocation entry is not a valid Vault V2 reallocation. High-level Blue writes accept only VaultV2BlueReallocation entries (e.g. from getVaultV2BlueReallocations()). Use morpho-sdk v5 if Vault V1 reallocations are required.",
+      'Reallocation entry is not a valid Vault V2 reallocation. High-level Blue writes accept only VaultV2BlueReallocation entries (e.g. from getVaultV2BlueReallocations()). Use morpho-sdk v5 if Vault V1 reallocations are required.',
       options,
     );
-    this.name = "InvalidVaultV2BlueReallocationShapeError";
+    this.name = 'InvalidVaultV2BlueReallocationShapeError';
   }
 }
 
@@ -1449,11 +1530,9 @@ export class InvalidReallocationAddressError extends Error {
   /**
    * @param field - Reallocation address field that is absent or malformed.
    */
-  public constructor(
-    public readonly field: "vault" | "from.adapter" | "to.adapter",
-  ) {
+  public constructor(public readonly field: 'vault' | 'from.adapter' | 'to.adapter') {
     super(`Reallocation "${field}" must be a valid address.`);
-    this.name = "InvalidReallocationAddressError";
+    this.name = 'InvalidReallocationAddressError';
   }
 }
 
@@ -1476,7 +1555,7 @@ export class InvalidReallocationSourceTypeError extends Error {
    */
   public constructor(
     public readonly sourceType: string | undefined,
-    public readonly missingField?: "adapter" | "marketParams",
+    public readonly missingField?: 'adapter' | 'marketParams',
   ) {
     let message: string;
     if (missingField != null) {
@@ -1487,7 +1566,7 @@ export class InvalidReallocationSourceTypeError extends Error {
       message = `Reallocation source type must be "market" or "idle", got "${sourceType}".`;
     }
     super(message);
-    this.name = "InvalidReallocationSourceTypeError";
+    this.name = 'InvalidReallocationSourceTypeError';
   }
 }
 
@@ -1533,7 +1612,7 @@ export class InconsistentReallocationPenaltyError extends Error {
     this.vault = params.vault;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "InconsistentReallocationPenaltyError";
+    this.name = 'InconsistentReallocationPenaltyError';
   }
 }
 
@@ -1543,35 +1622,27 @@ export class MutuallyExclusiveRepayAmountsError extends Error {
     super(
       `Exactly one of assets or shares must be non-zero for market: ${market}. Both were provided.`,
     );
-    this.name = "MutuallyExclusiveRepayAmountsError";
+    this.name = 'MutuallyExclusiveRepayAmountsError';
   }
 }
 
 /** Thrown when a withdraw amount exceeds the position's available collateral. */
 export class WithdrawExceedsCollateralError extends Error {
-  constructor(params: {
-    withdrawAmount: bigint;
-    available: bigint;
-    market: string;
-  }) {
+  constructor(params: { withdrawAmount: bigint; available: bigint; market: string }) {
     super(
       `Withdraw amount ${params.withdrawAmount} exceeds available collateral ${params.available} for market: ${params.market}`,
     );
-    this.name = "WithdrawExceedsCollateralError";
+    this.name = 'WithdrawExceedsCollateralError';
   }
 }
 
 /** Thrown when a collateral withdrawal would leave the borrower's position above the LLTV-buffered safe maximum. */
 export class WithdrawMakesPositionUnhealthyError extends Error {
-  constructor(params: {
-    withdrawAmount: bigint;
-    borrowAssets: bigint;
-    maxSafeBorrow: bigint;
-  }) {
+  constructor(params: { withdrawAmount: bigint; borrowAssets: bigint; maxSafeBorrow: bigint }) {
     super(
       `Withdrawing ${params.withdrawAmount} collateral would make position unhealthy. Max safe borrow after withdrawal: ${params.maxSafeBorrow}. Actual Borrow assets: ${params.borrowAssets}.`,
     );
-    this.name = "WithdrawMakesPositionUnhealthyError";
+    this.name = 'WithdrawMakesPositionUnhealthyError';
   }
 }
 
@@ -1581,7 +1652,7 @@ export class RepayExceedsDebtError extends Error {
     super(
       `Repay amount ${params.repayAmount} exceeds outstanding debt ${params.debt} for market: ${params.market}`,
     );
-    this.name = "RepayExceedsDebtError";
+    this.name = 'RepayExceedsDebtError';
   }
 }
 
@@ -1589,10 +1660,10 @@ export class RepayExceedsDebtError extends Error {
 export class InvalidSignatureError extends Error {
   constructor(options?: ErrorOptions) {
     super(
-      "Signature verification failed: the signed data does not match the expected signer address",
+      'Signature verification failed: the signed data does not match the expected signer address',
       options,
     );
-    this.name = "InvalidSignatureError";
+    this.name = 'InvalidSignatureError';
   }
 }
 
@@ -1605,20 +1676,16 @@ export class MalformedSignatureError extends InvalidSignatureError {
   /** Signature byte length, when it is an even-length hex string. */
   readonly signatureByteLength: number | undefined;
 
-  constructor(params: {
-    readonly signature: unknown;
-    readonly cause: unknown;
-  }) {
+  constructor(params: { readonly signature: unknown; readonly cause: unknown }) {
     super({ cause: params.cause });
-    this.name = "MalformedSignatureError";
+    this.name = 'MalformedSignatureError';
     this.message =
-      "Signature verification failed: the wallet returned a malformed signature. Check the wallet signing transport and sign the typed data again.";
+      'Signature verification failed: the wallet returned a malformed signature. Check the wallet signing transport and sign the typed data again.';
     this.signatureType = typeof params.signature;
     this.signatureIsHex =
-      typeof params.signature === "string" &&
-      /^0x(?:[0-9a-fA-F]{2})*$/.test(params.signature);
+      typeof params.signature === 'string' && /^0x(?:[0-9a-fA-F]{2})*$/.test(params.signature);
     this.signatureByteLength =
-      this.signatureIsHex && typeof params.signature === "string"
+      this.signatureIsHex && typeof params.signature === 'string'
         ? (params.signature.length - 2) / 2
         : undefined;
   }
@@ -1626,15 +1693,11 @@ export class MalformedSignatureError extends InvalidSignatureError {
 
 /** Thrown when a repay in shares mode supplies more shares than the borrower owes. */
 export class RepaySharesExceedDebtError extends Error {
-  constructor(params: {
-    repayShares: bigint;
-    borrowShares: bigint;
-    market: string;
-  }) {
+  constructor(params: { repayShares: bigint; borrowShares: bigint; market: string }) {
     super(
       `Repay shares ${params.repayShares} exceed outstanding borrow shares ${params.borrowShares} for market: ${params.market}`,
     );
-    this.name = "RepaySharesExceedDebtError";
+    this.name = 'RepaySharesExceedDebtError';
   }
 }
 
@@ -1661,7 +1724,7 @@ export class InsufficientSharedLiquidityError extends Error {
     super(
       `Shared liquidity is insufficient on market ${params.marketId}: shortfall "${params.shortfall}", available "${params.available}". Reduce the operation amount or wait for additional vault liquidity.`,
     );
-    this.name = "InsufficientSharedLiquidityError";
+    this.name = 'InsufficientSharedLiquidityError';
   }
 }
 
@@ -1672,7 +1735,7 @@ export class UnknownReallocationMarketError extends UnknownDataError {
    */
   constructor(public readonly marketId: MarketId) {
     super(`unknown reallocation market "${marketId}"`);
-    this.name = "UnknownReallocationMarketError";
+    this.name = 'UnknownReallocationMarketError';
   }
 }
 
@@ -1683,7 +1746,7 @@ export class UnknownReallocationVaultError extends UnknownDataError {
    */
   constructor(public readonly vault: Address) {
     super(`unknown reallocation vault "${vault}"`);
-    this.name = "UnknownReallocationVaultError";
+    this.name = 'UnknownReallocationVaultError';
   }
 }
 
@@ -1698,7 +1761,7 @@ export class UnknownReallocationAllocationError extends UnknownDataError {
     public readonly id: Hash,
   ) {
     super(`unknown reallocation allocation "${id}" for vault "${vault}"`);
-    this.name = "UnknownReallocationAllocationError";
+    this.name = 'UnknownReallocationAllocationError';
   }
 }
 
@@ -1707,7 +1770,7 @@ export class UnknownReallocationPublicAllocatorConfigError extends UnknownDataEr
   /** @param vault - Vault V2 address with missing allocator configuration. */
   constructor(public readonly vault: Address) {
     super(`unknown public allocator configuration for vault "${vault}"`);
-    this.name = "UnknownReallocationPublicAllocatorConfigError";
+    this.name = 'UnknownReallocationPublicAllocatorConfigError';
   }
 }
 
@@ -1716,7 +1779,7 @@ export class UnknownReallocationActiveAdaptersError extends UnknownDataError {
   /** @param vault - Vault V2 address with missing active-adapter state. */
   constructor(public readonly vault: Address) {
     super(`unknown active adapters for reallocation vault "${vault}"`);
-    this.name = "UnknownReallocationActiveAdaptersError";
+    this.name = 'UnknownReallocationActiveAdaptersError';
   }
 }
 
@@ -1730,10 +1793,8 @@ export class UnknownReallocationMarketPublicAllocatorConfigError extends Unknown
     public readonly vault: Address,
     public readonly adapterMarketCapId: Hash,
   ) {
-    super(
-      `unknown public allocator configuration "${adapterMarketCapId}" for vault "${vault}"`,
-    );
-    this.name = "UnknownReallocationMarketPublicAllocatorConfigError";
+    super(`unknown public allocator configuration "${adapterMarketCapId}" for vault "${vault}"`);
+    this.name = 'UnknownReallocationMarketPublicAllocatorConfigError';
   }
 }
 
@@ -1748,7 +1809,7 @@ export class UnknownReallocationAdapterError extends UnknownDataError {
     public readonly adapter: Address,
   ) {
     super(`unknown reallocation adapter "${adapter}" for vault "${vault}"`);
-    this.name = "UnknownReallocationAdapterError";
+    this.name = 'UnknownReallocationAdapterError';
   }
 }
 
@@ -1765,7 +1826,7 @@ export class ReallocationAllocationUnderflowError extends Error {
     super(
       `Reallocation change "${params.change}" exceeds allocation "${params.allocation}" for id "${params.id}" on vault "${params.vault}". Refresh the reallocation data and recompute the plan.`,
     );
-    this.name = "ReallocationAllocationUnderflowError";
+    this.name = 'ReallocationAllocationUnderflowError';
   }
 }
 
@@ -1783,17 +1844,15 @@ export class ReallocationAdapterSupplySharesUnderflowError extends Error {
     super(
       `Reallocation withdraw shares "${params.withdrawnShares}" exceed adapter supply shares "${params.supplyShares}" on market "${params.marketId}" for adapter "${params.adapter}". Refresh the reallocation data and recompute the plan.`,
     );
-    this.name = "ReallocationAdapterSupplySharesUnderflowError";
+    this.name = 'ReallocationAdapterSupplySharesUnderflowError';
   }
 }
 
 /** Thrown when a Midnight batch cancellation has no offer groups. */
 export class EmptyMidnightGroupCancellationsError extends Error {
   constructor() {
-    super(
-      "Midnight group cancellations cannot be empty. Pass at least one offer group to cancel.",
-    );
-    this.name = "EmptyMidnightGroupCancellationsError";
+    super('Midnight group cancellations cannot be empty. Pass at least one offer group to cancel.');
+    this.name = 'EmptyMidnightGroupCancellationsError';
   }
 }
 
@@ -1801,9 +1860,9 @@ export class EmptyMidnightGroupCancellationsError extends Error {
 export class EmptyMidnightCollateralSuppliesError extends Error {
   constructor() {
     super(
-      "Midnight collateral supplies cannot be empty. Pass at least one collateral supply, or use `makeBorrow` to publish without collateral.",
+      'Midnight collateral supplies cannot be empty. Pass at least one collateral supply, or use `makeBorrow` to publish without collateral.',
     );
-    this.name = "EmptyMidnightCollateralSuppliesError";
+    this.name = 'EmptyMidnightCollateralSuppliesError';
   }
 }
 
@@ -1811,9 +1870,9 @@ export class EmptyMidnightCollateralSuppliesError extends Error {
 export class EmptyMidnightCollateralWithdrawalsError extends Error {
   constructor() {
     super(
-      "Midnight collateral withdrawals cannot be empty. Pass at least one collateral withdrawal.",
+      'Midnight collateral withdrawals cannot be empty. Pass at least one collateral withdrawal.',
     );
-    this.name = "EmptyMidnightCollateralWithdrawalsError";
+    this.name = 'EmptyMidnightCollateralWithdrawalsError';
   }
 }
 
@@ -1823,7 +1882,7 @@ export class DuplicateMidnightCollateralIndexError extends Error {
     super(
       `Midnight collateral batch repeats index "${collateralIndex}". Pass each collateral index once.`,
     );
-    this.name = "DuplicateMidnightCollateralIndexError";
+    this.name = 'DuplicateMidnightCollateralIndexError';
   }
 }
 
@@ -1833,31 +1892,25 @@ export class DuplicateMidnightGroupCancellationError extends Error {
     super(
       `Midnight group cancellation "${params.index}" repeats group "${params.group}". Pass each offer group once.`,
     );
-    this.name = "DuplicateMidnightGroupCancellationError";
+    this.name = 'DuplicateMidnightGroupCancellationError';
   }
 }
 
 /** Thrown when a Midnight flow needs at least one takeable offer. */
 export class EmptyMidnightTakeableOffersError extends Error {
   constructor() {
-    super(
-      "Midnight takeable offers cannot be empty. Refresh the quote and try again.",
-    );
-    this.name = "EmptyMidnightTakeableOffersError";
+    super('Midnight takeable offers cannot be empty. Refresh the quote and try again.');
+    this.name = 'EmptyMidnightTakeableOffersError';
   }
 }
 
 /** Thrown when a Midnight offer has the wrong maker side for the requested flow. */
 export class MidnightOfferSideMismatchError extends Error {
-  constructor(params: {
-    index: number;
-    expectedBuy: boolean;
-    actualBuy: boolean;
-  }) {
+  constructor(params: { index: number; expectedBuy: boolean; actualBuy: boolean }) {
     super(
       `Midnight offer "${params.index}" has buy="${params.actualBuy}", expected "${params.expectedBuy}". Use the matching flow or rebuild the offer list.`,
     );
-    this.name = "MidnightOfferSideMismatchError";
+    this.name = 'MidnightOfferSideMismatchError';
   }
 }
 
@@ -1867,7 +1920,7 @@ export class MidnightOfferReduceOnlyError extends Error {
     super(
       `Midnight offer "${params.index}" is reduce-only. Rebuild the offer with reduceOnly=false; reduce-only exits need a dedicated exit flow.`,
     );
-    this.name = "MidnightOfferReduceOnlyError";
+    this.name = 'MidnightOfferReduceOnlyError';
   }
 }
 
@@ -1881,7 +1934,7 @@ export class MidnightOfferMakerMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" belongs to maker "${params.actualMaker}", expected "${params.expectedMaker}". Rebuild the offer set for the active account.`,
     );
-    this.name = "MidnightOfferMakerMismatchError";
+    this.name = 'MidnightOfferMakerMismatchError';
   }
 }
 
@@ -1897,16 +1950,13 @@ export class MidnightOfferContinuousFeeCapError extends Error {
    * @param params.index - Offer index in the maker tree.
    * @param params.continuousFeeCap - Continuous fee cap supplied on the offer.
    */
-  public constructor(params: {
-    readonly index: number;
-    readonly continuousFeeCap: bigint;
-  }) {
+  public constructor(params: { readonly index: number; readonly continuousFeeCap: bigint }) {
     super(
       `Midnight offer "${params.index}" has continuous fee cap "${params.continuousFeeCap}". Maker offers must use 0n; rebuild the offer with its fee cap set to zero.`,
     );
     this.index = params.index;
     this.continuousFeeCap = params.continuousFeeCap;
-    this.name = "MidnightOfferContinuousFeeCapError";
+    this.name = 'MidnightOfferContinuousFeeCapError';
   }
 }
 
@@ -1936,7 +1986,7 @@ export class MidnightOfferSellerReceiverMismatchError extends Error {
     this.index = params.index;
     this.expectedReceiver = params.expectedReceiver;
     this.actualReceiver = params.actualReceiver;
-    this.name = "MidnightOfferSellerReceiverMismatchError";
+    this.name = 'MidnightOfferSellerReceiverMismatchError';
   }
 }
 
@@ -1947,15 +1997,13 @@ export class UnboundedMidnightTakeInputError extends Error {
    */
   public constructor(
     public readonly field:
-      | "target.units"
-      | "target.maxBuyerAssets"
-      | "target.maxUnits"
-      | "deadline",
+      | 'target.units'
+      | 'target.maxBuyerAssets'
+      | 'target.maxUnits'
+      | 'deadline',
   ) {
-    super(
-      `Midnight "${field}" cannot be maxUint256. Provide an explicit bounded value.`,
-    );
-    this.name = "UnboundedMidnightTakeInputError";
+    super(`Midnight "${field}" cannot be maxUint256. Provide an explicit bounded value.`);
+    this.name = 'UnboundedMidnightTakeInputError';
   }
 }
 
@@ -1972,30 +2020,30 @@ export class MidnightTakeableOffersNotFillableError extends Error {
     readonly index: number;
     /** Why the offer cannot fill. */
     readonly reason:
-      | "expired"
-      | "notStarted"
-      | "selfTake"
-      | "continuousFeeCapBelowMarketFee"
-      | "zeroUnits"
-      | "receiverIfMakerIsSellerNotZero"
-      | "marketMatured"
-      | "zeroBuyerPrice"
-      | "buyerPriceAboveOne"
-      | "priceBelowSettlementFee"
-      | "tickOutOfRange";
+      | 'expired'
+      | 'notStarted'
+      | 'selfTake'
+      | 'continuousFeeCapBelowMarketFee'
+      | 'zeroUnits'
+      | 'receiverIfMakerIsSellerNotZero'
+      | 'marketMatured'
+      | 'zeroBuyerPrice'
+      | 'buyerPriceAboveOne'
+      | 'priceBelowSettlementFee'
+      | 'tickOutOfRange';
   }[];
 
   /**
    * @param offers - Every supplied offer with the reason it cannot fill.
    */
-  public constructor(offers: MidnightTakeableOffersNotFillableError["offers"]) {
+  public constructor(offers: MidnightTakeableOffersNotFillableError['offers']) {
     super(
       `No Midnight takeable offer can fill: ${offers
         .map(({ index, reason }) => `offer "${index}" is "${reason}"`)
-        .join(", ")}. Refresh the quote and try again.`,
+        .join(', ')}. Refresh the quote and try again.`,
     );
     this.offers = offers;
-    this.name = "MidnightTakeableOffersNotFillableError";
+    this.name = 'MidnightTakeableOffersNotFillableError';
   }
 }
 
@@ -2006,11 +2054,11 @@ export class MidnightTakeableOffersNotFillableError extends Error {
 export class MidnightTakeTargetUnreachableError extends Error {
   /** Target bound that cannot be met, or `takeableOffers` when the offers lack capacity. */
   public readonly field:
-    | "target.minSellerAssets"
-    | "target.maxUnits"
-    | "target.maxBuyerAssets"
-    | "repay.maxBuyerAssets"
-    | "takeableOffers";
+    | 'target.minSellerAssets'
+    | 'target.maxUnits'
+    | 'target.maxBuyerAssets'
+    | 'repay.maxBuyerAssets'
+    | 'takeableOffers';
   /** Supplied bound, or the fillable units for `takeableOffers`. */
   public readonly value: bigint;
   /** Bound the target needs. */
@@ -2023,23 +2071,23 @@ export class MidnightTakeTargetUnreachableError extends Error {
    * @param params.limit - Bound the target needs.
    */
   public constructor(params: {
-    readonly field: MidnightTakeTargetUnreachableError["field"];
+    readonly field: MidnightTakeTargetUnreachableError['field'];
     readonly value: bigint;
     readonly limit: bigint;
   }) {
     super(
       {
-        "target.minSellerAssets": `Midnight "target.minSellerAssets" "${params.value}" exceeds the most the seller can receive, "${params.limit}", since each unit sells for at most one asset and the referral fee is deducted. Lower minSellerAssets or raise target.units.`,
-        "target.maxUnits": `Midnight "target.maxUnits" "${params.value}" is below the "${params.limit}" units needed, since each unit sells for at most one asset and the referral fee is added. Raise maxUnits or lower target.assets.`,
-        "target.maxBuyerAssets": `Midnight "target.maxBuyerAssets" "${params.value}" is below the minimum cost "${params.limit}" of the target units at the cheapest fillable price, including the referral fee. Raise maxBuyerAssets or lower target.units.`,
-        "repay.maxBuyerAssets": `Midnight "repay.maxBuyerAssets" "${params.value}" is below the position debt "${params.limit}", which a full repay pays at par. Raise maxBuyerAssets to cover the debt.`,
+        'target.minSellerAssets': `Midnight "target.minSellerAssets" "${params.value}" exceeds the most the seller can receive, "${params.limit}", since each unit sells for at most one asset and the referral fee is deducted. Lower minSellerAssets or raise target.units.`,
+        'target.maxUnits': `Midnight "target.maxUnits" "${params.value}" is below the "${params.limit}" units needed, since each unit sells for at most one asset and the referral fee is added. Raise maxUnits or lower target.assets.`,
+        'target.maxBuyerAssets': `Midnight "target.maxBuyerAssets" "${params.value}" is below the minimum cost "${params.limit}" of the target units at the cheapest fillable price, including the referral fee. Raise maxBuyerAssets or lower target.units.`,
+        'repay.maxBuyerAssets': `Midnight "repay.maxBuyerAssets" "${params.value}" is below the position debt "${params.limit}", which a full repay pays at par. Raise maxBuyerAssets to cover the debt.`,
         takeableOffers: `Midnight takeable offers can fill at most "${params.value}" units, below the "${params.limit}" units the target needs. Request a larger quote or lower the target.`,
       }[params.field],
     );
     this.field = params.field;
     this.value = params.value;
     this.limit = params.limit;
-    this.name = "MidnightTakeTargetUnreachableError";
+    this.name = 'MidnightTakeTargetUnreachableError';
   }
 }
 
@@ -2067,7 +2115,7 @@ export class MidnightContinuousFeeAboveMaxError extends Error {
     );
     this.maxContinuousFee = params.maxContinuousFee;
     this.continuousFee = params.continuousFee;
-    this.name = "MidnightContinuousFeeAboveMaxError";
+    this.name = 'MidnightContinuousFeeAboveMaxError';
   }
 }
 
@@ -2077,11 +2125,7 @@ export class MidnightContinuousFeeAboveMaxError extends Error {
  */
 export class MidnightRepayExceedsDebtError extends Error {
   /** Repay input that exceeds the debt. */
-  public readonly field:
-    | "target.units"
-    | "target.minUnits"
-    | "target.assets"
-    | "repay.assets";
+  public readonly field: 'target.units' | 'target.minUnits' | 'target.assets' | 'repay.assets';
   /** Supplied repay amount; for `target.assets`, net of the referral fee. */
   public readonly value: bigint;
   /** Debt from the position snapshot. */
@@ -2094,11 +2138,7 @@ export class MidnightRepayExceedsDebtError extends Error {
    * @param params.debt - Debt from the position snapshot.
    */
   public constructor(params: {
-    readonly field:
-      | "target.units"
-      | "target.minUnits"
-      | "target.assets"
-      | "repay.assets";
+    readonly field: 'target.units' | 'target.minUnits' | 'target.assets' | 'repay.assets';
     readonly value: bigint;
     readonly debt: bigint;
   }) {
@@ -2108,7 +2148,7 @@ export class MidnightRepayExceedsDebtError extends Error {
     this.field = params.field;
     this.value = params.value;
     this.debt = params.debt;
-    this.name = "MidnightRepayExceedsDebtError";
+    this.name = 'MidnightRepayExceedsDebtError';
   }
 }
 
@@ -2119,11 +2159,9 @@ export class MidnightZeroReceiverError extends Error {
   /**
    * @param field - Receiver field or collateral receiver field containing the zero address.
    */
-  public constructor(public readonly field: "receiver" | "collateralReceiver") {
-    super(
-      `Midnight "${field}" cannot be the zero address. Provide a valid recipient.`,
-    );
-    this.name = "MidnightZeroReceiverError";
+  public constructor(public readonly field: 'receiver' | 'collateralReceiver') {
+    super(`Midnight "${field}" cannot be the zero address. Provide a valid recipient.`);
+    this.name = 'MidnightZeroReceiverError';
   }
 }
 
@@ -2132,11 +2170,9 @@ export class MidnightZeroOnBehalfError extends Error {
   /**
    * @param field - Account field containing the zero address.
    */
-  public constructor(public readonly field: "onBehalf" | "accountAddress") {
-    super(
-      `Midnight "${field}" cannot be the zero address. Provide a valid account.`,
-    );
-    this.name = "MidnightZeroOnBehalfError";
+  public constructor(public readonly field: 'onBehalf' | 'accountAddress') {
+    super(`Midnight "${field}" cannot be the zero address. Provide a valid account.`);
+    this.name = 'MidnightZeroOnBehalfError';
   }
 }
 
@@ -2146,10 +2182,7 @@ export class MidnightZeroOnBehalfError extends Error {
  */
 export class MidnightContractReceiverError extends Error {
   /** Receiver field supplied with the contract address. */
-  public readonly field:
-    | "receiver"
-    | "collateralReceiver"
-    | "referralFeeRecipient";
+  public readonly field: 'receiver' | 'collateralReceiver' | 'referralFeeRecipient';
   /** Contract address supplied as the receiver. */
   public readonly receiver: Address;
   /** Midnight registry key (`"midnight"`, `"midnightBundlesV2"`,
@@ -2158,16 +2191,16 @@ export class MidnightContractReceiverError extends Error {
    * `"rateRatifierV1"`) or market token label (`"loanToken"`, `"collateralToken[i]"`)
    * identifying the matched contract. */
   public readonly contract:
-    | "midnight"
-    | "midnightBundlesV2"
-    | "midnightBlueBuyCallbackFactory"
-    | "midnightMempool"
-    | "ecrecoverRatifier"
-    | "ecrecoverAuthorizer"
-    | "setterRatifier"
-    | "priceRatifierV1"
-    | "rateRatifierV1"
-    | "loanToken"
+    | 'midnight'
+    | 'midnightBundlesV2'
+    | 'midnightBlueBuyCallbackFactory'
+    | 'midnightMempool'
+    | 'ecrecoverRatifier'
+    | 'ecrecoverAuthorizer'
+    | 'setterRatifier'
+    | 'priceRatifierV1'
+    | 'rateRatifierV1'
+    | 'loanToken'
     | `collateralToken[${number}]`;
 
   /**
@@ -2179,25 +2212,25 @@ export class MidnightContractReceiverError extends Error {
    *   contract.
    */
   public constructor(params: {
-    readonly field: "receiver" | "collateralReceiver" | "referralFeeRecipient";
+    readonly field: 'receiver' | 'collateralReceiver' | 'referralFeeRecipient';
     readonly receiver: Address;
     readonly contract:
-      | "midnight"
-      | "midnightBundlesV2"
-      | "midnightBlueBuyCallbackFactory"
-      | "midnightMempool"
-      | "ecrecoverRatifier"
-      | "ecrecoverAuthorizer"
-      | "setterRatifier"
-      | "priceRatifierV1"
-      | "rateRatifierV1"
-      | "loanToken"
+      | 'midnight'
+      | 'midnightBundlesV2'
+      | 'midnightBlueBuyCallbackFactory'
+      | 'midnightMempool'
+      | 'ecrecoverRatifier'
+      | 'ecrecoverAuthorizer'
+      | 'setterRatifier'
+      | 'priceRatifierV1'
+      | 'rateRatifierV1'
+      | 'loanToken'
       | `collateralToken[${number}]`;
   }) {
     super(
       `Midnight "${params.field}" "${params.receiver}" is the ${params.contract} contract, which cannot forward received assets. Provide an account address that can receive them.`,
     );
-    this.name = "MidnightContractReceiverError";
+    this.name = 'MidnightContractReceiverError';
     this.field = params.field;
     this.receiver = params.receiver;
     this.contract = params.contract;
@@ -2216,16 +2249,13 @@ export class MidnightTakeDeadlineTooFarError extends Error {
    * @param params.deadline - Deadline supplied by the caller, as a Unix timestamp in seconds.
    * @param params.maxDeadline - Latest accepted deadline, as a Unix timestamp in seconds.
    */
-  public constructor(params: {
-    readonly deadline: bigint;
-    readonly maxDeadline: bigint;
-  }) {
+  public constructor(params: { readonly deadline: bigint; readonly maxDeadline: bigint }) {
     super(
       `Midnight take deadline "${params.deadline}" is later than the one-hour limit "${params.maxDeadline}". Choose a deadline within the next hour.`,
     );
     this.deadline = params.deadline;
     this.maxDeadline = params.maxDeadline;
-    this.name = "MidnightTakeDeadlineTooFarError";
+    this.name = 'MidnightTakeDeadlineTooFarError';
   }
 }
 
@@ -2260,7 +2290,7 @@ export class MidnightBorrowTooCloseToMaturityError extends Error {
     this.deadline = params.deadline;
     this.maturity = params.maturity;
     this.latestDeadline = params.latestDeadline;
-    this.name = "MidnightBorrowTooCloseToMaturityError";
+    this.name = 'MidnightBorrowTooCloseToMaturityError';
   }
 }
 
@@ -2274,7 +2304,7 @@ export class MidnightOfferMarketChainMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" targets chain "${params.actualChainId}", expected "${params.expectedChainId}". Rebuild the offer set for the selected chain.`,
     );
-    this.name = "MidnightOfferMarketChainMismatchError";
+    this.name = 'MidnightOfferMarketChainMismatchError';
   }
 }
 
@@ -2288,20 +2318,17 @@ export class MidnightOfferMarketAddressMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" targets Midnight "${params.actualMidnight}", expected "${params.expectedMidnight}". Rebuild the offer set for the selected chain.`,
     );
-    this.name = "MidnightOfferMarketAddressMismatchError";
+    this.name = 'MidnightOfferMarketAddressMismatchError';
   }
 }
 
 /** Thrown when a Midnight market targets a different deployment than the selected chain. */
 export class MidnightMarketAddressMismatchError extends Error {
-  constructor(params: {
-    readonly expectedMidnight: Address;
-    readonly actualMidnight: Address;
-  }) {
+  constructor(params: { readonly expectedMidnight: Address; readonly actualMidnight: Address }) {
     super(
       `Midnight market targets contract "${params.actualMidnight}", expected "${params.expectedMidnight}". Use market data from the selected chain deployment.`,
     );
-    this.name = "MidnightMarketAddressMismatchError";
+    this.name = 'MidnightMarketAddressMismatchError';
   }
 }
 
@@ -2315,7 +2342,7 @@ export class MidnightOfferMarketLoanTokenMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" uses loan token "${params.actualLoanToken}", expected "${params.expectedLoanToken}". Rebuild the lend offer set for the approved loan token.`,
     );
-    this.name = "MidnightOfferMarketLoanTokenMismatchError";
+    this.name = 'MidnightOfferMarketLoanTokenMismatchError';
   }
 }
 
@@ -2329,7 +2356,7 @@ export class MidnightOfferCallbackMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" uses callback "${params.actualCallback}", expected the maker's BlueBuyCallback "${params.expectedCallback}". Rebuild the offer with the derived callback.`,
     );
-    this.name = "MidnightOfferCallbackMismatchError";
+    this.name = 'MidnightOfferCallbackMismatchError';
   }
 }
 
@@ -2343,7 +2370,7 @@ export class MidnightOfferCallbackDataMismatchError extends Error {
     super(
       `Midnight offer "${params.index}" uses callback data "${params.actualCallbackData}", expected "${params.expectedCallbackData}". Set the callback data to the ABI-encoded Blue market the assets are parked in.`,
     );
-    this.name = "MidnightOfferCallbackDataMismatchError";
+    this.name = 'MidnightOfferCallbackDataMismatchError';
   }
 }
 
@@ -2353,7 +2380,7 @@ export class EmptyBlueParkingMarketError extends Error {
     super(
       `Morpho Blue market "${params.marketId}" has no supply shares. Parking assets in an empty market is exposed to supply-share-price inflation; choose a market with existing supply.`,
     );
-    this.name = "EmptyBlueParkingMarketError";
+    this.name = 'EmptyBlueParkingMarketError';
   }
 }
 
@@ -2362,22 +2389,16 @@ export class EmptyBlueParkingMarketError extends Error {
  * `MorphoMidnight.supplyBlueMakeLend` for why this is not an execution-time guarantee.
  */
 export class ZeroBlueParkingSharesError extends Error {
-  constructor(params: {
-    readonly marketId: MarketId;
-    readonly assets: bigint;
-  }) {
+  constructor(params: { readonly marketId: MarketId; readonly assets: bigint }) {
     super(
       `Supplying "${params.assets}" assets to Morpho Blue market "${params.marketId}" mints zero supply shares at its current share price; park more assets or choose another market.`,
     );
-    this.name = "ZeroBlueParkingSharesError";
+    this.name = 'ZeroBlueParkingSharesError';
   }
 }
 
 /** Which dead-deposit condition an entity failed. */
-export type DeadSharesFailureReason =
-  | "deadShares"
-  | "deadAssets"
-  | "sharePrice";
+export type DeadSharesFailureReason = 'deadShares' | 'deadAssets' | 'sharePrice';
 
 /**
  * Thrown when a Morpho Blue market or vault, or a market or Vault V1 it can allocate to, fails the
@@ -2399,13 +2420,13 @@ export class InsufficientDeadSharesError extends Error {
     readonly observed: bigint;
     readonly required: bigint;
   }) {
-    const target = params.entity.join(" > ");
+    const target = params.entity.join(' > ');
     super(
-      params.reason === "sharePrice"
+      params.reason === 'sharePrice'
         ? `Vault V2 "${target}" share price is at or below 1 / (10 * virtualShares) ("${params.observed}" < "${params.required}"), so it may have been deflated before its dead deposit. Choose another vault.`
-        : `"${target}" holds "${params.observed}" dead ${params.reason === "deadShares" ? "shares" : "assets"} at 0x000000000000000000000000000000000000dEaD, below the required "${params.required}". Choose a market or vault with a sufficient dead deposit.`,
+        : `"${target}" holds "${params.observed}" dead ${params.reason === 'deadShares' ? 'shares' : 'assets'} at 0x000000000000000000000000000000000000dEaD, below the required "${params.required}". Choose a market or vault with a sufficient dead deposit.`,
     );
-    this.name = "InsufficientDeadSharesError";
+    this.name = 'InsufficientDeadSharesError';
     this.entity = params.entity;
     this.reason = params.reason;
     this.observed = params.observed;
@@ -2415,13 +2436,13 @@ export class InsufficientDeadSharesError extends Error {
 
 /** Snapshot field the dead-deposit check needs but the snapshot does not carry. */
 export type DeadSharesDataField =
-  | "deadSupplyShares"
-  | "deadShares"
-  | "deadAssets"
-  | "absoluteCaps"
-  | "allocation"
-  | "adapter"
-  | "liquidityMarket";
+  | 'deadSupplyShares'
+  | 'deadShares'
+  | 'deadAssets'
+  | 'absoluteCaps'
+  | 'allocation'
+  | 'adapter'
+  | 'liquidityMarket';
 
 /**
  * Thrown when a market or vault snapshot lacks the data the dead-deposit check needs, such as a
@@ -2439,9 +2460,9 @@ export class MissingDeadSharesDataError extends Error {
     readonly field: DeadSharesDataField;
   }) {
     super(
-      `"${params.entity.join(" > ")}" has no "${params.field}" data for the dead-deposit check. Fetch the snapshot with the @morpho-org/blue-sdk-viem fetchers before building the transaction.`,
+      `"${params.entity.join(' > ')}" has no "${params.field}" data for the dead-deposit check. Fetch the snapshot with the @morpho-org/blue-sdk-viem fetchers before building the transaction.`,
     );
-    this.name = "MissingDeadSharesDataError";
+    this.name = 'MissingDeadSharesDataError';
     this.entity = params.entity;
     this.field = params.field;
   }
@@ -2449,15 +2470,11 @@ export class MissingDeadSharesDataError extends Error {
 
 /** Thrown when a quoted Midnight takeable offer belongs to a different market than the requested flow. */
 export class MidnightTakeableOfferMarketMismatchError extends Error {
-  constructor(params: {
-    index: number;
-    expectedMarket: string;
-    actualMarket: string;
-  }) {
+  constructor(params: { index: number; expectedMarket: string; actualMarket: string }) {
     super(
       `Midnight takeable offer "${params.index}" belongs to market "${params.actualMarket}", expected "${params.expectedMarket}". Refresh the quote and try again.`,
     );
-    this.name = "MidnightTakeableOfferMarketMismatchError";
+    this.name = 'MidnightTakeableOfferMarketMismatchError';
   }
 }
 
@@ -2467,21 +2484,17 @@ export class MidnightTakeableOfferZeroSellerReceiverError extends Error {
     super(
       `Midnight takeable offer "${params.index}" routes seller proceeds to the zero address. Drop the offer or refresh the quote.`,
     );
-    this.name = "MidnightTakeableOfferZeroSellerReceiverError";
+    this.name = 'MidnightTakeableOfferZeroSellerReceiverError';
   }
 }
 
 /** Thrown when a Midnight offer's ratifier does not match its tree's ratifier route. */
 export class MidnightOfferRatifierMismatchError extends Error {
-  constructor(params: {
-    index: number;
-    expectedRatifier: Address;
-    actualRatifier: Address;
-  }) {
+  constructor(params: { index: number; expectedRatifier: Address; actualRatifier: Address }) {
     super(
       `Midnight offer "${params.index}" uses ratifier "${params.actualRatifier}", expected "${params.expectedRatifier}" for its tree type. Rebuild the offer with the tree's ratifier.`,
     );
-    this.name = "MidnightOfferRatifierMismatchError";
+    this.name = 'MidnightOfferRatifierMismatchError';
   }
 }
 
@@ -2491,7 +2504,7 @@ export class MidnightReplacementGroupCancelledError extends Error {
     super(
       `Midnight offer group "${params.group}" is both published and cancelled. Give replacement offers a fresh group.`,
     );
-    this.name = "MidnightReplacementGroupCancelledError";
+    this.name = 'MidnightReplacementGroupCancelledError';
   }
 }
 
@@ -2499,7 +2512,7 @@ export class MidnightReplacementGroupCancelledError extends Error {
 export class NoMidnightCreditToRedeemError extends Error {
   constructor(market: string) {
     super(`No Midnight credit is available to redeem for market "${market}".`);
-    this.name = "NoMidnightCreditToRedeemError";
+    this.name = 'NoMidnightCreditToRedeemError';
   }
 }
 
@@ -2509,7 +2522,7 @@ export class MidnightRedeemExceedsCreditError extends Error {
     super(
       `Midnight redeem amount exceeds position credit on market "${params.market}": units "${params.units}", credit "${params.credit}". Redeem less or refresh the position data.`,
     );
-    this.name = "MidnightRedeemExceedsCreditError";
+    this.name = 'MidnightRedeemExceedsCreditError';
   }
 }
 
@@ -2519,7 +2532,7 @@ export class InsufficientMidnightWithdrawableLiquidityError extends Error {
     super(
       `Midnight withdrawable liquidity is insufficient on market "${params.market}": units "${params.units}", withdrawable "${params.withdrawable}". Try again later or redeem less.`,
     );
-    this.name = "InsufficientMidnightWithdrawableLiquidityError";
+    this.name = 'InsufficientMidnightWithdrawableLiquidityError';
   }
 }
 
@@ -2537,37 +2550,33 @@ export class InvalidMidnightHexInputError extends Error {
   public constructor(params: {
     readonly field: string;
     readonly value: string;
-    readonly reason: "notHex" | "oddLength" | "wrongSize" | "tooLong";
+    readonly reason: 'notHex' | 'oddLength' | 'wrongSize' | 'tooLong';
   }) {
     const { expectation, remedy } = {
       notHex: {
-        expectation: "strict 0x-prefixed hex",
-        remedy: "Re-encode the value as 0x-prefixed hex.",
+        expectation: 'strict 0x-prefixed hex',
+        remedy: 'Re-encode the value as 0x-prefixed hex.',
       },
       oddLength: {
-        expectation: "even-length hex",
-        remedy: "Re-encode the value as 0x-prefixed hex.",
+        expectation: 'even-length hex',
+        remedy: 'Re-encode the value as 0x-prefixed hex.',
       },
       wrongSize: {
-        expectation: "exactly 32 bytes",
-        remedy: "Pass exactly 32 bytes of hex.",
+        expectation: 'exactly 32 bytes',
+        remedy: 'Pass exactly 32 bytes of hex.',
       },
       tooLong: {
-        expectation: `no more than ${Payload.MAX_PAYLOAD_BYTES.toLocaleString("en-US")} bytes`,
-        remedy:
-          "Split the offers across smaller trees so the encoded payload fits.",
+        expectation: `no more than ${Payload.MAX_PAYLOAD_BYTES.toLocaleString('en-US')} bytes`,
+        remedy: 'Split the offers across smaller trees so the encoded payload fits.',
       },
     }[params.reason];
     const raw = String(params.value);
-    const value =
-      raw.length > 80 ? `${raw.slice(0, 40)}…${raw.slice(-8)}` : raw;
-    super(
-      `Midnight "${params.field}" must be ${expectation}, got "${value}". ${remedy}`,
-    );
+    const value = raw.length > 80 ? `${raw.slice(0, 40)}…${raw.slice(-8)}` : raw;
+    super(`Midnight "${params.field}" must be ${expectation}, got "${value}". ${remedy}`);
     this.field = params.field;
     this.value = raw;
     this.reason = params.reason;
-    this.name = "InvalidMidnightHexInputError";
+    this.name = 'InvalidMidnightHexInputError';
   }
 
   /** Midnight input field containing the invalid value. */
@@ -2575,7 +2584,7 @@ export class InvalidMidnightHexInputError extends Error {
   /** Supplied hex value. */
   public readonly value: string;
   /** Why the supplied value is invalid. */
-  public readonly reason: "notHex" | "oddLength" | "wrongSize" | "tooLong";
+  public readonly reason: 'notHex' | 'oddLength' | 'wrongSize' | 'tooLong';
 }
 
 /** Thrown when a Midnight entity account is malformed or the zero address. */
@@ -2587,7 +2596,7 @@ export class MidnightInvalidAccountAddressError extends Error {
     super(
       `Midnight accountAddress must be a valid non-zero address, got "${value}". Provide a valid account address.`,
     );
-    this.name = "MidnightInvalidAccountAddressError";
+    this.name = 'MidnightInvalidAccountAddressError';
   }
 }
 
@@ -2597,35 +2606,27 @@ export class MutuallyExclusiveWithdrawAmountsError extends Error {
     super(
       `Exactly one of assets or shares must be non-zero for market: ${market}. Both were provided.`,
     );
-    this.name = "MutuallyExclusiveWithdrawAmountsError";
+    this.name = 'MutuallyExclusiveWithdrawAmountsError';
   }
 }
 
 /** Thrown when a loan-asset withdraw in assets mode exceeds the user's supplied assets in the market. */
 export class WithdrawExceedsSupplyError extends Error {
-  constructor(params: {
-    withdrawAmount: bigint;
-    available: bigint;
-    market: string;
-  }) {
+  constructor(params: { withdrawAmount: bigint; available: bigint; market: string }) {
     super(
       `Withdraw amount ${params.withdrawAmount} exceeds available supply ${params.available} for market: ${params.market}. Reduce withdraw amount.`,
     );
-    this.name = "WithdrawExceedsSupplyError";
+    this.name = 'WithdrawExceedsSupplyError';
   }
 }
 
 /** Thrown when a loan-asset withdraw in shares mode exceeds the user's owned supply shares in the market. */
 export class WithdrawSharesExceedSupplyError extends Error {
-  constructor(params: {
-    withdrawShares: bigint;
-    supplyShares: bigint;
-    market: string;
-  }) {
+  constructor(params: { withdrawShares: bigint; supplyShares: bigint; market: string }) {
     super(
       `Withdraw shares ${params.withdrawShares} exceed owned supply shares ${params.supplyShares} for market: ${params.market}. Reduce withdraw shares.`,
     );
-    this.name = "WithdrawSharesExceedSupplyError";
+    this.name = 'WithdrawSharesExceedSupplyError';
   }
 }
 
@@ -2635,7 +2636,7 @@ export class EmptyBlueSupplyPositionError extends Error {
     super(
       `Supply position of "${params.user}" is empty on market "${params.market}". Refresh the position data or skip the withdrawal.`,
     );
-    this.name = "EmptyBlueSupplyPositionError";
+    this.name = 'EmptyBlueSupplyPositionError';
   }
 }
 
@@ -2645,7 +2646,7 @@ export class InsufficientBlueLiquidityError extends Error {
     super(
       `Blue liquidity is insufficient on market "${params.market}": assets "${params.assets}", liquidity "${params.liquidity}". Try again when liquidity returns.`,
     );
-    this.name = "InsufficientBlueLiquidityError";
+    this.name = 'InsufficientBlueLiquidityError';
   }
 }
 
@@ -2655,21 +2656,17 @@ export class NotBlueBuyCallbackError extends Error {
     super(
       `Address "${callback}" is not a BlueBuyCallback created by the registered factory. Pass a callback created by midnightBlueBuyCallbackFactory.`,
     );
-    this.name = "NotBlueBuyCallbackError";
+    this.name = 'NotBlueBuyCallbackError';
   }
 }
 
 /** Thrown when a BlueBuyCallback's `OWNER()` is not the account withdrawing its Blue position. */
 export class BlueBuyCallbackOwnerMismatchError extends Error {
-  constructor(params: {
-    callback: string;
-    owner: string;
-    userAddress: string;
-  }) {
+  constructor(params: { callback: string; owner: string; userAddress: string }) {
     super(
       `BlueBuyCallback "${params.callback}" is owned by "${params.owner}", not "${params.userAddress}". Withdraw from the owner's account.`,
     );
-    this.name = "BlueBuyCallbackOwnerMismatchError";
+    this.name = 'BlueBuyCallbackOwnerMismatchError';
   }
 }
 
@@ -2679,7 +2676,7 @@ export class BlueBuyCallbackUnauthorizedError extends Error {
     super(
       `"${params.userAddress}" is not authorized on Morpho Blue to withdraw for BlueBuyCallback "${params.callback}". Call setAuthorization on the callback from its owner, then retry.`,
     );
-    this.name = "BlueBuyCallbackUnauthorizedError";
+    this.name = 'BlueBuyCallbackUnauthorizedError';
   }
 }
 
@@ -2701,17 +2698,15 @@ export class ReallocationWithdrawExceedsMarketSupplyError extends Error {
     super(
       `Withdraw amount "${params.withdrawAmount}" exceeds market total supply "${params.totalSupplyAssets}" on market ${params.marketId}. Reduce the withdraw amount.`,
     );
-    this.name = "ReallocationWithdrawExceedsMarketSupplyError";
+    this.name = 'ReallocationWithdrawExceedsMarketSupplyError';
   }
 }
 
 /** Thrown when a vault migration's source vault asset differs from the target vault asset. */
 export class VaultAssetMismatchError extends Error {
   constructor(sourceAsset: Address, targetAsset: Address) {
-    super(
-      `Source vault asset ${sourceAsset} does not match target vault asset ${targetAsset}`,
-    );
-    this.name = "VaultAssetMismatchError";
+    super(`Source vault asset ${sourceAsset} does not match target vault asset ${targetAsset}`);
+    this.name = 'VaultAssetMismatchError';
   }
 }
 
@@ -2721,7 +2716,7 @@ export class RefinanceSameMarketError extends Error {
     super(
       `Refinance source and target market ${market} are identical. Refinance requires a different target market.`,
     );
-    this.name = "RefinanceSameMarketError";
+    this.name = 'RefinanceSameMarketError';
   }
 }
 
@@ -2731,7 +2726,7 @@ export class RefinanceTokenMismatchError extends Error {
     super(
       `Refinance source market ${sourceMarket} and target market ${targetMarket} must share the same loanToken and collateralToken.`,
     );
-    this.name = "RefinanceTokenMismatchError";
+    this.name = 'RefinanceTokenMismatchError';
   }
 }
 /** Thrown when a maker limit-exit offer can increase or open a position. */
@@ -2740,7 +2735,7 @@ export class MidnightOfferNotReduceOnlyError extends Error {
     super(
       `Midnight exit offer "${params.index}" must have reduceOnly=true. Rebuild the offer tree for the exit intent.`,
     );
-    this.name = "MidnightOfferNotReduceOnlyError";
+    this.name = 'MidnightOfferNotReduceOnlyError';
   }
 }
 
@@ -2755,13 +2750,27 @@ export class MidnightOfferNotReduceOnlyError extends Error {
  *
  * @example
  * ```ts
- * import { MissingContractCodeError } from "@morpho-org/morpho-sdk";
+ * import { vaults } from "@morpho-org/morpho-test";
+ * import { MissingContractCodeError, morphoViemExtension } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() })
+ *   .extend(morphoViemExtension());
+ * const vault = client.morpho.vaultV1(vaults[mainnet.id].steakUsdc.address, mainnet.id);
+ * const deposit = vault.deposit({
+ *   amount: 1_000_000n,
+ *   userAddress: owner,
+ *   vaultData: await vault.getData(),
+ * });
  * try {
  *   await deposit.getRequirements();
  * } catch (error) {
  *   if (error instanceof MissingContractCodeError) {
  *     console.error(error.address, error.chainId, error.role);
+ *   } else {
+ *     throw error;
  *   }
  * }
  * ```
@@ -2772,7 +2781,7 @@ export class MissingContractCodeError extends Error {
    * @param chainId - Chain id the flow targets.
    * @param role - Registry label naming the address's role in the flow.
    */
-  // biome-ignore lint/complexity/useMaxParams: mirrors the registry-address failure shape
+  // oxlint-disable-next-line eslint/max-params -- mirrors the registry-address failure shape
   public constructor(
     public readonly address: Address,
     public readonly chainId: number,
@@ -2781,7 +2790,7 @@ export class MissingContractCodeError extends Error {
     super(
       `No contract code at ${role} address ${address} on chain ${chainId}. Check the address registry and that the client's RPC serves chain ${chainId}.`,
     );
-    this.name = "MissingContractCodeError";
+    this.name = 'MissingContractCodeError';
   }
 }
 
@@ -2803,11 +2812,11 @@ export class MidnightZeroAccountError extends Error {
    * method, `owner` for a requirement helper. A zero `onBehalf` on a direct Midnight call throws
    * {@link MidnightZeroOnBehalfError} instead.
    */
-  public constructor(public readonly field: "accountAddress" | "owner") {
+  public constructor(public readonly field: 'accountAddress' | 'owner') {
     super(
       `Midnight "${field}" cannot be the zero address. Pass the account that sends the transaction.`,
     );
-    this.name = "MidnightZeroAccountError";
+    this.name = 'MidnightZeroAccountError';
   }
 }
 
@@ -2851,6 +2860,6 @@ export class MidnightCalldataEncodingError extends Error {
       `Cannot encode Midnight input "${input}": ${cause.shortMessage} Check bytes32 sizes, integer ranges and addresses in the inputs.`,
       { cause },
     );
-    this.name = "MidnightCalldataEncodingError";
+    this.name = 'MidnightCalldataEncodingError';
   }
 }

@@ -3,20 +3,12 @@ import {
   isRequirementSignature,
   midnightSupplyCollateral,
   morphoViemExtension,
-} from "@morpho-org/morpho-sdk";
-import { midnightAbi } from "@morpho-org/morpho-sdk/abis";
-import {
-  MarketParams,
-  Offer,
-  Tree,
-} from "@morpho-org/morpho-sdk/midnight/entities";
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk';
+import { midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { MarketParams, Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -29,17 +21,12 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  ConsumerLimitViolationError,
-  toSimulationLimits,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { ConsumerLimitViolationError, toSimulationLimits } from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -47,23 +34,20 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, "rateRatifierV1");
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const other: Address = "0x00000000000000000000000000000000000c0E57";
-const groupA = `0x${"aa".repeat(32)}` as Hex;
-const groupB = `0x${"bb".repeat(32)}` as Hex;
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, 'rateRatifierV1');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const other: Address = '0x00000000000000000000000000000000000c0E57';
+const groupA = `0x${'aa'.repeat(32)}` as Hex;
+const groupB = `0x${'bb'.repeat(32)}` as Hex;
 const market = new MarketParams({
   chainId: base.id,
   midnight,
@@ -107,11 +91,11 @@ const twoCollateralMarket = new MarketParams({
 const configFor = (client: { transport: { url?: string } }) =>
   simulationClientFor(client.transport.url, base);
 const validation = {
-  apiUrl: "https://api.example/base/",
+  apiUrl: 'https://api.example/base/',
   fetch: async () =>
     new Response(JSON.stringify({ data: { issues: [] } }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { 'Content-Type': 'application/json' },
     }),
 };
 
@@ -124,7 +108,7 @@ const rateTree = (
 ) => {
   const offerMarket = params.market ?? market;
   return Tree.create({
-    type: "rateV1",
+    type: 'rateV1',
     entries: [
       {
         offer: Offer.create({
@@ -139,9 +123,9 @@ const rateTree = (
           receiverIfMakerIsSeller: client.account.address,
           reduceOnly: false,
           maxUnits: 0n,
-          maxAssets: parseUnits("1", 6),
+          maxAssets: parseUnits('1', 6),
           callback: zeroAddress,
-          callbackData: "0x",
+          callbackData: '0x',
         }),
         rate: 1_000_000_000n,
       },
@@ -153,28 +137,24 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   const user = client.account.address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
   await client.deal({
     erc20: wNative,
     account: user,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.setBalance({
     address: user,
-    value: parseEther("10"),
+    value: parseEther('10'),
   });
-  await client.setBalance({ address: other, value: parseEther("1") });
+  await client.setBalance({ address: other, value: parseEther('1') });
   await client.sendTransaction({
     account: other,
     to: midnight,
     data: encodeFunctionData({
       abi: midnightAbi,
-      functionName: "setIsAuthorized",
+      functionName: 'setIsAuthorized',
       args: [user, true, other],
     }),
   });
@@ -182,7 +162,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
     account: client.account,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const seed = midnightSupplyCollateral({
@@ -199,20 +179,18 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   return user;
 };
 
-const setUpTwoCollateralMarket = async (
-  client: AnvilTestClient<typeof base>,
-) => {
+const setUpTwoCollateralMarket = async (client: AnvilTestClient<typeof base>) => {
   const user = await setUp(client);
   await client.deal({
     erc20: usdc,
     account: user,
-    amount: parseUnits("1000", 6),
+    amount: parseUnits('1000', 6),
   });
   await client.writeContract({
     account: client.account,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const seed = midnightSupplyCollateral({
@@ -255,9 +233,7 @@ const makeOutput = (
       collateral: { market: collateralMarket, supplies: params.supplies },
       deadline: maxUint256,
       validation,
-      ...(params.nativeAmount !== undefined
-        ? { nativeAmount: params.nativeAmount }
-        : {}),
+      ...(params.nativeAmount !== undefined ? { nativeAmount: params.nativeAmount } : {}),
     });
 };
 
@@ -279,12 +255,10 @@ const fulfilRequirements = async <
   expect(output.buildTx().to).toBe(midnightBundlesV2);
 };
 
-describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
-  test("verifies the maker collateral operation from a zero prior position", async ({
-    client,
-  }) => {
+describe.sequential('supplyCollateralMakeBorrow limits — Base fork', () => {
+  test('verifies the maker collateral operation from a zero prior position', async ({ client }) => {
     const user = await setUp(client);
-    const assets = parseEther("1");
+    const assets = parseEther('1');
     const output = await makeOutput(client, {
       group: groupA,
       supplies: [{ collateralIndex: 0n, assets }],
@@ -295,7 +269,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [tx.action.args.market, user, 0n],
       }),
     ).resolves.toBe(0n);
@@ -307,7 +281,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
 
     expect(result.verification.operations).toEqual([
       {
-        operation: "midnightSupplyCollateralMakeBorrow",
+        operation: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 0n,
         account: user,
@@ -323,12 +297,12 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     ]);
   });
 
-  test("rejects native value above the collateral quote when the surplus is transferred away", async ({
+  test('rejects native value above the collateral quote when the surplus is transferred away', async ({
     client,
   }) => {
     const user = await setUp(client);
-    const assets = parseEther("1");
-    const extra = parseEther("0.1");
+    const assets = parseEther('1');
+    const extra = parseEther('0.1');
     const output = await makeOutput(client, {
       group: groupA,
       supplies: [{ collateralIndex: 0n, assets }],
@@ -351,7 +325,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
             to: wNative,
             data: encodeFunctionData({
               abi: erc20Abi,
-              functionName: "transfer",
+              functionName: 'transfer',
               args: [other, extra],
             }),
           },
@@ -361,11 +335,9 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   });
 
-  test("accepts exact native value and surplus retained as sender wNative", async ({
-    client,
-  }) => {
+  test('accepts exact native value and surplus retained as sender wNative', async ({ client }) => {
     const user = await setUp(client);
-    const assets = parseEther("1");
+    const assets = parseEther('1');
     const output = await makeOutput(client, {
       group: groupA,
       supplies: [{ collateralIndex: 0n, assets }],
@@ -374,7 +346,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     await fulfilRequirements(client, output);
     const tx = output.buildTx();
 
-    for (const extra of [0n, parseEther("0.1")]) {
+    for (const extra of [0n, parseEther('0.1')]) {
       await simulateOrThrow(configFor(client), {
         transactions: [
           {
@@ -389,11 +361,11 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     }
   });
 
-  test("aggregates repeated collateral supplies and permits partial native wrapping", async ({
+  test('aggregates repeated collateral supplies and permits partial native wrapping', async ({
     client,
   }) => {
     const user = await setUp(client);
-    const assetsPerSupply = parseEther("0.5");
+    const assetsPerSupply = parseEther('0.5');
     const totalAssets = assetsPerSupply * 2n;
     const output = await makeOutput(client, {
       group: groupA,
@@ -414,7 +386,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
 
     expect(result.verification.operations).toEqual([
       {
-        operation: "midnightSupplyCollateralMakeBorrow",
+        operation: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 0n,
         account: user,
@@ -430,15 +402,11 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     ]);
   });
 
-  test("verifies both collateral indexes in first-seen order", async ({
-    client,
-  }) => {
+  test('verifies both collateral indexes in first-seen order', async ({ client }) => {
     const user = await setUpTwoCollateralMarket(client);
-    expect(
-      twoCollateralMarket.collateralParams.map(({ token }) => token),
-    ).toEqual([wNative, usdc]);
-    const usdcAssets = parseUnits("100", 6);
-    const wNativeAssets = parseEther("1");
+    expect(twoCollateralMarket.collateralParams.map(({ token }) => token)).toEqual([wNative, usdc]);
+    const usdcAssets = parseUnits('100', 6);
+    const wNativeAssets = parseEther('1');
     const output = await makeOutput(client, {
       group: groupA,
       collateralMarket: twoCollateralMarket,
@@ -456,7 +424,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
 
     expect(result.verification.operations).toEqual([
       {
-        operation: "midnightSupplyCollateralMakeBorrow",
+        operation: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 1n,
         account: user,
@@ -470,7 +438,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
         },
       },
       {
-        operation: "midnightSupplyCollateralMakeBorrow",
+        operation: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 0n,
         account: user,
@@ -486,23 +454,21 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     ]);
   });
 
-  test("rejects a successful maker transaction when its collateral limit overstates the supply", async ({
+  test('rejects a successful maker transaction when its collateral limit overstates the supply', async ({
     client,
   }) => {
     const user = await setUp(client);
     const intended = await makeOutput(client, {
       group: groupA,
-      supplies: [{ collateralIndex: 0n, assets: parseEther("2") }],
+      supplies: [{ collateralIndex: 0n, assets: parseEther('2') }],
     });
     const delivered = await makeOutput(client, {
       group: groupB,
-      supplies: [{ collateralIndex: 0n, assets: parseEther("1") }],
+      supplies: [{ collateralIndex: 0n, assets: parseEther('1') }],
     });
     await fulfilRequirements(client, delivered);
     const tx = delivered.buildTx();
-    const transactions = [
-      { from: user, to: tx.to, data: tx.data, value: tx.value },
-    ];
+    const transactions = [{ from: user, to: tx.to, data: tx.data, value: tx.value }];
 
     const successful = await simulateOrThrow(configFor(client), {
       transactions,
@@ -516,7 +482,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
     expect(error).toHaveProperty(
-      "message",
+      'message',
       expect.stringContaining(
         'Limit operation 0 (midnightSupplyCollateralMakeBorrow): slippage for "collateralSupplied"',
       ),
@@ -524,10 +490,10 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
 
     const hash = await client.sendTransaction(tx);
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   });
 
-  test("rejects a successful two-index maker transaction when index 1 is overstated", async ({
+  test('rejects a successful two-index maker transaction when index 1 is overstated', async ({
     client,
   }) => {
     const user = await setUpTwoCollateralMarket(client);
@@ -535,23 +501,21 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
       group: groupA,
       collateralMarket: twoCollateralMarket,
       supplies: [
-        { collateralIndex: 0n, assets: parseEther("1") },
-        { collateralIndex: 1n, assets: parseUnits("100", 6) },
+        { collateralIndex: 0n, assets: parseEther('1') },
+        { collateralIndex: 1n, assets: parseUnits('100', 6) },
       ],
     });
     const intended = await makeOutput(client, {
       group: groupB,
       collateralMarket: twoCollateralMarket,
       supplies: [
-        { collateralIndex: 0n, assets: parseEther("1") },
-        { collateralIndex: 1n, assets: parseUnits("200", 6) },
+        { collateralIndex: 0n, assets: parseEther('1') },
+        { collateralIndex: 1n, assets: parseUnits('200', 6) },
       ],
     });
     await fulfilRequirements(client, delivered);
     const tx = delivered.buildTx();
-    const transactions = [
-      { from: user, to: tx.to, data: tx.data, value: tx.value },
-    ];
+    const transactions = [{ from: user, to: tx.to, data: tx.data, value: tx.value }];
     const successful = await simulateOrThrow(configFor(client), {
       transactions,
       limits: toSimulationLimits(tx.action, { owner: user }),
@@ -564,7 +528,7 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
     expect(error).toHaveProperty(
-      "message",
+      'message',
       expect.stringContaining(
         'Limit operation 1 (midnightSupplyCollateralMakeBorrow): slippage for "collateralSupplied"',
       ),
@@ -572,6 +536,6 @@ describe.sequential("supplyCollateralMakeBorrow limits — Base fork", () => {
 
     const hash = await client.sendTransaction(tx);
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   });
 });

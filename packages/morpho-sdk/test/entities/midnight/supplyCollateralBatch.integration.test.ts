@@ -1,23 +1,12 @@
-import {
-  MarketParams,
-  MarketUtils,
-  midnightAbi,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { BASE_FORK_BLOCK, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  concatHex,
-  erc20Abi,
-  maxUint256,
-  padHex,
-  toHex,
-  zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { expect } from "vitest";
-import { midnightSupplyCollateralBatch } from "../../../src/index.js";
+import { MarketParams, MarketUtils, midnightAbi } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, concatHex, erc20Abi, maxUint256, padHex, toHex, zeroAddress } from 'viem';
+import { base } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { midnightSupplyCollateralBatch } from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -25,22 +14,13 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-test("supplies two collateral tokens atomically on Base", async ({
-  client,
-}) => {
-  const midnight = getChainAddress(base.id, "midnight");
-  const tokens = [
-    getChainAddress(base.id, "wNative"),
-    getChainAddress(base.id, "usdc"),
-  ];
-  const oracle = "0x0000000000000000000000000000000000080001" as Address;
+test('supplies two collateral tokens atomically on Base', async ({ client }) => {
+  const midnight = getChainAddress(base.id, 'midnight');
+  const tokens = [getChainAddress(base.id, 'wNative'), getChainAddress(base.id, 'usdc')];
+  const oracle = '0x0000000000000000000000000000000000080001' as Address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
   const market = new MarketParams({
     chainId: base.id,
@@ -68,7 +48,7 @@ test("supplies two collateral tokens atomically on Base", async ({
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [id, account, collateralIndex],
       }),
     ),
@@ -82,12 +62,10 @@ test("supplies two collateral tokens atomically on Base", async ({
     const hash = await client.writeContract({
       address: token,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
-    expect((await client.waitForTransactionReceipt({ hash })).status).toBe(
-      "success",
-    );
+    expect((await client.waitForTransactionReceipt({ hash })).status).toBe('success');
   }
   const tx = midnightSupplyCollateralBatch({
     chainId: base.id,
@@ -96,18 +74,13 @@ test("supplies two collateral tokens atomically on Base", async ({
     onBehalf: account,
   });
   const hash = await client.sendTransaction(tx);
-  expect((await client.waitForTransactionReceipt({ hash })).status).toBe(
-    "success",
-  );
-  for (const [
-    index,
-    { collateralIndex, assets },
-  ] of collateralSupplies.entries()) {
+  expect((await client.waitForTransactionReceipt({ hash })).status).toBe('success');
+  for (const [index, { collateralIndex, assets }] of collateralSupplies.entries()) {
     expect(
       await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [id, account, collateralIndex],
       }),
     ).toBe(before[index]! + assets);

@@ -10,10 +10,11 @@ export {
   RegistryValueAlreadyRegisteredError,
   UnknownAddressError,
   UnsupportedChainIdError,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 
-import { formatUnits, type Hex } from "viem";
-import type { Address, Hash, MarketId } from "./types.js";
+import { formatUnits, type Hex } from 'viem';
+
+import type { Address, Hash, MarketId } from './types.js';
 
 /** Thrown when interest projection is requested for an unsupported nonzero IRM. */
 export class UnsupportedMarketIrmError extends Error {
@@ -28,7 +29,7 @@ export class UnsupportedMarketIrmError extends Error {
     super(
       `Market "${marketId}" uses unsupported IRM "${irm}". Interest cannot be projected without a supported rate model.`,
     );
-    this.name = "UnsupportedMarketIrmError";
+    this.name = 'UnsupportedMarketIrmError';
   }
 }
 
@@ -84,9 +85,7 @@ export class UnknownMarketAllocationError extends UnknownDataError {
  */
 export class UnsupportedPreLiquidationParamsError extends Error {
   constructor(public readonly lltv: bigint) {
-    super(
-      `unsupported pre liquidation params for lltv ${formatUnits(lltv, 16)}%`,
-    );
+    super(`unsupported pre liquidation params for lltv ${formatUnits(lltv, 16)}%`);
   }
 }
 
@@ -103,7 +102,7 @@ export class InvalidVaultV2MidnightAdapterMarketsError extends Error {
     super(
       `Midnight adapter market "${marketId}" must appear exactly once in marketIds, marketData and markets. Provide one position entry per held market id.`,
     );
-    this.name = "InvalidVaultV2MidnightAdapterMarketsError";
+    this.name = 'InvalidVaultV2MidnightAdapterMarketsError';
   }
 }
 
@@ -137,7 +136,7 @@ export namespace BlueErrors {
    * @deprecated Never thrown by the SDK and will be removed in the next major.
    */
   export class InvalidInterestAccrual extends Error {
-    // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+    // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
     constructor(
       public readonly marketId: MarketId,
       public readonly timestamp: bigint,
@@ -210,7 +209,7 @@ export namespace VaultV2Errors {
    * @deprecated Never thrown by the SDK and will be removed in the next major.
    */
   export class InvalidInterestAccrual extends Error {
-    // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+    // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
     constructor(
       public readonly vault: Address,
       public readonly timestamp: bigint,
@@ -235,7 +234,7 @@ export namespace VaultV2Errors {
       super(
         `Duration bucket length "${length}" must be an integer between 0 and "${durationsLength}". Pass the adapter's durations length or a smaller non-negative integer.`,
       );
-      this.name = "InvalidMidnightDurationsLength";
+      this.name = 'InvalidMidnightDurationsLength';
     }
   }
 

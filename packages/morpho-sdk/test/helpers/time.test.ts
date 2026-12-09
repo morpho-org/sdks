@@ -1,8 +1,9 @@
-import { describe, expect, test } from "vitest";
-import { withChainTimestamp } from "./time.js";
+import { describe, expect, test } from 'vitest';
 
-describe("withChainTimestamp", () => {
-  test("pins Date.now only until an async callback yields", async () => {
+import { withChainTimestamp } from './time.js';
+
+describe('withChainTimestamp', () => {
+  test('pins Date.now only until an async callback yields', async () => {
     const originalDateNow = Date.now;
     const timestamp = 1n;
     const result = withChainTimestamp(timestamp, async () => {
@@ -17,14 +18,14 @@ describe("withChainTimestamp", () => {
     expect(afterYield).not.toBe(1_000);
   });
 
-  test("restores Date.now when the callback throws", () => {
+  test('restores Date.now when the callback throws', () => {
     const originalDateNow = Date.now;
 
     expect(() =>
       withChainTimestamp(1n, () => {
-        throw new Error("expected test error");
+        throw new Error('expected test error');
       }),
-    ).toThrow("expected test error");
+    ).toThrow('expected test error');
     expect(Date.now).toBe(originalDateNow);
   });
 });

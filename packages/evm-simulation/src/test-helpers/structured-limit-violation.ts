@@ -3,32 +3,25 @@ import {
   ConsumerLimitViolationError,
   SLIPPAGE_CHECK_UNAVAILABLE_REASONS,
   SlippageCheckUnavailableError,
-} from "../errors.js";
+} from '../errors.js';
 
 const REQUIRED_FIELDS = [
-  "operationIndex",
-  "operationType",
-  "field",
-  "check",
-  "expected",
-  "observed",
+  'operationIndex',
+  'operationType',
+  'field',
+  'check',
+  'expected',
+  'observed',
 ] as const;
 
 /**
  * Names the structured fields a {@link ConsumerLimitViolationError} lacks, or
  * `"check"` when its check is outside {@link CONSUMER_LIMIT_CHECKS}.
  */
-export function missingLimitViolationFields(
-  error: ConsumerLimitViolationError,
-): readonly string[] {
-  const missing: string[] = REQUIRED_FIELDS.filter(
-    (field) => error[field] === undefined,
-  );
-  if (
-    error.check !== undefined &&
-    !CONSUMER_LIMIT_CHECKS.includes(error.check)
-  ) {
-    missing.push("check");
+export function missingLimitViolationFields(error: ConsumerLimitViolationError): readonly string[] {
+  const missing: string[] = REQUIRED_FIELDS.filter((field) => error[field] === undefined);
+  if (error.check !== undefined && !CONSUMER_LIMIT_CHECKS.includes(error.check)) {
+    missing.push('check');
   }
   return missing;
 }
@@ -39,21 +32,18 @@ const isInstance = Function.prototype[Symbol.hasInstance];
 export function missingSlippageUnavailableFields(
   error: SlippageCheckUnavailableError,
 ): readonly string[] {
-  const missing: string[] = (["reason", "field"] as const).filter(
+  const missing: string[] = (['reason', 'field'] as const).filter(
     (field) => error[field] === undefined,
   );
-  if (
-    error.reason !== undefined &&
-    !SLIPPAGE_CHECK_UNAVAILABLE_REASONS.includes(error.reason)
-  ) {
-    missing.push("reason");
+  if (error.reason !== undefined && !SLIPPAGE_CHECK_UNAVAILABLE_REASONS.includes(error.reason)) {
+    missing.push('reason');
   }
   if (error.operationIndex !== undefined || error.operationType !== undefined) {
     if (error.operationIndex === undefined) {
-      missing.push("operationIndex");
+      missing.push('operationIndex');
     }
     if (error.operationType === undefined) {
-      missing.push("operationType");
+      missing.push('operationType');
     }
   }
   return missing;
@@ -66,28 +56,19 @@ export function missingSlippageUnavailableFields(
  * green suite means no caught instance is message-only. Returns the uninstall.
  */
 export function installStructuredLimitViolationCheck(): () => void {
-  for (const ErrorClass of [
-    ConsumerLimitViolationError,
-    SlippageCheckUnavailableError,
-  ]) {
+  for (const ErrorClass of [ConsumerLimitViolationError, SlippageCheckUnavailableError]) {
     Object.defineProperty(ErrorClass, Symbol.hasInstance, {
       configurable: true,
       value(
-        this:
-          | typeof ConsumerLimitViolationError
-          | typeof SlippageCheckUnavailableError,
+        this: typeof ConsumerLimitViolationError | typeof SlippageCheckUnavailableError,
         value: unknown,
       ) {
         const matches = isInstance.call(this, value);
         if (matches) {
           const missing =
             this === ConsumerLimitViolationError
-              ? missingLimitViolationFields(
-                  value as ConsumerLimitViolationError,
-                )
-              : missingSlippageUnavailableFields(
-                  value as SlippageCheckUnavailableError,
-                );
+              ? missingLimitViolationFields(value as ConsumerLimitViolationError)
+              : missingSlippageUnavailableFields(value as SlippageCheckUnavailableError);
           if (missing.length > 0) {
             throw new Error(
               `${this.name} lacks structured fields ${JSON.stringify(missing)}: ${(value as Error).message}`,

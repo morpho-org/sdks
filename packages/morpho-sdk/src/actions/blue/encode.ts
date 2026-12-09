@@ -1,32 +1,32 @@
-import { encodeFunctionData } from "viem";
-import { blueBundlesV1Abi } from "../../abis.js";
+import { encodeFunctionData } from 'viem';
+
 import type {
   BlueRefinanceAction,
   BlueRepayWithdrawCollateralAction,
   BlueSupplyCollateralBorrowAction,
   BlueWithdrawAction,
   Transaction,
-} from "../../types/index.js";
-import { getBundlesReferralFeeAssets } from "../bundles/common.js";
-import {
-  finalizeBlueBundlesV1Transaction,
-  type getBlueBundlesV1SignedAuthorization,
-} from "./common.js";
-import type { BlueRefinanceInput } from "./refinance.internal.js";
-import type { BlueRepayInput } from "./repayWithdrawCollateral.internal.js";
+} from '../../types/index.js';
+import type { BlueRefinanceInput } from './refinance.internal.js';
+import type { BlueRepayInput } from './repayWithdrawCollateral.internal.js';
 import type {
   bindBlueRepaySignatures,
   bindBlueSupplyCollateralBorrowSignatures,
-} from "./signatures.js";
-import type { BlueSupplyCollateralBorrowInput } from "./supplyCollateralBorrow.internal.js";
-import type { BlueWithdrawInput } from "./withdraw.internal.js";
+} from './signatures.js';
+import type { BlueSupplyCollateralBorrowInput } from './supplyCollateralBorrow.internal.js';
+import type { BlueWithdrawInput } from './withdraw.internal.js';
+
+import { blueBundlesV1Abi } from '../../abis.js';
+import { getBundlesReferralFeeAssets } from '../bundles/common.js';
+import {
+  finalizeBlueBundlesV1Transaction,
+  type getBlueBundlesV1SignedAuthorization,
+} from './common.js';
 
 /** Encodes bound withdrawal signatures without validating inputs again. @internal */
 export const encodeBlueWithdraw = (
   parsed: BlueWithdrawInput & {
-    readonly signedAuthorization: ReturnType<
-      typeof getBlueBundlesV1SignedAuthorization
-    >;
+    readonly signedAuthorization: ReturnType<typeof getBlueBundlesV1SignedAuthorization>;
   },
 ): Readonly<Transaction<BlueWithdrawAction>> => {
   const {
@@ -46,7 +46,7 @@ export const encodeBlueWithdraw = (
     value: 0n,
     data: encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1Withdraw",
+      functionName: 'blueBundlesV1Withdraw',
       args: [
         marketParams,
         withdrawAssets,
@@ -59,7 +59,7 @@ export const encodeBlueWithdraw = (
       ],
     }),
     action: {
-      type: "blueWithdraw",
+      type: 'blueWithdraw',
       args: {
         market: marketParams.id,
         withdrawAssets,
@@ -85,9 +85,7 @@ export const encodeBlueWithdraw = (
 /** Encodes bound refinance signatures without repeating validation. @internal */
 export const encodeBlueRefinance = (
   parsed: BlueRefinanceInput & {
-    readonly signedAuthorization: ReturnType<
-      typeof getBlueBundlesV1SignedAuthorization
-    >;
+    readonly signedAuthorization: ReturnType<typeof getBlueBundlesV1SignedAuthorization>;
   },
 ): Readonly<Transaction<BlueRefinanceAction>> => {
   const {
@@ -107,7 +105,7 @@ export const encodeBlueRefinance = (
     value: 0n,
     data: encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1MigrateBorrowPosition",
+      functionName: 'blueBundlesV1MigrateBorrowPosition',
       args: [
         sourceMarketParams,
         destinationMarketParams,
@@ -120,7 +118,7 @@ export const encodeBlueRefinance = (
       ],
     }),
     action: {
-      type: "blueRefinance",
+      type: 'blueRefinance',
       args: {
         sourceMarket: sourceMarketParams.id,
         destinationMarket: destinationMarketParams.id,
@@ -162,7 +160,7 @@ export const encodeBlueSupplyCollateralBorrow = (
     value,
     data: encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1SupplyCollateralAndBorrow",
+      functionName: 'blueBundlesV1SupplyCollateralAndBorrow',
       args: [
         marketParams,
         collateralAssets,
@@ -177,7 +175,7 @@ export const encodeBlueSupplyCollateralBorrow = (
       ],
     }),
     action: {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       args: {
         market: marketParams.id,
         collateralAssets,
@@ -225,7 +223,7 @@ export const encodeBlueRepayWithdrawCollateral = (
     value,
     data: encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1RepayAndWithdrawCollateral",
+      functionName: 'blueBundlesV1RepayAndWithdrawCollateral',
       args: [
         marketParams,
         repayAssets,
@@ -241,7 +239,7 @@ export const encodeBlueRepayWithdrawCollateral = (
       ],
     }),
     action: {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       args: {
         market: marketParams.id,
         repayAssets,
@@ -253,8 +251,7 @@ export const encodeBlueRepayWithdrawCollateral = (
         nativeAmount: value > 0n ? value : undefined,
         referralFeePct,
         referralFeeRecipient,
-        referralFeeAssets:
-          repayAssets > 0n ? minimumRepayAssets - repayAssets : undefined,
+        referralFeeAssets: repayAssets > 0n ? minimumRepayAssets - repayAssets : undefined,
         deadline,
       },
     },

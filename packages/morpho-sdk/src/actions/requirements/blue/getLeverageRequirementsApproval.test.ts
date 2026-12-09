@@ -1,9 +1,5 @@
-import { fc, test as propTest } from "@fast-check/vitest";
-import {
-  addressesRegistry,
-  ChainId,
-  registerCustomAddresses,
-} from "@morpho-org/blue-sdk";
+import { fc, test as propTest } from '@fast-check/vitest';
+import { addressesRegistry, ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
 import {
   type Address,
   decodeFunctionData,
@@ -12,32 +8,32 @@ import {
   maxUint96,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { describe, expect, test, vi } from "vitest";
-import { shipZeroExLeverageBundle } from "../../../../test/helpers/shippedZeroExLeverageBundle.js";
+} from 'viem';
+import { describe, expect, test, vi } from 'vitest';
+
+import { shipZeroExLeverageBundle } from '../../../../test/helpers/shippedZeroExLeverageBundle.js';
 import {
   InputExceedsMaxError,
   InvalidLeverageOperationError,
   LeverageUnsupportedChainError,
   NegativeInputError,
   UnsupportedErc20ApprovalSpenderError,
-} from "../../../types/index.js";
-import { encodeErc20Approval } from "../encode/encodeErc20Approval.js";
-import { getRequirementsApproval } from "../getRequirementsApproval.js";
-import { getLeverageRequirementsApproval } from "./getLeverageRequirementsApproval.js";
+} from '../../../types/index.js';
+import { encodeErc20Approval } from '../encode/encodeErc20Approval.js';
+import { getRequirementsApproval } from '../getRequirementsApproval.js';
+import { getLeverageRequirementsApproval } from './getLeverageRequirementsApproval.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../../../test/helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../../../test/helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
-const bundle = getAddress("0x000000000000000000000000000000000000bE01");
-const usdc: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-const usdt: Address = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
-const uni: Address = "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984";
+const bundle = getAddress('0x000000000000000000000000000000000000bE01');
+const usdc: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const usdt: Address = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+const uni: Address = '0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984';
 
 registerCustomAddresses({
   addresses: {
@@ -61,9 +57,7 @@ registerCustomAddresses({
     },
     [ChainId.AbstractMainnet]: {
       bundles: {
-        vaultExitBundlesV1: getAddress(
-          "0x000000000000000000000000000000000000BE02",
-        ),
+        vaultExitBundlesV1: getAddress('0x000000000000000000000000000000000000BE02'),
         zeroExLeverageBundlesV1: bundle,
       },
     },
@@ -73,11 +67,10 @@ shipZeroExLeverageBundle(ChainId.BaseMainnet, bundle);
 shipZeroExLeverageBundle(ChainId.EthMainnet, bundle);
 shipZeroExLeverageBundle(ChainId.AbstractMainnet, bundle);
 
-const decodeApproval = (data: `0x${string}`) =>
-  decodeFunctionData({ abi: erc20Abi, data }).args;
+const decodeApproval = (data: `0x${string}`) => decodeFunctionData({ abi: erc20Abi, data }).args;
 
-describe("getLeverageRequirementsApproval", () => {
-  test("default", () => {
+describe('getLeverageRequirementsApproval', () => {
+  test('default', () => {
     const txs = getLeverageRequirementsApproval({
       chainId: ChainId.BaseMainnet,
       token: usdc,
@@ -89,14 +82,14 @@ describe("getLeverageRequirementsApproval", () => {
     expect(txs[0]?.to).toBe(usdc);
     expect(txs[0]?.value).toBe(0n);
     expect(txs[0]?.action).toEqual({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: bundle, amount: maxUint256 },
     });
-    expect(decodeApproval(txs[0]?.data ?? "0x")).toEqual([bundle, maxUint256]);
+    expect(decodeApproval(txs[0]?.data ?? '0x')).toEqual([bundle, maxUint256]);
     expect(Object.isFrozen(txs[0])).toBe(true);
   });
 
-  test("behavior: no approval when the allowance covers the pulled amount", () => {
+  test('behavior: no approval when the allowance covers the pulled amount', () => {
     expect(
       getLeverageRequirementsApproval({
         chainId: ChainId.BaseMainnet,
@@ -107,7 +100,7 @@ describe("getLeverageRequirementsApproval", () => {
     ).toEqual([]);
   });
 
-  test("behavior: a short allowance is raised to an unlimited approval", () => {
+  test('behavior: a short allowance is raised to an unlimited approval', () => {
     const txs = getLeverageRequirementsApproval({
       chainId: ChainId.BaseMainnet,
       token: usdc,
@@ -118,7 +111,7 @@ describe("getLeverageRequirementsApproval", () => {
     expect(txs.map(({ action }) => action.args.amount)).toEqual([maxUint256]);
   });
 
-  test("behavior: an approve-once token with a non-zero allowance is reset first", () => {
+  test('behavior: an approve-once token with a non-zero allowance is reset first', () => {
     const txs = getLeverageRequirementsApproval({
       chainId: ChainId.EthMainnet,
       token: usdt,
@@ -140,9 +133,7 @@ describe("getLeverageRequirementsApproval", () => {
       allowance: 0n,
     });
 
-    expect(txs.map(({ data }) => decodeApproval(data))).toEqual([
-      [bundle, maxUint96],
-    ]);
+    expect(txs.map(({ data }) => decodeApproval(data))).toEqual([[bundle, maxUint96]]);
   });
 
   test.each([maxUint96, maxUint256])(
@@ -159,7 +150,7 @@ describe("getLeverageRequirementsApproval", () => {
     },
   );
 
-  test("behavior: matches the generic approval path for the leverage bundle", () => {
+  test('behavior: matches the generic approval path for the leverage bundle', () => {
     expect(
       getLeverageRequirementsApproval({
         chainId: ChainId.EthMainnet,
@@ -177,8 +168,8 @@ describe("getLeverageRequirementsApproval", () => {
     );
   });
 
-  test.each(["amount", "allowance"] as const)(
-    "error: InvalidLeverageOperationError when %s is missing",
+  test.each(['amount', 'allowance'] as const)(
+    'error: InvalidLeverageOperationError when %s is missing',
     (field) => {
       const params = {
         chainId: ChainId.BaseMainnet,
@@ -197,7 +188,7 @@ describe("getLeverageRequirementsApproval", () => {
     },
   );
 
-  test("error: NegativeInputError on a negative amount", () => {
+  test('error: NegativeInputError on a negative amount', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.BaseMainnet,
@@ -208,7 +199,7 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("error: InputExceedsMaxError on an allowance above uint256", () => {
+  test('error: InputExceedsMaxError on an allowance above uint256', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.BaseMainnet,
@@ -219,7 +210,7 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: InputExceedsMaxError on an amount above uint256", () => {
+  test('error: InputExceedsMaxError on an amount above uint256', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.BaseMainnet,
@@ -230,7 +221,7 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: LeverageUnsupportedChainError when the zero address is registered", () => {
+  test('error: LeverageUnsupportedChainError when the zero address is registered', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.OptimismMainnet,
@@ -241,12 +232,12 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: LeverageUnsupportedChainError,
-        reason: "noBundle",
+        reason: 'noBundle',
       }),
     );
   });
 
-  test("error: LeverageUnsupportedChainError without a registered bundle", () => {
+  test('error: LeverageUnsupportedChainError without a registered bundle', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.ArbitrumMainnet,
@@ -257,12 +248,12 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: LeverageUnsupportedChainError,
-        reason: "noBundle",
+        reason: 'noBundle',
       }),
     );
   });
 
-  test("error: LeverageUnsupportedChainError without AllowanceHolder at its Cancun address", () => {
+  test('error: LeverageUnsupportedChainError without AllowanceHolder at its Cancun address', () => {
     expect(() =>
       getLeverageRequirementsApproval({
         chainId: ChainId.AbstractMainnet,
@@ -273,21 +264,18 @@ describe("getLeverageRequirementsApproval", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: LeverageUnsupportedChainError,
-        reason: "noAllowanceHolder",
+        reason: 'noAllowanceHolder',
       }),
     );
   });
 });
 
-describe("[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1", () => {
+describe('[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1', () => {
   propTest.prop(
-    [
-      fc.bigInt({ min: 1n, max: maxUint256 }),
-      fc.bigInt({ min: 0n, max: maxUint256 }),
-    ],
+    [fc.bigInt({ min: 1n, max: maxUint256 }), fc.bigInt({ min: 0n, max: maxUint256 })],
     { numRuns: 200 },
   )(
-    "every approval targets the registered bundle and is a reset or unlimited",
+    'every approval targets the registered bundle and is a reset or unlimited',
     (amount, allowance) => {
       const txs = getLeverageRequirementsApproval({
         chainId: ChainId.EthMainnet,
@@ -311,7 +299,7 @@ describe("[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1", () => {
     },
   );
 
-  test("the generic approval path accepts only the registered leverage bundle", () => {
+  test('the generic approval path accepts only the registered leverage bundle', () => {
     expect(
       encodeErc20Approval({
         token: usdc,
@@ -332,17 +320,17 @@ describe("[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1", () => {
 
   test.each([
     {
-      reason: "the zero address is registered",
+      reason: 'the zero address is registered',
       chainId: ChainId.OptimismMainnet,
       spender: zeroAddress,
     },
     {
-      reason: "AllowanceHolder is absent",
+      reason: 'AllowanceHolder is absent',
       chainId: ChainId.AbstractMainnet,
       spender: bundle,
     },
   ])(
-    "the generic approval path rejects the leverage bundle when $reason",
+    'the generic approval path rejects the leverage bundle when $reason',
     ({ chainId, spender }) => {
       expect(() =>
         getRequirementsApproval({

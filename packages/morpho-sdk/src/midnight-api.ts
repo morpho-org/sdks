@@ -1,1 +1,1 @@
-export * from "@morpho-org/midnight-sdk/api";
+export * from '@morpho-org/midnight-sdk/api';

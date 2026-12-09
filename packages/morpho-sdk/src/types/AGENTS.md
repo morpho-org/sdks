@@ -41,6 +41,7 @@ One class per error case. Never throw a generic `Error` from SDK source.
    The unaudited Midnight adapter actions skip the public placement in steps 1 to 3: their action
    types and errors live under `src/unaudited`, outside `TransactionAction`. See
    [this exception](../../../../docs/EXCEPTIONS.md#unaudited-midnight-adapter-actions-outside-transactionaction).
+
 4. Mark all properties `readonly`.
 5. Add [EVM simulation](../../../evm-simulation/AGENTS.md) support in the same PR. Add a fork test in
    [`evm-simulation/test/e2e/`](../../../evm-simulation/test/e2e/) that builds the SDK transaction

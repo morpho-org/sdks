@@ -1,59 +1,15 @@
+import type { Address, Hex } from 'viem';
+
 import {
   MarketUtils as BlueMarketUtils,
   MathLib,
   UnsupportedMarketIrmError,
-} from "@morpho-org/blue-sdk";
-import { fetchMarket as fetchBlueMarket } from "@morpho-org/blue-sdk-viem";
-import {
-  MarketParams,
-  Payload,
-  PriceRatifierV1,
-  RateRatifierV1,
-} from "@morpho-org/midnight-sdk";
-import { _try, deepFreeze, Time } from "@morpho-org/morpho-ts";
-import type { Address, Hex } from "viem";
-import { parseMidnightCancelAndMake } from "../../actions/midnight/cancelAndMake.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import {
-  getMidnightBlueBuyCallbackAddress,
-  getMidnightBlueBuyCallbackData,
-} from "../../helpers/callback.js";
-import {
-  encodeMidnightMarketId,
-  wrapMidnightEncoding,
-} from "../../helpers/encodeMidnightCalldata.js";
-import { validateChainId } from "../../helpers/index.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import { parseNonnegative } from "../../helpers/parse.js";
-import {
-  parseMidnightAccount,
-  parseMidnightPositiveAmount,
-} from "../../helpers/parseMidnight.js";
-import {
-  parseMidnightMakerBinding,
-  parseMidnightMakerFundingBinding,
-  parseMidnightMakerIntent,
-  parseMidnightMakerTree,
-} from "../../helpers/parseMidnightMaker.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightBytes32 } from "../../helpers/validateMidnightPublication.js";
-import { validateOfferSides } from "../../helpers/validateOfferSides.js";
-import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
-import type { MorphoClientType } from "../../types/client.js";
-import {
-  EmptyBlueParkingMarketError,
-  MarketIdMismatchError,
-  ZeroBlueParkingSharesError,
-} from "../../types/index.js";
-import { validateMidnightDeadline } from "./deadline.js";
-import {
-  fetchMidnightMakerOfferStatesWithChainCheck,
-  validateMidnightMakerOfferCallbacks,
-  validateMidnightMakerOfferStates,
-} from "./publication.js";
+} from '@morpho-org/blue-sdk';
+import { fetchMarket as fetchBlueMarket } from '@morpho-org/blue-sdk-viem';
+import { MarketParams, Payload, PriceRatifierV1, RateRatifierV1 } from '@morpho-org/midnight-sdk';
+import { _try, deepFreeze, Time } from '@morpho-org/morpho-ts';
+
+import type { MorphoClientType } from '../../types/client.js';
 import type {
   GetOffersDataParams,
   MakeLendParams,
@@ -61,7 +17,43 @@ import type {
   OffersData,
   SupplyBlueMakeLendParams,
   SupplyCollateralMakeBorrowParams,
-} from "./types.js";
+} from './types.js';
+
+import { parseMidnightCancelAndMake } from '../../actions/midnight/cancelAndMake.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import {
+  getMidnightBlueBuyCallbackAddress,
+  getMidnightBlueBuyCallbackData,
+} from '../../helpers/callback.js';
+import {
+  encodeMidnightMarketId,
+  wrapMidnightEncoding,
+} from '../../helpers/encodeMidnightCalldata.js';
+import { validateChainId } from '../../helpers/index.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
+import { parseNonnegative } from '../../helpers/parse.js';
+import { parseMidnightAccount, parseMidnightPositiveAmount } from '../../helpers/parseMidnight.js';
+import {
+  parseMidnightMakerBinding,
+  parseMidnightMakerFundingBinding,
+  parseMidnightMakerIntent,
+  parseMidnightMakerTree,
+} from '../../helpers/parseMidnightMaker.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightBytes32 } from '../../helpers/validateMidnightPublication.js';
+import { validateOfferSides } from '../../helpers/validateOfferSides.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
+import {
+  EmptyBlueParkingMarketError,
+  MarketIdMismatchError,
+  ZeroBlueParkingSharesError,
+} from '../../types/index.js';
+import { validateMidnightDeadline } from './deadline.js';
+import {
+  fetchMidnightMakerOfferStatesWithChainCheck,
+  validateMidnightMakerOfferCallbacks,
+  validateMidnightMakerOfferStates,
+} from './publication.js';
 
 type Context = { readonly client: MorphoClientType; readonly chainId: number };
 const offersParams = Symbol();
@@ -79,10 +71,7 @@ export const parseGetOffersDataParams = (
   { client, chainId }: Context,
 ) => {
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   const tree = parseMidnightMakerTree({
     offers: params.offers,
     accountAddress,
@@ -108,10 +97,10 @@ export const getOffersDataInternal = async (
   {
     client,
     chainId,
-    marketCreationTime = "expiry",
+    marketCreationTime = 'expiry',
     chainCheck = createChainCheck(client.viemClient, chainId),
   }: Context & {
-    readonly marketCreationTime?: "expiry" | "now";
+    readonly marketCreationTime?: 'expiry' | 'now';
     readonly chainCheck?: ChainCheck;
   },
 ): Promise<OffersData> => {
@@ -139,9 +128,7 @@ export const getOffersDataInternal = async (
     await tree.mempoolValidate({ ...params.validation, chainId });
   }
   const items =
-    tree.type === "priceV1"
-      ? PriceRatifierV1.ratify({ tree })
-      : RateRatifierV1.ratify({ tree });
+    tree.type === 'priceV1' ? PriceRatifierV1.ratify({ tree }) : RateRatifierV1.ratify({ tree });
   return {
     accountAddress,
     groups,
@@ -162,14 +149,14 @@ type ParsedMakeParams = {
 function parseMakeParams(
   input: {
     readonly params: MakeLendParams;
-    readonly operation: "makeLend" | "makeRepay";
+    readonly operation: 'makeLend' | 'makeRepay';
   },
   context: Context,
 ): Promise<ParsedMakeParams & Funding>;
 function parseMakeParams(
   input: {
     readonly params: MakeOffersParams;
-    readonly operation: "makeBorrow" | "makeWithdraw";
+    readonly operation: 'makeBorrow' | 'makeWithdraw';
   },
   context: Context,
 ): Promise<ParsedMakeParams>;
@@ -180,45 +167,38 @@ async function parseMakeParams(
   }:
     | {
         readonly params: MakeLendParams;
-        readonly operation: "makeLend" | "makeRepay";
+        readonly operation: 'makeLend' | 'makeRepay';
       }
     | {
         readonly params: MakeOffersParams;
-        readonly operation: "makeBorrow" | "makeWithdraw";
+        readonly operation: 'makeBorrow' | 'makeWithdraw';
       },
   context: Context,
 ): Promise<ParsedMakeParams> {
   const { client, chainId } = context;
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve account and local expiry precedence before constructing the tree.
   validateMidnightDeadline(params.deadline, params.now);
-  const lend = operation === "makeLend" || operation === "makeRepay";
+  const lend = operation === 'makeLend' || operation === 'makeRepay';
   const intent = parseMidnightMakerIntent({
     offers: params.offers,
     accountAddress,
-    side: lend ? "lend" : "borrow",
-    reduceOnly: operation === "makeRepay" || operation === "makeWithdraw",
+    side: lend ? 'lend' : 'borrow',
+    reduceOnly: operation === 'makeRepay' || operation === 'makeWithdraw',
   });
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
 
   let loanToken: Address | undefined;
   let approvalAmount = 0n;
-  if (operation === "makeLend" || operation === "makeRepay") {
+  if (operation === 'makeLend' || operation === 'makeRepay') {
     loanToken = params.loanToken;
     // Address and amounts precede opening-side and callback checks for lenders.
-    validateMidnightAddress("loanToken", loanToken);
+    validateMidnightAddress('loanToken', loanToken);
     // Validation only; funding positivity precedes the reserved amount and opening side.
-    validatePositiveInput("loanAssets", params.loanAssets);
+    validatePositiveInput('loanAssets', params.loanAssets);
     approvalAmount =
-      params.loanAssets +
-      parseNonnegative("reservedLoanAssets", params.reservedLoanAssets ?? 0n);
+      params.loanAssets + parseNonnegative('reservedLoanAssets', params.reservedLoanAssets ?? 0n);
   }
   if (!intent.reduceOnly) {
     validateOfferSides(intent.tree.offers, lend);
@@ -251,70 +231,54 @@ async function parseMakeParams(
 export const parseMakeLendParams = async (
   params: MakeLendParams,
   context: Context,
-): Promise<PreparedMakeParams<"makeLend"> & Funding> => {
-  const parsed = await parseMakeParams(
-    { params, operation: "makeLend" },
-    context,
-  );
+): Promise<PreparedMakeParams<'makeLend'> & Funding> => {
+  const parsed = await parseMakeParams({ params, operation: 'makeLend' }, context);
   return Object.freeze({
     ...parsed,
-    [preparedMake]: "makeLend" as const,
+    [preparedMake]: 'makeLend' as const,
   });
 };
 /** Constructs the complete reduce-only repayment publication from raw params. @internal */
 export const parseMakeRepayParams = async (
   params: MakeLendParams,
   context: Context,
-): Promise<PreparedMakeParams<"makeRepay"> & Funding> => {
-  const parsed = await parseMakeParams(
-    { params, operation: "makeRepay" },
-    context,
-  );
+): Promise<PreparedMakeParams<'makeRepay'> & Funding> => {
+  const parsed = await parseMakeParams({ params, operation: 'makeRepay' }, context);
   return Object.freeze({
     ...parsed,
-    [preparedMake]: "makeRepay" as const,
+    [preparedMake]: 'makeRepay' as const,
   });
 };
 /** Constructs the complete borrow publication from raw params. @internal */
 export const parseMakeBorrowParams = (
   params: MakeOffersParams,
   context: Context,
-): Promise<PreparedMakeParams<"makeBorrow">> =>
-  parseMakeParams({ params, operation: "makeBorrow" }, context).then((parsed) =>
-    Object.freeze({ ...parsed, [preparedMake]: "makeBorrow" as const }),
+): Promise<PreparedMakeParams<'makeBorrow'>> =>
+  parseMakeParams({ params, operation: 'makeBorrow' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeBorrow' as const }),
   );
 /** Constructs the complete reduce-only credit-exit publication from raw params. @internal */
 export const parseMakeWithdrawParams = (
   params: MakeOffersParams,
   context: Context,
-): Promise<PreparedMakeParams<"makeWithdraw">> =>
-  parseMakeParams({ params, operation: "makeWithdraw" }, context).then(
-    (parsed) =>
-      Object.freeze({ ...parsed, [preparedMake]: "makeWithdraw" as const }),
+): Promise<PreparedMakeParams<'makeWithdraw'>> =>
+  parseMakeParams({ params, operation: 'makeWithdraw' }, context).then((parsed) =>
+    Object.freeze({ ...parsed, [preparedMake]: 'makeWithdraw' as const }),
   );
 
 /** Constructs a complete Blue-funded publication while preserving its RPC/error order. @internal */
 export const parseSupplyBlueMakeLendParams = async (
   params: SupplyBlueMakeLendParams,
   context: Context,
-): Promise<PreparedMakeParams<"supplyBlueMakeLend"> & Funding> => {
+): Promise<PreparedMakeParams<'supplyBlueMakeLend'> & Funding> => {
   const { client, chainId } = context;
   const suppliedNow = params.now;
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    suppliedNow,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, suppliedNow);
 
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve salt and amount error context before constructing the tree or reading state.
-  validateMidnightBytes32("callbackSalt", params.callbackSalt);
-  const assets = parseMidnightPositiveAmount(
-    "assetsToPark",
-    params.assetsToPark,
-  );
+  validateMidnightBytes32('callbackSalt', params.callbackSalt);
+  const assets = parseMidnightPositiveAmount('assetsToPark', params.assetsToPark);
   const { loanToken, collateralToken, oracle, irm, lltv } = params.blueMarket;
   const blueSupply = deepFreeze({
     market: { loanToken, collateralToken, oracle, irm, lltv },
@@ -330,7 +294,7 @@ export const parseSupplyBlueMakeLendParams = async (
   const intent = parseMidnightMakerIntent({
     offers: tree,
     accountAddress,
-    side: "lend",
+    side: 'lend',
     reduceOnly: false,
   });
   const chainCheck = createChainCheck(client.viemClient, chainId);
@@ -338,7 +302,7 @@ export const parseSupplyBlueMakeLendParams = async (
   // Freshness belongs to this invocation, after its chain check.
   validateMidnightDeadline(params.deadline, suppliedNow);
   const { callbackSalt, market: blueMarket, assets: assetsToPark } = blueSupply;
-  const callbackData = wrapMidnightEncoding("blueMarket", () =>
+  const callbackData = wrapMidnightEncoding('blueMarket', () =>
     getMidnightBlueBuyCallbackData(blueMarket),
   );
   const blueMarketId = BlueMarketUtils.getMarketId(blueMarket);
@@ -348,10 +312,10 @@ export const parseSupplyBlueMakeLendParams = async (
     salt: callbackSalt,
   });
   const [data, fetched] = await Promise.all([
-    getOffersDataInternal(
-      parseGetOffersDataParams({ ...params, offers: intent.tree }, context),
-      { ...context, chainCheck },
-    ),
+    getOffersDataInternal(parseGetOffersDataParams({ ...params, offers: intent.tree }, context), {
+      ...context,
+      chainCheck,
+    }),
     fetchBlueMarket(blueMarketId, client.viemClient, {
       deployless: client.options.supportDeployless,
     }),
@@ -359,15 +323,13 @@ export const parseSupplyBlueMakeLendParams = async (
   const market =
     _try(
       () =>
-        fetched.accrueInterest(
-          MathLib.max(suppliedNow ?? Time.timestamp(), fetched.lastUpdate),
-        ),
+        fetched.accrueInterest(MathLib.max(suppliedNow ?? Time.timestamp(), fetched.lastUpdate)),
       UnsupportedMarketIrmError,
     ) ?? fetched;
   if (market.totalSupplyShares === 0n) {
     throw new EmptyBlueParkingMarketError({ marketId: blueMarketId });
   }
-  if (market.toSupplyShares(assetsToPark, "Down") === 0n) {
+  if (market.toSupplyShares(assetsToPark, 'Down') === 0n) {
     throw new ZeroBlueParkingSharesError({
       marketId: blueMarketId,
       assets: assetsToPark,
@@ -398,7 +360,7 @@ export const parseSupplyBlueMakeLendParams = async (
     data,
     loanToken: blueMarket.loanToken,
     approvalAmount: assetsToPark,
-    [preparedMake]: "supplyBlueMakeLend" as const,
+    [preparedMake]: 'supplyBlueMakeLend' as const,
   });
 };
 
@@ -406,18 +368,12 @@ export const parseSupplyBlueMakeLendParams = async (
 export const parseSupplyCollateralMakeBorrowParams = async (
   params: SupplyCollateralMakeBorrowParams,
   context: Context,
-): Promise<PreparedMakeParams<"supplyCollateralMakeBorrow">> => {
+): Promise<PreparedMakeParams<'supplyCollateralMakeBorrow'>> => {
   const { client, chainId } = context;
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
 
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve local expiry before market/tree construction.
   validateMidnightDeadline(params.deadline, params.now);
   const market =
@@ -434,12 +390,12 @@ export const parseSupplyCollateralMakeBorrowParams = async (
   const intent = parseMidnightMakerIntent({
     offers: tree,
     accountAddress,
-    side: "borrow",
+    side: 'borrow',
     reduceOnly: false,
   });
   const data = await getOffersDataInternal(
     parseGetOffersDataParams({ ...params, offers: intent.tree }, context),
-    { ...context, marketCreationTime: "now" },
+    { ...context, marketCreationTime: 'now' },
   );
   const marketId = encodeMidnightMarketId(market);
   for (const offer of data.tree.offers) {
@@ -465,6 +421,6 @@ export const parseSupplyCollateralMakeBorrowParams = async (
   return Object.freeze({
     action,
     data,
-    [preparedMake]: "supplyCollateralMakeBorrow" as const,
+    [preparedMake]: 'supplyCollateralMakeBorrow' as const,
   });
 };

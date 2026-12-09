@@ -6,23 +6,23 @@ import type {
   Permit2SignatureTransferAction,
   PermitAction,
   Transaction,
-} from "@morpho-org/morpho-sdk";
+} from '@morpho-org/morpho-sdk';
+import type { Address } from 'viem';
+
 import {
   isRequirementApproval,
   isRequirementBlueAuthorization,
   isRequirementSignature,
-} from "@morpho-org/morpho-sdk";
-import type { Address } from "viem";
+} from '@morpho-org/morpho-sdk';
+
 import type {
   BlueAuthorizationTypedData,
   Erc2612PermitTypedData,
   Permit2TransferTypedData,
   SimulationAuthorization,
-} from "../authorizations.js";
-import {
-  AuthorizationRequestMismatchError,
-  UnsupportedOperationError,
-} from "../errors.js";
+} from '../authorizations.js';
+
+import { AuthorizationRequestMismatchError, UnsupportedOperationError } from '../errors.js';
 
 type Fail = (message: string, options?: ErrorOptions) => never;
 
@@ -43,21 +43,15 @@ const mismatch =
 const unsupported =
   (ctx: Ctx): Fail =>
   (message, options) => {
-    throw new UnsupportedOperationError(
-      `Authorization ${ctx.index}: ${message}`,
-      options,
-    );
+    throw new UnsupportedOperationError(`Authorization ${ctx.index}: ${message}`, options);
   };
 
-const toErc2612Permit = (
-  action: PermitAction,
-  ctx: Ctx,
-): SimulationAuthorization => {
+const toErc2612Permit = (action: PermitAction, ctx: Ctx): SimulationAuthorization => {
   if (action.typedData == null) {
-    mismatch(ctx)("Permit requirement carries no typedData payload");
+    mismatch(ctx)('Permit requirement carries no typedData payload');
   }
   return {
-    type: "erc2612Permit",
+    type: 'erc2612Permit',
     typedData: action.typedData as Erc2612PermitTypedData,
   };
 };
@@ -67,10 +61,10 @@ const toPermit2SignatureTransfer = (
   ctx: Ctx,
 ): SimulationAuthorization => {
   if (action.typedData == null) {
-    mismatch(ctx)("Permit2 requirement carries no typedData payload");
+    mismatch(ctx)('Permit2 requirement carries no typedData payload');
   }
   return {
-    type: "permit2SignatureTransfer",
+    type: 'permit2SignatureTransfer',
     owner: ctx.owner,
     typedData: action.typedData as Permit2TransferTypedData,
   };
@@ -81,10 +75,10 @@ const toBlueAuthorizationSignature = (
   ctx: Ctx,
 ): SimulationAuthorization => {
   if (action.typedData == null) {
-    mismatch(ctx)("Authorization requirement carries no typedData payload");
+    mismatch(ctx)('Authorization requirement carries no typedData payload');
   }
   return {
-    type: "blueAuthorizationSignature",
+    type: 'blueAuthorizationSignature',
     typedData: action.typedData as BlueAuthorizationTypedData,
   };
 };
@@ -93,7 +87,7 @@ const toErc20Approval = (
   requirement: Readonly<Transaction<ERC20ApprovalAction>>,
   ctx: Ctx,
 ): SimulationAuthorization => ({
-  type: "erc20Approval",
+  type: 'erc20Approval',
   token: requirement.to,
   owner: ctx.owner,
   spender: requirement.action.args.spender,
@@ -104,7 +98,7 @@ const toBlueAuthorization = (
   requirement: Readonly<Transaction<BlueAuthorizationAction>>,
   ctx: Ctx,
 ): SimulationAuthorization => ({
-  type: "blueAuthorization",
+  type: 'blueAuthorization',
   authorizer: ctx.owner,
   authorized: requirement.action.args.authorized,
   isAuthorized: requirement.action.args.isAuthorized,
@@ -181,11 +175,11 @@ export function toSimulationAuthorizations(params: {
       const { action } = requirement;
       const actionType: string = action.type;
       switch (action.type) {
-        case "permit":
+        case 'permit':
           return toErc2612Permit(action, ctx);
-        case "permit2SignatureTransfer":
+        case 'permit2SignatureTransfer':
           return toPermit2SignatureTransfer(action, ctx);
-        case "authorization":
+        case 'authorization':
           return toBlueAuthorizationSignature(action, ctx);
         default:
           return unsupported(ctx)(

@@ -1,5 +1,6 @@
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
 import {
   ADJUSTMENT_SPEED,
   borrowRateRef,
@@ -15,9 +16,9 @@ import {
   WEXP_UPPER_BOUND,
   WEXP_UPPER_VALUE,
   wExpRef,
-} from "../__test__/adaptiveCurveIrmReference.js";
-import { AdaptiveCurveIrmLib } from "./AdaptiveCurveIrmLib.js";
-import { MathLib } from "./MathLib.js";
+} from '../__test__/adaptiveCurveIrmReference.js';
+import { AdaptiveCurveIrmLib } from './AdaptiveCurveIrmLib.js';
+import { MathLib } from './MathLib.js';
 
 const xArb = fc.oneof(
   fc.constantFrom(
@@ -50,20 +51,11 @@ const utilizationArb = fc.oneof(
   fc.bigInt({ min: 0n, max: WAD }),
 );
 const startRateArb = fc.oneof(
-  fc.constantFrom(
-    0n,
-    MIN_RATE_AT_TARGET,
-    MAX_RATE_AT_TARGET,
-    INITIAL_RATE_AT_TARGET,
-  ),
+  fc.constantFrom(0n, MIN_RATE_AT_TARGET, MAX_RATE_AT_TARGET, INITIAL_RATE_AT_TARGET),
   fc.bigInt({ min: MIN_RATE_AT_TARGET, max: MAX_RATE_AT_TARGET }),
 );
 const nonzeroStartRateArb = fc.oneof(
-  fc.constantFrom(
-    MIN_RATE_AT_TARGET,
-    MAX_RATE_AT_TARGET,
-    INITIAL_RATE_AT_TARGET,
-  ),
+  fc.constantFrom(MIN_RATE_AT_TARGET, MAX_RATE_AT_TARGET, INITIAL_RATE_AT_TARGET),
   fc.bigInt({ min: MIN_RATE_AT_TARGET, max: MAX_RATE_AT_TARGET }),
 );
 const elapsedArb = fc.oneof(
@@ -82,19 +74,17 @@ const utilizationMonotonicityInputArb = fc.record({
 });
 
 // morpho-blue-irm src/adaptive-curve-irm/libraries/ExpLib.sol wExp
-describe("wExp", () => {
-  test.prop([xArb], { numRuns: 1_000 })("default", (x) => {
+describe('wExp', () => {
+  test.prop([xArb], { numRuns: 1_000 })('default', (x) => {
     expect(AdaptiveCurveIrmLib.wExp(x)).toBe(wExpRef(x));
   });
 
-  test("constants match Solidity", () => {
+  test('constants match Solidity', () => {
     expect(MathLib.WAD).toBe(WAD);
     expect(AdaptiveCurveIrmLib.CURVE_STEEPNESS).toBe(CURVE_STEEPNESS);
     expect(AdaptiveCurveIrmLib.ADJUSTMENT_SPEED).toBe(ADJUSTMENT_SPEED);
     expect(AdaptiveCurveIrmLib.TARGET_UTILIZATION).toBe(TARGET_UTILIZATION);
-    expect(AdaptiveCurveIrmLib.INITIAL_RATE_AT_TARGET).toBe(
-      INITIAL_RATE_AT_TARGET,
-    );
+    expect(AdaptiveCurveIrmLib.INITIAL_RATE_AT_TARGET).toBe(INITIAL_RATE_AT_TARGET);
     expect(AdaptiveCurveIrmLib.MIN_RATE_AT_TARGET).toBe(MIN_RATE_AT_TARGET);
     expect(AdaptiveCurveIrmLib.MAX_RATE_AT_TARGET).toBe(MAX_RATE_AT_TARGET);
     expect(AdaptiveCurveIrmLib.LN_2_INT).toBe(LN_2_INT);
@@ -103,46 +93,35 @@ describe("wExp", () => {
     expect(AdaptiveCurveIrmLib.WEXP_UPPER_VALUE).toBe(WEXP_UPPER_VALUE);
   });
 
-  test("behavior: clamps below and above the supported range", () => {
+  test('behavior: clamps below and above the supported range', () => {
     expect(AdaptiveCurveIrmLib.wExp(LN_WEI_INT - 1n)).toBe(0n);
     expect(AdaptiveCurveIrmLib.wExp(WEXP_UPPER_BOUND)).toBe(WEXP_UPPER_VALUE);
   });
 
-  test("behavior: wExp(0) equals WAD", () => {
+  test('behavior: wExp(0) equals WAD', () => {
     expect(AdaptiveCurveIrmLib.wExp(0n)).toBe(WAD);
   });
 
-  test.prop([xArb, xArb], { numRuns: 1_000 })(
-    "behavior: non-decreasing in x",
-    (first, second) => {
-      const [x1, x2] = first <= second ? [first, second] : [second, first];
+  test.prop([xArb, xArb], { numRuns: 1_000 })('behavior: non-decreasing in x', (first, second) => {
+    const [x1, x2] = first <= second ? [first, second] : [second, first];
 
-      expect(AdaptiveCurveIrmLib.wExp(x1)).toBeLessThanOrEqual(
-        AdaptiveCurveIrmLib.wExp(x2),
-      );
-    },
-  );
+    expect(AdaptiveCurveIrmLib.wExp(x1)).toBeLessThanOrEqual(AdaptiveCurveIrmLib.wExp(x2));
+  });
 });
 
 // morpho-blue-irm src/adaptive-curve-irm/AdaptiveCurveIrm.sol _borrowRate, _curve, _newRateAtTarget
-describe("getBorrowRate", () => {
+describe('getBorrowRate', () => {
   test.prop([borrowRateInputArb], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ utilization, startRateAtTarget, elapsed }) => {
       expect(
-        AdaptiveCurveIrmLib.getBorrowRate(
-          utilization,
-          startRateAtTarget,
-          elapsed,
-        ),
-      ).toStrictEqual(
-        borrowRateRef({ utilization, startRateAtTarget, elapsed }),
-      );
+        AdaptiveCurveIrmLib.getBorrowRate(utilization, startRateAtTarget, elapsed),
+      ).toStrictEqual(borrowRateRef({ utilization, startRateAtTarget, elapsed }));
     },
   );
 
   test.prop([borrowRateInputArb], { numRuns: 1_000 })(
-    "behavior: endRateAtTarget stays within bounds",
+    'behavior: endRateAtTarget stays within bounds',
     ({ utilization, startRateAtTarget, elapsed }) => {
       const { endRateAtTarget } = AdaptiveCurveIrmLib.getBorrowRate(
         utilization,
@@ -160,14 +139,13 @@ describe("getBorrowRate", () => {
   );
 
   test.prop([borrowRateInputArb], { numRuns: 1_000 })(
-    "behavior: borrow rates stay within curve bounds",
+    'behavior: borrow rates stay within curve bounds',
     ({ utilization, startRateAtTarget, elapsed }) => {
-      const { avgBorrowRate, endBorrowRate } =
-        AdaptiveCurveIrmLib.getBorrowRate(
-          utilization,
-          startRateAtTarget,
-          elapsed,
-        );
+      const { avgBorrowRate, endBorrowRate } = AdaptiveCurveIrmLib.getBorrowRate(
+        utilization,
+        startRateAtTarget,
+        elapsed,
+      );
 
       expect(avgBorrowRate).toBeGreaterThanOrEqual(MIN_RATE_AT_TARGET / 4n);
       expect(avgBorrowRate).toBeLessThanOrEqual(4n * MAX_RATE_AT_TARGET);
@@ -177,22 +155,12 @@ describe("getBorrowRate", () => {
   );
 
   test.prop([utilizationMonotonicityInputArb], { numRuns: 1_000 })(
-    "behavior: non-decreasing in utilization",
+    'behavior: non-decreasing in utilization',
     ({ utilizations, startRateAtTarget, elapsed }) => {
       const [u1, u2] =
-        utilizations[0] <= utilizations[1]
-          ? utilizations
-          : [utilizations[1], utilizations[0]];
-      const first = AdaptiveCurveIrmLib.getBorrowRate(
-        u1,
-        startRateAtTarget,
-        elapsed,
-      );
-      const second = AdaptiveCurveIrmLib.getBorrowRate(
-        u2,
-        startRateAtTarget,
-        elapsed,
-      );
+        utilizations[0] <= utilizations[1] ? utilizations : [utilizations[1], utilizations[0]];
+      const first = AdaptiveCurveIrmLib.getBorrowRate(u1, startRateAtTarget, elapsed);
+      const second = AdaptiveCurveIrmLib.getBorrowRate(u2, startRateAtTarget, elapsed);
 
       expect(first.avgBorrowRate).toBeLessThanOrEqual(second.avgBorrowRate);
       expect(first.endBorrowRate).toBeLessThanOrEqual(second.endBorrowRate);
@@ -201,13 +169,9 @@ describe("getBorrowRate", () => {
   );
 
   test.prop([utilizationArb, nonzeroStartRateArb], { numRuns: 1_000 })(
-    "behavior: elapsed 0 preserves the rate at target",
+    'behavior: elapsed 0 preserves the rate at target',
     (utilization, startRateAtTarget) => {
-      const result = AdaptiveCurveIrmLib.getBorrowRate(
-        utilization,
-        startRateAtTarget,
-        0n,
-      );
+      const result = AdaptiveCurveIrmLib.getBorrowRate(utilization, startRateAtTarget, 0n);
 
       expect(result.endRateAtTarget).toBe(startRateAtTarget);
       expect(result.avgBorrowRate).toBe(result.endBorrowRate);
@@ -215,7 +179,7 @@ describe("getBorrowRate", () => {
   );
 
   test.prop([nonzeroStartRateArb, elapsedArb], { numRuns: 1_000 })(
-    "behavior: target utilization preserves the rate at target",
+    'behavior: target utilization preserves the rate at target',
     (startRateAtTarget, elapsed) => {
       const result = AdaptiveCurveIrmLib.getBorrowRate(
         TARGET_UTILIZATION,

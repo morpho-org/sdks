@@ -1,9 +1,9 @@
-import { Position as BluePosition } from "@morpho-org/blue-sdk";
-import { fetchPosition } from "@morpho-org/blue-sdk-viem";
+import { Position as BluePosition } from '@morpho-org/blue-sdk';
+import { fetchPosition } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace Position {
-    let fetch: typeof fetchPosition;
+    export let fetch: typeof fetchPosition;
   }
 }
 

@@ -1,4 +1,4 @@
-import { concat, type Hash, keccak256 } from "viem";
+import { concat, type Hash, keccak256 } from 'viem';
 
 /**
  * Hashes EIP-712 digest parts as `keccak256(0x1901 || domainSeparator || structHash)`.
@@ -21,4 +21,4 @@ import { concat, type Hash, keccak256 } from "viem";
  * ```
  */
 export const eip712Digest = (domainSeparator: Hash, structHash: Hash): Hash =>
-  keccak256(concat(["0x1901", domainSeparator, structHash]));
+  keccak256(concat(['0x1901', domainSeparator, structHash]));

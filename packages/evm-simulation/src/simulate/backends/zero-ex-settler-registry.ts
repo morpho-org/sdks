@@ -1,13 +1,16 @@
+import type { Address, Client, Hex } from 'viem';
+
 import {
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
   ZERO_EX_TAKER_SUBMITTED_SETTLER_FEATURE,
-} from "@morpho-org/blue-sdk";
-import { zeroExSettlerRegistryAbi } from "@morpho-org/morpho-sdk/abis";
-import type { Address, Client, Hex } from "viem";
-import type { ZeroExSettlerRegistryState } from "../zero-ex-settler.js";
-import { rpc } from "./eth-simulate-v1.js";
-import { readOrNodeAnswer } from "./pinned-read.js";
-import { readContract } from "./resolve-assets.js";
+} from '@morpho-org/blue-sdk';
+import { zeroExSettlerRegistryAbi } from '@morpho-org/morpho-sdk/abis';
+
+import type { ZeroExSettlerRegistryState } from '../zero-ex-settler.js';
+
+import { rpc } from './eth-simulate-v1.js';
+import { readOrNodeAnswer } from './pinned-read.js';
+import { readContract } from './resolve-assets.js';
 
 /**
  * Reads the taker-submitted 0x Settler from the Settler registry at the simulation block: `ownerOf(2)` and
@@ -33,8 +36,8 @@ export async function readZeroExSettlerRegistry(params: {
 }): Promise<ZeroExSettlerRegistryState> {
   const { client, blockHash, signal } = params;
   const direct: Client = { ...client, batch: undefined };
-  const read = (functionName: "ownerOf" | "prev") =>
-    rpc("eth_call", () => {
+  const read = (functionName: 'ownerOf' | 'prev') =>
+    rpc('eth_call', () => {
       signal?.throwIfAborted();
       // Without the caller's multicall batching, so the node's own revert answer reaches readOrNodeAnswer.
       return readOrNodeAnswer(
@@ -48,25 +51,21 @@ export async function readZeroExSettlerRegistry(params: {
         }),
       );
     });
-  const [current, previous] = await Promise.all([
-    read("ownerOf"),
-    read("prev"),
-  ]);
-  if (current === "revert") {
-    return { status: "paused" };
+  const [current, previous] = await Promise.all([read('ownerOf'), read('prev')]);
+  if (current === 'revert') {
+    return { status: 'paused' };
   }
-  if (current === "noData" || previous === "noData") {
+  if (current === 'noData' || previous === 'noData') {
     return {
-      status: "unreadable",
+      status: 'unreadable',
       resolved: [current, previous].filter(
-        (answer): answer is Address =>
-          answer !== "noData" && answer !== "revert",
+        (answer): answer is Address => answer !== 'noData' && answer !== 'revert',
       ),
     };
   }
   return {
-    status: "active",
+    status: 'active',
     current,
-    previous: previous === "revert" ? null : previous,
+    previous: previous === 'revert' ? null : previous,
   };
 }

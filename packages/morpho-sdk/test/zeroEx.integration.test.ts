@@ -1,18 +1,19 @@
-import { getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { type Chain, type Hex, hexToNumber, keccak256 } from "viem";
-import * as viemChains from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { zeroExSettlerRegistryAbi } from "../src/abis.js";
+import { getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Chain, type Hex, hexToNumber, keccak256 } from 'viem';
+import * as viemChains from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { zeroExSettlerRegistryAbi } from '../src/abis.js';
 import {
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
   ZERO_EX_TAKER_SUBMITTED_SETTLER_FEATURE,
-} from "../src/addresses.js";
+} from '../src/addresses.js';
 
 const ALLOWANCE_HOLDER_CODE_HASH =
-  "0x99f5e8edaceacfdd183eb5f1da8a7757b322495b80cf7928db289a1b1a09f799";
+  '0x99f5e8edaceacfdd183eb5f1da8a7757b322495b80cf7928db289a1b1a09f799';
 
 const FORK_BLOCKS: Record<number, bigint> = {
   1: 26_499_615n,
@@ -38,28 +39,22 @@ const FORK_BLOCKS: Record<number, bigint> = {
  * from their public RPCs, and warns with the skipped chains; in CI (`CI` set) a missing `ERPC_SECRET` fails the
  * suite instead. Set `ERPC_SECRET` to check every chain in ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS.
  */
-const PUBLIC_RPC_CHAIN_IDS = new Set<number>([
-  viemChains.ink.id,
-  viemChains.linea.id,
-]);
+const PUBLIC_RPC_CHAIN_IDS = new Set<number>([viemChains.ink.id, viemChains.linea.id]);
 
 const chains: readonly Chain[] = Object.values(viemChains);
 
-const readUpstreamChainId = async (
-  url: string | undefined,
-  chainId: string,
-) => {
+const readUpstreamChainId = async (url: string | undefined, chainId: string) => {
   if (url == null) {
     return undefined;
   }
   const response = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     signal: AbortSignal.timeout(10_000),
     body: JSON.stringify({
-      jsonrpc: "2.0",
+      jsonrpc: '2.0',
       id: 1,
-      method: "eth_chainId",
+      method: 'eth_chainId',
       params: [],
     }),
   });
@@ -80,20 +75,20 @@ const skippedChainIds = Object.keys(FORK_BLOCKS)
       getErpcForkUrl(chainId, process.env.ERPC_SECRET) == null,
   );
 
-describe("0x AllowanceHolder chains", () => {
-  test("behavior: skips no chain in CI, and names the chains it skips without ERPC_SECRET elsewhere", () => {
+describe('0x AllowanceHolder chains', () => {
+  test('behavior: skips no chain in CI, and names the chains it skips without ERPC_SECRET elsewhere', () => {
     if (process.env.CI) {
-      expect(skippedChainIds, "chains skipped without ERPC_SECRET").toEqual([]);
+      expect(skippedChainIds, 'chains skipped without ERPC_SECRET').toEqual([]);
       return;
     }
     if (skippedChainIds.length > 0) {
       console.warn(
-        `ERPC_SECRET is not set: skipping the 0x AllowanceHolder fork checks on chains ${skippedChainIds.join(", ")}.`,
+        `ERPC_SECRET is not set: skipping the 0x AllowanceHolder fork checks on chains ${skippedChainIds.join(', ')}.`,
       );
     }
   });
 
-  test("behavior: pins a fork block for every AllowanceHolder chain", () => {
+  test('behavior: pins a fork block for every AllowanceHolder chain', () => {
     expect(
       Object.keys(FORK_BLOCKS)
         .map(Number)
@@ -116,20 +111,16 @@ describe("0x AllowanceHolder chains", () => {
       `${chain?.name} (${chainId}) @ ${forkBlockNumber}`,
       () => {
         chainTest(
-          "behavior: has AllowanceHolder, the Settler registry and a live taker Settler",
+          'behavior: has AllowanceHolder, the Settler registry and a live taker Settler',
           async ({ client }) => {
             expect(chain).toBeDefined();
-            expect(await readUpstreamChainId(forkUrl, chainId)).toBe(
-              Number(chainId),
-            );
+            expect(await readUpstreamChainId(forkUrl, chainId)).toBe(Number(chainId));
 
             const allowanceHolderCode = await client.getCode({
               address: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
             });
             expect(allowanceHolderCode).toBeDefined();
-            expect(keccak256(allowanceHolderCode ?? "0x")).toBe(
-              ALLOWANCE_HOLDER_CODE_HASH,
-            );
+            expect(keccak256(allowanceHolderCode ?? '0x')).toBe(ALLOWANCE_HOLDER_CODE_HASH);
             expect(
               await client.getCode({
                 address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
@@ -139,7 +130,7 @@ describe("0x AllowanceHolder chains", () => {
             const settler = await client.readContract({
               address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
               abi: zeroExSettlerRegistryAbi,
-              functionName: "ownerOf",
+              functionName: 'ownerOf',
               args: [ZERO_EX_TAKER_SUBMITTED_SETTLER_FEATURE],
             });
 

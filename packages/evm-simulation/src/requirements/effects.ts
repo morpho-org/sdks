@@ -1,7 +1,9 @@
-import type { TransactionAction } from "@morpho-org/morpho-sdk";
-import type { Address } from "viem";
-import { SimulationValidationError } from "../errors.js";
-import type { SimulationEffect } from "../limits.js";
+import type { TransactionAction } from '@morpho-org/morpho-sdk';
+import type { Address } from 'viem';
+
+import type { SimulationEffect } from '../limits.js';
+
+import { SimulationValidationError } from '../errors.js';
 
 /** Derive exact control-call effects without reading calldata or chain state. @internal */
 export function deriveControlEffect(
@@ -14,7 +16,7 @@ export function deriveControlEffect(
 ): SimulationEffect | undefined {
   const binding = options.txIdx === undefined ? {} : { txIdx: options.txIdx };
   switch (action.type) {
-    case "erc20Approval":
+    case 'erc20Approval':
       if (options.token === undefined) {
         throw new SimulationValidationError(
           "erc20Approval limits require options.token. Pass the approval transaction's to address as token.",
@@ -28,7 +30,7 @@ export function deriveControlEffect(
         spender: action.args.spender,
         amount: action.args.amount,
       };
-    case "blueAuthorization":
+    case 'blueAuthorization':
       return {
         ...binding,
         type: action.type,
@@ -36,7 +38,7 @@ export function deriveControlEffect(
         authorized: action.args.authorized,
         isAuthorized: action.args.isAuthorized,
       };
-    case "midnightAuthorization":
+    case 'midnightAuthorization':
       return {
         ...binding,
         type: action.type,
@@ -44,7 +46,7 @@ export function deriveControlEffect(
         authorized: action.args.authorized,
         isAuthorized: action.args.isAuthorized,
       };
-    case "midnightCancelOffers":
+    case 'midnightCancelOffers':
       return {
         ...binding,
         type: action.type,

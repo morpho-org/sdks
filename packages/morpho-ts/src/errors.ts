@@ -11,7 +11,7 @@
 export class UnsupportedChainIdError extends Error {
   public constructor(public readonly chainId: number) {
     super(`Chain id "${chainId}" is not supported.`);
-    this.name = "UnsupportedChainIdError";
+    this.name = 'UnsupportedChainIdError';
   }
 }
 
@@ -27,10 +27,8 @@ export class UnsupportedChainIdError extends Error {
  */
 export class InvalidBitLengthError extends Error {
   public constructor(public readonly nBits: number) {
-    super(
-      `Bit length "${nBits}" is invalid. Use a positive bit length divisible by four.`,
-    );
-    this.name = "InvalidBitLengthError";
+    super(`Bit length "${nBits}" is invalid. Use a positive bit length divisible by four.`);
+    this.name = 'InvalidBitLengthError';
   }
 }
 
@@ -47,7 +45,7 @@ export class InvalidBitLengthError extends Error {
 export class DivisionByZeroError extends Error {
   public constructor(public readonly field: string) {
     super(`${field} must be non-zero.`);
-    this.name = "DivisionByZeroError";
+    this.name = 'DivisionByZeroError';
   }
 }
 
@@ -67,7 +65,7 @@ export class NegativeValueError extends Error {
     public readonly value: bigint,
   ) {
     super(`${field} "${value}" must be non-negative.`);
-    this.name = "NegativeValueError";
+    this.name = 'NegativeValueError';
   }
 }
 
@@ -86,7 +84,7 @@ export class InvalidPositionAccrualTimestampError extends Error {
     super(
       `Position accrual timestamp "${timestamp}" is before last accrual "${lastAccrual}". Use a timestamp greater than or equal to last accrual.`,
     );
-    this.name = "InvalidPositionAccrualTimestampError";
+    this.name = 'InvalidPositionAccrualTimestampError';
   }
 }
 
@@ -105,7 +103,7 @@ export class InvalidPositionLossFactorError extends Error {
     super(
       `Market loss factor "${marketLossFactor}" is below position loss factor "${positionLossFactor}". Fetch a consistent market and position at the same block.`,
     );
-    this.name = "InvalidPositionLossFactorError";
+    this.name = 'InvalidPositionLossFactorError';
   }
 }
 
@@ -122,7 +120,7 @@ export class InvalidPositionLossFactorError extends Error {
 export class InvalidPositionAccrualStateError extends Error {
   public constructor(reason: string) {
     super(`Invalid Midnight position accrual state. ${reason}`);
-    this.name = "InvalidPositionAccrualStateError";
+    this.name = 'InvalidPositionAccrualStateError';
   }
 }
 
@@ -156,7 +154,7 @@ export class RegistryValueAlreadyRegisteredError extends Error {
     super(
       `Registry ${type} "${label}" is already registered as "${registeredValue}", got "${requestedValue}". Use the registered value or choose an unregistered chain id.`,
     );
-    this.name = "RegistryValueAlreadyRegisteredError";
+    this.name = 'RegistryValueAlreadyRegisteredError';
   }
 }
 
@@ -177,19 +175,13 @@ export class IncompleteChainRegistryError extends Error {
   public readonly chainId: number;
   public readonly type: string;
 
-  public constructor({
-    chainId,
-    type,
-  }: {
-    chainId: number;
-    type: string;
-  }) {
+  public constructor({ chainId, type }: { chainId: number; type: string }) {
     super(
       `Registry ${type} for chain id "${chainId}" is missing required entries. Register Morpho Blue and AdaptiveCurveIrm, or use a supported chain.`,
     );
     this.chainId = chainId;
     this.type = type;
-    this.name = "IncompleteChainRegistryError";
+    this.name = 'IncompleteChainRegistryError';
   }
 }
 
@@ -207,19 +199,13 @@ export class UnknownAddressError extends Error {
   public readonly chainId: number;
   public readonly label: string;
 
-  public constructor({
-    chainId,
-    label,
-  }: {
-    chainId: number;
-    label: string;
-  }) {
+  public constructor({ chainId, label }: { chainId: number; label: string }) {
     super(
       `Address "${label}" is not registered for chain id "${chainId}". Register the address or use a supported chain.`,
     );
     this.chainId = chainId;
     this.label = label;
-    this.name = "UnknownAddressError";
+    this.name = 'UnknownAddressError';
   }
 }
 
@@ -242,7 +228,7 @@ export class InvalidAddressError extends Error {
       `Address "${address}" is not a valid EIP-55 address. Provide a 20-byte hex address with a valid or absent checksum.`,
     );
     this.address = address;
-    this.name = "InvalidAddressError";
+    this.name = 'InvalidAddressError';
   }
 }
 
@@ -264,7 +250,7 @@ export class InvalidHexError extends Error {
       `Value "${value}" is not valid hex bytes. Provide "0x" followed by an even number of hexadecimal characters.`,
     );
     this.value = value;
-    this.name = "InvalidHexError";
+    this.name = 'InvalidHexError';
   }
 }
 
@@ -281,12 +267,12 @@ export class InvalidHexError extends Error {
 export class MissingLocalePartError extends Error {
   public constructor(
     public readonly locale: string,
-    public readonly part: "decimal" | "group",
+    public readonly part: 'decimal' | 'group',
   ) {
     super(
       `Number formatter for locale "${locale}" omitted the "${part}" separator. Use a runtime with complete Intl number formatting support.`,
     );
-    this.name = "MissingLocalePartError";
+    this.name = 'MissingLocalePartError';
   }
 }
 
@@ -309,7 +295,7 @@ export class RetriesExhaustedError extends Error {
       `Operation failed after "${attempts}" attempts. Check the cause before increasing the attempt budget or trying again.`,
       { cause },
     );
-    this.name = "RetriesExhaustedError";
+    this.name = 'RetriesExhaustedError';
   }
 }
 
@@ -332,13 +318,13 @@ export class RetryStoppedError extends Error {
       `Retrying stopped after "${attempts}" attempts because the error predicate requested it. Check the cause and predicate before trying again.`,
       { cause },
     );
-    this.name = "RetryStoppedError";
+    this.name = 'RetryStoppedError';
   }
 }
 
 /** Constructor type for errors accepted by `_try`. */
 export interface ErrorClass<E extends Error = Error> {
-  // biome-ignore lint/suspicious/noExplicitAny: match any type of error constructor arg.
+  // oxlint-disable-next-line typescript/no-explicit-any -- match any type of error constructor arg.
   new (...args: any[]): E;
 }
 

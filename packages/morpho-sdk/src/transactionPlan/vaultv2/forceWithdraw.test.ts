@@ -1,33 +1,30 @@
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi, maxUint256, serializeSignature, toHex } from "viem";
-import { mainnet } from "viem/chains";
-import { assert, expect, expectTypeOf, test } from "vitest";
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { erc20Abi, maxUint256, serializeSignature, toHex } from 'viem';
+import { mainnet } from 'viem/chains';
+import { assert, expect, expectTypeOf, test } from 'vitest';
+
 import {
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { computeVaultV2ForceWithdrawQuote } from "../../entities/vaultV2/forceWithdrawQuote.js";
-import { MAX_SLIPPAGE_TOLERANCE } from "../../helpers/constant.js";
-import * as sdk from "../../index.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { computeVaultV2ForceWithdrawQuote } from '../../entities/vaultV2/forceWithdrawQuote.js';
+import { MAX_SLIPPAGE_TOLERANCE } from '../../helpers/constant.js';
+import * as sdk from '../../index.js';
 
-test("exports prepareVaultV2ForceWithdraw", () => {
-  expect(sdk).toHaveProperty("prepareVaultV2ForceWithdraw");
-  expectTypeOf<sdk.VaultV2ForceWithdrawPlanParams>().not.toHaveProperty(
-    "amount",
-  );
-  expectTypeOf<sdk.VaultV2ForceWithdrawPlanParams>().not.toHaveProperty(
-    "minSharePriceE27",
-  );
+test('exports prepareVaultV2ForceWithdraw', () => {
+  expect(sdk).toHaveProperty('prepareVaultV2ForceWithdraw');
+  expectTypeOf<sdk.VaultV2ForceWithdrawPlanParams>().not.toHaveProperty('amount');
+  expectTypeOf<sdk.VaultV2ForceWithdrawPlanParams>().not.toHaveProperty('minSharePriceE27');
 });
 
 test.each(
   [true, false].flatMap((explicitNow) =>
     [true, false].flatMap((customExpiry) =>
-      ["sufficient", "approval", "permit"].map((authorization) => ({
+      ['sufficient', 'approval', 'permit'].map((authorization) => ({
         explicitNow,
         customExpiry,
         authorization,
@@ -35,7 +32,7 @@ test.each(
     ),
   ),
 )(
-  "force withdrawal uses reference time with explicitNow=$explicitNow, customExpiry=$customExpiry and $authorization",
+  'force withdrawal uses reference time with explicitNow=$explicitNow, customExpiry=$customExpiry and $authorization',
   async ({ explicitNow, customExpiry, authorization }) => {
     const vault = inKindVaultV2Data();
     const chainNow = vault.lastUpdate;
@@ -46,13 +43,13 @@ test.each(
     mockRead(mock, {
       address: vault.address,
       abi: erc20Abi,
-      functionName: "allowance",
-      result: authorization === "sufficient" ? maxUint256 : 0n,
+      functionName: 'allowance',
+      result: authorization === 'sufficient' ? maxUint256 : 0n,
     });
     mockRead(mock, {
       address: vault.address,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const preparation = withChainTimestamp(deviceNow, () =>
@@ -61,7 +58,7 @@ test.each(
         chainId: 1,
         account: IN_KIND_USER,
         assets: 51n,
-        supportSignature: authorization === "permit",
+        supportSignature: authorization === 'permit',
         now: explicitNow ? chainNow : undefined,
         expiresAt,
       }),
@@ -77,17 +74,11 @@ test.each(
     expect(plan.steps.at(-1)?.action.inputs).toMatchObject({
       deadline: BigInt(expectedExpiry),
     });
-    expect(plan.signatureRequests).toHaveLength(
-      authorization === "permit" ? 1 : 0,
-    );
-    if (authorization === "permit") {
-      expect(plan.signatureRequests[0]?.args.deadline).toBe(
-        BigInt(expectedExpiry),
-      );
+    expect(plan.signatureRequests).toHaveLength(authorization === 'permit' ? 1 : 0);
+    if (authorization === 'permit') {
+      expect(plan.signatureRequests[0]?.args.deadline).toBe(BigInt(expectedExpiry));
     } else {
-      expect(sdk.buildTransactions(plan)).toHaveLength(
-        authorization === "approval" ? 2 : 1,
-      );
+      expect(sdk.buildTransactions(plan)).toHaveLength(authorization === 'approval' ? 2 : 1);
     }
   },
 );
@@ -100,19 +91,19 @@ test.each(
     })),
   ),
 )(
-  "prepares and restores an approval-funded exit with allowance $allowance and tolerance $slippageTolerance",
+  'prepares and restores an approval-funded exit with allowance $allowance and tolerance $slippageTolerance',
   async ({ allowance, slippageTolerance }) => {
     const mock = createMockClient(mainnet);
     mockRead(mock, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: allowance,
     });
     mockRead(mock, {
       address: IN_KIND_VAULT,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const vaultData = inKindVaultV2Data({ penalty: 20_000_000_000_000_000n });
@@ -127,23 +118,17 @@ test.each(
     });
     expect(plan.signatureRequests).toEqual([]);
     expect(Object.isFrozen(plan)).toBe(true);
-    expect(plan).not.toHaveProperty("fetchRequests");
+    expect(plan).not.toHaveProperty('fetchRequests');
     expect(plan.steps.map(({ action }) => action.type)).toEqual(
-      allowance === 0n
-        ? ["erc20Approval", "vaultV2ForceWithdraw"]
-        : ["vaultV2ForceWithdraw"],
+      allowance === 0n ? ['erc20Approval', 'vaultV2ForceWithdraw'] : ['vaultV2ForceWithdraw'],
     );
-    const restored = sdk.parseTransactionPlan(
-      sdk.serializeTransactionPlan(plan),
-    );
+    const restored = sdk.parseTransactionPlan(sdk.serializeTransactionPlan(plan));
     if (allowance === 0n) {
       expect(restored.steps[0]?.action.inputs).toMatchObject({
         shares: maxUint256,
       });
     }
-    expect(sdk.buildTransactions(restored)).toEqual(
-      sdk.buildTransactions(plan),
-    );
+    expect(sdk.buildTransactions(restored)).toEqual(sdk.buildTransactions(plan));
     const quote = computeVaultV2ForceWithdrawQuote({
       exitAssets: 51n,
       userAddress: IN_KIND_USER,
@@ -166,31 +151,24 @@ test.each(
     expect(sdk.buildTransactions(restored).at(-1)).toMatchObject(expected);
     const step = restored.steps.at(-1)!;
     expect(() =>
-      sdk.buildTransaction(
-        { ...restored, chainId: 8453, account: IN_KIND_VAULT },
-        step,
-      ),
+      sdk.buildTransaction({ ...restored, chainId: 8453, account: IN_KIND_VAULT }, step),
     ).toThrow(sdk.InvalidTransactionPlanError);
     const transaction = sdk.buildTransaction(restored, step);
     expect(transaction).toEqual(expected);
     expect(Object.isFrozen(transaction)).toBe(true);
-    expect(transaction).not.toHaveProperty("id");
-    expect(transaction).not.toHaveProperty("kind");
-    if (step.action.type !== "vaultV2ForceWithdraw") {
-      throw new Error("Expected a force-withdraw step");
+    expect(transaction).not.toHaveProperty('id');
+    expect(transaction).not.toHaveProperty('kind');
+    if (step.action.type !== 'vaultV2ForceWithdraw') {
+      throw new Error('Expected a force-withdraw step');
     }
     expect(step.action.inputs.assets).toBe(51n);
-    expect(step.action.inputs.minSharePriceE27).toBe(
-      expected.action.args.minSharePriceE27,
-    );
-    expect(step.action.inputs).not.toHaveProperty("exitAssets");
-    expect(step.action.inputs).not.toHaveProperty("slippageTolerance");
+    expect(step.action.inputs.minSharePriceE27).toBe(expected.action.args.minSharePriceE27);
+    expect(step.action.inputs).not.toHaveProperty('exitAssets');
+    expect(step.action.inputs).not.toHaveProperty('slippageTolerance');
     const legacy = sdk
       .serializeTransactionPlan({ ...restored, steps: [step] })
       .replace('"assets":', '"exitAssets":');
-    expect(() => sdk.parseTransactionPlan(legacy)).toThrow(
-      sdk.InvalidTransactionPlanError,
-    );
+    expect(() => sdk.parseTransactionPlan(legacy)).toThrow(sdk.InvalidTransactionPlanError);
     for (const minSharePriceE27 of [0n, -1n]) {
       const invalidStep = {
         ...step,
@@ -200,20 +178,13 @@ test.each(
         },
       };
       const invalidPlan = { ...restored, steps: [invalidStep] };
-      const error = new sdk.NonPositiveInputError(
-        "minSharePriceE27",
-        minSharePriceE27,
-      );
-      expect(() => sdk.buildTransaction(invalidPlan, invalidStep)).toThrow(
-        error,
-      );
+      const error = new sdk.NonPositiveInputError('minSharePriceE27', minSharePriceE27);
+      expect(() => sdk.buildTransaction(invalidPlan, invalidStep)).toThrow(error);
       expect(() => sdk.buildTransactions(invalidPlan)).toThrow(error);
-      expect(() =>
-        sdk.parseTransactionPlan(sdk.serializeTransactionPlan(invalidPlan)),
-      ).toThrow(
+      expect(() => sdk.parseTransactionPlan(sdk.serializeTransactionPlan(invalidPlan))).toThrow(
         expect.objectContaining({
-          name: "InvalidTransactionPlanError",
-          path: "$.steps[0].action.inputs.minSharePriceE27",
+          name: 'InvalidTransactionPlanError',
+          path: '$.steps[0].action.inputs.minSharePriceE27',
         }),
       );
     }
@@ -231,7 +202,7 @@ test.each([
     error: sdk.ExcessiveSlippageToleranceError,
   },
 ])(
-  "rejects invalid forced-exit assets or tolerance before RPC: %s",
+  'rejects invalid forced-exit assets or tolerance before RPC: %s',
   async ({ error, ...quantity }) => {
     const mock = createMockClient(mainnet);
     await expect(
@@ -247,19 +218,19 @@ test.each([
 );
 
 test.each([true, false])(
-  "reports a missing permit dependency (request present: %s)",
+  'reports a missing permit dependency (request present: %s)',
   async (present) => {
     const mock = createMockClient(mainnet);
     mockRead(mock, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     mockRead(mock, {
       address: IN_KIND_VAULT,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const plan = await sdk.prepareVaultV2ForceWithdraw(mock.client, {
@@ -271,7 +242,7 @@ test.each([true, false])(
     });
     expect(plan.signatureRequests).toHaveLength(1);
     const request = plan.signatureRequests[0]!;
-    assert(request.kind === "permit");
+    assert(request.kind === 'permit');
     expect(request.args.amount).toBe(maxUint256);
     expect(request.typedData.message.value).toBe(maxUint256);
     expect(sdk.getPendingSignatureRequests(plan)).toEqual([request]);
@@ -295,14 +266,10 @@ test.each([true, false])(
         },
       ],
     };
-    expect(() => sdk.buildTransactions(mismatched)).toThrow(
-      sdk.InvalidTransactionPlanError,
-    );
+    expect(() => sdk.buildTransactions(mismatched)).toThrow(sdk.InvalidTransactionPlanError);
     const altered = {
       ...plan,
-      signatureRequests: [
-        { ...request, args: { ...request.args, spender: IN_KIND_USER } },
-      ],
+      signatureRequests: [{ ...request, args: { ...request.args, spender: IN_KIND_USER } }],
     };
     expect(() => sdk.getPendingSignatureRequests(altered)).toThrow(
       sdk.TransactionPlanSignatureMismatchError,
@@ -324,7 +291,7 @@ test.each([true, false])(
       ],
     };
     expect(() => sdk.getPendingSignatureRequests(finite)).toThrow(
-      expect.objectContaining({ id: request.id, field: "value" }),
+      expect.objectContaining({ id: request.id, field: 'value' }),
     );
     expect(() =>
       sdk.buildTransactions({
@@ -333,8 +300,8 @@ test.each([true, false])(
       }),
     ).toThrowError(
       expect.objectContaining({
-        name: "IncompleteTransactionPlanError",
-        id: "vaultV2ForceWithdraw:tokenPermit",
+        name: 'IncompleteTransactionPlanError',
+        id: 'vaultV2ForceWithdraw:tokenPermit',
       }),
     );
   },

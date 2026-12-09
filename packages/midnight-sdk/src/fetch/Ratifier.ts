@@ -1,9 +1,12 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { getBytecode } from "viem/actions";
-import { Ratifier, type RatifierInfo } from "../signatures/Ratifier.js";
-import type { MidnightCallParameters } from "./types.js";
-import { resolveChainId } from "./utils.js";
+import type { Address, Client } from 'viem';
+
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { getBytecode } from 'viem/actions';
+
+import type { MidnightCallParameters } from './types.js';
+
+import { Ratifier, type RatifierInfo } from '../signatures/Ratifier.js';
+import { resolveChainId } from './utils.js';
 
 /**
  * Fetches maker bytecode and classifies the ratifier route for new offers.
@@ -29,7 +32,10 @@ import { resolveChainId } from "./utils.js";
  * @example
  * ```ts
  * import { fetchRatifierInfo } from "@morpho-org/midnight-sdk";
+ * import { createPublicClient, http } from "viem";
+ * import { base } from "viem/chains";
  *
+ * const client = createPublicClient({ chain: base, transport: http() });
  * const maker = "0x7b093658BE7f90B63D7c359e8f408e503c2D9401";
  * const info = await fetchRatifierInfo(client, { maker });
  * // Pass info.ratifier to Offer.create(...), then use info.type after
@@ -45,8 +51,8 @@ export async function fetchRatifierInfo(
   } & MidnightCallParameters,
 ): Promise<RatifierInfo> {
   const chainId = await resolveChainId(client);
-  const ecrecoverRatifier = getChainAddress(chainId, "ecrecoverRatifier");
-  const setterRatifier = getChainAddress(chainId, "setterRatifier");
+  const ecrecoverRatifier = getChainAddress(chainId, 'ecrecoverRatifier');
+  const setterRatifier = getChainAddress(chainId, 'setterRatifier');
   const block =
     params.blockNumber == null
       ? { blockTag: params.blockTag ?? undefined }

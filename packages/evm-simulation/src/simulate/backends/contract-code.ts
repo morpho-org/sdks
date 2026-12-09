@@ -1,8 +1,10 @@
-import { type Address, type Client, getAddress, type Hex } from "viem";
-import { RpcTransportError, SimulationValidationError } from "../../errors.js";
-import type { SimulationStateOverrides } from "../../params.js";
-import type { ParsedTransaction } from "../request/parse-request.js";
-import { rpc } from "./eth-simulate-v1.js";
+import { type Address, type Client, getAddress, type Hex } from 'viem';
+
+import type { SimulationStateOverrides } from '../../params.js';
+import type { ParsedTransaction } from '../request/parse-request.js';
+
+import { RpcTransportError, SimulationValidationError } from '../../errors.js';
+import { rpc } from './eth-simulate-v1.js';
 
 /**
  * Stage between block pinning and `eth_simulateV1`: every distinct transaction
@@ -47,10 +49,10 @@ export async function assertTransactionTargetsHaveCode(params: {
 }): Promise<void> {
   const { client, transactions, chainId, blockHash, stateOverrides } = params;
   const readCode = (address: Address) =>
-    rpc("eth_getCode", () => {
+    rpc('eth_getCode', () => {
       params.signal?.throwIfAborted();
       return client.request({
-        method: "eth_getCode",
+        method: 'eth_getCode',
         params: [address, { blockHash, requireCanonical: true }],
       });
     });
@@ -63,36 +65,29 @@ export async function assertTransactionTargetsHaveCode(params: {
   const checked = new Map<Address, Promise<`0x${string}` | undefined>>();
   // Start every distinct target's read up front so the RPCs run concurrently.
   for (const transaction of transactions) {
-    if (transaction.data === "0x" || checked.has(transaction.to)) {
+    if (transaction.data === '0x' || checked.has(transaction.to)) {
       continue;
     }
     const code = overrides.get(transaction.to.toLowerCase())?.code;
     checked.set(
       transaction.to,
-      (code === undefined
-        ? readCode(transaction.to)
-        : Promise.resolve(code)
-      ).then((resolvedCode) => {
-        if (
-          resolvedCode === undefined ||
-          !/^0xef0100[0-9a-f]{40}$/i.test(resolvedCode)
-        ) {
-          return resolvedCode;
-        }
-        // EIP-7702 follows one delegation; a code-less delegate is still a no-op.
-        const delegate = getAddress(`0x${resolvedCode.slice(8)}`);
-        const delegateCode = overrides.get(delegate.toLowerCase())?.code;
-        return delegateCode === undefined ? readCode(delegate) : delegateCode;
-      }),
+      (code === undefined ? readCode(transaction.to) : Promise.resolve(code)).then(
+        (resolvedCode) => {
+          if (resolvedCode === undefined || !/^0xef0100[0-9a-f]{40}$/i.test(resolvedCode)) {
+            return resolvedCode;
+          }
+          // EIP-7702 follows one delegation; a code-less delegate is still a no-op.
+          const delegate = getAddress(`0x${resolvedCode.slice(8)}`);
+          const delegateCode = overrides.get(delegate.toLowerCase())?.code;
+          return delegateCode === undefined ? readCode(delegate) : delegateCode;
+        },
+      ),
     );
   }
   // Settle every read before walking transactions: a fast rejection must not
   // leave a slower sibling's promise unobserved (unhandled rejection), and the
   // surfaced error stays in transaction order among RPC transport failures.
-  const outcomes = new Map<
-    Address,
-    PromiseSettledResult<`0x${string}` | undefined>
-  >();
+  const outcomes = new Map<Address, PromiseSettledResult<`0x${string}` | undefined>>();
   {
     const keys = [...checked.keys()];
     const settled = await Promise.allSettled([...checked.values()]);
@@ -106,18 +101,18 @@ export async function assertTransactionTargetsHaveCode(params: {
   const fieldErrors: string[] = [];
   let firstRejection:
     | (PromiseSettledResult<`0x${string}` | undefined> & {
-        status: "rejected";
+        status: 'rejected';
       })
     | undefined;
   for (const [index, transaction] of transactions.entries()) {
-    if (transaction.data === "0x") {
+    if (transaction.data === '0x') {
       continue;
     }
     const outcome = outcomes.get(transaction.to);
     if (outcome === undefined) {
       continue;
     }
-    if (outcome.status === "rejected") {
+    if (outcome.status === 'rejected') {
       // A non-RPC failure must not hide behind a sibling's RPC outage.
       if (
         firstRejection === undefined ||
@@ -130,9 +125,7 @@ export async function assertTransactionTargetsHaveCode(params: {
     }
     const bytecode = outcome.value;
     if (bytecode == null || bytecode.length <= 2) {
-      fieldErrors.push(
-        `transactions[${index}].to: no contract code at ${transaction.to}`,
-      );
+      fieldErrors.push(`transactions[${index}].to: no contract code at ${transaction.to}`);
     }
   }
   // A confirmed empty target wins over a failed read: the deterministic
@@ -140,7 +133,7 @@ export async function assertTransactionTargetsHaveCode(params: {
   // mask it as an external failure.
   if (fieldErrors.length > 0) {
     throw new SimulationValidationError(
-      `Transaction targets with calldata must hold contract code at the state block: ${fieldErrors.join("; ")}. Check the transaction list and that the client's endpoint serves chain ${chainId}.`,
+      `Transaction targets with calldata must hold contract code at the state block: ${fieldErrors.join('; ')}. Check the transaction list and that the client's endpoint serves chain ${chainId}.`,
       fieldErrors,
     );
   }

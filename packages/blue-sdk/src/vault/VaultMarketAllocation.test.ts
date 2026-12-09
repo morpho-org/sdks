@@ -1,10 +1,11 @@
-import { describe, expect, test } from "vitest";
-import { accrualPosition, vaultMarketConfig } from "../__test__/fixtures.js";
-import { MathLib } from "../math/MathLib.js";
-import { VaultMarketAllocation } from "./VaultMarketAllocation.js";
+import { describe, expect, test } from 'vitest';
 
-describe("VaultMarketAllocation", () => {
-  test("constructor normalizes config and exposes vault and market id", () => {
+import { accrualPosition, vaultMarketConfig } from '../__test__/fixtures.js';
+import { MathLib } from '../math/MathLib.js';
+import { VaultMarketAllocation } from './VaultMarketAllocation.js';
+
+describe('VaultMarketAllocation', () => {
+  test('constructor normalizes config and exposes vault and market id', () => {
     const position = accrualPosition();
     const config = vaultMarketConfig(position.marketId);
     const allocation = new VaultMarketAllocation({ config, position });
@@ -15,7 +16,7 @@ describe("VaultMarketAllocation", () => {
     expect(allocation.marketId).toBe(position.marketId);
   });
 
-  test("utilization is MAX_UINT_256 when cap is zero", () => {
+  test('utilization is MAX_UINT_256 when cap is zero', () => {
     const position = accrualPosition();
     const allocation = new VaultMarketAllocation({
       config: vaultMarketConfig(position.marketId, { cap: 0n }),
@@ -25,7 +26,7 @@ describe("VaultMarketAllocation", () => {
     expect(allocation.utilization).toBe(MathLib.MAX_UINT_256);
   });
 
-  test("utilization is supply assets over cap", () => {
+  test('utilization is supply assets over cap', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const allocation = new VaultMarketAllocation({
       config: vaultMarketConfig(position.marketId, { cap: 400n }),

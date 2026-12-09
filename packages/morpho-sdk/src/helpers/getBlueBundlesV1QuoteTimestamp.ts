@@ -1,5 +1,5 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
 
 const MAX_BLUE_HEALTH_DEADLINE_HORIZON = Time.s.from.d(365n);
 
@@ -37,8 +37,7 @@ export function getBlueBundlesV1QuoteTimestamp({
   readonly deadline?: bigint;
 }): bigint {
   const minTimestamp = MathLib.max(now, lastUpdate);
-  return deadline === undefined ||
-    isUnboundedBlueBundlesV1Deadline({ lastUpdate, now, deadline })
+  return deadline === undefined || isUnboundedBlueBundlesV1Deadline({ lastUpdate, now, deadline })
     ? minTimestamp + Time.s.from.h(2n)
     : MathLib.max(minTimestamp, deadline);
 }

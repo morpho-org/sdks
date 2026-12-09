@@ -1,9 +1,9 @@
-import { Market as BlueMarket } from "@morpho-org/blue-sdk";
-import { fetchMarket } from "@morpho-org/blue-sdk-viem";
+import { Market as BlueMarket } from '@morpho-org/blue-sdk';
+import { fetchMarket } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace Market {
-    let fetch: typeof fetchMarket;
+    export let fetch: typeof fetchMarket;
   }
 }
 

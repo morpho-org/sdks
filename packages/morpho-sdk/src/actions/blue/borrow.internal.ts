@@ -1,11 +1,13 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { BlueBorrowAction, Transaction } from "../../types/index.js";
-import type { BlueBorrowParams } from "./borrow.js";
-import { encodeBlueSupplyCollateralBorrow } from "./encode.js";
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { BlueBorrowAction, Transaction } from '../../types/index.js';
+import type { BlueBorrowParams } from './borrow.js';
+
+import { encodeBlueSupplyCollateralBorrow } from './encode.js';
 import {
   type BlueSupplyCollateralBorrowInput,
   parseBlueSupplyCollateralBorrow,
-} from "./supplyCollateralBorrow.internal.js";
+} from './supplyCollateralBorrow.internal.js';
 
 /** Complete borrow input with collateral supply disabled. @internal */
 export interface BlueBorrowInput extends BlueSupplyCollateralBorrowInput {
@@ -16,12 +18,11 @@ export interface BlueBorrowInput extends BlueSupplyCollateralBorrowInput {
 export const parseBlueBorrow = (
   params: BlueBorrowParams & {
     readonly args: Pick<
-      Parameters<typeof parseBlueSupplyCollateralBorrow>[0]["args"],
-      "requirementSignature"
+      Parameters<typeof parseBlueSupplyCollateralBorrow>[0]['args'],
+      'requirementSignature'
     >;
   },
-): BlueBorrowInput &
-  Pick<ReturnType<typeof parseBlueSupplyCollateralBorrow>, "bound"> => ({
+): BlueBorrowInput & Pick<ReturnType<typeof parseBlueSupplyCollateralBorrow>, 'bound'> => ({
   ...parseBlueSupplyCollateralBorrow({
     ...params,
     args: {
@@ -48,6 +49,6 @@ export const buildBlueBorrow = (
   const transaction = encodeBlueSupplyCollateralBorrow(parsed);
   return deepFreeze({
     ...transaction,
-    action: { ...transaction.action, type: "blueBorrow" },
+    action: { ...transaction.action, type: 'blueBorrow' },
   });
 };

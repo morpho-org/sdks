@@ -1,18 +1,14 @@
-import { NegativeValueError } from "@morpho-org/morpho-ts";
-import { describe, expect, test } from "vitest";
-import {
-  accrualPosition,
-  market,
-  positionInput,
-  USER,
-} from "../__test__/fixtures.js";
-import { BlueErrors } from "../errors.js";
-import { MathLib } from "../math/MathLib.js";
-import { CapacityLimitReason } from "../utils.js";
-import { AccrualPosition, Position } from "./Position.js";
+import { NegativeValueError } from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
 
-describe("Position", () => {
-  test("constructor stores position fields", () => {
+import { accrualPosition, market, positionInput, USER } from '../__test__/fixtures.js';
+import { BlueErrors } from '../errors.js';
+import { MathLib } from '../math/MathLib.js';
+import { CapacityLimitReason } from '../utils.js';
+import { AccrualPosition, Position } from './Position.js';
+
+describe('Position', () => {
+  test('constructor stores position fields', () => {
     const input = positionInput();
     const position = new Position(input);
 
@@ -24,8 +20,8 @@ describe("Position", () => {
   });
 });
 
-describe("AccrualPosition getters", () => {
-  test("exposes market-derived accounting and risk values", () => {
+describe('AccrualPosition getters', () => {
+  test('exposes market-derived accounting and risk values', () => {
     const position = accrualPosition();
 
     expect(position.market).toStrictEqual(market());
@@ -49,7 +45,7 @@ describe("AccrualPosition getters", () => {
     });
   });
 
-  test("price-dependent getters return undefined when price is missing", () => {
+  test('price-dependent getters return undefined when price is missing', () => {
     const position = accrualPosition({}, { price: undefined });
 
     expect(position.collateralValue).toBeUndefined();
@@ -65,7 +61,7 @@ describe("AccrualPosition getters", () => {
     expect(position.borrowCapacityUsage).toBeUndefined();
   });
 
-  test("liquidatable positions invert isHealthy", () => {
+  test('liquidatable positions invert isHealthy', () => {
     const position = accrualPosition({ borrowShares: 200n });
 
     expect(position.isHealthy).toBe(false);
@@ -74,8 +70,8 @@ describe("AccrualPosition getters", () => {
   });
 });
 
-describe("AccrualPosition state transitions", () => {
-  test("behavior: past accrual preserves an unsupported market snapshot", () => {
+describe('AccrualPosition state transitions', () => {
+  test('behavior: past accrual preserves an unsupported market snapshot', () => {
     const position = accrualPosition({}, { rateAtTarget: undefined });
 
     const accrued = position.accrueInterest(position.market.lastUpdate - 1n);
@@ -85,7 +81,7 @@ describe("AccrualPosition state transitions", () => {
     expect(accrued).toStrictEqual(position);
   });
 
-  test("accrueInterest returns a new AccrualPosition", () => {
+  test('accrueInterest returns a new AccrualPosition', () => {
     const position = accrualPosition();
     const accrued = position.accrueInterest(200n);
 
@@ -94,7 +90,7 @@ describe("AccrualPosition state transitions", () => {
     expect(accrued.market.lastUpdate).toBe(200n);
   });
 
-  test("supply increases supply shares", () => {
+  test('supply increases supply shares', () => {
     const position = accrualPosition();
     const result = position.supply(100n, 0n);
 
@@ -103,24 +99,22 @@ describe("AccrualPosition state transitions", () => {
     expect(result.shares).toBe(100n);
   });
 
-  test("withdraw decreases supply shares and rejects over-withdraw", () => {
+  test('withdraw decreases supply shares and rejects over-withdraw', () => {
     const position = accrualPosition();
 
     expect(position.withdraw(50n, 0n).position.supplyShares).toBe(50n);
-    expect(() => position.withdraw(0n, 101n)).toThrow(
-      BlueErrors.InsufficientPosition,
-    );
+    expect(() => position.withdraw(0n, 101n)).toThrow(BlueErrors.InsufficientPosition);
   });
 
   test("withdraw rejects burns exceeding the market's total supply shares", () => {
     const position = accrualPosition();
 
-    expect(() =>
-      position.withdraw(0n, position.market.totalSupplyShares + 1n),
-    ).toThrow(NegativeValueError);
+    expect(() => position.withdraw(0n, position.market.totalSupplyShares + 1n)).toThrow(
+      NegativeValueError,
+    );
   });
 
-  test("supplyCollateral increases collateral and returns a fresh position", () => {
+  test('supplyCollateral increases collateral and returns a fresh position', () => {
     const position = accrualPosition();
     const result = position.supplyCollateral(10n);
 
@@ -129,10 +123,10 @@ describe("AccrualPosition state transitions", () => {
     expect(result.collateral).toBe(210n);
   });
 
-  test("withdrawCollateral validates price, position balance, and health", () => {
-    expect(() =>
-      accrualPosition({}, { price: undefined }).withdrawCollateral(1n),
-    ).toThrow(BlueErrors.UnknownOraclePrice);
+  test('withdrawCollateral validates price, position balance, and health', () => {
+    expect(() => accrualPosition({}, { price: undefined }).withdrawCollateral(1n)).toThrow(
+      BlueErrors.UnknownOraclePrice,
+    );
     expect(() => accrualPosition().withdrawCollateral(201n)).toThrow(
       BlueErrors.InsufficientPosition,
     );
@@ -142,13 +136,11 @@ describe("AccrualPosition state transitions", () => {
     expect(accrualPosition().withdrawCollateral(1n).collateral).toBe(199n);
   });
 
-  test("borrow validates price and collateral before increasing borrow shares", () => {
-    expect(() =>
-      accrualPosition({}, { price: undefined }).borrow(1n, 0n),
-    ).toThrow(BlueErrors.UnknownOraclePrice);
-    expect(() => accrualPosition().borrow(1_000n, 0n)).toThrow(
-      BlueErrors.InsufficientCollateral,
+  test('borrow validates price and collateral before increasing borrow shares', () => {
+    expect(() => accrualPosition({}, { price: undefined }).borrow(1n, 0n)).toThrow(
+      BlueErrors.UnknownOraclePrice,
     );
+    expect(() => accrualPosition().borrow(1_000n, 0n)).toThrow(BlueErrors.InsufficientCollateral);
 
     const result = accrualPosition().borrow(10n, 0n);
     expect(result.position.borrowShares).toBe(60n);
@@ -158,39 +150,32 @@ describe("AccrualPosition state transitions", () => {
   test("repay rejects burns exceeding the market's total borrow shares", () => {
     const position = accrualPosition();
 
-    expect(() =>
-      position.repay(0n, position.market.totalBorrowShares + 1n),
-    ).toThrow(NegativeValueError);
+    expect(() => position.repay(0n, position.market.totalBorrowShares + 1n)).toThrow(
+      NegativeValueError,
+    );
   });
 
-  test("repay decreases borrow shares and rejects over-repay", () => {
+  test('repay decreases borrow shares and rejects over-repay', () => {
     const position = accrualPosition();
 
     expect(position.repay(10n, 0n).position.borrowShares).toBe(40n);
-    expect(() => position.repay(0n, 51n)).toThrow(
-      BlueErrors.InsufficientPosition,
-    );
+    expect(() => position.repay(0n, 51n)).toThrow(BlueErrors.InsufficientPosition);
   });
 });
 
-describe("AccrualPosition capacity helpers", () => {
-  test("delegates individual capacity helpers to the market", () => {
+describe('AccrualPosition capacity helpers', () => {
+  test('delegates individual capacity helpers to the market', () => {
     const position = accrualPosition();
 
-    expect(
-      position.getBorrowCapacityLimit({ maxLtv: MathLib.WAD })?.value,
-    ).toBe(122n);
-    expect(
-      position.getWithdrawCollateralCapacityLimit({ maxLtv: MathLib.WAD })
-        ?.value,
-    ).toBe(141n);
+    expect(position.getBorrowCapacityLimit({ maxLtv: MathLib.WAD })?.value).toBe(122n);
+    expect(position.getWithdrawCollateralCapacityLimit({ maxLtv: MathLib.WAD })?.value).toBe(141n);
     expect(position.getRepayCapacityLimit(25n)).toStrictEqual({
       value: 25n,
       limiter: CapacityLimitReason.balance,
     });
   });
 
-  test("getMaxCapacities aggregates all position capacity limits", () => {
+  test('getMaxCapacities aggregates all position capacity limits', () => {
     const capacities = accrualPosition().getMaxCapacities(25n, 30n, {
       borrow: { maxLtv: MathLib.WAD },
       withdrawCollateral: { maxLtv: MathLib.WAD },

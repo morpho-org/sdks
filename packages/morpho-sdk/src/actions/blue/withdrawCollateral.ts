@@ -1,15 +1,17 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueWithdrawCollateralAction,
   Metadata,
   Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
+
 import {
   buildBlueWithdrawCollateral,
   parseBlueWithdrawCollateral,
-} from "./withdrawCollateral.internal.js";
+} from './withdrawCollateral.internal.js';
 
 /** Parameters for {@link blueWithdrawCollateral}. */
 export interface BlueWithdrawCollateralParams {

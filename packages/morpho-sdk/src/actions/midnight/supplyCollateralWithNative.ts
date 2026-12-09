@@ -1,31 +1,25 @@
-import {
-  type MarketInput,
-  MarketUtils,
-  midnightBundlesV2Abi,
-} from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress, zeroHash } from "viem";
+import { type MarketInput, MarketUtils, midnightBundlesV2Abi } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual, zeroAddress, zeroHash } from 'viem';
+
 import {
   encodeMidnightCalldata,
   encodeMidnightMarketId,
   wrapMidnightEncoding,
-} from "../../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { parseMidnightNativeCollateralAmount } from "../../helpers/parseMidnight.js";
-import {
-  validateDeadline,
-  validateMidnightNativeAmount,
-} from "../../helpers/validate.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { emptyBlueMarket } from "../../helpers/validateMidnightCancelAndMakePublication.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
+} from '../../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { parseMidnightNativeCollateralAmount } from '../../helpers/parseMidnight.js';
+import { validateDeadline, validateMidnightNativeAmount } from '../../helpers/validate.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { emptyBlueMarket } from '../../helpers/validateMidnightCancelAndMakePublication.js';
+import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
 import {
   type Metadata,
   type MidnightSupplyCollateralWithNativeAction,
   MidnightZeroOnBehalfError,
   NonPositiveInputError,
   type Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /** Parameters for encoding a Midnight collateral supply. */
 export interface MidnightSupplyCollateralWithNativeParams {
@@ -105,21 +99,19 @@ export const midnightSupplyCollateralWithNative = (
 export function prepareMidnightSupplyCollateralWithNative(
   params: MidnightSupplyCollateralWithNativeParams,
 ) {
-  validateMidnightAddress("accountAddress", params.accountAddress);
-  const assets = parseMidnightNativeCollateralAmount("assets", params.assets);
+  validateMidnightAddress('accountAddress', params.accountAddress);
+  const assets = parseMidnightNativeCollateralAmount('assets', params.assets);
   if (isAddressEqual(params.accountAddress, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("accountAddress");
+    throw new MidnightZeroOnBehalfError('accountAddress');
   }
 
   validateMidnightMarket({ market: params.market, chainId: params.chainId });
-  const market = wrapMidnightEncoding("marketId", () =>
-    MarketUtils.toStruct(params.market),
-  );
+  const market = wrapMidnightEncoding('marketId', () => MarketUtils.toStruct(params.market));
   const marketId = encodeMidnightMarketId(market);
   const collateralIndex = params.collateralIndex ?? 0n;
   const { token } = MarketUtils.getCollateralByIndex(market, collateralIndex);
   if (params.nativeAmount === 0n || params.nativeAmount === undefined) {
-    throw new NonPositiveInputError("nativeAmount", params.nativeAmount ?? 0n);
+    throw new NonPositiveInputError('nativeAmount', params.nativeAmount ?? 0n);
   }
   const { value, wrappedNative } = validateMidnightNativeAmount({
     chainId: params.chainId,
@@ -129,11 +121,11 @@ export function prepareMidnightSupplyCollateralWithNative(
   const deadline = params.deadline ?? 0n;
   validateDeadline(deadline);
   let tx = {
-    to: getChainAddress(params.chainId, "midnightBundlesV2"),
+    to: getChainAddress(params.chainId, 'midnightBundlesV2'),
     value,
     data: encodeMidnightCalldata({
       abi: midnightBundlesV2Abi,
-      functionName: "midnightBundlesV2CancelAndMake",
+      functionName: 'midnightBundlesV2CancelAndMake',
       args: [
         emptyBlueMarket, // blueMarket
         0n, // assetsToPark
@@ -149,7 +141,7 @@ export function prepareMidnightSupplyCollateralWithNative(
         zeroHash, // r
         zeroHash, // s
         [], // groupsToCancel
-        "0x", // payload
+        '0x', // payload
         deadline, // deadline
         wrappedNative, // wrappedNative
       ],
@@ -165,7 +157,7 @@ export function prepareMidnightSupplyCollateralWithNative(
     tx: deepFreeze<Transaction<MidnightSupplyCollateralWithNativeAction>>({
       ...tx,
       action: {
-        type: "midnightSupplyCollateralWithNative",
+        type: 'midnightSupplyCollateralWithNative',
         args: {
           market: marketId,
           collateralIndex,
@@ -202,26 +194,21 @@ export interface ParsedMidnightSupplyCollateralWithNative {
  * caller can report its own parameter name. @internal
  */
 export function parseMidnightSupplyCollateralWithNative(
-  params: Omit<MidnightSupplyCollateralWithNativeParams, "metadata">,
-  assetsField: "assets" | "collateralAssets" = "assets",
+  params: Omit<MidnightSupplyCollateralWithNativeParams, 'metadata'>,
+  assetsField: 'assets' | 'collateralAssets' = 'assets',
 ): ParsedMidnightSupplyCollateralWithNative {
-  validateMidnightAddress("accountAddress", params.accountAddress);
-  const assets = parseMidnightNativeCollateralAmount(
-    assetsField,
-    params.assets,
-  );
+  validateMidnightAddress('accountAddress', params.accountAddress);
+  const assets = parseMidnightNativeCollateralAmount(assetsField, params.assets);
   if (isAddressEqual(params.accountAddress, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("accountAddress");
+    throw new MidnightZeroOnBehalfError('accountAddress');
   }
   validateMidnightMarket({ market: params.market, chainId: params.chainId });
-  const market = wrapMidnightEncoding("marketId", () =>
-    MarketUtils.toStruct(params.market),
-  );
+  const market = wrapMidnightEncoding('marketId', () => MarketUtils.toStruct(params.market));
   const marketId = encodeMidnightMarketId(market);
   const collateralIndex = params.collateralIndex ?? 0n;
   const { token } = MarketUtils.getCollateralByIndex(market, collateralIndex);
   if (params.nativeAmount === 0n || params.nativeAmount === undefined) {
-    throw new NonPositiveInputError("nativeAmount", params.nativeAmount ?? 0n);
+    throw new NonPositiveInputError('nativeAmount', params.nativeAmount ?? 0n);
   }
   const { value, wrappedNative } = validateMidnightNativeAmount({
     chainId: params.chainId,

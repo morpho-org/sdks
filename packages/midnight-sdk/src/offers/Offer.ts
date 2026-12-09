@@ -1,13 +1,10 @@
-import type { BigIntish } from "@morpho-org/morpho-ts";
-import type { Address, Hash, Hex } from "viem";
-import { keccak256, zeroAddress } from "viem";
-import {
-  type IMarket,
-  type IMarketParams,
-  Market,
-  MarketParams,
-} from "../market/index.js";
-import { OfferUtils } from "./OfferUtils.js";
+import type { BigIntish } from '@morpho-org/morpho-ts';
+import type { Address, Hash, Hex } from 'viem';
+
+import { keccak256, zeroAddress } from 'viem';
+
+import { type IMarket, type IMarketParams, Market, MarketParams } from '../market/index.js';
+import { OfferUtils } from './OfferUtils.js';
 
 /**
  * Plain make-side offer input accepted by {@link Offer}.
@@ -202,18 +199,14 @@ export class Offer {
 
   public constructor(offer: IOffer) {
     this.market =
-      "params" in offer.market
-        ? Market.from(offer.market)
-        : MarketParams.from(offer.market);
+      'params' in offer.market ? Market.from(offer.market) : MarketParams.from(offer.market);
     this.buy = offer.buy;
     this.maker = offer.maker;
     this.start = BigInt(offer.start);
     this.expiry = BigInt(offer.expiry);
     this.tick = BigInt(offer.tick);
     this.hasExplicitGroup =
-      offer instanceof Offer
-        ? offer.hasExplicitGroup
-        : offer.group !== undefined;
+      offer instanceof Offer ? offer.hasExplicitGroup : offer.group !== undefined;
     this.callback = offer.callback;
     this.callbackData = offer.callbackData;
     this.receiverIfMakerIsSeller = offer.receiverIfMakerIsSeller;
@@ -448,6 +441,8 @@ export class Offer {
    *
    * const offer = Offer.create({
    *   market: {
+   *     chainId: 8453,
+   *     midnight: "0x0000000000000000000000000000000000001000",
    *     loanToken: "0x0000000000000000000000000000000000006000",
    *     collateralParams: [
    *       {
@@ -490,6 +485,8 @@ export class Offer {
    *
    * const offer = Offer.create({
    *   market: {
+   *     chainId: 8453,
+   *     midnight: "0x0000000000000000000000000000000000001000",
    *     loanToken: "0x0000000000000000000000000000000000006000",
    *     collateralParams: [
    *       {
@@ -533,6 +530,8 @@ export class Offer {
    *
    * const offer = Offer.create({
    *   market: {
+   *     chainId: 8453,
+   *     midnight: "0x0000000000000000000000000000000000001000",
    *     loanToken: "0x0000000000000000000000000000000000006000",
    *     collateralParams: [
    *       {
@@ -624,12 +623,8 @@ export class Offer {
    *   maxAssets: 0n,
    *   continuousFeeCap: 317097919n,
    * });
-   * const consumed = await readContract(client, {
-   *   address: "0x0000000000000000000000000000000000001000",
-   *   abi: midnightAbi,
-   *   functionName: "consumed",
-   *   args: [offer.maker, offer.group],
-   * });
+   * // Units already consumed in the offer's group, as read from `Midnight.consumed(maker, group)`.
+   * const consumed = 40n;
    * const units = offer.getConsumableUnits({ consumed, timestamp: 1_000n });
    * console.log(units);
    * ```
@@ -722,7 +717,7 @@ export class Offer {
       tick: validated.tick,
       group: params.group,
       callback: params.callback ?? zeroAddress,
-      callbackData: params.callbackData ?? "0x",
+      callbackData: params.callbackData ?? '0x',
       receiverIfMakerIsSeller: validated.receiverIfMakerIsSeller,
       ratifier: params.ratifier,
       reduceOnly: params.reduceOnly ?? false,
@@ -749,7 +744,7 @@ export class Offer {
  *
  * const offer: OfferStruct = {
  *   market: {
- *     chainId: 8453,
+ *     chainId: 8453n,
  *     midnight: "0x0000000000000000000000000000000000001000",
  *     loanToken: "0x0000000000000000000000000000000000006000",
  *     collateralParams: [

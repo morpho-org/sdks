@@ -10,14 +10,10 @@ import {
   SetterRatifierUtils,
   setterRatifierAbi,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -32,10 +28,11 @@ import {
   toFunctionSelector,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import { blueOracleAbi } from "../../../src/abis.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { blueOracleAbi } from '../../../src/abis.js';
 import {
   getMidnightApprovalRequirements,
   getMidnightAuthorizationRequirement,
@@ -46,7 +43,7 @@ import {
   type MidnightTakeableOffer,
   midnightRedeem,
   morphoViemExtension,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -54,17 +51,13 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle = "0x0000000000000000000000000000000000080000" as Address;
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const collateralReceiver =
-  "0x00000000000000000000000000000000000c0E57" as Address;
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle = '0x0000000000000000000000000000000000080000' as Address;
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const collateralReceiver = '0x00000000000000000000000000000000000c0E57' as Address;
 const marketData = new Market({
   params: new MarketParams({
     chainId: base.id,
@@ -111,7 +104,7 @@ const positionHealthParams = async (params: {
     params.client.readContract({
       address: marketData.params.collateralParams[0]!.oracle,
       abi: blueOracleAbi,
-      functionName: "price",
+      functionName: 'price',
     }),
   ]);
 
@@ -142,25 +135,21 @@ const emptyPositionHealthParams = async (
     await client.readContract({
       address: marketData.params.collateralParams[0]!.oracle,
       abi: blueOracleAbi,
-      functionName: "price",
+      functionName: 'price',
     }),
   ],
 });
 
 /** Selectors of the MidnightBundlesV2 custom errors these tests expect. */
-const OUT_OF_OFFERS = toFunctionSelector("OutOfOffers()");
-const UNITS_TOO_LOW = toFunctionSelector("UnitsTooLow()");
+const OUT_OF_OFFERS = toFunctionSelector('OutOfOffers()');
+const UNITS_TOO_LOW = toFunctionSelector('UnitsTooLow()');
 
-const offerMaker = "0x9000000000000000000000000000000000000000" as Address;
+const offerMaker = '0x9000000000000000000000000000000000000000' as Address;
 
 const installTestOracle = (client: AnvilTestClient<typeof base>) =>
   client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
 
 const prepareTakeableOffer = async (params: {
@@ -171,12 +160,12 @@ const prepareTakeableOffer = async (params: {
 }) => {
   await params.client.setBalance({
     address: offerMaker,
-    value: parseEther("1"),
+    value: parseEther('1'),
   });
   await params.client.writeContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerMaker],
     account: offerMaker,
   });
@@ -185,17 +174,17 @@ const prepareTakeableOffer = async (params: {
     await params.client.deal({
       erc20: usdc,
       account: offerMaker,
-      amount: parseUnits("10", 6),
+      amount: parseUnits('10', 6),
     });
     await params.client.writeContract({
       account: offerMaker,
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
   } else {
-    const collateralAssets = parseEther("10");
+    const collateralAssets = parseEther('10');
     await params.client.deal({
       erc20: wNative,
       account: offerMaker,
@@ -205,13 +194,13 @@ const prepareTakeableOffer = async (params: {
       account: offerMaker,
       address: wNative,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     const collateralBefore = await params.client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "collateral",
+      functionName: 'collateral',
       args: [marketId, offerMaker, 0n],
     });
     const supply = params.client
@@ -231,7 +220,7 @@ const prepareTakeableOffer = async (params: {
       params.client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, offerMaker, 0n],
       }),
     ).resolves.toBe(collateralBefore + collateralAssets);
@@ -253,12 +242,12 @@ const prepareTakeableOffer = async (params: {
     account: offerMaker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerMaker, tree.root, true],
   });
 
   const item = SetterRatifierUtils.ratify({ tree })[0];
-  if (!item) throw new Error("expected a ratified offer");
+  if (!item) throw new Error('expected a ratified offer');
 
   return {
     root: tree.root,
@@ -275,19 +264,17 @@ const sendRequirements = async (
   requirements: readonly ({ readonly to?: Address } | object)[],
 ) => {
   for (const requirement of requirements) {
-    if (!("to" in requirement)) {
-      throw new Error("expected an onchain call requirement");
+    if (!('to' in requirement)) {
+      throw new Error('expected an onchain call requirement');
     }
-    await client.sendTransaction(
-      requirement as Parameters<typeof client.sendTransaction>[0],
-    );
+    await client.sendTransaction(requirement as Parameters<typeof client.sendTransaction>[0]);
   }
 };
 
 /** Supplies 1 WETH and borrows 1 USDC through a lend offer; returns the borrower's debt. */
 const openBorrowPosition = async (client: AnvilTestClient<typeof base>) => {
-  const collateralAssets = parseEther("1");
-  const loanAssets = parseUnits("1", 6);
+  const collateralAssets = parseEther('1');
+  const loanAssets = parseUnits('1', 6);
   await installTestOracle(client);
   await client.deal({ erc20: wNative, amount: collateralAssets });
   const { takeableOffer: lendOffer } = await prepareTakeableOffer({
@@ -295,29 +282,24 @@ const openBorrowPosition = async (client: AnvilTestClient<typeof base>) => {
     buy: true,
     units: 2n * loanAssets,
   });
-  const midnightEntity = client
-    .extend(morphoViemExtension())
-    .morpho.midnight(base.id);
+  const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
   const borrow = midnightEntity.supplyCollateralTakeBorrow({
     marketData,
     ...(await emptyPositionHealthParams(client, client.account.address)),
     accountAddress: client.account.address,
     collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-    target: { type: "assets", assets: loanAssets, maxUnits: 2n * loanAssets },
+    target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
     takeableOffers: [lendOffer],
     deadline: Time.timestamp() + 600n,
   });
   await sendRequirements(client, await borrow.getRequirements());
   await client.sendTransaction(borrow.buildTx());
-  const debt = await readPosition(client, "debt");
+  const debt = await readPosition(client, 'debt');
   expect(debt).toBeGreaterThan(0n);
   return { midnightEntity, debt, collateralAssets };
 };
 
-const readPosition = (
-  client: AnvilTestClient<typeof base>,
-  functionName: "debt" | "credit",
-) =>
+const readPosition = (client: AnvilTestClient<typeof base>, functionName: 'debt' | 'credit') =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
@@ -325,15 +307,10 @@ const readPosition = (
     args: [marketId, client.account.address],
   });
 
-const lendThroughBorrowOffer = async (
-  client: AnvilTestClient<typeof base>,
-  amount: bigint,
-) => {
+const lendThroughBorrowOffer = async (client: AnvilTestClient<typeof base>, amount: bigint) => {
   await installTestOracle(client);
   await client.deal({ erc20: usdc, amount });
-  const midnightEntity = client
-    .extend(morphoViemExtension())
-    .morpho.midnight(base.id);
+  const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
   const { takeableOffer } = await prepareTakeableOffer({
     client,
     buy: false,
@@ -342,7 +319,7 @@ const lendThroughBorrowOffer = async (
   const lend = midnightEntity.takeLend({
     marketData,
     accountAddress: client.account.address,
-    target: { type: "units", units: amount, maxBuyerAssets: amount },
+    target: { type: 'units', units: amount, maxBuyerAssets: amount },
     takeableOffers: [takeableOffer],
     maxContinuousFee: maxUint256,
     deadline: Time.timestamp() + 600n,
@@ -350,7 +327,7 @@ const lendThroughBorrowOffer = async (
   await sendRequirements(client, await lend.getRequirements());
   await client.sendTransaction(lend.buildTx());
 
-  const read = (functionName: "credit" | "debt") =>
+  const read = (functionName: 'credit' | 'debt') =>
     client.readContract({
       address: midnight,
       abi: midnightAbi,
@@ -361,50 +338,41 @@ const lendThroughBorrowOffer = async (
     client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "withdrawable",
+      functionName: 'withdrawable',
       args: [marketId],
     });
-  await expect(read("credit")).resolves.toBe(amount);
+  await expect(read('credit')).resolves.toBe(amount);
   await expect(readWithdrawable()).resolves.toBe(0n);
   return { midnightEntity, read, readWithdrawable };
 };
 
-const repayAsOfferMaker = async (
-  client: AnvilTestClient<typeof base>,
-  assets: bigint,
-) => {
+const repayAsOfferMaker = async (client: AnvilTestClient<typeof base>, assets: bigint) => {
   await client.deal({ erc20: usdc, account: offerMaker, amount: assets });
   await client.writeContract({
     account: offerMaker,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, assets],
   });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [
-      MarketUtils.toStruct(marketData.params),
-      assets,
-      offerMaker,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(marketData.params), assets, offerMaker, zeroAddress, '0x'],
   });
 };
 
-describe("Midnight requirements on fork", () => {
-  test("native ETH funds a wNative collateral pull", async ({ client }) => {
-    const nativeAmount = parseEther("0.5");
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+describe('Midnight requirements on fork', () => {
+  test('native ETH funds a wNative collateral pull', async ({ client }) => {
+    const nativeAmount = parseEther('0.5');
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     const owner = client.account.address;
 
     await installTestOracle(client);
-    await client.setBalance({ address: owner, value: parseEther("2") });
+    await client.setBalance({ address: owner, value: parseEther('2') });
     await client.deal({
       erc20: wNative,
       amount: collateralAssets - nativeAmount,
@@ -414,9 +382,7 @@ describe("Midnight requirements on fork", () => {
       buy: true,
       units: 2n * loanAssets,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
 
     const borrow = midnightEntity.supplyCollateralTakeBorrow({
       marketData,
@@ -424,7 +390,7 @@ describe("Midnight requirements on fork", () => {
       accountAddress: owner,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
       nativeAmount,
-      target: { type: "assets", assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
@@ -441,7 +407,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, owner, 0n],
       }),
     ).resolves.toBe(collateralAssets);
@@ -449,19 +415,17 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: wNative,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [owner],
       }),
     ).resolves.toBe(0n);
-    await expect(readPosition(client, "debt")).resolves.toBeGreaterThan(0n);
+    await expect(readPosition(client, 'debt')).resolves.toBeGreaterThan(0n);
   });
 
-  test("resolves ERC20 approvals from live token allowance state", async ({
-    client,
-  }) => {
-    const amount = parseUnits("1", 6);
+  test('resolves ERC20 approvals from live token allowance state', async ({ client }) => {
+    const amount = parseUnits('1', 6);
     const owner = client.account.address;
-    const spender = getChainAddress(ChainId.BaseMainnet, "midnight");
+    const spender = getChainAddress(ChainId.BaseMainnet, 'midnight');
 
     const requirements = await getMidnightApprovalRequirements({
       viemClient: client,
@@ -475,7 +439,7 @@ describe("Midnight requirements on fork", () => {
     expect(requirements).toHaveLength(1);
     const approval = requirements[0];
     if (!isRequirementApproval(approval)) {
-      throw new Error("expected an ERC20 approval requirement");
+      throw new Error('expected an ERC20 approval requirement');
     }
     expect(approval.action.args.spender).toBe(spender);
     expect(approval.action.args.amount).toBe(maxUint256);
@@ -496,15 +460,13 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         args: [owner, spender],
       }),
     ).resolves.toBe(maxUint256);
   });
 
-  test("resolves Midnight authorization from fork contract state", async ({
-    client,
-  }) => {
+  test('resolves Midnight authorization from fork contract state', async ({ client }) => {
     const owner = client.account.address;
     const authorized = midnightBundlesV2;
     const requirement = await getMidnightAuthorizationRequirement({
@@ -514,18 +476,18 @@ describe("Midnight requirements on fork", () => {
       authorized,
     });
 
-    expect(requirement?.action.type).toBe("midnightAuthorization");
+    expect(requirement?.action.type).toBe('midnightAuthorization');
     if (requirement == null) {
-      throw new Error("expected a Midnight authorization requirement");
+      throw new Error('expected a Midnight authorization requirement');
     }
 
     await client.sendTransaction(requirement);
 
     await expect(
       client.readContract({
-        address: getChainAddress(ChainId.BaseMainnet, "midnight"),
+        address: getChainAddress(ChainId.BaseMainnet, 'midnight'),
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [owner, authorized],
       }),
     ).resolves.toBe(true);
@@ -539,49 +501,42 @@ describe("Midnight requirements on fork", () => {
     ).resolves.toBeNull();
   });
 
-  test("resolves supply-collateral requirements through the Midnight entity", async ({
+  test('resolves supply-collateral requirements through the Midnight entity', async ({
     client,
   }) => {
-    const collateralAssets = parseUnits("1", 6);
-    const reservedCollateralAssets = parseUnits("0.5", 6);
-    const output = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id)
-      .supplyCollateral({
-        marketData,
-        accountAddress: client.account.address,
-        collateralAssets,
-        reservedCollateralAssets,
-      });
+    const collateralAssets = parseUnits('1', 6);
+    const reservedCollateralAssets = parseUnits('0.5', 6);
+    const output = client.extend(morphoViemExtension()).morpho.midnight(base.id).supplyCollateral({
+      marketData,
+      accountAddress: client.account.address,
+      collateralAssets,
+      reservedCollateralAssets,
+    });
 
     const requirements = await output.getRequirements();
     expect(requirements).toHaveLength(1);
     const approval = requirements[0];
     if (!isRequirementApproval(approval)) {
-      throw new Error("expected an ERC20 approval requirement");
+      throw new Error('expected an ERC20 approval requirement');
     }
-    expect(approval.action.args.spender).toBe(
-      getChainAddress(ChainId.BaseMainnet, "midnight"),
-    );
+    expect(approval.action.args.spender).toBe(getChainAddress(ChainId.BaseMainnet, 'midnight'));
     expect(approval.action.args.amount).toBe(maxUint256);
 
     await client.sendTransaction(approval);
     await expect(output.getRequirements()).resolves.toEqual([]);
-    expect(output.buildTx().to).toBe(
-      getChainAddress(ChainId.BaseMainnet, "midnight"),
-    );
+    expect(output.buildTx().to).toBe(getChainAddress(ChainId.BaseMainnet, 'midnight'));
   });
 
-  const takeLendAmount = parseUnits("1", 6);
+  const takeLendAmount = parseUnits('1', 6);
   test.for([
     {
-      type: "assets",
+      type: 'assets',
       assets: takeLendAmount,
       minUnits: (takeLendAmount * 9n) / 10n,
     },
-    { type: "units", units: takeLendAmount, maxBuyerAssets: takeLendAmount },
+    { type: 'units', units: takeLendAmount, maxBuyerAssets: takeLendAmount },
   ] as const)(
-    "executes take-lend output ($type target) after resolving requirements",
+    'executes take-lend output ($type target) after resolving requirements',
     async (target, { client }) => {
       const amount = takeLendAmount;
       await installTestOracle(client);
@@ -604,12 +559,13 @@ describe("Midnight requirements on fork", () => {
         });
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       const requirements = await output.getRequirements();
-      expect(
-        requirements.map((requirement) => requirement.action.type),
-      ).toEqual(["erc20Approval", "midnightAuthorization"]);
+      expect(requirements.map((requirement) => requirement.action.type)).toEqual([
+        'erc20Approval',
+        'midnightAuthorization',
+      ]);
       for (const requirement of requirements) {
-        if (!("to" in requirement)) {
-          throw new Error("expected an onchain call requirement");
+        if (!('to' in requirement)) {
+          throw new Error('expected an onchain call requirement');
         }
         await client.sendTransaction(requirement);
       }
@@ -621,10 +577,10 @@ describe("Midnight requirements on fork", () => {
       const credit = await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, client.account.address],
       });
-      if (target.type === "units") {
+      if (target.type === 'units') {
         expect(credit).toBe(target.units);
       } else {
         expect(credit).toBeGreaterThanOrEqual(target.minUnits);
@@ -636,12 +592,12 @@ describe("Midnight requirements on fork", () => {
   );
 
   // The `maxContinuousFee` JSDoc example: 1% per year as a WAD-scaled per-second rate.
-  const continuousFee = parseEther("0.01") / Time.s.from.d(365n);
+  const continuousFee = parseEther('0.01') / Time.s.from.d(365n);
   test.for([
-    { type: "assets", assets: takeLendAmount, minUnits: 1n },
-    { type: "units", units: takeLendAmount, maxBuyerAssets: takeLendAmount },
+    { type: 'assets', assets: takeLendAmount, minUnits: 1n },
+    { type: 'units', units: takeLendAmount, maxBuyerAssets: takeLendAmount },
   ] as const)(
-    "take-lend ($type target) rejects a maxContinuousFee one below the market fee and accepts one equal to it",
+    'take-lend ($type target) rejects a maxContinuousFee one below the market fee and accepts one equal to it',
     async (target, { client }) => {
       expect(continuousFee).toBe(317097919n);
       await installTestOracle(client);
@@ -655,22 +611,20 @@ describe("Midnight requirements on fork", () => {
       const feeSetter = await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "feeSetter",
+        functionName: 'feeSetter',
       });
-      await client.setBalance({ address: feeSetter, value: parseEther("1") });
+      await client.setBalance({ address: feeSetter, value: parseEther('1') });
       await client.writeContract({
         account: feeSetter,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setMarketContinuousFee",
+        functionName: 'setMarketContinuousFee',
         args: [marketId, continuousFee],
       });
       const fetchedMarket = await fetchMarket(client, { marketId });
       expect(BigInt(fetchedMarket.continuousFee)).toBe(continuousFee);
 
-      const midnightEntity = client
-        .extend(morphoViemExtension())
-        .morpho.midnight(base.id);
+      const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
       const takeLend = (maxContinuousFee: bigint) =>
         midnightEntity.takeLend({
           marketData: fetchedMarket,
@@ -680,10 +634,7 @@ describe("Midnight requirements on fork", () => {
           maxContinuousFee,
           deadline: Time.timestamp() + 600n,
         });
-      await sendRequirements(
-        client,
-        await takeLend(continuousFee).getRequirements(),
-      );
+      await sendRequirements(client, await takeLend(continuousFee).getRequirements());
 
       expect(() => takeLend(continuousFee - 1n)).toThrow(
         new MidnightContinuousFeeAboveMaxError({
@@ -691,35 +642,31 @@ describe("Midnight requirements on fork", () => {
           continuousFee,
         }),
       );
-      await expect(readPosition(client, "credit")).resolves.toBe(0n);
+      await expect(readPosition(client, 'credit')).resolves.toBe(0n);
 
       await client.sendTransaction(takeLend(continuousFee).buildTx());
-      await expect(readPosition(client, "credit")).resolves.toSatisfy(
-        (credit: bigint) =>
-          target.type === "units" ? credit === target.units : credit > 0n,
+      await expect(readPosition(client, 'credit')).resolves.toSatisfy((credit: bigint) =>
+        target.type === 'units' ? credit === target.units : credit > 0n,
       );
     },
   );
 
-  describe("referral fee", () => {
-    const amount = parseUnits("1", 6);
-    const referralFeePct = parseUnits("0.01", 18);
-    const referralFeeRecipient =
-      "0x000000000000000000000000000000000000FEE1" as Address;
+  describe('referral fee', () => {
+    const amount = parseUnits('1', 6);
+    const referralFeePct = parseUnits('0.01', 18);
+    const referralFeeRecipient = '0x000000000000000000000000000000000000FEE1' as Address;
     const readUsdc = (client: AnvilTestClient<typeof base>, account: Address) =>
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
 
-    test("take-lend pays the recipient its share of the pulled assets", async ({
-      client,
-    }) => {
+    test('take-lend pays the recipient its share of the pulled assets', async ({ client }) => {
       await installTestOracle(client);
       // A non-round target makes the fee floor (12345.67 → 12345) observable.
-      const assets = parseUnits("1.234567", 6);
+      const assets = parseUnits('1.234567', 6);
       await client.deal({ erc20: usdc, amount: assets });
       const { takeableOffer } = await prepareTakeableOffer({
         client,
@@ -732,7 +679,7 @@ describe("Midnight requirements on fork", () => {
         .takeLend({
           marketData,
           accountAddress: client.account.address,
-          target: { type: "assets", assets, minUnits: 1n },
+          target: { type: 'assets', assets, minUnits: 1n },
           takeableOffers: [takeableOffer],
           maxContinuousFee: maxUint256,
           deadline: Time.timestamp() + 600n,
@@ -745,29 +692,23 @@ describe("Midnight requirements on fork", () => {
 
       await client.sendTransaction(lend.buildTx());
 
-      const referralFee = (assets * referralFeePct) / parseUnits("1", 18);
+      const referralFee = (assets * referralFeePct) / parseUnits('1', 18);
       expect(referralFee).toBe(12_345n);
       await expect(readUsdc(client, referralFeeRecipient)).resolves.toBe(
         recipientBefore + referralFee,
       );
       // The taker pays exactly the target; the fee is cut from it before the fill.
       await expect(readUsdc(client, client.account.address)).resolves.toBe(0n);
-      await expect(readUsdc(client, offerMaker)).resolves.toBe(
-        makerBefore + assets - referralFee,
-      );
+      await expect(readUsdc(client, offerMaker)).resolves.toBe(makerBefore + assets - referralFee);
       await expect(readUsdc(client, midnightBundlesV2)).resolves.toBe(0n);
-      await expect(readPosition(client, "credit")).resolves.toBeGreaterThan(0n);
+      await expect(readPosition(client, 'credit')).resolves.toBeGreaterThan(0n);
     });
 
-    test("take-borrow pays the recipient its share of the filled assets", async ({
-      client,
-    }) => {
-      const collateralAssets = parseEther("1");
+    test('take-borrow pays the recipient its share of the filled assets', async ({ client }) => {
+      const collateralAssets = parseEther('1');
       await installTestOracle(client);
       await client.deal({ erc20: wNative, amount: collateralAssets });
-      const midnightEntity = client
-        .extend(morphoViemExtension())
-        .morpho.midnight(base.id);
+      const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
       const supply = midnightEntity.supplyCollateral({
         marketData,
         accountAddress: client.account.address,
@@ -789,7 +730,7 @@ describe("Midnight requirements on fork", () => {
           accountAddress: client.account.address,
         })),
         accountAddress: client.account.address,
-        target: { type: "units", units: amount, minSellerAssets: 1n },
+        target: { type: 'units', units: amount, minSellerAssets: 1n },
         takeableOffers: [takeableOffer],
         deadline: Time.timestamp() + 600n,
         referralFeePct,
@@ -803,7 +744,7 @@ describe("Midnight requirements on fork", () => {
       await client.sendTransaction(borrow.buildTx());
 
       const filledAssets = makerBefore - (await readUsdc(client, offerMaker));
-      const referralFee = (filledAssets * referralFeePct) / parseUnits("1", 18);
+      const referralFee = (filledAssets * referralFeePct) / parseUnits('1', 18);
       expect(referralFee).toBeGreaterThan(0n);
       await expect(readUsdc(client, referralFeeRecipient)).resolves.toBe(
         recipientBefore + referralFee,
@@ -813,16 +754,18 @@ describe("Midnight requirements on fork", () => {
         takerBefore + filledAssets - referralFee,
       );
       await expect(readUsdc(client, midnightBundlesV2)).resolves.toBe(0n);
-      await expect(readPosition(client, "debt")).resolves.toBe(amount);
+      await expect(readPosition(client, 'debt')).resolves.toBe(amount);
     });
   });
 
-  describe("take-withdraw", () => {
-    const amount = parseUnits("1", 6);
+  describe('take-withdraw', () => {
+    const amount = parseUnits('1', 6);
 
     const setup = async (client: AnvilTestClient<typeof base>) => {
-      const { midnightEntity, read, readWithdrawable } =
-        await lendThroughBorrowOffer(client, amount);
+      const { midnightEntity, read, readWithdrawable } = await lendThroughBorrowOffer(
+        client,
+        amount,
+      );
 
       const withdraw = (
         target: MidnightSellTarget,
@@ -840,9 +783,7 @@ describe("Midnight requirements on fork", () => {
       return { midnightEntity, read, readWithdrawable, withdraw };
     };
 
-    test("sells all credit to offers and rejects selling past credit", async ({
-      client,
-    }) => {
+    test('sells all credit to offers and rejects selling past credit', async ({ client }) => {
       const { midnightEntity, read, withdraw } = await setup(client);
       const { takeableOffer: lendOffer } = await prepareTakeableOffer({
         client,
@@ -850,7 +791,7 @@ describe("Midnight requirements on fork", () => {
         units: 4n * amount,
       });
       // With collateral, the oversized sell below could open healthy debt, so only reduceOnly reverts it.
-      const collateralAssets = parseEther("1");
+      const collateralAssets = parseEther('1');
       await client.deal({ erc20: wNative, amount: collateralAssets });
       const supply = midnightEntity.supplyCollateral({
         marketData,
@@ -859,8 +800,8 @@ describe("Midnight requirements on fork", () => {
         reservedCollateralAssets: 0n,
       });
       for (const requirement of await supply.getRequirements()) {
-        if (!("to" in requirement)) {
-          throw new Error("expected an onchain call requirement");
+        if (!('to' in requirement)) {
+          throw new Error('expected an onchain call requirement');
         }
         await client.sendTransaction(requirement);
       }
@@ -868,28 +809,20 @@ describe("Midnight requirements on fork", () => {
 
       await expect(
         client.sendTransaction(
-          withdraw({ type: "units", units: 2n * amount, minSellerAssets: 1n }, [
-            lendOffer,
-          ]),
+          withdraw({ type: 'units', units: 2n * amount, minSellerAssets: 1n }, [lendOffer]),
         ),
-      ).rejects.toThrow(toFunctionSelector("NotReduceOnly()"));
+      ).rejects.toThrow(toFunctionSelector('NotReduceOnly()'));
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: "units", units: amount, minSellerAssets: 1n }, [
-          lendOffer,
-        ]),
+        withdraw({ type: 'units', units: amount, minSellerAssets: 1n }, [lendOffer]),
       );
-      await expect(read("credit")).resolves.toBe(0n);
-      await expect(read("debt")).resolves.toBe(0n);
-      await expect(client.balanceOf({ erc20: usdc })).resolves.toBeGreaterThan(
-        balanceBefore,
-      );
+      await expect(read('credit')).resolves.toBe(0n);
+      await expect(read('debt')).resolves.toBe(0n);
+      await expect(client.balanceOf({ erc20: usdc })).resolves.toBeGreaterThan(balanceBefore);
     });
 
-    test("sends take-withdraw proceeds to a separate receiver", async ({
-      client,
-    }) => {
+    test('sends take-withdraw proceeds to a separate receiver', async ({ client }) => {
       const { midnightEntity, read } = await setup(client);
       const { takeableOffer } = await prepareTakeableOffer({
         client,
@@ -899,21 +832,21 @@ describe("Midnight requirements on fork", () => {
       const receiverBalanceBefore = await client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [collateralReceiver],
       });
       const senderBalanceBefore = await client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [client.account.address],
       });
-      const creditBefore = await read("credit");
+      const creditBefore = await read('credit');
 
       const takeWithdraw = midnightEntity.takeWithdraw({
         marketData,
         accountAddress: client.account.address,
-        target: { type: "units", units: amount, minSellerAssets: 1n },
+        target: { type: 'units', units: amount, minSellerAssets: 1n },
         takeableOffers: [takeableOffer],
         deadline: Time.timestamp() + 600n,
         receiver: collateralReceiver,
@@ -924,7 +857,7 @@ describe("Midnight requirements on fork", () => {
         client.readContract({
           address: usdc,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [collateralReceiver],
         }),
       ).resolves.toBeGreaterThan(receiverBalanceBefore);
@@ -932,16 +865,14 @@ describe("Midnight requirements on fork", () => {
         client.readContract({
           address: usdc,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [client.account.address],
         }),
       ).resolves.toBe(senderBalanceBefore);
-      expect(creditBefore - (await read("credit"))).toBe(amount);
+      expect(creditBefore - (await read('credit'))).toBe(amount);
     });
 
-    test("redeems idle liquidity first and sells the rest to offers", async ({
-      client,
-    }) => {
+    test('redeems idle liquidity first and sells the rest to offers', async ({ client }) => {
       const { read, readWithdrawable, withdraw } = await setup(client);
       // The borrow-side maker repays part of its debt, leaving idle loan assets to redeem.
       const repaid = (2n * amount) / 5n;
@@ -955,23 +886,18 @@ describe("Midnight requirements on fork", () => {
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: "units", units: amount, minSellerAssets: 1n }, [
-          lendOffer,
-        ]),
+        withdraw({ type: 'units', units: amount, minSellerAssets: 1n }, [lendOffer]),
       );
-      const received =
-        (await client.balanceOf({ erc20: usdc })) - balanceBefore;
+      const received = (await client.balanceOf({ erc20: usdc })) - balanceBefore;
       await expect(readWithdrawable()).resolves.toBe(0n);
-      await expect(read("credit")).resolves.toBe(0n);
-      await expect(read("debt")).resolves.toBe(0n);
+      await expect(read('credit')).resolves.toBe(0n);
+      await expect(read('debt')).resolves.toBe(0n);
       // Redeemed units pay 1:1; the offer fill pays the rest below par.
       expect(received).toBeGreaterThan(repaid);
       expect(received).toBeLessThan(amount);
     });
 
-    test("skips stale offers and reverts when only stale offers remain", async ({
-      client,
-    }) => {
+    test('skips stale offers and reverts when only stale offers remain', async ({ client }) => {
       const { read, withdraw } = await setup(client);
       const half = amount / 2n;
       const { takeableOffer: staleOffer } = await prepareTakeableOffer({
@@ -980,19 +906,15 @@ describe("Midnight requirements on fork", () => {
         units: half,
       });
       await client.sendTransaction(
-        withdraw({ type: "units", units: half, minSellerAssets: 1n }, [
-          staleOffer,
-        ]),
+        withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer]),
       );
-      await expect(read("credit")).resolves.toBe(half);
+      await expect(read('credit')).resolves.toBe(half);
 
       await expect(
         client.sendTransaction(
-          withdraw({ type: "units", units: half, minSellerAssets: 1n }, [
-            staleOffer,
-          ]),
+          withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer]),
         ),
-      ).rejects.toThrow(toFunctionSelector("OutOfOffers()"));
+      ).rejects.toThrow(toFunctionSelector('OutOfOffers()'));
 
       const { takeableOffer: freshOffer } = await prepareTakeableOffer({
         client,
@@ -1000,15 +922,12 @@ describe("Midnight requirements on fork", () => {
         units: amount,
       });
       await client.sendTransaction(
-        withdraw({ type: "units", units: half, minSellerAssets: 1n }, [
-          staleOffer,
-          freshOffer,
-        ]),
+        withdraw({ type: 'units', units: half, minSellerAssets: 1n }, [staleOffer, freshOffer]),
       );
-      await expect(read("credit")).resolves.toBe(0n);
+      await expect(read('credit')).resolves.toBe(0n);
     });
 
-    test("enforces net proceeds bounds", async ({ client }) => {
+    test('enforces net proceeds bounds', async ({ client }) => {
       const { read, withdraw } = await setup(client);
       const { takeableOffer: lendOffer } = await prepareTakeableOffer({
         client,
@@ -1018,35 +937,31 @@ describe("Midnight requirements on fork", () => {
       // Offers buy below par, so selling `amount` units pays less than `amount` assets.
       await expect(
         client.sendTransaction(
-          withdraw({ type: "units", units: amount, minSellerAssets: amount }, [
-            lendOffer,
-          ]),
+          withdraw({ type: 'units', units: amount, minSellerAssets: amount }, [lendOffer]),
         ),
-      ).rejects.toThrow(toFunctionSelector("SellerAssetsTooLow()"));
+      ).rejects.toThrow(toFunctionSelector('SellerAssetsTooLow()'));
       const assets = amount / 2n;
       await expect(
-        client.sendTransaction(
-          withdraw({ type: "assets", assets, maxUnits: assets }, [lendOffer]),
-        ),
-      ).rejects.toThrow(toFunctionSelector("UnitsTooHigh()"));
+        client.sendTransaction(withdraw({ type: 'assets', assets, maxUnits: assets }, [lendOffer])),
+      ).rejects.toThrow(toFunctionSelector('UnitsTooHigh()'));
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(
-        withdraw({ type: "assets", assets, maxUnits: amount }, [lendOffer]),
+        withdraw({ type: 'assets', assets, maxUnits: amount }, [lendOffer]),
       );
-      await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(
-        balanceBefore + assets,
-      );
-      await expect(read("credit")).resolves.toBeGreaterThan(0n);
+      await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(balanceBefore + assets);
+      await expect(read('credit')).resolves.toBeGreaterThan(0n);
     });
   });
 
-  describe("redeem", () => {
-    const amount = parseUnits("1", 6);
+  describe('redeem', () => {
+    const amount = parseUnits('1', 6);
 
-    test("default: redeems the position face value", async ({ client }) => {
-      const { midnightEntity, read, readWithdrawable } =
-        await lendThroughBorrowOffer(client, amount);
+    test('default: redeems the position face value', async ({ client }) => {
+      const { midnightEntity, read, readWithdrawable } = await lendThroughBorrowOffer(
+        client,
+        amount,
+      );
       await repayAsOfferMaker(client, amount);
       await expect(readWithdrawable()).resolves.toBe(amount);
 
@@ -1064,17 +979,17 @@ describe("Midnight requirements on fork", () => {
 
       const balanceBefore = await client.balanceOf({ erc20: usdc });
       await client.sendTransaction(tx);
-      await expect(read("credit")).resolves.toBe(amount - tx.action.args.units);
+      await expect(read('credit')).resolves.toBe(amount - tx.action.args.units);
       await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(
         balanceBefore + tx.action.args.units,
       );
     });
 
-    test("behavior: redeems explicit units to an explicit receiver", async ({
-      client,
-    }) => {
-      const { midnightEntity, read, readWithdrawable } =
-        await lendThroughBorrowOffer(client, amount);
+    test('behavior: redeems explicit units to an explicit receiver', async ({ client }) => {
+      const { midnightEntity, read, readWithdrawable } = await lendThroughBorrowOffer(
+        client,
+        amount,
+      );
       const repaid = (2n * amount) / 5n;
       await repayAsOfferMaker(client, repaid);
 
@@ -1099,23 +1014,16 @@ describe("Midnight requirements on fork", () => {
         owner: collateralReceiver,
       });
       await client.sendTransaction(tx);
-      await expect(read("credit")).resolves.toBe(amount - repaid);
-      await expect(
-        client.balanceOf({ erc20: usdc, owner: collateralReceiver }),
-      ).resolves.toBe(receiverBalanceBefore + repaid);
-      await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(
-        accountBalanceBefore,
+      await expect(read('credit')).resolves.toBe(amount - repaid);
+      await expect(client.balanceOf({ erc20: usdc, owner: collateralReceiver })).resolves.toBe(
+        receiverBalanceBefore + repaid,
       );
+      await expect(client.balanceOf({ erc20: usdc })).resolves.toBe(accountBalanceBefore);
       await expect(readWithdrawable()).resolves.toBe(0n);
     });
 
-    test("error: reverts when redeeming more than withdrawable liquidity", async ({
-      client,
-    }) => {
-      const { midnightEntity, read } = await lendThroughBorrowOffer(
-        client,
-        amount,
-      );
+    test('error: reverts when redeeming more than withdrawable liquidity', async ({ client }) => {
+      const { midnightEntity, read } = await lendThroughBorrowOffer(client, amount);
       const repaid = (2n * amount) / 5n;
       await repayAsOfferMaker(client, repaid);
 
@@ -1141,34 +1049,30 @@ describe("Midnight requirements on fork", () => {
       const error = await client.sendTransaction(tx).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(BaseError);
       const revert = (error as BaseError).walk(
-        (e) => typeof (e as { data?: unknown }).data === "string",
+        (e) => typeof (e as { data?: unknown }).data === 'string',
       ) as { data?: Hex } | null;
       expect(revert?.data).toBe(
         encodeErrorResult({
           abi: [
             {
-              type: "error",
-              name: "Panic",
-              inputs: [{ name: "code", type: "uint256" }],
+              type: 'error',
+              name: 'Panic',
+              inputs: [{ name: 'code', type: 'uint256' }],
             },
           ],
-          errorName: "Panic",
+          errorName: 'Panic',
           args: [0x11n],
         }),
       );
-      await expect(read("credit")).resolves.toBe(amount);
+      await expect(read('credit')).resolves.toBe(amount);
     });
   });
 
-  test("withdraws collateral directly without bundle authorization", async ({
-    client,
-  }) => {
-    const assets = parseEther("1");
+  test('withdraws collateral directly without bundle authorization', async ({ client }) => {
+    const assets = parseEther('1');
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: assets });
-    const entity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const entity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const accountAddress = client.account.address;
     const supply = entity.supplyCollateral({
       marketData,
@@ -1176,8 +1080,7 @@ describe("Midnight requirements on fork", () => {
       collateralAssets: assets,
     });
     for (const requirement of await supply.getRequirements()) {
-      if (!("to" in requirement))
-        throw new Error("expected approval transaction");
+      if (!('to' in requirement)) throw new Error('expected approval transaction');
       await client.sendTransaction(requirement);
     }
     await client.sendTransaction(supply.buildTx());
@@ -1194,7 +1097,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, accountAddress, 0n],
       }),
     ).resolves.toBe(0n);
@@ -1202,22 +1105,18 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: wNative,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).resolves.toBe(assets);
   });
 
-  test("executes supply-collateral and take-borrow outputs", async ({
-    client,
-  }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+  test('executes supply-collateral and take-borrow outputs', async ({ client }) => {
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const supply = midnightEntity.supplyCollateral({
       marketData,
       accountAddress: client.account.address,
@@ -1225,12 +1124,12 @@ describe("Midnight requirements on fork", () => {
       reservedCollateralAssets: 0n,
     });
     const supplyRequirements = await supply.getRequirements();
-    expect(
-      supplyRequirements.map((requirement) => requirement.action.type),
-    ).toEqual(["erc20Approval"]);
+    expect(supplyRequirements.map((requirement) => requirement.action.type)).toEqual([
+      'erc20Approval',
+    ]);
     for (const requirement of supplyRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1239,7 +1138,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(collateralAssets);
@@ -1257,17 +1156,17 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: loanAssets, minSellerAssets: 1n },
+      target: { type: 'units', units: loanAssets, minSellerAssets: 1n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
     const borrowRequirements = await borrow.getRequirements();
-    expect(
-      borrowRequirements.map((requirement) => requirement.action.type),
-    ).toEqual(["midnightAuthorization"]);
+    expect(borrowRequirements.map((requirement) => requirement.action.type)).toEqual([
+      'midnightAuthorization',
+    ]);
     for (const requirement of borrowRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1278,17 +1177,15 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, client.account.address],
       }),
     ).resolves.toBe(loanAssets);
   });
 
-  test("executes supply-collateral-take-borrow and repay outputs", async ({
-    client,
-  }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+  test('executes supply-collateral-take-borrow and repay outputs', async ({ client }) => {
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
     const { takeableOffer } = await prepareTakeableOffer({
@@ -1296,25 +1193,24 @@ describe("Midnight requirements on fork", () => {
       buy: true,
       units: 2n * loanAssets,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const borrow = midnightEntity.supplyCollateralTakeBorrow({
       marketData,
       ...(await emptyPositionHealthParams(client, client.account.address)),
       accountAddress: client.account.address,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: "assets", assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
     const borrowRequirements = await borrow.getRequirements();
-    expect(
-      borrowRequirements.map((requirement) => requirement.action.type),
-    ).toEqual(["erc20Approval", "midnightAuthorization"]);
+    expect(borrowRequirements.map((requirement) => requirement.action.type)).toEqual([
+      'erc20Approval',
+      'midnightAuthorization',
+    ]);
     for (const requirement of borrowRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1325,14 +1221,14 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(collateralAssets);
     const debtBeforeRepay = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, client.account.address],
     });
     expect(debtBeforeRepay).toBeGreaterThan(0n);
@@ -1347,20 +1243,20 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      repay: { type: "assets", assets: partialRepayAssets },
+      repay: { type: 'assets', assets: partialRepayAssets },
       deadline: maxUint256,
     });
     const partialRepayRequirements = await partialRepay.getRequirements();
-    expect(
-      partialRepayRequirements.map((requirement) => requirement.action.type),
-    ).toEqual(["erc20Approval"]);
+    expect(partialRepayRequirements.map((requirement) => requirement.action.type)).toEqual([
+      'erc20Approval',
+    ]);
     expect(partialRepayRequirements[0]?.action.args).toMatchObject({
       spender: midnightBundlesV2,
       amount: maxUint256,
     });
     for (const requirement of partialRepayRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1369,7 +1265,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, client.account.address],
       }),
     ).resolves.toBe(debtBeforeRepay - partialRepayAssets);
@@ -1382,10 +1278,8 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      repay: { type: "assets", assets: 0n },
-      collateralWithdrawals: [
-        { collateralIndex: 0n, assets: collateralAssets / 2n },
-      ],
+      repay: { type: 'assets', assets: 0n },
+      collateralWithdrawals: [{ collateralIndex: 0n, assets: collateralAssets / 2n }],
       deadline: maxUint256,
     });
     await expect(withdrawOnly.getRequirements()).resolves.toEqual([]);
@@ -1394,7 +1288,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(collateralAssets - collateralAssets / 2n);
@@ -1408,7 +1302,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      repay: { type: "full", maxBuyerAssets: 4n * loanAssets },
+      repay: { type: 'full', maxBuyerAssets: 4n * loanAssets },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
       deadline: maxUint256,
     });
@@ -1423,7 +1317,7 @@ describe("Midnight requirements on fork", () => {
           })),
           accountAddress: client.account.address,
           target: {
-            type: "units",
+            type: 'units',
             units: loanAssets / 2n,
             minSellerAssets: 1n,
           },
@@ -1436,12 +1330,10 @@ describe("Midnight requirements on fork", () => {
     const repayRequirements = await repay.getRequirements();
     // MidnightBundlesV2 was already authorized and granted an unlimited USDC
     // approval for the partial repay above.
-    expect(
-      repayRequirements.map((requirement) => requirement.action.type),
-    ).toEqual([]);
+    expect(repayRequirements.map((requirement) => requirement.action.type)).toEqual([]);
     for (const requirement of repayRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1450,20 +1342,17 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
     const debtBeforeFullRepay = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, client.account.address],
     });
     const usdcBeforeFullRepay = await readBalance(usdc, client.account.address);
-    const wNativeBeforeFullRepay = await readBalance(
-      wNative,
-      client.account.address,
-    );
+    const wNativeBeforeFullRepay = await readBalance(wNative, client.account.address);
     await client.sendTransaction(repayTx);
     // Only the debt is pulled; the rest of maxBuyerAssets stays with the account.
     await expect(readBalance(usdc, client.account.address)).resolves.toBe(
@@ -1474,8 +1363,8 @@ describe("Midnight requirements on fork", () => {
       wNativeBeforeFullRepay + collateralAssets - collateralAssets / 2n,
     );
     for (const [functionName, args] of [
-      ["debt", [marketId, client.account.address]],
-      ["collateral", [marketId, client.account.address, 0n]],
+      ['debt', [marketId, client.account.address]],
+      ['collateral', [marketId, client.account.address, 0n]],
     ] as const) {
       await expect(
         client.readContract({
@@ -1488,11 +1377,11 @@ describe("Midnight requirements on fork", () => {
     }
   });
 
-  test("executes take-repay-withdraw-collateral with direct repayment fallback", async ({
+  test('executes take-repay-withdraw-collateral with direct repayment fallback', async ({
     client,
   }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
     const { takeableOffer: lendOffer } = await prepareTakeableOffer({
@@ -1500,21 +1389,19 @@ describe("Midnight requirements on fork", () => {
       buy: true,
       units: 2n * loanAssets,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const borrow = midnightEntity.supplyCollateralTakeBorrow({
       marketData,
       ...(await emptyPositionHealthParams(client, client.account.address)),
       accountAddress: client.account.address,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: "assets", assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
       takeableOffers: [lendOffer],
       deadline: Time.timestamp() + 600n,
     });
     for (const requirement of await borrow.getRequirements()) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
@@ -1522,7 +1409,7 @@ describe("Midnight requirements on fork", () => {
     const debt = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, client.account.address],
     });
     expect(debt).toBeGreaterThan(0n);
@@ -1542,7 +1429,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
       takeableOffers: [borrowOffer],
       repayEnabled: true,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -1551,32 +1438,32 @@ describe("Midnight requirements on fork", () => {
       deadline: Time.timestamp() + 600n,
     });
     const repayRequirements = await repay.getRequirements();
-    expect(
-      repayRequirements.map((requirement) => requirement.action.type),
-    ).toEqual(["erc20Approval"]);
+    expect(repayRequirements.map((requirement) => requirement.action.type)).toEqual([
+      'erc20Approval',
+    ]);
     for (const requirement of repayRequirements) {
-      if (!("to" in requirement)) {
-        throw new Error("expected an onchain call requirement");
+      if (!('to' in requirement)) {
+        throw new Error('expected an onchain call requirement');
       }
       await client.sendTransaction(requirement);
     }
     await client.sendTransaction(repay.buildTx());
 
     const account = client.account.address;
-    const read = (functionName: "debt" | "credit") =>
+    const read = (functionName: 'debt' | 'credit') =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
         functionName,
         args: [marketId, account],
       });
-    await expect(read("debt")).resolves.toBe(0n);
-    await expect(read("credit")).resolves.toBe(0n);
+    await expect(read('debt')).resolves.toBe(0n);
+    await expect(read('credit')).resolves.toBe(0n);
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, account, 0n],
       }),
     ).resolves.toBe(0n);
@@ -1584,7 +1471,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: wNative,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [collateralReceiver],
       }),
     ).resolves.toBe(collateralAssets);
@@ -1592,13 +1479,13 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: wNative,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [midnightBundlesV2],
       }),
     ).resolves.toBe(0n);
   });
 
-  test("take-repay-withdraw-collateral partially fills an offer larger than the target", async ({
+  test('take-repay-withdraw-collateral partially fills an offer larger than the target', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1617,7 +1504,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: debt / 2n, maxBuyerAssets },
+      target: { type: 'units', units: debt / 2n, maxBuyerAssets },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
       maxContinuousFee: maxUint256,
@@ -1626,24 +1513,23 @@ describe("Midnight requirements on fork", () => {
     await sendRequirements(client, await repay.getRequirements());
     await client.sendTransaction(repay.buildTx());
 
-    await expect(readPosition(client, "debt")).resolves.toBe(debt - debt / 2n);
-    await expect(readPosition(client, "credit")).resolves.toBe(0n);
+    await expect(readPosition(client, 'debt')).resolves.toBe(debt - debt / 2n);
+    await expect(readPosition(client, 'credit')).resolves.toBe(0n);
     // The unspent part of maxBuyerAssets is refunded.
     await expect(
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [client.account.address],
       }),
     ).resolves.toBeGreaterThan(maxBuyerAssets - debt / 2n);
   });
 
-  test("take-repay-withdraw-collateral repays an assets target and withdraws collateral", async ({
+  test('take-repay-withdraw-collateral repays an assets target and withdraws collateral', async ({
     client,
   }) => {
-    const { midnightEntity, debt, collateralAssets } =
-      await openBorrowPosition(client);
+    const { midnightEntity, debt, collateralAssets } = await openBorrowPosition(client);
     const { takeableOffer: borrowOffer } = await prepareTakeableOffer({
       client,
       buy: false,
@@ -1658,32 +1544,30 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "assets", assets: debt / 2n, minUnits: 1n },
+      target: { type: 'assets', assets: debt / 2n, minUnits: 1n },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
-      collateralWithdrawals: [
-        { collateralIndex: 0n, assets: collateralAssets / 4n },
-      ],
+      collateralWithdrawals: [{ collateralIndex: 0n, assets: collateralAssets / 4n }],
       maxContinuousFee: maxUint256,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await repay.getRequirements());
     await client.sendTransaction(repay.buildTx());
 
-    const remainingDebt = await readPosition(client, "debt");
+    const remainingDebt = await readPosition(client, 'debt');
     expect(remainingDebt).toBeLessThan(debt);
     expect(remainingDebt).toBeGreaterThan(0n);
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(collateralAssets - collateralAssets / 4n);
   });
 
-  test("take-repay-withdraw-collateral repays directly when the offer is stale", async ({
+  test('take-repay-withdraw-collateral repays directly when the offer is stale', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1696,7 +1580,7 @@ describe("Midnight requirements on fork", () => {
       account: offerMaker,
       address: setterRatifier,
       abi: setterRatifierAbi,
-      functionName: "setIsRootRatified",
+      functionName: 'setIsRootRatified',
       args: [offerMaker, stale.root, false],
     });
     await client.deal({ erc20: usdc, amount: 2n * debt });
@@ -1708,7 +1592,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
       takeableOffers: [stale.takeableOffer],
       repayEnabled: true,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -1718,18 +1602,18 @@ describe("Midnight requirements on fork", () => {
     await sendRequirements(client, await repay.getRequirements());
     await client.sendTransaction(repay.buildTx());
 
-    await expect(readPosition(client, "debt")).resolves.toBe(0n);
+    await expect(readPosition(client, 'debt')).resolves.toBe(0n);
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(0n);
   });
 
-  test("take-repay-withdraw-collateral skips a stale offer and fills the next one", async ({
+  test('take-repay-withdraw-collateral skips a stale offer and fills the next one', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1742,7 +1626,7 @@ describe("Midnight requirements on fork", () => {
       account: offerMaker,
       address: setterRatifier,
       abi: setterRatifierAbi,
-      functionName: "setIsRootRatified",
+      functionName: 'setIsRootRatified',
       args: [offerMaker, stale.root, false],
     });
     const { takeableOffer: liveOffer } = await prepareTakeableOffer({
@@ -1759,16 +1643,14 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
       takeableOffers: [stale.takeableOffer],
       repayEnabled: false,
       maxContinuousFee: maxUint256,
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await staleOnly.getRequirements());
-    await expect(client.sendTransaction(staleOnly.buildTx())).rejects.toThrow(
-      OUT_OF_OFFERS,
-    );
+    await expect(client.sendTransaction(staleOnly.buildTx())).rejects.toThrow(OUT_OF_OFFERS);
 
     const repay = midnightEntity.takeRepayWithdrawCollateral({
       marketData,
@@ -1778,7 +1660,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 2n * debt },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
       takeableOffers: [stale.takeableOffer, liveOffer],
       repayEnabled: false,
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
@@ -1788,18 +1670,18 @@ describe("Midnight requirements on fork", () => {
     await sendRequirements(client, await repay.getRequirements());
     await client.sendTransaction(repay.buildTx());
 
-    await expect(readPosition(client, "debt")).resolves.toBe(0n);
+    await expect(readPosition(client, 'debt')).resolves.toBe(0n);
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(0n);
   });
 
-  test("take-repay-withdraw-collateral reverts when the aggregate bound is not met (assets target below minUnits)", async ({
+  test('take-repay-withdraw-collateral reverts when the aggregate bound is not met (assets target below minUnits)', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1817,7 +1699,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "assets", assets: debt / 2n, minUnits: debt },
+      target: { type: 'assets', assets: debt / 2n, minUnits: debt },
       takeableOffers: [borrowOffer],
       repayEnabled: false,
       maxContinuousFee: maxUint256,
@@ -1825,13 +1707,11 @@ describe("Midnight requirements on fork", () => {
     });
     await sendRequirements(client, await repay.getRequirements());
 
-    await expect(client.sendTransaction(repay.buildTx())).rejects.toThrow(
-      UNITS_TOO_LOW,
-    );
-    await expect(readPosition(client, "debt")).resolves.toBe(debt);
+    await expect(client.sendTransaction(repay.buildTx())).rejects.toThrow(UNITS_TOO_LOW);
+    await expect(readPosition(client, 'debt')).resolves.toBe(debt);
   });
 
-  test("take-repay-withdraw-collateral rejects a maxBuyerAssets below the units target cost", async ({
+  test('take-repay-withdraw-collateral rejects a maxBuyerAssets below the units target cost', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1851,7 +1731,7 @@ describe("Midnight requirements on fork", () => {
         marketData,
         ...healthParams,
         accountAddress: client.account.address,
-        target: { type: "units", units: debt, maxBuyerAssets: 1n },
+        target: { type: 'units', units: debt, maxBuyerAssets: 1n },
         takeableOffers: [borrowOffer],
         repayEnabled: false,
         maxContinuousFee: maxUint256,
@@ -1859,14 +1739,14 @@ describe("Midnight requirements on fork", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeTargetUnreachableError",
-        field: "target.maxBuyerAssets",
+        name: 'MidnightTakeTargetUnreachableError',
+        field: 'target.maxBuyerAssets',
         value: 1n,
       }),
     );
   });
 
-  test("take-repay-withdraw-collateral rejects offers that cannot cover the debt when repayEnabled is false", async ({
+  test('take-repay-withdraw-collateral rejects offers that cannot cover the debt when repayEnabled is false', async ({
     client,
   }) => {
     const { midnightEntity, debt } = await openBorrowPosition(client);
@@ -1886,7 +1766,7 @@ describe("Midnight requirements on fork", () => {
         marketData,
         ...healthParams,
         accountAddress: client.account.address,
-        target: { type: "units", units: maxUint256, maxBuyerAssets: 2n * debt },
+        target: { type: 'units', units: maxUint256, maxBuyerAssets: 2n * debt },
         takeableOffers: [borrowOffer],
         repayEnabled: false,
         maxContinuousFee: maxUint256,
@@ -1894,20 +1774,18 @@ describe("Midnight requirements on fork", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeTargetUnreachableError",
-        field: "takeableOffers",
+        name: 'MidnightTakeTargetUnreachableError',
+        field: 'takeableOffers',
       }),
     );
   });
 
-  test("executes take-borrow with an assets target", async ({ client }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+  test('executes take-borrow with an assets target', async ({ client }) => {
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const supply = midnightEntity.supplyCollateral({
       marketData,
       accountAddress: client.account.address,
@@ -1925,10 +1803,10 @@ describe("Midnight requirements on fork", () => {
     const senderBalanceBefore = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
-    const debtBefore = await readPosition(client, "debt");
+    const debtBefore = await readPosition(client, 'debt');
     const borrow = midnightEntity.takeBorrow({
       marketData,
       ...(await positionHealthParams({
@@ -1937,31 +1815,27 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "assets", assets: loanAssets, maxUnits: 2n * loanAssets },
+      target: { type: 'assets', assets: loanAssets, maxUnits: 2n * loanAssets },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
     });
     await sendRequirements(client, await borrow.getRequirements());
     await client.sendTransaction(borrow.buildTx());
 
-    await expect(readPosition(client, "debt")).resolves.toBeGreaterThan(
-      debtBefore,
-    );
+    await expect(readPosition(client, 'debt')).resolves.toBeGreaterThan(debtBefore);
     await expect(
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [client.account.address],
       }),
     ).resolves.toBe(senderBalanceBefore + loanAssets);
   });
 
-  test("executes supply-collateral-take-borrow with a units target", async ({
-    client,
-  }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+  test('executes supply-collateral-take-borrow with a units target', async ({ client }) => {
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
     const { takeableOffer } = await prepareTakeableOffer({
@@ -1969,16 +1843,14 @@ describe("Midnight requirements on fork", () => {
       buy: true,
       units: 2n * loanAssets,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const borrow = midnightEntity.supplyCollateralTakeBorrow({
       marketData,
       ...(await emptyPositionHealthParams(client, client.account.address)),
       accountAddress: client.account.address,
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
       target: {
-        type: "units",
+        type: 'units',
         units: loanAssets,
         minSellerAssets: 1n,
       },
@@ -1988,27 +1860,23 @@ describe("Midnight requirements on fork", () => {
     await sendRequirements(client, await borrow.getRequirements());
     await client.sendTransaction(borrow.buildTx());
 
-    await expect(readPosition(client, "debt")).resolves.toBe(loanAssets);
+    await expect(readPosition(client, 'debt')).resolves.toBe(loanAssets);
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, client.account.address, 0n],
       }),
     ).resolves.toBe(collateralAssets);
   });
 
-  test("sends take-borrow proceeds to a separate receiver", async ({
-    client,
-  }) => {
-    const collateralAssets = parseEther("1");
-    const loanAssets = parseUnits("1", 6);
+  test('sends take-borrow proceeds to a separate receiver', async ({ client }) => {
+    const collateralAssets = parseEther('1');
+    const loanAssets = parseUnits('1', 6);
     await installTestOracle(client);
     await client.deal({ erc20: wNative, amount: collateralAssets });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(base.id);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
     const supply = midnightEntity.supplyCollateral({
       marketData,
       accountAddress: client.account.address,
@@ -2025,16 +1893,16 @@ describe("Midnight requirements on fork", () => {
     const receiverBalanceBefore = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [collateralReceiver],
     });
     const senderBalanceBefore = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
-    const debtBefore = await readPosition(client, "debt");
+    const debtBefore = await readPosition(client, 'debt');
     const borrow = midnightEntity.takeBorrow({
       marketData,
       ...(await positionHealthParams({
@@ -2043,7 +1911,7 @@ describe("Midnight requirements on fork", () => {
         accountAddress: client.account.address,
       })),
       accountAddress: client.account.address,
-      target: { type: "units", units: loanAssets, minSellerAssets: 1n },
+      target: { type: 'units', units: loanAssets, minSellerAssets: 1n },
       takeableOffers: [takeableOffer],
       deadline: Time.timestamp() + 600n,
       receiver: collateralReceiver,
@@ -2055,7 +1923,7 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [collateralReceiver],
       }),
     ).resolves.toBeGreaterThan(receiverBalanceBefore);
@@ -2063,12 +1931,10 @@ describe("Midnight requirements on fork", () => {
       client.readContract({
         address: usdc,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [client.account.address],
       }),
     ).resolves.toBe(senderBalanceBefore);
-    await expect(readPosition(client, "debt")).resolves.toBeGreaterThan(
-      debtBefore,
-    );
+    await expect(readPosition(client, 'debt')).resolves.toBeGreaterThan(debtBefore);
   });
 });

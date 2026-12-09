@@ -1,10 +1,11 @@
-import { Holding } from "@morpho-org/blue-sdk";
-import { fetchHolding } from "../fetch/index.js";
+import { Holding } from '@morpho-org/blue-sdk';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+import { fetchHolding } from '../fetch/index.js';
+
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace Holding {
-    let fetch: typeof fetchHolding;
+    export let fetch: typeof fetchHolding;
   }
 }
 

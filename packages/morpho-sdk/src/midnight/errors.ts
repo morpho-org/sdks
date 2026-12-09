@@ -24,9 +24,9 @@ export {
   SettlementFeeExceedsPriceError,
   TickOutOfRangeError,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 export {
   InvalidPositionAccrualStateError,
   InvalidPositionAccrualTimestampError,
   InvalidPositionLossFactorError,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';

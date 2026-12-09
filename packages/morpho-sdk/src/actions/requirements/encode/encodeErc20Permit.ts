@@ -1,21 +1,20 @@
-import type { Address } from "@morpho-org/blue-sdk";
-import { fetchToken, getPermitTypedData } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
-import type { Client, WalletClient } from "viem";
-import { signAndVerifyTypedData } from "../../../helpers/signAndVerifyTypedData.js";
-import {
-  validateDeadline,
-  validateUserAddress,
-} from "../../../helpers/validate.js";
-import { validateRequirementSpender } from "../../../helpers/validateRequirementSpender.js";
+import type { Address } from '@morpho-org/blue-sdk';
+import type { Client, WalletClient } from 'viem';
+
+import { fetchToken, getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze, Time } from '@morpho-org/morpho-ts';
+
+import { signAndVerifyTypedData } from '../../../helpers/signAndVerifyTypedData.js';
+import { validateDeadline, validateUserAddress } from '../../../helpers/validate.js';
+import { validateRequirementSpender } from '../../../helpers/validateRequirementSpender.js';
 import {
   ChainIdMismatchError,
   type Erc2612RequirementSignature,
   ExpiredDeadlineError,
   type ReferenceTimestampParams,
   type Requirement,
-} from "../../../types/index.js";
-import { type ChainCheck, createChainCheck } from "../chainCheck.js";
+} from '../../../types/index.js';
+import { type ChainCheck, createChainCheck } from '../chainCheck.js';
 
 /** Parameters for {@link encodeErc20Permit}. */
 interface EncodeErc20PermitParams extends ReferenceTimestampParams {
@@ -58,7 +57,7 @@ export const parseErc20Permit = (
   validateRequirementSpender({
     chainId: input.chainId,
     spender: input.spender,
-    allowed: ["vaultBundlesV1", "blueBundlesV1"],
+    allowed: ['vaultBundlesV1', 'blueBundlesV1'],
   });
   if (input.deadline != null) {
     validateDeadline(input.deadline);
@@ -116,18 +115,30 @@ export const parseErc20Permit = (
  * @throws {MalformedSignatureError} from `sign()` when the wallet returns a malformed signature.
  * @example
  * ```ts
- * import { createWalletClient, http } from "viem";
+ * import { type Account, type Chain, type Transport, type WalletClient } from "viem";
+ * import { readContract } from "viem/actions";
  * import { mainnet } from "viem/chains";
  * import { encodeErc20Permit } from "@morpho-org/morpho-sdk";
+ * import { erc2612Abi } from "@morpho-org/morpho-sdk/abis";
+ * import { addressesRegistry, getChainAddress } from "@morpho-org/morpho-sdk/addresses";
  *
- * const client = createWalletClient({ chain: mainnet, transport: http() });
+ * declare const client: WalletClient<Transport, Chain, Account>;
+ * const owner = client.account.address;
+ * // Must implement standard ERC-2612. DAI falls back to a direct ERC-20 approval in requirement helpers.
+ * const token = addressesRegistry[mainnet.id].usdc;
+ * const nonce = await readContract(client, {
+ *   address: token,
+ *   abi: erc2612Abi,
+ *   functionName: "nonces",
+ *   args: [owner],
+ * });
  * const requirement = await encodeErc20Permit(client, {
- *   token: USDC, // Must implement standard ERC-2612. DAI falls back to a direct ERC-20 approval in requirement helpers.
+ *   token,
  *   owner,
- *   spender: blueBundlesV1,
+ *   spender: getChainAddress(mainnet.id, "bundles.blueBundlesV1"),
  *   amount: 1_000_000n,
- *   chainId: 1,
- *   nonce: 0n,
+ *   chainId: mainnet.id,
+ *   nonce,
  * });
  * // Inspect the EIP-712 payload, then sign via the requirement:
  * const typedData = requirement.action.typedData;
@@ -138,10 +149,7 @@ export const encodeErc20Permit = async (
   viemClient: Client,
   params: EncodeErc20PermitParams,
 ): Promise<Requirement<Erc2612RequirementSignature>> => {
-  return encodeParsedErc20Permit(
-    { viemClient },
-    parseErc20Permit(viemClient, params),
-  );
+  return encodeParsedErc20Permit({ viemClient }, parseErc20Permit(viemClient, params));
 };
 
 /** Completes dynamic time defaults and consumes the checked permit before RPC. @internal */
@@ -152,10 +160,8 @@ export const encodeParsedErc20Permit = async (
   }: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
   params: Erc20PermitInput,
 ): Promise<Requirement<Erc2612RequirementSignature>> => {
-  const chainCheck =
-    providedChainCheck ?? createChainCheck(viemClient, params.chainId);
-  const { token, owner, spender, amount, chainId, nonce, supportDeployless } =
-    params;
+  const chainCheck = providedChainCheck ?? createChainCheck(viemClient, params.chainId);
+  const { token, owner, spender, amount, chainId, nonce, supportDeployless } = params;
   const timestamp = params.now ?? Time.timestamp();
   if (params.deadline != null && params.deadline <= timestamp) {
     throw new ExpiredDeadlineError(params.deadline, timestamp);
@@ -183,8 +189,8 @@ export const encodeParsedErc20Permit = async (
     domain: { ...permitTypedData.domain },
   });
 
-  const action: Requirement<Erc2612RequirementSignature>["action"] = {
-    type: "permit",
+  const action: Requirement<Erc2612RequirementSignature>['action'] = {
+    type: 'permit',
     args: {
       spender,
       amount,

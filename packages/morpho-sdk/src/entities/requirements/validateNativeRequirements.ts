@@ -1,7 +1,9 @@
-import type { Client } from "viem";
-import type { ChainCheck } from "../../actions/requirements/chainCheck.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { ChainIdMismatchError } from "../../types/index.js";
+import type { Client } from 'viem';
+
+import type { ChainCheck } from '../../actions/requirements/chainCheck.js';
+
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { ChainIdMismatchError } from '../../types/index.js';
 
 /**
  * Checks native-funded write targets and the served chain concurrently.
@@ -29,21 +31,15 @@ export const validateNativeRequirements = async (
     readonly chainCheck?: ChainCheck;
   },
 ): Promise<void> => {
-  const [chain, targets] = await Promise.allSettled([
-    chainCheck(),
-    assertWriteTargets(),
-  ]);
+  const [chain, targets] = await Promise.allSettled([chainCheck(), assertWriteTargets()]);
   // A served-chain mismatch explains a target failure; other chain errors must not hide it.
-  if (
-    chain.status === "rejected" &&
-    chain.reason instanceof ChainIdMismatchError
-  ) {
+  if (chain.status === 'rejected' && chain.reason instanceof ChainIdMismatchError) {
     throw chain.reason;
   }
-  if (targets.status === "rejected") {
+  if (targets.status === 'rejected') {
     throw targets.reason;
   }
-  if (chain.status === "rejected") {
+  if (chain.status === 'rejected') {
     throw chain.reason;
   }
 };

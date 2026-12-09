@@ -1,3 +1,5 @@
+import type { Address, Client } from 'viem';
+
 import {
   AccrualPosition,
   getChainAddresses,
@@ -5,14 +7,14 @@ import {
   Position,
   PreLiquidationParams,
   PreLiquidationPosition,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
 
-import type { Address, Client } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { blueAbi, blueOracleAbi, preLiquidationAbi } from "../abis.js";
-import type { DeploylessFetchParameters, FetchParameters } from "../types.js";
-import { catchRevertOnly, readContractRestructured } from "../utils.js";
-import { fetchMarket } from "./Market.js";
+import type { DeploylessFetchParameters, FetchParameters } from '../types.js';
+
+import { blueAbi, blueOracleAbi, preLiquidationAbi } from '../abis.js';
+import { catchRevertOnly, readContractRestructured } from '../utils.js';
+import { fetchMarket } from './Market.js';
 
 /**
  * Fetches a user's raw Morpho Blue position for a market.
@@ -43,7 +45,7 @@ import { fetchMarket } from "./Market.js";
  * const position: Position = await fetchPosition(user, marketId, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchPosition(
   user: Address,
   marketId: MarketId,
@@ -55,7 +57,7 @@ export async function fetchPosition(
     ...parameters,
     address: blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [marketId, user],
   });
 
@@ -96,19 +98,21 @@ export async function fetchPosition(
  * );
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchPreLiquidationParams(
   preLiquidation: Address,
   client: Client,
   { ...parameters }: DeploylessFetchParameters = {},
 ): Promise<PreLiquidationParams> {
-  const { preLltv, preLIF1, preLIF2, preLCF1, preLCF2, preLiquidationOracle } =
-    await readContract(client, {
+  const { preLltv, preLIF1, preLIF2, preLCF1, preLCF2, preLiquidationOracle } = await readContract(
+    client,
+    {
       ...parameters,
       address: preLiquidation,
       abi: preLiquidationAbi,
-      functionName: "preLiquidationParams",
-    });
+      functionName: 'preLiquidationParams',
+    },
+  );
 
   return new PreLiquidationParams({
     preLltv,
@@ -154,7 +158,7 @@ export async function fetchPreLiquidationParams(
  * const position: AccrualPosition = await fetchAccrualPosition(user, marketId, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualPosition(
   user: Address,
   marketId: MarketId,
@@ -211,7 +215,7 @@ export async function fetchAccrualPosition(
  * );
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchPreLiquidationPosition(
   user: Address,
   marketId: MarketId,
@@ -229,7 +233,7 @@ export async function fetchPreLiquidationPosition(
     ...parameters,
     address: preLiquidationParams.preLiquidationOracle,
     abi: blueOracleAbi,
-    functionName: "price",
+    functionName: 'price',
   }).catch(catchRevertOnly(undefined));
 
   return new PreLiquidationPosition(

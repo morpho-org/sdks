@@ -1,8 +1,8 @@
-import { fc, test } from "@fast-check/vitest";
-import { VaultV2MidnightAdapterUtils } from "@morpho-org/blue-sdk";
-import { MarketUtils } from "@morpho-org/midnight-sdk";
-import { bytesToHex, getAddress, maxUint256 } from "viem";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { VaultV2MidnightAdapterUtils } from '@morpho-org/blue-sdk';
+import { MarketUtils } from '@morpho-org/midnight-sdk';
+import { bytesToHex, getAddress, maxUint256 } from 'viem';
+import { describe, expect } from 'vitest';
 
 const address = fc
   .uint8Array({ minLength: 20, maxLength: 20 })
@@ -26,9 +26,7 @@ const marketArbitrary = fc.record({
     )
     // Midnight rejects unsorted collaterals onchain (`CollateralParamsNotSorted`) and midnight-sdk sorts them.
     .map((params) =>
-      [...params].sort((a, b) =>
-        a.token.toLowerCase() < b.token.toLowerCase() ? -1 : 1,
-      ),
+      [...params].sort((a, b) => (a.token.toLowerCase() < b.token.toLowerCase() ? -1 : 1)),
     ),
   maturity: uint(maxUint256),
   rcfThreshold: uint(maxUint256),
@@ -37,13 +35,11 @@ const marketArbitrary = fc.record({
 });
 
 // blue-sdk can't depend on midnight-sdk, so this package pins the two market-id implementations together.
-describe("VaultV2MidnightAdapterUtils.marketId", () => {
+describe('VaultV2MidnightAdapterUtils.marketId', () => {
   test.prop([marketArbitrary], { numRuns: 200 })(
-    "behavior: matches midnight-sdk MarketUtils.toId",
+    'behavior: matches midnight-sdk MarketUtils.toId',
     (market) => {
-      expect(VaultV2MidnightAdapterUtils.marketId(market)).toBe(
-        MarketUtils.toId(market),
-      );
+      expect(VaultV2MidnightAdapterUtils.marketId(market)).toBe(MarketUtils.toId(market));
     },
   );
 });

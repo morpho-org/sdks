@@ -1,4 +1,3 @@
-// biome-ignore-all lint/complexity/useMaxParams: Fork helpers keep scenario inputs explicit.
 import {
   Market,
   MarketParams,
@@ -9,14 +8,10 @@ import {
   SetterRatifierUtils,
   setterRatifierAbi,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -28,15 +23,16 @@ import {
   toFunctionSelector,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   type MidnightTakeableOffer,
   midnightTakeBorrow,
   midnightTakeLend,
   morphoViemExtension,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -46,13 +42,13 @@ const test = createViemTest(base, {
 
 type Client = AnvilTestClient<typeof base>;
 
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const bundles = getChainAddress(ChainId.BaseMainnet, "midnightBundlesV2");
-const ratifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const oracle = "0x0000000000000000000000000000000000080000" as Address;
-const maker = "0x9000000000000000000000000000000000000001" as Address;
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const bundles = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const ratifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const oracle = '0x0000000000000000000000000000000000080000' as Address;
+const maker = '0x9000000000000000000000000000000000000001' as Address;
 
 const marketFor = (maturity = 2_000_000_000n) =>
   new Market({
@@ -98,10 +94,7 @@ const send = async (
 };
 
 /** Revert selector of `tx` when called from the test account. */
-const revertOf = async (
-  client: Client,
-  tx: { to: Address; data: `0x${string}` },
-) => {
+const revertOf = async (client: Client, tx: { to: Address; data: `0x${string}` }) => {
   try {
     await client.call({
       account: client.account.address,
@@ -112,9 +105,9 @@ const revertOf = async (
   } catch (error) {
     const reverted =
       error instanceof BaseError
-        ? (error.walk(
-            (cause) => typeof (cause as { data?: unknown }).data === "string",
-          ) as { data?: string } | null)
+        ? (error.walk((cause) => typeof (cause as { data?: unknown }).data === 'string') as {
+            data?: string;
+          } | null)
         : null;
     return reverted?.data?.slice(0, 10).toLowerCase();
   }
@@ -125,20 +118,16 @@ const revertOf = async (
 const installOracle = (client: Client) =>
   client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
 
 const authorize = async (client: Client, account: Address) => {
-  await client.setBalance({ address: account, value: parseEther("1") });
+  await client.setBalance({ address: account, value: parseEther('1') });
   await client.writeContract({
     account,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [ratifier, true, account],
   });
 };
@@ -168,11 +157,11 @@ const prepareOffer = async (
       account: offerMaker,
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
   } else if (!params.buy) {
-    const collateral = parseEther("1000000");
+    const collateral = parseEther('1000000');
     await client.deal({
       erc20: wNative,
       account: offerMaker,
@@ -182,14 +171,14 @@ const prepareOffer = async (
       account: offerMaker,
       address: wNative,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateral],
     });
     await client.writeContract({
       account: offerMaker,
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
+      functionName: 'supplyCollateral',
       args: [MarketUtils.toStruct(market.params), 0n, collateral, offerMaker],
     });
   }
@@ -210,7 +199,7 @@ const prepareOffer = async (
     account: offerMaker,
     address: ratifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerMaker, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -231,13 +220,13 @@ const prepareTaker = async (client: Client, assets: bigint) => {
   await client.writeContract({
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [bundles, maxUint256],
   });
   await client.writeContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [bundles, true, client.account.address],
   });
 };
@@ -248,11 +237,10 @@ const deadlineFor = async (client: Client) => {
   return (timestamp > now ? timestamp : now) + 600n;
 };
 
-const entityFor = (client: Client) =>
-  client.extend(morphoViemExtension()).morpho.midnight(base.id);
+const entityFor = (client: Client) => client.extend(morphoViemExtension()).morpho.midnight(base.id);
 
-describe("Midnight take feasibility (Base fork)", () => {
-  test("behavior: takeLend rejects an expired offer that MidnightBundlesV2 skips into OutOfOffers()", async ({
+describe('Midnight take feasibility (Base fork)', () => {
+  test('behavior: takeLend rejects an expired offer that MidnightBundlesV2 skips into OutOfOffers()', async ({
     client,
   }) => {
     await installOracle(client);
@@ -266,7 +254,7 @@ describe("Midnight take feasibility (Base fork)", () => {
     await prepareTaker(client, 100_000n);
     const deadline = await deadlineFor(client);
     const target = {
-      type: "units",
+      type: 'units',
       units: 100_000n,
       maxBuyerAssets: 100_000n,
     } as const;
@@ -279,9 +267,7 @@ describe("Midnight take feasibility (Base fork)", () => {
       maxContinuousFee: maxUint256,
       deadline,
     });
-    expect(await revertOf(client, raw)).toBe(
-      toFunctionSelector("OutOfOffers()"),
-    );
+    expect(await revertOf(client, raw)).toBe(toFunctionSelector('OutOfOffers()'));
     expect(() =>
       entityFor(client).takeLend({
         marketData: market,
@@ -293,13 +279,13 @@ describe("Midnight take feasibility (Base fork)", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeableOffersNotFillableError",
-        offers: [{ index: 0, reason: "expired" }],
+        name: 'MidnightTakeableOffersNotFillableError',
+        offers: [{ index: 0, reason: 'expired' }],
       }),
     );
   });
 
-  test("behavior: takeLend drops a tick-0 offer that reverts an assets target with Panic(0x12)", async ({
+  test('behavior: takeLend drops a tick-0 offer that reverts an assets target with Panic(0x12)', async ({
     client,
   }) => {
     await installOracle(client);
@@ -312,14 +298,14 @@ describe("Midnight take feasibility (Base fork)", () => {
     const live = await prepareOffer(client, market, {
       buy: false,
       units: 2_000_000n,
-      offerMaker: "0x9000000000000000000000000000000000000002",
+      offerMaker: '0x9000000000000000000000000000000000000002',
     });
     const assets = 1_000_000n;
     await prepareTaker(client, assets);
     const params = {
       marketData: market,
       accountAddress: client.account.address,
-      target: { type: "assets", assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: 1n },
       takeableOffers: [zeroPrice, live],
       maxContinuousFee: maxUint256,
       deadline: await deadlineFor(client),
@@ -330,22 +316,20 @@ describe("Midnight take feasibility (Base fork)", () => {
       market: market.params,
       ...params,
     });
-    expect(await revertOf(client, raw)).toBe("0x4e487b71");
+    expect(await revertOf(client, raw)).toBe('0x4e487b71');
     const tx = entityFor(client).takeLend(params).buildTx();
     expect(tx.action.args.takeableOffers).toBe(1);
-    expect(await send(client, tx)).toBe("success");
+    expect(await send(client, tx)).toBe('success');
     const credit = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "credit",
+      functionName: 'credit',
       args: [MarketUtils.toId(market.params), client.account.address],
     });
     expect(credit).toBeGreaterThanOrEqual(assets);
   });
 
-  test("behavior: takeLend rejects a maxContinuousFee below the market fee", async ({
-    client,
-  }) => {
+  test('behavior: takeLend rejects a maxContinuousFee below the market fee', async ({ client }) => {
     await installOracle(client);
     const market = marketFor();
     const offer = await prepareOffer(client, market, {
@@ -356,24 +340,22 @@ describe("Midnight take feasibility (Base fork)", () => {
     const feeSetter = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "feeSetter",
+      functionName: 'feeSetter',
     });
-    await client.setBalance({ address: feeSetter, value: parseEther("1") });
+    await client.setBalance({ address: feeSetter, value: parseEther('1') });
     await client.writeContract({
       account: feeSetter,
       address: midnight,
       abi: midnightAbi,
-      functionName: "setMarketContinuousFee",
+      functionName: 'setMarketContinuousFee',
       args: [MarketUtils.toId(market.params), fee],
     });
-    const marketData = await entityFor(client).getMarketData(
-      MarketUtils.toId(market.params),
-    );
+    const marketData = await entityFor(client).getMarketData(MarketUtils.toId(market.params));
     await prepareTaker(client, 100_000n);
     const params = {
       marketData,
       accountAddress: client.account.address,
-      target: { type: "units", units: 100_000n, maxBuyerAssets: 100_000n },
+      target: { type: 'units', units: 100_000n, maxBuyerAssets: 100_000n },
       takeableOffers: [offer],
       maxContinuousFee: 0n,
       deadline: await deadlineFor(client),
@@ -384,19 +366,17 @@ describe("Midnight take feasibility (Base fork)", () => {
       market: market.params,
       ...params,
     });
-    expect(await revertOf(client, raw)).toBe(
-      toFunctionSelector("ContinuousFeeAboveMax()"),
-    );
+    expect(await revertOf(client, raw)).toBe(toFunctionSelector('ContinuousFeeAboveMax()'));
     expect(() => entityFor(client).takeLend(params)).toThrow(
       expect.objectContaining({
-        name: "MidnightContinuousFeeAboveMaxError",
+        name: 'MidnightContinuousFeeAboveMaxError',
         maxContinuousFee: 0n,
         continuousFee: fee,
       }),
     );
   });
 
-  test("behavior: takeBorrow drops a tick-0 offer that reverts the sell with Panic(0x12)", async ({
+  test('behavior: takeBorrow drops a tick-0 offer that reverts the sell with Panic(0x12)', async ({
     client,
   }) => {
     await installOracle(client);
@@ -409,10 +389,10 @@ describe("Midnight take feasibility (Base fork)", () => {
     const live = await prepareOffer(client, market, {
       buy: true,
       units: 200_000n,
-      offerMaker: "0x9000000000000000000000000000000000000002",
+      offerMaker: '0x9000000000000000000000000000000000000002',
     });
     await prepareTaker(client, 0n);
-    const collateral = parseEther("10");
+    const collateral = parseEther('10');
     await client.deal({
       erc20: wNative,
       account: client.account.address,
@@ -421,23 +401,18 @@ describe("Midnight take feasibility (Base fork)", () => {
     await client.writeContract({
       address: wNative,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateral],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(market.params),
-        0n,
-        collateral,
-        client.account.address,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(market.params), 0n, collateral, client.account.address],
     });
     const deadline = await deadlineFor(client);
     const target = {
-      type: "units",
+      type: 'units',
       units: 100_000n,
       minSellerAssets: 1n,
     } as const;
@@ -450,7 +425,7 @@ describe("Midnight take feasibility (Base fork)", () => {
       takeableOffers: [zeroPrice, live],
       deadline,
     });
-    expect(await revertOf(client, raw)).toBe("0x4e487b71");
+    expect(await revertOf(client, raw)).toBe('0x4e487b71');
     const positionData = await entityFor(client).getPositionData({
       marketId: MarketUtils.toId(market.params),
       accountAddress: client.account.address,
@@ -466,12 +441,10 @@ describe("Midnight take feasibility (Base fork)", () => {
         deadline,
       })
       .buildTx();
-    expect(await send(client, tx)).toBe("success");
+    expect(await send(client, tx)).toBe('success');
   });
 
-  test("behavior: takeBorrow rejects maxUnits below assets and a self-take", async ({
-    client,
-  }) => {
+  test('behavior: takeBorrow rejects maxUnits below assets and a self-take', async ({ client }) => {
     await installOracle(client);
     const market = marketFor();
     // At the max tick a unit sells for exactly one asset, the best price any offer gives.
@@ -481,7 +454,7 @@ describe("Midnight take feasibility (Base fork)", () => {
       tick: 6_744n,
     });
     await prepareTaker(client, 0n);
-    const collateral = parseEther("10");
+    const collateral = parseEther('10');
     await client.deal({
       erc20: wNative,
       account: client.account.address,
@@ -490,23 +463,18 @@ describe("Midnight take feasibility (Base fork)", () => {
     await client.writeContract({
       address: wNative,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateral],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(market.params),
-        0n,
-        collateral,
-        client.account.address,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(market.params), 0n, collateral, client.account.address],
     });
     const deadline = await deadlineFor(client);
     const target = {
-      type: "assets",
+      type: 'assets',
       assets: 100_000n,
       maxUnits: 99_999n,
     } as const;
@@ -520,7 +488,7 @@ describe("Midnight take feasibility (Base fork)", () => {
       takeableOffers: [lendOffer],
       deadline,
     });
-    expect(await send(client, raw)).toBe("success");
+    expect(await send(client, raw)).toBe('success');
     expect(() =>
       midnightTakeBorrow({
         chainId: base.id,
@@ -532,8 +500,8 @@ describe("Midnight take feasibility (Base fork)", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeTargetUnreachableError",
-        field: "target.maxUnits",
+        name: 'MidnightTakeTargetUnreachableError',
+        field: 'target.maxUnits',
         value: 99_999n,
         limit: 100_000n,
       }),
@@ -551,13 +519,13 @@ describe("Midnight take feasibility (Base fork)", () => {
     const selfTake = {
       chainId: base.id,
       market: market.params,
-      target: { type: "units", units: 50_000n, minSellerAssets: 1n },
+      target: { type: 'units', units: 50_000n, minSellerAssets: 1n },
       receiver: client.account.address,
       takeableOffers: [selfOffer],
       deadline,
     } as const;
     expect(await revertOf(client, midnightTakeBorrow(selfTake))).toBe(
-      toFunctionSelector("OutOfOffers()"),
+      toFunctionSelector('OutOfOffers()'),
     );
     expect(() =>
       entityFor(client).takeBorrow({
@@ -571,8 +539,8 @@ describe("Midnight take feasibility (Base fork)", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightTakeableOffersNotFillableError",
-        offers: [{ index: 0, reason: "selfTake" }],
+        name: 'MidnightTakeableOffersNotFillableError',
+        offers: [{ index: 0, reason: 'selfTake' }],
       }),
     );
   });

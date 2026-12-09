@@ -1,7 +1,7 @@
-import { DEFAULT_SLIPPAGE_TOLERANCE } from "@morpho-org/blue-sdk";
-import { erc2612Abi, erc5267Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
+import { DEFAULT_SLIPPAGE_TOLERANCE } from '@morpho-org/blue-sdk';
+import { erc2612Abi, erc5267Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   ContractFunctionRevertedError,
   decodeFunctionData,
@@ -14,34 +14,28 @@ import {
   toFunctionSelector,
   toHex,
   zeroHash,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { readContract } from "viem/actions";
-import { mainnet } from "viem/chains";
-import { assert, expect, expectTypeOf, test } from "vitest";
-import {
-  IN_KIND_USER,
-  inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { computeVaultMaxShareAllowance } from "../../helpers/index.js";
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { readContract } from 'viem/actions';
+import { mainnet } from 'viem/chains';
+import { assert, expect, expectTypeOf, test } from 'vitest';
+
+import { IN_KIND_USER, inKindVaultV2Data } from '../../../test/fixtures/inKindRedeem.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { computeVaultMaxShareAllowance } from '../../helpers/index.js';
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import {
-  applySignatures,
-  buildTransaction,
-  getPendingSignatureRequests,
-} from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
+} from '../../types/index.js';
+import { applySignatures, buildTransaction, getPendingSignatureRequests } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import {
   buildVaultV2Withdraw,
   prepareVaultV2Withdraw,
   type VaultV2WithdrawPlanParams,
-} from "./withdraw.js";
+} from './withdraw.js';
 
 const vaultData = inKindVaultV2Data();
 const params = {
@@ -57,7 +51,7 @@ test.each([
   { explicitNow: false, customExpiry: false },
   { explicitNow: false, customExpiry: true },
 ])(
-  "withdrawal uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry",
+  'withdrawal uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry',
   async ({ explicitNow, customExpiry }) => {
     const chainNow = vaultData.lastUpdate;
     const deviceNow = chainNow + 10_800n;
@@ -67,7 +61,7 @@ test.each([
     mockRead(handle, {
       address: vaultData.address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
     const preparation = withChainTimestamp(deviceNow, () =>
@@ -86,7 +80,7 @@ test.each([
     const expectedExpiry = expiresAt ?? Number(now + 7_200n);
     expect(plan.expiresAt).toBe(expectedExpiry);
     const step = plan.steps.at(-1)!;
-    assert(step.action.type === "vaultV2Withdraw");
+    assert(step.action.type === 'vaultV2Withdraw');
     expect(step.action.inputs.deadline).toBe(BigInt(expectedExpiry));
     expect(step.action.inputs.requiredShareAllowance).toBe(
       computeVaultMaxShareAllowance({
@@ -96,23 +90,21 @@ test.each([
         slippageTolerance: DEFAULT_SLIPPAGE_TOLERANCE,
       }),
     );
-    expect(buildTransaction(plan, step).action.type).toBe("vaultV2Withdraw");
+    expect(buildTransaction(plan, step).action.type).toBe('vaultV2Withdraw');
   },
 );
 
-test("withdrawal plan params do not accept slippage tolerance", () => {
-  expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty(
-    "slippageTolerance",
-  );
-  expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty("deployless");
+test('withdrawal plan params do not accept slippage tolerance', () => {
+  expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty('slippageTolerance');
+  expectTypeOf<VaultV2WithdrawPlanParams>().not.toHaveProperty('deployless');
 });
 
-test("withdrawal calldata encodes the amount, referral fee and no share permit", async () => {
+test('withdrawal calldata encodes the amount, referral fee and no share permit', async () => {
   const handle = createMockClient(mainnet);
   mockRead(handle, {
     address: vaultData.address,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: 0n,
   });
   const expiresAt = Number(Time.timestamp() + 3600n);
@@ -122,13 +114,10 @@ test("withdrawal calldata encodes the amount, referral fee and no share permit",
     referralFee: { bps: 250, recipient: IN_KIND_USER },
     supportSignature: false,
   });
-  expect(plan.steps.map(({ action }) => action.type)).toEqual([
-    "erc20Approval",
-    "vaultV2Withdraw",
-  ]);
+  expect(plan.steps.map(({ action }) => action.type)).toEqual(['erc20Approval', 'vaultV2Withdraw']);
   expect(plan.signatureRequests).toEqual([]);
   const step = plan.steps[1]!;
-  assert(step.action.type === "vaultV2Withdraw");
+  assert(step.action.type === 'vaultV2Withdraw');
   expect(step.action.inputs.vault).toBe(params.vault.address);
   expect(step.action.inputs.requiredShareAllowance).toBe(
     computeVaultMaxShareAllowance({
@@ -139,33 +128,31 @@ test("withdrawal calldata encodes the amount, referral fee and no share permit",
     }),
   );
   const tx = buildTransaction(plan, plan.steps[1]!);
-  expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: tx.data })).toEqual(
-    {
-      functionName: "vaultBundlesV1Withdraw",
-      args: [
-        getAddress(params.vault.address),
-        params.assets,
-        0n,
-        {
-          value: 0n,
-          nonce: 0n,
-          deadline: BigInt(expiresAt),
-          v: 0,
-          r: zeroHash,
-          s: zeroHash,
-        },
-        25_000000000000000n,
-        getAddress(IN_KIND_USER),
-        BigInt(expiresAt),
-      ],
-    },
-  );
-  expect(tx.to).toBe(getChainAddress(params.chainId, "bundles.vaultBundlesV1"));
+  expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: tx.data })).toEqual({
+    functionName: 'vaultBundlesV1Withdraw',
+    args: [
+      getAddress(params.vault.address),
+      params.assets,
+      0n,
+      {
+        value: 0n,
+        nonce: 0n,
+        deadline: BigInt(expiresAt),
+        v: 0,
+        r: zeroHash,
+        s: zeroHash,
+      },
+      25_000000000000000n,
+      getAddress(IN_KIND_USER),
+      BigInt(expiresAt),
+    ],
+  });
+  expect(tx.to).toBe(getChainAddress(params.chainId, 'bundles.vaultBundlesV1'));
   expect(tx.value).toBe(0n);
 });
 
 test.each([-1n, 0n, 1n])(
-  "selects share approval at the quoted threshold plus %s",
+  'selects share approval at the quoted threshold plus %s',
   async (offset) => {
     const handle = createMockClient(mainnet);
     const expiresAt = Number(vaultData.lastUpdate + 3600n);
@@ -187,7 +174,7 @@ test.each([-1n, 0n, 1n])(
     mockRead(handle, {
       address: vaultData.address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: expected + offset,
     });
     const plan = await prepareVaultV2Withdraw(handle.client, {
@@ -196,10 +183,10 @@ test.each([-1n, 0n, 1n])(
       referralFee: { bps: 250, recipient: IN_KIND_USER },
     });
     expect(plan.steps.map(({ action }) => action.type)).toEqual(
-      offset < 0n ? ["erc20Approval", "vaultV2Withdraw"] : ["vaultV2Withdraw"],
+      offset < 0n ? ['erc20Approval', 'vaultV2Withdraw'] : ['vaultV2Withdraw'],
     );
     const step = plan.steps.at(-1)!;
-    assert(step.action.type === "vaultV2Withdraw");
+    assert(step.action.type === 'vaultV2Withdraw');
     expect(step.action.inputs.requiredShareAllowance).toBe(expected);
     expect(plan.signatureRequests).toEqual([]);
   },
@@ -209,97 +196,87 @@ test.each([
   [0n, NonPositiveInputError],
   [-1n, NonPositiveInputError],
   [maxUint256 + 1n, InputExceedsMaxError],
-] as const)(
-  "rejects invalid amount %s before RPC reads",
-  async (amount, error) => {
-    const handle = createMockClient(mainnet);
-    await expect(
-      prepareVaultV2Withdraw(handle.client, { ...params, assets: amount }),
-    ).rejects.toBeInstanceOf(error);
-    expect(handle.request).not.toHaveBeenCalled();
-  },
-);
+] as const)('rejects invalid amount %s before RPC reads', async (amount, error) => {
+  const handle = createMockClient(mainnet);
+  await expect(
+    prepareVaultV2Withdraw(handle.client, { ...params, assets: amount }),
+  ).rejects.toBeInstanceOf(error);
+  expect(handle.request).not.toHaveBeenCalled();
+});
 
-test("defaults to direct approval of vault shares to VaultBundlesV1", async () => {
+test('defaults to direct approval of vault shares to VaultBundlesV1', async () => {
   const handle = createMockClient(mainnet);
   mockRead(handle, {
     address: vaultData.address,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: 0n,
   });
   const plan = await prepareVaultV2Withdraw(handle.client, params);
-  expect(plan.steps.map(({ action }) => action.type)).toEqual([
-    "erc20Approval",
-    "vaultV2Withdraw",
-  ]);
+  expect(plan.steps.map(({ action }) => action.type)).toEqual(['erc20Approval', 'vaultV2Withdraw']);
   expect(plan.steps[0]?.action.inputs).toEqual({
     chainId: params.chainId,
     account: params.account,
     token: vaultData.address,
-    spender: getChainAddress(1, "bundles.vaultBundlesV1"),
+    spender: getChainAddress(1, 'bundles.vaultBundlesV1'),
     shares: maxUint256,
   });
   expect(plan.signatureRequests).toEqual([]);
   expect(plan.steps.map(({ id, label }) => [id, label])).toEqual([
-    ["vaultV2Withdraw:approval", "Approve token spending"],
-    ["vaultV2Withdraw", "Withdraw from vault"],
+    ['vaultV2Withdraw:approval', 'Approve token spending'],
+    ['vaultV2Withdraw', 'Withdraw from vault'],
   ]);
   const step = plan.steps[1]!;
   expect(step.action.inputs).toMatchObject({
     chainId: params.chainId,
     account: params.account,
   });
-  assert(step.action.type === "vaultV2Withdraw");
-  expect(buildTransaction(plan, step)).toMatchObject(
-    buildVaultV2Withdraw(step.action, []),
-  );
+  assert(step.action.type === 'vaultV2Withdraw');
+  expect(buildTransaction(plan, step)).toMatchObject(buildVaultV2Withdraw(step.action, []));
 });
 
-test("skips share approval and permit when the allowance is sufficient", async () => {
+test('skips share approval and permit when the allowance is sufficient', async () => {
   const handle = createMockClient(mainnet);
   mockRead(handle, {
     address: vaultData.address,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: maxUint256,
   });
   const plan = await prepareVaultV2Withdraw(handle.client, {
     ...params,
     supportSignature: true,
   });
-  expect(plan.steps.map(({ action }) => action.type)).toEqual([
-    "vaultV2Withdraw",
-  ]);
+  expect(plan.steps.map(({ action }) => action.type)).toEqual(['vaultV2Withdraw']);
   expect(plan.signatureRequests).toEqual([]);
   expect(plan.steps[0]).toMatchObject({
-    id: "vaultV2Withdraw",
-    label: "Withdraw from vault",
+    id: 'vaultV2Withdraw',
+    label: 'Withdraw from vault',
     action: { signatureRequestIds: {} },
   });
   expect(Object.isFrozen(plan)).toBe(true);
   expect(Object.isFrozen(plan.steps[0]?.action.inputs)).toBe(true);
 });
 
-test("prepares an unlimited share permit and preserves its value through storage and encoding", async () => {
+test('prepares an unlimited share permit and preserves its value through storage and encoding', async () => {
   const account = privateKeyToAccount(toHex(1n, { size: 32 }));
   const handle = createMockClient(mainnet);
   mockRead(handle, {
     address: vaultData.address,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: 0n,
   });
   mockRead(handle, {
     address: vaultData.address,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
     result: 7n,
   });
   for (const [functionName, result] of [
-    ["name", "Vault"],
-    ["symbol", "VAULT"],
-    ["decimals", 18],
+    ['name', 'Vault'],
+    ['symbol', 'VAULT'],
+    ['decimals', 18],
   ] as const) {
     mockRead(handle, {
       address: vaultData.address,
@@ -310,12 +287,12 @@ test("prepares an unlimited share permit and preserves its value through storage
   }
   const baseRequest = handle.request.getMockImplementation()!;
   handle.request.mockImplementation(async (call) => {
-    if (call.method === "eth_call") {
+    if (call.method === 'eth_call') {
       const [tx] = call.params as readonly [{ data?: string }];
-      if (tx.data?.startsWith(toFunctionSelector("eip712Domain()"))) {
+      if (tx.data?.startsWith(toFunctionSelector('eip712Domain()'))) {
         throw new ContractFunctionRevertedError({
           abi: erc5267Abi,
-          functionName: "eip712Domain",
+          functionName: 'eip712Domain',
         });
       }
     }
@@ -325,7 +302,7 @@ test("prepares an unlimited share permit and preserves its value through storage
     readContract(handle.client, {
       address: vaultData.address,
       abi: erc5267Abi,
-      functionName: "eip712Domain",
+      functionName: 'eip712Domain',
     }),
   ).rejects.toThrow();
   const domain = {
@@ -335,7 +312,7 @@ test("prepares an unlimited share permit and preserves its value through storage
   mockRead(handle, {
     address: vaultData.address,
     abi: erc2612Abi,
-    functionName: "DOMAIN_SEPARATOR",
+    functionName: 'DOMAIN_SEPARATOR',
     result: hashDomain<TypedData>({
       domain,
       types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
@@ -344,16 +321,16 @@ test("prepares an unlimited share permit and preserves its value through storage
   const plan = await prepareVaultV2Withdraw(handle.client, {
     ...params,
     supportSignature: true,
-    calldataOrigin: "0xcafe",
+    calldataOrigin: '0xcafe',
     account: account.address,
   });
   expect(plan.signatureRequests).toHaveLength(1);
   expect(plan.signatureRequests[0]?.typedData.domain).toEqual(domain);
   expect(plan.signatureRequests[0]).toMatchObject({
-    id: "vaultV2Withdraw:tokenPermit",
-    kind: "permit",
+    id: 'vaultV2Withdraw:tokenPermit',
+    kind: 'permit',
     args: {
-      spender: getChainAddress(1, "bundles.vaultBundlesV1"),
+      spender: getChainAddress(1, 'bundles.vaultBundlesV1'),
       amount: maxUint256,
       nonce: 7n,
       deadline: BigInt(plan.expiresAt),
@@ -368,27 +345,24 @@ test("prepares an unlimited share permit and preserves its value through storage
   });
   expect(plan.steps).toHaveLength(1);
   expect(plan.steps[0]).toMatchObject({
-    id: "vaultV2Withdraw",
-    label: "Withdraw from vault",
+    id: 'vaultV2Withdraw',
+    label: 'Withdraw from vault',
     action: {
-      signatureRequestIds: { tokenPermit: "vaultV2Withdraw:tokenPermit" },
+      signatureRequestIds: { tokenPermit: 'vaultV2Withdraw:tokenPermit' },
     },
   });
-  expect(plan.calldataOrigin).toBe("0xcafe");
+  expect(plan.calldataOrigin).toBe('0xcafe');
   expect(Object.isFrozen(plan.signatureRequests[0]?.args)).toBe(true);
   expect(Object.isFrozen(plan.signatureRequests[0]?.typedData)).toBe(true);
   expect(getPendingSignatureRequests(plan)).toEqual(plan.signatureRequests);
   const step = plan.steps[0]!;
-  assert(step.action.type === "vaultV2Withdraw");
+  assert(step.action.type === 'vaultV2Withdraw');
   expect(step.action.inputs.requiredShareAllowance).toBeGreaterThan(0n);
   expect(step.action.inputs.requiredShareAllowance).toBeLessThan(maxUint256);
   const request = plan.signatureRequests[0]!;
-  assert(request.kind === "permit");
+  assert(request.kind === 'permit');
   // Finite permits remain valid in format 2 when they cover the quoted minimum.
-  for (const amount of [
-    maxUint256,
-    step.action.inputs.requiredShareAllowance,
-  ]) {
+  for (const amount of [maxUint256, step.action.inputs.requiredShareAllowance]) {
     const pending = {
       ...plan,
       signatureRequests: [
@@ -402,28 +376,22 @@ test("prepares an unlimited share permit and preserves its value through storage
         },
       ],
     };
-    expect(getPendingSignatureRequests(pending)).toEqual(
-      pending.signatureRequests,
-    );
-    const signature = await account.signTypedData(
-      pending.signatureRequests[0]!.typedData,
-    );
+    expect(getPendingSignatureRequests(pending)).toEqual(pending.signatureRequests);
+    const signature = await account.signTypedData(pending.signatureRequests[0]!.typedData);
     const restored = parseTransactionPlan(
-      serializeTransactionPlan(
-        applySignatures(pending, [{ id: request.id, signature }]),
-      ),
+      serializeTransactionPlan(applySignatures(pending, [{ id: request.id, signature }])),
     );
     const transaction = buildTransaction(restored, restored.steps[0]!);
     const decoded = decodeFunctionData({
       abi: vaultBundlesV1Abi,
       data: transaction.data,
     });
-    assert(decoded.functionName === "vaultBundlesV1Withdraw");
+    assert(decoded.functionName === 'vaultBundlesV1Withdraw');
     expect(decoded.args[3]).toMatchObject({
       value: amount,
       nonce: 7n,
       deadline: BigInt(plan.expiresAt),
     });
-    expect(transaction.data.endsWith("cafe")).toBe(true);
+    expect(transaction.data.endsWith('cafe')).toBe(true);
   }
 });

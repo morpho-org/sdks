@@ -4,20 +4,18 @@ import {
   Market,
   type MarketId,
   MarketParams,
-} from "@morpho-org/blue-sdk";
-import { type Client, isAddressEqual, zeroAddress } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { adaptiveCurveIrmAbi, blueAbi, blueOracleAbi } from "../abis.js";
-import { readDeploylessContract } from "../deployless.js";
-import { MarketParamsIdMismatchError } from "../error.js";
-import { abi, code, deployedCode } from "../queries/GetMarket.js";
-import type { DeploylessFetchParameters } from "../types.js";
-import {
-  catchRevertOnly,
-  isTransportError,
-  readContractRestructured,
-} from "../utils.js";
-import { validateMarketParamsId } from "./marketParamsId.js";
+} from '@morpho-org/blue-sdk';
+import { type Client, isAddressEqual, zeroAddress } from 'viem';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../types.js';
+
+import { adaptiveCurveIrmAbi, blueAbi, blueOracleAbi } from '../abis.js';
+import { readDeploylessContract } from '../deployless.js';
+import { MarketParamsIdMismatchError } from '../error.js';
+import { abi, code, deployedCode } from '../queries/GetMarket.js';
+import { catchRevertOnly, isTransportError, readContractRestructured } from '../utils.js';
+import { validateMarketParamsId } from './marketParamsId.js';
 
 /**
  * Fetches Morpho Blue market state, params, oracle price, and adaptive IRM rate.
@@ -53,15 +51,13 @@ import { validateMarketParamsId } from "./marketParamsId.js";
  * const market: Market = await fetchMarket(marketId, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchMarket(
   id: MarketId,
   client: Client,
   { deployless = true, ...parameters }: DeploylessFetchParameters = {},
 ) {
-  const { blue, adaptiveCurveIrm } = getChainAddresses(
-    await getChainId(client),
-  );
+  const { blue, adaptiveCurveIrm } = getChainAddresses(await getChainId(client));
 
   /* v8 ignore next: V8 reports a negative false-branch count here; deployless=false is tested. */
   if (deployless) {
@@ -85,7 +81,7 @@ export async function fetchMarket(
         abi,
         code,
         deployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [blue, id, adaptiveCurveIrm],
       });
 
@@ -102,14 +98,12 @@ export async function fetchMarket(
         lastUpdate,
         fee,
         price: hasPrice ? price : undefined,
-        rateAtTarget: isAddressEqual(marketParams.irm, adaptiveCurveIrm)
-          ? rateAtTarget
-          : undefined,
+        rateAtTarget: isAddressEqual(marketParams.irm, adaptiveCurveIrm) ? rateAtTarget : undefined,
         deadSupplyShares,
       });
     } catch (error) {
       if (
-        deployless === "force" ||
+        deployless === 'force' ||
         isTransportError(error) ||
         error instanceof MarketParamsIdMismatchError
       ) {
@@ -119,30 +113,29 @@ export async function fetchMarket(
     }
   }
 
-  const [params, market, { supplyShares: deadSupplyShares }] =
-    await Promise.all([
-      readContractRestructured(client, {
-        ...parameters,
-        address: blue,
-        abi: blueAbi,
-        functionName: "idToMarketParams",
-        args: [id],
-      }),
-      readContractRestructured(client, {
-        ...parameters,
-        address: blue,
-        abi: blueAbi,
-        functionName: "market",
-        args: [id],
-      }),
-      readContractRestructured(client, {
-        ...parameters,
-        address: blue,
-        abi: blueAbi,
-        functionName: "position",
-        args: [id, DEAD_ADDRESS],
-      }),
-    ]);
+  const [params, market, { supplyShares: deadSupplyShares }] = await Promise.all([
+    readContractRestructured(client, {
+      ...parameters,
+      address: blue,
+      abi: blueAbi,
+      functionName: 'idToMarketParams',
+      args: [id],
+    }),
+    readContractRestructured(client, {
+      ...parameters,
+      address: blue,
+      abi: blueAbi,
+      functionName: 'market',
+      args: [id],
+    }),
+    readContractRestructured(client, {
+      ...parameters,
+      address: blue,
+      abi: blueAbi,
+      functionName: 'position',
+      args: [id, DEAD_ADDRESS],
+    }),
+  ]);
 
   // Throws before reading the oracle if the RPC returned another market's params.
   validateMarketParamsId(id, params);
@@ -154,14 +147,14 @@ export async function fetchMarket(
           ...parameters,
           address: params.oracle,
           abi: blueOracleAbi,
-          functionName: "price",
+          functionName: 'price',
         }).catch(catchRevertOnly(undefined)),
     isAddressEqual(params.irm, adaptiveCurveIrm)
       ? readContract(client, {
           ...parameters,
           address: adaptiveCurveIrm,
           abi: adaptiveCurveIrmAbi,
-          functionName: "rateAtTarget",
+          functionName: 'rateAtTarget',
           args: [id],
         })
       : undefined,

@@ -1,13 +1,12 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { getRegisteredZeroExLeverageBundle } from "../../../helpers/getZeroExLeverageBundle.js";
-import { getZeroExLeverageBundle } from "../../../helpers/zeroExQuote.js";
-import type {
-  BlueAuthorizationAction,
-  Transaction,
-} from "../../../types/index.js";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import type { BlueAuthorizationAction, Transaction } from '../../../types/index.js';
+
+import { getRegisteredZeroExLeverageBundle } from '../../../helpers/getZeroExLeverageBundle.js';
+import { getZeroExLeverageBundle } from '../../../helpers/zeroExQuote.js';
 
 /**
  * Encodes Morpho Blue `setAuthorization(zeroExLeverageBundlesV1, isAuthorized)` for the chain's
@@ -30,7 +29,9 @@ import type {
  * @example
  * ```ts
  * import { encodeLeverageAuthorization } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const oldBundle: Address; // A previously authorized leverage bundle.
  * // None ships yet: register a verified zeroExLeverageBundlesV1 address with `registerCustomAddresses` first,
  * // otherwise it throws `LeverageUnsupportedChainError` with `reason: "noBundle"`.
  * const grant = encodeLeverageAuthorization({ chainId: 8453, isAuthorized: true });
@@ -57,12 +58,12 @@ export const encodeLeverageAuthorization = (
     to: getChainAddresses(chainId).blue,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "setAuthorization",
+      functionName: 'setAuthorization',
       args: [authorized, isAuthorized],
     }),
     value: 0n,
     action: {
-      type: "blueAuthorization" as const,
+      type: 'blueAuthorization' as const,
       args: { authorized, isAuthorized },
     },
   });

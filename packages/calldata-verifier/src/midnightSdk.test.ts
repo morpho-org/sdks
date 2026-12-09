@@ -1,4 +1,4 @@
-import { MarketUtils } from "@morpho-org/midnight-sdk";
+import { MarketUtils } from '@morpho-org/midnight-sdk';
 import {
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   midnightRedeem,
@@ -10,15 +10,13 @@ import {
   midnightTakeRepayWithdrawCollateral,
   midnightTakeWithdraw,
   midnightWithdrawCollateral,
-} from "@morpho-org/morpho-sdk";
-import { midnightBundlesV2Abi } from "@morpho-org/morpho-sdk/abis";
-import {
-  decodeFunctionData,
-  encodeFunctionData,
-  type Hex,
-  zeroHash,
-} from "viem";
-import { expect, it } from "vitest";
+} from '@morpho-org/morpho-sdk';
+import { midnightBundlesV2Abi } from '@morpho-org/morpho-sdk/abis';
+import { decodeFunctionData, encodeFunctionData, type Hex, zeroHash } from 'viem';
+import { expect, it } from 'vitest';
+
+import type { CalldataIntent } from './types.js';
+
 import {
   CalldataAmountError,
   CalldataCallError,
@@ -27,7 +25,7 @@ import {
   CalldataRecipientError,
   CalldataTargetError,
   verifyCalldata,
-} from "./index.js";
+} from './index.js';
 import {
   account,
   chainId,
@@ -36,9 +34,8 @@ import {
   maker,
   market,
   takeable,
-} from "./test/midnightSdk.js";
-import { sdkCall } from "./test/sdkCall.js";
-import type { CalldataIntent } from "./types.js";
+} from './test/midnightSdk.js';
+import { sdkCall } from './test/sdkCall.js';
 
 const base = {
   chain_id: chainId,
@@ -47,22 +44,22 @@ const base = {
   max_fee_bps: 0,
 } as const;
 const args = { chainId, market, deadline };
-const assets = { unit: "assets", value: "10" } as const;
-const units = { unit: "units", value: "10" } as const;
-const funding = { type: "erc20" } as const;
+const assets = { unit: 'assets', value: '10' } as const;
+const units = { unit: 'units', value: '10' } as const;
+const funding = { type: 'erc20' } as const;
 const collateralTransfer = {
   collateral: { address: collateral },
   amount: assets,
 } as const;
-const buyTarget = { type: "units", units: 10n, maxBuyerAssets: 10n } as const;
-const sellTarget = { type: "units", units: 10n, minSellerAssets: 1n } as const;
-const maxAssets = { type: "max_assets", value: "10" } as const;
-const minAssets = { type: "min_assets", value: "1" } as const;
+const buyTarget = { type: 'units', units: 10n, maxBuyerAssets: 10n } as const;
+const sellTarget = { type: 'units', units: 10n, minSellerAssets: 1n } as const;
+const maxAssets = { type: 'max_assets', value: '10' } as const;
+const minAssets = { type: 'min_assets', value: '1' } as const;
 const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.lend",
+      action: 'midnight.lend',
       amount: units,
       guard: maxAssets,
       funding,
@@ -77,7 +74,7 @@ const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.borrow",
+      action: 'midnight.borrow',
       amount: units,
       guard: minAssets,
     },
@@ -92,14 +89,14 @@ const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.repay",
-      type: "direct",
+      action: 'midnight.repay',
+      type: 'direct',
       amount: assets,
       funding,
     },
     tx: midnightRepayWithdrawCollateral({
       ...args,
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [],
       collateralReceiver: account,
     }),
@@ -107,8 +104,8 @@ const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.market_repay",
-      type: "market",
+      action: 'midnight.market_repay',
+      type: 'market',
       amount: units,
       guard: maxAssets,
       funding,
@@ -126,7 +123,7 @@ const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.withdraw",
+      action: 'midnight.withdraw',
       amount: units,
       guard: minAssets,
     },
@@ -139,14 +136,14 @@ const cases = [
     }),
   },
   {
-    intent: { ...base, action: "midnight.redeem", amount: units },
+    intent: { ...base, action: 'midnight.redeem', amount: units },
     receiver: true,
     tx: midnightRedeem({ ...args, units: 10n, onBehalf: account }),
   },
   {
     intent: {
       ...base,
-      action: "midnight.supply_collateral",
+      action: 'midnight.supply_collateral',
       ...collateralTransfer,
     },
     receiver: true,
@@ -160,7 +157,7 @@ const cases = [
   {
     intent: {
       ...base,
-      action: "midnight.withdraw_collateral",
+      action: 'midnight.withdraw_collateral',
       collateral_withdrawals: [collateralTransfer],
     },
     receiver: true,
@@ -178,7 +175,7 @@ const cases = [
   tx: Parameters<typeof sdkCall>[0];
 }[];
 
-it("rejects a fill from a different market in an SDK-built Midnight borrow", () => {
+it('rejects a fill from a different market in an SDK-built Midnight borrow', () => {
   const { intent, tx } = cases[1];
   const call = sdkCall(tx);
   const abi = midnightBundlesV2Abi;
@@ -186,21 +183,10 @@ it("rejects a fill from a different market in an SDK-built Midnight borrow", () 
     abi,
     data: call.data,
   });
-  if (
-    functionName !== "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-  ) {
+  if (functionName !== 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget') {
     throw new Error(`Unexpected function: ${functionName}`);
   }
-  const [
-    bundleMarket,
-    target,
-    bound,
-    reduceOnly,
-    receiver,
-    supplies,
-    fills,
-    ...rest
-  ] = decodedArgs;
+  const [bundleMarket, target, bound, reduceOnly, receiver, supplies, fills, ...rest] = decodedArgs;
   expect(fills).toHaveLength(1);
   const data = encodeFunctionData({
     abi,
@@ -228,15 +214,15 @@ it("rejects a fill from a different market in an SDK-built Midnight borrow", () 
   expect(() => verifyCalldata(intent, [{ ...call, data }])).toThrow(
     expect.objectContaining({
       constructor: CalldataTargetError,
-      field: "market",
+      field: 'market',
     }),
   );
 });
 
 it.each([
-  { action: "midnight.withdraw", reduceOnly: false },
-  { action: "midnight.borrow", reduceOnly: true },
-])("rejects reduceOnly=$reduceOnly for $action", ({ action, reduceOnly }) => {
+  { action: 'midnight.withdraw', reduceOnly: false },
+  { action: 'midnight.borrow', reduceOnly: true },
+])('rejects reduceOnly=$reduceOnly for $action', ({ action, reduceOnly }) => {
   const fixture = cases.find((row) => row.intent.action === action);
   if (fixture === undefined) throw new Error(`Missing fixture: ${action}`);
   const { intent, tx } = fixture;
@@ -246,13 +232,10 @@ it.each([
     abi,
     data: call.data,
   });
-  if (
-    functionName !== "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-  ) {
+  if (functionName !== 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget') {
     throw new Error(`Unexpected function: ${functionName}`);
   }
-  const [bundleMarket, target, bound, originalReduceOnly, ...rest] =
-    decodedArgs;
+  const [bundleMarket, target, bound, originalReduceOnly, ...rest] = decodedArgs;
   expect(originalReduceOnly).toBe(!reduceOnly);
   const data = encodeFunctionData({
     abi,
@@ -262,16 +245,14 @@ it.each([
   expect(() => verifyCalldata(intent, [{ ...call, data }])).toThrow(
     expect.objectContaining({
       constructor: CalldataCallError,
-      field: "offers",
+      field: 'offers',
     }),
   );
 });
 
-it("verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff", () => {
-  const fixture = cases.find(
-    (row) => row.intent.action === "midnight.withdraw",
-  );
-  if (fixture === undefined) throw new Error("Missing fixture: withdraw");
+it('verifies an SDK-built Midnight withdrawal with a deadline inside the borrow cutoff', () => {
+  const fixture = cases.find((row) => row.intent.action === 'midnight.withdraw');
+  if (fixture === undefined) throw new Error('Missing fixture: withdraw');
   const { intent, tx } = fixture;
   const call = sdkCall(tx);
   const abi = midnightBundlesV2Abi;
@@ -279,9 +260,7 @@ it("verifies an SDK-built Midnight withdrawal with a deadline inside the borrow 
     abi,
     data: call.data,
   });
-  if (
-    functionName !== "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-  ) {
+  if (functionName !== 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget') {
     throw new Error(`Unexpected function: ${functionName}`);
   }
   const [
@@ -322,76 +301,58 @@ it("verifies an SDK-built Midnight withdrawal with a deadline inside the borrow 
   expect(verifyCalldata(intent, [{ ...call, data }])).toHaveLength(1);
 });
 
-it.each(cases)(
-  "verifies SDK-built $intent.action and rejects modified parameters",
-  (row) => {
-    const { intent, tx } = row;
-    const call = sdkCall(tx);
-    expect(
-      verifyCalldata(intent, [call]).map((decoded) => decoded.call),
-    ).toEqual([call]);
-    expect(() => verifyCalldata({ ...intent, chain_id: 0 }, [call])).toThrow(
-      CalldataChainError,
-    );
+it.each(cases)('verifies SDK-built $intent.action and rejects modified parameters', (row) => {
+  const { intent, tx } = row;
+  const call = sdkCall(tx);
+  expect(verifyCalldata(intent, [call]).map((decoded) => decoded.call)).toEqual([call]);
+  expect(() => verifyCalldata({ ...intent, chain_id: 0 }, [call])).toThrow(CalldataChainError);
+  expect(() => verifyCalldata({ ...intent, market: zeroHash }, [call])).toThrow(
+    CalldataTargetError,
+  );
+  expect(() => verifyCalldata(intent, [{ ...call, to: maker }])).toThrow(CalldataTargetError);
+  expect(() => verifyCalldata(intent, [{ ...call, data: '0xdeadbeef' }])).toThrow(
+    CalldataDecodeError,
+  );
+  expect(() => verifyCalldata(intent, [{ ...call, value: '1' }])).toThrow(CalldataAmountError);
+  expect(() => verifyCalldata(intent, [])).toThrow(CalldataCallError);
+  if (intent.action === 'midnight.repay' || intent.action === 'midnight.supply_collateral') {
     expect(() =>
-      verifyCalldata({ ...intent, market: zeroHash }, [call]),
-    ).toThrow(CalldataTargetError);
-    expect(() => verifyCalldata(intent, [{ ...call, to: maker }])).toThrow(
-      CalldataTargetError,
-    );
+      verifyCalldata({ ...intent, amount: { unit: 'assets', value: '9' } }, [call]),
+    ).toThrow(CalldataAmountError);
+  } else if ('amount' in intent) {
     expect(() =>
-      verifyCalldata(intent, [{ ...call, data: "0xdeadbeef" }]),
-    ).toThrow(CalldataDecodeError);
-    expect(() => verifyCalldata(intent, [{ ...call, value: "1" }])).toThrow(
-      CalldataAmountError,
+      verifyCalldata(
+        {
+          ...intent,
+          amount: { ...intent.amount, value: '9' },
+        },
+        [call],
+      ),
+    ).toThrow(CalldataAmountError);
+  } else {
+    expect(() =>
+      verifyCalldata(
+        {
+          ...intent,
+          collateral_withdrawals: [{ ...collateralTransfer, amount: { ...assets, value: '9' } }],
+        },
+        [call],
+      ),
+    ).toThrow(CalldataAmountError);
+  }
+  if ('receiver' in row) {
+    expect(() => verifyCalldata({ ...intent, account: maker }, [call])).toThrow(
+      CalldataRecipientError,
     );
-    expect(() => verifyCalldata(intent, [])).toThrow(CalldataCallError);
-    if (
-      intent.action === "midnight.repay" ||
-      intent.action === "midnight.supply_collateral"
-    ) {
-      expect(() =>
-        verifyCalldata({ ...intent, amount: { unit: "assets", value: "9" } }, [
-          call,
-        ]),
-      ).toThrow(CalldataAmountError);
-    } else if ("amount" in intent) {
-      expect(() =>
-        verifyCalldata(
-          {
-            ...intent,
-            amount: { ...intent.amount, value: "9" },
-          },
-          [call],
-        ),
-      ).toThrow(CalldataAmountError);
-    } else {
-      expect(() =>
-        verifyCalldata(
-          {
-            ...intent,
-            collateral_withdrawals: [
-              { ...collateralTransfer, amount: { ...assets, value: "9" } },
-            ],
-          },
-          [call],
-        ),
-      ).toThrow(CalldataAmountError);
-    }
-    if ("receiver" in row) {
-      expect(() =>
-        verifyCalldata({ ...intent, account: maker }, [call]),
-      ).toThrow(CalldataRecipientError);
-    }
-  },
-);
+  }
+});
 
-it("verifies SDK-built native midnight.supply_collateral and rejects modified parameters", () => {
+it('verifies SDK-built native midnight.supply_collateral and rejects modified parameters', () => {
   const intent = {
     ...base,
-    action: "midnight.supply_collateral",
+    action: 'midnight.supply_collateral',
     ...collateralTransfer,
-    funding: { type: "native", max_native_assets: "10" },
+    funding: { type: 'native', max_native_assets: '10' },
     expires_at: Number(deadline),
   } as const satisfies CalldataIntent;
   const call = sdkCall(
@@ -403,43 +364,30 @@ it("verifies SDK-built native midnight.supply_collateral and rejects modified pa
       nativeAmount: 10n,
     }),
   );
-  expect(verifyCalldata(intent, [call]).map((decoded) => decoded.call)).toEqual(
-    [call],
-  );
+  expect(verifyCalldata(intent, [call]).map((decoded) => decoded.call)).toEqual([call]);
   expect(
-    verifyCalldata(
-      { ...intent, funding: { type: "auto", max_native_assets: "10" } },
-      [call],
-    ).map((decoded) => decoded.call),
+    verifyCalldata({ ...intent, funding: { type: 'auto', max_native_assets: '10' } }, [call]).map(
+      (decoded) => decoded.call,
+    ),
   ).toEqual([call]);
-  expect(() => verifyCalldata({ ...intent, chain_id: 0 }, [call])).toThrow(
-    CalldataChainError,
-  );
+  expect(() => verifyCalldata({ ...intent, chain_id: 0 }, [call])).toThrow(CalldataChainError);
   expect(() => verifyCalldata({ ...intent, market: zeroHash }, [call])).toThrow(
     CalldataTargetError,
   );
-  expect(() => verifyCalldata(intent, [{ ...call, to: maker }])).toThrow(
-    CalldataTargetError,
+  expect(() => verifyCalldata(intent, [{ ...call, to: maker }])).toThrow(CalldataTargetError);
+  expect(() => verifyCalldata(intent, [{ ...call, data: '0xdeadbeef' }])).toThrow(
+    CalldataDecodeError,
   );
-  expect(() =>
-    verifyCalldata(intent, [{ ...call, data: "0xdeadbeef" }]),
-  ).toThrow(CalldataDecodeError);
-  expect(() => verifyCalldata(intent, [{ ...call, value: "0" }])).toThrow(
+  expect(() => verifyCalldata(intent, [{ ...call, value: '0' }])).toThrow(CalldataAmountError);
+  expect(() => verifyCalldata(intent, [{ ...call, value: '11' }])).toThrow(CalldataAmountError);
+  expect(() => verifyCalldata({ ...intent, funding: { type: 'erc20' } }, [call])).toThrow(
     CalldataAmountError,
   );
-  expect(() => verifyCalldata(intent, [{ ...call, value: "11" }])).toThrow(
+  expect(() => verifyCalldata({ ...intent, funding: undefined }, [call])).toThrow(
     CalldataAmountError,
   );
   expect(() =>
-    verifyCalldata({ ...intent, funding: { type: "erc20" } }, [call]),
-  ).toThrow(CalldataAmountError);
-  expect(() =>
-    verifyCalldata({ ...intent, funding: undefined }, [call]),
-  ).toThrow(CalldataAmountError);
-  expect(() =>
-    verifyCalldata({ ...intent, amount: { unit: "assets", value: "9" } }, [
-      call,
-    ]),
+    verifyCalldata({ ...intent, amount: { unit: 'assets', value: '9' } }, [call]),
   ).toThrow(CalldataAmountError);
   expect(() => verifyCalldata(intent, [])).toThrow(CalldataCallError);
 });

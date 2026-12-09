@@ -1,8 +1,9 @@
-import { fc, test } from "@fast-check/vitest";
-import { addressesRegistry, MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { decodeFunctionData, getAddress, maxUint256, zeroHash } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { addressesRegistry, MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { decodeFunctionData, getAddress, maxUint256, zeroHash } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   addressArbitrary as address,
   amountArbitrary as amount,
@@ -10,8 +11,8 @@ import {
   marketParamsArbitrary as marketParams,
   referralFeeArbitrary as referralFee,
   UINT128_MAX,
-} from "../../../test/fixtures/properties.js";
-import { blueBundlesV1Abi } from "../../abis.js";
+} from '../../../test/fixtures/properties.js';
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   MaxRepayAssetsBelowRepayAssetsError,
   MutuallyExclusiveRepayAmountsError,
@@ -19,16 +20,16 @@ import {
   NonPositiveInputError,
   RefinanceSameMarketError,
   RefinanceTokenMismatchError,
-} from "../../types/index.js";
-import { blueBorrow } from "./borrow.js";
-import { blueRefinance } from "./refinance.js";
-import { blueRepay } from "./repay.js";
-import { blueRepayWithdrawCollateral } from "./repayWithdrawCollateral.js";
-import { blueSupply } from "./supply.js";
-import { blueSupplyCollateral } from "./supplyCollateral.js";
-import { blueSupplyCollateralBorrow } from "./supplyCollateralBorrow.js";
-import { blueWithdraw } from "./withdraw.js";
-import { blueWithdrawCollateral } from "./withdrawCollateral.js";
+} from '../../types/index.js';
+import { blueBorrow } from './borrow.js';
+import { blueRefinance } from './refinance.js';
+import { blueRepay } from './repay.js';
+import { blueRepayWithdrawCollateral } from './repayWithdrawCollateral.js';
+import { blueSupply } from './supply.js';
+import { blueSupplyCollateral } from './supplyCollateral.js';
+import { blueSupplyCollateralBorrow } from './supplyCollateralBorrow.js';
+import { blueWithdraw } from './withdraw.js';
+import { blueWithdrawCollateral } from './withdrawCollateral.js';
 
 // IBlueBundlesV1.sol SignedAuthorization: zeroed when no Morpho authorization is signed.
 const emptyAuthorization = {
@@ -38,12 +39,10 @@ const emptyAuthorization = {
 };
 const chainId = mainnet.id;
 const blueBundlesV1 = addressesRegistry[chainId].bundles?.blueBundlesV1;
-if (blueBundlesV1 == null) throw new Error("BlueBundlesV1 is not registered");
-const emptyPermit = { kind: 0, data: "0x" };
+if (blueBundlesV1 == null) throw new Error('BlueBundlesV1 is not registered');
+const emptyPermit = { kind: 0, data: '0x' };
 
-const market = (
-  params: typeof marketParams extends fc.Arbitrary<infer T> ? T : never,
-) => ({
+const market = (params: typeof marketParams extends fc.Arbitrary<infer T> ? T : never) => ({
   chainId,
   marketParams: new MarketParams(params),
 });
@@ -51,7 +50,7 @@ const market = (
 // bundles IBlueBundlesV1.sol blueBundlesV1Supply(marketParams, assets, permit, fee, recipient, deadline):
 // BlueBundlesV1 pulls exactly `assets` and supplies `assets - assets.mulDivDown(pct, WAD)` to Morpho;
 // Blue supply carries no share-price bound.
-describe("blueSupply", () => {
+describe('blueSupply', () => {
   test.prop(
     [
       fc.record({
@@ -64,7 +63,7 @@ describe("blueSupply", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args match generated market params, assets and referral fields",
+    'behavior: decoded args match generated market params, assets and referral fields',
     ({ params, assets, referralFeePct, user, feeRecipient }) => {
       const transaction = blueSupply({
         market: market(params),
@@ -78,18 +77,9 @@ describe("blueSupply", () => {
       });
       expect(transaction.to).toBe(blueBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(
-        decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "blueBundlesV1Supply",
-        args: [
-          params,
-          assets,
-          emptyPermit,
-          referralFeePct,
-          feeRecipient,
-          deadline,
-        ],
+      expect(decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'blueBundlesV1Supply',
+        args: [params, assets, emptyPermit, referralFeePct, feeRecipient, deadline],
       });
     },
   );
@@ -97,7 +87,7 @@ describe("blueSupply", () => {
 
 // bundles IBlueBundlesV1.sol blueBundlesV1SupplyCollateralAndBorrow: the post-operation LTV must
 // stay <= maxLtv, so the bound is passed through unchanged.
-describe("blueSupplyCollateralBorrow", () => {
+describe('blueSupplyCollateralBorrow', () => {
   test.prop(
     [
       fc.record({
@@ -112,7 +102,7 @@ describe("blueSupplyCollateralBorrow", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args match inputs and carry the requested max LTV",
+    'behavior: decoded args match inputs and carry the requested max LTV',
     ({
       params,
       collateralAssets,
@@ -141,8 +131,8 @@ describe("blueSupplyCollateralBorrow", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow") {
-        throw new TypeError("Expected blueBundlesV1SupplyCollateralAndBorrow");
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') {
+        throw new TypeError('Expected blueBundlesV1SupplyCollateralAndBorrow');
       }
       const [
         decodedParams,
@@ -158,34 +148,23 @@ describe("blueSupplyCollateralBorrow", () => {
       ] = decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
-      expect([collateral, borrow, ltv]).toEqual([
-        collateralAssets,
-        borrowAssets,
-        maxLtv,
-      ]);
+      expect([collateral, borrow, ltv]).toEqual([collateralAssets, borrowAssets, maxLtv]);
       expect(permit).toEqual(emptyPermit);
       expect(allocations).toEqual([]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
 
 // bundles BlueBundlesV1.sol blueBundlesV1RepayAndWithdrawCollateral: pulls maxRepayAssets, charges
 // fee = repaid.mulDivDown(pct, WAD - pct) and refunds maxRepayAssets - repaid - fee (reverts below it).
-describe("blueRepayWithdrawCollateral", () => {
+describe('blueRepayWithdrawCollateral', () => {
   test.prop(
     [
       fc.record({
         params: marketParams,
         repayAssets: amount,
-        slack: fc.oneof(
-          fc.constant(0n),
-          fc.bigInt({ min: 0n, max: UINT128_MAX }),
-        ),
+        slack: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
         collateralAssets: fc.oneof(fc.constant(0n), amount),
         maxLtv: fc.bigInt({ min: 0n, max: MathLib.WAD - 1n }),
         referralFeePct: referralFee,
@@ -200,14 +179,10 @@ describe("blueRepayWithdrawCollateral", () => {
         [
           {
             params: {
-              loanToken: getAddress(
-                "0x0000000000000000000000000000000000000001",
-              ),
-              collateralToken: getAddress(
-                "0x0000000000000000000000000000000000000001",
-              ),
-              oracle: getAddress("0x0000000000000000000000000000000000000001"),
-              irm: getAddress("0x0000000000000000000000000000000000000001"),
+              loanToken: getAddress('0x0000000000000000000000000000000000000001'),
+              collateralToken: getAddress('0x0000000000000000000000000000000000000001'),
+              oracle: getAddress('0x0000000000000000000000000000000000000001'),
+              irm: getAddress('0x0000000000000000000000000000000000000001'),
               lltv: 0n,
             },
             repayAssets: 1n,
@@ -215,16 +190,14 @@ describe("blueRepayWithdrawCollateral", () => {
             collateralAssets: 0n,
             maxLtv: 0n,
             referralFeePct: 0n,
-            user: getAddress("0x0000000000000000000000000000000000000001"),
-            feeRecipient: getAddress(
-              "0x0000000000000000000000000000000000000002",
-            ),
+            user: getAddress('0x0000000000000000000000000000000000000001'),
+            feeRecipient: getAddress('0x0000000000000000000000000000000000000002'),
           },
         ],
       ],
     },
   )(
-    "behavior: decoded args match inputs and the repay bound covers exactly the repay plus referral fee",
+    'behavior: decoded args match inputs and the repay bound covers exactly the repay plus referral fee',
     ({
       params,
       repayAssets,
@@ -260,8 +233,8 @@ describe("blueRepayWithdrawCollateral", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1RepayAndWithdrawCollateral") {
-        throw new TypeError("Expected blueBundlesV1RepayAndWithdrawCollateral");
+      if (decoded.functionName !== 'blueBundlesV1RepayAndWithdrawCollateral') {
+        throw new TypeError('Expected blueBundlesV1RepayAndWithdrawCollateral');
       }
       const [
         decodedParams,
@@ -278,11 +251,7 @@ describe("blueRepayWithdrawCollateral", () => {
       ] = decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
-      expect([assets, shares, maxRepay]).toEqual([
-        repayAssets,
-        0n,
-        maxRepayAssets,
-      ]);
+      expect([assets, shares, maxRepay]).toEqual([repayAssets, 0n, maxRepayAssets]);
       if (slack === 0n && maxRepayAssets > 1n) {
         expect(() =>
           blueRepayWithdrawCollateral({
@@ -318,23 +287,15 @@ describe("blueRepayWithdrawCollateral", () => {
           }),
         ).toThrow(NonPositiveInputError);
       }
-      expect([collateral, ltv, permit]).toEqual([
-        collateralAssets,
-        maxLtv,
-        emptyPermit,
-      ]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([collateral, ltv, permit]).toEqual([collateralAssets, maxLtv, emptyPermit]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
 
 // bundles BlueBundlesV1.sol blueBundlesV1SupplyCollateralAndBorrow with collateralAssets = 0:
 // borrows exactly borrowAssets, then requireMaxLtv caps the resulting LTV at maxLtv.
-describe("blueBorrow", () => {
+describe('blueBorrow', () => {
   test.prop(
     [
       fc.record({
@@ -348,15 +309,8 @@ describe("blueBorrow", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry zero collateral, the borrow amount and the requested max LTV",
-    ({
-      params,
-      borrowAssets,
-      maxLtvBelowLltv,
-      referralFeePct,
-      user,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args carry zero collateral, the borrow amount and the requested max LTV',
+    ({ params, borrowAssets, maxLtvBelowLltv, referralFeePct, user, feeRecipient }) => {
       const maxLtv = maxLtvBelowLltv % (params.lltv + 1n);
       const transaction = blueBorrow({
         market: market(params),
@@ -375,8 +329,8 @@ describe("blueBorrow", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow") {
-        throw new TypeError("Expected blueBundlesV1SupplyCollateralAndBorrow");
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') {
+        throw new TypeError('Expected blueBundlesV1SupplyCollateralAndBorrow');
       }
       const [
         decodedParams,
@@ -394,11 +348,7 @@ describe("blueBorrow", () => {
       expect(decodedParams).toEqual(params);
       expect([collateral, borrow, ltv]).toEqual([0n, borrowAssets, maxLtv]);
       expect([permit, allocations]).toEqual([emptyPermit, []]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
@@ -406,7 +356,7 @@ describe("blueBorrow", () => {
 // bundles BlueBundlesV1.sol blueBundlesV1Withdraw: Morpho.withdraw(marketParams, assets, shares, ...)
 // requires exactly one of assets/shares (UtilsLib.exactlyOneZero); the fee is
 // received.mulDivDown(pct, WAD). A lender withdrawal carries no share-price bound.
-describe("blueWithdraw", () => {
+describe('blueWithdraw', () => {
   test.prop(
     [
       fc.record({
@@ -420,7 +370,7 @@ describe("blueWithdraw", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args set exactly one withdrawal leg and reject both legs at once",
+    'behavior: decoded args set exactly one withdrawal leg and reject both legs at once',
     ({ params, value, byShares, referralFeePct, user, feeRecipient }) => {
       const withdrawAssets = byShares ? 0n : value;
       const withdrawShares = byShares ? value : 0n;
@@ -443,38 +393,24 @@ describe("blueWithdraw", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1Withdraw") {
-        throw new TypeError("Expected blueBundlesV1Withdraw");
+      if (decoded.functionName !== 'blueBundlesV1Withdraw') {
+        throw new TypeError('Expected blueBundlesV1Withdraw');
       }
-      const [
-        decodedParams,
-        assets,
-        shares,
-        authorization,
-        allocations,
-        fee,
-        recipient,
-        end,
-      ] = decoded.args;
+      const [decodedParams, assets, shares, authorization, allocations, fee, recipient, end] =
+        decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
       expect([assets, shares]).toEqual([withdrawAssets, withdrawShares]);
       expect(allocations).toEqual([]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
-      expect(() => build(value, value)).toThrow(
-        MutuallyExclusiveWithdrawAmountsError,
-      );
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
+      expect(() => build(value, value)).toThrow(MutuallyExclusiveWithdrawAmountsError);
     },
   );
 });
 
 // bundles BlueBundlesV1.sol blueBundlesV1RepayAndWithdrawCollateral with a zero repay: withdraws
 // collateralAssets, then requireMaxLtv caps the resulting LTV at maxLtv.
-describe("blueWithdrawCollateral", () => {
+describe('blueWithdrawCollateral', () => {
   test.prop(
     [
       fc.record({
@@ -488,15 +424,8 @@ describe("blueWithdrawCollateral", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry no repay leg, the collateral amount and the requested max LTV",
-    ({
-      params,
-      collateralAssets,
-      maxLtvBelowLltv,
-      referralFeePct,
-      user,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args carry no repay leg, the collateral amount and the requested max LTV',
+    ({ params, collateralAssets, maxLtvBelowLltv, referralFeePct, user, feeRecipient }) => {
       const maxLtv = maxLtvBelowLltv % (params.lltv + 1n);
       const transaction = blueWithdrawCollateral({
         market: market(params),
@@ -515,8 +444,8 @@ describe("blueWithdrawCollateral", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1RepayAndWithdrawCollateral") {
-        throw new TypeError("Expected blueBundlesV1RepayAndWithdrawCollateral");
+      if (decoded.functionName !== 'blueBundlesV1RepayAndWithdrawCollateral') {
+        throw new TypeError('Expected blueBundlesV1RepayAndWithdrawCollateral');
       }
       const [
         decodedParams,
@@ -534,16 +463,8 @@ describe("blueWithdrawCollateral", () => {
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
       expect([assets, shares, maxRepay]).toEqual([0n, 0n, 0n]);
-      expect([collateral, ltv, permit]).toEqual([
-        collateralAssets,
-        maxLtv,
-        emptyPermit,
-      ]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([collateral, ltv, permit]).toEqual([collateralAssets, maxLtv, emptyPermit]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
@@ -551,16 +472,13 @@ describe("blueWithdrawCollateral", () => {
 // bundles BlueBundlesV1.sol blueBundlesV1RepayAndWithdrawCollateral without collateral: a repay only
 // lowers the LTV, so requireMaxLtv is disabled with type(uint256).max; the pull is bounded by
 // maxRepayAssets >= repaid + repaid.mulDivDown(pct, WAD - pct).
-describe("blueRepay", () => {
+describe('blueRepay', () => {
   test.prop(
     [
       fc.record({
         params: marketParams,
         repayAssets: amount,
-        slack: fc.oneof(
-          fc.constant(0n),
-          fc.bigInt({ min: 0n, max: UINT128_MAX }),
-        ),
+        slack: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
         referralFeePct: referralFee,
         user: address,
         feeRecipient: address,
@@ -568,7 +486,7 @@ describe("blueRepay", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry the repay amount and a pull bound covering repay plus fee",
+    'behavior: decoded args carry the repay amount and a pull bound covering repay plus fee',
     ({ params, repayAssets, slack, referralFeePct, user, feeRecipient }) => {
       const feeAssets = MathLib.mulDivDown(
         repayAssets,
@@ -594,8 +512,8 @@ describe("blueRepay", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1RepayAndWithdrawCollateral") {
-        throw new TypeError("Expected blueBundlesV1RepayAndWithdrawCollateral");
+      if (decoded.functionName !== 'blueBundlesV1RepayAndWithdrawCollateral') {
+        throw new TypeError('Expected blueBundlesV1RepayAndWithdrawCollateral');
       }
       const [
         decodedParams,
@@ -612,24 +530,16 @@ describe("blueRepay", () => {
       ] = decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
-      expect([assets, shares, maxRepay]).toEqual([
-        repayAssets,
-        0n,
-        maxRepayAssets,
-      ]);
+      expect([assets, shares, maxRepay]).toEqual([repayAssets, 0n, maxRepayAssets]);
       expect([collateral, ltv, permit]).toEqual([0n, maxUint256, emptyPermit]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
 
 // bundles BlueBundlesV1.sol blueBundlesV1MigrateBorrowPosition: requires the same loan and collateral
 // tokens, moves the whole position, then requireMaxLtv caps the destination LTV at maxLtv.
-describe("blueRefinance", () => {
+describe('blueRefinance', () => {
   test.prop(
     [
       fc.record({
@@ -645,7 +555,7 @@ describe("blueRefinance", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry both markets and the max LTV, and mismatched markets are rejected",
+    'behavior: decoded args carry both markets and the max LTV, and mismatched markets are rejected',
     ({
       source,
       destinationOracle,
@@ -666,10 +576,7 @@ describe("blueRefinance", () => {
       fc.pre(sourceMarketParams.id !== destinationMarketParams.id);
       fc.pre(otherToken !== source.loanToken);
       const maxLtv = maxLtvBelowLltv % (destination.lltv + 1n);
-      const build = (
-        sourceParams: MarketParams,
-        destinationParams: MarketParams,
-      ) =>
+      const build = (sourceParams: MarketParams, destinationParams: MarketParams) =>
         blueRefinance({
           market: {
             chainId,
@@ -691,28 +598,18 @@ describe("blueRefinance", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1MigrateBorrowPosition") {
-        throw new TypeError("Expected blueBundlesV1MigrateBorrowPosition");
+      if (decoded.functionName !== 'blueBundlesV1MigrateBorrowPosition') {
+        throw new TypeError('Expected blueBundlesV1MigrateBorrowPosition');
       }
-      const [from, to, ltv, authorization, allocations, fee, recipient, end] =
-        decoded.args;
+      const [from, to, ltv, authorization, allocations, fee, recipient, end] = decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect([from, to]).toEqual([source, destination]);
       expect(ltv).toBe(maxLtv);
       expect(allocations).toEqual([]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
-      expect(() => build(sourceMarketParams, sourceMarketParams)).toThrow(
-        RefinanceSameMarketError,
-      );
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
+      expect(() => build(sourceMarketParams, sourceMarketParams)).toThrow(RefinanceSameMarketError);
       expect(() =>
-        build(
-          sourceMarketParams,
-          new MarketParams({ ...destination, loanToken: otherToken }),
-        ),
+        build(sourceMarketParams, new MarketParams({ ...destination, loanToken: otherToken })),
       ).toThrow(RefinanceTokenMismatchError);
     },
   );
@@ -720,7 +617,7 @@ describe("blueRefinance", () => {
 
 // bundles BlueBundlesV1.sol blueBundlesV1SupplyCollateralAndBorrow with borrowAssets = 0: supplying
 // collateral only lowers the LTV, so requireMaxLtv is disabled with type(uint256).max.
-describe("blueSupplyCollateral", () => {
+describe('blueSupplyCollateral', () => {
   test.prop(
     [
       fc.record({
@@ -733,7 +630,7 @@ describe("blueSupplyCollateral", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry the collateral, a zero borrow and a disabled LTV cap",
+    'behavior: decoded args carry the collateral, a zero borrow and a disabled LTV cap',
     ({ params, collateralAssets, referralFeePct, user, feeRecipient }) => {
       const transaction = blueSupplyCollateral({
         market: market(params),
@@ -747,13 +644,13 @@ describe("blueSupplyCollateral", () => {
       });
       expect(transaction.to).toBe(blueBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(transaction.action.type).toBe("blueSupplyCollateral");
+      expect(transaction.action.type).toBe('blueSupplyCollateral');
       const decoded = decodeFunctionData({
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow") {
-        throw new TypeError("Expected blueBundlesV1SupplyCollateralAndBorrow");
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') {
+        throw new TypeError('Expected blueBundlesV1SupplyCollateralAndBorrow');
       }
       const [
         decodedParams,
@@ -769,25 +666,17 @@ describe("blueSupplyCollateral", () => {
       ] = decoded.args;
       expect(authorization).toEqual(emptyAuthorization);
       expect(decodedParams).toEqual(params);
-      expect([collateral, borrow, ltv]).toEqual([
-        collateralAssets,
-        0n,
-        maxUint256,
-      ]);
+      expect([collateral, borrow, ltv]).toEqual([collateralAssets, 0n, maxUint256]);
       expect(permit).toEqual(emptyPermit);
       expect(allocations).toEqual([]);
-      expect([fee, recipient, end]).toEqual([
-        referralFeePct,
-        feeRecipient,
-        deadline,
-      ]);
+      expect([fee, recipient, end]).toEqual([referralFeePct, feeRecipient, deadline]);
     },
   );
 });
 
 // Same blueBundlesV1RepayAndWithdrawCollateral in share mode: Morpho.repay requires exactly one of
 // assets/shares (UtilsLib.exactlyOneZero); type(uint256).max shares is the full-repay sentinel.
-describe("blueRepay shares mode", () => {
+describe('blueRepay shares mode', () => {
   test.prop(
     [
       fc.record({
@@ -801,15 +690,8 @@ describe("blueRepay shares mode", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry only the share leg, and both legs are rejected",
-    ({
-      params,
-      repayShares,
-      maxRepayAssets,
-      referralFeePct,
-      user,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args carry only the share leg, and both legs are rejected',
+    ({ params, repayShares, maxRepayAssets, referralFeePct, user, feeRecipient }) => {
       const build = (repayAssets: bigint) =>
         blueRepay({
           market: market(params),
@@ -827,11 +709,10 @@ describe("blueRepay shares mode", () => {
         abi: blueBundlesV1Abi,
         data: build(0n).data,
       });
-      if (decoded.functionName !== "blueBundlesV1RepayAndWithdrawCollateral") {
-        throw new TypeError("Expected blueBundlesV1RepayAndWithdrawCollateral");
+      if (decoded.functionName !== 'blueBundlesV1RepayAndWithdrawCollateral') {
+        throw new TypeError('Expected blueBundlesV1RepayAndWithdrawCollateral');
       }
-      const [decodedParams, assets, shares, maxRepay, collateral, ltv] =
-        decoded.args;
+      const [decodedParams, assets, shares, maxRepay, collateral, ltv] = decoded.args;
       expect(decodedParams).toEqual(params);
       expect([assets, shares, maxRepay, collateral, ltv]).toEqual([
         0n,

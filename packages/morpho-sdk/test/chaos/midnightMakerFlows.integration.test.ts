@@ -1,26 +1,17 @@
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import {
-  type MarketParams,
-  MarketUtils,
-  midnightAbi,
-  Offer,
-  Tree,
-} from "@morpho-org/midnight-sdk";
-import { wrapE2eNative } from "@morpho-org/morpho-test";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { type MarketParams, MarketUtils, midnightAbi, Offer, Tree } from '@morpho-org/midnight-sdk';
+import { wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   E2E_MIDNIGHT_WALLETS,
   type E2eMidnightMarket,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
-import {
-  type FaultOutcome,
-  type FaultRule,
-  fault,
-} from "@morpho-org/test/chaos";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type FaultOutcome, type FaultRule, fault } from '@morpho-org/test/chaos';
 import {
   BaseError,
   type Client,
@@ -30,23 +21,24 @@ import {
   parseEther,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect, vi } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect, vi } from 'vitest';
+
 import {
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
   type MorphoClientType,
   morphoViemExtension,
-} from "../../src/index.js";
-import { createE2eMarket } from "../e2e/setup.js";
-import { seedDeadSupply } from "../helpers/blue.js";
+} from '../../src/index.js';
+import { createE2eMarket } from '../e2e/setup.js';
+import { seedDeadSupply } from '../helpers/blue.js';
 import {
   expectMidnightFlowFailsClosed,
   midnightChaosTest,
   setUpMidnightChaosMarket,
   withMidnightFaultProxy,
-} from "./midnightSetup.js";
+} from './midnightSetup.js';
 
 type MidnightFlowClient = Client & { readonly morpho: MorphoClientType };
 type MidnightFlow = (client: MidnightFlowClient) => Promise<{
@@ -54,17 +46,13 @@ type MidnightFlow = (client: MidnightFlowClient) => Promise<{
   buildTx: () => unknown;
 }>;
 
-const units = parseEther("1");
+const units = parseEther('1');
 const multicall3 = base.contracts.multicall3.address;
 const marketStateSelector = toFunctionSelector(
-  getAbiItem({ abi: midnightAbi, name: "marketState" })!,
+  getAbiItem({ abi: midnightAbi, name: 'marketState' })!,
 );
-const consumedSelector = toFunctionSelector(
-  getAbiItem({ abi: midnightAbi, name: "consumed" })!,
-);
-const debtSelector = toFunctionSelector(
-  getAbiItem({ abi: midnightAbi, name: "debt" })!,
-);
+const consumedSelector = toFunctionSelector(getAbiItem({ abi: midnightAbi, name: 'consumed' })!);
+const debtSelector = toFunctionSelector(getAbiItem({ abi: midnightAbi, name: 'debt' })!);
 
 const priceTree = ({
   params,
@@ -75,7 +63,7 @@ const priceTree = ({
   maxAssets = 0n,
   tick = 5_000n,
   callback = zeroAddress,
-  callbackData = "0x",
+  callbackData = '0x',
 }: {
   readonly params: MarketParams;
   readonly maker: `0x${string}`;
@@ -88,7 +76,7 @@ const priceTree = ({
   readonly callbackData?: Hex;
 }) =>
   Tree.create({
-    type: "priceV1",
+    type: 'priceV1',
     entries: [
       {
         offer: Offer.create({
@@ -97,7 +85,7 @@ const priceTree = ({
           maker,
           expiry: params.maturity,
           tick,
-          ratifier: getChainAddress(base.id, "priceRatifierV1"),
+          ratifier: getChainAddress(base.id, 'priceRatifierV1'),
           receiverIfMakerIsSeller: buy ? zeroAddress : maker,
           reduceOnly,
           maxUnits,
@@ -124,44 +112,32 @@ const expectFaultedFlow = async ({
   flow,
   faultRule,
   outcome,
-  category = "infra",
+  category = 'infra',
 }: {
   readonly client: AnvilTestClient<typeof base>;
   readonly flow: MidnightFlow;
   readonly faultRule: FaultRule;
   readonly outcome: FaultOutcome;
-  readonly category?: "infra" | "integrity";
+  readonly category?: 'infra' | 'integrity';
 }) => {
-  await withMidnightFaultProxy(
-    { client },
-    async ({ client: healthy, proxy }) => {
-      const action = await flow(healthy);
-      await action.getRequirements();
-      expect(action.buildTx()).toBeDefined();
-      expect(proxy.log.some(({ method }) => method === faultRule.method)).toBe(
-        true,
-      );
-      expect(
-        proxy.log.some(({ method }) => method === "eth_sendRawTransaction"),
-      ).toBe(false);
-    },
-  );
+  await withMidnightFaultProxy({ client }, async ({ client: healthy, proxy }) => {
+    const action = await flow(healthy);
+    await action.getRequirements();
+    expect(action.buildTx()).toBeDefined();
+    expect(proxy.log.some(({ method }) => method === faultRule.method)).toBe(true);
+    expect(proxy.log.some(({ method }) => method === 'eth_sendRawTransaction')).toBe(false);
+  });
 
   await withMidnightFaultProxy(
     { client, faults: [faultRule] },
     async ({ client: faulted, proxy }) => {
-      const error = await expectMidnightFlowFailsClosed(
-        () => flow(faulted),
-        category,
-      );
+      const error = await expectMidnightFlowFailsClosed(() => flow(faulted), category);
       expect(error).toBeInstanceOf(BaseError);
       expect(proxy.log).toContainEqual({
         method: faultRule.method,
         outcome,
       });
-      expect(
-        proxy.log.some(({ method }) => method === "eth_sendRawTransaction"),
-      ).toBe(false);
+      expect(proxy.log.some(({ method }) => method === 'eth_sendRawTransaction')).toBe(false);
     },
   );
 };
@@ -173,14 +149,14 @@ const setUpCreditAndDebt = async (
     marketData,
   }: {
     readonly params: MarketParams;
-    readonly marketData: E2eMidnightMarket["marketData"];
+    readonly marketData: E2eMidnightMarket['marketData'];
   },
 ) => {
   const sharedClient = client as unknown as AnvilTestClient;
-  const midnight = getChainAddress(base.id, "midnight");
+  const midnight = getChainAddress(base.id, 'midnight');
   const maker = E2E_MIDNIGHT_WALLETS.A;
   const lender = E2E_MIDNIGHT_WALLETS.B;
-  const collateralAssets = parseEther("10");
+  const collateralAssets = parseEther('10');
   await fundE2eMidnightWallets(sharedClient, {
     market: params,
     wallets: {
@@ -193,7 +169,7 @@ const setUpCreditAndDebt = async (
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(params), 0n, collateralAssets, maker],
   });
   const setterTree = Tree.create([
@@ -203,7 +179,7 @@ const setUpCreditAndDebt = async (
       maker,
       expiry: params.maturity,
       tick: 5_000n,
-      ratifier: getChainAddress(base.id, "setterRatifier"),
+      ratifier: getChainAddress(base.id, 'setterRatifier'),
       maxUnits: units,
     }),
   ]);
@@ -214,7 +190,7 @@ const setUpCreditAndDebt = async (
   });
   const { timestamp } = await client.getBlock();
   const take = (() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(Number(timestamp * 1_000n)));
     try {
       return client
@@ -223,7 +199,7 @@ const setUpCreditAndDebt = async (
         .takeLend({
           marketData,
           accountAddress: lender,
-          target: { type: "units", units, maxBuyerAssets: units },
+          target: { type: 'units', units, maxBuyerAssets: units },
           takeableOffers: getE2eTakeableOffers({ tree: setterTree, units }),
           maxContinuousFee: maxUint256,
           deadline: timestamp + 1_800n,
@@ -239,10 +215,10 @@ const setUpCreditAndDebt = async (
   return { maker, lender };
 };
 
-describe.sequential("chaos: Midnight maker RPC", () => {
+describe.sequential('chaos: Midnight maker RPC', () => {
   midnightChaosTest(
-    "makeLend fails closed when eth_blockNumber returns 503",
-    { tags: ["nightly"] },
+    'makeLend fails closed when eth_blockNumber returns 503',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, lender } = await setUpMidnightChaosMarket(client);
       const offers = priceTree({
@@ -265,24 +241,24 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_blockNumber",
+          method: 'eth_blockNumber',
           nth: 0,
           fault: fault.status(503),
         },
-        outcome: "status",
+        outcome: 'status',
       });
     },
   );
 
   midnightChaosTest(
-    "supplyBlueMakeLend fails closed when marketState multicall returns an RPC error",
-    { tags: ["nightly"] },
+    'supplyBlueMakeLend fails closed when marketState multicall returns an RPC error',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params } = await setUpMidnightChaosMarket(client);
       const maker = client.account.address;
       const sharedClient = client as unknown as AnvilTestClient;
       const blueMarket = await createE2eMarket(sharedClient, base.id);
-      const blue = getChainAddress(base.id, "blue");
+      const blue = getChainAddress(base.id, 'blue');
       const seedAssets = units;
       await wrapE2eNative(sharedClient, {
         wNative: params.loanToken,
@@ -296,15 +272,15 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         account: client.account,
         address: blue,
         abi: blueAbi,
-        functionName: "supply",
-        args: [blueMarket, seedAssets, 0n, maker, "0x"],
+        functionName: 'supply',
+        args: [blueMarket, seedAssets, 0n, maker, '0x'],
       });
       await seedDeadSupply({
         client: sharedClient,
         chainId: base.id,
         market: blueMarket,
       });
-      const callbackSalt = `0x${"22".repeat(32)}` as Hex;
+      const callbackSalt = `0x${'22'.repeat(32)}` as Hex;
       const callback = getMidnightBlueBuyCallbackAddress({
         chainId: base.id,
         owner: maker,
@@ -333,18 +309,18 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_call",
+          method: 'eth_call',
           match: matchesMulticallSelector(marketStateSelector),
-          fault: fault.rpcError(-32005, "limit exceeded"),
+          fault: fault.rpcError(-32005, 'limit exceeded'),
         },
-        outcome: "rpcError",
+        outcome: 'rpcError',
       });
     },
   );
 
   midnightChaosTest(
-    "supplyCollateralMakeBorrow fails closed when oracle eth_getCode has a malformed response",
-    { tags: ["nightly"] },
+    'supplyCollateralMakeBorrow fails closed when oracle eth_getCode has a malformed response',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, marketData } = await setUpMidnightChaosMarket(client);
       await setUpCreditAndDebt(client, { params, marketData });
@@ -353,7 +329,7 @@ describe.sequential("chaos: Midnight maker RPC", () => {
       await fundE2eMidnightWallets(client as unknown as AnvilTestClient, {
         market: params,
         wallets: { B: { collateralAssets } },
-        approve: getChainAddress(base.id, "midnight"),
+        approve: getChainAddress(base.id, 'midnight'),
       });
       const offers = priceTree({
         params,
@@ -377,26 +353,25 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_getCode",
+          method: 'eth_getCode',
           match: ({ params: rpcParams }) => {
             const [address] = Array.isArray(rpcParams) ? rpcParams : [];
             return (
-              typeof address === "string" &&
-              address.toLowerCase() ===
-                params.collateralParams[0]!.oracle.toLowerCase()
+              typeof address === 'string' &&
+              address.toLowerCase() === params.collateralParams[0]!.oracle.toLowerCase()
             );
           },
-          fault: fault.rawBody("not json"),
+          fault: fault.rawBody('not json'),
         },
-        outcome: "rawBody",
-        category: "integrity",
+        outcome: 'rawBody',
+        category: 'integrity',
       });
     },
   );
 
   midnightChaosTest(
-    "makeWithdraw fails closed when eth_getBlockByNumber drops its response",
-    { tags: ["nightly"] },
+    'makeWithdraw fails closed when eth_getBlockByNumber drops its response',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, marketData } = await setUpMidnightChaosMarket(client);
       const { lender } = await setUpCreditAndDebt(client, {
@@ -422,18 +397,18 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_getBlockByNumber",
+          method: 'eth_getBlockByNumber',
           nth: 0,
           fault: fault.forwardThenDrop(),
         },
-        outcome: "forwardThenDrop",
+        outcome: 'forwardThenDrop',
       });
     },
   );
 
   midnightChaosTest(
-    "makeRepay fails closed when debt multicall is refused",
-    { tags: ["nightly"] },
+    'makeRepay fails closed when debt multicall is refused',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, marketData } = await setUpMidnightChaosMarket(client);
       const { maker } = await setUpCreditAndDebt(client, {
@@ -461,18 +436,18 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_call",
+          method: 'eth_call',
           match: matchesMulticallSelector(debtSelector),
           fault: fault.refuse(),
         },
-        outcome: "refuse",
+        outcome: 'refuse',
       });
     },
   );
 
   midnightChaosTest(
-    "cancelAndMake fails closed when consumed multicall is rate limited",
-    { tags: ["nightly"] },
+    'cancelAndMake fails closed when consumed multicall is rate limited',
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, lender } = await setUpMidnightChaosMarket(client);
       const firstOffers = priceTree({
@@ -481,17 +456,14 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         buy: true,
         maxAssets: units,
       });
-      const first = await client
-        .extend(morphoViemExtension())
-        .morpho.midnight(base.id)
-        .makeLend({
-          accountAddress: lender,
-          offers: firstOffers,
-          deadline: maxUint256,
-          loanToken: params.loanToken,
-          loanAssets: units,
-          validation: false,
-        });
+      const first = await client.extend(morphoViemExtension()).morpho.midnight(base.id).makeLend({
+        accountAddress: lender,
+        offers: firstOffers,
+        deadline: maxUint256,
+        loanToken: params.loanToken,
+        loanAssets: units,
+        validation: false,
+      });
       for (const requirement of await first.getRequirements()) {
         await client.sendTransaction({ ...requirement, account: lender });
       }
@@ -519,11 +491,11 @@ describe.sequential("chaos: Midnight maker RPC", () => {
         client,
         flow,
         faultRule: {
-          method: "eth_call",
+          method: 'eth_call',
           match: matchesMulticallSelector(consumedSelector),
           fault: fault.status(429),
         },
-        outcome: "status",
+        outcome: 'status',
       });
     },
   );

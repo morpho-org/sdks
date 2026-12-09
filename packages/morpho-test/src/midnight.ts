@@ -9,4 +9,4 @@ export {
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "./e2e/midnight.js";
+} from './e2e/midnight.js';

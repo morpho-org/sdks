@@ -1,8 +1,9 @@
-import { type BigIntish, MathLib, Time } from "@morpho-org/morpho-ts";
-import { formatUnits, parseUnits } from "viem";
-import { DEFAULT_TICK_SPACING, MAX_TICK } from "../constants.js";
-import { InvalidOfferParameterError } from "../errors.js";
-import { TickLib } from "../math/index.js";
+import { type BigIntish, MathLib, Time } from '@morpho-org/morpho-ts';
+import { formatUnits, parseUnits } from 'viem';
+
+import { DEFAULT_TICK_SPACING, MAX_TICK } from '../constants.js';
+import { InvalidOfferParameterError } from '../errors.js';
+import { TickLib } from '../math/index.js';
 
 const FAVORABLE_RATE_DRIFT = 0.1;
 const MAX_EXPIRY_TTM_NUMERATOR = 75n;
@@ -98,7 +99,15 @@ export namespace OfferChainUtils {
    * @throws {InvalidOfferParameterError} when an input is invalid or the end timestamp exceeds the supported horizon.
    * @example
    * ```ts
-   * import { Offer, OfferChainUtils } from "@morpho-org/midnight-sdk";
+   * import { type BuildOfferParams, type Market, Offer, OfferChainUtils } from "@morpho-org/midnight-sdk";
+   *
+   * declare const market: Market;
+   * declare const baseOffer: Omit<BuildOfferParams, "market" | "buy" | "tick" | "tickSpacing" | "start" | "expiry">;
+   * const now = BigInt(Math.floor(Date.now() / 1000));
+   * const expiry = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+   *   maturityTimestamp: market.params.maturity,
+   *   chainStartTimestamp: now,
+   * });
    *
    * const legs = OfferChainUtils.buildBorrowFixedRateOfferChain({
    *   targetRate: 0.08,
@@ -110,6 +119,7 @@ export namespace OfferChainUtils {
    * const offers = legs.map((leg) =>
    *   Offer.create({
    *     ...baseOffer,
+   *     market,
    *     buy: false,
    *     tick: leg.tick,
    *     tickSpacing: market.tickSpacing,
@@ -124,52 +134,46 @@ export namespace OfferChainUtils {
   ): readonly FixedRateOfferChainLeg[] {
     if (!Number.isFinite(params.targetRate)) {
       throw new InvalidOfferParameterError({
-        parameter: "targetRate",
+        parameter: 'targetRate',
         value: params.targetRate,
-        instruction: "Use a finite positive yearly rate.",
+        instruction: 'Use a finite positive yearly rate.',
       });
     }
     if (params.targetRate <= 0) {
       throw new InvalidOfferParameterError({
-        parameter: "targetRate",
+        parameter: 'targetRate',
         value: params.targetRate,
-        instruction: "Use a positive yearly rate.",
+        instruction: 'Use a positive yearly rate.',
       });
     }
 
-    const tickSpacing = normalizeSafeInteger("tickSpacing", params.tickSpacing);
+    const tickSpacing = normalizeSafeInteger('tickSpacing', params.tickSpacing);
     if (tickSpacing <= 0n || DEFAULT_TICK_SPACING % tickSpacing !== 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "tickSpacing",
+        parameter: 'tickSpacing',
         value: tickSpacing,
         instruction: `Use a positive tick spacing that divides "${DEFAULT_TICK_SPACING}".`,
       });
     }
 
-    const maturityTimestamp = normalizeTimestamp(
-      "maturityTimestamp",
-      params.maturityTimestamp,
-    );
+    const maturityTimestamp = normalizeTimestamp('maturityTimestamp', params.maturityTimestamp);
     const chainStartTimestamp = normalizeTimestamp(
-      "chainStartTimestamp",
+      'chainStartTimestamp',
       params.chainStartTimestamp,
     );
-    const chainEndTimestamp = normalizeTimestamp(
-      "chainEndTimestamp",
-      params.chainEndTimestamp,
-    );
+    const chainEndTimestamp = normalizeTimestamp('chainEndTimestamp', params.chainEndTimestamp);
     if (maturityTimestamp <= chainStartTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "maturityTimestamp",
+        parameter: 'maturityTimestamp',
         value: maturityTimestamp,
-        instruction: "Use a timestamp greater than chainStartTimestamp.",
+        instruction: 'Use a timestamp greater than chainStartTimestamp.',
       });
     }
     if (chainEndTimestamp <= chainStartTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "chainEndTimestamp",
+        parameter: 'chainEndTimestamp',
         value: chainEndTimestamp,
-        instruction: "Use a timestamp greater than chainStartTimestamp.",
+        instruction: 'Use a timestamp greater than chainStartTimestamp.',
       });
     }
 
@@ -179,16 +183,14 @@ export namespace OfferChainUtils {
     });
     if (chainEndTimestamp > maxChainEndTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "chainEndTimestamp",
+        parameter: 'chainEndTimestamp',
         value: chainEndTimestamp,
         instruction: `Use a timestamp no greater than "${maxChainEndTimestamp}".`,
       });
     }
 
-    const tauInitial =
-      Number(maturityTimestamp - chainStartTimestamp) / SECONDS_PER_YEAR;
-    const tauStop =
-      Number(maturityTimestamp - chainEndTimestamp) / SECONDS_PER_YEAR;
+    const tauInitial = Number(maturityTimestamp - chainStartTimestamp) / SECONDS_PER_YEAR;
+    const tauStop = Number(maturityTimestamp - chainEndTimestamp) / SECONDS_PER_YEAR;
     const lowerRate = params.targetRate * (1 - FAVORABLE_RATE_DRIFT);
     /* v8 ignore next: positive finite targetRate validation keeps lowerRate positive for practical JS numbers. */
     if (lowerRate <= 0) {
@@ -229,10 +231,8 @@ export namespace OfferChainUtils {
       }
 
       const startTimestamp =
-        maturityTimestamp -
-        BigInt(Math.round(Math.min(tauMax, tauTop) * SECONDS_PER_YEAR));
-      const expiryTimestamp =
-        maturityTimestamp - BigInt(Math.round(tauMin * SECONDS_PER_YEAR));
+        maturityTimestamp - BigInt(Math.round(Math.min(tauMax, tauTop) * SECONDS_PER_YEAR));
+      const expiryTimestamp = maturityTimestamp - BigInt(Math.round(tauMin * SECONDS_PER_YEAR));
       /* v8 ignore next: tests cover positive legs; zero-width legs are skipped only on rounding ties. */
       if (expiryTimestamp > startTimestamp) {
         legs.push({ tick, startTimestamp, expiryTimestamp });
@@ -243,7 +243,7 @@ export namespace OfferChainUtils {
     /* v8 ignore next: the monotonic tick walk exits before exhausting the finite tick range. */
     if (iteration >= MAX_CHAIN_LEGS) {
       throw new InvalidOfferParameterError({
-        parameter: "tickSpacing",
+        parameter: 'tickSpacing',
         value: tickSpacing,
         instruction: `Borrow chain exceeded "${MAX_CHAIN_LEGS}" legs.`,
       });
@@ -275,7 +275,15 @@ export namespace OfferChainUtils {
    * @throws {InvalidOfferParameterError} when an input is invalid or the end timestamp exceeds the supported horizon.
    * @example
    * ```ts
-   * import { Offer, OfferChainUtils } from "@morpho-org/midnight-sdk";
+   * import { type BuildOfferParams, type Market, Offer, OfferChainUtils } from "@morpho-org/midnight-sdk";
+   *
+   * declare const market: Market;
+   * declare const baseOffer: Omit<BuildOfferParams, "market" | "buy" | "tick" | "tickSpacing" | "start" | "expiry">;
+   * const now = BigInt(Math.floor(Date.now() / 1000));
+   * const expiry = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+   *   maturityTimestamp: market.params.maturity,
+   *   chainStartTimestamp: now,
+   * });
    *
    * const legs = OfferChainUtils.buildLendFixedRateOfferChain({
    *   targetRate: 0.05,
@@ -287,6 +295,7 @@ export namespace OfferChainUtils {
    * const offers = legs.map((leg) =>
    *   Offer.create({
    *     ...baseOffer,
+   *     market,
    *     buy: true,
    *     tick: leg.tick,
    *     tickSpacing: market.tickSpacing,
@@ -301,52 +310,46 @@ export namespace OfferChainUtils {
   ): readonly FixedRateOfferChainLeg[] {
     if (!Number.isFinite(params.targetRate)) {
       throw new InvalidOfferParameterError({
-        parameter: "targetRate",
+        parameter: 'targetRate',
         value: params.targetRate,
-        instruction: "Use a finite positive yearly rate.",
+        instruction: 'Use a finite positive yearly rate.',
       });
     }
     if (params.targetRate <= 0) {
       throw new InvalidOfferParameterError({
-        parameter: "targetRate",
+        parameter: 'targetRate',
         value: params.targetRate,
-        instruction: "Use a positive yearly rate.",
+        instruction: 'Use a positive yearly rate.',
       });
     }
 
-    const tickSpacing = normalizeSafeInteger("tickSpacing", params.tickSpacing);
+    const tickSpacing = normalizeSafeInteger('tickSpacing', params.tickSpacing);
     if (tickSpacing <= 0n || DEFAULT_TICK_SPACING % tickSpacing !== 0n) {
       throw new InvalidOfferParameterError({
-        parameter: "tickSpacing",
+        parameter: 'tickSpacing',
         value: tickSpacing,
         instruction: `Use a positive tick spacing that divides "${DEFAULT_TICK_SPACING}".`,
       });
     }
 
-    const maturityTimestamp = normalizeTimestamp(
-      "maturityTimestamp",
-      params.maturityTimestamp,
-    );
+    const maturityTimestamp = normalizeTimestamp('maturityTimestamp', params.maturityTimestamp);
     const chainStartTimestamp = normalizeTimestamp(
-      "chainStartTimestamp",
+      'chainStartTimestamp',
       params.chainStartTimestamp,
     );
-    const chainEndTimestamp = normalizeTimestamp(
-      "chainEndTimestamp",
-      params.chainEndTimestamp,
-    );
+    const chainEndTimestamp = normalizeTimestamp('chainEndTimestamp', params.chainEndTimestamp);
     if (maturityTimestamp <= chainStartTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "maturityTimestamp",
+        parameter: 'maturityTimestamp',
         value: maturityTimestamp,
-        instruction: "Use a timestamp greater than chainStartTimestamp.",
+        instruction: 'Use a timestamp greater than chainStartTimestamp.',
       });
     }
     if (chainEndTimestamp <= chainStartTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "chainEndTimestamp",
+        parameter: 'chainEndTimestamp',
         value: chainEndTimestamp,
-        instruction: "Use a timestamp greater than chainStartTimestamp.",
+        instruction: 'Use a timestamp greater than chainStartTimestamp.',
       });
     }
 
@@ -356,26 +359,21 @@ export namespace OfferChainUtils {
     });
     if (chainEndTimestamp > maxChainEndTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "chainEndTimestamp",
+        parameter: 'chainEndTimestamp',
         value: chainEndTimestamp,
         instruction: `Use a timestamp no greater than "${maxChainEndTimestamp}".`,
       });
     }
 
-    const tauInitial =
-      Number(maturityTimestamp - chainStartTimestamp) / SECONDS_PER_YEAR;
-    const tauStop =
-      Number(maturityTimestamp - chainEndTimestamp) / SECONDS_PER_YEAR;
+    const tauInitial = Number(maturityTimestamp - chainStartTimestamp) / SECONDS_PER_YEAR;
+    const tauStop = Number(maturityTimestamp - chainEndTimestamp) / SECONDS_PER_YEAR;
     const upperRate = params.targetRate * (1 + FAVORABLE_RATE_DRIFT);
     const maxAlignedTick = floorTickToSpacing(MAX_TICK, tickSpacing);
     const highestDiscountTick = floorTickToSpacing(
       TickLib.priceToTick(MathLib.WAD, 1n) - 1n,
       tickSpacing,
     );
-    const ceilingTick =
-      highestDiscountTick < maxAlignedTick
-        ? highestDiscountTick
-        : maxAlignedTick;
+    const ceilingTick = highestDiscountTick < maxAlignedTick ? highestDiscountTick : maxAlignedTick;
 
     const tauCeiling = rateTau(ceilingTick, upperRate);
     let tauBottom = Math.max(tauStop, tauCeiling);
@@ -398,8 +396,7 @@ export namespace OfferChainUtils {
         break;
       }
 
-      const alignedTick =
-        ((rawTick + tickSpacing - 1n) / tickSpacing) * tickSpacing;
+      const alignedTick = ((rawTick + tickSpacing - 1n) / tickSpacing) * tickSpacing;
       /* v8 ignore next: non-dividing spacing boundary clamp is defensive; normal alignment is covered. */
       const tick = alignedTick < maxAlignedTick ? alignedTick : maxAlignedTick;
       if (tauLegs.at(-1)?.tick === tick) {
@@ -423,7 +420,7 @@ export namespace OfferChainUtils {
     /* v8 ignore next: the monotonic tick walk exits before exhausting the finite tick range. */
     if (iteration >= MAX_CHAIN_LEGS) {
       throw new InvalidOfferParameterError({
-        parameter: "tickSpacing",
+        parameter: 'tickSpacing',
         value: tickSpacing,
         instruction: `Lend chain exceeded "${MAX_CHAIN_LEGS}" legs.`,
       });
@@ -438,10 +435,8 @@ export namespace OfferChainUtils {
       .reverse()
       .map((leg) => ({
         tick: leg.tick,
-        startTimestamp:
-          maturityTimestamp - BigInt(Math.round(leg.tauMax * SECONDS_PER_YEAR)),
-        expiryTimestamp:
-          maturityTimestamp - BigInt(Math.round(leg.tauMin * SECONDS_PER_YEAR)),
+        startTimestamp: maturityTimestamp - BigInt(Math.round(leg.tauMax * SECONDS_PER_YEAR)),
+        expiryTimestamp: maturityTimestamp - BigInt(Math.round(leg.tauMin * SECONDS_PER_YEAR)),
       }))
       .filter((leg) => leg.expiryTimestamp > leg.startTimestamp);
   }
@@ -462,8 +457,10 @@ export namespace OfferChainUtils {
    * @throws {InvalidOfferParameterError} when a timestamp is invalid.
    * @example
    * ```ts
-   * import { OfferChainUtils } from "@morpho-org/midnight-sdk";
+   * import { type Market, OfferChainUtils } from "@morpho-org/midnight-sdk";
    *
+   * declare const market: Market;
+   * const now = BigInt(Math.floor(Date.now() / 1000));
    * const maxExpiry = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
    *   maturityTimestamp: market.params.maturity,
    *   chainStartTimestamp: now,
@@ -475,20 +472,16 @@ export namespace OfferChainUtils {
     readonly maturityTimestamp: BigIntish;
     readonly chainStartTimestamp: BigIntish;
   }) {
-    const maturityTimestamp = normalizeTimestamp(
-      "maturityTimestamp",
-      params.maturityTimestamp,
-    );
+    const maturityTimestamp = normalizeTimestamp('maturityTimestamp', params.maturityTimestamp);
     const chainStartTimestamp = normalizeTimestamp(
-      "chainStartTimestamp",
+      'chainStartTimestamp',
       params.chainStartTimestamp,
     );
     if (maturityTimestamp <= chainStartTimestamp) {
       throw new InvalidOfferParameterError({
-        parameter: "maturityTimestamp",
+        parameter: 'maturityTimestamp',
         value: maturityTimestamp,
-        instruction:
-          "Use a maturity timestamp greater than chainStartTimestamp.",
+        instruction: 'Use a maturity timestamp greater than chainStartTimestamp.',
       });
     }
 
@@ -508,7 +501,7 @@ function normalizeSafeInteger(parameter: string, value: BigIntish) {
     throw new InvalidOfferParameterError({
       parameter,
       value,
-      instruction: "Use a safe integer value.",
+      instruction: 'Use a safe integer value.',
       cause,
     });
   }
@@ -518,7 +511,7 @@ function normalizeSafeInteger(parameter: string, value: BigIntish) {
     throw new InvalidOfferParameterError({
       parameter,
       value,
-      instruction: "Use a JavaScript-safe integer value.",
+      instruction: 'Use a JavaScript-safe integer value.',
     });
   }
 
@@ -531,7 +524,7 @@ function normalizeTimestamp(parameter: string, value: BigIntish) {
     throw new InvalidOfferParameterError({
       parameter,
       value,
-      instruction: "Use a non-negative timestamp.",
+      instruction: 'Use a non-negative timestamp.',
     });
   }
 

@@ -1,6 +1,7 @@
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   type BundlesFundingArgs,
   type BundlesTokenRequirementSignature,
@@ -12,23 +13,18 @@ import {
   UnexpectedRequirementSignatureError,
   vaultV1Deposit,
   vaultV2Deposit,
-} from "../../src/index.js";
-import {
-  GauntletWethVaultV1,
-  SteakhouseUsdcVaultV1,
-} from "../fixtures/vaultV1.js";
-import { KeyrockUsdcVaultV2, KpkWETHVaultV2 } from "../fixtures/vaultV2.js";
-import { testInvariants } from "../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../helpers/vaultBundlesV1.js";
+} from '../../src/index.js';
+import { GauntletWethVaultV1, SteakhouseUsdcVaultV1 } from '../fixtures/vaultV1.js';
+import { KeyrockUsdcVaultV2, KpkWETHVaultV2 } from '../fixtures/vaultV2.js';
+import { testInvariants } from '../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../helpers/vaultBundlesV1.js';
 
-describe("VaultBundlesV1 native funding", () => {
-  test("Vault V1 deposits native ETH into a wNative vault", async ({
-    client,
-  }) => {
-    const nativeAmount = parseUnits("1", 18);
+describe('VaultBundlesV1 native funding', () => {
+  test('Vault V1 deposits native ETH into a wNative vault', async ({ client }) => {
+    const nativeAmount = parseUnits('1', 18);
     await client.setBalance({
       address: client.account.address,
-      value: nativeAmount + parseUnits("10", 18),
+      value: nativeAmount + parseUnits('10', 18),
     });
 
     const {
@@ -56,32 +52,24 @@ describe("VaultBundlesV1 native funding", () => {
       },
     });
 
-    expect(finalState.userNativeBalance).toBeLessThan(
-      initialState.userNativeBalance,
-    );
+    expect(finalState.userNativeBalance).toBeLessThan(initialState.userNativeBalance);
     expect(finalState.vaultBalance + finalState.morphoAssetBalance).toBe(
-      initialState.vaultBalance +
-        initialState.morphoAssetBalance +
-        nativeAmount,
+      initialState.vaultBalance + initialState.morphoAssetBalance + nativeAmount,
     );
     // The balance checks above only prove the native value left the user and reached
     // the vault; these prove VaultBundlesV1 minted the resulting shares to the user
     // instead of stranding the wrapped assets.
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
     expect(finalState.userSharesBalanceInAssets).toBeGreaterThan(
       initialState.userSharesBalanceInAssets,
     );
   });
 
-  test("Vault V2 deposits native ETH into a wNative vault", async ({
-    client,
-  }) => {
-    const nativeAmount = parseUnits("1", 18);
+  test('Vault V2 deposits native ETH into a wNative vault', async ({ client }) => {
+    const nativeAmount = parseUnits('1', 18);
     await client.setBalance({
       address: client.account.address,
-      value: nativeAmount + parseUnits("10", 18),
+      value: nativeAmount + parseUnits('10', 18),
     });
 
     const {
@@ -108,26 +96,20 @@ describe("VaultBundlesV1 native funding", () => {
       },
     });
 
-    expect(finalState.userNativeBalance).toBeLessThan(
-      initialState.userNativeBalance,
-    );
+    expect(finalState.userNativeBalance).toBeLessThan(initialState.userNativeBalance);
     expect(finalState.vaultBalance + finalState.morphoAssetBalance).toBe(
-      initialState.vaultBalance +
-        initialState.morphoAssetBalance +
-        nativeAmount,
+      initialState.vaultBalance + initialState.morphoAssetBalance + nativeAmount,
     );
     // The balance checks above only prove the native value left the user and reached
     // the vault; these prove VaultBundlesV1 minted the resulting shares to the user
     // instead of stranding the wrapped assets.
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
     expect(finalState.userSharesBalanceInAssets).toBeGreaterThan(
       initialState.userSharesBalanceInAssets,
     );
   });
 
-  test("rejects mixed token/native funding and a native-path token signature", () => {
+  test('rejects mixed token/native funding and a native-path token signature', () => {
     const mixedFunding = {
       amount: 1n,
       nativeAmount: 1n,
@@ -142,14 +124,14 @@ describe("VaultBundlesV1 native funding", () => {
         args: {
           ...mixedFunding,
           maxSharePrice: 1n,
-          userAddress: "0x0000000000000000000000000000000000000001",
+          userAddress: '0x0000000000000000000000000000000000000001',
           deadline: 1n,
         },
       }),
     ).toThrow(MixedBundlesFundingError);
 
     const requirementSignature = {
-      action: { type: "permit" },
+      action: { type: 'permit' },
     } as unknown as BundlesTokenRequirementSignature;
     expect(() =>
       vaultV2Deposit({
@@ -161,7 +143,7 @@ describe("VaultBundlesV1 native funding", () => {
         args: {
           nativeAmount: 1n,
           maxSharePrice: 1n,
-          userAddress: "0x0000000000000000000000000000000000000001",
+          userAddress: '0x0000000000000000000000000000000000000001',
           requirementSignature,
           deadline: 1n,
         },
@@ -169,7 +151,7 @@ describe("VaultBundlesV1 native funding", () => {
     ).toThrow(UnexpectedRequirementSignatureError);
   });
 
-  test("rejects non-wNative, zero, and negative native funding", () => {
+  test('rejects non-wNative, zero, and negative native funding', () => {
     expect(() =>
       vaultV1Deposit({
         vault: {
@@ -180,7 +162,7 @@ describe("VaultBundlesV1 native funding", () => {
         args: {
           nativeAmount: 1n,
           maxSharePrice: 1n,
-          userAddress: "0x0000000000000000000000000000000000000001",
+          userAddress: '0x0000000000000000000000000000000000000001',
           deadline: 1n,
         },
       }),
@@ -195,7 +177,7 @@ describe("VaultBundlesV1 native funding", () => {
         args: {
           amount: 0n,
           maxSharePrice: 1n,
-          userAddress: "0x0000000000000000000000000000000000000001",
+          userAddress: '0x0000000000000000000000000000000000000001',
           deadline: 1n,
         },
       }),
@@ -210,7 +192,7 @@ describe("VaultBundlesV1 native funding", () => {
         args: {
           nativeAmount: -1n,
           maxSharePrice: 1n,
-          userAddress: "0x0000000000000000000000000000000000000001",
+          userAddress: '0x0000000000000000000000000000000000000001',
           deadline: 1n,
         },
       }),

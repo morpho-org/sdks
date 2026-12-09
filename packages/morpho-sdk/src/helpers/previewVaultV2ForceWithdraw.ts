@@ -3,9 +3,10 @@ import {
   type Address,
   DEFAULT_SLIPPAGE_TOLERANCE,
   MathLib,
-} from "@morpho-org/blue-sdk";
-import { isAddressEqual, maxUint256, zeroAddress } from "viem";
-import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from "./constant.js";
+} from '@morpho-org/blue-sdk';
+import { isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
+import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from './constant.js';
 import {
   computeVaultV2ForceWithdrawFeeSharesMinted,
   computeVaultV2ForceWithdrawMinSharesBurnt,
@@ -13,7 +14,7 @@ import {
   computeVaultV2ForceWithdrawSharesBurnt,
   resolveVaultV2ForceWithdrawEligibility,
   type VaultV2ForceWithdrawPlan,
-} from "./vaultV2ForceWithdrawPlan.js";
+} from './vaultV2ForceWithdrawPlan.js';
 
 /** Inputs used to preview a Vault V2 force withdrawal. */
 export interface PreviewVaultV2ForceWithdrawParams {
@@ -147,17 +148,13 @@ export function previewVaultV2ForceWithdraw(
   }
   if (
     referralFeePct > 0n &&
-    (referralFeeRecipient == null ||
-      isAddressEqual(referralFeeRecipient, zeroAddress))
+    (referralFeeRecipient == null || isAddressEqual(referralFeeRecipient, zeroAddress))
   ) {
     return undefined;
   }
 
-  const eligibility = resolveVaultV2ForceWithdrawEligibility(
-    vaultData,
-    adapterOverride,
-  );
-  if (eligibility.type !== "eligible") {
+  const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData, adapterOverride);
+  if (eligibility.type !== 'eligible') {
     return undefined;
   }
 
@@ -204,11 +201,7 @@ export function previewVaultV2ForceWithdraw(
     return undefined;
   }
 
-  const referralFeeAssets = MathLib.mulDivDown(
-    plan.withdrawnAssets,
-    referralFeePct,
-    MathLib.WAD,
-  );
+  const referralFeeAssets = MathLib.mulDivDown(plan.withdrawnAssets, referralFeePct, MathLib.WAD);
   const selfPaidReferralFee =
     userAddress != null &&
     referralFeeRecipient != null &&
@@ -279,10 +272,7 @@ function computePreviewMinSharePrice(
         timestamp,
       })
     : 0n;
-  const effectiveFeeProjectionTimestamp = MathLib.max(
-    timestamp,
-    feeProjectionTimestamp,
-  );
+  const effectiveFeeProjectionTimestamp = MathLib.max(timestamp, feeProjectionTimestamp);
   if (userAddress) {
     const { vault: projectedVaultData } = vaultData.accrueInterest(
       MathLib.max(effectiveFeeProjectionTimestamp, vaultData.lastUpdate),
@@ -296,17 +286,11 @@ function computePreviewMinSharePrice(
       vaultData: projectedVaultData,
       plan,
     });
-    if (
-      feeSharesProjected > 0n &&
-      feeSharesProjected >= minSharesBurntProjected
-    ) {
+    if (feeSharesProjected > 0n && feeSharesProjected >= minSharesBurntProjected) {
       return undefined;
     }
   }
-  const sharesBurntForFloor = MathLib.max(
-    sharesBurntRaw,
-    sharesBurntAccrued - feeShares,
-  );
+  const sharesBurntForFloor = MathLib.max(sharesBurntRaw, sharesBurntAccrued - feeShares);
   const defaultMinSharePriceE27 =
     sharesBurntForFloor > 0n
       ? MathLib.mulDivDown(

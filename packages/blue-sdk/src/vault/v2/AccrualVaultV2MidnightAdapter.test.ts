@@ -1,10 +1,13 @@
 import {
   InvalidPositionAccrualStateError,
   InvalidPositionLossFactorError,
-} from "@morpho-org/morpho-ts";
-import { midnightMarketAbi } from "@morpho-org/morpho-ts/abis/midnight";
-import { encodeAbiParameters, zeroAddress } from "viem";
-import { describe, expect, expectTypeOf, test } from "vitest";
+} from '@morpho-org/morpho-ts';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { encodeAbiParameters, zeroAddress } from 'viem';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
+import type { IAccrualVaultV2Adapter } from './VaultV2Adapter.js';
+
 import {
   ADAPTER,
   market as createMarket,
@@ -14,33 +17,32 @@ import {
   RECIPIENT,
   vaultV2AdapterInput,
   vaultV2Input,
-} from "../../__test__/fixtures.js";
-import { InvalidVaultV2MidnightAdapterMarketsError } from "../../errors.js";
-import { MathLib } from "../../math/index.js";
-import { CapacityLimitReason } from "../../utils.js";
+} from '../../__test__/fixtures.js';
+import { InvalidVaultV2MidnightAdapterMarketsError } from '../../errors.js';
+import { MathLib } from '../../math/index.js';
+import { CapacityLimitReason } from '../../utils.js';
 import {
   AccrualVaultV2MidnightAdapter,
   type IAccrualVaultV2MidnightAdapter,
-} from "./AccrualVaultV2MidnightAdapter.js";
-import { AccrualVaultV2 } from "./VaultV2.js";
-import type { IAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
+} from './AccrualVaultV2MidnightAdapter.js';
+import { AccrualVaultV2 } from './VaultV2.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
   type IVaultV2MidnightAdapterMarketData,
   VaultV2MidnightAdapterUtils,
-} from "./VaultV2MidnightAdapterUtils.js";
-import { AccrualVaultV2MorphoMarketV1AdapterV2 } from "./VaultV2MorphoMarketV1AdapterV2.js";
+} from './VaultV2MidnightAdapterUtils.js';
+import { AccrualVaultV2MorphoMarketV1AdapterV2 } from './VaultV2MorphoMarketV1AdapterV2.js';
 
-const ADDRESS = "0x0000000000000000000000000000000000000001" as const;
-const OTHER = "0x0000000000000000000000000000000000000002" as const;
+const ADDRESS = '0x0000000000000000000000000000000000000001' as const;
+const OTHER = '0x0000000000000000000000000000000000000002' as const;
 const MAX_UINT_128 = (1n << 128n) - 1n;
-const ID = `0x${"01".padStart(64, "0")}` as const;
-const SECOND_ID = `0x${"02".padStart(64, "0")}` as const;
+const ID = `0x${'01'.padStart(64, '0')}` as const;
+const SECOND_ID = `0x${'02'.padStart(64, '0')}` as const;
 
 function adapterInput() {
   return {
     ...vaultV2AdapterInput({ address: ADDRESS }),
-    type: "VaultV2MidnightAdapter" as const,
+    type: 'VaultV2MidnightAdapter' as const,
     asset: ADDRESS,
     midnight: OTHER,
     marketIds: [],
@@ -87,8 +89,7 @@ function accrualAdapter(
     markets.map((market, index) => [
       market.id,
       {
-        netCredit:
-          BigInt(market.position.credit) - BigInt(market.position.pendingFee),
+        netCredit: BigInt(market.position.credit) - BigInt(market.position.pendingFee),
         netRate: MathLib.WAD / 100n,
         maturity: 200n,
         index: BigInt(index),
@@ -111,8 +112,8 @@ function accrualAdapter(
   });
 }
 
-describe("AccrualVaultV2MidnightAdapter", () => {
-  test("behavior: realAssets does not discount backward before lastUpdate", () => {
+describe('AccrualVaultV2MidnightAdapter', () => {
+  test('behavior: realAssets does not discount backward before lastUpdate', () => {
     const adapter = accrualAdapter();
     const snapshotAssets = adapter.realAssets(adapter.lastUpdate);
 
@@ -121,7 +122,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(adapter.realAssets(0n)).toBe(snapshotAssets);
   });
 
-  test("behavior: realAssets is non-decreasing from lastUpdate through maturity", () => {
+  test('behavior: realAssets is non-decreasing from lastUpdate through maturity', () => {
     const adapter = accrualAdapter();
     const timestamps = [adapter.lastUpdate, 150n, 199n, 200n, 250n];
     let previousAssets = adapter.realAssets(adapter.lastUpdate);
@@ -135,22 +136,21 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(previousAssets).toBe(1_000n);
   });
 
-  test("exposes normalized bigint position and loss-factor values", () => {
+  test('exposes normalized bigint position and loss-factor values', () => {
     const adapter = accrualAdapter();
 
     expectTypeOf<IAccrualVaultV2MidnightAdapter>().toExtend<IAccrualVaultV2Adapter>();
     expectTypeOf<
-      IAccrualVaultV2MidnightAdapter["type"]
-    >().toEqualTypeOf<"VaultV2MidnightAdapter">();
+      IAccrualVaultV2MidnightAdapter['type']
+    >().toEqualTypeOf<'VaultV2MidnightAdapter'>();
     expectTypeOf(adapter.markets[0]!.position.credit).toEqualTypeOf<bigint>();
     expectTypeOf(adapter.markets[0]!.market.lossFactor).toEqualTypeOf<bigint>();
     expectTypeOf(
-      adapter.markets[0]!.position.credit -
-        adapter.markets[0]!.position.pendingFee,
+      adapter.markets[0]!.position.credit - adapter.markets[0]!.position.pendingFee,
     ).toEqualTypeOf<bigint>();
   });
 
-  test("behavior: empty adapter", () => {
+  test('behavior: empty adapter', () => {
     const adapter = new AccrualVaultV2MidnightAdapter({
       adapter: adapterInput(),
       markets: [],
@@ -164,16 +164,12 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(accrued.markets).toEqual([]);
     expect(accrued.lastUpdate).toBe(t);
 
-    expect(
-      VaultV2MidnightAdapterUtils.realAssets(
-        { marketIds: [], marketData: {} },
-        [],
-        t,
-      ),
-    ).toBe(0n);
+    expect(VaultV2MidnightAdapterUtils.realAssets({ marketIds: [], marketData: {} }, [], t)).toBe(
+      0n,
+    );
   });
 
-  test("error: constructor rejects a held market id without market data", () => {
+  test('error: constructor rejects a held market id without market data', () => {
     const market = accrualMarket();
     const adapter = accrualAdapter([market]);
 
@@ -187,7 +183,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: constructor rejects a held market id without a position entry", () => {
+  test('error: constructor rejects a held market id without a position entry', () => {
     const market = accrualMarket();
     const adapter = accrualAdapter([market]);
 
@@ -201,7 +197,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: constructor rejects a position for an id absent from marketIds", () => {
+  test('error: constructor rejects a position for an id absent from marketIds', () => {
     const market = accrualMarket();
     const adapter = accrualAdapter([market]);
 
@@ -215,7 +211,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: constructor rejects duplicate position entries for a market id", () => {
+  test('error: constructor rejects duplicate position entries for a market id', () => {
     const market = accrualMarket();
     const adapter = accrualAdapter([market]);
 
@@ -229,7 +225,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: constructor rejects duplicate market ids", () => {
+  test('error: constructor rejects duplicate market ids', () => {
     const market = accrualMarket();
     const adapter = accrualAdapter([market]);
 
@@ -243,7 +239,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: constructor rejects market data for an unheld market id", () => {
+  test('error: constructor rejects market data for an unheld market id', () => {
     const market = accrualMarket();
     const data = {
       netCredit: 1_000n,
@@ -273,7 +269,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: realAssets rejects a loss factor below the position snapshot", () => {
+  test('error: realAssets rejects a loss factor below the position snapshot', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         position: {
@@ -286,12 +282,10 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       }),
     ]);
 
-    expect(() => adapter.realAssets(150n)).toThrow(
-      InvalidPositionLossFactorError,
-    );
+    expect(() => adapter.realAssets(150n)).toThrow(InvalidPositionLossFactorError);
   });
 
-  test("error: realAssets rejects a pending fee greater than credit", () => {
+  test('error: realAssets rejects a pending fee greater than credit', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         position: {
@@ -304,12 +298,10 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       }),
     ]);
 
-    expect(() => adapter.realAssets(150n)).toThrow(
-      InvalidPositionAccrualStateError,
-    );
+    expect(() => adapter.realAssets(150n)).toThrow(InvalidPositionAccrualStateError);
   });
 
-  test("error: accrueInterest rejects a loss factor below the position snapshot", () => {
+  test('error: accrueInterest rejects a loss factor below the position snapshot', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         position: {
@@ -322,12 +314,10 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       }),
     ]);
 
-    expect(() => adapter.accrueInterest(150n)).toThrow(
-      InvalidPositionLossFactorError,
-    );
+    expect(() => adapter.accrueInterest(150n)).toThrow(InvalidPositionLossFactorError);
   });
 
-  test("error: accrueInterest rejects a pending fee greater than credit", () => {
+  test('error: accrueInterest rejects a pending fee greater than credit', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         position: {
@@ -339,12 +329,10 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       }),
     ]);
 
-    expect(() => adapter.accrueInterest(150n)).toThrow(
-      InvalidPositionAccrualStateError,
-    );
+    expect(() => adapter.accrueInterest(150n)).toThrow(InvalidPositionAccrualStateError);
   });
 
-  test("applies the hyperbolic discount and reaches face value at maturity", () => {
+  test('applies the hyperbolic discount and reaches face value at maturity', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         market: { lossFactor: 0n },
@@ -368,7 +356,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(alreadyMatured.realAssets(250n)).toBe(1_000n);
   });
 
-  test("uses live loss factors, including total loss", () => {
+  test('uses live loss factors, including total loss', () => {
     const partiallyLost = accrualAdapter([
       accrualMarket({
         market: { lossFactor: MAX_UINT_128 / 2n },
@@ -390,7 +378,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(fullyLost.realAssets(200n)).toBe(0n);
   });
 
-  test("supports zero rate, zero credit, and both force-sellable states", () => {
+  test('supports zero rate, zero credit, and both force-sellable states', () => {
     const regular = accrualAdapter([accrualMarket()]);
     const forceSellable = accrualAdapter([accrualMarket()], {
       marketDataOverrides: { [ID]: { forceSellable: true } },
@@ -415,11 +403,11 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(empty.realAssets(100n)).toBe(0n);
   });
 
-  test("rounds each market down before summing", () => {
+  test('rounds each market down before summing', () => {
     const adapter = accrualAdapter(
       [
         accrualMarket({
-          id: `0x${"01".padStart(64, "0")}`,
+          id: `0x${'01'.padStart(64, '0')}`,
           position: {
             credit: 1n,
             pendingFee: 0n,
@@ -451,19 +439,19 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(adapter.realAssets(0n)).toBe(0n);
   });
 
-  test("values the full 250-market boundary", () => {
+  test('values the full 250-market boundary', () => {
     const markets = Array.from({ length: 250 }, (_, index) =>
       accrualMarket({
         id: `0x${BigInt(index + 1)
           .toString(16)
-          .padStart(64, "0")}`,
+          .padStart(64, '0')}`,
       }),
     );
 
     expect(accrualAdapter(markets).realAssets(200n)).toBe(250_000n);
   });
 
-  test("does not throw or rewind for timestamps before snapshots", () => {
+  test('does not throw or rewind for timestamps before snapshots', () => {
     const adapter = accrualAdapter([accrualMarket()], { lastUpdate: 100n });
     const past = adapter.accrueInterest(90n);
     const atSnapshot = adapter.accrueInterest(100n);
@@ -504,7 +492,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(marketAhead.markets[1]?.position.lastAccrual).toBe(120n);
   });
 
-  test("accrues forward snapshots without changing the source adapter", () => {
+  test('accrues forward snapshots without changing the source adapter', () => {
     const adapter = accrualAdapter([
       accrualMarket({
         position: {
@@ -526,7 +514,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(adapter.markets[0]?.position.lastAccrual).toBe(100n);
   });
 
-  test("preserves stored market-data net credit after a forward loss-factor snapshot", () => {
+  test('preserves stored market-data net credit after a forward loss-factor snapshot', () => {
     const adapter = accrualAdapter(
       [
         accrualMarket({
@@ -559,7 +547,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(accrued.marketIds).toStrictEqual([ID]);
   });
 
-  test("limits deposit capacity to zero and rejects malformed liquidity data", () => {
+  test('limits deposit capacity to zero and rejects malformed liquidity data', () => {
     const adapter = accrualAdapter();
 
     expect(adapter.maxDeposit(EMPTY_HEX, 123n)).toStrictEqual({
@@ -572,7 +560,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     });
   });
 
-  test("values a mixed Blue/Midnight vault under the vault max-rate cap", () => {
+  test('values a mixed Blue/Midnight vault under the vault max-rate cap', () => {
     const blueMarket = createMarket({
       params: marketParams(),
       totalSupplyAssets: 100n,
@@ -585,7 +573,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     const blueAdapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
         ...vaultV2AdapterInput({ address: ADAPTER }),
-        type: "VaultV2MorphoMarketV1AdapterV2",
+        type: 'VaultV2MorphoMarketV1AdapterV2',
         marketIds: [blueMarket.id],
         adaptiveCurveIrm: RECIPIENT,
         supplyShares: { [blueMarket.id]: 100_000_000n },
@@ -631,9 +619,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       (adapter) => adapter.address === midnightAdapter.address,
     );
 
-    expect(accruedMidnightAdapter).toBeInstanceOf(
-      AccrualVaultV2MidnightAdapter,
-    );
+    expect(accruedMidnightAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
     if (!(accruedMidnightAdapter instanceof AccrualVaultV2MidnightAdapter)) {
       return;
     }
@@ -641,15 +627,14 @@ describe("AccrualVaultV2MidnightAdapter", () => {
     expect(accruedMidnightAdapter.lastUpdate).toBe(t);
     expect(accruedMidnightAdapter.markets[0]?.position.lastAccrual).toBe(t);
 
-    const uncappedAssets =
-      midnightAdapter.realAssets(t) + blueAdapter.realAssets(t);
+    const uncappedAssets = midnightAdapter.realAssets(t) + blueAdapter.realAssets(t);
 
     expect(uncappedAssets).toBe(1_100n);
     expect(accrued._totalAssets).toBe(200n);
     expect(accrued.toAssets(100n)).toBeLessThan(uncappedAssets);
   });
 
-  test("uses Midnight liquidity adapter capacity and vault idle assets", () => {
+  test('uses Midnight liquidity adapter capacity and vault idle assets', () => {
     const midnightAdapter = accrualAdapter();
     const vault = new AccrualVaultV2(
       vaultV2Input({
@@ -680,9 +665,7 @@ describe("AccrualVaultV2MidnightAdapter", () => {
       (adapter) => adapter.address === midnightAdapter.address,
     );
 
-    expect(accruedMidnightAdapter).toBeInstanceOf(
-      AccrualVaultV2MidnightAdapter,
-    );
+    expect(accruedMidnightAdapter).toBeInstanceOf(AccrualVaultV2MidnightAdapter);
     if (!(accruedMidnightAdapter instanceof AccrualVaultV2MidnightAdapter)) {
       return;
     }
@@ -694,14 +677,14 @@ describe("AccrualVaultV2MidnightAdapter", () => {
 
 const MIDNIGHT_MARKET = {
   chainId: 8453n,
-  midnight: "0x00000000000000000000000000000000000000AA",
+  midnight: '0x00000000000000000000000000000000000000AA',
   loanToken: OTHER,
   collateralParams: [
     {
-      token: "0x0000000000000000000000000000000000000003",
+      token: '0x0000000000000000000000000000000000000003',
       lltv: 860_000_000_000_000_000n,
       liquidationCursor: 300_000_000_000_000_000n,
-      oracle: "0x0000000000000000000000000000000000000004",
+      oracle: '0x0000000000000000000000000000000000000004',
     },
   ],
   maturity: 200n,
@@ -711,7 +694,7 @@ const MIDNIGHT_MARKET = {
 } as const;
 // Computed with midnight-sdk `MarketUtils.toId(MIDNIGHT_MARKET)`.
 const MIDNIGHT_MARKET_ID =
-  "0x46e2923ebe4d79cb307962f15d0a04f01f7639db2a42d4bc72fdd8bbba7553be" as const;
+  '0x46e2923ebe4d79cb307962f15d0a04f01f7639db2a42d4bc72fdd8bbba7553be' as const;
 
 function liquidityData(market: typeof MIDNIGHT_MARKET = MIDNIGHT_MARKET) {
   return encodeAbiParameters([midnightMarketAbi], [market]);
@@ -759,17 +742,15 @@ function withdrawAdapter({
   });
 }
 
-describe("VaultV2MidnightAdapterUtils.marketId", () => {
-  test("default: matches Midnight IdLib.toId", () => {
-    expect(VaultV2MidnightAdapterUtils.marketId(MIDNIGHT_MARKET)).toBe(
-      MIDNIGHT_MARKET_ID,
-    );
+describe('VaultV2MidnightAdapterUtils.marketId', () => {
+  test('default: matches Midnight IdLib.toId', () => {
+    expect(VaultV2MidnightAdapterUtils.marketId(MIDNIGHT_MARKET)).toBe(MIDNIGHT_MARKET_ID);
   });
 
-  test("behavior: binds every market field", () => {
-    expect(
-      VaultV2MidnightAdapterUtils.marketId({ ...MIDNIGHT_MARKET, chainId: 1n }),
-    ).not.toBe(MIDNIGHT_MARKET_ID);
+  test('behavior: binds every market field', () => {
+    expect(VaultV2MidnightAdapterUtils.marketId({ ...MIDNIGHT_MARKET, chainId: 1n })).not.toBe(
+      MIDNIGHT_MARKET_ID,
+    );
     expect(
       VaultV2MidnightAdapterUtils.marketId({
         ...MIDNIGHT_MARKET,
@@ -779,14 +760,15 @@ describe("VaultV2MidnightAdapterUtils.marketId", () => {
   });
 });
 
-describe("AccrualVaultV2MidnightAdapter.maxWithdraw", () => {
-  test("default: caps credit by market withdrawable liquidity", () => {
-    expect(
-      withdrawAdapter({ withdrawable: 400n }).maxWithdraw(liquidityData()),
-    ).toStrictEqual({ value: 400n, limiter: CapacityLimitReason.liquidity });
+describe('AccrualVaultV2MidnightAdapter.maxWithdraw', () => {
+  test('default: caps credit by market withdrawable liquidity', () => {
+    expect(withdrawAdapter({ withdrawable: 400n }).maxWithdraw(liquidityData())).toStrictEqual({
+      value: 400n,
+      limiter: CapacityLimitReason.liquidity,
+    });
   });
 
-  test("behavior: caps withdrawable liquidity by gross position credit", () => {
+  test('behavior: caps withdrawable liquidity by gross position credit', () => {
     // Midnight.withdraw debits gross credit; the pending fee shrinks pro rata.
     expect(
       withdrawAdapter({
@@ -797,7 +779,7 @@ describe("AccrualVaultV2MidnightAdapter.maxWithdraw", () => {
     ).toBe(300n);
   });
 
-  test("behavior: caps by credit net of continuous fees accrued to lastUpdate", () => {
+  test('behavior: caps by credit net of continuous fees accrued to lastUpdate', () => {
     // Midnight.withdraw updates the position first: half the pending fee accrues by t = 150.
     expect(
       withdrawAdapter({
@@ -810,30 +792,27 @@ describe("AccrualVaultV2MidnightAdapter.maxWithdraw", () => {
     ).toBe(250n);
   });
 
-  test("behavior: missing withdrawable snapshot defaults to zero", () => {
+  test('behavior: missing withdrawable snapshot defaults to zero', () => {
     const adapter = withdrawAdapter();
 
     expect(adapter.markets[0]?.market.withdrawable).toBe(0n);
     expect(adapter.maxWithdraw(liquidityData()).value).toBe(0n);
   });
 
-  test("behavior: zero for a force-removed market", () => {
+  test('behavior: zero for a force-removed market', () => {
     expect(
-      withdrawAdapter({ withdrawable: 400n, forceRemoved: true }).maxWithdraw(
-        liquidityData(),
-      ).value,
+      withdrawAdapter({ withdrawable: 400n, forceRemoved: true }).maxWithdraw(liquidityData())
+        .value,
     ).toBe(0n);
   });
 
-  test("behavior: zero when the market loan token is not the adapter asset", () => {
+  test('behavior: zero when the market loan token is not the adapter asset', () => {
     expect(
-      withdrawAdapter({ withdrawable: 400n, asset: ADDRESS }).maxWithdraw(
-        liquidityData(),
-      ).value,
+      withdrawAdapter({ withdrawable: 400n, asset: ADDRESS }).maxWithdraw(liquidityData()).value,
     ).toBe(0n);
   });
 
-  test("behavior: zero for a market the adapter does not hold", () => {
+  test('behavior: zero for a market the adapter does not hold', () => {
     expect(
       withdrawAdapter({ withdrawable: 400n }).maxWithdraw(
         liquidityData({ ...MIDNIGHT_MARKET, maturity: 201n } as never),
@@ -841,7 +820,7 @@ describe("AccrualVaultV2MidnightAdapter.maxWithdraw", () => {
     ).toBe(0n);
   });
 
-  test("behavior: zero for truncated liquidity data", () => {
+  test('behavior: zero for truncated liquidity data', () => {
     expect(
       withdrawAdapter({ withdrawable: 400n }).maxWithdraw(
         liquidityData().slice(0, 66) as `0x${string}`,
@@ -849,16 +828,14 @@ describe("AccrualVaultV2MidnightAdapter.maxWithdraw", () => {
     ).toBe(0n);
   });
 
-  test("behavior: preserves withdrawable liquidity through accrual", () => {
-    const accrued = withdrawAdapter({ withdrawable: 400n }).accrueInterest(
-      150n,
-    );
+  test('behavior: preserves withdrawable liquidity through accrual', () => {
+    const accrued = withdrawAdapter({ withdrawable: 400n }).accrueInterest(150n);
 
     expect(accrued.markets[0]?.market.withdrawable).toBe(400n);
     expect(accrued.maxWithdraw(liquidityData()).value).toBe(400n);
   });
 
-  test("behavior: vault max withdraw adds adapter liquidity to idle assets", () => {
+  test('behavior: vault max withdraw adds adapter liquidity to idle assets', () => {
     const midnightAdapter = withdrawAdapter({ withdrawable: 40n });
     const vault = new AccrualVaultV2(
       vaultV2Input({

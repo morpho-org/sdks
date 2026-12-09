@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 /** EIP-712 domain separator fields of a signature payload. */
 export interface Eip712Domain {
@@ -18,7 +18,7 @@ export interface Eip712Field {
 /** ERC-2612 `Permit` typed data; `domain.verifyingContract` is the token. */
 export interface Erc2612PermitTypedData {
   readonly domain: Eip712Domain;
-  readonly primaryType: "Permit";
+  readonly primaryType: 'Permit';
   readonly types: { readonly Permit: readonly Eip712Field[] };
   readonly message: {
     readonly owner: Address;
@@ -32,7 +32,7 @@ export interface Erc2612PermitTypedData {
 /** Permit2 `PermitTransferFrom` typed data; the owner is not in the message. */
 export interface Permit2TransferTypedData {
   readonly domain: Eip712Domain;
-  readonly primaryType: "PermitTransferFrom";
+  readonly primaryType: 'PermitTransferFrom';
   readonly types: {
     readonly PermitTransferFrom: readonly Eip712Field[];
     readonly TokenPermissions: readonly Eip712Field[];
@@ -48,7 +48,7 @@ export interface Permit2TransferTypedData {
 /** `Authorization` typed data consumed by Morpho `setAuthorizationWithSig` and Midnight `EcrecoverAuthorizer.setIsAuthorized`. */
 export interface BlueAuthorizationTypedData {
   readonly domain: Eip712Domain;
-  readonly primaryType: "Authorization";
+  readonly primaryType: 'Authorization';
   readonly types: { readonly Authorization: readonly Eip712Field[] };
   readonly message: {
     readonly authorizer: Address;
@@ -61,7 +61,7 @@ export interface BlueAuthorizationTypedData {
 
 /** Raw ERC-20 `approve` request. */
 export interface Erc20ApprovalAuthorization {
-  readonly type: "erc20Approval";
+  readonly type: 'erc20Approval';
   readonly token: Address;
   readonly owner: Address;
   readonly spender: Address;
@@ -70,20 +70,20 @@ export interface Erc20ApprovalAuthorization {
 
 /** ERC-2612 permit request. */
 export interface Erc2612PermitAuthorization {
-  readonly type: "erc2612Permit";
+  readonly type: 'erc2612Permit';
   readonly typedData: Erc2612PermitTypedData;
 }
 
 /** Permit2 signature transfer request. */
 export interface Permit2TransferAuthorization {
-  readonly type: "permit2SignatureTransfer";
+  readonly type: 'permit2SignatureTransfer';
   readonly owner: Address;
   readonly typedData: Permit2TransferTypedData;
 }
 
 /** Direct Morpho `setAuthorization` request. */
 export interface BlueAuthorization {
-  readonly type: "blueAuthorization";
+  readonly type: 'blueAuthorization';
   readonly authorizer: Address;
   readonly authorized: Address;
   readonly isAuthorized: boolean;
@@ -91,13 +91,13 @@ export interface BlueAuthorization {
 
 /** Morpho `setAuthorizationWithSig` request. */
 export interface BlueAuthorizationSignature {
-  readonly type: "blueAuthorizationSignature";
+  readonly type: 'blueAuthorizationSignature';
   readonly typedData: BlueAuthorizationTypedData;
 }
 
 /** EcrecoverAuthorizer `setIsAuthorized` signature request. */
 export interface MidnightAuthorizationSignature {
-  readonly type: "midnightAuthorizationSignature";
+  readonly type: 'midnightAuthorizationSignature';
   readonly typedData: BlueAuthorizationTypedData;
 }
 

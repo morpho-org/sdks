@@ -1,6 +1,7 @@
-import { test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
-import { marketInput, marketParams, USER } from "../__test__/fixtures.js";
+import { test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
+import { marketInput, marketParams, USER } from '../__test__/fixtures.js';
 import {
   isHealthy,
   maxBorrow,
@@ -10,8 +11,8 @@ import {
   seizedCollateral,
   toAssetsUp,
   WAD,
-} from "../__test__/morphoModel.js";
-import { AccrualPosition } from "./Position.js";
+} from '../__test__/morphoModel.js';
+import { AccrualPosition } from './Position.js';
 
 const positionCase = positionStateCase();
 
@@ -40,8 +41,8 @@ function createPosition(input: {
 }
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("AccrualPosition.isHealthy", () => {
-  test.prop([positionCase], { numRuns: 1000 })("default", (input) => {
+describe('AccrualPosition.isHealthy', () => {
+  test.prop([positionCase], { numRuns: 1000 })('default', (input) => {
     expect(createPosition(input).isHealthy).toBe(
       isHealthy(
         input.collateral,
@@ -56,8 +57,8 @@ describe("AccrualPosition.isHealthy", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("AccrualPosition.isLiquidatable", () => {
-  test.prop([positionCase], { numRuns: 1000 })("default", (input) => {
+describe('AccrualPosition.isLiquidatable', () => {
+  test.prop([positionCase], { numRuns: 1000 })('default', (input) => {
     expect(createPosition(input).isLiquidatable).toBe(
       !isHealthy(
         input.collateral,
@@ -72,9 +73,9 @@ describe("AccrualPosition.isLiquidatable", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("AccrualPosition.healthFactor", () => {
+describe('AccrualPosition.healthFactor', () => {
   test.prop([positionCase], { numRuns: 1000 })(
-    "behavior: is at least WAD exactly when the position is healthy",
+    'behavior: is at least WAD exactly when the position is healthy',
     (input) => {
       expect(createPosition(input).healthFactor! >= WAD).toBe(
         isHealthy(
@@ -91,9 +92,9 @@ describe("AccrualPosition.healthFactor", () => {
 });
 
 // morpho-blue src/Morpho.sol liquidate
-describe("AccrualPosition.seizableCollateral", () => {
+describe('AccrualPosition.seizableCollateral', () => {
   test.prop([positionCase], { numRuns: 1000 })(
-    "behavior: never exceeds collateral and is zero when healthy",
+    'behavior: never exceeds collateral and is zero when healthy',
     (input) => {
       const position = createPosition(input);
       const result = position.seizableCollateral!;
@@ -127,7 +128,7 @@ describe("AccrualPosition.seizableCollateral", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("AccrualPosition.maxBorrowableAssets", () => {
+describe('AccrualPosition.maxBorrowableAssets', () => {
   test.prop([positionCase], {
     examples: [
       [
@@ -142,7 +143,7 @@ describe("AccrualPosition.maxBorrowableAssets", () => {
       ],
     ],
     numRuns: 1000,
-  })("default", (input) => {
+  })('default', (input) => {
     const maximum = maxBorrow(input.collateral, input.price, input.lltv);
     const debtAssets = toAssetsUp(
       input.borrowShares,

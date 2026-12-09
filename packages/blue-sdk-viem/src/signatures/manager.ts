@@ -1,5 +1,6 @@
-import { type ChainId, getChainAddresses } from "@morpho-org/blue-sdk";
-import type { TypedDataDefinition } from "viem";
+import type { TypedDataDefinition } from 'viem';
+
+import { type ChainId, getChainAddresses } from '@morpho-org/blue-sdk';
 
 /** Message fields for Morpho Blue manager authorization typed data. */
 export interface AuthorizationArgs {
@@ -12,11 +13,11 @@ export interface AuthorizationArgs {
 
 const authorizationTypes = {
   Authorization: [
-    { name: "authorizer", type: "address" },
-    { name: "authorized", type: "address" },
-    { name: "isAuthorized", type: "bool" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
+    { name: 'authorizer', type: 'address' },
+    { name: 'authorized', type: 'address' },
+    { name: 'isAuthorized', type: 'bool' },
+    { name: 'nonce', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' },
   ],
 };
 
@@ -47,7 +48,7 @@ const authorizationTypes = {
 export const getAuthorizationTypedData = (
   { authorizer, authorized, isAuthorized, nonce, deadline }: AuthorizationArgs,
   chainId: ChainId,
-): TypedDataDefinition<typeof authorizationTypes, "Authorization"> => {
+): TypedDataDefinition<typeof authorizationTypes, 'Authorization'> => {
   return {
     domain: {
       chainId: chainId,
@@ -65,6 +66,6 @@ export const getAuthorizationTypedData = (
       nonce,
       deadline,
     },
-    primaryType: "Authorization",
+    primaryType: 'Authorization',
   };
 };

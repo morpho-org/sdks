@@ -1,4 +1,4 @@
-import { getChainAddresses, Token } from "@morpho-org/blue-sdk";
+import { getChainAddresses, Token } from '@morpho-org/blue-sdk';
 import {
   type ActionRequirement,
   type AuthorizationRequirementSignature,
@@ -10,41 +10,33 @@ import {
   type Requirement,
   type RequirementTypedData,
   type Transaction,
-} from "@morpho-org/morpho-sdk";
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
-import { getPermitTypedData } from "@morpho-org/morpho-sdk/blue/utils";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { expectFailClosed } from "@morpho-org/test/chaos";
-import * as fc from "fast-check";
-import {
-  type Address,
-  type Client,
-  encodeFunctionData,
-  getAddress,
-  toHex,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import {
-  AuthorizationRequestMismatchError,
-  UnsupportedOperationError,
-} from "../errors.js";
-import { toSimulationAuthorizations } from "./requirements.js";
+} from '@morpho-org/morpho-sdk';
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { getPermitTypedData } from '@morpho-org/morpho-sdk/blue/utils';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { expectFailClosed } from '@morpho-org/test/chaos';
+import * as fc from 'fast-check';
+import { type Address, type Client, encodeFunctionData, getAddress, toHex } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { AuthorizationRequestMismatchError, UnsupportedOperationError } from '../errors.js';
+import { toSimulationAuthorizations } from './requirements.js';
 
 const CHAIN_ID = 1;
-const OWNER = getAddress("0x1000000000000000000000000000000000000001");
-const OTHER = getAddress("0x2000000000000000000000000000000000000002");
-const TOKEN = getAddress("0x3000000000000000000000000000000000000003");
+const OWNER = getAddress('0x1000000000000000000000000000000000000001');
+const OTHER = getAddress('0x2000000000000000000000000000000000000002');
+const TOKEN = getAddress('0x3000000000000000000000000000000000000003');
 const DEADLINE = 4_000_000_000n;
 const NONCE = 7n;
 
-const vaultBundlesV1 = getChainAddress(CHAIN_ID, "bundles.vaultBundlesV1");
-const blueBundlesV1 = getChainAddress(CHAIN_ID, "bundles.blueBundlesV1");
-const permit2 = getChainAddress(CHAIN_ID, "permit2");
+const vaultBundlesV1 = getChainAddress(CHAIN_ID, 'bundles.vaultBundlesV1');
+const blueBundlesV1 = getChainAddress(CHAIN_ID, 'bundles.blueBundlesV1');
+const permit2 = getChainAddress(CHAIN_ID, 'permit2');
 const morpho = getChainAddresses(CHAIN_ID).blue;
 const mainnetClient = { chain: { id: CHAIN_ID } } as unknown as Client;
 
 const neverSign = async (): Promise<never> => {
-  throw new Error("tests never sign requirements");
+  throw new Error('tests never sign requirements');
 };
 
 const permitRequirement = (params: {
@@ -64,13 +56,13 @@ const permitRequirement = (params: {
   const token = params.token ?? TOKEN;
   return {
     action: {
-      type: "permit",
+      type: 'permit',
       args: { spender, amount, deadline, nonce },
       typedData:
         params.typedData ??
         getPermitTypedData(
           {
-            erc20: new Token({ address: token, name: "USD Coin" }),
+            erc20: new Token({ address: token, name: 'USD Coin' }),
             owner,
             spender,
             allowance: amount,
@@ -114,15 +106,15 @@ const blueAuthorizationCall = (params?: {
       params?.data ??
       encodeFunctionData({
         abi: blueAbi,
-        functionName: "setAuthorization",
+        functionName: 'setAuthorization',
         args: [authorized, isAuthorized],
       }),
-    action: { type: "blueAuthorization", args: { authorized, isAuthorized } },
+    action: { type: 'blueAuthorization', args: { authorized, isAuthorized } },
   };
 };
 
-describe("toSimulationAuthorizations", () => {
-  test("default", () => {
+describe('toSimulationAuthorizations', () => {
+  test('default', () => {
     expect(
       toSimulationAuthorizations({
         owner: OWNER,
@@ -130,22 +122,22 @@ describe("toSimulationAuthorizations", () => {
       }),
     ).toEqual([
       {
-        type: "erc2612Permit",
+        type: 'erc2612Permit',
         typedData: {
           domain: {
-            name: "USD Coin",
-            version: "1",
+            name: 'USD Coin',
+            version: '1',
             chainId: CHAIN_ID,
             verifyingContract: TOKEN,
           },
-          primaryType: "Permit",
+          primaryType: 'Permit',
           types: {
             Permit: [
-              { name: "owner", type: "address" },
-              { name: "spender", type: "address" },
-              { name: "value", type: "uint256" },
-              { name: "nonce", type: "uint256" },
-              { name: "deadline", type: "uint256" },
+              { name: 'owner', type: 'address' },
+              { name: 'spender', type: 'address' },
+              { name: 'value', type: 'uint256' },
+              { name: 'nonce', type: 'uint256' },
+              { name: 'deadline', type: 'uint256' },
             ],
           },
           message: {
@@ -160,7 +152,7 @@ describe("toSimulationAuthorizations", () => {
     ]);
   });
 
-  test("default: empty input", () => {
+  test('default: empty input', () => {
     expect(
       toSimulationAuthorizations({
         owner: OWNER,
@@ -169,7 +161,7 @@ describe("toSimulationAuthorizations", () => {
     ).toEqual([]);
   });
 
-  test("behavior: erc20Approval call requirement maps from decoded calldata", () => {
+  test('behavior: erc20Approval call requirement maps from decoded calldata', () => {
     const approval = encodeErc20Approval({
       token: TOKEN,
       spender: vaultBundlesV1,
@@ -184,7 +176,7 @@ describe("toSimulationAuthorizations", () => {
       }),
     ).toEqual([
       {
-        type: "erc20Approval",
+        type: 'erc20Approval',
         token: TOKEN,
         owner: OWNER,
         spender: vaultBundlesV1,
@@ -193,7 +185,7 @@ describe("toSimulationAuthorizations", () => {
     ]);
   });
 
-  test("behavior: blueAuthorization call requirement maps from decoded calldata", () => {
+  test('behavior: blueAuthorization call requirement maps from decoded calldata', () => {
     expect(
       toSimulationAuthorizations({
         owner: OWNER,
@@ -201,7 +193,7 @@ describe("toSimulationAuthorizations", () => {
       }),
     ).toEqual([
       {
-        type: "blueAuthorization",
+        type: 'blueAuthorization',
         authorizer: OWNER,
         authorized: blueBundlesV1,
         isAuthorized: true,
@@ -209,7 +201,7 @@ describe("toSimulationAuthorizations", () => {
     ]);
   });
 
-  test("behavior: permit2SignatureTransfer maps the signed payload", () => {
+  test('behavior: permit2SignatureTransfer maps the signed payload', () => {
     const requirement = encodeErc20Permit2SignatureTransfer({
       token: TOKEN,
       spender: vaultBundlesV1,
@@ -228,19 +220,17 @@ describe("toSimulationAuthorizations", () => {
       owner: OWNER,
       requirements: [permitRequirement({})],
     });
-    if (permitAuthorization?.type !== "erc2612Permit") {
-      throw new Error("expected erc2612Permit");
+    if (permitAuthorization?.type !== 'erc2612Permit') {
+      throw new Error('expected erc2612Permit');
     }
-    expect(Object.values(permitAuthorization.typedData.domain)).not.toContain(
-      undefined,
-    );
+    expect(Object.values(permitAuthorization.typedData.domain)).not.toContain(undefined);
 
-    expect(authorization?.type).toBe("permit2SignatureTransfer");
-    if (authorization?.type !== "permit2SignatureTransfer") return;
+    expect(authorization?.type).toBe('permit2SignatureTransfer');
+    if (authorization?.type !== 'permit2SignatureTransfer') return;
     expect(authorization.owner).toBe(OWNER);
-    expect(authorization.typedData.primaryType).toBe("PermitTransferFrom");
+    expect(authorization.typedData.primaryType).toBe('PermitTransferFrom');
     expect(authorization.typedData.domain).toEqual({
-      name: "Permit2",
+      name: 'Permit2',
       chainId: CHAIN_ID,
       verifyingContract: permit2,
     });
@@ -252,7 +242,7 @@ describe("toSimulationAuthorizations", () => {
     });
   });
 
-  test("behavior: blue authorization signature maps the signed payload", async () => {
+  test('behavior: blue authorization signature maps the signed payload', async () => {
     const requirement = await blueAuthorizationSignatureRequirement({
       isAuthorized: true,
     });
@@ -262,9 +252,9 @@ describe("toSimulationAuthorizations", () => {
       requirements: [requirement],
     });
 
-    expect(authorization?.type).toBe("blueAuthorizationSignature");
-    if (authorization?.type !== "blueAuthorizationSignature") return;
-    expect(authorization.typedData.primaryType).toBe("Authorization");
+    expect(authorization?.type).toBe('blueAuthorizationSignature');
+    if (authorization?.type !== 'blueAuthorizationSignature') return;
+    expect(authorization.typedData.primaryType).toBe('Authorization');
     expect(authorization.typedData.domain).toEqual({
       chainId: CHAIN_ID,
       verifyingContract: morpho,
@@ -278,7 +268,7 @@ describe("toSimulationAuthorizations", () => {
     });
   });
 
-  test("behavior: order is preserved across a zero reset followed by a grant", () => {
+  test('behavior: order is preserved across a zero reset followed by a grant', () => {
     const reset = encodeErc20Approval({
       token: TOKEN,
       spender: vaultBundlesV1,
@@ -298,15 +288,15 @@ describe("toSimulationAuthorizations", () => {
     });
 
     expect(authorizations.map(({ type }) => type)).toEqual([
-      "erc20Approval",
-      "erc20Approval",
-      "erc2612Permit",
+      'erc20Approval',
+      'erc20Approval',
+      'erc2612Permit',
     ]);
     expect(authorizations[0]).toMatchObject({ amount: 0n });
     expect(authorizations[1]).toMatchObject({ amount: 55n });
   });
 
-  test("behavior: Permit2 pair stays ordered as approval then signature", () => {
+  test('behavior: Permit2 pair stays ordered as approval then signature', () => {
     const approval = encodeErc20Approval({
       token: TOKEN,
       spender: permit2,
@@ -328,16 +318,16 @@ describe("toSimulationAuthorizations", () => {
     });
 
     expect(authorizations.map(({ type }) => type)).toEqual([
-      "erc20Approval",
-      "permit2SignatureTransfer",
+      'erc20Approval',
+      'permit2SignatureTransfer',
     ]);
     expect(authorizations[0]).toMatchObject({ spender: permit2 });
   });
 
-  test("error: UnsupportedOperationError on midnight offer-root signature", () => {
+  test('error: UnsupportedOperationError on midnight offer-root signature', () => {
     const midnightSignature = {
       action: {
-        type: "midnightOfferRootSignature",
+        type: 'midnightOfferRootSignature',
         args: {
           root: toHex(1n, { size: 32 }),
           ratifier: OTHER,
@@ -347,7 +337,7 @@ describe("toSimulationAuthorizations", () => {
           domain: {},
           types: {},
           message: {},
-          primaryType: "OfferRoot",
+          primaryType: 'OfferRoot',
         },
       },
       sign: neverSign,
@@ -361,7 +351,7 @@ describe("toSimulationAuthorizations", () => {
     ).toThrowError(UnsupportedOperationError);
   });
 
-  test("behavior: permit payloads round-trip exactly", () => {
+  test('behavior: permit payloads round-trip exactly', () => {
     const addressArb = fc
       .bigInt({ min: 0n, max: 2n ** 160n - 1n })
       .map((n) => getAddress(toHex(n, { size: 20 })));
@@ -369,14 +359,7 @@ describe("toSimulationAuthorizations", () => {
 
     fc.assert(
       fc.property(
-        fc.tuple(
-          addressArb,
-          addressArb,
-          addressArb,
-          uint256Arb,
-          uint256Arb,
-          uint256Arb,
-        ),
+        fc.tuple(addressArb, addressArb, addressArb, uint256Arb, uint256Arb, uint256Arb),
         ([owner, token, _spender, amount, nonce, deadline]) => {
           const authorizations = toSimulationAuthorizations({
             owner,
@@ -394,10 +377,8 @@ describe("toSimulationAuthorizations", () => {
 
           expect(authorizations).toHaveLength(1);
           const [authorization] = authorizations;
-          if (authorization?.type !== "erc2612Permit") {
-            throw new Error(
-              `expected erc2612Permit, got ${authorization?.type}`,
-            );
+          if (authorization?.type !== 'erc2612Permit') {
+            throw new Error(`expected erc2612Permit, got ${authorization?.type}`);
           }
           expect(authorization.typedData.message).toEqual({
             owner,
@@ -413,7 +394,7 @@ describe("toSimulationAuthorizations", () => {
     );
   });
 
-  test("behavior: permit requirement without args.nonce is accepted", () => {
+  test('behavior: permit requirement without args.nonce is accepted', () => {
     const base = permitRequirement({});
     const requirement: ActionRequirement = {
       ...base,
@@ -431,10 +412,10 @@ describe("toSimulationAuthorizations", () => {
         owner: OWNER,
         requirements: [requirement],
       })[0]?.type,
-    ).toBe("erc2612Permit");
+    ).toBe('erc2612Permit');
   });
 
-  test("error: AuthorizationRequestMismatchError on a requirement without typedData", () => {
+  test('error: AuthorizationRequestMismatchError on a requirement without typedData', () => {
     const requirement = permitRequirement({});
     const { typedData: _typedData, ...action } = requirement.action;
     const tampered = { ...requirement, action } as ActionRequirement;
@@ -446,7 +427,7 @@ describe("toSimulationAuthorizations", () => {
     ).toThrowError(AuthorizationRequestMismatchError);
   });
 
-  test("error: AuthorizationRequestMismatchError on a permit2SignatureTransfer requirement without typedData", () => {
+  test('error: AuthorizationRequestMismatchError on a permit2SignatureTransfer requirement without typedData', () => {
     const requirement = encodeErc20Permit2SignatureTransfer({
       token: TOKEN,
       spender: vaultBundlesV1,
@@ -465,7 +446,7 @@ describe("toSimulationAuthorizations", () => {
     ).toThrowError(AuthorizationRequestMismatchError);
   });
 
-  test("error: AuthorizationRequestMismatchError on an authorization signature requirement without typedData", async () => {
+  test('error: AuthorizationRequestMismatchError on an authorization signature requirement without typedData', async () => {
     const requirement = await blueAuthorizationSignatureRequirement({});
     const { typedData: _typedData, ...action } = requirement.action;
     const tampered = { ...requirement, action } as ActionRequirement;
@@ -477,12 +458,12 @@ describe("toSimulationAuthorizations", () => {
     ).toThrowError(AuthorizationRequestMismatchError);
   });
 
-  test("error: UnsupportedOperationError on a call requirement with an unsupported action type", () => {
+  test('error: UnsupportedOperationError on a call requirement with an unsupported action type', () => {
     const unsupportedCall = {
       to: TOKEN,
       value: 0n,
-      data: "0x12345678",
-      action: { type: "vaultV2Deposit", args: {} },
+      data: '0x12345678',
+      action: { type: 'vaultV2Deposit', args: {} },
     } as unknown as ActionRequirement;
     expect(() =>
       toSimulationAuthorizations({
@@ -492,7 +473,7 @@ describe("toSimulationAuthorizations", () => {
     ).toThrowError(UnsupportedOperationError);
   });
 
-  test("error: authorization message carries the failing requirement index", () => {
+  test('error: authorization message carries the failing requirement index', () => {
     const noTypedData = permitRequirement({});
     const { typedData: _typedData, ...action } = noTypedData.action;
     const tampered = { ...noTypedData, action } as ActionRequirement;
@@ -503,15 +484,15 @@ describe("toSimulationAuthorizations", () => {
       });
     } catch (caught) {
       expect(caught).toBeInstanceOf(AuthorizationRequestMismatchError);
-      expect((caught as Error).message).toContain("Authorization 1:");
+      expect((caught as Error).message).toContain('Authorization 1:');
       return;
     }
-    throw new Error("expected toSimulationAuthorizations to throw");
+    throw new Error('expected toSimulationAuthorizations to throw');
   });
 });
 
-describe("chaos: S11 invalid authorization", () => {
-  test("preview: a signature requirement without typed data yields no authorization", async () => {
+describe('chaos: S11 invalid authorization', () => {
+  test('preview: a signature requirement without typed data yields no authorization', async () => {
     const requirement = permitRequirement({});
     const { typedData: _typedData, ...action } = requirement.action;
     let authorizations: unknown;
@@ -522,7 +503,7 @@ describe("chaos: S11 invalid authorization", () => {
           requirements: [{ ...requirement, action } as ActionRequirement],
         });
       }),
-      "auth",
+      'auth',
     );
     expect(error).toBeInstanceOf(AuthorizationRequestMismatchError);
     expect(authorizations).toBeUndefined();

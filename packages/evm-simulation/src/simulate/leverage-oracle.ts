@@ -1,9 +1,9 @@
-import { getChainAddress, isZeroExLeverageChain } from "@morpho-org/blue-sdk";
+import { getChainAddress, isZeroExLeverageChain } from '@morpho-org/blue-sdk';
 import {
   computeLeverageOracleDeviation,
   LEVERAGE_MAX_ORACLE_DEVIATION,
-} from "@morpho-org/morpho-sdk";
-import { zeroExLeverageBundlesV1Abi } from "@morpho-org/morpho-sdk/abis";
+} from '@morpho-org/morpho-sdk';
+import { zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeFunctionData,
@@ -12,13 +12,15 @@ import {
   isAddressEqual,
   slice,
   toFunctionSelector,
-} from "viem";
+} from 'viem';
+
+import type { ParsedTransaction } from './request/parse-request.js';
+
 import {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   SimulationValidationError,
-} from "../errors.js";
-import type { ParsedTransaction } from "./request/parse-request.js";
+} from '../errors.js';
 
 /**
  * The swap bounds a ZeroExLeverageBundlesV1 Lever signs, and its market oracle.
@@ -39,7 +41,7 @@ export interface LeverOracleBounds {
 const LEVER_ABI = [
   getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Lever",
+    name: 'zeroExLeverageBundlesV1Lever',
   }),
 ] as const;
 
@@ -67,7 +69,7 @@ export function findLeverOracleBounds(params: {
   if (!isZeroExLeverageChain(chainId)) {
     return [];
   }
-  const bundle = getChainAddress(chainId, "bundles.zeroExLeverageBundlesV1");
+  const bundle = getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1');
   return transactions.flatMap((transaction, transactionIndex) => {
     // The chain reads hex in any case; viem matches selectors in lowercase only.
     const data = transaction.data.toLowerCase() as Hex;
@@ -77,7 +79,7 @@ export function findLeverOracleBounds(params: {
     ) {
       return [];
     }
-    let args: ReturnType<typeof decodeFunctionData<typeof LEVER_ABI>>["args"];
+    let args: ReturnType<typeof decodeFunctionData<typeof LEVER_ABI>>['args'];
     try {
       ({ args } = decodeFunctionData({ abi: LEVER_ABI, data }));
     } catch (cause) {
@@ -87,8 +89,7 @@ export function findLeverOracleBounds(params: {
         { cause },
       );
     }
-    const [marketParams, , loanAssets, minCollateralToBuy, maxBorrowAssets] =
-      args;
+    const [marketParams, , loanAssets, minCollateralToBuy, maxBorrowAssets] = args;
     const maxSwapIn = loanAssets + maxBorrowAssets - args[8];
     if (minCollateralToBuy === 0n || maxSwapIn < 0n) {
       throw new SimulationValidationError(
@@ -129,18 +130,13 @@ export function leverOracleFailures(params: {
       oracle,
       maxSwapIn,
       minCollateralToBuy,
-    }): (
-      | LeverageOracleDeviationError
-      | LeverageOraclePriceUnavailableError
-    )[] => {
+    }): (LeverageOracleDeviationError | LeverageOraclePriceUnavailableError)[] => {
       const oraclePrice = params.prices.get(oracle.toLowerCase()) ?? null;
       if (oraclePrice === null || oraclePrice === 0n) {
-        return [
-          new LeverageOraclePriceUnavailableError(transactionIndex, oracle),
-        ];
+        return [new LeverageOraclePriceUnavailableError(transactionIndex, oracle)];
       }
       const result = computeLeverageOracleDeviation({
-        operation: "lever",
+        operation: 'lever',
         limits: { minCollateralToBuy, maxSwapIn },
         oraclePrice,
       });

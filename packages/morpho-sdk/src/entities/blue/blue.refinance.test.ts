@@ -1,44 +1,37 @@
-import {
-  AccrualPosition,
-  Market,
-  MarketParams,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { createMockClient } from "@morpho-org/test/mock";
-import { type Address, maxUint256 } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { morphoViemExtension } from "../../client/index.js";
+import { AccrualPosition, Market, MarketParams, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { createMockClient } from '@morpho-org/test/mock';
+import { type Address, maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { morphoViemExtension } from '../../client/index.js';
 import {
   MarketIdMismatchError,
   NonPositiveInputError,
   RefinanceSameMarketError,
   RefinanceTokenMismatchError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
-const userAddress: Address = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-const loanToken: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const collateralToken: Address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
-const irm: Address = "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC";
+const userAddress: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+const loanToken: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const collateralToken: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+const irm: Address = '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC';
 const sourceMarketParams = new MarketParams({
   loanToken,
   collateralToken,
-  oracle: "0x1111111111111111111111111111111111111111",
+  oracle: '0x1111111111111111111111111111111111111111',
   irm,
   lltv: 860_000_000_000_000_000n,
 });
 const destinationMarketParams = new MarketParams({
   loanToken,
   collateralToken,
-  oracle: "0x2222222222222222222222222222222222222222",
+  oracle: '0x2222222222222222222222222222222222222222',
   irm,
   lltv: 915_000_000_000_000_000n,
 });
 
-const makePosition = (
-  marketParams: MarketParams,
-  { borrowShares = 0n, collateral = 0n } = {},
-) =>
+const makePosition = (marketParams: MarketParams, { borrowShares = 0n, collateral = 0n } = {}) =>
   new AccrualPosition(
     { user: userAddress, supplyShares: 0n, borrowShares, collateral },
     new Market({
@@ -59,8 +52,8 @@ const makeEntity = () =>
     .client.extend(morphoViemExtension())
     .morpho.blue(sourceMarketParams, mainnet.id);
 
-describe("MorphoBlue.refinance", () => {
-  test("default: builds a full-position BlueBundlesV1 refinance", () => {
+describe('MorphoBlue.refinance', () => {
+  test('default: builds a full-position BlueBundlesV1 refinance', () => {
     const source = makePosition(sourceMarketParams, {
       borrowShares: 10n ** 18n,
       collateral: 10n ** 24n,
@@ -80,7 +73,7 @@ describe("MorphoBlue.refinance", () => {
       .buildTx();
 
     expect(transaction.action).toMatchObject({
-      type: "blueRefinance",
+      type: 'blueRefinance',
       args: {
         sourceMarket: sourceMarketParams.id,
         destinationMarket: destinationMarketParams.id,
@@ -90,7 +83,7 @@ describe("MorphoBlue.refinance", () => {
   });
 
   test.each([{ borrowShares: 0n }, { borrowShares: -1n }])(
-    "error: NonPositiveInputError when source borrow shares are $borrowShares",
+    'error: NonPositiveInputError when source borrow shares are $borrowShares',
     ({ borrowShares }) => {
       expect(() =>
         makeEntity().refinance({
@@ -109,7 +102,7 @@ describe("MorphoBlue.refinance", () => {
     },
   );
 
-  test("error: MarketIdMismatchError on a stale destination id", () => {
+  test('error: MarketIdMismatchError on a stale destination id', () => {
     const staleDestination: MarketParams = Object.assign(
       Object.create(MarketParams.prototype),
       destinationMarketParams,
@@ -132,7 +125,7 @@ describe("MorphoBlue.refinance", () => {
     ).toThrow(MarketIdMismatchError);
   });
 
-  test("error: RefinanceSameMarketError", () => {
+  test('error: RefinanceSameMarketError', () => {
     const source = makePosition(sourceMarketParams, {
       borrowShares: 1n,
       collateral: 10n ** 18n,
@@ -152,38 +145,35 @@ describe("MorphoBlue.refinance", () => {
 
   test.each([
     {
-      field: "loanToken",
-      value: "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+      field: 'loanToken',
+      value: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
     },
     {
-      field: "collateralToken",
-      value: "0x0000000000000000000000000000000000000099",
+      field: 'collateralToken',
+      value: '0x0000000000000000000000000000000000000099',
     },
-  ] as const)(
-    "error: RefinanceTokenMismatchError for $field",
-    ({ field, value }) => {
-      const mismatchedMarketParams = new MarketParams({
-        loanToken: destinationMarketParams.loanToken,
-        collateralToken: destinationMarketParams.collateralToken,
-        oracle: destinationMarketParams.oracle,
-        irm: destinationMarketParams.irm,
-        lltv: destinationMarketParams.lltv,
-        [field]: value,
-      });
-      expect(() =>
-        makeEntity().refinance({
-          userAddress,
-          positionData: makePosition(sourceMarketParams, {
-            borrowShares: 1n,
-            collateral: 10n ** 18n,
-          }),
-          destination: {
-            marketParams: mismatchedMarketParams,
-            positionData: makePosition(mismatchedMarketParams),
-          },
-          deadline: maxUint256,
+  ] as const)('error: RefinanceTokenMismatchError for $field', ({ field, value }) => {
+    const mismatchedMarketParams = new MarketParams({
+      loanToken: destinationMarketParams.loanToken,
+      collateralToken: destinationMarketParams.collateralToken,
+      oracle: destinationMarketParams.oracle,
+      irm: destinationMarketParams.irm,
+      lltv: destinationMarketParams.lltv,
+      [field]: value,
+    });
+    expect(() =>
+      makeEntity().refinance({
+        userAddress,
+        positionData: makePosition(sourceMarketParams, {
+          borrowShares: 1n,
+          collateral: 10n ** 18n,
         }),
-      ).toThrow(RefinanceTokenMismatchError);
-    },
-  );
+        destination: {
+          marketParams: mismatchedMarketParams,
+          positionData: makePosition(mismatchedMarketParams),
+        },
+        deadline: maxUint256,
+      }),
+    ).toThrow(RefinanceTokenMismatchError);
+  });
 });

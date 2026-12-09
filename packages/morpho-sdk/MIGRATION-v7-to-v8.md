@@ -6,7 +6,6 @@
 > `permit2Nonce` option is deprecated and ignored; builders still accept previously collected
 > signatures. Permit2 requirement descriptions below document historical behavior.
 
-
 Version 8 makes token metadata and RPC-backed requirement reads fail closed.
 These calls now throw typed errors instead of returning partial or default values.
 

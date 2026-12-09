@@ -1,20 +1,10 @@
-import { MathLib } from "@morpho-org/morpho-ts";
-import {
-  bytesToHex,
-  decodeAbiParameters,
-  encodeAbiParameters,
-  type Hex,
-  hexToBytes,
-} from "viem";
-import { MAX_COLLATERALS, MAX_OFFER_CAP, MAX_TICK } from "../constants.js";
-import { InvalidOfferParameterError, PayloadDecodeError } from "../errors.js";
-import {
-  type IOffer,
-  Offer,
-  type OfferStruct,
-  OfferUtils,
-} from "../offers/index.js";
-import { isEmptyOfferStruct, isZeroAddress } from "./offerStructInternal.js";
+import { MathLib } from '@morpho-org/morpho-ts';
+import { bytesToHex, decodeAbiParameters, encodeAbiParameters, type Hex, hexToBytes } from 'viem';
+
+import { MAX_COLLATERALS, MAX_OFFER_CAP, MAX_TICK } from '../constants.js';
+import { InvalidOfferParameterError, PayloadDecodeError } from '../errors.js';
+import { type IOffer, Offer, type OfferStruct, OfferUtils } from '../offers/index.js';
+import { isEmptyOfferStruct, isZeroAddress } from './offerStructInternal.js';
 
 /**
  * Midnight mempool payload codec namespace.
@@ -170,7 +160,7 @@ export namespace Payload {
    * console.log(Payload.MAX_PAYLOAD_HEX_LENGTH);
    * ```
    */
-  export const MAX_PAYLOAD_HEX_LENGTH = "0x".length + MAX_PAYLOAD_BYTES * 2;
+  export const MAX_PAYLOAD_HEX_LENGTH = '0x'.length + MAX_PAYLOAD_BYTES * 2;
 
   /**
    * Largest inbound HTTP request body, in bytes, accepted by the API and
@@ -203,51 +193,51 @@ export namespace Payload {
 
   const offerStructAbiComponents = [
     {
-      name: "market",
-      type: "tuple",
+      name: 'market',
+      type: 'tuple',
       components: [
-        { name: "chainId", type: "uint256" },
-        { name: "midnight", type: "address" },
-        { name: "loanToken", type: "address" },
+        { name: 'chainId', type: 'uint256' },
+        { name: 'midnight', type: 'address' },
+        { name: 'loanToken', type: 'address' },
         {
-          name: "collateralParams",
-          type: "tuple[]",
+          name: 'collateralParams',
+          type: 'tuple[]',
           components: [
-            { name: "token", type: "address" },
-            { name: "lltv", type: "uint256" },
-            { name: "liquidationCursor", type: "uint256" },
-            { name: "oracle", type: "address" },
+            { name: 'token', type: 'address' },
+            { name: 'lltv', type: 'uint256' },
+            { name: 'liquidationCursor', type: 'uint256' },
+            { name: 'oracle', type: 'address' },
           ],
         },
-        { name: "maturity", type: "uint256" },
-        { name: "rcfThreshold", type: "uint256" },
-        { name: "enterGate", type: "address" },
-        { name: "liquidatorGate", type: "address" },
+        { name: 'maturity', type: 'uint256' },
+        { name: 'rcfThreshold', type: 'uint256' },
+        { name: 'enterGate', type: 'address' },
+        { name: 'liquidatorGate', type: 'address' },
       ],
     },
-    { name: "buy", type: "bool" },
-    { name: "maker", type: "address" },
-    { name: "start", type: "uint256" },
-    { name: "expiry", type: "uint256" },
-    { name: "tick", type: "uint256" },
-    { name: "group", type: "bytes32" },
-    { name: "callback", type: "address" },
-    { name: "callbackData", type: "bytes" },
-    { name: "receiverIfMakerIsSeller", type: "address" },
-    { name: "ratifier", type: "address" },
-    { name: "reduceOnly", type: "bool" },
-    { name: "maxUnits", type: "uint256" },
-    { name: "maxAssets", type: "uint256" },
-    { name: "continuousFeeCap", type: "uint256" },
+    { name: 'buy', type: 'bool' },
+    { name: 'maker', type: 'address' },
+    { name: 'start', type: 'uint256' },
+    { name: 'expiry', type: 'uint256' },
+    { name: 'tick', type: 'uint256' },
+    { name: 'group', type: 'bytes32' },
+    { name: 'callback', type: 'address' },
+    { name: 'callbackData', type: 'bytes' },
+    { name: 'receiverIfMakerIsSeller', type: 'address' },
+    { name: 'ratifier', type: 'address' },
+    { name: 'reduceOnly', type: 'bool' },
+    { name: 'maxUnits', type: 'uint256' },
+    { name: 'maxAssets', type: 'uint256' },
+    { name: 'continuousFeeCap', type: 'uint256' },
   ] as const;
 
   const itemsAbi = [
     {
-      name: "items",
-      type: "tuple[]",
+      name: 'items',
+      type: 'tuple[]',
       components: [
-        { name: "offer", type: "tuple", components: offerStructAbiComponents },
-        { name: "ratifierData", type: "bytes" },
+        { name: 'offer', type: 'tuple', components: offerStructAbiComponents },
+        { name: 'ratifierData', type: 'bytes' },
       ],
     },
   ] as const;
@@ -325,11 +315,10 @@ export namespace Payload {
     const compressed = await compressItemsPayload(itemBytes);
     const encoded = new Uint8Array(HEADER_BYTES + compressed.length);
     encoded[0] = CURRENT_VERSION;
-    new DataView(
-      encoded.buffer,
-      encoded.byteOffset,
-      encoded.byteLength,
-    ).setUint32(VERSION_PREFIX_BYTES, compressed.length);
+    new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength).setUint32(
+      VERSION_PREFIX_BYTES,
+      compressed.length,
+    );
     encoded.set(compressed, HEADER_BYTES);
     return bytesToHex(encoded);
   }
@@ -386,10 +375,7 @@ export namespace Payload {
    * console.log(items.length);
    * ```
    */
-  export async function decode(
-    payload: Hex,
-    options?: DecodeOptions,
-  ): Promise<Item[]> {
+  export async function decode(payload: Hex, options?: DecodeOptions): Promise<Item[]> {
     const { compressed, maxItems } = parseWirePayload(payload, options);
     return decodeItems(await decompressItemsPayload(compressed), maxItems);
   }
@@ -440,7 +426,7 @@ export namespace Payload {
         throw error;
       }
       throw new PayloadDecodeError(
-        "decompression failed",
+        'decompression failed',
         error instanceof Error ? error : undefined,
       );
     }
@@ -455,19 +441,15 @@ export namespace Payload {
   function parseWirePayload(payload: Hex, options: DecodeOptions | undefined) {
     const maxItems = resolveMaxItems(options?.maxItems);
     if (payload.length > MAX_PAYLOAD_HEX_LENGTH) {
-      throw new PayloadDecodeError(
-        `payload hex exceeds ${MAX_PAYLOAD_HEX_LENGTH} characters`,
-      );
+      throw new PayloadDecodeError(`payload hex exceeds ${MAX_PAYLOAD_HEX_LENGTH} characters`);
     }
     const bytes = hexToBytes(payload);
     if (bytes.length < HEADER_BYTES) {
-      throw new PayloadDecodeError("payload too short for header");
+      throw new PayloadDecodeError('payload too short for header');
     }
     const version = bytes[0];
     if (version !== (CURRENT_VERSION & 0xff)) {
-      throw new PayloadDecodeError(
-        `invalid version: expected ${CURRENT_VERSION}, got ${version}`,
-      );
+      throw new PayloadDecodeError(`invalid version: expected ${CURRENT_VERSION}, got ${version}`);
     }
     const compressedLength = new DataView(
       bytes.buffer,
@@ -476,9 +458,7 @@ export namespace Payload {
     ).getUint32(VERSION_PREFIX_BYTES);
     const compressedEnd = HEADER_BYTES + compressedLength;
     if (compressedEnd > bytes.length) {
-      throw new PayloadDecodeError(
-        "payload truncated before declared gzip length",
-      );
+      throw new PayloadDecodeError('payload truncated before declared gzip length');
     }
     const suffixLength = bytes.length - compressedEnd;
     if (suffixLength > MAX_ATTRIBUTION_SUFFIX_BYTES) {
@@ -492,10 +472,7 @@ export namespace Payload {
     };
   }
 
-  function decodeItems(
-    decoded: Uint8Array,
-    maxItems: number | undefined,
-  ): Item[] {
+  function decodeItems(decoded: Uint8Array, maxItems: number | undefined): Item[] {
     assertAbiItemCountWithinCallerLimit(decoded, maxItems);
 
     const items = decodeItemsBytes(decoded);
@@ -512,7 +489,7 @@ export namespace Payload {
       [raw] = decodeAbiParameters(itemsAbi, bytesToHex(decoded));
     } catch (error) {
       throw new PayloadDecodeError(
-        "items abi decode failed",
+        'items abi decode failed',
         error instanceof Error ? error : undefined,
       );
     }
@@ -529,19 +506,13 @@ export namespace Payload {
         throw error;
       }
       if (error instanceof Error) {
-        throw new PayloadDecodeError(
-          `invalid offer bytes: ${error.message}`,
-          error,
-        );
+        throw new PayloadDecodeError(`invalid offer bytes: ${error.message}`, error);
       }
       throw error;
     }
   }
 
-  function assertCanonicalItemsBytes(
-    items: readonly Item[],
-    decoded: Uint8Array,
-  ): void {
+  function assertCanonicalItemsBytes(items: readonly Item[], decoded: Uint8Array): void {
     const canonical = encodeAbiParameters(itemsAbi, [
       items.map((item) => ({
         offer: OfferUtils.toStruct({ offer: item.offer }),
@@ -549,7 +520,7 @@ export namespace Payload {
       })),
     ]);
     if (canonical !== bytesToHex(decoded)) {
-      throw new PayloadDecodeError("items payload has non-canonical ABI bytes");
+      throw new PayloadDecodeError('items payload has non-canonical ABI bytes');
     }
   }
 
@@ -559,30 +530,28 @@ export namespace Payload {
     }
 
     assertCollateralParams(offer);
-    assertSafeTimestamp("market.maturity", offer.market.maturity);
+    assertSafeTimestamp('market.maturity', offer.market.maturity);
     assertMaturityAt15Utc(offer.market.maturity);
-    assertSafeTimestamp("start", offer.start);
-    assertSafeTimestamp("expiry", offer.expiry);
+    assertSafeTimestamp('start', offer.start);
+    assertSafeTimestamp('expiry', offer.expiry);
     assertApiValidOfferTimeRange(offer);
 
     if (offer.buy && !isZeroAddress(offer.receiverIfMakerIsSeller)) {
       throw new PayloadDecodeError(
-        "invalid offer bytes: receiverIfMakerIsSeller must be zero for buy offers",
+        'invalid offer bytes: receiverIfMakerIsSeller must be zero for buy offers',
       );
     }
     if (offer.expiry > offer.market.maturity) {
       throw new PayloadDecodeError(
-        "invalid offer bytes: expiry must be before or equal to maturity",
+        'invalid offer bytes: expiry must be before or equal to maturity',
       );
     }
     if (offer.tick > MAX_TICK) {
-      throw new PayloadDecodeError(
-        `invalid offer bytes: tick exceeds maximum ${MAX_TICK}`,
-      );
+      throw new PayloadDecodeError(`invalid offer bytes: tick exceeds maximum ${MAX_TICK}`);
     }
     if ((offer.maxUnits === 0n) === (offer.maxAssets === 0n)) {
       throw new PayloadDecodeError(
-        "invalid offer bytes: exactly one of maxUnits and maxAssets must be non-zero",
+        'invalid offer bytes: exactly one of maxUnits and maxAssets must be non-zero',
       );
     }
     if (offer.maxUnits > MAX_OFFER_CAP) {
@@ -596,9 +565,7 @@ export namespace Payload {
       );
     }
     if (offer.continuousFeeCap < 0n) {
-      throw new PayloadDecodeError(
-        "invalid offer bytes: continuousFeeCap must be non-negative",
-      );
+      throw new PayloadDecodeError('invalid offer bytes: continuousFeeCap must be non-negative');
     }
   }
 
@@ -607,10 +574,7 @@ export namespace Payload {
       OfferUtils.validateOfferTimeRange(offer);
     } catch (error) {
       if (error instanceof InvalidOfferParameterError) {
-        throw new PayloadDecodeError(
-          `invalid offer bytes: ${error.message}`,
-          error,
-        );
+        throw new PayloadDecodeError(`invalid offer bytes: ${error.message}`, error);
       }
       throw error;
     }
@@ -619,9 +583,7 @@ export namespace Payload {
   function assertCollateralParams(offer: OfferStruct): void {
     const collateralParams = offer.market.collateralParams;
     if (collateralParams.length === 0) {
-      throw new PayloadDecodeError(
-        "invalid offer bytes: at least one collateral required",
-      );
+      throw new PayloadDecodeError('invalid offer bytes: at least one collateral required');
     }
     if (collateralParams.length > Number(MAX_COLLATERALS)) {
       throw new PayloadDecodeError(
@@ -636,10 +598,7 @@ export namespace Payload {
           `invalid offer bytes: collateral lltv must be between 0 and WAD, got ${params.lltv}`,
         );
       }
-      if (
-        params.liquidationCursor < 0n ||
-        params.liquidationCursor >= MathLib.WAD
-      ) {
+      if (params.liquidationCursor < 0n || params.liquidationCursor >= MathLib.WAD) {
         throw new PayloadDecodeError(
           `invalid offer bytes: collateral liquidationCursor must be between 0 and WAD, exclusive of WAD, got ${params.liquidationCursor}`,
         );
@@ -648,21 +607,14 @@ export namespace Payload {
         MathLib.WAD,
         MathLib.WAD,
         MathLib.WAD -
-          MathLib.mulDivDown(
-            params.liquidationCursor,
-            MathLib.WAD - params.lltv,
-            MathLib.WAD,
-          ),
+          MathLib.mulDivDown(params.liquidationCursor, MathLib.WAD - params.lltv, MathLib.WAD),
       );
       if (maxLif > 2n * MathLib.WAD) {
         throw new PayloadDecodeError(
           `invalid offer bytes: computed collateral maxLif exceeds 2 WAD, got ${maxLif}`,
         );
       }
-      if (
-        params.lltv !== MathLib.WAD &&
-        params.lltv * maxLif > 999000000000000000n * MathLib.WAD
-      ) {
+      if (params.lltv !== MathLib.WAD && params.lltv * maxLif > 999000000000000000n * MathLib.WAD) {
         throw new PayloadDecodeError(
           `invalid offer bytes: computed collateral maxLif ${maxLif} is too high for lltv ${params.lltv}`,
         );
@@ -670,14 +622,10 @@ export namespace Payload {
 
       const token = params.token.toLowerCase();
       if (isZeroAddress(token)) {
-        throw new PayloadDecodeError(
-          "invalid offer bytes: collateral token must be non-zero",
-        );
+        throw new PayloadDecodeError('invalid offer bytes: collateral token must be non-zero');
       }
       if (previousToken != null && previousToken >= token) {
-        throw new PayloadDecodeError(
-          "invalid offer bytes: collaterals must be sorted and unique",
-        );
+        throw new PayloadDecodeError('invalid offer bytes: collaterals must be sorted and unique');
       }
       previousToken = token;
     }
@@ -699,9 +647,7 @@ export namespace Payload {
       date.getUTCSeconds() !== 0 ||
       date.getUTCMilliseconds() !== 0
     ) {
-      throw new PayloadDecodeError(
-        "invalid offer bytes: maturity must be at 15:00:00 UTC",
-      );
+      throw new PayloadDecodeError('invalid offer bytes: maturity must be at 15:00:00 UTC');
     }
   }
 
@@ -710,9 +656,7 @@ export namespace Payload {
       return undefined;
     }
     if (!Number.isInteger(maxItems) || maxItems < 1) {
-      throw new PayloadDecodeError(
-        `maxItems must be a positive integer: got ${maxItems}`,
-      );
+      throw new PayloadDecodeError(`maxItems must be a positive integer: got ${maxItems}`);
     }
 
     return maxItems;
@@ -720,14 +664,11 @@ export namespace Payload {
 
   function assertNonEmptyItemCount(count: number): void {
     if (count === 0) {
-      throw new PayloadDecodeError("items payload is empty");
+      throw new PayloadDecodeError('items payload is empty');
     }
   }
 
-  function assertCallerItemCountLimit(
-    count: number,
-    maxItems: number | undefined,
-  ): void {
+  function assertCallerItemCountLimit(count: number, maxItems: number | undefined): void {
     if (maxItems === undefined) {
       return;
     }
@@ -736,9 +677,7 @@ export namespace Payload {
     }
   }
 
-  async function compressItemsPayload(
-    payload: Uint8Array,
-  ): Promise<Uint8Array> {
+  async function compressItemsPayload(payload: Uint8Array): Promise<Uint8Array> {
     if (payload.length > MAX_DECOMPRESSED_ITEMS_BYTES) {
       throw new PayloadDecodeError(
         `decompressed items exceed ${MAX_DECOMPRESSED_ITEMS_BYTES} bytes`,
@@ -746,42 +685,34 @@ export namespace Payload {
     }
     let compressed: Uint8Array;
     try {
-      const stream = singleChunkStream(payload).pipeThrough(
-        new CompressionStream("gzip"),
-      );
+      const stream = singleChunkStream(payload).pipeThrough(new CompressionStream('gzip'));
       compressed = new Uint8Array(await new Response(stream).arrayBuffer());
     } catch (error) {
       throw new PayloadDecodeError(
-        "compression failed",
+        'compression failed',
         error instanceof Error ? error : undefined,
       );
     }
     if (compressed.length > MAX_COMPRESSED_ITEMS_BYTES) {
-      throw new PayloadDecodeError(
-        `compressed items exceed ${MAX_COMPRESSED_ITEMS_BYTES} bytes`,
-      );
+      throw new PayloadDecodeError(`compressed items exceed ${MAX_COMPRESSED_ITEMS_BYTES} bytes`);
     }
     return compressed;
   }
 
   function assertCompressedItemsLength(compressed: Uint8Array): void {
     if (compressed.length === 0) {
-      throw new PayloadDecodeError("decompression failed");
+      throw new PayloadDecodeError('decompression failed');
     }
     if (compressed.length > MAX_COMPRESSED_ITEMS_BYTES) {
-      throw new PayloadDecodeError(
-        `compressed items exceed ${MAX_COMPRESSED_ITEMS_BYTES} bytes`,
-      );
+      throw new PayloadDecodeError(`compressed items exceed ${MAX_COMPRESSED_ITEMS_BYTES} bytes`);
     }
   }
 
-  async function decompressItemsPayload(
-    compressed: Uint8Array,
-  ): Promise<Uint8Array> {
+  async function decompressItemsPayload(compressed: Uint8Array): Promise<Uint8Array> {
     assertCompressedItemsLength(compressed);
 
     const reader = singleChunkStream(compressed)
-      .pipeThrough(new DecompressionStream("gzip"))
+      .pipeThrough(new DecompressionStream('gzip'))
       .getReader();
     const chunks: Uint8Array[] = [];
     let totalLength = 0;
@@ -805,7 +736,7 @@ export namespace Payload {
         throw error;
       }
       throw new PayloadDecodeError(
-        "decompression failed",
+        'decompression failed',
         error instanceof Error ? error : undefined,
       );
     }
@@ -833,9 +764,7 @@ export namespace Payload {
     maxItems: number | undefined,
   ): void {
     if (decoded.length < ABI_ARRAY_HEAD_BYTES) {
-      throw new PayloadDecodeError(
-        "items payload truncated before ABI array head",
-      );
+      throw new PayloadDecodeError('items payload truncated before ABI array head');
     }
     if (maxItems === undefined) {
       return;
@@ -846,11 +775,9 @@ export namespace Payload {
         throw new PayloadDecodeError(`items payload exceeds ${maxItems} items`);
       }
     }
-    const length = new DataView(
-      decoded.buffer,
-      decoded.byteOffset,
-      decoded.byteLength,
-    ).getUint32(ABI_LENGTH_LOW_OFFSET);
+    const length = new DataView(decoded.buffer, decoded.byteOffset, decoded.byteLength).getUint32(
+      ABI_LENGTH_LOW_OFFSET,
+    );
     if (length > maxItems) {
       throw new PayloadDecodeError(`items payload exceeds ${maxItems} items`);
     }

@@ -1,5 +1,5 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { secp256k1 } from '@noble/curves/secp256k1';
 import {
   type Address,
   concatHex,
@@ -8,84 +8,72 @@ import {
   isAddressEqual,
   serializeSignature,
   toHex,
-} from "viem";
-import { publicKeyToAddress } from "viem/accounts";
-import { normalizeBundlesSignature } from "../actions/bundles/common.js";
-import { encodeErc20Approval } from "../actions/index.js";
-import { InvalidSignatureError } from "../types/error.js";
-import type { Transaction } from "../types/index.js";
+} from 'viem';
+import { publicKeyToAddress } from 'viem/accounts';
+
+import type { Transaction } from '../types/index.js';
+import type { Action, SignatureRequest, Step, TransactionPlan } from './types.js';
+
+import { normalizeBundlesSignature } from '../actions/bundles/common.js';
+import { encodeErc20Approval } from '../actions/index.js';
+import { InvalidSignatureError } from '../types/error.js';
 import {
   buildMorphoAuthorization,
   validateMorphoAuthorizationRequest,
-} from "./blue/authorization.js";
-import { buildBlueBorrow } from "./blue/borrow.js";
-import { buildBlueRefinance } from "./blue/refinance.js";
-import { buildBlueRepay, validateBlueRepayPermit } from "./blue/repay.js";
+} from './blue/authorization.js';
+import { buildBlueBorrow } from './blue/borrow.js';
+import { buildBlueRefinance } from './blue/refinance.js';
+import { buildBlueRepay, validateBlueRepayPermit } from './blue/repay.js';
 import {
   buildBlueRepayWithdrawCollateral,
   validateRepayWithdrawCollateralRequest,
-} from "./blue/repayWithdrawCollateral.js";
-import {
-  buildBlueSupply,
-  validateBlueSupplyPermitRequest,
-} from "./blue/supply.js";
+} from './blue/repayWithdrawCollateral.js';
+import { buildBlueSupply, validateBlueSupplyPermitRequest } from './blue/supply.js';
 import {
   buildBlueSupplyCollateral,
   validateSupplyCollateralPermitRequest,
-} from "./blue/supplyCollateral.js";
+} from './blue/supplyCollateral.js';
 import {
   buildBlueSupplyCollateralBorrow,
   validateSupplyCollateralBorrowRequest,
-} from "./blue/supplyCollateralBorrow.js";
-import {
-  buildBlueWithdraw,
-  validateBlueWithdrawAuthorizationRequest,
-} from "./blue/withdraw.js";
-import { buildBlueWithdrawBuyCallback } from "./blue/withdrawBuyCallback.js";
+} from './blue/supplyCollateralBorrow.js';
+import { buildBlueWithdraw, validateBlueWithdrawAuthorizationRequest } from './blue/withdraw.js';
+import { buildBlueWithdrawBuyCallback } from './blue/withdrawBuyCallback.js';
 import {
   buildBlueWithdrawCollateral,
   validateBlueWithdrawCollateralAuthorizationRequest,
-} from "./blue/withdrawCollateral.js";
-import {
-  IncompleteTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "./error.js";
-import { buildMidnightAuthorization } from "./midnight/authorization.js";
-import { buildMidnightCancelOffers } from "./midnight/cancelOffers.js";
-import { buildMidnightMakerPublication } from "./midnight/makerPublication.js";
-import { buildMidnightRedeem } from "./midnight/redeem.js";
-import { buildMidnightRepayWithdrawCollateral } from "./midnight/repayWithdrawCollateral.js";
-import { buildMidnightSupplyCollateral } from "./midnight/supplyCollateral.js";
-import { buildMidnightSupplyCollateralBatch } from "./midnight/supplyCollateralBatch.js";
-import { buildMidnightSupplyCollateralWithNative } from "./midnight/supplyCollateralWithNative.js";
-import { buildMidnightTakeBorrow } from "./midnight/takeBorrow.js";
-import { buildMidnightTakeLend } from "./midnight/takeLend.js";
-import { buildMidnightTakeRepayWithdrawCollateral } from "./midnight/takeRepayWithdrawCollateral.js";
-import { buildMidnightTakeWithdraw } from "./midnight/takeWithdraw.js";
-import { buildMidnightWithdrawCollateral } from "./midnight/withdrawCollateral.js";
-import { buildMidnightWithdrawCollateralBatch } from "./midnight/withdrawCollateralBatch.js";
-import { validateVaultPermitRequest } from "./permit.js";
-import type {
-  Action,
-  SignatureRequest,
-  Step,
-  TransactionPlan,
-} from "./types.js";
-import { validateTransactionPlanActions } from "./validateActions.js";
-import { validateTransactionPlanHeader } from "./validation.js";
-import { isVaultPermitAction } from "./vaultBinding.js";
-import { buildVaultV1Deposit } from "./vaultv1/deposit.js";
-import { buildVaultV1InKindRedeem } from "./vaultv1/inKindRedeem.js";
-import { buildVaultV1MigrateToV2 } from "./vaultv1/migrateToV2.js";
-import { buildVaultV1Redeem } from "./vaultv1/redeem.js";
-import { buildVaultV1Withdraw } from "./vaultv1/withdraw.js";
-import { buildVaultV2Deposit } from "./vaultv2/deposit.js";
-import { buildVaultV2ForceRedeem } from "./vaultv2/forceRedeem.js";
-import { buildVaultV2ForceWithdraw } from "./vaultv2/forceWithdraw.js";
-import { buildVaultV2InKindRedeem } from "./vaultv2/inKindRedeem.js";
-import { buildVaultV2Redeem } from "./vaultv2/redeem.js";
-import { buildVaultV2Withdraw } from "./vaultv2/withdraw.js";
-import { validateTransactionPlanVersion } from "./version.js";
+} from './blue/withdrawCollateral.js';
+import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
+import { buildMidnightAuthorization } from './midnight/authorization.js';
+import { buildMidnightCancelOffers } from './midnight/cancelOffers.js';
+import { buildMidnightMakerPublication } from './midnight/makerPublication.js';
+import { buildMidnightRedeem } from './midnight/redeem.js';
+import { buildMidnightRepayWithdrawCollateral } from './midnight/repayWithdrawCollateral.js';
+import { buildMidnightSupplyCollateral } from './midnight/supplyCollateral.js';
+import { buildMidnightSupplyCollateralBatch } from './midnight/supplyCollateralBatch.js';
+import { buildMidnightSupplyCollateralWithNative } from './midnight/supplyCollateralWithNative.js';
+import { buildMidnightTakeBorrow } from './midnight/takeBorrow.js';
+import { buildMidnightTakeLend } from './midnight/takeLend.js';
+import { buildMidnightTakeRepayWithdrawCollateral } from './midnight/takeRepayWithdrawCollateral.js';
+import { buildMidnightTakeWithdraw } from './midnight/takeWithdraw.js';
+import { buildMidnightWithdrawCollateral } from './midnight/withdrawCollateral.js';
+import { buildMidnightWithdrawCollateralBatch } from './midnight/withdrawCollateralBatch.js';
+import { validateVaultPermitRequest } from './permit.js';
+import { validateTransactionPlanActions } from './validateActions.js';
+import { validateTransactionPlanHeader } from './validation.js';
+import { isVaultPermitAction } from './vaultBinding.js';
+import { buildVaultV1Deposit } from './vaultv1/deposit.js';
+import { buildVaultV1InKindRedeem } from './vaultv1/inKindRedeem.js';
+import { buildVaultV1MigrateToV2 } from './vaultv1/migrateToV2.js';
+import { buildVaultV1Redeem } from './vaultv1/redeem.js';
+import { buildVaultV1Withdraw } from './vaultv1/withdraw.js';
+import { buildVaultV2Deposit } from './vaultv2/deposit.js';
+import { buildVaultV2ForceRedeem } from './vaultv2/forceRedeem.js';
+import { buildVaultV2ForceWithdraw } from './vaultv2/forceWithdraw.js';
+import { buildVaultV2InKindRedeem } from './vaultv2/inKindRedeem.js';
+import { buildVaultV2Redeem } from './vaultv2/redeem.js';
+import { buildVaultV2Withdraw } from './vaultv2/withdraw.js';
+import { validateTransactionPlanVersion } from './version.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -131,19 +119,17 @@ export function applySignatures(
   getPendingSignatureRequests({
     ...plan,
     signatureRequests: plan.signatureRequests.map((request) =>
-      updatedIds.has(request.id)
-        ? { ...request, signature: undefined }
-        : request,
+      updatedIds.has(request.id) ? { ...request, signature: undefined } : request,
     ),
   });
   const requests = plan.signatureRequests;
   const updates = new Map<string, Hex>();
   for (const { id, signature } of signatures) {
     if (!requests.some((request) => request.id === id)) {
-      throw new TransactionPlanSignatureMismatchError(id, "reference");
+      throw new TransactionPlanSignatureMismatchError(id, 'reference');
     }
     if (updates.has(id)) {
-      throw new TransactionPlanSignatureMismatchError(id, "duplicate");
+      throw new TransactionPlanSignatureMismatchError(id, 'duplicate');
     }
     updates.set(id, signature);
   }
@@ -153,7 +139,7 @@ export function applySignatures(
   for (const [id, signature] of updates) {
     const request = requests.find((candidate) => candidate.id === id);
     if (request === undefined) {
-      throw new TransactionPlanSignatureMismatchError(id, "reference");
+      throw new TransactionPlanSignatureMismatchError(id, 'reference');
     }
     updates.set(id, verifyPlanSignature(request, signature));
   }
@@ -167,17 +153,11 @@ export function applySignatures(
 }
 
 /** @internal Verifies and normalizes a signature offline after the request has been validated against its action. */
-export function verifyPlanSignature(
-  request: SignatureRequest,
-  signature: Hex,
-): Hex {
+export function verifyPlanSignature(request: SignatureRequest, signature: Hex): Hex {
   const normalized = normalizeBundlesSignature(signature);
   let recovered: Address;
   try {
-    const ecdsa = new secp256k1.Signature(
-      BigInt(normalized.r),
-      BigInt(normalized.s),
-    );
+    const ecdsa = new secp256k1.Signature(BigInt(normalized.r), BigInt(normalized.s));
     if (ecdsa.hasHighS()) {
       throw new InvalidSignatureError();
     }
@@ -189,9 +169,7 @@ export function verifyPlanSignature(
     throw new InvalidSignatureError();
   }
   const signer =
-    request.kind === "permit"
-      ? (request.typedData.message.owner as Address)
-      : request.args.owner;
+    request.kind === 'permit' ? (request.typedData.message.owner as Address) : request.args.owner;
   if (!isAddressEqual(recovered, signer)) {
     throw new InvalidSignatureError();
   }
@@ -201,19 +179,15 @@ export function verifyPlanSignature(
 /** @internal Lists the signature request IDs a step's action names, in role order. */
 function getStepSignatureRequestIds(step: Step): readonly string[] {
   const { action } = step;
-  if (!("signatureRequestIds" in action)) {
+  if (!('signatureRequestIds' in action)) {
     return [];
   }
-  return Object.values(action.signatureRequestIds).filter(
-    (id): id is string => id !== undefined,
-  );
+  return Object.values(action.signatureRequestIds).filter((id): id is string => id !== undefined);
 }
 
 function actionDataKeys(value: Record<string, unknown>): string[] {
   const keys = Object.keys(value);
-  return Array.isArray(value)
-    ? keys
-    : keys.filter((key) => value[key] !== undefined);
+  return Array.isArray(value) ? keys : keys.filter((key) => value[key] !== undefined);
 }
 
 function equalActionData(left: Action, right: Action): boolean {
@@ -223,12 +197,7 @@ function equalActionData(left: Action, right: Action): boolean {
     if (Object.is(a, b)) {
       continue;
     }
-    if (
-      typeof a !== "object" ||
-      a === null ||
-      typeof b !== "object" ||
-      b === null
-    ) {
+    if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) {
       return false;
     }
     if (Array.isArray(a) || Array.isArray(b)) {
@@ -268,24 +237,18 @@ function equalActionData(left: Action, right: Action): boolean {
 }
 
 function validateSignatureRequest(request: SignatureRequest, action: Action) {
-  if (action.type === "blueSupplyCollateralBorrow") {
+  if (action.type === 'blueSupplyCollateralBorrow') {
     return validateSupplyCollateralBorrowRequest(request, action);
   }
-  if (
-    request.kind === "morphoAuthorization" &&
-    action.type === "blueWithdraw"
-  ) {
+  if (request.kind === 'morphoAuthorization' && action.type === 'blueWithdraw') {
     return validateBlueWithdrawAuthorizationRequest(request, action);
   }
-  if (
-    request.kind === "morphoAuthorization" &&
-    action.type === "blueWithdrawCollateral"
-  ) {
+  if (request.kind === 'morphoAuthorization' && action.type === 'blueWithdrawCollateral') {
     return validateBlueWithdrawCollateralAuthorizationRequest(request, action);
   }
   if (
-    request.kind === "morphoAuthorization" &&
-    action.type === "blueBorrow" &&
+    request.kind === 'morphoAuthorization' &&
+    action.type === 'blueBorrow' &&
     action.signatureRequestIds.morphoAuthorization === request.id
   ) {
     return validateMorphoAuthorizationRequest(request, {
@@ -293,25 +256,25 @@ function validateSignatureRequest(request: SignatureRequest, action: Action) {
       nonce: action.inputs.authorizationNonce,
     });
   }
-  if (request.kind === "permit" && action.type === "blueSupplyCollateral") {
+  if (request.kind === 'permit' && action.type === 'blueSupplyCollateral') {
     return validateSupplyCollateralPermitRequest(request, action);
   }
   if (
-    request.kind === "permit" &&
-    action.type === "blueSupply" &&
+    request.kind === 'permit' &&
+    action.type === 'blueSupply' &&
     action.signatureRequestIds.tokenPermit === request.id
   ) {
     return validateBlueSupplyPermitRequest(request, action);
   }
-  if (request.kind === "permit" && action.type === "blueRepay") {
+  if (request.kind === 'permit' && action.type === 'blueRepay') {
     return validateBlueRepayPermit(request, action);
   }
-  if (action.type === "blueRepayWithdrawCollateral") {
+  if (action.type === 'blueRepayWithdrawCollateral') {
     return validateRepayWithdrawCollateralRequest(request, action);
   }
   if (
-    request.kind === "morphoAuthorization" &&
-    action.type === "blueRefinance" &&
+    request.kind === 'morphoAuthorization' &&
+    action.type === 'blueRefinance' &&
     action.signatureRequestIds.morphoAuthorization === request.id &&
     action.inputs.authorizationNonce !== undefined
   ) {
@@ -320,11 +283,11 @@ function validateSignatureRequest(request: SignatureRequest, action: Action) {
       nonce: action.inputs.authorizationNonce,
     });
   }
-  if (request.kind === "permit" && isVaultPermitAction(action)) {
+  if (request.kind === 'permit' && isVaultPermitAction(action)) {
     validateVaultPermitRequest(request, action);
     return;
   }
-  throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+  throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
 }
 
 /**
@@ -348,9 +311,7 @@ function validateSignatureRequest(request: SignatureRequest, action: Action) {
  *   getPendingSignatureRequests(plan).map(({ id, kind, typedData }) => ({ id, kind, typedData }));
  * ```
  */
-export function getPendingSignatureRequests(
-  plan: TransactionPlan,
-): readonly SignatureRequest[] {
+export function getPendingSignatureRequests(plan: TransactionPlan): readonly SignatureRequest[] {
   // Reject unknown formats before interpreting stored fields.
   validateTransactionPlanVersion(plan.version);
   // Reject unknown actions before exposing signature requests.
@@ -361,7 +322,7 @@ export function getPendingSignatureRequests(
   for (const step of plan.steps) {
     for (const id of getStepSignatureRequestIds(step)) {
       if (referenced.has(id)) {
-        throw new TransactionPlanSignatureMismatchError(id, "reference");
+        throw new TransactionPlanSignatureMismatchError(id, 'reference');
       }
       referenced.set(id, [...(referenced.get(id) ?? []), step.action]);
     }
@@ -369,7 +330,7 @@ export function getPendingSignatureRequests(
   for (const request of plan.signatureRequests) {
     const actions = referenced.get(request.id);
     if (actions === undefined) {
-      throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+      throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
     }
     for (const action of actions) {
       validateSignatureRequest(request, action);
@@ -380,97 +341,95 @@ export function getPendingSignatureRequests(
     }
   }
   return [...referenced.keys()].flatMap((id) => {
-    const request = plan.signatureRequests.find(
-      (candidate) => candidate.id === id,
-    );
+    const request = plan.signatureRequests.find((candidate) => candidate.id === id);
     return request && request.signature === undefined ? [request] : [];
   });
 }
 
 function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
   switch (action.type) {
-    case "vaultV2ForceRedeem":
+    case 'vaultV2ForceRedeem':
       return buildVaultV2ForceRedeem(action);
-    case "vaultV1MigrateToV2":
+    case 'vaultV1MigrateToV2':
       return buildVaultV1MigrateToV2(action, requests);
-    case "vaultV1InKindRedeem":
+    case 'vaultV1InKindRedeem':
       return buildVaultV1InKindRedeem(action, requests);
-    case "blueSupply":
+    case 'blueSupply':
       return buildBlueSupply(action, requests);
-    case "blueSupplyCollateral":
+    case 'blueSupplyCollateral':
       return buildBlueSupplyCollateral(action, requests);
-    case "blueBorrow":
+    case 'blueBorrow':
       return buildBlueBorrow(action, requests);
-    case "blueSupplyCollateralBorrow":
+    case 'blueSupplyCollateralBorrow':
       return buildBlueSupplyCollateralBorrow(action, requests);
-    case "blueRepay":
+    case 'blueRepay':
       return buildBlueRepay(action, requests);
-    case "blueWithdraw":
+    case 'blueWithdraw':
       return buildBlueWithdraw(action, requests);
-    case "blueWithdrawCollateral":
+    case 'blueWithdrawCollateral':
       return buildBlueWithdrawCollateral(action, requests);
-    case "blueWithdrawBuyCallback":
+    case 'blueWithdrawBuyCallback':
       return buildBlueWithdrawBuyCallback(action);
-    case "blueRepayWithdrawCollateral":
+    case 'blueRepayWithdrawCollateral':
       return buildBlueRepayWithdrawCollateral(action, requests);
-    case "blueRefinance":
+    case 'blueRefinance':
       return buildBlueRefinance(action, requests);
-    case "erc20Approval":
+    case 'erc20Approval':
       return encodeErc20Approval({
         ...action.inputs,
         amount: action.inputs.assets ?? action.inputs.shares,
       });
-    case "vaultV1Deposit":
+    case 'vaultV1Deposit':
       return buildVaultV1Deposit(action, requests);
-    case "morphoAuthorization":
+    case 'morphoAuthorization':
       return buildMorphoAuthorization(action);
-    case "midnightAuthorization":
+    case 'midnightAuthorization':
       return buildMidnightAuthorization(action);
-    case "midnightMakeBorrow":
-    case "midnightMakeLend":
-    case "midnightMakeRepay":
-    case "midnightMakeWithdraw":
-    case "midnightSupplyCollateralMakeBorrow":
-    case "midnightSupplyBlueMakeLend":
+    case 'midnightMakeBorrow':
+    case 'midnightMakeLend':
+    case 'midnightMakeRepay':
+    case 'midnightMakeWithdraw':
+    case 'midnightSupplyCollateralMakeBorrow':
+    case 'midnightSupplyBlueMakeLend':
       return buildMidnightMakerPublication(action);
-    case "midnightTakeBorrow":
-    case "midnightSupplyCollateralTakeBorrow":
+    case 'midnightTakeBorrow':
+    case 'midnightSupplyCollateralTakeBorrow':
       return buildMidnightTakeBorrow(action);
-    case "midnightTakeWithdraw":
+    case 'midnightTakeWithdraw':
       return buildMidnightTakeWithdraw(action);
-    case "midnightRepayWithdrawCollateral":
+    case 'midnightRepayWithdrawCollateral':
       return buildMidnightRepayWithdrawCollateral(action);
-    case "midnightTakeLend":
+    case 'midnightTakeLend':
       return buildMidnightTakeLend(action);
-    case "midnightSupplyCollateral":
+    case 'midnightSupplyCollateral':
       return buildMidnightSupplyCollateral(action);
-    case "midnightSupplyCollateralBatch":
+    case 'midnightSupplyCollateralBatch':
       return buildMidnightSupplyCollateralBatch(action);
-    case "midnightSupplyCollateralWithNative":
+    case 'midnightSupplyCollateralWithNative':
       return buildMidnightSupplyCollateralWithNative(action);
-    case "midnightWithdrawCollateral":
+    case 'midnightWithdrawCollateral':
       return buildMidnightWithdrawCollateral(action);
-    case "midnightWithdrawCollateralBatch":
+    case 'midnightWithdrawCollateralBatch':
       return buildMidnightWithdrawCollateralBatch(action);
-    case "midnightRedeem":
+    case 'midnightRedeem':
       return buildMidnightRedeem(action);
-    case "midnightTakeRepayWithdrawCollateral":
+    case 'midnightTakeRepayWithdrawCollateral':
       return buildMidnightTakeRepayWithdrawCollateral(action);
-    case "midnightCancelOffers":
+    case 'midnightCancelOffers':
       return buildMidnightCancelOffers(action);
-    case "vaultV2Deposit":
+    case 'vaultV2Deposit':
       return buildVaultV2Deposit(action, requests);
-    case "vaultV2Withdraw":
+    case 'vaultV2Withdraw':
       return buildVaultV2Withdraw(action, requests);
-    case "vaultV2Redeem":
+    case 'vaultV2Redeem':
       return buildVaultV2Redeem(action, requests);
-    case "vaultV2ForceWithdraw":
+    case 'vaultV2ForceWithdraw':
       return buildVaultV2ForceWithdraw(action, requests);
-    case "vaultV1Withdraw":
+    case 'vaultV1Withdraw':
       return buildVaultV1Withdraw(action, requests);
-    case "vaultV1Redeem":
+    case 'vaultV1Redeem':
       return buildVaultV1Redeem(action, requests);
-    case "vaultV2InKindRedeem":
+    case 'vaultV2InKindRedeem':
       return buildVaultV2InKindRedeem(action, requests);
   }
 }
@@ -481,50 +440,50 @@ function encodeStep(action: Action, requests: readonly SignatureRequest[]) {
  * must be listed, so a new type does not compile until its role is chosen.
  */
 export const CALLDATA_ORIGIN_ROLE = {
-  blueBorrow: "operation",
-  blueRefinance: "operation",
-  blueRepay: "operation",
-  blueRepayWithdrawCollateral: "operation",
-  blueSupply: "operation",
-  blueSupplyCollateral: "operation",
-  blueSupplyCollateralBorrow: "operation",
-  blueWithdraw: "operation",
-  blueWithdrawBuyCallback: "operation",
-  blueWithdrawCollateral: "operation",
-  erc20Approval: "prerequisite",
-  midnightAuthorization: "prerequisite",
-  midnightCancelOffers: "operation",
-  midnightMakeBorrow: "operation",
-  midnightMakeLend: "operation",
-  midnightMakeRepay: "operation",
-  midnightMakeWithdraw: "operation",
-  midnightRedeem: "operation",
-  midnightRepayWithdrawCollateral: "operation",
-  midnightSupplyBlueMakeLend: "operation",
-  midnightSupplyCollateral: "operation",
-  midnightSupplyCollateralBatch: "operation",
-  midnightSupplyCollateralMakeBorrow: "operation",
-  midnightSupplyCollateralTakeBorrow: "operation",
-  midnightSupplyCollateralWithNative: "operation",
-  midnightTakeBorrow: "operation",
-  midnightTakeLend: "operation",
-  midnightTakeRepayWithdrawCollateral: "operation",
-  midnightTakeWithdraw: "operation",
-  midnightWithdrawCollateral: "operation",
-  midnightWithdrawCollateralBatch: "operation",
-  morphoAuthorization: "prerequisite",
-  vaultV1Deposit: "operation",
-  vaultV1InKindRedeem: "operation",
-  vaultV1MigrateToV2: "operation",
-  vaultV1Redeem: "operation",
-  vaultV1Withdraw: "operation",
-  vaultV2Deposit: "operation",
-  vaultV2ForceRedeem: "operation",
-  vaultV2ForceWithdraw: "operation",
-  vaultV2InKindRedeem: "operation",
-  vaultV2Redeem: "operation",
-  vaultV2Withdraw: "operation",
-} as const satisfies Record<Action["type"], "prerequisite" | "operation">;
+  blueBorrow: 'operation',
+  blueRefinance: 'operation',
+  blueRepay: 'operation',
+  blueRepayWithdrawCollateral: 'operation',
+  blueSupply: 'operation',
+  blueSupplyCollateral: 'operation',
+  blueSupplyCollateralBorrow: 'operation',
+  blueWithdraw: 'operation',
+  blueWithdrawBuyCallback: 'operation',
+  blueWithdrawCollateral: 'operation',
+  erc20Approval: 'prerequisite',
+  midnightAuthorization: 'prerequisite',
+  midnightCancelOffers: 'operation',
+  midnightMakeBorrow: 'operation',
+  midnightMakeLend: 'operation',
+  midnightMakeRepay: 'operation',
+  midnightMakeWithdraw: 'operation',
+  midnightRedeem: 'operation',
+  midnightRepayWithdrawCollateral: 'operation',
+  midnightSupplyBlueMakeLend: 'operation',
+  midnightSupplyCollateral: 'operation',
+  midnightSupplyCollateralBatch: 'operation',
+  midnightSupplyCollateralMakeBorrow: 'operation',
+  midnightSupplyCollateralTakeBorrow: 'operation',
+  midnightSupplyCollateralWithNative: 'operation',
+  midnightTakeBorrow: 'operation',
+  midnightTakeLend: 'operation',
+  midnightTakeRepayWithdrawCollateral: 'operation',
+  midnightTakeWithdraw: 'operation',
+  midnightWithdrawCollateral: 'operation',
+  midnightWithdrawCollateralBatch: 'operation',
+  morphoAuthorization: 'prerequisite',
+  vaultV1Deposit: 'operation',
+  vaultV1InKindRedeem: 'operation',
+  vaultV1MigrateToV2: 'operation',
+  vaultV1Redeem: 'operation',
+  vaultV1Withdraw: 'operation',
+  vaultV2Deposit: 'operation',
+  vaultV2ForceRedeem: 'operation',
+  vaultV2ForceWithdraw: 'operation',
+  vaultV2InKindRedeem: 'operation',
+  vaultV2Redeem: 'operation',
+  vaultV2Withdraw: 'operation',
+} as const satisfies Record<Action['type'], 'prerequisite' | 'operation'>;
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -601,10 +560,7 @@ export const CALLDATA_ORIGIN_ROLE = {
  * };
  * ```
  */
-export function buildTransaction(
-  plan: TransactionPlan,
-  step: Step,
-): Readonly<Transaction> {
+export function buildTransaction(plan: TransactionPlan, step: Step): Readonly<Transaction> {
   // Reject unknown formats before interpreting stored fields.
   validateTransactionPlanVersion(plan.version);
   // Check the whole plan and any separately selected step before reading requests.
@@ -616,30 +572,24 @@ export function buildTransaction(
   const referencedIds = new Set(plan.steps.flatMap(getStepSignatureRequestIds));
   getPendingSignatureRequests({
     ...plan,
-    signatureRequests: plan.signatureRequests.filter((request) =>
-      referencedIds.has(request.id),
-    ),
+    signatureRequests: plan.signatureRequests.filter((request) => referencedIds.has(request.id)),
   });
   if (
     !isOriginalStep &&
     !plan.steps.some(
-      (candidate) =>
-        candidate.id === step.id &&
-        equalActionData(candidate.action, step.action),
+      (candidate) => candidate.id === step.id && equalActionData(candidate.action, step.action),
     )
   ) {
     for (const id of getStepSignatureRequestIds(step)) {
       if (referencedIds.has(id)) {
-        throw new TransactionPlanSignatureMismatchError(id, "reference");
+        throw new TransactionPlanSignatureMismatchError(id, 'reference');
       }
       referencedIds.add(id);
     }
   }
   validateTransactionPlanHeader({ ...plan, steps: [step] });
   const requests = getStepSignatureRequestIds(step).map((id) => {
-    const request = plan.signatureRequests.find(
-      (candidate) => candidate.id === id,
-    );
+    const request = plan.signatureRequests.find((candidate) => candidate.id === id);
     if (request === undefined) {
       throw new IncompleteTransactionPlanError(id);
     }
@@ -655,8 +605,7 @@ export function buildTransaction(
     to,
     value,
     data:
-      plan.calldataOrigin === undefined ||
-      CALLDATA_ORIGIN_ROLE[step.action.type] === "prerequisite"
+      plan.calldataOrigin === undefined || CALLDATA_ORIGIN_ROLE[step.action.type] === 'prerequisite'
         ? data
         : concatHex([data, plan.calldataOrigin]),
     action,
@@ -729,9 +678,7 @@ export function buildTransaction(
  * // Simulate and send in order from plan.account on plan.chainId.
  * ```
  */
-export function buildTransactions(
-  plan: TransactionPlan,
-): readonly Readonly<Transaction>[] {
+export function buildTransactions(plan: TransactionPlan): readonly Readonly<Transaction>[] {
   // Reject unknown formats even when there are no steps to build.
   validateTransactionPlanVersion(plan.version);
   // Validate every action before the first step can interpret requests.

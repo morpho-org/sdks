@@ -1,11 +1,13 @@
-import type { OfferStruct } from "@morpho-org/midnight-sdk";
-import { maxUint128 } from "viem";
+import type { OfferStruct } from '@morpho-org/midnight-sdk';
+
+import { maxUint128 } from 'viem';
+
 import {
   InputExceedsMaxError,
   MidnightReferralFeePctExceededError,
   NegativeInputError,
-} from "../types/error.js";
-import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from "./constant.js";
+} from '../types/error.js';
+import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from './constant.js';
 
 /**
  * Validates an integer stored by Midnight as `uint128`.
@@ -17,10 +19,7 @@ import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from "./constant.js";
  * @throws {InputExceedsMaxError} when `value` exceeds `maxUint128`.
  * @internal
  */
-export const validateMidnightUint128Field = (
-  field: string,
-  value: bigint,
-): void => {
+export const validateMidnightUint128Field = (field: string, value: bigint): void => {
   if (value < 0n) {
     throw new NegativeInputError(field, value);
   }
@@ -37,9 +36,7 @@ export const validateMidnightUint128Field = (
  * @throws {MidnightReferralFeePctExceededError} when the fee exceeds the SDK cap.
  * @internal
  */
-export const validateMidnightReferralFeeCap = (
-  referralFeePct: bigint,
-): void => {
+export const validateMidnightReferralFeeCap = (referralFeePct: bigint): void => {
   if (referralFeePct > MIDNIGHT_MAX_REFERRAL_FEE_PCT) {
     throw new MidnightReferralFeePctExceededError(referralFeePct);
   }
@@ -86,17 +83,11 @@ export const validateMidnightCollateralSupplySums = (
  */
 export const validateMidnightTakeableOfferBounds = (
   takeableOffers: readonly {
-    readonly offer: Pick<OfferStruct, "maxUnits" | "maxAssets">;
+    readonly offer: Pick<OfferStruct, 'maxUnits' | 'maxAssets'>;
   }[],
 ): void => {
   for (const [index, { offer }] of takeableOffers.entries()) {
-    validateMidnightUint128Field(
-      `takeableOffers[${index}].offer.maxUnits`,
-      offer.maxUnits,
-    );
-    validateMidnightUint128Field(
-      `takeableOffers[${index}].offer.maxAssets`,
-      offer.maxAssets,
-    );
+    validateMidnightUint128Field(`takeableOffers[${index}].offer.maxUnits`, offer.maxUnits);
+    validateMidnightUint128Field(`takeableOffers[${index}].offer.maxAssets`, offer.maxAssets);
   }
 };

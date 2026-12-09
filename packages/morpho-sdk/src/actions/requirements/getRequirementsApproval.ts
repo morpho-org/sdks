@@ -1,22 +1,19 @@
-import {
-  type Address,
-  getChainAddresses,
-  isZeroExLeverageChain,
-} from "@morpho-org/blue-sdk";
-import { isShippedZeroExLeverageBundle } from "@morpho-org/morpho-ts";
-import { isAddressEqual } from "viem";
-import { getTokenApprovalAmounts } from "../../helpers/tokenApproval.js";
-import { validateUint256Field } from "../../helpers/validate.js";
+import { type Address, getChainAddresses, isZeroExLeverageChain } from '@morpho-org/blue-sdk';
+import { isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
+import { isAddressEqual } from 'viem';
+
+import { getTokenApprovalAmounts } from '../../helpers/tokenApproval.js';
+import { validateUint256Field } from '../../helpers/validate.js';
 import {
   type ERC20ApprovalAction,
   InvalidBigIntInputError,
   type Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   type Erc20ApprovalInput,
   encodeParsedErc20Approval,
   parseErc20Approval,
-} from "./encode/encodeErc20Approval.js";
+} from './encode/encodeErc20Approval.js';
 
 /** Complete raw approval requirement invocation. @internal */
 interface RequirementsApprovalParams {
@@ -25,13 +22,10 @@ interface RequirementsApprovalParams {
   args: { spendAmount: bigint; spender: Address };
   allowances: bigint;
 }
-const requirementsApprovalInput: unique symbol = Symbol(
-  "RequirementsApprovalInput",
-);
+const requirementsApprovalInput: unique symbol = Symbol('RequirementsApprovalInput');
 /** Complete checked approval requirements, including ordered reset and approval inputs. @internal */
-export interface RequirementsApprovalInput
-  extends Readonly<RequirementsApprovalParams> {
-  readonly args: Readonly<RequirementsApprovalParams["args"]>;
+export interface RequirementsApprovalInput extends Readonly<RequirementsApprovalParams> {
+  readonly args: Readonly<RequirementsApprovalParams['args']>;
   readonly approvals: readonly Erc20ApprovalInput[];
   readonly [requirementsApprovalInput]: true;
 }
@@ -67,10 +61,10 @@ export const parseRequirementsApproval = (
     !isShippedZeroExLeverageBundle(input.chainId, input.args.spender);
   if (exact) {
     // The exact approval is spendAmount itself, so it must be a uint256 the token can hold, not a capped maximum.
-    if (typeof input.args.spendAmount !== "bigint") {
-      throw new InvalidBigIntInputError("spendAmount", input.args.spendAmount);
+    if (typeof input.args.spendAmount !== 'bigint') {
+      throw new InvalidBigIntInputError('spendAmount', input.args.spendAmount);
     }
-    validateUint256Field("spendAmount", input.args.spendAmount);
+    validateUint256Field('spendAmount', input.args.spendAmount);
   }
   const approvals = amounts.map((amount) =>
     parseErc20Approval({
@@ -120,11 +114,16 @@ export const parseRequirementsApproval = (
  * @example
  * ```ts
  * import { getRequirementsApproval } from "@morpho-org/morpho-sdk";
+ * import { addressesRegistry, getChainAddress } from "@morpho-org/morpho-sdk/addresses";
+ * import { mainnet } from "viem/chains";
  *
  * const txs = getRequirementsApproval({
- *   address: USDC,
- *   chainId: 1,
- *   args: { spendAmount: 1_000_000n, spender: blueBundlesV1 },
+ *   address: addressesRegistry[mainnet.id].usdc,
+ *   chainId: mainnet.id,
+ *   args: {
+ *     spendAmount: 1_000_000n,
+ *     spender: getChainAddress(mainnet.id, "bundles.blueBundlesV1"),
+ *   },
  *   allowances: 0n,
  * });
  * // txs satisfies Readonly<Transaction<ERC20ApprovalAction>>[]
@@ -138,5 +137,4 @@ export const getRequirementsApproval = (
 /** Consumes all checked approval inputs without revalidating each transaction. @internal */
 export const getParsedRequirementsApproval = (
   params: RequirementsApprovalInput,
-): Readonly<Transaction<ERC20ApprovalAction>>[] =>
-  params.approvals.map(encodeParsedErc20Approval);
+): Readonly<Transaction<ERC20ApprovalAction>>[] => params.approvals.map(encodeParsedErc20Approval);

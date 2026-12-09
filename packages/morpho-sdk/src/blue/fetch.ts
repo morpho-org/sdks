@@ -31,4 +31,4 @@ export {
   fetchVaultV2MorphoMarketV1Adapter,
   fetchVaultV2MorphoMarketV1AdapterV2,
   fetchVaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';

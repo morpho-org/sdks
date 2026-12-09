@@ -1,4 +1,4 @@
-import { MathLib } from "@morpho-org/blue-sdk";
+import { MathLib } from '@morpho-org/blue-sdk';
 import {
   MAX_TICK,
   type Market,
@@ -6,8 +6,9 @@ import {
   type OfferStruct,
   SETTLEMENT_FEE_BREAKPOINTS,
   TickLib,
-} from "@morpho-org/midnight-sdk";
-import { type Address, isAddressEqual, maxUint256, zeroAddress } from "viem";
+} from '@morpho-org/midnight-sdk';
+import { type Address, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
 import {
   ExpiredDeadlineError,
   type MidnightBuyTarget,
@@ -16,8 +17,8 @@ import {
   type MidnightSellTarget,
   MidnightTakeableOffersNotFillableError,
   MidnightTakeTargetUnreachableError,
-} from "../types/index.js";
-import { grossFromNetAssets } from "./referralFee.js";
+} from '../types/index.js';
+import { grossFromNetAssets } from './referralFee.js';
 
 /** Takeable-offer fields the check reads, so helpers stay independent of the actions layer. */
 type TakeableOfferLike = {
@@ -47,11 +48,11 @@ export const validateMidnightSellTargetBounds = (params: {
   readonly referralFeePct: bigint;
 }): void => {
   const { target, referralFeePct } = params;
-  if (target.type === "units") {
+  if (target.type === 'units') {
     const maxSellerAssets = netOfReferralFee(target.units, referralFeePct);
     if (target.minSellerAssets > maxSellerAssets) {
       throw new MidnightTakeTargetUnreachableError({
-        field: "target.minSellerAssets",
+        field: 'target.minSellerAssets',
         value: target.minSellerAssets,
         limit: maxSellerAssets,
       });
@@ -65,7 +66,7 @@ export const validateMidnightSellTargetBounds = (params: {
   });
   if (target.maxUnits < minUnits) {
     throw new MidnightTakeTargetUnreachableError({
-      field: "target.maxUnits",
+      field: 'target.maxUnits',
       value: target.maxUnits,
       limit: minUnits,
     });
@@ -77,9 +78,7 @@ export const validateMidnightSellTargetBounds = (params: {
  *
  * @internal
  */
-export type MidnightTakeFeasibilityParams<
-  T extends TakeableOfferLike = TakeableOfferLike,
-> = {
+export type MidnightTakeFeasibilityParams<T extends TakeableOfferLike = TakeableOfferLike> = {
   /** Offers supplied by the caller. */
   readonly takeableOffers: readonly T[];
   /** Taker; it sends the transaction, so offers it made are self-takes. */
@@ -100,7 +99,7 @@ export type MidnightTakeFeasibilityParams<
 } & (
   | {
       /** Taker buys units from sell offers (`takeLend`, `takeRepayWithdrawCollateral`). */
-      readonly side: "buy";
+      readonly side: 'buy';
       readonly target: MidnightBuyTarget;
       /** Largest market continuous fee the caller accepts. */
       readonly maxContinuousFee: bigint;
@@ -112,7 +111,7 @@ export type MidnightTakeFeasibilityParams<
     }
   | {
       /** Taker sells units to buy offers (`takeBorrow`, `takeWithdraw`, `supplyCollateralTakeBorrow`). */
-      readonly side: "sell";
+      readonly side: 'sell';
       readonly target: MidnightSellTarget;
       /** Whether offer fills open debt for the taker, which Midnight blocks after maturity. */
       readonly increasesDebt: boolean;
@@ -168,11 +167,7 @@ export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
   const marketFee = BigInt(marketData.continuousFee);
   // Reject buy fee and debt violations before evaluating settlement fees or offers.
   assertMidnightBuyBounds(params, marketFee);
-  const fees = [
-    maturity - deadline,
-    maturity - now,
-    ...SETTLEMENT_FEE_BREAKPOINTS,
-  ]
+  const fees = [maturity - deadline, maturity - now, ...SETTLEMENT_FEE_BREAKPOINTS]
     .filter((ttm) => ttm >= maturity - deadline && ttm <= maturity - now)
     .map((ttm) =>
       MarketUtils.getSettlementFee({
@@ -185,18 +180,15 @@ export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
 
   // Post-maturity sells cannot open debt, so offers only take the credit left after the withdrawal.
   const sellableCredit =
-    params.side === "sell" && params.increasesDebt && now > maturity
+    params.side === 'sell' && params.increasesDebt && now > maturity
       ? MathLib.zeroFloorSub(params.credit ?? 0n, params.fallbackUnits)
       : undefined;
-  const { dead, removed, liveUnits, minBuyerPrice } = collectOfferCapacity(
-    params,
-    {
-      minFee,
-      maxFee,
-      marketFee,
-      sellableCredit,
-    },
-  );
+  const { dead, removed, liveUnits, minBuyerPrice } = collectOfferCapacity(params, {
+    minFee,
+    maxFee,
+    marketFee,
+    sellableCredit,
+  });
 
   if (
     dead.length === params.takeableOffers.length &&
@@ -207,12 +199,11 @@ export const validateMidnightTakeFeasibility = <T extends TakeableOfferLike>(
 
   const requiredUnits = resolveRequiredUnits(params);
   const fillableUnits =
-    (sellableCredit === undefined
-      ? liveUnits
-      : MathLib.min(liveUnits, sellableCredit)) + params.fallbackUnits;
+    (sellableCredit === undefined ? liveUnits : MathLib.min(liveUnits, sellableCredit)) +
+    params.fallbackUnits;
   if (fillableUnits < requiredUnits) {
     throw new MidnightTakeTargetUnreachableError({
-      field: "takeableOffers",
+      field: 'takeableOffers',
       value: fillableUnits,
       limit: requiredUnits,
     });
@@ -237,27 +228,24 @@ function resolveRepayTarget(
     readonly referralFeePct: bigint;
   },
 ) {
-  if (target.type === "units") {
+  if (target.type === 'units') {
     if (target.units === maxUint256) {
       return undefined;
     }
-    return { field: "target.units" as const, value: target.units };
+    return { field: 'target.units' as const, value: target.units };
   }
   if (target.minUnits > debt) {
-    return { field: "target.minUnits" as const, value: target.minUnits };
+    return { field: 'target.minUnits' as const, value: target.minUnits };
   }
   return {
-    field: "target.assets" as const,
+    field: 'target.assets' as const,
     value: netOfReferralFee(target.assets, referralFeePct),
   };
 }
 
 /** Rejects excessive continuous fees and reduce-only buys exceeding debt. @internal */
-function assertMidnightBuyBounds(
-  params: MidnightTakeFeasibilityParams,
-  marketFee: bigint,
-): void {
-  if (params.side !== "buy") {
+function assertMidnightBuyBounds(params: MidnightTakeFeasibilityParams, marketFee: bigint): void {
+  if (params.side !== 'buy') {
     return;
   }
   if (params.maxContinuousFee < marketFee) {
@@ -293,38 +281,33 @@ function getOfferPriceReason(
     readonly minFee: bigint;
     readonly maxFee: bigint;
   },
-):
-  | MidnightTakeableOffersNotFillableError["offers"][number]["reason"]
-  | undefined {
+): MidnightTakeableOffersNotFillableError['offers'][number]['reason'] | undefined {
   // The bundle converts every buy assets target price outside its per-offer catch.
-  if (params.side === "buy" && params.target.type === "assets") {
+  if (params.side === 'buy' && params.target.type === 'assets') {
     if (!tickInRange) {
-      return "tickOutOfRange";
+      return 'tickOutOfRange';
     }
     if (offerPrice + maxFee === 0n) {
-      return "zeroBuyerPrice";
+      return 'zeroBuyerPrice';
     }
     if (offerPrice + minFee > MathLib.WAD) {
-      return "buyerPriceAboveOne";
+      return 'buyerPriceAboveOne';
     }
     return undefined;
   }
   // Every sell converts a buy offer's price outside the catch too.
-  if (params.side !== "sell") {
+  if (params.side !== 'sell') {
     return undefined;
   }
   if (!tickInRange) {
-    return "tickOutOfRange";
+    return 'tickOutOfRange';
   }
   if (offerPrice === 0n) {
-    return "zeroBuyerPrice";
+    return 'zeroBuyerPrice';
   }
   // An assets target also divides by the seller price, which is zero at the fee.
-  if (
-    offerPrice < minFee ||
-    (params.target.type === "assets" && offerPrice === minFee)
-  ) {
-    return "priceBelowSettlementFee";
+  if (offerPrice < minFee || (params.target.type === 'assets' && offerPrice === minFee)) {
+    return 'priceBelowSettlementFee';
   }
   return undefined;
 }
@@ -343,35 +326,30 @@ function getOfferDeadReason(
     readonly marketFee: bigint;
     readonly sellableCredit: bigint | undefined;
   },
-):
-  | MidnightTakeableOffersNotFillableError["offers"][number]["reason"]
-  | undefined {
+): MidnightTakeableOffersNotFillableError['offers'][number]['reason'] | undefined {
   if (units === 0n) {
-    return "zeroUnits";
+    return 'zeroUnits';
   }
   if (!tickInRange) {
-    return "tickOutOfRange";
+    return 'tickOutOfRange';
   }
   if (offer.expiry < params.now) {
-    return "expired";
+    return 'expired';
   }
   if (offer.start > params.deadline) {
-    return "notStarted";
+    return 'notStarted';
   }
   if (isAddressEqual(offer.maker, params.accountAddress)) {
-    return "selfTake";
+    return 'selfTake';
   }
   if (offer.continuousFeeCap < marketFee) {
-    return "continuousFeeCapBelowMarketFee";
+    return 'continuousFeeCapBelowMarketFee';
   }
-  if (
-    params.side === "sell" &&
-    !isAddressEqual(offer.receiverIfMakerIsSeller, zeroAddress)
-  ) {
-    return "receiverIfMakerIsSellerNotZero";
+  if (params.side === 'sell' && !isAddressEqual(offer.receiverIfMakerIsSeller, zeroAddress)) {
+    return 'receiverIfMakerIsSellerNotZero';
   }
   if (sellableCredit === 0n) {
-    return "marketMatured";
+    return 'marketMatured';
   }
   return undefined;
 }
@@ -391,7 +369,7 @@ function collectOfferCapacity(
     readonly sellableCredit: bigint | undefined;
   },
 ) {
-  const dead: MidnightTakeableOffersNotFillableError["offers"][number][] = [];
+  const dead: MidnightTakeableOffersNotFillableError['offers'][number][] = [];
   const removed = new Set<number>();
   let liveUnits = 0n;
   let minBuyerPrice = params.fallbackUnits > 0n ? MathLib.WAD : maxUint256;
@@ -432,16 +410,14 @@ function collectOfferCapacity(
 /** Converts the taker's target into its required gross unit capacity. @internal */
 function resolveRequiredUnits(params: MidnightTakeFeasibilityParams): bigint {
   const { target, referralFeePct } = params;
-  if (params.side === "sell") {
-    if (target.type === "units") {
+  if (params.side === 'sell') {
+    if (target.type === 'units') {
       return target.units;
     }
     return grossFromNetAssets({ netAssets: target.assets, referralFeePct });
   }
-  if (params.target.type === "units") {
-    return params.target.units === maxUint256
-      ? (params.debt ?? 0n)
-      : params.target.units;
+  if (params.target.type === 'units') {
+    return params.target.units === maxUint256 ? (params.debt ?? 0n) : params.target.units;
   }
   return MathLib.max(
     netOfReferralFee(params.target.assets, referralFeePct),
@@ -460,20 +436,16 @@ function assertBuyerAssetCapacity(
     readonly minBuyerPrice: bigint;
   },
 ): void {
-  if (params.side === "buy" && params.target.type === "units") {
+  if (params.side === 'buy' && params.target.type === 'units') {
     // Every unit costs at least the cheapest live price, and the fee is grossed up on top.
-    const minCost = MathLib.mulDivDown(
-      requiredUnits,
-      minBuyerPrice,
-      MathLib.WAD,
-    );
+    const minCost = MathLib.mulDivDown(requiredUnits, minBuyerPrice, MathLib.WAD);
     const minPull = grossFromNetAssets({
       netAssets: minCost,
       referralFeePct: params.referralFeePct,
     });
     if (params.target.maxBuyerAssets < minPull) {
       throw new MidnightTakeTargetUnreachableError({
-        field: "target.maxBuyerAssets",
+        field: 'target.maxBuyerAssets',
         value: params.target.maxBuyerAssets,
         limit: minPull,
       });

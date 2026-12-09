@@ -1,20 +1,21 @@
-import { DivisionByZeroError } from "@morpho-org/morpho-ts";
-import { parseUnits } from "viem";
-import { assert, describe, expect, test } from "vitest";
-import { ORACLE_PRICE_SCALE, SECONDS_PER_YEAR } from "../constants.js";
-import { MathLib } from "../math/MathLib.js";
-import { SharesMath } from "../math/SharesMath.js";
-import { MarketUtils } from "./MarketUtils.js";
+import { DivisionByZeroError } from '@morpho-org/morpho-ts';
+import { parseUnits } from 'viem';
+import { assert, describe, expect, test } from 'vitest';
+
+import { ORACLE_PRICE_SCALE, SECONDS_PER_YEAR } from '../constants.js';
+import { MathLib } from '../math/MathLib.js';
+import { SharesMath } from '../math/SharesMath.js';
+import { MarketUtils } from './MarketUtils.js';
 
 const lltv = (pct: number) => (BigInt(pct * 1000) * MathLib.WAD) / 1000n;
 
-describe("MarketUtils.getWithdrawableCollateral", () => {
+describe('MarketUtils.getWithdrawableCollateral', () => {
   test.each([
     { collateral: 10n, borrowShares: 0n, expected: 10n },
     { collateral: 0n, borrowShares: 1n, expected: 0n },
     { collateral: 1n, borrowShares: 1n, expected: 0n },
   ])(
-    "behavior: bounds withdrawal for $collateral collateral and $borrowShares borrow shares",
+    'behavior: bounds withdrawal for $collateral collateral and $borrowShares borrow shares',
     ({ collateral, borrowShares, expected }) => {
       expect(
         MarketUtils.getWithdrawableCollateral(
@@ -30,7 +31,7 @@ describe("MarketUtils.getWithdrawableCollateral", () => {
     },
   );
 
-  test("error: preserves division by zero for zero LLTV", () => {
+  test('error: preserves division by zero for zero LLTV', () => {
     expect(() =>
       MarketUtils.getWithdrawableCollateral(
         { collateral: 10n, borrowShares: 1n },
@@ -44,7 +45,7 @@ describe("MarketUtils.getWithdrawableCollateral", () => {
     ).toThrow(DivisionByZeroError);
   });
 
-  test("behavior: inverse rounding preserves onchain health and is maximal", () => {
+  test('behavior: inverse rounding preserves onchain health and is maximal', () => {
     const position = { collateral: 8361561358427930n, borrowShares: 3176603n };
     const market = {
       totalBorrowAssets: 5n,
@@ -52,11 +53,7 @@ describe("MarketUtils.getWithdrawableCollateral", () => {
       price: 7357772355224998991368731900376n,
     };
     const params = { lltv: 535784989738460623n };
-    const withdrawable = MarketUtils.getWithdrawableCollateral(
-      position,
-      market,
-      params,
-    )!;
+    const withdrawable = MarketUtils.getWithdrawableCollateral(position, market, params)!;
     const remaining = position.collateral - withdrawable;
     const borrowed =
       (position.borrowShares * (market.totalBorrowAssets + 1n) +
@@ -65,18 +62,16 @@ describe("MarketUtils.getWithdrawableCollateral", () => {
         1n) /
       (market.totalBorrowShares + 1000000n);
     const maxBorrow =
-      (((remaining * market.price) / ORACLE_PRICE_SCALE) * params.lltv) /
-      MathLib.WAD;
+      (((remaining * market.price) / ORACLE_PRICE_SCALE) * params.lltv) / MathLib.WAD;
     expect(maxBorrow >= borrowed).toBe(true);
     expect(withdrawable).toBe(8361561357612465n);
     const nextMaxBorrow =
-      ((((remaining - 1n) * market.price) / ORACLE_PRICE_SCALE) * params.lltv) /
-      MathLib.WAD;
+      ((((remaining - 1n) * market.price) / ORACLE_PRICE_SCALE) * params.lltv) / MathLib.WAD;
     expect(nextMaxBorrow >= borrowed).toBe(false);
   });
 });
 
-describe("MarketUtils input immutability", () => {
+describe('MarketUtils input immutability', () => {
   const helpers: readonly [
     string,
     (
@@ -86,27 +81,19 @@ describe("MarketUtils input immutability", () => {
     ) => bigint | null | undefined,
   ][] = [
     [
-      "getLiquidationSeizedAssets",
-      // biome-ignore lint/complexity/useMaxParams: adapter matches the other MarketUtils helper signatures.
+      'getLiquidationSeizedAssets',
       (position, market, config) =>
-        MarketUtils.getLiquidationSeizedAssets(
-          position.borrowShares,
-          market,
-          config,
-        ),
+        MarketUtils.getLiquidationSeizedAssets(position.borrowShares, market, config),
     ],
-    ["getSeizableCollateral", MarketUtils.getSeizableCollateral],
-    ["getWithdrawableCollateral", MarketUtils.getWithdrawableCollateral],
-    ["getLiquidationPrice", MarketUtils.getLiquidationPrice],
-    [
-      "getPriceVariationToLiquidationPrice",
-      MarketUtils.getPriceVariationToLiquidationPrice,
-    ],
-    ["getLtv", MarketUtils.getLtv],
+    ['getSeizableCollateral', MarketUtils.getSeizableCollateral],
+    ['getWithdrawableCollateral', MarketUtils.getWithdrawableCollateral],
+    ['getLiquidationPrice', MarketUtils.getLiquidationPrice],
+    ['getPriceVariationToLiquidationPrice', MarketUtils.getPriceVariationToLiquidationPrice],
+    ['getLtv', MarketUtils.getLtv],
   ];
 
   test.each(helpers)(
-    "%s accepts frozen BigIntish inputs without changing them",
+    '%s accepts frozen BigIntish inputs without changing them',
     (_name, helper) => {
       for (const overrides of [
         {},
@@ -122,7 +109,7 @@ describe("MarketUtils input immutability", () => {
         const bigintMarket = {
           totalBorrowAssets: 100n,
           totalBorrowShares: overrides.totalBorrowShares ?? 100n,
-          price: "price" in overrides ? overrides.price : ORACLE_PRICE_SCALE,
+          price: 'price' in overrides ? overrides.price : ORACLE_PRICE_SCALE,
         };
         const bigintConfig = { lltv: MathLib.WAD / 2n };
         const positionInput = {
@@ -151,29 +138,27 @@ describe("MarketUtils input immutability", () => {
 });
 
 const marketParams = {
-  loanToken: "0x0000000000000000000000000000000000000001",
-  collateralToken: "0x0000000000000000000000000000000000000002",
-  oracle: "0x0000000000000000000000000000000000000003",
-  irm: "0x0000000000000000000000000000000000000004",
+  loanToken: '0x0000000000000000000000000000000000000001',
+  collateralToken: '0x0000000000000000000000000000000000000002',
+  oracle: '0x0000000000000000000000000000000000000003',
+  irm: '0x0000000000000000000000000000000000000004',
   lltv: 86_0000000000000000n,
 } as const;
 
-describe("MarketUtils market identifiers", () => {
-  test("getMarketId returns the expected encoded id", () => {
+describe('MarketUtils market identifiers', () => {
+  test('getMarketId returns the expected encoded id', () => {
     expect(MarketUtils.getMarketId(marketParams)).toBe(
-      "0x625e29dff74826b71c1f4c74b208a896109cc8ac9910192ce2927a982b0809e6",
+      '0x625e29dff74826b71c1f4c74b208a896109cc8ac9910192ce2927a982b0809e6',
     );
   });
 
-  test("getLiquidationIncentiveFactor returns the expected LLTV-based factor", () => {
-    expect(MarketUtils.getLiquidationIncentiveFactor(marketParams)).toBe(
-      1043841336116910229n,
-    );
+  test('getLiquidationIncentiveFactor returns the expected LLTV-based factor', () => {
+    expect(MarketUtils.getLiquidationIncentiveFactor(marketParams)).toBe(1043841336116910229n);
   });
 });
 
-describe("MarketUtils.getUtilization", () => {
-  test("0/0 returns 0", () => {
+describe('MarketUtils.getUtilization', () => {
+  test('0/0 returns 0', () => {
     expect(
       MarketUtils.getUtilization({
         totalSupplyAssets: 0n,
@@ -182,7 +167,7 @@ describe("MarketUtils.getUtilization", () => {
     ).toBe(0n);
   });
 
-  test("supply=0, borrow>0 returns MAX_UINT_256 (degenerate state)", () => {
+  test('supply=0, borrow>0 returns MAX_UINT_256 (degenerate state)', () => {
     expect(
       MarketUtils.getUtilization({
         totalSupplyAssets: 0n,
@@ -191,7 +176,7 @@ describe("MarketUtils.getUtilization", () => {
     ).toBe(MathLib.MAX_UINT_256);
   });
 
-  test("borrow / supply scaled to WAD", () => {
+  test('borrow / supply scaled to WAD', () => {
     expect(
       MarketUtils.getUtilization({
         totalSupplyAssets: 1_000n,
@@ -200,7 +185,7 @@ describe("MarketUtils.getUtilization", () => {
     ).toBe(MathLib.WAD / 2n);
   });
 
-  test("100% utilization returns 1 WAD", () => {
+  test('100% utilization returns 1 WAD', () => {
     expect(
       MarketUtils.getUtilization({
         totalSupplyAssets: 1_000n,
@@ -209,7 +194,7 @@ describe("MarketUtils.getUtilization", () => {
     ).toBe(MathLib.WAD);
   });
 
-  test("0% utilization returns 0", () => {
+  test('0% utilization returns 0', () => {
     expect(
       MarketUtils.getUtilization({
         totalSupplyAssets: 1_000n,
@@ -219,30 +204,26 @@ describe("MarketUtils.getUtilization", () => {
   });
 });
 
-describe("MarketUtils.getCollateralPower", () => {
-  test("collateral * lltv (rounded down)", () => {
-    expect(
-      MarketUtils.getCollateralPower(MathLib.WAD, { lltv: lltv(86) }),
-    ).toBe(lltv(86));
+describe('MarketUtils.getCollateralPower', () => {
+  test('collateral * lltv (rounded down)', () => {
+    expect(MarketUtils.getCollateralPower(MathLib.WAD, { lltv: lltv(86) })).toBe(lltv(86));
   });
 
-  test("zero collateral yields zero borrow power", () => {
+  test('zero collateral yields zero borrow power', () => {
     expect(MarketUtils.getCollateralPower(0n, { lltv: lltv(86) })).toBe(0n);
   });
 
-  test("100% LLTV returns the collateral verbatim", () => {
-    expect(
-      MarketUtils.getCollateralPower(MathLib.WAD, { lltv: MathLib.WAD }),
-    ).toBe(MathLib.WAD);
+  test('100% LLTV returns the collateral verbatim', () => {
+    expect(MarketUtils.getCollateralPower(MathLib.WAD, { lltv: MathLib.WAD })).toBe(MathLib.WAD);
   });
 });
 
-describe("MarketUtils.getCollateralValue", () => {
-  test("returns undefined when price is missing", () => {
+describe('MarketUtils.getCollateralValue', () => {
+  test('returns undefined when price is missing', () => {
     expect(MarketUtils.getCollateralValue(MathLib.WAD, {})).toBeUndefined();
   });
 
-  test("collateral * price / ORACLE_PRICE_SCALE (rounded down)", () => {
+  test('collateral * price / ORACLE_PRICE_SCALE (rounded down)', () => {
     // 1 collateral * 1 ORACLE_PRICE_SCALE / ORACLE_PRICE_SCALE = 1
     expect(
       MarketUtils.getCollateralValue(MathLib.WAD, {
@@ -251,11 +232,11 @@ describe("MarketUtils.getCollateralValue", () => {
     ).toBe(MathLib.WAD);
   });
 
-  test("price=0 → value=0", () => {
+  test('price=0 → value=0', () => {
     expect(MarketUtils.getCollateralValue(MathLib.WAD, { price: 0n })).toBe(0n);
   });
 
-  test("scales with collateral linearly", () => {
+  test('scales with collateral linearly', () => {
     const a = MarketUtils.getCollateralValue(MathLib.WAD, {
       price: ORACLE_PRICE_SCALE,
     });
@@ -266,14 +247,12 @@ describe("MarketUtils.getCollateralValue", () => {
   });
 });
 
-describe("MarketUtils.getMaxBorrowAssets", () => {
-  test("returns undefined when price is missing", () => {
-    expect(
-      MarketUtils.getMaxBorrowAssets(MathLib.WAD, {}, { lltv: lltv(86) }),
-    ).toBeUndefined();
+describe('MarketUtils.getMaxBorrowAssets', () => {
+  test('returns undefined when price is missing', () => {
+    expect(MarketUtils.getMaxBorrowAssets(MathLib.WAD, {}, { lltv: lltv(86) })).toBeUndefined();
   });
 
-  test("for 1 collateral at $1 with 86% LLTV, returns 0.86", () => {
+  test('for 1 collateral at $1 with 86% LLTV, returns 0.86', () => {
     expect(
       MarketUtils.getMaxBorrowAssets(
         MathLib.WAD,
@@ -284,25 +263,25 @@ describe("MarketUtils.getMaxBorrowAssets", () => {
   });
 });
 
-describe("MarketUtils.toSupplyAssets / toSupplyShares (delegates to SharesMath)", () => {
+describe('MarketUtils.toSupplyAssets / toSupplyShares (delegates to SharesMath)', () => {
   const market = { totalSupplyAssets: 100n, totalSupplyShares: 1_000n };
 
-  test("default rounding is Down for assets, Up for shares", () => {
+  test('default rounding is Down for assets, Up for shares', () => {
     // 0 shares -> 0 assets regardless of rounding
     expect(MarketUtils.toSupplyAssets(0n, market)).toBe(0n);
     // 0 assets -> 0 shares with Up rounding remains 0
     expect(MarketUtils.toSupplyShares(0n, market)).toBe(0n);
   });
 
-  test("explicit rounding direction propagates", () => {
-    const aDown = MarketUtils.toSupplyAssets(1n, market, "Down");
-    const aUp = MarketUtils.toSupplyAssets(1n, market, "Up");
+  test('explicit rounding direction propagates', () => {
+    const aDown = MarketUtils.toSupplyAssets(1n, market, 'Down');
+    const aUp = MarketUtils.toSupplyAssets(1n, market, 'Up');
     expect(aUp).toBeGreaterThanOrEqual(aDown);
   });
 });
 
-describe("MarketUtils.getAccruedInterest", () => {
-  test("returns zero interest when elapsed=0", () => {
+describe('MarketUtils.getAccruedInterest', () => {
+  test('returns zero interest when elapsed=0', () => {
     const r = MarketUtils.getAccruedInterest(MathLib.WAD, {
       totalSupplyAssets: 1_000n,
       totalBorrowAssets: 500n,
@@ -313,7 +292,7 @@ describe("MarketUtils.getAccruedInterest", () => {
     expect(r.feeShares).toBe(0n);
   });
 
-  test("with fee=0, feeShares is 0 even with non-zero elapsed", () => {
+  test('with fee=0, feeShares is 0 even with non-zero elapsed', () => {
     const r = MarketUtils.getAccruedInterest(
       MathLib.WAD,
       {
@@ -328,7 +307,7 @@ describe("MarketUtils.getAccruedInterest", () => {
     expect(r.feeShares).toBe(0n);
   });
 
-  test("with non-zero fee and a realistic rate, feeShares > 0 when elapsed > 0", () => {
+  test('with non-zero fee and a realistic rate, feeShares > 0 when elapsed > 0', () => {
     // Realistic borrow rate (~0.0001/sec scaled to WAD) over 1 hour.
     const rate = MathLib.WAD / 10n ** 9n;
     const r = MarketUtils.getAccruedInterest(
@@ -345,7 +324,7 @@ describe("MarketUtils.getAccruedInterest", () => {
     expect(r.feeShares).toBeGreaterThan(0n);
   });
 
-  test("fee shares accrue against post-interest supply assets", () => {
+  test('fee shares accrue against post-interest supply assets', () => {
     const totalSupplyAssets = 1_000_000n * MathLib.WAD;
     const totalBorrowAssets = 800_000n * MathLib.WAD;
     const totalSupplyShares = 1_100_000n * MathLib.WAD;
@@ -367,72 +346,56 @@ describe("MarketUtils.getAccruedInterest", () => {
         feeAmount,
         totalSupplyAssets + interest - feeAmount,
         totalSupplyShares,
-        "Down",
+        'Down',
       ),
     );
     expect(feeShares).toBeLessThan(
-      SharesMath.toShares(
-        feeAmount,
-        totalSupplyAssets - feeAmount,
-        totalSupplyShares,
-        "Down",
-      ),
+      SharesMath.toShares(feeAmount, totalSupplyAssets - feeAmount, totalSupplyShares, 'Down'),
     );
   });
 });
 
-describe("MarketUtils.rateToApy", () => {
-  test("rate=0 returns 0", () => {
+describe('MarketUtils.rateToApy', () => {
+  test('rate=0 returns 0', () => {
     expect(MarketUtils.rateToApy(0n)).toBe(0);
   });
 
-  test("monotonically increasing in rate", () => {
+  test('monotonically increasing in rate', () => {
     const small = MarketUtils.rateToApy(1n);
     const big = MarketUtils.rateToApy(1_000_000n);
     expect(big).toBeGreaterThan(small);
   });
 
-  test("approximates exp(rate * SECONDS_PER_YEAR) - 1", () => {
+  test('approximates exp(rate * SECONDS_PER_YEAR) - 1', () => {
     // Rate of 1 per WAD per second over a year is unrealistic, but ratio shape holds.
     const r = MarketUtils.rateToApy(MathLib.WAD / 10n ** 12n);
     expect(r).toBeGreaterThan(0);
   });
 
-  test("matches known continuously compounded rates", () => {
-    expect(MarketUtils.rateToApy(parseUnits("3", 16) / SECONDS_PER_YEAR)).toBe(
+  test('matches known continuously compounded rates', () => {
+    expect(MarketUtils.rateToApy(parseUnits('3', 16) / SECONDS_PER_YEAR)).toBe(
       0.030454533936848223,
     );
-    expect(MarketUtils.rateToApy(parseUnits("40", 16) / SECONDS_PER_YEAR)).toBe(
-      0.4918246976174727,
+    expect(MarketUtils.rateToApy(parseUnits('40', 16) / SECONDS_PER_YEAR)).toBe(0.4918246976174727);
+    expect(MarketUtils.rateToApy(parseUnits('500', 16) / SECONDS_PER_YEAR)).toBe(
+      147.41315909872503,
     );
-    expect(
-      MarketUtils.rateToApy(parseUnits("500", 16) / SECONDS_PER_YEAR),
-    ).toBe(147.41315909872503);
   });
 });
 
-describe("MarketUtils utilization target helpers", () => {
+describe('MarketUtils utilization target helpers', () => {
   const market = { totalSupplyAssets: 1_000n, totalBorrowAssets: 400n };
 
-  test("getSupplyToUtilization handles zero target utilization", () => {
-    expect(MarketUtils.getSupplyToUtilization(market, 0n)).toBe(
-      MathLib.MAX_UINT_256,
-    );
+  test('getSupplyToUtilization handles zero target utilization', () => {
+    expect(MarketUtils.getSupplyToUtilization(market, 0n)).toBe(MathLib.MAX_UINT_256);
     expect(
-      MarketUtils.getSupplyToUtilization(
-        { totalSupplyAssets: 1_000n, totalBorrowAssets: 0n },
-        0n,
-      ),
+      MarketUtils.getSupplyToUtilization({ totalSupplyAssets: 1_000n, totalBorrowAssets: 0n }, 0n),
     ).toBe(0n);
   });
 
-  test("getSupplyToUtilization returns the supply needed to reach the target", () => {
-    expect(MarketUtils.getSupplyToUtilization(market, MathLib.WAD / 2n)).toBe(
-      0n,
-    );
-    expect(MarketUtils.getSupplyToUtilization(market, MathLib.WAD / 4n)).toBe(
-      600n,
-    );
+  test('getSupplyToUtilization returns the supply needed to reach the target', () => {
+    expect(MarketUtils.getSupplyToUtilization(market, MathLib.WAD / 2n)).toBe(0n);
+    expect(MarketUtils.getSupplyToUtilization(market, MathLib.WAD / 4n)).toBe(600n);
     expect(
       MarketUtils.getSupplyToUtilization(
         { totalSupplyAssets: MathLib.WAD, totalBorrowAssets: MathLib.WAD },
@@ -441,7 +404,7 @@ describe("MarketUtils utilization target helpers", () => {
     ).toBe(11_1111111111111112n);
   });
 
-  test("getWithdrawToUtilization handles zero target utilization", () => {
+  test('getWithdrawToUtilization handles zero target utilization', () => {
     expect(
       MarketUtils.getWithdrawToUtilization(
         { totalSupplyAssets: 1_000n, totalBorrowAssets: 0n },
@@ -451,10 +414,8 @@ describe("MarketUtils utilization target helpers", () => {
     expect(MarketUtils.getWithdrawToUtilization(market, 0n)).toBe(0n);
   });
 
-  test("getWithdrawToUtilization returns withdrawable assets until target", () => {
-    expect(MarketUtils.getWithdrawToUtilization(market, MathLib.WAD / 2n)).toBe(
-      200n,
-    );
+  test('getWithdrawToUtilization returns withdrawable assets until target', () => {
+    expect(MarketUtils.getWithdrawToUtilization(market, MathLib.WAD / 2n)).toBe(200n);
     expect(
       MarketUtils.getWithdrawToUtilization(
         { totalSupplyAssets: 2n * MathLib.WAD, totalBorrowAssets: MathLib.WAD },
@@ -463,13 +424,9 @@ describe("MarketUtils utilization target helpers", () => {
     ).toBe(88_8888888888888888n);
   });
 
-  test("getBorrowToUtilization and getRepayToUtilization return target deltas", () => {
-    expect(MarketUtils.getBorrowToUtilization(market, MathLib.WAD / 2n)).toBe(
-      100n,
-    );
-    expect(MarketUtils.getRepayToUtilization(market, MathLib.WAD / 4n)).toBe(
-      150n,
-    );
+  test('getBorrowToUtilization and getRepayToUtilization return target deltas', () => {
+    expect(MarketUtils.getBorrowToUtilization(market, MathLib.WAD / 2n)).toBe(100n);
+    expect(MarketUtils.getRepayToUtilization(market, MathLib.WAD / 4n)).toBe(150n);
     expect(
       MarketUtils.getBorrowToUtilization(
         { totalSupplyAssets: MathLib.WAD, totalBorrowAssets: 0n },
@@ -485,7 +442,7 @@ describe("MarketUtils utilization target helpers", () => {
   });
 });
 
-describe("MarketUtils position risk helpers", () => {
+describe('MarketUtils position risk helpers', () => {
   const market = {
     totalBorrowAssets: 2_000_000n,
     totalBorrowShares: 1_000_001n,
@@ -493,7 +450,7 @@ describe("MarketUtils position risk helpers", () => {
   };
   const params = { lltv: 500_000_000_000_000_000n };
 
-  test("getMaxBorrowableAssets returns undefined without price", () => {
+  test('getMaxBorrowableAssets returns undefined without price', () => {
     expect(
       MarketUtils.getMaxBorrowableAssets(
         { collateral: 100n, borrowShares: 10n },
@@ -503,17 +460,13 @@ describe("MarketUtils position risk helpers", () => {
     ).toBeUndefined();
   });
 
-  test("getMaxBorrowableAssets subtracts current debt", () => {
+  test('getMaxBorrowableAssets subtracts current debt', () => {
     expect(
-      MarketUtils.getMaxBorrowableAssets(
-        { collateral: 100n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getMaxBorrowableAssets({ collateral: 100n, borrowShares: 10n }, market, params),
     ).toBe(40n);
   });
 
-  test("getMaxBorrowableAssets accounts for borrow share rounding", () => {
+  test('getMaxBorrowableAssets accounts for borrow share rounding', () => {
     const position = {
       totalBorrowAssets: 5n,
       totalBorrowShares: 0n,
@@ -534,7 +487,7 @@ describe("MarketUtils position risk helpers", () => {
 
     expect(result).toBe(57n);
     assert.isDefined(result);
-    const shares = MarketUtils.toBorrowShares(result, position, "Up");
+    const shares = MarketUtils.toBorrowShares(result, position, 'Up');
     expect(
       MarketUtils.isHealthy(
         {
@@ -550,7 +503,7 @@ describe("MarketUtils position risk helpers", () => {
       ),
     ).toBe(true);
     const next = result + 1n;
-    const nextShares = MarketUtils.toBorrowShares(next, position, "Up");
+    const nextShares = MarketUtils.toBorrowShares(next, position, 'Up');
     expect(
       MarketUtils.isHealthy(
         {
@@ -567,24 +520,14 @@ describe("MarketUtils position risk helpers", () => {
     ).toBe(false);
   });
 
-  test("getLiquidationSeizedAssets handles undefined and zero prices", () => {
+  test('getLiquidationSeizedAssets handles undefined and zero prices', () => {
     expect(
-      MarketUtils.getLiquidationSeizedAssets(
-        10n,
-        { ...market, price: undefined },
-        params,
-      ),
+      MarketUtils.getLiquidationSeizedAssets(10n, { ...market, price: undefined }, params),
     ).toBeUndefined();
-    expect(
-      MarketUtils.getLiquidationSeizedAssets(
-        10n,
-        { ...market, price: 0n },
-        params,
-      ),
-    ).toBe(0n);
+    expect(MarketUtils.getLiquidationSeizedAssets(10n, { ...market, price: 0n }, params)).toBe(0n);
   });
 
-  test("getLiquidationSeizedAssets and getLiquidationRepaidShares round trip collateral value", () => {
+  test('getLiquidationSeizedAssets and getLiquidationRepaidShares round trip collateral value', () => {
     const seized = MarketUtils.getLiquidationSeizedAssets(10n, market, params);
 
     expect(seized).toBeGreaterThan(10n);
@@ -593,17 +536,13 @@ describe("MarketUtils position risk helpers", () => {
     ).toBeGreaterThanOrEqual(10n);
   });
 
-  test("getLiquidationRepaidShares returns undefined without price", () => {
+  test('getLiquidationRepaidShares returns undefined without price', () => {
     expect(
-      MarketUtils.getLiquidationRepaidShares(
-        10n,
-        { ...market, price: undefined },
-        params,
-      ),
+      MarketUtils.getLiquidationRepaidShares(10n, { ...market, price: undefined }, params),
     ).toBeUndefined();
   });
 
-  test("getSeizableCollateral handles missing price, zero price, healthy and liquidatable positions", () => {
+  test('getSeizableCollateral handles missing price, zero price, healthy and liquidatable positions', () => {
     expect(
       MarketUtils.getSeizableCollateral(
         { collateral: 100n, borrowShares: 10n },
@@ -619,22 +558,14 @@ describe("MarketUtils position risk helpers", () => {
       ),
     ).toBe(0n);
     expect(
-      MarketUtils.getSeizableCollateral(
-        { collateral: 100n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getSeizableCollateral({ collateral: 100n, borrowShares: 10n }, market, params),
     ).toBe(0n);
     expect(
-      MarketUtils.getSeizableCollateral(
-        { collateral: 100n, borrowShares: 80n },
-        market,
-        params,
-      ),
+      MarketUtils.getSeizableCollateral({ collateral: 100n, borrowShares: 80n }, market, params),
     ).toBeGreaterThan(0n);
   });
 
-  test("getWithdrawableCollateral handles missing and zero prices", () => {
+  test('getWithdrawableCollateral handles missing and zero prices', () => {
     expect(
       MarketUtils.getWithdrawableCollateral(
         { collateral: 100n, borrowShares: 10n },
@@ -651,7 +582,7 @@ describe("MarketUtils position risk helpers", () => {
     ).toBe(0n);
   });
 
-  test("isHealthy handles missing price and compares debt to borrow power", () => {
+  test('isHealthy handles missing price and compares debt to borrow power', () => {
     expect(
       MarketUtils.isHealthy(
         { collateral: 100n, borrowShares: 10n },
@@ -659,68 +590,43 @@ describe("MarketUtils position risk helpers", () => {
         params,
       ),
     ).toBeUndefined();
-    expect(
-      MarketUtils.isHealthy(
-        { collateral: 100n, borrowShares: 10n },
-        market,
-        params,
-      ),
-    ).toBe(true);
-    expect(
-      MarketUtils.isHealthy(
-        { collateral: 100n, borrowShares: 80n },
-        market,
-        params,
-      ),
-    ).toBe(false);
+    expect(MarketUtils.isHealthy({ collateral: 100n, borrowShares: 10n }, market, params)).toBe(
+      true,
+    );
+    expect(MarketUtils.isHealthy({ collateral: 100n, borrowShares: 80n }, market, params)).toBe(
+      false,
+    );
   });
 
-  test("getLiquidationPrice handles empty borrow and zero collateral power", () => {
+  test('getLiquidationPrice handles empty borrow and zero collateral power', () => {
     expect(
-      MarketUtils.getLiquidationPrice(
-        { collateral: 100n, borrowShares: 0n },
-        market,
-        params,
-      ),
+      MarketUtils.getLiquidationPrice({ collateral: 100n, borrowShares: 0n }, market, params),
     ).toBeNull();
     expect(
-      MarketUtils.getLiquidationPrice(
-        { collateral: 0n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getLiquidationPrice({ collateral: 0n, borrowShares: 10n }, market, params),
     ).toBe(MathLib.MAX_UINT_256);
   });
 
-  test.each([0, "0"])(
-    "getLiquidationPrice handles non-bigint zero collateral %j",
+  test.each([0, '0'])('getLiquidationPrice handles non-bigint zero collateral %j', (collateral) => {
+    const position = Object.freeze({ collateral, borrowShares: 10n });
+
+    expect(MarketUtils.getLiquidationPrice(position, market, params)).toBe(MathLib.MAX_UINT_256);
+    expect(position.collateral).toBe(collateral);
+  });
+
+  test.each([0, '0'])(
+    'getPriceVariationToLiquidationPrice handles non-bigint zero collateral %j',
     (collateral) => {
       const position = Object.freeze({ collateral, borrowShares: 10n });
 
-      expect(MarketUtils.getLiquidationPrice(position, market, params)).toBe(
-        MathLib.MAX_UINT_256,
+      expect(MarketUtils.getPriceVariationToLiquidationPrice(position, market, params)).toBe(
+        MathLib.wDivUp(MathLib.MAX_UINT_256, market.price) - MathLib.WAD,
       );
       expect(position.collateral).toBe(collateral);
     },
   );
 
-  test.each([0, "0"])(
-    "getPriceVariationToLiquidationPrice handles non-bigint zero collateral %j",
-    (collateral) => {
-      const position = Object.freeze({ collateral, borrowShares: 10n });
-
-      expect(
-        MarketUtils.getPriceVariationToLiquidationPrice(
-          position,
-          market,
-          params,
-        ),
-      ).toBe(MathLib.wDivUp(MathLib.MAX_UINT_256, market.price) - MathLib.WAD);
-      expect(position.collateral).toBe(collateral);
-    },
-  );
-
-  test("getLiquidationPrice reverses the onchain health threshold exactly", () => {
+  test('getLiquidationPrice reverses the onchain health threshold exactly', () => {
     const position = {
       totalBorrowAssets: 0n,
       totalBorrowShares: 1n,
@@ -772,7 +678,7 @@ describe("MarketUtils position risk helpers", () => {
     ).toBe(false);
   });
 
-  test("getPriceVariationToLiquidationPrice handles missing price, zero price, empty borrow and active borrow", () => {
+  test('getPriceVariationToLiquidationPrice handles missing price, zero price, empty borrow and active borrow', () => {
     expect(
       MarketUtils.getPriceVariationToLiquidationPrice(
         { collateral: 100n, borrowShares: 10n },
@@ -803,13 +709,9 @@ describe("MarketUtils position risk helpers", () => {
     ).toBeLessThan(0n);
   });
 
-  test("getHealthFactor handles zero debt, missing price, and priced debt", () => {
+  test('getHealthFactor handles zero debt, missing price, and priced debt', () => {
     expect(
-      MarketUtils.getHealthFactor(
-        { collateral: 100n, borrowShares: 0n },
-        market,
-        params,
-      ),
+      MarketUtils.getHealthFactor({ collateral: 100n, borrowShares: 0n }, market, params),
     ).toBe(MathLib.MAX_UINT_256);
     expect(
       MarketUtils.getHealthFactor(
@@ -819,36 +721,24 @@ describe("MarketUtils position risk helpers", () => {
       ),
     ).toBeUndefined();
     expect(
-      MarketUtils.getHealthFactor(
-        { collateral: 100n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getHealthFactor({ collateral: 100n, borrowShares: 10n }, market, params),
     ).toBe(5n * MathLib.WAD);
   });
 
-  test("getLtv handles empty borrow, missing price, zero collateral value and priced borrow", () => {
+  test('getLtv handles empty borrow, missing price, zero collateral value and priced borrow', () => {
+    expect(MarketUtils.getLtv({ collateral: 100n, borrowShares: 0n }, market)).toBeNull();
     expect(
-      MarketUtils.getLtv({ collateral: 100n, borrowShares: 0n }, market),
-    ).toBeNull();
-    expect(
-      MarketUtils.getLtv(
-        { collateral: 100n, borrowShares: 10n },
-        { ...market, price: undefined },
-      ),
+      MarketUtils.getLtv({ collateral: 100n, borrowShares: 10n }, { ...market, price: undefined }),
     ).toBeUndefined();
     expect(
-      MarketUtils.getLtv(
-        { collateral: 100n, borrowShares: 10n },
-        { ...market, price: 0n },
-      ),
+      MarketUtils.getLtv({ collateral: 100n, borrowShares: 10n }, { ...market, price: 0n }),
     ).toBe(MathLib.MAX_UINT_256);
-    expect(
-      MarketUtils.getLtv({ collateral: 100n, borrowShares: 10n }, market),
-    ).toBe(100_000_000_000_000_000n);
+    expect(MarketUtils.getLtv({ collateral: 100n, borrowShares: 10n }, market)).toBe(
+      100_000_000_000_000_000n,
+    );
   });
 
-  test("getBorrowCapacityUsage handles missing price, zero health factor and healthy usage", () => {
+  test('getBorrowCapacityUsage handles missing price, zero health factor and healthy usage', () => {
     expect(
       MarketUtils.getBorrowCapacityUsage(
         { collateral: 100n, borrowShares: 10n },
@@ -857,31 +747,23 @@ describe("MarketUtils position risk helpers", () => {
       ),
     ).toBeUndefined();
     expect(
-      MarketUtils.getBorrowCapacityUsage(
-        { collateral: 0n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getBorrowCapacityUsage({ collateral: 0n, borrowShares: 10n }, market, params),
     ).toBe(MathLib.MAX_UINT_256);
     expect(
-      MarketUtils.getBorrowCapacityUsage(
-        { collateral: 100n, borrowShares: 10n },
-        market,
-        params,
-      ),
+      MarketUtils.getBorrowCapacityUsage({ collateral: 100n, borrowShares: 10n }, market, params),
     ).toBe(200_000_000_000_000_000n);
   });
 
-  test("toBorrowShares uses Down rounding by default", () => {
+  test('toBorrowShares uses Down rounding by default', () => {
     const fractionalMarket = {
       totalBorrowAssets: 3n,
       totalBorrowShares: 2n,
     };
 
     expect(MarketUtils.toBorrowShares(1n, fractionalMarket)).toBe(
-      MarketUtils.toBorrowShares(1n, fractionalMarket, "Down"),
+      MarketUtils.toBorrowShares(1n, fractionalMarket, 'Down'),
     );
-    expect(MarketUtils.toBorrowShares(1n, fractionalMarket, "Up")).toBe(
+    expect(MarketUtils.toBorrowShares(1n, fractionalMarket, 'Up')).toBe(
       MarketUtils.toBorrowShares(1n, fractionalMarket) + 1n,
     );
   });

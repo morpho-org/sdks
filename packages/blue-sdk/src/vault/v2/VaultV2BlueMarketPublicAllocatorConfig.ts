@@ -1,5 +1,6 @@
-import type { Address, BigIntish, Hash } from "../../types.js";
-import { VaultV2BlueMarketPublicAllocatorConfigUtils } from "./VaultV2BlueMarketPublicAllocatorConfigUtils.js";
+import type { Address, BigIntish, Hash } from '../../types.js';
+
+import { VaultV2BlueMarketPublicAllocatorConfigUtils } from './VaultV2BlueMarketPublicAllocatorConfigUtils.js';
 
 /** Plain input shape for one Vault V2 adapter-market's BluePublicAllocator configuration. */
 export interface IVaultV2BlueMarketPublicAllocatorConfig {
@@ -31,9 +32,7 @@ export interface IVaultV2BlueMarketPublicAllocatorConfig {
  * });
  * ```
  */
-export class VaultV2BlueMarketPublicAllocatorConfig
-  implements IVaultV2BlueMarketPublicAllocatorConfig
-{
+export class VaultV2BlueMarketPublicAllocatorConfig implements IVaultV2BlueMarketPublicAllocatorConfig {
   /** Configured Vault V2 address. */
   public readonly vault: Address;
   /** Vault V2 MorphoMarketV1AdapterV2 address. */
@@ -85,9 +84,6 @@ export class VaultV2BlueMarketPublicAllocatorConfig
    * ```
    */
   public getMaxIn(allocation: BigIntish) {
-    return VaultV2BlueMarketPublicAllocatorConfigUtils.getMaxIn(
-      this,
-      allocation,
-    );
+    return VaultV2BlueMarketPublicAllocatorConfigUtils.getMaxIn(this, allocation);
   }
 }

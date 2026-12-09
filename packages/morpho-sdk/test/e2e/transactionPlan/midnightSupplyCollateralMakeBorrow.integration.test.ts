@@ -12,15 +12,15 @@ import {
   RateRatifierV1,
   rateRatifierV1Abi,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { BASE_FORK_BLOCK, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   type Chain,
@@ -33,9 +33,10 @@ import {
   parseEther,
   parseEventLogs,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
 import {
   buildTransactions,
   getPendingSignatureRequests,
@@ -43,70 +44,58 @@ import {
   parseTransactionPlan,
   prepareMidnightSupplyCollateralMakeBorrow,
   serializeTransactionPlan,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const chain: Chain = base;
 const chainId = base.id;
 const test = createViemTest(chain, {
-  forkUrl:
-    process.env.BASE_RPC_URL ??
-    getErpcForkUrl(chainId, process.env.ERPC_SECRET),
+  forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(chainId, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_FORK_BLOCK,
   stepsTracing: false,
 });
 const { A: maker } = E2E_MIDNIGHT_WALLETS;
-const midnight = getChainAddress(chainId, "midnight");
-const bundle = getChainAddress(chainId, "midnightBundlesV2");
-const wNative = getChainAddress(chainId, "wNative");
+const midnight = getChainAddress(chainId, 'midnight');
+const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+const wNative = getChainAddress(chainId, 'wNative');
 const oldGroup = numberToHex(1, { size: 32 });
 const newGroup = numberToHex(2, { size: 32 });
-const tokenAssets = parseEther("0.03");
-const wrappedAssets = parseEther("0.02");
-const nativeAssets = parseEther("0.01");
-const logAbi = parseAbi(["event Data(bytes data)"]);
+const tokenAssets = parseEther('0.03');
+const wrappedAssets = parseEther('0.02');
+const nativeAssets = parseEther('0.01');
+const logAbi = parseAbi(['event Data(bytes data)']);
 
 test.for([
   {
-    type: "priceV1",
-    role: "priceRatifierV1",
+    type: 'priceV1',
+    role: 'priceRatifierV1',
     abi: priceRatifierV1Abi,
     withNative: false,
     expiryOffset: 1_800n,
     deadlineOffset: 1_799n,
   },
   {
-    type: "rateV1",
-    role: "rateRatifierV1",
+    type: 'rateV1',
+    role: 'rateRatifierV1',
     abi: rateRatifierV1Abi,
     withNative: true,
     expiryOffset: 14_400n,
     deadlineOffset: 7_200n,
   },
 ] as const)(
-  "executes restored $type collateral supply and publication from the maker (native funding: $withNative)",
+  'executes restored $type collateral supply and publication from the maker (native funding: $withNative)',
   { timeout: 120_000 },
-  async (
-    { type, role, abi, withNative, expiryOffset, deadlineOffset },
-    { client },
-  ) => {
+  async ({ type, role, abi, withNative, expiryOffset, deadlineOffset }, { client }) => {
     const { timestamp: now } = await client.getBlock();
-    const { params: baseMarket } = await createE2eMidnightMarket(
-      client,
-      chainId,
-      {
-        maturity: (now / 86_400n + 365n) * 86_400n + 15n * 3600n,
-      },
-    );
+    const { params: baseMarket } = await createE2eMidnightMarket(client, chainId, {
+      maturity: (now / 86_400n + 365n) * 86_400n + 15n * 3600n,
+    });
     const [tokenCollateral] = baseMarket.collateralParams;
     assert(tokenCollateral);
     const market = withNative
       ? new MarketParams({
           ...baseMarket,
-          loanToken: getChainAddress(chainId, "usdc"),
-          collateralParams: [
-            tokenCollateral,
-            { ...tokenCollateral, token: wNative },
-          ],
+          loanToken: getChainAddress(chainId, 'usdc'),
+          collateralParams: [tokenCollateral, { ...tokenCollateral, token: wNative }],
         })
       : baseMarket;
     const marketId = MarketUtils.toId(market);
@@ -130,22 +119,20 @@ test.for([
         to: wNative,
         value: wrappedAssets - funding,
       });
-      expect(
-        (await client.waitForTransactionReceipt({ hash: wrap })).status,
-      ).toBe("success");
+      expect((await client.waitForTransactionReceipt({ hash: wrap })).status).toBe('success');
       // Enough for the non-native portion, but the bundle pulls the full wrapped amount.
       await client.writeContract({
         account: maker,
         address: wNative,
         abi: erc20Abi,
-        functionName: "approve",
+        functionName: 'approve',
         args: [bundle, wrappedAssets - funding],
       });
       await client.writeContract({
         account: maker,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [bundle, true, maker],
       });
     }
@@ -167,7 +154,7 @@ test.for([
       group: numberToHex(3, { size: 32 }),
     });
     const offers =
-      type === "priceV1"
+      type === 'priceV1'
         ? Tree.create({ type, entries: [{ offer: laterOffer }, { offer }] })
         : Tree.create({ type, entries: [{ offer, rate: 1_000_000_000n }] });
     const cancellations = [{ group: oldGroup, maxConsumed: 0n }];
@@ -188,24 +175,22 @@ test.for([
     expect(restored.signatureRequests).toEqual([]);
     expect(getPendingSignatureRequests(restored)).toEqual([]);
     expect(restored.steps.map((step) => step.action.type)).toEqual([
-      ...pulls.map(() => "erc20Approval"),
-      ...(withNative ? [] : ["midnightAuthorization"]),
-      "midnightSupplyCollateralMakeBorrow",
+      ...pulls.map(() => 'erc20Approval'),
+      ...(withNative ? [] : ['midnightAuthorization']),
+      'midnightSupplyCollateralMakeBorrow',
     ]);
     for (const [index, { token }] of pulls.entries()) {
       const approval = txs[index];
       assert(approval);
       expect(approval.to).toBe(token);
-      expect(
-        decodeFunctionData({ abi: erc20Abi, data: approval.data }),
-      ).toEqual({
-        functionName: "approve",
+      expect(decodeFunctionData({ abi: erc20Abi, data: approval.data })).toEqual({
+        functionName: 'approve',
         args: [bundle, maxUint256],
       });
     }
     const action = restored.steps.at(-1)?.action;
     const tx = txs.at(-1);
-    assert(action?.type === "midnightSupplyCollateralMakeBorrow" && tx);
+    assert(action?.type === 'midnightSupplyCollateralMakeBorrow' && tx);
     const deadline = now + deadlineOffset;
     expect(deadline).toBeLessThan(offer.expiry);
     expect(restored.expiresAt).toBe(Number(deadline));
@@ -231,68 +216,68 @@ test.for([
       abi: midnightBundlesV2Abi,
       data: tx.data,
     });
-    assert(functionName === "midnightBundlesV2CancelAndMake");
+    assert(functionName === 'midnightBundlesV2CancelAndMake');
     expect(args[3]).toEqual(MarketUtils.toStruct(market));
     expect(args[4]).toEqual(supplies);
     expect(args[15]).toBe(deadline);
     expect(args[16]).toBe(withNative ? wNative : zeroAddress);
     const expectedItems =
-      offers.type === "priceV1"
+      offers.type === 'priceV1'
         ? PriceRatifierV1.ratify({ tree: offers })
         : RateRatifierV1.ratify({ tree: offers });
     const logAddress = await client.readContract({
       address: bundle,
       abi: midnightBundlesV2Abi,
-      functionName: "LOG",
+      functionName: 'LOG',
     });
 
     const balance = (token: Address, account: Address) =>
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
     const allowance = (token: Address) =>
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         args: [maker, bundle],
       });
     const authorized = (operator: Address) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [maker, operator],
       });
     const active = () =>
       client.readContract({
         address: ratifier,
         abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [maker, offers.root],
       });
     const consumed = (group: typeof oldGroup) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, group],
       });
     const debt = () =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, maker],
       });
     const collateralAt = (index: bigint) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, maker, index],
       });
     const balances = () =>
@@ -328,7 +313,7 @@ test.for([
         value,
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
-      expect(receipt.status).toBe("success");
+      expect(receipt.status).toBe('success');
       expect(receipt.from.toLowerCase()).toBe(maker.toLowerCase());
       if (to === bundle) {
         const [published, ...others] = parseEventLogs({
@@ -341,18 +326,15 @@ test.for([
         expect(others).toHaveLength(0);
         expect(published.args.data).toBe(args[14]);
         const items = await Payload.decode(published.args.data);
-        expect(
-          items.map((item) => OfferUtils.toStruct({ offer: item.offer })),
-        ).toEqual(
+        expect(items.map((item) => OfferUtils.toStruct({ offer: item.offer }))).toEqual(
           offers.offers.map((entry) => OfferUtils.toStruct({ offer: entry })),
         );
         expect(items.map(({ ratifierData }) => ratifierData)).toEqual(
           expectedItems.map(({ ratifierData }) => ratifierData),
         );
-        expect(
-          (await client.getBlock({ blockNumber: receipt.blockNumber }))
-            .timestamp,
-        ).toBe(deadline);
+        expect((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp).toBe(
+          deadline,
+        );
         expect((await client.getTransaction({ hash })).value).toBe(funding);
       }
     }

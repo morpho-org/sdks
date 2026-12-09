@@ -1,7 +1,6 @@
 {
   "recommendations": [
-    "esbenp.prettier-vscode",
     "JuanBlanco.solidity",
-    "biomejs.biome"
+    "oxc.oxc-vscode"
   ]
 }

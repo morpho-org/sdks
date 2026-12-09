@@ -1,9 +1,9 @@
-import { AccrualVault as BlueAccrualVault } from "@morpho-org/blue-sdk";
-import { fetchAccrualVault } from "@morpho-org/blue-sdk-viem";
+import { AccrualVault as BlueAccrualVault } from '@morpho-org/blue-sdk';
+import { fetchAccrualVault } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace AccrualVault {
-    let fetch: typeof fetchAccrualVault;
+    export let fetch: typeof fetchAccrualVault;
   }
 }
 

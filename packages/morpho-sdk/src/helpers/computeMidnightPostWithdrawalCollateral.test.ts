@@ -1,10 +1,11 @@
-import { MarketUtils } from "@morpho-org/midnight-sdk";
-import { maxUint256 } from "viem";
-import { expect, test } from "vitest";
-import { midnightMarket } from "../../test/fixtures/midnight.js";
-import { computeMidnightPostWithdrawalCollateral } from "./computeMidnightPostWithdrawalCollateral.js";
+import { MarketUtils } from '@morpho-org/midnight-sdk';
+import { maxUint256 } from 'viem';
+import { expect, test } from 'vitest';
 
-test("uses the remaining collateral for maxUint256 after a same-index withdrawal", () => {
+import { midnightMarket } from '../../test/fixtures/midnight.js';
+import { computeMidnightPostWithdrawalCollateral } from './computeMidnightPostWithdrawalCollateral.js';
+
+test('uses the remaining collateral for maxUint256 after a same-index withdrawal', () => {
   const collateral = [200n];
   expect(
     computeMidnightPostWithdrawalCollateral({

@@ -1,20 +1,22 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { type Address, concatHex, type Hex, isHex, numberToHex } from "viem";
-import { InputExceedsMaxError, NegativeInputError } from "../types/error.js";
-import type { Metadata } from "../types/index.js";
+import { Time } from '@morpho-org/morpho-ts';
+import { type Address, concatHex, type Hex, isHex, numberToHex } from 'viem';
+
+import type { Metadata } from '../types/index.js';
+
+import { InputExceedsMaxError, NegativeInputError } from '../types/error.js';
 
 const MAX_METADATA_TIMESTAMP = (1n << 32n) - 1n;
 
-function validateMetadataTimestamp(timestamp: Metadata["timestamp"]): void {
-  if (typeof timestamp !== "bigint") {
+function validateMetadataTimestamp(timestamp: Metadata['timestamp']): void {
+  if (typeof timestamp !== 'bigint') {
     return;
   }
   if (timestamp < 0n) {
-    throw new NegativeInputError("metadata.timestamp", timestamp);
+    throw new NegativeInputError('metadata.timestamp', timestamp);
   }
   if (timestamp > MAX_METADATA_TIMESTAMP) {
     throw new InputExceedsMaxError({
-      field: "metadata.timestamp",
+      field: 'metadata.timestamp',
       value: timestamp,
       max: MAX_METADATA_TIMESTAMP,
     });
@@ -33,9 +35,7 @@ export function resolveTransactionMetadata(
   now?: bigint,
 ): Metadata | undefined {
   const resolved =
-    metadata?.timestamp === true && now != null
-      ? { ...metadata, timestamp: now }
-      : metadata;
+    metadata?.timestamp === true && now != null ? { ...metadata, timestamp: now } : metadata;
   validateMetadataTimestamp(resolved?.timestamp);
   return resolved;
 }
@@ -94,18 +94,15 @@ export function addTransactionMetadata(
   validateMetadataTimestamp(metadata.timestamp);
   const { data, ..._tx } = tx;
 
-  if (!data || data === "0x") {
+  if (!data || data === '0x') {
     return tx;
   }
 
   const concatItems = [data];
 
-  if (metadata.timestamp === true || typeof metadata.timestamp === "bigint") {
+  if (metadata.timestamp === true || typeof metadata.timestamp === 'bigint') {
     concatItems.push(
-      numberToHex(
-        metadata.timestamp === true ? Time.timestamp() : metadata.timestamp,
-        { size: 4 },
-      ),
+      numberToHex(metadata.timestamp === true ? Time.timestamp() : metadata.timestamp, { size: 4 }),
     );
   }
 
@@ -114,24 +111,23 @@ export function addTransactionMetadata(
     // "cafe", "0xcafe", or "0Xcafe" — all produce the same 4-byte appended
     // origin. The case-insensitive form prevents "0Xcafe" from falling
     // through to `isHex("0x0Xcafe")` and being silently dropped.
-    const origin = metadata.origin.replace(/^0x/i, "");
+    const origin = metadata.origin.replace(/^0x/i, '');
 
     if (!isHex(`0x${origin}`)) {
-      throw Error("Calldata origin must consists of only hex characters");
+      throw Error('Calldata origin must consists of only hex characters');
     }
     if (origin.length > 8) {
-      throw Error("Calldata origin must be at most 8 characters long");
+      throw Error('Calldata origin must be at most 8 characters long');
     }
     // Reject odd-length raw fragments. viem's `concatHex` would pad the
     // stray nibble to a whole byte at broadcast, corrupting the trailing
     // analytics byte on-chain.
     if (origin.length % 2 !== 0) {
-      throw Error("Calldata origin must have an even number of hex characters");
+      throw Error('Calldata origin must have an even number of hex characters');
     }
     concatItems.push(`0x${origin}`);
   } catch (error: unknown) {
-    // eslint-disable-next-line no-console
-    console.warn("Invalid calldata origin:\n", error);
+    console.warn('Invalid calldata origin:\n', error);
   }
 
   return { data: concatHex(concatItems), ..._tx };

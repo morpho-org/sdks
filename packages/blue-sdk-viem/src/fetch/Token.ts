@@ -7,7 +7,7 @@ import {
   NATIVE_ADDRESS,
   Token,
   UnknownTokenError,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   type Address,
   BaseError,
@@ -22,22 +22,21 @@ import {
   isHex,
   size,
   toFunctionSelector,
-} from "viem";
-import { call, getChainId, readContract } from "viem/actions";
-import { erc5267Abi, wstEthAbi } from "../abis.js";
-import { readDeploylessContract } from "../deployless.js";
-import {
-  MalformedTokenMetadataError,
-  type TokenMetadataField,
-} from "../error.js";
-import { abi, code, deployedCode } from "../queries/GetToken.js";
-import type { DeploylessFetchParameters, FetchParameters } from "../types.js";
+} from 'viem';
+import { call, getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../types.js';
+
+import { erc5267Abi, wstEthAbi } from '../abis.js';
+import { readDeploylessContract } from '../deployless.js';
+import { MalformedTokenMetadataError, type TokenMetadataField } from '../error.js';
+import { abi, code, deployedCode } from '../queries/GetToken.js';
 import {
   catchRevertOnly,
   isContractRevertError,
   isTransportError,
   isUndecodableResultError,
-} from "../utils.js";
+} from '../utils.js';
 
 /**
  * Decodes ERC20 `bytes32` metadata results while leaving string metadata unchanged.
@@ -70,8 +69,7 @@ export const decodeBytes32String = (hexOrStr: string) => {
 // JSON-RPC revert message, which viem wraps in `ExecutionRevertedError`) —
 // and propagate unchanged.
 const isAbsentResult = (error: unknown): boolean =>
-  !isTransportError(error) &&
-  (isContractRevertError(error) || isUndecodableResultError(error));
+  !isTransportError(error) && (isContractRevertError(error) || isUndecodableResultError(error));
 
 // Absent on a retry or on `eip712Domain()` means the call reverted or the
 // contract has no code; non-empty data that does not decode is malformed.
@@ -93,9 +91,9 @@ const catchRevertOrMalformed =
 const DIRECT_READ_GAS_LIMIT = 2_000_000n;
 
 const MALFORMED_SELECTOR_FIELDS: Record<string, TokenMetadataField> = {
-  [toFunctionSelector("name()")]: "name",
-  [toFunctionSelector("symbol()")]: "symbol",
-  [toFunctionSelector("eip712Domain()")]: "eip712Domain",
+  [toFunctionSelector('name()')]: 'name',
+  [toFunctionSelector('symbol()')]: 'symbol',
+  [toFunctionSelector('eip712Domain()')]: 'eip712Domain',
 };
 
 /**
@@ -150,7 +148,7 @@ const MALFORMED_SELECTOR_FIELDS: Record<string, TokenMetadataField> = {
  * const token: Token = await fetchToken(usdc, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchToken(
   address: Address,
   client: Client,
@@ -158,15 +156,12 @@ export async function fetchToken(
 ) {
   const chainId = await getChainId(client);
 
-  if (typeof address === "string" && isAddressEqual(address, NATIVE_ADDRESS)) {
+  if (typeof address === 'string' && isAddressEqual(address, NATIVE_ADDRESS)) {
     return Token.native(chainId);
   }
 
   const { wstEth, stEth } = getChainAddresses(chainId);
-  const isWstEth =
-    wstEth != null &&
-    typeof address === "string" &&
-    isAddressEqual(address, wstEth);
+  const isWstEth = wstEth != null && typeof address === 'string' && isAddressEqual(address, wstEth);
 
   if (deployless) {
     const token = await readDeploylessContract(client, {
@@ -174,7 +169,7 @@ export async function fetchToken(
       abi,
       code,
       deployedCode,
-      functionName: "query",
+      functionName: 'query',
       args: [address, isWstEth],
     }).catch((error: unknown) => {
       if (isTransportError(error)) {
@@ -188,7 +183,7 @@ export async function fetchToken(
           cause: error,
         });
       }
-      if (deployless === "force") {
+      if (deployless === 'force') {
         throw error;
       }
       return undefined;
@@ -210,11 +205,7 @@ export async function fetchToken(
       };
 
       if (isWstEth && stEth != null) {
-        return new ExchangeRateWrappedToken(
-          metadata,
-          stEth,
-          token.stEthPerWstEth,
-        );
+        return new ExchangeRateWrappedToken(metadata, stEth, token.stEthPerWstEth);
       }
 
       const unwrapToken = getUnwrappedToken(address, chainId);
@@ -232,7 +223,7 @@ export async function fetchToken(
       ...metadataParameters,
       address,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
     }).then(
       (value) => {
         if (!Number.isInteger(value) || value < 0 || value > 255) {
@@ -249,30 +240,22 @@ export async function fetchToken(
     ),
     readTokenText(client, {
       address,
-      functionName: "symbol",
+      functionName: 'symbol',
       metadataParameters,
     }),
     readTokenText(client, {
       address,
-      functionName: "name",
+      functionName: 'name',
       metadataParameters,
     }),
     readContract(client, {
       ...metadataParameters,
       address,
       abi: erc5267Abi,
-      functionName: "eip712Domain",
+      functionName: 'eip712Domain',
     })
       .then(
-        ([
-          fields,
-          domainName,
-          version,
-          domainChainId,
-          verifyingContract,
-          salt,
-          extensions,
-        ]) =>
+        ([fields, domainName, version, domainChainId, verifyingContract, salt, extensions]) =>
           new Eip5267Domain({
             fields,
             name: domainName,
@@ -283,7 +266,7 @@ export async function fetchToken(
             extensions,
           }),
       )
-      .catch(catchRevertOrMalformed(address, "eip712Domain")),
+      .catch(catchRevertOrMalformed(address, 'eip712Domain')),
   ]);
 
   const token = {
@@ -299,7 +282,7 @@ export async function fetchToken(
       ...metadataParameters,
       address: wstEth,
       abi: wstEthAbi,
-      functionName: "stEthPerToken",
+      functionName: 'stEthPerToken',
     });
 
     return new ExchangeRateWrappedToken(token, stEth, stEthPerWstEth);
@@ -318,18 +301,16 @@ function getMalformedTokenMetadataField(error: unknown) {
     return undefined;
   }
 
-  const revertError = error.walk(
-    (err) => err instanceof ContractFunctionRevertedError,
-  );
+  const revertError = error.walk((err) => err instanceof ContractFunctionRevertedError);
   if (
     !(revertError instanceof ContractFunctionRevertedError) ||
-    revertError.data?.errorName !== "MalformedReturnData"
+    revertError.data?.errorName !== 'MalformedReturnData'
   ) {
     return undefined;
   }
 
   const [selector] = revertError.data.args ?? [];
-  return typeof selector === "string"
+  return typeof selector === 'string'
     ? MALFORMED_SELECTOR_FIELDS[selector.toLowerCase()]
     : undefined;
 }
@@ -342,7 +323,7 @@ function readTokenText(
     metadataParameters,
   }: {
     readonly address: Address;
-    readonly functionName: "name" | "symbol";
+    readonly functionName: 'name' | 'symbol';
     readonly metadataParameters: FetchParameters & { readonly gas: bigint };
   },
 ) {
@@ -379,7 +360,7 @@ function readTokenText(
           : callError;
       })
       .then(({ data }) => {
-        if (data == null || data === "0x") {
+        if (data == null || data === '0x') {
           return undefined;
         }
         if (size(data) !== 32) {

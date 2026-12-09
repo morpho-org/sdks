@@ -1,28 +1,26 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { type Address, maxUint256 } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { type Address, maxUint256 } from 'viem';
+
 import {
   InputExceedsMaxError,
   NativeFundingAmountMismatchError,
   NegativeInputError,
-} from "../types/index.js";
+} from '../types/index.js';
 import {
   validateDeadline,
   validateMarketParamsId,
   validateNativeAsset,
   validateReferralFee,
   validateUint256Field,
-} from "./validate.js";
+} from './validate.js';
 
 declare const blueMarket: unique symbol;
 
 /** An owned, immutable market tuple with its validated identifier. @internal */
-export interface BlueMarket
-  extends Readonly<
-    Pick<
-      MarketParams,
-      "loanToken" | "collateralToken" | "oracle" | "irm" | "lltv" | "id"
-    >
-  > {
+export interface BlueMarket extends Readonly<
+  Pick<MarketParams, 'loanToken' | 'collateralToken' | 'oracle' | 'irm' | 'lltv' | 'id'>
+> {
   readonly [blueMarket]: true;
 }
 /** Validates and owns a frozen plain snapshot of the market tuple and identifier. @internal */
@@ -70,7 +68,7 @@ export const parseNativeFunding = (params: {
 }): bigint => {
   const amount = params.nativeAmount ?? 0n;
   if (amount < 0n) {
-    throw new NegativeInputError("nativeAmount", amount);
+    throw new NegativeInputError('nativeAmount', amount);
   }
   if (amount > 0n) {
     // Reject native funding for a token other than the chain's wrapped native asset.

@@ -2,20 +2,13 @@ import {
   AccrualVaultV2,
   AccrualVaultV2MidnightAdapter,
   VaultV2MidnightAdapterUtils,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { midnightMarketAbi } from "@morpho-org/morpho-ts/abis/midnight";
-import {
-  type Address,
-  encodeAbiParameters,
-  type Hash,
-  type Hex,
-  padHex,
-  zeroAddress,
-} from "viem";
+} from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { type Address, encodeAbiParameters, type Hash, type Hex, padHex, zeroAddress } from 'viem';
 
 /** Address of the Midnight adapter added by {@link withMidnightAdapter}. */
-export const MIDNIGHT_ADAPTER = "0x0000000000000000000000000000000000001A01";
+export const MIDNIGHT_ADAPTER = '0x0000000000000000000000000000000000001A01';
 
 /**
  * Returns `vaultData` with an empty Midnight adapter snapshot added beside its adapters.
@@ -50,11 +43,11 @@ export const withMidnightAdapter = (
   } as const;
   const marketId: Hash =
     params.withdrawable == null
-      ? padHex("0x1", { size: 32 })
+      ? padHex('0x1', { size: 32 })
       : VaultV2MidnightAdapterUtils.marketId(liquidityMarket);
   const liquidityData: Hex =
     params.withdrawable == null
-      ? "0x"
+      ? '0x'
       : encodeAbiParameters([midnightMarketAbi], [liquidityMarket]);
   const markets =
     params.credit == null
@@ -99,7 +92,7 @@ export const withMidnightAdapter = (
       minNetBuyRate: 0n,
       maxNetSellRate: 0n,
       shortfallAllowance: 0n,
-      enterGateFactory: "0x0000000000000000000000000000000000000000",
+      enterGateFactory: '0x0000000000000000000000000000000000000000',
     },
     markets,
     lastUpdate: vaultData.lastUpdate,

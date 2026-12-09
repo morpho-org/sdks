@@ -1,10 +1,11 @@
-import { Token } from "@morpho-org/blue-sdk";
-import { fetchToken } from "../fetch/index.js";
+import { Token } from '@morpho-org/blue-sdk';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+import { fetchToken } from '../fetch/index.js';
+
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace Token {
-    let fetch: typeof fetchToken;
+    export let fetch: typeof fetchToken;
   }
 }
 

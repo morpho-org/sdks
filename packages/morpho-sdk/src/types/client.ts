@@ -1,12 +1,13 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
 import type {
   BlueActions,
   MidnightActions,
   VaultV1Actions,
   VaultV2Actions,
-} from "../actions/index.js";
-import type { Metadata } from "./index.js";
+} from '../actions/index.js';
+import type { Metadata } from './index.js';
 
 /**
  * Structural contract the `morpho` namespace satisfies — the object exposed under `client.morpho`

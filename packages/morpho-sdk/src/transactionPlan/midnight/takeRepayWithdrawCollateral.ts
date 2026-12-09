@@ -1,56 +1,46 @@
-import type { AccrualPosition, Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import type { AccrualPosition, Market } from '@morpho-org/midnight-sdk';
+import type { Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { MidnightBuyTarget, MidnightCollateralTransfer } from '../../types/index.js';
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   type MidnightTakeRepayWithdrawCollateralParams,
   midnightTakeRepayWithdrawCollateral,
   parseMidnightTakeRepayWithdrawCollateral,
-} from "../../actions/midnight/takeRepayWithdrawCollateral.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { computeMidnightPostWithdrawalCollateral } from "../../helpers/computeMidnightPostWithdrawalCollateral.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import { validateMidnightPositionBinding } from "../../helpers/parseMidnight.js";
-import {
-  validateMidnightWithdrawHealth,
-  validateReferenceTime,
-} from "../../helpers/validate.js";
-import { validateMidnightTakeableOfferFields } from "../../helpers/validateMidnightTakeableOfferFields.js";
-import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
-import {
-  InvalidBigIntInputError,
-  MidnightTakeDeadlineTooFarError,
-} from "../../types/error.js";
-import type {
-  MidnightBuyTarget,
-  MidnightCollateralTransfer,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
+} from '../../actions/midnight/takeRepayWithdrawCollateral.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { computeMidnightPostWithdrawalCollateral } from '../../helpers/computeMidnightPostWithdrawalCollateral.js';
+import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from '../../helpers/constant.js';
+import { validateMidnightPositionBinding } from '../../helpers/parseMidnight.js';
+import { validateMidnightWithdrawHealth, validateReferenceTime } from '../../helpers/validate.js';
+import { validateMidnightTakeableOfferFields } from '../../helpers/validateMidnightTakeableOfferFields.js';
+import { validateMidnightTakeFeasibility } from '../../helpers/validateMidnightTakeFeasibility.js';
+import { InvalidBigIntInputError, MidnightTakeDeadlineTooFarError } from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
 import {
   prepareMidnightBundleAuthorization,
   validateSignaturelessMidnightAction,
-} from "./authorization.js";
+} from './authorization.js';
 import {
   storedFills,
   storedMarketTuple,
   validateCollateralIndexTypes,
   validateStoredCollateralOrder,
-} from "./market.js";
+} from './market.js';
 import {
   validateMidnightTargetAmountTypes,
   validateStoredMidnightFills,
   validateStoredMidnightMarket,
-} from "./validation.js";
+} from './validation.js';
 
-const actionId = "midnightTakeRepayWithdrawCollateral";
+const actionId = 'midnightTakeRepayWithdrawCollateral';
 type RepayAction = Extract<Action, { type: typeof actionId }>;
 type RawParams = MidnightTakeRepayWithdrawCollateralParams;
 
@@ -75,26 +65,21 @@ const validateTakeRepayWithdrawCollateralPosition = (params: {
   readonly collateralWithdrawals: readonly MidnightCollateralTransfer[];
 }): void => {
   const { marketData, positionData, target, collateralWithdrawals } = params;
-  const { postCollateral, withdrawAmount } =
-    computeMidnightPostWithdrawalCollateral({
-      market: marketData.params,
-      marketId: marketData.id,
-      collateral: positionData.collateral,
-      withdrawals: collateralWithdrawals,
-    });
+  const { postCollateral, withdrawAmount } = computeMidnightPostWithdrawalCollateral({
+    market: marketData.params,
+    marketId: marketData.id,
+    collateral: positionData.collateral,
+    withdrawals: collateralWithdrawals,
+  });
   if (collateralWithdrawals.length === 0) {
     return;
   }
-  const debtReduction =
-    target.type === "units" ? target.units : target.minUnits;
+  const debtReduction = target.type === 'units' ? target.units : target.minUnits;
   validateMidnightWithdrawHealth({
     market: marketData,
     collateral: postCollateral,
     collateralPrices: params.collateralPrices,
-    debt:
-      debtReduction >= positionData.debt
-        ? 0n
-        : positionData.debt - debtReduction,
+    debt: debtReduction >= positionData.debt ? 0n : positionData.debt - debtReduction,
     withdrawAmount,
   });
 };
@@ -104,16 +89,13 @@ const validateTakeRepayWithdrawCollateralPosition = (params: {
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightTakeRepayWithdrawCollateralPlanParams
-  extends Omit<IntentParams, "supportSignature" | "deployless">,
+  extends
+    Omit<IntentParams, 'supportSignature' | 'deployless'>,
     Pick<
       RawParams,
-      | "target"
-      | "takeableOffers"
-      | "repayEnabled"
-      | "nativeAmount"
-      | "maxContinuousFee"
+      'target' | 'takeableOffers' | 'repayEnabled' | 'nativeAmount' | 'maxContinuousFee'
     >,
-    Partial<Pick<RawParams, "collateralWithdrawals" | "collateralReceiver">> {
+    Partial<Pick<RawParams, 'collateralWithdrawals' | 'collateralReceiver'>> {
   /** Hydrated market snapshot used to assess fill feasibility and collateral capacity. */
   readonly marketData: Market;
   /** Borrower's position snapshot for the same market. */
@@ -266,8 +248,7 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
   client: Client,
   params: MidnightTakeRepayWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
-  const { chainId, account, marketData, positionData, target, nativeAmount } =
-    params;
+  const { chainId, account, marketData, positionData, target, nativeAmount } = params;
   const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock before the bigint deadline sum can throw a generic TypeError.
   validateReferenceTime(now);
@@ -282,34 +263,26 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
       maxDeadline,
     });
   }
-  const { type } = getPlanObject(target, "$.target");
-  if (type !== "assets" && type !== "units") {
-    throw invalidTargetType("$.target");
+  const { type } = getPlanObject(target, '$.target');
+  if (type !== 'assets' && type !== 'units') {
+    throw invalidTargetType('$.target');
   }
   validatePlanField(params.repayEnabled, {
-    path: "$.repayEnabled",
-    type: "boolean",
+    path: '$.repayEnabled',
+    type: 'boolean',
   });
-  if (typeof params.maxContinuousFee !== "bigint") {
-    throw new InvalidBigIntInputError(
-      "maxContinuousFee",
-      params.maxContinuousFee,
-    );
+  if (typeof params.maxContinuousFee !== 'bigint') {
+    throw new InvalidBigIntInputError('maxContinuousFee', params.maxContinuousFee);
   }
   validateMidnightTargetAmountTypes(
     target,
-    target.type === "assets"
-      ? ["assets", "minUnits"]
-      : ["units", "maxBuyerAssets"],
+    target.type === 'assets' ? ['assets', 'minUnits'] : ['units', 'maxBuyerAssets'],
   );
   const collateralWithdrawals = params.collateralWithdrawals ?? [];
-  validateCollateralIndexTypes("collateralWithdrawals", collateralWithdrawals);
+  validateCollateralIndexTypes('collateralWithdrawals', collateralWithdrawals);
   for (const [index, { assets }] of collateralWithdrawals.entries()) {
-    if (typeof assets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        `collateralWithdrawals[${index}].assets`,
-        assets,
-      );
+    if (typeof assets !== 'bigint') {
+      throw new InvalidBigIntInputError(`collateralWithdrawals[${index}].assets`, assets);
     }
   }
 
@@ -328,7 +301,7 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
     referralFeeRecipient: intent.referralFeeRecipient,
   });
   validateMidnightTakeableOfferFields(parsed.takeableOffers);
-  const bundle = getChainAddress(chainId, "midnightBundlesV2");
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
   validateMidnightPositionBinding({
     positionData,
     accountAddress: account,
@@ -342,7 +315,7 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
     collateralWithdrawals: parsed.collateralWithdrawals,
   });
   const takeableOffers = validateMidnightTakeFeasibility({
-    side: "buy",
+    side: 'buy',
     takeableOffers: parsed.takeableOffers,
     accountAddress: account,
     marketData,
@@ -362,10 +335,7 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
       token: parsed.market.loanToken,
       owner: account,
       spender: bundle,
-      amount:
-        parsed.target.type === "assets"
-          ? parsed.target.assets
-          : parsed.target.maxBuyerAssets,
+      amount: parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
       approvalId: (index) => `${actionId}:approval:${index}`,
     }),
     prepareMidnightBundleAuthorization(client, { chainId, account }),
@@ -381,7 +351,7 @@ export async function prepareMidnightTakeRepayWithdrawCollateral(
       ...(authorization === undefined ? [] : [authorization]),
       {
         id: actionId,
-        label: "Repay Midnight debt through offers",
+        label: 'Repay Midnight debt through offers',
         action: {
           type: actionId,
           inputs: {
@@ -417,10 +387,10 @@ async function assertDeployments(client: Client, chainId: number) {
     chainId,
     [
       {
-        role: "midnightBundlesV2",
-        address: getChainAddress(chainId, "midnightBundlesV2"),
+        role: 'midnightBundlesV2',
+        address: getChainAddress(chainId, 'midnightBundlesV2'),
       },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
@@ -429,20 +399,21 @@ async function assertDeployments(client: Client, chainId: number) {
 function invalidTargetType(path: string) {
   return new InvalidTransactionPlanError({
     path: `${path}.type`,
-    reason: "expected assets or units",
+    reason: 'expected assets or units',
   });
 }
 
-function storedParams(inputs: RepayAction["inputs"]): RawParams {
+function storedParams(inputs: RepayAction['inputs']): RawParams {
   return {
     chainId: inputs.chainId,
     market: storedMarketTuple(inputs.market),
     target: inputs.target,
     takeableOffers: storedFills(inputs.takeableOffers),
     repayEnabled: inputs.repayEnabled,
-    collateralWithdrawals: inputs.collateralWithdrawals.map(
-      ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-    ),
+    collateralWithdrawals: inputs.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+      collateralIndex,
+      assets,
+    })),
     collateralReceiver: inputs.collateralReceiver,
     maxContinuousFee: inputs.maxContinuousFee,
     deadline: inputs.deadline,
@@ -457,17 +428,12 @@ function storedParams(inputs: RepayAction["inputs"]): RawParams {
  * @throws {InvalidTransactionPlanError} If the market's collateral tokens are not in strictly
  *   ascending address order, or the target is not an object whose type is `assets` or `units`.
  */
-export function buildMidnightTakeRepayWithdrawCollateral({
-  inputs,
-}: RepayAction) {
-  const { type } = getPlanObject(inputs.target, "$.inputs.target");
-  if (type !== "assets" && type !== "units") {
-    throw invalidTargetType("$.inputs.target");
+export function buildMidnightTakeRepayWithdrawCollateral({ inputs }: RepayAction) {
+  const { type } = getPlanObject(inputs.target, '$.inputs.target');
+  if (type !== 'assets' && type !== 'units') {
+    throw invalidTargetType('$.inputs.target');
   }
-  validateStoredCollateralOrder(
-    inputs.market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+  validateStoredCollateralOrder(inputs.market.collateralParams, '$.inputs.market.collateralParams');
   return midnightTakeRepayWithdrawCollateral(storedParams(inputs));
 }
 
@@ -484,30 +450,30 @@ export function validateMidnightTakeRepayWithdrawCollateralPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      repayEnabled: "boolean",
-      collateralReceiver: "address",
-      maxContinuousFee: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      repayEnabled: 'boolean',
+      collateralReceiver: 'address',
+      maxContinuousFee: 'uint256 bigint',
+      deadline: 'uint256 bigint',
+      referralFeePct: 'uint256 bigint',
+      referralFeeRecipient: 'address',
       ...(inputs.nativeAssets !== undefined && {
-        nativeAssets: "uint256 bigint",
+        nativeAssets: 'uint256 bigint',
       }),
     },
   });
   const targetPath = `${inputsPath}.target`;
   const target = getPlanObject(inputs.target, targetPath);
   switch (target.type) {
-    case "assets":
+    case 'assets':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { assets: "uint256 bigint", minUnits: "uint256 bigint" },
+        fields: { assets: 'uint256 bigint', minUnits: 'uint256 bigint' },
       });
       break;
-    case "units":
+    case 'units':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { units: "uint256 bigint", maxBuyerAssets: "uint256 bigint" },
+        fields: { units: 'uint256 bigint', maxBuyerAssets: 'uint256 bigint' },
       });
       break;
     default:
@@ -517,14 +483,14 @@ export function validateMidnightTakeRepayWithdrawCollateralPlanAction(
   if (!Array.isArray(inputs.collateralWithdrawals)) {
     throw new InvalidTransactionPlanError({
       path: withdrawalsPath,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, item] of inputs.collateralWithdrawals.entries()) {
     const itemPath = `${withdrawalsPath}[${index}]`;
     validatePlanFields(getPlanObject(item, itemPath), {
       path: itemPath,
-      fields: { collateralIndex: "uint256 bigint", assets: "uint256 bigint" },
+      fields: { collateralIndex: 'uint256 bigint', assets: 'uint256 bigint' },
     });
   }
   const chainId = inputs.chainId as number; // Checked by the parse dispatcher.
@@ -533,7 +499,7 @@ export function validateMidnightTakeRepayWithdrawCollateralPlanAction(
     chainId,
   });
   validateStoredCollateralOrder(
-    (inputs.market as RepayAction["inputs"]["market"]).collateralParams,
+    (inputs.market as RepayAction['inputs']['market']).collateralParams,
     `${inputsPath}.market.collateralParams`,
   );
   validateStoredMidnightFills(inputs.takeableOffers, {
@@ -542,13 +508,11 @@ export function validateMidnightTakeRepayWithdrawCollateralPlanAction(
   });
   validateSignaturelessMidnightAction(action, path);
   try {
-    parseMidnightTakeRepayWithdrawCollateral(
-      storedParams((action as RepayAction).inputs),
-    );
+    parseMidnightTakeRepayWithdrawCollateral(storedParams((action as RepayAction).inputs));
   } catch (cause) {
     throw new InvalidTransactionPlanError({
       path: inputsPath,
-      reason: "expected a valid Midnight repayment through borrow offers",
+      reason: 'expected a valid Midnight repayment through borrow offers',
       cause,
     });
   }

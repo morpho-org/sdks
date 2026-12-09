@@ -1,3 +1,5 @@
+import type { Address } from 'viem';
+
 import {
   AccrualVaultV2,
   AccrualVaultV2MorphoMarketV1AdapterV2,
@@ -7,34 +9,31 @@ import {
   MathLib,
   VaultV2BlueMarketPublicAllocatorConfig,
   VaultV2BluePublicAllocatorConfig,
-} from "@morpho-org/blue-sdk";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import type { Address } from "viem";
-import { zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import {
-  mockDeploylessRead,
-  mockDeploylessReads,
-} from "../../__test__/viem.js";
-import { vaultV2Abi, vaultV2BluePublicAllocatorAbi } from "../../abis.js";
-import { abi as queryAbi } from "../../queries/vault-v2/GetVaultV2BluePublicAllocatorConfig.js";
-import { fetchVaultV2BlueMarketPublicAllocatorConfig } from "./VaultV2BlueMarketPublicAllocatorConfig.js";
+} from '@morpho-org/blue-sdk';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { mockDeploylessRead, mockDeploylessReads } from '../../__test__/viem.js';
+import { vaultV2Abi, vaultV2BluePublicAllocatorAbi } from '../../abis.js';
+import { abi as queryAbi } from '../../queries/vault-v2/GetVaultV2BluePublicAllocatorConfig.js';
+import { fetchVaultV2BlueMarketPublicAllocatorConfig } from './VaultV2BlueMarketPublicAllocatorConfig.js';
 import {
   fetchVaultV2BluePublicAllocatorConfig,
   fetchVaultV2BluePublicAllocatorData,
-} from "./VaultV2BluePublicAllocatorConfig.js";
+} from './VaultV2BluePublicAllocatorConfig.js';
 
-const ALLOCATOR = getChainAddress(mainnet.id, "vaultV2BluePublicAllocator");
-const VAULT: Address = "0x0000000000000000000000000000000000000002";
-const ADAPTER: Address = "0x0000000000000000000000000000000000000003";
-const ASSET: Address = "0x0000000000000000000000000000000000000004";
-const IRM: Address = "0x0000000000000000000000000000000000000005";
+const ALLOCATOR = getChainAddress(mainnet.id, 'vaultV2BluePublicAllocator');
+const VAULT: Address = '0x0000000000000000000000000000000000000002';
+const ADAPTER: Address = '0x0000000000000000000000000000000000000003';
+const ASSET: Address = '0x0000000000000000000000000000000000000004';
+const IRM: Address = '0x0000000000000000000000000000000000000005';
 
 const marketParams = new MarketParams({
   loanToken: ASSET,
-  collateralToken: "0x0000000000000000000000000000000000000006",
-  oracle: "0x0000000000000000000000000000000000000007",
+  collateralToken: '0x0000000000000000000000000000000000000006',
+  oracle: '0x0000000000000000000000000000000000000007',
   irm: IRM,
   lltv: 860_000_000_000_000_000n,
 });
@@ -68,7 +67,7 @@ const vault = new AccrualVaultV2(
     maxRate: 0n,
     lastUpdate: 1n,
     liquidityAdapter: zeroAddress,
-    liquidityData: "0x",
+    liquidityData: '0x',
     liquidityAllocations: undefined,
     performanceFee: 0n,
     managementFee: 0n,
@@ -135,69 +134,63 @@ const expected = {
   ),
 };
 
-const mockDirectReads = (
-  handle: ReturnType<typeof createMockClient>,
-  isActiveAdapter = true,
-) => {
+const mockDirectReads = (handle: ReturnType<typeof createMockClient>, isActiveAdapter = true) => {
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "isAllocator",
+    functionName: 'isAllocator',
     result: true,
   });
   mockRead(handle, {
     address: ALLOCATOR,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "vaultData",
+    functionName: 'vaultData',
     result: [true, 12n],
   });
   mockRead(handle, {
     address: ALLOCATOR,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "absoluteCap",
+    functionName: 'absoluteCap',
     result: 500n,
   });
   mockRead(handle, {
     address: ALLOCATOR,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "canPullFromMarket",
+    functionName: 'canPullFromMarket',
     result: true,
   });
   mockRead(handle, {
     address: ALLOCATOR,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "isActiveAdapter",
+    functionName: 'isActiveAdapter',
     result: isActiveAdapter,
   });
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "absoluteCap",
+    functionName: 'absoluteCap',
     result: 1_000n,
   });
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "relativeCap",
+    functionName: 'relativeCap',
     result: MathLib.WAD,
   });
   mockRead(handle, {
     address: VAULT,
     abi: vaultV2Abi,
-    functionName: "allocation",
+    functionName: 'allocation',
     result: 100n,
   });
 };
 
-describe("Vault V2 BluePublicAllocator fetchers", () => {
-  test("default: leaf fetchers use the chain allocator", async () => {
+describe('Vault V2 BluePublicAllocator fetchers', () => {
+  test('default: leaf fetchers use the chain allocator', async () => {
     const handle = createMockClient(mainnet);
     mockDirectReads(handle);
 
-    const config = await fetchVaultV2BluePublicAllocatorConfig(
-      VAULT,
-      handle.client,
-    );
+    const config = await fetchVaultV2BluePublicAllocatorConfig(VAULT, handle.client);
     expect(config).toBeInstanceOf(VaultV2BluePublicAllocatorConfig);
     expect(config).toStrictEqual(expected.publicAllocatorConfig);
     const marketConfig = await fetchVaultV2BlueMarketPublicAllocatorConfig(
@@ -207,14 +200,12 @@ describe("Vault V2 BluePublicAllocator fetchers", () => {
       handle.client,
     );
     expect(marketConfig).toBeInstanceOf(VaultV2BlueMarketPublicAllocatorConfig);
-    expect(marketConfig).toStrictEqual(
-      expected.marketPublicAllocatorConfigs[adapterMarketCapId],
-    );
+    expect(marketConfig).toStrictEqual(expected.marketPublicAllocatorConfigs[adapterMarketCapId]);
   });
 
-  test("behavior: deployless batching includes an unallocated target", async () => {
+  test('behavior: deployless batching includes an unallocated target', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, queryAbi, "query", {
+    mockDeploylessRead(handle, queryAbi, 'query', {
       isAllocator: true,
       canPullFromIdle: true,
       penalty: 12n,
@@ -236,31 +227,27 @@ describe("Vault V2 BluePublicAllocator fetchers", () => {
     });
 
     await expect(
-      fetchVaultV2BluePublicAllocatorData(
-        unallocatedTargetVault,
-        handle.client,
-        { targetMarketParams: marketParams },
-      ),
+      fetchVaultV2BluePublicAllocatorData(unallocatedTargetVault, handle.client, {
+        targetMarketParams: marketParams,
+      }),
     ).resolves.toStrictEqual(expected);
   });
 
-  test("behavior: direct-read fallback includes an unallocated target", async () => {
+  test('behavior: direct-read fallback includes an unallocated target', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [new Error("deployless unavailable")]);
+    mockDeploylessReads(handle, [new Error('deployless unavailable')]);
     mockDirectReads(handle);
 
     await expect(
-      fetchVaultV2BluePublicAllocatorData(
-        unallocatedTargetVault,
-        handle.client,
-        { targetMarketParams: marketParams },
-      ),
+      fetchVaultV2BluePublicAllocatorData(unallocatedTargetVault, handle.client, {
+        targetMarketParams: marketParams,
+      }),
     ).resolves.toStrictEqual(expected);
   });
 
-  test("behavior: deployless batching omits config when the allocator is unauthorized", async () => {
+  test('behavior: deployless batching omits config when the allocator is unauthorized', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessRead(handle, queryAbi, "query", {
+    mockDeploylessRead(handle, queryAbi, 'query', {
       isAllocator: false,
       canPullFromIdle: true,
       penalty: 12n,
@@ -269,47 +256,44 @@ describe("Vault V2 BluePublicAllocator fetchers", () => {
       allocations: [],
     });
 
-    await expect(
-      fetchVaultV2BluePublicAllocatorData(vault, handle.client),
-    ).resolves.toMatchObject({ publicAllocatorConfig: undefined });
+    await expect(fetchVaultV2BluePublicAllocatorData(vault, handle.client)).resolves.toMatchObject({
+      publicAllocatorConfig: undefined,
+    });
   });
 
-  test("behavior: direct-read fallback omits config when the allocator is unauthorized", async () => {
+  test('behavior: direct-read fallback omits config when the allocator is unauthorized', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [new Error("deployless unavailable")]);
+    mockDeploylessReads(handle, [new Error('deployless unavailable')]);
     mockDirectReads(handle);
     mockRead(handle, {
       address: VAULT,
       abi: vaultV2Abi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       result: false,
     });
 
-    await expect(
-      fetchVaultV2BluePublicAllocatorData(vault, handle.client),
-    ).resolves.toMatchObject({ publicAllocatorConfig: undefined });
+    await expect(fetchVaultV2BluePublicAllocatorData(vault, handle.client)).resolves.toMatchObject({
+      publicAllocatorConfig: undefined,
+    });
   });
 
-  test("error: forced deployless failure does not fall back", async () => {
+  test('error: forced deployless failure does not fall back', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [new Error("deployless unavailable")]);
+    mockDeploylessReads(handle, [new Error('deployless unavailable')]);
 
     await expect(
       fetchVaultV2BluePublicAllocatorData(vault, handle.client, {
-        deployless: "force",
+        deployless: 'force',
       }),
     ).rejects.toThrow();
   });
 
-  test("behavior: omits inactive adapters from the registry", async () => {
+  test('behavior: omits inactive adapters from the registry', async () => {
     const handle = createMockClient(mainnet);
-    mockDeploylessReads(handle, [new Error("deployless unavailable")]);
+    mockDeploylessReads(handle, [new Error('deployless unavailable')]);
     mockDirectReads(handle, false);
 
-    const result = await fetchVaultV2BluePublicAllocatorData(
-      vault,
-      handle.client,
-    );
+    const result = await fetchVaultV2BluePublicAllocatorData(vault, handle.client);
 
     expect(result.activeAdapters).toStrictEqual(new Set());
   });

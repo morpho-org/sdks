@@ -1,31 +1,27 @@
-import { Token } from "@morpho-org/blue-sdk";
-import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi, maxUint256, toHex, zeroAddress } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { Token } from '@morpho-org/blue-sdk';
+import { getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { erc20Abi, maxUint256, toHex, zeroAddress } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import type { Step, TransactionPlan } from '../types.js';
+
 import {
   IN_KIND_ASSET,
   IN_KIND_VAULT,
   inKindVaultV1Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { vaultV1Deposit } from "../../actions/vaultV1/deposit.js";
-import { computeVaultMaxSharePrice } from "../../helpers/index.js";
-import {
-  ChainIdMismatchError,
-  ExpiredDeadlineError,
-} from "../../types/index.js";
-import {
-  IncompleteTransactionPlanError,
-  InvalidTransactionPlanError,
-} from "../error.js";
-import { buildTransactions } from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
-import type { Step, TransactionPlan } from "../types.js";
-import { prepareVaultV1Deposit } from "./deposit.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { vaultV1Deposit } from '../../actions/vaultV1/deposit.js';
+import { computeVaultMaxSharePrice } from '../../helpers/index.js';
+import { ChainIdMismatchError, ExpiredDeadlineError } from '../../types/index.js';
+import { IncompleteTransactionPlanError, InvalidTransactionPlanError } from '../error.js';
+import { buildTransactions } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
+import { prepareVaultV1Deposit } from './deposit.js';
 
 const IN_KIND_USER = privateKeyToAccount(toHex(1n, { size: 32 })).address;
 const vaultData = inKindVaultV1Data();
@@ -36,14 +32,14 @@ const params = {
   assets: 100n,
 };
 
-describe("prepareVaultV1Deposit", () => {
-  test("error: rejects attribution over 1 MiB before RPC reads", async () => {
+describe('prepareVaultV1Deposit', () => {
+  test('error: rejects attribution over 1 MiB before RPC reads', async () => {
     const mock = createMockClient(mainnet);
     await expect(
       prepareVaultV1Deposit(mock.client, {
         ...params,
         now: 1_700_000_000n,
-        calldataOrigin: `0x${"ab".repeat(1024 * 1024 + 1)}`,
+        calldataOrigin: `0x${'ab'.repeat(1024 * 1024 + 1)}`,
       }),
     ).rejects.toThrow(InvalidTransactionPlanError);
     expect(mock.request).not.toHaveBeenCalled();
@@ -55,7 +51,7 @@ describe("prepareVaultV1Deposit", () => {
     { explicitNow: false, customExpiry: false },
     { explicitNow: false, customExpiry: true },
   ])(
-    "uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry",
+    'uses reference time with explicitNow=$explicitNow and customExpiry=$customExpiry',
     async ({ explicitNow, customExpiry }) => {
       const chainNow = 1_700_000_000n;
       const deviceNow = chainNow + 10_800n;
@@ -65,7 +61,7 @@ describe("prepareVaultV1Deposit", () => {
       mockRead(mock, {
         address: vaultData.asset,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: maxUint256,
       });
       const preparation = withChainTimestamp(deviceNow, () =>
@@ -90,12 +86,12 @@ describe("prepareVaultV1Deposit", () => {
       expect(buildTransactions(plan)).toHaveLength(1);
     },
   );
-  test("fee and slippage deposit calldata matches the entity flow", async () => {
+  test('fee and slippage deposit calldata matches the entity flow', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: vaultData.asset,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const expiresAt = Number(Time.timestamp() + 3600n);
@@ -107,11 +103,11 @@ describe("prepareVaultV1Deposit", () => {
       referralFee: { bps: 250, recipient: IN_KIND_USER },
     });
     expect(plan.steps.map(({ id, action }) => [id, action.type])).toEqual([
-      ["vaultV1Deposit:approval", "erc20Approval"],
-      ["vaultV1Deposit", "vaultV1Deposit"],
+      ['vaultV1Deposit:approval', 'erc20Approval'],
+      ['vaultV1Deposit', 'vaultV1Deposit'],
     ]);
     expect(plan.steps[0]?.action.inputs).toMatchObject({
-      spender: getChainAddress(1, "bundles.vaultBundlesV1"),
+      spender: getChainAddress(1, 'bundles.vaultBundlesV1'),
       assets: maxUint256,
     });
     expect(plan.signatureRequests).toEqual([]);
@@ -142,28 +138,26 @@ describe("prepareVaultV1Deposit", () => {
     expect(tx.action).toEqual(entityTx.action);
   });
 
-  test("[INV-05] rejects the wrong chain before a failing allowance read", async () => {
+  test('[INV-05] rejects the wrong chain before a failing allowance read', async () => {
     const handle = createMockClient(mainnet);
     const request = handle.request.getMockImplementation()!;
     handle.request.mockImplementation(async (args) => {
-      if (args.method === "eth_chainId") return "0x2105";
-      if (args.method === "eth_call") throw new Error("allowance read failed");
+      if (args.method === 'eth_chainId') return '0x2105';
+      if (args.method === 'eth_call') throw new Error('allowance read failed');
       return request(args);
     });
-    await expect(
-      prepareVaultV1Deposit(handle.client, params),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(
-      handle.request.mock.calls.some(([call]) => call.method === "eth_call"),
-    ).toBe(false);
+    await expect(prepareVaultV1Deposit(handle.client, params)).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(handle.request.mock.calls.some(([call]) => call.method === 'eth_call')).toBe(false);
   });
 
-  test("omits token prerequisites when allowance covers the deposit", async () => {
+  test('omits token prerequisites when allowance covers the deposit', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: vaultData.asset,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: params.assets,
     });
     const plan = await prepareVaultV1Deposit(handle.client, {
@@ -172,10 +166,10 @@ describe("prepareVaultV1Deposit", () => {
     });
     expect(plan.steps).toHaveLength(1);
     expect(plan.steps[0]).toMatchObject({
-      id: "vaultV1Deposit",
-      label: "Deposit into vault",
+      id: 'vaultV1Deposit',
+      label: 'Deposit into vault',
       action: {
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         signatureRequestIds: {},
         inputs: {
           assets: params.assets,
@@ -190,7 +184,7 @@ describe("prepareVaultV1Deposit", () => {
   });
 });
 
-const spender = getChainAddress(1, "bundles.vaultBundlesV1");
+const spender = getChainAddress(1, 'bundles.vaultBundlesV1');
 const inputs = {
   chainId: 1,
   account: IN_KIND_USER,
@@ -210,23 +204,21 @@ const permitArgs = {
 };
 const typedData = getPermitTypedData(
   {
-    erc20: new Token({ address: IN_KIND_ASSET, name: "Asset" }),
+    erc20: new Token({ address: IN_KIND_ASSET, name: 'Asset' }),
     owner: IN_KIND_USER,
     allowance: permitArgs.amount,
     ...permitArgs,
   },
   1,
 );
-const signature = await privateKeyToAccount(
-  toHex(1n, { size: 32 }),
-).signTypedData(typedData);
+const signature = await privateKeyToAccount(toHex(1n, { size: 32 })).signTypedData(typedData);
 const depositStep = {
-  id: "vaultV1Deposit",
-  label: "Deposit into vault",
+  id: 'vaultV1Deposit',
+  label: 'Deposit into vault',
   action: {
-    type: "vaultV1Deposit",
+    type: 'vaultV1Deposit',
     inputs,
-    signatureRequestIds: { tokenPermit: "vaultV1Deposit:tokenPermit" },
+    signatureRequestIds: { tokenPermit: 'vaultV1Deposit:tokenPermit' },
   },
 } as const satisfies Step;
 const pendingPlan: TransactionPlan = {
@@ -237,8 +229,8 @@ const pendingPlan: TransactionPlan = {
   steps: [depositStep],
   signatureRequests: [
     {
-      id: "vaultV1Deposit:tokenPermit",
-      kind: "permit",
+      id: 'vaultV1Deposit:tokenPermit',
+      kind: 'permit',
       typedData,
       args: permitArgs,
     },
@@ -252,8 +244,8 @@ const completePlan = {
   })),
 };
 
-describe("vaultV1Deposit plan step", () => {
-  test("default: builds the same transaction as the vaultV1Deposit action", () => {
+describe('vaultV1Deposit plan step', () => {
+  test('default: builds the same transaction as the vaultV1Deposit action', () => {
     const { asset, chainId, account, assets, ...args } = inputs;
     const expected = vaultV1Deposit({
       vault: { chainId, address: IN_KIND_VAULT, asset },
@@ -262,7 +254,7 @@ describe("vaultV1Deposit plan step", () => {
         amount: assets,
         userAddress: account,
         requirementSignature: {
-          action: { type: "permit", args: permitArgs, typedData },
+          action: { type: 'permit', args: permitArgs, typedData },
           args: {
             owner: account,
             asset,
@@ -280,22 +272,22 @@ describe("vaultV1Deposit plan step", () => {
     expect(built?.action).toEqual(expected.action);
   });
 
-  test("behavior: a serialized and parsed plan builds the same bytes", () => {
+  test('behavior: a serialized and parsed plan builds the same bytes', () => {
     const withOrigin: TransactionPlan = {
       ...completePlan,
-      calldataOrigin: "0xcafe",
+      calldataOrigin: '0xcafe',
     };
     const restored = parseTransactionPlan(serializeTransactionPlan(withOrigin));
     expect(restored).toEqual(withOrigin);
     expect(buildTransactions(restored)).toEqual(buildTransactions(withOrigin));
   });
 
-  test("error: IncompleteTransactionPlanError names an unsigned or absent request", () => {
+  test('error: IncompleteTransactionPlanError names an unsigned or absent request', () => {
     expect(() => buildTransactions(pendingPlan)).toThrow(
-      new IncompleteTransactionPlanError("vaultV1Deposit:tokenPermit"),
+      new IncompleteTransactionPlanError('vaultV1Deposit:tokenPermit'),
     );
-    expect(() =>
-      buildTransactions({ ...completePlan, signatureRequests: [] }),
-    ).toThrow(new IncompleteTransactionPlanError("vaultV1Deposit:tokenPermit"));
+    expect(() => buildTransactions({ ...completePlan, signatureRequests: [] })).toThrow(
+      new IncompleteTransactionPlanError('vaultV1Deposit:tokenPermit'),
+    );
   });
 });

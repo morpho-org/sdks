@@ -1,14 +1,9 @@
-import type { AddressLabel } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import { assertContractCode } from "../../reads/assertContractCode.js";
-import {
-  ChainIdMismatchError,
-  MissingContractCodeError,
-} from "../../types/index.js";
+import type { AddressLabel } from '@morpho-org/morpho-ts';
+import type { Address, Client } from 'viem';
+
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertContractCode } from '../../reads/assertContractCode.js';
+import { ChainIdMismatchError, MissingContractCodeError } from '../../types/index.js';
 
 /**
  * Asserts that each distinct target in a flow's write-surface list holds code.
@@ -34,7 +29,7 @@ import {
  * @throws {viem.BaseError} when an `eth_getCode` read itself fails.
  * @internal
  */
-// biome-ignore lint/complexity/useMaxParams: positional (client, chainId, targets) signature
+// oxlint-disable-next-line eslint/max-params -- positional (client, chainId, targets) signature
 export const assertRegistryTargetsHaveCode = async (
   client: Client,
   chainId: number,
@@ -57,8 +52,8 @@ export const assertRegistryTargetsHaveCode = async (
         chainId,
         role: target.role,
       }).then(
-        () => ({ status: "fulfilled" as const, value: undefined }),
-        (reason: unknown) => ({ status: "rejected" as const, reason }),
+        () => ({ status: 'fulfilled' as const, value: undefined }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
       ),
     );
   }
@@ -66,7 +61,7 @@ export const assertRegistryTargetsHaveCode = async (
   // not all reads together, so stalled later targets cannot hide an earlier error.
   for (const check of checks) {
     const result = await check;
-    if (result.status === "rejected") {
+    if (result.status === 'rejected') {
       const error: unknown = result.reason;
       if (!(error instanceof MissingContractCodeError)) {
         throw error;

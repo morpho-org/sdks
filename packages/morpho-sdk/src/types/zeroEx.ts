@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 /**
  * Swap a ZeroExLeverageBundlesV1 action needs from 0x, which fixes the direction of the tokens and the quote mode.
@@ -9,7 +9,7 @@ import type { Address, Hex } from "viem";
  *   repays: the swap of `closeKeepCollateral`, sized to a partial repay.
  * - `closeKeepCollateral`: buy exactly the debt plus its interest buffer with collateral (exact output).
  *
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L60
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L61
  * @example
  * ```ts
  * import type { ZeroExLeverageSwapKind } from "@morpho-org/morpho-sdk";
@@ -18,10 +18,10 @@ import type { Address, Hex } from "viem";
  * ```
  */
 export type ZeroExLeverageSwapKind =
-  | "lever"
-  | "delever"
-  | "deleverExactOutput"
-  | "closeKeepCollateral";
+  | 'lever'
+  | 'delever'
+  | 'deleverExactOutput'
+  | 'closeKeepCollateral';
 
 /**
  * 0x quote mode: `exactInput` sells exactly the requested amount (0x `sellAmount`), `exactOutput` buys exactly
@@ -34,7 +34,7 @@ export type ZeroExLeverageSwapKind =
  * const mode: ZeroExQuoteMode = "exactOutput";
  * ```
  */
-export type ZeroExQuoteMode = "exactInput" | "exactOutput";
+export type ZeroExQuoteMode = 'exactInput' | 'exactOutput';
 
 /**
  * Transaction a 0x allowance-holder quote asks the taker to send: an AllowanceHolder `exec` call.
@@ -206,7 +206,7 @@ interface ZeroExQuoteBase {
  * ```
  */
 export interface ZeroExExactInputQuote extends ZeroExQuoteBase {
-  readonly mode: "exactInput";
+  readonly mode: 'exactInput';
   /** Exact amount of `sellToken` sold. */
   readonly sellAmount: bigint;
   /** Expected amount of `buyToken` bought, as reported by 0x; an estimate, not checked against the calldata. */
@@ -235,7 +235,7 @@ export interface ZeroExExactInputQuote extends ZeroExQuoteBase {
  * ```
  */
 export interface ZeroExExactOutputQuote extends ZeroExQuoteBase {
-  readonly mode: "exactOutput";
+  readonly mode: 'exactOutput';
   /**
    * Exact amount of `buyToken` bought. `validateZeroExQuote` requires the Settler's decoded minimum to be at least this
    * amount, unless the slippage struct is all zero.

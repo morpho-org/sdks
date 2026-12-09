@@ -1,4 +1,4 @@
-import { blueAbi, midnightEventsAbi } from "@morpho-org/morpho-sdk/abis";
+import { blueAbi, midnightEventsAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeEventLog,
@@ -6,22 +6,15 @@ import {
   type Hex,
   isAddressEqual,
   toEventSelector,
-} from "viem";
-import { UnexpectedPositionChangeError } from "../errors.js";
-import type {
-  InputOperationLimit,
-  OperationLimit,
-  OperationType,
-} from "../limits.js";
-import type { RawLog } from "../types.js";
-import type { ResolvedSlippageOperation } from "./backends/resolve-assets.js";
+} from 'viem';
 
-type Kind =
-  | "Borrow"
-  | "Withdraw"
-  | "WithdrawCollateral"
-  | "Take"
-  | "SupplyCollateral";
+import type { InputOperationLimit, OperationLimit, OperationType } from '../limits.js';
+import type { RawLog } from '../types.js';
+import type { ResolvedSlippageOperation } from './backends/resolve-assets.js';
+
+import { UnexpectedPositionChangeError } from '../errors.js';
+
+type Kind = 'Borrow' | 'Withdraw' | 'WithdrawCollateral' | 'Take' | 'SupplyCollateral';
 type Operation = OperationLimit | InputOperationLimit;
 type CollateralMovement = {
   readonly marketId: Hex;
@@ -55,14 +48,14 @@ function aggregateCollateralMovements(
 
 const POSITION_CHANGES = {
   blueSupply: [],
-  blueWithdraw: ["Withdraw"],
+  blueWithdraw: ['Withdraw'],
   blueSupplyCollateral: [],
-  blueBorrow: ["Borrow"],
-  blueSupplyCollateralBorrow: ["Borrow"],
+  blueBorrow: ['Borrow'],
+  blueSupplyCollateralBorrow: ['Borrow'],
   blueRepay: [],
-  blueWithdrawCollateral: ["WithdrawCollateral"],
-  blueRepayWithdrawCollateral: ["WithdrawCollateral"],
-  blueRefinance: ["Borrow", "WithdrawCollateral"],
+  blueWithdrawCollateral: ['WithdrawCollateral'],
+  blueRepayWithdrawCollateral: ['WithdrawCollateral'],
+  blueRefinance: ['Borrow', 'WithdrawCollateral'],
   vaultV1Deposit: [],
   vaultV2Deposit: [],
   vaultV1Withdraw: [],
@@ -76,140 +69,119 @@ const POSITION_CHANGES = {
   vaultV1MigrateToV2: [],
   midnightSupplyCollateral: [],
   midnightSupplyCollateralBatch: [],
-  midnightWithdrawCollateralBatch: ["WithdrawCollateral"],
+  midnightWithdrawCollateralBatch: ['WithdrawCollateral'],
   midnightSupplyCollateralMakeBorrow: [],
   midnightSupplyBlueMakeLend: [],
-  midnightRedeem: ["Withdraw"],
+  midnightRedeem: ['Withdraw'],
   midnightTakeLend: [],
-  midnightTakeBorrow: ["Take", "Withdraw"],
-  midnightTakeWithdraw: ["Take", "Withdraw"],
-  midnightAdapterSell: ["Take", "Withdraw"],
-  midnightAdapterBuy: ["Withdraw"],
-  midnightSupplyCollateralTakeBorrow: ["Take", "Withdraw"],
-  midnightRepayWithdrawCollateral: ["WithdrawCollateral"],
-  midnightTakeRepayWithdrawCollateral: ["WithdrawCollateral"],
+  midnightTakeBorrow: ['Take', 'Withdraw'],
+  midnightTakeWithdraw: ['Take', 'Withdraw'],
+  midnightAdapterSell: ['Take', 'Withdraw'],
+  midnightAdapterBuy: ['Withdraw'],
+  midnightSupplyCollateralTakeBorrow: ['Take', 'Withdraw'],
+  midnightRepayWithdrawCollateral: ['WithdrawCollateral'],
+  midnightTakeRepayWithdrawCollateral: ['WithdrawCollateral'],
 } as const satisfies Record<OperationType, readonly Kind[]>;
 
 const blueEvents = [
-  getAbiItem({ abi: blueAbi, name: "Borrow" }),
-  getAbiItem({ abi: blueAbi, name: "Withdraw" }),
-  getAbiItem({ abi: blueAbi, name: "WithdrawCollateral" }),
-  getAbiItem({ abi: blueAbi, name: "SupplyCollateral" }),
+  getAbiItem({ abi: blueAbi, name: 'Borrow' }),
+  getAbiItem({ abi: blueAbi, name: 'Withdraw' }),
+  getAbiItem({ abi: blueAbi, name: 'WithdrawCollateral' }),
+  getAbiItem({ abi: blueAbi, name: 'SupplyCollateral' }),
 ] as const;
-const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: "Take" });
-const withdrawEvent = getAbiItem({ abi: midnightEventsAbi, name: "Withdraw" });
+const takeEvent = getAbiItem({ abi: midnightEventsAbi, name: 'Take' });
+const withdrawEvent = getAbiItem({ abi: midnightEventsAbi, name: 'Withdraw' });
 const midnightEvents = [
   takeEvent,
-  getAbiItem({ abi: midnightEventsAbi, name: "Withdraw" }),
-  getAbiItem({ abi: midnightEventsAbi, name: "WithdrawCollateral" }),
+  getAbiItem({ abi: midnightEventsAbi, name: 'Withdraw' }),
+  getAbiItem({ abi: midnightEventsAbi, name: 'WithdrawCollateral' }),
 ] as const;
-const blueTopics = new Map(
-  blueEvents.map((event) => [toEventSelector(event), event.name]),
-);
-const midnightTopics = new Map(
-  midnightEvents.map((event) => [toEventSelector(event), event.name]),
-);
+const blueTopics = new Map(blueEvents.map((event) => [toEventSelector(event), event.name]));
+const midnightTopics = new Map(midnightEvents.map((event) => [toEventSelector(event), event.name]));
 
 function permits(params: {
   readonly operation: Operation;
-  readonly protocol: "Blue" | "Midnight";
+  readonly protocol: 'Blue' | 'Midnight';
   readonly marketId: Hex;
   readonly event: Kind;
   readonly owner: Address;
   readonly sender: Address;
   readonly collateralToken?: Address;
-  readonly midnightCollateralTokens?: ResolvedSlippageOperation["midnightCollateralTokens"];
+  readonly midnightCollateralTokens?: ResolvedSlippageOperation['midnightCollateralTokens'];
 }): boolean {
-  const {
-    operation,
-    protocol,
-    marketId,
-    event,
-    owner,
-    collateralToken,
-    midnightCollateralTokens,
-  } = params;
-  if (operation.type === "midnightAdapterBuy") {
+  const { operation, protocol, marketId, event, owner, collateralToken, midnightCollateralTokens } =
+    params;
+  if (operation.type === 'midnightAdapterBuy') {
     // A buy expects only the repaid-credit withdrawal its funding names, by that adapter on that market.
     const { fundingWithdrawal } = operation;
     return (
-      protocol === "Midnight" &&
+      protocol === 'Midnight' &&
       POSITION_CHANGES[operation.type].some((kind) => kind === event) &&
       fundingWithdrawal !== undefined &&
       isAddressEqual(fundingWithdrawal.adapter, owner) &&
       fundingWithdrawal.marketId.toLowerCase() === marketId.toLowerCase()
     );
   }
-  const adapterOrder = operation.type === "midnightAdapterSell";
-  const subject = adapterOrder
-    ? operation.adapter
-    : (operation.account ?? params.sender);
-  if (
-    !isAddressEqual(subject, owner) ||
-    (!adapterOrder && !isAddressEqual(owner, params.sender))
-  ) {
+  const adapterOrder = operation.type === 'midnightAdapterSell';
+  const subject = adapterOrder ? operation.adapter : (operation.account ?? params.sender);
+  if (!isAddressEqual(subject, owner) || (!adapterOrder && !isAddressEqual(owner, params.sender))) {
     return false;
   }
-  if (operation.type === "blueRefinance") {
+  if (operation.type === 'blueRefinance') {
     return (
-      protocol === "Blue" &&
-      ((event === "Borrow" &&
-        operation.targetMarketId.toLowerCase() === marketId.toLowerCase()) ||
-        (event === "WithdrawCollateral" &&
+      protocol === 'Blue' &&
+      ((event === 'Borrow' && operation.targetMarketId.toLowerCase() === marketId.toLowerCase()) ||
+        (event === 'WithdrawCollateral' &&
           operation.sourceMarketId.toLowerCase() === marketId.toLowerCase()))
     );
   }
-  if (
-    !("marketId" in operation) ||
-    operation.marketId.toLowerCase() !== marketId.toLowerCase()
-  ) {
+  if (!('marketId' in operation) || operation.marketId.toLowerCase() !== marketId.toLowerCase()) {
     return false;
   }
-  if (operation.type.startsWith("blue") !== (protocol === "Blue")) {
+  if (operation.type.startsWith('blue') !== (protocol === 'Blue')) {
     return false;
   }
   const kinds: readonly Kind[] = POSITION_CHANGES[operation.type];
   if (!kinds.includes(event)) {
     return false;
   }
-  if (operation.type === "blueSupplyCollateralBorrow") {
+  if (operation.type === 'blueSupplyCollateralBorrow') {
     return operation.inputs === undefined
       ? operation.quote.assetsReceived !== undefined
       : (operation.inputs.borrowAssets ?? 0n) > 0n;
   }
-  if (operation.type === "blueRepayWithdrawCollateral") {
+  if (operation.type === 'blueRepayWithdrawCollateral') {
     return operation.inputs === undefined
       ? operation.quote.assetsReceived !== undefined
       : (operation.inputs.collateralAssets ?? 0n) > 0n;
   }
   if (
-    event === "WithdrawCollateral" &&
-    (operation.type === "midnightWithdrawCollateralBatch" ||
-      operation.type === "midnightRepayWithdrawCollateral" ||
-      operation.type === "midnightTakeRepayWithdrawCollateral")
+    event === 'WithdrawCollateral' &&
+    (operation.type === 'midnightWithdrawCollateralBatch' ||
+      operation.type === 'midnightRepayWithdrawCollateral' ||
+      operation.type === 'midnightTakeRepayWithdrawCollateral')
   ) {
     return (
       collateralToken !== undefined &&
-      (operation.quote.collateralWithdrawals ?? []).some(
-        ({ collateralIndex }) =>
-          midnightCollateralTokens?.some(
-            (resolved) =>
-              resolved.collateralIndex === collateralIndex &&
-              isAddressEqual(resolved.token, collateralToken),
-          ),
+      (operation.quote.collateralWithdrawals ?? []).some(({ collateralIndex }) =>
+        midnightCollateralTokens?.some(
+          (resolved) =>
+            resolved.collateralIndex === collateralIndex &&
+            isAddressEqual(resolved.token, collateralToken),
+        ),
       )
     );
   }
   return true;
 }
 
-// biome-ignore lint/complexity/useMaxParams: protocol, event and raw log form one decode key
-function decodeChange(protocol: "Blue" | "Midnight", event: Kind, log: RawLog) {
+// oxlint-disable-next-line eslint/max-params -- protocol, event and raw log form one decode key
+function decodeChange(protocol: 'Blue' | 'Midnight', event: Kind, log: RawLog) {
   const [topic, ...topics] = log.topics;
   if (topic === undefined) {
     return undefined;
   }
-  if (protocol === "Blue") {
+  if (protocol === 'Blue') {
     const decoded = decodeEventLog({
       abi: blueEvents,
       data: log.data,
@@ -217,16 +189,11 @@ function decodeChange(protocol: "Blue" | "Midnight", event: Kind, log: RawLog) {
       strict: true,
     });
     let collateral: CollateralMovement | undefined;
-    if (
-      decoded.eventName === "SupplyCollateral" ||
-      decoded.eventName === "WithdrawCollateral"
-    ) {
+    if (decoded.eventName === 'SupplyCollateral' || decoded.eventName === 'WithdrawCollateral') {
       collateral = {
         marketId: decoded.args.id,
         account:
-          decoded.eventName === "SupplyCollateral"
-            ? decoded.args.caller
-            : decoded.args.receiver,
+          decoded.eventName === 'SupplyCollateral' ? decoded.args.caller : decoded.args.receiver,
         assets: decoded.args.assets,
       };
     }
@@ -244,11 +211,11 @@ function decodeChange(protocol: "Blue" | "Midnight", event: Kind, log: RawLog) {
     topics: [topic, ...topics],
     strict: true,
   });
-  if (decoded.eventName === "Take" && decoded.args.units === 0n) {
+  if (decoded.eventName === 'Take' && decoded.args.units === 0n) {
     return undefined;
   }
   let account: Address;
-  if (decoded.eventName === "Take") {
+  if (decoded.eventName === 'Take') {
     account = decoded.args.offerIsBuy ? decoded.args.taker : decoded.args.maker;
   } else {
     account = decoded.args.onBehalf;
@@ -259,9 +226,7 @@ function decodeChange(protocol: "Blue" | "Midnight", event: Kind, log: RawLog) {
     event,
     collateral: undefined,
     collateralToken:
-      decoded.eventName === "WithdrawCollateral"
-        ? decoded.args.collateral
-        : undefined,
+      decoded.eventName === 'WithdrawCollateral' ? decoded.args.collateral : undefined,
   };
 }
 
@@ -271,21 +236,16 @@ function refinanceRouteKeys(
 ): ReadonlySet<string> {
   const sameTokenRoutes = new Set(
     (refinanceMarketTokens ?? [])
-      .filter((tokens) =>
-        isAddressEqual(tokens.sourceToken, tokens.targetToken),
-      )
+      .filter((tokens) => isAddressEqual(tokens.sourceToken, tokens.targetToken))
       .map(
-        (tokens) =>
-          `${tokens.sourceMarketId.toLowerCase()}:${tokens.targetMarketId.toLowerCase()}`,
+        (tokens) => `${tokens.sourceMarketId.toLowerCase()}:${tokens.targetMarketId.toLowerCase()}`,
       ),
   );
   return new Set(
     operations
       .filter(
-        (
-          operation,
-        ): operation is Extract<Operation, { type: "blueRefinance" }> =>
-          operation.type === "blueRefinance",
+        (operation): operation is Extract<Operation, { type: 'blueRefinance' }> =>
+          operation.type === 'blueRefinance',
       )
       .map(
         (operation) =>
@@ -311,7 +271,7 @@ function collateralMovementsByAccount(
   return groups;
 }
 
-// biome-ignore lint/complexity/useMaxParams: graph inputs are independent immutable collections
+// oxlint-disable-next-line eslint/max-params -- graph inputs are independent immutable collections
 function refinanceCollateralBalance(
   withdrawals: readonly CollateralMovement[],
   supplies: readonly CollateralMovement[],
@@ -321,22 +281,14 @@ function refinanceCollateralBalance(
   if (aggregatedWithdrawals.length === 0) {
     return [];
   }
-  const withdrawalsByAccount = collateralMovementsByAccount(
-    aggregatedWithdrawals,
-  );
+  const withdrawalsByAccount = collateralMovementsByAccount(aggregatedWithdrawals);
   const aggregatedSupplies = aggregateCollateralMovements(
-    supplies.filter((supply) =>
-      withdrawalsByAccount.has(supply.account.toLowerCase()),
-    ),
+    supplies.filter((supply) => withdrawalsByAccount.has(supply.account.toLowerCase())),
   );
   if (withdrawalsByAccount.size > 1) {
     const suppliesByAccount = collateralMovementsByAccount(aggregatedSupplies);
     return [...withdrawalsByAccount].flatMap(([account, movements]) =>
-      refinanceCollateralBalance(
-        movements,
-        suppliesByAccount.get(account) ?? [],
-        routeKeys,
-      ),
+      refinanceCollateralBalance(movements, suppliesByAccount.get(account) ?? [], routeKeys),
     );
   }
   if (aggregatedWithdrawals.length + aggregatedSupplies.length > 4096) {
@@ -344,37 +296,25 @@ function refinanceCollateralBalance(
   }
   const sink = aggregatedWithdrawals.length + aggregatedSupplies.length + 1;
   const capacity = new Map<number, Map<number, bigint>>();
-  // biome-ignore lint/complexity/useMaxParams: graph edge coordinates and capacity are distinct
+  // oxlint-disable-next-line eslint/max-params -- graph edge coordinates and capacity are distinct
   const set = (from: number, to: number, assets: bigint) => {
     const edges = capacity.get(from) ?? new Map<number, bigint>();
     edges.set(to, assets);
     capacity.set(from, edges);
   };
-  // biome-ignore lint/complexity/useMaxParams: graph edge coordinates and capacity are distinct
+  // oxlint-disable-next-line eslint/max-params -- graph edge coordinates and capacity are distinct
   const add = (from: number, to: number, assets: bigint) =>
     set(from, to, (capacity.get(from)?.get(to) ?? 0n) + assets);
-  const suppliesByAccount = new Map<
-    string,
-    readonly [number, CollateralMovement][]
-  >();
+  const suppliesByAccount = new Map<string, readonly [number, CollateralMovement][]>();
   for (const [j, supply] of aggregatedSupplies.entries()) {
     const key = supply.account.toLowerCase();
-    suppliesByAccount.set(key, [
-      ...(suppliesByAccount.get(key) ?? []),
-      [j, supply],
-    ]);
+    suppliesByAccount.set(key, [...(suppliesByAccount.get(key) ?? []), [j, supply]]);
   }
   let matchingEdges = 0;
   for (const [i, withdrawal] of aggregatedWithdrawals.entries()) {
     set(0, i + 1, withdrawal.assets);
-    for (const [j, supply] of suppliesByAccount.get(
-      withdrawal.account.toLowerCase(),
-    ) ?? []) {
-      if (
-        routeKeys.has(
-          `${withdrawal.marketId.toLowerCase()}:${supply.marketId.toLowerCase()}`,
-        )
-      ) {
+    for (const [j, supply] of suppliesByAccount.get(withdrawal.account.toLowerCase()) ?? []) {
+      if (routeKeys.has(`${withdrawal.marketId.toLowerCase()}:${supply.marketId.toLowerCase()}`)) {
         matchingEdges += 1;
         if (matchingEdges > 10_000) {
           return aggregatedWithdrawals;
@@ -408,24 +348,17 @@ function refinanceCollateralBalance(
     }
     for (let node = sink; node !== 0; node = parents.get(node) ?? 0) {
       const parent = parents.get(node) ?? 0;
-      set(
-        parent,
-        node,
-        (capacity.get(parent)?.get(node) ?? 0n) - (amount ?? 0n),
-      );
+      set(parent, node, (capacity.get(parent)?.get(node) ?? 0n) - (amount ?? 0n));
       add(node, parent, amount ?? 0n);
     }
   }
-  return aggregatedWithdrawals.filter(
-    (_, i) => (capacity.get(0)?.get(i + 1) ?? 0n) > 0n,
-  );
+  return aggregatedWithdrawals.filter((_, i) => (capacity.get(0)?.get(i + 1) ?? 0n) > 0n);
 }
 
 function adapterPositionOwners(operations: readonly Operation[]) {
   return new Set(
     operations.flatMap((operation) =>
-      operation.type === "midnightAdapterSell" ||
-      operation.type === "midnightAdapterBuy"
+      operation.type === 'midnightAdapterSell' || operation.type === 'midnightAdapterBuy'
         ? [operation.adapter.toLowerCase()]
         : [],
     ),
@@ -436,10 +369,7 @@ function adapterPositionOwners(operations: readonly Operation[]) {
 function scannedAdapterOwners(operations: readonly Operation[]) {
   const owners = adapterPositionOwners(operations);
   for (const operation of operations) {
-    if (
-      operation.type === "midnightAdapterBuy" &&
-      operation.fundingWithdrawal !== undefined
-    ) {
+    if (operation.type === 'midnightAdapterBuy' && operation.fundingWithdrawal !== undefined) {
       owners.add(operation.fundingWithdrawal.adapter.toLowerCase());
     }
   }
@@ -466,7 +396,7 @@ function findUndeclaredAdapterBuys(params: {
     if (
       !isAddressEqual(log.address, midnight) ||
       topic === undefined ||
-      midnightTopics.get(topic.toLowerCase() as Hex) !== "Take"
+      midnightTopics.get(topic.toLowerCase() as Hex) !== 'Take'
     ) {
       return [];
     }
@@ -488,7 +418,7 @@ function findUndeclaredAdapterBuys(params: {
       !adapters.has(taker.toLowerCase()) ||
       params.operations.some(
         (operation) =>
-          operation.type === "midnightAdapterBuy" &&
+          operation.type === 'midnightAdapterBuy' &&
           isAddressEqual(operation.adapter, taker) &&
           operation.marketId.toLowerCase() === marketId.toLowerCase(),
       )
@@ -497,8 +427,8 @@ function findUndeclaredAdapterBuys(params: {
     }
     return [
       new UnexpectedPositionChangeError({
-        protocol: "Midnight",
-        event: "Take",
+        protocol: 'Midnight',
+        event: 'Take',
         marketId,
         owner: taker,
       }),
@@ -528,10 +458,7 @@ function findUnreconciledBuyFunding(params: {
     { readonly adapter: Address; readonly marketId: Hex; buys: Set<string> }
   >();
   for (const operation of params.operations) {
-    if (
-      operation.type !== "midnightAdapterBuy" ||
-      operation.fundingWithdrawal === undefined
-    ) {
+    if (operation.type !== 'midnightAdapterBuy' || operation.fundingWithdrawal === undefined) {
       continue;
     }
     const { adapter, marketId } = operation.fundingWithdrawal;
@@ -565,7 +492,7 @@ function findUnreconciledBuyFunding(params: {
     if (decoded === undefined) {
       continue;
     }
-    if (decoded.eventName === "Withdraw") {
+    if (decoded.eventName === 'Withdraw') {
       const key = positionKey(decoded.args.onBehalf, decoded.args.id_);
       withdrawn.set(key, (withdrawn.get(key) ?? 0n) + decoded.args.units);
     } else if (!decoded.args.offerIsBuy) {
@@ -574,15 +501,12 @@ function findUnreconciledBuyFunding(params: {
     }
   }
   return [...fundings].flatMap(([key, { adapter, marketId, buys }]) => {
-    const payments = [...buys].reduce(
-      (total, buy) => total + (paid.get(buy) ?? 0n),
-      0n,
-    );
+    const payments = [...buys].reduce((total, buy) => total + (paid.get(buy) ?? 0n), 0n);
     return (withdrawn.get(key) ?? 0n) > payments
       ? [
           new UnexpectedPositionChangeError({
-            protocol: "Midnight",
-            event: "Withdraw",
+            protocol: 'Midnight',
+            event: 'Withdraw',
             marketId,
             owner: adapter,
           }),
@@ -603,7 +527,7 @@ export function findUnexpectedPositionChanges(params: {
   readonly operations: readonly Operation[];
   readonly resolvedOperations?: readonly Pick<
     ResolvedSlippageOperation,
-    "midnightCollateralTokens"
+    'midnightCollateralTokens'
   >[];
   readonly refinanceMarketTokens?: readonly RefinanceMarketTokens[];
   readonly morpho: Address;
@@ -620,18 +544,15 @@ export function findUnexpectedPositionChanges(params: {
   const adapters = scannedAdapterOwners(params.operations);
   const refinances = params.operations.filter(
     (operation) =>
-      operation.type === "blueRefinance" &&
+      operation.type === 'blueRefinance' &&
       isAddressEqual(operation.account ?? params.owner, params.owner),
   );
   for (const log of params.logs) {
-    let protocol: "Blue" | "Midnight";
+    let protocol: 'Blue' | 'Midnight';
     if (isAddressEqual(log.address, params.morpho)) {
-      protocol = "Blue";
-    } else if (
-      params.midnight !== undefined &&
-      isAddressEqual(log.address, params.midnight)
-    ) {
-      protocol = "Midnight";
+      protocol = 'Blue';
+    } else if (params.midnight !== undefined && isAddressEqual(log.address, params.midnight)) {
+      protocol = 'Midnight';
     } else {
       continue;
     }
@@ -640,13 +561,13 @@ export function findUnexpectedPositionChanges(params: {
       continue;
     }
     const event =
-      protocol === "Blue"
+      protocol === 'Blue'
         ? blueTopics.get(topic.toLowerCase() as Hex)
         : midnightTopics.get(topic.toLowerCase() as Hex);
     if (event === undefined) {
       continue;
     }
-    if (event === "SupplyCollateral" && refinances.length === 0) {
+    if (event === 'SupplyCollateral' && refinances.length === 0) {
       continue;
     }
     let marketId: Hex;
@@ -657,10 +578,7 @@ export function findUnexpectedPositionChanges(params: {
       if (
         decoded === undefined ||
         (!isAddressEqual(decoded.account, params.owner) &&
-          !(
-            protocol === "Midnight" &&
-            adapters.has(decoded.account.toLowerCase())
-          ))
+          !(protocol === 'Midnight' && adapters.has(decoded.account.toLowerCase())))
       ) {
         continue;
       }
@@ -668,9 +586,7 @@ export function findUnexpectedPositionChanges(params: {
       owner = decoded.account;
       collateralToken = decoded.collateralToken;
       if (decoded.collateral !== undefined) {
-        (event === "SupplyCollateral" ? supplies : withdrawals).push(
-          decoded.collateral,
-        );
+        (event === 'SupplyCollateral' ? supplies : withdrawals).push(decoded.collateral);
       }
     } catch (cause) {
       failures.push(
@@ -683,12 +599,12 @@ export function findUnexpectedPositionChanges(params: {
       );
       continue;
     }
-    if (event === "SupplyCollateral") {
+    if (event === 'SupplyCollateral') {
       continue;
     }
     if (
-      protocol === "Blue" &&
-      event !== "Withdraw" &&
+      protocol === 'Blue' &&
+      event !== 'Withdraw' &&
       params.leverage?.logs.has(log) === true &&
       marketId.toLowerCase() === params.leverage.marketId.toLowerCase()
     ) {
@@ -721,18 +637,16 @@ export function findUnexpectedPositionChanges(params: {
   }
   const refinanceWithdrawals = withdrawals.filter(({ marketId }) => {
     const match = {
-      protocol: "Blue" as const,
+      protocol: 'Blue' as const,
       marketId,
-      event: "WithdrawCollateral" as const,
+      event: 'WithdrawCollateral' as const,
       owner: params.owner,
       sender: params.owner,
     };
     return (
       refinances.some((operation) => permits({ ...match, operation })) &&
       !params.operations.some(
-        (operation) =>
-          operation.type !== "blueRefinance" &&
-          permits({ ...match, operation }),
+        (operation) => operation.type !== 'blueRefinance' && permits({ ...match, operation }),
       )
     );
   });
@@ -743,16 +657,13 @@ export function findUnexpectedPositionChanges(params: {
   )) {
     failures.push(
       new UnexpectedPositionChangeError({
-        protocol: "Blue",
-        event: "WithdrawCollateral",
+        protocol: 'Blue',
+        event: 'WithdrawCollateral',
         marketId: withdrawal.marketId,
         owner: params.owner,
       }),
     );
   }
-  failures.push(
-    ...findUndeclaredAdapterBuys(params),
-    ...findUnreconciledBuyFunding(params),
-  );
+  failures.push(...findUndeclaredAdapterBuys(params), ...findUnreconciledBuyFunding(params));
   return failures;
 }

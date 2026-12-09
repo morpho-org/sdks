@@ -1,24 +1,26 @@
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { parseMidnightApprovalRequirements } from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
-import type { MidnightMakeBorrowCollateral } from "../../types/midnightCancelAndMake.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { TransactionPlan } from "../types.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
+import type { Address, Client } from 'viem';
+
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+
+import type { MidnightMakeBorrowCollateral } from '../../types/midnightCancelAndMake.js';
+import type { TransactionPlan } from '../types.js';
+
+import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import { getTokenRequirements } from '../requirements.js';
+import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
-} from "./makerPublication.js";
-import { parseSupplyCollateralMakeBorrowParams } from "./prepare.js";
+} from './makerPublication.js';
+import { parseSupplyCollateralMakeBorrowParams } from './prepare.js';
 
-const actionId = "midnightSupplyCollateralMakeBorrow";
+const actionId = 'midnightSupplyCollateralMakeBorrow';
 
 /**
  * Inputs for atomically supplying collateral and publishing resting Midnight borrow offers.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface MidnightSupplyCollateralMakeBorrowPlanParams
-  extends MidnightMakerPublicationPlanParams {
+export interface MidnightSupplyCollateralMakeBorrowPlanParams extends MidnightMakerPublicationPlanParams {
   /**
    * Market shared by all offers, with one positive supply per selected collateral index.
    * Indexes are zero-based positions in ascending collateral token address order.
@@ -144,16 +146,12 @@ export async function prepareMidnightSupplyCollateralMakeBorrow(
   params: MidnightSupplyCollateralMakeBorrowPlanParams,
 ): Promise<TransactionPlan> {
   const { chainId, account, collateral, nativeAmount } = params;
-  const { parsed, inputs, calldataOrigin } =
-    await prepareMidnightMakerPublication(client, {
-      params,
-      parse: (raw, context) =>
-        parseSupplyCollateralMakeBorrowParams(
-          { ...raw, collateral, nativeAmount },
-          context,
-        ),
-    });
-  const spender = getChainAddress(chainId, "midnightBundlesV2");
+  const { parsed, inputs, calldataOrigin } = await prepareMidnightMakerPublication(client, {
+    params,
+    parse: (raw, context) =>
+      parseSupplyCollateralMakeBorrowParams({ ...raw, collateral, nativeAmount }, context),
+  });
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
   const pulls = new Map<Address, bigint>();
   for (const { token, assets } of parsed.action.collateralPulls) {
     pulls.set(token, (pulls.get(token) ?? 0n) + assets);
@@ -193,7 +191,7 @@ export async function prepareMidnightSupplyCollateralMakeBorrow(
       ...(authorization === undefined ? [] : [authorization]),
       {
         id: actionId,
-        label: "Supply collateral and publish Midnight borrow offers",
+        label: 'Supply collateral and publish Midnight borrow offers',
         action: {
           type: actionId,
           inputs: {

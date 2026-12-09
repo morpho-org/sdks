@@ -1,5 +1,6 @@
-import type { MidnightCollateralTransfer } from "../types/action.js";
-import { DuplicateMidnightCollateralIndexError } from "../types/error.js";
+import type { MidnightCollateralTransfer } from '../types/action.js';
+
+import { DuplicateMidnightCollateralIndexError } from '../types/error.js';
 
 /**
  * Rejects empty batches and repeated collateral indexes.

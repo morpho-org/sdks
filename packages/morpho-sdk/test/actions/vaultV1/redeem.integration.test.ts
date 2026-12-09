@@ -1,21 +1,16 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  isRequirementApproval,
-  morphoViemExtension,
-} from "../../../src/index.js";
-import {
-  SteakhouseUsdcVaultV1,
-  YearnUsdcVaultV1,
-} from "../../fixtures/vaultV1.js";
-import { testInvariants } from "../../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../../helpers/vaultBundlesV1.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
-describe("Redeem VaultV1", () => {
-  test("should redeem 1K shares in vaultV1", async ({ client }) => {
-    const shares = parseUnits("1000", 18);
+import { isRequirementApproval, morphoViemExtension } from '../../../src/index.js';
+import { SteakhouseUsdcVaultV1, YearnUsdcVaultV1 } from '../../fixtures/vaultV1.js';
+import { testInvariants } from '../../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../../helpers/vaultBundlesV1.js';
+
+describe('Redeem VaultV1', () => {
+  test('should redeem 1K shares in vaultV1', async ({ client }) => {
+    const shares = parseUnits('1000', 18);
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.address,
       amount: shares,
@@ -32,10 +27,7 @@ describe("Redeem VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const redeem = vaultV1.redeem({
           userAddress: client.account.address,
           shares,
@@ -44,7 +36,7 @@ describe("Redeem VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         const tx = redeem.buildTx();
@@ -53,22 +45,14 @@ describe("Redeem VaultV1", () => {
       },
     });
 
-    expect(finalState.userSharesBalance).toEqual(
-      initialState.userSharesBalance - shares,
-    );
-    expect(finalState.userAssetBalance).toBeGreaterThan(
-      initialState.userAssetBalance,
-    );
-    expect(finalState.morphoAssetBalance).toBeLessThan(
-      initialState.morphoAssetBalance,
-    );
+    expect(finalState.userSharesBalance).toEqual(initialState.userSharesBalance - shares);
+    expect(finalState.userAssetBalance).toBeGreaterThan(initialState.userAssetBalance);
+    expect(finalState.morphoAssetBalance).toBeLessThan(initialState.morphoAssetBalance);
     expect(finalState.userSharesBalance).toEqual(0n);
   });
 
-  test("should deposit then redeem all shares in vaultV1", async ({
-    client,
-  }) => {
-    const depositAmount = parseUnits("100", 6);
+  test('should deposit then redeem all shares in vaultV1', async ({ client }) => {
+    const depositAmount = parseUnits('100', 6);
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.asset,
       amount: depositAmount,
@@ -85,10 +69,7 @@ describe("Redeem VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
         const vaultData = await vaultV1.getData();
         const deposit = vaultV1.deposit({
@@ -99,7 +80,7 @@ describe("Redeem VaultV1", () => {
         const requirements = await deposit.getRequirements();
         const approveTx = requirements[0];
         if (!isRequirementApproval(approveTx)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approveTx);
         await client.sendTransaction(deposit.buildTx());
@@ -116,29 +97,23 @@ describe("Redeem VaultV1", () => {
         expect(redeemRequirements).toHaveLength(1);
         const redeemApproval = redeemRequirements[0];
         if (!isRequirementApproval(redeemApproval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(redeemApproval);
         await client.sendTransaction(redeem.buildTx());
       },
     });
 
-    expect(finalState.userSharesBalance).toEqual(
-      initialState.userSharesBalance,
-    );
-    expect(finalState.userAssetBalance).toBeGreaterThanOrEqual(
-      initialState.userAssetBalance,
-    );
-    expect(finalState.userAssetBalance).toBeLessThanOrEqual(
-      initialState.userAssetBalance,
-    );
+    expect(finalState.userSharesBalance).toEqual(initialState.userSharesBalance);
+    expect(finalState.userAssetBalance).toBeGreaterThanOrEqual(initialState.userAssetBalance);
+    expect(finalState.userAssetBalance).toBeLessThanOrEqual(initialState.userAssetBalance);
     expect(finalState.userSharesBalanceInAssets).toEqual(0n);
     expect(finalState.userAssetBalance).toEqual(depositAmount);
   });
 
-  test("should redeem partial shares from vaultV1", async ({ client }) => {
-    const totalShares = parseUnits("1000", 18);
-    const redeemShares = parseUnits("400", 18);
+  test('should redeem partial shares from vaultV1', async ({ client }) => {
+    const totalShares = parseUnits('1000', 18);
+    const redeemShares = parseUnits('400', 18);
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.address,
       amount: totalShares,
@@ -155,10 +130,7 @@ describe("Redeem VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const redeem = vaultV1.redeem({
           userAddress: client.account.address,
           shares: redeemShares,
@@ -167,28 +139,22 @@ describe("Redeem VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         await client.sendTransaction(redeem.buildTx());
       },
     });
 
-    expect(finalState.userSharesBalance).toEqual(
-      initialState.userSharesBalance - redeemShares,
-    );
-    expect(finalState.userAssetBalance).toBeGreaterThan(
-      initialState.userAssetBalance,
-    );
-    expect(finalState.morphoAssetBalance).toBeLessThan(
-      initialState.morphoAssetBalance,
-    );
+    expect(finalState.userSharesBalance).toEqual(initialState.userSharesBalance - redeemShares);
+    expect(finalState.userAssetBalance).toBeGreaterThan(initialState.userAssetBalance);
+    expect(finalState.morphoAssetBalance).toBeLessThan(initialState.morphoAssetBalance);
   });
 
-  test("behavior: pays the exact referral fee and leaves the user the net proceeds", async ({
+  test('behavior: pays the exact referral fee and leaves the user the net proceeds', async ({
     client,
   }) => {
-    const shares = parseUnits("1000", 18);
+    const shares = parseUnits('1000', 18);
     const referralFeePct = MathLib.WAD / 10n;
     const referralFeeRecipient = YearnUsdcVaultV1.address;
     await client.deal({
@@ -223,7 +189,7 @@ describe("Redeem VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         await client.sendTransaction(redeem.buildTx());
@@ -241,16 +207,11 @@ describe("Redeem VaultV1", () => {
       initialState.morphoAssetBalance -
       finalState.morphoAssetBalance;
     const referralFeeAssets = finalReferralBalance - initialReferralBalance;
-    const netAssets =
-      finalState.userAssetBalance - initialState.userAssetBalance;
+    const netAssets = finalState.userAssetBalance - initialState.userAssetBalance;
 
-    expect(finalState.userSharesBalance).toBe(
-      initialState.userSharesBalance - shares,
-    );
+    expect(finalState.userSharesBalance).toBe(initialState.userSharesBalance - shares);
     expect(referralFeeAssets).toBeGreaterThan(0n);
-    expect(referralFeeAssets).toBe(
-      MathLib.mulDivDown(grossAssets, referralFeePct, MathLib.WAD),
-    );
+    expect(referralFeeAssets).toBe(MathLib.mulDivDown(grossAssets, referralFeePct, MathLib.WAD));
     expect(netAssets).toBe(grossAssets - referralFeeAssets);
   });
 });

@@ -29,15 +29,16 @@ import {
   TimeoutError,
   type Transport,
   WebSocketRequestError,
-} from "viem";
-import { readContract } from "viem/actions";
-import { parseUnits } from "viem/utils";
+} from 'viem';
+import { readContract } from 'viem/actions';
+import { parseUnits } from 'viem/utils';
+
 import {
   InvalidNumberError,
   NonTupleReturnValueError,
   UnknownAbiFunctionError,
   UnnamedAbiOutputsError,
-} from "./error.js";
+} from './error.js';
 
 /**
  * Checks whether a viem `BaseError` cause chain contains a contract revert.
@@ -73,16 +74,13 @@ export const isContractRevertError = (error: unknown): boolean => {
       if (
         cause.walk(
           (nested) =>
-            nested instanceof RpcRequestError &&
-            nested.code === ExecutionRevertedError.code,
+            nested instanceof RpcRequestError && nested.code === ExecutionRevertedError.code,
         ) !== null
       ) {
         return true;
       }
 
-      return !/gas required exceeds allowance/i.test(
-        `${cause.details} ${cause.shortMessage}`,
-      );
+      return !/gas required exceeds allowance/i.test(`${cause.details} ${cause.shortMessage}`);
     }) !== null
   );
 };
@@ -128,7 +126,7 @@ export const isUndecodableResultError = (error: unknown): boolean =>
       cause instanceof SliceOffsetOutOfBoundsError ||
       // viem's `PositionOutOfBoundsError` is not exported from the package
       // root, so it is matched by name.
-      (cause instanceof BaseError && cause.name === "PositionOutOfBoundsError"),
+      (cause instanceof BaseError && cause.name === 'PositionOutOfBoundsError'),
   ) !== null;
 
 /**
@@ -195,8 +193,8 @@ export const isTransportError = (error: unknown): boolean => {
 
 // Alternative to Number.toFixed that doesn't use scientific notation for excessively small or large numbers.
 const toFixed = (x: number, decimals: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "decimal",
+  new Intl.NumberFormat('en-US', {
+    style: 'decimal',
     useGrouping: false,
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
@@ -238,17 +236,15 @@ export const safeParseUnits = (strValue: string, decimals = 18) => {
     throw new InvalidNumberError(strValue);
   }
 
-  const negative = strValue.startsWith("-");
-  const unsigned = strValue.replace(/^[-+]/, "");
+  const negative = strValue.startsWith('-');
+  const unsigned = strValue.replace(/^[-+]/, '');
 
-  let [whole, dec = ""] = unsigned.split(".");
+  const [whole, initialDec = ''] = unsigned.split('.');
+  let dec = initialDec;
 
   dec = dec.slice(0, decimals);
 
-  const parsed = parseUnits(
-    [whole || "0", dec].filter((v) => v.length > 0).join("."),
-    decimals,
-  );
+  const parsed = parseUnits([whole || '0', dec].filter((v) => v.length > 0).join('.'), decimals);
 
   return negative ? -parsed : parsed;
 };
@@ -265,8 +261,7 @@ export const safeParseUnits = (strValue: string, decimals = 18) => {
  * const address = safeGetAddress("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
  * ```
  */
-export const safeGetAddress = (address: string) =>
-  getAddress(address.toLowerCase());
+export const safeGetAddress = (address: string) => getAddress(address.toLowerCase());
 
 type ZipToObject<
   T extends readonly { name?: string }[],
@@ -290,16 +285,16 @@ type ZipToObject<
     : object
   : object;
 
-function zipParams<
-  T extends readonly { readonly name?: string }[],
-  V extends readonly unknown[],
->(params: T, values: V): ZipToObject<T, V> {
+function zipParams<T extends readonly { readonly name?: string }[], V extends readonly unknown[]>(
+  params: T,
+  values: V,
+): ZipToObject<T, V> {
   return params.reduce(
-    // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+    // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
     (acc, param, index) => {
       /* v8 ignore next: restructure rejects unnamed ABI outputs before zipping. */
-      return typeof param.name === "string"
-        ? // biome-ignore lint/performance/noAccumulatingSpread: This keeps type system happy with negligible performance impact
+      return typeof param.name === 'string'
+        ? // oxlint-disable-next-line oxc/no-accumulating-spread -- This keeps type system happy with negligible performance impact
           { ...acc, [param.name]: values[index] }
         : acc;
     },
@@ -316,44 +311,57 @@ function zipParams<
  *
  * @example
  *
- * ```
- * // Use with viem...
+ * ```ts
+ * // Use with viem's readContract...
+ * import { getChainAddresses } from "@morpho-org/blue-sdk";
+ * import { blueAbi, restructure } from "@morpho-org/blue-sdk-viem";
+ * import { markets } from "@morpho-org/morpho-test";
+ * import { createPublicClient, http } from "viem";
+ * import { readContract } from "viem/actions";
+ * import { mainnet } from "viem/chains";
+ *
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const { blue: morpho } = getChainAddresses(mainnet.id);
  * const params = restructure(
  *   await readContract(client, {
- *     ...parameters,
  *     address: morpho,
  *     abi: blueAbi,
  *     functionName: "idToMarketParams",
- *     args: [id],
+ *     args: [markets[mainnet.id].eth_wstEth.id],
  *   }),
  *   // These `args` should be placeholders; just match the type of the actual `args` above
  *   { abi: blueAbi, name: "idToMarketParams", args: ["0x"] },
- * )
+ * );
  * ```
  *
  * @example
  *
- * ```
- * // Use with wagmi hook...
- * const { data: marketsData } = useReadContracts({
- *   contracts: marketIds.map(
+ * ```ts
+ * // Use with viem's multicall...
+ * import { getChainAddresses } from "@morpho-org/blue-sdk";
+ * import { blueAbi, restructure } from "@morpho-org/blue-sdk-viem";
+ * import { markets } from "@morpho-org/morpho-test";
+ * import { createPublicClient, http } from "viem";
+ * import { multicall } from "viem/actions";
+ * import { mainnet } from "viem/chains";
+ *
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const { blue: morpho } = getChainAddresses(mainnet.id);
+ * const { eth_wstEth, eth_wstEth_2 } = markets[mainnet.id];
+ * const marketsData = await multicall(client, {
+ *   contracts: [eth_wstEth.id, eth_wstEth_2.id].map(
  *     (marketId) =>
  *       ({
- *         chainId,
- *         address: morphoAddress,
- *         abi: morphoAbi,
+ *         address: morpho,
+ *         abi: blueAbi,
  *         functionName: "market",
  *         args: [marketId],
  *       }) as const,
  *   ),
  *   allowFailure: false,
- *   query: {
- *     select(data) {
- *       // These `args` should be placeholders; just match the type of the actual `args` above
- *       return data.map((x) => restructure(x, { abi: morphoAbi, name: "market", args: ["0x"] }));
- *     },
- *   },
  * });
+ * // These `args` should be placeholders; just match the type of the actual `args` above
+ * const marketStates = marketsData.map((x) => restructure(x, { abi: blueAbi, name: "market", args: ["0x"] }));
  * ```
  *
  * @param outputs - Tuple output returned by viem.
@@ -364,27 +372,18 @@ function zipParams<
  */
 export function restructure<
   const abi extends Abi,
-  name extends AbiItemName<abi> & ContractFunctionName<abi, "view" | "pure">,
+  name extends AbiItemName<abi> & ContractFunctionName<abi, 'view' | 'pure'>,
   const args extends AbiItemArgs<abi, name>,
   outputs extends readonly unknown[],
 >(outputs: outputs, parameters: GetAbiItemParameters<abi, name, args>) {
   const x = getAbiItem(parameters);
   switch (x?.type) {
-    case "function": {
-      if (
-        x.outputs.some(
-          (output) => output.name === undefined || output.name === "",
-        )
-      ) {
+    case 'function': {
+      if (x.outputs.some((output) => output.name === undefined || output.name === '')) {
         throw new UnnamedAbiOutputsError(x.name);
       }
       return zipParams(
-        x.outputs as ExtractAbiFunctionForArgs<
-          abi,
-          "view" | "pure",
-          name,
-          args
-        >["outputs"],
+        x.outputs as ExtractAbiFunctionForArgs<abi, 'view' | 'pure', name, args>['outputs'],
         outputs,
       );
     }
@@ -411,25 +410,28 @@ function isTuple<T>(x: T): x is T extends readonly unknown[] ? T : never {
  * @throws {UnnamedAbiOutputsError} When any function ABI output has a missing or empty name.
  * @example
  * ```ts
- * import { readContractRestructured } from "@morpho-org/blue-sdk-viem";
+ * import { getChainAddresses } from "@morpho-org/blue-sdk";
+ * import { blueAbi, readContractRestructured } from "@morpho-org/blue-sdk-viem";
+ * import { markets } from "@morpho-org/morpho-test";
+ * import { createPublicClient, http } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const { blue: morpho } = getChainAddresses(mainnet.id);
  * const market = await readContractRestructured(client, {
  *   address: morpho,
  *   abi: blueAbi,
  *   functionName: "market",
- *   args: [marketId],
+ *   args: [markets[mainnet.id].eth_wstEth.id],
  * });
  * ```
  */
 export async function readContractRestructured<
   chain extends Chain | undefined,
   const abi extends Abi,
-  name extends AbiItemName<abi> & ContractFunctionName<abi, "view" | "pure">,
-  const args extends ContractFunctionArgs<abi, "view" | "pure", name>,
->(
-  client: Client<Transport, chain>,
-  parameters: ReadContractParameters<abi, name, args>,
-) {
+  name extends AbiItemName<abi> & ContractFunctionName<abi, 'view' | 'pure'>,
+  const args extends ContractFunctionArgs<abi, 'view' | 'pure', name>,
+>(client: Client<Transport, chain>, parameters: ReadContractParameters<abi, name, args>) {
   const outputs = await readContract(client, parameters);
 
   if (!isTuple(outputs)) {

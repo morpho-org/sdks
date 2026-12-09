@@ -1,12 +1,13 @@
-import { ChainId } from "@morpho-org/blue-sdk";
-import { hashTypedData } from "viem";
-import { expect, test } from "vitest";
-import { getAuthorizationTypedData } from "./manager.js";
+import { ChainId } from '@morpho-org/blue-sdk';
+import { hashTypedData } from 'viem';
+import { expect, test } from 'vitest';
 
-const owner = "0x1111111111111111111111111111111111111111";
-const spender = "0x2222222222222222222222222222222222222222";
+import { getAuthorizationTypedData } from './manager.js';
 
-test("getAuthorizationTypedData isolates nested signing types between calls", () => {
+const owner = '0x1111111111111111111111111111111111111111';
+const spender = '0x2222222222222222222222222222222222222222';
+
+test('getAuthorizationTypedData isolates nested signing types between calls', () => {
   const build = () =>
     getAuthorizationTypedData(
       {
@@ -22,7 +23,7 @@ test("getAuthorizationTypedData isolates nested signing types between calls", ()
   const pristineTypes = structuredClone(control.types);
   const pristineHash = hashTypedData(control);
   const a = build();
-  a.types.Authorization[0]!.name = "authorized";
+  a.types.Authorization[0]!.name = 'authorized';
   a.types.Authorization.reverse();
   const b = build();
 

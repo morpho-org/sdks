@@ -1,5 +1,7 @@
-import { ChainId, getChainAddresses, MarketParams } from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { ChainId, getChainAddresses, MarketParams } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import {
   type E2eScenario,
   type E2eTarget,
@@ -7,9 +9,8 @@ import {
   getE2eRuns,
   installE2eAsset,
   installE2eOracle,
-} from "@morpho-org/morpho-test";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   type Chain,
@@ -20,15 +21,12 @@ import {
   maxUint128,
   maxUint256,
   parseUnits,
-} from "viem";
-import * as viemChains from "viem/chains";
-import { describe, expect, type TestAPI } from "vitest";
-import {
-  DEAD_ADDRESS,
-  MIN_DEAD_SHARES,
-  MIN_VAULT_V2_DEAD_ASSETS,
-} from "../../src/constants.js";
-import { seedDeadSupply } from "../helpers/blue.js";
+} from 'viem';
+import * as viemChains from 'viem/chains';
+import { describe, expect, type TestAPI } from 'vitest';
+
+import { DEAD_ADDRESS, MIN_DEAD_SHARES, MIN_VAULT_V2_DEAD_ASSETS } from '../../src/constants.js';
+import { seedDeadSupply } from '../helpers/blue.js';
 
 /** Test context of a registry-driven E2E scenario. */
 export interface E2eTestContext {
@@ -48,14 +46,13 @@ export const describeE2e = (
 ) =>
   describe(`e2e/${scenario.name}`, () => {
     for (const run of getE2eRuns({ scenario, env: process.env })) {
-      const { chainId, chainName, forkBlockNumber, undatedDeployments } =
-        run.target;
+      const { chainId, chainName, forkBlockNumber, undatedDeployments } = run.target;
       const chain =
         chains.find(({ id }) => id === chainId) ??
         defineChain({
           id: chainId,
           name: chainName,
-          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
           rpcUrls: { default: { http: [] } },
         });
       // Built inside the chain suite, so a reused idle fork stops when its chain finishes.
@@ -63,10 +60,10 @@ export const describeE2e = (
         createViemTest(
           chain,
           {
-            forkUrl: run.status === "run" ? run.forkUrl : undefined,
+            forkUrl: run.status === 'run' ? run.forkUrl : undefined,
             forkBlockNumber,
             // Midnight needs CLZ (Osaka), which Anvil's Arbitrum default does not enable.
-            hardfork: chainId === ChainId.ArbitrumMainnet ? "Osaka" : undefined,
+            hardfork: chainId === ChainId.ArbitrumMainnet ? 'Osaka' : undefined,
             // HyperEVM small blocks cap gas at 3M, below a Vault V2 deployment.
             gasLimit: 60_000_000n,
             stepsTracing: false,
@@ -77,7 +74,7 @@ export const describeE2e = (
             // Fork accounts may carry EIP-7702 code that turns ecrecover permits into EIP-1271 checks.
             await client.setCode({
               address: client.account.address,
-              bytecode: "0x",
+              bytecode: '0x',
             });
             for (const { label, address } of undatedDeployments)
               expect(
@@ -89,24 +86,20 @@ export const describeE2e = (
         });
       const title = `${chainName} (${chainId}) @ ${forkBlockNumber}`;
 
-      if (run.status === "skip")
-        describe.skip(`${title}: ${run.reason}`, () =>
-          body(createTest(), run.target));
+      if (run.status === 'skip')
+        describe.skip(`${title}: ${run.reason}`, () => body(createTest(), run.target));
       else describe(title, () => body(createTest(), run.target));
     }
   });
 
 /** LLTV of the market `createE2eMarket` creates. It is enabled on every registered Blue deployment. */
-const E2E_LLTV = parseUnits("0.86", 18);
+const E2E_LLTV = parseUnits('0.86', 18);
 
 /**
  * Creates a fresh Blue market with the registered wNative or a fork-installed test asset and a
  * fixed 1:1 oracle price, so every chain starts from the same empty market regardless of live state.
  */
-export const createE2eMarket = async (
-  client: AnvilTestClient<Chain>,
-  chainId: number,
-) => {
+export const createE2eMarket = async (client: AnvilTestClient<Chain>, chainId: number) => {
   const { blue, adaptiveCurveIrm } = getChainAddresses(chainId);
   const asset = getE2eAsset(chainId);
   if (asset.requiresInstall) {
@@ -115,7 +108,7 @@ export const createE2eMarket = async (
       await client.readContract({
         address: asset.address,
         abi: erc20Abi,
-        functionName: "decimals",
+        functionName: 'decimals',
       }),
     ).toBe(18);
   }
@@ -131,7 +124,7 @@ export const createE2eMarket = async (
     to: blue,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "createMarket",
+      functionName: 'createMarket',
       args: [market],
     }),
   });
@@ -167,14 +160,14 @@ export const seedE2eDeadDeposits = async (
   await client.writeContract({
     address: params.vault,
     abi: erc4626Abi,
-    functionName: "mint",
+    functionName: 'mint',
     args: [MIN_DEAD_SHARES, DEAD_ADDRESS],
   });
   // Vault V2 also requires the dead shares to be worth `MIN_VAULT_V2_DEAD_ASSETS`.
   await client.writeContract({
     address: params.vault,
     abi: erc4626Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [MIN_VAULT_V2_DEAD_ASSETS, DEAD_ADDRESS],
   });
   await client.approve({ address: loanToken, args: [params.vault, 0n] });

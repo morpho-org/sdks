@@ -1,7 +1,7 @@
-// biome-ignore-all lint/complexity/useMaxParams: property callbacks mirror arbitrary tuples.
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
-import { amount, total } from "../__test__/arbitraries.js";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
+import { amount, total } from '../__test__/arbitraries.js';
 import {
   ceilDiv,
   collateralValue,
@@ -29,18 +29,18 @@ import {
   VIRTUAL_ASSETS,
   VIRTUAL_SHARES,
   WAD,
-} from "../__test__/morphoModel.js";
+} from '../__test__/morphoModel.js';
 import {
   LIQUIDATION_CURSOR as SDK_LIQUIDATION_CURSOR,
   MAX_LIQUIDATION_INCENTIVE_FACTOR as SDK_MAX_LIQUIDATION_INCENTIVE_FACTOR,
   ORACLE_PRICE_SCALE as SDK_ORACLE_PRICE_SCALE,
-} from "../constants.js";
-import { MarketUtils } from "./MarketUtils.js";
+} from '../constants.js';
+import { MarketUtils } from './MarketUtils.js';
 
 // SharesMathLib.sol toAssetsDown and MorphoBalancesLib.sol expectedSupplyAssets.
-describe("toSupplyAssets", () => {
+describe('toSupplyAssets', () => {
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "default",
+    'default',
     (shares, totalAssets, totalShares) => {
       const denominator = totalShares + VIRTUAL_SHARES;
       const numerator = shares * (totalAssets + 1n);
@@ -49,21 +49,21 @@ describe("toSupplyAssets", () => {
         MarketUtils.toSupplyAssets(
           shares,
           { totalSupplyAssets: totalAssets, totalSupplyShares: totalShares },
-          "Down",
+          'Down',
         ),
       ).toBe(numerator / denominator);
       expect(
         MarketUtils.toSupplyAssets(
           shares,
           { totalSupplyAssets: totalAssets, totalSupplyShares: totalShares },
-          "Up",
+          'Up',
         ),
       ).toBe((numerator + denominator - 1n) / denominator);
     },
   );
 
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "behavior: default rounding is Down",
+    'behavior: default rounding is Down',
     (shares, totalAssets, totalShares) => {
       expect(
         MarketUtils.toSupplyAssets(shares, {
@@ -76,9 +76,9 @@ describe("toSupplyAssets", () => {
 });
 
 // morpho-blue/src/libraries/SharesMathLib.sol: toSharesDown and toSharesUp.
-describe("toSupplyShares", () => {
+describe('toSupplyShares', () => {
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "default",
+    'default',
     (assets, totalAssets, totalShares) => {
       const denominator = totalAssets + 1n;
       const numerator = assets * (totalShares + VIRTUAL_SHARES);
@@ -87,21 +87,21 @@ describe("toSupplyShares", () => {
         MarketUtils.toSupplyShares(
           assets,
           { totalSupplyAssets: totalAssets, totalSupplyShares: totalShares },
-          "Down",
+          'Down',
         ),
       ).toBe(numerator / denominator);
       expect(
         MarketUtils.toSupplyShares(
           assets,
           { totalSupplyAssets: totalAssets, totalSupplyShares: totalShares },
-          "Up",
+          'Up',
         ),
       ).toBe((numerator + denominator - 1n) / denominator);
     },
   );
 
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "behavior: default rounding is Up",
+    'behavior: default rounding is Up',
     (assets, totalAssets, totalShares) => {
       const numerator = assets * (totalShares + VIRTUAL_SHARES);
       const denominator = totalAssets + 1n;
@@ -117,9 +117,9 @@ describe("toSupplyShares", () => {
 });
 
 // SharesMathLib.sol toAssetsUp and MorphoBalancesLib.sol expectedBorrowAssets.
-describe("toBorrowAssets", () => {
+describe('toBorrowAssets', () => {
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "default",
+    'default',
     (shares, totalAssets, totalShares) => {
       const denominator = totalShares + VIRTUAL_SHARES;
       const numerator = shares * (totalAssets + 1n);
@@ -128,21 +128,21 @@ describe("toBorrowAssets", () => {
         MarketUtils.toBorrowAssets(
           shares,
           { totalBorrowAssets: totalAssets, totalBorrowShares: totalShares },
-          "Down",
+          'Down',
         ),
       ).toBe(numerator / denominator);
       expect(
         MarketUtils.toBorrowAssets(
           shares,
           { totalBorrowAssets: totalAssets, totalBorrowShares: totalShares },
-          "Up",
+          'Up',
         ),
       ).toBe((numerator + denominator - 1n) / denominator);
     },
   );
 
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "behavior: default rounding is Up",
+    'behavior: default rounding is Up',
     (shares, totalAssets, totalShares) => {
       const numerator = shares * (totalAssets + 1n);
       const denominator = totalShares + VIRTUAL_SHARES;
@@ -158,9 +158,9 @@ describe("toBorrowAssets", () => {
 });
 
 // morpho-blue/src/libraries/SharesMathLib.sol: toSharesDown and toSharesUp.
-describe("toBorrowShares", () => {
+describe('toBorrowShares', () => {
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "default",
+    'default',
     (assets, totalAssets, totalShares) => {
       const denominator = totalAssets + 1n;
       const numerator = assets * (totalShares + VIRTUAL_SHARES);
@@ -169,21 +169,21 @@ describe("toBorrowShares", () => {
         MarketUtils.toBorrowShares(
           assets,
           { totalBorrowAssets: totalAssets, totalBorrowShares: totalShares },
-          "Down",
+          'Down',
         ),
       ).toBe(numerator / denominator);
       expect(
         MarketUtils.toBorrowShares(
           assets,
           { totalBorrowAssets: totalAssets, totalBorrowShares: totalShares },
-          "Up",
+          'Up',
         ),
       ).toBe((numerator + denominator - 1n) / denominator);
     },
   );
 
   test.prop([amount, total, total], { numRuns: 1_000 })(
-    "behavior: default rounding is Down",
+    'behavior: default rounding is Down',
     (assets, totalAssets, totalShares) => {
       expect(
         MarketUtils.toBorrowShares(assets, {
@@ -207,25 +207,22 @@ const healthyMarketCase = fc
     collateral: positiveUint128,
     lltv: positiveLltv,
   })
-  .chain(
-    ({ totalBorrowAssets, totalBorrowShares, price, collateral, lltv }) => {
-      const maxHealthyShares = min(
-        totalBorrowShares,
-        (maxBorrow(collateral, price, lltv) *
-          (totalBorrowShares + VIRTUAL_SHARES)) /
-          (totalBorrowAssets + VIRTUAL_ASSETS),
-      );
+  .chain(({ totalBorrowAssets, totalBorrowShares, price, collateral, lltv }) => {
+    const maxHealthyShares = min(
+      totalBorrowShares,
+      (maxBorrow(collateral, price, lltv) * (totalBorrowShares + VIRTUAL_SHARES)) /
+        (totalBorrowAssets + VIRTUAL_ASSETS),
+    );
 
-      return fc.record({
-        totalBorrowAssets: fc.constant(totalBorrowAssets),
-        totalBorrowShares: fc.constant(totalBorrowShares),
-        price: fc.constant(price),
-        collateral: fc.constant(collateral),
-        lltv: fc.constant(lltv),
-        borrowShares: fc.bigInt({ min: 0n, max: maxHealthyShares }),
-      });
-    },
-  );
+    return fc.record({
+      totalBorrowAssets: fc.constant(totalBorrowAssets),
+      totalBorrowShares: fc.constant(totalBorrowShares),
+      price: fc.constant(price),
+      collateral: fc.constant(collateral),
+      lltv: fc.constant(lltv),
+      borrowShares: fc.bigInt({ min: 0n, max: maxHealthyShares }),
+    });
+  });
 
 const boundaryRoundingMargin = ceilDiv(MAX_PRICE, ORACLE_PRICE_SCALE) + 2n;
 
@@ -246,8 +243,7 @@ const shareBoundaryCase = fc
     ),
   })
   .chain(({ totalBorrowAssets }) => {
-    const scaledShares =
-      totalBorrowAssets > 0n ? totalBorrowAssets : VIRTUAL_SHARES * 1_000n;
+    const scaledShares = totalBorrowAssets > 0n ? totalBorrowAssets : VIRTUAL_SHARES * 1_000n;
 
     return fc
       .record({
@@ -285,8 +281,7 @@ const shareBoundaryCase = fc
       })
       .chain((input) => {
         const maximumSupportedDebt =
-          maxBorrow(MAX_UINT_128 - 1_000_000n, input.price, input.lltv) -
-          boundaryRoundingMargin;
+          maxBorrow(MAX_UINT_128 - 1_000_000n, input.price, input.lltv) - boundaryRoundingMargin;
         const maximumTargetShares = min(
           min(input.totalBorrowShares - 1n, input.totalBorrowShares / 2n),
           toSharesDown(
@@ -302,21 +297,19 @@ const shareBoundaryCase = fc
             collateral: MAX_UINT_128 + 1n,
           });
 
-        return fc
-          .bigInt({ min: 1n, max: maximumTargetShares })
-          .map((targetShares) => {
-            const targetDebt = toAssetsUp(
-              targetShares,
-              input.totalBorrowAssets,
-              input.totalBorrowShares,
-            );
-            const collateral = ceilDiv(
-              ceilDiv(targetDebt * WAD, input.lltv) * ORACLE_PRICE_SCALE,
-              input.price,
-            );
+        return fc.bigInt({ min: 1n, max: maximumTargetShares }).map((targetShares) => {
+          const targetDebt = toAssetsUp(
+            targetShares,
+            input.totalBorrowAssets,
+            input.totalBorrowShares,
+          );
+          const collateral = ceilDiv(
+            ceilDiv(targetDebt * WAD, input.lltv) * ORACLE_PRICE_SCALE,
+            input.price,
+          );
 
-            return { ...input, collateral };
-          });
+          return { ...input, collateral };
+        });
       });
   });
 
@@ -347,10 +340,8 @@ const equalityBoundaryCase = fc
   })
   .chain((input) => {
     const minimumAssets =
-      ceilDiv(
-        VIRTUAL_SHARES + (boundaryRoundingMargin + 1n) * input.k + 1n,
-        input.k,
-      ) - VIRTUAL_ASSETS;
+      ceilDiv(VIRTUAL_SHARES + (boundaryRoundingMargin + 1n) * input.k + 1n, input.k) -
+      VIRTUAL_ASSETS;
     const maximumAssets = min(
       MAX_UINT_128,
       (MAX_UINT_128 + VIRTUAL_SHARES) / input.k - VIRTUAL_ASSETS,
@@ -361,12 +352,10 @@ const equalityBoundaryCase = fc
         : input.totalBorrowAssets > maximumAssets
           ? maximumAssets
           : input.totalBorrowAssets;
-    const totalBorrowShares =
-      input.k * (totalBorrowAssets + VIRTUAL_ASSETS) - VIRTUAL_SHARES;
+    const totalBorrowShares = input.k * (totalBorrowAssets + VIRTUAL_ASSETS) - VIRTUAL_SHARES;
     const maximumTargetDebt = min(
       (totalBorrowShares - 1n) / input.k - boundaryRoundingMargin,
-      maxBorrow(MAX_UINT_128 - 1_000_000n, input.price, input.lltv) -
-        boundaryRoundingMargin,
+      maxBorrow(MAX_UINT_128 - 1_000_000n, input.price, input.lltv) - boundaryRoundingMargin,
     );
 
     if (maximumTargetDebt < 1n)
@@ -381,10 +370,7 @@ const equalityBoundaryCase = fc
       ...input,
       totalBorrowAssets,
       totalBorrowShares,
-      collateral: ceilDiv(
-        ceilDiv(targetDebt * WAD, input.lltv) * ORACLE_PRICE_SCALE,
-        input.price,
-      ),
+      collateral: ceilDiv(ceilDiv(targetDebt * WAD, input.lltv) * ORACLE_PRICE_SCALE, input.price),
     }));
   });
 
@@ -425,23 +411,21 @@ const sharesForSeizedCollateral = (
   );
 
 // morpho-blue src/Morpho.sol liquidate
-describe("getLiquidationIncentiveFactor", () => {
-  test.prop([lltvArbitrary], { numRuns: 1000 })("default", (liquidationLtv) => {
-    expect(
-      MarketUtils.getLiquidationIncentiveFactor({ lltv: liquidationLtv }),
-    ).toBe(liquidationIncentiveFactor(liquidationLtv));
+describe('getLiquidationIncentiveFactor', () => {
+  test.prop([lltvArbitrary], { numRuns: 1000 })('default', (liquidationLtv) => {
+    expect(MarketUtils.getLiquidationIncentiveFactor({ lltv: liquidationLtv })).toBe(
+      liquidationIncentiveFactor(liquidationLtv),
+    );
   });
 
-  test("behavior: SDK liquidation constants equal ConstantsLib.sol", () => {
+  test('behavior: SDK liquidation constants equal ConstantsLib.sol', () => {
     expect(SDK_LIQUIDATION_CURSOR).toBe(LIQUIDATION_CURSOR);
-    expect(SDK_MAX_LIQUIDATION_INCENTIVE_FACTOR).toBe(
-      MAX_LIQUIDATION_INCENTIVE_FACTOR,
-    );
+    expect(SDK_MAX_LIQUIDATION_INCENTIVE_FACTOR).toBe(MAX_LIQUIDATION_INCENTIVE_FACTOR);
     expect(SDK_ORACLE_PRICE_SCALE).toBe(ORACLE_PRICE_SCALE);
   });
 
   test.prop([fc.tuple(lltvArbitrary, lltvArbitrary)], { numRuns: 1000 })(
-    "behavior: stays within bounds and does not increase with LLTV",
+    'behavior: stays within bounds and does not increase with LLTV',
     ([first, second]) => {
       const lower = first < second ? first : second;
       const higher = first < second ? second : first;
@@ -461,8 +445,8 @@ describe("getLiquidationIncentiveFactor", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("isHealthy", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('isHealthy', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     expect(
       MarketUtils.isHealthy(
         input,
@@ -485,7 +469,7 @@ describe("isHealthy", () => {
     );
   });
 
-  test("behavior: returns undefined when the oracle price is missing", () => {
+  test('behavior: returns undefined when the oracle price is missing', () => {
     expect(
       MarketUtils.isHealthy(
         { collateral: 1n, borrowShares: 0n },
@@ -496,15 +480,11 @@ describe("isHealthy", () => {
   });
 
   test.prop([shareBoundaryCase], { numRuns: 1000 })(
-    "behavior: changes health at the share boundary",
+    'behavior: changes health at the share boundary',
     (input) => {
       fc.pre(input.collateral <= MAX_UINT_128);
 
-      const maxBorrowAssets = maxBorrow(
-        input.collateral,
-        input.price,
-        input.lltv,
-      );
+      const maxBorrowAssets = maxBorrow(input.collateral, input.price, input.lltv);
       const boundaryShares =
         (maxBorrowAssets * (input.totalBorrowShares + VIRTUAL_SHARES)) /
         (input.totalBorrowAssets + VIRTUAL_ASSETS);
@@ -537,16 +517,12 @@ describe("isHealthy", () => {
   );
 
   test.prop([equalityBoundaryCase], { numRuns: 1000 })(
-    "behavior: distinguishes equality at the LLTV boundary",
+    'behavior: distinguishes equality at the LLTV boundary',
     (input) => {
       fc.pre(input.totalBorrowShares <= MAX_UINT_128);
       fc.pre(input.collateral <= MAX_UINT_128);
 
-      const maxBorrowAssets = maxBorrow(
-        input.collateral,
-        input.price,
-        input.lltv,
-      );
+      const maxBorrowAssets = maxBorrow(input.collateral, input.price, input.lltv);
       fc.pre(maxBorrowAssets > 0n);
       const boundaryShares = maxBorrowAssets * input.k;
 
@@ -560,13 +536,9 @@ describe("isHealthy", () => {
         price: input.price,
       };
 
-      expect(
-        toAssetsUp(
-          boundaryShares,
-          input.totalBorrowAssets,
-          input.totalBorrowShares,
-        ),
-      ).toBe(maxBorrowAssets);
+      expect(toAssetsUp(boundaryShares, input.totalBorrowAssets, input.totalBorrowShares)).toBe(
+        maxBorrowAssets,
+      );
       expect(
         MarketUtils.isHealthy(
           { collateral: input.collateral, borrowShares: boundaryShares },
@@ -589,8 +561,8 @@ describe("isHealthy", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("getHealthFactor", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getHealthFactor', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     const debtAssets = toAssetsUp(
       input.borrowShares,
       input.totalBorrowAssets,
@@ -599,8 +571,7 @@ describe("getHealthFactor", () => {
     const expected =
       debtAssets === 0n
         ? MAX_UINT_256
-        : (maxBorrow(input.collateral, input.price, input.lltv) * WAD) /
-          debtAssets;
+        : (maxBorrow(input.collateral, input.price, input.lltv) * WAD) / debtAssets;
 
     expect(
       MarketUtils.getHealthFactor(
@@ -616,7 +587,7 @@ describe("getHealthFactor", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: is at least WAD exactly when the position is healthy",
+    'behavior: is at least WAD exactly when the position is healthy',
     (input) => {
       const healthFactor = MarketUtils.getHealthFactor(
         input,
@@ -644,12 +615,9 @@ describe("getHealthFactor", () => {
 
 // morpho-blue src/Morpho.sol _isHealthy
 // @fast-check/vitest 0.5.0 reads Vitest's shared current-test context.
-describe.sequential("getLtv", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
-    const collateralValueInLoanAssets = collateralValue(
-      input.collateral,
-      input.price,
-    );
+describe.sequential('getLtv', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
+    const collateralValueInLoanAssets = collateralValue(input.collateral, input.price);
     const debtAssets = toAssetsUp(
       input.borrowShares,
       input.totalBorrowAssets,
@@ -672,7 +640,7 @@ describe.sequential("getLtv", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: is at most LLTV exactly when the numeric LTV is below max",
+    'behavior: is at most LLTV exactly when the numeric LTV is below max',
     (input) => {
       const ltv = MarketUtils.getLtv(input, {
         totalBorrowAssets: input.totalBorrowAssets,
@@ -697,8 +665,8 @@ describe.sequential("getLtv", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("getBorrowCapacityUsage", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getBorrowCapacityUsage', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     const debtAssets = toAssetsUp(
       input.borrowShares,
       input.totalBorrowAssets,
@@ -707,8 +675,7 @@ describe("getBorrowCapacityUsage", () => {
     const hf: bigint =
       debtAssets === 0n
         ? MAX_UINT_256
-        : (maxBorrow(input.collateral, input.price, input.lltv) * WAD) /
-          debtAssets;
+        : (maxBorrow(input.collateral, input.price, input.lltv) * WAD) / debtAssets;
     const expected = hf === 0n ? MAX_UINT_256 : ceilDiv(WAD * WAD, hf);
 
     expect(
@@ -725,7 +692,7 @@ describe("getBorrowCapacityUsage", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: is at most WAD exactly when the position is healthy",
+    'behavior: is at most WAD exactly when the position is healthy',
     (input) => {
       const usage = MarketUtils.getBorrowCapacityUsage(
         input,
@@ -752,8 +719,8 @@ describe("getBorrowCapacityUsage", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("getMaxBorrowAssets", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getMaxBorrowAssets', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     expect(
       MarketUtils.getMaxBorrowAssets(
         input.collateral,
@@ -765,7 +732,7 @@ describe("getMaxBorrowAssets", () => {
 });
 
 // morpho-blue src/Morpho.sol borrow
-describe("getMaxBorrowableAssets", () => {
+describe('getMaxBorrowableAssets', () => {
   test.prop([marketCase], {
     examples: [
       [
@@ -780,7 +747,7 @@ describe("getMaxBorrowableAssets", () => {
       ],
     ],
     numRuns: 1000,
-  })("default", (input) => {
+  })('default', (input) => {
     const result = MarketUtils.getMaxBorrowableAssets(
       input,
       {
@@ -806,7 +773,7 @@ describe("getMaxBorrowableAssets", () => {
   });
 
   test.prop([healthyMarketCase], { numRuns: 1000 })(
-    "behavior: borrowing more than the result makes the position unhealthy",
+    'behavior: borrowing more than the result makes the position unhealthy',
     (input) => {
       const result = MarketUtils.getMaxBorrowableAssets(
         input,
@@ -871,49 +838,42 @@ describe("getMaxBorrowableAssets", () => {
         },
       ],
     ],
-  })(
-    "behavior: borrowing exactly the result keeps the position healthy",
-    (input) => {
-      const result = MarketUtils.getMaxBorrowableAssets(
-        input,
-        {
-          totalBorrowAssets: input.totalBorrowAssets,
-          totalBorrowShares: input.totalBorrowShares,
-          price: input.price,
-        },
-        { lltv: input.lltv },
-      );
-      if (result === undefined || result < 1n) return;
+  })('behavior: borrowing exactly the result keeps the position healthy', (input) => {
+    const result = MarketUtils.getMaxBorrowableAssets(
+      input,
+      {
+        totalBorrowAssets: input.totalBorrowAssets,
+        totalBorrowShares: input.totalBorrowShares,
+        price: input.price,
+      },
+      { lltv: input.lltv },
+    );
+    if (result === undefined || result < 1n) return;
 
-      const shares = toSharesUp(
-        result,
-        input.totalBorrowAssets,
-        input.totalBorrowShares,
-      );
-      if (
-        input.totalBorrowAssets + result > MAX_UINT_128 ||
-        input.totalBorrowShares + shares > MAX_UINT_128
-      ) {
-        return;
-      }
+    const shares = toSharesUp(result, input.totalBorrowAssets, input.totalBorrowShares);
+    if (
+      input.totalBorrowAssets + result > MAX_UINT_128 ||
+      input.totalBorrowShares + shares > MAX_UINT_128
+    ) {
+      return;
+    }
 
-      expect(
-        isHealthy(
-          input.collateral,
-          input.borrowShares + shares,
-          input.totalBorrowAssets + result,
-          input.totalBorrowShares + shares,
-          input.price,
-          input.lltv,
-        ),
-      ).toBe(true);
-    },
-  );
+    expect(
+      isHealthy(
+        input.collateral,
+        input.borrowShares + shares,
+        input.totalBorrowAssets + result,
+        input.totalBorrowShares + shares,
+        input.price,
+        input.lltv,
+      ),
+    ).toBe(true);
+  });
 });
 
 // morpho-blue src/Morpho.sol liquidate
-describe("getLiquidationSeizedAssets", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getLiquidationSeizedAssets', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     expect(
       MarketUtils.getLiquidationSeizedAssets(
         input.borrowShares,
@@ -936,7 +896,7 @@ describe("getLiquidationSeizedAssets", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: rounds in favor of the protocol",
+    'behavior: rounds in favor of the protocol',
     (input) => {
       const seized = MarketUtils.getLiquidationSeizedAssets(
         input.borrowShares,
@@ -949,11 +909,7 @@ describe("getLiquidationSeizedAssets", () => {
       )!;
 
       expect(seized * input.price * WAD).toBeLessThanOrEqual(
-        toAssetsDown(
-          input.borrowShares,
-          input.totalBorrowAssets,
-          input.totalBorrowShares,
-        ) *
+        toAssetsDown(input.borrowShares, input.totalBorrowAssets, input.totalBorrowShares) *
           liquidationIncentiveFactor(input.lltv) *
           ORACLE_PRICE_SCALE,
       );
@@ -971,37 +927,34 @@ describe("getLiquidationSeizedAssets", () => {
       ),
     ],
     { numRuns: 1000 },
-  )(
-    "behavior: is non-decreasing in repaid shares",
-    ({ input, first, second }) => {
-      const lower = first < second ? first : second;
-      const higher = first < second ? second : first;
+  )('behavior: is non-decreasing in repaid shares', ({ input, first, second }) => {
+    const lower = first < second ? first : second;
+    const higher = first < second ? second : first;
 
-      expect(
-        MarketUtils.getLiquidationSeizedAssets(
-          lower,
-          {
-            totalBorrowAssets: input.totalBorrowAssets,
-            totalBorrowShares: input.totalBorrowShares,
-            price: input.price,
-          },
-          { lltv: input.lltv },
-        ),
-      ).toBeLessThanOrEqual(
-        MarketUtils.getLiquidationSeizedAssets(
-          higher,
-          {
-            totalBorrowAssets: input.totalBorrowAssets,
-            totalBorrowShares: input.totalBorrowShares,
-            price: input.price,
-          },
-          { lltv: input.lltv },
-        )!,
-      );
-    },
-  );
+    expect(
+      MarketUtils.getLiquidationSeizedAssets(
+        lower,
+        {
+          totalBorrowAssets: input.totalBorrowAssets,
+          totalBorrowShares: input.totalBorrowShares,
+          price: input.price,
+        },
+        { lltv: input.lltv },
+      ),
+    ).toBeLessThanOrEqual(
+      MarketUtils.getLiquidationSeizedAssets(
+        higher,
+        {
+          totalBorrowAssets: input.totalBorrowAssets,
+          totalBorrowShares: input.totalBorrowShares,
+          price: input.price,
+        },
+        { lltv: input.lltv },
+      )!,
+    );
+  });
 
-  test("behavior: returns undefined when the oracle price is missing", () => {
+  test('behavior: returns undefined when the oracle price is missing', () => {
     expect(
       MarketUtils.getLiquidationSeizedAssets(
         1n,
@@ -1011,7 +964,7 @@ describe("getLiquidationSeizedAssets", () => {
     ).toBeUndefined();
   });
 
-  test("behavior: returns zero for a zero oracle price", () => {
+  test('behavior: returns zero for a zero oracle price', () => {
     expect(
       MarketUtils.getLiquidationSeizedAssets(
         1n,
@@ -1027,8 +980,8 @@ describe("getLiquidationSeizedAssets", () => {
 });
 
 // morpho-blue src/Morpho.sol liquidate
-describe("getLiquidationRepaidShares", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getLiquidationRepaidShares', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     const expected = sharesForSeizedCollateral(
       input.collateral,
       input.totalBorrowAssets,
@@ -1051,7 +1004,7 @@ describe("getLiquidationRepaidShares", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: rounds in favor of the protocol",
+    'behavior: rounds in favor of the protocol',
     (input) => {
       const shares = MarketUtils.getLiquidationRepaidShares(
         input.collateral,
@@ -1082,37 +1035,34 @@ describe("getLiquidationRepaidShares", () => {
       ),
     ],
     { numRuns: 1000 },
-  )(
-    "behavior: is non-decreasing in seized collateral",
-    ({ input, first, second }) => {
-      const lower = first < second ? first : second;
-      const higher = first < second ? second : first;
+  )('behavior: is non-decreasing in seized collateral', ({ input, first, second }) => {
+    const lower = first < second ? first : second;
+    const higher = first < second ? second : first;
 
-      expect(
-        MarketUtils.getLiquidationRepaidShares(
-          lower,
-          {
-            totalBorrowAssets: input.totalBorrowAssets,
-            totalBorrowShares: input.totalBorrowShares,
-            price: input.price,
-          },
-          { lltv: input.lltv },
-        ),
-      ).toBeLessThanOrEqual(
-        MarketUtils.getLiquidationRepaidShares(
-          higher,
-          {
-            totalBorrowAssets: input.totalBorrowAssets,
-            totalBorrowShares: input.totalBorrowShares,
-            price: input.price,
-          },
-          { lltv: input.lltv },
-        )!,
-      );
-    },
-  );
+    expect(
+      MarketUtils.getLiquidationRepaidShares(
+        lower,
+        {
+          totalBorrowAssets: input.totalBorrowAssets,
+          totalBorrowShares: input.totalBorrowShares,
+          price: input.price,
+        },
+        { lltv: input.lltv },
+      ),
+    ).toBeLessThanOrEqual(
+      MarketUtils.getLiquidationRepaidShares(
+        higher,
+        {
+          totalBorrowAssets: input.totalBorrowAssets,
+          totalBorrowShares: input.totalBorrowShares,
+          price: input.price,
+        },
+        { lltv: input.lltv },
+      )!,
+    );
+  });
 
-  test("behavior: returns undefined when the oracle price is missing", () => {
+  test('behavior: returns undefined when the oracle price is missing', () => {
     expect(
       MarketUtils.getLiquidationRepaidShares(
         1n,
@@ -1122,7 +1072,7 @@ describe("getLiquidationRepaidShares", () => {
     ).toBeUndefined();
   });
 
-  test("behavior: returns zero for a zero oracle price", () => {
+  test('behavior: returns zero for a zero oracle price', () => {
     expect(
       MarketUtils.getLiquidationRepaidShares(
         1n,
@@ -1138,8 +1088,8 @@ describe("getLiquidationRepaidShares", () => {
 });
 
 // morpho-blue src/Morpho.sol liquidate
-describe("getSeizableCollateral", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('getSeizableCollateral', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     const expected =
       input.price === 0n ||
       isHealthy(
@@ -1182,7 +1132,7 @@ describe("getSeizableCollateral", () => {
   });
 
   test.prop([marketCase], { numRuns: 1000 })(
-    "behavior: never exceeds the collateral balance",
+    'behavior: never exceeds the collateral balance',
     (input) => {
       expect(
         MarketUtils.getSeizableCollateral(
@@ -1199,7 +1149,7 @@ describe("getSeizableCollateral", () => {
   );
 
   test.prop([healthyMarketCase], { numRuns: 1000 })(
-    "behavior: is zero for a healthy position",
+    'behavior: is zero for a healthy position',
     (input) => {
       expect(
         MarketUtils.getSeizableCollateral(
@@ -1215,7 +1165,7 @@ describe("getSeizableCollateral", () => {
     },
   );
 
-  test("behavior: returns zero for a zero oracle price", () => {
+  test('behavior: returns zero for a zero oracle price', () => {
     expect(
       MarketUtils.getSeizableCollateral(
         { collateral: 1n, borrowShares: 1n },
@@ -1231,8 +1181,7 @@ describe("getSeizableCollateral", () => {
       [
         {
           totalBorrowAssets: 1n,
-          totalBorrowShares:
-            80_559_764_635_472_452_051_030_883_097_181_777_593n,
+          totalBorrowShares: 80_559_764_635_472_452_051_030_883_097_181_777_593n,
           price: 1n,
           collateral: 4n * ORACLE_PRICE_SCALE,
           lltv: 500_000_000_000_000_000n,
@@ -1240,7 +1189,7 @@ describe("getSeizableCollateral", () => {
         },
       ],
     ],
-  })("behavior: can be seized by a valid liquidation call", (input) => {
+  })('behavior: can be seized by a valid liquidation call', (input) => {
     const result = MarketUtils.getSeizableCollateral(
       input,
       {
@@ -1289,8 +1238,8 @@ describe("getSeizableCollateral", () => {
 });
 
 // morpho-blue src/Morpho.sol withdrawCollateral and _isHealthy
-describe("getWithdrawableCollateral", () => {
-  test.prop([positiveLltvMarketCase], { numRuns: 1000 })("default", (input) => {
+describe('getWithdrawableCollateral', () => {
+  test.prop([positiveLltvMarketCase], { numRuns: 1000 })('default', (input) => {
     const result = MarketUtils.getWithdrawableCollateral(
       input,
       {
@@ -1305,7 +1254,7 @@ describe("getWithdrawableCollateral", () => {
     if (input.borrowShares === 0n) expect(result).toBe(input.collateral);
   });
 
-  test("behavior: returns zero for a zero oracle price", () => {
+  test('behavior: returns zero for a zero oracle price', () => {
     expect(
       MarketUtils.getWithdrawableCollateral(
         { collateral: 1n, borrowShares: 1n },
@@ -1316,7 +1265,7 @@ describe("getWithdrawableCollateral", () => {
   });
 
   test.prop([healthyMarketCase], { numRuns: 1000 })(
-    "behavior: the reference threshold is exact",
+    'behavior: the reference threshold is exact',
     (input) => {
       if (input.borrowShares === 0n || input.lltv === 0n) return;
 
@@ -1325,11 +1274,7 @@ describe("getWithdrawableCollateral", () => {
         input.totalBorrowAssets,
         input.totalBorrowShares,
       );
-      const minimumCollateral = minCollateralForDebt(
-        debtAssets,
-        input.price,
-        input.lltv,
-      );
+      const minimumCollateral = minCollateralForDebt(debtAssets, input.price, input.lltv);
       if (minimumCollateral > MAX_UINT_128) return;
 
       expect(
@@ -1358,7 +1303,7 @@ describe("getWithdrawableCollateral", () => {
   );
 
   test.prop([positiveLltvMarketCase, uint128], { numRuns: 1000 })(
-    "behavior: is non-decreasing in collateral",
+    'behavior: is non-decreasing in collateral',
     (input, delta) => {
       const largerCollateral = min(MAX_UINT_128, input.collateral + delta);
       const result = MarketUtils.getWithdrawableCollateral(
@@ -1389,12 +1334,9 @@ describe("getWithdrawableCollateral", () => {
   );
 
   test.prop([positiveLltvMarketCase, uint128], { numRuns: 1000 })(
-    "behavior: is non-increasing in borrow shares",
+    'behavior: is non-increasing in borrow shares',
     (input, delta) => {
-      const largerBorrowShares = min(
-        input.totalBorrowShares,
-        input.borrowShares + delta,
-      );
+      const largerBorrowShares = min(input.totalBorrowShares, input.borrowShares + delta);
       const result = MarketUtils.getWithdrawableCollateral(
         input,
         {
@@ -1456,7 +1398,7 @@ describe("getWithdrawableCollateral", () => {
         },
       ],
     ],
-  })("behavior: equals the Solidity maximum withdrawable amount", (input) => {
+  })('behavior: equals the Solidity maximum withdrawable amount', (input) => {
     if (input.borrowShares === 0n) return;
 
     const debtAssets = toAssetsUp(
@@ -1464,17 +1406,11 @@ describe("getWithdrawableCollateral", () => {
       input.totalBorrowAssets,
       input.totalBorrowShares,
     );
-    const minimumCollateral = minCollateralForDebt(
-      debtAssets,
-      input.price,
-      input.lltv,
-    );
+    const minimumCollateral = minCollateralForDebt(debtAssets, input.price, input.lltv);
     if (minimumCollateral > MAX_UINT_128) return;
 
     const expected =
-      input.collateral > minimumCollateral
-        ? input.collateral - minimumCollateral
-        : 0n;
+      input.collateral > minimumCollateral ? input.collateral - minimumCollateral : 0n;
     const withdrawable = MarketUtils.getWithdrawableCollateral(
       input,
       {
@@ -1512,8 +1448,8 @@ describe("getWithdrawableCollateral", () => {
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("getLiquidationPrice", () => {
-  test.prop([positiveLltvMarketCase], { numRuns: 1000 })("default", (input) => {
+describe('getLiquidationPrice', () => {
+  test.prop([positiveLltvMarketCase], { numRuns: 1000 })('default', (input) => {
     const result = MarketUtils.getLiquidationPrice(
       input,
       {
@@ -1536,7 +1472,7 @@ describe("getLiquidationPrice", () => {
   });
 
   test.prop([liquidationPriceCase], { numRuns: 1000 })(
-    "behavior: returns a positive price for borrowed positions",
+    'behavior: returns a positive price for borrowed positions',
     (input) => {
       const result = MarketUtils.getLiquidationPrice(
         input,
@@ -1555,12 +1491,9 @@ describe("getLiquidationPrice", () => {
   );
 
   test.prop([liquidationPriceCase, uint128], { numRuns: 1000 })(
-    "behavior: is non-decreasing in borrow shares at fixed market",
+    'behavior: is non-decreasing in borrow shares at fixed market',
     (input, delta) => {
-      const largerBorrowShares = min(
-        input.totalBorrowShares,
-        input.borrowShares + delta,
-      );
+      const largerBorrowShares = min(input.totalBorrowShares, input.borrowShares + delta);
       const result = MarketUtils.getLiquidationPrice(
         input,
         {
@@ -1587,7 +1520,7 @@ describe("getLiquidationPrice", () => {
   );
 
   test.prop([liquidationPriceCase, uint128], { numRuns: 1000 })(
-    "behavior: is non-increasing in collateral",
+    'behavior: is non-increasing in collateral',
     (input, delta) => {
       const largerCollateral = min(MAX_UINT_128, input.collateral + delta);
       const result = MarketUtils.getLiquidationPrice(
@@ -1616,18 +1549,14 @@ describe("getLiquidationPrice", () => {
   );
 
   test.prop([liquidationPriceCase], { numRuns: 1000 })(
-    "behavior: the reference threshold is exact",
+    'behavior: the reference threshold is exact',
     (input) => {
       const debtAssets = toAssetsUp(
         input.borrowShares,
         input.totalBorrowAssets,
         input.totalBorrowShares,
       );
-      const thresholdPrice = minCollateralForDebt(
-        debtAssets,
-        input.collateral,
-        input.lltv,
-      );
+      const thresholdPrice = minCollateralForDebt(debtAssets, input.collateral, input.lltv);
       if (thresholdPrice > MAX_PRICE) return;
 
       expect(
@@ -1678,17 +1607,13 @@ describe("getLiquidationPrice", () => {
         },
       ],
     ],
-  })("behavior: equals the exact oracle-price threshold", (input) => {
+  })('behavior: equals the exact oracle-price threshold', (input) => {
     const debtAssets = toAssetsUp(
       input.borrowShares,
       input.totalBorrowAssets,
       input.totalBorrowShares,
     );
-    const thresholdPrice = minCollateralForDebt(
-      debtAssets,
-      input.collateral,
-      input.lltv,
-    );
+    const thresholdPrice = minCollateralForDebt(debtAssets, input.collateral, input.lltv);
     if (thresholdPrice > MAX_PRICE) return;
 
     expect(

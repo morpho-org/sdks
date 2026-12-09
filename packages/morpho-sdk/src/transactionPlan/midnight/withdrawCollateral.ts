@@ -1,38 +1,32 @@
-import type { AccrualPosition, Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
+import type { AccrualPosition, Market } from '@morpho-org/midnight-sdk';
+import type { Address, Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   midnightWithdrawCollateral,
   parseMidnightWithdrawCollateralPreparation,
-} from "../../actions/midnight/withdrawCollateral.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { computeMidnightPostWithdrawalCollateral } from "../../helpers/computeMidnightPostWithdrawalCollateral.js";
-import {
-  validateMidnightWithdrawHealth,
-  validateReferenceTime,
-} from "../../helpers/validate.js";
-import {
-  InvalidBigIntInputError,
-  type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
+} from '../../actions/midnight/withdrawCollateral.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { computeMidnightPostWithdrawalCollateral } from '../../helpers/computeMidnightPostWithdrawalCollateral.js';
+import { validateMidnightWithdrawHealth, validateReferenceTime } from '../../helpers/validate.js';
+import { InvalidBigIntInputError, type ReferenceTimestampParams } from '../../types/index.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
 import {
   storedMarketTuple,
   validateCollateralPriceTypes,
   validateStoredCollateralOrder,
-} from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
-type WithdrawCollateralAction = Extract<
-  Action,
-  { type: "midnightWithdrawCollateral" }
->;
-const actionId = "midnightWithdrawCollateral";
+type WithdrawCollateralAction = Extract<Action, { type: 'midnightWithdrawCollateral' }>;
+const actionId = 'midnightWithdrawCollateral';
 
 /**
  * Represents an intent to withdraw one collateral directly from the submitting account's Midnight position.
@@ -46,10 +40,8 @@ const actionId = "midnightWithdrawCollateral";
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightWithdrawCollateralPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Hydrated market snapshot from the same block as `positionData`. */
   readonly marketData: Market;
@@ -172,17 +164,11 @@ export async function prepareMidnightWithdrawCollateral(
     },
     now,
   );
-  if (typeof params.assets !== "bigint") {
-    throw new InvalidBigIntInputError("assets", params.assets);
+  if (typeof params.assets !== 'bigint') {
+    throw new InvalidBigIntInputError('assets', params.assets);
   }
-  if (
-    params.collateralIndex !== undefined &&
-    typeof params.collateralIndex !== "bigint"
-  ) {
-    throw new InvalidBigIntInputError(
-      "collateralIndex",
-      params.collateralIndex,
-    );
+  if (params.collateralIndex !== undefined && typeof params.collateralIndex !== 'bigint') {
+    throw new InvalidBigIntInputError('collateralIndex', params.collateralIndex);
   }
   validateCollateralPriceTypes(params.collateralPrices);
   const parsed = parseMidnightWithdrawCollateralPreparation({
@@ -194,15 +180,12 @@ export async function prepareMidnightWithdrawCollateral(
     assets: params.assets,
     receiver: params.receiver,
   });
-  const { postCollateral, withdrawAmount } =
-    computeMidnightPostWithdrawalCollateral({
-      market: marketData.params,
-      marketId: marketData.id,
-      collateral: positionData.collateral,
-      withdrawals: [
-        { collateralIndex: parsed.collateralIndex, assets: parsed.assets },
-      ],
-    });
+  const { postCollateral, withdrawAmount } = computeMidnightPostWithdrawalCollateral({
+    market: marketData.params,
+    marketId: marketData.id,
+    collateral: positionData.collateral,
+    withdrawals: [{ collateralIndex: parsed.collateralIndex, assets: parsed.assets }],
+  });
   validateMidnightWithdrawHealth({
     market: marketData,
     collateral: postCollateral,
@@ -216,7 +199,7 @@ export async function prepareMidnightWithdrawCollateral(
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
-    [{ role: "midnight", address: getChainAddress(chainId, "midnight") }],
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
     chainCheck,
   );
   return deepFreeze({
@@ -228,7 +211,7 @@ export async function prepareMidnightWithdrawCollateral(
     steps: [
       {
         id: actionId,
-        label: "Withdraw Midnight collateral",
+        label: 'Withdraw Midnight collateral',
         action: {
           type: actionId,
           inputs: {
@@ -247,22 +230,16 @@ export async function prepareMidnightWithdrawCollateral(
 }
 
 /** @internal Encodes the stored direct withdrawal without retaining the snapshot. */
-export function buildMidnightWithdrawCollateral({
-  inputs,
-}: WithdrawCollateralAction) {
-  const { account, chainId, market, collateralIndex, assets, receiver } =
-    inputs;
+export function buildMidnightWithdrawCollateral({ inputs }: WithdrawCollateralAction) {
+  const { account, chainId, market, collateralIndex, assets, receiver } = inputs;
   // The action builder defaults a missing index to 0n, which would switch the withdrawn token.
-  if (typeof collateralIndex !== "bigint") {
+  if (typeof collateralIndex !== 'bigint') {
     throw new InvalidTransactionPlanError({
-      path: "$.inputs.collateralIndex",
-      reason: "expected a bigint",
+      path: '$.inputs.collateralIndex',
+      reason: 'expected a bigint',
     });
   }
-  validateStoredCollateralOrder(
-    market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+  validateStoredCollateralOrder(market.collateralParams, '$.inputs.market.collateralParams');
   return midnightWithdrawCollateral({
     chainId,
     market: storedMarketTuple(market),
@@ -283,9 +260,9 @@ export function validateMidnightWithdrawCollateralPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      assets: "uint128 bigint",
-      collateralIndex: "uint256 bigint",
-      receiver: "address",
+      assets: 'uint128 bigint',
+      collateralIndex: 'uint256 bigint',
+      receiver: 'address',
     },
   });
   const marketPath = `${inputsPath}.market`;
@@ -296,12 +273,12 @@ export function validateMidnightWithdrawCollateralPlanAction(
     chainId: inputs.chainId as number,
   });
   const collaterals =
-    market.collateralParams as WithdrawCollateralAction["inputs"]["market"]["collateralParams"];
+    market.collateralParams as WithdrawCollateralAction['inputs']['market']['collateralParams'];
   validateStoredCollateralOrder(collaterals, `${marketPath}.collateralParams`);
   if ((inputs.collateralIndex as bigint) >= BigInt(collaterals.length)) {
     throw new InvalidTransactionPlanError({
       path: `${inputsPath}.collateralIndex`,
-      reason: "expected an index configured in the market",
+      reason: 'expected an index configured in the market',
     });
   }
   // Midnight never consumes a signature reference.

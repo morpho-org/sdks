@@ -1,13 +1,10 @@
-import { MarketUtils } from "@morpho-org/blue-sdk";
-import { blueBundlesV1Abi } from "@morpho-org/morpho-sdk/abis";
-import {
-  type Address,
-  decodeFunctionData,
-  type Hex,
-  isAddressEqual,
-} from "viem";
-import { InvalidSimulationResponseError } from "../../errors.js";
-import type { SimulationOperationSubject } from "../../limits.js";
+import { MarketUtils } from '@morpho-org/blue-sdk';
+import { blueBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
+import { type Address, decodeFunctionData, type Hex, isAddressEqual } from 'viem';
+
+import type { SimulationOperationSubject } from '../../limits.js';
+
+import { InvalidSimulationResponseError } from '../../errors.js';
 
 /** Cost evidence for successful direct calls to the registered Blue bundle. @internal */
 export function observeBlueReallocation(
@@ -30,10 +27,10 @@ export function observeBlueReallocation(
 ): { readonly assets: bigint; readonly maxRate: bigint } | undefined {
   if (
     bundle === undefined ||
-    (subject.operation !== "blueBorrow" &&
-      subject.operation !== "blueSupplyCollateralBorrow" &&
-      subject.operation !== "blueWithdraw" &&
-      subject.operation !== "blueRefinance")
+    (subject.operation !== 'blueBorrow' &&
+      subject.operation !== 'blueSupplyCollateralBorrow' &&
+      subject.operation !== 'blueWithdraw' &&
+      subject.operation !== 'blueRefinance')
   ) {
     return undefined;
   }
@@ -58,36 +55,32 @@ export function observeBlueReallocation(
         });
       } catch (cause) {
         throw new InvalidSimulationResponseError(
-          "Could not decode the simulated Blue bundle for allocator cost evidence.",
+          'Could not decode the simulated Blue bundle for allocator cost evidence.',
           { cause },
         );
       }
     })();
-    const sameMarket = (
-      params: Parameters<typeof MarketUtils.getMarketId>[0],
-      marketId: string,
-    ) =>
+    const sameMarket = (params: Parameters<typeof MarketUtils.getMarketId>[0], marketId: string) =>
       MarketUtils.getMarketId(params).toLowerCase() === marketId.toLowerCase();
     const entries = (() => {
-      if (subject.operation === "blueRefinance") {
+      if (subject.operation === 'blueRefinance') {
         if (
-          call.functionName === "blueBundlesV1MigrateBorrowPosition" &&
+          call.functionName === 'blueBundlesV1MigrateBorrowPosition' &&
           sameMarket(call.args[0], subject.sourceMarketId) &&
           sameMarket(call.args[1], subject.targetMarketId)
         ) {
           return call.args[4];
         }
-      } else if (subject.operation === "blueWithdraw") {
+      } else if (subject.operation === 'blueWithdraw') {
         if (
-          call.functionName === "blueBundlesV1Withdraw" &&
+          call.functionName === 'blueBundlesV1Withdraw' &&
           sameMarket(call.args[0], subject.marketId)
         ) {
           return call.args[4];
         }
       } else if (
-        call.functionName === "blueBundlesV1SupplyCollateralAndBorrow" &&
-        ((subject.operation === "blueSupplyCollateralBorrow" &&
-          allowCollateralOnly) ||
+        call.functionName === 'blueBundlesV1SupplyCollateralAndBorrow' &&
+        ((subject.operation === 'blueSupplyCollateralBorrow' && allowCollateralOnly) ||
           call.args[2] > 0n) &&
         sameMarket(call.args[0], subject.marketId)
       ) {

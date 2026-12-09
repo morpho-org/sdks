@@ -1,6 +1,6 @@
-import type { BigIntish } from "../types.js";
+import type { BigIntish } from '../types.js';
 
-import { MathLib, type RoundingDirection } from "./MathLib.js";
+import { MathLib, type RoundingDirection } from './MathLib.js';
 
 /**
  * JS implementation of {@link https://github.com/morpho-org/morpho-blue/blob/main/src/libraries/SharesMathLib.sol SharesMathLib} used by Morpho Blue
@@ -28,7 +28,7 @@ export namespace SharesMath {
    * // assets satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toAssets(
     shares: BigIntish,
     totalAssets: BigIntish,
@@ -59,7 +59,7 @@ export namespace SharesMath {
    * // shares satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toShares(
     assets: BigIntish,
     totalAssets: BigIntish,

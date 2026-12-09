@@ -1,20 +1,17 @@
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { vaultExitBundlesV1Abi } from "../../abis.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import {
-  parseDeadline,
-  parseReferralFee,
-  parseUint256,
-} from "../../helpers/parse.js";
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { vaultExitBundlesV1Abi } from '../../abis.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { parseDeadline, parseReferralFee, parseUint256 } from '../../helpers/parse.js';
 import {
   type Metadata,
   NonPositiveInputError,
   type PermitRequirementSignature,
   type Transaction,
   type VaultV2ForceWithdrawAction,
-} from "../../types/index.js";
-import { getParsedBundlesSharesPermit } from "../bundles/common.js";
+} from '../../types/index.js';
+import { getParsedBundlesSharesPermit } from '../bundles/common.js';
 
 /** Parameters for {@link vaultV2ForceWithdraw}. */
 export interface VaultV2ForceWithdrawParams {
@@ -35,15 +32,15 @@ export interface VaultV2ForceWithdrawParams {
 declare const vaultV2ForceWithdrawInput: unique symbol;
 /** Checked force-withdraw fields, independent of snapshot and clock checks. @internal */
 export type VaultV2ForceWithdrawInput = {
-  readonly vault: Readonly<VaultV2ForceWithdrawParams["vault"]>;
+  readonly vault: Readonly<VaultV2ForceWithdrawParams['vault']>;
   readonly args: Omit<
-    VaultV2ForceWithdrawParams["args"],
-    | "requirementSignature"
-    | "exitAssets"
-    | "minSharePriceE27"
-    | "deadline"
-    | "referralFeePct"
-    | "referralFeeRecipient"
+    VaultV2ForceWithdrawParams['args'],
+    | 'requirementSignature'
+    | 'exitAssets'
+    | 'minSharePriceE27'
+    | 'deadline'
+    | 'referralFeePct'
+    | 'referralFeeRecipient'
   > & {
     readonly exitAssets: bigint;
     readonly minSharePriceE27: bigint;
@@ -54,7 +51,7 @@ export type VaultV2ForceWithdrawInput = {
     readonly referralFeeRecipient: Address;
   };
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV2ForceWithdrawParams["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV2ForceWithdrawParams['args']['requirementSignature'];
   readonly [vaultV2ForceWithdrawInput]: true;
 };
 
@@ -137,14 +134,11 @@ export const parseVaultV2ForceWithdraw = (
   params: VaultV2ForceWithdrawParams,
 ): VaultV2ForceWithdrawInput => {
   if (params.args.exitAssets <= 0n) {
-    throw new NonPositiveInputError("exitAssets", params.args.exitAssets);
+    throw new NonPositiveInputError('exitAssets', params.args.exitAssets);
   }
-  const exitAssets = parseUint256("exitAssets", params.args.exitAssets);
+  const exitAssets = parseUint256('exitAssets', params.args.exitAssets);
   const deadline = parseDeadline(params.args.deadline);
-  const minSharePriceE27 = parseUint256(
-    "minSharePriceE27",
-    params.args.minSharePriceE27,
-  );
+  const minSharePriceE27 = parseUint256('minSharePriceE27', params.args.minSharePriceE27);
   const referral = parseReferralFee(params.args);
 
   return {
@@ -165,10 +159,7 @@ export const parseVaultV2ForceWithdraw = (
 /** Encodes parsed fields and binds a fresh share permit. @internal */
 export const buildVaultV2ForceWithdraw = (
   parsed: VaultV2ForceWithdrawInput,
-  signatures: Pick<
-    VaultV2ForceWithdrawParams["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV2ForceWithdrawParams['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV2ForceWithdrawAction>> => {
   const {
     vault,
@@ -179,7 +170,7 @@ export const buildVaultV2ForceWithdraw = (
     ...parsed.args,
     requirementSignature: signatures.requirementSignature,
   };
-  const to = getChainAddress(vault.chainId, "bundles.vaultExitBundlesV1");
+  const to = getChainAddress(vault.chainId, 'bundles.vaultExitBundlesV1');
   const sharesPermit = getParsedBundlesSharesPermit({
     vault: vault.address,
     deadline: args.deadline,
@@ -192,7 +183,7 @@ export const buildVaultV2ForceWithdraw = (
     value: 0n,
     data: encodeFunctionData({
       abi: vaultExitBundlesV1Abi,
-      functionName: "vaultExitBundlesV1ForceWithdrawVaultV2",
+      functionName: 'vaultExitBundlesV1ForceWithdrawVaultV2',
       args: [
         vault.address,
         args.adapter,
@@ -212,7 +203,7 @@ export const buildVaultV2ForceWithdraw = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "vaultV2ForceWithdraw",
+      type: 'vaultV2ForceWithdraw',
       args: {
         vault: vault.address,
         adapter: args.adapter,

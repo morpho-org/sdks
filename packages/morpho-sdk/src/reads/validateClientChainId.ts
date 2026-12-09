@@ -1,6 +1,8 @@
-import type { Client } from "viem";
-import { getChainId } from "viem/actions";
-import { validateChainId } from "../helpers/validate.js";
+import type { Client } from 'viem';
+
+import { getChainId } from 'viem/actions';
+
+import { validateChainId } from '../helpers/validate.js';
 
 /**
  * Validates both the chain the viem client declares and the chain its transport serves.

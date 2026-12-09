@@ -1,4 +1,4 @@
-import { MathLib } from "@morpho-org/blue-sdk";
+import { MathLib } from '@morpho-org/blue-sdk';
 import {
   type AccrualPosition,
   fetchAccrualPosition,
@@ -6,99 +6,12 @@ import {
   type Market,
   MarketUtils,
   type MidnightFetchParams,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { type Address, type Hex, maxUint256 } from "viem";
-import { getBlock } from "viem/actions";
-import { encodeMidnightCancelOffers } from "../../actions/midnight/cancelOffers.js";
-import {
-  encodeMidnightCancelAndMake,
-  encodeMidnightRedeem,
-  encodeMidnightRepayWithdrawCollateral,
-  encodeMidnightSupplyCollateral,
-  encodeMidnightSupplyCollateralBatch,
-  encodeMidnightSupplyCollateralTakeBorrow,
-  encodeMidnightTakeBorrow,
-  encodeMidnightTakeLend,
-  encodeMidnightTakeRepayWithdrawCollateral,
-  encodeMidnightTakeWithdraw,
-  encodeMidnightWithdrawCollateral,
-  encodeMidnightWithdrawCollateralBatch,
-} from "../../actions/midnight/encode.js";
-import { prepareMidnightSupplyCollateralWithNative } from "../../actions/midnight/supplyCollateralWithNative.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import {
-  getParsedMidnightApprovalRequirements,
-  parseMidnightApprovalRequirements,
-} from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
-import {
-  getParsedMidnightAuthorizationRequirement,
-  parseMidnightAuthorizationRequirement,
-} from "../../actions/requirements/midnight/getMidnightAuthorizationRequirement.js";
-import {
-  getMidnightMaxSafeDebt,
-  validateChainId,
-} from "../../helpers/index.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import { parseMidnightNativeCollateralAmount } from "../../helpers/parseMidnight.js";
-import { validateMidnightBorrowMaturity } from "../../helpers/validate.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
-import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
-import type { MorphoClientType } from "../../types/client.js";
-import {
-  type ActionRequirement,
-  BorrowExceedsSafeLtvError,
-  InvalidBigIntInputError,
-  type MidnightCancelOffersAction,
-  type MidnightRedeemAction,
-  MidnightRepayExceedsDebtError,
-  type MidnightRepayWithdrawCollateralAction,
-  type MidnightSupplyCollateralAction,
-  type MidnightSupplyCollateralBatchAction,
-  type MidnightSupplyCollateralTakeBorrowAction,
-  type MidnightSupplyCollateralWithNativeAction,
-  type MidnightTakeBorrowAction,
-  type MidnightTakeLendAction,
-  type MidnightTakeRepayWithdrawCollateralAction,
-  MidnightTakeTargetUnreachableError,
-  type MidnightTakeWithdrawAction,
-  type MidnightWithdrawCollateralAction,
-  type MidnightWithdrawCollateralBatchAction,
-  NegativeInputError,
-  type ReferenceTimestampParams,
-  WithdrawExceedsCollateralError,
-  WithdrawMakesPositionUnhealthyError,
-} from "../../types/index.js";
-import { validateMidnightDeadline } from "./deadline.js";
-import {
-  parseCancelOffersParams,
-  parseRedeemParams,
-  parseRepayWithdrawCollateralParams,
-  parseSupplyCollateralBatchParams,
-  parseSupplyCollateralParams,
-  parseSupplyCollateralTakeBorrowParams,
-  parseTakeBorrowParams,
-  parseTakeLendParams,
-  parseTakeRepayWithdrawCollateralParams,
-  parseTakeWithdrawParams,
-  parseWithdrawCollateralBatchParams,
-  parseWithdrawCollateralParams,
-  validatePositionBinding,
-} from "./parse.js";
-import {
-  getOffersDataInternal,
-  parseGetOffersDataParams,
-  parseMakeBorrowParams,
-  parseMakeLendParams,
-  parseMakeRepayParams,
-  parseMakeWithdrawParams,
-  parseSupplyBlueMakeLendParams,
-  parseSupplyCollateralMakeBorrowParams,
-} from "./prepare.js";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, maxUint256 } from 'viem';
+import { getBlock } from 'viem/actions';
+
+import type { MorphoClientType } from '../../types/client.js';
 import type {
   GetOffersDataParams,
   GetPositionDataParams,
@@ -122,7 +35,90 @@ import type {
   TakeWithdrawParams,
   WithdrawCollateralBatchParams,
   WithdrawCollateralParams,
-} from "./types.js";
+} from './types.js';
+
+import { encodeMidnightCancelOffers } from '../../actions/midnight/cancelOffers.js';
+import {
+  encodeMidnightCancelAndMake,
+  encodeMidnightRedeem,
+  encodeMidnightRepayWithdrawCollateral,
+  encodeMidnightSupplyCollateral,
+  encodeMidnightSupplyCollateralBatch,
+  encodeMidnightSupplyCollateralTakeBorrow,
+  encodeMidnightTakeBorrow,
+  encodeMidnightTakeLend,
+  encodeMidnightTakeRepayWithdrawCollateral,
+  encodeMidnightTakeWithdraw,
+  encodeMidnightWithdrawCollateral,
+  encodeMidnightWithdrawCollateralBatch,
+} from '../../actions/midnight/encode.js';
+import { prepareMidnightSupplyCollateralWithNative } from '../../actions/midnight/supplyCollateralWithNative.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import {
+  getParsedMidnightApprovalRequirements,
+  parseMidnightApprovalRequirements,
+} from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import {
+  getParsedMidnightAuthorizationRequirement,
+  parseMidnightAuthorizationRequirement,
+} from '../../actions/requirements/midnight/getMidnightAuthorizationRequirement.js';
+import { getMidnightMaxSafeDebt, validateChainId } from '../../helpers/index.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
+import { parseMidnightNativeCollateralAmount } from '../../helpers/parseMidnight.js';
+import { validateMidnightBorrowMaturity } from '../../helpers/validate.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
+import { validateMidnightTakeFeasibility } from '../../helpers/validateMidnightTakeFeasibility.js';
+import {
+  type ActionRequirement,
+  BorrowExceedsSafeLtvError,
+  InvalidBigIntInputError,
+  type MidnightCancelOffersAction,
+  type MidnightRedeemAction,
+  MidnightRepayExceedsDebtError,
+  type MidnightRepayWithdrawCollateralAction,
+  type MidnightSupplyCollateralAction,
+  type MidnightSupplyCollateralBatchAction,
+  type MidnightSupplyCollateralTakeBorrowAction,
+  type MidnightSupplyCollateralWithNativeAction,
+  type MidnightTakeBorrowAction,
+  type MidnightTakeLendAction,
+  type MidnightTakeRepayWithdrawCollateralAction,
+  MidnightTakeTargetUnreachableError,
+  type MidnightTakeWithdrawAction,
+  type MidnightWithdrawCollateralAction,
+  type MidnightWithdrawCollateralBatchAction,
+  NegativeInputError,
+  type ReferenceTimestampParams,
+  WithdrawExceedsCollateralError,
+  WithdrawMakesPositionUnhealthyError,
+} from '../../types/index.js';
+import { validateMidnightDeadline } from './deadline.js';
+import {
+  parseCancelOffersParams,
+  parseRedeemParams,
+  parseRepayWithdrawCollateralParams,
+  parseSupplyCollateralBatchParams,
+  parseSupplyCollateralParams,
+  parseSupplyCollateralTakeBorrowParams,
+  parseTakeBorrowParams,
+  parseTakeLendParams,
+  parseTakeRepayWithdrawCollateralParams,
+  parseTakeWithdrawParams,
+  parseWithdrawCollateralBatchParams,
+  parseWithdrawCollateralParams,
+  validatePositionBinding,
+} from './parse.js';
+import {
+  getOffersDataInternal,
+  parseGetOffersDataParams,
+  parseMakeBorrowParams,
+  parseMakeLendParams,
+  parseMakeRepayParams,
+  parseMakeWithdrawParams,
+  parseSupplyBlueMakeLendParams,
+  parseSupplyCollateralMakeBorrowParams,
+} from './prepare.js';
 
 /**
  * Entity methods exposed by `client.morpho.midnight(chainId)`.
@@ -134,7 +130,18 @@ import type {
  *
  * @example
  * ```ts
- * const midnight = client.morpho.midnight(8453);
+ * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+ * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+ * import { createPublicClient, http, type Address, type Hex } from "viem";
+ * import { base } from "viem/chains";
+ *
+ * declare const marketId: Hex;
+ * declare const lender: Address;
+ * declare const quote: MidnightApiQuoteResult;
+ * const client = createPublicClient({ chain: base, transport: http() }).extend(
+ *   morphoViemExtension(),
+ * );
+ * const midnight = client.morpho.midnight(base.id);
  * const marketData = await midnight.getMarketData(marketId);
  * const output = midnight.takeLend({
  *   accountAddress: lender,
@@ -151,28 +158,28 @@ import type {
  */
 export type MidnightActions = Pick<
   MorphoMidnight,
-  | "getMarketData"
-  | "getPositionData"
-  | "getOffersData"
-  | "takeLend"
-  | "takeBorrow"
-  | "takeWithdraw"
-  | "supplyCollateralTakeBorrow"
-  | "takeRepayWithdrawCollateral"
-  | "supplyCollateral"
-  | "supplyCollateralWithNative"
-  | "supplyCollateralBatch"
-  | "withdrawCollateral"
-  | "withdrawCollateralBatch"
-  | "makeLend"
-  | "makeBorrow"
-  | "supplyBlueMakeLend"
-  | "makeWithdraw"
-  | "makeRepay"
-  | "supplyCollateralMakeBorrow"
-  | "redeem"
-  | "repayWithdrawCollateral"
-  | "cancelOffers"
+  | 'getMarketData'
+  | 'getPositionData'
+  | 'getOffersData'
+  | 'takeLend'
+  | 'takeBorrow'
+  | 'takeWithdraw'
+  | 'supplyCollateralTakeBorrow'
+  | 'takeRepayWithdrawCollateral'
+  | 'supplyCollateral'
+  | 'supplyCollateralWithNative'
+  | 'supplyCollateralBatch'
+  | 'withdrawCollateral'
+  | 'withdrawCollateralBatch'
+  | 'makeLend'
+  | 'makeBorrow'
+  | 'supplyBlueMakeLend'
+  | 'makeWithdraw'
+  | 'makeRepay'
+  | 'supplyCollateralMakeBorrow'
+  | 'redeem'
+  | 'repayWithdrawCollateral'
+  | 'cancelOffers'
 >;
 
 /**
@@ -184,7 +191,16 @@ export type MidnightActions = Pick<
  *
  * @example
  * ```ts
- * const midnight = client.morpho.midnight(8453);
+ * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address, type Hex } from "viem";
+ * import { base } from "viem/chains";
+ *
+ * declare const marketId: Hex;
+ * declare const user: Address;
+ * const client = createPublicClient({ chain: base, transport: http() }).extend(
+ *   morphoViemExtension(),
+ * );
+ * const midnight = client.morpho.midnight(base.id);
  * const block = await client.getBlock();
  * const positionData = (
  *   await midnight.getPositionData({
@@ -216,16 +232,21 @@ export class MorphoMidnight {
    * @throws {viem.BaseError} when the `eth_chainId` request or a state read fails.
    * @example
    * ```ts
-   * const midnight = client.morpho.midnight(8453);
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { createPublicClient, http, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const marketData = await midnight.getMarketData(marketId, {
    *   blockNumber: 48_287_000n,
    * });
    * ```
    */
-  async getMarketData(
-    marketId: Hex,
-    parameters?: MidnightFetchParams,
-  ): Promise<Market> {
+  async getMarketData(marketId: Hex, parameters?: MidnightFetchParams): Promise<Market> {
     await createChainCheck(this.client.viemClient, this.chainId)();
 
     return await fetchMarket(this.client.viemClient, {
@@ -249,6 +270,16 @@ export class MorphoMidnight {
    * @throws {viem.BaseError} when the `eth_chainId` request or a state read fails.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const user: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const positionData = await midnight.getPositionData({
    *   marketId,
    *   accountAddress: user,
@@ -256,9 +287,7 @@ export class MorphoMidnight {
    * });
    * ```
    */
-  async getPositionData(
-    params: GetPositionDataParams,
-  ): Promise<AccrualPosition> {
+  async getPositionData(params: GetPositionDataParams): Promise<AccrualPosition> {
     await createChainCheck(this.client.viemClient, this.chainId)();
 
     return fetchAccrualPosition(this.client.viemClient, {
@@ -311,6 +340,18 @@ export class MorphoMidnight {
    * @throws {MidnightMarketOracleWithoutCodeError} when an uncreated market's oracle has no code.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const offer: IOffer;
+   * declare const rate: bigint;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const offersData = await midnight.getOffersData({
    *   accountAddress: maker,
    *   offers: { type: "rateV1", entries: [{ offer, rate }] },
@@ -319,10 +360,7 @@ export class MorphoMidnight {
    */
   async getOffersData(params: GetOffersDataParams): Promise<OffersData> {
     const context = { client: this.client, chainId: this.chainId };
-    return getOffersDataInternal(
-      parseGetOffersDataParams(params, context),
-      context,
-    );
+    return getOffersDataInternal(parseGetOffersDataParams(params, context), context);
   }
 
   /**
@@ -389,6 +427,19 @@ export class MorphoMidnight {
    *   contract or a market token contract with a positive referral fee.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const lender: Address;
+   * declare const quote: MidnightApiQuoteResult;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.takeLend({
    *   accountAddress: lender,
    *   marketData,
@@ -410,7 +461,7 @@ export class MorphoMidnight {
     const market = parsed.market;
     let tx = encodeMidnightTakeLend(parsed);
     const takeableOffers = validateMidnightTakeFeasibility({
-      side: "buy",
+      side: 'buy',
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
@@ -428,18 +479,11 @@ export class MorphoMidnight {
       );
     }
     const pulledAssets =
-      parsed.target.type === "assets"
-        ? parsed.target.assets
-        : parsed.target.maxBuyerAssets;
+      parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets;
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await getParsedMidnightApprovalRequirements(
           parseMidnightApprovalRequirements({
             viemClient: this.client.viemClient,
@@ -536,8 +580,22 @@ export class MorphoMidnight {
    *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
    * import { blueOracleAbi } from "@morpho-org/morpho-sdk/abis";
+   * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
    *
+   * declare const marketId: Hex;
+   * declare const borrower: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const quote: MidnightApiQuoteResult;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const collateralPrices = await Promise.all(
    *   marketData.params.collateralParams.map(({ oracle }) =>
    *     client.readContract({
@@ -559,9 +617,7 @@ export class MorphoMidnight {
    * });
    * ```
    */
-  takeBorrow(
-    raw: TakeBorrowParams,
-  ): MidnightActionOutput<MidnightTakeBorrowAction> {
+  takeBorrow(raw: TakeBorrowParams): MidnightActionOutput<MidnightTakeBorrowAction> {
     const params = parseTakeBorrowParams(raw, {
       client: this.client,
       chainId: this.chainId,
@@ -575,9 +631,7 @@ export class MorphoMidnight {
       marketData: params.marketData,
     });
     const requestedUnits =
-      parsed.target.type === "units"
-        ? parsed.target.units
-        : parsed.target.maxUnits;
+      parsed.target.type === 'units' ? parsed.target.units : parsed.target.maxUnits;
     const postDebt = params.positionData.debt + requestedUnits;
     if (postDebt > 0n) {
       const maxSafeDebt = getMidnightMaxSafeDebt({
@@ -594,7 +648,7 @@ export class MorphoMidnight {
     }
     const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
-      side: "sell",
+      side: 'sell',
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
@@ -602,10 +656,7 @@ export class MorphoMidnight {
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
-      fallbackUnits: MathLib.min(
-        params.positionData.credit,
-        params.marketData.withdrawable,
-      ),
+      fallbackUnits: MathLib.min(params.positionData.credit, params.marketData.withdrawable),
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
@@ -623,8 +674,7 @@ export class MorphoMidnight {
     }
 
     return {
-      getRequirements: () =>
-        this.getBundlesV2AuthorizationRequirements(accountAddress),
+      getRequirements: () => this.getBundlesV2AuthorizationRequirements(accountAddress),
       buildTx: () => tx,
     };
   }
@@ -688,6 +738,20 @@ export class MorphoMidnight {
    *   its bounds cannot hold at any fill.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const lender: Address;
+   * declare const credit: bigint;
+   * declare const quote: MidnightApiQuoteResult;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.takeWithdraw({
    *   accountAddress: lender,
    *   marketData,
@@ -698,9 +762,7 @@ export class MorphoMidnight {
    * });
    * ```
    */
-  takeWithdraw(
-    raw: TakeWithdrawParams,
-  ): MidnightActionOutput<MidnightTakeWithdrawAction> {
+  takeWithdraw(raw: TakeWithdrawParams): MidnightActionOutput<MidnightTakeWithdrawAction> {
     const params = parseTakeWithdrawParams(raw, {
       client: this.client,
       chainId: this.chainId,
@@ -709,7 +771,7 @@ export class MorphoMidnight {
     const { accountAddress } = params;
     let tx = encodeMidnightTakeWithdraw(parsed);
     const takeableOffers = validateMidnightTakeFeasibility({
-      side: "sell",
+      side: 'sell',
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
@@ -729,8 +791,7 @@ export class MorphoMidnight {
     }
 
     return {
-      getRequirements: () =>
-        this.getBundlesV2AuthorizationRequirements(accountAddress),
+      getRequirements: () => this.getBundlesV2AuthorizationRequirements(accountAddress),
       buildTx: () => tx,
     };
   }
@@ -822,6 +883,22 @@ export class MorphoMidnight {
    *   target; use `takeWithdraw` to sell credit only.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const borrower: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const collateralPrices: readonly bigint[];
+   * declare const quote: MidnightApiQuoteResult;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.supplyCollateralTakeBorrow({
    *   accountAddress: borrower,
    *   marketData,
@@ -860,9 +937,7 @@ export class MorphoMidnight {
       postCollateral[index] = (postCollateral[index] ?? 0n) + assets;
     }
     const requestedUnits =
-      parsed.target.type === "units"
-        ? parsed.target.units
-        : parsed.target.maxUnits;
+      parsed.target.type === 'units' ? parsed.target.units : parsed.target.maxUnits;
     const postDebt = params.positionData.debt + requestedUnits;
     if (postDebt > 0n) {
       const maxSafeDebt = getMidnightMaxSafeDebt({
@@ -879,7 +954,7 @@ export class MorphoMidnight {
     }
     const now = params.now ?? Time.timestamp();
     const takeableOffers = validateMidnightTakeFeasibility({
-      side: "sell",
+      side: 'sell',
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
@@ -887,10 +962,7 @@ export class MorphoMidnight {
       deadline: parsed.deadline,
       referralFeePct: parsed.referralFeePct,
       // Credit is withdrawn first, up to the market's withdrawable liquidity.
-      fallbackUnits: MathLib.min(
-        params.positionData.credit,
-        params.marketData.withdrawable,
-      ),
+      fallbackUnits: MathLib.min(params.positionData.credit, params.marketData.withdrawable),
       credit: params.positionData.credit,
       target: parsed.target,
       increasesDebt: true,
@@ -909,20 +981,12 @@ export class MorphoMidnight {
     // Sum per token so a token supplied at several indices gets one approval.
     const collateralAmounts = new Map<Address, bigint>();
     for (const { token, assets } of parsed.collateralSupplies) {
-      collateralAmounts.set(
-        token,
-        (collateralAmounts.get(token) ?? 0n) + assets,
-      );
+      collateralAmounts.set(token, (collateralAmounts.get(token) ?? 0n) + assets);
     }
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await Promise.all(
           [...collateralAmounts].map(async ([token, amount]) =>
             getParsedMidnightApprovalRequirements(
@@ -1042,6 +1106,22 @@ export class MorphoMidnight {
    *   positive referral fee.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const borrower: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const collateralPrices: readonly bigint[];
+   * declare const quote: MidnightApiQuoteResult;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.takeRepayWithdrawCollateral({
    *   accountAddress: borrower,
    *   marketData,
@@ -1082,8 +1162,7 @@ export class MorphoMidnight {
     for (const withdrawal of collateralWithdrawals) {
       const index = Number(withdrawal.collateralIndex);
       const available = postCollateral[index] ?? 0n;
-      const amount =
-        withdrawal.assets === maxUint256 ? available : withdrawal.assets;
+      const amount = withdrawal.assets === maxUint256 ? available : withdrawal.assets;
       if (amount > available) {
         throw new WithdrawExceedsCollateralError({
           withdrawAmount: amount,
@@ -1095,13 +1174,9 @@ export class MorphoMidnight {
       withdrawAmount += amount;
     }
     const debtReduction =
-      parsed.target.type === "units"
-        ? parsed.target.units
-        : parsed.target.minUnits;
+      parsed.target.type === 'units' ? parsed.target.units : parsed.target.minUnits;
     const postDebt =
-      debtReduction >= params.positionData.debt
-        ? 0n
-        : params.positionData.debt - debtReduction;
+      debtReduction >= params.positionData.debt ? 0n : params.positionData.debt - debtReduction;
     if (collateralWithdrawals.length > 0 && postDebt > 0n) {
       const maxSafeDebt = getMidnightMaxSafeDebt({
         market: params.marketData,
@@ -1117,7 +1192,7 @@ export class MorphoMidnight {
       }
     }
     const takeableOffers = validateMidnightTakeFeasibility({
-      side: "buy",
+      side: 'buy',
       takeableOffers: parsed.takeableOffers,
       accountAddress: accountAddress,
       marketData: params.marketData,
@@ -1137,18 +1212,11 @@ export class MorphoMidnight {
       );
     }
     const pulledAssets =
-      parsed.target.type === "assets"
-        ? parsed.target.assets
-        : parsed.target.maxBuyerAssets;
+      parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets;
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await getParsedMidnightApprovalRequirements(
           parseMidnightApprovalRequirements({
             viemClient: this.client.viemClient,
@@ -1205,6 +1273,20 @@ export class MorphoMidnight {
    * @throws {MidnightContractReceiverError} when receiver cannot safely receive collateral.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const user: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const collateralPrices: readonly bigint[];
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.withdrawCollateral({
    *   accountAddress: user,
    *   marketData,
@@ -1290,6 +1372,20 @@ export class MorphoMidnight {
    * @throws {MidnightContractReceiverError} when receiver cannot safely receive collateral.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const user: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const collateralPrices: readonly bigint[];
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.withdrawCollateralBatch({
    *   accountAddress: user,
    *   marketData,
@@ -1334,10 +1430,7 @@ export class MorphoMidnight {
       });
       if (params.positionData.debt > maxSafeDebt) {
         throw new WithdrawMakesPositionUnhealthyError({
-          withdrawAmount: collateralWithdrawals.reduce(
-            (sum, entry) => sum + entry.assets,
-            0n,
-          ),
+          withdrawAmount: collateralWithdrawals.reduce((sum, entry) => sum + entry.assets, 0n),
           borrowAssets: params.positionData.debt,
           maxSafeBorrow: maxSafeDebt,
         });
@@ -1380,6 +1473,17 @@ export class MorphoMidnight {
    *   RPC read fails.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const borrower: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.supplyCollateral({
    *   accountAddress: borrower,
    *   marketData,
@@ -1394,7 +1498,7 @@ export class MorphoMidnight {
       client: this.client,
       chainId: this.chainId,
     });
-    if ("error" in params) {
+    if ('error' in params) {
       const { error } = params;
       return {
         getRequirements: async () => {
@@ -1406,16 +1510,11 @@ export class MorphoMidnight {
       };
     }
     const { assets, onBehalf, reservedCollateralAssets } = params;
-    const midnight = getChainAddress(this.chainId, "midnight");
+    const midnight = getChainAddress(this.chainId, 'midnight');
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         return await getParsedMidnightApprovalRequirements(
           parseMidnightApprovalRequirements({
             viemClient: this.client.viemClient,
@@ -1507,32 +1606,23 @@ export class MorphoMidnight {
   supplyCollateralWithNative(
     params: SupplyCollateralWithNativeParams,
   ): MidnightActionOutput<MidnightSupplyCollateralWithNativeAction> {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
-    validateMidnightAddress("accountAddress", params.accountAddress);
+    validateMidnightAddress('accountAddress', params.accountAddress);
     validateMidnightMarket({
       market: params.marketData,
       chainId: this.chainId,
     });
     const collateralAssets = parseMidnightNativeCollateralAmount(
-      "collateralAssets",
+      'collateralAssets',
       params.collateralAssets,
     );
     const reservedCollateralAssets = params.reservedCollateralAssets ?? 0n;
-    if (typeof reservedCollateralAssets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        "reservedCollateralAssets",
-        reservedCollateralAssets,
-      );
+    if (typeof reservedCollateralAssets !== 'bigint') {
+      throw new InvalidBigIntInputError('reservedCollateralAssets', reservedCollateralAssets);
     }
     if (reservedCollateralAssets < 0n) {
-      throw new NegativeInputError(
-        "reservedCollateralAssets",
-        reservedCollateralAssets,
-      );
+      throw new NegativeInputError('reservedCollateralAssets', reservedCollateralAssets);
     }
 
     const market = params.marketData.params;
@@ -1554,17 +1644,12 @@ export class MorphoMidnight {
     validateMidnightDeadline(deadline, params.now);
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         if (deadline !== maxUint256) {
           await chainCheck();
           const { timestamp } = await getBlock(this.client.viemClient, {
-            blockTag: "latest",
+            blockTag: 'latest',
           });
           validateMidnightDeadline(deadline, timestamp);
         }
@@ -1614,6 +1699,17 @@ export class MorphoMidnight {
    * @throws {MidnightZeroOnBehalfError} when requirements or construction uses the zero account.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { createPublicClient, http, type Address, type Hex } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const user: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = midnight.supplyCollateralBatch({
    *   accountAddress: user, marketData,
    *   collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
@@ -1628,7 +1724,7 @@ export class MorphoMidnight {
       client: this.client,
       chainId: this.chainId,
     });
-    if ("error" in params) {
+    if ('error' in params) {
       const { error } = params;
       return {
         getRequirements: async () => {
@@ -1639,15 +1735,10 @@ export class MorphoMidnight {
         },
       };
     }
-    const midnight = getChainAddress(this.chainId, "midnight");
+    const midnight = getChainAddress(this.chainId, 'midnight');
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const requirements = await Promise.all(
           params.approvals.map(async ({ token, amount }) =>
             getParsedMidnightApprovalRequirements(
@@ -1666,7 +1757,7 @@ export class MorphoMidnight {
         return requirements.flat();
       },
       buildTx: () => {
-        if ("error" in params.action) {
+        if ('error' in params.action) {
           throw params.action.error;
         }
         return encodeMidnightSupplyCollateralBatch(params.action);
@@ -1733,6 +1824,20 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const offer: IOffer;
+   * declare const rate: bigint;
+   * declare const previousGroup: Hex;
+   * declare const loanToken: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const output = await midnight.makeLend({
    *   accountAddress: maker,
    *   offers: { type: "rateV1", entries: [{ offer, rate }] },
@@ -1806,6 +1911,18 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const offer: IOffer;
+   * declare const rate: bigint;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const output = await midnight.makeBorrow({
    *   accountAddress: maker,
    *   offers: { type: "rateV1", entries: [{ offer, rate }] },
@@ -1832,19 +1949,14 @@ export class MorphoMidnight {
   ): Promise<MakeOffersOutput> {
     const { data } = params;
     const tx = encodeMidnightCancelAndMake(params.action);
-    const midnight = getChainAddress(this.chainId, "midnight");
+    const midnight = getChainAddress(this.chainId, 'midnight');
 
     return {
       groups: data.groups,
       root: data.tree.root,
       ratifierType: data.ratifierType,
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await getParsedMidnightApprovalRequirements(
           parseMidnightApprovalRequirements({
             viemClient: this.client.viemClient,
@@ -1958,7 +2070,22 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
-   * const callback = getMidnightBlueBuyCallbackAddress({ chainId, owner: maker, salt: callbackSalt });
+   * import type { InputMarketParams } from "@morpho-org/blue-sdk";
+   * import { getMidnightBlueBuyCallbackAddress, getMidnightBlueBuyCallbackData, morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const offer: IOffer;
+   * declare const rate: bigint;
+   * declare const blueMarket: InputMarketParams;
+   * declare const callbackSalt: Hex;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const callback = getMidnightBlueBuyCallbackAddress({ chainId: base.id, owner: maker, salt: callbackSalt });
    * const callbackData = getMidnightBlueBuyCallbackData(blueMarket);
    * const output = await midnight.supplyBlueMakeLend({
    *   accountAddress: maker,
@@ -1973,9 +2100,7 @@ export class MorphoMidnight {
    * });
    * ```
    */
-  async supplyBlueMakeLend(
-    params: SupplyBlueMakeLendParams,
-  ): Promise<MakeOffersOutput> {
+  async supplyBlueMakeLend(params: SupplyBlueMakeLendParams): Promise<MakeOffersOutput> {
     const parsed = await parseSupplyBlueMakeLendParams(params, {
       client: this.client,
       chainId: this.chainId,
@@ -1987,20 +2112,15 @@ export class MorphoMidnight {
       groups: data.groups,
       root: data.tree.root,
       ratifierType: data.ratifierType,
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await getParsedMidnightApprovalRequirements(
           parseMidnightApprovalRequirements({
             viemClient: this.client.viemClient,
             chainId: this.chainId,
             token: parsed.loanToken,
             owner: data.accountAddress,
-            spender: getChainAddress(this.chainId, "midnightBundlesV2"),
+            spender: getChainAddress(this.chainId, 'midnightBundlesV2'),
             amount: parsed.approvalAmount,
           }),
           chainCheck,
@@ -2030,8 +2150,7 @@ export class MorphoMidnight {
       groups: data.groups,
       root: data.tree.root,
       ratifierType: data.ratifierType,
-      getRequirements: async () =>
-        this.getBundlesV2AuthorizationRequirements(data.accountAddress),
+      getRequirements: async () => this.getBundlesV2AuthorizationRequirements(data.accountAddress),
       buildTx: () => tx,
     };
   }
@@ -2093,6 +2212,17 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const reduceOnlySellOffer: IOffer;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const output = await midnight.makeWithdraw({
    *   accountAddress: maker,
    *   offers: { type: "priceV1", entries: [{ offer: reduceOnlySellOffer }] },
@@ -2175,6 +2305,18 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const maker: Address;
+   * declare const reduceOnlyBuyOffer: IOffer;
+   * declare const loanToken: Address;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const output = await midnight.makeRepay({
    *   accountAddress: maker,
    *   offers: { type: "priceV1", entries: [{ offer: reduceOnlyBuyOffer }] },
@@ -2267,6 +2409,20 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { IOffer } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const maker: Address;
+   * declare const offer: IOffer;
+   * declare const rate: bigint;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * const output = await midnight.supplyCollateralMakeBorrow({
    *   accountAddress: maker,
    *   offers: { type: "rateV1", entries: [{ offer, rate }] },
@@ -2287,29 +2443,18 @@ export class MorphoMidnight {
     });
     const { data, action: parsed } = paramsParsed;
     const tx = encodeMidnightCancelAndMake(parsed);
-    const midnightBundlesV2 = getChainAddress(
-      this.chainId,
-      "midnightBundlesV2",
-    );
+    const midnightBundlesV2 = getChainAddress(this.chainId, 'midnightBundlesV2');
     const collateralAmounts = new Map<Address, bigint>();
     for (const { token, assets } of parsed.collateralPulls) {
-      collateralAmounts.set(
-        token,
-        (collateralAmounts.get(token) ?? 0n) + assets,
-      );
+      collateralAmounts.set(token, (collateralAmounts.get(token) ?? 0n) + assets);
     }
 
     return {
       groups: data.groups,
       root: data.tree.root,
       ratifierType: data.ratifierType,
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals = await Promise.all(
           [...collateralAmounts].map(async ([token, amount]) =>
             getParsedMidnightApprovalRequirements(
@@ -2327,10 +2472,7 @@ export class MorphoMidnight {
         );
         return [
           ...approvals.flat(),
-          ...(await this.getBundlesV2AuthorizationRequirements(
-            data.accountAddress,
-            chainCheck,
-          )),
+          ...(await this.getBundlesV2AuthorizationRequirements(data.accountAddress, chainCheck)),
         ];
       },
       buildTx: () => tx,
@@ -2375,6 +2517,17 @@ export class MorphoMidnight {
    *   market token contract.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const lender: Address;
+   * declare const positionData: AccrualPosition;
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
    * const output = midnight.redeem({
    *   accountAddress: lender,
    *   positionData,
@@ -2457,6 +2610,20 @@ export class MorphoMidnight {
    * @throws {ExpiredDeadlineError} when `params.deadline` is at or before the reference timestamp (`params.now`, or the deprecated device-clock fallback), including zero or negative values.
    * @example
    * ```ts
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import type { AccrualPosition } from "@morpho-org/morpho-sdk/midnight/entities";
+   * import { createPublicClient, http, type Address, type Hex, maxUint256 } from "viem";
+   * import { base } from "viem/chains";
+   *
+   * declare const marketId: Hex;
+   * declare const borrower: Address;
+   * declare const positionData: AccrualPosition;
+   * declare const collateralPrices: readonly bigint[];
+   * const client = createPublicClient({ chain: base, transport: http() }).extend(
+   *   morphoViemExtension(),
+   * );
+   * const midnight = client.morpho.midnight(base.id);
+   * const marketData = await midnight.getMarketData(marketId);
    * // Close the position: repay all debt, withdraw all collateral.
    * const output = midnight.repayWithdrawCollateral({
    *   accountAddress: borrower,
@@ -2493,8 +2660,7 @@ export class MorphoMidnight {
     for (const withdrawal of collateralWithdrawals) {
       const index = Number(withdrawal.collateralIndex);
       const available = postCollateral[index] ?? 0n;
-      const amount =
-        withdrawal.assets === maxUint256 ? available : withdrawal.assets;
+      const amount = withdrawal.assets === maxUint256 ? available : withdrawal.assets;
       if (amount > available) {
         throw new WithdrawExceedsCollateralError({
           withdrawAmount: amount,
@@ -2506,31 +2672,22 @@ export class MorphoMidnight {
       withdrawAmount += amount;
     }
     // The bundle must fill the whole assets target and the direct repay is capped at the debt, so a repay above it reverts `OutOfOffers()`.
-    if (
-      params.repay.type === "assets" &&
-      params.repay.assets > params.positionData.debt
-    ) {
+    if (params.repay.type === 'assets' && params.repay.assets > params.positionData.debt) {
       throw new MidnightRepayExceedsDebtError({
-        field: "repay.assets",
+        field: 'repay.assets',
         value: params.repay.assets,
         debt: params.positionData.debt,
       });
     }
-    if (
-      params.repay.type === "full" &&
-      params.repay.maxBuyerAssets < params.positionData.debt
-    ) {
+    if (params.repay.type === 'full' && params.repay.maxBuyerAssets < params.positionData.debt) {
       throw new MidnightTakeTargetUnreachableError({
-        field: "repay.maxBuyerAssets",
+        field: 'repay.maxBuyerAssets',
         value: params.repay.maxBuyerAssets,
         limit: params.positionData.debt,
       });
     }
     let postDebt = 0n;
-    if (
-      params.repay.type !== "full" &&
-      params.positionData.debt > params.repay.assets
-    ) {
+    if (params.repay.type !== 'full' && params.positionData.debt > params.repay.assets) {
       postDebt = params.positionData.debt - params.repay.assets;
     }
     if (collateralWithdrawals.length > 0 && postDebt > 0n) {
@@ -2549,18 +2706,11 @@ export class MorphoMidnight {
     }
 
     const pulledAssets =
-      params.repay.type === "assets"
-        ? params.repay.assets
-        : params.repay.maxBuyerAssets;
+      params.repay.type === 'assets' ? params.repay.assets : params.repay.maxBuyerAssets;
 
     return {
-      getRequirements: async (
-        _requirementsParams?: MidnightRequirementsParams,
-      ) => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+      getRequirements: async (_requirementsParams?: MidnightRequirementsParams) => {
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const approvals =
           pulledAssets > 0n
             ? await getParsedMidnightApprovalRequirements(
@@ -2642,17 +2792,14 @@ export class MorphoMidnight {
 
   private async getBundlesV2AuthorizationRequirements(
     owner: Address,
-    chainCheck: ChainCheck = createChainCheck(
-      this.client.viemClient,
-      this.chainId,
-    ),
+    chainCheck: ChainCheck = createChainCheck(this.client.viemClient, this.chainId),
   ): Promise<readonly ActionRequirement[]> {
     const authorization = await getParsedMidnightAuthorizationRequirement(
       parseMidnightAuthorizationRequirement({
         viemClient: this.client.viemClient,
         chainId: this.chainId,
         owner,
-        authorized: getChainAddress(this.chainId, "midnightBundlesV2"),
+        authorized: getChainAddress(this.chainId, 'midnightBundlesV2'),
       }),
       chainCheck,
     );

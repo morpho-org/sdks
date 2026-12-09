@@ -1,56 +1,42 @@
-import {
-  AccrualPosition,
-  type Market,
-  type MarketId,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Client, maxUint256 } from "viem";
+import { AccrualPosition, type Market, type MarketId, MarketParams } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Client, maxUint256 } from 'viem';
+
+import type { Funding, IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
 import {
   getBlueBundlesV1ReferralFeeAssets,
   parseBlueBundlesV1Common,
-} from "../../actions/blue/common.js";
-import { blueRepayWithdrawCollateral } from "../../actions/blue/repayWithdrawCollateral.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
+} from '../../actions/blue/common.js';
+import { blueRepayWithdrawCollateral } from '../../actions/blue/repayWithdrawCollateral.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
-} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
-import { validateChainId } from "../../helpers/index.js";
-import { parseNativeFunding } from "../../helpers/parse.js";
-import {
-  quoteBlueRepay,
-  quoteBlueRepayFunding,
-} from "../../helpers/quoteBlueRepay.js";
-import { getPositionHealthAfterWithdrawMaxLtv } from "../../helpers/validate.js";
+} from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
+import { validateChainId } from '../../helpers/index.js';
+import { parseNativeFunding } from '../../helpers/parse.js';
+import { quoteBlueRepay, quoteBlueRepayFunding } from '../../helpers/quoteBlueRepay.js';
+import { getPositionHealthAfterWithdrawMaxLtv } from '../../helpers/validate.js';
 import {
   type AuthorizationRequirementSignature,
   MutuallyExclusiveRepayAmountsError,
   NegativeInputError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
+} from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
 import {
   BlueSnapshotStateMismatchError,
   IncompleteTransactionPlanError,
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import type { Funding, IntentParams } from "../intent.js";
-import { getVaultPermit, validateTokenPermitRequest } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateMorphoAuthorizationRequest } from "./authorization.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
-import {
-  BUNDLES_COMMON_FIELDS,
-  signatureRoles,
-  validateStoredBlueMarketParams,
-} from "./stored.js";
+} from '../error.js';
+import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateMorphoAuthorizationRequest } from './authorization.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
  * Repayment and collateral withdrawal intent. Set `repayShares` to `maxUint256` for full repayment.
@@ -137,10 +123,10 @@ export async function prepareBlueRepayWithdrawCollateral(
   client: Client,
   params: BlueRepayWithdrawCollateralPlanParams,
 ): Promise<TransactionPlan> {
-  const id = "blueRepayWithdrawCollateral";
+  const id = 'blueRepayWithdrawCollateral';
   const captured = captureRepayWithdrawInputs(params);
   const { chainId, account, marketId, marketData, now } = captured;
-  let inputs: Extract<Action, { type: typeof id }>["inputs"] | undefined;
+  let inputs: Extract<Action, { type: typeof id }>['inputs'] | undefined;
   const prepared = await prepareBlue({ client, params: captured }, (intent) => {
     const marketParams = marketData.market.params;
     // Reject chain and referral mismatches before deriving a repayment quote.
@@ -152,8 +138,10 @@ export async function prepareBlueRepayWithdrawCollateral(
       referralFeePct: intent.referralFeePct,
       referralFeeRecipient: intent.referralFeeRecipient,
     });
-    const { repayAssets, repayShares, collateralAssets, hasRepay } =
-      getRepayWithdrawAmounts(params, marketId);
+    const { repayAssets, repayShares, collateralAssets, hasRepay } = getRepayWithdrawAmounts(
+      params,
+      marketId,
+    );
     const quoteParams = {
       positionData: getMatchingPosition(captured),
       marketId,
@@ -167,16 +155,12 @@ export async function prepareBlueRepayWithdrawCollateral(
       healthQuote?.expectedRepayAssets ?? quoteBlueRepayFunding(quoteParams);
     const maxRepayAssets =
       expectedRepayAssets +
-      getBlueBundlesV1ReferralFeeAssets(
-        expectedRepayAssets,
-        common.referralFeePct,
-      );
+      getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, common.referralFeePct);
     const nativeValue = parseNativeFunding({
       chainId,
       token: marketParams.loanToken,
       fundedAmount: maxRepayAssets,
-      nativeAmount:
-        params.funding?.type === "native" ? maxRepayAssets : undefined,
+      nativeAmount: params.funding?.type === 'native' ? maxRepayAssets : undefined,
     });
     let maxLtv = maxUint256;
     if (healthQuote !== undefined) {
@@ -244,13 +228,11 @@ export async function prepareBlueRepayWithdrawCollateral(
     throw new IncompleteTransactionPlanError(id);
   }
   const signatureRequestIds = signatureRoles({
-    tokenPermit: prepared.signatureRequests.find(
-      (request) => request.kind === "permit",
-    )?.id,
+    tokenPermit: prepared.signatureRequests.find((request) => request.kind === 'permit')?.id,
     morphoAuthorization: prepared.morphoAuthorizationRequestId,
   });
   const authorization = prepared.signatureRequests.find(
-    (request) => request.kind === "morphoAuthorization",
+    (request) => request.kind === 'morphoAuthorization',
   );
   if (authorization !== undefined) {
     inputs = { ...inputs, authorizationNonce: authorization.args.nonce };
@@ -278,28 +260,26 @@ function getRepayWithdrawLabel(inputs: {
   repayShares: bigint;
 }): string {
   if (inputs.collateralAssets === 0n) {
-    return "Repay Blue debt";
+    return 'Repay Blue debt';
   }
   if (inputs.repayAssets === 0n && inputs.repayShares === 0n) {
-    return "Withdraw Blue collateral";
+    return 'Withdraw Blue collateral';
   }
-  return "Repay and withdraw collateral";
+  return 'Repay and withdraw collateral';
 }
 
 const MARKET_STATE_FIELDS = [
-  "totalSupplyAssets",
-  "totalSupplyShares",
-  "totalBorrowAssets",
-  "totalBorrowShares",
-  "lastUpdate",
-  "fee",
-  "price",
-  "rateAtTarget",
+  'totalSupplyAssets',
+  'totalSupplyShares',
+  'totalBorrowAssets',
+  'totalBorrowShares',
+  'lastUpdate',
+  'fee',
+  'price',
+  'rateAtTarget',
 ] as const satisfies readonly (keyof Market)[];
 
-function captureRepayWithdrawInputs(
-  params: BlueRepayWithdrawCollateralPlanParams,
-) {
+function captureRepayWithdrawInputs(params: BlueRepayWithdrawCollateralPlanParams) {
   const { chainId, account, marketId, marketData, positionData } = params;
   return {
     chainId,
@@ -319,9 +299,7 @@ function captureRepayWithdrawInputs(
   };
 }
 
-function getMatchingPosition(
-  params: ReturnType<typeof captureRepayWithdrawInputs>,
-) {
+function getMatchingPosition(params: ReturnType<typeof captureRepayWithdrawInputs>) {
   const { position } = params.positionData;
   const positionMarket = position.market;
   const { market } = params.marketData;
@@ -343,16 +321,12 @@ function quoteWithdrawal(
 ) {
   const { positionData, repayAssets, repayShares } = quoteParams;
   if (repayShares === maxUint256 && positionData.borrowShares === 0n) {
-    throw new NonPositiveInputError("maxRepayAssets", 0n);
+    throw new NonPositiveInputError('maxRepayAssets', 0n);
   }
   if (collateralAssets === 0n) {
     return undefined;
   }
-  if (
-    positionData.borrowShares === 0n &&
-    repayAssets === 0n &&
-    repayShares === 0n
-  ) {
+  if (positionData.borrowShares === 0n && repayAssets === 0n && repayShares === 0n) {
     return {
       accruedPosition: positionData,
       simulatedRepayShares: 0n,
@@ -377,26 +351,23 @@ function getRepayWithdrawAmounts(
   const repayAssets = params.repayAssets ?? 0n;
   const repayShares = params.repayShares ?? 0n;
   if (repayAssets < 0n) {
-    throw new NegativeInputError("repayAssets", repayAssets);
+    throw new NegativeInputError('repayAssets', repayAssets);
   }
   if (repayShares < 0n) {
-    throw new NegativeInputError("repayShares", repayShares);
+    throw new NegativeInputError('repayShares', repayShares);
   }
   if (collateralAssets < 0n) {
-    throw new NegativeInputError("collateralAssets", collateralAssets);
+    throw new NegativeInputError('collateralAssets', collateralAssets);
   }
   if (repayAssets > 0n && repayShares > 0n) {
     throw new MutuallyExclusiveRepayAmountsError(marketId);
   }
   const hasRepay = repayAssets > 0n || repayShares > 0n;
-  if (!hasRepay && params.funding?.type === "native") {
-    throw new NonPositiveInputError("repayAssets or repayShares", 0n);
+  if (!hasRepay && params.funding?.type === 'native') {
+    throw new NonPositiveInputError('repayAssets or repayShares', 0n);
   }
   if (!hasRepay && collateralAssets === 0n) {
-    throw new NonPositiveInputError(
-      "repayAssets, repayShares, or collateralAssets",
-      0n,
-    );
+    throw new NonPositiveInputError('repayAssets, repayShares, or collateralAssets', 0n);
   }
   return { repayAssets, repayShares, collateralAssets, hasRepay };
 }
@@ -404,27 +375,23 @@ function getRepayWithdrawAmounts(
 /** @internal Checks signature bindings for the combined operation. */
 export function validateRepayWithdrawCollateralRequest(
   request: SignatureRequest,
-  action: Extract<Action, { type: "blueRepayWithdrawCollateral" }>,
+  action: Extract<Action, { type: 'blueRepayWithdrawCollateral' }>,
 ): void {
-  const { chainId, account, deadline, marketParams, maxRepayAssets } =
-    action.inputs;
-  if (
-    request.kind === "permit" &&
-    action.signatureRequestIds.tokenPermit === request.id
-  ) {
+  const { chainId, account, deadline, marketParams, maxRepayAssets } = action.inputs;
+  if (request.kind === 'permit' && action.signatureRequestIds.tokenPermit === request.id) {
     if (
       (action.inputs.nativeAssets ?? 0n) > 0n ||
       (action.inputs.repayAssets === 0n && action.inputs.repayShares === 0n) ||
       maxRepayAssets === 0n
     ) {
-      throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+      throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
     }
     // Reject a permit that does not authorize this exact token pull.
     validateTokenPermitRequest(request, {
       chainId,
       account,
       deadline,
-      bundler: "bundles.blueBundlesV1",
+      bundler: 'bundles.blueBundlesV1',
       asset: marketParams.loanToken,
       amount: maxRepayAssets,
       exact: true,
@@ -432,7 +399,7 @@ export function validateRepayWithdrawCollateralRequest(
     return;
   }
   if (
-    request.kind === "morphoAuthorization" &&
+    request.kind === 'morphoAuthorization' &&
     action.signatureRequestIds.morphoAuthorization === request.id &&
     action.inputs.collateralAssets > 0n &&
     action.inputs.authorizationNonce !== undefined
@@ -446,12 +413,12 @@ export function validateRepayWithdrawCollateralRequest(
     });
     return;
   }
-  throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+  throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
 }
 
 /** @internal Builds without a client, snapshot, or mutable preparation state. */
 export function buildBlueRepayWithdrawCollateral(
-  action: Extract<Action, { type: "blueRepayWithdrawCollateral" }>,
+  action: Extract<Action, { type: 'blueRepayWithdrawCollateral' }>,
   requests: readonly SignatureRequest[],
 ) {
   const {
@@ -474,12 +441,12 @@ export function buildBlueRepayWithdrawCollateral(
     if (request?.signature === undefined) {
       throw new IncompleteTransactionPlanError(id);
     }
-    if (request.kind !== "morphoAuthorization") {
-      throw new TransactionPlanSignatureMismatchError(id, "reference");
+    if (request.kind !== 'morphoAuthorization') {
+      throw new TransactionPlanSignatureMismatchError(id, 'reference');
     }
     authorizationSignature = {
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: { ...request.args, isAuthorized: true },
         typedData: request.typedData,
       },
@@ -511,44 +478,32 @@ export function validateRepayWithdrawCollateralPlanAction(
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      repayAssets: "uint256 bigint",
-      repayShares: "uint256 bigint",
-      maxRepayAssets: "uint256 bigint",
-      collateralAssets: "uint256 bigint",
-      maxLtv: "uint256 bigint",
+      repayAssets: 'uint256 bigint',
+      repayShares: 'uint256 bigint',
+      maxRepayAssets: 'uint256 bigint',
+      collateralAssets: 'uint256 bigint',
+      maxLtv: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
     },
   });
-  if (
-    (inputs.repayAssets as bigint) > 0n &&
-    (inputs.repayShares as bigint) > 0n
-  ) {
+  if ((inputs.repayAssets as bigint) > 0n && (inputs.repayShares as bigint) > 0n) {
     throw new InvalidTransactionPlanError({
       path: `${path}.inputs`,
-      reason: "repayAssets and repayShares are mutually exclusive",
+      reason: 'repayAssets and repayShares are mutually exclusive',
     });
   }
   if (inputs.nativeAssets !== undefined) {
     validatePlanFields(inputs, {
       path: `${path}.inputs`,
-      fields: { nativeAssets: "uint256 bigint" },
+      fields: { nativeAssets: 'uint256 bigint' },
     });
   }
-  validateStoredBlueMarketParams(
-    inputs.marketParams,
-    `${path}.inputs.marketParams`,
-  );
-  const ids = getPlanObject(
-    action.signatureRequestIds,
-    `${path}.signatureRequestIds`,
-  );
-  if (
-    inputs.authorizationNonce !== undefined ||
-    ids.morphoAuthorization !== undefined
-  ) {
+  validateStoredBlueMarketParams(inputs.marketParams, `${path}.inputs.marketParams`);
+  const ids = getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
+  if (inputs.authorizationNonce !== undefined || ids.morphoAuthorization !== undefined) {
     validatePlanFields(inputs, {
       path: `${path}.inputs`,
-      fields: { authorizationNonce: "uint256 bigint" },
+      fields: { authorizationNonce: 'uint256 bigint' },
     });
   }
 }

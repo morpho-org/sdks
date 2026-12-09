@@ -1,9 +1,9 @@
-import { User as BlueUser } from "@morpho-org/blue-sdk";
-import { fetchUser } from "@morpho-org/blue-sdk-viem";
+import { User as BlueUser } from '@morpho-org/blue-sdk';
+import { fetchUser } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace User {
-    let fetch: typeof fetchUser;
+    export let fetch: typeof fetchUser;
   }
 }
 

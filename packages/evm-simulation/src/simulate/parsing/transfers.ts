@@ -1,31 +1,23 @@
-import {
-  type Address,
-  getAddress,
-  type Hex,
-  isAddressEqual,
-  zeroAddress,
-  zeroHash,
-} from "viem";
+import { type Address, getAddress, type Hex, isAddressEqual, zeroAddress, zeroHash } from 'viem';
 
-import type { RawCall, RawLog, Transfer } from "../../types.js";
-import { freezeWarning, type SimulationWarning } from "../../warnings.js";
-import { normalizeAssetToken } from "../asset-changes.js";
+import type { RawCall, RawLog, Transfer } from '../../types.js';
+
+import { freezeWarning, type SimulationWarning } from '../../warnings.js';
+import { normalizeAssetToken } from '../asset-changes.js';
 
 /** `keccak256("Transfer(address,address,uint256)")` — ERC-20 Transfer event topic. @internal */
-export const TRANSFER_TOPIC =
-  "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+export const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 /** `keccak256("Withdrawal(address,uint256)")` — WETH9 Withdrawal event topic. @internal */
 export const WITHDRAWAL_TOPIC =
-  "0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65";
+  '0x7fcf532c15f0a6db0bd6d0e038bea71d30d808c7d98cb3bf7268a95bf5081b65';
 /** `keccak256("Deposit(address,uint256)")` — WETH9 Deposit event topic. @internal */
-export const DEPOSIT_TOPIC =
-  "0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c";
+export const DEPOSIT_TOPIC = '0xe1fffcc4923d04b559f4d29a8bfc6cda04eb5b0d3c460751c2402c5c5cc9109c';
 
 const TOPIC_HEX_LENGTH = 66; // "0x" + 32 bytes
 const UINT256_HEX_LENGTH = 66; // "0x" + 32 bytes
 
 /** Marks logs whose data was omitted before RPC normalization. @internal */
-export const MISSING_LOG_DATA = Symbol("missingLogData");
+export const MISSING_LOG_DATA = Symbol('missingLogData');
 
 /**
  * Parse raw EVM logs into individual Transfer events.
@@ -100,33 +92,23 @@ export function parseTransfers(
 ): { transfers: Transfer[]; warnings: readonly SimulationWarning[] } {
   const transfers: Transfer[] = [];
   const warnings: SimulationWarning[] = [];
-  const {
-    chainId,
-    wNative,
-    wNativeEmitsTransfer = true,
-    wNativeEmitsWrapEvents = true,
-  } = options;
+  const { chainId, wNative, wNativeEmitsTransfer = true, wNativeEmitsWrapEvents = true } = options;
   const shouldPairWnative = wNativeEmitsTransfer || wNative === undefined;
   // Lowercase `topics`/`data` so signature dispatch and pair matching are case-insensitive.
   const normalizedCalls = calls.map((call) =>
-    call.logs.map(
-      (log): RawLog => ({
-        ...log,
-        ...(log.data === undefined ? { [MISSING_LOG_DATA]: true } : {}),
-        topics: log.topics.map((topic) => topic.toLowerCase() as Hex),
-        data: (log.data ?? "0x").toLowerCase() as Hex,
-      }),
-    ),
+    call.logs.map((log): RawLog => ({
+      ...log,
+      ...(log.data === undefined ? { [MISSING_LOG_DATA]: true } : {}),
+      topics: log.topics.map((topic) => topic.toLowerCase() as Hex),
+      data: (log.data ?? '0x').toLowerCase() as Hex,
+    })),
   );
   const wnativeShapedTokens = collectWnativeShapedTokens(normalizedCalls);
   const acceptsWnativeEvent = (address: Address): boolean =>
-    wNative === undefined ||
-    (wNative !== null && isAddressEqual(address, wNative));
+    wNative === undefined || (wNative !== null && isAddressEqual(address, wNative));
 
   const shouldWarnOnUnmatchedWnative = (address: Address): boolean =>
-    wNative === undefined
-      ? wnativeShapedTokens.has(address.toLowerCase())
-      : wNativeEmitsWrapEvents;
+    wNative === undefined ? wnativeShapedTokens.has(address.toLowerCase()) : wNativeEmitsWrapEvents;
 
   for (const [txIdx, logs] of normalizedCalls.entries()) {
     const consumedWnativeEventLogs = new Set<number>();
@@ -144,7 +126,7 @@ export function parseTransfers(
               continue;
             }
             const transfer = parseWnativeTransfer(log, {
-              kind: topic0 === WITHDRAWAL_TOPIC ? "burn" : "mint",
+              kind: topic0 === WITHDRAWAL_TOPIC ? 'burn' : 'mint',
               txIdx,
               warnings,
               chainId,
@@ -171,12 +153,10 @@ export function parseTransfers(
               !isTopicHex(toTopic) ||
               !isUint256Hex(log.data)
             ) {
-              warnMalformed(
-                warnings,
-                log,
-                "ERC20 Transfer: bad topic/data length",
-                { chainId, txIdx },
-              );
+              warnMalformed(warnings, log, 'ERC20 Transfer: bad topic/data length', {
+                chainId,
+                txIdx,
+              });
               continue;
             }
 
@@ -239,7 +219,7 @@ function parseWnativeTransfer(
     warnings,
     chainId,
   }: {
-    kind: "burn" | "mint";
+    kind: 'burn' | 'mint';
     txIdx: number;
     warnings: SimulationWarning[];
     chainId: number;
@@ -247,21 +227,16 @@ function parseWnativeTransfer(
 ): Transfer | undefined {
   const accountTopic = log.topics[1];
   if (!isTopicHex(accountTopic) || !isUint256Hex(log.data)) {
-    const event = kind === "burn" ? "Withdrawal" : "Deposit";
-    warnMalformed(
-      warnings,
-      log,
-      `WETH9 ${event}: bad topic[1] or data length`,
-      { chainId, txIdx },
-    );
+    const event = kind === 'burn' ? 'Withdrawal' : 'Deposit';
+    warnMalformed(warnings, log, `WETH9 ${event}: bad topic[1] or data length`, { chainId, txIdx });
     return;
   }
   const token = getAddress(log.address);
   const account = getAddress(`0x${accountTopic.slice(26)}`);
   return {
     token,
-    from: kind === "burn" ? account : zeroAddress,
-    to: kind === "mint" ? account : zeroAddress,
+    from: kind === 'burn' ? account : zeroAddress,
+    to: kind === 'mint' ? account : zeroAddress,
     amount: BigInt(log.data),
     txIdx,
   };
@@ -292,17 +267,12 @@ function findMirroredWnativeLog(
   },
 ): number | undefined {
   const sides = [
-    ...(toTopic === zeroHash
-      ? [{ kind: "burn" as const, accountTopic: fromTopic }]
-      : []),
-    ...(fromTopic === zeroHash
-      ? [{ kind: "mint" as const, accountTopic: toTopic }]
-      : []),
+    ...(toTopic === zeroHash ? [{ kind: 'burn' as const, accountTopic: fromTopic }] : []),
+    ...(fromTopic === zeroHash ? [{ kind: 'mint' as const, accountTopic: toTopic }] : []),
   ];
   for (const { kind, accountTopic } of sides) {
     const matches = logs.flatMap((other, otherIndex) =>
-      other.topics[0] ===
-        (kind === "burn" ? WITHDRAWAL_TOPIC : DEPOSIT_TOPIC) &&
+      other.topics[0] === (kind === 'burn' ? WITHDRAWAL_TOPIC : DEPOSIT_TOPIC) &&
       isAddressEqual(other.address, log.address) &&
       other.data === log.data &&
       other.topics.length === 2 &&
@@ -323,11 +293,11 @@ function findMirroredWnativeLog(
       const data = log.data;
       warnings.push(
         freezeWarning({
-          code: "WRAPPED_NATIVE_MIRROR_DETECTED",
-          severity: "warn",
+          code: 'WRAPPED_NATIVE_MIRROR_DETECTED',
+          severity: 'warn',
           chainId,
           message:
-            "kept zero-address wNative Transfer matching a same-call Deposit/Withdrawal; chain is listed as non-mirroring — if this repeats for every wrap/unwrap the wrapper now mirrors and must be removed from the list",
+            'kept zero-address wNative Transfer matching a same-call Deposit/Withdrawal; chain is listed as non-mirroring — if this repeats for every wrap/unwrap the wrapper now mirrors and must be removed from the list',
           token,
           kind,
           txIdx,
@@ -337,9 +307,7 @@ function findMirroredWnativeLog(
       continue;
     }
 
-    const pairedIndex = matches.find(
-      (otherIndex) => !consumedWnativeEventLogs.has(otherIndex),
-    );
+    const pairedIndex = matches.find((otherIndex) => !consumedWnativeEventLogs.has(otherIndex));
     if (pairedIndex !== undefined) {
       return pairedIndex;
     }
@@ -347,20 +315,18 @@ function findMirroredWnativeLog(
 }
 
 function isTopicHex(value: Hex | undefined): value is Hex {
-  return typeof value === "string" && value.length === TOPIC_HEX_LENGTH;
+  return typeof value === 'string' && value.length === TOPIC_HEX_LENGTH;
 }
 
 function isErc721Transfer(log: RawLog): boolean {
-  return (
-    log.topics.length === 4 && log.data === "0x" && !(MISSING_LOG_DATA in log)
-  );
+  return log.topics.length === 4 && log.data === '0x' && !(MISSING_LOG_DATA in log);
 }
 
 function isUint256Hex(value: Hex | undefined): value is Hex {
-  return typeof value === "string" && value.length === UINT256_HEX_LENGTH;
+  return typeof value === 'string' && value.length === UINT256_HEX_LENGTH;
 }
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 function warnMalformed(
   warnings: SimulationWarning[],
   log: RawLog,
@@ -369,11 +335,11 @@ function warnMalformed(
 ): void {
   warnings.push(
     freezeWarning({
-      code: "MALFORMED_TRANSFER_LOG",
-      severity: "warn",
+      code: 'MALFORMED_TRANSFER_LOG',
+      severity: 'warn',
       chainId,
       txIdx,
-      message: "Skipping malformed log during transfer parsing",
+      message: 'Skipping malformed log during transfer parsing',
       address: log.address,
       topics: log.topics,
       data: log.data,
@@ -383,9 +349,7 @@ function warnMalformed(
 }
 
 /** Collect contracts that emit WETH9-shaped events anywhere in the bundle. */
-function collectWnativeShapedTokens(
-  calls: readonly (readonly RawLog[])[],
-): Set<string> {
+function collectWnativeShapedTokens(calls: readonly (readonly RawLog[])[]): Set<string> {
   const tokens = new Set<string>();
   for (const logs of calls) {
     for (const log of logs) {
@@ -398,20 +362,20 @@ function collectWnativeShapedTokens(
   return tokens;
 }
 
-// biome-ignore lint/complexity/useMaxParams: structured warn with full context
+// oxlint-disable-next-line eslint/max-params -- structured warn with full context
 function warnNonCanonicalWnative(
   warnings: SimulationWarning[],
   log: RawLog,
-  kind: "mint" | "burn",
+  kind: 'mint' | 'burn',
   { chainId, txIdx }: { chainId: number; txIdx: number },
 ): void {
   warnings.push(
     freezeWarning({
-      code: "WRAPPED_NATIVE_DEDUP_MISS",
-      severity: "warn",
+      code: 'WRAPPED_NATIVE_DEDUP_MISS',
+      severity: 'warn',
       chainId,
       message:
-        "WETH9 dedup miss: zero-address Transfer on wnative-shaped token without paired same-tx Deposit/Withdrawal — possible non-canonical wrapped-native, may cause bundler retention false positive",
+        'WETH9 dedup miss: zero-address Transfer on wnative-shaped token without paired same-tx Deposit/Withdrawal — possible non-canonical wrapped-native, may cause bundler retention false positive',
       token: log.address,
       kind,
       txIdx,

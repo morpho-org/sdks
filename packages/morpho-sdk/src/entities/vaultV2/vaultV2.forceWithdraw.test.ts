@@ -1,11 +1,7 @@
-import {
-  DEFAULT_SLIPPAGE_TOLERANCE,
-  getChainAddress,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
+import { DEFAULT_SLIPPAGE_TOLERANCE, getChainAddress, MathLib } from '@morpho-org/blue-sdk';
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   type Chain,
@@ -14,9 +10,10 @@ import {
   serializeSignature,
   toHex,
   zeroAddress,
-} from "viem";
-import { arc, mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+} from 'viem';
+import { arc, mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   IN_KIND_ADAPTER,
   IN_KIND_BUNDLER,
@@ -24,13 +21,10 @@ import {
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindVaultV2Data as vaultV2ExitData,
-} from "../../../test/fixtures/inKindRedeem.js";
-import {
-  signerAddress,
-  signerWalletClient,
-} from "../../../test/helpers/signer.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { morphoViemExtension } from "../../client/index.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { signerAddress, signerWalletClient } from '../../../test/helpers/signer.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { morphoViemExtension } from '../../client/index.js';
 import {
   computeMinForceWithdrawSharePrice,
   computeVaultV2ForceWithdrawFeeSharesMinted,
@@ -39,7 +33,7 @@ import {
   computeVaultV2ForceWithdrawSharesBurnt,
   MAX_SLIPPAGE_TOLERANCE,
   resolveVaultV2ForceWithdrawEligibility,
-} from "../../helpers/index.js";
+} from '../../helpers/index.js';
 import {
   AdapterNotPartOfVaultError,
   ChainIdMismatchError,
@@ -64,11 +58,11 @@ import {
   VaultV2UndecodableLiquidityDataError,
   VaultV2UnsupportedExitAdapterError,
   VaultV2UnsupportedLiquidityAdapterError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 const answerWrongChain = (handle: ReturnType<typeof createMockClient>) =>
   handle.request.mockImplementation(async ({ method }) => {
-    if (method === "eth_chainId") return "0x2105";
+    if (method === 'eth_chainId') return '0x2105';
     throw new Error(`unexpected ${method}`);
   });
 
@@ -82,13 +76,13 @@ const mockRequirements = (
   mockRead(handle, {
     address: vault,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: params.allowance ?? 0n,
   });
   mockRead(handle, {
     address: vault,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
     result: params.nonce ?? 9n,
   });
 };
@@ -110,7 +104,7 @@ const expectedSharesBurnt = (params: {
 }) => {
   const { vaultData } = params;
   const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-  if (eligibility.type !== "eligible") {
+  if (eligibility.type !== 'eligible') {
     throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
   }
   const plan = computeVaultV2ForceWithdrawPlan({
@@ -160,8 +154,7 @@ const priceFloorCeiling = (params: {
   minSharePriceE27: bigint;
   slippageTolerance?: bigint;
 }) => {
-  const slippageTolerance =
-    params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
+  const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
 
   return MathLib.max(
     MathLib.mulDivUp(
@@ -169,23 +162,18 @@ const priceFloorCeiling = (params: {
       MathLib.RAY,
       MathLib.max(
         MathLib.min(
-          MathLib.mulDivDown(
-            params.minSharePriceE27,
-            MathLib.WAD - slippageTolerance,
-            MathLib.WAD,
-          ),
+          MathLib.mulDivDown(params.minSharePriceE27, MathLib.WAD - slippageTolerance, MathLib.WAD),
           params.minSharePriceE27 - 1n,
         ),
         1n,
       ),
     ),
-    MathLib.mulDivUp(params.exitAssets, MathLib.RAY, params.minSharePriceE27) +
-      1n,
+    MathLib.mulDivUp(params.exitAssets, MathLib.RAY, params.minSharePriceE27) + 1n,
   );
 };
 
-describe("MorphoVaultV2.forceWithdraw", () => {
-  test.sequential("explicit chain time reaches the share permit after device-clock expiry", async () => {
+describe('MorphoVaultV2.forceWithdraw', () => {
+  test.sequential('explicit chain time reaches the share permit after device-clock expiry', async () => {
     const now = 1_800_000_000n;
     const handle = createMockClient(mainnet);
     mockRequirements(handle);
@@ -198,10 +186,10 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         deadline: now + 1_200n,
       }),
     );
-    const clock = vi.spyOn(Time, "timestamp").mockReturnValue(now + 10_800n);
+    const clock = vi.spyOn(Time, 'timestamp').mockReturnValue(now + 10_800n);
     try {
       const [requirement] = await exit.getRequirements();
-      expect(requirement?.action.type).toBe("permit");
+      expect(requirement?.action.type).toBe('permit');
       expect(requirement?.action.args).toMatchObject({
         deadline: now + 1_200n,
       });
@@ -210,7 +198,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       clock.mockRestore();
     }
   });
-  test("default", () => {
+  test('default', () => {
     const handle = createMockClient(mainnet);
     const exit = vaultFor(handle).forceWithdraw({
       exitAssets: 51n,
@@ -220,7 +208,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     const tx = exit.buildTx();
 
     expect(tx.to).toBe(IN_KIND_BUNDLER);
-    expect(tx.action.type).toBe("vaultV2ForceWithdraw");
+    expect(tx.action.type).toBe('vaultV2ForceWithdraw');
     expect(tx.action.args).toMatchObject({
       vault: IN_KIND_VAULT,
       adapter: IN_KIND_ADAPTER,
@@ -231,7 +219,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     });
   });
 
-  test("behavior: derives a non-zero minSharePriceE27 by default", () => {
+  test('behavior: derives a non-zero minSharePriceE27 by default', () => {
     const handle = createMockClient(mainnet);
     const tx = vaultFor(handle)
       .forceWithdraw({
@@ -269,7 +257,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     ).toBeGreaterThanOrEqual(tx.action.args.minSharePriceE27);
   });
 
-  test("behavior: a looser slippage tolerance lowers the bound", () => {
+  test('behavior: a looser slippage tolerance lowers the bound', () => {
     const handle = createMockClient(mainnet);
     const build = (slippageTolerance: bigint) =>
       vaultFor(handle)
@@ -284,7 +272,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(build(MathLib.WAD / 100n)).toBeLessThan(build(0n));
   });
 
-  test("behavior: zero-slippage dust-priced forceWithdraw uses the SDK allowance threshold", async () => {
+  test('behavior: zero-slippage dust-priced forceWithdraw uses the SDK allowance threshold', async () => {
     const now = Time.timestamp();
     const deadline = now + Time.s.from.h(2n);
     // A dust-priced vault (share price far below 1 asset) keeps the E27 floor small enough that
@@ -317,9 +305,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     });
 
     // The one-price-unit denominator determines the minimum in this dust-priced case.
-    expect(minimum).toBe(
-      MathLib.mulDivUp(51n, MathLib.RAY, minSharePriceE27 - 1n),
-    );
+    expect(minimum).toBe(MathLib.mulDivUp(51n, MathLib.RAY, minSharePriceE27 - 1n));
 
     const sufficientExit = createExit(minimum);
     expect(await sufficientExit.getRequirements()).toEqual([]);
@@ -328,16 +314,13 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     const requirements = await insufficientExit.getRequirements();
     expect(requirements).toHaveLength(1);
     const [requirement] = requirements;
-    if (
-      !isRequirementSignature(requirement) ||
-      requirement.action.type !== "permit"
-    ) {
-      throw new Error("Expected a share permit requirement");
+    if (!isRequirementSignature(requirement) || requirement.action.type !== 'permit') {
+      throw new Error('Expected a share permit requirement');
     }
     expect(requirement.action.args.amount).toBe(maxUint256);
   });
 
-  test("behavior: zero-slippage realistic-price forceWithdraw uses the SDK allowance threshold", async () => {
+  test('behavior: zero-slippage realistic-price forceWithdraw uses the SDK allowance threshold', async () => {
     const now = Time.timestamp();
     const deadline = now + Time.s.from.h(2n);
     // A ~1:1 share price puts the E27 floor near 1e27, where the one-price-unit denominator
@@ -366,9 +349,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     const sharesAtFloor = MathLib.mulDivUp(51n, MathLib.RAY, minSharePriceE27);
 
     // Price-space headroom rounds away here, so the minimum comes from `atFloor + 1` shares.
-    expect(MathLib.mulDivUp(51n, MathLib.RAY, minSharePriceE27 - 1n)).toBe(
-      sharesAtFloor,
-    );
+    expect(MathLib.mulDivUp(51n, MathLib.RAY, minSharePriceE27 - 1n)).toBe(sharesAtFloor);
     expect(minimum).toBe(sharesAtFloor + 1n);
 
     const sufficientExit = createExit(minimum);
@@ -378,16 +359,13 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     const requirements = await insufficientExit.getRequirements();
     expect(requirements).toHaveLength(1);
     const [requirement] = requirements;
-    if (
-      !isRequirementSignature(requirement) ||
-      requirement.action.type !== "permit"
-    ) {
-      throw new Error("Expected a share permit requirement");
+    if (!isRequirementSignature(requirement) || requirement.action.type !== 'permit') {
+      throw new Error('Expected a share permit requirement');
     }
     expect(requirement.action.args.amount).toBe(maxUint256);
   });
 
-  test("error: VaultV2ForceWithdrawSharePriceBelowFloorError", () => {
+  test('error: VaultV2ForceWithdrawSharePriceBelowFloorError', () => {
     const handle = createMockClient(mainnet);
     expect(() =>
       vaultFor(handle).forceWithdraw({
@@ -423,9 +401,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     } catch (error) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(
-      VaultV2ForceWithdrawSharePriceBelowFloorError,
-    );
+    expect(caught).toBeInstanceOf(VaultV2ForceWithdrawSharePriceBelowFloorError);
     if (!(caught instanceof VaultV2ForceWithdrawSharePriceBelowFloorError)) {
       throw caught;
     }
@@ -433,7 +409,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(caught.minSharePriceE27).toBe(floorE27 - 1n);
   });
 
-  test("behavior: override at or above the max-slippage floor is accepted and encoded", async () => {
+  test('behavior: override at or above the max-slippage floor is accepted and encoded', async () => {
     const now = 1_800_000_000n;
     const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
     const { plan, sharesBurnt } = expectedSharesBurnt({
@@ -456,18 +432,16 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         minSharePriceE27: floorE27,
       }),
     );
-    const [approval] = await withChainTimestamp(now, () =>
-      exit.getRequirements(),
-    );
+    const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
 
     expect(exit.buildTx().action.args.minSharePriceE27).toBe(floorE27);
     if (!approval || !isRequirementApproval(approval)) {
-      throw new Error("Expected an ERC-20 approval requirement");
+      throw new Error('Expected an ERC-20 approval requirement');
     }
     expect(approval.action.args.amount).toBe(maxUint256);
   });
 
-  test("behavior: override above the default floor tightens the bound", () => {
+  test('behavior: override above the default floor tightens the bound', () => {
     const handle = createMockClient(mainnet);
     const defaultFloor = vaultFor(handle)
       .forceWithdraw({
@@ -489,7 +463,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(tx.action.args.minSharePriceE27).toBe(override);
   });
 
-  test("behavior: a positive floor remains valid when the max-slippage threshold rounds to zero", () => {
+  test('behavior: a positive floor remains valid when the max-slippage threshold rounds to zero', () => {
     const now = 1_800_000_000n;
     const vaultData = vaultV2ExitData({
       assetBalance: 1n,
@@ -523,7 +497,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(() => build(0n)).toThrow(NonPositiveInputError);
   });
 
-  test("behavior: the allowance denominator clamps to 1 when the headroom step rounds the floor to zero", async () => {
+  test('behavior: the allowance denominator clamps to 1 when the headroom step rounds the floor to zero', async () => {
     const now = 1_800_000_000n;
     const vaultData = vaultV2ExitData({
       assetBalance: 1n,
@@ -539,21 +513,15 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         userAddress: IN_KIND_USER,
       }),
     );
-    const [approval] = await withChainTimestamp(now, () =>
-      exit.getRequirements(),
-    );
+    const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
     const { minSharePriceE27 } = exit.buildTx().action.args;
-    if (approval?.action.type !== "erc20Approval") {
-      throw new Error("Expected an erc20Approval requirement");
+    if (approval?.action.type !== 'erc20Approval') {
+      throw new Error('Expected an erc20Approval requirement');
     }
 
     expect(minSharePriceE27).toBe(1n);
     expect(
-      MathLib.mulDivDown(
-        minSharePriceE27,
-        MathLib.WAD - DEFAULT_SLIPPAGE_TOLERANCE,
-        MathLib.WAD,
-      ),
+      MathLib.mulDivDown(minSharePriceE27, MathLib.WAD - DEFAULT_SLIPPAGE_TOLERANCE, MathLib.WAD),
     ).toBe(0n);
     expect(approval.action.args.amount).toBe(maxUint256);
   });
@@ -561,7 +529,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
   // Security invariant: the contract reads `minSharePriceE27 == 0` as "no bound", so an override
   // must never be able to silently disable the guard this path exists to add.
   test.each([0n, -1n])(
-    "error: NonPositiveInputError for a minSharePriceE27 override of %s",
+    'error: NonPositiveInputError for a minSharePriceE27 override of %s',
     (minSharePriceE27) => {
       const handle = createMockClient(mainnet);
 
@@ -576,7 +544,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     },
   );
 
-  test("behavior: forwards the referral fee split", () => {
+  test('behavior: forwards the referral fee split', () => {
     const handle = createMockClient(mainnet);
     const tx = vaultFor(handle)
       .forceWithdraw({
@@ -608,13 +576,13 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(tx.action.args.adapter).toBe(IN_KIND_ADAPTER);
   });
 
-  test("behavior: accepts a liquidity adapter routed through the sole adapter", () => {
+  test('behavior: accepts a liquidity adapter routed through the sole adapter', () => {
     const handle = createMockClient(mainnet);
     const tx = vaultFor(handle)
       .forceWithdraw({
         exitAssets: 51n,
         vaultData: vaultV2ExitData({
-          liquidityAdapter: "sole",
+          liquidityAdapter: 'sole',
           penalty: TWO_PERCENT,
         }),
         userAddress: IN_KIND_USER,
@@ -624,7 +592,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(tx.action.args.exitAssets).toBe(51n);
   });
 
-  test("behavior: defaults the deadline to two hours out", () => {
+  test('behavior: defaults the deadline to two hours out', () => {
     const now = 1_800_000_000n;
     const handle = createMockClient(mainnet);
     const tx = withChainTimestamp(now, () =>
@@ -640,7 +608,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(tx.action.args.deadline).toBe(now + Time.s.from.h(2n));
   });
 
-  test("behavior: buildTx is synchronous and needs no requirement resolution", () => {
+  test('behavior: buildTx is synchronous and needs no requirement resolution', () => {
     const handle = createMockClient(mainnet);
     const exit = vaultFor(handle).forceWithdraw({
       exitAssets: 51n,
@@ -652,8 +620,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     expect(exit.buildTx().data).toMatch(/^0x/);
   });
 
-  describe("getRequirements", () => {
-    test("default: approve path uses the price-floor share-burn ceiling", async () => {
+  describe('getRequirements', () => {
+    test('default: approve path uses the price-floor share-burn ceiling', async () => {
       const now = 1_800_000_000n;
       const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
       const handle = createMockClient(mainnet);
@@ -665,14 +633,12 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const [approval] = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
 
       // The allowance exceeds the largest burn the on-chain price check accepts for `exitAssets`,
       // so a price drop reverts on the price check, never on allowance.
       expect(approval?.action).toEqual({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: {
           spender: IN_KIND_BUNDLER,
           amount: maxUint256,
@@ -680,42 +646,38 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       });
     });
 
-    test("behavior: resolves requirements on a chain without viem multicall3 (Arc)", async () => {
+    test('behavior: resolves requirements on a chain without viem multicall3 (Arc)', async () => {
       expect(arc.contracts?.multicall3).toBeUndefined();
-      const arcBundler = getChainAddress(arc.id, "bundles.vaultExitBundlesV1");
+      const arcBundler = getChainAddress(arc.id, 'bundles.vaultExitBundlesV1');
       const now = 1_800_000_000n;
       const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
       const handle = createMockClient(arc);
       mockRequirements(handle);
       const exit = withChainTimestamp(now, () =>
-        vaultFor(handle, { supportSignature: false, chain: arc }).forceWithdraw(
-          {
-            exitAssets: 51n,
-            vaultData,
-            userAddress: IN_KIND_USER,
-          },
-        ),
+        vaultFor(handle, { supportSignature: false, chain: arc }).forceWithdraw({
+          exitAssets: 51n,
+          vaultData,
+          userAddress: IN_KIND_USER,
+        }),
       );
-      const [approval] = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
 
       expect(approval?.action).toEqual({
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: {
           spender: arcBundler,
           amount: maxUint256,
         },
       });
       expect(handle.request.mock.calls.map(([call]) => call.method)).toEqual([
-        "eth_chainId",
-        "eth_getCode",
-        "eth_call",
-        "eth_call",
+        'eth_chainId',
+        'eth_getCode',
+        'eth_call',
+        'eth_call',
       ]);
     });
 
-    test("behavior: signature path emits an unlimited V2 permit", async () => {
+    test('behavior: signature path emits an unlimited V2 permit', async () => {
       const now = 1_800_000_000n;
       const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
       const handle = createMockClient(mainnet);
@@ -727,12 +689,10 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const [requirement] = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const [requirement] = await withChainTimestamp(now, () => exit.getRequirements());
 
       expect(requirement?.action).toMatchObject({
-        type: "permit",
+        type: 'permit',
         args: {
           spender: IN_KIND_BUNDLER,
           amount: maxUint256,
@@ -740,7 +700,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       });
     });
 
-    test("behavior: a sufficient allowance needs no authorization", async () => {
+    test('behavior: a sufficient allowance needs no authorization', async () => {
       const handle = createMockClient(mainnet);
       mockRequirements(handle, { allowance: MathLib.MAX_UINT_256 });
 
@@ -755,7 +715,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).resolves.toEqual([]);
     });
 
-    test("behavior: the bound covers the penalty legs on top of the asset legs", async () => {
+    test('behavior: the bound covers the penalty legs on top of the asset legs', async () => {
       const now = 1_800_000_000n;
       const vaultData = vaultV2ExitData({
         additionalMarket: true,
@@ -772,9 +732,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const [approval] = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
       const { plan, sharesBurnt } = expectedSharesBurnt({
         vaultData,
         exitAssets: 1_400n,
@@ -789,13 +747,11 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       expect(approval?.action.args).toMatchObject({ amount: maxUint256 });
       // The penalty legs push the faithful-price burn above the naive single conversion, and the
       // price-floor ceiling then covers that burn in full.
-      expect(sharesBurnt).toBeGreaterThan(
-        vaultData.toShares(plan.withdrawnAssets, "Up"),
-      );
+      expect(sharesBurnt).toBeGreaterThan(vaultData.toShares(plan.withdrawnAssets, 'Up'));
       expect(ceiling).toBeGreaterThanOrEqual(sharesBurnt);
     });
 
-    test("error: ExpiredDeadlineError when the handle goes stale before the reads", async () => {
+    test('error: ExpiredDeadlineError when the handle goes stale before the reads', async () => {
       const now = 1_800_000_000n;
       const handle = createMockClient(mainnet);
       mockRequirements(handle);
@@ -814,8 +770,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     });
   });
 
-  describe("validation", () => {
-    test("error: ChainIdMismatchError on a client targeting another chain", () => {
+  describe('validation', () => {
+    test('error: ChainIdMismatchError on a client targeting another chain', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -830,7 +786,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(ChainIdMismatchError);
     });
 
-    test("error: VaultAddressMismatchError on a snapshot from another vault", () => {
+    test('error: VaultAddressMismatchError on a snapshot from another vault', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -842,22 +798,19 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(VaultAddressMismatchError);
     });
 
-    test.each([0n, -1n])(
-      "error: NonPositiveInputError for exitAssets %s",
-      (exitAssets) => {
-        const handle = createMockClient(mainnet);
+    test.each([0n, -1n])('error: NonPositiveInputError for exitAssets %s', (exitAssets) => {
+      const handle = createMockClient(mainnet);
 
-        expect(() =>
-          vaultFor(handle).forceWithdraw({
-            exitAssets,
-            vaultData: vaultV2ExitData(),
-            userAddress: IN_KIND_USER,
-          }),
-        ).toThrow(NonPositiveInputError);
-      },
-    );
+      expect(() =>
+        vaultFor(handle).forceWithdraw({
+          exitAssets,
+          vaultData: vaultV2ExitData(),
+          userAddress: IN_KIND_USER,
+        }),
+      ).toThrow(NonPositiveInputError);
+    });
 
-    test("[INV-04] error: ExcessiveSlippageToleranceError above the SDK maximum", () => {
+    test('[INV-04] error: ExcessiveSlippageToleranceError above the SDK maximum', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -870,7 +823,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(ExcessiveSlippageToleranceError);
     });
 
-    test("error: ExpiredDeadlineError for a deadline in the past", () => {
+    test('error: ExpiredDeadlineError for a deadline in the past', () => {
       const now = 1_800_000_000n;
       const handle = createMockClient(mainnet);
 
@@ -889,7 +842,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     // The action rejects an out-of-`uint256` deadline, so the handle must too — otherwise
     // `getRequirements()` walks the caller through an approval or permit that `buildTx()` cannot
     // encode.
-    test("error: InputExceedsMaxError for a deadline above uint256", () => {
+    test('error: InputExceedsMaxError for a deadline above uint256', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -904,7 +857,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
 
     // Same eager-rejection reason as the deadline: the action bounds the override, so the handle
     // must too, or `getRequirements()` asks for an approval against an unencodable floor.
-    test("error: InputExceedsMaxError for a minSharePriceE27 override above uint256", () => {
+    test('error: InputExceedsMaxError for a minSharePriceE27 override above uint256', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -917,7 +870,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(InputExceedsMaxError);
     });
 
-    test("error: InputExceedsMaxError for exitAssets above uint256", () => {
+    test('error: InputExceedsMaxError for exitAssets above uint256', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -930,7 +883,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     });
 
     // The fixture's 2:1 share-to-asset ratio makes the uncapped allowance exceed the uint256 ABI slot.
-    test("behavior: saturates the derived share allowance at uint256", async () => {
+    test('behavior: saturates the derived share allowance at uint256', async () => {
       const handle = createMockClient(mainnet);
       const exitAssets = maxUint256;
       const vaultData = vaultV2ExitData({
@@ -948,7 +901,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       expect(requirements).toHaveLength(1);
       const [approval] = requirements;
       if (!approval || !isRequirementApproval(approval)) {
-        throw new Error("Expected an ERC-20 approval requirement");
+        throw new Error('Expected an ERC-20 approval requirement');
       }
       expect(approval.action.args.amount).toBe(maxUint256);
 
@@ -960,19 +913,19 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toHaveLength(0);
     });
 
-    test("error: VaultV2SingleAdapterRequiredError without exactly one adapter", () => {
+    test('error: VaultV2SingleAdapterRequiredError without exactly one adapter', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
         vaultFor(handle).forceWithdraw({
           exitAssets: 51n,
-          vaultData: vaultV2ExitData({ adapters: "empty" }),
+          vaultData: vaultV2ExitData({ adapters: 'empty' }),
           userAddress: IN_KIND_USER,
         }),
       ).toThrow(VaultV2SingleAdapterRequiredError);
     });
 
-    test("error: AdapterNotPartOfVaultError for a foreign adapter override", () => {
+    test('error: AdapterNotPartOfVaultError for a foreign adapter override', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -985,43 +938,43 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(AdapterNotPartOfVaultError);
     });
 
-    test("error: VaultV2UnsupportedExitAdapterError for a legacy adapter", () => {
+    test('error: VaultV2UnsupportedExitAdapterError for a legacy adapter', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
         vaultFor(handle).forceWithdraw({
           exitAssets: 51n,
-          vaultData: vaultV2ExitData({ adapters: "legacy" }),
+          vaultData: vaultV2ExitData({ adapters: 'legacy' }),
           userAddress: IN_KIND_USER,
         }),
       ).toThrow(VaultV2UnsupportedExitAdapterError);
     });
 
-    test("error: VaultV2UnsupportedLiquidityAdapterError for a foreign liquidity adapter", () => {
+    test('error: VaultV2UnsupportedLiquidityAdapterError for a foreign liquidity adapter', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
         vaultFor(handle).forceWithdraw({
           exitAssets: 51n,
-          vaultData: vaultV2ExitData({ liquidityAdapter: "foreign" }),
+          vaultData: vaultV2ExitData({ liquidityAdapter: 'foreign' }),
           userAddress: IN_KIND_USER,
         }),
       ).toThrow(VaultV2UnsupportedLiquidityAdapterError);
     });
 
-    test("error: VaultV2UndecodableLiquidityDataError preserves the decode cause", () => {
+    test('error: VaultV2UndecodableLiquidityDataError preserves the decode cause', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
         vaultFor(handle).forceWithdraw({
           exitAssets: 51n,
-          vaultData: vaultV2ExitData({ liquidityAdapter: "undecodable" }),
+          vaultData: vaultV2ExitData({ liquidityAdapter: 'undecodable' }),
           userAddress: IN_KIND_USER,
         }),
       ).toThrow(VaultV2UndecodableLiquidityDataError);
     });
 
-    test("error: VaultV2ForceWithdrawZeroWithdrawalError on a dust exit", () => {
+    test('error: VaultV2ForceWithdrawZeroWithdrawalError on a dust exit', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -1033,7 +986,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(VaultV2ForceWithdrawZeroWithdrawalError);
     });
 
-    test("error: InputExceedsMaxError for a referral fee at or above WAD", () => {
+    test('error: InputExceedsMaxError for a referral fee at or above WAD', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -1047,7 +1000,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(InputExceedsMaxError);
     });
 
-    test("error: NegativeInputError for a negative referral fee", () => {
+    test('error: NegativeInputError for a negative referral fee', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -1060,7 +1013,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test("error: ReferralFeeRecipientMissingError for a fee without a recipient", () => {
+    test('error: ReferralFeeRecipientMissingError for a fee without a recipient', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -1073,7 +1026,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).toThrow(ReferralFeeRecipientMissingError);
     });
 
-    test("error: ReferralFeeRecipientMissingError for a zero-address recipient", () => {
+    test('error: ReferralFeeRecipientMissingError for a zero-address recipient', () => {
       const handle = createMockClient(mainnet);
 
       expect(() =>
@@ -1088,11 +1041,11 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     });
   });
 
-  describe("security invariants", () => {
+  describe('security invariants', () => {
     // A caller-chosen `deadline` must not be able to weaken the price floor. The allowance is an
     // upper bound so it legitimately grows with the accrual window, but feeding that same inflated
     // number in as the bound's denominator would only lower the floor.
-    test("behavior: the derived minSharePriceE27 does not depend on the deadline", () => {
+    test('behavior: the derived minSharePriceE27 does not depend on the deadline', () => {
       const handle = createMockClient(mainnet);
       // A management fee mints shares over time, so a longer window burns more shares.
       const vaultData = vaultV2ExitData({
@@ -1139,10 +1092,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).action.args.minSharePriceE27;
 
       const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-      if (eligibility.type !== "eligible") {
-        throw new Error(
-          `Expected an eligible fixture, got "${eligibility.type}"`,
-        );
+      if (eligibility.type !== 'eligible') {
+        throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
       }
       const plan = computeVaultV2ForceWithdrawPlan({
         vaultData,
@@ -1187,7 +1138,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
     // A floor derived from the projection alone (1.01135e-12 vs a 1.01061e-12 pin) sat above the
     // realized price; the SDK now keeps the share requirement separate from the unlimited permit,
     // so the bundle's price check handles the below-floor exit.
-    describe("long-window management-fee vault", () => {
+    describe('long-window management-fee vault', () => {
       const totalAssets = 8_056_178_807_926n;
       const totalSupply = 7_971_579_390_105_755_281_093_585n;
       const exitAssets = 3_905_489_130_811n;
@@ -1209,11 +1160,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           feeRecipient: IN_KIND_FOREIGN_ADAPTER,
         });
       const sharePrice = (vaultData: ReturnType<typeof vaultV2ExitData>) =>
-        MathLib.mulDivDown(
-          vaultData._totalAssets,
-          MathLib.RAY,
-          vaultData.totalSupply,
-        );
+        MathLib.mulDivDown(vaultData._totalAssets, MathLib.RAY, vaultData.totalSupply);
       // The snapshot's own conversion price for `withdrawnAssets` (aggregate `toShares(_, "Up")`,
       // no per-leg dust), one tolerance step down: the ceiling a true floor must respect.
       const tolerancePrice = (
@@ -1222,11 +1169,11 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ) =>
         computeMinForceWithdrawSharePrice({
           withdrawnAssets,
-          sharesBurnt: vaultData.toShares(withdrawnAssets, "Up"),
+          sharesBurnt: vaultData.toShares(withdrawnAssets, 'Up'),
           slippageTolerance: DEFAULT_SLIPPAGE_TOLERANCE,
         });
 
-      test("behavior: the floor never exceeds the un-projected price after tolerance", () => {
+      test('behavior: the floor never exceeds the un-projected price after tolerance', () => {
         const vaultData = galaxyVaultData();
         const now = vaultData.lastUpdate + Time.s.from.d(10n);
         const { vault: nowVaultData } = vaultData.accrueInterest(now);
@@ -1251,10 +1198,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         });
 
         const pinFloor = tolerancePrice(vaultData, plan.withdrawnAssets);
-        const projectedFloor = tolerancePrice(
-          nowVaultData,
-          plan.withdrawnAssets,
-        );
+        const projectedFloor = tolerancePrice(nowVaultData, plan.withdrawnAssets);
 
         // Precondition: the `now` projection lifts the price above the pin.
         expect(sharePrice(nowVaultData)).toBeGreaterThan(sharePrice(vaultData));
@@ -1268,7 +1212,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       });
     });
 
-    test("behavior: fee-recipient allowance threshold includes projected management fee shares", async () => {
+    test('behavior: fee-recipient allowance threshold includes projected management fee shares', async () => {
       const now = 1_800_000_000n;
       const deadline = now + Time.s.from.h(2n);
       const recipientVaultData = vaultV2ExitData({
@@ -1286,13 +1230,12 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         owner: signerAddress,
         timestamp: now,
       });
-      const { plan, sharesBurnt, sharesBurntRaw, sharesBurntNow } =
-        expectedSharesBurnt({
-          vaultData: recipientVaultData,
-          exitAssets: 51n,
-          timestamp: now,
-          owner: signerAddress,
-        });
+      const { plan, sharesBurnt, sharesBurntRaw, sharesBurntNow } = expectedSharesBurnt({
+        vaultData: recipientVaultData,
+        exitAssets: 51n,
+        timestamp: now,
+        owner: signerAddress,
+      });
       const createExit = (allowance: bigint, supportSignature: boolean) => {
         const handle = createMockClient(mainnet);
         mockRequirements(handle, { allowance });
@@ -1342,21 +1285,18 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       const insufficientExit = createExit(minimum - 1n, false);
       const [approval] = await insufficientExit.getRequirements();
       if (!approval || !isRequirementApproval(approval)) {
-        throw new Error("Expected an ERC-20 approval requirement");
+        throw new Error('Expected an ERC-20 approval requirement');
       }
       expect(approval.action.args.amount).toBe(maxUint256);
 
       const permitExit = createExit(minimum - 1n, true);
       const [requirement] = await permitExit.getRequirements();
-      if (
-        !isRequirementSignature(requirement) ||
-        requirement.action.type !== "permit"
-      ) {
-        throw new Error("Expected a share permit requirement");
+      if (!isRequirementSignature(requirement) || requirement.action.type !== 'permit') {
+        throw new Error('Expected a share permit requirement');
       }
       const signed = await requirement.sign(signerWalletClient, signerAddress);
       if (!isPermitSignature(signed)) {
-        throw new Error("Expected an ERC-2612 permit signature");
+        throw new Error('Expected an ERC-2612 permit signature');
       }
       const undersizedPermit: PermitRequirementSignature = {
         ...signed,
@@ -1368,15 +1308,13 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       };
       expect(() => permitExit.buildTx([undersizedPermit])).toThrow(
         expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field: "amount",
+          name: 'BundlesPermitMismatchError',
+          field: 'amount',
         }),
       );
 
       expect(feeSharesNow).toBeGreaterThan(0n);
-      expect(sharesBurnt).toBe(
-        MathLib.max(sharesBurntRaw, sharesBurntNow - feeSharesNow),
-      );
+      expect(sharesBurnt).toBe(MathLib.max(sharesBurntRaw, sharesBurntNow - feeSharesNow));
       expect(recipientFloor).toBe(
         computeMinForceWithdrawSharePrice({
           withdrawnAssets: plan.withdrawnAssets,
@@ -1388,7 +1326,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       expect(recipientFloor).toBeGreaterThanOrEqual(nonRecipientFloor);
     });
 
-    test("behavior: fee-recipient floor never exceeds the raw-snapshot floor when the fee credit outweighs the accrued burn growth", () => {
+    test('behavior: fee-recipient floor never exceeds the raw-snapshot floor when the fee credit outweighs the accrued burn growth', () => {
       // A large management fee paid to the user over a long window: the `now` accrual's net burn
       // (gross minus the user's own fee mint) falls below the raw snapshot burn, which the chain
       // realizes if it accrues to an earlier timestamp than `now`. Netting each endpoint before the
@@ -1399,13 +1337,12 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         feeRecipient: IN_KIND_USER,
       });
       const now = recipientVaultData.lastUpdate + Time.s.from.d(365n);
-      const { plan, sharesBurnt, sharesBurntRaw, sharesBurntNow } =
-        expectedSharesBurnt({
-          vaultData: recipientVaultData,
-          exitAssets: 51n,
-          timestamp: now,
-          owner: IN_KIND_USER,
-        });
+      const { plan, sharesBurnt, sharesBurntRaw, sharesBurntNow } = expectedSharesBurnt({
+        vaultData: recipientVaultData,
+        exitAssets: 51n,
+        timestamp: now,
+        owner: IN_KIND_USER,
+      });
       const feeSharesNow = computeVaultV2ForceWithdrawFeeSharesMinted({
         vaultData: recipientVaultData,
         owner: IN_KIND_USER,
@@ -1438,7 +1375,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       expect(floor).toBeLessThan(grossMaxNetFloor);
     });
 
-    test("error: VaultV2ForceWithdrawSharePriceBelowFloorError for a fee-recipient override between the gross-burn and net-burn floors", () => {
+    test('error: VaultV2ForceWithdrawSharePriceBelowFloorError for a fee-recipient override between the gross-burn and net-burn floors', () => {
       const now = 1_800_000_000n;
       const recipientVaultData = vaultV2ExitData({
         penalty: TWO_PERCENT,
@@ -1494,7 +1431,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       );
     });
 
-    test("behavior: a zero fee mint never trips the fee guard on a dust exit", () => {
+    test('behavior: a zero fee mint never trips the fee guard on a dust exit', () => {
       const vaultData = vaultV2ExitData({
         assetBalance: 1n,
         totalAssets: 1_000n,
@@ -1507,9 +1444,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         timestamp: now,
       });
 
-      expect(
-        computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan }),
-      ).toBe(0n);
+      expect(computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan })).toBe(0n);
       expect(() =>
         withChainTimestamp(now, () =>
           vaultFor(createMockClient(mainnet)).forceWithdraw({
@@ -1521,7 +1456,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).not.toThrow();
     });
 
-    test("behavior: fee-recipient share authorization is unlimited", async () => {
+    test('behavior: fee-recipient share authorization is unlimited', async () => {
       const now = 1_800_000_000n;
       const deadline = now + Time.s.from.d(30n);
       const vaultData = vaultV2ExitData({
@@ -1539,11 +1474,9 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           deadline,
         }),
       );
-      const [approval] = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const [approval] = await withChainTimestamp(now, () => exit.getRequirements());
       if (!isRequirementApproval(approval)) {
-        throw new Error("Expected an ERC-20 approval requirement");
+        throw new Error('Expected an ERC-20 approval requirement');
       }
       const recipientAllowance = approval.action.args.amount;
       expect(recipientAllowance).toBe(maxUint256);
@@ -1551,29 +1484,27 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       const nonRecipientHandle = createMockClient(mainnet);
       mockRequirements(nonRecipientHandle);
       const nonRecipientExit = withChainTimestamp(now, () =>
-        vaultFor(nonRecipientHandle, { supportSignature: false }).forceWithdraw(
-          {
-            exitAssets: 51n,
-            vaultData: vaultV2ExitData({
-              penalty: TWO_PERCENT,
-              managementFee: 1_000_000_000n,
-              feeRecipient: IN_KIND_FOREIGN_ADAPTER,
-            }),
-            userAddress: IN_KIND_USER,
-            deadline,
-          },
-        ),
+        vaultFor(nonRecipientHandle, { supportSignature: false }).forceWithdraw({
+          exitAssets: 51n,
+          vaultData: vaultV2ExitData({
+            penalty: TWO_PERCENT,
+            managementFee: 1_000_000_000n,
+            feeRecipient: IN_KIND_FOREIGN_ADAPTER,
+          }),
+          userAddress: IN_KIND_USER,
+          deadline,
+        }),
       );
       const [nonRecipientApproval] = await withChainTimestamp(now, () =>
         nonRecipientExit.getRequirements(),
       );
       if (!isRequirementApproval(nonRecipientApproval)) {
-        throw new Error("Expected an ERC-20 approval requirement");
+        throw new Error('Expected an ERC-20 approval requirement');
       }
       expect(nonRecipientApproval.action.args.amount).toBe(maxUint256);
     });
 
-    test("error: InputExceedsMaxError for a deadline beyond the fee projection horizon", () => {
+    test('error: InputExceedsMaxError for a deadline beyond the fee projection horizon', () => {
       const now = 1_800_000_000n;
       const horizon = Time.s.from.d(365n);
       const horizonDeadline = now + horizon;
@@ -1612,12 +1543,12 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       if (!(caught instanceof InputExceedsMaxError)) {
         throw caught;
       }
-      expect(caught.field).toBe("deadline");
+      expect(caught.field).toBe('deadline');
       expect(caught.value).toBe(distantDeadline);
       expect(caught.max).toBe(horizonDeadline);
     });
 
-    test("error: VaultV2ForceWithdrawFeeSharesExceedBurnError when fee mints reach the burn bound", () => {
+    test('error: VaultV2ForceWithdrawFeeSharesExceedBurnError when fee mints reach the burn bound', () => {
       const vaultData = vaultV2ExitData({
         managementFee: 40_000_000_000n,
         feeRecipient: IN_KIND_USER,
@@ -1638,9 +1569,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       } catch (error) {
         caught = error;
       }
-      expect(caught).toBeInstanceOf(
-        VaultV2ForceWithdrawFeeSharesExceedBurnError,
-      );
+      expect(caught).toBeInstanceOf(VaultV2ForceWithdrawFeeSharesExceedBurnError);
       if (!(caught instanceof VaultV2ForceWithdrawFeeSharesExceedBurnError)) {
         throw caught;
       }
@@ -1651,12 +1580,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         exitAssets: 51n,
         timestamp: now,
       });
-      const projectionTimestamp = MathLib.min(
-        deadline,
-        now + Time.s.from.d(365n),
-      );
-      const { vault: projectedVaultData } =
-        vaultData.accrueInterest(projectionTimestamp);
+      const projectionTimestamp = MathLib.min(deadline, now + Time.s.from.d(365n));
+      const { vault: projectedVaultData } = vaultData.accrueInterest(projectionTimestamp);
       expect(caught.sharesBurnt).toBe(
         computeVaultV2ForceWithdrawMinSharesBurnt({
           vaultData: projectedVaultData,
@@ -1672,7 +1597,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       );
     });
 
-    test("error: projects fee mints through the deadline", () => {
+    test('error: projects fee mints through the deadline', () => {
       const vaultData = vaultV2ExitData({
         managementFee: 10_000_000_000_000n,
         feeRecipient: IN_KIND_USER,
@@ -1712,9 +1637,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         timestamp: now,
       });
       const { vault: projectedVaultData } = vaultData.accrueInterest(deadline);
-      expect(caught).toBeInstanceOf(
-        VaultV2ForceWithdrawFeeSharesExceedBurnError,
-      );
+      expect(caught).toBeInstanceOf(VaultV2ForceWithdrawFeeSharesExceedBurnError);
       if (!(caught instanceof VaultV2ForceWithdrawFeeSharesExceedBurnError)) {
         throw caught;
       }
@@ -1733,7 +1656,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       );
     });
 
-    test("behavior: an equivalent handle builds the same signed transaction without getRequirements()", async () => {
+    test('behavior: an equivalent handle builds the same signed transaction without getRequirements()', async () => {
       const now = 1_800_000_000n;
       const handle = createMockClient(mainnet);
       mockRequirements(handle, { nonce: 0n });
@@ -1744,12 +1667,10 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const requirements = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const requirements = await withChainTimestamp(now, () => exit.getRequirements());
       const requirement = requirements.find(isRequirementSignature);
-      if (requirement?.action.type !== "permit") {
-        throw new Error("Expected a permit requirement");
+      if (requirement?.action.type !== 'permit') {
+        throw new Error('Expected a permit requirement');
       }
       const signature = {
         action: requirement.action,
@@ -1788,7 +1709,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       });
     });
 
-    test("error: BundlesPermitMismatchError for a permit with a different amount, deadline or spender", async () => {
+    test('error: BundlesPermitMismatchError for a permit with a different amount, deadline or spender', async () => {
       const now = 1_800_000_000n;
       const handle = createMockClient(mainnet);
       mockRequirements(handle, { nonce: 0n });
@@ -1799,12 +1720,10 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const requirements = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const requirements = await withChainTimestamp(now, () => exit.getRequirements());
       const requirement = requirements.find(isRequirementSignature);
-      if (requirement?.action.type !== "permit") {
-        throw new Error("Expected a permit requirement");
+      if (requirement?.action.type !== 'permit') {
+        throw new Error('Expected a permit requirement');
       }
       const signature = {
         action: requirement.action,
@@ -1841,8 +1760,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         ]),
       ).toThrowError(
         expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field: "amount",
+          name: 'BundlesPermitMismatchError',
+          field: 'amount',
         }),
       );
       expect(() =>
@@ -1864,8 +1783,8 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         ]),
       ).toThrowError(
         expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field: "deadline",
+          name: 'BundlesPermitMismatchError',
+          field: 'deadline',
         }),
       );
       expect(() =>
@@ -1880,13 +1799,13 @@ describe("MorphoVaultV2.forceWithdraw", () => {
         ]),
       ).toThrowError(
         expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field: "spender",
+          name: 'BundlesPermitMismatchError',
+          field: 'spender',
         }),
       );
     });
 
-    test("behavior: does not reject a permit whose nonce differs from the live nonce", async () => {
+    test('behavior: does not reject a permit whose nonce differs from the live nonce', async () => {
       const now = 1_800_000_000n;
       const handle = createMockClient(mainnet);
       mockRequirements(handle, { nonce: 0n });
@@ -1897,12 +1816,10 @@ describe("MorphoVaultV2.forceWithdraw", () => {
           userAddress: IN_KIND_USER,
         }),
       );
-      const requirements = await withChainTimestamp(now, () =>
-        exit.getRequirements(),
-      );
+      const requirements = await withChainTimestamp(now, () => exit.getRequirements());
       const requirement = requirements.find(isRequirementSignature);
-      if (requirement?.action.type !== "permit") {
-        throw new Error("Expected a permit requirement");
+      if (requirement?.action.type !== 'permit') {
+        throw new Error('Expected a permit requirement');
       }
       const signature = {
         action: {
@@ -1952,7 +1869,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).not.toThrow();
     });
 
-    test("behavior: the coverage error reports an exit that does succeed", () => {
+    test('behavior: the coverage error reports an exit that does succeed', () => {
       const handle = createMockClient(mainnet);
       const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
       let reported: bigint | undefined;
@@ -1977,7 +1894,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       ).not.toThrow();
     });
 
-    test("behavior: the user is never quoted more assets than exitAssets", () => {
+    test('behavior: the user is never quoted more assets than exitAssets', () => {
       const handle = createMockClient(mainnet);
       const vaultData = vaultV2ExitData({
         assetBalance: 10n,
@@ -2001,7 +1918,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       }
     });
   });
-  test("[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId", async () => {
+  test('[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId', async () => {
     const handle = createMockClient(mainnet);
     const exit = vaultFor(handle).forceWithdraw({
       exitAssets: 51n,
@@ -2014,11 +1931,7 @@ describe("MorphoVaultV2.forceWithdraw", () => {
       userAddress: IN_KIND_USER,
     });
     answerWrongChain(handle);
-    await expect(exit.getRequirements()).rejects.toBeInstanceOf(
-      ChainIdMismatchError,
-    );
-    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(exit.getRequirements()).rejects.toBeInstanceOf(ChainIdMismatchError);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   });
 });

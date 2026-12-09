@@ -1,19 +1,17 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { maxUint256 } from "viem";
-import type {
-  BlueSupplyCollateralAction,
-  Transaction,
-} from "../../types/index.js";
-import { encodeBlueSupplyCollateralBorrow } from "./encode.js";
-import type { BlueSupplyCollateralParams } from "./supplyCollateral.js";
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { maxUint256 } from 'viem';
+
+import type { BlueSupplyCollateralAction, Transaction } from '../../types/index.js';
+import type { BlueSupplyCollateralParams } from './supplyCollateral.js';
+
+import { encodeBlueSupplyCollateralBorrow } from './encode.js';
 import {
   type BlueSupplyCollateralBorrowInput,
   parseBlueSupplyCollateralBorrow,
-} from "./supplyCollateralBorrow.internal.js";
+} from './supplyCollateralBorrow.internal.js';
 
 /** Complete collateral-supply input with borrowing disabled. @internal */
-export interface BlueSupplyCollateralInput
-  extends BlueSupplyCollateralBorrowInput {
+export interface BlueSupplyCollateralInput extends BlueSupplyCollateralBorrowInput {
   readonly borrowAssets: 0n;
 }
 
@@ -21,12 +19,12 @@ export interface BlueSupplyCollateralInput
 export const parseBlueSupplyCollateral = (
   params: BlueSupplyCollateralParams & {
     readonly args: Pick<
-      Parameters<typeof parseBlueSupplyCollateralBorrow>[0]["args"],
-      "authorizationSignature" | "reallocations"
+      Parameters<typeof parseBlueSupplyCollateralBorrow>[0]['args'],
+      'authorizationSignature' | 'reallocations'
     >;
   },
 ): BlueSupplyCollateralInput &
-  Pick<ReturnType<typeof parseBlueSupplyCollateralBorrow>, "bound"> => ({
+  Pick<ReturnType<typeof parseBlueSupplyCollateralBorrow>, 'bound'> => ({
   ...parseBlueSupplyCollateralBorrow({
     ...params,
     args: {
@@ -53,6 +51,6 @@ export const buildBlueSupplyCollateral = (
   const transaction = encodeBlueSupplyCollateralBorrow(parsed);
   return deepFreeze({
     ...transaction,
-    action: { ...transaction.action, type: "blueSupplyCollateral" },
+    action: { ...transaction.action, type: 'blueSupplyCollateral' },
   });
 };

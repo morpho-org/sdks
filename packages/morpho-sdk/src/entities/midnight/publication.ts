@@ -1,4 +1,4 @@
-import { UnknownDataError } from "@morpho-org/blue-sdk";
+import { UnknownDataError } from '@morpho-org/blue-sdk';
 import {
   DEFAULT_TICK_SPACING,
   Market,
@@ -8,14 +8,12 @@ import {
   type Offer,
   RateRatifierV1,
   type Tree,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress, MathLib } from "@morpho-org/morpho-ts";
-import { type Address, type Client, maxUint256, zeroAddress } from "viem";
-import { getBlock, getBlockNumber, getCode, readContract } from "viem/actions";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress, MathLib } from '@morpho-org/morpho-ts';
+import { type Address, type Client, maxUint256, zeroAddress } from 'viem';
+import { getBlock, getBlockNumber, getCode, readContract } from 'viem/actions';
+
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
 import {
   MidnightMarketLiquidationCursorNotEnabledError,
   MidnightMarketLltvNotEnabledError,
@@ -31,21 +29,21 @@ import {
   MidnightOfferRateBoundUnreachableError,
   MidnightOfferTickSpacingError,
   MidnightOfferZeroPriceSellError,
-} from "../../types/midnightPublicationError.js";
+} from '../../types/midnightPublicationError.js';
 
 // Midnight.sol `touchMarket` rejects markets maturing more than 100 years after creation.
 const MAX_TIME_TO_MATURITY = 100n * 365n * 86_400n;
 
 function requirePublicationState<T>(value: T | undefined): T {
   if (value === undefined) {
-    throw new UnknownDataError("Missing Midnight publication state.");
+    throw new UnknownDataError('Missing Midnight publication state.');
   }
   return value;
 }
 
 /** @internal */
 const offerMarketParams = (offer: Offer) =>
-  "params" in offer.market ? offer.market.params : offer.market;
+  'params' in offer.market ? offer.market.params : offer.market;
 
 /** Onchain state used to validate one Midnight maker offer before publication.
  *
@@ -99,12 +97,9 @@ function validateOfferTerms({
   readonly offer: Offer;
   readonly state: MidnightMakerOfferState;
   readonly index: number;
-  readonly marketId: Market["id"];
+  readonly marketId: Market['id'];
 }) {
-  const capacity =
-    BigInt(offer.maxAssets) > 0n
-      ? BigInt(offer.maxAssets)
-      : BigInt(offer.maxUnits);
+  const capacity = BigInt(offer.maxAssets) > 0n ? BigInt(offer.maxAssets) : BigInt(offer.maxUnits);
   if (state.consumed >= capacity) {
     throw new MidnightOfferGroupConsumedError({
       index,
@@ -150,8 +145,7 @@ function validateOfferRate({
 }) {
   let timestamp = offer.buy ? expiry : MathLib.max(now, BigInt(offer.start));
   if (!offer.buy && rate > 0n) {
-    const maxTimeToMaturity =
-      (maxUint256 - MathLib.WAD * MathLib.WAD - MathLib.WAD + 1n) / rate;
+    const maxTimeToMaturity = (maxUint256 - MathLib.WAD * MathLib.WAD - MathLib.WAD + 1n) / rate;
     const marketMaturity = state.market.params.maturity;
     timestamp = MathLib.max(timestamp, marketMaturity - maxTimeToMaturity);
     if (timestamp > expiry || timestamp > marketMaturity) {
@@ -192,9 +186,9 @@ function validateUncreatedMarket({
   readonly maturity: bigint;
   readonly expiry: bigint;
   readonly now: bigint;
-  readonly marketCreationTime?: "expiry" | "now";
+  readonly marketCreationTime?: 'expiry' | 'now';
 }) {
-  const marketCreationTimestamp = marketCreationTime === "now" ? now : expiry;
+  const marketCreationTimestamp = marketCreationTime === 'now' ? now : expiry;
   const maxMaturity = marketCreationTimestamp + MAX_TIME_TO_MATURITY;
   if (maturity > maxMaturity) {
     throw new MidnightMarketMaturityTooFarError({
@@ -203,10 +197,7 @@ function validateUncreatedMarket({
       maxMaturity,
     });
   }
-  for (const [
-    collateralIndex,
-    collateral,
-  ] of offerMarket.collateralParams.entries()) {
+  for (const [collateralIndex, collateral] of offerMarket.collateralParams.entries()) {
     if (!state.lltvEnabled[collateralIndex]) {
       throw new MidnightMarketLltvNotEnabledError({
         index,
@@ -262,12 +253,12 @@ function validateUncreatedMarket({
  * ```
  */
 export function validateMidnightMakerOfferStates(params: {
-  readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
+  readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
   readonly states: readonly MidnightMakerOfferState[];
   readonly now: bigint;
-  readonly marketCreationTime?: "expiry" | "now";
+  readonly marketCreationTime?: 'expiry' | 'now';
 }): void {
-  const rateEntries = params.tree.type === "rateV1" ? params.tree.entries : [];
+  const rateEntries = params.tree.type === 'rateV1' ? params.tree.entries : [];
 
   params.tree.offers.forEach((offer, index) => {
     const state = requirePublicationState(params.states[index]);
@@ -293,7 +284,7 @@ export function validateMidnightMakerOfferStates(params: {
 
     // Reject inaccessible terms before evaluating rate reachability.
     validateOfferTerms({ offer, state, index, marketId });
-    if (params.tree.type === "rateV1") {
+    if (params.tree.type === 'rateV1') {
       const rate = BigInt(requirePublicationState(rateEntries[index]).rate);
       // Reject rate bounds that cannot become fillable.
       validateOfferRate({ offer, state, index, rate, now: params.now, expiry });
@@ -350,7 +341,7 @@ export function validateMidnightMakerOfferStates(params: {
 export async function fetchMidnightMakerOfferStates(params: {
   readonly client: Client;
   readonly chainId: number;
-  readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
+  readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
   readonly blockNumber?: bigint;
 }): Promise<{
   readonly states: readonly MidnightMakerOfferState[];
@@ -371,10 +362,9 @@ export async function fetchMidnightMakerOfferStatesWithChainCheck(
   readonly now: bigint;
 }> {
   await chainCheck();
-  const blockNumber =
-    params.blockNumber ?? (await getBlockNumber(params.client));
+  const blockNumber = params.blockNumber ?? (await getBlockNumber(params.client));
   const block = await getBlock(params.client, { blockNumber });
-  const midnight = getChainAddress(params.chainId, "midnight");
+  const midnight = getChainAddress(params.chainId, 'midnight');
   const targets = collectPublicationReadTargets(params.tree);
   const { collaterals } = targets;
   const values = await readPublicationContractState({
@@ -383,12 +373,8 @@ export async function fetchMidnightMakerOfferStatesWithChainCheck(
     blockNumber,
     targets,
   });
-  const {
-    marketById,
-    consumedByGroup,
-    positionByOwner,
-    collateralStateByMarket,
-  } = indexPublicationContractState({ targets, values });
+  const { marketById, consumedByGroup, positionByOwner, collateralStateByMarket } =
+    indexPublicationContractState({ targets, values });
   const codeByOracle = new Map(
     await Promise.all(
       [...new Set(collaterals.map(({ oracleKey }) => oracleKey))].map(
@@ -431,7 +417,7 @@ export async function fetchMidnightMakerOfferStatesWithChainCheck(
         ? offerMarketParams(offer).collateralParams.map(
             (collateral) =>
               codeByOracle.get(collateral.oracle.toLowerCase()) !== undefined &&
-              codeByOracle.get(collateral.oracle.toLowerCase()) !== "0x",
+              codeByOracle.get(collateral.oracle.toLowerCase()) !== '0x',
           )
         : [],
     };
@@ -440,7 +426,7 @@ export async function fetchMidnightMakerOfferStatesWithChainCheck(
 }
 
 /** Deduplicates the market, group, owner and collateral reads for a maker tree. @internal */
-function collectPublicationReadTargets(tree: Tree<"priceV1"> | Tree<"rateV1">) {
+function collectPublicationReadTargets(tree: Tree<'priceV1'> | Tree<'rateV1'>) {
   const markets = [
     ...new Map(
       tree.offers.map((offer) => {
@@ -478,10 +464,7 @@ function collectPublicationReadTargets(tree: Tree<"priceV1"> | Tree<"rateV1">) {
   );
   const defaultFeeTokens = [
     ...new Map(
-      markets.map(({ market }) => [
-        market.loanToken.toLowerCase(),
-        market.loanToken,
-      ]),
+      markets.map(({ market }) => [market.loanToken.toLowerCase(), market.loanToken]),
     ).values(),
   ];
   return { markets, groups, owners, collaterals, defaultFeeTokens };
@@ -506,7 +489,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "marketState" as const,
+          functionName: 'marketState' as const,
           args: [id] as const,
           blockNumber,
         }),
@@ -517,7 +500,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "consumed" as const,
+          functionName: 'consumed' as const,
           args: [maker, group] as const,
           blockNumber,
         }),
@@ -528,7 +511,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "credit" as const,
+          functionName: 'credit' as const,
           args: [id, maker] as const,
           blockNumber,
         }),
@@ -539,7 +522,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "debt" as const,
+          functionName: 'debt' as const,
           args: [id, maker] as const,
           blockNumber,
         }),
@@ -550,7 +533,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "defaultContinuousFee" as const,
+          functionName: 'defaultContinuousFee' as const,
           args: [loanToken] as const,
           blockNumber,
         }),
@@ -561,7 +544,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "isLltvEnabled" as const,
+          functionName: 'isLltvEnabled' as const,
           args: [collateral.lltv] as const,
           blockNumber,
         }),
@@ -572,7 +555,7 @@ async function readPublicationContractState({
         readContract(client, {
           address: midnight,
           abi: midnightAbi,
-          functionName: "isLiquidationCursorEnabled" as const,
+          functionName: 'isLiquidationCursorEnabled' as const,
           args: [collateral.liquidationCursor] as const,
           blockNumber,
         }),
@@ -624,9 +607,7 @@ function indexPublicationContractState({
       ] = requirePublicationState(marketStates[index]);
       const effectiveContinuousFee =
         tickSpacing === 0
-          ? requirePublicationState(
-              defaultFeeByLoanToken.get(marketParams.loanToken.toLowerCase()),
-            )
+          ? requirePublicationState(defaultFeeByLoanToken.get(marketParams.loanToken.toLowerCase()))
           : continuousFee;
       return [
         id.toLowerCase(),
@@ -673,9 +654,7 @@ function indexPublicationContractState({
     markets.map(({ id, market }) => [
       id.toLowerCase(),
       market.collateralParams.map((_, index) =>
-        requirePublicationState(
-          collateralStateByKey.get(`${id.toLowerCase()}:${index}`),
-        ),
+        requirePublicationState(collateralStateByKey.get(`${id.toLowerCase()}:${index}`)),
       ),
     ]),
   );

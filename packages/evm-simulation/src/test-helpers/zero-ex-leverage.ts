@@ -1,23 +1,13 @@
-import {
-  addressesRegistry,
-  registerCustomAddresses,
-} from "@morpho-org/blue-sdk";
+import { addressesRegistry, registerCustomAddresses } from '@morpho-org/blue-sdk';
 import {
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
   zeroExSettlerAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  type Address,
-  encodeFunctionData,
-  type Hex,
-  zeroAddress,
-  zeroHash,
-} from "viem";
+} from '@morpho-org/morpho-sdk/abis';
+import { type Address, encodeFunctionData, type Hex, zeroAddress, zeroHash } from 'viem';
 
 /** Test adapter: the leverage bundle address the unit tests register on Base. */
-export const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address =
-  "0x4444444444444444444444444444444444444444";
+export const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address = '0x4444444444444444444444444444444444444444';
 
 /** Test adapter: registers `bundle` as `chainId`'s ZeroExLeverageBundlesV1. */
 export const registerTestZeroExLeverageBundle = (
@@ -37,8 +27,7 @@ export const registerTestZeroExLeverageBundle = (
 };
 
 /** Test adapter: the oracle of the market every test leverage call names; tests answer its `price()`. */
-export const TEST_LEVER_ORACLE: Address =
-  "0x00000000000000000000000000000000000000AC";
+export const TEST_LEVER_ORACLE: Address = '0x00000000000000000000000000000000000000AC';
 
 /** Test adapter: an oracle price at which the default test Lever's worst price equals the oracle price. */
 export const TEST_LEVER_ORACLE_PRICE = 10n ** 36n;
@@ -74,7 +63,7 @@ export const encodeZeroExLever = ({
 }): Hex =>
   encodeFunctionData({
     abi: zeroExLeverageBundlesV1Abi,
-    functionName: "zeroExLeverageBundlesV1Lever",
+    functionName: 'zeroExLeverageBundlesV1Lever',
     args: [
       { ...MARKET_PARAMS, oracle },
       1n,
@@ -96,12 +85,8 @@ export const encodeZeroExSettlerExecute = (
 ): Hex =>
   encodeFunctionData({
     abi: zeroExSettlerAbi,
-    functionName: "execute",
-    args: [
-      { recipient, buyToken: zeroAddress, minAmountOut: 1n },
-      [],
-      zeroHash,
-    ],
+    functionName: 'execute',
+    args: [{ recipient, buyToken: zeroAddress, minAmountOut: 1n }, [], zeroHash],
   });
 
 /**
@@ -112,33 +97,33 @@ export const encodeZeroExExec = (
   operator: Address,
   {
     target = operator,
-    settlerData = "0x",
+    settlerData = '0x',
   }: { readonly target?: Address; readonly settlerData?: Hex } = {},
 ): Hex =>
   encodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
-    functionName: "exec",
+    functionName: 'exec',
     args: [operator, zeroAddress, 1n, target, settlerData],
   });
 
 /** Test adapter: ZeroExLeverageBundlesV1 entry point calldata carrying `swapData`. */
 export const encodeZeroExLeverageCall = (
-  entry: "lever" | "delever" | "close",
+  entry: 'lever' | 'delever' | 'close',
   swapData: Hex,
 ): Hex => {
   switch (entry) {
-    case "lever":
+    case 'lever':
       return encodeZeroExLever({ swapData });
-    case "delever":
+    case 'delever':
       return encodeFunctionData({
         abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Delever",
+        functionName: 'zeroExLeverageBundlesV1Delever',
         args: [MARKET_PARAMS, 1n, 1n, swapData, 1n, 1n],
       });
-    case "close":
+    case 'close':
       return encodeFunctionData({
         abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Close",
+        functionName: 'zeroExLeverageBundlesV1Close',
         args: [MARKET_PARAMS, 1n, 1n, swapData, 1n],
       });
   }

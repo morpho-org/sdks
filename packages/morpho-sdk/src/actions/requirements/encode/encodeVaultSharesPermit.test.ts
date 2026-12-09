@@ -1,6 +1,6 @@
-import { Eip5267Domain, getChainAddress, Token } from "@morpho-org/blue-sdk";
-import { MissingPermitDomainNameError } from "@morpho-org/blue-sdk-viem";
-import { Time } from "@morpho-org/morpho-ts";
+import { Eip5267Domain, getChainAddress, Token } from '@morpho-org/blue-sdk';
+import { MissingPermitDomainNameError } from '@morpho-org/blue-sdk-viem';
+import { Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   createWalletClient,
@@ -8,52 +8,53 @@ import {
   maxUint256,
   verifyTypedData,
   zeroHash,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   AddressMismatchError,
   ExpiredDeadlineError,
   InputExceedsMaxError,
   NonPositiveInputError,
   UnsupportedErc20ApprovalSpenderError,
-} from "../../../types/index.js";
-import { selectBundlesSharesPermitSignature } from "../../bundles/common.js";
-import { encodeVaultSharesPermit } from "./encodeVaultSharesPermit.js";
+} from '../../../types/index.js';
+import { selectBundlesSharesPermitSignature } from '../../bundles/common.js';
+import { encodeVaultSharesPermit } from './encodeVaultSharesPermit.js';
 
-const vault = "0x0000000000000000000000000000000000002001" as const;
-const spender = getChainAddress(mainnet.id, "bundles.vaultExitBundlesV1");
-const otherSpender = "0x0000000000000000000000000000000000002999" as const;
+const vault = '0x0000000000000000000000000000000000002001' as const;
+const spender = getChainAddress(mainnet.id, 'bundles.vaultExitBundlesV1');
+const otherSpender = '0x0000000000000000000000000000000000002999' as const;
 const amount = 500n;
 const deadline = Time.timestamp() + 3_600n;
 const permitTypes = {
   Permit: [
-    { name: "owner", type: "address" },
-    { name: "spender", type: "address" },
-    { name: "value", type: "uint256" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
+    { name: 'owner', type: 'address' },
+    { name: 'spender', type: 'address' },
+    { name: 'value', type: 'uint256' },
+    { name: 'nonce', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' },
   ],
 } as const;
 const account = privateKeyToAccount(
-  "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 );
 const walletClient = createWalletClient({
   account,
   chain: mainnet,
   transport: custom({
     request: async () => {
-      throw new Error("Unexpected RPC request");
+      throw new Error('Unexpected RPC request');
     },
   }),
 });
 
-describe("encodeVaultSharesPermit", () => {
-  test("default: signs an unlimited Vault V2 permit", async () => {
+describe('encodeVaultSharesPermit', () => {
+  test('default: signs an unlimited Vault V2 permit', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -63,7 +64,7 @@ describe("encodeVaultSharesPermit", () => {
     const signed = await requirement.sign(walletClient, account.address);
 
     expect(signed.action).toMatchObject({
-      type: "permit",
+      type: 'permit',
       args: { spender, amount: maxUint256, deadline: deadline, nonce: 9n },
     });
     expect(signed.args).toMatchObject({
@@ -76,10 +77,10 @@ describe("encodeVaultSharesPermit", () => {
     expect(signed.args.signature).toMatch(/^0x[0-9a-f]{130}$/);
   });
 
-  test("behavior: the signed permit is consumable by the bundles shares selector", async () => {
+  test('behavior: the signed permit is consumable by the bundles shares selector', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -88,7 +89,7 @@ describe("encodeVaultSharesPermit", () => {
     });
     const signed = await requirement.sign(walletClient, account.address);
     const { action } = signed;
-    if (action.type !== "permit") {
+    if (action.type !== 'permit') {
       throw new Error(`expected an ERC-2612 permit action, got ${action.type}`);
     }
 
@@ -101,10 +102,10 @@ describe("encodeVaultSharesPermit", () => {
     ).toEqual(signed);
   });
 
-  test("action.typedData carries the Vault V2 shares-permit payload", () => {
+  test('action.typedData carries the Vault V2 shares-permit payload', () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -114,7 +115,7 @@ describe("encodeVaultSharesPermit", () => {
 
     const typedData = requirement.action.typedData;
 
-    expect(typedData.primaryType).toBe("Permit");
+    expect(typedData.primaryType).toBe('Permit');
     expect(typedData.types).toEqual(permitTypes);
     expect(typedData.domain).toMatchObject({
       chainId: mainnet.id,
@@ -129,10 +130,10 @@ describe("encodeVaultSharesPermit", () => {
     });
   });
 
-  test("error: sign throws AddressMismatchError when signer differs from owner", async () => {
+  test('error: sign throws AddressMismatchError when signer differs from owner', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -141,17 +142,14 @@ describe("encodeVaultSharesPermit", () => {
     });
 
     await expect(
-      requirement.sign(
-        walletClient,
-        "0x1111111111111111111111111111111111111111",
-      ),
+      requirement.sign(walletClient, '0x1111111111111111111111111111111111111111'),
     ).rejects.toBeInstanceOf(AddressMismatchError);
   });
 
-  test("behavior: signing action.typedData externally matches sign()", async () => {
+  test('behavior: signing action.typedData externally matches sign()', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -173,11 +171,11 @@ describe("encodeVaultSharesPermit", () => {
     ).resolves.toBe(true);
   });
 
-  test("error: MissingPermitDomainNameError", () => {
+  test('error: MissingPermitDomainNameError', () => {
     expect(() =>
       encodeVaultSharesPermit({
         vault: new Token({ address: vault }),
-        version: "vaultV1",
+        version: 'vaultV1',
         spender,
         owner: account.address,
         chainId: mainnet.id,
@@ -187,10 +185,10 @@ describe("encodeVaultSharesPermit", () => {
     ).toThrow(MissingPermitDomainNameError);
   });
 
-  test("behavior: signs a standard Vault V1 permit", async () => {
+  test('behavior: signs a standard Vault V1 permit', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V1" }),
-      version: "vaultV1",
+      vault: new Token({ address: vault, name: 'Vault V1' }),
+      version: 'vaultV1',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -198,21 +196,18 @@ describe("encodeVaultSharesPermit", () => {
       deadline: deadline,
     });
 
-    await expect(
-      requirement.sign(walletClient, account.address),
-    ).resolves.toMatchObject({ args: { amount: maxUint256, nonce: 3n } });
+    await expect(requirement.sign(walletClient, account.address)).resolves.toMatchObject({
+      args: { amount: maxUint256, nonce: 3n },
+    });
   });
 
-  test("behavior: accepts the VaultBundlesV1 spender", () => {
-    const vaultBundlesV1 = getChainAddress(
-      mainnet.id,
-      "bundles.vaultBundlesV1",
-    );
+  test('behavior: accepts the VaultBundlesV1 spender', () => {
+    const vaultBundlesV1 = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
 
     expect(() =>
       encodeVaultSharesPermit({
-        vault: new Token({ address: vault, name: "Vault V1" }),
-        version: "vaultV1",
+        vault: new Token({ address: vault, name: 'Vault V1' }),
+        version: 'vaultV1',
         spender: vaultBundlesV1,
         owner: account.address,
         chainId: mainnet.id,
@@ -222,10 +217,10 @@ describe("encodeVaultSharesPermit", () => {
     ).not.toThrow();
   });
 
-  test("behavior: snapshots permit inputs before signing", async () => {
+  test('behavior: snapshots permit inputs before signing', async () => {
     const params = {
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2" as const,
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2' as const,
       spender: spender as Address,
       owner: account.address,
       chainId: mainnet.id,
@@ -241,7 +236,7 @@ describe("encodeVaultSharesPermit", () => {
       signature: signed.args.signature,
       domain: { chainId: mainnet.id, verifyingContract: vault },
       types: permitTypes,
-      primaryType: "Permit",
+      primaryType: 'Permit',
       message: {
         owner: account.address,
         spender,
@@ -258,11 +253,11 @@ describe("encodeVaultSharesPermit", () => {
   test("behavior: does not freeze the caller's Vault V1 EIP-5267 domain", () => {
     const token = new Token({
       address: vault,
-      name: "Vault V1",
+      name: 'Vault V1',
       eip5267Domain: new Eip5267Domain({
-        fields: "0x0f",
-        name: "Frozen Vault V1",
-        version: "1",
+        fields: '0x0f',
+        name: 'Frozen Vault V1',
+        version: '1',
         chainId: BigInt(mainnet.id),
         verifyingContract: vault,
         salt: zeroHash,
@@ -272,7 +267,7 @@ describe("encodeVaultSharesPermit", () => {
 
     const requirement = encodeVaultSharesPermit({
       vault: token,
-      version: "vaultV1",
+      version: 'vaultV1',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -285,23 +280,23 @@ describe("encodeVaultSharesPermit", () => {
     expect(Object.isFrozen(token.eip5267Domain)).toBe(false);
   });
 
-  test("behavior: snapshots the Vault V1 permit domain before signing", async () => {
+  test('behavior: snapshots the Vault V1 permit domain before signing', async () => {
     const extensions: bigint[] = [];
     const requirement = encodeVaultSharesPermit({
       vault: new Token({
         address: vault,
-        name: "Vault V1",
+        name: 'Vault V1',
         eip5267Domain: new Eip5267Domain({
-          fields: "0x0f",
-          name: "Snapshot Vault V1",
-          version: "1",
+          fields: '0x0f',
+          name: 'Snapshot Vault V1',
+          version: '1',
           chainId: BigInt(mainnet.id),
           verifyingContract: vault,
           salt: zeroHash,
           extensions,
         }),
       }),
-      version: "vaultV1",
+      version: 'vaultV1',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -315,13 +310,13 @@ describe("encodeVaultSharesPermit", () => {
       address: account.address,
       signature: signed.args.signature,
       domain: {
-        name: "Snapshot Vault V1",
-        version: "1",
+        name: 'Snapshot Vault V1',
+        version: '1',
         chainId: mainnet.id,
         verifyingContract: vault,
       },
       types: permitTypes,
-      primaryType: "Permit",
+      primaryType: 'Permit',
       message: {
         owner: account.address,
         spender,
@@ -334,27 +329,27 @@ describe("encodeVaultSharesPermit", () => {
     expect(signatureMatchesPreparedDomain).toBe(true);
   });
 
-  test("error: AddressMismatchError binds sign() to the prepared owner", async () => {
+  test('error: AddressMismatchError binds sign() to the prepared owner', async () => {
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
-      owner: "0x0000000000000000000000000000000000002999",
+      owner: '0x0000000000000000000000000000000000002999',
       chainId: mainnet.id,
       nonce: 0n,
       deadline: deadline,
     });
 
-    await expect(
-      requirement.sign(walletClient, account.address),
-    ).rejects.toBeInstanceOf(AddressMismatchError);
+    await expect(requirement.sign(walletClient, account.address)).rejects.toBeInstanceOf(
+      AddressMismatchError,
+    );
   });
 
-  test("error: ExpiredDeadlineError when deadline is not in the future", () => {
+  test('error: ExpiredDeadlineError when deadline is not in the future', () => {
     expect(() =>
       encodeVaultSharesPermit({
-        vault: new Token({ address: vault, name: "Vault V2" }),
-        version: "vaultV2",
+        vault: new Token({ address: vault, name: 'Vault V2' }),
+        version: 'vaultV2',
         spender,
         owner: account.address,
         chainId: mainnet.id,
@@ -364,11 +359,11 @@ describe("encodeVaultSharesPermit", () => {
     ).toThrow(ExpiredDeadlineError);
   });
 
-  test("behavior: a deadline that has passed on the wall clock is accepted with an earlier now", () => {
+  test('behavior: a deadline that has passed on the wall clock is accepted with an earlier now', () => {
     const passed = Time.timestamp() - Time.s.from.h(1n);
     const requirement = encodeVaultSharesPermit({
-      vault: new Token({ address: vault, name: "Vault V2" }),
-      version: "vaultV2",
+      vault: new Token({ address: vault, name: 'Vault V2' }),
+      version: 'vaultV2',
       spender,
       owner: account.address,
       chainId: mainnet.id,
@@ -380,11 +375,11 @@ describe("encodeVaultSharesPermit", () => {
     expect(requirement.action.typedData.message.deadline).toBe(passed);
   });
 
-  test("error: NonPositiveInputError when deadline is not positive", () => {
+  test('error: NonPositiveInputError when deadline is not positive', () => {
     expect(() =>
       encodeVaultSharesPermit({
-        vault: new Token({ address: vault, name: "Vault V2" }),
-        version: "vaultV2",
+        vault: new Token({ address: vault, name: 'Vault V2' }),
+        version: 'vaultV2',
         spender,
         owner: account.address,
         chainId: mainnet.id,
@@ -394,11 +389,11 @@ describe("encodeVaultSharesPermit", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: InputExceedsMaxError when deadline exceeds uint256", () => {
+  test('error: InputExceedsMaxError when deadline exceeds uint256', () => {
     expect(() =>
       encodeVaultSharesPermit({
-        vault: new Token({ address: vault, name: "Vault V2" }),
-        version: "vaultV2",
+        vault: new Token({ address: vault, name: 'Vault V2' }),
+        version: 'vaultV2',
         spender,
         owner: account.address,
         chainId: mainnet.id,
@@ -408,12 +403,12 @@ describe("encodeVaultSharesPermit", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: UnsupportedErc20ApprovalSpenderError", () => {
+  test('error: UnsupportedErc20ApprovalSpenderError', () => {
     expect(() =>
       encodeVaultSharesPermit({
-        vault: new Token({ address: vault, name: "Vault V2" }),
-        version: "vaultV2",
-        spender: "0x1111111111111111111111111111111111111111",
+        vault: new Token({ address: vault, name: 'Vault V2' }),
+        version: 'vaultV2',
+        spender: '0x1111111111111111111111111111111111111111',
         owner: account.address,
         chainId: mainnet.id,
         nonce: 0n,

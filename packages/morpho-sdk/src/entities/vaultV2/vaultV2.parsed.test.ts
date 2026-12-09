@@ -1,15 +1,16 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
-import { maxUint256 } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
+import { maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   IN_KIND_ADAPTER,
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindMarketParams,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
+} from '../../../test/fixtures/inKindRedeem.js';
 import {
   vaultV2Deposit,
   vaultV2ForceRedeem,
@@ -17,16 +18,16 @@ import {
   vaultV2InKindRedeem,
   vaultV2Redeem,
   vaultV2Withdraw,
-} from "../../actions/vaultV2/index.js";
-import { morphoViemExtension } from "../../client/index.js";
-import { computeVaultMaxSharePrice } from "../../helpers/index.js";
+} from '../../actions/vaultV2/index.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { computeVaultMaxSharePrice } from '../../helpers/index.js';
 import {
   EmptyDeallocationsError,
   InputExceedsMaxError,
   NonPositiveInputError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
-describe("Vault V2 parsed handle equivalence", () => {
+describe('Vault V2 parsed handle equivalence', () => {
   const prepare = () => {
     const mock = createMockClient(mainnet);
     const entity = mock.client
@@ -45,7 +46,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     return { mock, entity, vaultData, vault, common };
   };
 
-  test("behavior: deposit output equals standalone without RPC", () => {
+  test('behavior: deposit output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = { ...common, amount: 100n, slippageTolerance: 0n };
     const actual = entity.deposit({ ...args, vaultData }).buildTx();
@@ -67,7 +68,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: withdraw output equals standalone without RPC", () => {
+  test('behavior: withdraw output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = { ...common, amount: 100n };
     const actual = entity.withdraw({ ...args, vaultData }).buildTx();
@@ -76,7 +77,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: redeem output equals standalone without RPC", () => {
+  test('behavior: redeem output equals standalone without RPC', () => {
     const { mock, entity, vault, common } = prepare();
     const args = { ...common, shares: 100n };
     const actual = entity.redeem(args).buildTx();
@@ -85,7 +86,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: force-redeem output equals standalone without RPC", () => {
+  test('behavior: force-redeem output equals standalone without RPC', () => {
     const { mock, entity, vault, common } = prepare();
     const deallocations = [
       {
@@ -115,11 +116,9 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: force-withdraw output equals standalone with the derived bound, without RPC", () => {
+  test('behavior: force-withdraw output equals standalone with the derived bound, without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
-    const actual = entity
-      .forceWithdraw({ ...common, exitAssets: 51n, vaultData })
-      .buildTx();
+    const actual = entity.forceWithdraw({ ...common, exitAssets: 51n, vaultData }).buildTx();
     expect(actual).toEqual(
       vaultV2ForceWithdraw({
         vault,
@@ -135,7 +134,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("behavior: in-kind output equals standalone without RPC", () => {
+  test('behavior: in-kind output equals standalone without RPC', () => {
     const { mock, entity, vaultData, vault, common } = prepare();
     const args = {
       ...common,
@@ -153,7 +152,7 @@ describe("Vault V2 parsed handle equivalence", () => {
     expect(mock.request).not.toHaveBeenCalled();
   });
 
-  test("error: static force-redeem and redeem bounds fail before requirements", () => {
+  test('error: static force-redeem and redeem bounds fail before requirements', () => {
     const { entity, common } = prepare();
     expect(() =>
       entity.forceRedeem({

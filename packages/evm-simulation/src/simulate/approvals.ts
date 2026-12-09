@@ -1,8 +1,4 @@
-import {
-  blueAbi,
-  midnightEventsAbi,
-  permit2Abi,
-} from "@morpho-org/morpho-sdk/abis";
+import { blueAbi, midnightEventsAbi, permit2Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Abi,
   type Address,
@@ -13,34 +9,30 @@ import {
   isAddressEqual,
   toEventSelector,
   zeroAddress,
-} from "viem";
+} from 'viem';
+
+import type { ApprovalLimit } from '../limits.js';
+import type { RawLog } from '../types.js';
+import type { ParsedRequest } from './request/parse-request.js';
+
 import {
   ApprovalCheckUnavailableError,
   UnexpectedMidnightAuthorizationError,
   UnexpectedMorphoAuthorizationError,
   UnexpectedTokenApprovalError,
-} from "../errors.js";
-import type { ApprovalLimit } from "../limits.js";
-import type { RawLog } from "../types.js";
-import type { ParsedRequest } from "./request/parse-request.js";
+} from '../errors.js';
 
-const ERC20_APPROVAL_TOPIC = toEventSelector(
-  getAbiItem({ abi: erc20Abi, name: "Approval" }),
-);
+const ERC20_APPROVAL_TOPIC = toEventSelector(getAbiItem({ abi: erc20Abi, name: 'Approval' }));
 const ERC721_APPROVAL_FOR_ALL_TOPIC = toEventSelector(
-  getAbiItem({ abi: erc721Abi, name: "ApprovalForAll" }),
+  getAbiItem({ abi: erc721Abi, name: 'ApprovalForAll' }),
 );
-const PERMIT2_APPROVAL_TOPIC = toEventSelector(
-  getAbiItem({ abi: permit2Abi, name: "Approval" }),
-);
-const PERMIT2_PERMIT_TOPIC = toEventSelector(
-  getAbiItem({ abi: permit2Abi, name: "Permit" }),
-);
+const PERMIT2_APPROVAL_TOPIC = toEventSelector(getAbiItem({ abi: permit2Abi, name: 'Approval' }));
+const PERMIT2_PERMIT_TOPIC = toEventSelector(getAbiItem({ abi: permit2Abi, name: 'Permit' }));
 const MORPHO_AUTHORIZATION_TOPIC = toEventSelector(
-  getAbiItem({ abi: blueAbi, name: "SetAuthorization" }),
+  getAbiItem({ abi: blueAbi, name: 'SetAuthorization' }),
 );
 const MIDNIGHT_AUTHORIZATION_TOPIC = toEventSelector(
-  getAbiItem({ abi: midnightEventsAbi, name: "SetIsAuthorized" }),
+  getAbiItem({ abi: midnightEventsAbi, name: 'SetIsAuthorized' }),
 );
 
 /** Addresses used to attribute Permit2, Morpho and Midnight events to the chain registry. @internal */
@@ -59,7 +51,7 @@ const tokenApprovalAllowed = (params: {
 }): boolean =>
   params.allowed.some(
     (limit) =>
-      limit.type === "token" &&
+      limit.type === 'token' &&
       isAddressEqual(limit.token, params.token) &&
       isAddressEqual(limit.owner, params.owner) &&
       isAddressEqual(limit.spender, params.spender),
@@ -72,7 +64,7 @@ const morphoAuthorizationAllowed = (params: {
 }): boolean =>
   params.allowed.some(
     (limit) =>
-      limit.type === "morphoAuthorization" &&
+      limit.type === 'morphoAuthorization' &&
       isAddressEqual(limit.authorizer, params.authorizer) &&
       isAddressEqual(limit.authorized, params.authorized),
   );
@@ -112,14 +104,14 @@ const decode = <TAbi extends Abi>(params: {
  * @internal
  */
 export function assertPendingApprovals(params: {
-  readonly authorizations: ParsedRequest["authorizations"];
+  readonly authorizations: ParsedRequest['authorizations'];
   readonly allowed: readonly ApprovalLimit[];
   readonly addresses: ApprovalEventAddresses;
 }): void {
   const { authorizations, allowed, addresses } = params;
   for (const authorization of authorizations) {
     switch (authorization.type) {
-      case "erc20Approval":
+      case 'erc20Approval':
         if (
           authorization.amount > 0n &&
           !tokenApprovalAllowed({
@@ -133,11 +125,11 @@ export function assertPendingApprovals(params: {
             token: authorization.token,
             owner: authorization.owner,
             spender: authorization.spender,
-            source: "authorization",
+            source: 'authorization',
           });
         }
         break;
-      case "erc2612Permit": {
+      case 'erc2612Permit': {
         const { domain, message } = authorization.typedData;
         if (
           message.value > 0n &&
@@ -152,12 +144,12 @@ export function assertPendingApprovals(params: {
             token: domain.verifyingContract,
             owner: message.owner,
             spender: message.spender,
-            source: "authorization",
+            source: 'authorization',
           });
         }
         break;
       }
-      case "permit2SignatureTransfer": {
+      case 'permit2SignatureTransfer': {
         const { owner, typedData } = authorization;
         const { permitted, spender } = typedData.message;
         if (
@@ -168,7 +160,7 @@ export function assertPendingApprovals(params: {
             token: permitted.token,
             owner,
             spender,
-            source: "authorization",
+            source: 'authorization',
             allowlistable: false,
           });
         }
@@ -185,12 +177,12 @@ export function assertPendingApprovals(params: {
             token: permitted.token,
             owner,
             spender,
-            source: "authorization",
+            source: 'authorization',
           });
         }
         break;
       }
-      case "blueAuthorization":
+      case 'blueAuthorization':
         if (
           authorization.isAuthorized &&
           !morphoAuthorizationAllowed({
@@ -202,39 +194,30 @@ export function assertPendingApprovals(params: {
           throw new UnexpectedMorphoAuthorizationError({
             authorizer: authorization.authorizer,
             authorized: authorization.authorized,
-            source: "authorization",
+            source: 'authorization',
           });
         }
         break;
-      case "blueAuthorizationSignature": {
-        if (
-          !isAddressEqual(
-            authorization.typedData.domain.verifyingContract,
-            addresses.morpho,
-          )
-        ) {
+      case 'blueAuthorizationSignature': {
+        if (!isAddressEqual(authorization.typedData.domain.verifyingContract, addresses.morpho)) {
           throw new UnexpectedMorphoAuthorizationError({
             authorizer: authorization.typedData.message.authorizer,
             authorized: authorization.typedData.message.authorized,
-            source: "authorization",
+            source: 'authorization',
             allowlistable: false,
           });
         }
-        const { authorizer, authorized, isAuthorized } =
-          authorization.typedData.message;
-        if (
-          isAuthorized &&
-          !morphoAuthorizationAllowed({ allowed, authorizer, authorized })
-        ) {
+        const { authorizer, authorized, isAuthorized } = authorization.typedData.message;
+        if (isAuthorized && !morphoAuthorizationAllowed({ allowed, authorizer, authorized })) {
           throw new UnexpectedMorphoAuthorizationError({
             authorizer,
             authorized,
-            source: "authorization",
+            source: 'authorization',
           });
         }
         break;
       }
-      case "midnightAuthorizationSignature":
+      case 'midnightAuthorizationSignature':
         // Reject signatures for an unregistered authorizer or an unlisted grant.
         assertPendingMidnightAuthorization(authorization, params);
         break;
@@ -251,19 +234,15 @@ export function assertPendingApprovals(params: {
 
 function assertPendingMidnightAuthorization(
   authorization: Extract<
-    ParsedRequest["authorizations"][number],
-    { type: "midnightAuthorizationSignature" }
+    ParsedRequest['authorizations'][number],
+    { type: 'midnightAuthorizationSignature' }
   >,
-  { allowed, addresses }: Pick<ApprovalEventParams, "allowed" | "addresses">,
+  { allowed, addresses }: Pick<ApprovalEventParams, 'allowed' | 'addresses'>,
 ): void {
-  const { authorizer, authorized, isAuthorized } =
-    authorization.typedData.message;
+  const { authorizer, authorized, isAuthorized } = authorization.typedData.message;
   if (
     addresses.ecrecoverAuthorizer === undefined ||
-    !isAddressEqual(
-      authorization.typedData.domain.verifyingContract,
-      addresses.ecrecoverAuthorizer,
-    )
+    !isAddressEqual(authorization.typedData.domain.verifyingContract, addresses.ecrecoverAuthorizer)
   ) {
     throw new UnexpectedMidnightAuthorizationError({
       onBehalf: authorizer,
@@ -275,7 +254,7 @@ function assertPendingMidnightAuthorization(
     isAuthorized &&
     !allowed.some(
       (limit) =>
-        limit.type === "midnightAuthorization" &&
+        limit.type === 'midnightAuthorization' &&
         isAddressEqual(limit.onBehalf, authorizer) &&
         isAddressEqual(limit.authorized, authorized),
     )
@@ -291,10 +270,7 @@ interface ApprovalEventParams {
   readonly logs: readonly RawLog[];
   readonly owner: Address;
   readonly allowed: readonly ApprovalLimit[];
-  readonly directTokenApprovals?: readonly Extract<
-    ApprovalLimit,
-    { type: "token" }
-  >[];
+  readonly directTokenApprovals?: readonly Extract<ApprovalLimit, { type: 'token' }>[];
   readonly addresses: ApprovalEventAddresses;
 }
 
@@ -347,16 +323,12 @@ function findApprovalEventFailure(
     return checkErc721ApprovalForAll(log, params);
   }
   if (
-    (addresses.permit2 === undefined ||
-      isAddressEqual(log.address, addresses.permit2)) &&
+    (addresses.permit2 === undefined || isAddressEqual(log.address, addresses.permit2)) &&
     (topic === PERMIT2_APPROVAL_TOPIC || topic === PERMIT2_PERMIT_TOPIC)
   ) {
     return checkPermit2Approval(log, params);
   }
-  if (
-    isAddressEqual(log.address, addresses.morpho) &&
-    topic === MORPHO_AUTHORIZATION_TOPIC
-  ) {
+  if (isAddressEqual(log.address, addresses.morpho) && topic === MORPHO_AUTHORIZATION_TOPIC) {
     return checkMorphoAuthorization(log, params);
   }
   if (
@@ -375,12 +347,12 @@ function checkErc20Approval(
   const decoded = decode({
     abi: erc20Abi,
     log,
-    eventDescription: "ERC-20 Approval event",
+    eventDescription: 'ERC-20 Approval event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "Approval") {
+  if (decoded.eventName !== 'Approval') {
     return new ApprovalCheckUnavailableError(
       `Approval event from "${log.address}" could not be identified as ERC-20 Approval. Remove the call that emits it.`,
     );
@@ -400,7 +372,7 @@ function checkErc20Approval(
       token: log.address,
       owner: eventOwner,
       spender,
-      source: "event",
+      source: 'event',
     });
   }
 }
@@ -412,26 +384,23 @@ function checkErc721Approval(
   const decoded = decode({
     abi: erc721Abi,
     log,
-    eventDescription: "ERC-721 Approval event",
+    eventDescription: 'ERC-721 Approval event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "Approval") {
+  if (decoded.eventName !== 'Approval') {
     return new ApprovalCheckUnavailableError(
       `Approval event from "${log.address}" could not be identified as ERC-721 Approval. Remove the call that emits it.`,
     );
   }
   const { owner: eventOwner, spender: approved } = decoded.args;
-  if (
-    isAddressEqual(eventOwner, owner) &&
-    !isAddressEqual(approved, zeroAddress)
-  ) {
+  if (isAddressEqual(eventOwner, owner) && !isAddressEqual(approved, zeroAddress)) {
     return new UnexpectedTokenApprovalError({
       token: log.address,
       owner: eventOwner,
       spender: approved,
-      source: "event",
+      source: 'event',
       allowlistable: false,
     });
   }
@@ -444,12 +413,12 @@ function checkErc721ApprovalForAll(
   const decoded = decode({
     abi: erc721Abi,
     log,
-    eventDescription: "ERC-721 ApprovalForAll event",
+    eventDescription: 'ERC-721 ApprovalForAll event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "ApprovalForAll") {
+  if (decoded.eventName !== 'ApprovalForAll') {
     return new ApprovalCheckUnavailableError(
       `Approval event from "${log.address}" could not be identified as ERC-721 ApprovalForAll. Remove the call that emits it.`,
     );
@@ -460,7 +429,7 @@ function checkErc721ApprovalForAll(
       token: log.address,
       owner: eventOwner,
       spender: operator,
-      source: "event",
+      source: 'event',
       allowlistable: false,
     });
   }
@@ -473,12 +442,12 @@ function checkPermit2Approval(
   const decoded = decode({
     abi: permit2Abi,
     log,
-    eventDescription: "Permit2 approval event",
+    eventDescription: 'Permit2 approval event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "Approval" && decoded.eventName !== "Permit") {
+  if (decoded.eventName !== 'Approval' && decoded.eventName !== 'Permit') {
     return new ApprovalCheckUnavailableError(
       `Approval event from "${log.address}" could not be identified as a Permit2 approval. Remove the call that emits it.`,
     );
@@ -498,38 +467,36 @@ function checkPermit2Approval(
       token,
       owner: eventOwner,
       spender,
-      source: "event",
+      source: 'event',
     });
   }
 }
 
+// Every grant needs an allowlisted authorizer, not only the sender's: a contract
+// the sender controls, such as its BlueBuyCallback, can grant its own position.
 function checkMorphoAuthorization(
   log: RawLog,
-  { owner, allowed }: ApprovalEventParams,
+  { allowed }: ApprovalEventParams,
 ): ApprovalEventFailure | undefined {
   const decoded = decode({
     abi: blueAbi,
     log,
-    eventDescription: "Morpho SetAuthorization event",
+    eventDescription: 'Morpho SetAuthorization event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "SetAuthorization") {
+  if (decoded.eventName !== 'SetAuthorization') {
     return new ApprovalCheckUnavailableError(
       `Morpho authorization event from "${log.address}" could not be identified as SetAuthorization. Remove the call that emits it.`,
     );
   }
   const { authorizer, authorized, newIsAuthorized } = decoded.args;
-  if (
-    isAddressEqual(authorizer, owner) &&
-    newIsAuthorized &&
-    !morphoAuthorizationAllowed({ allowed, authorizer, authorized })
-  ) {
+  if (newIsAuthorized && !morphoAuthorizationAllowed({ allowed, authorizer, authorized })) {
     return new UnexpectedMorphoAuthorizationError({
       authorizer,
       authorized,
-      source: "event",
+      source: 'event',
     });
   }
 }
@@ -541,12 +508,12 @@ function checkMidnightAuthorization(
   const decoded = decode({
     abi: midnightEventsAbi,
     log,
-    eventDescription: "Midnight SetIsAuthorized event",
+    eventDescription: 'Midnight SetIsAuthorized event',
   });
   if (decoded instanceof ApprovalCheckUnavailableError) {
     return decoded;
   }
-  if (decoded.eventName !== "SetIsAuthorized") {
+  if (decoded.eventName !== 'SetIsAuthorized') {
     return new ApprovalCheckUnavailableError(
       `Midnight authorization event from "${log.address}" could not be identified as SetIsAuthorized. Remove the call that emits it.`,
     );
@@ -557,7 +524,7 @@ function checkMidnightAuthorization(
     (isAddressEqual(onBehalf, owner) || isAddressEqual(caller, owner)) &&
     !allowed.some(
       (limit) =>
-        limit.type === "midnightAuthorization" &&
+        limit.type === 'midnightAuthorization' &&
         isAddressEqual(limit.onBehalf, onBehalf) &&
         isAddressEqual(limit.authorized, authorized),
     )

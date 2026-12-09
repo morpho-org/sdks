@@ -20,25 +20,24 @@ import {
   VaultV2BluePublicAllocatorConfig,
   VaultV2BluePublicAllocatorConfigUtils,
   VaultV2Utils,
-} from "@morpho-org/blue-sdk";
-import { _try, bigIntComparator } from "@morpho-org/morpho-ts";
-import { type Address, type Hash, isAddressEqual, maxUint128 } from "viem";
+} from '@morpho-org/blue-sdk';
+import { _try, bigIntComparator } from '@morpho-org/morpho-ts';
+import { type Address, type Hash, isAddressEqual, maxUint128 } from 'viem';
+
+import type { VaultV2BluePublicAllocatorOptions, VaultV2BlueReallocation } from '../types/index.js';
+
 import {
   getBlueBundlesV1PenaltyAssets,
   getBlueBundlesV1ReferralFeeAssets,
-} from "../actions/blue/common.js";
-import { DEFAULT_SUPPLY_TARGET_UTILIZATION } from "../helpers/constant.js";
-import { resolveMaxPenalty } from "../helpers/reallocationPenalty.js";
+} from '../actions/blue/common.js';
+import { DEFAULT_SUPPLY_TARGET_UTILIZATION } from '../helpers/constant.js';
+import { resolveMaxPenalty } from '../helpers/reallocationPenalty.js';
 import {
   resolveAllocatorCapHeadroom,
   resolveCapAccrualBuffer,
   resolveMaxWithdrawalUtilization,
-} from "../helpers/utilization.js";
-import { validateMidnightReferralFeeCap } from "../helpers/validateMidnightBounds.js";
-import type {
-  VaultV2BluePublicAllocatorOptions,
-  VaultV2BlueReallocation,
-} from "../types/index.js";
+} from '../helpers/utilization.js';
+import { validateMidnightReferralFeeCap } from '../helpers/validateMidnightBounds.js';
 import {
   InputExceedsMaxError,
   InsufficientSharedLiquidityError,
@@ -55,7 +54,7 @@ import {
   UnknownReallocationMarketPublicAllocatorConfigError,
   UnknownReallocationPublicAllocatorConfigError,
   UnknownReallocationVaultError,
-} from "../types/index.js";
+} from '../types/index.js';
 
 type ReadonlyMarketSnapshot = Readonly<Market>;
 
@@ -64,10 +63,7 @@ const MAX_SHARED_CAP_SEARCH_STEPS = 1_024n;
 type ReadonlyAdapterSnapshot = Readonly<IAccrualVaultV2Adapter>;
 
 type ReadonlyMarketAdapterSnapshot = Readonly<
-  Omit<
-    AccrualVaultV2MorphoMarketV1AdapterV2,
-    "marketIds" | "supplyShares" | "markets"
-  >
+  Omit<AccrualVaultV2MorphoMarketV1AdapterV2, 'marketIds' | 'supplyShares' | 'markets'>
 > & {
   readonly marketIds: readonly MarketId[];
   readonly supplyShares: Readonly<Record<MarketId, bigint>>;
@@ -77,23 +73,21 @@ type ReadonlyMarketAdapterSnapshot = Readonly<
 type ReadonlyVaultSnapshot = Readonly<
   Omit<
     AccrualVaultV2,
-    | "adapters"
-    | "liquidityAllocations"
-    | "accrualLiquidityAdapter"
-    | "accrualAdapters"
-    | "forceDeallocatePenalties"
+    | 'adapters'
+    | 'liquidityAllocations'
+    | 'accrualLiquidityAdapter'
+    | 'accrualAdapters'
+    | 'forceDeallocatePenalties'
   >
 > & {
   readonly adapters: readonly Address[];
-  readonly liquidityAllocations:
-    | readonly Readonly<IVaultV2Allocation>[]
-    | undefined;
+  readonly liquidityAllocations: readonly Readonly<IVaultV2Allocation>[] | undefined;
   readonly accrualLiquidityAdapter: ReadonlyAdapterSnapshot | undefined;
   readonly accrualAdapters: readonly ReadonlyAdapterSnapshot[];
   readonly forceDeallocatePenalties: Readonly<Record<Address, bigint>>;
 };
 
-type AdapterIds = ReturnType<AccrualVaultV2MorphoMarketV1AdapterV2["ids"]>;
+type AdapterIds = ReturnType<AccrualVaultV2MorphoMarketV1AdapterV2['ids']>;
 
 /**
  * A vault adapter-market position whose pre-plan interest accrual is reserved
@@ -122,9 +116,7 @@ interface CapReserveState {
   readonly reserveByPairKey: Map<string, bigint>;
 }
 
-const createCapReserveState = (
-  markets: CapReserveState["initialMarkets"],
-): CapReserveState => ({
+const createCapReserveState = (markets: CapReserveState['initialMarkets']): CapReserveState => ({
   initialMarkets: { ...markets },
   marketAccruals: new Map(),
   touchedPairs: new Map(),
@@ -179,19 +171,12 @@ export interface InputVaultV2BlueReallocationData {
    */
   readonly blueBalances?: Readonly<Record<Address, BigIntish | undefined>>;
   /** Markets indexed by market id. */
-  readonly markets?: Readonly<
-    Record<MarketId, ReadonlyMarketSnapshot | undefined>
-  >;
+  readonly markets?: Readonly<Record<MarketId, ReadonlyMarketSnapshot | undefined>>;
   /** Accrued Vault V2 entities indexed by vault address. */
-  readonly vaults?: Readonly<
-    Record<Address, ReadonlyVaultSnapshot | undefined>
-  >;
+  readonly vaults?: Readonly<Record<Address, ReadonlyVaultSnapshot | undefined>>;
   /** Vault cap state indexed by vault address and derived allocation id. */
   readonly allocations?: Readonly<
-    Record<
-      Address,
-      Readonly<Record<Hash, IVaultV2Allocation | undefined>> | undefined
-    >
+    Record<Address, Readonly<Record<Hash, IVaultV2Allocation | undefined>> | undefined>
   >;
   /** Vault-wide BluePublicAllocator configuration indexed by vault address. */
   readonly publicAllocatorConfigs?: Readonly<
@@ -202,17 +187,12 @@ export interface InputVaultV2BlueReallocationData {
    * Arrays, readonly arrays, sets, and other iterables are copied to sets
    * without changing address casing.
    */
-  readonly activeAdapters?: Readonly<
-    Record<Address, Iterable<Address> | undefined>
-  >;
+  readonly activeAdapters?: Readonly<Record<Address, Iterable<Address> | undefined>>;
   /** Adapter-market BluePublicAllocator configuration indexed by vault and `adapterMarketCapId`. */
   readonly marketPublicAllocatorConfigs?: Readonly<
     Record<
       Address,
-      | Readonly<
-          Record<Hash, IVaultV2BlueMarketPublicAllocatorConfig | undefined>
-        >
-      | undefined
+      Readonly<Record<Hash, IVaultV2BlueMarketPublicAllocatorConfig | undefined>> | undefined
     >
   >;
 }
@@ -225,16 +205,11 @@ export interface InputVaultV2BlueReallocationData {
  * @returns The stored key, or `undefined` when no address matches.
  * @internal
  */
-const findAddressKey = <T>(
-  record: Readonly<Record<Address, T>>,
-  address: Address,
-) => {
+const findAddressKey = <T>(record: Readonly<Record<Address, T>>, address: Address) => {
   if (Object.hasOwn(record, address)) {
     return address;
   }
-  return (Object.keys(record) as Address[]).find((key) =>
-    isAddressEqual(key, address),
-  );
+  return (Object.keys(record) as Address[]).find((key) => isAddressEqual(key, address));
 };
 
 /**
@@ -246,7 +221,7 @@ const findAddressKey = <T>(
  * @returns The adapter, collateral, and adapter-market cap ids.
  * @internal
  */
-// biome-ignore lint/complexity/useMaxParams: cache lookup requires both adapter and market identity.
+// oxlint-disable-next-line eslint/max-params -- cache lookup requires both adapter and market identity.
 const getAdapterIds = (
   cache: Map<string, AdapterIds>,
   adapter: ReadonlyMarketAdapterSnapshot,
@@ -263,21 +238,13 @@ const getAdapterIds = (
   return ids;
 };
 
-const getCanonicalMarket = (
-  markets: Record<MarketId, Market | undefined>,
-  market: Market,
-) => (markets[market.id] ??= new Market({ ...market }));
+const getCanonicalMarket = (markets: Record<MarketId, Market | undefined>, market: Market) =>
+  (markets[market.id] ??= new Market({ ...market }));
 
-const clonePosition = (
-  position: AccrualPosition,
-  markets: Record<MarketId, Market | undefined>,
-) =>
+const clonePosition = (position: AccrualPosition, markets: Record<MarketId, Market | undefined>) =>
   new AccrualPosition(position, getCanonicalMarket(markets, position.market));
 
-const cloneAccrualVault = (
-  vault: AccrualVault,
-  markets: Record<MarketId, Market | undefined>,
-) =>
+const cloneAccrualVault = (vault: AccrualVault, markets: Record<MarketId, Market | undefined>) =>
   new AccrualVault(
     {
       ...vault,
@@ -298,7 +265,7 @@ const cloneAdapter = (
   adapter: IAccrualVaultV2Adapter,
   markets: Record<MarketId, Market | undefined>,
 ) => {
-  if (adapter.type === "VaultV2MidnightAdapter") {
+  if (adapter.type === 'VaultV2MidnightAdapter') {
     return adapter;
   }
 
@@ -358,8 +325,7 @@ const cloneVault = (
   },
 ) => {
   const adapters = vault.accrualAdapters.map((adapter) =>
-    adapterKeysToClone == null ||
-    adapterKeysToClone.has(adapter.address.toLowerCase())
+    adapterKeysToClone == null || adapterKeysToClone.has(adapter.address.toLowerCase())
       ? cloneAdapter(adapter, markets)
       : adapter,
   );
@@ -423,9 +389,7 @@ const cloneVault = (
  *   });
  * ```
  */
-export class VaultV2BlueReallocationData
-  implements InputVaultV2BlueReallocationData
-{
+export class VaultV2BlueReallocationData implements InputVaultV2BlueReallocationData {
   /** Mutable market state used only by cloned simulation transitions. */
   private readonly mutableMarkets: Record<MarketId, Market | undefined>;
   /** Mutable vault state used only by cloned simulation transitions. */
@@ -452,37 +416,24 @@ export class VaultV2BlueReallocationData
    */
   public readonly blueBalances: Readonly<Record<Address, bigint | undefined>>;
   /** Markets indexed by market id. */
-  public readonly markets: Readonly<
-    Record<MarketId, ReadonlyMarketSnapshot | undefined>
-  >;
+  public readonly markets: Readonly<Record<MarketId, ReadonlyMarketSnapshot | undefined>>;
   /** Vault V2 entities indexed by address. */
-  public readonly vaults: Readonly<
-    Record<Address, ReadonlyVaultSnapshot | undefined>
-  >;
+  public readonly vaults: Readonly<Record<Address, ReadonlyVaultSnapshot | undefined>>;
   /** Vault cap state indexed by vault and derived allocation id. */
   public readonly allocations: Readonly<
-    Record<
-      Address,
-      | Readonly<Record<Hash, Readonly<IVaultV2Allocation> | undefined>>
-      | undefined
-    >
+    Record<Address, Readonly<Record<Hash, Readonly<IVaultV2Allocation> | undefined>> | undefined>
   >;
   /** Vault-wide allocator configuration indexed by vault. */
   public readonly publicAllocatorConfigs: Readonly<
     Record<Address, VaultV2BluePublicAllocatorConfig | undefined>
   >;
   /** BluePublicAllocator-active adapters indexed by vault address, preserving vault and adapter casing. */
-  public readonly activeAdapters: Readonly<
-    Record<Address, ReadonlySet<Address> | undefined>
-  >;
+  public readonly activeAdapters: Readonly<Record<Address, ReadonlySet<Address> | undefined>>;
   /** Adapter-market allocator configuration indexed by vault and market-params id. */
   public readonly marketPublicAllocatorConfigs: Readonly<
     Record<
       Address,
-      | Readonly<
-          Record<Hash, VaultV2BlueMarketPublicAllocatorConfig | undefined>
-        >
-      | undefined
+      Readonly<Record<Hash, VaultV2BlueMarketPublicAllocatorConfig | undefined>> | undefined
     >
   >;
 
@@ -495,8 +446,7 @@ export class VaultV2BlueReallocationData
   public constructor(input: InputVaultV2BlueReallocationData) {
     const isClone = input instanceof VaultV2BlueReallocationData;
     this.chainId = input.chainId;
-    this.timestamp =
-      input.timestamp == null ? undefined : BigInt(input.timestamp);
+    this.timestamp = input.timestamp == null ? undefined : BigInt(input.timestamp);
     this.mutableMarkets = {};
     this.mutableVaults = {};
     this.mutableAllocations = {};
@@ -513,24 +463,21 @@ export class VaultV2BlueReallocationData
       const configurations = cloneAllocatorConfigurations(input);
       this.publicAllocatorConfigs = configurations.publicAllocatorConfigs;
       this.activeAdapters = configurations.activeAdapters;
-      this.marketPublicAllocatorConfigs =
-        configurations.marketPublicAllocatorConfigs;
+      this.marketPublicAllocatorConfigs = configurations.marketPublicAllocatorConfigs;
     }
 
     for (const [marketId, market] of Object.entries(input.markets ?? {}) as [
       MarketId,
       ReadonlyMarketSnapshot | undefined,
     ][]) {
-      this.mutableMarkets[marketId] =
-        market == null ? undefined : new Market({ ...market });
+      this.mutableMarkets[marketId] = market == null ? undefined : new Market({ ...market });
     }
 
     for (const [token, balance] of Object.entries(input.blueBalances ?? {}) as [
       Address,
       BigIntish | undefined,
     ][]) {
-      this.mutableBlueBalances[token] =
-        balance == null ? undefined : BigInt(balance);
+      this.mutableBlueBalances[token] = balance == null ? undefined : BigInt(balance);
     }
 
     for (const [address, vault] of Object.entries(input.vaults ?? {}) as [
@@ -538,9 +485,7 @@ export class VaultV2BlueReallocationData
       ReadonlyVaultSnapshot | undefined,
     ][]) {
       const clonedVault =
-        vault == null
-          ? undefined
-          : cloneVault(vault, { markets: this.mutableMarkets });
+        vault == null ? undefined : cloneVault(vault, { markets: this.mutableMarkets });
       this.mutableVaults[address] = clonedVault;
     }
 
@@ -549,13 +494,8 @@ export class VaultV2BlueReallocationData
   }
 
   /** Copies allocation entries, retaining the clone path's shallow-copy semantics. @internal */
-  private copyAllocationSnapshots(
-    input: InputVaultV2BlueReallocationData,
-    isClone: boolean,
-  ): void {
-    for (const [vault, allocations] of Object.entries(
-      input.allocations ?? {},
-    ) as [
+  private copyAllocationSnapshots(input: InputVaultV2BlueReallocationData, isClone: boolean): void {
+    for (const [vault, allocations] of Object.entries(input.allocations ?? {}) as [
       Address,
       Readonly<Record<Hash, IVaultV2Allocation | undefined>> | undefined,
     ][]) {
@@ -563,15 +503,13 @@ export class VaultV2BlueReallocationData
         this.mutableAllocations[vault] = { ...allocations };
         continue;
       }
-      const clonedAllocations: Record<Hash, IVaultV2Allocation | undefined> =
-        {};
+      const clonedAllocations: Record<Hash, IVaultV2Allocation | undefined> = {};
       this.mutableAllocations[vault] = clonedAllocations;
       for (const [id, allocation] of Object.entries(allocations ?? {}) as [
         Hash,
         IVaultV2Allocation | undefined,
       ][]) {
-        clonedAllocations[id] =
-          allocation == null ? undefined : { ...allocation };
+        clonedAllocations[id] = allocation == null ? undefined : { ...allocation };
       }
     }
   }
@@ -849,20 +787,12 @@ export class VaultV2BlueReallocationData
    * );
    * ```
    */
-  public getMarketPublicAllocatorConfig(
-    vault: Address,
-    adapterMarketCapId: Hash,
-  ) {
+  public getMarketPublicAllocatorConfig(vault: Address, adapterMarketCapId: Hash) {
     const key = findAddressKey(this.marketPublicAllocatorConfigs, vault);
     const config =
-      key == null
-        ? undefined
-        : this.marketPublicAllocatorConfigs[key]?.[adapterMarketCapId];
+      key == null ? undefined : this.marketPublicAllocatorConfigs[key]?.[adapterMarketCapId];
     if (config == null) {
-      throw new UnknownReallocationMarketPublicAllocatorConfigError(
-        vault,
-        adapterMarketCapId,
-      );
+      throw new UnknownReallocationMarketPublicAllocatorConfigError(vault, adapterMarketCapId);
     }
     return config;
   }
@@ -897,10 +827,7 @@ export class VaultV2BlueReallocationData
    *   data.getAdapter(keyrockUsdcVaultV2, adapterAddress!);
    * ```
    */
-  public getAdapter(
-    vault: Address,
-    adapter: Address,
-  ): ReadonlyMarketAdapterSnapshot {
+  public getAdapter(vault: Address, adapter: Address): ReadonlyMarketAdapterSnapshot {
     return this.getMutableAdapter(vault, adapter);
   }
 
@@ -1050,11 +977,11 @@ export class VaultV2BlueReallocationData
     options: VaultV2BluePublicAllocatorOptions & {
       readonly operation?:
         | {
-            readonly type: "borrow" | "withdraw";
+            readonly type: 'borrow' | 'withdraw';
             readonly amount: bigint;
           }
         | {
-            readonly type: "refinance";
+            readonly type: 'refinance';
             readonly amount: bigint;
             readonly referralFeePct?: bigint;
           };
@@ -1072,9 +999,7 @@ export class VaultV2BlueReallocationData
     );
     const maxPenalty = resolveMaxPenalty(options.maxPenalty);
     const capAccrualBuffer = resolveCapAccrualBuffer(options.capAccrualBuffer);
-    const allocatorCapHeadroom = resolveAllocatorCapHeadroom(
-      options.allocatorCapHeadroom,
-    );
+    const allocatorCapHeadroom = resolveAllocatorCapHeadroom(options.allocatorCapHeadroom);
     const resolvedOptions = { ...options, maxPenalty };
     const operation = options.operation;
     if (operation == null) {
@@ -1096,8 +1021,13 @@ export class VaultV2BlueReallocationData
     const { normalizedOptions, market, hasExplicitBlueBalance, blueBalance } =
       this.resolveOperationSnapshot({ marketId, options, resolvedOptions });
 
-    const { newTotalBorrowAssets, newTotalSupplyAssets } =
-      getOperationMarketTotals({ market, marketId, type, amount, feeAssets });
+    const { newTotalBorrowAssets, newTotalSupplyAssets } = getOperationMarketTotals({
+      market,
+      marketId,
+      type,
+      amount,
+      feeAssets,
+    });
 
     const requiredAssets =
       MathLib.wDivUp(newTotalBorrowAssets, DEFAULT_SUPPLY_TARGET_UTILIZATION) -
@@ -1181,36 +1111,24 @@ export class VaultV2BlueReallocationData
     readonly resolvedOptions: VaultV2BluePublicAllocatorOptions;
   }) {
     const timestamp =
-      options.timestamp == null
-        ? this.getLatestSnapshotTimestamp()
-        : BigInt(options.timestamp);
+      options.timestamp == null ? this.getLatestSnapshotTimestamp() : BigInt(options.timestamp);
     const normalizedOptions: VaultV2BluePublicAllocatorOptions = {
       ...resolvedOptions,
       timestamp,
       reallocatableVaults:
-        options.reallocatableVaults == null
-          ? undefined
-          : [...options.reallocatableVaults],
+        options.reallocatableVaults == null ? undefined : [...options.reallocatableVaults],
     };
     const market = this.getMarket(marketId).accrueInterest(timestamp);
-    const blueBalanceKey = findAddressKey(
-      this.mutableBlueBalances,
-      market.params.loanToken,
-    );
+    const blueBalanceKey = findAddressKey(this.mutableBlueBalances, market.params.loanToken);
     const explicitBlueBalance =
-      blueBalanceKey == null
-        ? undefined
-        : this.mutableBlueBalances[blueBalanceKey];
+      blueBalanceKey == null ? undefined : this.mutableBlueBalances[blueBalanceKey];
     const hasExplicitBlueBalance = explicitBlueBalance !== undefined;
     const blueBalance =
       explicitBlueBalance ??
       Object.values(this.mutableMarkets).reduce(
         (total, snapshotMarket) =>
           snapshotMarket != null &&
-          isAddressEqual(
-            snapshotMarket.params.loanToken,
-            market.params.loanToken,
-          )
+          isAddressEqual(snapshotMarket.params.loanToken, market.params.loanToken)
             ? total +
               MathLib.zeroFloorSub(
                 snapshotMarket.totalSupplyAssets,
@@ -1264,9 +1182,8 @@ export class VaultV2BlueReallocationData
 
     this.getMarket(marketId);
     const timestamp =
-      options.timestamp == null
-        ? this.getLatestSnapshotTimestamp()
-        : BigInt(options.timestamp);
+      options.timestamp == null ? this.getLatestSnapshotTimestamp() : BigInt(options.timestamp);
+    // oxlint-disable-next-line typescript/no-this-alias -- reassigned to cloned state across reallocation passes
     let data: VaultV2BlueReallocationData = this;
     let simulationContext = context;
     data.setMarkets([data.getMarket(marketId).accrueInterest(timestamp)]);
@@ -1316,8 +1233,7 @@ export class VaultV2BlueReallocationData
             timestamp,
             maxWithdrawalUtilization,
             remainingAssets,
-            getOptionalPublicAllocatorConfig:
-              data.getOptionalPublicAllocatorConfig.bind(data),
+            getOptionalPublicAllocatorConfig: data.getOptionalPublicAllocatorConfig.bind(data),
             setMarkets: data.setMarkets.bind(data),
             applyPublicReallocation: data.applyPublicReallocation.bind(data),
           };
@@ -1327,12 +1243,8 @@ export class VaultV2BlueReallocationData
             activeAdaptersCache,
           });
         })
-        .filter(
-          (candidate): candidate is ReallocationCandidate => candidate != null,
-        )
-        .sort(
-          bigIntComparator(({ reallocation }) => reallocation.assets, "desc"),
-        );
+        .filter((candidate): candidate is ReallocationCandidate => candidate != null)
+        .sort(bigIntComparator(({ reallocation }) => reallocation.assets, 'desc'));
 
       const largest = candidates[0];
       if (largest == null) {
@@ -1352,19 +1264,11 @@ export class VaultV2BlueReallocationData
         allocatorCapHeadroom,
         reserves,
       });
-      updates.allocatorCapBoundTargets.forEach((key) =>
-        allocatorCapBoundTargets.add(key),
-      );
-      updates.idleTakenAssets.forEach(([key, assets]) =>
-        idleTakenAssets.set(key, assets),
-      );
+      updates.allocatorCapBoundTargets.forEach((key) => allocatorCapBoundTargets.add(key));
+      updates.idleTakenAssets.forEach(([key, assets]) => idleTakenAssets.set(key, assets));
       updates.idleBoundVaults.forEach((key) => idleBoundVaults.add(key));
-      updates.touchedVaultEntries.forEach(([key, pairs]) =>
-        reserves.touchedPairs.set(key, pairs),
-      );
-      updates.touchedPairEntries.forEach(([key, pair]) =>
-        updates.touchedVaultPairs.set(key, pair),
-      );
+      updates.touchedVaultEntries.forEach(([key, pairs]) => reserves.touchedPairs.set(key, pairs));
+      updates.touchedPairEntries.forEach(([key, pair]) => updates.touchedVaultPairs.set(key, pair));
       const { reallocation: acceptedReallocation } = largest;
       reallocations.push(acceptedReallocation);
       const transition = data.applyPublicReallocation({
@@ -1486,8 +1390,16 @@ export class VaultV2BlueReallocationData
    * @throws {UnknownReallocationAllocationError} when a leg's cap or allocation state is absent.
    * @example
    * ```ts
-   * // `client` is a mainnet viem client extended with `morphoViemExtension()`, and
-   * // `market = client.morpho.blue(marketParams, mainnet.id)` for a USDC market Keyrock's vault supplies.
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http } from "viem";
+   * import { mainnet } from "viem/chains";
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   *
+   * const client = createPublicClient({ chain: mainnet, transport: http() })
+   *   .extend(morphoViemExtension());
+   * // A USDC market Keyrock's vault supplies.
+   * const marketParams = markets[mainnet.id].usdc_wbtc;
+   * const market = client.morpho.blue(marketParams, mainnet.id);
    * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
    * const block = await client.getBlock();
    * const data = await market.getVaultV2BlueReallocationData({
@@ -1511,10 +1423,7 @@ export class VaultV2BlueReallocationData
     reallocations,
     timestamp,
     capAccrualBuffer,
-  }: Pick<
-    VaultV2BluePublicAllocatorOptions,
-    "timestamp" | "capAccrualBuffer"
-  > & {
+  }: Pick<VaultV2BluePublicAllocatorOptions, 'timestamp' | 'capAccrualBuffer'> & {
     readonly marketId: MarketId;
     readonly reallocations: readonly VaultV2BlueReallocation[];
   }): VaultV2BlueReallocation | undefined {
@@ -1526,8 +1435,7 @@ export class VaultV2BlueReallocationData
     for (const reallocation of reallocations) {
       const leg = prepareLeg(reallocation);
       if (
-        (reallocation.from.type === "market" &&
-          !leg.funds(reallocation.assets)) ||
+        (reallocation.from.type === 'market' && !leg.funds(reallocation.assets)) ||
         !leg.fits(reallocation.assets)
       ) {
         return reallocation;
@@ -1565,8 +1473,16 @@ export class VaultV2BlueReallocationData
    * @throws {UnknownReallocationAllocationError} when a leg's cap or allocation state is absent.
    * @example
    * ```ts
-   * // `client` is a mainnet viem client extended with `morphoViemExtension()`, and
-   * // `market = client.morpho.blue(marketParams, mainnet.id)` for a USDC market Keyrock's vault supplies.
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http } from "viem";
+   * import { mainnet } from "viem/chains";
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   *
+   * const client = createPublicClient({ chain: mainnet, transport: http() })
+   *   .extend(morphoViemExtension());
+   * // A USDC market Keyrock's vault supplies.
+   * const marketParams = markets[mainnet.id].usdc_wbtc;
+   * const market = client.morpho.blue(marketParams, mainnet.id);
    * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
    * const block = await client.getBlock();
    * const data = await market.getVaultV2BlueReallocationData({
@@ -1580,15 +1496,16 @@ export class VaultV2BlueReallocationData
    *   operation: { type: "borrow", amount: 1_000_000n },
    * });
    * // No leg: the market funds the borrow without a reallocation, so there is nothing to resize.
-   * if (leg == null) return;
-   * const assets = data.findVaultV2BlueReallocationFittingAssets({
-   *   marketId: marketParams.id,
-   *   reallocations: [],
-   *   reallocation: leg,
-   *   amounts: [leg.assets / 2n, leg.assets],
-   *   timestamp: block.timestamp,
-   * });
-   * // assets === leg.assets / 2n when that smaller move fits the vault caps, else leg.assets.
+   * if (leg != null) {
+   *   const assets = data.findVaultV2BlueReallocationFittingAssets({
+   *     marketId: marketParams.id,
+   *     reallocations: [],
+   *     reallocation: leg,
+   *     amounts: [leg.assets / 2n, leg.assets],
+   *     timestamp: block.timestamp,
+   *   });
+   *   // assets === leg.assets / 2n when that smaller move fits the vault caps, else leg.assets.
+   * }
    * ```
    */
   public findVaultV2BlueReallocationFittingAssets({
@@ -1598,10 +1515,7 @@ export class VaultV2BlueReallocationData
     amounts,
     timestamp,
     capAccrualBuffer,
-  }: Pick<
-    VaultV2BluePublicAllocatorOptions,
-    "timestamp" | "capAccrualBuffer"
-  > & {
+  }: Pick<VaultV2BluePublicAllocatorOptions, 'timestamp' | 'capAccrualBuffer'> & {
     readonly marketId: MarketId;
     readonly reallocations: readonly VaultV2BlueReallocation[];
     readonly reallocation: VaultV2BlueReallocation;
@@ -1640,14 +1554,11 @@ export class VaultV2BlueReallocationData
     marketId,
     timestamp: inputTimestamp,
     capAccrualBuffer,
-  }: Pick<
-    VaultV2BluePublicAllocatorOptions,
-    "timestamp" | "capAccrualBuffer"
-  > & { readonly marketId: MarketId }) {
+  }: Pick<VaultV2BluePublicAllocatorOptions, 'timestamp' | 'capAccrualBuffer'> & {
+    readonly marketId: MarketId;
+  }) {
     const timestamp =
-      inputTimestamp == null
-        ? this.getLatestSnapshotTimestamp()
-        : BigInt(inputTimestamp);
+      inputTimestamp == null ? this.getLatestSnapshotTimestamp() : BigInt(inputTimestamp);
     const reserves = createCapReserveState(this.mutableMarkets);
     const adapterIdsCache = new Map<string, AdapterIds>();
     const { getPair, capReserve } = createCapReserveResolvers({
@@ -1669,17 +1580,13 @@ export class VaultV2BlueReallocationData
       );
       let sourcePair: CapReservePair | undefined;
       let fundable: bigint;
-      if (from.type === "market") {
-        const sourceMarket = data
-          .getMarket(from.marketParams.id)
-          .accrueInterest(timestamp);
+      if (from.type === 'market') {
+        const sourceMarket = data.getMarket(from.marketParams.id).accrueInterest(timestamp);
         data.setMarkets([sourceMarket]);
         const sourceAdapter = data.getAdapter(vault, from.adapter);
         fundable = MathLib.min(
           sourceMarket.liquidity,
-          sourceMarket.toSupplyAssets(
-            sourceAdapter.supplyShares[sourceMarket.id] ?? 0n,
-          ),
+          sourceMarket.toSupplyAssets(sourceAdapter.supplyShares[sourceMarket.id] ?? 0n),
         );
         sourcePair = getPair(vault, sourceAdapter, sourceMarket);
       } else {
@@ -1693,12 +1600,9 @@ export class VaultV2BlueReallocationData
           /* v8 ignore stop */
         );
       }
-      const pairs =
-        sourcePair == null ? [targetPair] : [targetPair, sourcePair];
+      const pairs = sourcePair == null ? [targetPair] : [targetPair, sourcePair];
       const sourceIds = new Set(sourcePair?.ids ?? []);
-      const reserveById = new Map(
-        targetPair.ids.map((id) => [id, capReserve(vault, id, pairs)]),
-      );
+      const reserveById = new Map(targetPair.ids.map((id) => [id, capReserve(vault, id, pairs)]));
       const applyPublicReallocation = data.applyPublicReallocation.bind(data);
       const simulationContext = context;
       const targetSupplyHeadroom = MathLib.zeroFloorSub(
@@ -1706,8 +1610,7 @@ export class VaultV2BlueReallocationData
         targetMarket.totalSupplyAssets,
       );
       return {
-        funds: (assets: bigint) =>
-          assets > 0n && assets <= maxUint128 && assets <= fundable,
+        funds: (assets: bigint) => assets > 0n && assets <= maxUint128 && assets <= fundable,
         fits: (assets: bigint) =>
           assets > 0n &&
           assets <= targetSupplyHeadroom &&
@@ -1726,9 +1629,7 @@ export class VaultV2BlueReallocationData
           })?.withinAllCaps === true,
         apply: () => {
           const vaultKey = vault.toLowerCase();
-          const touched =
-            reserves.touchedPairs.get(vaultKey) ??
-            new Map<string, CapReservePair>();
+          const touched = reserves.touchedPairs.get(vaultKey) ?? new Map<string, CapReservePair>();
           for (const pair of pairs) {
             touched.set(pair.key, pair);
           }
@@ -1793,7 +1694,7 @@ export class VaultV2BlueReallocationData
    * );
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: mirrors the existing V1 metric API
+  // oxlint-disable-next-line eslint/max-params -- mirrors the existing V1 metric API
   public getAvailableLiquidityToUtilization(
     marketId: MarketId,
     utilization: bigint = DEFAULT_SUPPLY_TARGET_UTILIZATION,
@@ -1801,14 +1702,9 @@ export class VaultV2BlueReallocationData
   ) {
     const capAccrualBuffer = resolveCapAccrualBuffer(options?.capAccrualBuffer);
     const timestamp =
-      options?.timestamp == null
-        ? this.getLatestSnapshotTimestamp()
-        : BigInt(options.timestamp);
+      options?.timestamp == null ? this.getLatestSnapshotTimestamp() : BigInt(options.timestamp);
     const market = this.getMarket(marketId).accrueInterest(timestamp);
-    if (
-      options?.enabled === false ||
-      DEFAULT_SUPPLY_TARGET_UTILIZATION > utilization
-    ) {
+    if (options?.enabled === false || DEFAULT_SUPPLY_TARGET_UTILIZATION > utilization) {
       return market.getBorrowToUtilization(utilization);
     }
 
@@ -1867,16 +1763,10 @@ export class VaultV2BlueReallocationData
     readonly adapterIdsCache?: Map<string, AdapterIds>;
     readonly probe?: boolean;
   }) {
-    const sourceVaultKey = findAddressKey(
-      this.mutableVaults,
-      reallocation.vault,
-    );
-    const sourceAllocationsKey = findAddressKey(
-      this.mutableAllocations,
-      reallocation.vault,
-    );
-    const sourceVault =
-      sourceVaultKey == null ? undefined : this.mutableVaults[sourceVaultKey];
+    const sourceVaultKey = findAddressKey(this.mutableVaults, reallocation.vault);
+    const sourceAllocationsKey = findAddressKey(this.mutableAllocations, reallocation.vault);
+    const sourceVault = sourceVaultKey == null ? undefined : this.mutableVaults[sourceVaultKey];
+    // oxlint-disable-next-line typescript/no-this-alias -- reassigned when probe clones state
     let data: VaultV2BlueReallocationData = this;
     if (probe) {
       data = this.cloneReallocationProbe({
@@ -1889,12 +1779,9 @@ export class VaultV2BlueReallocationData
       });
     }
 
-    const vaultKey =
-      findAddressKey(data.mutableVaults, reallocation.vault) ??
-      reallocation.vault;
+    const vaultKey = findAddressKey(data.mutableVaults, reallocation.vault) ?? reallocation.vault;
     const allocationsKey =
-      findAddressKey(data.mutableAllocations, reallocation.vault) ??
-      reallocation.vault;
+      findAddressKey(data.mutableAllocations, reallocation.vault) ?? reallocation.vault;
     const firstTotalAssetsKey =
       findAddressKey(context.firstTotalAssets, reallocation.vault) ?? vaultKey;
     let firstTotalAssets = context.firstTotalAssets[firstTotalAssetsKey];
@@ -1902,16 +1789,14 @@ export class VaultV2BlueReallocationData
     let vault = data.getMutableVault(vaultKey);
     const targetMarket = data.getMarket(targetMarketId);
 
-    const penaltyAssets =
-      VaultV2BluePublicAllocatorConfigUtils.getPenaltyAssets(
-        reallocation,
-        reallocation.assets,
-      );
+    const penaltyAssets = VaultV2BluePublicAllocatorConfigUtils.getPenaltyAssets(
+      reallocation,
+      reallocation.assets,
+    );
     vault.assetBalance += penaltyAssets;
     if (penaltyAssets > 0n) {
       const donatedPenaltyAssetsKey =
-        findAddressKey(context.donatedPenaltyAssets, reallocation.vault) ??
-        vaultKey;
+        findAddressKey(context.donatedPenaltyAssets, reallocation.vault) ?? vaultKey;
       // Track the donation separately so its rounded dust cannot replenish
       // same-plan idle candidates while remaining in simulated post-state.
       nextContext = {
@@ -1919,13 +1804,12 @@ export class VaultV2BlueReallocationData
         donatedPenaltyAssets: {
           ...nextContext.donatedPenaltyAssets,
           [donatedPenaltyAssetsKey]:
-            (nextContext.donatedPenaltyAssets[donatedPenaltyAssetsKey] ?? 0n) +
-            penaltyAssets,
+            (nextContext.donatedPenaltyAssets[donatedPenaltyAssetsKey] ?? 0n) + penaltyAssets,
         },
       };
     }
 
-    if (reallocation.from.type === "market") {
+    if (reallocation.from.type === 'market') {
       // Book the source withdrawal and cap deltas before supplying the target.
       data.withdrawReallocationSource({
         reallocation,
@@ -1938,7 +1822,7 @@ export class VaultV2BlueReallocationData
     }
 
     // Idle allocations also credit the instance's explicit Blue liquidity balance.
-    if (reallocation.from.type === "idle") {
+    if (reallocation.from.type === 'idle') {
       data.creditIdleReallocationBalance(reallocation, targetMarket);
     }
 
@@ -1984,15 +1868,8 @@ export class VaultV2BlueReallocationData
     readonly probe: boolean;
     readonly allocationsKey: Address;
   }): void {
-    const targetAdapter = this.getMutableAdapter(
-      reallocation.vault,
-      reallocation.to.adapter,
-    );
-    const targetIds = getAdapterIds(
-      adapterIdsCache,
-      targetAdapter,
-      targetMarket,
-    );
+    const targetAdapter = this.getMutableAdapter(reallocation.vault, reallocation.to.adapter);
+    const targetIds = getAdapterIds(adapterIdsCache, targetAdapter, targetMarket);
     const [, , targetAdapterMarketCapId] = targetIds;
 
     const currentTargetMarket = this.getMarket(targetMarket.id);
@@ -2000,13 +1877,8 @@ export class VaultV2BlueReallocationData
       reallocation.vault,
       targetAdapterMarketCapId,
     ).allocation;
-    const supply = currentTargetMarket.supply(
-      reallocation.assets,
-      0n,
-      timestamp,
-    );
-    const targetSupplyShares =
-      (targetAdapter.supplyShares[targetMarket.id] ?? 0n) + supply.shares;
+    const supply = currentTargetMarket.supply(reallocation.assets, 0n, timestamp);
+    const targetSupplyShares = (targetAdapter.supplyShares[targetMarket.id] ?? 0n) + supply.shares;
     targetAdapter.supplyShares[targetMarket.id] = targetSupplyShares;
     if (!targetAdapter.marketIds.includes(targetMarket.id)) {
       targetAdapter.marketIds.push(targetMarket.id);
@@ -2016,8 +1888,7 @@ export class VaultV2BlueReallocationData
     }
     this.setMarkets([supply.market], probe ? [targetAdapter] : undefined);
 
-    const simulatedChange =
-      supply.market.toSupplyAssets(targetSupplyShares) - oldTargetAllocation;
+    const simulatedChange = supply.market.toSupplyAssets(targetSupplyShares) - oldTargetAllocation;
     // The adapter's rounded expected-assets delta can differ by one wei at inclusion,
     // so cap tracking assumes each accepted leg adds at least its requested assets.
     const targetChange = MathLib.max(simulatedChange, reallocation.assets);
@@ -2039,17 +1910,13 @@ export class VaultV2BlueReallocationData
     reallocation: VaultV2BlueReallocation,
     targetMarket: ReadonlyMarketSnapshot,
   ): void {
-    const blueBalanceKey = findAddressKey(
-      this.mutableBlueBalances,
-      targetMarket.params.loanToken,
-    );
+    const blueBalanceKey = findAddressKey(this.mutableBlueBalances, targetMarket.params.loanToken);
     if (blueBalanceKey == null) {
       return;
     }
     const blueBalance = this.mutableBlueBalances[blueBalanceKey];
     if (blueBalance != null) {
-      this.mutableBlueBalances[blueBalanceKey] =
-        blueBalance + reallocation.assets;
+      this.mutableBlueBalances[blueBalanceKey] = blueBalance + reallocation.assets;
     }
   }
 
@@ -2072,9 +1939,7 @@ export class VaultV2BlueReallocationData
     const probeMarkets: Record<MarketId, ReadonlyMarketSnapshot | undefined> = {
       [targetMarketId]: this.getMarket(targetMarketId),
     };
-    const adapterKeysToClone = new Set<string>([
-      reallocation.to.adapter.toLowerCase(),
-    ]);
+    const adapterKeysToClone = new Set<string>([reallocation.to.adapter.toLowerCase()]);
     const allocationIdsToClone = new Set<Hash>(
       getAdapterIds(
         adapterIdsCache,
@@ -2083,14 +1948,11 @@ export class VaultV2BlueReallocationData
       ),
     );
 
-    if (reallocation.from.type === "market") {
+    if (reallocation.from.type === 'market') {
       const sourceMarket = this.getMarket(reallocation.from.marketParams.id);
       probeMarkets[sourceMarket.id] = sourceMarket;
       adapterKeysToClone.add(reallocation.from.adapter.toLowerCase());
-      for (const key of getDependentProbeAdapterKeys(
-        sourceVault,
-        sourceMarket.id,
-      )) {
+      for (const key of getDependentProbeAdapterKeys(sourceVault, sourceMarket.id)) {
         adapterKeysToClone.add(key);
       }
       for (const id of getAdapterIds(
@@ -2137,33 +1999,18 @@ export class VaultV2BlueReallocationData
     vault,
   }: {
     readonly reallocation: VaultV2BlueReallocation;
-    readonly source: Extract<
-      VaultV2BlueReallocation["from"],
-      { readonly type: "market" }
-    >;
+    readonly source: Extract<VaultV2BlueReallocation['from'], { readonly type: 'market' }>;
     readonly timestamp: bigint;
     readonly adapterIdsCache: Map<string, AdapterIds>;
     readonly allocationsKey: Address;
     readonly vault: AccrualVaultV2;
   }): void {
-    const sourceAdapter = this.getMutableAdapter(
-      reallocation.vault,
-      source.adapter,
-    );
+    const sourceAdapter = this.getMutableAdapter(reallocation.vault, source.adapter);
     const sourceMarket = this.getMarket(source.marketParams.id);
-    const sourceIds = getAdapterIds(
-      adapterIdsCache,
-      sourceAdapter,
-      sourceMarket,
-    );
+    const sourceIds = getAdapterIds(adapterIdsCache, sourceAdapter, sourceMarket);
     const [, , sourceAdapterMarketCapId] = sourceIds;
-    const currentSupplyShares =
-      sourceAdapter.supplyShares[sourceMarket.id] ?? 0n;
-    const withdrawal = sourceMarket.withdraw(
-      reallocation.assets,
-      0n,
-      timestamp,
-    );
+    const currentSupplyShares = sourceAdapter.supplyShares[sourceMarket.id] ?? 0n;
+    const withdrawal = sourceMarket.withdraw(reallocation.assets, 0n, timestamp);
     if (withdrawal.shares > currentSupplyShares) {
       throw new ReallocationAdapterSupplySharesUnderflowError({
         vault: reallocation.vault,
@@ -2173,15 +2020,11 @@ export class VaultV2BlueReallocationData
         withdrawnShares: withdrawal.shares,
       });
     }
-    sourceAdapter.supplyShares[sourceMarket.id] =
-      currentSupplyShares - withdrawal.shares;
+    sourceAdapter.supplyShares[sourceMarket.id] = currentSupplyShares - withdrawal.shares;
     this.setMarkets([withdrawal.market]);
     const sourceChange =
-      withdrawal.market.toSupplyAssets(
-        sourceAdapter.supplyShares[sourceMarket.id] ?? 0n,
-      ) -
-      this.getAllocation(reallocation.vault, sourceAdapterMarketCapId)
-        .allocation;
+      withdrawal.market.toSupplyAssets(sourceAdapter.supplyShares[sourceMarket.id] ?? 0n) -
+      this.getAllocation(reallocation.vault, sourceAdapterMarketCapId).allocation;
     for (const id of sourceIds) {
       const allocation = this.getAllocation(reallocation.vault, id);
       const nextAllocation = allocation.allocation + sourceChange;
@@ -2262,10 +2105,7 @@ export class VaultV2BlueReallocationData
       return;
     }
 
-    const adapters = collectAdaptersToRefresh(
-      this.mutableVaults,
-      adaptersToRefresh,
-    );
+    const adapters = collectAdaptersToRefresh(this.mutableVaults, adaptersToRefresh);
     for (const adapter of adapters) {
       const update = refreshAdapterMarkets(adapter, {
         markets: this.mutableMarkets,
@@ -2324,21 +2164,15 @@ function refreshAdapterMarkets(
       return;
     }
     return {
-      markets: adapter.markets.map((adapterMarket) =>
-        getCanonicalMarket(markets, adapterMarket),
-      ),
+      markets: adapter.markets.map((adapterMarket) => getCanonicalMarket(markets, adapterMarket)),
     };
   }
   if (adapter instanceof AccrualVaultV2MorphoMarketV1Adapter) {
-    if (
-      !adapter.positions.some(({ marketId }) => changedMarketIds.has(marketId))
-    ) {
+    if (!adapter.positions.some(({ marketId }) => changedMarketIds.has(marketId))) {
       return;
     }
     return {
-      positions: adapter.positions.map((position) =>
-        clonePosition(position, markets),
-      ),
+      positions: adapter.positions.map((position) => clonePosition(position, markets)),
     };
   }
   if (adapter instanceof AccrualVaultV2MorphoVaultV1Adapter) {
@@ -2357,42 +2191,33 @@ function refreshAdapterMarkets(
 
 /** Clones allocator authorization records without sharing caller-owned iterables. @internal */
 function cloneAllocatorConfigurations(input: InputVaultV2BlueReallocationData) {
-  const publicAllocatorConfigs: Record<
-    Address,
-    VaultV2BluePublicAllocatorConfig | undefined
-  > = {};
+  const publicAllocatorConfigs: Record<Address, VaultV2BluePublicAllocatorConfig | undefined> = {};
   const activeAdapters: Record<Address, ReadonlySet<Address> | undefined> = {};
   const marketPublicAllocatorConfigs: Record<
     Address,
     Record<Hash, VaultV2BlueMarketPublicAllocatorConfig | undefined> | undefined
   > = {};
 
-  for (const [vault, config] of Object.entries(
-    input.publicAllocatorConfigs ?? {},
-  ) as [Address, IVaultV2BluePublicAllocatorConfig | undefined][]) {
+  for (const [vault, config] of Object.entries(input.publicAllocatorConfigs ?? {}) as [
+    Address,
+    IVaultV2BluePublicAllocatorConfig | undefined,
+  ][]) {
     publicAllocatorConfigs[vault] =
       config == null ? undefined : new VaultV2BluePublicAllocatorConfig(config);
   }
 
-  for (const [vault, adapters] of Object.entries(
-    input.activeAdapters ?? {},
-  ) as [Address, Iterable<Address> | undefined][]) {
+  for (const [vault, adapters] of Object.entries(input.activeAdapters ?? {}) as [
+    Address,
+    Iterable<Address> | undefined,
+  ][]) {
     activeAdapters[vault] = adapters == null ? undefined : new Set(adapters);
   }
 
-  for (const [vault, configs] of Object.entries(
-    input.marketPublicAllocatorConfigs ?? {},
-  ) as [
+  for (const [vault, configs] of Object.entries(input.marketPublicAllocatorConfigs ?? {}) as [
     Address,
-    (
-      | Readonly<
-          Record<Hash, IVaultV2BlueMarketPublicAllocatorConfig | undefined>
-        >
-      | undefined
-    ),
+    Readonly<Record<Hash, IVaultV2BlueMarketPublicAllocatorConfig | undefined>> | undefined,
   ][]) {
-    marketPublicAllocatorConfigs[vault] =
-      cloneMarketAllocatorConfigurations(configs);
+    marketPublicAllocatorConfigs[vault] = cloneMarketAllocatorConfigurations(configs);
   }
   return {
     publicAllocatorConfigs,
@@ -2403,22 +2228,14 @@ function cloneAllocatorConfigurations(input: InputVaultV2BlueReallocationData) {
 
 /** Clones one vault's adapter-market allocator configurations. @internal */
 function cloneMarketAllocatorConfigurations(
-  configs: NonNullable<
-    InputVaultV2BlueReallocationData["marketPublicAllocatorConfigs"]
-  >[Address],
+  configs: NonNullable<InputVaultV2BlueReallocationData['marketPublicAllocatorConfigs']>[Address],
 ) {
-  const cloned: Record<
-    Hash,
-    VaultV2BlueMarketPublicAllocatorConfig | undefined
-  > = {};
+  const cloned: Record<Hash, VaultV2BlueMarketPublicAllocatorConfig | undefined> = {};
   for (const [id, config] of Object.entries(configs ?? {}) as [
     Hash,
     IVaultV2BlueMarketPublicAllocatorConfig | undefined,
   ][]) {
-    cloned[id] =
-      config == null
-        ? undefined
-        : new VaultV2BlueMarketPublicAllocatorConfig(config);
+    cloned[id] = config == null ? undefined : new VaultV2BlueMarketPublicAllocatorConfig(config);
   }
   return cloned;
 }
@@ -2445,10 +2262,7 @@ function getDependentProbeAdapterKeys(
 }
 
 /** Tests whether an adapter view depends on one canonical Blue market. @internal */
-function adapterReferencesMarket(
-  adapter: IAccrualVaultV2Adapter,
-  marketId: MarketId,
-): boolean {
+function adapterReferencesMarket(adapter: IAccrualVaultV2Adapter, marketId: MarketId): boolean {
   return (
     (adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2 &&
       adapter.markets.some(({ id }) => id === marketId)) ||
@@ -2488,20 +2302,13 @@ function getAcceptedCandidateUpdates({
       `${acceptedReallocation.vault.toLowerCase()}:${acceptedReallocation.to.adapter.toLowerCase()}`,
     );
   }
-  if (acceptedReallocation.from.type === "idle") {
+  if (acceptedReallocation.from.type === 'idle') {
     const vaultKey = acceptedReallocation.vault.toLowerCase();
-    const taken =
-      (idleTakenAssets.get(vaultKey) ?? 0n) + acceptedReallocation.assets;
+    const taken = (idleTakenAssets.get(vaultKey) ?? 0n) + acceptedReallocation.assets;
     idleTakenEntries.push([vaultKey, taken]);
     // Candidates always record this; a missing entry counts the vault as bound.
     const initial = initialIdleAssets.get(vaultKey) ?? 0n;
-    if (
-      taken >=
-      MathLib.zeroFloorSub(
-        initial,
-        MathLib.wMulUp(initial, allocatorCapHeadroom),
-      )
-    ) {
+    if (taken >= MathLib.zeroFloorSub(initial, MathLib.wMulUp(initial, allocatorCapHeadroom))) {
       idleBoundVaults.push(vaultKey);
     }
   }
@@ -2509,9 +2316,7 @@ function getAcceptedCandidateUpdates({
   const existingPairs = reserves.touchedPairs.get(touchedVaultKey);
   const touchedVaultPairs = existingPairs ?? new Map<string, CapReservePair>();
   const touchedVaultEntries =
-    existingPairs == null
-      ? [[touchedVaultKey, touchedVaultPairs] as const]
-      : [];
+    existingPairs == null ? [[touchedVaultKey, touchedVaultPairs] as const] : [];
   const touchedPairEntries: (readonly [string, CapReservePair])[] = [];
   if (!touchedVaultPairs.has(acceptedTargetPair.key)) {
     touchedPairEntries.push([acceptedTargetPair.key, acceptedTargetPair]);
@@ -2552,7 +2357,7 @@ function createCapReserveResolvers({
   // Onchain, market interest is booked once at transaction start, on pre-plan
   // positions at pre-plan rates, and stays on touched positions' cap ids.
   // This reserve state is shared across every planner pass and leg of the plan.
-  // biome-ignore lint/complexity/useMaxParams: a pair is identified by its vault, adapter, and market.
+  // oxlint-disable-next-line eslint/max-params -- a pair is identified by its vault, adapter, and market.
   const getPair = (
     vault: Address,
     adapter: ReadonlyMarketAdapterSnapshot,
@@ -2593,12 +2398,8 @@ function createCapReserveResolvers({
       },
     };
   };
-  // biome-ignore lint/complexity/useMaxParams: the reserve is scoped to one vault, cap id, and candidate set.
-  const capReserve = (
-    vault: Address,
-    id: Hash,
-    candidatePairs: readonly CapReservePair[],
-  ) => {
+  // oxlint-disable-next-line eslint/max-params -- the reserve is scoped to one vault, cap id, and candidate set.
+  const capReserve = (vault: Address, id: Hash, candidatePairs: readonly CapReservePair[]) => {
     let reserve = 0n;
     const seen = new Set<string>();
     for (const pair of [
@@ -2627,11 +2428,13 @@ interface VaultCandidateParameters {
   readonly simulationContext: SimulationContext;
   readonly normalizedMarketId: string;
   readonly adapterIdsCache: Map<string, AdapterIds>;
+  // oxlint-disable-next-line eslint/max-params -- matches createCapReserveResolvers.getPair callback signature
   readonly getPair: (
     vault: Address,
     adapter: ReadonlyMarketAdapterSnapshot,
     market: ReadonlyMarketSnapshot,
   ) => CapReservePair;
+  // oxlint-disable-next-line eslint/max-params -- matches createCapReserveResolvers.capReserve callback signature
   readonly capReserve: (
     vault: Address,
     id: Hash,
@@ -2642,9 +2445,9 @@ interface VaultCandidateParameters {
   readonly timestamp: bigint;
   readonly maxWithdrawalUtilization: bigint;
   readonly remainingAssets: bigint | undefined;
-  readonly getOptionalPublicAllocatorConfig: VaultV2BlueReallocationData["getOptionalPublicAllocatorConfig"];
-  readonly setMarkets: VaultV2BlueReallocationData["setMarkets"];
-  readonly applyPublicReallocation: VaultV2BlueReallocationData["applyPublicReallocation"];
+  readonly getOptionalPublicAllocatorConfig: VaultV2BlueReallocationData['getOptionalPublicAllocatorConfig'];
+  readonly setMarkets: VaultV2BlueReallocationData['setMarkets'];
+  readonly applyPublicReallocation: VaultV2BlueReallocationData['applyPublicReallocation'];
 }
 
 /** Target-adapter inputs after resolving a vault's authorization and idle state. @internal */
@@ -2655,15 +2458,12 @@ type TargetAdapterCandidateParameters = VaultCandidateParameters & {
   readonly availableIdleAssets: bigint;
   readonly activeAdapters: ReadonlySet<string>;
   readonly targetSupplyHeadroom: bigint;
-  readonly minimumSupply: ReturnType<Market["supply"]>;
+  readonly minimumSupply: ReturnType<Market['supply']>;
   readonly adapter: ReadonlyAdapterSnapshot;
 };
 
 /** Valid target-cap inputs shared by idle and market-source candidate steps. @internal */
-type SourceCandidateParameters = Omit<
-  TargetAdapterCandidateParameters,
-  "adapter"
-> & {
+type SourceCandidateParameters = Omit<TargetAdapterCandidateParameters, 'adapter'> & {
   readonly adapter: AccrualVaultV2MorphoMarketV1AdapterV2;
   readonly targetPair: CapReservePair;
   readonly allocatorHeadroom: bigint;
@@ -2699,9 +2499,7 @@ function planCachedVaultCandidate(
   let activeAdapters = activeAdaptersCache.get(vaultAddress);
   if (activeAdapters == null) {
     activeAdapters = new Set(
-      [...data.getActiveAdapters(vaultAddress)].map((adapter) =>
-        adapter.toLowerCase(),
-      ),
+      [...data.getActiveAdapters(vaultAddress)].map((adapter) => adapter.toLowerCase()),
     );
     activeAdaptersCache.set(vaultAddress, activeAdapters);
   }
@@ -2748,16 +2546,11 @@ function resolveVaultCandidateIdleState(params: VaultCandidateParameters) {
       ? 0n
       : simulationContext.donatedPenaltyAssets[donatedPenaltyAssetsKey];
   if (donatedPenaltyAssets == null) {
-    throw new UnknownDataError(
-      `Missing donated penalty assets for "${vaultAddress}".`,
-    );
+    throw new UnknownDataError(`Missing donated penalty assets for "${vaultAddress}".`);
   }
   // Exclude rounded penalty dust from idle candidates so one donation
   // cannot replenish liquidity for another same-plan reallocation.
-  const availableIdleAssets = MathLib.zeroFloorSub(
-    vault.assetBalance,
-    donatedPenaltyAssets,
-  );
+  const availableIdleAssets = MathLib.zeroFloorSub(vault.assetBalance, donatedPenaltyAssets);
   return { vault, targetMarket, publicAllocatorConfig, availableIdleAssets };
 }
 
@@ -2769,23 +2562,18 @@ function resolveVaultCandidateIdleState(params: VaultCandidateParameters) {
 function planVaultCandidate(
   params: Omit<
     TargetAdapterCandidateParameters,
-    "adapter" | "targetSupplyHeadroom" | "minimumSupply"
+    'adapter' | 'targetSupplyHeadroom' | 'minimumSupply'
   >,
 ): ReallocationCandidate | undefined {
-  const {
-    vault,
-    targetMarket,
-    publicAllocatorConfig,
-    availableIdleAssets,
-    activeAdapters,
-  } = params;
+  const { vault, targetMarket, publicAllocatorConfig, availableIdleAssets, activeAdapters } =
+    params;
   const targetSupplyHeadroom = MathLib.zeroFloorSub(
     MathLib.MAX_UINT_128,
     targetMarket.totalSupplyAssets,
   );
   if (
     targetSupplyHeadroom === 0n ||
-    targetMarket.toSupplyShares(1n, "Down") >
+    targetMarket.toSupplyShares(1n, 'Down') >
       MathLib.zeroFloorSub(MathLib.MAX_UINT_128, targetMarket.totalSupplyShares)
   ) {
     return;
@@ -2827,7 +2615,7 @@ function planVaultCandidate(
   }
 
   return capCompatibleCandidates.sort(
-    bigIntComparator(({ reallocation }) => reallocation.assets, "desc"),
+    bigIntComparator(({ reallocation }) => reallocation.assets, 'desc'),
   )[0];
 }
 
@@ -2888,14 +2676,8 @@ function planTargetAdapterCandidates(
   }
 
   const adapterCapAllocation = data.getAllocation(vaultAddress, adapterCapId);
-  const collateralCapAllocation = data.getAllocation(
-    vaultAddress,
-    collateralCapId,
-  );
-  const adapterMarketCapAllocation = data.getAllocation(
-    vaultAddress,
-    adapterMarketCapId,
-  );
+  const collateralCapAllocation = data.getAllocation(vaultAddress, collateralCapId);
+  const adapterMarketCapAllocation = data.getAllocation(vaultAddress, adapterMarketCapId);
   const targetAllocations = [
     adapterCapAllocation,
     collateralCapAllocation,
@@ -2914,14 +2696,9 @@ function planTargetAdapterCandidates(
 
   const allocatorHeadroom = MathLib.zeroFloorSub(
     marketPublicAllocatorConfig.getMaxIn(
-      adapterMarketCapAllocation.allocation +
-        untracked +
-        targetPair.reserve(reserves),
+      adapterMarketCapAllocation.allocation + untracked + targetPair.reserve(reserves),
     ),
-    MathLib.wMulUp(
-      marketPublicAllocatorConfig.absoluteCap,
-      allocatorCapHeadroom,
-    ),
+    MathLib.wMulUp(marketPublicAllocatorConfig.absoluteCap, allocatorCapHeadroom),
   );
   const minimumAllocation = minimumSupply.market.toSupplyAssets(
     adapterShares + minimumSupply.shares,
@@ -2933,13 +2710,8 @@ function planTargetAdapterCandidates(
   const blockedTargetIds = targetAllocations
     .filter(({ allocation, absoluteCap, relativeCap, id }) => {
       const nextAllocation =
-        allocation +
-        capReserve(vaultAddress, id, [targetPair]) +
-        minimumAllocationChange;
-      return (
-        nextAllocation > absoluteCap ||
-        (relativeCap === 0n && nextAllocation > 0n)
-      );
+        allocation + capReserve(vaultAddress, id, [targetPair]) + minimumAllocationChange;
+      return nextAllocation > absoluteCap || (relativeCap === 0n && nextAllocation > 0n);
     })
     .map(({ id }) => id);
   // MorphoMarketV1AdapterV2 rejects supplies that mint fewer shares than assets.
@@ -2968,9 +2740,7 @@ function planTargetAdapterCandidates(
 }
 
 /** Builds a vault-idle leg when permissions and target caps allow it. @internal */
-function planIdleCandidate(
-  params: SourceCandidateParameters,
-): ReallocationCandidate | undefined {
+function planIdleCandidate(params: SourceCandidateParameters): ReallocationCandidate | undefined {
   const {
     vaultAddress,
     adapter,
@@ -2996,7 +2766,7 @@ function planIdleCandidate(
       return {
         reallocation: {
           vault: vaultAddress,
-          from: { type: "idle" },
+          from: { type: 'idle' },
           to: { adapter: adapter.address },
           assets,
           penalty: publicAllocatorConfig.penalty,
@@ -3013,9 +2783,7 @@ function planIdleCandidate(
  * Source steps update the shared working data in place; do not reuse a prior state.
  * @internal
  */
-function planSourceAdapterCandidates(
-  params: SourceCandidateParameters,
-): ReallocationCandidate[] {
+function planSourceAdapterCandidates(params: SourceCandidateParameters): ReallocationCandidate[] {
   const { vault, vaultAddress, activeAdapters } = params;
   const candidates: ReallocationCandidate[] = [];
   for (const sourceAdapter of vault.accrualAdapters) {
@@ -3088,10 +2856,7 @@ function planSourceMarketCandidate(
 
   const sourceIds = getAdapterIds(adapterIdsCache, sourceAdapter, sourceMarket);
   const [, , sourceAdapterMarketCapId] = sourceIds;
-  const sourceConfig = data.getMarketPublicAllocatorConfig(
-    vaultAddress,
-    sourceAdapterMarketCapId,
-  );
+  const sourceConfig = data.getMarketPublicAllocatorConfig(vaultAddress, sourceAdapterMarketCapId);
   if (
     !isAddressEqual(sourceConfig.vault, vaultAddress) ||
     !isAddressEqual(sourceConfig.adapter, sourceAdapter.address) ||
@@ -3100,9 +2865,7 @@ function planSourceMarketCandidate(
     return;
   }
 
-  const sourceAllocations = sourceIds.map((id) =>
-    data.getAllocation(vaultAddress, id),
-  );
+  const sourceAllocations = sourceIds.map((id) => data.getAllocation(vaultAddress, id));
   if (sourceAllocations.some(({ allocation }) => allocation === 0n)) {
     return;
   }
@@ -3120,8 +2883,7 @@ function planSourceMarketCandidate(
   const sourcePair = getPair(vaultAddress, sourceAdapter, sourceMarket);
   const accruedSourceMarket = sourceMarket.accrueInterest(timestamp);
   setMarkets([accruedSourceMarket]);
-  const expectedSourceSupplyAssets =
-    accruedSourceMarket.toSupplyAssets(sourceSupplyShares);
+  const expectedSourceSupplyAssets = accruedSourceMarket.toSupplyAssets(sourceSupplyShares);
   const assets = MathLib.min(
     MathLib.MAX_UINT_128,
     targetSupplyHeadroom,
@@ -3137,7 +2899,7 @@ function planSourceMarketCandidate(
     reallocation: {
       vault: vaultAddress,
       from: {
-        type: "market",
+        type: 'market',
         adapter: sourceAdapter.address,
         marketParams: sourceMarket.params,
       },
@@ -3156,17 +2918,9 @@ function planSourceMarketCandidate(
  * Cap reserve reads populate shared working reserve caches; do not reuse a prior state.
  * @internal
  */
-function fitCandidateCaps(
-  params: CandidateCapParameters,
-): ReallocationCandidate | undefined {
-  const {
-    reallocation,
-    targetPair,
-    sourcePair,
-    allocatorHeadroom,
-    capReserve,
-    remainingAssets,
-  } = params;
+function fitCandidateCaps(params: CandidateCapParameters): ReallocationCandidate | undefined {
+  const { reallocation, targetPair, sourcePair, allocatorHeadroom, capReserve, remainingAssets } =
+    params;
 
   const targetIds = targetPair.ids;
   const sourceIds = new Set<Hash>(sourcePair?.ids ?? []);
@@ -3189,10 +2943,7 @@ function fitCandidateCaps(
   // so validate them after selecting the non-shared maximum.
   const lower = findCandidateUpperBound(probeParams);
 
-  let selectedAssets = MathLib.min(
-    lower,
-    remainingAssets ?? reallocation.assets,
-  );
+  let selectedAssets = MathLib.min(lower, remainingAssets ?? reallocation.assets);
   let probe =
     selectedAssets > 0n
       ? probeCandidateReallocation({ ...probeParams, assets: selectedAssets })
@@ -3200,15 +2951,8 @@ function fitCandidateCaps(
 
   if (remainingAssets != null && probe?.withinAllCaps !== true) {
     // Bound the base-unit scan; expose a caller ceiling if wider searches become necessary.
-    const searchUpper = MathLib.min(
-      lower,
-      selectedAssets + MAX_SHARED_CAP_SEARCH_STEPS,
-    );
-    while (
-      selectedAssets > 0n &&
-      selectedAssets < searchUpper &&
-      probe?.withinAllCaps !== true
-    ) {
+    const searchUpper = MathLib.min(lower, selectedAssets + MAX_SHARED_CAP_SEARCH_STEPS);
+    while (selectedAssets > 0n && selectedAssets < searchUpper && probe?.withinAllCaps !== true) {
       selectedAssets += 1n;
       probe = probeCandidateReallocation({
         ...probeParams,
@@ -3231,12 +2975,12 @@ function fitCandidateCaps(
 function probeCandidateReallocation(
   params: Pick<
     CandidateCapParameters,
-    | "targetMarket"
-    | "applyPublicReallocation"
-    | "simulationContext"
-    | "reallocation"
-    | "marketId"
-    | "adapterIdsCache"
+    | 'targetMarket'
+    | 'applyPublicReallocation'
+    | 'simulationContext'
+    | 'reallocation'
+    | 'marketId'
+    | 'adapterIdsCache'
   > & {
     readonly assets: bigint;
     readonly timestamp?: bigint;
@@ -3260,8 +3004,7 @@ function probeCandidateReallocation(
   } = params;
 
   if (
-    targetMarket.totalSupplyShares +
-      targetMarket.toSupplyShares(assets, "Down") >
+    targetMarket.totalSupplyShares + targetMarket.toSupplyShares(assets, 'Down') >
     MathLib.MAX_UINT_128
   ) {
     return;
@@ -3290,10 +3033,7 @@ function probeCandidateReallocation(
   let withinUpperBounds = true;
   let withinAllCaps = true;
   for (const id of targetIds) {
-    const allocation = postTransition.data.getAllocation(
-      reallocation.vault,
-      id,
-    );
+    const allocation = postTransition.data.getAllocation(reallocation.vault, id);
     const capacity = VaultV2Utils.allocationHeadroom(
       { ...allocation, allocation: 0n },
       firstTotalAssets,
@@ -3327,10 +3067,7 @@ function findCandidateUpperBound(
   while (lower < upper) {
     const assets = probeUpper ? upper : (lower + upper + 1n) / 2n;
     probeUpper = false;
-    if (
-      probeCandidateReallocation({ ...probeParams, assets })
-        ?.withinUpperBounds === true
-    ) {
+    if (probeCandidateReallocation({ ...probeParams, assets })?.withinUpperBounds === true) {
       lower = assets;
     } else {
       upper = assets - 1n;
@@ -3346,7 +3083,7 @@ interface OperationPlanParameters {
   readonly usePhysicalBalance: boolean;
   readonly absoluteShortfall: bigint;
   readonly penaltyTiers: readonly bigint[];
-  readonly type: "borrow" | "withdraw" | "refinance";
+  readonly type: 'borrow' | 'withdraw' | 'refinance';
   readonly maxWithdrawalUtilization: bigint;
   readonly amount: bigint;
   readonly feeAssets: bigint;
@@ -3356,7 +3093,7 @@ interface OperationPlanParameters {
   readonly hasExplicitBlueBalance: boolean;
   readonly marketId: MarketId;
   readonly initialData: VaultV2BlueReallocationData;
-  readonly initialMarkets: CapReserveState["initialMarkets"];
+  readonly initialMarkets: CapReserveState['initialMarkets'];
   /**
    * Updates working data/reserves in place and returns shared objects, not an isolated
    * snapshot. Callers must not reuse a prior state after the pass.
@@ -3364,10 +3101,10 @@ interface OperationPlanParameters {
   readonly runUtilizationPass: (
     data: VaultV2BlueReallocationData,
     args: Parameters<
-      VaultV2BlueReallocationData["computeVaultV2BlueReallocationsAtUtilizationInPlace"]
+      VaultV2BlueReallocationData['computeVaultV2BlueReallocationsAtUtilizationInPlace']
     >[0],
   ) => ReturnType<
-    VaultV2BlueReallocationData["computeVaultV2BlueReallocationsAtUtilizationInPlace"]
+    VaultV2BlueReallocationData['computeVaultV2BlueReallocationsAtUtilizationInPlace']
   >;
 }
 
@@ -3395,7 +3132,7 @@ function getReallocationTransferShortfall(
   let shortfall = MathLib.zeroFloorSub(penaltyAssets, blueBalance);
   let balance = MathLib.zeroFloorSub(blueBalance, penaltyAssets);
   for (const { from, assets } of reallocations) {
-    if (from.type === "idle") {
+    if (from.type === 'idle') {
       balance += assets;
     } else {
       shortfall = MathLib.max(shortfall, MathLib.zeroFloorSub(assets, balance));
@@ -3406,8 +3143,7 @@ function getReallocationTransferShortfall(
 
 /** Plans one operation budget across penalty tiers and utilization passes. @internal */
 function planVaultOperation(params: OperationPlanParameters) {
-  const { initialMarkets, initialData, absoluteShortfall, penaltyTiers, type } =
-    params;
+  const { initialMarkets, initialData, absoluteShortfall, penaltyTiers, type } = params;
   const reserves = createCapReserveState(initialMarkets);
   const reallocations: VaultV2BlueReallocation[] = [];
   const data = initialData.clone();
@@ -3428,7 +3164,7 @@ function planVaultOperation(params: OperationPlanParameters) {
     idleBoundVaults,
   };
   for (const penalty of penaltyTiers) {
-    if (type === "refinance" && penalty === MathLib.WAD) {
+    if (type === 'refinance' && penalty === MathLib.WAD) {
       continue;
     }
     state = planOperationPenaltyTier({ ...params, penalty, state });
@@ -3573,7 +3309,7 @@ function planOperationUtilizationPass(
       remainingShortfall: state.remainingShortfall,
       penalty,
     });
-    if (next.type === "break") {
+    if (next.type === 'break') {
       break;
     }
     ({
@@ -3635,8 +3371,7 @@ function summarizeOperationPlan(
     absoluteShortfall,
     hasExplicitBlueBalance,
   } = params;
-  const { reallocations, data, allocatorCapBoundTargets, idleBoundVaults } =
-    params.state;
+  const { reallocations, data, allocatorCapBoundTargets, idleBoundVaults } = params.state;
 
   let reallocatedAssets = 0n;
   let unboundAssets = 0n;
@@ -3645,31 +3380,26 @@ function summarizeOperationPlan(
     const key = `${vault.toLowerCase()}:${to.adapter.toLowerCase()}`;
     if (
       !allocatorCapBoundTargets.has(key) &&
-      !(from.type === "idle" && idleBoundVaults.has(vault.toLowerCase()))
+      !(from.type === 'idle' && idleBoundVaults.has(vault.toLowerCase()))
     ) {
       unboundAssets += assets;
     }
   }
   const penaltyAssets = getBlueBundlesV1PenaltyAssets(reallocations);
   const idleAssets = reallocations.reduce(
-    (total, { from, assets }) =>
-      from.type === "idle" ? total + assets : total,
+    (total, { from, assets }) => (from.type === 'idle' ? total + assets : total),
     0n,
   );
   const physicalShortfall =
     penaltyAssets === 0n
       ? 0n
       : MathLib.zeroFloorSub(
-          (type === "refinance" ? amount + feeAssets + penaltyAssets : amount) +
-            penaltyAssets,
+          (type === 'refinance' ? amount + feeAssets + penaltyAssets : amount) + penaltyAssets,
           blueBalance + idleAssets,
         );
-  const transferShortfall = getReallocationTransferShortfall(
-    reallocations,
-    blueBalance,
-  );
+  const transferShortfall = getReallocationTransferShortfall(reallocations, blueBalance);
   const coversAccountingShortfall =
-    type === "refinance"
+    type === 'refinance'
       ? reallocatedAssets >= absoluteShortfall + penaltyAssets
       : reallocatedAssets >= absoluteShortfall;
   return {
@@ -3677,16 +3407,14 @@ function summarizeOperationPlan(
     headroom,
     reallocations,
     data,
-    liquidityBound:
-      allocatorCapBoundTargets.size > 0 || idleBoundVaults.size > 0,
+    liquidityBound: allocatorCapBoundTargets.size > 0 || idleBoundVaults.size > 0,
     reallocatedAssets,
     unboundAssets,
     physicalShortfall,
     coversShortfall:
       coversAccountingShortfall &&
-      (type === "refinance" || penaltyAssets <= amount) &&
-      (!hasExplicitBlueBalance ||
-        (physicalShortfall === 0n && transferShortfall === 0n)),
+      (type === 'refinance' || penaltyAssets <= amount) &&
+      (!hasExplicitBlueBalance || (physicalShortfall === 0n && transferShortfall === 0n)),
   };
 }
 
@@ -3733,38 +3461,27 @@ function getOperationPassBudget(params: OperationPassParameters): bigint {
   } = params;
   const { remainingShortfall, reallocations } = params.state;
   let passMaxAssets = remainingShortfall;
-  if (type === "refinance" && penalty > 0n) {
-    passMaxAssets = MathLib.mulDivUp(
-      remainingShortfall,
-      MathLib.WAD,
-      MathLib.WAD - penalty,
-    );
+  if (type === 'refinance' && penalty > 0n) {
+    passMaxAssets = MathLib.mulDivUp(remainingShortfall, MathLib.WAD, MathLib.WAD - penalty);
   } else if (isFreeFriendlyPass) {
     passMaxAssets = maxAssets;
   }
   if (usePhysicalBalance && penalty > 0n) {
-    const penaltyMultiplier = type === "refinance" ? 2n : 1n;
+    const penaltyMultiplier = type === 'refinance' ? 2n : 1n;
     const physicalPenalty = penaltyMultiplier * penalty;
     if (physicalPenalty < MathLib.WAD) {
       const idleAssets = reallocations.reduce(
-        (total, { from, assets }) =>
-          from.type === "idle" ? total + assets : total,
+        (total, { from, assets }) => (from.type === 'idle' ? total + assets : total),
         0n,
       );
       // Idle must fund both the operation and its penalty flash loan.
       const physicalShortfall = MathLib.zeroFloorSub(
-        amount +
-          feeAssets +
-          penaltyMultiplier * getBlueBundlesV1PenaltyAssets(reallocations),
+        amount + feeAssets + penaltyMultiplier * getBlueBundlesV1PenaltyAssets(reallocations),
         blueBalance + idleAssets,
       );
       passMaxAssets = MathLib.max(
         passMaxAssets,
-        MathLib.mulDivUp(
-          physicalShortfall,
-          MathLib.WAD,
-          MathLib.WAD - physicalPenalty,
-        ),
+        MathLib.mulDivUp(physicalShortfall, MathLib.WAD, MathLib.WAD - physicalPenalty),
       );
     }
   }
@@ -3803,8 +3520,8 @@ function executeOperationAttempt(
     passMaxAssets,
     isFullCapacityRetryPath,
   } = params;
+  const { reserves } = params.state;
   let {
-    reserves,
     data,
     context,
     remainingShortfall,
@@ -3833,39 +3550,34 @@ function executeOperationAttempt(
   }
 
   const currentMarket = data.getMarket(marketId);
-  const penaltyAssets =
-    type === "refinance" ? getBlueBundlesV1PenaltyAssets(reallocations) : 0n;
+  const penaltyAssets = type === 'refinance' ? getBlueBundlesV1PenaltyAssets(reallocations) : 0n;
   let borrow: bigint;
   switch (type) {
-    case "borrow":
+    case 'borrow':
       borrow = currentMarket.totalBorrowAssets + amount;
       break;
-    case "refinance":
-      borrow =
-        currentMarket.totalBorrowAssets + amount + feeAssets + penaltyAssets;
+    case 'refinance':
+      borrow = currentMarket.totalBorrowAssets + amount + feeAssets + penaltyAssets;
       break;
     default:
       borrow = currentMarket.totalBorrowAssets;
   }
   const supply =
-    type === "withdraw"
+    type === 'withdraw'
       ? currentMarket.totalSupplyAssets - amount
       : currentMarket.totalSupplyAssets;
   accountingShortfall = borrow > supply ? borrow - supply : 0n;
-  const penaltyForPhysicalShortfall =
-    getBlueBundlesV1PenaltyAssets(reallocations);
+  const penaltyForPhysicalShortfall = getBlueBundlesV1PenaltyAssets(reallocations);
   const idleAssetsForPhysicalShortfall = reallocations.reduce(
-    (total, { from, assets }) =>
-      from.type === "idle" ? total + assets : total,
+    (total, { from, assets }) => (from.type === 'idle' ? total + assets : total),
     0n,
   );
   const physicalShortfall =
     penaltyForPhysicalShortfall === 0n
       ? 0n
       : MathLib.zeroFloorSub(
-          (type === "refinance"
-            ? amount + feeAssets + penaltyForPhysicalShortfall
-            : amount) + penaltyForPhysicalShortfall,
+          (type === 'refinance' ? amount + feeAssets + penaltyForPhysicalShortfall : amount) +
+            penaltyForPhysicalShortfall,
           blueBalance + idleAssetsForPhysicalShortfall,
         );
   remainingShortfall = MathLib.max(accountingShortfall, physicalShortfall);
@@ -3920,37 +3632,29 @@ function chooseOperationBestAttempt(
     passReallocatedAssets,
     passReallocations,
   } = params;
-  const { data, context, reserves, remainingShortfall, accountingShortfall } =
-    params.state;
-  const improvesAccounting =
-    accountingShortfall < beforePassAccountingShortfall;
-  const attemptPriority: readonly [bigint, bigint, bigint, bigint] =
-    hasExplicitBlueBalance
-      ? [0n, remainingShortfall, 0n, passReallocatedAssets]
-      : [
-          improvesAccounting ? 0n : 1n,
-          improvesAccounting ? accountingShortfall : 0n,
-          remainingShortfall,
-          passReallocatedAssets,
-        ];
+  const { data, context, reserves, remainingShortfall, accountingShortfall } = params.state;
+  const improvesAccounting = accountingShortfall < beforePassAccountingShortfall;
+  const attemptPriority: readonly [bigint, bigint, bigint, bigint] = hasExplicitBlueBalance
+    ? [0n, remainingShortfall, 0n, passReallocatedAssets]
+    : [
+        improvesAccounting ? 0n : 1n,
+        improvesAccounting ? accountingShortfall : 0n,
+        remainingShortfall,
+        passReallocatedAssets,
+      ];
   const previousBestAttempt = bestAttempt;
   let isBetterAttempt = previousBestAttempt == null;
   if (previousBestAttempt != null) {
     const firstDifference = attemptPriority.findIndex(
-      (candidatePriority, index) =>
-        candidatePriority !== previousBestAttempt.priority[index],
+      (candidatePriority, index) => candidatePriority !== previousBestAttempt.priority[index],
     );
     const priority = attemptPriority[firstDifference];
     const previousPriority = previousBestAttempt.priority[firstDifference];
-    isBetterAttempt =
-      priority != null &&
-      previousPriority != null &&
-      priority < previousPriority;
+    isBetterAttempt = priority != null && previousPriority != null && priority < previousPriority;
   }
   if (
     isBetterAttempt &&
-    (!isFullCapacityRetryPath ||
-      (attemptCoversShortfall && attemptTransferShortfall === 0n))
+    (!isFullCapacityRetryPath || (attemptCoversShortfall && attemptTransferShortfall === 0n))
   ) {
     return {
       data,
@@ -3989,9 +3693,7 @@ function advanceOperationPassSearch(
     readonly remainingShortfall: bigint;
     readonly penalty: bigint;
   },
-):
-  | { readonly type: "break" }
-  | ({ readonly type: "continue" } & OperationPassSearchState) {
+): { readonly type: 'break' } | ({ readonly type: 'continue' } & OperationPassSearchState) {
   let {
     lo,
     hi,
@@ -4020,11 +3722,11 @@ function advanceOperationPassSearch(
 
   if (hi != null) {
     if (hi - lo <= 1n) {
-      return { type: "break" };
+      return { type: 'break' };
     }
     passMaxAssets = (lo + hi) / 2n;
     return {
-      type: "continue",
+      type: 'continue',
       lo,
       hi,
       passMaxAssets,
@@ -4037,7 +3739,7 @@ function advanceOperationPassSearch(
   }
 
   if (isFullCapacityAttempt && !attemptCoversShortfall) {
-    return { type: "break" };
+    return { type: 'break' };
   }
   if (
     accountingShortfall === 0n &&
@@ -4049,7 +3751,7 @@ function advanceOperationPassSearch(
       tryFullCapacityAttempt = true;
       isFullCapacityRetryPath = true;
       return {
-        type: "continue",
+        type: 'continue',
         lo,
         hi,
         passMaxAssets,
@@ -4060,24 +3762,17 @@ function advanceOperationPassSearch(
         previousPassReallocatedAssets,
       };
     }
-    return { type: "break" };
+    return { type: 'break' };
   }
   previousPhysicalShortfall = physicalShortfall;
 
-  if (
-    passReallocatedAssets <= previousPassReallocatedAssets ||
-    penalty === MathLib.WAD
-  ) {
-    return { type: "break" };
+  if (passReallocatedAssets <= previousPassReallocatedAssets || penalty === MathLib.WAD) {
+    return { type: 'break' };
   }
   previousPassReallocatedAssets = passReallocatedAssets;
-  passMaxAssets += MathLib.mulDivUp(
-    remainingShortfall,
-    MathLib.WAD,
-    MathLib.WAD - penalty,
-  );
+  passMaxAssets += MathLib.mulDivUp(remainingShortfall, MathLib.WAD, MathLib.WAD - penalty);
   return {
-    type: "continue",
+    type: 'continue',
     lo,
     hi,
     passMaxAssets,
@@ -4110,8 +3805,7 @@ function finishOperationPass(
     beforePassAccountingShortfall,
     hasExplicitBlueBalance,
   } = params;
-  let { reserves, data, context, remainingShortfall, accountingShortfall } =
-    params.state;
+  let { reserves, data, context, remainingShortfall, accountingShortfall } = params.state;
   const { allocatorCapBoundTargets, idleBoundVaults } = params.state;
   const reallocations = [...params.state.reallocations];
   if (passStart != null) {
@@ -4170,22 +3864,19 @@ function updateOperationSearchBracket(params: {
 /** An operation's amount and optional refinance referral fee. @internal */
 type ReallocationOperation = NonNullable<
   NonNullable<
-    Parameters<
-      VaultV2BlueReallocationData["computeVaultV2BlueReallocations"]
-    >[1]
-  >["operation"]
+    Parameters<VaultV2BlueReallocationData['computeVaultV2BlueReallocations']>[1]
+  >['operation']
 >;
 
 /** Validates the operation amount and fee before reading its snapshot. @internal */
 function resolveOperationFeeAssets(operation: ReallocationOperation): bigint {
   const { amount } = operation;
   if (amount <= 0n) {
-    throw new NonPositiveInputError("amount", amount);
+    throw new NonPositiveInputError('amount', amount);
   }
-  const referralFeePct =
-    operation.type === "refinance" ? (operation.referralFeePct ?? 0n) : 0n;
+  const referralFeePct = operation.type === 'refinance' ? (operation.referralFeePct ?? 0n) : 0n;
   if (referralFeePct < 0n) {
-    throw new NegativeInputError("referralFeePct", referralFeePct);
+    throw new NegativeInputError('referralFeePct', referralFeePct);
   }
   if (referralFeePct >= MathLib.WAD) {
     throw new ReferralFeePctExceededError(referralFeePct);
@@ -4193,9 +3884,7 @@ function resolveOperationFeeAssets(operation: ReallocationOperation): bigint {
   // Reject fees that the refinance bundle builder would reject.
   validateMidnightReferralFeeCap(referralFeePct);
   const feeAssets =
-    operation.type === "refinance"
-      ? getBlueBundlesV1ReferralFeeAssets(amount, referralFeePct)
-      : 0n;
+    operation.type === 'refinance' ? getBlueBundlesV1ReferralFeeAssets(amount, referralFeePct) : 0n;
   return feeAssets;
 }
 
@@ -4209,11 +3898,11 @@ function getOperationMarketTotals({
 }: {
   readonly market: ReadonlyMarketSnapshot;
   readonly marketId: MarketId;
-  readonly type: ReallocationOperation["type"];
+  readonly type: ReallocationOperation['type'];
   readonly amount: bigint;
   readonly feeAssets: bigint;
 }) {
-  if (type === "withdraw" && amount > market.totalSupplyAssets) {
+  if (type === 'withdraw' && amount > market.totalSupplyAssets) {
     throw new ReallocationWithdrawExceedsMarketSupplyError({
       marketId,
       withdrawAmount: amount,
@@ -4222,16 +3911,14 @@ function getOperationMarketTotals({
   }
 
   let newTotalBorrowAssets = market.totalBorrowAssets;
-  if (type === "borrow") {
+  if (type === 'borrow') {
     newTotalBorrowAssets += amount;
   }
-  if (type === "refinance") {
+  if (type === 'refinance') {
     newTotalBorrowAssets += amount + feeAssets;
   }
   const newTotalSupplyAssets =
-    type === "withdraw"
-      ? market.totalSupplyAssets - amount
-      : market.totalSupplyAssets;
+    type === 'withdraw' ? market.totalSupplyAssets - amount : market.totalSupplyAssets;
 
   return { newTotalBorrowAssets, newTotalSupplyAssets };
 }
@@ -4250,7 +3937,7 @@ interface OperationPlanSelectionParameters {
   readonly absoluteShortfall: bigint;
   readonly hasExplicitBlueBalance: boolean;
   readonly marketId: MarketId;
-  readonly type: ReallocationOperation["type"];
+  readonly type: ReallocationOperation['type'];
   readonly amount: bigint;
   readonly blueBalance: bigint;
   readonly feeAssets: bigint;
@@ -4258,8 +3945,7 @@ interface OperationPlanSelectionParameters {
 
 /** Chooses a headroom or full-cap budget before testing physical-balance alternatives. @internal */
 function selectOperationPlan(params: OperationPlanSelectionParameters) {
-  const { plan, requiredAssets, allocatorCapHeadroom, absoluteShortfall } =
-    params;
+  const { plan, requiredAssets, allocatorCapHeadroom, absoluteShortfall } = params;
   // A leg that fills an allocator cap, or idle legs that together take
   // (nearly) all of a source vault's starting idle, revert once another
   // allocation lands first. A bound plan therefore moves only the operation's
@@ -4268,9 +3954,7 @@ function selectOperationPlan(params: OperationPlanSelectionParameters) {
   let selected = target;
   if (allocatorCapHeadroom > 0n && target.liquidityBound) {
     selected = plan(
-      absoluteShortfall > target.unboundAssets
-        ? absoluteShortfall
-        : target.unboundAssets,
+      absoluteShortfall > target.unboundAssets ? absoluteShortfall : target.unboundAssets,
       { headroom: allocatorCapHeadroom },
     );
     // Shared-cap fitting is not monotonic in the budget.
@@ -4278,13 +3962,9 @@ function selectOperationPlan(params: OperationPlanSelectionParameters) {
       selected = target;
     }
   }
-  let available = MathLib.max(
-    target.reallocatedAssets,
-    selected.reallocatedAssets,
-  );
+  let available = MathLib.max(target.reallocatedAssets, selected.reallocatedAssets);
   // Without headroom, `target` already is the full-cap plan toward the target.
-  const fullCapBudgets =
-    allocatorCapHeadroom > 0n ? [absoluteShortfall, requiredAssets] : [];
+  const fullCapBudgets = allocatorCapHeadroom > 0n ? [absoluteShortfall, requiredAssets] : [];
   for (const maxAssets of fullCapBudgets) {
     if (selected.coversShortfall) {
       break;
@@ -4325,18 +4005,16 @@ function assertSelectedOperationFunding(
   const selectedTransferShortfall = hasExplicitBlueBalance
     ? getReallocationTransferShortfall(selected.reallocations, blueBalance)
     : 0n;
-  const selectedPenaltyAssets = getBlueBundlesV1PenaltyAssets(
-    selected.reallocations,
-  );
+  const selectedPenaltyAssets = getBlueBundlesV1PenaltyAssets(selected.reallocations);
   if (
-    type !== "refinance" &&
+    type !== 'refinance' &&
     selectedPenaltyAssets > amount &&
     selected.reallocatedAssets >= absoluteShortfall &&
     (!hasExplicitBlueBalance ||
       (selected.physicalShortfall === 0n && selectedTransferShortfall === 0n))
   ) {
     throw new InputExceedsMaxError({
-      field: "reallocationPenaltyAssets",
+      field: 'reallocationPenaltyAssets',
       value: selectedPenaltyAssets,
       max: amount,
     });
@@ -4345,9 +4023,7 @@ function assertSelectedOperationFunding(
     marketId,
     shortfall: MathLib.max(
       absoluteShortfall +
-        (type === "refinance"
-          ? getBlueBundlesV1PenaltyAssets(selected.reallocations)
-          : 0n),
+        (type === 'refinance' ? getBlueBundlesV1PenaltyAssets(selected.reallocations) : 0n),
       selected.reallocatedAssets +
         (hasExplicitBlueBalance
           ? MathLib.max(selected.physicalShortfall, selectedTransferShortfall)
@@ -4363,19 +4039,13 @@ function choosePhysicalBalancePlan(
     readonly selected: ReturnType<typeof planVaultOperation>;
   },
 ): ReturnType<typeof planVaultOperation> {
-  const { hasExplicitBlueBalance, blueBalance, amount, feeAssets, type, plan } =
-    params;
+  const { hasExplicitBlueBalance, blueBalance, amount, feeAssets, type, plan } = params;
   let { selected } = params;
-  const selectedPenaltyAssets = getBlueBundlesV1PenaltyAssets(
-    selected.reallocations,
-  );
+  const selectedPenaltyAssets = getBlueBundlesV1PenaltyAssets(selected.reallocations);
   if (
     hasExplicitBlueBalance &&
     selectedPenaltyAssets > 1n &&
-    blueBalance <
-      amount +
-        feeAssets +
-        (type === "refinance" ? 2n : 1n) * selectedPenaltyAssets
+    blueBalance < amount + feeAssets + (type === 'refinance' ? 2n : 1n) * selectedPenaltyAssets
   ) {
     // Amount feasibility is not monotonic: retain the original plan unless
     // the physical-balance seed finds a fully funded, strictly cheaper one.

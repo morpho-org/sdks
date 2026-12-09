@@ -1,0 +1,81 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@morpho-org/lint-config/src/oxlint.jsonc"],
+  "plugins": ["eslint", "oxc", "typescript", "unicorn", "vitest"],
+  "env": {
+    "node": true,
+    "browser": true
+  },
+  "ignorePatterns": [
+    "**/.context/**",
+    "**/lib/**",
+    "**/.vscode/**",
+    "**/cache/**",
+    "**/coverage/**",
+    "**/artifacts/**"
+  ],
+  "jsPlugins": ["./scripts/lint/oxlint-plugin.ts"],
+  "rules": {
+    "morpho-sdk/checksum-address": "error",
+    "eslint/max-params": ["error", { "max": 2 }],
+    "eslint/no-param-reassign": "error",
+    "eslint/no-else-return": "error",
+    "eslint/no-shadow": "error",
+    "oxc/no-accumulating-spread": "error",
+    "oxc/no-const-enum": "error",
+    "vitest/no-duplicate-hooks": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/no-identical-title": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
+      "rules": {
+        "eslint/max-lines-per-function": [
+          "error",
+          { "max": 165, "skipBlankLines": true, "skipComments": true, "IIFEs": true }
+        ],
+        "eslint/no-nested-ternary": "error",
+        "eslint/no-lonely-if": "error",
+        "eslint/no-negated-condition": "error",
+        "eslint/curly": "error",
+        "typescript/no-non-null-assertion": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/*/src/**/*.test.ts",
+        "packages/*/src/**/test/**",
+        "packages/*/test/**/*.ts",
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-params": "off",
+        "eslint/no-nested-ternary": "off",
+        "eslint/no-lonely-if": "off",
+        "eslint/no-negated-condition": "off",
+        "eslint/curly": "off",
+        "typescript/no-non-null-assertion": "off"
+      },
+      "globals": {
+        "describe": "readonly",
+        "it": "readonly",
+        "test": "readonly",
+        "expect": "readonly",
+        "beforeEach": "readonly",
+        "afterEach": "readonly",
+        "beforeAll": "readonly",
+        "afterAll": "readonly",
+        "vi": "readonly"
+      }
+    },
+    {
+      "files": ["packages/*/src/__test__/**"],
+      "rules": {
+        "eslint/max-params": "off"
+      }
+    }
+  ]
+}

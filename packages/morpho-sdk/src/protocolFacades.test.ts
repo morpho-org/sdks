@@ -1,3 +1,58 @@
+import type {
+  IAccrualVaultV2MidnightAdapter as RawIAccrualVaultV2MidnightAdapter,
+  IVaultV2MidnightAdapter as RawIVaultV2MidnightAdapter,
+  IVaultV2MidnightAdapterAccrualMarket as RawIVaultV2MidnightAdapterAccrualMarket,
+  IVaultV2MidnightAdapterCollateralParams as RawIVaultV2MidnightAdapterCollateralParams,
+  IVaultV2MidnightAdapterMarket as RawIVaultV2MidnightAdapterMarket,
+  IVaultV2MidnightAdapterMarketData as RawIVaultV2MidnightAdapterMarketData,
+  VaultV2MidnightAdapterAccrualMarket as RawVaultV2MidnightAdapterAccrualMarket,
+  VaultV2MidnightAdapterMarketData as RawVaultV2MidnightAdapterMarketData,
+  IVaultV2MidnightAdapterMarketState as RawVaultV2MidnightAdapterMarketState,
+  IVaultV2MidnightAdapterPosition as RawVaultV2MidnightAdapterPosition,
+} from '@morpho-org/morpho-sdk/blue/entities';
+import type {
+  AuthorizationArgs as RawBlueAuthorizationArgs,
+  DeploylessFetchParameters as RawBlueDeploylessFetchParameters,
+  FetchParameters as RawBlueFetchParameters,
+  InputAllocation as RawBlueInputAllocation,
+  MarketId as RawBlueMarketId,
+  MetaMorphoCall as RawBlueMetaMorphoCall,
+  Permit2PermitArgs as RawBluePermit2PermitArgs,
+  Permit2TransferFromArgs as RawBluePermit2TransferFromArgs,
+  PermitArgs as RawBluePermitArgs,
+} from '@morpho-org/morpho-sdk/blue/types';
+import type {
+  IAccrualVaultV2MidnightAdapter,
+  IVaultV2MidnightAdapter,
+  IVaultV2MidnightAdapterAccrualMarket,
+  IVaultV2MidnightAdapterCollateralParams,
+  IVaultV2MidnightAdapterMarket,
+  IVaultV2MidnightAdapterMarketData,
+  IVaultV2MidnightAdapterMarketState,
+  IVaultV2MidnightAdapterPosition,
+  VaultV2MidnightAdapterAccrualMarket,
+  VaultV2MidnightAdapterMarketData,
+} from '@morpho-org/morpho-sdk/entities';
+import type {
+  DeploylessFetchParameters as RawMidnightDeploylessFetchParameters,
+  RateRatifierV1Leaf as RawMidnightRateRatifierV1Leaf,
+  RatifierInfo as RawMidnightRatifierInfo,
+} from '@morpho-org/morpho-sdk/midnight/types';
+import type {
+  BlueAuthorizationTypedDataArgs,
+  BlueDeploylessFetchParameters,
+  BlueFetchParameters,
+  BlueInputAllocation,
+  BlueMarketId,
+  BlueMetaMorphoCall,
+  MidnightDeploylessFetchParameters,
+  MidnightRateRatifierV1Leaf,
+  MidnightRatifierInfo,
+  Permit2PermitArgs,
+  Permit2TransferFromArgs,
+  PermitTypedDataArgs,
+} from '@morpho-org/morpho-sdk/types';
+
 import {
   blueMarketParamsAbi,
   erc3643Abi,
@@ -12,11 +67,8 @@ import {
   midnightEventsAbi,
   midnightPriceRatifierV1Abi,
   midnightRateRatifierV1Abi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  addresses,
-  isBlueZeroExLeverageChain,
-} from "@morpho-org/morpho-sdk/addresses";
+} from '@morpho-org/morpho-sdk/abis';
+import { addresses, isBlueZeroExLeverageChain } from '@morpho-org/morpho-sdk/addresses';
 import {
   erc3643Abi as rawBlueErc3643Abi,
   erc3643IdentityRegistryAbi as rawBlueErc3643IdentityRegistryAbi,
@@ -25,32 +77,20 @@ import {
   midnightAdapterFactoryAbi as rawMidnightAdapterFactoryAbi,
   midnightAdapterPriceRatifierV1Abi as rawMidnightAdapterPriceRatifierV1Abi,
   midnightAdapterRateRatifierV1Abi as rawMidnightAdapterRateRatifierV1Abi,
-} from "@morpho-org/morpho-sdk/blue/abis";
+} from '@morpho-org/morpho-sdk/blue/abis';
 import {
   addresses as rawBlueAddresses,
   isZeroExLeverageChain as rawIsZeroExLeverageChain,
-} from "@morpho-org/morpho-sdk/blue/addresses";
+} from '@morpho-org/morpho-sdk/blue/addresses';
 import {
   ERC20_ALLOWANCE_RECIPIENTS as rawBlueErc20AllowanceRecipients,
   LIQUIDATION_CURSOR as rawBlueLiquidationCursor,
-} from "@morpho-org/morpho-sdk/blue/constants";
-import type {
-  IAccrualVaultV2MidnightAdapter as RawIAccrualVaultV2MidnightAdapter,
-  IVaultV2MidnightAdapter as RawIVaultV2MidnightAdapter,
-  IVaultV2MidnightAdapterAccrualMarket as RawIVaultV2MidnightAdapterAccrualMarket,
-  IVaultV2MidnightAdapterCollateralParams as RawIVaultV2MidnightAdapterCollateralParams,
-  IVaultV2MidnightAdapterMarket as RawIVaultV2MidnightAdapterMarket,
-  IVaultV2MidnightAdapterMarketData as RawIVaultV2MidnightAdapterMarketData,
-  VaultV2MidnightAdapterAccrualMarket as RawVaultV2MidnightAdapterAccrualMarket,
-  VaultV2MidnightAdapterMarketData as RawVaultV2MidnightAdapterMarketData,
-  IVaultV2MidnightAdapterMarketState as RawVaultV2MidnightAdapterMarketState,
-  IVaultV2MidnightAdapterPosition as RawVaultV2MidnightAdapterPosition,
-} from "@morpho-org/morpho-sdk/blue/entities";
+} from '@morpho-org/morpho-sdk/blue/constants';
 import {
   AccrualVaultV2MidnightAdapter as RawAccrualVaultV2MidnightAdapter,
   Market as RawBlueMarket,
   VaultV2MidnightAdapter as RawVaultV2MidnightAdapter,
-} from "@morpho-org/morpho-sdk/blue/entities";
+} from '@morpho-org/morpho-sdk/blue/entities';
 import {
   DivisionByZeroError as RawBlueDivisionByZeroError,
   InvalidAddressError as RawBlueInvalidAddressError,
@@ -83,19 +123,8 @@ import {
   InvalidVaultV2MidnightAdapterMarketsError as RawInvalidVaultV2MidnightAdapterMarketsError,
   getUnsupportedVaultV2Adapter as rawGetBlueUnsupportedVaultV2Adapter,
   isUnknownOfFactoryError as rawIsBlueUnknownOfFactoryError,
-} from "@morpho-org/morpho-sdk/blue/errors";
-import { fetchPosition as rawFetchBluePosition } from "@morpho-org/morpho-sdk/blue/fetch";
-import type {
-  AuthorizationArgs as RawBlueAuthorizationArgs,
-  DeploylessFetchParameters as RawBlueDeploylessFetchParameters,
-  FetchParameters as RawBlueFetchParameters,
-  InputAllocation as RawBlueInputAllocation,
-  MarketId as RawBlueMarketId,
-  MetaMorphoCall as RawBlueMetaMorphoCall,
-  Permit2PermitArgs as RawBluePermit2PermitArgs,
-  Permit2TransferFromArgs as RawBluePermit2TransferFromArgs,
-  PermitArgs as RawBluePermitArgs,
-} from "@morpho-org/morpho-sdk/blue/types";
+} from '@morpho-org/morpho-sdk/blue/errors';
+import { fetchPosition as rawFetchBluePosition } from '@morpho-org/morpho-sdk/blue/fetch';
 import {
   MarketUtils as RawBlueMarketUtils,
   MetaMorphoAction as RawBlueMetaMorphoAction,
@@ -107,7 +136,7 @@ import {
   isContractRevertError as rawIsContractRevertError,
   isTransportError as rawIsTransportError,
   isUndecodableResultError as rawIsUndecodableResultError,
-} from "@morpho-org/morpho-sdk/blue/utils";
+} from '@morpho-org/morpho-sdk/blue/utils';
 import {
   BLUE_LIQUIDATION_CURSOR,
   ERC20_ALLOWANCE_RECIPIENTS,
@@ -115,26 +144,14 @@ import {
   MIDNIGHT_MAX_TREE_HEIGHT,
   MIDNIGHT_PRICE_RATIFIER_V1_OFFER_TYPEHASH,
   MIDNIGHT_RATE_RATIFIER_V1_OFFER_TYPEHASH,
-} from "@morpho-org/morpho-sdk/constants";
-import type {
-  IAccrualVaultV2MidnightAdapter,
-  IVaultV2MidnightAdapter,
-  IVaultV2MidnightAdapterAccrualMarket,
-  IVaultV2MidnightAdapterCollateralParams,
-  IVaultV2MidnightAdapterMarket,
-  IVaultV2MidnightAdapterMarketData,
-  IVaultV2MidnightAdapterMarketState,
-  IVaultV2MidnightAdapterPosition,
-  VaultV2MidnightAdapterAccrualMarket,
-  VaultV2MidnightAdapterMarketData,
-} from "@morpho-org/morpho-sdk/entities";
+} from '@morpho-org/morpho-sdk/constants';
 import {
   AccrualVaultV2MidnightAdapter,
   BlueMarket,
   MidnightMarket,
   VaultV2MidnightAdapter,
-} from "@morpho-org/morpho-sdk/entities";
-import * as unprefixedErrors from "@morpho-org/morpho-sdk/errors";
+} from '@morpho-org/morpho-sdk/entities';
+import * as unprefixedErrors from '@morpho-org/morpho-sdk/errors';
 import {
   BlueMarketParamsIdMismatchError,
   DivisionByZeroError,
@@ -179,11 +196,8 @@ import {
   UnsupportedBlueMarketIrmError,
   UnsupportedBlueVaultV2AdapterError,
   UnsupportedPermitDomainExtensionsError,
-} from "@morpho-org/morpho-sdk/errors";
-import {
-  fetchBluePosition,
-  fetchMidnightPosition,
-} from "@morpho-org/morpho-sdk/fetch";
+} from '@morpho-org/morpho-sdk/errors';
+import { fetchBluePosition, fetchMidnightPosition } from '@morpho-org/morpho-sdk/fetch';
 import {
   blueBuyCallbackFactoryAbi as rawMidnightBlueBuyCallbackFactoryAbi,
   ecrecoverAuthorizerAbi as rawMidnightEcrecoverAuthorizerAbi,
@@ -191,14 +205,14 @@ import {
   midnightEventsAbi as rawMidnightEventsAbi,
   priceRatifierV1Abi as rawMidnightPriceRatifierV1Abi,
   rateRatifierV1Abi as rawMidnightRateRatifierV1Abi,
-} from "@morpho-org/morpho-sdk/midnight/abis";
+} from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   CBP as rawMidnightCbp,
   MAX_TREE_HEIGHT as rawMidnightMaxTreeHeight,
   PRICE_RATIFIER_V1_OFFER_TYPEHASH as rawMidnightPriceRatifierV1OfferTypehash,
   RATE_RATIFIER_V1_OFFER_TYPEHASH as rawMidnightRateRatifierV1OfferTypehash,
-} from "@morpho-org/morpho-sdk/midnight/constants";
-import { Market as RawMidnightMarket } from "@morpho-org/morpho-sdk/midnight/entities";
+} from '@morpho-org/morpho-sdk/midnight/constants';
+import { Market as RawMidnightMarket } from '@morpho-org/morpho-sdk/midnight/entities';
 import {
   InvalidOfferGroupError as RawMidnightInvalidOfferGroupError,
   InvalidPositionAccrualStateError as RawMidnightInvalidPositionAccrualStateError,
@@ -210,13 +224,8 @@ import {
   InvalidRatifierV1AddressError as RawMidnightInvalidRatifierV1AddressError,
   RateRatifierV1BoundOverflowError as RawMidnightRateRatifierV1BoundOverflowError,
   RatifierV1TakerNotAllowedError as RawMidnightRatifierV1TakerNotAllowedError,
-} from "@morpho-org/morpho-sdk/midnight/errors";
-import { fetchPosition as rawFetchMidnightPosition } from "@morpho-org/morpho-sdk/midnight/fetch";
-import type {
-  DeploylessFetchParameters as RawMidnightDeploylessFetchParameters,
-  RateRatifierV1Leaf as RawMidnightRateRatifierV1Leaf,
-  RatifierInfo as RawMidnightRatifierInfo,
-} from "@morpho-org/morpho-sdk/midnight/types";
+} from '@morpho-org/morpho-sdk/midnight/errors';
+import { fetchPosition as rawFetchMidnightPosition } from '@morpho-org/morpho-sdk/midnight/fetch';
 import {
   EcrecoverRatifier as RawMidnightEcrecoverRatifier,
   EcrecoverRatifierUtils as RawMidnightEcrecoverRatifierUtils,
@@ -229,21 +238,7 @@ import {
   RatifierUtils as RawMidnightRatifierUtils,
   SetterRatifier as RawMidnightSetterRatifier,
   SetterRatifierUtils as RawMidnightSetterRatifierUtils,
-} from "@morpho-org/morpho-sdk/midnight/utils";
-import type {
-  BlueAuthorizationTypedDataArgs,
-  BlueDeploylessFetchParameters,
-  BlueFetchParameters,
-  BlueInputAllocation,
-  BlueMarketId,
-  BlueMetaMorphoCall,
-  MidnightDeploylessFetchParameters,
-  MidnightRateRatifierV1Leaf,
-  MidnightRatifierInfo,
-  Permit2PermitArgs,
-  Permit2TransferFromArgs,
-  PermitTypedDataArgs,
-} from "@morpho-org/morpho-sdk/types";
+} from '@morpho-org/morpho-sdk/midnight/utils';
 import {
   BlueMarketUtils,
   BlueMetaMorphoAction,
@@ -268,7 +263,7 @@ import {
   MidnightSetterRatifierUtils,
   VaultV2MidnightAdapterUtils,
   validateClientChainId,
-} from "@morpho-org/morpho-sdk/utils";
+} from '@morpho-org/morpho-sdk/utils';
 import {
   InvalidPositionAccrualStateError as RawInvalidPositionAccrualStateError,
   InvalidPositionAccrualTimestampError as RawInvalidPositionAccrualTimestampError,
@@ -278,18 +273,17 @@ import {
   NegativeValueError as RawNegativeValueError,
   RetriesExhaustedError as RawRetriesExhaustedError,
   RetryStoppedError as RawRetryStoppedError,
-} from "@morpho-org/morpho-ts";
-import { describe, expect, test } from "vitest";
-import { validateClientChainId as rawValidateClientChainId } from "./actions/requirements/validateClientChainId.js";
+} from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
+
+import { validateClientChainId as rawValidateClientChainId } from './actions/requirements/validateClientChainId.js';
 
 type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
+  (<Value>() => Value extends Left ? 1 : 2) extends <Value>() => Value extends Right ? 1 : 2
     ? true
     : false;
 
-describe("protocol facades", () => {
+describe('protocol facades', () => {
   test.each([
     [catchRevertOnly, rawCatchRevertOnly],
     [isContractRevertError, rawIsContractRevertError],
@@ -307,24 +301,15 @@ describe("protocol facades", () => {
     [VaultV2MidnightAdapter, RawVaultV2MidnightAdapter],
     [AccrualVaultV2MidnightAdapter, RawAccrualVaultV2MidnightAdapter],
     [InvalidBlueMarketParamsError, RawBlueInvalidMarketParamsError],
-    [
-      InvalidBlueVaultV2MidnightAdapterMarketsError,
-      RawInvalidVaultV2MidnightAdapterMarketsError,
-    ],
+    [InvalidBlueVaultV2MidnightAdapterMarketsError, RawInvalidVaultV2MidnightAdapterMarketsError],
     [DivisionByZeroError, RawBlueDivisionByZeroError],
     [InvalidAddressError, RawBlueInvalidAddressError],
     [InvalidBitLengthError, RawBlueInvalidBitLengthError],
     [MissingLocalePartError, RawMissingLocalePartError],
     [InvalidNumberError, RawBlueInvalidNumberError],
     [InvalidPermitDomainChainIdError, RawBlueInvalidPermitDomainChainIdError],
-    [
-      InvalidPermitDomainVerifyingContractError,
-      RawBlueInvalidPermitDomainVerifyingContractError,
-    ],
-    [
-      RawBlueInvalidPositionAccrualStateError,
-      RawInvalidPositionAccrualStateError,
-    ],
+    [InvalidPermitDomainVerifyingContractError, RawBlueInvalidPermitDomainVerifyingContractError],
+    [RawBlueInvalidPositionAccrualStateError, RawInvalidPositionAccrualStateError],
     [RawBlueInvalidPositionLossFactorError, RawInvalidPositionLossFactorError],
     [BlueMarketParamsIdMismatchError, RawBlueMarketParamsIdMismatchError],
     [UnresolvedBlockNumberError, RawBlueUnresolvedBlockNumberError],
@@ -340,10 +325,7 @@ describe("protocol facades", () => {
     [MidnightPositionLib, RawMidnightPositionLib],
     [RetriesExhaustedError, RawRetriesExhaustedError],
     [RetryStoppedError, RawRetryStoppedError],
-    [
-      RegistryValueAlreadyRegisteredError,
-      RawBlueRegistryValueAlreadyRegisteredError,
-    ],
+    [RegistryValueAlreadyRegisteredError, RawBlueRegistryValueAlreadyRegisteredError],
     [UnknownBlueMarketAllocationError, RawBlueUnknownMarketAllocationError],
     [UnknownBlueDataError, RawBlueUnknownDataError],
     [UnknownBlueFactory, RawBlueUnknownFactory],
@@ -353,15 +335,9 @@ describe("protocol facades", () => {
     [UnknownBlueVaultConfigError, RawBlueUnknownVaultConfigError],
     [UnsupportedBlueMarketIrmError, RawBlueUnsupportedMarketIrmError],
     [UnsupportedBlueVaultV2AdapterError, RawBlueUnsupportedVaultV2AdapterError],
-    [
-      UnsupportedPermitDomainExtensionsError,
-      RawBlueUnsupportedPermitDomainExtensionsError,
-    ],
+    [UnsupportedPermitDomainExtensionsError, RawBlueUnsupportedPermitDomainExtensionsError],
     [fetchBluePosition, rawFetchBluePosition],
-    [
-      blueDefaultPreLiquidationParamsRegistry,
-      rawBlueDefaultPreLiquidationParamsRegistry,
-    ],
+    [blueDefaultPreLiquidationParamsRegistry, rawBlueDefaultPreLiquidationParamsRegistry],
     [getBlueDefaultPreLiquidationParams, rawGetBlueDefaultPreLiquidationParams],
     [getPermit2PermitTypedData, rawGetPermit2PermitTypedData],
     [BlueMarketUtils, RawBlueMarketUtils],
@@ -379,40 +355,16 @@ describe("protocol facades", () => {
     [midnightRateRatifierV1Abi, rawMidnightRateRatifierV1Abi],
     [MIDNIGHT_CBP, rawMidnightCbp],
     [MIDNIGHT_MAX_TREE_HEIGHT, rawMidnightMaxTreeHeight],
-    [
-      MIDNIGHT_PRICE_RATIFIER_V1_OFFER_TYPEHASH,
-      rawMidnightPriceRatifierV1OfferTypehash,
-    ],
-    [
-      MIDNIGHT_RATE_RATIFIER_V1_OFFER_TYPEHASH,
-      rawMidnightRateRatifierV1OfferTypehash,
-    ],
+    [MIDNIGHT_PRICE_RATIFIER_V1_OFFER_TYPEHASH, rawMidnightPriceRatifierV1OfferTypehash],
+    [MIDNIGHT_RATE_RATIFIER_V1_OFFER_TYPEHASH, rawMidnightRateRatifierV1OfferTypehash],
     [MidnightMarket, RawMidnightMarket],
     [InvalidMidnightOfferGroupError, RawMidnightInvalidOfferGroupError],
-    [
-      InvalidMidnightRateRatifierV1RateError,
-      RawMidnightInvalidRateRatifierV1RateError,
-    ],
-    [
-      InvalidMidnightRateRatifierV1TickError,
-      RawMidnightInvalidRateRatifierV1TickError,
-    ],
-    [
-      InvalidMidnightRateRatifierV1TimeError,
-      RawMidnightInvalidRateRatifierV1TimeError,
-    ],
-    [
-      InvalidMidnightRatifierV1AddressError,
-      RawMidnightInvalidRatifierV1AddressError,
-    ],
-    [
-      MidnightRatifierV1TakerNotAllowedError,
-      RawMidnightRatifierV1TakerNotAllowedError,
-    ],
-    [
-      MidnightRateRatifierV1BoundOverflowError,
-      RawMidnightRateRatifierV1BoundOverflowError,
-    ],
+    [InvalidMidnightRateRatifierV1RateError, RawMidnightInvalidRateRatifierV1RateError],
+    [InvalidMidnightRateRatifierV1TickError, RawMidnightInvalidRateRatifierV1TickError],
+    [InvalidMidnightRateRatifierV1TimeError, RawMidnightInvalidRateRatifierV1TimeError],
+    [InvalidMidnightRatifierV1AddressError, RawMidnightInvalidRatifierV1AddressError],
+    [MidnightRatifierV1TakerNotAllowedError, RawMidnightRatifierV1TakerNotAllowedError],
+    [MidnightRateRatifierV1BoundOverflowError, RawMidnightRateRatifierV1BoundOverflowError],
     [fetchMidnightPosition, rawFetchMidnightPosition],
     [MidnightMarketUtils, RawMidnightMarketUtils],
     [MidnightEcrecoverRatifier, RawMidnightEcrecoverRatifier],
@@ -428,20 +380,17 @@ describe("protocol facades", () => {
     [MidnightRateRatifierV1, MidnightRateRatifierV1Utils],
     [MidnightPriceRatifierV1Utils, RawMidnightPriceRatifierV1Utils],
     [MidnightRateRatifierV1Utils, RawMidnightRateRatifierV1Utils],
-  ])("preserves runtime identity", (facade, raw) => {
+  ])('preserves runtime identity', (facade, raw) => {
     expect(facade).toBe(raw);
   });
 
-  test("preserves type identities", () => {
+  test('preserves type identities', () => {
     const blue: Equal<BlueMarketId, RawBlueMarketId> = true;
     const vaultV2MidnightAdapterAccrual: Equal<
       IAccrualVaultV2MidnightAdapter,
       RawIAccrualVaultV2MidnightAdapter
     > = true;
-    const vaultV2MidnightAdapter: Equal<
-      IVaultV2MidnightAdapter,
-      RawIVaultV2MidnightAdapter
-    > = true;
+    const vaultV2MidnightAdapter: Equal<IVaultV2MidnightAdapter, RawIVaultV2MidnightAdapter> = true;
     const vaultV2MidnightAdapterAccrualMarket: Equal<
       VaultV2MidnightAdapterAccrualMarket,
       RawVaultV2MidnightAdapterAccrualMarket
@@ -475,35 +424,20 @@ describe("protocol facades", () => {
       RawVaultV2MidnightAdapterMarketData
     > = true;
     const midnight: Equal<MidnightRatifierInfo, RawMidnightRatifierInfo> = true;
-    const midnightRateLeaf: Equal<
-      MidnightRateRatifierV1Leaf,
-      RawMidnightRateRatifierV1Leaf
-    > = true;
+    const midnightRateLeaf: Equal<MidnightRateRatifierV1Leaf, RawMidnightRateRatifierV1Leaf> = true;
     const blueFetch: Equal<BlueFetchParameters, RawBlueFetchParameters> = true;
-    const blueDeployless: Equal<
-      BlueDeploylessFetchParameters,
-      RawBlueDeploylessFetchParameters
-    > = true;
+    const blueDeployless: Equal<BlueDeploylessFetchParameters, RawBlueDeploylessFetchParameters> =
+      true;
     const midnightDeployless: Equal<
       MidnightDeploylessFetchParameters,
       RawMidnightDeploylessFetchParameters
     > = true;
-    const blueAuthorization: Equal<
-      BlueAuthorizationTypedDataArgs,
-      RawBlueAuthorizationArgs
-    > = true;
-    const blueInputAllocation: Equal<
-      BlueInputAllocation,
-      RawBlueInputAllocation
-    > = true;
-    const blueMetaMorphoCall: Equal<BlueMetaMorphoCall, RawBlueMetaMorphoCall> =
-      true;
+    const blueAuthorization: Equal<BlueAuthorizationTypedDataArgs, RawBlueAuthorizationArgs> = true;
+    const blueInputAllocation: Equal<BlueInputAllocation, RawBlueInputAllocation> = true;
+    const blueMetaMorphoCall: Equal<BlueMetaMorphoCall, RawBlueMetaMorphoCall> = true;
     const permit: Equal<PermitTypedDataArgs, RawBluePermitArgs> = true;
     const permit2: Equal<Permit2PermitArgs, RawBluePermit2PermitArgs> = true;
-    const permit2Transfer: Equal<
-      Permit2TransferFromArgs,
-      RawBluePermit2TransferFromArgs
-    > = true;
+    const permit2Transfer: Equal<Permit2TransferFromArgs, RawBluePermit2TransferFromArgs> = true;
 
     expect({
       blue,
@@ -554,36 +488,26 @@ describe("protocol facades", () => {
     });
   });
 
-  test("keeps protocol-specific Midnight accrual error names out of the unprefixed facade", () => {
-    expect("InvalidPositionAccrualStateError" in unprefixedErrors).toBe(false);
-    expect("InvalidPositionAccrualTimestampError" in unprefixedErrors).toBe(
-      false,
-    );
-    expect("InvalidPositionLossFactorError" in unprefixedErrors).toBe(false);
-    expect("BlueUnresolvedBlockNumberError" in unprefixedErrors).toBe(false);
-    expect(unprefixedErrors.UnresolvedBlockNumberError).toBe(
-      RawBlueUnresolvedBlockNumberError,
-    );
+  test('keeps protocol-specific Midnight accrual error names out of the unprefixed facade', () => {
+    expect('InvalidPositionAccrualStateError' in unprefixedErrors).toBe(false);
+    expect('InvalidPositionAccrualTimestampError' in unprefixedErrors).toBe(false);
+    expect('InvalidPositionLossFactorError' in unprefixedErrors).toBe(false);
+    expect('BlueUnresolvedBlockNumberError' in unprefixedErrors).toBe(false);
+    expect(unprefixedErrors.UnresolvedBlockNumberError).toBe(RawBlueUnresolvedBlockNumberError);
   });
 
-  test("keeps Midnight accrual error aliases identical across facades", () => {
+  test('keeps Midnight accrual error aliases identical across facades', () => {
     expect(InvalidMidnightPositionAccrualStateError).toBe(
       RawMidnightInvalidPositionAccrualStateError,
     );
-    expect(InvalidMidnightPositionAccrualStateError).toBe(
-      RawInvalidPositionAccrualStateError,
-    );
+    expect(InvalidMidnightPositionAccrualStateError).toBe(RawInvalidPositionAccrualStateError);
     expect(InvalidMidnightPositionAccrualTimestampError).toBe(
       RawMidnightInvalidPositionAccrualTimestampError,
     );
     expect(InvalidMidnightPositionAccrualTimestampError).toBe(
       RawInvalidPositionAccrualTimestampError,
     );
-    expect(InvalidMidnightPositionLossFactorError).toBe(
-      RawMidnightInvalidPositionLossFactorError,
-    );
-    expect(InvalidMidnightPositionLossFactorError).toBe(
-      RawInvalidPositionLossFactorError,
-    );
+    expect(InvalidMidnightPositionLossFactorError).toBe(RawMidnightInvalidPositionLossFactorError);
+    expect(InvalidMidnightPositionLossFactorError).toBe(RawInvalidPositionLossFactorError);
   });
 });

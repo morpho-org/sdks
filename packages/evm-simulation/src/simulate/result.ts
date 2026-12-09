@@ -1,17 +1,14 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
 import type {
   AuthorizationPreparation,
   SimulatedInputOperation,
   SimulationInputVerification,
   VerifiedSimulationInputResult,
-} from "../result.js";
-import type {
-  AccountAssetChanges,
-  SimulationCall,
-  Transfer,
-} from "../types.js";
-import type { CheckContext } from "./context.js";
-import type { ParsedRequest } from "./request/parse-request.js";
+} from '../result.js';
+import type { AccountAssetChanges, SimulationCall, Transfer } from '../types.js';
+import type { CheckContext } from './context.js';
+import type { ParsedRequest } from './request/parse-request.js';
 
 /**
  * Assemble the public result from the checked pipeline. Only user
@@ -28,15 +25,7 @@ export function assembleResult(params: {
   readonly transfers: readonly Transfer[];
   readonly assetChanges: readonly AccountAssetChanges[];
 }): VerifiedSimulationInputResult {
-  const {
-    ctx,
-    request,
-    operations,
-    authorizations,
-    userCalls,
-    transfers,
-    assetChanges,
-  } = params;
+  const { ctx, request, operations, authorizations, userCalls, transfers, assetChanges } = params;
 
   const verification: SimulationInputVerification = {
     mode: ctx.mode,
@@ -44,8 +33,8 @@ export function assembleResult(params: {
     blockNumber: ctx.block.blockNumber,
     blockTimestamp: ctx.block.blockTimestamp,
     limits:
-      request.limits === "none"
-        ? "none"
+      request.limits === 'none'
+        ? 'none'
         : {
             ...ctx.limits,
             ...(request.limits.effects === undefined

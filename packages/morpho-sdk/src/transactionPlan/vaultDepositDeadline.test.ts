@@ -1,24 +1,22 @@
-import { fc, test as propTest } from "@fast-check/vitest";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi, maxUint256 } from "viem";
-import { mainnet } from "viem/chains";
-import { expect, test } from "vitest";
+import { fc, test as propTest } from '@fast-check/vitest';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { erc20Abi, maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect, test } from 'vitest';
+
 import {
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindVaultV1Data,
   inKindVaultV2Data,
-} from "../../test/fixtures/inKindRedeem.js";
-import {
-  InputExceedsMaxError,
-  InvalidBigIntInputError,
-} from "../types/index.js";
-import { prepareVaultV1Deposit } from "./vaultv1/deposit.js";
-import { prepareVaultV1MigrateToV2 } from "./vaultv1/migrateToV2.js";
-import { prepareVaultV2Deposit } from "./vaultv2/deposit.js";
+} from '../../test/fixtures/inKindRedeem.js';
+import { InputExceedsMaxError, InvalidBigIntInputError } from '../types/index.js';
+import { prepareVaultV1Deposit } from './vaultv1/deposit.js';
+import { prepareVaultV1MigrateToV2 } from './vaultv1/migrateToV2.js';
+import { prepareVaultV2Deposit } from './vaultv2/deposit.js';
 
 const window = 604_800n;
-const target = "0x0000000000000000000000000000000000001012";
+const target = '0x0000000000000000000000000000000000001012';
 
 function setup(clock?: unknown) {
   const mock = createMockClient(mainnet);
@@ -29,7 +27,7 @@ function setup(clock?: unknown) {
     mockRead(mock, {
       address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
   }
@@ -66,46 +64,42 @@ function setup(clock?: unknown) {
 }
 
 test.each([0, 1, 2])(
-  "[INV-04] plan path %s accepts exactly seven days and rejects one second more",
+  '[INV-04] plan path %s accepts exactly seven days and rejects one second more',
   async (index) => {
     const { now, paths } = setup();
     await expect(
       Promise.resolve().then<unknown>(() => paths[index]!(now + window)),
     ).resolves.toBeDefined();
-    const rejected = Promise.resolve().then<unknown>(() =>
-      paths[index]!(now + window + 1n),
-    );
+    const rejected = Promise.resolve().then<unknown>(() => paths[index]!(now + window + 1n));
     await expect(rejected).rejects.toBeInstanceOf(InputExceedsMaxError);
-    await expect(rejected).rejects.toMatchObject({ field: "expiresAt" });
+    await expect(rejected).rejects.toMatchObject({ field: 'expiresAt' });
   },
 );
 
 propTest.prop([fc.bigInt({ min: window + 1n, max: window * 10_000n })], {
   numRuns: 1000,
-})("plan deadlines beyond seven days are rejected", async (elapsed) => {
+})('plan deadlines beyond seven days are rejected', async (elapsed) => {
   const { now, paths } = setup();
   for (const path of paths) {
-    await expect(path(now + elapsed)).rejects.toBeInstanceOf(
-      InputExceedsMaxError,
-    );
+    await expect(path(now + elapsed)).rejects.toBeInstanceOf(InputExceedsMaxError);
   }
 });
 
 test.each(
   [0, 1, 2].flatMap((index) => [
-    { index, clock: "string", explicit: true },
-    { index, clock: "string", explicit: false },
-    { index, clock: "number", explicit: false },
+    { index, clock: 'string', explicit: true },
+    { index, clock: 'string', explicit: false },
+    { index, clock: 'number', explicit: false },
   ]),
 )(
-  "plan path $index rejects a $clock now (explicit expiry: $explicit)",
+  'plan path $index rejects a $clock now (explicit expiry: $explicit)',
   async ({ index, clock, explicit }) => {
     const { now } = setup();
-    const { paths } = setup(clock === "string" ? String(now) : Number(now));
+    const { paths } = setup(clock === 'string' ? String(now) : Number(now));
     const rejected = Promise.resolve().then<unknown>(() =>
       paths[index]!(explicit ? now + window * 520n : undefined),
     );
     await expect(rejected).rejects.toBeInstanceOf(InvalidBigIntInputError);
-    await expect(rejected).rejects.toMatchObject({ field: "now" });
+    await expect(rejected).rejects.toMatchObject({ field: 'now' });
   },
 );

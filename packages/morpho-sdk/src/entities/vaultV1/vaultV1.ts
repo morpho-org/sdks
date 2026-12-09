@@ -5,59 +5,45 @@ import {
   Eip5267Domain,
   type MarketParams,
   Token,
-} from "@morpho-org/blue-sdk";
-import { fetchAccrualVault } from "@morpho-org/blue-sdk-viem";
-import {
-  type AddressLabel,
-  getChainAddress,
-  Time,
-} from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual } from "viem";
+} from '@morpho-org/blue-sdk';
+import { fetchAccrualVault } from '@morpho-org/blue-sdk-viem';
+import { type AddressLabel, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual } from 'viem';
+
+import type { FetchParameters } from '../../types/data.js';
+
 import {
   getBundlesReferralFeeAssets,
   normalizeBundlesCommonParams as parseBundlesCommon,
   resolveBundlesFunding,
   selectBundlesSharesPermitSignature,
   selectBundlesTokenRequirementSignature,
-} from "../../actions/bundles/common.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import {
-  buildVaultV1Deposit,
-  type VaultV1DepositInput,
-} from "../../actions/vaultV1/deposit.js";
+} from '../../actions/bundles/common.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { buildVaultV1Deposit, type VaultV1DepositInput } from '../../actions/vaultV1/deposit.js';
 import {
   buildVaultV1InKindRedeem,
   type VaultV1InKindRedeemInput,
-} from "../../actions/vaultV1/inKindRedeem.js";
+} from '../../actions/vaultV1/inKindRedeem.js';
 import {
   buildVaultV1MigrateToV2,
   type VaultV1MigrateToV2Input,
-} from "../../actions/vaultV1/migrateToV2.js";
-import {
-  buildVaultV1Redeem,
-  type VaultV1RedeemInput,
-} from "../../actions/vaultV1/redeem.js";
-import {
-  buildVaultV1Withdraw,
-  type VaultV1WithdrawInput,
-} from "../../actions/vaultV1/withdraw.js";
+} from '../../actions/vaultV1/migrateToV2.js';
+import { buildVaultV1Redeem, type VaultV1RedeemInput } from '../../actions/vaultV1/redeem.js';
+import { buildVaultV1Withdraw, type VaultV1WithdrawInput } from '../../actions/vaultV1/withdraw.js';
 import {
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
   validateChainId,
   validateSlippageTolerance,
-} from "../../helpers/index.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import { parseUint256 } from "../../helpers/parse.js";
+} from '../../helpers/index.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
+import { parseUint256 } from '../../helpers/parse.js';
 import {
   validateNativeVaultAsset,
   validateReferenceTime,
   validateVaultDepositDeadline,
-} from "../../helpers/validate.js";
-import type { FetchParameters } from "../../types/data.js";
+} from '../../helpers/validate.js';
 import {
   type ActionOutput,
   type ActionRequirement,
@@ -78,20 +64,20 @@ import {
   type VaultV1MigrateToV2AmountArgs,
   type VaultV1RedeemAction,
   type VaultV1WithdrawAction,
-} from "../../types/index.js";
-import { assertRegistryTargetsHaveCode } from "../requirements/assertContractCode.js";
+} from '../../types/index.js';
+import { assertRegistryTargetsHaveCode } from '../requirements/assertContractCode.js';
 import {
   getParsedBundlesTokenRequirements,
   parseGetBundlesTokenRequirements,
-} from "../requirements/getBundlesTokenRequirements.js";
+} from '../requirements/getBundlesTokenRequirements.js';
 import {
   getParsedVaultBundlesSharesRequirements,
   parseVaultBundlesSharesRequirements,
-} from "../requirements/getVaultBundlesSharesRequirements.js";
-import { getVaultV1InKindRedeemRequirements } from "../requirements/getVaultV1InKindRedeemRequirements.js";
-import { validateNativeRequirements } from "../requirements/validateNativeRequirements.js";
-import { computeVaultV1InKindRedeemQuote } from "./inKindRedeemQuote.js";
-import { computeVaultV1MigrateToV2Quote } from "./migrateToV2Quote.js";
+} from '../requirements/getVaultBundlesSharesRequirements.js';
+import { getVaultV1InKindRedeemRequirements } from '../requirements/getVaultV1InKindRedeemRequirements.js';
+import { validateNativeRequirements } from '../requirements/validateNativeRequirements.js';
+import { computeVaultV1InKindRedeemQuote } from './inKindRedeemQuote.js';
+import { computeVaultV1MigrateToV2Quote } from './migrateToV2Quote.js';
 
 /** Action surface for Vault V1 reads and writes; writes route through VaultBundlesV1 and VaultExitBundlesV1. */
 export interface VaultV1Actions {
@@ -112,9 +98,7 @@ export interface VaultV1Actions {
    *   `bytes32` `name`/`symbol` retry returns non-empty data that does not decode, or when the
    *   deployless query reports malformed `name()`/`symbol()`/`eip712Domain()` returndata (no fallback).
    */
-  getData: (
-    parameters?: FetchParameters,
-  ) => Promise<Awaited<ReturnType<typeof fetchAccrualVault>>>;
+  getData: (parameters?: FetchParameters) => Promise<Awaited<ReturnType<typeof fetchAccrualVault>>>;
   /**
    * Prepares a Vault V1 deposit through the registered VaultBundlesV1 contract.
    *
@@ -293,11 +277,7 @@ export interface VaultV1Actions {
       readonly referralFeeRecipient?: Address;
       readonly deadline?: bigint;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    VaultV1WithdrawAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<VaultV1WithdrawAction, readonly RequirementSignature[], undefined>;
   /**
    * Prepares an exact-shares Vault V1 redemption through VaultBundlesV1.
    *
@@ -345,25 +325,23 @@ export interface VaultV1Actions {
    * ```ts
    * import { vaults } from "@morpho-org/morpho-test";
    * import { isRequirementSignature, morphoViemExtension } from "@morpho-org/morpho-sdk";
-   * import { createWalletClient, http, publicActions, zeroAddress } from "viem";
+   * import { publicActions, type Account, type Chain, type Transport, type WalletClient } from "viem";
    * import { mainnet } from "viem/chains";
    *
-   * const client = createWalletClient({
-   *   account: zeroAddress,
-   *   chain: mainnet,
-   *   transport: http(),
-   * })
+   * declare const walletClient: WalletClient<Transport, Chain, Account>;
+   * const client = walletClient
    *   .extend(publicActions)
    *   .extend(morphoViemExtension({ supportSignature: true }));
+   * const user = client.account.address;
    * const vault = client.morpho.vaultV1(
    *   vaults[mainnet.id].steakUsdc.address,
    *   mainnet.id,
    * );
-   * const redemption = vault.redeem({ shares: 1_000_000n, userAddress: zeroAddress });
+   * const redemption = vault.redeem({ shares: 1_000_000n, userAddress: user });
    * const signatures = [];
    * for (const requirement of await redemption.getRequirements()) {
    *   if (isRequirementSignature(requirement)) {
-   *     signatures.push(await requirement.sign(client, zeroAddress));
+   *     signatures.push(await requirement.sign(client, user));
    *   } else {
    *     const hash = await client.sendTransaction(requirement);
    *     await client.waitForTransactionReceipt({ hash });
@@ -381,11 +359,7 @@ export interface VaultV1Actions {
       readonly referralFeeRecipient?: Address;
       readonly deadline?: bigint;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    VaultV1RedeemAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<VaultV1RedeemAction, readonly RequirementSignature[], undefined>;
   /**
    * Prepares an illiquid Vault V1 exit into the vault's Morpho Blue supply positions.
    *
@@ -441,13 +415,20 @@ export interface VaultV1Actions {
    *   signs an amount below the required share allowance.
    * @example
    * ```ts
-   * import { isRequirementSignature } from "@morpho-org/morpho-sdk";
+   * import { isRequirementSignature, morphoViemExtension } from "@morpho-org/morpho-sdk";
+   * import { vaults } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http, type Account, type Chain, type Transport, type WalletClient } from "viem";
+   * import { mainnet } from "viem/chains";
    *
-   * const vault = client.morpho.vaultV1(vaultAddress, 1);
+   * declare const walletClient: WalletClient<Transport, Chain, Account>;
+   * const userAddress = walletClient.account.address;
+   * const client = createPublicClient({ chain: mainnet, transport: http() })
+   *   .extend(morphoViemExtension({ supportSignature: true }));
+   * const vault = client.morpho.vaultV1(vaults[mainnet.id].steakUsdc.address, mainnet.id);
    * const vaultData = await vault.getData();
    * const exit = vault.inKindRedeem({
    *   amount: 1_000_000n,
-   *   marketParamsList,
+   *   marketParamsList: Array.from(vaultData.allocations.values(), ({ position }) => position.market.params),
    *   vaultData,
    *   userAddress,
    * });
@@ -472,11 +453,7 @@ export interface VaultV1Actions {
       readonly userAddress: Address;
       readonly deadline?: bigint;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    VaultV1InKindRedeemAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<VaultV1InKindRedeemAction, readonly RequirementSignature[], undefined>;
   /**
    * Prepares a Vault V1-to-Vault V2 migration through VaultBundlesV1.
    *
@@ -540,18 +517,16 @@ export interface VaultV1Actions {
    * ```ts
    * import { vaults } from "@morpho-org/morpho-test";
    * import { isRequirementSignature, morphoViemExtension } from "@morpho-org/morpho-sdk";
-   * import { createWalletClient, http, publicActions, type Address, zeroAddress } from "viem";
+   * import { publicActions, type Address, type Account, type Chain, type Transport, type WalletClient } from "viem";
    * import { mainnet } from "viem/chains";
    *
    * const keyrockUsdcVaultV2 =
    *   "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145" satisfies Address;
-   * const client = createWalletClient({
-   *   account: zeroAddress,
-   *   chain: mainnet,
-   *   transport: http(),
-   * })
+   * declare const walletClient: WalletClient<Transport, Chain, Account>;
+   * const client = walletClient
    *   .extend(publicActions)
    *   .extend(morphoViemExtension({ supportSignature: true }));
+   * const user = client.account.address;
    * const source = client.morpho.vaultV1(
    *   vaults[mainnet.id].steakUsdc.address,
    *   mainnet.id,
@@ -559,14 +534,14 @@ export interface VaultV1Actions {
    * const target = client.morpho.vaultV2(keyrockUsdcVaultV2, mainnet.id);
    * const migration = source.migrateToV2({
    *   assets: 1_000_000n,
-   *   userAddress: zeroAddress,
+   *   userAddress: user,
    *   sourceVault: await source.getData(),
    *   targetVault: await target.getData(),
    * });
    * const signatures = [];
    * for (const requirement of await migration.getRequirements()) {
    *   if (isRequirementSignature(requirement)) {
-   *     signatures.push(await requirement.sign(client, zeroAddress));
+   *     signatures.push(await requirement.sign(client, user));
    *   } else {
    *     const hash = await client.sendTransaction(requirement);
    *     await client.waitForTransactionReceipt({ hash });
@@ -587,16 +562,12 @@ export interface VaultV1Actions {
       readonly deadline?: bigint;
     } & ReferenceTimestampParams &
       VaultV1MigrateToV2AmountArgs,
-  ) => ActionOutput<
-    VaultV1MigrateToV2Action,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<VaultV1MigrateToV2Action, readonly RequirementSignature[], undefined>;
 }
 
 /** Binds a viem client to a Vault V1 (MetaMorpho) vault's action builders. */
 export class MorphoVaultV1 implements VaultV1Actions {
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     private readonly client: MorphoClientType,
     private readonly vault: Address,
@@ -610,10 +581,7 @@ export class MorphoVaultV1 implements VaultV1Actions {
     );
   }
 
-  private async getDataWithChainCheck(
-    chainCheck: ChainCheck,
-    parameters?: FetchParameters,
-  ) {
+  private async getDataWithChainCheck(chainCheck: ChainCheck, parameters?: FetchParameters) {
     await chainCheck();
 
     return fetchAccrualVault(this.vault, this.client.viemClient, {
@@ -632,8 +600,8 @@ export class MorphoVaultV1 implements VaultV1Actions {
    */
   private async assertWriteTargets(
     roles: readonly [
-      "bundles.vaultBundlesV1" | "bundles.vaultExitBundlesV1" | "blue",
-      ...("bundles.vaultBundlesV1" | "bundles.vaultExitBundlesV1" | "blue")[],
+      'bundles.vaultBundlesV1' | 'bundles.vaultExitBundlesV1' | 'blue',
+      ...('bundles.vaultBundlesV1' | 'bundles.vaultExitBundlesV1' | 'blue')[],
     ],
     chainCheck?: ChainCheck,
   ): Promise<void> {
@@ -642,26 +610,18 @@ export class MorphoVaultV1 implements VaultV1Actions {
       const address = getChainAddress(this.chainId, role);
       targets.push({ role, address });
     }
-    await assertRegistryTargetsHaveCode(
-      this.client.viemClient,
-      this.chainId,
-      targets,
-      chainCheck,
-    );
+    await assertRegistryTargetsHaveCode(this.client.viemClient, this.chainId, targets, chainCheck);
   }
 
   /** {@inheritDoc VaultV1Actions.deposit} */
-  deposit(params: Parameters<VaultV1Actions["deposit"]>[0]) {
+  deposit(params: Parameters<VaultV1Actions['deposit']>[0]) {
     return this.buildDeposit(this.parseDeposit(params));
   }
 
   /** Owns the complete raw deposit boundary, including snapshot-derived price protection. */
-  private parseDeposit(params: Parameters<VaultV1Actions["deposit"]>[0]) {
+  private parseDeposit(params: Parameters<VaultV1Actions['deposit']>[0]) {
     const suppliedNow = params.now;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, suppliedNow);
 
     const { userAddress, vaultData } = params;
     const { asset: vaultAsset } = vaultData;
@@ -683,17 +643,11 @@ export class MorphoVaultV1 implements VaultV1Actions {
     });
     const funding = resolveBundlesFunding(params);
     // Enforce ABI and native-asset bounds at the constructor, before lazy requirements.
-    parseUint256(
-      funding.value > 0n ? "nativeAmount" : "amount",
-      funding.assets,
-    );
+    parseUint256(funding.value > 0n ? 'nativeAmount' : 'amount', funding.assets);
     if (funding.value > 0n) {
       validateNativeVaultAsset(this.chainId, vaultAsset);
     }
-    const referralFeeAssets = getBundlesReferralFeeAssets(
-      funding.assets,
-      common.referralFeePct,
-    );
+    const referralFeeAssets = getBundlesReferralFeeAssets(funding.assets, common.referralFeePct);
     // Bound forward accrual before deriving the deposit price protection.
     validateVaultDepositDeadline(deadline, { now: createdAt });
     const maxSharePrice = computeVaultMaxSharePrice({
@@ -702,12 +656,12 @@ export class MorphoVaultV1 implements VaultV1Actions {
       assets: funding.assets - referralFeeAssets,
       slippageTolerance: params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE,
     });
-    const spender = getChainAddress(this.chainId, "bundles.vaultBundlesV1");
+    const spender = getChainAddress(this.chainId, 'bundles.vaultBundlesV1');
     if (maxSharePrice <= 0n) {
-      throw new NonPositiveInputError("maxSharePrice", maxSharePrice);
+      throw new NonPositiveInputError('maxSharePrice', maxSharePrice);
     }
     // A computed price must still fit the contract's ABI.
-    parseUint256("maxSharePrice", maxSharePrice);
+    parseUint256('maxSharePrice', maxSharePrice);
     const parsed = {
       vault: { chainId: this.chainId, address: this.vault, asset: vaultAsset },
       userAddress,
@@ -727,48 +681,39 @@ export class MorphoVaultV1 implements VaultV1Actions {
     };
   }
 
-  private buildDeposit(input: ReturnType<MorphoVaultV1["parseDeposit"]>) {
-    const { parsed, spender, vaultAsset, userAddress, funding, deadline } =
-      input;
+  private buildDeposit(input: ReturnType<MorphoVaultV1['parseDeposit']>) {
+    const { parsed, spender, vaultAsset, userAddress, funding, deadline } = input;
     let pendingRequirements: Promise<readonly ActionRequirement[]> | undefined;
     return Object.freeze({
-      getRequirements: async (
-        requirementOptions?: BundlesTokenRequirementsOptions,
-      ) => {
+      getRequirements: async (requirementOptions?: BundlesTokenRequirementsOptions) => {
         const now = input.suppliedNow ?? Time.timestamp();
         if (deadline <= now) {
           throw new ExpiredDeadlineError(deadline, now);
         }
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         if (funding.value > 0n) {
           // Native funding skips the token resolver's chain validation.
           await validateNativeRequirements(this.client.viemClient, {
             chainId: this.chainId,
             chainCheck,
             assertWriteTargets: () =>
-              this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck),
+              this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck),
           });
           return [];
         }
-        await this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck);
-        const tokenInput = parseGetBundlesTokenRequirements(
-          this.client.viemClient,
-          {
-            token: vaultAsset,
-            spender,
-            amount: funding.assets,
-            owner: userAddress,
-            chainId: this.chainId,
-            deadline,
-            supportSignature: this.client.options.supportSignature,
-            supportDeployless: this.client.options.supportDeployless,
-            useSimplePermit: requirementOptions?.useSimplePermit,
-            now,
-          },
-        );
+        await this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck);
+        const tokenInput = parseGetBundlesTokenRequirements(this.client.viemClient, {
+          token: vaultAsset,
+          spender,
+          amount: funding.assets,
+          owner: userAddress,
+          chainId: this.chainId,
+          deadline,
+          supportSignature: this.client.options.supportSignature,
+          supportDeployless: this.client.options.supportDeployless,
+          useSimplePermit: requirementOptions?.useSimplePermit,
+          now,
+        });
         // Check each non-no-op invocation before sharing an in-flight state read.
         if (tokenInput.amount > 0n) {
           await chainCheck();
@@ -792,25 +737,23 @@ export class MorphoVaultV1 implements VaultV1Actions {
       },
       buildTx: (signatures?: readonly RequirementSignature[]) => {
         // The pure deposit action rejects a token signature supplied alongside native funding.
-        const requirementSignature = selectBundlesTokenRequirementSignature(
-          signatures,
-          { spender, amount: funding.assets, deadline },
-        );
+        const requirementSignature = selectBundlesTokenRequirementSignature(signatures, {
+          spender,
+          amount: funding.assets,
+          deadline,
+        });
         return buildVaultV1Deposit(parsed, { requirementSignature });
       },
     });
   }
 
-  withdraw(params: Parameters<VaultV1Actions["withdraw"]>[0]) {
+  withdraw(params: Parameters<VaultV1Actions['withdraw']>[0]) {
     return this.buildWithdraw(this.parseWithdraw(params));
   }
 
-  private parseWithdraw(params: Parameters<VaultV1Actions["withdraw"]>[0]) {
+  private parseWithdraw(params: Parameters<VaultV1Actions['withdraw']>[0]) {
     const suppliedNow = params.now;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, suppliedNow);
 
     const { amount, userAddress, vaultData } = params;
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
@@ -818,9 +761,9 @@ export class MorphoVaultV1 implements VaultV1Actions {
       throw new VaultAddressMismatchError(this.vault, vaultData.address);
     }
     if (amount <= 0n) {
-      throw new NonPositiveInputError("amount", amount);
+      throw new NonPositiveInputError('amount', amount);
     }
-    const parsedAmount = parseUint256("amount", amount);
+    const parsedAmount = parseUint256('amount', amount);
     const createdAt = suppliedNow ?? Time.timestamp();
     const deadline = params.deadline ?? createdAt + Time.s.from.h(2n);
     if (deadline <= createdAt) {
@@ -831,11 +774,10 @@ export class MorphoVaultV1 implements VaultV1Actions {
       referralFeePct: params.referralFeePct,
       referralFeeRecipient: params.referralFeeRecipient,
     });
-    const slippageTolerance =
-      params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
+    const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
     validateSlippageTolerance(slippageTolerance);
     // Resolve the spender eagerly so an unregistered VaultBundlesV1 fails at handle creation.
-    const spender = getChainAddress(this.chainId, "bundles.vaultBundlesV1");
+    const spender = getChainAddress(this.chainId, 'bundles.vaultBundlesV1');
     const requiredShareAllowance = computeVaultMaxShareAllowance({
       vaultData,
       deadline,
@@ -859,32 +801,22 @@ export class MorphoVaultV1 implements VaultV1Actions {
     };
   }
 
-  private buildWithdraw(input: ReturnType<MorphoVaultV1["parseWithdraw"]>) {
-    const {
-      parsed,
-      spender,
-      vaultData,
-      userAddress,
-      requiredShareAllowance,
-      deadline,
-    } = input;
+  private buildWithdraw(input: ReturnType<MorphoVaultV1['parseWithdraw']>) {
+    const { parsed, spender, vaultData, userAddress, requiredShareAllowance, deadline } = input;
     return Object.freeze({
       getRequirements: async () => {
         const now = input.suppliedNow ?? Time.timestamp();
         if (deadline <= now) {
           throw new ExpiredDeadlineError(deadline, now);
         }
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
-        await this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck);
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
+        await this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck);
         // Re-read the live share allowance on every call instead of caching the resolved requirements.
         return getParsedVaultBundlesSharesRequirements(
           { viemClient: this.client.viemClient, chainCheck },
           parseVaultBundlesSharesRequirements(this.client.viemClient, {
             vaultData,
-            version: "vaultV1",
+            version: 'vaultV1',
             owner: userAddress,
             chainId: this.chainId,
             requiredShareAllowance,
@@ -906,21 +838,18 @@ export class MorphoVaultV1 implements VaultV1Actions {
   }
 
   /** {@inheritDoc VaultV1Actions.redeem} */
-  redeem(params: Parameters<VaultV1Actions["redeem"]>[0]) {
+  redeem(params: Parameters<VaultV1Actions['redeem']>[0]) {
     return this.buildRedeem(this.parseRedeem(params));
   }
 
-  private parseRedeem(params: Parameters<VaultV1Actions["redeem"]>[0]) {
+  private parseRedeem(params: Parameters<VaultV1Actions['redeem']>[0]) {
     const suppliedNow = params.now;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, suppliedNow);
 
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
     const { shares, userAddress } = params;
     if (shares <= 0n) {
-      throw new NonPositiveInputError("shares", shares);
+      throw new NonPositiveInputError('shares', shares);
     }
     const createdAt = suppliedNow ?? Time.timestamp();
     const deadline = params.deadline ?? createdAt + Time.s.from.h(2n);
@@ -932,17 +861,17 @@ export class MorphoVaultV1 implements VaultV1Actions {
       referralFeePct: params.referralFeePct,
       referralFeeRecipient: params.referralFeeRecipient,
     });
-    const spender = getChainAddress(this.chainId, "bundles.vaultBundlesV1");
+    const spender = getChainAddress(this.chainId, 'bundles.vaultBundlesV1');
     const parsed = {
       vault: { chainId: this.chainId, address: this.vault },
-      args: { shares: parseUint256("shares", shares), userAddress, ...common },
+      args: { shares: parseUint256('shares', shares), userAddress, ...common },
       common,
       metadata,
     } as VaultV1RedeemInput;
     return { suppliedNow, parsed, spender, shares, userAddress, deadline };
   }
 
-  private buildRedeem(input: ReturnType<MorphoVaultV1["parseRedeem"]>) {
+  private buildRedeem(input: ReturnType<MorphoVaultV1['parseRedeem']>) {
     const { parsed, spender, shares, userAddress, deadline } = input;
     return Object.freeze({
       getRequirements: async () => {
@@ -950,16 +879,13 @@ export class MorphoVaultV1 implements VaultV1Actions {
         if (deadline <= now) {
           throw new ExpiredDeadlineError(deadline, now);
         }
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
-        await this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck);
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
+        await this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck);
         return getParsedVaultBundlesSharesRequirements(
           { viemClient: this.client.viemClient, chainCheck },
           parseVaultBundlesSharesRequirements(this.client.viemClient, {
             vaultData: await this.getDataWithChainCheck(chainCheck),
-            version: "vaultV1",
+            version: 'vaultV1',
             owner: userAddress,
             chainId: this.chainId,
             requiredShareAllowance: shares,
@@ -982,12 +908,8 @@ export class MorphoVaultV1 implements VaultV1Actions {
 
   /** {@inheritDoc VaultV1Actions.inKindRedeem} */
   inKindRedeem(
-    params: Parameters<VaultV1Actions["inKindRedeem"]>[0],
-  ): ActionOutput<
-    VaultV1InKindRedeemAction,
-    readonly RequirementSignature[],
-    undefined
-  > {
+    params: Parameters<VaultV1Actions['inKindRedeem']>[0],
+  ): ActionOutput<VaultV1InKindRedeemAction, readonly RequirementSignature[], undefined> {
     return this.buildInKindRedeem(this.parseInKindRedeem(params));
   }
 
@@ -998,29 +920,22 @@ export class MorphoVaultV1 implements VaultV1Actions {
     vaultData,
     userAddress,
     deadline: deadlineOverride,
-  }: Parameters<VaultV1Actions["inKindRedeem"]>[0]) {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
+  }: Parameters<VaultV1Actions['inKindRedeem']>[0]) {
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, suppliedNow);
 
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
     if (!isAddressEqual(vaultData.address, this.vault)) {
       throw new VaultAddressMismatchError(this.vault, vaultData.address);
     }
-    const {
-      deadline,
-      marketParamsListSnapshot,
-      requiredShareAllowance,
-      vaultExitBundlesV1,
-    } = computeVaultV1InKindRedeemQuote({
-      amount,
-      marketParamsList,
-      vaultData,
-      deadline: deadlineOverride,
-      now: suppliedNow ?? Time.timestamp(),
-      chainId: this.chainId,
-    });
+    const { deadline, marketParamsListSnapshot, requiredShareAllowance, vaultExitBundlesV1 } =
+      computeVaultV1InKindRedeemQuote({
+        amount,
+        marketParamsList,
+        vaultData,
+        deadline: deadlineOverride,
+        now: suppliedNow ?? Time.timestamp(),
+        chainId: this.chainId,
+      });
 
     const parsed = {
       vault: { chainId: this.chainId, address: this.vault },
@@ -1044,9 +959,7 @@ export class MorphoVaultV1 implements VaultV1Actions {
     };
   }
 
-  private buildInKindRedeem(
-    input: ReturnType<MorphoVaultV1["parseInKindRedeem"]>,
-  ) {
+  private buildInKindRedeem(input: ReturnType<MorphoVaultV1['parseInKindRedeem']>) {
     const {
       parsed,
       deadline,
@@ -1083,49 +996,34 @@ export class MorphoVaultV1 implements VaultV1Actions {
   }
 
   /** {@inheritDoc VaultV1Actions.migrateToV2} */
-  migrateToV2(params: Parameters<VaultV1Actions["migrateToV2"]>[0]) {
+  migrateToV2(params: Parameters<VaultV1Actions['migrateToV2']>[0]) {
     return this.buildMigrateToV2(this.parseMigrateToV2(params));
   }
 
-  private parseMigrateToV2(
-    params: Parameters<VaultV1Actions["migrateToV2"]>[0],
-  ) {
+  private parseMigrateToV2(params: Parameters<VaultV1Actions['migrateToV2']>[0]) {
     const suppliedNow = params.now;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      suppliedNow,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, suppliedNow);
 
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
     if (!isAddressEqual(params.sourceVault.address, this.vault)) {
-      throw new VaultAddressMismatchError(
-        this.vault,
-        params.sourceVault.address,
-      );
+      throw new VaultAddressMismatchError(this.vault, params.sourceVault.address);
     }
     if (!isAddressEqual(params.sourceVault.asset, params.targetVault.asset)) {
-      throw new VaultAssetMismatchError(
-        params.sourceVault.asset,
-        params.targetVault.asset,
-      );
+      throw new VaultAssetMismatchError(params.sourceVault.asset, params.targetVault.asset);
     }
     if (isAddressEqual(this.vault, params.targetVault.address)) {
       throw new SameVaultMigrationError(this.vault);
     }
-    const assets = "assets" in params ? params.assets : undefined;
-    const shares = "shares" in params ? params.shares : undefined;
+    const assets = 'assets' in params ? params.assets : undefined;
+    const shares = 'shares' in params ? params.shares : undefined;
     if ((assets == null) === (shares == null)) {
       throw new AmountAndSharesExclusiveError();
     }
     const selected = assets ?? shares ?? 0n;
     if (selected <= 0n) {
-      throw new NonPositiveInputError(
-        assets == null ? "shares" : "assets",
-        selected,
-      );
+      throw new NonPositiveInputError(assets == null ? 'shares' : 'assets', selected);
     }
-    const slippageTolerance =
-      params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
+    const slippageTolerance = params.slippageTolerance ?? DEFAULT_SLIPPAGE_TOLERANCE;
     validateSlippageTolerance(slippageTolerance);
     const createdAt = suppliedNow ?? Time.timestamp();
     // Reject a non-bigint clock before deriving the default deadline.
@@ -1141,17 +1039,16 @@ export class MorphoVaultV1 implements VaultV1Actions {
     });
     // Only the destination receives a deposit; the source vault is an exit.
     // V1 redeem accrues market interest and performance fees before converting shares.
-    const { maxSharePriceVaultV2, requiredShareAllowance } =
-      computeVaultV1MigrateToV2Quote({
-        sourceVault: params.sourceVault,
-        targetVault: params.targetVault,
-        ...(assets == null ? { shares: selected } : { assets: selected }),
-        referralFeePct: common.referralFeePct,
-        slippageTolerance,
-        deadline,
-        now: createdAt,
-      });
-    const spender = getChainAddress(this.chainId, "bundles.vaultBundlesV1");
+    const { maxSharePriceVaultV2, requiredShareAllowance } = computeVaultV1MigrateToV2Quote({
+      sourceVault: params.sourceVault,
+      targetVault: params.targetVault,
+      ...(assets == null ? { shares: selected } : { assets: selected }),
+      referralFeePct: common.referralFeePct,
+      slippageTolerance,
+      deadline,
+      now: createdAt,
+    });
+    const spender = getChainAddress(this.chainId, 'bundles.vaultBundlesV1');
     const { userAddress } = params;
     const sourceAsset = params.sourceVault.asset;
     const targetAddress = params.targetVault.address;
@@ -1169,14 +1066,11 @@ export class MorphoVaultV1 implements VaultV1Actions {
             }),
     });
     if (maxSharePriceVaultV2 <= 0n) {
-      throw new NonPositiveInputError(
-        "maxSharePriceVaultV2",
-        maxSharePriceVaultV2,
-      );
+      throw new NonPositiveInputError('maxSharePriceVaultV2', maxSharePriceVaultV2);
     }
     // Preserve destination positivity before the source and destination ABI bounds.
-    parseUint256(assets == null ? "shares" : "assets", selected);
-    parseUint256("maxSharePriceVaultV2", maxSharePriceVaultV2);
+    parseUint256(assets == null ? 'shares' : 'assets', selected);
+    parseUint256('maxSharePriceVaultV2', maxSharePriceVaultV2);
     const parsed = {
       vault: { chainId: this.chainId, address: this.vault, asset: sourceAsset },
       args: { targetVault: targetAddress, targetAsset, userAddress, ...common },
@@ -1195,34 +1089,22 @@ export class MorphoVaultV1 implements VaultV1Actions {
     };
   }
 
-  private buildMigrateToV2(
-    input: ReturnType<MorphoVaultV1["parseMigrateToV2"]>,
-  ) {
-    const {
-      parsed,
-      deadline,
-      sourceToken,
-      userAddress,
-      requiredShareAllowance,
-      spender,
-    } = input;
+  private buildMigrateToV2(input: ReturnType<MorphoVaultV1['parseMigrateToV2']>) {
+    const { parsed, deadline, sourceToken, userAddress, requiredShareAllowance, spender } = input;
     return Object.freeze({
       getRequirements: async () => {
         const now = input.suppliedNow ?? Time.timestamp();
         if (deadline <= now) {
           throw new ExpiredDeadlineError(deadline, now);
         }
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
-        await this.assertWriteTargets(["bundles.vaultBundlesV1"], chainCheck);
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
+        await this.assertWriteTargets(['bundles.vaultBundlesV1'], chainCheck);
         // Re-read the live share allowance on every call instead of caching the resolved requirements.
         return getParsedVaultBundlesSharesRequirements(
           { viemClient: this.client.viemClient, chainCheck },
           parseVaultBundlesSharesRequirements(this.client.viemClient, {
             vaultData: sourceToken,
-            version: "vaultV1",
+            version: 'vaultV1',
             owner: userAddress,
             chainId: this.chainId,
             requiredShareAllowance,

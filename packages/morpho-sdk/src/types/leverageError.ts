@@ -1,10 +1,10 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import type { Address, Hex } from "viem";
+import type { MarketId } from '@morpho-org/blue-sdk';
+import type { Address, Hex } from 'viem';
 
-type LeverageOperation = "lever" | "delever" | "close";
+type LeverageOperation = 'lever' | 'delever' | 'close';
 
 const CLOSE_NO_SWAP_EXITS =
-  "Or exit without a swap: repay or supplyCollateral to reduce risk, repayWithdrawCollateral to leave the position.";
+  'Or exit without a swap: repay or supplyCollateral to reduce risk, repayWithdrawCollateral to leave the position.';
 
 /**
  * Base class for leverage refusals caused by an unusable 0x quote or swap calldata.
@@ -200,16 +200,13 @@ export class ZeroExQuoteChainMismatchError extends ZeroExQuoteError {
    * @param params.expected - Chain id of the action's market.
    * @param params.actual - Chain id of the quote.
    */
-  public constructor(params: {
-    readonly expected: number;
-    readonly actual: number;
-  }) {
+  public constructor(params: { readonly expected: number; readonly actual: number }) {
     super(
       `0x quote is for chain "${params.actual}", but the action runs on chain "${params.expected}". Fetch a new quote for chain "${params.expected}".`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteChainMismatchError";
+    this.name = 'ZeroExQuoteChainMismatchError';
   }
 
   /** Chain id of the action's market. */
@@ -225,7 +222,10 @@ export class ZeroExQuoteChainMismatchError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExQuoteTokenMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const weth: Address;
+ * declare const quotedSellToken: Address;
  * const error = new ZeroExQuoteTokenMismatchError({
  *   field: "sellToken",
  *   expected: weth,
@@ -242,21 +242,21 @@ export class ZeroExQuoteTokenMismatchError extends ZeroExQuoteError {
    * @param params.actual - Token the quote's fields or calldata use on that side.
    */
   public constructor(params: {
-    readonly field: "sellToken" | "buyToken";
+    readonly field: 'sellToken' | 'buyToken';
     readonly expected: Address;
     readonly actual: Address;
   }) {
     super(
-      `0x quote ${params.field === "sellToken" ? "sells" : "buys"} "${params.actual}" in its ${params.field} field or its calldata, expected "${params.expected}". Fetch a new quote for the action's tokens.`,
+      `0x quote ${params.field === 'sellToken' ? 'sells' : 'buys'} "${params.actual}" in its ${params.field} field or its calldata, expected "${params.expected}". Fetch a new quote for the action's tokens.`,
     );
     this.field = params.field;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteTokenMismatchError";
+    this.name = 'ZeroExQuoteTokenMismatchError';
   }
 
   /** Swap side that differs, in the quote's fields or its calldata. */
-  public readonly field: "sellToken" | "buyToken";
+  public readonly field: 'sellToken' | 'buyToken';
   /** Token the action swaps on that side. */
   public readonly expected: Address;
   /** Token the quote's fields or calldata use on that side. */
@@ -275,10 +275,8 @@ export class ZeroExQuoteTokenMismatchError extends ZeroExQuoteError {
 export class ZeroExQuoteInvalidModeError extends ZeroExQuoteError {
   /** @param actual - Unrecognized mode supplied by the caller. */
   public constructor(public readonly actual: unknown) {
-    super(
-      'Unrecognized 0x quote mode. Supply an "exactInput" or "exactOutput" quote.',
-    );
-    this.name = "ZeroExQuoteInvalidModeError";
+    super('Unrecognized 0x quote mode. Supply an "exactInput" or "exactOutput" quote.');
+    this.name = 'ZeroExQuoteInvalidModeError';
   }
 }
 
@@ -304,31 +302,28 @@ export class ZeroExQuoteTypeMismatchError extends ZeroExQuoteError {
    * @param params.actual - Quote type supplied.
    */
   public constructor(params: {
-    readonly expected:
-      | "exactInput"
-      | "exactOutput"
-      | readonly ("exactInput" | "exactOutput")[];
-    readonly actual: "exactInput" | "exactOutput";
+    readonly expected: 'exactInput' | 'exactOutput' | readonly ('exactInput' | 'exactOutput')[];
+    readonly actual: 'exactInput' | 'exactOutput';
   }) {
     const expected =
-      typeof params.expected === "string"
+      typeof params.expected === 'string'
         ? `"${params.expected}"`
-        : params.expected.map((mode) => `"${mode}"`).join(" or ");
+        : params.expected.map((mode) => `"${mode}"`).join(' or ');
     super(
       `0x quote is "${params.actual}", but the action requires ${expected}. Fetch a new 0x quote of that type for this action.`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteTypeMismatchError";
+    this.name = 'ZeroExQuoteTypeMismatchError';
   }
 
   /** Quote type the action requires, or every type it accepts. */
   public readonly expected:
-    | "exactInput"
-    | "exactOutput"
-    | readonly ("exactInput" | "exactOutput")[];
+    | 'exactInput'
+    | 'exactOutput'
+    | readonly ('exactInput' | 'exactOutput')[];
   /** Quote type supplied. */
-  public readonly actual: "exactInput" | "exactOutput";
+  public readonly actual: 'exactInput' | 'exactOutput';
 }
 
 /**
@@ -337,7 +332,10 @@ export class ZeroExQuoteTypeMismatchError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExQuoteTakerMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const zeroExLeverageBundle: Address;
+ * declare const quotedTaker: Address;
  * const error = new ZeroExQuoteTakerMismatchError({
  *   expected: zeroExLeverageBundle,
  *   actual: quotedTaker,
@@ -350,16 +348,13 @@ export class ZeroExQuoteTakerMismatchError extends ZeroExQuoteError {
    * @param params.expected - Leverage bundle address.
    * @param params.actual - Taker the quote was built for.
    */
-  public constructor(params: {
-    readonly expected: Address;
-    readonly actual: Address;
-  }) {
+  public constructor(params: { readonly expected: Address; readonly actual: Address }) {
     super(
       `0x quote taker is "${params.actual}", expected the leverage bundle "${params.expected}". Fetch a new quote with the bundle as taker.`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteTakerMismatchError";
+    this.name = 'ZeroExQuoteTakerMismatchError';
   }
 
   /** Leverage bundle address. */
@@ -386,7 +381,7 @@ export class ZeroExQuoteNonZeroValueError extends ZeroExQuoteError {
     super(
       `0x quote transaction carries value "${value}", expected "0". Fetch a new ERC-20 quote without native value.`,
     );
-    this.name = "ZeroExQuoteNonZeroValueError";
+    this.name = 'ZeroExQuoteNonZeroValueError';
   }
 }
 
@@ -397,7 +392,9 @@ export class ZeroExQuoteNonZeroValueError extends ZeroExQuoteError {
  * ```ts
  * import { ZeroExQuoteTargetMismatchError } from "@morpho-org/morpho-sdk";
  * import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from "@morpho-org/morpho-sdk/addresses";
+ * import type { Address } from "viem";
  *
+ * declare const quotedTarget: Address;
  * const error = new ZeroExQuoteTargetMismatchError({
  *   expected: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
  *   actual: quotedTarget,
@@ -410,16 +407,13 @@ export class ZeroExQuoteTargetMismatchError extends ZeroExQuoteError {
    * @param params.expected - AllowanceHolder address.
    * @param params.actual - Address the quote's transaction calls.
    */
-  public constructor(params: {
-    readonly expected: Address;
-    readonly actual: Address;
-  }) {
+  public constructor(params: { readonly expected: Address; readonly actual: Address }) {
     super(
       `0x quote transaction calls "${params.actual}", expected AllowanceHolder "${params.expected}". Fetch a new allowance-holder quote.`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteTargetMismatchError";
+    this.name = 'ZeroExQuoteTargetMismatchError';
   }
 
   /** AllowanceHolder address. */
@@ -439,7 +433,10 @@ export class ZeroExQuoteTargetMismatchError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExSettlerNotOfficialError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const quotedOperator: Address;
+ * declare const currentSettler: Address;
  * const error = new ZeroExSettlerNotOfficialError({
  *   field: "operator",
  *   actual: quotedOperator,
@@ -455,7 +452,7 @@ export class ZeroExSettlerNotOfficialError extends ZeroExQuoteError {
    * @param params.official - Settlers the registry accepts at the block it was read.
    */
   public constructor(params: {
-    readonly field: "operator";
+    readonly field: 'operator';
     readonly actual: Address;
     readonly official: readonly Address[];
   }) {
@@ -467,11 +464,11 @@ export class ZeroExSettlerNotOfficialError extends ZeroExQuoteError {
     this.field = params.field;
     this.actual = params.actual;
     this.official = params.official;
-    this.name = "ZeroExSettlerNotOfficialError";
+    this.name = 'ZeroExSettlerNotOfficialError';
   }
 
   /** AllowanceHolder `exec` argument that differs. */
-  public readonly field: "operator";
+  public readonly field: 'operator';
   /** Address found in the calldata. */
   public readonly actual: Address;
   /** Settlers the registry accepts at the block it was read. */
@@ -486,7 +483,10 @@ export class ZeroExSettlerNotOfficialError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExSettlerOperatorTargetMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const currentSettler: Address;
+ * declare const previousSettler: Address;
  * const error = new ZeroExSettlerOperatorTargetMismatchError({
  *   operator: currentSettler,
  *   target: previousSettler,
@@ -499,16 +499,13 @@ export class ZeroExSettlerOperatorTargetMismatchError extends ZeroExQuoteError {
    * @param params.operator - Settler AllowanceHolder approves for the swap.
    * @param params.target - Contract AllowanceHolder calls.
    */
-  public constructor(params: {
-    readonly operator: Address;
-    readonly target: Address;
-  }) {
+  public constructor(params: { readonly operator: Address; readonly target: Address }) {
     super(
       `0x swap target "${params.target}" is not its operator "${params.operator}": AllowanceHolder must call the Settler it approves. Fetch a new quote.`,
     );
     this.operator = params.operator;
     this.target = params.target;
-    this.name = "ZeroExSettlerOperatorTargetMismatchError";
+    this.name = 'ZeroExSettlerOperatorTargetMismatchError';
   }
 
   /** Settler AllowanceHolder approves for the swap. */
@@ -541,16 +538,13 @@ export class ZeroExSettlerPausedError extends ZeroExQuoteError {
    * @param params.registry - 0x Settler registry address whose lookup reverted.
    * @param options - Standard error options; `cause` carries the revert.
    */
-  public constructor(
-    params: { readonly registry: Address },
-    options?: ErrorOptions,
-  ) {
+  public constructor(params: { readonly registry: Address }, options?: ErrorOptions) {
     super(
       `0x Settler registry "${params.registry}" reverted for the taker Settler, so 0x has paused swaps and no new quote can clear it. Exit without a swap with repay, supplyCollateral or repayWithdrawCollateral, or retry once the 0x registry shows swaps resumed.`,
       options,
     );
     this.registry = params.registry;
-    this.name = "ZeroExSettlerPausedError";
+    this.name = 'ZeroExSettlerPausedError';
   }
 
   /** 0x Settler registry address whose lookup reverted. */
@@ -563,7 +557,10 @@ export class ZeroExSettlerPausedError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExQuoteRecipientMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const zeroExLeverageBundle: Address;
+ * declare const quotedRecipient: Address;
  * const error = new ZeroExQuoteRecipientMismatchError({
  *   expected: zeroExLeverageBundle,
  *   actual: quotedRecipient,
@@ -578,10 +575,7 @@ export class ZeroExQuoteRecipientMismatchError extends ZeroExQuoteError {
    *   partly zero (a nonzero buy token or minimum output), since only an all-zero slippage skips the recipient check;
    *   the message says so.
    */
-  public constructor(params: {
-    readonly expected: Address;
-    readonly actual: Address;
-  }) {
+  public constructor(params: { readonly expected: Address; readonly actual: Address }) {
     super(
       /^0x0{40}$/i.test(params.actual)
         ? `0x swap's Settler slippage has a zero recipient but a nonzero buy token or minimum output, so it pays "${params.actual}", expected the leverage bundle "${params.expected}". Fetch a new quote that pays the leverage bundle.`
@@ -589,7 +583,7 @@ export class ZeroExQuoteRecipientMismatchError extends ZeroExQuoteError {
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteRecipientMismatchError";
+    this.name = 'ZeroExQuoteRecipientMismatchError';
   }
 
   /** Leverage bundle address. */
@@ -614,16 +608,13 @@ export class ZeroExQuoteAmountExceedsCapError extends ZeroExQuoteError {
    * @param params.amount - Amount in the AllowanceHolder `exec` call.
    * @param params.cap - Largest swap input the action signs.
    */
-  public constructor(params: {
-    readonly amount: bigint;
-    readonly cap: bigint;
-  }) {
+  public constructor(params: { readonly amount: bigint; readonly cap: bigint }) {
     super(
       `0x swap amount "${params.amount}" exceeds the action's swap input cap "${params.cap}". Fetch a new quote for the action's amounts.`,
     );
     this.amount = params.amount;
     this.cap = params.cap;
-    this.name = "ZeroExQuoteAmountExceedsCapError";
+    this.name = 'ZeroExQuoteAmountExceedsCapError';
   }
 
   /** Amount in the AllowanceHolder `exec` call. */
@@ -649,16 +640,13 @@ export class ZeroExQuoteSellAmountMismatchError extends ZeroExQuoteError {
    * @param params.expected - Sell amount the quote reports.
    * @param params.actual - Amount in the AllowanceHolder `exec` call.
    */
-  public constructor(params: {
-    readonly expected: bigint;
-    readonly actual: bigint;
-  }) {
+  public constructor(params: { readonly expected: bigint; readonly actual: bigint }) {
     super(
       `0x swap pulls "${params.actual}" of the sell token, expected the quote's sell amount "${params.expected}". Fetch a new quote.`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteSellAmountMismatchError";
+    this.name = 'ZeroExQuoteSellAmountMismatchError';
   }
 
   /** Sell amount the quote reports. */
@@ -685,10 +673,7 @@ export class ZeroExQuoteMinAmountOutMismatchError extends ZeroExQuoteError {
    * @param params.expected - Smallest minimum output the quote allows.
    * @param params.actual - Minimum output in the Settler `execute` slippage.
    */
-  public constructor(params: {
-    readonly expected: bigint;
-    readonly actual: bigint;
-  }) {
+  public constructor(params: { readonly expected: bigint; readonly actual: bigint }) {
     super(
       params.actual === 0n
         ? "0x swap's Settler minimum output is zero, so Settler checks no output. Fetch a new quote."
@@ -696,7 +681,7 @@ export class ZeroExQuoteMinAmountOutMismatchError extends ZeroExQuoteError {
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteMinAmountOutMismatchError";
+    this.name = 'ZeroExQuoteMinAmountOutMismatchError';
   }
 
   /** Smallest minimum output the quote allows. */
@@ -745,7 +730,7 @@ export class ZeroExQuoteMinBuyAmountBelowSlippageError extends ZeroExQuoteError 
     this.minBuyAmount = params.minBuyAmount;
     this.slippage = params.slippage;
     this.slippageFloor = params.slippageFloor;
-    this.name = "ZeroExQuoteMinBuyAmountBelowSlippageError";
+    this.name = 'ZeroExQuoteMinBuyAmountBelowSlippageError';
   }
 
   /** Quote's expected output before slippage. */
@@ -781,16 +766,13 @@ export class ZeroExQuoteMalformedCalldataError extends ZeroExQuoteError {
    * @param params.reason - What failed to decode.
    * @param options - Standard error options; `cause` carries the decoding error.
    */
-  public constructor(
-    params: { readonly reason: string },
-    options?: ErrorOptions,
-  ) {
+  public constructor(params: { readonly reason: string }, options?: ErrorOptions) {
     super(
       `0x quote calldata is malformed: ${params.reason}. Fetch a new allowance-holder quote.`,
       options,
     );
     this.reason = params.reason;
-    this.name = "ZeroExQuoteMalformedCalldataError";
+    this.name = 'ZeroExQuoteMalformedCalldataError';
   }
 
   /** What failed to decode. */
@@ -822,22 +804,22 @@ export class ZeroExQuoteUndecodableCalldataError extends ZeroExQuoteError {
    */
   public constructor(
     params: {
-      readonly layer: "allowanceHolder" | "settler";
+      readonly layer: 'allowanceHolder' | 'settler';
       readonly bundle: Address;
     },
     options?: ErrorOptions,
   ) {
     super(
-      `0x quote ${params.layer === "allowanceHolder" ? "AllowanceHolder" : "Settler"} calldata does not decode, so it cannot be checked for leverage bundle "${params.bundle}". Fetch a new allowance-holder quote.`,
+      `0x quote ${params.layer === 'allowanceHolder' ? 'AllowanceHolder' : 'Settler'} calldata does not decode, so it cannot be checked for leverage bundle "${params.bundle}". Fetch a new allowance-holder quote.`,
       options,
     );
     this.layer = params.layer;
     this.bundle = params.bundle;
-    this.name = "ZeroExQuoteUndecodableCalldataError";
+    this.name = 'ZeroExQuoteUndecodableCalldataError';
   }
 
   /** Calldata layer that does not decode. */
-  public readonly layer: "allowanceHolder" | "settler";
+  public readonly layer: 'allowanceHolder' | 'settler';
   /** Leverage bundle taking the quote. */
   public readonly bundle: Address;
 }
@@ -862,16 +844,13 @@ export class ZeroExQuoteSignedOrderActionError extends ZeroExQuoteError {
    * @param params.action - Settler action that fills the signed order.
    * @param params.path - Position of the action in Settler's `execute` actions and `SELECT` candidates.
    */
-  public constructor(params: {
-    readonly action: string;
-    readonly path: string;
-  }) {
+  public constructor(params: { readonly action: string; readonly path: string }) {
     super(
       `0x quote fills a signed order through Settler action ${params.action} at ${params.path}, whose expiry can fall before the leverage deadline. Fetch a new quote with fetchZeroExQuote, which excludes 0x's short-lived sources.`,
     );
     this.action = params.action;
     this.path = params.path;
-    this.name = "ZeroExQuoteSignedOrderActionError";
+    this.name = 'ZeroExQuoteSignedOrderActionError';
   }
 
   /** Settler action that fills the signed order. */
@@ -924,7 +903,7 @@ export class ZeroExQuoteShortTimeBoundError extends ZeroExQuoteError {
     this.word = params.word;
     this.value = params.value;
     this.deadline = params.deadline;
-    this.name = "ZeroExQuoteShortTimeBoundError";
+    this.name = 'ZeroExQuoteShortTimeBoundError';
   }
 
   /** Position of the action in Settler's `execute` actions and `SELECT` candidates. */
@@ -956,16 +935,13 @@ export class ZeroExQuoteUnsupportedActionError extends ZeroExQuoteError {
    * @param params.selector - Four-byte selector of the action.
    * @param params.path - Position of the action in Settler's `execute` actions and `SELECT` candidates.
    */
-  public constructor(params: {
-    readonly selector: Hex;
-    readonly path: string;
-  }) {
+  public constructor(params: { readonly selector: Hex; readonly path: string }) {
     super(
       `0x quote's Settler action ${params.selector} at ${params.path} is not one leverage accepts there. Fetch a new quote with fetchZeroExQuote.`,
     );
     this.selector = params.selector;
     this.path = params.path;
-    this.name = "ZeroExQuoteUnsupportedActionError";
+    this.name = 'ZeroExQuoteUnsupportedActionError';
   }
 
   /** Four-byte selector of the action. */
@@ -1010,7 +986,7 @@ export class ZeroExQuoteDeadlineMismatchError extends ZeroExQuoteError {
     this.expected = params.expected;
     this.actual = params.actual;
     this.action = params.action;
-    this.name = "ZeroExQuoteDeadlineMismatchError";
+    this.name = 'ZeroExQuoteDeadlineMismatchError';
   }
 
   /** Leverage bundle deadline the action signs, in seconds. */
@@ -1028,7 +1004,10 @@ export class ZeroExQuoteDeadlineMismatchError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExQuoteTxOriginMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const userAddress: Address;
+ * declare const quotedTxOrigin: Address;
  * const error = new ZeroExQuoteTxOriginMismatchError({
  *   expected: userAddress,
  *   actual: quotedTxOrigin,
@@ -1041,16 +1020,13 @@ export class ZeroExQuoteTxOriginMismatchError extends ZeroExQuoteError {
    * @param params.expected - Expected transaction origin: the action's `txOrigin`, or the user by default.
    * @param params.actual - txOrigin the quote was requested for.
    */
-  public constructor(params: {
-    readonly expected: Address;
-    readonly actual: Address;
-  }) {
+  public constructor(params: { readonly expected: Address; readonly actual: Address }) {
     super(
       `0x quote txOrigin "${params.actual}" is not the expected transaction origin "${params.expected}". Fetch a new quote with the same txOrigin the action is built with (the user by default).`,
     );
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteTxOriginMismatchError";
+    this.name = 'ZeroExQuoteTxOriginMismatchError';
   }
 
   /** Expected transaction origin: the action's `txOrigin`, or the user by default. */
@@ -1076,10 +1052,10 @@ export class ZeroExInvalidTxOriginError extends ZeroExQuoteError {
    */
   public constructor(txOrigin: unknown) {
     super(
-      `txOrigin ${typeof txOrigin === "string" ? `"${txOrigin}"` : `of type ${typeof txOrigin}`} is not a valid address. Pass the sender of the outer onchain transaction (a Safe's executing owner or an ERC-4337 bundler), or omit it to use the user.`,
+      `txOrigin ${typeof txOrigin === 'string' ? `"${txOrigin}"` : `of type ${typeof txOrigin}`} is not a valid address. Pass the sender of the outer onchain transaction (a Safe's executing owner or an ERC-4337 bundler), or omit it to use the user.`,
     );
     this.txOrigin = txOrigin;
-    this.name = "ZeroExInvalidTxOriginError";
+    this.name = 'ZeroExInvalidTxOriginError';
   }
 
   /** Value passed as `txOrigin`. */
@@ -1093,7 +1069,9 @@ export class ZeroExInvalidTxOriginError extends ZeroExQuoteError {
  * ```ts
  * import { ZeroExExactOutputUnsupportedError } from "@morpho-org/morpho-sdk";
  * import { NATIVE_ADDRESS } from "@morpho-org/morpho-sdk/addresses";
+ * import type { Address } from "viem";
  *
+ * declare const weth: Address;
  * const error = new ZeroExExactOutputUnsupportedError({
  *   sellToken: NATIVE_ADDRESS,
  *   buyToken: weth,
@@ -1106,16 +1084,13 @@ export class ZeroExExactOutputUnsupportedError extends ZeroExQuoteError {
    * @param params.sellToken - Token the swap sells.
    * @param params.buyToken - Token the swap buys.
    */
-  public constructor(params: {
-    readonly sellToken: Address;
-    readonly buyToken: Address;
-  }) {
+  public constructor(params: { readonly sellToken: Address; readonly buyToken: Address }) {
     super(
       `0x does not support exact-output quotes between "${params.sellToken}" and "${params.buyToken}", a native and wrapped-native pair. Use a market whose tokens are not a native and wrapped-native pair. ${CLOSE_NO_SWAP_EXITS}`,
     );
     this.sellToken = params.sellToken;
     this.buyToken = params.buyToken;
-    this.name = "ZeroExExactOutputUnsupportedError";
+    this.name = 'ZeroExExactOutputUnsupportedError';
   }
 
   /** Token the swap sells. */
@@ -1142,10 +1117,10 @@ export class ZeroExUnknownSwapKindError extends ZeroExQuoteError {
    */
   public constructor(params: { readonly kind: unknown }) {
     super(
-      `Swap kind ${typeof params.kind === "string" ? `"${params.kind}"` : `of type ${typeof params.kind}`} is not a leverage swap kind. Use "lever", "delever", "deleverExactOutput" or "closeKeepCollateral".`,
+      `Swap kind ${typeof params.kind === 'string' ? `"${params.kind}"` : `of type ${typeof params.kind}`} is not a leverage swap kind. Use "lever", "delever", "deleverExactOutput" or "closeKeepCollateral".`,
     );
     this.kind = params.kind;
-    this.name = "ZeroExUnknownSwapKindError";
+    this.name = 'ZeroExUnknownSwapKindError';
   }
 
   /** Value supplied as the swap kind. */
@@ -1174,15 +1149,14 @@ export class ZeroExQuoteRequestError extends ZeroExQuoteError {
     params: { readonly status: number | null; readonly code: string | null },
     options?: ErrorOptions,
   ) {
-    const retryable =
-      params.status === null || params.status === 429 || params.status >= 500;
+    const retryable = params.status === null || params.status === 429 || params.status >= 500;
     super(
-      `0x quote request failed with status "${params.status ?? "no response or an incomplete response"}" and code "${params.code ?? "none"}". ${retryable ? "Fetch the quote again." : "Check the API key and the request, then fetch the quote again."}`,
+      `0x quote request failed with status "${params.status ?? 'no response or an incomplete response'}" and code "${params.code ?? 'none'}". ${retryable ? 'Fetch the quote again.' : 'Check the API key and the request, then fetch the quote again.'}`,
       options,
     );
     this.status = params.status;
     this.code = params.code;
-    this.name = "ZeroExQuoteRequestError";
+    this.name = 'ZeroExQuoteRequestError';
   }
 
   /** HTTP status, or `null` when no response arrived or a 2xx response's body failed to download. */
@@ -1197,7 +1171,10 @@ export class ZeroExQuoteRequestError extends ZeroExQuoteError {
  * @example
  * ```ts
  * import { ZeroExQuoteNoLiquidityError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const weth: Address;
+ * declare const usdc: Address;
  * const error = new ZeroExQuoteNoLiquidityError({
  *   sellToken: weth,
  *   buyToken: usdc,
@@ -1210,16 +1187,13 @@ export class ZeroExQuoteNoLiquidityError extends ZeroExQuoteError {
    * @param params.sellToken - Token the swap sells.
    * @param params.buyToken - Token the swap buys.
    */
-  public constructor(params: {
-    readonly sellToken: Address;
-    readonly buyToken: Address;
-  }) {
+  public constructor(params: { readonly sellToken: Address; readonly buyToken: Address }) {
     super(
       `0x has no liquidity to swap "${params.sellToken}" for "${params.buyToken}". Try a smaller amount or exit without a swap.`,
     );
     this.sellToken = params.sellToken;
     this.buyToken = params.buyToken;
-    this.name = "ZeroExQuoteNoLiquidityError";
+    this.name = 'ZeroExQuoteNoLiquidityError';
   }
 
   /** Token the swap sells. */
@@ -1244,16 +1218,13 @@ export class ZeroExQuoteMalformedResponseError extends ZeroExQuoteError {
    * @param params.reason - What is wrong with the response.
    * @param options - Standard error options; `cause` carries the underlying failure.
    */
-  public constructor(
-    params: { readonly reason: string },
-    options?: ErrorOptions,
-  ) {
+  public constructor(params: { readonly reason: string }, options?: ErrorOptions) {
     super(
       `0x quote response is malformed: ${params.reason}. Fetch a new allowance-holder quote.`,
       options,
     );
     this.reason = params.reason;
-    this.name = "ZeroExQuoteMalformedResponseError";
+    this.name = 'ZeroExQuoteMalformedResponseError';
   }
 
   /** What is wrong with the response. */
@@ -1278,10 +1249,10 @@ export class ZeroExQuoteRequiredError extends ZeroExQuoteError {
    */
   public constructor(params: { readonly operation: LeverageOperation }) {
     super(
-      `${params.operation} needs a 0x quote ${params.operation === "lever" ? "to buy collateral with the borrowed assets" : "to swap collateral for the debt it repays"}. Fetch a quote with fetchZeroExQuote and build again.${params.operation === "close" ? ` ${CLOSE_NO_SWAP_EXITS}` : ""}`,
+      `${params.operation} needs a 0x quote ${params.operation === 'lever' ? 'to buy collateral with the borrowed assets' : 'to swap collateral for the debt it repays'}. Fetch a quote with fetchZeroExQuote and build again.${params.operation === 'close' ? ` ${CLOSE_NO_SWAP_EXITS}` : ''}`,
     );
     this.operation = params.operation;
-    this.name = "ZeroExQuoteRequiredError";
+    this.name = 'ZeroExQuoteRequiredError';
   }
 
   /** Leverage action that needs a quote. */
@@ -1320,7 +1291,7 @@ export class LeverageSlippageAboveLimitError extends LeverageLimitError {
     this.operation = params.operation;
     this.slippage = params.slippage;
     this.max = params.max;
-    this.name = "LeverageSlippageAboveLimitError";
+    this.name = 'LeverageSlippageAboveLimitError';
   }
 
   /** Leverage action refused. */
@@ -1367,7 +1338,7 @@ export class LeverageQuoteSlippageMismatchError extends LeverageLimitError {
     this.operation = params.operation;
     this.slippage = params.slippage;
     this.quoteSlippage = params.quoteSlippage;
-    this.name = "LeverageQuoteSlippageMismatchError";
+    this.name = 'LeverageQuoteSlippageMismatchError';
   }
 
   /** Leverage action refused. */
@@ -1408,17 +1379,16 @@ export class LeverageWorstFillLtvError extends LeverageLimitError {
    * @param params.maxLtv - Bound for that check.
    */
   public constructor(params: {
-    readonly operation: "lever" | "delever";
-    readonly check: "maxLtv" | "health";
+    readonly operation: 'lever' | 'delever';
+    readonly check: 'maxLtv' | 'health';
     readonly ltv: bigint;
     readonly maxLtv: bigint;
   }) {
-    const bound =
-      params.check === "maxLtv" ? "LTV cap" : "LLTV at Blue's health check";
+    const bound = params.check === 'maxLtv' ? 'LTV cap' : "LLTV at Blue's health check";
     const fallback = {
-      lever: "Lever a smaller amount or add collateral.",
+      lever: 'Lever a smaller amount or add collateral.',
       delever:
-        "Fetch a better quote, or reduce risk without a swap with repay or supplyCollateral.",
+        'Fetch a better quote, or reduce risk without a swap with repay or supplyCollateral.',
     }[params.operation];
     super(
       `${params.operation} worst-fill LTV "${params.ltv}" exceeds the ${bound} "${params.maxLtv}" (WAD). ${fallback}`,
@@ -1427,13 +1397,13 @@ export class LeverageWorstFillLtvError extends LeverageLimitError {
     this.check = params.check;
     this.ltv = params.ltv;
     this.maxLtv = params.maxLtv;
-    this.name = "LeverageWorstFillLtvError";
+    this.name = 'LeverageWorstFillLtvError';
   }
 
   /** Leverage action refused. */
-  public readonly operation: "lever" | "delever";
+  public readonly operation: 'lever' | 'delever';
   /** Bound exceeded: the LTV cap the signed `maxLtv` derives from, or Blue's mid-flow health check. */
-  public readonly check: "maxLtv" | "health";
+  public readonly check: 'maxLtv' | 'health';
   /** Position LTV at the worst fill, WAD-scaled. */
   public readonly ltv: bigint;
   /** Bound for that check, WAD-scaled. */
@@ -1482,7 +1452,7 @@ export class LeverageOraclePriceDeviationError extends LeverageLimitError {
     this.oraclePrice = params.oraclePrice;
     this.deviation = params.deviation;
     this.max = params.max;
-    this.name = "LeverageOraclePriceDeviationError";
+    this.name = 'LeverageOraclePriceDeviationError';
   }
 
   /** Worst swap price the Lever signs, scaled by `ORACLE_PRICE_SCALE`. */
@@ -1504,8 +1474,9 @@ export class LeverageOraclePriceDeviationError extends LeverageLimitError {
  * @example
  * ```ts
  * import { LeverageOraclePriceUnavailableError } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
  *
- * // `marketParams`: the market's `MarketParams`.
+ * declare const marketParams: MarketParams;
  * const error = new LeverageOraclePriceUnavailableError({
  *   operation: "delever",
  *   marketId: marketParams.id,
@@ -1526,12 +1497,12 @@ export class LeverageOraclePriceUnavailableError extends LeverageLimitError {
     readonly price: bigint | undefined;
   }) {
     super(
-      `${params.operation} needs the oracle price of market "${params.marketId}", but the leverage data holds "${params.price}". ${params.operation === "lever" ? "Read the leverage data again once the oracle answers." : "Exit without a swap: repay or supplyCollateral to reduce risk, repayWithdrawCollateral to leave the position."}`,
+      `${params.operation} needs the oracle price of market "${params.marketId}", but the leverage data holds "${params.price}". ${params.operation === 'lever' ? 'Read the leverage data again once the oracle answers.' : 'Exit without a swap: repay or supplyCollateral to reduce risk, repayWithdrawCollateral to leave the position.'}`,
     );
     this.operation = params.operation;
     this.marketId = params.marketId;
     this.price = params.price;
-    this.name = "LeverageOraclePriceUnavailableError";
+    this.name = 'LeverageOraclePriceUnavailableError';
   }
 
   /** Leverage action refused. */
@@ -1571,7 +1542,7 @@ export class LeverageCloseFloorBelowDebtPlusBufferError extends LeverageLimitErr
     this.floor = params.floor;
     this.debt = params.debt;
     this.interestBuffer = params.interestBuffer;
-    this.name = "LeverageCloseFloorBelowDebtPlusBufferError";
+    this.name = 'LeverageCloseFloorBelowDebtPlusBufferError';
   }
 
   /** Quote-based `minLoanOut`, in loan-token assets. */
@@ -1618,7 +1589,7 @@ export class LeverageCloseBuyAboveDebtError extends LeverageLimitError {
     this.buyAmount = params.buyAmount;
     this.debt = params.debt;
     this.interestBuffer = params.interestBuffer;
-    this.name = "LeverageCloseBuyAboveDebtError";
+    this.name = 'LeverageCloseBuyAboveDebtError';
   }
 
   /** Quote's exact-output `buyAmount`, in loan-token assets. */
@@ -1637,7 +1608,9 @@ export class LeverageCloseBuyAboveDebtError extends LeverageLimitError {
  * ```ts
  * import type { MarketId } from "@morpho-org/blue-sdk";
  * import { LeverageCloseEmptyPositionError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const userAddress: Address;
  * const error = new LeverageCloseEmptyPositionError({
  *   marketId: "0x3b3769cfca57be2eaed03fcc5299c25691b77781a1e124e7a8d520eb9a7eabb5" as MarketId,
  *   user: userAddress,
@@ -1650,16 +1623,13 @@ export class LeverageCloseEmptyPositionError extends LeverageLimitError {
    * @param params.marketId - Market of the position.
    * @param params.user - Owner of the position.
    */
-  public constructor(params: {
-    readonly marketId: MarketId;
-    readonly user: Address;
-  }) {
+  public constructor(params: { readonly marketId: MarketId; readonly user: Address }) {
     super(
       `Position of "${params.user}" on market "${params.marketId}" has no debt and no collateral, so there is nothing to close.`,
     );
     this.marketId = params.marketId;
     this.user = params.user;
-    this.name = "LeverageCloseEmptyPositionError";
+    this.name = 'LeverageCloseEmptyPositionError';
   }
 
   /** Market of the position. */
@@ -1673,12 +1643,14 @@ export class LeverageCloseEmptyPositionError extends LeverageLimitError {
  * swap on such a position, and 0x AllowanceHolder reverts on the empty swap calldata a Close without debt would
  * sign, so the transaction could only revert. Withdraw the collateral with `market.withdrawCollateral` (`blueWithdrawCollateral`) instead.
  *
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L180-L188
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L180-L188
  * @example
  * ```ts
  * import type { MarketId } from "@morpho-org/blue-sdk";
  * import { LeverageCloseWithoutDebtError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const userAddress: Address;
  * const error = new LeverageCloseWithoutDebtError({
  *   marketId: "0x3b3769cfca57be2eaed03fcc5299c25691b77781a1e124e7a8d520eb9a7eabb5" as MarketId,
  *   user: userAddress,
@@ -1704,7 +1676,7 @@ export class LeverageCloseWithoutDebtError extends LeverageLimitError {
     this.marketId = params.marketId;
     this.user = params.user;
     this.collateral = params.collateral;
-    this.name = "LeverageCloseWithoutDebtError";
+    this.name = 'LeverageCloseWithoutDebtError';
   }
 
   /** Market of the position. */
@@ -1731,16 +1703,13 @@ export class LeverageCloseInputExceedsCollateralError extends LeverageLimitError
    * @param params.cap - Quote-based `maxCollateralIn`.
    * @param params.collateral - Position's collateral.
    */
-  public constructor(params: {
-    readonly cap: bigint;
-    readonly collateral: bigint;
-  }) {
+  public constructor(params: { readonly cap: bigint; readonly collateral: bigint }) {
     super(
       `Close input cap "${params.cap}" exceeds position collateral "${params.collateral}". Fetch a quote selling at most the position's collateral. ${CLOSE_NO_SWAP_EXITS}`,
     );
     this.cap = params.cap;
     this.collateral = params.collateral;
-    this.name = "LeverageCloseInputExceedsCollateralError";
+    this.name = 'LeverageCloseInputExceedsCollateralError';
   }
 
   /** Quote-based `maxCollateralIn`, in collateral-token assets. */
@@ -1769,24 +1738,22 @@ export class LeverageUnsupportedChainError extends LeverageLimitError {
    */
   public constructor(params: {
     readonly chainId: number;
-    readonly reason: "noBundle" | "noAllowanceHolder";
+    readonly reason: 'noBundle' | 'noAllowanceHolder';
   }) {
     const detail =
-      params.reason === "noBundle"
-        ? "has no registered leverage bundle"
-        : "has no AllowanceHolder at its Cancun address";
-    super(
-      `Chain "${params.chainId}" ${detail}. Offer leverage only on supported chains.`,
-    );
+      params.reason === 'noBundle'
+        ? 'has no registered leverage bundle'
+        : 'has no AllowanceHolder at its Cancun address';
+    super(`Chain "${params.chainId}" ${detail}. Offer leverage only on supported chains.`);
     this.chainId = params.chainId;
     this.reason = params.reason;
-    this.name = "LeverageUnsupportedChainError";
+    this.name = 'LeverageUnsupportedChainError';
   }
 
   /** Chain id requested. */
   public readonly chainId: number;
   /** Why the chain is unsupported. */
-  public readonly reason: "noBundle" | "noAllowanceHolder";
+  public readonly reason: 'noBundle' | 'noAllowanceHolder';
 }
 
 /**
@@ -1796,7 +1763,12 @@ export class LeverageUnsupportedChainError extends LeverageLimitError {
  * @example
  * ```ts
  * import { LeverageReallocationMarketMismatchError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
  *
+ * declare const vaultAddress: Address;
+ * declare const leverMarketParams: MarketParams;
+ * declare const reallocationMarketParams: MarketParams;
  * const error = new LeverageReallocationMarketMismatchError({
  *   vault: vaultAddress,
  *   expected: leverMarketParams.id,
@@ -1822,7 +1794,7 @@ export class LeverageReallocationMarketMismatchError extends LeverageReallocatio
     this.vault = params.vault;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "LeverageReallocationMarketMismatchError";
+    this.name = 'LeverageReallocationMarketMismatchError';
   }
 
   /** Vault whose reallocation targets the wrong market. */
@@ -1841,7 +1813,11 @@ export class LeverageReallocationMarketMismatchError extends LeverageReallocatio
  * @example
  * ```ts
  * import { LeverageReallocationNoFlowError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
  *
+ * declare const vaultAddress: Address;
+ * declare const leverMarketParams: MarketParams;
  * const error = new LeverageReallocationNoFlowError({
  *   vault: vaultAddress,
  *   marketId: leverMarketParams.id,
@@ -1854,16 +1830,13 @@ export class LeverageReallocationNoFlowError extends LeverageReallocationError {
    * @param params.vault - Vault whose selected route is unavailable.
    * @param params.marketId - Action's market id.
    */
-  public constructor(params: {
-    readonly vault: Address;
-    readonly marketId: MarketId;
-  }) {
+  public constructor(params: { readonly vault: Address; readonly marketId: MarketId }) {
     super(
       `Vault "${params.vault}" has no usable public-allocator route into market "${params.marketId}" from the selected source. Choose another source in this vault, or reallocate from another vault.`,
     );
     this.vault = params.vault;
     this.marketId = params.marketId;
-    this.name = "LeverageReallocationNoFlowError";
+    this.name = 'LeverageReallocationNoFlowError';
   }
 
   /** Vault whose selected route is unavailable. */
@@ -1878,7 +1851,9 @@ export class LeverageReallocationNoFlowError extends LeverageReallocationError {
  * @example
  * ```ts
  * import { LeverageReallocationPenaltyAboveLimitError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const vaultAddress: Address;
  * const error = new LeverageReallocationPenaltyAboveLimitError({
  *   vault: vaultAddress,
  *   penalty: 20_000_000_000_000_000n,
@@ -1904,7 +1879,7 @@ export class LeverageReallocationPenaltyAboveLimitError extends LeverageRealloca
     this.vault = params.vault;
     this.penalty = params.penalty;
     this.max = params.max;
-    this.name = "LeverageReallocationPenaltyAboveLimitError";
+    this.name = 'LeverageReallocationPenaltyAboveLimitError';
   }
 
   /** Vault charging the penalty. */
@@ -1935,16 +1910,13 @@ export class LeverageReallocationExceedsBorrowError extends LeverageReallocation
    * @param params.total - Assets moved by all reallocations.
    * @param params.maxBorrowAssets - Action's signed borrow cap.
    */
-  public constructor(params: {
-    readonly total: bigint;
-    readonly maxBorrowAssets: bigint;
-  }) {
+  public constructor(params: { readonly total: bigint; readonly maxBorrowAssets: bigint }) {
     super(
       `Reallocations move "${params.total}", more than the borrow cap "${params.maxBorrowAssets}". Reallocate only the liquidity the borrow needs.`,
     );
     this.total = params.total;
     this.maxBorrowAssets = params.maxBorrowAssets;
-    this.name = "LeverageReallocationExceedsBorrowError";
+    this.name = 'LeverageReallocationExceedsBorrowError';
   }
 
   /** Assets moved by all reallocations. */
@@ -1986,7 +1958,7 @@ export class LeverageInsufficientLiquidityError extends LeverageLimitError {
     this.liquidity = params.liquidity;
     this.reallocatedAssets = params.reallocatedAssets;
     this.maxBorrowAssets = params.maxBorrowAssets;
-    this.name = "LeverageInsufficientLiquidityError";
+    this.name = 'LeverageInsufficientLiquidityError';
   }
 
   /** Market liquidity at the data block, in loan-token assets. */
@@ -2006,7 +1978,9 @@ export class LeverageInsufficientLiquidityError extends LeverageLimitError {
  * @example
  * ```ts
  * import { LeverageReallocationOutsideCapsError } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
  *
+ * declare const vaultAddress: Address;
  * const error = new LeverageReallocationOutsideCapsError({
  *   vault: vaultAddress,
  *   assets: 100n,
@@ -2019,16 +1993,13 @@ export class LeverageReallocationOutsideCapsError extends LeverageReallocationEr
    * @param params.vault - Vault the leg reallocates from.
    * @param params.assets - Assets the leg moves, in loan-token assets.
    */
-  public constructor(params: {
-    readonly vault: Address;
-    readonly assets: bigint;
-  }) {
+  public constructor(params: { readonly vault: Address; readonly assets: bigint }) {
     super(
       `Reallocating "${params.assets}" from vault "${params.vault}" leaves one of its target caps exceeded. Borrow a different amount or exclude this vault from reallocatableVaults.`,
     );
     this.vault = params.vault;
     this.assets = params.assets;
-    this.name = "LeverageReallocationOutsideCapsError";
+    this.name = 'LeverageReallocationOutsideCapsError';
   }
 
   /** Vault the leg reallocates from. */
@@ -2054,16 +2025,13 @@ export class ZeroExSwapFeePctExceededError extends ZeroExQuoteError {
    * @param params.pct - Fee passed as `swapFeePct`, WAD-scaled.
    * @param params.max - Largest fee accepted, WAD-scaled.
    */
-  public constructor(params: {
-    readonly pct: bigint;
-    readonly max: bigint;
-  }) {
+  public constructor(params: { readonly pct: bigint; readonly max: bigint }) {
     super(
       `swapFeePct "${params.pct}" is outside the accepted range, from "0" to "${params.max}" (10% of the swap input) inclusive. Pass a fee within that range.`,
     );
     this.pct = params.pct;
     this.max = params.max;
-    this.name = "ZeroExSwapFeePctExceededError";
+    this.name = 'ZeroExSwapFeePctExceededError';
   }
 
   /** Fee passed as `swapFeePct`, WAD-scaled. */
@@ -2092,7 +2060,7 @@ export class ZeroExSwapFeePrecisionError extends ZeroExQuoteError {
       `swapFeePct "${pct}" is not a multiple of "1000000000000" (one part per million, WAD-scaled), the smallest step 0x charges. Round the fee to a whole part per million.`,
     );
     this.pct = pct;
-    this.name = "ZeroExSwapFeePrecisionError";
+    this.name = 'ZeroExSwapFeePrecisionError';
   }
 
   /** Fee passed as `swapFeePct`, WAD-scaled. */
@@ -2116,10 +2084,10 @@ export class ZeroExSwapFeeRecipientMissingError extends ZeroExQuoteError {
    */
   public constructor(recipient: unknown) {
     super(
-      `A positive swapFeePct requires a swapFeeRecipient other than the zero address, the leverage bundle and the Settler, got ${typeof recipient === "string" ? `"${recipient}"` : `a value of type ${typeof recipient}`}. Provide another recipient or set swapFeePct to zero.`,
+      `A positive swapFeePct requires a swapFeeRecipient other than the zero address, the leverage bundle and the Settler, got ${typeof recipient === 'string' ? `"${recipient}"` : `a value of type ${typeof recipient}`}. Provide another recipient or set swapFeePct to zero.`,
     );
     this.recipient = recipient;
-    this.name = "ZeroExSwapFeeRecipientMissingError";
+    this.name = 'ZeroExSwapFeeRecipientMissingError';
   }
 
   /** Value passed as `swapFeeRecipient`. */
@@ -2152,7 +2120,7 @@ export class ZeroExQuoteSwapFeeMismatchError extends ZeroExQuoteError {
    * @param params.actual - Value the quote, the response or the calldata carries, as text; `none` without a fee.
    */
   public constructor(params: {
-    readonly field: "pct" | "recipient" | "token" | "amount" | "calldata";
+    readonly field: 'pct' | 'recipient' | 'token' | 'amount' | 'calldata';
     readonly expected: string;
     readonly actual: string;
   }) {
@@ -2162,11 +2130,11 @@ export class ZeroExQuoteSwapFeeMismatchError extends ZeroExQuoteError {
     this.field = params.field;
     this.expected = params.expected;
     this.actual = params.actual;
-    this.name = "ZeroExQuoteSwapFeeMismatchError";
+    this.name = 'ZeroExQuoteSwapFeeMismatchError';
   }
 
   /** Part of the fee that differs. */
-  public readonly field: "pct" | "recipient" | "token" | "amount" | "calldata";
+  public readonly field: 'pct' | 'recipient' | 'token' | 'amount' | 'calldata';
   /** Value the action declares, as text; `none` without a fee. */
   public readonly expected: string;
   /** Value the quote, the response or the calldata carries, as text; `none` without a fee. */
@@ -2175,7 +2143,7 @@ export class ZeroExQuoteSwapFeeMismatchError extends ZeroExQuoteError {
 
 /**
  * A Settler `BASIC` or `BASIC_PUSH` transfer of a swap token to a third party matches neither the declared
- * integrator fee nor the single sell-token `BASIC` allowed for an expected 0x fee. Recipients encoded inside pool
+ * integrator fee nor the single `BASIC` allowed for an expected 0x fee. Recipients encoded inside pool
  * calls are not checked.
  *
  * @example
@@ -2206,15 +2174,15 @@ export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
     super(
       `0x quote Settler action ${params.path} makes an undeclared payout of "${params.token}" to "${params.recipient}". ${
         params.zeroExFeeReported === true
-          ? "The transfer does not match the permitted 0x fee transfer or its expected position. Fetch another quote."
-          : "Fetch a new quote whose route has no such transfer. If the transfer is a swap fee you intend to pay, fetch the quote again with that fee and declare it."
+          ? 'The transfer does not match the permitted 0x fee transfer or its expected position. Fetch another quote.'
+          : 'Fetch a new quote whose route has no such transfer. If the transfer is a swap fee you intend to pay, fetch the quote again with that fee and declare it.'
       }`,
     );
     this.zeroExFeeReported = params.zeroExFeeReported === true;
     this.token = params.token;
     this.recipient = params.recipient;
     this.path = params.path;
-    this.name = "ZeroExQuoteUndeclaredPayoutError";
+    this.name = 'ZeroExQuoteUndeclaredPayoutError';
   }
 
   /** Token the action transfers. */
@@ -2225,4 +2193,39 @@ export class ZeroExQuoteUndeclaredPayoutError extends ZeroExQuoteError {
   public readonly path: string;
   /** Whether an expected 0x fee was supplied. */
   public readonly zeroExFeeReported: boolean;
+}
+
+/**
+ * The quote reports a 0x fee, or the caller expects one, that no checked Settler action pays: the fee would be taken
+ * somewhere the validator does not read, such as inside a pool call.
+ *
+ * @example
+ * ```ts
+ * import { ZeroExQuoteUnpaidZeroExFeeError } from "@morpho-org/morpho-sdk";
+ *
+ * const error = new ZeroExQuoteUnpaidZeroExFeeError({
+ *   token: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+ *   amount: 215831n,
+ * });
+ * ```
+ */
+export class ZeroExQuoteUnpaidZeroExFeeError extends ZeroExQuoteError {
+  /**
+   * @param params - Reported fee.
+   * @param params.token - Token the fee is reported in.
+   * @param params.amount - Reported fee, in the token's base units.
+   */
+  public constructor(params: { readonly token: unknown; readonly amount: bigint }) {
+    super(
+      `0x quote reports a 0x fee of ${params.amount} that no top-level Settler BASIC transfer pays. Fetch another quote.`,
+    );
+    this.token = params.token;
+    this.amount = params.amount;
+    this.name = 'ZeroExQuoteUnpaidZeroExFeeError';
+  }
+
+  /** Token the fee is reported in, as the quote or the caller gave it. */
+  public readonly token: unknown;
+  /** Reported fee, in the token's base units. */
+  public readonly amount: bigint;
 }

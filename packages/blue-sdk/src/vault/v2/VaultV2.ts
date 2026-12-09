@@ -1,11 +1,13 @@
-import { type Address, type Hex, isAddressEqual, zeroAddress } from "viem";
-import { VaultV2Errors } from "../../errors.js";
-import { MathLib, type RoundingDirection } from "../../math/index.js";
-import { type IToken, WrappedToken } from "../../token/index.js";
-import type { BigIntish, Hash } from "../../types.js";
-import { type CapacityLimit, CapacityLimitReason } from "../../utils.js";
-import type { IAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+import { type Address, type Hex, isAddressEqual, zeroAddress } from 'viem';
+
+import type { BigIntish, Hash } from '../../types.js';
+import type { IAccrualVaultV2Adapter } from './VaultV2Adapter.js';
+
+import { VaultV2Errors } from '../../errors.js';
+import { MathLib, type RoundingDirection } from '../../math/index.js';
+import { type IToken, WrappedToken } from '../../token/index.js';
+import { type CapacityLimit, CapacityLimitReason } from '../../utils.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
 /** Plain input shape for one Vault V2 liquidity allocation. */
 export interface IVaultV2Allocation {
@@ -144,10 +146,8 @@ export class VaultV2 extends WrappedToken implements IVaultV2 {
     this.managementFee = managementFee;
     this.performanceFeeRecipient = performanceFeeRecipient;
     this.managementFeeRecipient = managementFeeRecipient;
-    this.performanceFeeRecipientCanReceiveShares =
-      performanceFeeRecipientCanReceiveShares;
-    this.managementFeeRecipientCanReceiveShares =
-      managementFeeRecipientCanReceiveShares;
+    this.performanceFeeRecipientCanReceiveShares = performanceFeeRecipientCanReceiveShares;
+    this.managementFeeRecipientCanReceiveShares = managementFeeRecipientCanReceiveShares;
     if (deadShares != null) {
       this.deadShares = deadShares;
     }
@@ -182,7 +182,7 @@ export class VaultV2 extends WrappedToken implements IVaultV2 {
    * ```
    */
   public toAssets(shares: BigIntish) {
-    return this._unwrap(shares, "Down");
+    return this._unwrap(shares, 'Down');
   }
 
   /**
@@ -207,7 +207,7 @@ export class VaultV2 extends WrappedToken implements IVaultV2 {
    * // shares satisfies bigint
    * ```
    */
-  public toShares(assets: BigIntish, rounding: RoundingDirection = "Down") {
+  public toShares(assets: BigIntish, rounding: RoundingDirection = 'Down') {
     return this._wrap(assets, rounding);
   }
 
@@ -232,7 +232,7 @@ export class VaultV2 extends WrappedToken implements IVaultV2 {
 }
 
 /** Plain input shape for a Morpho Vault V2 paired with accrued adapter state. */
-export interface IAccrualVaultV2 extends Omit<IVaultV2, "adapters"> {}
+export interface IAccrualVaultV2 extends Omit<IVaultV2, 'adapters'> {}
 
 /**
  * Represents a Morpho Vault V2 with accrued adapter and liquidity state.
@@ -244,7 +244,7 @@ export interface IAccrualVaultV2 extends Omit<IVaultV2, "adapters"> {}
  * check it against the chain.
  */
 export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     vault: IAccrualVaultV2,
     public accrualLiquidityAdapter: IAccrualVaultV2Adapter | undefined,
@@ -307,16 +307,11 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
 
     let liquidityAdapterLimit: CapacityLimit | undefined;
     if (this.accrualLiquidityAdapter != null) {
-      liquidityAdapterLimit = this.accrualLiquidityAdapter.maxDeposit(
-        this.liquidityData,
-        assets,
-      );
+      liquidityAdapterLimit = this.accrualLiquidityAdapter.maxDeposit(this.liquidityData, assets);
     }
 
     if (this.liquidityAllocations == null || liquidityAdapterLimit == null) {
-      throw new VaultV2Errors.UnsupportedLiquidityAdapter(
-        this.liquidityAdapter,
-      );
+      throw new VaultV2Errors.UnsupportedLiquidityAdapter(this.liquidityAdapter);
     }
 
     // At this stage: `liquidityAdapterLimit.value <= assets`
@@ -369,13 +364,8 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
     const assets = this.toAssets(shares);
 
     let liquidity = this.assetBalance;
-    if (
-      this.liquidityAdapter !== zeroAddress &&
-      this.accrualLiquidityAdapter != null
-    ) {
-      liquidity += this.accrualLiquidityAdapter.maxWithdraw(
-        this.liquidityData,
-      ).value;
+    if (this.liquidityAdapter !== zeroAddress && this.accrualLiquidityAdapter != null) {
+      liquidity += this.accrualLiquidityAdapter.maxWithdraw(this.liquidityData).value;
     }
 
     if (assets > liquidity) {
@@ -440,7 +430,7 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
    * ```
    */
   public accrueInterest(timestamp: BigIntish) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     timestamp = BigInt(timestamp);
 
     const elapsed = timestamp - this.lastUpdate;
@@ -479,26 +469,20 @@ export class AccrualVaultV2 extends VaultV2 implements IAccrualVaultV2 {
       vault.assetBalance,
     );
     const maxTotalAssets =
-      vault._totalAssets +
-      MathLib.wMulDown(vault._totalAssets * elapsed, vault.maxRate);
+      vault._totalAssets + MathLib.wMulDown(vault._totalAssets * elapsed, vault.maxRate);
     const newTotalAssets = MathLib.min(realAssets, maxTotalAssets);
     const interest = MathLib.zeroFloorSub(newTotalAssets, vault._totalAssets);
 
     const performanceFeeAssets =
-      interest > 0n &&
-      vault.performanceFee > 0n &&
-      vault.performanceFeeRecipientCanReceiveShares
+      interest > 0n && vault.performanceFee > 0n && vault.performanceFeeRecipientCanReceiveShares
         ? MathLib.wMulDown(interest, vault.performanceFee)
         : 0n;
     const managementFeeAssets =
-      elapsed > 0n &&
-      vault.managementFee > 0n &&
-      vault.managementFeeRecipientCanReceiveShares
+      elapsed > 0n && vault.managementFee > 0n && vault.managementFeeRecipientCanReceiveShares
         ? MathLib.wMulDown(newTotalAssets * elapsed, vault.managementFee)
         : 0n;
 
-    const newTotalAssetsWithoutFees =
-      newTotalAssets - performanceFeeAssets - managementFeeAssets;
+    const newTotalAssetsWithoutFees = newTotalAssets - performanceFeeAssets - managementFeeAssets;
     const performanceFeeShares = MathLib.mulDivDown(
       performanceFeeAssets,
       vault.totalSupply + vault.virtualShares,

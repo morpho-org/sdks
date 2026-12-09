@@ -1,21 +1,15 @@
-import {
-  getChainAddresses,
-  registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
-import { vaultV2Abi } from "@morpho-org/morpho-ts/abis";
-import type { AnvilTestClient } from "@morpho-org/test";
-import {
-  type Address,
-  encodeDeployData,
-  encodeFunctionData,
-  parseAbi,
-} from "viem";
-import { midnightAdapterBundlesV1Bytecode } from "./midnightAdapterBundlesV1Bytecode.js";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+import { vaultV2Abi } from '@morpho-org/morpho-ts/abis';
+import { type Address, encodeDeployData, encodeFunctionData, parseAbi } from 'viem';
+
+import { midnightAdapterBundlesV1Bytecode } from './midnightAdapterBundlesV1Bytecode.js';
 
 export {
   MIDNIGHT_ADAPTER_BUNDLES_V1_COMMIT,
   midnightAdapterBundlesV1Bytecode,
-} from "./midnightAdapterBundlesV1Bytecode.js";
+} from './midnightAdapterBundlesV1Bytecode.js';
 
 /**
  * Thrown when MidnightAdapterBundlesV1 cannot be deployed on the fork: the chain's registry has no Midnight, or the
@@ -29,7 +23,7 @@ export class MidnightAdapterBundleDeployError extends Error {
     super(
       `MidnightAdapterBundlesV1 cannot be deployed on chain "${chainId}". Check the fork has Midnight registered.`,
     );
-    this.name = "MidnightAdapterBundleDeployError";
+    this.name = 'MidnightAdapterBundleDeployError';
   }
 }
 
@@ -46,26 +40,25 @@ export class MidnightAdapterBundleDeployError extends Error {
  * @example
  * ```ts
  * import { etchMidnightAdapterBundle } from "@morpho-org/morpho-test/midnightAdapterBundle";
+ * import type { AnvilTestClient } from "@morpho-org/test";
  *
+ * declare const client: AnvilTestClient; // Fork of a chain with a registered Midnight.
  * const bundle = await etchMidnightAdapterBundle(client, "0x1111111111111111111111111111111111111111");
  * ```
  */
-export const etchMidnightAdapterBundle = async (
-  client: AnvilTestClient,
-  at: Address,
-) => {
+export const etchMidnightAdapterBundle = async (client: AnvilTestClient, at: Address) => {
   const { midnight } = getChainAddresses(client.chain.id);
   if (midnight == null) {
     throw new MidnightAdapterBundleDeployError(client.chain.id);
   }
   const { data } = await client.call({
     data: encodeDeployData({
-      abi: parseAbi(["constructor(address midnight)"]),
+      abi: parseAbi(['constructor(address midnight)']),
       bytecode: midnightAdapterBundlesV1Bytecode,
       args: [midnight],
     }),
   });
-  if (data == null || data === "0x") {
+  if (data == null || data === '0x') {
     throw new MidnightAdapterBundleDeployError(client.chain.id);
   }
   await client.setCode({ address: at, bytecode: data });
@@ -89,10 +82,7 @@ export const etchMidnightAdapterBundle = async (
  * registerMidnightAdapterBundlesV1(8453, "0x1111111111111111111111111111111111111111");
  * ```
  */
-export const registerMidnightAdapterBundlesV1 = (
-  chainId: number,
-  bundle: Address,
-) => {
+export const registerMidnightAdapterBundlesV1 = (chainId: number, bundle: Address) => {
   const { bundles } = getChainAddresses(chainId);
   registerCustomAddresses({
     addresses: {
@@ -115,7 +105,12 @@ export const registerMidnightAdapterBundlesV1 = (
  * @example
  * ```ts
  * import { setMidnightAdapterBundleAllocator } from "@morpho-org/morpho-test/midnightAdapterBundle";
+ * import type { AnvilTestClient } from "@morpho-org/test";
+ * import type { Address } from "viem";
  *
+ * declare const client: AnvilTestClient; // The vault curator's fork client.
+ * declare const vault: Address;
+ * declare const bundle: Address; // From `etchMidnightAdapterBundle`.
  * await setMidnightAdapterBundleAllocator({ client, vault, bundle });
  * ```
  */
@@ -127,13 +122,13 @@ export const setMidnightAdapterBundleAllocator = async (params: {
   const { client, vault, bundle } = params;
   const data = encodeFunctionData({
     abi: vaultV2Abi,
-    functionName: "setIsAllocator",
+    functionName: 'setIsAllocator',
     args: [bundle, true],
   });
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [data],
   });
   const hash = await client.sendTransaction({ to: vault, data });

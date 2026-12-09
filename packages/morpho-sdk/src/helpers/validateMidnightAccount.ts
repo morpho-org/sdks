@@ -1,14 +1,6 @@
-import {
-  type Address,
-  InvalidAddressError,
-  isAddress,
-  isAddressEqual,
-  zeroAddress,
-} from "viem";
-import {
-  MidnightCalldataEncodingError,
-  MidnightZeroAccountError,
-} from "../types/index.js";
+import { type Address, InvalidAddressError, isAddress, isAddressEqual, zeroAddress } from 'viem';
+
+import { MidnightCalldataEncodingError, MidnightZeroAccountError } from '../types/index.js';
 
 /**
  * Rejects the zero address as the account a Midnight flow prepares or encodes for.
@@ -26,7 +18,7 @@ import {
  * ```
  */
 export function validateMidnightAccount(
-  field: MidnightZeroAccountError["field"],
+  field: MidnightZeroAccountError['field'],
   account: Address,
 ): void {
   validateMidnightAddress(field, account);
@@ -52,9 +44,6 @@ export function validateMidnightAccount(
  */
 export function validateMidnightAddress(field: string, address: Address): void {
   if (!isAddress(address)) {
-    throw new MidnightCalldataEncodingError(
-      field,
-      new InvalidAddressError({ address }),
-    );
+    throw new MidnightCalldataEncodingError(field, new InvalidAddressError({ address }));
   }
 }

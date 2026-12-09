@@ -5,7 +5,7 @@ import {
   type MarketId,
   MarketParams,
   SharesMath,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   computeVaultV2ForceWithdrawPlan,
   encodeErc20Permit2SignatureTransfer,
@@ -13,22 +13,18 @@ import {
   isRequirementSignature,
   morphoViemExtension,
   resolveVaultV2ForceWithdrawEligibility,
-} from "@morpho-org/morpho-sdk";
+} from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   blueBundlesV1Abi,
   erc2612Abi,
   permit2Abi,
   vaultV2Abi,
-} from "@morpho-org/morpho-sdk/abis";
-import { Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createFaultProxy, expectFailClosed } from "@morpho-org/test/chaos";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/abis';
+import { Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createFaultProxy, expectFailClosed } from '@morpho-org/test/chaos';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -46,54 +42,45 @@ import {
   parseUnits,
   size,
   toHex,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { afterEach, expect, vi } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { afterEach, expect, vi } from 'vitest';
+
 import {
   ConsumerLimitViolationError,
   SimulationRevertedError,
   SlippageCheckUnavailableError,
   toSimulationAuthorizations,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
-import {
-  deployIdleVaultV2,
-  seededMarketData,
-  seededVaultData,
-} from "../setup.js";
+} from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { deployIdleVaultV2, seededMarketData, seededVaultData } from '../setup.js';
 
 // The near-LLTV borrow below depends on this block's cbBTC oracle price.
 // Recheck this test when bumping MAINNET_FORK_BLOCK.
 const test = createViemTest(mainnet, {
-  forkUrl:
-    process.env.MAINNET_RPC_URL ??
-    getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
+  forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
   chainId: mainnet.id,
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const CBBTC: Address = "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf";
-const RE7_USDT: Address = "0x1CE2354074C717a266aDADCD5e34104f233Da446";
-const USDT: Address = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
-const STEAKHOUSE_MARKET_ID =
-  "0x54efdee08e272e929034a8f26f7ca34b1ebe364b275391169b28c6d7db24dbc8";
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const CBBTC: Address = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';
+const RE7_USDT: Address = '0x1CE2354074C717a266aDADCD5e34104f233Da446';
+const USDT: Address = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+const STEAKHOUSE_MARKET_ID = '0x54efdee08e272e929034a8f26f7ca34b1ebe364b275391169b28c6d7db24dbc8';
 const RAY = 10n ** 27n;
-const ERROR_STRING_ABI = parseAbi(["error Error(string)"]);
+const ERROR_STRING_ABI = parseAbi(['error Error(string)']);
 
 const CbbtcUsdcBlue = new MarketParams({
   collateralToken: CBBTC,
   loanToken: USDC,
-  oracle: "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
-  irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+  oracle: '0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a',
+  irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
   lltv: 860_000_000_000_000_000n,
 });
 
@@ -120,8 +107,8 @@ const simulateFinalTransaction = (
   tx: { readonly to: Address; readonly data: Hex; readonly value: bigint },
 ) =>
   simulateOrThrow(configFor(client), {
-    limits: "none",
-    mode: "final",
+    limits: 'none',
+    mode: 'final',
     transactions: [
       {
         from: client.account.address,
@@ -149,23 +136,23 @@ const sendRevertData = async (
     rejected = true;
     cause = error;
   }
-  if (!rejected) throw new Error("Expected the on-chain transaction to revert");
+  if (!rejected) throw new Error('Expected the on-chain transaction to revert');
 
   let revertData: Hex | undefined;
-  while (typeof cause === "object" && cause !== null) {
-    if ("data" in cause && isHex(cause.data)) revertData = cause.data;
-    cause = "cause" in cause ? cause.cause : undefined;
+  while (typeof cause === 'object' && cause !== null) {
+    if ('data' in cause && isHex(cause.data)) revertData = cause.data;
+    cause = 'cause' in cause ? cause.cause : undefined;
   }
   return revertData;
 };
 
-describe.sequential("simulate pipeline — blue supply", () => {
-  test("final mode: on-chain approve + supply succeeds", async ({ client }) => {
+describe.sequential('simulate pipeline — blue supply', () => {
+  test('final mode: on-chain approve + supply succeeds', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
 
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -175,7 +162,7 @@ describe.sequential("simulate pipeline — blue supply", () => {
 
     const requirements = await action.getRequirements();
     for (const requirement of requirements) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -190,7 +177,7 @@ describe.sequential("simulate pipeline — blue supply", () => {
       limits: {
         operations: [
           {
-            type: "blueSupply",
+            type: 'blueSupply',
             marketId: CbbtcUsdcBlue.id,
             slippageTolerance: 0n,
             quote: {
@@ -211,20 +198,18 @@ describe.sequential("simulate pipeline — blue supply", () => {
     });
 
     expect(result.simulationTxs).toHaveLength(1);
-    expect(result.verification.mode).toBe("final");
+    expect(result.verification.mode).toBe('final');
     expect(result.verification.authorizations).toEqual([]);
     expect(result.verification.operations).toHaveLength(1);
-    expect(result.verification.operations[0]!.operation).toBe("blueSupply");
+    expect(result.verification.operations[0]!.operation).toBe('blueSupply');
   }, 60_000);
 
-  test("preview mode: erc20Approval authorization prepares and verifies", async ({
-    client,
-  }) => {
+  test('preview mode: erc20Approval authorization prepares and verifies', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
 
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -242,12 +227,12 @@ describe.sequential("simulate pipeline — blue supply", () => {
     });
     const tx = action.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueSupply",
+            type: 'blueSupply',
             marketId: CbbtcUsdcBlue.id,
             slippageTolerance: 0n,
             quote: {
@@ -267,24 +252,20 @@ describe.sequential("simulate pipeline — blue supply", () => {
       ],
     });
 
-    expect(result.verification.mode).toBe("preview");
-    expect(result.verification.authorizations).toHaveLength(
-      authorizations.length,
-    );
+    expect(result.verification.mode).toBe('preview');
+    expect(result.verification.authorizations).toHaveLength(authorizations.length);
     expect(result.simulationTxs).toHaveLength(1);
-    expect(result.verification.operations[0]!.operation).toBe("blueSupply");
+    expect(result.verification.operations[0]!.operation).toBe('blueSupply');
   }, 60_000);
 
-  test("sharePrice catches accrual drift a quoted pair alone misses", async ({
-    client,
-  }) => {
+  test('sharePrice catches accrual drift a quoted pair alone misses', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
 
     const marketData = await morpho.getMarketData();
 
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -308,12 +289,12 @@ describe.sequential("simulate pipeline — blue supply", () => {
       10n ** 9n;
 
     const params = (tolerance: bigint) => ({
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueSupply" as const,
+            type: 'blueSupply' as const,
             marketId: CbbtcUsdcBlue.id,
             // 1%: absorbs accrual on the scalar sides; the bound under test is
             // sharePrice.
@@ -339,42 +320,32 @@ describe.sequential("simulate pipeline — blue supply", () => {
     // comparison, not rounding. `setNextBlockTimestamp` warps the fork clock;
     // `increaseTime` has no effect on this client.
     const sharePrice = { expected, tolerance: 10n ** 15n };
-    const result = await simulateOrThrow(
-      configFor(client),
-      params(sharePrice.tolerance),
-    );
-    expect(result.verification.operations[0]!.checkedLimits.sharePrice).toEqual(
-      sharePrice,
-    );
+    const result = await simulateOrThrow(configFor(client), params(sharePrice.tolerance));
+    expect(result.verification.operations[0]!.checkedLimits.sharePrice).toEqual(sharePrice);
 
     await client.setNextBlockTimestamp({
       timestamp: result.verification.blockTimestamp + 365n * 24n * 60n * 60n,
     });
     await client.mine({ blocks: 1 });
 
-    const denied = simulateOrThrow(
-      configFor(client),
-      params(sharePrice.tolerance),
-    );
+    const denied = simulateOrThrow(configFor(client), params(sharePrice.tolerance));
     await expect(denied).rejects.toThrow(ConsumerLimitViolationError);
     await expect(denied).rejects.toThrowError(/"sharePrice"/);
   }, 120_000);
 
-  test("position bounds the subject's final Blue position", async ({
-    client,
-  }) => {
+  test("position bounds the subject's final Blue position", async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
 
-    const collateralAssets = parseUnits("0.05", 8);
-    const borrowAssets = parseUnits("5", 6);
+    const collateralAssets = parseUnits('0.05', 8);
+    const borrowAssets = parseUnits('5', 6);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
 
     const marketData = await morpho.getMarketData();
     const positionData = await morpho.getPositionData(client.account.address);
     const finalBorrowShares =
-      positionData.borrowShares + marketData.toBorrowShares(borrowAssets, "Up");
+      positionData.borrowShares + marketData.toBorrowShares(borrowAssets, 'Up');
     const finalCollateral = positionData.collateral + collateralAssets;
 
     const action = morpho.supplyCollateralBorrow({
@@ -390,16 +361,13 @@ describe.sequential("simulate pipeline — blue supply", () => {
     });
     const tx = action.buildTx();
 
-    const simulateParams = (position: {
-      maxBorrowShares?: bigint;
-      minCollateral?: bigint;
-    }) => ({
-      mode: "preview" as const,
+    const simulateParams = (position: { maxBorrowShares?: bigint; minCollateral?: bigint }) => ({
+      mode: 'preview' as const,
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow" as const,
+            type: 'blueSupplyCollateralBorrow' as const,
             marketId: CbbtcUsdcBlue.id,
             // 1%: absorbs accrual on the scalar sides; the bound under test is
             // position. Both legs are active, so `assetsPaid` quotes the real
@@ -407,7 +375,7 @@ describe.sequential("simulate pipeline — blue supply", () => {
             slippageTolerance: 10n ** 16n,
             quote: {
               assetsReceived: borrowAssets,
-              sharesMinted: marketData.toBorrowShares(borrowAssets, "Up"),
+              sharesMinted: marketData.toBorrowShares(borrowAssets, 'Up'),
               assetsPaid: collateralAssets,
               collateralSupplied: collateralAssets,
             },
@@ -449,17 +417,15 @@ describe.sequential("simulate pipeline — blue supply", () => {
   }, 120_000);
 });
 
-describe.sequential("simulate pipeline — blue borrow/repay", () => {
-  test("supplyCollateralBorrow preview with blueAuthorization, then repay full + withdrawCollateral", async ({
+describe.sequential('simulate pipeline — blue borrow/repay', () => {
+  test('supplyCollateralBorrow preview with blueAuthorization, then repay full + withdrawCollateral', async ({
     client,
   }) => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const market = morphoClient.blue(CbbtcUsdcBlue, mainnet.id);
 
-    const collateralAssets = parseUnits("0.05", 8);
-    const borrowAssets = parseUnits("5", 6);
+    const collateralAssets = parseUnits('0.05', 8);
+    const borrowAssets = parseUnits('5', 6);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
 
     const positionData = await market.getPositionData(client.account.address);
@@ -475,28 +441,22 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
       owner: client.account.address,
       requirements,
     });
-    expect(authorizations.some((a) => a.type === "blueAuthorization")).toBe(
-      true,
-    );
+    expect(authorizations.some((a) => a.type === 'blueAuthorization')).toBe(true);
 
     const tx = action.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow",
+            type: 'blueSupplyCollateralBorrow',
             marketId: CbbtcUsdcBlue.id,
             quote: {
               assetsReceived: borrowAssets,
               assetsPaid: collateralAssets,
               collateralSupplied: collateralAssets,
-              sharesMinted:
-                (await market.getMarketData()).toBorrowShares(
-                  borrowAssets,
-                  "Up",
-                ) * 2n,
+              sharesMinted: (await market.getMarketData()).toBorrowShares(borrowAssets, 'Up') * 2n,
             },
             slippageTolerance: 0n,
           },
@@ -511,17 +471,13 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
         },
       ],
     });
-    expect(result.verification.operations[0]!.operation).toBe(
-      "blueSupplyCollateralBorrow",
-    );
-    expect(result.verification.authorizations.length).toBe(
-      authorizations.length,
-    );
+    expect(result.verification.operations[0]!.operation).toBe('blueSupplyCollateralBorrow');
+    expect(result.verification.authorizations.length).toBe(authorizations.length);
 
     // Preview never touches chain state: satisfy requirements and execute the
     // borrow for real so the repay/withdrawCollateral legs have a position.
     for (const r of requirements) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -548,7 +504,7 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
     });
     const repayReqs = await repay.getRequirements();
     for (const r of repayReqs) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -556,13 +512,13 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
         value: r.value,
       });
     }
-    await client.deal({ erc20: USDC, amount: parseUnits("100", 6) });
+    await client.deal({ erc20: USDC, amount: parseUnits('100', 6) });
     const repayTx = repay.buildTx();
     const repayResult = await simulateOrThrow(configFor(client), {
       limits: {
         operations: [
           {
-            type: "blueRepayWithdrawCollateral",
+            type: 'blueRepayWithdrawCollateral',
             marketId: CbbtcUsdcBlue.id,
             slippageTolerance: 0n,
             quote: {
@@ -585,56 +541,56 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
         },
       ],
     });
-    expect(
-      repayResult.verification.operations.map((o) => o.operation),
-    ).toContain("blueRepayWithdrawCollateral");
+    expect(repayResult.verification.operations.map((o) => o.operation)).toContain(
+      'blueRepayWithdrawCollateral',
+    );
   }, 120_000);
 
-  test("behavior: no implicit LLTV buffer is enforced", async ({ client }) => {
+  test('behavior: no implicit LLTV buffer is enforced', async ({ client }) => {
     const addresses = getChainAddresses(mainnet.id)!;
-    const collateralAssets = parseUnits("0.05", 8);
+    const collateralAssets = parseUnits('0.05', 8);
     // ~$3,930 collateral: between the LLTV buffer (85.5%) and LLTV (86%).
-    const borrowAssets = parseUnits("3370", 6);
+    const borrowAssets = parseUnits('3370', 6);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
     // Approve the bundles contract to pull collateral.
     await client.writeContract({
       address: CBBTC,
       abi: [
         {
-          type: "function",
-          name: "approve",
-          stateMutability: "nonpayable",
+          type: 'function',
+          name: 'approve',
+          stateMutability: 'nonpayable',
           inputs: [
-            { name: "spender", type: "address" },
-            { name: "amount", type: "uint256" },
+            { name: 'spender', type: 'address' },
+            { name: 'amount', type: 'uint256' },
           ],
-          outputs: [{ type: "bool" }],
+          outputs: [{ type: 'bool' }],
         },
       ],
-      functionName: "approve",
+      functionName: 'approve',
       args: [addresses.bundles!.blueBundlesV1!, maxUint256],
     });
     await client.writeContract({
       address: addresses.blue,
       abi: [
         {
-          type: "function",
-          name: "setAuthorization",
-          stateMutability: "nonpayable",
+          type: 'function',
+          name: 'setAuthorization',
+          stateMutability: 'nonpayable',
           inputs: [
-            { name: "authorized", type: "address" },
-            { name: "isAuthorized", type: "bool" },
+            { name: 'authorized', type: 'address' },
+            { name: 'isAuthorized', type: 'bool' },
           ],
           outputs: [],
         },
       ],
-      functionName: "setAuthorization",
+      functionName: 'setAuthorization',
       args: [addresses.bundles!.blueBundlesV1!, true],
     });
     const p = CbbtcUsdcBlue;
     const data = encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1SupplyCollateralAndBorrow",
+      functionName: 'blueBundlesV1SupplyCollateralAndBorrow',
       args: [
         {
           loanToken: p.loanToken,
@@ -646,19 +602,19 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
         collateralAssets,
         borrowAssets,
         p.lltv,
-        { kind: 0, data: "0x" },
+        { kind: 0, data: '0x' },
         {
           signature: {
             v: 0,
-            r: `0x${"00".repeat(32)}` as `0x${string}`,
-            s: `0x${"00".repeat(32)}` as `0x${string}`,
+            r: `0x${'00'.repeat(32)}` as `0x${string}`,
+            s: `0x${'00'.repeat(32)}` as `0x${string}`,
           },
           nonce: 0n,
           deadline: 0n,
         },
         [],
         0n,
-        "0x0000000000000000000000000000000000000000",
+        '0x0000000000000000000000000000000000000000',
         maxUint256,
       ],
     });
@@ -666,7 +622,7 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow",
+            type: 'blueSupplyCollateralBorrow',
             marketId: CbbtcUsdcBlue.id,
             quote: {
               assetsReceived: borrowAssets,
@@ -674,7 +630,7 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
               collateralSupplied: collateralAssets,
               // Generous debt-share cap: virtual conversion overestimates the
               // real minted shares, so the bound stays permissive.
-              sharesMinted: SharesMath.toShares(borrowAssets, 0n, 0n, "Up"),
+              sharesMinted: SharesMath.toShares(borrowAssets, 0n, 0n, 'Up'),
             },
             slippageTolerance: 0n,
           },
@@ -694,21 +650,19 @@ describe.sequential("simulate pipeline — blue borrow/repay", () => {
         assetsReceived: borrowAssets,
         assetsPaid: collateralAssets,
         collateralSupplied: collateralAssets,
-        sharesMinted: SharesMath.toShares(borrowAssets, 0n, 0n, "Up"),
+        sharesMinted: SharesMath.toShares(borrowAssets, 0n, 0n, 'Up'),
       },
       slippageTolerance: 0n,
     });
   }, 120_000);
 });
 
-describe.sequential("simulate pipeline — negatives", () => {
-  test("error: SimulationRevertedError for mismatched approval amount", async ({
-    client,
-  }) => {
+describe.sequential('simulate pipeline — negatives', () => {
+  test('error: SimulationRevertedError for mismatched approval amount', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -720,12 +674,12 @@ describe.sequential("simulate pipeline — negatives", () => {
     const authorizations = toSimulationAuthorizations({
       owner: client.account.address,
       requirements,
-    }).map((a) => (a.type === "erc20Approval" ? { ...a, amount: 1n } : a));
+    }).map((a) => (a.type === 'erc20Approval' ? { ...a, amount: 1n } : a));
     const tx = action.buildTx();
     await expect(
       simulateOrThrow(configFor(client), {
-        limits: "none",
-        mode: "preview",
+        limits: 'none',
+        mode: 'preview',
         authorizations,
         transactions: [
           {
@@ -739,13 +693,11 @@ describe.sequential("simulate pipeline — negatives", () => {
     ).rejects.toBeInstanceOf(SimulationRevertedError);
   }, 60_000);
 
-  test("error: SimulationRevertedError in final mode without allowance", async ({
-    client,
-  }) => {
+  test('error: SimulationRevertedError in final mode without allowance', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -756,7 +708,7 @@ describe.sequential("simulate pipeline — negatives", () => {
     const tx = action.buildTx();
     await expect(
       simulateOrThrow(configFor(client), {
-        limits: "none",
+        limits: 'none',
         transactions: [
           {
             from: client.account.address,
@@ -769,13 +721,13 @@ describe.sequential("simulate pipeline — negatives", () => {
     ).rejects.toBeInstanceOf(SimulationRevertedError);
   }, 60_000);
 
-  test("error: ConsumerLimitViolationError for an operation bound above the simulated outcome", async ({
+  test('error: ConsumerLimitViolationError for an operation bound above the simulated outcome', async ({
     client,
   }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -785,7 +737,7 @@ describe.sequential("simulate pipeline — negatives", () => {
     await client.deal({ erc20: USDC, amount: assets });
     const requirements = await action.getRequirements();
     for (const r of requirements) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -799,7 +751,7 @@ describe.sequential("simulate pipeline — negatives", () => {
         limits: {
           operations: [
             {
-              type: "blueSupply",
+              type: 'blueSupply',
               marketId: CbbtcUsdcBlue.id,
               slippageTolerance: 0n,
               quote: {
@@ -821,16 +773,16 @@ describe.sequential("simulate pipeline — negatives", () => {
     ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   }, 60_000);
 
-  test("behavior: a raw WETH deposit runs unchecked without limits.operations", async ({
+  test('behavior: a raw WETH deposit runs unchecked without limits.operations', async ({
     client,
   }) => {
     const result = await simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
-          to: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
-          data: "0xd0e30db0",
+          to: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+          data: '0xd0e30db0',
           value: 1n,
         },
       ],
@@ -838,14 +790,12 @@ describe.sequential("simulate pipeline — negatives", () => {
     expect(result.verification.operations).toEqual([]);
   }, 60_000);
 
-  test("error: SimulationRevertedError for a reverting bundle", async ({
-    client,
-  }) => {
+  test('error: SimulationRevertedError for a reverting bundle', async ({ client }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
     // Approved but unfunded supply — the pull reverts for balance.
-    const assets = parseUnits("1000000000", 6);
+    const assets = parseUnits('1000000000', 6);
     const action = morpho.supply({
       marketData: await seededMarketData(client, morpho),
       userAddress: client.account.address,
@@ -854,7 +804,7 @@ describe.sequential("simulate pipeline — negatives", () => {
     });
     const requirements = await action.getRequirements();
     for (const r of requirements) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -865,7 +815,7 @@ describe.sequential("simulate pipeline — negatives", () => {
     const tx = action.buildTx();
     await expect(
       simulateOrThrow(configFor(client), {
-        limits: "none",
+        limits: 'none',
         transactions: [
           {
             from: client.account.address,
@@ -879,20 +829,16 @@ describe.sequential("simulate pipeline — negatives", () => {
   }, 60_000);
 });
 
-describe.sequential("simulate pipeline — vault V1", () => {
-  const STEAKHOUSE: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
+describe.sequential('simulate pipeline — vault V1', () => {
+  const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
 
-  test("deposit, withdraw, and redeem through the full pipeline", async ({
-    client,
-  }) => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('deposit, withdraw, and redeem through the full pipeline', async ({ client }) => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV1(STEAKHOUSE, mainnet.id);
     const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 3600n;
 
     // Deposit (final mode — approve on-chain first).
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await vault.getData();
     const deposit = vault.deposit({
@@ -903,7 +849,7 @@ describe.sequential("simulate pipeline — vault V1", () => {
       deadline,
     });
     for (const r of await deposit.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -916,7 +862,7 @@ describe.sequential("simulate pipeline — vault V1", () => {
       limits: {
         operations: [
           {
-            type: "vaultV1Deposit",
+            type: 'vaultV1Deposit',
             vault: STEAKHOUSE,
             quote: { assetsPaid: assets, sharesMinted: 1n },
             slippageTolerance: 0n,
@@ -932,9 +878,7 @@ describe.sequential("simulate pipeline — vault V1", () => {
         },
       ],
     });
-    expect(depositResult.verification.operations[0]!.operation).toBe(
-      "vaultV1Deposit",
-    );
+    expect(depositResult.verification.operations[0]!.operation).toBe('vaultV1Deposit');
 
     // Execute the deposit so the account holds vault shares.
     await client.sendTransaction({
@@ -947,14 +891,14 @@ describe.sequential("simulate pipeline — vault V1", () => {
       address: STEAKHOUSE,
       abi: [
         {
-          type: "function",
-          name: "balanceOf",
-          stateMutability: "view",
-          inputs: [{ name: "a", type: "address" }],
-          outputs: [{ type: "uint256" }],
+          type: 'function',
+          name: 'balanceOf',
+          stateMutability: 'view',
+          inputs: [{ name: 'a', type: 'address' }],
+          outputs: [{ type: 'uint256' }],
         },
       ],
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
     expect(shares).toBeGreaterThan(0n);
@@ -976,18 +920,17 @@ describe.sequential("simulate pipeline — vault V1", () => {
     });
     const withdrawTx = withdraw.buildTx();
     const withdrawResult = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations: withdrawAuths,
       limits: {
         operations: [
           {
-            type: "vaultV1Withdraw",
+            type: 'vaultV1Withdraw',
             vault: STEAKHOUSE,
             quote: {
               assetsReceived: withdrawAssets,
               // Generous cap on burned supply shares (tolerance 0).
-              sharesBurned:
-                (await vault.getData()).toShares(withdrawAssets) * 2n,
+              sharesBurned: (await vault.getData()).toShares(withdrawAssets) * 2n,
             },
             slippageTolerance: 0n,
           },
@@ -1002,9 +945,7 @@ describe.sequential("simulate pipeline — vault V1", () => {
         },
       ],
     });
-    expect(withdrawResult.verification.operations[0]!.operation).toBe(
-      "vaultV1Withdraw",
-    );
+    expect(withdrawResult.verification.operations[0]!.operation).toBe('vaultV1Withdraw');
 
     // Redeem (shares mode) — satisfy share allowance on-chain, final mode.
     const redeemShares = shares / 4n;
@@ -1014,7 +955,7 @@ describe.sequential("simulate pipeline — vault V1", () => {
       deadline,
     });
     for (const r of await redeem.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1027,13 +968,12 @@ describe.sequential("simulate pipeline — vault V1", () => {
       limits: {
         operations: [
           {
-            type: "vaultV1Redeem",
+            type: 'vaultV1Redeem',
             vault: STEAKHOUSE,
             quote: {
               sharesBurned: redeemShares,
               // Conservative floor: 1% under the quoted share price.
-              assetsReceived:
-                ((await vault.getData()).toAssets(redeemShares) * 99n) / 100n,
+              assetsReceived: ((await vault.getData()).toAssets(redeemShares) * 99n) / 100n,
             },
             slippageTolerance: 0n,
           },
@@ -1048,48 +988,39 @@ describe.sequential("simulate pipeline — vault V1", () => {
         },
       ],
     });
-    expect(redeemResult.verification.operations[0]!.operation).toBe(
-      "vaultV1Redeem",
-    );
+    expect(redeemResult.verification.operations[0]!.operation).toBe('vaultV1Redeem');
   }, 180_000);
 });
 
-describe.sequential("simulate pipeline — vault V2", () => {
-  const KEYROCK: Address = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+describe.sequential('simulate pipeline — vault V2', () => {
+  const KEYROCK: Address = '0x04422053aDDbc9bB2759b248B574e3FCA76Bc145';
   afterEach(() => vi.unstubAllGlobals());
 
-  test("error: vault asset OffchainLookup never fetches a gateway or executes the bundle", async ({
+  test('error: vault asset OffchainLookup never fetches a gateway or executes the bundle', async ({
     client,
   }) => {
-    const gateway = "https://gateway.example.com/ccip/{sender}/{data}";
+    const gateway = 'https://gateway.example.com/ccip/{sender}/{data}';
     const revertData = encodeErrorResult({
       abi: [offchainLookupAbiItem],
-      errorName: "OffchainLookup",
-      args: [KEYROCK, [gateway], "0x1234", "0x12345678", "0x"],
+      errorName: 'OffchainLookup',
+      args: [KEYROCK, [gateway], '0x1234', '0x12345678', '0x'],
     });
     const length = toHex(size(revertData), { size: 2 });
     // Copy the encoded error after this 15-byte header into memory and revert.
     await client.setCode({
       address: KEYROCK,
-      bytecode: concatHex([
-        "0x61",
-        length,
-        "0x61000f60003961",
-        length,
-        "0x6000fd",
-        revertData,
-      ]),
+      bytecode: concatHex(['0x61', length, '0x61000f60003961', length, '0x6000fd', revertData]),
     });
     const originalFetch = globalThis.fetch;
     let gatewayRequests = 0;
     const methods: string[] = [];
     const assetReads: string[] = [];
     vi.stubGlobal(
-      "fetch",
+      'fetch',
       vi.fn<typeof fetch>(async (input, init) => {
-        if (String(input).startsWith("https://gateway.example.com/")) {
+        if (String(input).startsWith('https://gateway.example.com/')) {
           gatewayRequests++;
-          return Response.json({ data: "0x" });
+          return Response.json({ data: '0x' });
         }
         if (String(input) === new URL(client.transport.url!).href) {
           const body = JSON.parse(String(init?.body)) as {
@@ -1098,9 +1029,9 @@ describe.sequential("simulate pipeline — vault V2", () => {
           };
           methods.push(body.method);
           if (
-            body.method === "eth_call" &&
+            body.method === 'eth_call' &&
             body.params?.[0]?.data ===
-              encodeFunctionData({ abi: vaultV2Abi, functionName: "asset" })
+              encodeFunctionData({ abi: vaultV2Abi, functionName: 'asset' })
           )
             assetReads.push(body.params[0].to!);
         }
@@ -1116,7 +1047,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
             to: KEYROCK,
             data: encodeFunctionData({
               abi: vaultV2Abi,
-              functionName: "deposit",
+              functionName: 'deposit',
               args: [1n, client.account.address],
             }),
           },
@@ -1124,7 +1055,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
         limits: {
           operations: [
             {
-              type: "vaultV2Deposit",
+              type: 'vaultV2Deposit',
               vault: KEYROCK,
               quote: { assetsPaid: 1n, sharesMinted: 1n },
             },
@@ -1133,25 +1064,23 @@ describe.sequential("simulate pipeline — vault V2", () => {
       }),
     ).rejects.toBeInstanceOf(SlippageCheckUnavailableError);
 
-    expect(assetReads.map((address) => address.toLowerCase())).toContain(
-      KEYROCK.toLowerCase(),
-    );
+    expect(assetReads.map((address) => address.toLowerCase())).toContain(KEYROCK.toLowerCase());
     expect(gatewayRequests).toBe(0);
-    expect(methods).not.toContain("eth_simulateV1");
+    expect(methods).not.toContain('eth_simulateV1');
   });
 
-  test("vaultV2Deposit: optional slippage checks use the selected share recipient", async ({
+  test('vaultV2Deposit: optional slippage checks use the selected share recipient', async ({
     client,
   }) => {
-    const assets = parseUnits("10", 6);
-    const recipient: Address = "0x0000000000000000000000000000000000000123";
+    const assets = parseUnits('10', 6);
+    const recipient: Address = '0x0000000000000000000000000000000000000123';
     const vault = await deployIdleVaultV2(client, USDC);
     await client.deal({ erc20: USDC, amount: assets });
     await client.writeContract({
       account: client.account,
       address: USDC,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [vault, assets],
     });
     const transactions = [
@@ -1160,14 +1089,14 @@ describe.sequential("simulate pipeline — vault V2", () => {
         to: vault,
         data: encodeFunctionData({
           abi: vaultV2Abi,
-          functionName: "deposit",
+          functionName: 'deposit',
           args: [assets, recipient],
         }),
       },
     ];
     const config = configFor(client);
     const input = {
-      limits: "none" as const,
+      limits: 'none' as const,
       transactions,
     };
     const unchecked = await simulateOrThrow(config, input);
@@ -1175,13 +1104,12 @@ describe.sequential("simulate pipeline — vault V2", () => {
     const sharesMinted = unchecked.transfers
       .filter(
         (transfer) =>
-          isAddressEqual(transfer.token, vault) &&
-          isAddressEqual(transfer.to, recipient),
+          isAddressEqual(transfer.token, vault) && isAddressEqual(transfer.to, recipient),
       )
       .reduce((total, transfer) => total + transfer.amount, 0n);
     expect(sharesMinted).toBeGreaterThan(0n);
     const operation = {
-      type: "vaultV2Deposit" as const,
+      type: 'vaultV2Deposit' as const,
       vault,
       account: recipient,
       slippageTolerance: 0n,
@@ -1210,9 +1138,9 @@ describe.sequential("simulate pipeline — vault V2", () => {
         ],
       },
     });
-    expect(
-      tolerated.verification.operations[0]?.checkedLimits.slippageTolerance,
-    ).toBe(10_000000000000000n);
+    expect(tolerated.verification.operations[0]?.checkedLimits.slippageTolerance).toBe(
+      10_000000000000000n,
+    );
     for (const override of [
       {
         quote: {
@@ -1238,17 +1166,13 @@ describe.sequential("simulate pipeline — vault V2", () => {
     }
   }, 180_000);
 
-  test("deposit then forceWithdraw through VaultExitBundlesV1", async ({
-    client,
-  }) => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('deposit then forceWithdraw through VaultExitBundlesV1', async ({ client }) => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 3600n;
 
     // Deposit to acquire vault shares.
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await seededVaultData(client, vault);
     const deposit = vault.deposit({
@@ -1259,7 +1183,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
       deadline,
     });
     for (const r of await deposit.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1278,24 +1202,22 @@ describe.sequential("simulate pipeline — vault V2", () => {
       address: KEYROCK,
       abi: [
         {
-          type: "function",
-          name: "balanceOf",
-          stateMutability: "view",
-          inputs: [{ name: "a", type: "address" }],
-          outputs: [{ type: "uint256" }],
+          type: 'function',
+          name: 'balanceOf',
+          stateMutability: 'view',
+          inputs: [{ name: 'a', type: 'address' }],
+          outputs: [{ type: 'uint256' }],
         },
       ],
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
     expect(shares).toBeGreaterThan(0n);
 
     const exitVaultData = await vault.getData();
     const eligibility = resolveVaultV2ForceWithdrawEligibility(exitVaultData);
-    if (eligibility.type !== "eligible") {
-      throw new Error(
-        `Keyrock vault cannot be force-withdrawn: ${eligibility.type}`,
-      );
+    if (eligibility.type !== 'eligible') {
+      throw new Error(`Keyrock vault cannot be force-withdrawn: ${eligibility.type}`);
     }
     const maxExitPlan = computeVaultV2ForceWithdrawPlan({
       vaultData: exitVaultData,
@@ -1304,9 +1226,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
       exitAssets: maxUint256,
       timestamp: Time.timestamp(),
     });
-    expect(maxExitPlan.maxExitAssets).toBeGreaterThan(
-      maxExitPlan.assetsToWithdraw,
-    );
+    expect(maxExitPlan.maxExitAssets).toBeGreaterThan(maxExitPlan.assetsToWithdraw);
     const exitAssets =
       maxExitPlan.assetsToWithdraw +
       (maxExitPlan.maxExitAssets - maxExitPlan.assetsToWithdraw) / 2n;
@@ -1328,7 +1248,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
     });
     const exitTx = exit.buildTx();
     for (const r of exitReqs) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1352,7 +1272,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
     const { blue: morpho } = getChainAddresses(mainnet.id);
     const forceEvents = parseEventLogs({
       abi: vaultV2Abi,
-      eventName: "ForceDeallocate",
+      eventName: 'ForceDeallocate',
       logs: receipt.logs,
     }).filter(
       (event) =>
@@ -1361,7 +1281,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
     );
     const withdrawals = parseEventLogs({
       abi: blueAbi,
-      eventName: "Withdraw",
+      eventName: 'Withdraw',
       logs: receipt.logs,
     }).filter((event) => isAddressEqual(event.address, morpho));
     let penalty = 0n;
@@ -1379,27 +1299,18 @@ describe.sequential("simulate pipeline — vault V2", () => {
         }
         pairedWithdrawals.add(i);
         const id = withdrawal.args.id as MarketId;
-        deallocations.set(
-          id,
-          (deallocations.get(id) ?? 0n) + withdrawal.args.assets,
-        );
+        deallocations.set(id, (deallocations.get(id) ?? 0n) + withdrawal.args.assets);
         break;
       }
     }
     const forceAdapterWithdrawals = withdrawals.filter((withdrawal) =>
-      forceEvents.some((force) =>
-        isAddressEqual(withdrawal.args.onBehalf, force.args.adapter),
-      ),
+      forceEvents.some((force) => isAddressEqual(withdrawal.args.onBehalf, force.args.adapter)),
     );
-    expect(forceAdapterWithdrawals.length).toBeGreaterThan(
-      pairedWithdrawals.size,
-    );
-    const quotedDeallocations = [...deallocations].map(
-      ([marketId, withdrawalAssets]) => ({
-        marketId,
-        assets: withdrawalAssets,
-      }),
-    );
+    expect(forceAdapterWithdrawals.length).toBeGreaterThan(pairedWithdrawals.size);
+    const quotedDeallocations = [...deallocations].map(([marketId, withdrawalAssets]) => ({
+      marketId,
+      assets: withdrawalAssets,
+    }));
     expect(quotedDeallocations.length).toBeGreaterThan(0);
     expect(penalty).toBeGreaterThan(0n);
 
@@ -1407,12 +1318,12 @@ describe.sequential("simulate pipeline — vault V2", () => {
       penalty: bigint;
       deallocations: { marketId: MarketId; assets: bigint }[];
     }) => ({
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations: exitAuths,
       limits: {
         operations: [
           {
-            type: "vaultV2ForceWithdraw" as const,
+            type: 'vaultV2ForceWithdraw' as const,
             vault: KEYROCK,
             quote: {
               ...quote,
@@ -1440,9 +1351,7 @@ describe.sequential("simulate pipeline — vault V2", () => {
       configFor(client),
       simulateParams({ penalty, deallocations: quotedDeallocations }),
     );
-    expect(result.verification.operations[0]!.operation).toBe(
-      "vaultV2ForceWithdraw",
-    );
+    expect(result.verification.operations[0]!.operation).toBe('vaultV2ForceWithdraw');
     expect(result.verification.operations[0]!.checkedLimits.quote).toEqual({
       penalty,
       deallocations: quotedDeallocations,
@@ -1473,17 +1382,12 @@ describe.sequential("simulate pipeline — vault V2", () => {
   }, 240_000);
 });
 
-describe.sequential("simulate pipeline — vault exits", () => {
-  const STEAKHOUSE: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
-  const KEYROCK: Address = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+describe.sequential('simulate pipeline — vault exits', () => {
+  const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
+  const KEYROCK: Address = '0x04422053aDDbc9bB2759b248B574e3FCA76Bc145';
 
-  const depositV1Shares = async (
-    client: AnvilTestClient,
-    assets: bigint,
-  ): Promise<void> => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  const depositV1Shares = async (client: AnvilTestClient, assets: bigint): Promise<void> => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV1(STEAKHOUSE, mainnet.id);
     const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 3600n;
     await client.deal({ erc20: USDC, amount: assets });
@@ -1495,7 +1399,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
       deadline,
     });
     for (const r of await deposit.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1512,13 +1416,8 @@ describe.sequential("simulate pipeline — vault exits", () => {
     });
   };
 
-  const depositV2Shares = async (
-    client: AnvilTestClient,
-    assets: bigint,
-  ): Promise<void> => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  const depositV2Shares = async (client: AnvilTestClient, assets: bigint): Promise<void> => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 3600n;
     await client.deal({ erc20: USDC, amount: assets });
@@ -1530,7 +1429,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
       deadline,
     });
     for (const r of await deposit.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1547,17 +1446,15 @@ describe.sequential("simulate pipeline — vault exits", () => {
     });
   };
 
-  test("V1 to V2 migration", async ({ client }) => {
-    await depositV1Shares(client, parseUnits("10", 6));
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('V1 to V2 migration', async ({ client }) => {
+    await depositV1Shares(client, parseUnits('10', 6));
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const source = morphoClient.vaultV1(STEAKHOUSE, mainnet.id);
     const targetVault = await deployIdleVaultV2(client, USDC);
     const target = morphoClient.vaultV2(targetVault, mainnet.id);
     const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 3600n;
     const migration = source.migrateToV2({
-      assets: parseUnits("5", 6),
+      assets: parseUnits('5', 6),
       userAddress: client.account.address,
       sourceVault: await source.getData(),
       targetVault: await target.getData(),
@@ -1570,21 +1467,18 @@ describe.sequential("simulate pipeline — vault exits", () => {
     });
     const tx = migration.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations: auths,
       limits: {
         operations: [
           {
-            type: "vaultV1MigrateToV2",
+            type: 'vaultV1MigrateToV2',
             sourceVault: STEAKHOUSE,
             targetVault,
             quote: {
-              sharesMinted: (await target.getData()).toShares(
-                parseUnits("5", 6),
-              ),
+              sharesMinted: (await target.getData()).toShares(parseUnits('5', 6)),
               // Generous cap on source shares burned (supply-side cap).
-              sharesBurned:
-                (await source.getData()).toShares(parseUnits("5", 6)) * 2n,
+              sharesBurned: (await source.getData()).toShares(parseUnits('5', 6)) * 2n,
             },
             slippageTolerance: 10_000000000000000n,
           },
@@ -1599,27 +1493,19 @@ describe.sequential("simulate pipeline — vault exits", () => {
         },
       ],
     });
-    expect(result.verification.operations[0]!.operation).toBe(
-      "vaultV1MigrateToV2",
-    );
+    expect(result.verification.operations[0]!.operation).toBe('vaultV1MigrateToV2');
   }, 240_000);
 
-  test("V2 forceRedeem multicall with explicit deallocation", async ({
-    client,
-  }) => {
-    await depositV2Shares(client, parseUnits("10", 6));
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('V2 forceRedeem multicall with explicit deallocation', async ({ client }) => {
+    await depositV2Shares(client, parseUnits('10', 6));
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const vaultData = await vault.getData();
     const adapter = vaultData.accrualAdapters[0];
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Keyrock vault has no Blue market adapter at the pin");
+      throw new Error('Keyrock vault has no Blue market adapter at the pin');
     }
-    const market = adapter.markets.find(
-      (m) => (adapter.supplyShares[m.id] ?? 0n) > 0n,
-    )!;
+    const market = adapter.markets.find((m) => (adapter.supplyShares[m.id] ?? 0n) > 0n)!;
     const deallocated = market
       .accrueInterest(vaultData.lastUpdate)
       .toSupplyAssets(adapter.supplyShares[market.id]!);
@@ -1627,14 +1513,14 @@ describe.sequential("simulate pipeline — vault exits", () => {
       address: KEYROCK,
       abi: [
         {
-          type: "function",
-          name: "balanceOf",
-          stateMutability: "view",
-          inputs: [{ name: "a", type: "address" }],
-          outputs: [{ type: "uint256" }],
+          type: 'function',
+          name: 'balanceOf',
+          stateMutability: 'view',
+          inputs: [{ name: 'a', type: 'address' }],
+          outputs: [{ type: 'uint256' }],
         },
       ],
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
     const redeemShares = shares / 2n;
@@ -1655,12 +1541,12 @@ describe.sequential("simulate pipeline — vault exits", () => {
     // shares inside the vault itself.
     const tx = exit.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations: [],
       limits: {
         operations: [
           {
-            type: "vaultV2ForceRedeem",
+            type: 'vaultV2ForceRedeem',
             vault: KEYROCK,
             quote: {
               sharesBurned: redeemShares,
@@ -1681,39 +1567,31 @@ describe.sequential("simulate pipeline — vault exits", () => {
         },
       ],
     });
-    expect(result.verification.operations[0]!.operation).toBe(
-      "vaultV2ForceRedeem",
-    );
+    expect(result.verification.operations[0]!.operation).toBe('vaultV2ForceRedeem');
   }, 240_000);
 
-  test("V2 force exit verifies penalty and per-market deallocations", async ({
-    client,
-  }) => {
-    await depositV2Shares(client, parseUnits("10", 6));
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('V2 force exit verifies penalty and per-market deallocations', async ({ client }) => {
+    await depositV2Shares(client, parseUnits('10', 6));
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const vaultData = await vault.getData();
     const adapter = vaultData.accrualAdapters[0];
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Keyrock vault has no Blue market adapter at the pin");
+      throw new Error('Keyrock vault has no Blue market adapter at the pin');
     }
-    const market = adapter.markets.find(
-      (m) => (adapter.supplyShares[m.id] ?? 0n) > 0n,
-    )!;
+    const market = adapter.markets.find((m) => (adapter.supplyShares[m.id] ?? 0n) > 0n)!;
     const shares = await client.readContract({
       address: KEYROCK,
       abi: [
         {
-          type: "function",
-          name: "balanceOf",
-          stateMutability: "view",
-          inputs: [{ name: "a", type: "address" }],
-          outputs: [{ type: "uint256" }],
+          type: 'function',
+          name: 'balanceOf',
+          stateMutability: 'view',
+          inputs: [{ name: 'a', type: 'address' }],
+          outputs: [{ type: 'uint256' }],
         },
       ],
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [client.account.address],
     });
     // The vault has no usable liquidity-adapter leg at the pin (any exit above
@@ -1758,7 +1636,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
     const forceAdapters: Address[] = [];
     for (const event of parseEventLogs({
       abi: vaultV2Abi,
-      eventName: "ForceDeallocate",
+      eventName: 'ForceDeallocate',
       logs: receipt.logs,
     })) {
       if (!isAddressEqual(event.address, KEYROCK)) continue;
@@ -1768,7 +1646,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
     const deallocations = new Map<MarketId, bigint>();
     for (const event of parseEventLogs({
       abi: blueAbi,
-      eventName: "Withdraw",
+      eventName: 'Withdraw',
       logs: receipt.logs,
     })) {
       if (!isAddressEqual(event.address, morpho)) continue;
@@ -1778,21 +1656,22 @@ describe.sequential("simulate pipeline — vault exits", () => {
       const id = event.args.id as MarketId;
       deallocations.set(id, (deallocations.get(id) ?? 0n) + event.args.assets);
     }
-    const quotedDeallocations = [...deallocations].map(
-      ([marketId, assets]) => ({ marketId, assets }),
-    );
+    const quotedDeallocations = [...deallocations].map(([marketId, assets]) => ({
+      marketId,
+      assets,
+    }));
     expect(quotedDeallocations.length).toBeGreaterThan(0);
 
     const simulateParams = (quote: {
       penalty: bigint;
       deallocations: { marketId: MarketId; assets: bigint }[];
     }) => ({
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations: [],
       limits: {
         operations: [
           {
-            type: "vaultV2ForceRedeem" as const,
+            type: 'vaultV2ForceRedeem' as const,
             vault: KEYROCK,
             quote: {
               ...quote,
@@ -1848,22 +1727,20 @@ describe.sequential("simulate pipeline — vault exits", () => {
     ).rejects.toThrow(ConsumerLimitViolationError);
   }, 240_000);
 
-  test("V2 in-kind redemption", async ({ client }) => {
-    await depositV2Shares(client, parseUnits("10", 6));
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('V2 in-kind redemption', async ({ client }) => {
+    await depositV2Shares(client, parseUnits('10', 6));
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const vaultData = await vault.getData();
     const adapter = vaultData.accrualAdapters[0];
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Keyrock vault has no Blue market adapter at the pin");
+      throw new Error('Keyrock vault has no Blue market adapter at the pin');
     }
     const marketParamsList = adapter.markets
       .filter((m) => (adapter.supplyShares[m.id] ?? 0n) > 0n)
       .map((m) => m.params);
     // Redeem beyond the idle balance so the exit delivers Blue positions.
-    const amount = vaultData.assetBalance + parseUnits("5", 6);
+    const amount = vaultData.assetBalance + parseUnits('5', 6);
     await client.deal({
       erc20: KEYROCK,
       amount: vaultData.toShares(amount * 2n),
@@ -1890,7 +1767,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
           const [supplyShares] = await client.readContract({
             address: morpho,
             abi: blueAbi,
-            functionName: "position",
+            functionName: 'position',
             args: [market.id, client.account.address],
           });
           return supplyShares;
@@ -1902,7 +1779,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
     const snapshot = await client.snapshot();
     const before = await positionSupplyShares();
     for (const r of requirements) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -1927,12 +1804,12 @@ describe.sequential("simulate pipeline — vault exits", () => {
     expect(positions.length).toBeGreaterThan(0);
 
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations: auths,
       limits: {
         operations: [
           {
-            type: "vaultV2InKindRedeem",
+            type: 'vaultV2InKindRedeem',
             vault: KEYROCK,
             quote: { sharesBurned: vaultData.toShares(amount), positions },
             slippageTolerance: 10_000000000000000n,
@@ -1948,22 +1825,16 @@ describe.sequential("simulate pipeline — vault exits", () => {
         },
       ],
     });
-    expect(result.verification.operations[0]!.operation).toBe(
-      "vaultV2InKindRedeem",
-    );
+    expect(result.verification.operations[0]!.operation).toBe('vaultV2InKindRedeem');
   }, 240_000);
 
-  test("V2 in-kind redemption verifies delivered positions", async ({
-    client,
-  }) => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('V2 in-kind redemption verifies delivered positions', async ({ client }) => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morphoClient.vaultV2(KEYROCK, mainnet.id);
     const vaultData = await vault.getData();
     const adapter = vaultData.accrualAdapters[0];
     if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-      throw new Error("Keyrock vault has no Blue market adapter at the pin");
+      throw new Error('Keyrock vault has no Blue market adapter at the pin');
     }
     const marketParamsList = adapter.markets
       .filter((m) => (adapter.supplyShares[m.id] ?? 0n) > 0n)
@@ -1971,13 +1842,12 @@ describe.sequential("simulate pipeline — vault exits", () => {
     // Exit more than the vault's idle assets so the contract delivers in-kind
     // Blue positions; vault shares are dealt directly to keep the idle balance
     // unchanged.
-    const amount = vaultData.assetBalance + parseUnits("5", 6);
+    const amount = vaultData.assetBalance + parseUnits('5', 6);
     await client.deal({
       erc20: KEYROCK,
       amount: vaultData.toShares(amount * 2n),
     });
-    const deadline =
-      BigInt(Math.floor(Date.now() / 1_000)) + 60n * 24n * 60n * 60n;
+    const deadline = BigInt(Math.floor(Date.now() / 1_000)) + 60n * 24n * 60n * 60n;
     const exit = vault.inKindRedeem({
       amount,
       marketParamsList,
@@ -1999,7 +1869,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
           const [supplyShares] = await client.readContract({
             address: morpho,
             abi: blueAbi,
-            functionName: "position",
+            functionName: 'position',
             args: [market.id, client.account.address],
           });
           return supplyShares;
@@ -2011,7 +1881,7 @@ describe.sequential("simulate pipeline — vault exits", () => {
     const snapshot = await client.snapshot();
     const before = await positionSupplyShares();
     for (const r of requirements) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -2046,12 +1916,12 @@ describe.sequential("simulate pipeline — vault exits", () => {
       quote: { positions: { marketId: MarketId; supplyShares: bigint }[] },
       tolerance: bigint,
     ) => ({
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations: auths,
       limits: {
         operations: [
           {
-            type: "vaultV2InKindRedeem" as const,
+            type: 'vaultV2InKindRedeem' as const,
             vault: KEYROCK,
             // The burn is exact at the measured block; accrual only lowers
             // the delivered shares, so the cap stays valid.
@@ -2073,44 +1943,36 @@ describe.sequential("simulate pipeline — vault exits", () => {
       simulateOrThrow(configFor(client), simulateParams({ positions }, 0n)),
     ).rejects.toThrow(ConsumerLimitViolationError);
 
-    const slippageTolerance = parseUnits("0.01", 18);
+    const slippageTolerance = parseUnits('0.01', 18);
     const result = await simulateOrThrow(
       configFor(client),
       simulateParams({ positions }, slippageTolerance),
     );
-    expect(result.verification.operations[0]!.operation).toBe(
-      "vaultV2InKindRedeem",
+    expect(result.verification.operations[0]!.operation).toBe('vaultV2InKindRedeem');
+    expect(result.verification.operations[0]!.checkedLimits.quote.positions).toEqual(positions);
+    expect(result.verification.operations[0]!.checkedLimits.slippageTolerance).toBe(
+      slippageTolerance,
     );
-    expect(
-      result.verification.operations[0]!.checkedLimits.quote.positions,
-    ).toEqual(positions);
-    expect(
-      result.verification.operations[0]!.checkedLimits.slippageTolerance,
-    ).toBe(slippageTolerance);
   }, 240_000);
 });
 
-describe.sequential("simulate pipeline — blue refinance", () => {
+describe.sequential('simulate pipeline — blue refinance', () => {
   const CbbtcUsdcBlueAlt = new MarketParams({
     collateralToken: CBBTC,
     loanToken: USDC,
-    oracle: "0xc7BE7593FD5453Db5AdcC1d7103f2211d4F2e40D",
-    irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+    oracle: '0xc7BE7593FD5453Db5AdcC1d7103f2211d4F2e40D',
+    irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
     lltv: 860_000_000_000_000_000n,
   });
 
-  test("full-position refinance cbBTC/USDC → CbbtcUsdcBlueAlt", async ({
-    client,
-  }) => {
-    const morphoClient = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('full-position refinance cbBTC/USDC → CbbtcUsdcBlueAlt', async ({ client }) => {
+    const morphoClient = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const source = morphoClient.blue(CbbtcUsdcBlue, mainnet.id);
     const target = morphoClient.blue(CbbtcUsdcBlueAlt, mainnet.id);
 
     // Open a real borrow position on the source market.
-    const collateralAssets = parseUnits("0.05", 8);
-    const borrowAssets = parseUnits("5", 6);
+    const collateralAssets = parseUnits('0.05', 8);
+    const borrowAssets = parseUnits('5', 6);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
     const open = source.supplyCollateralBorrow({
       userAddress: client.account.address,
@@ -2120,7 +1982,7 @@ describe.sequential("simulate pipeline — blue refinance", () => {
       deadline: maxUint256,
     });
     for (const r of await open.getRequirements()) {
-      if (!("to" in r)) continue;
+      if (!('to' in r)) continue;
       await client.sendTransaction({
         account: client.account,
         to: r.to,
@@ -2152,27 +2014,24 @@ describe.sequential("simulate pipeline — blue refinance", () => {
     });
     const tx = refinance.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueRefinance",
+            type: 'blueRefinance',
             sourceMarketId: CbbtcUsdcBlue.id,
             targetMarketId: CbbtcUsdcBlueAlt.id,
             quote: {
-              sharesBurned: (
-                await source.getPositionData(client.account.address)
-              ).borrowShares,
+              sharesBurned: (await source.getPositionData(client.account.address)).borrowShares,
               // Target-market debt shares exceed the source's: the refinance
               // adds the reallocation penalty and the referral fee to the new
               // debt (observed ≈ 4.3% above the source shares), so cap the
               // target market's conversion of the moved assets with 2x headroom.
               sharesMinted:
                 (await target.getMarketData()).toBorrowShares(
-                  (await source.getPositionData(client.account.address))
-                    .borrowAssets,
-                  "Up",
+                  (await source.getPositionData(client.account.address)).borrowAssets,
+                  'Up',
                 ) * 2n,
             },
             slippageTolerance: 10_000000000000000n,
@@ -2188,16 +2047,16 @@ describe.sequential("simulate pipeline — blue refinance", () => {
         },
       ],
     });
-    expect(result.verification.operations[0]!.operation).toBe("blueRefinance");
+    expect(result.verification.operations[0]!.operation).toBe('blueRefinance');
   }, 240_000);
 });
 
-describe.sequential("chaos: S11 invalid authorization", () => {
-  const STEAKHOUSE: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
+describe.sequential('chaos: S11 invalid authorization', () => {
+  const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
   const addresses = getChainAddresses(mainnet.id)!;
   const MORPHO = addresses.blue;
   const PERMIT2 = addresses.permit2!;
-  const assets = parseUnits("10", 6);
+  const assets = parseUnits('10', 6);
   const splitSignature = (signature: Hex) => {
     const { r, s, v, yParity } = parseSignature(signature);
     return { r, s, v: Number(v ?? BigInt(yParity + 27)) };
@@ -2227,7 +2086,7 @@ describe.sequential("chaos: S11 invalid authorization", () => {
       slippageTolerance: 0n,
       deadline,
     });
-    if ("permit2Nonce" in options) {
+    if ('permit2Nonce' in options) {
       await client.approve({ address: USDC, args: [PERMIT2, maxUint256] });
       const requirement = encodeErc20Permit2SignatureTransfer({
         token: USDC,
@@ -2263,7 +2122,7 @@ describe.sequential("chaos: S11 invalid authorization", () => {
       category,
     }: {
       tx: { to: Address; data: Hex; value: bigint };
-      category: "auth" | "revert";
+      category: 'auth' | 'revert';
     },
   ) => {
     const proxy = await createFaultProxy({ upstream: client.transport.url! });
@@ -2271,7 +2130,7 @@ describe.sequential("chaos: S11 invalid authorization", () => {
       let result: unknown;
       const error = await expectFailClosed(
         simulateOrThrow(simulationClientFor(proxy.url, mainnet), {
-          limits: "none",
+          limits: 'none',
           transactions: [
             {
               from: client.account.address,
@@ -2288,10 +2147,10 @@ describe.sequential("chaos: S11 invalid authorization", () => {
       );
       expect(result).toBeUndefined();
       expect(error).toBeInstanceOf(SimulationRevertedError);
-      expect(proxy.log.map(({ method }) => method)).toContain("eth_simulateV1");
+      expect(proxy.log.map(({ method }) => method)).toContain('eth_simulateV1');
       expect(
         proxy.log.filter(({ method }) =>
-          ["eth_sendRawTransaction", "eth_sendTransaction"].includes(method),
+          ['eth_sendRawTransaction', 'eth_sendTransaction'].includes(method),
         ),
       ).toEqual([]);
       return error as SimulationRevertedError;
@@ -2300,7 +2159,7 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     }
   };
 
-  test("[S11c] permit deadline elapsed between signing and simulation: DeadlinePassed()", async ({
+  test('[S11c] permit deadline elapsed between signing and simulation: DeadlinePassed()', async ({
     client,
   }) => {
     await client.deal({ erc20: USDC, amount: assets });
@@ -2314,14 +2173,12 @@ describe.sequential("chaos: S11 invalid authorization", () => {
 
     const error = await simulateFailClosed(client, {
       tx: deposit.buildTx([signature]),
-      category: "auth",
+      category: 'auth',
     });
-    expect(error.message).toContain("DeadlinePassed()");
+    expect(error.message).toContain('DeadlinePassed()');
   });
 
-  test("[S11d] Permit2 nonce consumed after signing: InvalidNonce()", async ({
-    client,
-  }) => {
+  test('[S11d] Permit2 nonce consumed after signing: InvalidNonce()', async ({ client }) => {
     await client.deal({ erc20: USDC, amount: assets });
     const { deposit, signature } = await signDeposit(client, {
       options: { permit2Nonce: 0n },
@@ -2329,18 +2186,18 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     await client.writeContract({
       address: PERMIT2,
       abi: permit2Abi,
-      functionName: "invalidateUnorderedNonces",
+      functionName: 'invalidateUnorderedNonces',
       args: [0n, 1n],
     });
 
     const error = await simulateFailClosed(client, {
       tx: deposit.buildTx([signature]),
-      category: "auth",
+      category: 'auth',
     });
-    expect(error.message).toContain("InvalidNonce()");
+    expect(error.message).toContain('InvalidNonce()');
   });
 
-  test("[S11a] Permit2 signature recovering to another signer: Permit2 rejects the signer", async ({
+  test('[S11a] Permit2 signature recovering to another signer: Permit2 rejects the signer', async ({
     client,
   }) => {
     await client.deal({ erc20: USDC, amount: assets });
@@ -2350,18 +2207,18 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     const args = signature.args as { signature: Hex };
     const { r, s, v } = splitSignature(args.signature);
     // A different `s` still yields a valid point, recovering to an unrelated address.
-    const forged: Hex = `${r}${(BigInt(s) - 1n).toString(16).padStart(64, "0")}${v.toString(16)}`;
+    const forged: Hex = `${r}${(BigInt(s) - 1n).toString(16).padStart(64, '0')}${v.toString(16)}`;
 
     const error = await simulateFailClosed(client, {
       tx: deposit.buildTx([
         { ...signature, args: { ...signature.args, signature: forged } },
       ] as (typeof signature)[]),
-      category: "auth",
+      category: 'auth',
     });
     expect(error.message).toMatch(/Invalid(Signer|Signature)\(/);
   });
 
-  test("[S11d] stale ERC-2612 nonce: the bundle skips the permit and the transfer reverts", async ({
+  test('[S11d] stale ERC-2612 nonce: the bundle skips the permit and the transfer reverts', async ({
     client,
   }) => {
     await client.deal({ erc20: USDC, amount: assets });
@@ -2376,28 +2233,26 @@ describe.sequential("chaos: S11 invalid authorization", () => {
       deadline,
       amount: 1n,
     });
-    const { r, s, v } = splitSignature(
-      (bump.signature.args as { signature: Hex }).signature,
-    );
+    const { r, s, v } = splitSignature((bump.signature.args as { signature: Hex }).signature);
     const tx = deposit.buildTx([signature]);
     await client.writeContract({
       address: USDC,
       abi: erc2612Abi,
-      functionName: "permit",
+      functionName: 'permit',
       args: [client.account.address, tx.to, 1n, deadline, v, r, s],
     });
 
     const error = await simulateFailClosed(client, {
       tx,
-      category: "revert",
+      category: 'revert',
     });
     expect(error.message).toMatch(/transfer amount exceeds allowance/);
   });
 
-  test("[S11d] replayed Morpho authorization signature: the borrow reverts unauthorized", async ({
+  test('[S11d] replayed Morpho authorization signature: the borrow reverts unauthorized', async ({
     client,
   }) => {
-    const collateralAssets = parseUnits("0.05", 8);
+    const collateralAssets = parseUnits('0.05', 8);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
     const market = client
       .extend(morphoViemExtension({ supportSignature: true }))
@@ -2405,7 +2260,7 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     const action = market.supplyCollateralBorrow({
       userAddress: client.account.address,
       collateralAssets,
-      borrowAssets: parseUnits("5", 6),
+      borrowAssets: parseUnits('5', 6),
       positionData: await market.getPositionData(client.account.address),
       deadline: nextHour(),
     });
@@ -2419,14 +2274,12 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     for (const requirement of requirements.filter(isRequirementSignature)) {
       signatures.push(await requirement.sign(client, client.account.address));
     }
-    const authorization = signatures
-      .map(({ args }) => args)
-      .find((args) => "authorized" in args)!;
+    const authorization = signatures.map(({ args }) => args).find((args) => 'authorized' in args)!;
     // The signature lands once on-chain, then the operator is revoked: the bundle replays it.
     await client.writeContract({
       address: MORPHO,
       abi: blueAbi,
-      functionName: "setAuthorizationWithSig",
+      functionName: 'setAuthorizationWithSig',
       args: [
         {
           authorizer: authorization.owner,
@@ -2441,43 +2294,41 @@ describe.sequential("chaos: S11 invalid authorization", () => {
     await client.writeContract({
       address: MORPHO,
       abi: blueAbi,
-      functionName: "setAuthorization",
+      functionName: 'setAuthorization',
       args: [authorization.authorized, false],
     });
 
     const error = await simulateFailClosed(client, {
       tx: action.buildTx(signatures),
-      category: "revert",
+      category: 'revert',
     });
     expect(error.message).toMatch(/unauthorized/);
   });
 });
 
-describe.sequential("chaos: S12 slippage drift between construction and execution", () => {
-  const STEAKHOUSE: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
+describe.sequential('chaos: S12 slippage drift between construction and execution', () => {
+  const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
   const addresses = getChainAddresses(mainnet.id)!;
   const BLUE = addresses.blue;
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  test("[INV-02] reverts SLIPPAGE_EXCEEDED when the share price jumps past maxSharePrice", async ({
+  test('[INV-02] reverts SLIPPAGE_EXCEEDED when the share price jumps past maxSharePrice', async ({
     client,
   }) => {
     const { timestamp } = await client.getBlock();
     vi.setSystemTime(Number(timestamp) * 1_000);
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morpho.vaultV1(STEAKHOUSE, mainnet.id);
     const vaultData = await vault.getData();
     const allocation = [...vaultData.allocations.values()].find(
       ({ marketId }) => String(marketId) === STEAKHOUSE_MARKET_ID,
     );
-    if (!allocation) throw new Error("Steakhouse market allocation not found");
+    if (!allocation) throw new Error('Steakhouse market allocation not found');
 
-    const assets = parseUnits("1000", 6);
-    const supplyAmount = parseUnits("10000000", 6);
+    const assets = parseUnits('1000', 6);
+    const supplyAmount = parseUnits('10000000', 6);
     await client.deal({ erc20: USDC, amount: assets + supplyAmount });
     const deposit = vault.deposit({
       amount: assets,
@@ -2492,57 +2343,39 @@ describe.sequential("chaos: S12 slippage drift between construction and executio
     await client.writeContract({
       address: BLUE,
       abi: blueAbi,
-      functionName: "supply",
-      args: [
-        allocation.position.market.params,
-        supplyAmount,
-        0n,
-        STEAKHOUSE,
-        "0x",
-      ],
+      functionName: 'supply',
+      args: [allocation.position.market.params, supplyAmount, 0n, STEAKHOUSE, '0x'],
     });
 
     const updatedVaultData = await vault.getData();
-    const postDonationShares = updatedVaultData.toShares(assets, "Down");
+    const postDonationShares = updatedVaultData.toShares(assets, 'Down');
     expect(postDonationShares).toBeGreaterThan(0n);
-    const postDonationSharePrice =
-      (assets * RAY + postDonationShares - 1n) / postDonationShares;
-    expect(postDonationSharePrice).toBeGreaterThan(
-      tx.action.args.maxSharePrice,
-    );
+    const postDonationSharePrice = (assets * RAY + postDonationShares - 1n) / postDonationShares;
+    expect(postDonationSharePrice).toBeGreaterThan(tx.action.args.maxSharePrice);
 
     const userAssetsBefore = await client.balanceOf({ erc20: USDC });
     const userSharesBefore = await client.balanceOf({ erc20: STEAKHOUSE });
-    const err = await expectFailClosed(
-      simulateFinalTransaction(client, tx),
-      "revert",
-    );
+    const err = await expectFailClosed(simulateFinalTransaction(client, tx), 'revert');
     expect(err).toBeInstanceOf(SimulationRevertedError);
-    expect(err).toMatchObject({ revertData: "0x8199f5f3" });
-    expect(await sendRevertData(client, tx)).toContain("0x8199f5f3");
+    expect(err).toMatchObject({ revertData: '0x8199f5f3' });
+    expect(await sendRevertData(client, tx)).toContain('0x8199f5f3');
     expect(await client.balanceOf({ erc20: USDC })).toBe(userAssetsBefore);
-    expect(await client.balanceOf({ erc20: STEAKHOUSE })).toBe(
-      userSharesBefore,
-    );
+    expect(await client.balanceOf({ erc20: STEAKHOUSE })).toBe(userSharesBefore);
   }, 60_000);
 
-  test("[INV-02] succeeds when share-price drift stays within tolerance", async ({
-    client,
-  }) => {
+  test('[INV-02] succeeds when share-price drift stays within tolerance', async ({ client }) => {
     const { timestamp } = await client.getBlock();
     vi.setSystemTime(Number(timestamp) * 1_000);
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morpho.vaultV1(STEAKHOUSE, mainnet.id);
     const vaultData = await vault.getData();
     const allocation = [...vaultData.allocations.values()].find(
       ({ marketId }) => String(marketId) === STEAKHOUSE_MARKET_ID,
     );
-    if (!allocation) throw new Error("Steakhouse market allocation not found");
+    if (!allocation) throw new Error('Steakhouse market allocation not found');
 
-    const assets = parseUnits("1000", 6);
-    const supplyAmount = parseUnits("1", 6);
+    const assets = parseUnits('1000', 6);
+    const supplyAmount = parseUnits('1', 6);
     await client.deal({ erc20: USDC, amount: assets + supplyAmount });
     const deposit = vault.deposit({
       amount: assets,
@@ -2557,14 +2390,8 @@ describe.sequential("chaos: S12 slippage drift between construction and executio
     await client.writeContract({
       address: BLUE,
       abi: blueAbi,
-      functionName: "supply",
-      args: [
-        allocation.position.market.params,
-        supplyAmount,
-        0n,
-        STEAKHOUSE,
-        "0x",
-      ],
+      functionName: 'supply',
+      args: [allocation.position.market.params, supplyAmount, 0n, STEAKHOUSE, '0x'],
     });
     const updatedVaultData = await vault.getData();
     expect(updatedVaultData.totalAssets).toBeGreaterThan(vaultData.totalAssets);
@@ -2577,30 +2404,23 @@ describe.sequential("chaos: S12 slippage drift between construction and executio
       value: tx.value,
     });
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
 
     const mintedShares = await client.balanceOf({ erc20: STEAKHOUSE });
-    const realizedSharePrice =
-      (assets * RAY + mintedShares - 1n) / mintedShares;
-    expect(realizedSharePrice).toBeLessThanOrEqual(
-      tx.action.args.maxSharePrice,
-    );
+    const realizedSharePrice = (assets * RAY + mintedShares - 1n) / mintedShares;
+    expect(realizedSharePrice).toBeLessThanOrEqual(tx.action.args.maxSharePrice);
   }, 60_000);
 });
 
-describe.sequential("chaos: S13 balance / allowance drift between construction and execution", () => {
+describe.sequential('chaos: S13 balance / allowance drift between construction and execution', () => {
   const addresses = getChainAddresses(mainnet.id)!;
   const BLUE = addresses.blue;
   const nextHour = () => BigInt(Math.floor(Date.now() / 1_000)) + 3_600n;
 
-  test("allowance revoked after requirements are satisfied", async ({
-    client,
-  }) => {
-    const assets = parseUnits("10", 6);
+  test('allowance revoked after requirements are satisfied', async ({ client }) => {
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const market = morpho.blue(CbbtcUsdcBlue, mainnet.id);
     const action = market.supply({
       marketData: await seededMarketData(client, market),
@@ -2611,17 +2431,14 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     const requirements = await action.getRequirements();
     const approval = requirements.find(isRequirementApproval);
     expect(approval).toBeDefined();
-    if (!approval) throw new Error("USDC approval requirement not found");
+    if (!approval) throw new Error('USDC approval requirement not found');
     await executeApprovals(client, requirements);
     expect(await action.getRequirements()).toEqual([]);
     const tx = action.buildTx();
 
     const spender = approval.action.args.spender;
     await client.approve({ address: USDC, args: [spender, 0n] });
-    const err = await expectFailClosed(
-      simulateFinalTransaction(client, tx),
-      "revert",
-    );
+    const err = await expectFailClosed(simulateFinalTransaction(client, tx), 'revert');
     expect(err).toBeInstanceOf(SimulationRevertedError);
     expect((err as SimulationRevertedError).message).toMatch(
       /ERC20InsufficientAllowance|transfer amount exceeds allowance/,
@@ -2634,34 +2451,28 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     expect(await sendRevertData(client, tx)).toBe(
       encodeErrorResult({
         abi: ERROR_STRING_ABI,
-        errorName: "Error",
-        args: ["ERC20: transfer amount exceeds allowance"],
+        errorName: 'Error',
+        args: ['ERC20: transfer amount exceeds allowance'],
       }),
     );
     expect(await client.balanceOf({ erc20: USDC })).toBe(userAssetsBefore);
-    expect(await client.balanceOf({ erc20: USDC, owner: BLUE })).toBe(
-      blueAssetsBefore,
-    );
+    expect(await client.balanceOf({ erc20: USDC, owner: BLUE })).toBe(blueAssetsBefore);
 
     const refreshed = await action.getRequirements();
     expect(refreshed).toHaveLength(1);
     expect(refreshed[0]).toMatchObject({
       to: USDC,
       action: {
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender, amount: maxUint256 },
       },
     });
   }, 60_000);
 
-  test("balance transferred away after requirements are satisfied", async ({
-    client,
-  }) => {
-    const assets = parseUnits("10", 6);
+  test('balance transferred away after requirements are satisfied', async ({ client }) => {
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const market = morpho.blue(CbbtcUsdcBlue, mainnet.id);
     const action = market.supply({
       marketData: await seededMarketData(client, market),
@@ -2677,13 +2488,10 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     await client.writeContract({
       address: USDC,
       abi: erc20Abi,
-      functionName: "transfer",
-      args: ["0x000000000000000000000000000000000000dEaD", assets],
+      functionName: 'transfer',
+      args: ['0x000000000000000000000000000000000000dEaD', assets],
     });
-    const err = await expectFailClosed(
-      simulateFinalTransaction(client, tx),
-      "revert",
-    );
+    const err = await expectFailClosed(simulateFinalTransaction(client, tx), 'revert');
     expect(err).toBeInstanceOf(SimulationRevertedError);
     expect((err as SimulationRevertedError).message).toMatch(
       /ERC20InsufficientBalance|transfer amount exceeds balance/,
@@ -2696,25 +2504,19 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     expect(await sendRevertData(client, tx)).toBe(
       encodeErrorResult({
         abi: ERROR_STRING_ABI,
-        errorName: "Error",
-        args: ["ERC20: transfer amount exceeds balance"],
+        errorName: 'Error',
+        args: ['ERC20: transfer amount exceeds balance'],
       }),
     );
     expect(await client.balanceOf({ erc20: USDC })).toBe(userAssetsBefore);
-    expect(await client.balanceOf({ erc20: USDC, owner: BLUE })).toBe(
-      blueAssetsBefore,
-    );
+    expect(await client.balanceOf({ erc20: USDC, owner: BLUE })).toBe(blueAssetsBefore);
     expect(await action.getRequirements()).toEqual([]);
   }, 60_000);
 
-  test("Legacy Permit2 allowance revoked after signature is built", async ({
-    client,
-  }) => {
-    const assets = parseUnits("1000", 6);
+  test('Legacy Permit2 allowance revoked after signature is built', async ({ client }) => {
+    const assets = parseUnits('1000', 6);
     await client.deal({ erc20: USDT, amount: assets });
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: true }),
-    ).morpho;
+    const morpho = client.extend(morphoViemExtension({ supportSignature: true })).morpho;
     const vault = morpho.vaultV2(RE7_USDT, mainnet.id);
     const vaultData = await seededVaultData(client, vault);
     const action = vault.deposit({
@@ -2735,21 +2537,16 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     }).sign(client, client.account.address);
     const tx = action.buildTx([signature]);
     await client.approve({ address: USDT, args: [permit2, 0n] });
-    const err = await expectFailClosed(
-      simulateFinalTransaction(client, tx),
-      "revert",
-    );
+    const err = await expectFailClosed(simulateFinalTransaction(client, tx), 'revert');
     expect(err).toBeInstanceOf(SimulationRevertedError);
-    expect((err as SimulationRevertedError).message).toContain(
-      "TRANSFER_FROM_FAILED",
-    );
+    expect((err as SimulationRevertedError).message).toContain('TRANSFER_FROM_FAILED');
     const userAssetsBefore = await client.balanceOf({ erc20: USDT });
     const userSharesBefore = await client.balanceOf({ erc20: RE7_USDT });
     expect(await sendRevertData(client, tx)).toBe(
       encodeErrorResult({
         abi: ERROR_STRING_ABI,
-        errorName: "Error",
-        args: ["TRANSFER_FROM_FAILED"],
+        errorName: 'Error',
+        args: ['TRANSFER_FROM_FAILED'],
       }),
     );
     expect(await client.balanceOf({ erc20: USDT })).toBe(userAssetsBefore);
@@ -2763,7 +2560,7 @@ describe.sequential("chaos: S13 balance / allowance drift between construction a
     expect(restoredApproval).toMatchObject({
       to: USDT,
       action: {
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: {
           spender: addresses.bundles!.vaultBundlesV1!,
           amount: maxUint256,

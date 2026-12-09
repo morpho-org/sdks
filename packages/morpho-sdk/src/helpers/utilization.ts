@@ -1,10 +1,11 @@
-import { type BigIntish, MathLib } from "@morpho-org/blue-sdk";
-import { InputExceedsMaxError, NegativeInputError } from "../types/index.js";
+import { type BigIntish, MathLib } from '@morpho-org/blue-sdk';
+
+import { InputExceedsMaxError, NegativeInputError } from '../types/index.js';
 import {
   DEFAULT_ALLOCATOR_CAP_HEADROOM,
   DEFAULT_CAP_ACCRUAL_BUFFER,
   DEFAULT_WITHDRAWAL_TARGET_UTILIZATION,
-} from "./constant.js";
+} from './constant.js';
 
 /**
  * Resolves and validates the target-market cap-accrual buffer.
@@ -20,7 +21,7 @@ import {
 export const resolveCapAccrualBuffer = (value?: BigIntish) => {
   const buffer = value == null ? DEFAULT_CAP_ACCRUAL_BUFFER : BigInt(value);
   if (buffer < 0n) {
-    throw new NegativeInputError("capAccrualBuffer", buffer);
+    throw new NegativeInputError('capAccrualBuffer', buffer);
   }
   return buffer;
 };
@@ -40,11 +41,11 @@ export const resolveCapAccrualBuffer = (value?: BigIntish) => {
 export const resolveAllocatorCapHeadroom = (value?: bigint) => {
   const headroom = value ?? DEFAULT_ALLOCATOR_CAP_HEADROOM;
   if (headroom < 0n) {
-    throw new NegativeInputError("allocatorCapHeadroom", headroom);
+    throw new NegativeInputError('allocatorCapHeadroom', headroom);
   }
   if (headroom > MathLib.WAD) {
     throw new InputExceedsMaxError({
-      field: "allocatorCapHeadroom",
+      field: 'allocatorCapHeadroom',
       value: headroom,
       max: MathLib.WAD,
     });
@@ -68,8 +69,8 @@ export const resolveAllocatorCapHeadroom = (value?: bigint) => {
 export const resolveMaxWithdrawalUtilization = (
   value: bigint | undefined,
   field:
-    | "maxWithdrawalUtilization"
-    | "defaultMaxWithdrawalUtilization" = "maxWithdrawalUtilization",
+    | 'maxWithdrawalUtilization'
+    | 'defaultMaxWithdrawalUtilization' = 'maxWithdrawalUtilization',
 ) => {
   const utilization = value ?? DEFAULT_WITHDRAWAL_TARGET_UTILIZATION;
   if (utilization < 0n) {

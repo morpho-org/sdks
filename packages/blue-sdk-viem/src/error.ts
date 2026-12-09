@@ -1,17 +1,10 @@
-import {
-  type Address,
-  type ChainId,
-  type MarketId,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { BaseError, ContractFunctionRevertedError } from "viem";
+import { type Address, type ChainId, type MarketId, MathLib } from '@morpho-org/blue-sdk';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 
 /** Thrown when a decimal string cannot be parsed into token units. */
 export class InvalidNumberError extends Error {
   constructor(public readonly value: string) {
-    super(
-      `Invalid number "${value}": expected a decimal string such as "1.25" or "-0.5".`,
-    );
+    super(`Invalid number "${value}": expected a decimal string such as "1.25" or "-0.5".`);
   }
 }
 
@@ -21,7 +14,7 @@ export class UnresolvedBlockNumberError extends Error {
     super(
       `Block "${blockTag}" has no block number yet (pending). Pass a mined blockNumber or a blockTag such as "latest", "safe" or "finalized".`,
     );
-    this.name = "UnresolvedBlockNumberError";
+    this.name = 'UnresolvedBlockNumberError';
   }
 }
 
@@ -38,13 +31,13 @@ export class MarketParamsIdMismatchError extends Error {
     super(
       `Market params fetched for market "${marketId}" hash to market "${receivedMarketId}". Check the RPC endpoint: it returned params for another market.`,
     );
-    this.name = "MarketParamsIdMismatchError";
+    this.name = 'MarketParamsIdMismatchError';
   }
 }
 
 /** Thrown when a permit domain targets another chain; consumers should not sign it. */
 export class InvalidPermitDomainChainIdError extends Error {
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     public readonly token: Address,
     public readonly expectedChainId: ChainId,
@@ -62,7 +55,7 @@ export class Permit2ExpirationOutOfRangeError extends Error {
     super(
       `Permit2 expiration "${expiration}" is not an integer between 0 and ${MathLib.MAX_UINT_48}. Pass a Unix timestamp in seconds, or omit expiration for the maximum.`,
     );
-    this.name = "Permit2ExpirationOutOfRangeError";
+    this.name = 'Permit2ExpirationOutOfRangeError';
   }
 }
 
@@ -88,11 +81,11 @@ export class MissingPermitDomainNameError extends Error {
 }
 
 /** Optional token metadata fields that can answer with malformed data. */
-export type TokenMetadataField = "name" | "symbol" | "eip712Domain";
+export type TokenMetadataField = 'name' | 'symbol' | 'eip712Domain';
 
 /** Thrown when a token answers `name()`, `symbol()` or `eip712Domain()` with non-empty data that does not decode; consumers should not trust or sign against this token's metadata. */
 export class MalformedTokenMetadataError extends Error {
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     public readonly token: Address,
     public readonly field: TokenMetadataField,
@@ -114,7 +107,7 @@ export class UnsupportedPermitDomainExtensionsError extends Error {
     extensions: readonly bigint[],
   ) {
     super(
-      `Unsupported EIP-5267 domain extensions for token "${token}": expected no extensions, got "${extensions.join(", ")}". Use another approval path instead of signing this permit.`,
+      `Unsupported EIP-5267 domain extensions for token "${token}": expected no extensions, got "${extensions.join(', ')}". Use another approval path instead of signing this permit.`,
     );
 
     this.extensions = [...extensions];
@@ -128,7 +121,7 @@ export class UnknownAbiFunctionError extends Error {
     super(
       `ABI has no function named "${functionName}". Pass the ABI and function name of the read whose outputs are being restructured.`,
     );
-    this.name = "UnknownAbiFunctionError";
+    this.name = 'UnknownAbiFunctionError';
   }
 }
 
@@ -139,7 +132,7 @@ export class UnnamedAbiOutputsError extends Error {
     super(
       `ABI function "${functionName}" has unnamed outputs. Name every output in the ABI, or read the tuple positionally instead of restructuring it.`,
     );
-    this.name = "UnnamedAbiOutputsError";
+    this.name = 'UnnamedAbiOutputsError';
   }
 }
 
@@ -150,7 +143,7 @@ export class NonTupleReturnValueError extends Error {
     super(
       `Contract function "${functionName}" returned a non-tuple value. Use viem's readContract for single-output functions; readContractRestructured only applies to tuple outputs.`,
     );
-    this.name = "NonTupleReturnValueError";
+    this.name = 'NonTupleReturnValueError';
   }
 }
 
@@ -166,6 +159,7 @@ export class NonTupleReturnValueError extends Error {
  * ```ts
  * import { isUnknownOfFactoryError } from "@morpho-org/blue-sdk-viem";
  *
+ * declare const error: unknown;
  * if (isUnknownOfFactoryError(error)) throw error;
  * ```
  */
@@ -174,13 +168,11 @@ export function isUnknownOfFactoryError(error: unknown): boolean {
     return false;
   }
 
-  const revertError = error.walk(
-    (err) => err instanceof ContractFunctionRevertedError,
-  );
+  const revertError = error.walk((err) => err instanceof ContractFunctionRevertedError);
 
   return (
     revertError instanceof ContractFunctionRevertedError &&
-    revertError.data?.errorName === "UnknownOfFactory"
+    revertError.data?.errorName === 'UnknownOfFactory'
   );
 }
 
@@ -197,6 +189,7 @@ export function isUnknownOfFactoryError(error: unknown): boolean {
  * import { UnsupportedVaultV2AdapterError } from "@morpho-org/blue-sdk";
  * import { getUnsupportedVaultV2Adapter } from "@morpho-org/blue-sdk-viem";
  *
+ * declare const error: unknown;
  * const adapter = getUnsupportedVaultV2Adapter(error);
  * if (adapter != null) throw new UnsupportedVaultV2AdapterError(adapter);
  * ```
@@ -206,17 +199,15 @@ export function getUnsupportedVaultV2Adapter(error: unknown): Address | null {
     return null;
   }
 
-  const revertError = error.walk(
-    (err) => err instanceof ContractFunctionRevertedError,
-  );
+  const revertError = error.walk((err) => err instanceof ContractFunctionRevertedError);
 
   if (
     !(revertError instanceof ContractFunctionRevertedError) ||
-    revertError.data?.errorName !== "UnsupportedVaultV2Adapter"
+    revertError.data?.errorName !== 'UnsupportedVaultV2Adapter'
   ) {
     return null;
   }
 
   const [adapter] = revertError.data.args ?? [];
-  return typeof adapter === "string" ? (adapter as Address) : null;
+  return typeof adapter === 'string' ? (adapter as Address) : null;
 }

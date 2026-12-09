@@ -25,7 +25,7 @@ import {
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   type Address,
   type Client,
@@ -35,40 +35,39 @@ import {
   type Hex,
   isAddressEqual,
   zeroAddress,
-} from "viem";
-import { getBlockNumber, getChainId, readContract } from "viem/actions";
+} from 'viem';
+import { getBlockNumber, getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../../types.js';
+
 import {
   midnightAdapterFactoryAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   morphoVaultV1AdapterFactoryAbi,
   vaultV2Abi,
   vaultV2FactoryAbi,
-} from "../../abis.js";
-import { readDeploylessContract } from "../../deployless.js";
+} from '../../abis.js';
+import { readDeploylessContract } from '../../deployless.js';
 import {
   getUnsupportedVaultV2Adapter,
   isUnknownOfFactoryError,
   MarketParamsIdMismatchError,
-} from "../../error.js";
+} from '../../error.js';
 import {
   abi as getAccrualVaultV2Abi,
   code as getAccrualVaultV2Code,
   deployedCode as getAccrualVaultV2DeployedCode,
-} from "../../queries/vault-v2/GetAccrualVaultV2.js";
-import { abi, code, deployedCode } from "../../queries/vault-v2/GetVaultV2.js";
-import type {
-  DeploylessFetchParameters,
-  FetchParameters,
-} from "../../types.js";
-import { catchRevertOnly, isTransportError } from "../../utils.js";
-import { fetchMarket } from "../Market.js";
-import { fetchAccrualPosition } from "../Position.js";
-import { fetchToken } from "../Token.js";
-import { fetchAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
+} from '../../queries/vault-v2/GetAccrualVaultV2.js';
+import { abi, code, deployedCode } from '../../queries/vault-v2/GetVaultV2.js';
+import { catchRevertOnly, isTransportError } from '../../utils.js';
+import { fetchMarket } from '../Market.js';
+import { fetchAccrualPosition } from '../Position.js';
+import { fetchToken } from '../Token.js';
+import { fetchAccrualVaultV2Adapter } from './VaultV2Adapter.js';
 import {
   toAccrualVaultV2MidnightAdapter,
   toVaultV2MidnightAdapter,
-} from "./VaultV2MidnightAdapter.js";
+} from './VaultV2MidnightAdapter.js';
 
 /**
  * Fetches VaultV2 state and liquidity-cap data.
@@ -128,7 +127,7 @@ import {
  * const vault: VaultV2 = await fetchVaultV2(vaultV2Address, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultV2(
   address: Address,
   client: Client,
@@ -154,7 +153,7 @@ export async function fetchVaultV2(
           abi,
           code,
           deployedCode,
-          functionName: "query",
+          functionName: 'query',
           args: [
             address,
             vaultV2Factory,
@@ -169,9 +168,7 @@ export async function fetchVaultV2(
         ...vault,
         address,
         adapters: [...vault.adapters],
-        liquidityAllocations: isLiquidityAdapterKnown
-          ? [...liquidityAllocations]
-          : undefined,
+        liquidityAllocations: isLiquidityAdapterKnown ? [...liquidityAllocations] : undefined,
       });
     } catch (error) {
       throwUnrecoverableVaultV2QueryError(error, deployless);
@@ -216,7 +213,7 @@ export async function fetchVaultV2(
           ...parameters,
           address,
           abi: vaultV2Abi,
-          functionName: "canReceiveShares",
+          functionName: 'canReceiveShares',
           args: [performanceFeeRecipient],
         })
       : true,
@@ -225,7 +222,7 @@ export async function fetchVaultV2(
           ...parameters,
           address,
           abi: vaultV2Abi,
-          functionName: "canReceiveShares",
+          functionName: 'canReceiveShares',
           args: [managementFeeRecipient],
         })
       : true,
@@ -233,24 +230,21 @@ export async function fetchVaultV2(
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "convertToAssets",
+      functionName: 'convertToAssets',
       args: [deadShares],
     }),
   ]);
 
-  const { adapters, liquidityAllocations } = await fetchVaultV2Liquidity(
-    client,
-    {
-      address,
-      parameters,
-      liquidityAdapter,
-      liquidityData,
-      adaptersLength,
-      morphoVaultV1AdapterFactory,
-      morphoMarketV1AdapterV2Factory,
-      midnightAdapterFactory,
-    },
-  );
+  const { adapters, liquidityAllocations } = await fetchVaultV2Liquidity(client, {
+    address,
+    parameters,
+    liquidityAdapter,
+    liquidityData,
+    adaptersLength,
+    morphoVaultV1AdapterFactory,
+    morphoMarketV1AdapterV2Factory,
+    midnightAdapterFactory,
+  });
 
   return new VaultV2({
     ...token,
@@ -282,7 +276,7 @@ export async function fetchVaultV2(
  */
 function throwUnrecoverableVaultV2QueryError(
   error: unknown,
-  deployless: NonNullable<DeploylessFetchParameters["deployless"]>,
+  deployless: NonNullable<DeploylessFetchParameters['deployless']>,
 ) {
   if (isTransportError(error)) {
     throw error;
@@ -293,7 +287,7 @@ function throwUnrecoverableVaultV2QueryError(
     throw new UnsupportedVaultV2AdapterError(unsupportedAdapter);
   }
 
-  if (deployless === "force" || isUnknownOfFactoryError(error)) {
+  if (deployless === 'force' || isUnknownOfFactoryError(error)) {
     throw error;
   }
 }
@@ -308,17 +302,17 @@ async function fetchVaultV2State(
   }: {
     readonly address: Address;
     readonly vaultV2Factory: Address;
-    readonly deployless: NonNullable<DeploylessFetchParameters["deployless"]>;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
     readonly parameters: FetchParameters;
   },
 ) {
   const token = fetchToken(address, client, { ...parameters, deployless }).then(
-    (value) => ({ status: "fulfilled" as const, value }),
+    (value) => ({ status: 'fulfilled' as const, value }),
     (reason: unknown) => {
       if (isTransportError(reason)) {
         throw reason;
       }
-      return { status: "rejected" as const, reason };
+      return { status: 'rejected' as const, reason };
     },
   );
   const state = Promise.all([
@@ -326,97 +320,97 @@ async function fetchVaultV2State(
       ...parameters,
       address: vaultV2Factory,
       abi: vaultV2FactoryAbi,
-      functionName: "isVaultV2",
+      functionName: 'isVaultV2',
       args: [address],
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "asset",
+      functionName: 'asset',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "totalSupply",
+      functionName: 'totalSupply',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "_totalAssets",
+      functionName: '_totalAssets',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "performanceFee",
+      functionName: 'performanceFee',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "managementFee",
+      functionName: 'managementFee',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "virtualShares",
+      functionName: 'virtualShares',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "lastUpdate",
+      functionName: 'lastUpdate',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "maxRate",
+      functionName: 'maxRate',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "liquidityAdapter",
+      functionName: 'liquidityAdapter',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "liquidityData",
+      functionName: 'liquidityData',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "adaptersLength",
+      functionName: 'adaptersLength',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "performanceFeeRecipient",
+      functionName: 'performanceFeeRecipient',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "managementFeeRecipient",
+      functionName: 'managementFeeRecipient',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: vaultV2Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [DEAD_ADDRESS],
     }),
   ]);
   const [metadata, vaultState] = await Promise.all([token, state]);
-  if (metadata.status === "rejected") {
+  if (metadata.status === 'rejected') {
     throw metadata.reason;
   }
   return [metadata.value, ...vaultState] as const;
@@ -454,7 +448,7 @@ async function fetchVaultV2Liquidity(
       ? readContract(client, {
           address: morphoVaultV1AdapterFactory,
           abi: morphoVaultV1AdapterFactoryAbi,
-          functionName: "isMorphoVaultV1Adapter",
+          functionName: 'isMorphoVaultV1Adapter',
           args: [liquidityAdapter],
           ...parameters,
         })
@@ -463,7 +457,7 @@ async function fetchVaultV2Liquidity(
       ? readContract(client, {
           address: morphoMarketV1AdapterV2Factory,
           abi: morphoMarketV1AdapterV2FactoryAbi,
-          functionName: "isMorphoMarketV1AdapterV2",
+          functionName: 'isMorphoMarketV1AdapterV2',
           args: [liquidityAdapter],
           ...parameters,
         })
@@ -472,7 +466,7 @@ async function fetchVaultV2Liquidity(
       ? readContract(client, {
           address: midnightAdapterFactory,
           abi: midnightAdapterFactoryAbi,
-          functionName: "isCreated",
+          functionName: 'isCreated',
           args: [liquidityAdapter],
           ...parameters,
         }).catch(catchRevertOnly(false))
@@ -482,39 +476,30 @@ async function fetchVaultV2Liquidity(
         ...parameters,
         address,
         abi: vaultV2Abi,
-        functionName: "adapters",
+        functionName: 'adapters',
         args: [BigInt(i)],
       }),
     ),
   ]);
 
-  if (hasMorphoVaultV1LiquidityAdapter && liquidityData !== "0x") {
+  if (hasMorphoVaultV1LiquidityAdapter && liquidityData !== '0x') {
     throw new UnsupportedVaultV2AdapterError(liquidityAdapter);
   }
 
   let liquidityAdapterIds: Hash[] | undefined;
   if (hasMorphoVaultV1LiquidityAdapter) {
-    liquidityAdapterIds = [
-      VaultV2MorphoVaultV1Adapter.adapterCapId(liquidityAdapter),
-    ];
+    liquidityAdapterIds = [VaultV2MorphoVaultV1Adapter.adapterCapId(liquidityAdapter)];
   }
   if (hasMorphoMarketV1AdapterV2LiquidityAdapter) {
     const marketParams = MarketParams.fromHex(liquidityData);
     liquidityAdapterIds = [
       VaultV2MorphoMarketV1AdapterV2.adapterCapId(liquidityAdapter),
-      VaultV2MorphoMarketV1AdapterV2.collateralCapId(
-        marketParams.collateralToken,
-      ),
-      VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        liquidityAdapter,
-        marketParams,
-      ),
+      VaultV2MorphoMarketV1AdapterV2.collateralCapId(marketParams.collateralToken),
+      VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(liquidityAdapter, marketParams),
     ];
   }
   if (hasMidnightLiquidityAdapter) {
-    liquidityAdapterIds = [
-      VaultV2MidnightAdapter.adapterCapId(liquidityAdapter),
-    ];
+    liquidityAdapterIds = [VaultV2MidnightAdapter.adapterCapId(liquidityAdapter)];
   }
 
   let liquidityAllocations: IVaultV2Allocation[] | undefined;
@@ -526,21 +511,21 @@ async function fetchVaultV2Liquidity(
             ...parameters,
             address,
             abi: vaultV2Abi,
-            functionName: "absoluteCap",
+            functionName: 'absoluteCap',
             args: [id],
           }),
           readContract(client, {
             ...parameters,
             address,
             abi: vaultV2Abi,
-            functionName: "relativeCap",
+            functionName: 'relativeCap',
             args: [id],
           }),
           readContract(client, {
             ...parameters,
             address,
             abi: vaultV2Abi,
-            functionName: "allocation",
+            functionName: 'allocation',
             args: [id],
           }),
         ]);
@@ -631,7 +616,7 @@ async function fetchVaultV2Liquidity(
  * const vault: AccrualVaultV2 = await fetchAccrualVaultV2(vaultV2Address, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVaultV2(
   address: Address,
   client: Client,
@@ -645,18 +630,14 @@ export async function fetchAccrualVaultV2(
   if (deployless) {
     try {
       // The RPC is trusted: accounting and adapter data are not cross-checked. See THREAT_MODEL.md, RPC.
-      const vault = await fetchAccrualVaultV2WithQuery(
-        address,
-        client,
-        parameters,
-      );
+      const vault = await fetchAccrualVaultV2WithQuery(address, client, parameters);
       if (findMissingLiquidityMarket(vault) == null) {
         return vault;
       }
       queried = vault;
     } catch (error) {
       if (
-        deployless === "force" ||
+        deployless === 'force' ||
         isTransportError(error) ||
         error instanceof UnknownFactory ||
         error instanceof UnknownOfFactory ||
@@ -669,10 +650,7 @@ export async function fetchAccrualVaultV2(
   }
 
   let readParameters = parameters;
-  if (
-    parameters.blockNumber == null &&
-    (parameters.blockTag ?? "latest") === "latest"
-  ) {
+  if (parameters.blockNumber == null && (parameters.blockTag ?? 'latest') === 'latest') {
     const { blockTag: _blockTag, ...rest } = parameters;
     readParameters = {
       ...rest,
@@ -690,11 +668,7 @@ export async function fetchAccrualVaultV2(
         vault =
           readParameters === parameters
             ? queried
-            : await fetchAccrualVaultV2WithQuery(
-                address,
-                client,
-                readParameters,
-              );
+            : await fetchAccrualVaultV2WithQuery(address, client, readParameters);
       } else {
         vault = await fetchAccrualVaultV2Sequentially(client, {
           address,
@@ -710,7 +684,7 @@ export async function fetchAccrualVaultV2(
     } catch (error) {
       if (
         !useQuery ||
-        deployless === "force" ||
+        deployless === 'force' ||
         isTransportError(error) ||
         error instanceof UnknownFactory ||
         error instanceof UnknownOfFactory ||
@@ -731,7 +705,7 @@ async function fetchAccrualVaultV2Sequentially(
     readParameters,
   }: {
     readonly address: Address;
-    readonly deployless: NonNullable<DeploylessFetchParameters["deployless"]>;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
     readonly readParameters: FetchParameters;
   },
 ) {
@@ -740,68 +714,51 @@ async function fetchAccrualVaultV2Sequentially(
     deployless,
   });
 
-  const [assetBalance, liquidityAdapter, ...adapterResults] = await Promise.all(
-    [
-      readContract(client, {
-        ...readParameters,
-        address: vaultV2.asset,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [vaultV2.address],
-      }),
-      vaultV2.liquidityAdapter === zeroAddress
-        ? undefined
-        : fetchAccrualVaultV2Adapter(vaultV2.liquidityAdapter, client, {
-            ...readParameters,
-            deployless,
-          }),
-      ...vaultV2.adapters.map(async (adapter) => {
-        const [accrualAdapter, forceDeallocatePenalty] = await Promise.all([
-          fetchAccrualVaultV2Adapter(adapter, client, {
-            ...readParameters,
-            deployless,
-          }),
-          readContract(client, {
-            ...readParameters,
-            address,
-            abi: vaultV2Abi,
-            functionName: "forceDeallocatePenalty",
-            args: [adapter],
-          }),
-        ]);
-        return { accrualAdapter, forceDeallocatePenalty };
-      }),
-    ],
-  );
+  const [assetBalance, liquidityAdapter, ...adapterResults] = await Promise.all([
+    readContract(client, {
+      ...readParameters,
+      address: vaultV2.asset,
+      abi: erc20Abi,
+      functionName: 'balanceOf',
+      args: [vaultV2.address],
+    }),
+    vaultV2.liquidityAdapter === zeroAddress
+      ? undefined
+      : fetchAccrualVaultV2Adapter(vaultV2.liquidityAdapter, client, {
+          ...readParameters,
+          deployless,
+        }),
+    ...vaultV2.adapters.map(async (adapter) => {
+      const [accrualAdapter, forceDeallocatePenalty] = await Promise.all([
+        fetchAccrualVaultV2Adapter(adapter, client, {
+          ...readParameters,
+          deployless,
+        }),
+        readContract(client, {
+          ...readParameters,
+          address,
+          abi: vaultV2Abi,
+          functionName: 'forceDeallocatePenalty',
+          args: [adapter],
+        }),
+      ]);
+      return { accrualAdapter, forceDeallocatePenalty };
+    }),
+  ]);
 
   const adapters = adapterResults.map((r) => r.accrualAdapter);
   const capIds = [
     ...new Set(
-      [
-        ...adapters,
-        ...(liquidityAdapter == null ? [] : [liquidityAdapter]),
-      ].flatMap((adapter) => {
-        const ids: Hash[] = [
-          VaultV2MorphoVaultV1Adapter.adapterCapId(adapter.address),
-        ];
+      [...adapters, ...(liquidityAdapter == null ? [] : [liquidityAdapter])].flatMap((adapter) => {
+        const ids: Hash[] = [VaultV2MorphoVaultV1Adapter.adapterCapId(adapter.address)];
         if (adapter instanceof AccrualVaultV2MorphoMarketV1Adapter) {
           for (const params of adapter.marketParamsList) {
-            ids.push(
-              VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-                adapter.address,
-                params,
-              ),
-            );
+            ids.push(VaultV2MorphoMarketV1Adapter.adapterMarketCapId(adapter.address, params));
           }
         }
         if (adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2) {
           for (const { params } of adapter.markets) {
-            ids.push(
-              VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-                adapter.address,
-                params,
-              ),
-            );
+            ids.push(VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter.address, params));
           }
         }
         return ids;
@@ -818,7 +775,7 @@ async function fetchAccrualVaultV2Sequentially(
               ...readParameters,
               address,
               abi: vaultV2Abi,
-              functionName: "absoluteCap",
+              functionName: 'absoluteCap',
               args: [id],
             }),
           ] as const,
@@ -826,10 +783,7 @@ async function fetchAccrualVaultV2Sequentially(
     ),
   );
   const forceDeallocatePenalties = Object.fromEntries(
-    adapterResults.map((r) => [
-      r.accrualAdapter.address,
-      r.forceDeallocatePenalty,
-    ]),
+    adapterResults.map((r) => [r.accrualAdapter.address, r.forceDeallocatePenalty]),
   );
 
   return new AccrualVaultV2(
@@ -854,7 +808,7 @@ function findMissingLiquidityMarket(vault: AccrualVaultV2) {
     return undefined;
   }
 
-  if (vault.liquidityData === "0x") {
+  if (vault.liquidityData === '0x') {
     return undefined;
   }
   const params = MarketParams.fromHex(vault.liquidityData);
@@ -874,7 +828,7 @@ async function fillVaultV2LiquidityMarket(
   }: {
     readonly vault: AccrualVaultV2;
     readonly readParameters: FetchParameters;
-    readonly deployless: NonNullable<DeploylessFetchParameters["deployless"]>;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
   },
 ) {
   const missing = findMissingLiquidityMarket(vault);
@@ -882,17 +836,10 @@ async function fillVaultV2LiquidityMarket(
     return vault;
   }
   const { liquidityAdapter, params } = missing;
-  const isAdapterV2 =
-    liquidityAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2;
+  const isAdapterV2 = liquidityAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2;
   const capId = isAdapterV2
-    ? VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        liquidityAdapter.address,
-        params,
-      )
-    : VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-        liquidityAdapter.address,
-        params,
-      );
+    ? VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(liquidityAdapter.address, params)
+    : VaultV2MorphoMarketV1Adapter.adapterMarketCapId(liquidityAdapter.address, params);
   const [entry, cap] = await Promise.all([
     isAdapterV2
       ? fetchMarket(params.id, client, { ...readParameters, deployless })
@@ -904,7 +851,7 @@ async function fillVaultV2LiquidityMarket(
       ...readParameters,
       address: vault.address,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       args: [capId],
     }),
   ]);
@@ -915,23 +862,14 @@ async function fillVaultV2LiquidityMarket(
     if (!isAddressEqual(adapter.address, liquidityAdapter.address)) {
       return adapter;
     }
-    if (
-      adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2 &&
-      entry instanceof Market
-    ) {
-      return new AccrualVaultV2MorphoMarketV1AdapterV2(adapter, [
-        ...adapter.markets,
-        entry,
-      ]);
+    if (adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2 && entry instanceof Market) {
+      return new AccrualVaultV2MorphoMarketV1AdapterV2(adapter, [...adapter.markets, entry]);
     }
     if (
       adapter instanceof AccrualVaultV2MorphoMarketV1Adapter &&
       entry instanceof AccrualPosition
     ) {
-      return new AccrualVaultV2MorphoMarketV1Adapter(adapter, [
-        ...adapter.positions,
-        entry,
-      ]);
+      return new AccrualVaultV2MorphoMarketV1Adapter(adapter, [...adapter.positions, entry]);
     }
     return adapter;
   });
@@ -948,8 +886,8 @@ async function fillVaultV2LiquidityMarket(
 /** @internal Decoded shape of the deployless `GetAccrualVaultV2.query` response. */
 type AccrualVaultV2QueryResponse = ContractFunctionReturnType<
   typeof getAccrualVaultV2Abi,
-  "view",
-  "query"
+  'view',
+  'query'
 >;
 
 /** @internal Mirrors the `AdapterType` enum encoded by `GetAccrualVaultV2.sol`. */
@@ -964,7 +902,7 @@ const AdapterType = {
 
 /** @internal Rebuilds a `Market` from a deployless `GetAccrualVaultV2` market response. */
 function toMarket(
-  response: AccrualVaultV2QueryResponse["adapters"][number]["marketV1Positions"][number]["market"],
+  response: AccrualVaultV2QueryResponse['adapters'][number]['marketV1Positions'][number]['market'],
   adaptiveCurveIrm: Address,
 ): Market {
   return new Market({
@@ -978,9 +916,7 @@ function toMarket(
   });
 }
 
-function toNestedVaultV2Adapter(
-  adapter: AccrualVaultV2QueryResponse["adapters"][number],
-) {
+function toNestedVaultV2Adapter(adapter: AccrualVaultV2QueryResponse['adapters'][number]) {
   return new AccrualVaultV2MorphoVaultV1Adapter(
     {
       address: adapter.adapter,
@@ -996,7 +932,7 @@ function toNestedVaultV2Adapter(
 
 /** @internal Rebuilds one accrued adapter from a deployless `GetAccrualVaultV2` adapter response. */
 function toAccrualAdapter(
-  adapter: AccrualVaultV2QueryResponse["adapters"][number],
+  adapter: AccrualVaultV2QueryResponse['adapters'][number],
   adaptiveCurveIrm: Address,
 ): IAccrualVaultV2Adapter {
   const base = {
@@ -1128,14 +1064,9 @@ function toAccrualAdapter(
         new VaultV2MorphoMarketV1AdapterV2({
           ...base,
           adaptiveCurveIrm: adapter.adaptiveCurveIrm,
-          marketIds: adapter.marketV1V2Allocations.map(
-            (entry) => entry.marketId as MarketId,
-          ),
+          marketIds: adapter.marketV1V2Allocations.map((entry) => entry.marketId as MarketId),
           supplyShares: Object.fromEntries(
-            adapter.marketV1V2Allocations.map((entry) => [
-              entry.marketId,
-              entry.supplyShares,
-            ]),
+            adapter.marketV1V2Allocations.map((entry) => [entry.marketId, entry.supplyShares]),
           ),
         }),
         markets,
@@ -1158,7 +1089,7 @@ function toAccrualAdapter(
   }
 }
 
-// biome-ignore lint/complexity/useMaxParams: internal query preserves the public fetch signature
+// oxlint-disable-next-line eslint/max-params -- internal query preserves the public fetch signature
 async function fetchAccrualVaultV2WithQuery(
   address: Address,
   client: Client,
@@ -1189,7 +1120,7 @@ async function fetchAccrualVaultV2WithQuery(
       abi: getAccrualVaultV2Abi,
       code: getAccrualVaultV2Code,
       deployedCode: getAccrualVaultV2DeployedCode,
-      functionName: "query",
+      functionName: 'query',
       args: [
         address,
         vaultV2Factory,
@@ -1262,10 +1193,8 @@ async function fetchAccrualVaultV2WithQuery(
     managementFee: response.managementFee,
     performanceFeeRecipient: response.performanceFeeRecipient,
     managementFeeRecipient: response.managementFeeRecipient,
-    performanceFeeRecipientCanReceiveShares:
-      response.performanceFeeRecipientCanReceiveShares,
-    managementFeeRecipientCanReceiveShares:
-      response.managementFeeRecipientCanReceiveShares,
+    performanceFeeRecipientCanReceiveShares: response.performanceFeeRecipientCanReceiveShares,
+    managementFeeRecipientCanReceiveShares: response.managementFeeRecipientCanReceiveShares,
     deadShares: response.deadShares,
     deadAssets: response.deadAssets,
     absoluteCaps,
@@ -1281,10 +1210,7 @@ async function fetchAccrualVaultV2WithQuery(
             isAddressEqual(adapter, liquidityAdapterInfo.adapter),
           ) ?? liquidityAdapterInfo)
         : liquidityAdapterInfo;
-    accrualLiquidityAdapter = toAccrualAdapter(
-      liquidityAdapter,
-      adaptiveCurveIrm,
-    );
+    accrualLiquidityAdapter = toAccrualAdapter(liquidityAdapter, adaptiveCurveIrm);
   }
 
   const accrualAdapters = response.adapters.map((adapter) =>
@@ -1292,10 +1218,7 @@ async function fetchAccrualVaultV2WithQuery(
   );
 
   const forceDeallocatePenalties = Object.fromEntries(
-    response.adapters.map((adapter) => [
-      adapter.adapter,
-      adapter.forceDeallocatePenalty,
-    ]),
+    response.adapters.map((adapter) => [adapter.adapter, adapter.forceDeallocatePenalty]),
   );
 
   return new AccrualVaultV2(

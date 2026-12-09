@@ -1,9 +1,7 @@
-import {
-  getChainAddresses,
-  MarketParams,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { getChainAddresses, MarketParams, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   E2E_ASSET_BYTECODE,
   E2E_ASSET_STORAGE,
@@ -11,20 +9,12 @@ import {
   type E2eTarget,
   getE2eAsset,
   getE2eRuns,
-} from "@morpho-org/morpho-test";
-import { ChainId } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  type Chain,
-  defineChain,
-  erc20Abi,
-  numberToHex,
-  parseUnits,
-} from "viem";
-import * as viemChains from "viem/chains";
-import { describe, expect, type TestAPI } from "vitest";
+} from '@morpho-org/morpho-test';
+import { ChainId } from '@morpho-org/morpho-ts';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, type Chain, defineChain, erc20Abi, numberToHex, parseUnits } from 'viem';
+import * as viemChains from 'viem/chains';
+import { describe, expect, type TestAPI } from 'vitest';
 
 /** Test context of a registry-driven simulation scenario. */
 export interface E2eTestContext {
@@ -44,20 +34,19 @@ export const describeE2e = (
 ) =>
   describe(`e2e/${scenario.name}`, () => {
     for (const run of getE2eRuns({ scenario, env: process.env })) {
-      const { chainId, chainName, forkBlockNumber, undatedDeployments } =
-        run.target;
+      const { chainId, chainName, forkBlockNumber, undatedDeployments } = run.target;
       const chain =
         chains.find(({ id }) => id === chainId) ??
         defineChain({
           id: chainId,
           name: chainName,
-          nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+          nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
           rpcUrls: { default: { http: [] } },
         });
       const test = createViemTest(chain, {
-        forkUrl: run.status === "run" ? run.forkUrl : undefined,
+        forkUrl: run.status === 'run' ? run.forkUrl : undefined,
         forkBlockNumber,
-        hardfork: chainId === ChainId.ArbitrumMainnet ? "Osaka" : undefined,
+        hardfork: chainId === ChainId.ArbitrumMainnet ? 'Osaka' : undefined,
         // HyperEVM small blocks cap gas at 3M.
         gasLimit: 60_000_000n,
         stepsTracing: false,
@@ -66,7 +55,7 @@ export const describeE2e = (
           // Fork accounts may carry EIP-7702 code; simulate them as plain EOAs.
           await client.setCode({
             address: client.account.address,
-            bytecode: "0x",
+            bytecode: '0x',
           });
           for (const { label, address } of undatedDeployments)
             expect(
@@ -78,14 +67,14 @@ export const describeE2e = (
       });
       const title = `${chainName} (${chainId}) @ ${forkBlockNumber}`;
 
-      if (run.status === "skip")
+      if (run.status === 'skip')
         describe.skip(`${title}: ${run.reason}`, () => body(test, run.target));
       else describe(title, () => body(test, run.target));
     }
   });
 
-const E2E_ORACLE: Address = "0xE2E0000000000000000000000000000000000001";
-const E2E_WALLET: Address = "0xE2e0000000000000000000000000000000000002";
+const E2E_ORACLE: Address = '0xE2E0000000000000000000000000000000000001';
+const E2E_WALLET: Address = '0xE2e0000000000000000000000000000000000002';
 
 /**
  * Installs the fallback ERC-20 code and constructor storage when a chain has no registered wNative.
@@ -132,13 +121,13 @@ export const installE2eAssetAt = async (
     await client.readContract({
       address,
       abi: erc20Abi,
-      functionName: "decimals",
+      functionName: 'decimals',
     }),
   ).toBe(18);
 };
 
 /** Accounts every simulation case runs from: the plain test EOA, then the same key as a smart wallet. */
-export const E2E_ACTORS = ["EOA", "EIP-7702 smart wallet"] as const;
+export const E2E_ACTORS = ['EOA', 'EIP-7702 smart wallet'] as const;
 
 /** Account kind a simulation case runs from. */
 export type E2eActor = (typeof E2E_ACTORS)[number];
@@ -154,12 +143,12 @@ export type E2eActor = (typeof E2E_ACTORS)[number];
 export const withE2eActor = (test: TestAPI<E2eTestContext>, actor: E2eActor) =>
   test.extend<E2eTestContext>({
     client: async ({ client }, use) => {
-      if (actor === "EIP-7702 smart wallet") {
+      if (actor === 'EIP-7702 smart wallet') {
         // selector == isValidSignature ? (ecrecover(hash, v, r, s) == ADDRESS ? magic : 0) : STOP.
         await client.setCode({
           address: E2E_WALLET,
           bytecode:
-            "0x60003560e01c631626ba7e14601057005b600435600052602435600401806020013560405280604001356060526060013560f81c602052602060806080600060015afa506080513014605157602060a0f35b631626ba7e60e01b60005260206000f3",
+            '0x60003560e01c631626ba7e14601057005b600435600052602435600401806020013560405280604001356060526060013560f81c602052602060806080600060015afa506080513014605157602060a0f35b631626ba7e60e01b60005260206000f3',
         });
         await client.setCode({
           address: client.account.address,
@@ -194,13 +183,12 @@ export const createE2eMarket = async (
       client.readContract({
         address,
         abi: erc20Abi,
-        functionName: "decimals",
+        functionName: 'decimals',
       }),
     ),
   );
   const price =
-    (ORACLE_PRICE_SCALE * 10n ** BigInt(loanDecimals!)) /
-    10n ** BigInt(collateralDecimals!);
+    (ORACLE_PRICE_SCALE * 10n ** BigInt(loanDecimals!)) / 10n ** BigInt(collateralDecimals!);
   const oracle = options.oracle ?? E2E_ORACLE;
   // PUSH32 price; PUSH1 0; MSTORE; PUSH1 32; PUSH1 0; RETURN.
   await client.setCode({
@@ -212,12 +200,12 @@ export const createE2eMarket = async (
     collateralToken,
     oracle,
     irm: adaptiveCurveIrm,
-    lltv: parseUnits("0.86", 18),
+    lltv: parseUnits('0.86', 18),
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "createMarket",
+    functionName: 'createMarket',
     args: [market],
   });
 

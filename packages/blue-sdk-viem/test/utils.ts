@@ -1,11 +1,12 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
   getChainAddresses,
   type MarketParams,
   MathLib,
   marketParamsAbi,
-} from "@morpho-org/blue-sdk";
-import { isDefined } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/blue-sdk';
+import { isDefined } from '@morpho-org/morpho-ts';
 import {
   type Abi,
   type Address,
@@ -17,7 +18,8 @@ import {
   maxUint128,
   parseEther,
   zeroHash,
-} from "viem";
+} from 'viem';
+
 import {
   blueAbi,
   morphoMarketV1AdapterFactoryAbi,
@@ -25,24 +27,21 @@ import {
   readContractRestructured,
   vaultV2Abi,
   vaultV2FactoryAbi,
-} from "../src/index.js";
+} from '../src/index.js';
 
 export const submitAndAccept = async <
   const abi extends Abi | readonly unknown[],
   functionName extends ContractFunctionName<abi> | undefined = undefined,
 >(
   client: AnvilTestClient,
-  {
-    address,
-    ...data
-  }: EncodeFunctionDataParameters<abi, functionName> & { address: Address },
+  { address, ...data }: EncodeFunctionDataParameters<abi, functionName> & { address: Address },
 ) => {
   // @ts-expect-error - safe typing
   const encoded = encodeFunctionData(data);
   await client.writeContract({
     address,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [encoded],
   });
   const txHash = await client.sendTransaction({
@@ -52,18 +51,15 @@ export const submitAndAccept = async <
   await client.waitForTransactionReceipt({ hash: txHash });
 };
 
-export const deployVaultV2 = async (
-  client: AnvilTestClient,
-  loanToken: Address,
-) => {
+export const deployVaultV2 = async (client: AnvilTestClient, loanToken: Address) => {
   const { vaultV2Factory } = getChainAddresses(client.chain.id);
 
-  await client.deal({ amount: parseEther("1") });
+  await client.deal({ amount: parseEther('1') });
 
   const vaultV2TxHash = await client.writeContract({
     address: vaultV2Factory!,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [client.account.address, loanToken, zeroHash],
   });
 
@@ -76,7 +72,7 @@ export const deployVaultV2 = async (
       try {
         return decodeEventLog({
           abi: vaultV2FactoryAbi.filter(
-            (abi) => abi.type === "event" && abi.name === "CreateVaultV2",
+            (abi) => abi.type === 'event' && abi.name === 'CreateVaultV2',
           ),
           data: log.data,
           topics: log.topics,
@@ -87,73 +83,69 @@ export const deployVaultV2 = async (
     })
     .filter(isDefined)[0]?.args.newVaultV2;
 
-  if (vaultAddress == null) throw new Error("No CreateVaultV2 event found.");
+  if (vaultAddress == null) throw new Error('No CreateVaultV2 event found.');
 
   await client.writeContract({
     address: vaultAddress,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [client.account.address],
   });
   await submitAndAccept(client, {
     address: vaultAddress,
     abi: vaultV2Abi,
-    functionName: "setIsAllocator",
+    functionName: 'setIsAllocator',
     args: [client.account.address, true],
   });
 
   return vaultAddress;
 };
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
 export async function deployMorphoMarketV1Adapter(
   client: AnvilTestClient,
   vaultAddress: Address,
-  version: "1" | "2",
+  version: '1' | '2',
 ): Promise<{ address: Address }>;
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
 export async function deployMorphoMarketV1Adapter(
   client: AnvilTestClient,
   vaultAddress: Address,
-  version: "1" | "2",
+  version: '1' | '2',
   initialSetup: { marketParams: MarketParams; deposit: bigint },
 ): Promise<{ address: Address; supplyShares: bigint }>;
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
 export async function deployMorphoMarketV1Adapter(
   client: AnvilTestClient,
   vaultAddress: Address,
-  version: "1" | "2",
+  version: '1' | '2',
   initialSetup?: { marketParams: MarketParams; deposit: bigint },
 ): Promise<{ address: Address; supplyShares?: bigint }> {
-  const { morphoMarketV1AdapterV2Factory, morphoMarketV1AdapterFactory, blue } =
-    getChainAddresses(client.chain.id);
+  const { morphoMarketV1AdapterV2Factory, morphoMarketV1AdapterFactory, blue } = getChainAddresses(
+    client.chain.id,
+  );
 
-  const txHash = await (version === "2"
+  const txHash = await (version === '2'
     ? client.writeContract({
         address: morphoMarketV1AdapterV2Factory!,
         abi: morphoMarketV1AdapterV2FactoryAbi,
-        functionName: "createMorphoMarketV1AdapterV2",
+        functionName: 'createMorphoMarketV1AdapterV2',
         args: [vaultAddress],
       })
     : client.writeContract({
         address: morphoMarketV1AdapterFactory!,
         abi: morphoMarketV1AdapterFactoryAbi,
-        functionName: "createMorphoMarketV1Adapter",
+        functionName: 'createMorphoMarketV1Adapter',
         args: [vaultAddress, blue],
       }));
 
   const receipt = await client.waitForTransactionReceipt({ hash: txHash });
 
   const adapterAddress =
-    version === "2"
+    version === '2'
       ? receipt.logs
           .map((log) => {
             try {
               return decodeEventLog({
                 abi: morphoMarketV1AdapterV2FactoryAbi.filter(
-                  (abi) =>
-                    abi.type === "event" &&
-                    abi.name === "CreateMorphoMarketV1AdapterV2",
+                  (abi) => abi.type === 'event' && abi.name === 'CreateMorphoMarketV1AdapterV2',
                 ),
                 data: log.data,
                 topics: log.topics,
@@ -168,9 +160,7 @@ export async function deployMorphoMarketV1Adapter(
             try {
               return decodeEventLog({
                 abi: morphoMarketV1AdapterFactoryAbi.filter(
-                  (abi) =>
-                    abi.type === "event" &&
-                    abi.name === "CreateMorphoMarketV1Adapter",
+                  (abi) => abi.type === 'event' && abi.name === 'CreateMorphoMarketV1Adapter',
                 ),
                 data: log.data,
                 topics: log.topics,
@@ -181,13 +171,12 @@ export async function deployMorphoMarketV1Adapter(
           })
           .filter(isDefined)[0]?.args.morphoMarketV1Adapter;
 
-  if (adapterAddress == null)
-    throw new Error("No CreateMorphoMarketV1Adapter(V2) event found.");
+  if (adapterAddress == null) throw new Error('No CreateMorphoMarketV1Adapter(V2) event found.');
 
   await submitAndAccept(client, {
     address: vaultAddress,
     abi: vaultV2Abi,
-    functionName: "addAdapter",
+    functionName: 'addAdapter',
     args: [adapterAddress],
   });
 
@@ -198,19 +187,19 @@ export async function deployMorphoMarketV1Adapter(
   await client.writeContract({
     address: vaultAddress,
     abi: vaultV2Abi,
-    functionName: "setLiquidityAdapterAndData",
+    functionName: 'setLiquidityAdapterAndData',
     args: [
       adapterAddress,
       encodeAbiParameters(
         [
           {
-            type: "tuple",
+            type: 'tuple',
             components: [
-              { type: "address", name: "loanToken" },
-              { type: "address", name: "collateralToken" },
-              { type: "address", name: "oracle" },
-              { type: "address", name: "irm" },
-              { type: "uint256", name: "lltv" },
+              { type: 'address', name: 'loanToken' },
+              { type: 'address', name: 'collateralToken' },
+              { type: 'address', name: 'oracle' },
+              { type: 'address', name: 'irm' },
+              { type: 'uint256', name: 'lltv' },
             ],
           },
         ],
@@ -220,17 +209,14 @@ export async function deployMorphoMarketV1Adapter(
   });
 
   const ids = [
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', adapterAddress]),
     encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["this", adapterAddress],
+      [{ type: 'string' }, { type: 'address' }],
+      ['collateralToken', marketParams.collateralToken],
     ),
     encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["collateralToken", marketParams.collateralToken],
-    ),
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }, marketParamsAbi],
-      ["this/marketParams", adapterAddress, marketParams],
+      [{ type: 'string' }, { type: 'address' }, marketParamsAbi],
+      ['this/marketParams', adapterAddress, marketParams],
     ),
   ];
 
@@ -238,13 +224,13 @@ export async function deployMorphoMarketV1Adapter(
     await submitAndAccept(client, {
       address: vaultAddress,
       abi: vaultV2Abi,
-      functionName: "increaseAbsoluteCap",
+      functionName: 'increaseAbsoluteCap',
       args: [id, maxUint128],
     });
     await submitAndAccept(client, {
       address: vaultAddress,
       abi: vaultV2Abi,
-      functionName: "increaseRelativeCap",
+      functionName: 'increaseRelativeCap',
       args: [id, MathLib.WAD],
     });
   }
@@ -260,14 +246,14 @@ export async function deployMorphoMarketV1Adapter(
   await client.writeContract({
     address: vaultAddress,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [deposit, client.account.address],
   });
 
   const { supplyShares } = await readContractRestructured(client, {
     address: blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [marketParams.id, adapterAddress],
   });
 

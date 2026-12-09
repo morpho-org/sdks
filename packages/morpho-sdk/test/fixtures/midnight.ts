@@ -1,30 +1,25 @@
-import {
-  type IOffer,
-  MarketParams,
-  MarketUtils,
-  OfferUtils,
-} from "@morpho-org/midnight-sdk";
-import type { MidnightApiTake } from "@morpho-org/midnight-sdk/api";
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Hex } from "viem";
-import { zeroAddress } from "viem";
+import type { MidnightApiTake } from '@morpho-org/midnight-sdk/api';
+import type { Address, Hex } from 'viem';
+
+import { type IOffer, MarketParams, MarketUtils, OfferUtils } from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { zeroAddress } from 'viem';
 
 export const midnightChainId = ChainId.BaseMainnet;
 const midnightLiquidationCursor = 250000000000000000n;
 
 export const midnightAddresses = {
-  midnight: getChainAddress(midnightChainId, "midnight"),
-  midnightMempool: getChainAddress(midnightChainId, "midnightMempool"),
-  ecrecoverRatifier: getChainAddress(midnightChainId, "ecrecoverRatifier"),
-  setterRatifier: getChainAddress(midnightChainId, "setterRatifier"),
-  loanToken: "0x0000000000000000000000000000000000006000" as Address,
-  dai: "0x0000000000000000000000000000000000006100" as Address,
-  collateralToken: "0x0000000000000000000000000000000000007000" as Address,
-  secondCollateralToken:
-    "0x0000000000000000000000000000000000007100" as Address,
-  oracle: "0x0000000000000000000000000000000000008000" as Address,
-  maker: "0x0000000000000000000000000000000000009000" as Address,
-  taker: "0x000000000000000000000000000000000000A000" as Address,
+  midnight: getChainAddress(midnightChainId, 'midnight'),
+  midnightMempool: getChainAddress(midnightChainId, 'midnightMempool'),
+  ecrecoverRatifier: getChainAddress(midnightChainId, 'ecrecoverRatifier'),
+  setterRatifier: getChainAddress(midnightChainId, 'setterRatifier'),
+  loanToken: '0x0000000000000000000000000000000000006000' as Address,
+  dai: '0x0000000000000000000000000000000000006100' as Address,
+  collateralToken: '0x0000000000000000000000000000000000007000' as Address,
+  secondCollateralToken: '0x0000000000000000000000000000000000007100' as Address,
+  oracle: '0x0000000000000000000000000000000000008000' as Address,
+  maker: '0x0000000000000000000000000000000000009000' as Address,
+  taker: '0x000000000000000000000000000000000000A000' as Address,
 };
 
 export const midnightMarket = new MarketParams({
@@ -87,10 +82,9 @@ export const midnightBaseOffer = (overrides: Partial<IOffer> = {}): IOffer => ({
   tick: overrides.tick ?? 5_000n,
   group: overrides.group,
   callback: overrides.callback ?? zeroAddress,
-  callbackData: overrides.callbackData ?? "0x",
+  callbackData: overrides.callbackData ?? '0x',
   receiverIfMakerIsSeller:
-    overrides.receiverIfMakerIsSeller ??
-    (overrides.buy ? zeroAddress : midnightAddresses.maker),
+    overrides.receiverIfMakerIsSeller ?? (overrides.buy ? zeroAddress : midnightAddresses.maker),
   ratifier: overrides.ratifier ?? midnightAddresses.ecrecoverRatifier,
   reduceOnly: overrides.reduceOnly ?? false,
   maxUnits: overrides.maxUnits ?? 100n,
@@ -98,9 +92,7 @@ export const midnightBaseOffer = (overrides: Partial<IOffer> = {}): IOffer => ({
   continuousFeeCap: overrides.continuousFeeCap ?? 0n,
 });
 
-export const midnightApiTake = (
-  overrides: Partial<IOffer> = {},
-): MidnightApiTake => {
+export const midnightApiTake = (overrides: Partial<IOffer> = {}): MidnightApiTake => {
   const offer = OfferUtils.toStruct({ offer: midnightBaseOffer(overrides) });
 
   return {
@@ -108,6 +100,6 @@ export const midnightApiTake = (
     validUntil: offer.expiry,
     units: 100n,
     offer,
-    ratifierData: "0x1234" as Hex,
+    ratifierData: '0x1234' as Hex,
   };
 };

@@ -1,24 +1,20 @@
-import { type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import type { Client } from "viem";
-import { blueSupply } from "../../actions/blue/supply.js";
-import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import type { ReferenceTimestampParams } from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import type { Funding, IntentParams } from "../intent.js";
-import { getVaultPermit, validateTokenPermitRequest } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import { type BlueMarketSnapshot, prepareBlue } from "./prepare.js";
-import {
-  BUNDLES_COMMON_FIELDS,
-  validateStoredBlueMarketParams,
-} from "./stored.js";
+import type { Client } from 'viem';
+
+import { type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+
+import type { ReferenceTimestampParams } from '../../types/index.js';
+import type { Funding, IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { blueSupply } from '../../actions/blue/supply.js';
+import { normalizeBundlesCommonParams } from '../../actions/bundles/common.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { type BlueMarketSnapshot, prepareBlue } from './prepare.js';
+import { BUNDLES_COMMON_FIELDS, validateStoredBlueMarketParams } from './stored.js';
 
 /**
  * Intent for supplying gross loan assets to a Blue market. The snapshot is validated but not stored.
@@ -87,9 +83,7 @@ import {
  * ```
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface BlueSupplyPlanParams
-  extends IntentParams,
-    ReferenceTimestampParams {
+export interface BlueSupplyPlanParams extends IntentParams, ReferenceTimestampParams {
   readonly marketId: MarketId;
   readonly marketData: BlueMarketSnapshot;
   /** Positive gross loan-token amount, before referral fees. */
@@ -99,29 +93,23 @@ export interface BlueSupplyPlanParams
 }
 
 /** @internal Validates the stored supply recipe without requiring class instances. */
-export function validateBlueSupplyPlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateBlueSupplyPlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      assets: "uint256 bigint",
+      assets: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
     },
   });
   if (inputs.nativeAssets !== undefined) {
     validatePlanField(inputs.nativeAssets, {
       path: `${path}.inputs.nativeAssets`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
     validateNativeAssets(inputs, `${path}.inputs.nativeAssets`);
   }
-  validateStoredBlueMarketParams(
-    inputs.marketParams,
-    `${path}.inputs.marketParams`,
-  );
+  validateStoredBlueMarketParams(inputs.marketParams, `${path}.inputs.marketParams`);
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
 }
 
@@ -224,7 +212,7 @@ export async function prepareBlueSupply(
     irm: source.irm,
     lltv: source.lltv,
   };
-  const nativeAmount = params.funding?.type === "native" ? assets : undefined;
+  const nativeAmount = params.funding?.type === 'native' ? assets : undefined;
   const prepared = await prepareBlue({ client, params }, (resolvedIntent) => {
     // Run the pure encoder's validation before any prerequisite reads.
     blueSupply({
@@ -232,11 +220,9 @@ export async function prepareBlueSupply(
       args: { userAddress: account, assets, nativeAmount, ...resolvedIntent },
     });
     return {
-      id: "blueSupply",
+      id: 'blueSupply',
       tokenPull:
-        nativeAmount === undefined
-          ? { token: source.loanToken, amount: assets }
-          : undefined,
+        nativeAmount === undefined ? { token: source.loanToken, amount: assets } : undefined,
     };
   });
   await validateClientChainId(client, chainId);
@@ -247,10 +233,10 @@ export async function prepareBlueSupply(
       steps: [
         ...steps,
         {
-          id: "blueSupply",
-          label: "Supply to Blue",
+          id: 'blueSupply',
+          label: 'Supply to Blue',
           action: {
-            type: "blueSupply",
+            type: 'blueSupply',
             inputs: {
               chainId,
               account,
@@ -260,7 +246,7 @@ export async function prepareBlueSupply(
               ...normalizeBundlesCommonParams(intent),
             },
             signatureRequestIds: signatureRequests.length
-              ? { tokenPermit: "blueSupply:tokenPermit" }
+              ? { tokenPermit: 'blueSupply:tokenPermit' }
               : {},
           },
         },
@@ -273,40 +259,35 @@ export async function prepareBlueSupply(
 
 /** @internal Binds an exact token permit to this supply's pull. */
 export function validateBlueSupplyPermitRequest(
-  request: Extract<SignatureRequest, { kind: "permit" }>,
-  action: Extract<Action, { type: "blueSupply" }>,
+  request: Extract<SignatureRequest, { kind: 'permit' }>,
+  action: Extract<Action, { type: 'blueSupply' }>,
 ): void {
   validateTokenPermitRequest(request, {
     chainId: action.inputs.chainId,
     account: action.inputs.account,
     deadline: action.inputs.deadline,
-    bundler: "bundles.blueBundlesV1",
+    bundler: 'bundles.blueBundlesV1',
     asset: action.inputs.marketParams.loanToken,
-    amount:
-      action.inputs.nativeAssets === undefined
-        ? action.inputs.assets
-        : undefined,
+    amount: action.inputs.nativeAssets === undefined ? action.inputs.assets : undefined,
     exact: true,
   });
 }
 
 /** @internal Encodes supply from stored inputs and resolved signatures without a client. */
 export function buildBlueSupply(
-  action: Extract<Action, { type: "blueSupply" }>,
+  action: Extract<Action, { type: 'blueSupply' }>,
   requests: readonly SignatureRequest[],
 ) {
-  const { chainId, account, marketParams, nativeAssets, ...args } =
-    action.inputs;
+  const { chainId, account, marketParams, nativeAssets, ...args } = action.inputs;
   // Enforce native funding consistency even when parsing was skipped.
-  validateNativeAssets(action.inputs, "action.inputs.nativeAssets");
+  validateNativeAssets(action.inputs, 'action.inputs.nativeAssets');
   return blueSupply({
     market: {
       chainId,
       marketParams: {
         ...marketParams,
         id: MarketUtils.getMarketId(marketParams),
-        liquidationIncentiveFactor:
-          MarketUtils.getLiquidationIncentiveFactor(marketParams),
+        liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(marketParams),
       },
     },
     args: {
@@ -323,16 +304,13 @@ export function buildBlueSupply(
 }
 
 function validateNativeAssets(
-  {
-    assets,
-    nativeAssets,
-  }: { readonly assets?: unknown; readonly nativeAssets?: unknown },
+  { assets, nativeAssets }: { readonly assets?: unknown; readonly nativeAssets?: unknown },
   path: string,
 ): void {
   if (nativeAssets !== undefined && nativeAssets !== assets) {
     throw new InvalidTransactionPlanError({
       path,
-      reason: "nativeAssets must equal assets when present",
+      reason: 'nativeAssets must equal assets when present',
     });
   }
 }

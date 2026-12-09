@@ -1,8 +1,10 @@
-import { type AbiParameter, encodeAbiParameters, keccak256 } from "viem";
-import { MathLib } from "../../math/index.js";
-import type { Address, BigIntish, Hash } from "../../types.js";
-import { type CapacityLimit, CapacityLimitReason } from "../../utils.js";
-import type { IVaultV2Allocation } from "./VaultV2.js";
+import { type AbiParameter, encodeAbiParameters, keccak256 } from 'viem';
+
+import type { Address, BigIntish, Hash } from '../../types.js';
+import type { IVaultV2Allocation } from './VaultV2.js';
+
+import { MathLib } from '../../math/index.js';
+import { type CapacityLimit, CapacityLimitReason } from '../../utils.js';
 
 /** Deterministic helpers for Vault V2 allocation accounting. */
 export namespace VaultV2Utils {
@@ -21,8 +23,8 @@ export namespace VaultV2Utils {
    */
   export function adapterCapId(address: Address): Hash {
     return capId({
-      tag: "this",
-      params: [{ type: "address" }],
+      tag: 'this',
+      params: [{ type: 'address' }],
       values: [address],
     });
   }
@@ -42,8 +44,8 @@ export namespace VaultV2Utils {
    */
   export function collateralCapId(token: Address): Hash {
     return capId({
-      tag: "collateralToken",
-      params: [{ type: "address" }],
+      tag: 'collateralToken',
+      params: [{ type: 'address' }],
       values: [token],
     });
   }
@@ -80,7 +82,7 @@ export namespace VaultV2Utils {
   }): Hash {
     return keccak256(
       encodeAbiParameters<readonly AbiParameter[]>(
-        [{ type: "string" }, ...params],
+        [{ type: 'string' }, ...params],
         [tag, ...values],
       ),
     );
@@ -106,15 +108,12 @@ export namespace VaultV2Utils {
    */
   export function allocationHeadroom(
     allocation: Readonly<
-      Pick<IVaultV2Allocation, "allocation" | "absoluteCap" | "relativeCap"> &
-        Partial<Pick<IVaultV2Allocation, "id">>
+      Pick<IVaultV2Allocation, 'allocation' | 'absoluteCap' | 'relativeCap'> &
+        Partial<Pick<IVaultV2Allocation, 'id'>>
     >,
     firstTotalAssets: BigIntish,
   ): CapacityLimit {
-    const absoluteHeadroom = MathLib.zeroFloorSub(
-      allocation.absoluteCap,
-      allocation.allocation,
-    );
+    const absoluteHeadroom = MathLib.zeroFloorSub(allocation.absoluteCap, allocation.allocation);
     let limit: CapacityLimit = {
       value: absoluteHeadroom,
       limiter: CapacityLimitReason.vaultV2_absoluteCap,

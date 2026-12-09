@@ -1,22 +1,20 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { type Address, encodeFunctionData, type Hex } from "viem";
-import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { LEVERAGE_MAX_EXECUTION_LOSS } from "../../helpers/constant.js";
-import {
-  computeDeleverLimits,
-  type LeverageLimitsData,
-} from "../../helpers/leverage/limits.js";
-import { validateLeveragePositionMarket } from "../../helpers/leverage/positionMarket.js";
-import { addTransactionMetadata } from "../../helpers/metadata.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { type Address, encodeFunctionData, type Hex } from 'viem';
+
+import type { ZeroExQuote } from '../../types/zeroEx.js';
+
+import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { LEVERAGE_MAX_EXECUTION_LOSS } from '../../helpers/constant.js';
+import { computeDeleverLimits, type LeverageLimitsData } from '../../helpers/leverage/limits.js';
+import { validateLeveragePositionMarket } from '../../helpers/leverage/positionMarket.js';
+import { addTransactionMetadata } from '../../helpers/metadata.js';
 import {
   validateAccrualPosition,
   validateChainId,
   validateMarketParamsId,
-} from "../../helpers/validate.js";
-import {
-  leverageActionSwapFee,
-  validateZeroExQuote,
-} from "../../helpers/zeroExQuote.js";
+} from '../../helpers/validate.js';
+import { leverageActionSwapFee, validateZeroExQuote } from '../../helpers/zeroExQuote.js';
 import {
   type BlueDeleverAction,
   InvalidBigIntInputError,
@@ -25,10 +23,9 @@ import {
   NegativeInputError,
   type Transaction,
   ZeroExQuoteRequiredError,
-} from "../../types/index.js";
-import type { ZeroExQuote } from "../../types/zeroEx.js";
-import { deepFreeze } from "../../utils.js";
-import { validateLeverageQuoteSlippage } from "./leverageIntent.js";
+} from '../../types/index.js';
+import { deepFreeze } from '../../utils.js';
+import { validateLeverageQuoteSlippage } from './leverageIntent.js';
 
 /** Parameters for {@link blueDelever}. */
 export interface BlueDeleverParams {
@@ -82,7 +79,7 @@ export interface BlueDeleverParams {
  * back any unsold collateral that returns to it (with an exact-output quote, the Settler pulls all of
  * `maxCollateralToSell` and refunds what it did not use; the SDK does not check the refund's recipient, INV-14, and
  * `maxCollateralToSell` still caps the collateral at risk), repays the remaining debt with any swap output above `minRepayAssets` and sends
- * what is left above the debt to the user's wallet, then checks `maxLtv` (ZeroExLeverageBundlesV1.sol:137-156, :310-325 at bundles 3bf5314).
+ * what is left above the debt to the user's wallet, then checks `maxLtv` (ZeroExLeverageBundlesV1.sol:138-157, :312-327 at bundles 9fc07a3).
  *
  * Pure and synchronous. Every bound comes from `computeDeleverLimits` and the quote is validated
  * again with `validateZeroExQuote`, so a guard that fails refuses instead of building. The quote's mode picks how
@@ -111,8 +108,8 @@ export interface BlueDeleverParams {
  * Delever pulls no token from the user; it needs the Morpho authorization of the bundle, which
  * `getLeverageRequirements` returns.
  *
- * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `3bf5314` keeps its transient initiator
- * set until the transaction ends (L36, L49), so a second Lever, Delever or Close to the bundle in the same smart-account
+ * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `9fc07a3` keeps its transient initiator
+ * set until the transaction ends (L37, L50), so a second Lever, Delever or Close to the bundle in the same smart-account
  * batch or ERC-4337 bundle reverts with `Reentrancy`. Send each one in its own transaction.
  *
  * @param params - Delever parameters.
@@ -168,6 +165,7 @@ export interface BlueDeleverParams {
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
  *   calldata does not encode exactly the declared fee.
  * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
+ * @throws {ZeroExQuoteUnpaidZeroExFeeError} when a reported 0x fee is paid by no checked Settler transfer.
  * @throws {ZeroExQuoteError} when the quote's chain, tokens, taker, txOrigin, value, target, Settler, amount,
  *   recipient or calldata does not match the Delever (see `validateZeroExQuote`).
  * @example
@@ -246,25 +244,25 @@ export const blueDelever = (
   });
   // The bounds come from the position's own market tuple, so it must be the expected market's.
   validateLeveragePositionMarket(leverageData.position, marketParams);
-  if (typeof slippage !== "bigint") {
-    throw new InvalidBigIntInputError("slippage", slippage);
+  if (typeof slippage !== 'bigint') {
+    throw new InvalidBigIntInputError('slippage', slippage);
   }
   if (slippage < 0n) {
-    throw new NegativeInputError("slippage", slippage);
+    throw new NegativeInputError('slippage', slippage);
   }
   // Checked before the quote's slippage, so a requote advice never names a slippage the quote fetch refuses.
   if (slippage > LEVERAGE_MAX_EXECUTION_LOSS.delever) {
     throw new LeverageSlippageAboveLimitError({
-      operation: "delever",
+      operation: 'delever',
       slippage,
       max: LEVERAGE_MAX_EXECUTION_LOSS.delever,
     });
   }
   if (quote == null) {
-    throw new ZeroExQuoteRequiredError({ operation: "delever" });
+    throw new ZeroExQuoteRequiredError({ operation: 'delever' });
   }
   validateLeverageQuoteSlippage({
-    operation: "delever",
+    operation: 'delever',
     slippage,
     quoteSlippage: quote.slippage,
   });
@@ -276,7 +274,7 @@ export const blueDelever = (
   });
   const swap = validateZeroExQuote({
     quote,
-    kind: quote.mode === "exactOutput" ? "deleverExactOutput" : "delever",
+    kind: quote.mode === 'exactOutput' ? 'deleverExactOutput' : 'delever',
     chainId,
     marketParams,
     userAddress,
@@ -292,7 +290,7 @@ export const blueDelever = (
     value: 0n,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Delever",
+      functionName: 'zeroExLeverageBundlesV1Delever',
       args: [
         marketParams,
         limits.maxCollateralToSell,
@@ -310,7 +308,7 @@ export const blueDelever = (
   return deepFreeze({
     ...transaction,
     action: {
-      type: "blueDelever",
+      type: 'blueDelever',
       args: {
         market: marketParams.id,
         onBehalf: userAddress,
@@ -321,7 +319,7 @@ export const blueDelever = (
         swapMode: quote.mode,
         settler: swap.settler,
         ...leverageActionSwapFee(swap),
-        oracleDeviation: { status: "measured", ...limits.oracleDeviation },
+        oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
         block: {
           number: leverageData.block.number,
           timestamp: leverageData.block.timestamp,

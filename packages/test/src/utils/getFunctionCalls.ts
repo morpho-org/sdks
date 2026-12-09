@@ -9,7 +9,7 @@ import {
   getAddress,
   type Hash,
   type Hex,
-} from "viem";
+} from 'viem';
 
 type OtsTraceNode = {
   type: string;
@@ -24,25 +24,19 @@ type OtsTraceNode = {
 };
 
 type OtsTraceTransactionSchema = {
-  Method: "ots_traceTransaction";
+  Method: 'ots_traceTransaction';
   Parameters: [hash: Hash];
   ReturnType: OtsTraceNode[];
 };
 
-export type GetFunctionCallsArgs<
-  TAbi extends Abi,
-  TName extends ContractFunctionName<TAbi>,
-> = {
+export type GetFunctionCallsArgs<TAbi extends Abi, TName extends ContractFunctionName<TAbi>> = {
   txHash: Hash;
   abi: TAbi;
   contract: Address;
   functionName: TName;
 };
 
-export type FunctionCall<
-  TAbi extends Abi,
-  TName extends ContractFunctionName<TAbi>,
-> = {
+export type FunctionCall<TAbi extends Abi, TName extends ContractFunctionName<TAbi>> = {
   args: ContractFunctionArgs<TAbi, AbiStateMutability, TName>;
   functionName: TName;
 };
@@ -70,28 +64,30 @@ export type FunctionCall<
  *
  * @example
  * ```ts
- * import { getFunctionCalls } from "@morpho-org/test";
- * import { erc20Abi } from "viem";
+ * import { createAnvilTestClient, getFunctionCalls } from "@morpho-org/test";
+ * import { type Address, erc20Abi, type Hash, http } from "viem";
+ * import { mainnet } from "viem/chains";
+ * import { expect } from "vitest";
  *
+ * const client = createAnvilTestClient(http("http://127.0.0.1:8545"), mainnet);
+ * declare const txHash: Hash;
+ * declare const token: Address;
  * const calls = await getFunctionCalls(client, {
- *   txHash: "0x1234..." as Hash,
+ *   txHash,
  *   abi: erc20Abi,
- *   contract: "0xabc..." as Address,
+ *   contract: token,
  *   functionName: "transfer",
  * });
  *
  * expect(calls.length).toBe(1); // assert transfer() was called once
  * ```
  */
-export async function getFunctionCalls<
-  TAbi extends Abi,
-  TName extends ContractFunctionName<TAbi>,
->(
+export async function getFunctionCalls<TAbi extends Abi, TName extends ContractFunctionName<TAbi>>(
   client: Client,
   { txHash, abi, contract, functionName }: GetFunctionCallsArgs<TAbi, TName>,
 ) {
   const trace = await client.request<OtsTraceTransactionSchema>({
-    method: "ots_traceTransaction",
+    method: 'ots_traceTransaction',
     params: [txHash],
   });
 

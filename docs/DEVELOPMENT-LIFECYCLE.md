@@ -58,10 +58,10 @@ order, test cases — belong in the plan.
 
 ## Where each document lives
 
-| Document                   | Lives in                                                                                       | Template                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| **ADR**                    | This repo — `docs/adrs/`                                                                       | [`templates/ADR.md`](./templates/ADR.md)                                                      |
-| **Technical Project Plan** | The Linear project description. Mutable, disposable once the project ships                     | [`templates/TECHNICAL-PROJECT-PLAN.md`](./templates/TECHNICAL-PROJECT-PLAN.md) (reference copy) |
-| **Retrospective**          | The Linear project's final update. Retros worth keeping in the repo go in [`retros/`](./retros/) | [`retros/TEMPLATE.md`](./retros/TEMPLATE.md)                                                  |
+| Document                   | Lives in                                                                                         | Template                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| **ADR**                    | This repo — `docs/adrs/`                                                                         | [`templates/ADR.md`](./templates/ADR.md)                                                        |
+| **Technical Project Plan** | The Linear project description. Mutable, disposable once the project ships                       | [`templates/TECHNICAL-PROJECT-PLAN.md`](./templates/TECHNICAL-PROJECT-PLAN.md) (reference copy) |
+| **Retrospective**          | The Linear project's final update. Retros worth keeping in the repo go in [`retros/`](./retros/) | [`retros/TEMPLATE.md`](./retros/TEMPLATE.md)                                                    |
 
 See [`README.md`](./README.md) for naming, folder layout, and the copy commands.

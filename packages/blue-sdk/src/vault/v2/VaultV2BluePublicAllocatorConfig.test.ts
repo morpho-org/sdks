@@ -1,9 +1,10 @@
-import { zeroAddress } from "viem";
-import { describe, expect, test } from "vitest";
-import { VaultV2BluePublicAllocatorConfig } from "./VaultV2BluePublicAllocatorConfig.js";
+import { zeroAddress } from 'viem';
+import { describe, expect, test } from 'vitest';
 
-describe("VaultV2BluePublicAllocatorConfig", () => {
-  test("default", () => {
+import { VaultV2BluePublicAllocatorConfig } from './VaultV2BluePublicAllocatorConfig.js';
+
+describe('VaultV2BluePublicAllocatorConfig', () => {
+  test('default', () => {
     const config = new VaultV2BluePublicAllocatorConfig({
       vault: zeroAddress,
       canPullFromIdle: true,

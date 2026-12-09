@@ -1,14 +1,13 @@
-import type { Address } from "viem";
+import type { Address } from 'viem';
+
+import type { SignatureRequest, Step } from './types.js';
+
 import {
   type ActionRequirement,
   isRequirementApproval,
   UnsupportedRequirementSignatureError,
-} from "../types/index.js";
-import {
-  buildApprovalStep,
-  buildPermitSignatureRequest,
-} from "./requirements.js";
-import type { SignatureRequest, Step } from "./types.js";
+} from '../types/index.js';
+import { buildApprovalStep, buildPermitSignatureRequest } from './requirements.js';
 
 /**
  * @internal Turns a vault exit's share requirements into approval steps and permit requests.
@@ -42,15 +41,12 @@ export function vaultRequirementSteps(
           id: `${id}:approval`,
           chainId,
           account,
-          denomination: "shares",
+          denomination: 'shares',
         }),
       );
-    } else if (requirement.action.type === "permit") {
+    } else if (requirement.action.type === 'permit') {
       signatureRequests.push(
-        buildPermitSignatureRequest(
-          { action: requirement.action },
-          tokenPermit,
-        ),
+        buildPermitSignatureRequest({ action: requirement.action }, tokenPermit),
       );
     } else {
       throw new UnsupportedRequirementSignatureError(requirement.action.type);

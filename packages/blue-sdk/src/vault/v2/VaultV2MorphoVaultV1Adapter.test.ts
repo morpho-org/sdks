@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   accrualPosition,
   EMPTY_HEX,
@@ -6,19 +7,19 @@ import {
   vaultInput,
   vaultMarketConfig,
   vaultV2AdapterInput,
-} from "../../__test__/fixtures.js";
-import { VaultV2Errors } from "../../errors.js";
-import { MathLib } from "../../math/MathLib.js";
-import { CapacityLimitReason } from "../../utils.js";
-import { AccrualVault } from "../Vault.js";
-import { AccrualVaultV2MorphoVaultV1Adapter } from "./VaultV2MorphoVaultV1Adapter.js";
+} from '../../__test__/fixtures.js';
+import { VaultV2Errors } from '../../errors.js';
+import { MathLib } from '../../math/MathLib.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { AccrualVault } from '../Vault.js';
+import { AccrualVaultV2MorphoVaultV1Adapter } from './VaultV2MorphoVaultV1Adapter.js';
 
-describe("AccrualVaultV2MorphoVaultV1Adapter with a Vault V2 snapshot", () => {
-  test("values the adapter at the snapshot without claiming liquidity or a Vault V1 state", () => {
+describe('AccrualVaultV2MorphoVaultV1Adapter with a Vault V2 snapshot', () => {
+  test('values the adapter at the snapshot without claiming liquidity or a Vault V1 state', () => {
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
       {
         ...vaultV2AdapterInput(),
-        type: "VaultV2MorphoVaultV1Adapter",
+        type: 'VaultV2MorphoVaultV1Adapter',
         morphoVaultV1: RECIPIENT,
         parentAllocation: 99n,
       },
@@ -46,19 +47,17 @@ describe("AccrualVaultV2MorphoVaultV1Adapter with a Vault V2 snapshot", () => {
       value: 0n,
       limiter: CapacityLimitReason.liquidity,
     });
-    expect(() => adapter.accrualVaultV1).toThrow(
-      VaultV2Errors.UnderlyingVaultIsVaultV2,
-    );
+    expect(() => adapter.accrualVaultV1).toThrow(VaultV2Errors.UnderlyingVaultIsVaultV2);
   });
 });
 
-describe("AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease", () => {
-  test("retains the wrapped MetaMorpho state when spreading a Vault V1 adapter", () => {
+describe('AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease', () => {
+  test('retains the wrapped MetaMorpho state when spreading a Vault V1 adapter', () => {
     const nested = new AccrualVault(vaultInput(), []);
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
       {
         ...vaultV2AdapterInput(),
-        type: "VaultV2MorphoVaultV1Adapter",
+        type: 'VaultV2MorphoVaultV1Adapter',
         morphoVaultV1: RECIPIENT,
       },
       nested,
@@ -68,21 +67,18 @@ describe("AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease", () => {
     expect({ ...adapter }.accrualVaultV1).toBe(nested);
   });
 
-  test("values current shares without extra accrual and ignores inactive allocations", () => {
+  test('values current shares without extra accrual and ignores inactive allocations', () => {
     const position = accrualPosition({ supplyShares: 100_000n });
-    const nested = new AccrualVault(
-      vaultInput({ supplyQueue: [position.marketId] }),
-      [
-        {
-          config: vaultMarketConfig(position.marketId, { cap: 10n ** 18n }),
-          position,
-        },
-      ],
-    );
+    const nested = new AccrualVault(vaultInput({ supplyQueue: [position.marketId] }), [
+      {
+        config: vaultMarketConfig(position.marketId, { cap: 10n ** 18n }),
+        position,
+      },
+    ]);
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
       {
         ...vaultV2AdapterInput(),
-        type: "VaultV2MorphoVaultV1Adapter",
+        type: 'VaultV2MorphoVaultV1Adapter',
         morphoVaultV1: RECIPIENT,
       },
       nested,
@@ -96,13 +92,11 @@ describe("AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease", () => {
       relativeCap: MathLib.WAD,
     };
     expect(adapter.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(1n);
-    const accrue = vi.spyOn(nested, "accrueInterest");
+    const accrue = vi.spyOn(nested, 'accrueInterest');
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(new Date("2100-01-01T00:00:00Z"));
-      expect(adapter.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(
-        1n,
-      );
+      vi.setSystemTime(new Date('2100-01-01T00:00:00Z'));
+      expect(adapter.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(1n);
       expect(accrue).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -110,25 +104,15 @@ describe("AccrualVaultV2MorphoVaultV1Adapter.pendingAllocationIncrease", () => {
     }
     expect(adapter.pendingAllocationIncrease(EMPTY_HEX, [])).toBe(0n);
     expect(
-      adapter.pendingAllocationIncrease(EMPTY_HEX, [
-        { ...allocation, allocation: assets + 1n },
-      ]),
+      adapter.pendingAllocationIncrease(EMPTY_HEX, [{ ...allocation, allocation: assets + 1n }]),
     ).toBe(0n);
-    const inactive = new AccrualVaultV2MorphoVaultV1Adapter(
-      adapter,
-      {} as AccrualVault,
-      0n,
-    );
-    expect(inactive.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(
-      0n,
-    );
+    const inactive = new AccrualVaultV2MorphoVaultV1Adapter(adapter, {} as AccrualVault, 0n);
+    expect(inactive.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(0n);
     const unallocated = new AccrualVaultV2MorphoVaultV1Adapter(
       { ...adapter, parentAllocation: 0n },
       nested,
       100n,
     );
-    expect(unallocated.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(
-      1n,
-    );
+    expect(unallocated.pendingAllocationIncrease(EMPTY_HEX, [allocation])).toBe(1n);
   });
 });

@@ -1,5 +1,6 @@
-import { addressesRegistry, ChainId } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { Address } from 'viem';
+
+import { addressesRegistry, ChainId } from '@morpho-org/blue-sdk';
 
 export const withSimplePermit: Record<number, Set<Address>> = {
   [ChainId.EthMainnet]: new Set([

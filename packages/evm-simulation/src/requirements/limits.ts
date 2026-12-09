@@ -1,25 +1,14 @@
-import { type MarketId, MarketUtils, MathLib } from "@morpho-org/blue-sdk";
-import type { TransactionAction } from "@morpho-org/morpho-sdk";
-import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
+import type { TransactionAction } from '@morpho-org/morpho-sdk';
 import type {
   MidnightAdapterBuyAction,
   MidnightAdapterSellAction,
-} from "@morpho-org/morpho-sdk/unaudited";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  ethAddress,
-  isAddressEqual,
-  maxUint256,
-  zeroHash,
-} from "viem";
-import {
-  AmbiguousExpectedQuoteError,
-  LimitAccountMismatchError,
-  MissingExpectedQuoteError,
-  SimulationValidationError,
-  UnsupportedLimitActionError,
-} from "../errors.js";
+} from '@morpho-org/morpho-sdk/unaudited';
+
+import { type MarketId, MarketUtils, MathLib } from '@morpho-org/blue-sdk';
+import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, ethAddress, isAddressEqual, maxUint256, zeroHash } from 'viem';
+
 import type {
   MidnightCollateralAmount,
   MidnightDebtPositionBounds,
@@ -29,29 +18,32 @@ import type {
   ScalarQuoteField,
   SimulationLimits,
   SlippageQuote,
-} from "../limits.js";
+} from '../limits.js';
+
+import {
+  AmbiguousExpectedQuoteError,
+  LimitAccountMismatchError,
+  MissingExpectedQuoteError,
+  SimulationValidationError,
+  UnsupportedLimitActionError,
+} from '../errors.js';
 import {
   INACTIVE_LEG_CAP,
   MIDNIGHT_MARKET_INPUT_OPERATION_TYPES,
   QUOTE_FIELD_DIRECTION,
-} from "../limits.js";
+} from '../limits.js';
 import {
   conditionalQuoteViolations,
   missingInKindProceeds,
   requiredQuoteGroups,
-} from "../simulate/request/parse-request.js";
-import { deriveControlEffect } from "./effects.js";
+} from '../simulate/request/parse-request.js';
+import { deriveControlEffect } from './effects.js';
 
-type LimitAction =
-  | TransactionAction
-  | MidnightAdapterSellAction
-  | MidnightAdapterBuyAction;
+type LimitAction = TransactionAction | MidnightAdapterSellAction | MidnightAdapterBuyAction;
 
 type QuoteField = ScalarQuoteField;
 
-const QUOTE_FIELDS = Object.keys(
-  QUOTE_FIELD_DIRECTION,
-) as readonly QuoteField[];
+const QUOTE_FIELDS = Object.keys(QUOTE_FIELD_DIRECTION) as readonly QuoteField[];
 
 type DerivedQuote = { readonly [K in QuoteField]?: bigint };
 
@@ -72,10 +64,7 @@ type DerivedLimit = {
   readonly collateralSupplies?: readonly MidnightCollateralAmount[];
 };
 const deriveVaultDepositQuote = (
-  action: Extract<
-    TransactionAction,
-    { type: "vaultV1Deposit" | "vaultV2Deposit" }
-  >,
+  action: Extract<TransactionAction, { type: 'vaultV1Deposit' | 'vaultV2Deposit' }>,
   nativeAssetPaid: Address | undefined,
 ): DerivedLimit => {
   const { amount, netAssets, maxSharePrice } = action.args;
@@ -94,7 +83,7 @@ const deriveVaultDepositQuote = (
 };
 
 const deriveVaultForcedWithdrawalQuote = (
-  action: Extract<TransactionAction, { type: "vaultV2ForceWithdraw" }>,
+  action: Extract<TransactionAction, { type: 'vaultV2ForceWithdraw' }>,
 ): DerivedLimit => {
   const { exitAssets, minSharePriceE27 } = action.args;
   return {
@@ -111,7 +100,7 @@ const deriveVaultForcedWithdrawalQuote = (
 };
 
 const deriveVaultMigrationQuote = (
-  action: Extract<TransactionAction, { type: "vaultV1MigrateToV2" }>,
+  action: Extract<TransactionAction, { type: 'vaultV1MigrateToV2' }>,
 ): DerivedLimit => {
   const { shares, netAssets, maxSharePriceVaultV2 } = action.args;
   return {
@@ -128,14 +117,10 @@ const deriveVaultMigrationQuote = (
 };
 
 const deriveBlueWithdrawalQuote = (
-  action: Extract<TransactionAction, { type: "blueWithdraw" }>,
+  action: Extract<TransactionAction, { type: 'blueWithdraw' }>,
 ): DerivedLimit => {
-  const {
-    withdrawAssets,
-    withdrawShares,
-    reallocationPenaltyAssets,
-    referralFeeAssets,
-  } = action.args;
+  const { withdrawAssets, withdrawShares, reallocationPenaltyAssets, referralFeeAssets } =
+    action.args;
   return {
     type: action.type,
     requiredExpected: [],
@@ -152,20 +137,13 @@ const deriveBlueBorrowQuote = (
   action: Extract<
     TransactionAction,
     {
-      type:
-        | "blueSupplyCollateral"
-        | "blueBorrow"
-        | "blueSupplyCollateralBorrow";
+      type: 'blueSupplyCollateral' | 'blueBorrow' | 'blueSupplyCollateralBorrow';
     }
   >,
   nativeAssetPaid: Address | undefined,
 ): DerivedLimit => {
-  const {
-    collateralAssets,
-    borrowAssets,
-    reallocationPenaltyAssets,
-    referralFeeAssets,
-  } = action.args;
+  const { collateralAssets, borrowAssets, reallocationPenaltyAssets, referralFeeAssets } =
+    action.args;
   const received = isPositive(borrowAssets)
     ? borrowAssets - reallocationPenaltyAssets - (referralFeeAssets ?? 0n)
     : undefined;
@@ -173,31 +151,26 @@ const deriveBlueBorrowQuote = (
   // against the collateral pay-in in the wallet, so the args cannot quote
   // the net wallet gain — `expected.assetsReceived` must carry it.
   const bothLegsActive =
-    action.type === "blueSupplyCollateralBorrow" &&
+    action.type === 'blueSupplyCollateralBorrow' &&
     isPositive(collateralAssets) &&
     isPositive(borrowAssets);
   const inactiveCollateralCap =
-    action.type === "blueSupplyCollateralBorrow" ? INACTIVE_LEG_CAP : undefined;
+    action.type === 'blueSupplyCollateralBorrow' ? INACTIVE_LEG_CAP : undefined;
   return {
     type: action.type,
-    requiredExpected: bothLegsActive ? ["assetsReceived"] : [],
+    requiredExpected: bothLegsActive ? ['assetsReceived'] : [],
     assetPaid: nativeAssetPaid,
     quote: {
       // On a combined use without a collateral leg the required pay-in cap
       // cannot be zero, so the helper emits the minimal positive cap.
-      assetsPaid: isPositive(collateralAssets)
-        ? collateralAssets
-        : inactiveCollateralCap,
+      assetsPaid: isPositive(collateralAssets) ? collateralAssets : inactiveCollateralCap,
       collateralSupplied: collateralAssets,
-      assetsReceived:
-        !bothLegsActive && isPositive(received) ? received : undefined,
+      assetsReceived: !bothLegsActive && isPositive(received) ? received : undefined,
       // On a collateral-only combined use the required debt-share cap cannot
       // be zero, so the helper emits the minimal positive cap instead.
-      ...(action.type === "blueSupplyCollateralBorrow"
+      ...(action.type === 'blueSupplyCollateralBorrow'
         ? {
-            sharesMinted: isPositive(borrowAssets)
-              ? undefined
-              : INACTIVE_LEG_CAP,
+            sharesMinted: isPositive(borrowAssets) ? undefined : INACTIVE_LEG_CAP,
           }
         : {}),
     },
@@ -208,39 +181,26 @@ const deriveBlueRepayQuote = (
   action: Extract<
     TransactionAction,
     {
-      type:
-        | "blueRepay"
-        | "blueWithdrawCollateral"
-        | "blueRepayWithdrawCollateral";
+      type: 'blueRepay' | 'blueWithdrawCollateral' | 'blueRepayWithdrawCollateral';
     }
   >,
   nativeAssetPaid: Address | undefined,
 ): DerivedLimit => {
-  const {
-    repayAssets,
-    repayShares,
-    maxRepayAssets,
-    collateralAssets,
-    referralFeeAssets,
-  } = action.args;
+  const { repayAssets, repayShares, maxRepayAssets, collateralAssets, referralFeeAssets } =
+    action.args;
   const byShares = isPositive(repayShares);
   // The full-repay sentinel (`maxUint256`) resolves to the position's live
   // borrow shares at execution, so `sharesBurned` is not derivable from it
   // — `expected.sharesBurned` must carry the quote.
-  const derivableShares =
-    byShares && repayShares !== maxUint256 ? repayShares : undefined;
-  const withCollateral = action.type !== "blueRepay";
+  const derivableShares = byShares && repayShares !== maxUint256 ? repayShares : undefined;
+  const withCollateral = action.type !== 'blueRepay';
   const inactiveCollateralCap =
-    action.type === "blueRepayWithdrawCollateral"
-      ? INACTIVE_LEG_CAP
-      : undefined;
+    action.type === 'blueRepayWithdrawCollateral' ? INACTIVE_LEG_CAP : undefined;
   const bothLegsActive =
-    action.type === "blueRepayWithdrawCollateral" &&
+    action.type === 'blueRepayWithdrawCollateral' &&
     (isPositive(repayAssets) || isPositive(repayShares)) &&
     isPositive(collateralAssets);
-  const assetsPaid = byShares
-    ? maxRepayAssets
-    : repayAssets + (referralFeeAssets ?? 0n);
+  const assetsPaid = byShares ? maxRepayAssets : repayAssets + (referralFeeAssets ?? 0n);
   // BlueBundlesV1 repays before refunding: the native surplus
   // (`maxRepayAssets - repayAssets - fee`) is reimbursed in ETH through the
   // bundle's native unwrap path (BlueBundlesV1.sol `pullOrWrapNative` /
@@ -249,11 +209,11 @@ const deriveBlueRepayQuote = (
   return {
     type: action.type,
     requiredExpected: [
-      ...(action.type === "blueRepayWithdrawCollateral" &&
+      ...(action.type === 'blueRepayWithdrawCollateral' &&
       (repayShares === maxUint256 || isPositive(repayAssets))
-        ? (["sharesBurned"] as const)
+        ? (['sharesBurned'] as const)
         : []),
-      ...(bothLegsActive ? (["assetsReceived"] as const) : []),
+      ...(bothLegsActive ? (['assetsReceived'] as const) : []),
     ],
     assetPaid: nativeAssetPaid,
     quote: {
@@ -262,7 +222,7 @@ const deriveBlueRepayQuote = (
       // withdraw-only combined use the required pay-in cap cannot be zero,
       // so the helper emits the minimal positive cap.
       assetsPaid:
-        isPositive(assetsPaid) || action.type !== "blueRepayWithdrawCollateral"
+        isPositive(assetsPaid) || action.type !== 'blueRepayWithdrawCollateral'
           ? assetsPaid
           : INACTIVE_LEG_CAP,
       sharesBurned: derivableShares,
@@ -278,9 +238,7 @@ const deriveBlueRepayQuote = (
             // args cannot quote the net wallet gain —
             // `expected.assetsReceived` must carry it.
             assetsReceived:
-              !bothLegsActive && isPositive(collateralAssets)
-                ? collateralAssets
-                : undefined,
+              !bothLegsActive && isPositive(collateralAssets) ? collateralAssets : undefined,
           }
         : {}),
     },
@@ -288,19 +246,16 @@ const deriveBlueRepayQuote = (
 };
 
 const deriveMidnightBuyQuote = (
-  action: Extract<
-    LimitAction,
-    { type: "midnightTakeLend" | "midnightAdapterBuy" }
-  >,
+  action: Extract<LimitAction, { type: 'midnightTakeLend' | 'midnightAdapterBuy' }>,
 ): DerivedLimit => {
   const { target } = action.args;
-  const cap = target.type === "assets" ? target.assets : target.maxBuyerAssets;
+  const cap = target.type === 'assets' ? target.assets : target.maxBuyerAssets;
   return {
     type: action.type,
     requiredExpected: [],
     quote: {
       assetsPaid: cap,
-      unitsBought: target.type === "assets" ? target.minUnits : target.units,
+      unitsBought: target.type === 'assets' ? target.minUnits : target.units,
     },
   };
 };
@@ -309,27 +264,21 @@ const deriveMidnightSellQuote = (
   action: Extract<
     LimitAction,
     {
-      type:
-        | "midnightTakeBorrow"
-        | "midnightTakeWithdraw"
-        | "midnightAdapterSell";
+      type: 'midnightTakeBorrow' | 'midnightTakeWithdraw' | 'midnightAdapterSell';
     }
   >,
 ): DerivedLimit => {
   const { target } = action.args;
-  const positionAmount =
-    target.type === "assets" ? target.maxUnits : target.units;
-  const allAdapterCredit =
-    action.type === "midnightAdapterSell" && positionAmount === maxUint256;
-  const assetsReceived =
-    target.type === "assets" ? target.assets : target.minSellerAssets;
+  const positionAmount = target.type === 'assets' ? target.maxUnits : target.units;
+  const allAdapterCredit = action.type === 'midnightAdapterSell' && positionAmount === maxUint256;
+  const assetsReceived = target.type === 'assets' ? target.assets : target.minSellerAssets;
   return {
     type: action.type,
-    requiredExpected: allAdapterCredit ? ["creditRedeemed"] : [],
+    requiredExpected: allAdapterCredit ? ['creditRedeemed'] : [],
     quote: {
       // Both target bounds already express receiver proceeds after fees.
       assetsReceived,
-      ...(action.type === "midnightTakeBorrow"
+      ...(action.type === 'midnightTakeBorrow'
         ? { unitsSold: positionAmount }
         : { creditRedeemed: allAdapterCredit ? undefined : positionAmount }),
     },
@@ -337,17 +286,11 @@ const deriveMidnightSellQuote = (
 };
 
 const deriveMidnightSupplyAndBorrowQuote = (
-  action: Extract<
-    TransactionAction,
-    { type: "midnightSupplyCollateralTakeBorrow" }
-  >,
+  action: Extract<TransactionAction, { type: 'midnightSupplyCollateralTakeBorrow' }>,
 ): DerivedLimit => {
   const supplied = new Map<bigint, bigint>();
   for (const { collateralIndex, assets } of action.args.collateralSupplies) {
-    supplied.set(
-      collateralIndex,
-      (supplied.get(collateralIndex) ?? 0n) + assets,
-    );
+    supplied.set(collateralIndex, (supplied.get(collateralIndex) ?? 0n) + assets);
   }
   const { target } = action.args;
   return {
@@ -358,9 +301,8 @@ const deriveMidnightSupplyAndBorrowQuote = (
       assets,
     })),
     quote: {
-      assetsReceived:
-        target.type === "assets" ? target.assets : target.minSellerAssets,
-      unitsSold: target.type === "assets" ? target.maxUnits : target.units,
+      assetsReceived: target.type === 'assets' ? target.assets : target.minSellerAssets,
+      unitsSold: target.type === 'assets' ? target.maxUnits : target.units,
     },
   };
 };
@@ -369,9 +311,7 @@ const deriveMidnightRepayQuote = (
   action: Extract<
     TransactionAction,
     {
-      type:
-        | "midnightRepayWithdrawCollateral"
-        | "midnightTakeRepayWithdrawCollateral";
+      type: 'midnightRepayWithdrawCollateral' | 'midnightTakeRepayWithdrawCollateral';
     }
   >,
 ): DerivedLimit => {
@@ -379,37 +319,33 @@ const deriveMidnightRepayQuote = (
   // `repayEnabled`, repays the rest directly; either way the bundle pays
   // at most the target's fee-inclusive assets and repays at least its units.
   let repay:
-    | Extract<
-        TransactionAction,
-        { type: "midnightRepayWithdrawCollateral" }
-      >["args"]["repay"]
+    | Extract<TransactionAction, { type: 'midnightRepayWithdrawCollateral' }>['args']['repay']
     | {
-        readonly type: "assets";
+        readonly type: 'assets';
         readonly assets: bigint;
         readonly units: bigint;
       };
-  if (action.type === "midnightRepayWithdrawCollateral") {
+  if (action.type === 'midnightRepayWithdrawCollateral') {
     repay = action.args.repay;
-  } else if (action.args.target.type === "assets") {
+  } else if (action.args.target.type === 'assets') {
     repay = {
-      type: "assets",
+      type: 'assets',
       assets: action.args.target.assets,
       units: action.args.target.minUnits,
     };
   } else if (action.args.target.units === maxUint256) {
     repay = {
-      type: "full",
+      type: 'full',
       maxBuyerAssets: action.args.target.maxBuyerAssets,
     };
   } else {
     repay = {
-      type: "assets",
+      type: 'assets',
       assets: action.args.target.maxBuyerAssets,
       units: action.args.target.units,
     };
   }
-  const repaymentQuote =
-    repay.type === "full" ? { assetsPaid: repay.maxBuyerAssets } : {};
+  const repaymentQuote = repay.type === 'full' ? { assetsPaid: repay.maxBuyerAssets } : {};
   const finite = new Map<bigint, bigint>();
   const all = new Set<bigint>();
   const unlimited = new Set<bigint>();
@@ -425,16 +361,16 @@ const deriveMidnightRepayQuote = (
     type: action.type,
     requiredExpected: [],
     quote:
-      repay.type === "assets" && repay.assets > 0n
+      repay.type === 'assets' && repay.assets > 0n
         ? {
             assetsPaid: repay.assets,
-            debtRepaid: "units" in repay ? repay.units : repay.assets,
+            debtRepaid: 'units' in repay ? repay.units : repay.assets,
           }
         : repaymentQuote,
-    ...(repay.type === "full" || unlimited.size > 0
+    ...(repay.type === 'full' || unlimited.size > 0
       ? {
           position: {
-            ...(repay.type === "full" ? { maxDebt: 0n } : {}),
+            ...(repay.type === 'full' ? { maxDebt: 0n } : {}),
             ...(unlimited.size === 0
               ? {}
               : {
@@ -448,9 +384,7 @@ const deriveMidnightRepayQuote = (
       : {}),
     collateralWithdrawals: [...all].map((collateralIndex) => ({
       collateralIndex,
-      ...(unlimited.has(collateralIndex)
-        ? {}
-        : { assets: finite.get(collateralIndex) ?? 0n }),
+      ...(unlimited.has(collateralIndex) ? {} : { assets: finite.get(collateralIndex) ?? 0n }),
     })),
   };
 };
@@ -463,44 +397,42 @@ const deriveMidnightRepayQuote = (
  */
 const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
   const nativeAssetPaid =
-    "nativeAmount" in action.args && isPositive(action.args.nativeAmount)
-      ? ethAddress
-      : undefined;
+    'nativeAmount' in action.args && isPositive(action.args.nativeAmount) ? ethAddress : undefined;
   switch (action.type) {
-    case "vaultV1Deposit":
-    case "vaultV2Deposit":
+    case 'vaultV1Deposit':
+    case 'vaultV2Deposit':
       return deriveVaultDepositQuote(action, nativeAssetPaid);
-    case "vaultV1Withdraw":
-    case "vaultV2Withdraw":
+    case 'vaultV1Withdraw':
+    case 'vaultV2Withdraw':
       return {
         type: action.type,
         requiredExpected: [],
         quote: { assetsReceived: action.args.netAssets },
       };
-    case "vaultV1Redeem":
-    case "vaultV2Redeem":
+    case 'vaultV1Redeem':
+    case 'vaultV2Redeem':
       return {
         type: action.type,
         requiredExpected: [],
         quote: { sharesBurned: action.args.shares },
       };
-    case "vaultV2ForceWithdraw":
+    case 'vaultV2ForceWithdraw':
       return deriveVaultForcedWithdrawalQuote(action);
-    case "vaultV2ForceRedeem":
+    case 'vaultV2ForceRedeem':
       // `forceDeallocate` burns penalty shares from `onBehalf` on top of the
       // redeemed shares, so the total burn is not derivable from `redeem.shares`
       // — `expected.sharesBurned` must carry it.
       return { type: action.type, requiredExpected: [], quote: {} };
-    case "vaultV1InKindRedeem":
-    case "vaultV2InKindRedeem":
+    case 'vaultV1InKindRedeem':
+    case 'vaultV2InKindRedeem':
       // `amount` is `exitAssets` (asset-denominated); `sharesBurned` and the
       // in-kind proceeds are not derivable, so `expected.sharesBurned` plus either
       // `expected.positions` or `expected.assetsReceived` must be supplied —
       // `toSimulationLimits` enforces this below.
       return { type: action.type, requiredExpected: [], quote: {} };
-    case "vaultV1MigrateToV2":
+    case 'vaultV1MigrateToV2':
       return deriveVaultMigrationQuote(action);
-    case "blueSupply":
+    case 'blueSupply':
       // `assets` is the gross funded amount; the referral fee is deducted inside
       // it, so the user's payment is `assets` in full.
       return {
@@ -509,47 +441,47 @@ const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
         assetPaid: nativeAssetPaid,
         quote: { assetsPaid: action.args.assets },
       };
-    case "blueWithdrawBuyCallback":
+    case 'blueWithdrawBuyCallback':
       return {
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         requiredExpected: [],
         quote: { sharesBurned: action.args.shares },
       };
-    case "blueWithdraw":
+    case 'blueWithdraw':
       return deriveBlueWithdrawalQuote(action);
-    case "blueSupplyCollateral":
-    case "blueBorrow":
-    case "blueSupplyCollateralBorrow":
+    case 'blueSupplyCollateral':
+    case 'blueBorrow':
+    case 'blueSupplyCollateralBorrow':
       return deriveBlueBorrowQuote(action, nativeAssetPaid);
-    case "blueRepay":
-    case "blueWithdrawCollateral":
-    case "blueRepayWithdrawCollateral":
+    case 'blueRepay':
+    case 'blueWithdrawCollateral':
+    case 'blueRepayWithdrawCollateral':
       return deriveBlueRepayQuote(action, nativeAssetPaid);
-    case "midnightSupplyCollateral":
-    case "midnightSupplyCollateralWithNative":
+    case 'midnightSupplyCollateral':
+    case 'midnightSupplyCollateralWithNative':
       return {
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         requiredExpected: [],
         quote: {
           assetsPaid: action.args.assets,
           collateralSupplied: action.args.assets,
         },
       };
-    case "midnightSupplyCollateralBatch":
+    case 'midnightSupplyCollateralBatch':
       return {
         type: action.type,
         requiredExpected: [],
         quote: {},
         collateralSupplies: action.args.collateralSupplies,
       };
-    case "midnightWithdrawCollateralBatch":
+    case 'midnightWithdrawCollateralBatch':
       return {
         type: action.type,
         requiredExpected: [],
         quote: {},
         collateralWithdrawals: action.args.collateralWithdrawals,
       };
-    case "midnightCancelAndMake": {
+    case 'midnightCancelAndMake': {
       const blueSupply = action.args.blueSupply;
       if (blueSupply === undefined) {
         return undefined;
@@ -558,15 +490,15 @@ const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
         throw new UnsupportedLimitActionError(action.type);
       }
       return {
-        type: "midnightSupplyBlueMakeLend",
-        requiredExpected: ["sharesMinted"],
+        type: 'midnightSupplyBlueMakeLend',
+        requiredExpected: ['sharesMinted'],
         quote: { assetsPaid: blueSupply.assets },
       };
     }
-    case "midnightCancelOffers":
+    case 'midnightCancelOffers':
       // A direct offer cancellation moves no value, so there is no operation limit to verify.
       return undefined;
-    case "midnightRedeem":
+    case 'midnightRedeem':
       // Midnight removes exactly `units` of `onBehalf`'s accrued credit and
       // transfers exactly `units` loan tokens to `receiver`.
       return {
@@ -577,19 +509,19 @@ const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
           creditRedeemed: action.args.units,
         },
       };
-    case "midnightTakeLend":
-    case "midnightAdapterBuy":
+    case 'midnightTakeLend':
+    case 'midnightAdapterBuy':
       return deriveMidnightBuyQuote(action);
-    case "midnightTakeBorrow":
-    case "midnightTakeWithdraw":
-    case "midnightAdapterSell":
+    case 'midnightTakeBorrow':
+    case 'midnightTakeWithdraw':
+    case 'midnightAdapterSell':
       return deriveMidnightSellQuote(action);
-    case "midnightSupplyCollateralTakeBorrow":
+    case 'midnightSupplyCollateralTakeBorrow':
       return deriveMidnightSupplyAndBorrowQuote(action);
-    case "midnightRepayWithdrawCollateral":
-    case "midnightTakeRepayWithdrawCollateral":
+    case 'midnightRepayWithdrawCollateral':
+    case 'midnightTakeRepayWithdrawCollateral':
       return deriveMidnightRepayQuote(action);
-    case "blueRefinance":
+    case 'blueRefinance':
       // No side is derivable: the debt moved, the source penalty and the
       // destination fee are all execution-resolved. Every quoted side comes
       // from `expected`.
@@ -600,44 +532,35 @@ const deriveQuote = (action: LimitAction): DerivedLimit | undefined => {
 };
 
 /** What the caller should compute and pass via `expected` when a quote field is missing. */
-const FIELD_HINTS: Record<
-  QuoteField | "positions" | "collateralWithdrawals",
-  string
-> = {
+const FIELD_HINTS: Record<QuoteField | 'positions' | 'collateralWithdrawals', string> = {
   assetsReceived:
-    "compute the net wallet gain in the received token (on a same-token market, the payout minus the other leg) and pass it via expected.assetsReceived",
-  assetsPaid: "compute the funded amount and pass it via expected.assetsPaid",
-  sharesMinted:
-    "compute the shares minted and pass it via expected.sharesMinted",
-  sharesBurned:
-    "compute the shares burned and pass it via expected.sharesBurned",
-  collateralSupplied:
-    "compute the collateral supplied and pass it via expected.collateralSupplied",
+    'compute the net wallet gain in the received token (on a same-token market, the payout minus the other leg) and pass it via expected.assetsReceived',
+  assetsPaid: 'compute the funded amount and pass it via expected.assetsPaid',
+  sharesMinted: 'compute the shares minted and pass it via expected.sharesMinted',
+  sharesBurned: 'compute the shares burned and pass it via expected.sharesBurned',
+  collateralSupplied: 'compute the collateral supplied and pass it via expected.collateralSupplied',
   collateralWithdrawn:
-    "compute the collateral withdrawn and pass it via expected.collateralWithdrawn",
+    'compute the collateral withdrawn and pass it via expected.collateralWithdrawn',
   creditRedeemed:
-    "compute the Midnight credit units redeemed and pass it via expected.creditRedeemed",
-  debtRepaid:
-    "compute the Midnight debt units repaid and pass it via expected.debtRepaid",
-  unitsSold:
-    "compute the net Midnight position reduction and pass it via expected.unitsSold",
-  unitsBought:
-    "compute the net Midnight position increase and pass it via expected.unitsBought",
+    'compute the Midnight credit units redeemed and pass it via expected.creditRedeemed',
+  debtRepaid: 'compute the Midnight debt units repaid and pass it via expected.debtRepaid',
+  unitsSold: 'compute the net Midnight position reduction and pass it via expected.unitsSold',
+  unitsBought: 'compute the net Midnight position increase and pass it via expected.unitsBought',
   positions:
-    "compute the Blue supply shares delivered per market and pass them via expected.positions, or pass the wallet payout of an idle-only redeem via expected.assetsReceived",
+    'compute the Blue supply shares delivered per market and pass them via expected.positions, or pass the wallet payout of an idle-only redeem via expected.assetsReceived',
   collateralWithdrawals:
-    "pass expected.collateralWithdrawals with the delivered amount for the collateral index",
+    'pass expected.collateralWithdrawals with the delivered amount for the collateral index',
 };
 
 const missingQuote = (
   actionType: string,
-  field: QuoteField | "positions" | "collateralWithdrawals",
+  field: QuoteField | 'positions' | 'collateralWithdrawals',
 ): MissingExpectedQuoteError =>
   new MissingExpectedQuoteError({
     actionType,
     field,
     expectedHint:
-      actionType === "midnightCancelAndMake" && field === "sharesMinted"
+      actionType === 'midnightCancelAndMake' && field === 'sharesMinted'
         ? "quote the BlueBuyCallback's expected Blue supply shares (for example, market.toSupplyShares(assets)) via expected.sharesMinted"
         : FIELD_HINTS[field],
   });
@@ -673,7 +596,7 @@ type LimitOptions = {
   /** `Midnight.toMarket` struct for a market this bundle creates on first use; its id must match the action's market id. */
   readonly market?: MidnightMarketStruct;
   /** Caller-computed quote values, overriding derived ones; exact `collateralSupplies` cannot be overridden. */
-  readonly expected?: Partial<Omit<SlippageQuote, "collateralSupplies">>;
+  readonly expected?: Partial<Omit<SlippageQuote, 'collateralSupplies'>>;
 };
 
 type LimitsResult = SimulationLimits & {
@@ -702,6 +625,7 @@ type LimitsResult = SimulationLimits & {
  *
  * `midnightSupplyBlueMakeLend` checks the sender's exact debit of the full parked amount and the
  * callback's Blue supply shares; `expected.sharesMinted` must quote the expected position increase.
+ * The callback must have zero supply shares in the selected market before the bundle.
  * For wNative loan tokens, the debit measurement adds ETH sent to the net wNative balance change,
  * so native funding needs no quote adjustment. Combining Blue parking with any collateral supplies
  * is unsupported.
@@ -1001,17 +925,25 @@ type LimitsResult = SimulationLimits & {
  * ```
  * @example
  * ```ts
+ * import { simulate, toSimulationLimits, type SimulationClient } from "@morpho-org/evm-simulation";
  * import { midnightTakeBorrow } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { Address } from "viem";
+ * import { base } from "viem/chains";
+ * import { getBlock } from "viem/actions";
  *
+ * declare const client: SimulationClient; // On Base, like `market` and `takeableOffers`.
+ * declare const owner: Address;
+ * declare const receiver: Address;
+ * declare const market: MarketParams;
+ * declare const takeableOffers: Parameters<typeof midnightTakeBorrow>[0]["takeableOffers"];
  * const tx = midnightTakeBorrow({
- *   chainId,
- *   market: marketData.params,
- *   target: { type: "units", units, minSellerAssets },
+ *   chainId: base.id,
+ *   market,
+ *   target: { type: "units", units: 1_000_000n, minSellerAssets: 990_000n },
  *   receiver,
  *   takeableOffers,
- *   deadline,
- *   referralFeePct,
- *   referralFeeRecipient,
+ *   deadline: (await getBlock(client)).timestamp + 600n,
  * });
  * const result = await simulate(client, {
  *   transactions: [{ from: owner, to: tx.to, data: tx.data, value: tx.value }],
@@ -1024,18 +956,25 @@ type LimitsResult = SimulationLimits & {
  * ```
  * @example
  * ```ts
+ * import { simulate, toSimulationLimits, type SimulationClient } from "@morpho-org/evm-simulation";
  * import { midnightSupplyCollateralTakeBorrow } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { Address } from "viem";
+ * import { base } from "viem/chains";
+ * import { getBlock } from "viem/actions";
  *
+ * declare const client: SimulationClient; // On Base, like `market` and `takeableOffers`.
+ * declare const owner: Address;
+ * declare const market: MarketParams;
+ * declare const takeableOffers: Parameters<typeof midnightSupplyCollateralTakeBorrow>[0]["takeableOffers"];
  * const tx = midnightSupplyCollateralTakeBorrow({
- *   chainId,
- *   market: marketData.params,
- *   target: { type: "assets", assets, maxUnits },
+ *   chainId: base.id,
+ *   market,
+ *   target: { type: "assets", assets: 1_000_000n, maxUnits: 1_010_000n },
  *   receiver: owner,
- *   collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
+ *   collateralSupplies: [{ collateralIndex: 0n, assets: 1_000_000_000_000_000_000n }],
  *   takeableOffers,
- *   deadline,
- *   referralFeePct,
- *   referralFeeRecipient,
+ *   deadline: (await getBlock(client)).timestamp + 600n,
  * });
  * const result = await simulate(client, {
  *   transactions: [{ from: owner, to: tx.to, data: tx.data, value: tx.value }],
@@ -1044,18 +983,24 @@ type LimitsResult = SimulationLimits & {
  * ```
  * @example
  * ```ts
- * import { maxUint256 } from "viem";
+ * import { simulate, toSimulationLimits, type SimulationClient } from "@morpho-org/evm-simulation";
  * import { midnightTakeLend } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import { type Address, maxUint256 } from "viem";
+ * import { base } from "viem/chains";
+ * import { getBlock } from "viem/actions";
  *
+ * declare const client: SimulationClient; // On Base, like `market` and `takeableOffers`.
+ * declare const owner: Address;
+ * declare const market: MarketParams;
+ * declare const takeableOffers: Parameters<typeof midnightTakeLend>[0]["takeableOffers"];
  * const tx = midnightTakeLend({
- *   chainId,
- *   market: marketData.params,
- *   target: { type: "units", units, maxBuyerAssets },
+ *   chainId: base.id,
+ *   market,
+ *   target: { type: "units", units: 1_000_000n, maxBuyerAssets: 1_000_000n },
  *   takeableOffers,
  *   maxContinuousFee: maxUint256,
- *   deadline,
- *   referralFeePct,
- *   referralFeeRecipient,
+ *   deadline: (await getBlock(client)).timestamp + 600n,
  * });
  * const result = await simulate(client, {
  *   transactions: [{ from: owner, to: tx.to, data: tx.data, value: tx.value }],
@@ -1130,61 +1075,48 @@ type LimitsResult = SimulationLimits & {
  */
 export function toSimulationLimits(
   action: MidnightAdapterSellAction,
-  options: Omit<LimitOptions, "expected"> & {
+  options: Omit<LimitOptions, 'expected'> & {
     /** The sell's two quote sides; any other defined field throws {@link SimulationValidationError}. */
-    readonly expected?: Pick<
-      SlippageQuote,
-      "creditRedeemed" | "assetsReceived"
-    >;
+    readonly expected?: Pick<SlippageQuote, 'creditRedeemed' | 'assetsReceived'>;
   },
 ): LimitsResult;
 export function toSimulationLimits(
   action: MidnightAdapterBuyAction,
-  options: Omit<LimitOptions, "expected"> & {
+  options: Omit<LimitOptions, 'expected'> & {
     /** The buy's two quote sides; any other defined field throws {@link SimulationValidationError}. */
-    readonly expected?: Pick<SlippageQuote, "assetsPaid" | "unitsBought">;
+    readonly expected?: Pick<SlippageQuote, 'assetsPaid' | 'unitsBought'>;
   },
 ): LimitsResult;
 export function toSimulationLimits(
   action: LimitAction,
-  options: Omit<LimitOptions, "expected"> & {
+  options: Omit<LimitOptions, 'expected'> & {
     /** Narrow `action.type` first to pass an `expected` override. */
     readonly expected?: undefined;
   },
 ): LimitsResult;
-export function toSimulationLimits(
-  action: TransactionAction,
-  options: LimitOptions,
-): LimitsResult;
-export function toSimulationLimits(
-  action: LimitAction,
-  options: LimitOptions,
-): LimitsResult {
+export function toSimulationLimits(action: TransactionAction, options: LimitOptions): LimitsResult;
+export function toSimulationLimits(action: LimitAction, options: LimitOptions): LimitsResult {
   const effect =
-    action.type === "midnightAdapterSell" ||
-    action.type === "midnightAdapterBuy"
+    action.type === 'midnightAdapterSell' || action.type === 'midnightAdapterBuy'
       ? undefined
       : deriveControlEffect(action, options);
   if (effect !== undefined) {
     // Validate account intent even when no operation quote is needed.
     resolveLimitAccount(action, { options, owner: options.owner });
-    if (
-      options.receiver !== undefined &&
-      !isAddressEqual(options.receiver, options.owner)
-    ) {
+    if (options.receiver !== undefined && !isAddressEqual(options.receiver, options.owner)) {
       throw new LimitAccountMismatchError({
-        field: "receiver",
+        field: 'receiver',
         expected: options.owner,
         actual: options.receiver,
       });
     }
     return deepFreeze({ operations: [], effects: [effect] });
   }
-  if (action.type === "midnightWithdrawCollateral") {
+  if (action.type === 'midnightWithdrawCollateral') {
     const { market, collateralIndex, assets, onBehalf, receiver } = action.args;
     return toSimulationLimits(
       {
-        type: "midnightWithdrawCollateralBatch",
+        type: 'midnightWithdrawCollateralBatch',
         args: {
           market,
           onBehalf,
@@ -1196,19 +1128,14 @@ export function toSimulationLimits(
     );
   }
   const { owner } = options;
-  if (
-    action.type === "midnightAdapterSell" ||
-    action.type === "midnightAdapterBuy"
-  ) {
+  if (action.type === 'midnightAdapterSell' || action.type === 'midnightAdapterBuy') {
     // Called only to reject options the adapter order cannot measure.
     assertAdapterOrderOptions(action.type, options);
   }
   const supportsMarket =
-    action.type === "midnightSupplyCollateralWithNative" ||
-    MIDNIGHT_MARKET_INPUT_OPERATION_TYPES.some(
-      (acceptedType) => acceptedType === action.type,
-    ) ||
-    (action.type === "midnightCancelAndMake" &&
+    action.type === 'midnightSupplyCollateralWithNative' ||
+    MIDNIGHT_MARKET_INPUT_OPERATION_TYPES.some((acceptedType) => acceptedType === action.type) ||
+    (action.type === 'midnightCancelAndMake' &&
       (action.args.collateralSupplies?.length ?? 0) > 0 &&
       action.args.blueSupply === undefined);
   let market: MidnightMarketStruct | undefined;
@@ -1217,13 +1144,13 @@ export function toSimulationLimits(
       market = MidnightMarketUtils.toStruct(options.market);
     } catch (cause) {
       const message =
-        "market: must be a valid Midnight market struct; pass the struct used to build the action.";
+        'market: must be a valid Midnight market struct; pass the struct used to build the action.';
       throw new SimulationValidationError(message, [message], { cause });
     }
   }
   if (
     options.expected !== undefined &&
-    "collateralSupplies" in options.expected &&
+    'collateralSupplies' in options.expected &&
     options.expected.collateralSupplies !== undefined
   ) {
     throw new SimulationValidationError(
@@ -1240,10 +1167,7 @@ export function toSimulationLimits(
   });
 
   const expected = options.expected ?? {};
-  if (
-    derivedLimits.length > 1 &&
-    Object.values(expected).some((value) => value !== undefined)
-  ) {
+  if (derivedLimits.length > 1 && Object.values(expected).some((value) => value !== undefined)) {
     throw new AmbiguousExpectedQuoteError({
       actionType: action.type,
       operations: derivedLimits.length,
@@ -1251,9 +1175,9 @@ export function toSimulationLimits(
   }
 
   const hasCollateralWithdrawals =
-    (action.type === "midnightWithdrawCollateralBatch" ||
-      action.type === "midnightRepayWithdrawCollateral" ||
-      action.type === "midnightTakeRepayWithdrawCollateral") &&
+    (action.type === 'midnightWithdrawCollateralBatch' ||
+      action.type === 'midnightRepayWithdrawCollateral' ||
+      action.type === 'midnightTakeRepayWithdrawCollateral') &&
     action.args.collateralWithdrawals.length > 0;
   const receiver = resolveLimitReceiver(derivedLimits, {
     options,
@@ -1291,17 +1215,17 @@ export function toSimulationLimits(
   return deepFreeze({ operations });
 }
 
-type ExpectedQuote = NonNullable<LimitOptions["expected"]>;
+type ExpectedQuote = NonNullable<LimitOptions['expected']>;
 
 const assertAdapterOrderOptions = (
-  type: "midnightAdapterSell" | "midnightAdapterBuy",
+  type: 'midnightAdapterSell' | 'midnightAdapterBuy',
   options: LimitOptions,
 ): void => {
   if (options.onBehalf !== undefined || options.receiver !== undefined) {
     throw new SimulationValidationError(
-      type === "midnightAdapterSell"
-        ? "midnightAdapterSell measures credit on the adapter and proceeds on its parent vault. Omit onBehalf and receiver."
-        : "midnightAdapterBuy measures credit on the adapter and the assets its Midnight takes pay. Omit onBehalf and receiver.",
+      type === 'midnightAdapterSell'
+        ? 'midnightAdapterSell measures credit on the adapter and proceeds on its parent vault. Omit onBehalf and receiver.'
+        : 'midnightAdapterBuy measures credit on the adapter and the assets its Midnight takes pay. Omit onBehalf and receiver.',
     );
   }
   // The request parser accepts only the order's required quote sides, so any
@@ -1311,10 +1235,10 @@ const assertAdapterOrderOptions = (
     .filter(([field, amount]) => amount !== undefined && !quotable.has(field))
     .map(
       ([field]) =>
-        `expected.${field}: ${type} quotes only ${[...quotable].join(" and ")}. Omit "${field}".`,
+        `expected.${field}: ${type} quotes only ${[...quotable].join(' and ')}. Omit "${field}".`,
     );
   if (fieldErrors.length > 0) {
-    throw new SimulationValidationError(fieldErrors.join(" "), fieldErrors);
+    throw new SimulationValidationError(fieldErrors.join(' '), fieldErrors);
   }
 };
 type DerivedAction = {
@@ -1326,23 +1250,19 @@ type CollateralWithdrawalAction = Extract<
   TransactionAction,
   {
     type:
-      | "midnightWithdrawCollateralBatch"
-      | "midnightRepayWithdrawCollateral"
-      | "midnightTakeRepayWithdrawCollateral";
+      | 'midnightWithdrawCollateralBatch'
+      | 'midnightRepayWithdrawCollateral'
+      | 'midnightTakeRepayWithdrawCollateral';
   }
 >;
 
-const expandLimitActions = (
-  action: LimitAction,
-  owner: Address,
-): readonly LimitAction[] => {
-  return action.type === "midnightCancelAndMake" &&
+const expandLimitActions = (action: LimitAction, owner: Address): readonly LimitAction[] => {
+  return action.type === 'midnightCancelAndMake' &&
     (action.args.collateralSupplies?.length ?? 0) > 0 &&
     action.args.blueSupply === undefined
     ? (() => {
         const suppliesByIndex = new Map<bigint, bigint>();
-        for (const { collateralIndex, assets } of action.args
-          .collateralSupplies) {
+        for (const { collateralIndex, assets } of action.args.collateralSupplies) {
           suppliesByIndex.set(
             collateralIndex,
             (suppliesByIndex.get(collateralIndex) ?? 0n) + assets,
@@ -1352,7 +1272,7 @@ const expandLimitActions = (
           suppliesByIndex,
           ([collateralIndex, assets]) =>
             ({
-              type: "midnightSupplyCollateral",
+              type: 'midnightSupplyCollateral',
               args: {
                 market: action.args.market,
                 collateralIndex,
@@ -1381,21 +1301,21 @@ const resolveLimitReceiver = (
   if (
     !derivedLimits.every(
       ({ derived }) =>
-        derived.type === "vaultV2ForceRedeem" ||
-        derived.type === "midnightRedeem" ||
-        derived.type === "midnightTakeBorrow" ||
-        derived.type === "midnightTakeWithdraw" ||
-        derived.type === "midnightSupplyCollateralTakeBorrow" ||
-        derived.type === "midnightWithdrawCollateralBatch" ||
-        ((derived.type === "midnightRepayWithdrawCollateral" ||
-          derived.type === "midnightTakeRepayWithdrawCollateral") &&
+        derived.type === 'vaultV2ForceRedeem' ||
+        derived.type === 'midnightRedeem' ||
+        derived.type === 'midnightTakeBorrow' ||
+        derived.type === 'midnightTakeWithdraw' ||
+        derived.type === 'midnightSupplyCollateralTakeBorrow' ||
+        derived.type === 'midnightWithdrawCollateralBatch' ||
+        ((derived.type === 'midnightRepayWithdrawCollateral' ||
+          derived.type === 'midnightTakeRepayWithdrawCollateral') &&
           hasCollateralWithdrawals),
     ) &&
     options.receiver !== undefined &&
     !isAddressEqual(options.receiver, owner)
   ) {
     throw new LimitAccountMismatchError({
-      field: "receiver",
+      field: 'receiver',
       expected: owner,
       actual: options.receiver,
     });
@@ -1405,51 +1325,48 @@ const resolveLimitReceiver = (
 
 const resolveLimitAccount = (
   action: LimitAction,
-  {
-    options,
-    owner,
-  }: { readonly options: LimitOptions; readonly owner: Address },
+  { options, owner }: { readonly options: LimitOptions; readonly owner: Address },
 ): Address => {
   // Direct callback withdrawals and Midnight calls can act for another account;
   // bundles act for `owner`.
   if (
-    action.type !== "midnightSupplyCollateral" &&
-    action.type !== "midnightRedeem" &&
-    action.type !== "blueWithdrawBuyCallback" &&
+    action.type !== 'midnightSupplyCollateral' &&
+    action.type !== 'midnightRedeem' &&
+    action.type !== 'blueWithdrawBuyCallback' &&
     options.onBehalf !== undefined &&
     !isAddressEqual(options.onBehalf, owner)
   ) {
     throw new LimitAccountMismatchError({
-      field: "options.onBehalf",
+      field: 'options.onBehalf',
       expected: owner,
       actual: options.onBehalf,
     });
   }
   const account =
-    action.type === "midnightSupplyCollateral" ||
-    action.type === "midnightRedeem" ||
-    action.type === "blueWithdrawBuyCallback"
+    action.type === 'midnightSupplyCollateral' ||
+    action.type === 'midnightRedeem' ||
+    action.type === 'blueWithdrawBuyCallback'
       ? (options.onBehalf ?? owner)
       : owner;
 
   if (
-    action.type === "midnightSupplyCollateralWithNative" &&
+    action.type === 'midnightSupplyCollateralWithNative' &&
     !isAddressEqual(action.args.accountAddress, owner)
   ) {
     throw new LimitAccountMismatchError({
-      field: "args.accountAddress",
+      field: 'args.accountAddress',
       expected: owner,
       actual: action.args.accountAddress,
     });
   }
 
   if (
-    "onBehalf" in action.args &&
+    'onBehalf' in action.args &&
     action.args.onBehalf !== undefined &&
     !isAddressEqual(action.args.onBehalf, account)
   ) {
     throw new LimitAccountMismatchError({
-      field: "onBehalf",
+      field: 'onBehalf',
       expected: account,
       actual: action.args.onBehalf,
     });
@@ -1468,11 +1385,11 @@ const assertEncodedReceiver = (
   },
 ): void => {
   if (
-    action.type === "vaultV2ForceRedeem" &&
+    action.type === 'vaultV2ForceRedeem' &&
     !isAddressEqual(action.args.redeem.recipient, receiver)
   ) {
     throw new LimitAccountMismatchError({
-      field: "redeem.recipient",
+      field: 'redeem.recipient',
       expected: receiver,
       actual: action.args.redeem.recipient,
     });
@@ -1480,24 +1397,23 @@ const assertEncodedReceiver = (
   // The payout is measured on `receiver`, so the encoded receiver must be the
   // intended one; checking the encoded address against itself proves nothing.
   if (
-    (action.type === "midnightRedeem" ||
-      action.type === "blueWithdrawBuyCallback") &&
+    (action.type === 'midnightRedeem' || action.type === 'blueWithdrawBuyCallback') &&
     !isAddressEqual(action.args.receiver, receiver)
   ) {
     throw new LimitAccountMismatchError({
-      field: "args.receiver",
+      field: 'args.receiver',
       expected: receiver,
       actual: action.args.receiver,
     });
   }
   if (
-    (action.type === "midnightTakeBorrow" ||
-      action.type === "midnightTakeWithdraw" ||
-      action.type === "midnightSupplyCollateralTakeBorrow") &&
+    (action.type === 'midnightTakeBorrow' ||
+      action.type === 'midnightTakeWithdraw' ||
+      action.type === 'midnightSupplyCollateralTakeBorrow') &&
     !isAddressEqual(action.args.receiver, receiver)
   ) {
     throw new LimitAccountMismatchError({
-      field: "args.receiver",
+      field: 'args.receiver',
       expected: receiver,
       actual: action.args.receiver,
     });
@@ -1505,7 +1421,7 @@ const assertEncodedReceiver = (
   if (
     collateralAction !== undefined &&
     !isAddressEqual(
-      collateralAction.type === "midnightWithdrawCollateralBatch"
+      collateralAction.type === 'midnightWithdrawCollateralBatch'
         ? collateralAction.args.receiver
         : collateralAction.args.collateralReceiver,
       receiver,
@@ -1513,12 +1429,12 @@ const assertEncodedReceiver = (
   ) {
     throw new LimitAccountMismatchError({
       field:
-        collateralAction.type === "midnightWithdrawCollateralBatch"
-          ? "args.receiver"
-          : "args.collateralReceiver",
+        collateralAction.type === 'midnightWithdrawCollateralBatch'
+          ? 'args.receiver'
+          : 'args.collateralReceiver',
       expected: receiver,
       actual:
-        collateralAction.type === "midnightWithdrawCollateralBatch"
+        collateralAction.type === 'midnightWithdrawCollateralBatch'
           ? collateralAction.args.receiver
           : collateralAction.args.collateralReceiver,
     });
@@ -1587,9 +1503,7 @@ const mergeExpectedQuote = (
       expectedIndexes.add(collateralIndex);
     }
     const withdrawn = new Set(
-      derived.collateralWithdrawals.map(
-        ({ collateralIndex }) => collateralIndex,
-      ),
+      derived.collateralWithdrawals.map(({ collateralIndex }) => collateralIndex),
     );
     for (const { collateralIndex } of expected.collateralWithdrawals ?? []) {
       if (!withdrawn.has(collateralIndex)) {
@@ -1598,20 +1512,18 @@ const mergeExpectedQuote = (
         );
       }
     }
-    const collateralQuote = derived.collateralWithdrawals.map(
-      ({ collateralIndex, assets }) => {
-        const expectedEntry = expected.collateralWithdrawals?.find(
-          (entry) => entry.collateralIndex === collateralIndex,
-        );
-        if (expectedEntry !== undefined) {
-          return { collateralIndex, assets: expectedEntry.assets };
-        }
-        if (assets === undefined) {
-          throw missingQuote(limitAction.type, "collateralWithdrawals");
-        }
-        return { collateralIndex, assets };
-      },
-    );
+    const collateralQuote = derived.collateralWithdrawals.map(({ collateralIndex, assets }) => {
+      const expectedEntry = expected.collateralWithdrawals?.find(
+        (entry) => entry.collateralIndex === collateralIndex,
+      );
+      if (expectedEntry !== undefined) {
+        return { collateralIndex, assets: expectedEntry.assets };
+      }
+      if (assets === undefined) {
+        throw missingQuote(limitAction.type, 'collateralWithdrawals');
+      }
+      return { collateralIndex, assets };
+    });
     if (collateralQuote.length > 0) {
       quote.collateralWithdrawals = collateralQuote;
     }
@@ -1622,10 +1534,7 @@ const mergeExpectedQuote = (
 
 const assertRequiredQuote = (
   limitAction: LimitAction,
-  {
-    derived,
-    quote,
-  }: { readonly derived: DerivedLimit; readonly quote: MutableQuote },
+  { derived, quote }: { readonly derived: DerivedLimit; readonly quote: MutableQuote },
 ): void => {
   for (const fields of requiredQuoteGroups(derived.type)) {
     const [firstField] = fields;
@@ -1652,29 +1561,26 @@ const assertRequiredQuote = (
     // In-kind proceeds land on Blue supply positions or the wallet, neither of
     // which the action args can quote — `expected.positions` or
     // `expected.assetsReceived` must carry them.
-    throw missingQuote(limitAction.type, "positions");
+    throw missingQuote(limitAction.type, 'positions');
   }
 };
 
 const midnightAdapterSubject = (
-  limitAction: Extract<
-    LimitAction,
-    { type: "midnightAdapterSell" | "midnightAdapterBuy" }
-  >,
+  limitAction: Extract<LimitAction, { type: 'midnightAdapterSell' | 'midnightAdapterBuy' }>,
 ) => {
   const { adapter, vault, market: marketId } = limitAction.args;
-  if (limitAction.type === "midnightAdapterSell") {
+  if (limitAction.type === 'midnightAdapterSell') {
     return { type: limitAction.type, adapter, vault, marketId };
   }
   const { funding } = limitAction.args;
   const subject = { type: limitAction.type, adapter, vault, marketId };
-  if (funding.type === "midnightMarket") {
+  if (funding.type === 'midnightMarket') {
     return {
       ...subject,
       fundingWithdrawal: { adapter, marketId: funding.market },
     };
   }
-  if (funding.type === "midnightAdapter") {
+  if (funding.type === 'midnightAdapter') {
     return {
       ...subject,
       fundingWithdrawal: { adapter: funding.adapter, marketId: funding.market },
@@ -1694,117 +1600,112 @@ const limitSubject = (
   },
 ) => {
   switch (limitAction.type) {
-    case "vaultV1MigrateToV2":
+    case 'vaultV1MigrateToV2':
       return {
         type: limitAction.type,
         sourceVault: limitAction.args.sourceVault,
         targetVault: limitAction.args.targetVault,
       };
-    case "blueRefinance":
+    case 'blueRefinance':
       return {
         type: limitAction.type,
         sourceMarketId: limitAction.args.sourceMarket as MarketId,
         targetMarketId: limitAction.args.destinationMarket as MarketId,
       };
-    case "blueSupply":
-    case "blueWithdraw":
-    case "blueSupplyCollateral":
-    case "blueBorrow":
-    case "blueSupplyCollateralBorrow":
-    case "blueRepay":
-    case "blueWithdrawCollateral":
-    case "blueRepayWithdrawCollateral":
+    case 'blueSupply':
+    case 'blueWithdraw':
+    case 'blueSupplyCollateral':
+    case 'blueBorrow':
+    case 'blueSupplyCollateralBorrow':
+    case 'blueRepay':
+    case 'blueWithdrawCollateral':
+    case 'blueRepayWithdrawCollateral':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market as MarketId,
       };
-    case "blueWithdrawBuyCallback":
+    case 'blueWithdrawBuyCallback':
       return {
-        type: "blueWithdraw" as const,
+        type: 'blueWithdraw' as const,
         marketId: limitAction.args.market as MarketId,
       };
-    case "midnightSupplyCollateral":
-    case "midnightSupplyCollateralWithNative":
+    case 'midnightSupplyCollateral':
+    case 'midnightSupplyCollateralWithNative':
       return {
         type:
-          action.type === "midnightCancelAndMake" &&
-          action.args.root !== zeroHash
-            ? ("midnightSupplyCollateralMakeBorrow" as const)
-            : ("midnightSupplyCollateral" as const),
+          action.type === 'midnightCancelAndMake' && action.args.root !== zeroHash
+            ? ('midnightSupplyCollateralMakeBorrow' as const)
+            : ('midnightSupplyCollateral' as const),
         marketId: limitAction.args.market,
         collateralIndex: limitAction.args.collateralIndex,
       };
-    case "midnightCancelAndMake":
+    case 'midnightCancelAndMake':
       if (limitAction.args.blueSupply === undefined) {
         throw new UnsupportedLimitActionError(limitAction.type);
       }
       return {
-        type: "midnightSupplyBlueMakeLend" as const,
+        type: 'midnightSupplyBlueMakeLend' as const,
         loanToken: limitAction.args.blueSupply.market.loanToken,
         marketId: MarketUtils.getMarketId(limitAction.args.blueSupply.market),
         callbackSalt: limitAction.args.blueSupply.callbackSalt,
       };
-    case "midnightSupplyCollateralBatch":
+    case 'midnightSupplyCollateralBatch':
       return {
-        type: "midnightSupplyCollateralBatch" as const,
+        type: 'midnightSupplyCollateralBatch' as const,
         marketId: limitAction.args.market,
       };
-    case "midnightWithdrawCollateralBatch":
+    case 'midnightWithdrawCollateralBatch':
       return {
-        type: "midnightWithdrawCollateralBatch" as const,
+        type: 'midnightWithdrawCollateralBatch' as const,
         marketId: limitAction.args.market,
       };
-    case "midnightRedeem":
+    case 'midnightRedeem':
       return { type: limitAction.type, marketId: limitAction.args.market };
-    case "midnightTakeLend":
+    case 'midnightTakeLend':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
       };
-    case "midnightTakeBorrow":
+    case 'midnightTakeBorrow':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
       };
-    case "midnightAdapterSell":
-    case "midnightAdapterBuy":
+    case 'midnightAdapterSell':
+    case 'midnightAdapterBuy':
       return midnightAdapterSubject(limitAction);
-    case "midnightTakeWithdraw":
+    case 'midnightTakeWithdraw':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
       };
-    case "midnightRepayWithdrawCollateral":
+    case 'midnightRepayWithdrawCollateral':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
-        ...(derived.position === undefined
-          ? {}
-          : { position: derived.position }),
+        ...(derived.position === undefined ? {} : { position: derived.position }),
       };
-    case "midnightTakeRepayWithdrawCollateral":
+    case 'midnightTakeRepayWithdrawCollateral':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
-        ...(derived.position === undefined
-          ? {}
-          : { position: derived.position }),
+        ...(derived.position === undefined ? {} : { position: derived.position }),
       };
-    case "midnightSupplyCollateralTakeBorrow":
+    case 'midnightSupplyCollateralTakeBorrow':
       return {
         type: limitAction.type,
         marketId: limitAction.args.market,
       };
-    case "vaultV1Deposit":
-    case "vaultV1Withdraw":
-    case "vaultV1Redeem":
-    case "vaultV1InKindRedeem":
-    case "vaultV2Deposit":
-    case "vaultV2Withdraw":
-    case "vaultV2Redeem":
-    case "vaultV2InKindRedeem":
-    case "vaultV2ForceWithdraw":
-    case "vaultV2ForceRedeem":
+    case 'vaultV1Deposit':
+    case 'vaultV1Withdraw':
+    case 'vaultV1Redeem':
+    case 'vaultV1InKindRedeem':
+    case 'vaultV2Deposit':
+    case 'vaultV2Withdraw':
+    case 'vaultV2Redeem':
+    case 'vaultV2InKindRedeem':
+    case 'vaultV2ForceWithdraw':
+    case 'vaultV2ForceRedeem':
       return { type: limitAction.type, vault: limitAction.args.vault };
     default:
       // Unreachable: `deriveQuote` already threw for unsupported types.
@@ -1835,28 +1736,26 @@ const assembleOperationLimit = (
   },
 ): OperationLimit => {
   const assetPaid =
-    limitAction.type !== "midnightRepayWithdrawCollateral" &&
-    limitAction.type !== "midnightTakeRepayWithdrawCollateral" &&
+    limitAction.type !== 'midnightRepayWithdrawCollateral' &&
+    limitAction.type !== 'midnightTakeRepayWithdrawCollateral' &&
     derived.assetPaid !== undefined
       ? { assetPaid: derived.assetPaid }
       : {};
   const sharedLimitFields = {
-    ...(quote.assetsReceived !== undefined || hasCollateralWithdrawals
-      ? { receiver }
-      : {}),
+    ...(quote.assetsReceived !== undefined || hasCollateralWithdrawals ? { receiver } : {}),
     quote,
     ...(options.slippageTolerance === undefined
       ? {}
       : { slippageTolerance: options.slippageTolerance }),
   };
   if (
-    subject.type === "midnightWithdrawCollateralBatch" ||
-    subject.type === "midnightRepayWithdrawCollateral" ||
-    subject.type === "midnightTakeRepayWithdrawCollateral"
+    subject.type === 'midnightWithdrawCollateralBatch' ||
+    subject.type === 'midnightRepayWithdrawCollateral' ||
+    subject.type === 'midnightTakeRepayWithdrawCollateral'
   ) {
     return { ...subject, ...sharedLimitFields } satisfies OperationLimit;
   }
-  if (subject.type === "midnightSupplyCollateralBatch") {
+  if (subject.type === 'midnightSupplyCollateralBatch') {
     return {
       ...subject,
       ...(market === undefined ? {} : { market }),
@@ -1866,17 +1765,14 @@ const assembleOperationLimit = (
         : { slippageTolerance: options.slippageTolerance }),
     } satisfies OperationLimit;
   }
-  if (subject.type === "midnightSupplyCollateralTakeBorrow") {
+  if (subject.type === 'midnightSupplyCollateralTakeBorrow') {
     return {
       ...subject,
       ...(market === undefined ? {} : { market }),
       ...sharedLimitFields,
     } satisfies OperationLimit;
   }
-  if (
-    subject.type === "midnightAdapterSell" ||
-    subject.type === "midnightAdapterBuy"
-  ) {
+  if (subject.type === 'midnightAdapterSell' || subject.type === 'midnightAdapterBuy') {
     return {
       ...subject,
       quote,
@@ -1885,7 +1781,7 @@ const assembleOperationLimit = (
         : { slippageTolerance: options.slippageTolerance }),
     };
   }
-  if (subject.type === "midnightTakeLend") {
+  if (subject.type === 'midnightTakeLend') {
     return {
       ...subject,
       ...(market === undefined ? {} : { market }),
@@ -1895,30 +1791,25 @@ const assembleOperationLimit = (
         : { slippageTolerance: options.slippageTolerance }),
     } satisfies OperationLimit;
   }
-  if (subject.type === "midnightSupplyBlueMakeLend") {
+  if (subject.type === 'midnightSupplyBlueMakeLend') {
     return {
       ...subject,
       account,
       ...sharedLimitFields,
     } satisfies OperationLimit;
   }
-  if (
-    subject.type === "midnightTakeBorrow" ||
-    subject.type === "midnightTakeWithdraw"
-  ) {
+  if (subject.type === 'midnightTakeBorrow' || subject.type === 'midnightTakeWithdraw') {
     return {
       ...subject,
-      ...(subject.type === "midnightTakeBorrow" && market !== undefined
-        ? { market }
-        : {}),
+      ...(subject.type === 'midnightTakeBorrow' && market !== undefined ? { market } : {}),
       ...sharedLimitFields,
       ...assetPaid,
     } satisfies OperationLimit;
   }
   return {
     ...subject,
-    ...((subject.type === "midnightSupplyCollateral" ||
-      subject.type === "midnightSupplyCollateralMakeBorrow") &&
+    ...((subject.type === 'midnightSupplyCollateral' ||
+      subject.type === 'midnightSupplyCollateralMakeBorrow') &&
     market !== undefined
       ? { market }
       : {}),

@@ -1,27 +1,25 @@
-import type { InputMarketParams, MarketParams } from "@morpho-org/blue-sdk";
-import type { MarketUtils } from "@morpho-org/midnight-sdk";
-import type { Address, Hex } from "viem";
-import type { BlueRepayParams } from "../actions/blue/repay.js";
-import type { BlueRepayWithdrawCollateralParams } from "../actions/blue/repayWithdrawCollateral.js";
-import type { BlueSupplyCollateralBorrowParams } from "../actions/blue/supplyCollateralBorrow.js";
-import type { MidnightRepayWithdrawCollateralParams } from "../actions/midnight/repayWithdrawCollateral.js";
-import type { MidnightTakeBorrowParams } from "../actions/midnight/takeBorrow.js";
-import type { MidnightTakeLendParams } from "../actions/midnight/takeLend.js";
-import type { MidnightTakeRepayWithdrawCollateralParams } from "../actions/midnight/takeRepayWithdrawCollateral.js";
-import type { MidnightTakeableOffer } from "../actions/midnight/types.js";
-import type { BlueReallocationInput } from "../helpers/validate.js";
-import type {
-  MidnightBlueSupply,
-  MidnightCollateralTransfer,
-} from "../types/action.js";
+import type { InputMarketParams, MarketParams } from '@morpho-org/blue-sdk';
+import type { MarketUtils } from '@morpho-org/midnight-sdk';
+import type { Address, Hex } from 'viem';
+
+import type { BlueRepayParams } from '../actions/blue/repay.js';
+import type { BlueRepayWithdrawCollateralParams } from '../actions/blue/repayWithdrawCollateral.js';
+import type { BlueSupplyCollateralBorrowParams } from '../actions/blue/supplyCollateralBorrow.js';
+import type { MidnightRepayWithdrawCollateralParams } from '../actions/midnight/repayWithdrawCollateral.js';
+import type { MidnightTakeBorrowParams } from '../actions/midnight/takeBorrow.js';
+import type { MidnightTakeLendParams } from '../actions/midnight/takeLend.js';
+import type { MidnightTakeRepayWithdrawCollateralParams } from '../actions/midnight/takeRepayWithdrawCollateral.js';
+import type { MidnightTakeableOffer } from '../actions/midnight/types.js';
+import type { BlueReallocationInput } from '../helpers/validate.js';
+import type { MidnightBlueSupply, MidnightCollateralTransfer } from '../types/action.js';
 import type {
   AuthorizationSignatureArgs,
   PermitAction,
   RequirementTypedData,
   VaultV1MigrateToV2AmountArgs,
   VaultV2BlueReallocation,
-} from "../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../types/midnightCancelAndMake.js";
+} from '../types/index.js';
+import type { MidnightCancelAndMakeParams } from '../types/midnightCancelAndMake.js';
 
 interface ActionInputs {
   readonly chainId: number;
@@ -51,20 +49,16 @@ type VaultSignatureRequestIds = {
 type MidnightSellInputs = ActionInputs &
   Omit<
     MidnightTakeBorrowParams,
-    | "chainId"
-    | "market"
-    | "metadata"
-    | "referralFeePct"
-    | "referralFeeRecipient"
+    'chainId' | 'market' | 'metadata' | 'referralFeePct' | 'referralFeeRecipient'
   > & {
-    readonly market: MidnightTakeableOffer["offer"]["market"];
+    readonly market: MidnightTakeableOffer['offer']['market'];
     readonly referralFeePct: bigint;
     readonly referralFeeRecipient: Address;
   };
 
 type MidnightMakerPublicationInputs = ActionInputs &
-  Pick<MidnightCancelAndMakeParams, "cancellations" | "deadline"> & {
-    readonly ratifierType: "priceV1" | "rateV1";
+  Pick<MidnightCancelAndMakeParams, 'cancellations' | 'deadline'> & {
+    readonly ratifierType: 'priceV1' | 'rateV1';
     readonly ratifier: Address;
     readonly root: Hex;
     readonly groups: readonly Hex[];
@@ -80,23 +74,23 @@ type MidnightMakerPublicationInputs = ActionInputs &
  */
 export type Action =
   | {
-      readonly type: "midnightMakeBorrow";
+      readonly type: 'midnightMakeBorrow';
       readonly inputs: MidnightMakerPublicationInputs;
     }
   | {
-      readonly type: "midnightMakeLend";
+      readonly type: 'midnightMakeLend';
       readonly inputs: MidnightMakerPublicationInputs;
     }
   | {
-      readonly type: "midnightMakeRepay";
+      readonly type: 'midnightMakeRepay';
       readonly inputs: MidnightMakerPublicationInputs;
     }
   | {
-      readonly type: "midnightMakeWithdraw";
+      readonly type: 'midnightMakeWithdraw';
       readonly inputs: MidnightMakerPublicationInputs;
     }
   | {
-      readonly type: "midnightSupplyBlueMakeLend";
+      readonly type: 'midnightSupplyBlueMakeLend';
       readonly inputs: MidnightMakerPublicationInputs & {
         readonly blueSupply: MidnightBlueSupply;
         /** Native ETH in wei, passed as transaction value. */
@@ -104,7 +98,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightSupplyCollateralMakeBorrow";
+      readonly type: 'midnightSupplyCollateralMakeBorrow';
       readonly inputs: MidnightMakerPublicationInputs & {
         readonly collateral: {
           readonly market: ReturnType<typeof MarketUtils.toStruct>;
@@ -115,11 +109,11 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightRepayWithdrawCollateral";
+      readonly type: 'midnightRepayWithdrawCollateral';
       readonly inputs: ActionInputs &
         Omit<
           MidnightRepayWithdrawCollateralParams,
-          "chainId" | "market" | "metadata" | "nativeAmount"
+          'chainId' | 'market' | 'metadata' | 'nativeAmount'
         > & {
           readonly market: ReturnType<typeof MarketUtils.toStruct>;
           /** Native ETH in wei, passed as transaction value. Omitted or zero means no ETH funding. */
@@ -127,29 +121,29 @@ export type Action =
         };
     }
   | {
-      readonly type: "midnightTakeBorrow";
+      readonly type: 'midnightTakeBorrow';
       readonly inputs: MidnightSellInputs;
     }
   | {
-      readonly type: "midnightTakeRepayWithdrawCollateral";
+      readonly type: 'midnightTakeRepayWithdrawCollateral';
       readonly inputs: ActionInputs &
         Omit<
           MidnightTakeRepayWithdrawCollateralParams,
-          | "chainId"
-          | "market"
-          | "metadata"
-          | "nativeAmount"
-          | "referralFeePct"
-          | "referralFeeRecipient"
+          | 'chainId'
+          | 'market'
+          | 'metadata'
+          | 'nativeAmount'
+          | 'referralFeePct'
+          | 'referralFeeRecipient'
         > & {
-          readonly market: MidnightTakeableOffer["offer"]["market"];
+          readonly market: MidnightTakeableOffer['offer']['market'];
           readonly nativeAssets?: bigint;
           readonly referralFeePct: bigint;
           readonly referralFeeRecipient: Address;
         };
     }
   | {
-      readonly type: "midnightSupplyCollateralTakeBorrow";
+      readonly type: 'midnightSupplyCollateralTakeBorrow';
       readonly inputs: MidnightSellInputs & {
         readonly collateralSupplies: readonly MidnightCollateralTransfer[];
         /** Native ETH in wei, passed as transaction value. */
@@ -157,33 +151,33 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightTakeWithdraw";
+      readonly type: 'midnightTakeWithdraw';
       readonly inputs: MidnightSellInputs;
     }
   | {
-      readonly type: "midnightTakeLend";
+      readonly type: 'midnightTakeLend';
       readonly inputs: ActionInputs &
         Omit<
           MidnightTakeLendParams,
-          | "chainId"
-          | "market"
-          | "metadata"
-          | "nativeAmount"
-          | "referralFeePct"
-          | "referralFeeRecipient"
+          | 'chainId'
+          | 'market'
+          | 'metadata'
+          | 'nativeAmount'
+          | 'referralFeePct'
+          | 'referralFeeRecipient'
         > & {
-          readonly market: MidnightTakeableOffer["offer"]["market"];
+          readonly market: MidnightTakeableOffer['offer']['market'];
           readonly nativeAssets?: bigint;
           readonly referralFeePct: bigint;
           readonly referralFeeRecipient: Address;
         };
     }
   | {
-      readonly type: "midnightAuthorization";
+      readonly type: 'midnightAuthorization';
       readonly inputs: ActionInputs;
     }
   | {
-      readonly type: "midnightSupplyCollateral";
+      readonly type: 'midnightSupplyCollateral';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly collateralIndex: bigint;
@@ -191,7 +185,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightWithdrawCollateral";
+      readonly type: 'midnightWithdrawCollateral';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly collateralIndex: bigint;
@@ -200,7 +194,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightWithdrawCollateralBatch";
+      readonly type: 'midnightWithdrawCollateralBatch';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly collateralWithdrawals: readonly MidnightCollateralTransfer[];
@@ -208,14 +202,14 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightSupplyCollateralBatch";
+      readonly type: 'midnightSupplyCollateralBatch';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly collateralSupplies: readonly MidnightCollateralTransfer[];
       };
     }
   | {
-      readonly type: "midnightSupplyCollateralWithNative";
+      readonly type: 'midnightSupplyCollateralWithNative';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly collateralIndex: bigint;
@@ -226,7 +220,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "midnightRedeem";
+      readonly type: 'midnightRedeem';
       readonly inputs: ActionInputs & {
         readonly market: ReturnType<typeof MarketUtils.toStruct>;
         readonly units: bigint;
@@ -234,7 +228,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "vaultV2ForceRedeem";
+      readonly type: 'vaultV2ForceRedeem';
       readonly inputs: ActionInputs & {
         readonly vault: Address;
         readonly redeem: { readonly shares: bigint };
@@ -242,12 +236,12 @@ export type Action =
       };
     }
   | {
-      readonly type: "vaultV1Redeem";
+      readonly type: 'vaultV1Redeem';
       readonly inputs: VaultInputs & { readonly shares: bigint };
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV1MigrateToV2";
+      readonly type: 'vaultV1MigrateToV2';
       readonly inputs: ActionInputs &
         VaultV1MigrateToV2AmountArgs & {
           readonly sourceVault: Address;
@@ -263,7 +257,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV1InKindRedeem";
+      readonly type: 'vaultV1InKindRedeem';
       readonly inputs: ActionInputs & {
         readonly vault: Address;
         readonly assets: bigint;
@@ -273,7 +267,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "blueSupply";
+      readonly type: 'blueSupply';
       readonly inputs: ActionInputs & {
         readonly marketParams: Readonly<InputMarketParams>;
         readonly assets: bigint;
@@ -285,7 +279,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "blueBorrow";
+      readonly type: 'blueBorrow';
       readonly inputs: ActionInputs & {
         readonly marketParams: MarketParams;
         readonly borrowAssets: bigint;
@@ -301,17 +295,17 @@ export type Action =
       readonly signatureRequestIds: { readonly morphoAuthorization?: string };
     }
   | {
-      readonly type: "blueSupplyCollateralBorrow";
+      readonly type: 'blueSupplyCollateralBorrow';
       readonly inputs: ActionInputs &
         Omit<
-          BlueSupplyCollateralBorrowParams["args"],
-          | "userAddress"
-          | "requirementSignature"
-          | "authorizationSignature"
-          | "reallocations"
-          | "nativeAmount"
+          BlueSupplyCollateralBorrowParams['args'],
+          | 'userAddress'
+          | 'requirementSignature'
+          | 'authorizationSignature'
+          | 'reallocations'
+          | 'nativeAmount'
         > & {
-          readonly marketParams: BlueSupplyCollateralBorrowParams["market"]["marketParams"];
+          readonly marketParams: BlueSupplyCollateralBorrowParams['market']['marketParams'];
           readonly nativeAssets?: bigint;
           readonly reallocations: readonly VaultV2BlueReallocation[];
           readonly authorizationNonce?: bigint;
@@ -322,20 +316,17 @@ export type Action =
       };
     }
   | {
-      readonly type: "blueRepay";
+      readonly type: 'blueRepay';
       readonly inputs: ActionInputs & {
         readonly marketParams: InputMarketParams;
         readonly referralFeePct: bigint;
         readonly referralFeeRecipient: Address;
         readonly nativeAssets?: bigint;
-      } & Omit<
-          BlueRepayParams["args"],
-          "userAddress" | "requirementSignature" | "nativeAmount"
-        >;
+      } & Omit<BlueRepayParams['args'], 'userAddress' | 'requirementSignature' | 'nativeAmount'>;
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "blueWithdraw";
+      readonly type: 'blueWithdraw';
       readonly inputs: ActionInputs & {
         readonly marketParams: Readonly<InputMarketParams>;
         readonly withdrawAssets: bigint;
@@ -352,7 +343,7 @@ export type Action =
       readonly signatureRequestIds: { readonly morphoAuthorization?: string };
     }
   | {
-      readonly type: "blueWithdrawCollateral";
+      readonly type: 'blueWithdrawCollateral';
       readonly signatureRequestIds: { readonly morphoAuthorization?: string };
       readonly inputs: ActionInputs & {
         readonly marketParams: Readonly<InputMarketParams>;
@@ -365,7 +356,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "blueWithdrawBuyCallback";
+      readonly type: 'blueWithdrawBuyCallback';
       readonly inputs: ActionInputs & {
         readonly marketParams: Readonly<InputMarketParams>;
         /** BlueBuyCallback whose supply position is withdrawn to `account`, its owner. */
@@ -375,22 +366,19 @@ export type Action =
       };
     }
   | {
-      readonly type: "blueRepayWithdrawCollateral";
+      readonly type: 'blueRepayWithdrawCollateral';
       readonly inputs: ActionInputs &
         Omit<
-          BlueRepayWithdrawCollateralParams["args"],
-          | "userAddress"
-          | "requirementSignature"
-          | "authorizationSignature"
-          | "nativeAmount"
+          BlueRepayWithdrawCollateralParams['args'],
+          'userAddress' | 'requirementSignature' | 'authorizationSignature' | 'nativeAmount'
         > & {
           readonly authorizationNonce?: bigint;
           readonly nativeAssets?: bigint;
           readonly referralFeePct: bigint;
           readonly referralFeeRecipient: Address;
           readonly marketParams: Pick<
-            BlueRepayWithdrawCollateralParams["market"]["marketParams"],
-            "loanToken" | "collateralToken" | "oracle" | "irm" | "lltv"
+            BlueRepayWithdrawCollateralParams['market']['marketParams'],
+            'loanToken' | 'collateralToken' | 'oracle' | 'irm' | 'lltv'
           >;
         };
       readonly signatureRequestIds: {
@@ -399,7 +387,7 @@ export type Action =
       };
     }
   | {
-      readonly type: "erc20Approval";
+      readonly type: 'erc20Approval';
       readonly inputs: ActionInputs & {
         readonly token: Address;
         readonly spender: Address;
@@ -409,9 +397,9 @@ export type Action =
         );
     }
   | {
-      readonly type: "blueSupplyCollateral";
+      readonly type: 'blueSupplyCollateral';
       readonly inputs: ActionInputs & {
-        readonly marketParams: Omit<MarketParams, "liquidationIncentiveFactor">;
+        readonly marketParams: Omit<MarketParams, 'liquidationIncentiveFactor'>;
         readonly collateralAssets: bigint;
         readonly nativeAssets?: bigint;
         readonly deadline: bigint;
@@ -421,7 +409,7 @@ export type Action =
       readonly signatureRequestIds: { readonly tokenPermit?: string };
     }
   | {
-      readonly type: "vaultV2Deposit";
+      readonly type: 'vaultV2Deposit';
       readonly inputs: VaultInputs &
         (
           | { readonly assets: bigint; readonly nativeAssets?: never }
@@ -435,7 +423,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV1Deposit";
+      readonly type: 'vaultV1Deposit';
       readonly inputs: VaultInputs &
         (
           | { readonly assets: bigint; readonly nativeAssets?: never }
@@ -449,7 +437,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV1Withdraw";
+      readonly type: 'vaultV1Withdraw';
       readonly inputs: VaultInputs & {
         readonly assets: bigint;
         /** Minimum share allowance quoted from the snapshot for the gross withdrawal. */
@@ -458,7 +446,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV2InKindRedeem";
+      readonly type: 'vaultV2InKindRedeem';
       readonly inputs: ActionInputs & {
         readonly vault: Address;
         readonly adapter: Address;
@@ -469,7 +457,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV2Withdraw";
+      readonly type: 'vaultV2Withdraw';
       readonly inputs: VaultInputs & {
         readonly assets: bigint;
         /** Minimum share allowance quoted from the snapshot for the gross withdrawal. */
@@ -478,7 +466,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV2Redeem";
+      readonly type: 'vaultV2Redeem';
       readonly inputs: VaultInputs & {
         /** Exact shares to burn; no quote is required. */
         readonly shares: bigint;
@@ -486,7 +474,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "vaultV2ForceWithdraw";
+      readonly type: 'vaultV2ForceWithdraw';
       readonly inputs: VaultInputs & {
         readonly adapter: Address;
         /** Penalty-inclusive assets debited from the account's position. */
@@ -497,7 +485,7 @@ export type Action =
       readonly signatureRequestIds: VaultSignatureRequestIds;
     }
   | {
-      readonly type: "blueRefinance";
+      readonly type: 'blueRefinance';
       readonly inputs: ActionInputs & {
         readonly sourceMarketParams: Readonly<MarketParams>;
         readonly destinationMarketParams: Readonly<MarketParams>;
@@ -514,11 +502,11 @@ export type Action =
       readonly signatureRequestIds: { readonly morphoAuthorization?: string };
     }
   | {
-      readonly type: "morphoAuthorization";
+      readonly type: 'morphoAuthorization';
       readonly inputs: ActionInputs;
     }
   | {
-      readonly type: "midnightCancelOffers";
+      readonly type: 'midnightCancelOffers';
       readonly inputs: ActionInputs & { readonly groups: readonly Hex[] };
     };
 
@@ -543,15 +531,12 @@ export type SignatureRequest = {
   readonly signature?: Hex;
 } & (
   | {
-      readonly kind: "permit";
-      readonly args: PermitAction["args"] & { readonly nonce: bigint };
+      readonly kind: 'permit';
+      readonly args: PermitAction['args'] & { readonly nonce: bigint };
     }
   | {
-      readonly kind: "morphoAuthorization";
-      readonly args: Omit<
-        AuthorizationSignatureArgs,
-        "signature" | "isAuthorized"
-      >;
+      readonly kind: 'morphoAuthorization';
+      readonly args: Omit<AuthorizationSignatureArgs, 'signature' | 'isAuthorized'>;
     }
 );
 

@@ -1,6 +1,7 @@
-import type { MidnightTakeableOffer } from "../actions/midnight/types.js";
-import { validatePositiveInput } from "../helpers/validatePositiveInput.js";
-import { InvalidBigIntInputError } from "../types/index.js";
+import type { MidnightTakeableOffer } from '../actions/midnight/types.js';
+
+import { validatePositiveInput } from '../helpers/validatePositiveInput.js';
+import { InvalidBigIntInputError } from '../types/index.js';
 
 /**
  * Rejects a non-bigint value before it reaches a comparison that would coerce it or an encoder that would fail opaquely.
@@ -9,7 +10,7 @@ import { InvalidBigIntInputError } from "../types/index.js";
  * @internal
  */
 export const requireAdapterBigInt = (field: string, value: unknown): void => {
-  if (typeof value !== "bigint") {
+  if (typeof value !== 'bigint') {
     throw new InvalidBigIntInputError(field, value);
   }
 };
@@ -21,7 +22,7 @@ export const requireAdapterBigInt = (field: string, value: unknown): void => {
  * @internal
  */
 export const validateAdapterFillUnits = (
-  takeableOffers: readonly Pick<MidnightTakeableOffer, "units">[],
+  takeableOffers: readonly Pick<MidnightTakeableOffer, 'units'>[],
 ): void => {
   for (const [index, { units }] of takeableOffers.entries()) {
     const field = `takeableOffers[${index}].units`;

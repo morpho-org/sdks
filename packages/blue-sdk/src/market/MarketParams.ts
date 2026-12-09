@@ -1,12 +1,11 @@
-import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
-import { marketParamsAbi } from "@morpho-org/morpho-ts/abis/marketParams";
-import { decodeAbiParameters, type Hex } from "viem";
-import {
-  InvalidMarketParamsError,
-  UnknownMarketParamsError,
-} from "../errors.js";
-import type { Address, BigIntish, MarketId } from "../types.js";
-import { MarketUtils } from "./MarketUtils.js";
+import { ZERO_ADDRESS } from '@morpho-org/morpho-ts';
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis/marketParams';
+import { decodeAbiParameters, type Hex } from 'viem';
+
+import type { Address, BigIntish, MarketId } from '../types.js';
+
+import { InvalidMarketParamsError, UnknownMarketParamsError } from '../errors.js';
+import { MarketUtils } from './MarketUtils.js';
 
 /** Plain input shape for Morpho Blue market params. */
 export interface IMarketParams {
@@ -20,7 +19,7 @@ export interface IMarketParams {
 /** Minimal market params shape accepted by SDK constructors and helpers. */
 export type InputMarketParams = Pick<
   MarketParams,
-  "loanToken" | "collateralToken" | "oracle" | "irm" | "lltv"
+  'loanToken' | 'collateralToken' | 'oracle' | 'irm' | 'lltv'
 >;
 
 /** ABI tuple definition for Morpho Blue market params. */
@@ -116,8 +115,7 @@ export class MarketParams implements IMarketParams {
     this.lltv = BigInt(lltv);
 
     this.id = MarketUtils.getMarketId(params);
-    this.liquidationIncentiveFactor =
-      MarketUtils.getLiquidationIncentiveFactor(params);
+    this.liquidationIncentiveFactor = MarketUtils.getLiquidationIncentiveFactor(params);
 
     MarketParams._CACHE[this.id] = this;
   }

@@ -1,12 +1,13 @@
-import type { Address } from "viem";
-import { validateUint256Field } from "../../../helpers/validate.js";
-import { getZeroExLeverageBundle } from "../../../helpers/zeroExQuote.js";
+import type { Address } from 'viem';
+
+import { validateUint256Field } from '../../../helpers/validate.js';
+import { getZeroExLeverageBundle } from '../../../helpers/zeroExQuote.js';
 import {
   type ERC20ApprovalAction,
   InvalidLeverageOperationError,
   type Transaction,
-} from "../../../types/index.js";
-import { getRequirementsApproval } from "../getRequirementsApproval.js";
+} from '../../../types/index.js';
+import { getRequirementsApproval } from '../getRequirementsApproval.js';
 
 /**
  * Computes the ERC-20 approvals a user gives ZeroExLeverageBundlesV1 so it can pull `amount` of
@@ -34,6 +35,7 @@ import { getRequirementsApproval } from "../getRequirementsApproval.js";
  * ```ts
  * import { getLeverageRequirementsApproval } from "@morpho-org/morpho-sdk";
  *
+ * const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
  * // None ships yet: register a verified zeroExLeverageBundlesV1 address with `registerCustomAddresses` first.
  * const txs = getLeverageRequirementsApproval({
  *   chainId: 8453,
@@ -54,15 +56,15 @@ export const getLeverageRequirementsApproval = (params: {
   const { chainId, token, amount, allowance } = params;
   // A JavaScript caller can omit a field; an unknown pull or allowance must never get an approval.
   for (const [field, value] of [
-    ["amount", amount],
-    ["allowance", allowance],
+    ['amount', amount],
+    ['allowance', allowance],
   ] as const) {
-    if (typeof value !== "bigint") {
+    if (typeof value !== 'bigint') {
       throw new InvalidLeverageOperationError(field, value);
     }
   }
-  validateUint256Field("amount", amount);
-  validateUint256Field("allowance", allowance);
+  validateUint256Field('amount', amount);
+  validateUint256Field('allowance', allowance);
 
   const spender = getZeroExLeverageBundle(chainId);
   return getRequirementsApproval({

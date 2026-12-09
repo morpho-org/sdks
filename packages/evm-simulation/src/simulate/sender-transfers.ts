@@ -1,9 +1,11 @@
-import { type Address, ethAddress, isAddressEqual, zeroAddress } from "viem";
-import { UnexpectedTokenTransferError } from "../errors.js";
-import type { Transfer } from "../types.js";
-import { resolveApprovalLimits } from "./approval-limits.js";
-import type { ResolvedApprovalOperation } from "./backends/resolve-assets.js";
-import { PAIRED_EMITTERS } from "./paired-emitters.js";
+import { type Address, ethAddress, isAddressEqual, zeroAddress } from 'viem';
+
+import type { Transfer } from '../types.js';
+import type { ResolvedApprovalOperation } from './backends/resolve-assets.js';
+
+import { UnexpectedTokenTransferError } from '../errors.js';
+import { resolveApprovalLimits } from './approval-limits.js';
+import { PAIRED_EMITTERS } from './paired-emitters.js';
 
 /** Resolve spendable tokens from operation subjects and approval tokens, never explicit approvals. @internal */
 export function resolveSenderSpendTokens(params: {
@@ -18,38 +20,38 @@ export function resolveSenderSpendTokens(params: {
     .map((operation, index) => ({ ...operation, index }))
     .filter(
       ({ limit }) =>
-        limit.type !== "blueBorrow" &&
-        limit.type !== "blueWithdrawCollateral" &&
-        (limit.type !== "blueSupplyCollateralBorrow" ||
+        limit.type !== 'blueBorrow' &&
+        limit.type !== 'blueWithdrawCollateral' &&
+        (limit.type !== 'blueSupplyCollateralBorrow' ||
           (limit.inputs === undefined
             ? (limit.quote.collateralSupplied ?? 0n) > 0n
             : limit.inputs.collateralAssets !== undefined)) &&
-        (limit.type !== "blueRepayWithdrawCollateral" ||
+        (limit.type !== 'blueRepayWithdrawCollateral' ||
           (limit.inputs === undefined
             ? limit.quote.sharesBurned !== undefined
             : limit.inputs.repay !== undefined)) &&
-        (limit.type !== "midnightRepayWithdrawCollateral" ||
+        (limit.type !== 'midnightRepayWithdrawCollateral' ||
           limit.quote.debtRepaid !== undefined ||
           limit.position?.maxDebt !== undefined),
     );
   const allowed = new Set(
-    resolveApprovalLimits({ ...params, operations }).approvals.flatMap(
-      (entry) => (entry.type === "token" ? [entry.token.toLowerCase()] : []),
+    resolveApprovalLimits({ ...params, operations }).approvals.flatMap((entry) =>
+      entry.type === 'token' ? [entry.token.toLowerCase()] : [],
     ),
   );
   for (const { limit } of operations) {
     switch (limit.type) {
-      case "vaultV1Withdraw":
-      case "vaultV1Redeem":
-      case "vaultV2Withdraw":
-      case "vaultV2Redeem":
-      case "vaultV1InKindRedeem":
-      case "vaultV2InKindRedeem":
-      case "vaultV2ForceWithdraw":
-      case "vaultV2ForceRedeem":
+      case 'vaultV1Withdraw':
+      case 'vaultV1Redeem':
+      case 'vaultV2Withdraw':
+      case 'vaultV2Redeem':
+      case 'vaultV1InKindRedeem':
+      case 'vaultV2InKindRedeem':
+      case 'vaultV2ForceWithdraw':
+      case 'vaultV2ForceRedeem':
         allowed.add(limit.vault.toLowerCase());
         break;
-      case "vaultV1MigrateToV2":
+      case 'vaultV1MigrateToV2':
         allowed.add(limit.sourceVault.toLowerCase());
         break;
     }
@@ -64,8 +66,7 @@ export function resolveSenderSpendTokens(params: {
           ...params,
           operations: [operation],
         }).approvals.some(
-          (entry) =>
-            entry.type === "token" && isAddressEqual(entry.token, wNative),
+          (entry) => entry.type === 'token' && isAddressEqual(entry.token, wNative),
         ),
     )
   ) {
@@ -99,9 +100,7 @@ export function findUnexpectedSenderTransfers(params: {
     }
     const sends = isAddressEqual(from, params.owner);
     const receives = isAddressEqual(to, params.owner);
-    const budget = isAddressEqual(token, ethAddress)
-      ? params.nativeValueBudget
-      : undefined;
+    const budget = isAddressEqual(token, ethAddress) ? params.nativeValueBudget : undefined;
     if (budget !== undefined && (!sends || receives)) {
       continue;
     }
@@ -124,8 +123,7 @@ export function findUnexpectedSenderTransfers(params: {
   }
   return [...tokens.values()].flatMap(({ token, net, recipients, outgoing }) =>
     (
-      isAddressEqual(token, ethAddress) &&
-      params.nativeValueBudget !== undefined
+      isAddressEqual(token, ethAddress) && params.nativeValueBudget !== undefined
         ? -net > params.nativeValueBudget
         : net < 0n || outgoing
     )

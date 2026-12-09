@@ -1,24 +1,21 @@
-import type { Address, Hex } from "viem";
-import {
-  type Market,
-  MarketParams,
-  marketParamsAbi,
-} from "../../market/index.js";
-import { MathLib } from "../../math/MathLib.js";
-import type { BigIntish, Hash, MarketId } from "../../types.js";
-import { CapacityLimitReason } from "../../utils.js";
-import type { IVaultV2Allocation } from "./VaultV2.js";
-import type {
-  IAccrualVaultV2Adapter,
-  IVaultV2Adapter,
-} from "./VaultV2Adapter.js";
-import { VaultV2Adapter } from "./VaultV2Adapter.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+import type { Address, Hex } from 'viem';
+
+import type { BigIntish, Hash, MarketId } from '../../types.js';
+import type { IVaultV2Allocation } from './VaultV2.js';
+import type { IAccrualVaultV2Adapter, IVaultV2Adapter } from './VaultV2Adapter.js';
+
+import { type Market, MarketParams, marketParamsAbi } from '../../market/index.js';
+import { MathLib } from '../../math/MathLib.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { VaultV2Adapter } from './VaultV2Adapter.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
 /** Plain input shape for a Vault V2 Morpho Blue market adapter using market ids. */
-export interface IVaultV2MorphoMarketV1AdapterV2
-  extends Omit<IVaultV2Adapter, "adapterId" | "type"> {
-  type?: "VaultV2MorphoMarketV1AdapterV2";
+export interface IVaultV2MorphoMarketV1AdapterV2 extends Omit<
+  IVaultV2Adapter,
+  'adapterId' | 'type'
+> {
+  type?: 'VaultV2MorphoMarketV1AdapterV2';
   marketIds: MarketId[];
   adaptiveCurveIrm: Address;
   supplyShares: Record<MarketId, bigint>;
@@ -29,7 +26,7 @@ export class VaultV2MorphoMarketV1AdapterV2
   extends VaultV2Adapter
   implements IVaultV2MorphoMarketV1AdapterV2
 {
-  public declare readonly type: "VaultV2MorphoMarketV1AdapterV2";
+  declare public readonly type: 'VaultV2MorphoMarketV1AdapterV2';
 
   /**
    * Returns the adapter-wide allocation-cap id.
@@ -86,8 +83,8 @@ export class VaultV2MorphoMarketV1AdapterV2
    */
   static adapterMarketCapId(address: Address, params: MarketParams) {
     return VaultV2Utils.capId({
-      tag: "this/marketParams",
-      params: [{ type: "address" }, marketParamsAbi],
+      tag: 'this/marketParams',
+      params: [{ type: 'address' }, marketParamsAbi],
       values: [address, params],
     });
   }
@@ -104,10 +101,8 @@ export class VaultV2MorphoMarketV1AdapterV2
   }: IVaultV2MorphoMarketV1AdapterV2) {
     super({
       ...vaultV2Adapter,
-      type: "VaultV2MorphoMarketV1AdapterV2",
-      adapterId: VaultV2MorphoMarketV1AdapterV2.adapterCapId(
-        vaultV2Adapter.address,
-      ),
+      type: 'VaultV2MorphoMarketV1AdapterV2',
+      adapterId: VaultV2MorphoMarketV1AdapterV2.adapterCapId(vaultV2Adapter.address),
     });
 
     this.marketIds = marketIds;
@@ -144,11 +139,7 @@ export class VaultV2MorphoMarketV1AdapterV2
    */
   public ids(
     params: MarketParams,
-  ): readonly [
-    adapterCapId: Hash,
-    collateralCapId: Hash,
-    adapterMarketCapId: Hash,
-  ] {
+  ): readonly [adapterCapId: Hash, collateralCapId: Hash, adapterMarketCapId: Hash] {
     return [
       this.adapterId,
       VaultV2MorphoMarketV1AdapterV2.collateralCapId(params.collateralToken),
@@ -158,8 +149,7 @@ export class VaultV2MorphoMarketV1AdapterV2
 }
 
 /** Plain input shape for an accrued Vault V2 Morpho Blue market-id adapter. */
-export interface IAccrualVaultV2MorphoMarketV1AdapterV2
-  extends IVaultV2MorphoMarketV1AdapterV2 {}
+export interface IAccrualVaultV2MorphoMarketV1AdapterV2 extends IVaultV2MorphoMarketV1AdapterV2 {}
 
 /** Represents an accrued Vault V2 Morpho Blue market-id adapter. */
 export class AccrualVaultV2MorphoMarketV1AdapterV2
@@ -221,9 +211,7 @@ export class AccrualVaultV2MorphoMarketV1AdapterV2
     return new AccrualVaultV2MorphoMarketV1AdapterV2(
       this,
       this.markets.map((market) =>
-        (this.supplyShares[market.id] ?? 0n) === 0n
-          ? market
-          : market.accrueInterest(timestamp),
+        (this.supplyShares[market.id] ?? 0n) === 0n ? market : market.accrueInterest(timestamp),
       ),
     );
   }
@@ -266,28 +254,21 @@ export class AccrualVaultV2MorphoMarketV1AdapterV2
    * ) ?? 0n;
    * ```
    */
-  pendingAllocationIncrease(
-    data: Hex,
-    allocations: readonly IVaultV2Allocation[],
-  ): bigint {
+  pendingAllocationIncrease(data: Hex, allocations: readonly IVaultV2Allocation[]): bigint {
     const params = MarketParams.fromHex(data);
-    const id = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-      this.address,
-      params,
-    );
+    const id = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(this.address, params);
     const recorded = allocations.find((allocation) => allocation.id === id);
     if (recorded == null) {
       return 0n;
     }
     const currentMarket = this.markets.find((entry) => entry.id === params.id);
-    const assets =
-      currentMarket?.toSupplyAssets(this.supplyShares[params.id] ?? 0n) ?? 0n;
+    const assets = currentMarket?.toSupplyAssets(this.supplyShares[params.id] ?? 0n) ?? 0n;
     return MathLib.zeroFloorSub(assets, recorded.allocation);
   }
 
   maxWithdraw(data: Hex) {
     const marketId = MarketParams.fromHex(data).id;
-    // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+    // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
     const market = this.markets.find((market) => market.id === marketId);
 
     return (

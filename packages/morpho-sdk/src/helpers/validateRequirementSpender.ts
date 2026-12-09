@@ -1,20 +1,17 @@
-import {
-  type Address,
-  getChainAddresses,
-  isZeroExLeverageChain,
-} from "@morpho-org/blue-sdk";
-import { isAddressEqual } from "viem";
-import { UnsupportedErc20ApprovalSpenderError } from "../types/index.js";
+import { type Address, getChainAddresses, isZeroExLeverageChain } from '@morpho-org/blue-sdk';
+import { isAddressEqual } from 'viem';
+
+import { UnsupportedErc20ApprovalSpenderError } from '../types/index.js';
 
 /** Supported spender slots that can be validated against the chain address registry. */
 export type RequirementSpenderKey =
-  | "permit2"
-  | "midnight"
-  | "midnightBundlesV2"
-  | "vaultExitBundlesV1"
-  | "vaultBundlesV1"
-  | "blueBundlesV1"
-  | "zeroExLeverageBundlesV1";
+  | 'permit2'
+  | 'midnight'
+  | 'midnightBundlesV2'
+  | 'vaultExitBundlesV1'
+  | 'vaultBundlesV1'
+  | 'blueBundlesV1'
+  | 'zeroExLeverageBundlesV1';
 
 /**
  * Validates that a requirement encoder spender matches one of the allowed chain addresses.
@@ -43,9 +40,7 @@ export const validateRequirementSpender = (params: {
   readonly spender: Address;
   readonly allowed: readonly RequirementSpenderKey[];
 }): void => {
-  const { permit2, midnight, midnightBundlesV2, bundles } = getChainAddresses(
-    params.chainId,
-  );
+  const { permit2, midnight, midnightBundlesV2, bundles } = getChainAddresses(params.chainId);
   const addresses = {
     permit2,
     midnight,
@@ -62,8 +57,7 @@ export const validateRequirementSpender = (params: {
 
   if (
     !supportedSpenders.some(
-      (supported) =>
-        supported != null && isAddressEqual(params.spender, supported),
+      (supported) => supported != null && isAddressEqual(params.spender, supported),
     )
   ) {
     throw new UnsupportedErc20ApprovalSpenderError({

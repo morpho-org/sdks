@@ -1,16 +1,13 @@
-import {
-  ChainId,
-  getChainAddress,
-  getChainAddresses,
-} from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/morpho-ts/abis";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { getErpcForkUrl } from "@morpho-org/test";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { ChainId, getChainAddress, getChainAddresses } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/morpho-ts/abis';
+import { getErpcForkUrl } from '@morpho-org/test';
 import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
-} from "@morpho-org/test/midnight";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/test/midnight';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -19,15 +16,16 @@ import {
   parseEther,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   etchMidnightAdapterBundle,
   registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
-} from "../src/midnightAdapterBundle.js";
-import { midnightAdapterBundlesV1SellAbi } from "./midnightAdapterBundlesV1SellAbi.js";
+} from '../src/midnightAdapterBundle.js';
+import { midnightAdapterBundlesV1SellAbi } from './midnightAdapterBundlesV1SellAbi.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -35,10 +33,10 @@ const test = createViemTest(base, {
   redactForkUrl: true,
 });
 
-const bundle: Address = "0x0000000000000000000000000000000000090000";
-const nonAllocator: Address = "0x0000000000000000000000000000000000090001";
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
+const bundle: Address = '0x0000000000000000000000000000000000090000';
+const nonAllocator: Address = '0x0000000000000000000000000000000000090001';
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
 
 registerMidnightAdapterBundlesV1(ChainId.BaseMainnet, bundle);
 
@@ -64,10 +62,10 @@ const setUpSellAll = async (client: AnvilTestClient<typeof base>) => {
     loanToken: usdc,
     collateralParams: [
       {
-        token: getChainAddress(ChainId.BaseMainnet, "wNative"),
-        lltv: parseEther("0.77"),
-        liquidationCursor: parseEther("0.3"),
-        oracle: "0x0000000000000000000000000000000000080000",
+        token: getChainAddress(ChainId.BaseMainnet, 'wNative'),
+        lltv: parseEther('0.77'),
+        liquidationCursor: parseEther('0.3'),
+        oracle: '0x0000000000000000000000000000000000080000',
       },
     ],
     maturity: timestamp + 30n * 86_400n,
@@ -80,44 +78,33 @@ const setUpSellAll = async (client: AnvilTestClient<typeof base>) => {
     sellAll: {
       address: bundle,
       abi: midnightAdapterBundlesV1SellAbi,
-      functionName: "midnightAdapterBundlesV1SellWithUnitsTarget",
-      args: [
-        adapters[0]!.address,
-        market,
-        maxUint256,
-        0n,
-        [],
-        timestamp + 3_600n,
-      ],
+      functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
+      args: [adapters[0]!.address, market, maxUint256, 0n, [], timestamp + 3_600n],
     } as const,
   };
 };
 
-describe("MidnightAdapterBundlesV1 fixture on a Base fork", () => {
-  test("default: the registered allocator bundle accepts a sell-all call with no credit to sell", async ({
+describe('MidnightAdapterBundlesV1 fixture on a Base fork', () => {
+  test('default: the registered allocator bundle accepts a sell-all call with no credit to sell', async ({
     client,
   }) => {
     const { vault, sellAll } = await setUpSellAll(client);
 
-    expect(
-      getChainAddresses(ChainId.BaseMainnet).bundles?.midnightAdapterBundlesV1,
-    ).toBe(bundle);
+    expect(getChainAddresses(ChainId.BaseMainnet).bundles?.midnightAdapterBundlesV1).toBe(bundle);
     expect(
       await client.readContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "isAllocator",
+        functionName: 'isAllocator',
         args: [bundle],
       }),
     ).toBe(true);
     const hash = await client.writeContract(sellAll);
     const { status } = await client.waitForTransactionReceipt({ hash });
-    expect(status).toBe("success");
+    expect(status).toBe('success');
   });
 
-  test("error: Unauthorized when a non-allocator calls the bundle", async ({
-    client,
-  }) => {
+  test('error: Unauthorized when a non-allocator calls the bundle', async ({ client }) => {
     const { sellAll } = await setUpSellAll(client);
 
     const error = await client
@@ -126,9 +113,7 @@ describe("MidnightAdapterBundlesV1 fixture on a Base fork", () => {
 
     expect(error).toBeInstanceOf(BaseError);
     expect(
-      (error as BaseError).walk(
-        (cause) => cause instanceof ContractFunctionRevertedError,
-      ),
-    ).toMatchObject({ data: { errorName: "Unauthorized" } });
+      (error as BaseError).walk((cause) => cause instanceof ContractFunctionRevertedError),
+    ).toMatchObject({ data: { errorName: 'Unauthorized' } });
   });
 });

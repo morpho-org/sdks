@@ -1,14 +1,8 @@
-import {
-  type AccrualVault,
-  AccrualVaultV2,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import {
-  NonPositiveInputError,
-  VaultV2ForceWithdrawZeroSharePriceError,
-} from "../types/index.js";
-import { MAX_ABSOLUTE_SHARE_PRICE } from "./constant.js";
-import { validateSlippageTolerance } from "./validate.js";
+import { type AccrualVault, AccrualVaultV2, MathLib } from '@morpho-org/blue-sdk';
+
+import { NonPositiveInputError, VaultV2ForceWithdrawZeroSharePriceError } from '../types/index.js';
+import { MAX_ABSOLUTE_SHARE_PRICE } from './constant.js';
+import { validateSlippageTolerance } from './validate.js';
 
 /**
  * Computes the minimum Vault V2 force-withdraw share price (in RAY, 1e27) for slippage protection.
@@ -62,10 +56,10 @@ export function computeMinForceWithdrawSharePrice(params: {
   validateSlippageTolerance(slippageTolerance);
   // A zero on either side would yield `minSharePriceE27 = 0`, i.e. no bound at all.
   if (withdrawnAssets <= 0n) {
-    throw new NonPositiveInputError("withdrawnAssets", withdrawnAssets);
+    throw new NonPositiveInputError('withdrawnAssets', withdrawnAssets);
   }
   if (sharesBurnt <= 0n) {
-    throw new NonPositiveInputError("sharesBurnt", sharesBurnt);
+    throw new NonPositiveInputError('sharesBurnt', sharesBurnt);
   }
 
   const minSharePriceE27 = MathLib.mulDivDown(
@@ -133,7 +127,7 @@ export const computeVaultMaxSharePrice = (params: {
   readonly slippageTolerance: bigint;
 }): bigint => {
   if (params.assets <= 0n) {
-    throw new NonPositiveInputError("assets", params.assets);
+    throw new NonPositiveInputError('assets', params.assets);
   }
   validateSlippageTolerance(params.slippageTolerance);
   const accrualTimestamp =
@@ -150,18 +144,14 @@ export const computeVaultMaxSharePrice = (params: {
   // endpoints — the minimum previewed shares — mirroring the `max(current, accrued)` shares the
   // sibling `computeVaultMaxShareAllowance` authorizes.
   const shares = MathLib.min(
-    params.vaultData.toShares(params.assets, "Down"),
-    accruedVault.toShares(params.assets, "Down"),
+    params.vaultData.toShares(params.assets, 'Down'),
+    accruedVault.toShares(params.assets, 'Down'),
   );
   if (shares <= 0n) {
-    throw new NonPositiveInputError("shares", shares);
+    throw new NonPositiveInputError('shares', shares);
   }
   return MathLib.min(
-    MathLib.mulDivUp(
-      params.assets,
-      MathLib.wToRay(MathLib.WAD + params.slippageTolerance),
-      shares,
-    ),
+    MathLib.mulDivUp(params.assets, MathLib.wToRay(MathLib.WAD + params.slippageTolerance), shares),
     MAX_ABSOLUTE_SHARE_PRICE,
   );
 };
@@ -214,26 +204,23 @@ export const computeVaultMaxShareAllowance = (params: {
   readonly slippageTolerance: bigint;
 }): bigint => {
   if (params.assets <= 0n) {
-    throw new NonPositiveInputError("assets", params.assets);
+    throw new NonPositiveInputError('assets', params.assets);
   }
   validateSlippageTolerance(params.slippageTolerance);
   const isVaultV2 = params.vaultData instanceof AccrualVaultV2;
   const accruedVault = isVaultV2
-    ? params.vaultData.accrueInterest(
-        MathLib.max(params.deadline, params.vaultData.lastUpdate),
-      ).vault
+    ? params.vaultData.accrueInterest(MathLib.max(params.deadline, params.vaultData.lastUpdate))
+        .vault
     : params.vaultData.accrueInterest(params.deadline);
   const previewedShares = MathLib.max(
-    params.vaultData.toShares(params.assets, "Up"),
-    accruedVault.toShares(params.assets, "Up"),
+    params.vaultData.toShares(params.assets, 'Up'),
+    accruedVault.toShares(params.assets, 'Up'),
   );
   if (previewedShares <= 0n) {
-    throw new NonPositiveInputError("shares", previewedShares);
+    throw new NonPositiveInputError('shares', previewedShares);
   }
   const needsLossBuffer =
-    isVaultV2 ||
-    !("lostAssets" in params.vaultData) ||
-    params.vaultData.lostAssets == null;
+    isVaultV2 || !('lostAssets' in params.vaultData) || params.vaultData.lostAssets == null;
   return needsLossBuffer
     ? MathLib.wDivUp(previewedShares, MathLib.WAD - params.slippageTolerance)
     : previewedShares;

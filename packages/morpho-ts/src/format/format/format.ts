@@ -1,14 +1,14 @@
-import { getEnUSNumberToLocalParts } from "../locale.js";
+import { getEnUSNumberToLocalParts } from '../locale.js';
 
 /**
  * Enum representing the available formatter types.
  */
 export enum Format {
-  number = "number",
-  commas = "commas",
-  short = "short",
-  hex = "hex",
-  percent = "percent",
+  number = 'number',
+  commas = 'commas',
+  short = 'short',
+  hex = 'hex',
+  percent = 'percent',
 }
 
 interface UniversalFormatOptions {
@@ -53,16 +53,11 @@ type FormatOptions =
   | FormatCommasOptions
   | FormatPercentOptions;
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
-const insertString = (
-  value: string,
-  index: number,
-  substr: string,
-  fillWith?: string,
-) => {
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
+const insertString = (value: string, index: number, substr: string, fillWith?: string) => {
   let offset = index < 0 ? value.length + index : index;
 
-  let filler = "";
+  let filler = '';
   if (offset < 0) {
     /* v8 ignore next -- callers only omit fillWith when offset stays non-negative. */
     if (fillWith) {
@@ -76,57 +71,50 @@ const insertString = (
 const RANGES = [
   {
     minDecimals: 24,
-    symbol: "Y",
+    symbol: 'Y',
   },
   {
     minDecimals: 21,
-    symbol: "Z",
+    symbol: 'Z',
   },
   {
     minDecimals: 18,
-    symbol: "E",
+    symbol: 'E',
   },
   {
     minDecimals: 15,
-    symbol: "P",
+    symbol: 'P',
   },
   {
     minDecimals: 12,
-    symbol: "T",
+    symbol: 'T',
   },
   {
     minDecimals: 9,
-    symbol: "B",
+    symbol: 'B',
   },
   {
     minDecimals: 6,
-    symbol: "M",
+    symbol: 'M',
   },
   {
     minDecimals: 4,
     power: 3,
-    symbol: "k",
+    symbol: 'k',
   },
 ];
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 const _formatShort = (
   bi: bigint,
   decimals: number,
-  formatOptions: Omit<FormatShortOptions, "format">,
+  formatOptions: Omit<FormatShortOptions, 'format'>,
 ) => {
   const stringValue = bi.toString();
-  const params = RANGES.find(
-    (range) => stringValue.length > range.minDecimals + decimals,
-  );
+  const params = RANGES.find((range) => stringValue.length > range.minDecimals + decimals);
   if (params) {
     return (
       _applyOptions(
-        insertString(
-          stringValue,
-          -((params.power ?? params.minDecimals) + decimals),
-          ".",
-          "0",
-        ),
+        insertString(stringValue, -((params.power ?? params.minDecimals) + decimals), '.', '0'),
         formatOptions,
       ) + params.symbol
     );
@@ -135,47 +123,42 @@ const _formatShort = (
     return _formatCommas(bi, decimals, formatOptions);
   }
   return _applyOptions(
-    decimals ? insertString(stringValue, -decimals, ".", "0") : stringValue,
+    decimals ? insertString(stringValue, -decimals, '.', '0') : stringValue,
     formatOptions,
   );
 };
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 const _formatCommas = (
   bi: bigint,
   decimals: number,
-  formatOptions: Omit<FormatCommasOptions, "format">,
+  formatOptions: Omit<FormatCommasOptions, 'format'>,
 ) => {
-  const stringValue = decimals
-    ? insertString(bi.toString(), -decimals, ".", "0")
-    : bi.toString();
+  const stringValue = decimals ? insertString(bi.toString(), -decimals, '.', '0') : bi.toString();
 
-  const [wholePart = "", decimalPart] = stringValue.split(".");
+  const [wholePart = '', decimalPart] = stringValue.split('.');
 
   return _applyOptions(
-    wholePart.split("").reduce(
-      // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+    wholePart.split('').reduce(
+      // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
       (formattedNumber, digit, i, arr) =>
-        `${formattedNumber}${!i || (arr.length - i) % 3 ? "" : ","}${digit}`,
-      "",
-    ) + (decimalPart ? `.${decimalPart}` : ""),
+        `${formattedNumber}${!i || (arr.length - i) % 3 ? '' : ','}${digit}`,
+      '',
+    ) + (decimalPart ? `.${decimalPart}` : ''),
     formatOptions,
   );
 };
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 const _formatNumber = (
   bi: bigint,
   decimals: number,
-  formatOptions: Omit<FormatNumberOptions, "format">,
+  formatOptions: Omit<FormatNumberOptions, 'format'>,
 ) => {
   if (decimals === 0) {
     return _applyOptions(bi.toString(), formatOptions);
   }
-  return _applyOptions(
-    insertString(bi.toString(), -decimals, ".", "0"),
-    formatOptions,
-  );
+  return _applyOptions(insertString(bi.toString(), -decimals, '.', '0'), formatOptions);
 };
 
 const _withUnit = (value: string, unit?: string) => {
@@ -183,41 +166,36 @@ const _withUnit = (value: string, unit?: string) => {
     return value;
   }
   switch (unit) {
-    case "$":
+    case '$':
       return `$${value}`;
     /* v8 ignore next -- empty string is handled by the falsy-unit guard above. */
-    case "":
-    case "%":
+    case '':
+    case '%':
       return `${value}${unit}`;
     default:
       return `${value} ${unit}`;
   }
 };
 
-const _applyOptions = (
-  value: string,
-  formatOptions: Omit<BaseFormatOptions, "format">,
-) => {
-  let [wholePart, decimalPart = ""] = value.split(".");
+const _applyOptions = (value: string, formatOptions: Omit<BaseFormatOptions, 'format'>) => {
+  const [wholePart, initialDecimalPart = ''] = value.split('.');
+  let decimalPart = initialDecimalPart;
   const isZero = value.match(/[1-9]/)?.index === undefined;
 
   if (formatOptions.digits !== undefined) {
-    decimalPart = decimalPart + "0".repeat(formatOptions.digits);
+    decimalPart = decimalPart + '0'.repeat(formatOptions.digits);
     decimalPart = decimalPart.slice(0, formatOptions.digits);
   }
 
   if (formatOptions.removeTrailingZero) {
-    decimalPart = decimalPart.replace(/\.?0+$/, "");
+    decimalPart = decimalPart.replace(/\.?0+$/, '');
   }
 
-  // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
-  value = (wholePart || "0") + (decimalPart ? `.${decimalPart}` : "");
+  // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
+  value = (wholePart || '0') + (decimalPart ? `.${decimalPart}` : '');
 
-  const { value: _value, decimalSymbol } = getEnUSNumberToLocalParts(
-    value,
-    formatOptions.locale,
-  );
-  // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+  const { value: _value, decimalSymbol } = getEnUSNumberToLocalParts(value, formatOptions.locale);
+  // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
   value = _value;
 
   const firstNonZero = value.match(/[1-9]/);
@@ -227,7 +205,7 @@ const _applyOptions = (
     !isZero &&
     formatOptions.readable
   ) {
-    return `< 0${decimalSymbol}${"0".repeat(formatOptions.digits - 1)}1`;
+    return `< 0${decimalSymbol}${'0'.repeat(formatOptions.digits - 1)}1`;
   }
 
   return value;
@@ -235,8 +213,8 @@ const _applyOptions = (
 
 const numberToScaledBigInt = (value: number, decimals: number): bigint => {
   const str = decimals <= 100 ? value.toFixed(decimals) : value.toString();
-  const [significant = "", exp] = str.split(/[eE]/);
-  const [whole, digits = ""] = significant.split(".");
+  const [significant = '', exp] = str.split(/[eE]/);
+  const [whole, digits = ''] = significant.split('.');
   const coefficient = BigInt(whole + digits);
   const shift = decimals + Number(exp ?? 0) - digits.length;
   if (shift >= 0) {
@@ -245,19 +223,18 @@ const numberToScaledBigInt = (value: number, decimals: number): bigint => {
 
   const divisor = 10n ** BigInt(-shift);
   const magnitude = coefficient < 0n ? -coefficient : coefficient;
-  const rounded =
-    magnitude / divisor + ((magnitude % divisor) * 2n >= divisor ? 1n : 0n);
+  const rounded = magnitude / divisor + ((magnitude % divisor) * 2n >= divisor ? 1n : 0n);
   return coefficient < 0n ? -rounded : rounded;
 };
 
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 function formatBI(
   bi: bigint,
   decimals: number,
   formatOptions: FormatOptions = { format: Format.hex },
 ): string {
   if (formatOptions.format === Format.hex) {
-    return (formatOptions.prefix ? "0x" : "") + bi.toString(16);
+    return (formatOptions.prefix ? '0x' : '') + bi.toString(16);
   }
 
   if (formatOptions.max != null) {
@@ -293,21 +270,18 @@ function formatBI(
       break;
   }
 
-  let sign = formatOptions.sign ? "+" : "";
+  let sign = formatOptions.sign ? '+' : '';
   if (isNegative && /[1-9]/.test(value)) {
-    sign = "-";
+    sign = '-';
   }
   return sign + _withUnit(value, formatOptions.unit);
 }
 
 type FormatterWithDefault<F extends BaseFormatter> = {
-  of(
-    value: bigint | null | undefined,
-    decimals: number | null | undefined,
-  ): string;
+  of(value: bigint | null | undefined, decimals: number | null | undefined): string;
   of(value: number | null | undefined): string;
 } & {
-  [K in keyof Omit<F, "of">]: F[K] extends (...args: infer A) => F
+  [K in keyof Omit<F, 'of'>]: F[K] extends (...args: infer A) => F
     ? (...args: A) => FormatterWithDefault<F>
     : F[K];
 };
@@ -408,24 +382,19 @@ export abstract class BaseFormatter {
     value: T,
     decimals: D,
   ): Exclude<T, bigint> | Exclude<D, number> | string;
-  of<T extends number | null | undefined>(
-    value: T,
-  ): Exclude<T, number> | string;
-  of(
-    value: bigint | number | null | undefined,
-    decimals?: number | null | undefined,
-  ) {
+  of<T extends number | null | undefined>(value: T): Exclude<T, number> | string;
+  of(value: bigint | number | null | undefined, decimals?: number | null | undefined) {
     if (value == null) {
       return this._options.default ?? value;
     }
 
-    if (typeof value === "number") {
+    if (typeof value === 'number') {
       if (!Number.isFinite(value)) {
         return this._options.default ?? String(value);
       }
       const str = value.toString();
-      const [significant = "", exp] = str.split(/[eE]/);
-      const [, digits = ""] = significant.split(".");
+      const [significant = '', exp] = str.split(/[eE]/);
+      const [, digits = ''] = significant.split('.');
 
       const numberExp = Number(exp ?? 0);
 
@@ -918,12 +887,12 @@ export class PercentFormatter extends CommonFormatter {
 }
 
 type TDefaultOptions = {
-  all: Partial<Omit<BaseFormatOptions, "format">>;
-  number: Partial<Omit<FormatNumberOptions, "format">>;
-  short: Partial<Omit<FormatShortOptions, "format">>;
-  percent: Partial<Omit<FormatPercentOptions, "format">>;
-  commas: Partial<Omit<FormatCommasOptions, "format">>;
-  hex: Partial<Omit<FormatHexOptions, "format">>;
+  all: Partial<Omit<BaseFormatOptions, 'format'>>;
+  number: Partial<Omit<FormatNumberOptions, 'format'>>;
+  short: Partial<Omit<FormatShortOptions, 'format'>>;
+  percent: Partial<Omit<FormatPercentOptions, 'format'>>;
+  commas: Partial<Omit<FormatCommasOptions, 'format'>>;
+  hex: Partial<Omit<FormatHexOptions, 'format'>>;
 };
 
 type TFormatters = {
@@ -988,10 +957,7 @@ export function createFormat<
     | FormatCommasOptions
     | FormatHexOptions
   > & { [K in keyof TDefaultOptions]?: never } = {},
->(
-  defaultOptions: Partial<TDefaultOptions> = {},
-  customFormatters: TCustom = {} as TCustom,
-) {
+>(defaultOptions: Partial<TDefaultOptions> = {}, customFormatters: TCustom = {} as TCustom) {
   const formatters = {
     get hex() {
       return new HexFormatter({ ...defaultOptions.all, ...defaultOptions.hex });
@@ -1062,7 +1028,7 @@ export function createFormat<
      * Return the value as a percent based stringified number (10.00 instead of 0.1)
      */
     readonly percent: PercentFormatter;
-  } & { readonly [K in keyof TCustom]: TFormatters[TCustom[K]["format"]] };
+  } & { readonly [K in keyof TCustom]: TFormatters[TCustom[K]['format']] };
 }
 
 /** Default formatter collection with hex, number, commas, short, and percent formatters. */

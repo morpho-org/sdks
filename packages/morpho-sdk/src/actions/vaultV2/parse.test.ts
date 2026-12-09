@@ -1,13 +1,9 @@
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddresses } from "@morpho-org/morpho-ts";
-import {
-  decodeFunctionData,
-  IntegerOutOfRangeError,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { describe, expect, expectTypeOf, test } from "vitest";
-import { parseDeadline } from "../../helpers/parse.js";
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddresses } from '@morpho-org/morpho-ts';
+import { decodeFunctionData, IntegerOutOfRangeError, maxUint256, zeroAddress } from 'viem';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
+import { parseDeadline } from '../../helpers/parse.js';
 import {
   EmptyDeallocationsError,
   type Erc2612RequirementSignature,
@@ -18,27 +14,17 @@ import {
   NonPositiveInputError,
   ReferralFeePctExceededError,
   ReferralFeeRecipientMissingError,
-} from "../../types/index.js";
-import {
-  buildVaultV2Deposit,
-  parseVaultV2DepositInput,
-  vaultV2Deposit,
-} from "./deposit.js";
+} from '../../types/index.js';
+import { buildVaultV2Deposit, parseVaultV2DepositInput, vaultV2Deposit } from './deposit.js';
 import {
   buildVaultV2ForceRedeem,
   parseVaultV2ForceRedeem,
   vaultV2ForceRedeem,
-} from "./forceRedeem.js";
-import {
-  buildVaultV2ForceWithdraw,
-  parseVaultV2ForceWithdraw,
-} from "./forceWithdraw.js";
-import {
-  buildVaultV2InKindRedeem,
-  parseVaultV2InKindRedeem,
-} from "./inKindRedeem.js";
-import { buildVaultV2Redeem, parseVaultV2Redeem } from "./redeem.js";
-import { buildVaultV2Withdraw, parseVaultV2Withdraw } from "./withdraw.js";
+} from './forceRedeem.js';
+import { buildVaultV2ForceWithdraw, parseVaultV2ForceWithdraw } from './forceWithdraw.js';
+import { buildVaultV2InKindRedeem, parseVaultV2InKindRedeem } from './inKindRedeem.js';
+import { buildVaultV2Redeem, parseVaultV2Redeem } from './redeem.js';
+import { buildVaultV2Withdraw, parseVaultV2Withdraw } from './withdraw.js';
 
 const vault = {
   chainId: 1,
@@ -53,13 +39,13 @@ const exit = {
   minSharePriceE27: 0n,
 };
 
-describe("Vault V2 complete raw params", () => {
+describe('Vault V2 complete raw params', () => {
   test.each([{ present: [] }, { present: [0] }, { present: [1] }])(
-    "error: rejects sparse force-redeem deallocations with indexes $present",
+    'error: rejects sparse force-redeem deallocations with indexes $present',
     ({ present }) => {
       const deallocations: Parameters<
         typeof vaultV2ForceRedeem
-      >[0]["args"]["deallocations"][number][] = new Array(2);
+      >[0]['args']['deallocations'][number][] = new Array(2);
       for (const index of present) {
         deallocations[index] = { adapter: zeroAddress, amount: 1n };
       }
@@ -75,7 +61,7 @@ describe("Vault V2 complete raw params", () => {
       ).toThrow(TypeError);
     },
   );
-  test("error: complete inputs transport optional signatures, with fresh validation at each encode", () => {
+  test('error: complete inputs transport optional signatures, with fresh validation at each encode', () => {
     const signature = {
       args: {
         owner: zeroAddress,
@@ -83,10 +69,10 @@ describe("Vault V2 complete raw params", () => {
         amount: 1n,
         nonce: 0n,
         deadline: 0n,
-        signature: "0x",
+        signature: '0x',
       },
       action: {
-        type: "permit",
+        type: 'permit',
         args: { spender: zeroAddress, amount: 1n, deadline: 0n },
       },
     } as const satisfies Erc2612RequirementSignature;
@@ -118,15 +104,14 @@ describe("Vault V2 complete raw params", () => {
       () => buildVaultV2InKindRedeem(inKind),
       () => buildVaultV2ForceWithdraw(force),
       () =>
-        buildVaultV2Redeem(
-          parseVaultV2Redeem({ vault, args: { ...common, shares: 1n } }),
-          { requirementSignature: signature },
-        ),
+        buildVaultV2Redeem(parseVaultV2Redeem({ vault, args: { ...common, shares: 1n } }), {
+          requirementSignature: signature,
+        }),
     ])
       expect(encode).toThrow(NonPositiveInputError);
     expect(() => buildVaultV2Redeem(redeem, {})).not.toThrow();
   });
-  test("types: complete raw operations cannot bypass their constructors", () => {
+  test('types: complete raw operations cannot bypass their constructors', () => {
     expectTypeOf<Parameters<typeof vaultV2Deposit>[0]>().toEqualTypeOf<
       Parameters<typeof parseVaultV2DepositInput>[0]
     >();
@@ -139,9 +124,9 @@ describe("Vault V2 complete raw params", () => {
     expectTypeOf<Parameters<typeof parseVaultV2Redeem>[0]>().not.toExtend<
       Parameters<typeof buildVaultV2Redeem>[0]
     >();
-    expectTypeOf<
-      Parameters<typeof parseVaultV2ForceWithdraw>[0]
-    >().not.toExtend<Parameters<typeof buildVaultV2ForceWithdraw>[0]>();
+    expectTypeOf<Parameters<typeof parseVaultV2ForceWithdraw>[0]>().not.toExtend<
+      Parameters<typeof buildVaultV2ForceWithdraw>[0]
+    >();
     expectTypeOf<Parameters<typeof parseVaultV2InKindRedeem>[0]>().not.toExtend<
       Parameters<typeof buildVaultV2InKindRedeem>[0]
     >();
@@ -151,7 +136,7 @@ describe("Vault V2 complete raw params", () => {
   });
 
   test.each([-1n, 0n])(
-    "error: deposit share-price positivity precedes funding overflow (%s)",
+    'error: deposit share-price positivity precedes funding overflow (%s)',
     (maxSharePrice) => {
       expect(() =>
         vaultV2Deposit({
@@ -162,7 +147,7 @@ describe("Vault V2 complete raw params", () => {
     },
   );
 
-  test("behavior: complete deposit preserves normalized data without carrying a signature", () => {
+  test('behavior: complete deposit preserves normalized data without carrying a signature', () => {
     const params = {
       vault,
       args: { ...common, amount: maxUint256, maxSharePrice: maxUint256 },
@@ -173,7 +158,7 @@ describe("Vault V2 complete raw params", () => {
     expect(parsed.funding.assets).toBe(maxUint256);
   });
 
-  test("error: deposit funding/native/common precedence", () => {
+  test('error: deposit funding/native/common precedence', () => {
     expect(() =>
       vaultV2Deposit({
         vault,
@@ -207,36 +192,33 @@ describe("Vault V2 complete raw params", () => {
 
   test.each([
     [
-      "withdraw",
+      'withdraw',
       (amount: bigint, deadline = common.deadline) =>
         parseVaultV2Withdraw({ vault, args: { ...common, amount, deadline } }),
     ],
     [
-      "redeem",
+      'redeem',
       (shares: bigint, deadline = common.deadline) =>
         parseVaultV2Redeem({ vault, args: { ...common, shares, deadline } }),
     ],
     [
-      "forceWithdraw",
+      'forceWithdraw',
       (exitAssets: bigint, deadline = common.deadline) =>
         parseVaultV2ForceWithdraw({
           vault,
           args: { ...exit, exitAssets, deadline },
         }),
     ],
-  ] as const)(
-    "behavior/error: %s positive uint256 amount contract",
-    (_name, parse) => {
-      expect(() => parse(-1n, 0n)).toThrow(NonPositiveInputError);
-      expect(() => parse(0n, 0n)).toThrow(NonPositiveInputError);
-      expect(() => parse(maxUint256 + 1n, 0n)).toThrow(InputExceedsMaxError);
-      expect(() => parse(1n, 0n)).toThrow(NonPositiveInputError);
-      expect(() => parse(1n, maxUint256 + 1n)).toThrow(InputExceedsMaxError);
-      expect(() => parse(maxUint256, maxUint256)).not.toThrow();
-    },
-  );
+  ] as const)('behavior/error: %s positive uint256 amount contract', (_name, parse) => {
+    expect(() => parse(-1n, 0n)).toThrow(NonPositiveInputError);
+    expect(() => parse(0n, 0n)).toThrow(NonPositiveInputError);
+    expect(() => parse(maxUint256 + 1n, 0n)).toThrow(InputExceedsMaxError);
+    expect(() => parse(1n, 0n)).toThrow(NonPositiveInputError);
+    expect(() => parse(1n, maxUint256 + 1n)).toThrow(InputExceedsMaxError);
+    expect(() => parse(maxUint256, maxUint256)).not.toThrow();
+  });
 
-  test("error: withdrawal and redemption common fields validate deadline before referral", () => {
+  test('error: withdrawal and redemption common fields validate deadline before referral', () => {
     for (const parse of [
       () =>
         parseVaultV2Withdraw({
@@ -264,10 +246,8 @@ describe("Vault V2 complete raw params", () => {
     ).toThrow(ReferralFeePctExceededError);
   });
 
-  test("behavior/error: force-withdraw deadline, floor, referral order and zero floor", () => {
-    expect(
-      parseVaultV2ForceWithdraw({ vault, args: exit }).args.minSharePriceE27,
-    ).toBe(0n);
+  test('behavior/error: force-withdraw deadline, floor, referral order and zero floor', () => {
+    expect(parseVaultV2ForceWithdraw({ vault, args: exit }).args.minSharePriceE27).toBe(0n);
     expect(() =>
       parseVaultV2ForceWithdraw({
         vault,
@@ -310,7 +290,7 @@ describe("Vault V2 complete raw params", () => {
     ).toThrow(ReferralFeePctExceededError);
   });
 
-  test("behavior/error: in-kind parsing preserves positive-only amounts and owns empty/ordered markets", () => {
+  test('behavior/error: in-kind parsing preserves positive-only amounts and owns empty/ordered markets', () => {
     const params = {
       vault,
       args: {
@@ -355,7 +335,7 @@ describe("Vault V2 complete raw params", () => {
     expect(parseDeadline(maxUint256)).toBe(maxUint256);
   });
 
-  test("behavior: force-redeem encoding and metadata use the same owned deallocation snapshot", () => {
+  test('behavior: force-redeem encoding and metadata use the same owned deallocation snapshot', () => {
     let amountReads = 0;
     const raw = {
       vault,
@@ -379,21 +359,20 @@ describe("Vault V2 complete raw params", () => {
     expect(amountReads).toBe(1);
     expect(first.action.args.deallocations[0]!.amount).toBe(1n);
     const multicall = decodeFunctionData({ abi: vaultV2Abi, data: first.data });
-    expect(multicall.functionName).toBe("multicall");
-    if (multicall.functionName !== "multicall")
-      throw new Error("Expected multicall");
+    expect(multicall.functionName).toBe('multicall');
+    if (multicall.functionName !== 'multicall') throw new Error('Expected multicall');
     const deallocation = decodeFunctionData({
       abi: vaultV2Abi,
       data: multicall.args[0][0]!,
     });
-    expect(deallocation.functionName).toBe("forceDeallocate");
-    expect(deallocation.args).toEqual([zeroAddress, "0x", 1n, zeroAddress]);
+    expect(deallocation.functionName).toBe('forceDeallocate');
+    expect(deallocation.args).toEqual([zeroAddress, '0x', 1n, zeroAddress]);
     expect(buildVaultV2ForceRedeem(parsed)).toEqual(first);
     expect(Object.isFrozen(parsed.args.deallocations[0])).toBe(true);
     expect(Object.isFrozen(first.action.args)).toBe(true);
   });
 
-  test("behavior/error: force-redeem empty list, shares, then deallocation precedence", () => {
+  test('behavior/error: force-redeem empty list, shares, then deallocation precedence', () => {
     const params = {
       vault,
       args: {
@@ -402,9 +381,7 @@ describe("Vault V2 complete raw params", () => {
         onBehalf: zeroAddress,
       },
     };
-    expect(parseVaultV2ForceRedeem(params).args.deallocations).toEqual(
-      params.args.deallocations,
-    );
+    expect(parseVaultV2ForceRedeem(params).args.deallocations).toEqual(params.args.deallocations);
     expect(() =>
       parseVaultV2ForceRedeem({
         ...params,

@@ -42,11 +42,11 @@ graph TD
 
 Each layer has a single responsibility and a strict boundary:
 
-| Layer      | Responsibility                                                                                                                                  | What it must NOT do                           |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| **Client** | Wrap a viem `Client`, normalize SDK options (`supportSignature`, `metadata`, `supportDeployless`), produce vault, Blue, and Midnight entities                | Call actions directly, hold mutable state     |
+| Layer      | Responsibility                                                                                                                                                                                           | What it must NOT do                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Client** | Wrap a viem `Client`, normalize SDK options (`supportSignature`, `metadata`, `supportDeployless`), produce vault, Blue, and Midnight entities                                                            | Call actions directly, hold mutable state           |
 | **Entity** | Fetch on-chain data (vault accrual data for V1/V2, market/position data for Blue and Midnight), compute derived values (for example vault `maxSharePrice` and the Blue LLTV buffer), delegate to actions | Encode calldata, know about contract-call internals |
-| **Action** | Validate inputs, encode calldata, deep-freeze the result, return a `Transaction<TAction>`                                                       | Fetch data, hold state, mutate anything       |
+| **Action** | Validate inputs, encode calldata, deep-freeze the result, return a `Transaction<TAction>`                                                                                                                | Fetch data, hold state, mutate anything             |
 
 **Calls flow strictly downward**: Client → Entity → Action. An action never calls an entity;
 an entity never instantiates a client.
@@ -148,7 +148,6 @@ at the SDK level. The differences are at the protocol layer:
   internal encoders rather than reparsing public params. RPC-backed publication and take feasibility
   checks remain at the entity layer; fresh signatures and encoder overrides are checked when used.
 
-
 ### Force Deallocation (V2 only)
 
 Force deallocation solves the liquidity problem: when vault assets are
@@ -241,18 +240,18 @@ the fixed call. Blue writes therefore have no PublicAllocator V1 plan or share-p
 
 ### Summary
 
-| Operation                             | Route                      | Why                                                                                                        |
-| ------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Deposit (V1 & V2)                     | VaultBundlesV1 | `maxSharePrice` enforcement, exclusive ERC-20/native funding, referral fee, and deadline. |
-| Withdraw (V1 & V2)                    | VaultBundlesV1 | Asset-mode exit has no on-chain share-price or max-shares bound; share-price drops can burn more shares than quoted. |
-| Redeem (V1 & V2)                      | VaultBundlesV1             | Exact shares with an allowance at least that large, or an unlimited vault-share permit                      |
-| Force Withdraw (V2)                   | VaultExitBundlesV1         | Contract-computed deallocations + `minSharePriceE27` bound; insufficient share allowance requires an unlimited approval or permit. |
-| Force Redeem (V2)                     | VaultV2 `multicall`        | Atomic deallocation + redemption on the vault contract                                                     |
-| `supply` (Blue)                        | BlueBundlesV1             | Pull or wrap loan assets, charge an optional fee, and supply the remainder.                                |
-| `supplyCollateral`, `borrow`, `supplyCollateralBorrow` (Blue) | BlueBundlesV1 | Execute either leg or both; optional Vault V2 allocations on borrow; buffered LLTV on borrow. |
-| `repay`, `withdrawCollateral`, `repayWithdrawCollateral` (Blue) | BlueBundlesV1 | Repay before collateral withdrawal; refund unused bounded repay funding. |
-| `withdraw` (Blue)                      | BlueBundlesV1             | Withdraw by assets or shares; optional Vault V2 allocations.                                               |
-| `refinance` (Blue)                     | BlueBundlesV1             | Move the caller's full compatible debt-and-collateral position.                                            |
+| Operation                                                       | Route               | Why                                                                                                                                |
+| --------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Deposit (V1 & V2)                                               | VaultBundlesV1      | `maxSharePrice` enforcement, exclusive ERC-20/native funding, referral fee, and deadline.                                          |
+| Withdraw (V1 & V2)                                              | VaultBundlesV1      | Asset-mode exit has no on-chain share-price or max-shares bound; share-price drops can burn more shares than quoted.               |
+| Redeem (V1 & V2)                                                | VaultBundlesV1      | Exact shares with an allowance at least that large, or an unlimited vault-share permit                                             |
+| Force Withdraw (V2)                                             | VaultExitBundlesV1  | Contract-computed deallocations + `minSharePriceE27` bound; insufficient share allowance requires an unlimited approval or permit. |
+| Force Redeem (V2)                                               | VaultV2 `multicall` | Atomic deallocation + redemption on the vault contract                                                                             |
+| `supply` (Blue)                                                 | BlueBundlesV1       | Pull or wrap loan assets, charge an optional fee, and supply the remainder.                                                        |
+| `supplyCollateral`, `borrow`, `supplyCollateralBorrow` (Blue)   | BlueBundlesV1       | Execute either leg or both; optional Vault V2 allocations on borrow; buffered LLTV on borrow.                                      |
+| `repay`, `withdrawCollateral`, `repayWithdrawCollateral` (Blue) | BlueBundlesV1       | Repay before collateral withdrawal; refund unused bounded repay funding.                                                           |
+| `withdraw` (Blue)                                               | BlueBundlesV1       | Withdraw by assets or shares; optional Vault V2 allocations.                                                                       |
+| `refinance` (Blue)                                              | BlueBundlesV1       | Move the caller's full compatible debt-and-collateral position.                                                                    |
 
 ## Dependency Map
 
@@ -324,12 +323,12 @@ For ERC-20 deposits, `getBundlesTokenRequirements` checks the direct allowance t
 first. An allowance to canonical Permit2 does not count toward this check. The first applicable
 route below determines the requirements:
 
-| Route | Prerequisites |
-| --- | --- |
-| All routes | Check ERC-20 allowance to VaultBundlesV1 first; return no token requirement when it already covers the amount. |
-| Insufficient allowance, `supportSignature: false` (default) | Return an unlimited approval, preceded by a zero reset for tokens that require it. |
+| Route                                                                                                          | Prerequisites                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| All routes                                                                                                     | Check ERC-20 allowance to VaultBundlesV1 first; return no token requirement when it already covers the amount.                                                                                              |
+| Insufficient allowance, `supportSignature: false` (default)                                                    | Return an unlimited approval, preceded by a zero reset for tokens that require it.                                                                                                                          |
 | Insufficient allowance, `supportSignature: true`, `useSimplePermit` omitted or true, compatible ERC-2612 token | Read the token nonce and metadata; return a signable permit naming VaultBundlesV1 only when DOMAIN_SEPARATOR matches the signing domain. Missing, mismatched, or unsupported domains fall back to approval. |
-| Insufficient allowance, no available signature route | Return a classic VaultBundlesV1 approval using the allowance already read. |
+| Insufficient allowance, no available signature route                                                           | Return a classic VaultBundlesV1 approval using the allowance already read.                                                                                                                                  |
 
 Concurrent `getRequirements()` calls share one in-flight read and its first caller's options.
 After that read settles, the next call refreshes allowance and nonce state using its own options.

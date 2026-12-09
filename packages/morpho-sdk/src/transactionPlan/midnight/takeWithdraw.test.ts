@@ -4,18 +4,19 @@ import {
   Market,
   midnightAbi,
   midnightBundlesV2Abi,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { decodeFunctionData, maxUint128, zeroAddress } from "viem";
-import { base } from "viem/chains";
-import { assert, describe, expect, test } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { decodeFunctionData, maxUint128, zeroAddress } from 'viem';
+import { base } from 'viem/chains';
+import { assert, describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
   midnightMarket,
   midnightOtherMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   AccrualPositionUserMismatchError,
   buildTransaction,
@@ -40,12 +41,12 @@ import {
   prepareMidnightTakeWithdraw,
   type Step,
   serializeTransactionPlan,
-} from "../../index.js";
+} from '../../index.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
 const receiver = midnightAddresses.maker;
-const bundle = getChainAddress(chainId, "midnightBundlesV2");
+const bundle = getChainAddress(chainId, 'midnightBundlesV2');
 const fill = midnightApiTake({ buy: true, tick: MAX_TICK });
 
 function inputs({ credit = 100n, withdrawable = 20n, lossFactor = 0n } = {}) {
@@ -78,7 +79,7 @@ function inputs({ credit = 100n, withdrawable = 20n, lossFactor = 0n } = {}) {
     marketData,
     positionData,
     takeableOffers: [{ ...fill, units: 40n }],
-    target: { type: "assets", assets: 50n, maxUnits: 60n } as const,
+    target: { type: 'assets', assets: 50n, maxUnits: 60n } as const,
     now: 1_000n,
     expiresAt: 1_600,
   };
@@ -89,13 +90,13 @@ function clientWithAuthorization(authorized: boolean) {
   mockRead(handle, {
     address: midnightMarket.midnight,
     abi: midnightAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result: authorized,
   });
   return handle;
 }
 
-test("stored format-2 midnightTakeWithdraw builds fixed transaction bytes", () => {
+test('stored format-2 midnightTakeWithdraw builds fixed transaction bytes', () => {
   const saved = `{
     "version": 2,
     "chainId": 8453,
@@ -193,9 +194,7 @@ test("stored format-2 midnightTakeWithdraw builds fixed transaction bytes", () =
     "signatureRequests": []
   }`;
   const transactions = buildTransactions(parseTransactionPlan(saved));
-  expect(
-    transactions.map(({ to, data, value }) => ({ to, data, value })),
-  ).toMatchInlineSnapshot(`
+  expect(transactions.map(({ to, data, value }) => ({ to, data, value }))).toMatchInlineSnapshot(`
     [
       {
         "data": "0xb78212ab0000000000000000000000000bf30b530f816a619c3f28a3b9f44c441122555d0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000a000",
@@ -211,8 +210,8 @@ test("stored format-2 midnightTakeWithdraw builds fixed transaction bytes", () =
   `);
 });
 
-describe("prepareMidnightTakeWithdraw", () => {
-  test("default: restores an assets-target plan with standalone authorization", async () => {
+describe('prepareMidnightTakeWithdraw', () => {
+  test('default: restores an assets-target plan with standalone authorization', async () => {
     const { client, request } = clientWithAuthorization(false);
     const params = inputs();
     const preparing = prepareMidnightTakeWithdraw(client, params);
@@ -221,27 +220,23 @@ describe("prepareMidnightTakeWithdraw", () => {
     const restored = parseTransactionPlan(serializeTransactionPlan(plan));
     expect(restored.signatureRequests).toEqual([]);
     expect(restored.steps.map(({ action }) => action.type)).toEqual([
-      "midnightAuthorization",
-      "midnightTakeWithdraw",
+      'midnightAuthorization',
+      'midnightTakeWithdraw',
     ]);
     expect(request.mock.calls.map(([call]) => call.method)).toEqual([
-      "eth_chainId",
-      "eth_getCode",
-      "eth_getCode",
-      "eth_call",
+      'eth_chainId',
+      'eth_getCode',
+      'eth_getCode',
+      'eth_call',
     ]);
     const snapshot = serializeTransactionPlan(restored);
-    expect(snapshot).not.toMatch(
-      /positionData|marketData|lastAccrual|validUntil/,
-    );
+    expect(snapshot).not.toMatch(/positionData|marketData|lastAccrual|validUntil/);
     const transactions = buildTransactions(restored);
     expect(transactions).toEqual(buildTransactions(plan));
     const [authorization, withdrawal] = transactions;
     assert(authorization && withdrawal);
-    expect(
-      decodeFunctionData({ abi: midnightAbi, data: authorization.data }),
-    ).toEqual({
-      functionName: "setIsAuthorized",
+    expect(decodeFunctionData({ abi: midnightAbi, data: authorization.data })).toEqual({
+      functionName: 'setIsAuthorized',
       args: [bundle, true, account],
     });
     expect(withdrawal.to).toBe(bundle);
@@ -249,9 +244,7 @@ describe("prepareMidnightTakeWithdraw", () => {
       abi: midnightBundlesV2Abi,
       data: withdrawal.data,
     });
-    expect(decoded.functionName).toBe(
-      "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
-    );
+    expect(decoded.functionName).toBe('midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget');
     expect(decoded.args.slice(1, 6)).toEqual([50n, 60n, true, account, []]);
     expect(decoded.args[6]).toEqual([
       { units: 40n, offer: fill.offer, ratifierData: fill.ratifierData },
@@ -259,7 +252,7 @@ describe("prepareMidnightTakeWithdraw", () => {
     expect(request.mock.calls).toHaveLength(4);
   });
 
-  test("behavior: a rejected bid stays out of the restored calldata", async () => {
+  test('behavior: a rejected bid stays out of the restored calldata', async () => {
     const { client } = clientWithAuthorization(true);
     const rejected = {
       ...fill,
@@ -271,63 +264,52 @@ describe("prepareMidnightTakeWithdraw", () => {
       ...inputs(),
       takeableOffers: [rejected, kept],
     });
-    const [withdrawal] = buildTransactions(
-      parseTransactionPlan(serializeTransactionPlan(plan)),
-    );
+    const [withdrawal] = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
     assert(withdrawal);
     const decoded = decodeFunctionData({
       abi: midnightBundlesV2Abi,
       data: withdrawal.data,
     });
-    expect(decoded.functionName).toBe(
-      "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
-    );
+    expect(decoded.functionName).toBe('midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget');
     expect(decoded.args[6]).toEqual([
       { units: 40n, offer: kept.offer, ratifierData: kept.ratifierData },
     ]);
   });
 
-  test("behavior: restores a units-target plan for an authorized account", async () => {
+  test('behavior: restores a units-target plan for an authorized account', async () => {
     const { client } = clientWithAuthorization(true);
     const plan = await prepareMidnightTakeWithdraw(client, {
       ...inputs(),
       receiver,
-      target: { type: "units", units: 50n, minSellerAssets: 49n },
+      target: { type: 'units', units: 50n, minSellerAssets: 49n },
     });
     const restored = parseTransactionPlan(serializeTransactionPlan(plan));
     expect(restored.signatureRequests).toEqual([]);
-    expect(restored.steps.map(({ action }) => action.type)).toEqual([
-      "midnightTakeWithdraw",
-    ]);
+    expect(restored.steps.map(({ action }) => action.type)).toEqual(['midnightTakeWithdraw']);
     const [withdrawal] = buildTransactions(restored);
     assert(withdrawal);
     const decoded = decodeFunctionData({
       abi: midnightBundlesV2Abi,
       data: withdrawal.data,
     });
-    expect(decoded.functionName).toBe(
-      "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget",
-    );
+    expect(decoded.functionName).toBe('midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget');
     expect(decoded.args.slice(1, 6)).toEqual([50n, 49n, true, receiver, []]);
     expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
     expect(() =>
       parseTransactionPlan(
-        serializeTransactionPlan(plan).replace(
-          '"units":{"$bigint":"50"}',
-          '"units":50',
-        ),
+        serializeTransactionPlan(plan).replace('"units":{"$bigint":"50"}', '"units":50'),
       ),
     ).toThrow(InvalidTransactionPlanError);
   });
 
-  test("error: build rejects an unknown stored target type as restore does", async () => {
+  test('error: build rejects an unknown stored target type as restore does', async () => {
     const { client } = clientWithAuthorization(true);
     const plan = await prepareMidnightTakeWithdraw(client, {
       ...inputs(),
-      target: { type: "units", units: 50n, minSellerAssets: 49n },
+      target: { type: 'units', units: 50n, minSellerAssets: 49n },
     });
     const [step] = plan.steps;
-    assert(step?.action.type === "midnightTakeWithdraw");
+    assert(step?.action.type === 'midnightTakeWithdraw');
     const editedStep = {
       ...step,
       action: {
@@ -336,7 +318,7 @@ describe("prepareMidnightTakeWithdraw", () => {
           ...step.action.inputs,
           target: {
             ...step.action.inputs.target,
-            type: "shares",
+            type: 'shares',
             assets: 50n,
             maxUnits: 60n,
           },
@@ -344,15 +326,11 @@ describe("prepareMidnightTakeWithdraw", () => {
       },
     } as unknown as Step;
     const edited = { ...plan, steps: [editedStep] };
-    expect(() =>
-      parseTransactionPlan(serializeTransactionPlan(edited)),
-    ).toThrow(InvalidTransactionPlanError);
-    expect(() => buildTransactions(edited)).toThrow(
+    expect(() => parseTransactionPlan(serializeTransactionPlan(edited))).toThrow(
       InvalidTransactionPlanError,
     );
-    expect(() => buildTransaction(edited, editedStep)).toThrow(
-      InvalidTransactionPlanError,
-    );
+    expect(() => buildTransactions(edited)).toThrow(InvalidTransactionPlanError);
+    expect(() => buildTransaction(edited, editedStep)).toThrow(InvalidTransactionPlanError);
   });
 
   test.each([
@@ -360,20 +338,18 @@ describe("prepareMidnightTakeWithdraw", () => {
     [
       {
         ...inputs({ credit: 40n }),
-        target: { type: "units", units: 50n, minSellerAssets: 49n } as const,
+        target: { type: 'units', units: 50n, minSellerAssets: 49n } as const,
       },
       40n,
     ],
     [inputs({ credit: 45n, withdrawable: 0n }), 45n],
     [inputs({ credit: 0n }), 0n],
   ] as const)(
-    "error: MidnightTakeCreditInsufficientError when credit cannot reach the target (%#)",
+    'error: MidnightTakeCreditInsufficientError when credit cannot reach the target (%#)',
     async (params, credit) => {
       const { client, request } = createMockClient(base);
       const result = prepareMidnightTakeWithdraw(client, params);
-      await expect(result).rejects.toBeInstanceOf(
-        MidnightTakeCreditInsufficientError,
-      );
+      await expect(result).rejects.toBeInstanceOf(MidnightTakeCreditInsufficientError);
       await expect(result).rejects.toMatchObject({
         credit,
         requiredUnits: 50n,
@@ -382,32 +358,25 @@ describe("prepareMidnightTakeWithdraw", () => {
     },
   );
 
-  test("error: MidnightTakeTargetUnreachableError when credit covers the target but fills do not", async () => {
+  test('error: MidnightTakeTargetUnreachableError when credit covers the target but fills do not', async () => {
     const { client, request } = createMockClient(base);
-    const result = prepareMidnightTakeWithdraw(
-      client,
-      inputs({ withdrawable: 0n }),
-    );
-    await expect(result).rejects.toBeInstanceOf(
-      MidnightTakeTargetUnreachableError,
-    );
+    const result = prepareMidnightTakeWithdraw(client, inputs({ withdrawable: 0n }));
+    await expect(result).rejects.toBeInstanceOf(MidnightTakeTargetUnreachableError);
     await expect(result).rejects.toMatchObject({
-      field: "takeableOffers",
+      field: 'takeableOffers',
       value: 40n,
       limit: 50n,
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: rejects a withdrawal that only raw credit can cover", async () => {
+  test('error: rejects a withdrawal that only raw credit can cover', async () => {
     const { client, request } = clientWithAuthorization(true);
     const params = inputs({ lossFactor: (maxUint128 * 3n) / 5n });
     expect(params.positionData.credit).toBe(100n);
     expect(params.positionData.accrueInterest(params.now).credit).toBe(40n);
     const result = prepareMidnightTakeWithdraw(client, params);
-    await expect(result).rejects.toBeInstanceOf(
-      MidnightTakeCreditInsufficientError,
-    );
+    await expect(result).rejects.toBeInstanceOf(MidnightTakeCreditInsufficientError);
     await expect(result).rejects.toMatchObject({
       credit: 40n,
       requiredUnits: 50n,
@@ -415,7 +384,7 @@ describe("prepareMidnightTakeWithdraw", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: accrues credit from the market snapshot that caps withdrawals", async () => {
+  test('error: accrues credit from the market snapshot that caps withdrawals', async () => {
     const { client, request } = clientWithAuthorization(true);
     const params = inputs({ lossFactor: (maxUint128 * 3n) / 5n });
     const stalePosition = new AccrualPosition(
@@ -443,79 +412,63 @@ describe("prepareMidnightTakeWithdraw", () => {
           ...inputs().marketData,
           params: midnightOtherMarket,
         }),
-        takeableOffers: [
-          midnightApiTake({ buy: true, market: midnightOtherMarket }),
-        ],
+        takeableOffers: [midnightApiTake({ buy: true, market: midnightOtherMarket })],
       },
       MarketIdMismatchError,
     ],
     [
       {
-        takeableOffers: [
-          midnightApiTake({ buy: true, market: midnightOtherMarket }),
-        ],
+        takeableOffers: [midnightApiTake({ buy: true, market: midnightOtherMarket })],
       },
       MidnightTakeableOfferMarketMismatchError,
     ],
-    [
-      { takeableOffers: [midnightApiTake({ buy: false })] },
-      MidnightOfferSideMismatchError,
-    ],
+    [{ takeableOffers: [midnightApiTake({ buy: false })] }, MidnightOfferSideMismatchError],
     [{ expiresAt: 1_000 }, ExpiredDeadlineError],
     [{ expiresAt: 4_601 }, MidnightTakeDeadlineTooFarError],
-    [
-      { referralFee: { bps: 1_001, recipient: receiver } },
-      InputExceedsMaxError,
-    ],
+    [{ referralFee: { bps: 1_001, recipient: receiver } }, InputExceedsMaxError],
     [
       {
-        takeableOffers: [{ ...fill, offer: { ...fill.offer, group: "0x01" } }],
+        takeableOffers: [{ ...fill, offer: { ...fill.offer, group: '0x01' } }],
       },
       MidnightCalldataEncodingError,
     ],
-  ] as const)(
-    "error: invalid input %# does not read authorization",
-    async (overrides, error) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightTakeWithdraw(client, { ...inputs(), ...overrides }),
-      ).rejects.toBeInstanceOf(error);
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+  ] as const)('error: invalid input %# does not read authorization', async (overrides, error) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightTakeWithdraw(client, { ...inputs(), ...overrides }),
+    ).rejects.toBeInstanceOf(error);
+    expect(request).not.toHaveBeenCalled();
+  });
 
   test.each([
     {
-      field: "target.assets",
-      target: { type: "assets", assets: 50, maxUnits: 60n },
+      field: 'target.assets',
+      target: { type: 'assets', assets: 50, maxUnits: 60n },
     },
     {
-      field: "target.maxUnits",
-      target: { type: "assets", assets: 50n, maxUnits: 60 },
+      field: 'target.maxUnits',
+      target: { type: 'assets', assets: 50n, maxUnits: 60 },
     },
     {
-      field: "target.units",
-      target: { type: "units", units: 50, minSellerAssets: 49n },
+      field: 'target.units',
+      target: { type: 'units', units: 50, minSellerAssets: 49n },
     },
     {
-      field: "target.minSellerAssets",
-      target: { type: "units", units: 50n, minSellerAssets: 49 },
+      field: 'target.minSellerAssets',
+      target: { type: 'units', units: 50n, minSellerAssets: 49 },
     },
-  ])(
-    "error: rejects a numeric $field before RPC",
-    async ({ field, target }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightTakeWithdraw(client, {
-          ...inputs(),
-          target,
-        } as unknown as Parameters<typeof prepareMidnightTakeWithdraw>[1]),
-      ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+  ])('error: rejects a numeric $field before RPC', async ({ field, target }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightTakeWithdraw(client, {
+        ...inputs(),
+        target,
+      } as unknown as Parameters<typeof prepareMidnightTakeWithdraw>[1]),
+    ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test("error: rejects a numeric now before RPC", async () => {
+  test('error: rejects a numeric now before RPC', async () => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightTakeWithdraw(client, {
@@ -524,43 +477,39 @@ describe("prepareMidnightTakeWithdraw", () => {
       } as unknown as Parameters<typeof prepareMidnightTakeWithdraw>[1]),
     ).rejects.toMatchObject({
       constructor: InvalidBigIntInputError,
-      field: "now",
+      field: 'now',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: [INV-05] an RPC serving mainnet cannot read Base prerequisites", async () => {
+  test('error: [INV-05] an RPC serving mainnet cannot read Base prerequisites', async () => {
     const { client, request } = createMockClient(base);
     const defaultRequest = request.getMockImplementation();
     assert(defaultRequest);
     request.mockImplementation(async (args) =>
-      args.method === "eth_chainId" ? "0x1" : defaultRequest(args),
+      args.method === 'eth_chainId' ? '0x1' : defaultRequest(args),
     );
-    await expect(
-      prepareMidnightTakeWithdraw(client, inputs()),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(request.mock.calls.map(([args]) => args.method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(prepareMidnightTakeWithdraw(client, inputs())).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(request.mock.calls.map(([args]) => args.method)).toEqual(['eth_chainId']);
   });
 
   test.each([bundle, midnightMarket.midnight])(
-    "error: missing code at %s precedes authorization",
+    'error: missing code at %s precedes authorization',
     async (address) => {
       const { client, request } = createMockClient(base);
       request.mockImplementation(async (call) => {
-        if (call.method === "eth_chainId") {
-          return "0x2105";
+        if (call.method === 'eth_chainId') {
+          return '0x2105';
         }
-        assert(call.method === "eth_getCode");
-        return call.params?.[0] === address ? "0x" : "0x01";
+        assert(call.method === 'eth_getCode');
+        return call.params?.[0] === address ? '0x' : '0x01';
       });
-      await expect(
-        prepareMidnightTakeWithdraw(client, inputs()),
-      ).rejects.toBeInstanceOf(MissingContractCodeError);
-      expect(
-        request.mock.calls.filter(([call]) => call.method === "eth_chainId"),
-      ).toHaveLength(1);
+      await expect(prepareMidnightTakeWithdraw(client, inputs())).rejects.toBeInstanceOf(
+        MissingContractCodeError,
+      );
+      expect(request.mock.calls.filter(([call]) => call.method === 'eth_chainId')).toHaveLength(1);
     },
   );
 });

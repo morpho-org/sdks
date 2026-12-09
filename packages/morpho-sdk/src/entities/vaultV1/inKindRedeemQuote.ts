@@ -4,16 +4,17 @@ import {
   type MarketParams,
   MarketUtils,
   MathLib,
-} from "@morpho-org/blue-sdk";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { computeVaultMaxShareAllowance } from "../../helpers/index.js";
-import { validateDeadline } from "../../helpers/validate.js";
+} from '@morpho-org/blue-sdk';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import { computeVaultMaxShareAllowance } from '../../helpers/index.js';
+import { validateDeadline } from '../../helpers/validate.js';
 import {
   EmptyMarketParamsListError,
   ExpiredDeadlineError,
   InKindRedeemCoverageError,
   NonPositiveInputError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /**
  * @internal Computes the fixed exit quote from a snapshot without reads or signing.
@@ -36,7 +37,7 @@ export function computeVaultV1InKindRedeemQuote({
   readonly chainId: number;
 }) {
   if (amount <= 0n) {
-    throw new NonPositiveInputError("amount", amount);
+    throw new NonPositiveInputError('amount', amount);
   }
   if (marketParamsList.length === 0) {
     throw new EmptyMarketParamsListError();
@@ -55,12 +56,9 @@ export function computeVaultV1InKindRedeemQuote({
     throw new ExpiredDeadlineError(deadline, now);
   }
 
-  const vaultExitBundlesV1 = getChainAddress(
-    chainId,
-    "bundles.vaultExitBundlesV1",
-  );
+  const vaultExitBundlesV1 = getChainAddress(chainId, 'bundles.vaultExitBundlesV1');
   // Reject unsupported registry configurations before computing coverage.
-  getChainAddress(chainId, "blue");
+  getChainAddress(chainId, 'blue');
   let covered = 0n;
   const assignedByMarket = new Map<string, bigint>();
   for (const marketParams of marketParamsListSnapshot) {

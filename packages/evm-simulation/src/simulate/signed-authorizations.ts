@@ -1,23 +1,13 @@
-import {
-  blueAbi,
-  midnightEcrecoverAuthorizerAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  type Address,
-  decodeEventLog,
-  erc20Abi,
-  type Hex,
-  isAddressEqual,
-} from "viem";
-import {
-  ApprovalCheckUnavailableError,
-  UnusedAuthorizationError,
-} from "../errors.js";
-import type { RawLog } from "../types.js";
-import type { ParsedRequest } from "./request/parse-request.js";
+import { blueAbi, midnightEcrecoverAuthorizerAbi } from '@morpho-org/morpho-sdk/abis';
+import { type Address, decodeEventLog, erc20Abi, type Hex, isAddressEqual } from 'viem';
+
+import type { RawLog } from '../types.js';
+import type { ParsedRequest } from './request/parse-request.js';
+
+import { ApprovalCheckUnavailableError, UnusedAuthorizationError } from '../errors.js';
 
 interface SignedAuthorizationUseParams {
-  readonly authorizations: ParsedRequest["authorizations"];
+  readonly authorizations: ParsedRequest['authorizations'];
   readonly logs: readonly RawLog[] | undefined;
   readonly morpho: Address;
   readonly ecrecoverAuthorizer: Address;
@@ -37,28 +27,22 @@ interface SignedAuthorizationUseParams {
 export function findSignedAuthorizationUseFailures(
   params: SignedAuthorizationUseParams,
 ): readonly (UnusedAuthorizationError | ApprovalCheckUnavailableError)[] {
-  const failures: (UnusedAuthorizationError | ApprovalCheckUnavailableError)[] =
-    [];
+  const failures: (UnusedAuthorizationError | ApprovalCheckUnavailableError)[] = [];
   const used = new Set<number>();
   let missingLogsReported = false;
-  for (const [
-    authorizationIndex,
-    authorization,
-  ] of params.authorizations.entries()) {
+  for (const [authorizationIndex, authorization] of params.authorizations.entries()) {
     switch (authorization.type) {
-      case "erc20Approval":
-      case "blueAuthorization":
-      case "permit2SignatureTransfer":
+      case 'erc20Approval':
+      case 'blueAuthorization':
+      case 'permit2SignatureTransfer':
         continue;
-      case "erc2612Permit":
-      case "blueAuthorizationSignature":
-      case "midnightAuthorizationSignature":
+      case 'erc2612Permit':
+      case 'blueAuthorizationSignature':
+      case 'midnightAuthorizationSignature':
         break;
       default: {
         const exhaustive: never = authorization;
-        failures.push(
-          new UnusedAuthorizationError(authorizationIndex, exhaustive),
-        );
+        failures.push(new UnusedAuthorizationError(authorizationIndex, exhaustive));
         continue;
       }
     }
@@ -68,7 +52,7 @@ export function findSignedAuthorizationUseFailures(
       }
       failures.push(
         new ApprovalCheckUnavailableError(
-          "Simulation response omitted user-transaction logs; signature-use checks cannot run. Retry with an RPC that returns eth_simulateV1 logs.",
+          'Simulation response omitted user-transaction logs; signature-use checks cannot run. Retry with an RPC that returns eth_simulateV1 logs.',
         ),
       );
       missingLogsReported = true;
@@ -76,19 +60,12 @@ export function findSignedAuthorizationUseFailures(
     }
     const { domain } = authorization.typedData;
     const logIndex = params.logs.findIndex((log, index) => {
-      if (
-        used.has(index) ||
-        !isAddressEqual(log.address, domain.verifyingContract)
-      ) {
+      if (used.has(index) || !isAddressEqual(log.address, domain.verifyingContract)) {
         return false;
       }
-      const [topic, ...topics] = log.topics.map(
-        (rawTopic) => rawTopic.toLowerCase() as Hex,
-      );
-      if (authorization.type === "midnightAuthorizationSignature") {
-        if (
-          !isAddressEqual(domain.verifyingContract, params.ecrecoverAuthorizer)
-        ) {
+      const [topic, ...topics] = log.topics.map((rawTopic) => rawTopic.toLowerCase() as Hex);
+      if (authorization.type === 'midnightAuthorizationSignature') {
+        if (!isAddressEqual(domain.verifyingContract, params.ecrecoverAuthorizer)) {
           return false;
         }
         if (topic === undefined) {
@@ -97,7 +74,7 @@ export function findSignedAuthorizationUseFailures(
         try {
           const event = decodeEventLog({
             abi: midnightEcrecoverAuthorizerAbi,
-            eventName: "SetIsAuthorized",
+            eventName: 'SetIsAuthorized',
             topics: [topic, ...topics],
             data: log.data,
             strict: true,
@@ -114,18 +91,14 @@ export function findSignedAuthorizationUseFailures(
           return false;
         }
       }
-      if (
-        topic === undefined ||
-        log.topics.length !== 3 ||
-        log.data.length !== 66
-      ) {
+      if (topic === undefined || log.topics.length !== 3 || log.data.length !== 66) {
         return false;
       }
       try {
-        if (authorization.type === "erc2612Permit") {
+        if (authorization.type === 'erc2612Permit') {
           const event = decodeEventLog({
             abi: erc20Abi,
-            eventName: "Approval",
+            eventName: 'Approval',
             topics: [topic, ...topics],
             data: log.data,
             strict: true,
@@ -142,7 +115,7 @@ export function findSignedAuthorizationUseFailures(
         }
         const event = decodeEventLog({
           abi: blueAbi,
-          eventName: "IncrementNonce",
+          eventName: 'IncrementNonce',
           topics: [topic, ...topics],
           data: log.data,
           strict: true,
@@ -158,9 +131,7 @@ export function findSignedAuthorizationUseFailures(
       }
     });
     if (logIndex === -1) {
-      failures.push(
-        new UnusedAuthorizationError(authorizationIndex, authorization),
-      );
+      failures.push(new UnusedAuthorizationError(authorizationIndex, authorization));
       continue;
     }
     used.add(logIndex);
@@ -169,9 +140,7 @@ export function findSignedAuthorizationUseFailures(
 }
 
 /** Reject the first signed-authorization-use failure. @internal */
-export function assertSignedAuthorizationsUsed(
-  params: SignedAuthorizationUseParams,
-): void {
+export function assertSignedAuthorizationsUsed(params: SignedAuthorizationUseParams): void {
   const [failure] = findSignedAuthorizationUseFailures(params);
   if (failure !== undefined) {
     throw failure;

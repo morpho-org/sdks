@@ -1,35 +1,22 @@
-import {
-  ChainId,
-  ZERO_EX_SETTLER_REGISTRY_ADDRESS,
-} from "@morpho-org/blue-sdk";
+import { ChainId, ZERO_EX_SETTLER_REGISTRY_ADDRESS } from '@morpho-org/blue-sdk';
 import {
   blueOracleAbi,
   zeroExLeverageBundlesV1Abi,
   zeroExSettlerRegistryAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import { markets } from "@morpho-org/morpho-test";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  encodeFunctionData,
-  type Hex,
-  isAddressEqual,
-  numberToHex,
-  pad,
-} from "viem";
-import { base } from "viem/chains";
-import { beforeAll, beforeEach, describe, expect } from "vitest";
+} from '@morpho-org/morpho-sdk/abis';
+import { markets } from '@morpho-org/morpho-test';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, encodeFunctionData, type Hex, isAddressEqual, numberToHex, pad } from 'viem';
+import { base } from 'viem/chains';
+import { beforeAll, beforeEach, describe, expect } from 'vitest';
+
 import {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   simulate,
   type ZeroExSettlerUnverifiedReason,
-} from "../../src/index.js";
+} from '../../src/index.js';
 import {
   encodeZeroExExec,
   encodeZeroExLever,
@@ -38,7 +25,7 @@ import {
   registerTestZeroExLeverageBundle,
   simulationClientFor,
   TEST_ZERO_EX_LEVERAGE_BUNDLE,
-} from "../../src/test-helpers/index.js";
+} from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -46,11 +33,11 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     // A STOP-only bundle: the Settler check reads the registry, so the swap itself never needs to run.
     await client.setCode({
       address: TEST_ZERO_EX_LEVERAGE_BUNDLE,
-      bytecode: "0x00",
+      bytecode: '0x00',
     });
     await use(client);
   },
@@ -62,8 +49,7 @@ const test = createViemTest(base, {
  * and `prev(2)` reads the nonce stored at `FEATURE_SLOT + 1 + nonce`. The Settler of a nonce is a CREATE3
  * address, so changing the nonce rotates `ownerOf(2)`.
  */
-const FEATURE_SLOT =
-  0x24280742a05a11e9eb6e463dd88f5b0c4ed7130dc3dfa5228e250dab4cccc9b3n;
+const FEATURE_SLOT = 0x24280742a05a11e9eb6e463dd88f5b0c4ed7130dc3dfa5228e250dab4cccc9b3n;
 const FORK_NONCE = 0x16n;
 
 const word = (value: bigint): Hex => pad(numberToHex(value), { size: 32 });
@@ -92,7 +78,7 @@ const readCurrentSettler = (client: AnvilTestClient<typeof base>) =>
   client.readContract({
     address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
     abi: zeroExSettlerRegistryAbi,
-    functionName: "ownerOf",
+    functionName: 'ownerOf',
     args: [2n],
   });
 
@@ -106,26 +92,20 @@ const readOraclePrice = (client: AnvilTestClient<typeof base>) =>
   client.readContract({
     address: MARKET.oracle,
     abi: blueOracleAbi,
-    functionName: "price",
+    functionName: 'price',
   });
 
 /** The USDC a Lever may pay for `COLLATERAL` at `percent` of the oracle price, rounded down. */
-const swapInAt = async (
-  client: AnvilTestClient<typeof base>,
-  percent: bigint,
-) =>
-  (COLLATERAL * (await readOraclePrice(client)) * percent) /
-  (100n * ORACLE_PRICE_SCALE);
+const swapInAt = async (client: AnvilTestClient<typeof base>, percent: bigint) =>
+  (COLLATERAL * (await readOraclePrice(client)) * percent) / (100n * ORACLE_PRICE_SCALE);
 
 const simulateCalldata = (client: AnvilTestClient<typeof base>, data: Hex) =>
   simulate(
     simulationClientFor(client.transport.url, base, 30_000, (input, init) => {
-      const body = JSON.parse(String(init?.body)) as
-        | RpcBody
-        | readonly RpcBody[];
+      const body = JSON.parse(String(init?.body)) as RpcBody | readonly RpcBody[];
       for (const { method, params } of [body].flat()) {
         methods.push(method);
-        if (method === "eth_call") {
+        if (method === 'eth_call') {
           const [{ to }] = params as readonly [{ readonly to: Address }];
           callTargets.push(to);
         }
@@ -133,7 +113,7 @@ const simulateCalldata = (client: AnvilTestClient<typeof base>, data: Hex) =>
       return fetch(input, init);
     }),
     {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
@@ -156,31 +136,25 @@ const leverData = (swapData: Hex, maxSwapIn: bigint) =>
 /** A leverage entry point carrying `swapData`; a Lever pays exactly the oracle price. */
 const simulateEntry = async (
   client: AnvilTestClient<typeof base>,
-  {
-    entry,
-    swapData,
-  }: { readonly entry: "lever" | "delever" | "close"; readonly swapData: Hex },
+  { entry, swapData }: { readonly entry: 'lever' | 'delever' | 'close'; readonly swapData: Hex },
 ) =>
   simulateCalldata(
     client,
-    entry === "lever"
+    entry === 'lever'
       ? leverData(swapData, await swapInAt(client, 100n))
       : encodeZeroExLeverageCall(entry, swapData),
   );
 
-const simulateLever = (
-  client: AnvilTestClient<typeof base>,
-  settler: Address,
-) =>
+const simulateLever = (client: AnvilTestClient<typeof base>, settler: Address) =>
   simulateEntry(client, {
-    entry: "lever",
+    entry: 'lever',
     swapData: encodeZeroExExec(settler, {
       settlerData: encodeZeroExSettlerExecute(),
     }),
   });
 
 /** An address the registry never named, standing in for a forged or stale Settler in a tampered quote. */
-const ROGUE: Address = "0x00000000000000000000000000000000DeaDBeef";
+const ROGUE: Address = '0x00000000000000000000000000000000DeaDBeef';
 
 type RpcBody = {
   readonly method: string;
@@ -192,9 +166,7 @@ const methods: string[] = [];
 const callTargets: Address[] = [];
 
 const readsRegistry = () =>
-  callTargets.some((target) =>
-    isAddressEqual(target, ZERO_EX_SETTLER_REGISTRY_ADDRESS),
-  );
+  callTargets.some((target) => isAddressEqual(target, ZERO_EX_SETTLER_REGISTRY_ADDRESS));
 
 /** Asserts the run simulated the bundle and reported exactly these Settler warnings. */
 const expectWarned = (
@@ -207,10 +179,10 @@ const expectWarned = (
 ) => {
   expect(report.ok).toBe(true);
   // A warning never stops the simulation: the bundle is still executed.
-  expect(methods).toContain("eth_simulateV1");
+  expect(methods).toContain('eth_simulateV1');
   expect(
     report.warnings.map((warning) =>
-      warning.code === "ZERO_EX_SETTLER_UNVERIFIED"
+      warning.code === 'ZERO_EX_SETTLER_UNVERIFIED'
         ? {
             reason: warning.reason,
             txIdx: warning.txIdx,
@@ -231,38 +203,38 @@ beforeEach(() => {
   callTargets.length = 0;
 });
 
-describe.sequential("simulate: 0x Settler check on a Base fork", () => {
-  test("default: a swap through the Settler read at the data block simulates without a warning", async ({
+describe.sequential('simulate: 0x Settler check on a Base fork', () => {
+  test('default: a swap through the Settler read at the data block simulates without a warning', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     expectWarned(await simulateLever(client, settler), []);
   });
 
-  test("behavior: warns paused when 0x pauses the Settler after the data read", async ({
+  test('behavior: warns paused when 0x pauses the Settler after the data read', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     await setRegistryNonce(client, { nonce: 0n });
     expectWarned(await simulateLever(client, settler), [
-      { reason: "paused", operator: settler, target: settler },
+      { reason: 'paused', operator: settler, target: settler },
     ]);
   });
 
-  test("behavior: warns registryUnreadable when the registry has no code at the simulation block", async ({
+  test('behavior: warns registryUnreadable when the registry has no code at the simulation block', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     await client.setCode({
       address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
-      bytecode: "0x",
+      bytecode: '0x',
     });
     expectWarned(await simulateLever(client, settler), [
-      { reason: "registryUnreadable", operator: settler, target: settler },
+      { reason: 'registryUnreadable', operator: settler, target: settler },
     ]);
   });
 
-  test("behavior: the data-block Settler still simulates without a warning once rotated to previous", async ({
+  test('behavior: the data-block Settler still simulates without a warning once rotated to previous', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
@@ -274,7 +246,7 @@ describe.sequential("simulate: 0x Settler check on a Base fork", () => {
     expectWarned(await simulateLever(client, settler), []);
   });
 
-  test("behavior: warns notOfficial when the Settler rotated twice after the data read", async ({
+  test('behavior: warns notOfficial when the Settler rotated twice after the data read', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
@@ -283,11 +255,11 @@ describe.sequential("simulate: 0x Settler check on a Base fork", () => {
       previous: FORK_NONCE + 1n,
     });
     expectWarned(await simulateLever(client, settler), [
-      { reason: "notOfficial", operator: settler, target: settler },
+      { reason: 'notOfficial', operator: settler, target: settler },
     ]);
   });
 
-  for (const entry of ["lever", "delever", "close"] as const) {
+  for (const entry of ['lever', 'delever', 'close'] as const) {
     test(`behavior: warns notOfficial when a ${entry} swaps through an address the live registry never named`, async ({
       client,
     }) => {
@@ -298,48 +270,44 @@ describe.sequential("simulate: 0x Settler check on a Base fork", () => {
             settlerData: encodeZeroExSettlerExecute(),
           }),
         }),
-        [{ reason: "notOfficial", operator: ROGUE, target: ROGUE }],
+        [{ reason: 'notOfficial', operator: ROGUE, target: ROGUE }],
       );
     });
   }
 
-  test("behavior: warns operatorTargetMismatch when the official Settler is approved but the call targets another address", async ({
+  test('behavior: warns operatorTargetMismatch when the official Settler is approved but the call targets another address', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     expectWarned(
       await simulateEntry(client, {
-        entry: "lever",
+        entry: 'lever',
         swapData: encodeZeroExExec(settler, {
           target: ROGUE,
           settlerData: encodeZeroExSettlerExecute(),
         }),
       }),
-      [{ reason: "operatorTargetMismatch", operator: settler, target: ROGUE }],
+      [{ reason: 'operatorTargetMismatch', operator: settler, target: ROGUE }],
     );
   });
 
   for (const [label, entry, swapData] of [
-    [
-      "swap data that is not an AllowanceHolder exec call",
-      "lever",
-      "0xdeadbeef",
-    ],
-    ["empty swap data on a Delever", "delever", "0x"],
+    ['swap data that is not an AllowanceHolder exec call', 'lever', '0xdeadbeef'],
+    ['empty swap data on a Delever', 'delever', '0x'],
   ] as const) {
     test(`behavior: warns malformedSwapData for ${label}, still reading the registry for retention`, async ({
       client,
     }) => {
       expectWarned(await simulateEntry(client, { entry, swapData }), [
-        { reason: "malformedSwapData", operator: null, target: null },
+        { reason: 'malformedSwapData', operator: null, target: null },
       ]);
       expect(readsRegistry()).toBe(true);
     });
   }
 
   for (const [label, settlerData] of [
-    ["empty", "0x"],
-    ["not a Settler call", "0xdeadbeef"],
+    ['empty', '0x'],
+    ['not a Settler call', '0xdeadbeef'],
   ] as const) {
     test(`behavior: warns settlerUndecodable when an official Settler's payload is ${label}`, async ({
       client,
@@ -347,20 +315,20 @@ describe.sequential("simulate: 0x Settler check on a Base fork", () => {
       const settler = await readCurrentSettler(client);
       expectWarned(
         await simulateEntry(client, {
-          entry: "lever",
+          entry: 'lever',
           swapData: encodeZeroExExec(settler, { settlerData }),
         }),
-        [{ reason: "settlerUndecodable", operator: settler, target: settler }],
+        [{ reason: 'settlerUndecodable', operator: settler, target: settler }],
       );
     });
   }
 });
 
-describe.sequential("simulate: Lever oracle deviation on a Base fork", () => {
+describe.sequential('simulate: Lever oracle deviation on a Base fork', () => {
   const swap = (settler: Address) =>
     encodeZeroExExec(settler, { settlerData: encodeZeroExSettlerExecute() });
 
-  test("default: a Lever paying up to 15% above the oracle price at the fork block simulates", async ({
+  test('default: a Lever paying up to 15% above the oracle price at the fork block simulates', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
@@ -369,13 +337,11 @@ describe.sequential("simulate: Lever oracle deviation on a Base fork", () => {
       leverData(swap(settler), await swapInAt(client, 115n)),
     );
     expect(report.ok).toBe(true);
-    expect(methods).toContain("eth_simulateV1");
-    expect(
-      callTargets.some((target) => isAddressEqual(target, MARKET.oracle)),
-    ).toBe(true);
+    expect(methods).toContain('eth_simulateV1');
+    expect(callTargets.some((target) => isAddressEqual(target, MARKET.oracle))).toBe(true);
   });
 
-  test("error: LeverageOracleDeviationError before eth_simulateV1 when a Lever pays 16% above the oracle price", async ({
+  test('error: LeverageOracleDeviationError before eth_simulateV1 when a Lever pays 16% above the oracle price', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
@@ -391,34 +357,34 @@ describe.sequential("simulate: Lever oracle deviation on a Base fork", () => {
       transactionIndex: 0,
       oraclePrice: await readOraclePrice(client),
     });
-    expect(methods).not.toContain("eth_simulateV1");
+    expect(methods).not.toContain('eth_simulateV1');
   });
 
-  test("error: LeverageOraclePriceUnavailableError when the market oracle has no code at the simulation block", async ({
+  test('error: LeverageOraclePriceUnavailableError when the market oracle has no code at the simulation block', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     const data = leverData(swap(settler), await swapInAt(client, 100n));
-    await client.setCode({ address: MARKET.oracle, bytecode: "0x" });
+    await client.setCode({ address: MARKET.oracle, bytecode: '0x' });
     const report = await simulateCalldata(client, data);
     const failures = report.ok ? [] : report.failures;
     expect(failures).toHaveLength(1);
     expect(failures[0]).toBeInstanceOf(LeverageOraclePriceUnavailableError);
   });
 
-  test("behavior: a Delever and a Close that sell far below the oracle price are not blocked", async ({
+  test('behavior: a Delever and a Close that sell far below the oracle price are not blocked', async ({
     client,
   }) => {
     const settler = await readCurrentSettler(client);
     for (const data of [
       encodeFunctionData({
         abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Delever",
+        functionName: 'zeroExLeverageBundlesV1Delever',
         args: [MARKET, COLLATERAL, 1n, swap(settler), 1n, 1n],
       }),
       encodeFunctionData({
         abi: zeroExLeverageBundlesV1Abi,
-        functionName: "zeroExLeverageBundlesV1Close",
+        functionName: 'zeroExLeverageBundlesV1Close',
         args: [MARKET, COLLATERAL, 1n, swap(settler), 1n],
       }),
     ]) {
@@ -426,10 +392,8 @@ describe.sequential("simulate: Lever oracle deviation on a Base fork", () => {
       callTargets.length = 0;
       const report = await simulateCalldata(client, data);
       expect(report.ok).toBe(true);
-      expect(methods).toContain("eth_simulateV1");
-      expect(
-        callTargets.some((target) => isAddressEqual(target, MARKET.oracle)),
-      ).toBe(false);
+      expect(methods).toContain('eth_simulateV1');
+      expect(callTargets.some((target) => isAddressEqual(target, MARKET.oracle))).toBe(false);
     }
   });
 });

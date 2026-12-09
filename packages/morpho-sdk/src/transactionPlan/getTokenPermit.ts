@@ -1,12 +1,11 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { fetchToken, getPermitTypedData } from "@morpho-org/blue-sdk-viem";
-import { isDefined } from "@morpho-org/morpho-ts";
-import { type Address, type Client, isAddressEqual } from "viem";
-import {
-  readErc2612Permit,
-  validateErc2612Permit,
-} from "../reads/readErc2612Permit.js";
-import type { SignatureRequest } from "./types.js";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { fetchToken, getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { isDefined } from '@morpho-org/morpho-ts';
+import { type Address, type Client, isAddressEqual } from 'viem';
+
+import type { SignatureRequest } from './types.js';
+
+import { readErc2612Permit, validateErc2612Permit } from '../reads/readErc2612Permit.js';
 
 /**
  * @internal Prepares an unsigned ERC-2612 request when the nonce and domain are usable.
@@ -26,9 +25,8 @@ export async function getTokenPermit(
     readonly now: bigint;
     readonly supportDeployless: boolean | undefined;
   },
-): Promise<Extract<SignatureRequest, { kind: "permit" }> | undefined> {
-  const { id, token, spender, amount, owner, chainId, supportDeployless } =
-    params;
+): Promise<Extract<SignatureRequest, { kind: 'permit' }> | undefined> {
+  const { id, token, spender, amount, owner, chainId, supportDeployless } = params;
   const { dai } = getChainAddresses(chainId);
   if (isDefined(dai) && isAddressEqual(token, dai)) {
     return undefined;
@@ -58,7 +56,7 @@ export async function getTokenPermit(
         domain,
         result: {
           id,
-          kind: "permit" as const,
+          kind: 'permit' as const,
           typedData: { ...typedData, domain },
           args: { spender, amount, deadline, nonce },
         },

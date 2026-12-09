@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "off" },
+  "ignorePatterns": [
+    "**/.context/**",
+    "**/lib/**",
+    "**/.vscode/**",
+    "**/cache/**",
+    "**/coverage/**",
+    "**/artifacts/**"
+  ],
+  "jsPlugins": ["./scripts/lint/oxlint-plugin.ts"],
+  "rules": {
+    "morpho-sdk/checksum-address": "error"
+  }
+}

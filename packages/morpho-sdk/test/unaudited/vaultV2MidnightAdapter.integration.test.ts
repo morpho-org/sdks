@@ -1,11 +1,8 @@
-import { vaultV2Abi } from "@morpho-org/morpho-sdk/abis";
-import {
-  midnightAbi,
-  midnightEventsAbi,
-} from "@morpho-org/morpho-sdk/midnight/abis";
-import { MAX_TICK } from "@morpho-org/morpho-sdk/midnight/constants";
-import { Offer, Tree } from "@morpho-org/morpho-sdk/midnight/entities";
-import { MarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
+import { vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
+import { midnightAbi, midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { MAX_TICK } from '@morpho-org/morpho-sdk/midnight/constants';
+import { Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
+import { MarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
 import {
   MidnightAdapterBundleNotAllocatorError,
   MidnightAdapterInsufficientCreditError,
@@ -16,27 +13,27 @@ import {
   MidnightAdapterVaultMismatchError,
   MorphoVaultV2MidnightAdapter,
   midnightAdapterBuy,
-} from "@morpho-org/morpho-sdk/unaudited";
-import { wrapE2eNative } from "@morpho-org/morpho-test";
+} from '@morpho-org/morpho-sdk/unaudited';
+import { wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
+} from '@morpho-org/morpho-test/midnight';
 import {
   etchMidnightAdapterBundle,
   registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
-} from "@morpho-org/morpho-test/midnightAdapterBundle";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnightAdapterBundle';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
-} from "@morpho-org/test/midnight";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/test/midnight';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   encodeFunctionData,
@@ -47,17 +44,17 @@ import {
   parseEventLogs,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   redactForkUrl: true,
 });
-const bundle: Address = "0x0000000000000000000000000000000000090000";
-const units = parseEther("1");
+const bundle: Address = '0x0000000000000000000000000000000000090000';
+const units = parseEther('1');
 const bought = units / 4n;
 const { A: borrower, B: lender } = E2E_MIDNIGHT_WALLETS;
 registerMidnightAdapterBundlesV1(base.id, bundle);
@@ -91,7 +88,7 @@ async function fixture(
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [units, client.account.address],
   });
   await fundE2eMidnightWallets(fork, {
@@ -106,7 +103,7 @@ async function fixture(
     account: borrower,
     address: market.midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(market), 0n, 4n * units, borrower],
   });
   const tree = Tree.create([
@@ -117,15 +114,15 @@ async function fixture(
       expiry: market.maturity,
       tick: 5_000n,
       maxUnits: units,
-      ratifier: getChainAddress(base.id, "setterRatifier"),
+      ratifier: getChainAddress(base.id, 'setterRatifier'),
     }),
   ]);
   await postE2eSetterTree(fork, { chainId: base.id, maker: borrower, tree });
   const now = await client.timestamp();
   const order = {
     market,
-    target: { type: "units", units: bought, maxBuyerAssets: bought },
-    funding: { type: "idle" },
+    target: { type: 'units', units: bought, maxBuyerAssets: bought },
+    funding: { type: 'idle' },
     takeableOffers: getE2eTakeableOffers({ tree, units }).map((offer) => ({
       ...offer,
       units: bought,
@@ -149,7 +146,7 @@ async function curate(
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [data],
   });
   await client.waitForTransactionReceipt({
@@ -157,14 +154,13 @@ async function curate(
   });
 }
 
-describe("MorphoVaultV2MidnightAdapter on Base", () => {
+describe('MorphoVaultV2MidnightAdapter on Base', () => {
   test("default: the sender, bundle and adapter roles pass, and buildTx returns the pure builder's transaction, which executes", async ({
     client,
   }) => {
-    const { vault, adapter, now, order, midnightAdapter } = await fixture(
-      client,
-      { bundleIsAllocator: true },
-    );
+    const { vault, adapter, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
     const handle = midnightAdapter.buy({
       ...order,
       now,
@@ -173,9 +169,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
 
     await expect(handle.getRequirements()).resolves.toStrictEqual([]);
     const tx = handle.buildTx();
-    expect(tx).toStrictEqual(
-      midnightAdapterBuy({ ...order, chainId: base.id, vault, adapter }),
-    );
+    expect(tx).toStrictEqual(midnightAdapterBuy({ ...order, chainId: base.id, vault, adapter }));
 
     const hash = await client.sendTransaction({
       to: tx.to,
@@ -183,10 +177,10 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
       value: tx.value,
     });
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   });
 
-  test("error: MidnightAdapterSenderNotAllocatorError when the sender is not an allocator of the vault", async ({
+  test('error: MidnightAdapterSenderNotAllocatorError when the sender is not an allocator of the vault', async ({
     client,
   }) => {
     const { vault, now, order, midnightAdapter } = await fixture(client, {
@@ -206,7 +200,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     });
   });
 
-  test("error: MidnightAdapterBundleNotAllocatorError when the bundle is not an allocator of the vault", async ({
+  test('error: MidnightAdapterBundleNotAllocatorError when the bundle is not an allocator of the vault', async ({
     client,
   }) => {
     const { vault, now, order, midnightAdapter } = await fixture(client, {
@@ -222,18 +216,17 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     expect(failure).toMatchObject({ vault, account: bundle, chainId: base.id });
   });
 
-  test("error: MidnightAdapterNotAllocatorError when the adapter is not an allocator of the vault", async ({
+  test('error: MidnightAdapterNotAllocatorError when the adapter is not an allocator of the vault', async ({
     client,
   }) => {
-    const { vault, adapter, now, order, midnightAdapter } = await fixture(
-      client,
-      { bundleIsAllocator: true },
-    );
+    const { vault, adapter, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
     await curate(client, {
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setIsAllocator",
+        functionName: 'setIsAllocator',
         args: [adapter, false],
       }),
     });
@@ -279,20 +272,19 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
   test("error: MidnightAdapterInsufficientIdleError when an idle-funded buy of exact assets exceeds the vault's idle balance", async ({
     client,
   }) => {
-    const { vault, market, now, order, midnightAdapter } = await fixture(
-      client,
-      { bundleIsAllocator: true },
-    );
+    const { vault, market, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
     const idle = await client.readContract({
       address: market.loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
     });
     const buy = (assets: bigint) =>
       midnightAdapter.buy({
         ...order,
-        target: { type: "assets", assets, minUnits: assets },
+        target: { type: 'assets', assets, minUnits: assets },
         now,
         userAddress: client.account.address,
       });
@@ -316,8 +308,9 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
   test("error: MidnightAdapterInsufficientCreditError when a sell targets more than the adapter's credit, MidnightAdapterInsufficientParLiquidityError while it is lent out, and a par-only sell of repaid credit passes and executes", async ({
     client,
   }) => {
-    const { vault, adapter, market, now, order, midnightAdapter } =
-      await fixture(client, { bundleIsAllocator: true });
+    const { vault, adapter, market, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
     const userAddress = client.account.address;
     const marketStruct = MarketUtils.toStruct(market);
     const marketId = MarketUtils.toId(market);
@@ -325,7 +318,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     const sell = (sold: bigint) =>
       midnightAdapter.sell({
         market,
-        target: { type: "units", units: sold, minSellerAssets: 1n },
+        target: { type: 'units', units: sold, minSellerAssets: 1n },
         takeableOffers: [],
         deadline: sellNow + 600n,
         now: sellNow,
@@ -347,7 +340,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
       midnightAdapter
         .sell({
           market,
-          target: { type: "assets", assets: 5n, maxUnits: 10n },
+          target: { type: 'assets', assets: 5n, maxUnits: 10n },
           takeableOffers: [],
           deadline: sellNow + 600n,
           now: sellNow,
@@ -368,7 +361,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     const withdrawable = await client.readContract({
       address: market.midnight,
       abi: midnightAbi,
-      functionName: "withdrawable",
+      functionName: 'withdrawable',
       args: [marketId],
     });
     expect(withdrawable).toBeLessThan(bought);
@@ -381,20 +374,18 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
       chainId: base.id,
     });
     const illiquid = sell(bought).buildTx();
-    await expect(
-      client.call({ to: illiquid.to, data: illiquid.data }),
-    ).rejects.toThrow();
+    await expect(client.call({ to: illiquid.to, data: illiquid.data })).rejects.toThrow();
     await client.writeContract({
       account: borrower,
       address: market.midnight,
       abi: midnightAbi,
-      functionName: "repay",
-      args: [marketStruct, bought, borrower, zeroAddress, "0x"],
+      functionName: 'repay',
+      args: [marketStruct, bought, borrower, zeroAddress, '0x'],
     });
     const [credit] = await client.readContract({
       address: market.midnight,
       abi: midnightAbi,
-      functionName: "updatePositionView",
+      functionName: 'updatePositionView',
       args: [marketStruct, marketId, adapter],
     });
     expect(credit).toBe(bought);
@@ -409,30 +400,31 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     const idleBefore = await client.readContract({
       address: market.loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
     });
     const tx = handle.buildTx();
     const receipt = await client.waitForTransactionReceipt({
       hash: await client.sendTransaction({ to: tx.to, data: tx.data }),
     });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
     expect(
       await client.readContract({
         address: market.loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [vault],
       }),
     ).toBe(idleBefore + credit);
   });
 
-  test("behavior: a sentinel-only adapter passes the sell preflight and its sell fills a lend offer", async ({
+  test('behavior: a sentinel-only adapter passes the sell preflight and its sell fills a lend offer', async ({
     client,
   }) => {
     const fork = client as AnvilTestClient;
-    const { vault, adapter, market, now, order, midnightAdapter } =
-      await fixture(client, { bundleIsAllocator: true });
+    const { vault, adapter, market, now, order, midnightAdapter } = await fixture(client, {
+      bundleIsAllocator: true,
+    });
     const userAddress = client.account.address;
     const buyTx = midnightAdapter.buy({ ...order, now, userAddress }).buildTx();
     await client.waitForTransactionReceipt({
@@ -442,7 +434,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setIsAllocator",
+        functionName: 'setIsAllocator',
         args: [adapter, false],
       }),
     });
@@ -450,7 +442,7 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setIsSentinel",
+        functionName: 'setIsSentinel',
         args: [adapter, true],
       }),
     });
@@ -462,14 +454,14 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
         expiry: market.maturity,
         tick: MAX_TICK,
         maxUnits: units,
-        ratifier: getChainAddress(base.id, "setterRatifier"),
+        ratifier: getChainAddress(base.id, 'setterRatifier'),
       }),
     ]);
     await postE2eSetterTree(fork, { chainId: base.id, maker: lender, tree });
     const sellNow = await client.timestamp();
     const handle = midnightAdapter.sell({
       market,
-      target: { type: "units", units: maxUint256, minSellerAssets: 1n },
+      target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
       takeableOffers: getE2eTakeableOffers({ tree, units }),
       deadline: sellNow + 600n,
       now: sellNow,
@@ -481,11 +473,11 @@ describe("MorphoVaultV2MidnightAdapter on Base", () => {
     const receipt = await client.waitForTransactionReceipt({
       hash: await client.sendTransaction({ to: tx.to, data: tx.data }),
     });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
     expect(
       parseEventLogs({
         abi: midnightEventsAbi,
-        eventName: "Take",
+        eventName: 'Take',
         logs: receipt.logs,
       }),
     ).toMatchObject([

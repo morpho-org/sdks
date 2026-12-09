@@ -1,12 +1,8 @@
-import { marketParamsAbi } from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import {
-  type Address,
-  encodeAbiParameters,
-  encodeFunctionData,
-  type Hex,
-} from "viem";
-import { type Deallocation, NonPositiveInputError } from "../types/index.js";
+import { marketParamsAbi } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { type Address, encodeAbiParameters, encodeFunctionData, type Hex } from 'viem';
+
+import { type Deallocation, NonPositiveInputError } from '../types/index.js';
 
 /**
  * Encodes the adapter-specific `data` bytes for a `forceDeallocate` call.
@@ -19,7 +15,7 @@ function encodeDeallocateData(deallocation: Deallocation): Hex {
     return encodeAbiParameters([marketParamsAbi], [deallocation.marketParams]);
   }
 
-  return "0x";
+  return '0x';
 }
 
 /**
@@ -31,10 +27,7 @@ function encodeDeallocateData(deallocation: Deallocation): Hex {
  * @throws {NonPositiveInputError} when `deallocation.amount <= 0n`.
  * @internal
  */
-export function encodeForceDeallocateCall(
-  deallocation: Deallocation,
-  onBehalf: Address,
-): Hex {
+export function encodeForceDeallocateCall(deallocation: Deallocation, onBehalf: Address): Hex {
   if (deallocation.amount <= 0n) {
     throw new NonPositiveInputError(
       `deallocation[${deallocation.adapter}].amount`,
@@ -46,7 +39,7 @@ export function encodeForceDeallocateCall(
 
   return encodeFunctionData({
     abi: vaultV2Abi,
-    functionName: "forceDeallocate",
+    functionName: 'forceDeallocate',
     args: [deallocation.adapter, data, deallocation.amount, onBehalf],
   });
 }

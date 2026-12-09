@@ -1,5 +1,5 @@
-import type { OfferStruct } from "@morpho-org/midnight-sdk";
-import type { Address, Hex } from "viem";
+import type { OfferStruct } from '@morpho-org/midnight-sdk';
+import type { Address, Hex } from 'viem';
 
 /**
  * ABI-ready Midnight takeable offer returned by quote/takeable-offer APIs.

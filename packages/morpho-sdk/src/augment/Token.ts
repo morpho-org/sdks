@@ -1,9 +1,9 @@
-import { Token as BlueToken } from "@morpho-org/blue-sdk";
-import { fetchToken } from "@morpho-org/blue-sdk-viem";
+import { Token as BlueToken } from '@morpho-org/blue-sdk';
+import { fetchToken } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace Token {
-    let fetch: typeof fetchToken;
+    export let fetch: typeof fetchToken;
   }
 }
 

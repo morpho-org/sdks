@@ -1,27 +1,28 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData, type Hex } from "viem";
-import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { LEVERAGE_MAX_EXECUTION_LOSS } from "../../helpers/constant.js";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, type Hex } from 'viem';
+
+import type { LeverageActionSwapFee, ZeroExQuote } from '../../types/zeroEx.js';
+
+import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { LEVERAGE_MAX_EXECUTION_LOSS } from '../../helpers/constant.js';
 import {
   computeCloseInterestBuffer,
   computeCloseLimits,
   type LeverageActionOracleDeviation,
   type LeverageLimitsData,
   leverageDeadline,
-} from "../../helpers/leverage/limits.js";
-import { validateLeveragePositionMarket } from "../../helpers/leverage/positionMarket.js";
-import { addTransactionMetadata } from "../../helpers/metadata.js";
-import {
-  validateAccrualPosition,
-  validateMarketParamsId,
-} from "../../helpers/validate.js";
+} from '../../helpers/leverage/limits.js';
+import { validateLeveragePositionMarket } from '../../helpers/leverage/positionMarket.js';
+import { addTransactionMetadata } from '../../helpers/metadata.js';
+import { validateAccrualPosition, validateMarketParamsId } from '../../helpers/validate.js';
 import {
   getZeroExLeverageBundle,
   leverageActionSwapFee,
   resolveZeroExTxOrigin,
   validateZeroExQuote,
-} from "../../helpers/zeroExQuote.js";
+} from '../../helpers/zeroExQuote.js';
 import {
   type BlueCloseAction,
   type BlueCloseMode,
@@ -35,9 +36,8 @@ import {
   NegativeInputError,
   type Transaction,
   ZeroExQuoteRequiredError,
-} from "../../types/index.js";
-import type { LeverageActionSwapFee, ZeroExQuote } from "../../types/zeroEx.js";
-import { validateLeverageQuoteSlippage } from "./leverageIntent.js";
+} from '../../types/index.js';
+import { validateLeverageQuoteSlippage } from './leverageIntent.js';
 
 /**
  * One-block state a Close is built from: the fields of `getLeverageData()` the builder reads.
@@ -123,7 +123,7 @@ const swapBounds = ({
 
   const swap = validateZeroExQuote({
     quote,
-    kind: "closeKeepCollateral",
+    kind: 'closeKeepCollateral',
     chainId,
     marketParams,
     userAddress,
@@ -134,13 +134,13 @@ const swapBounds = ({
     swapFeeRecipient: params.args.swapFeeRecipient,
   });
   return {
-    mode: "keepCollateral",
+    mode: 'keepCollateral',
     maxCollateralIn: limits.maxCollateralIn,
     minLoanOut: limits.minLoanOut,
     swapData: swap.swapData,
     settler: swap.settler,
     swapFee: leverageActionSwapFee(swap),
-    oracleDeviation: { status: "measured", ...limits.oracleDeviation },
+    oracleDeviation: { status: 'measured', ...limits.oracleDeviation },
   };
 };
 
@@ -156,13 +156,13 @@ const swapBounds = ({
  *   the quote's `maxSellAmount`, never above the position's collateral. Unsold collateral and unused
  *   loan token return to the user. The buffer is an estimate at the data block's borrow rate: it
  *   makes an interest-driven revert unlikely, not impossible, if the rate jumps before execution.
- * - **No debt:** refused with `LeverageCloseWithoutDebtError`. At bundles `3bf5314` a Close without debt still
+ * - **No debt:** refused with `LeverageCloseWithoutDebtError`. At bundles `9fc07a3` a Close without debt still
  *   withdraws the collateral and runs the swap, and AllowanceHolder reverts on empty swap calldata; withdraw the
  *   collateral with `market.withdrawCollateral` (`blueWithdrawCollateral`) instead.
  *   The check reads the leverage data's block only. If the debt is fully repaid between that block and execution,
  *   the bundle still runs the signed swap: it sells at most `maxCollateralIn` for at least `minLoanOut` and sends
  *   the loan tokens and the unsold collateral to the user, instead of returning all the collateral unsold
- *   (bundles `3bf5314` L165, L186-L188). Rebuild the Close from fresh data after any repayment.
+ *   (bundles `9fc07a3` L165, L186-L188). Rebuild the Close from fresh data after any repayment.
  *
  * Every swap bound comes from the quote and the slippage only. A quote whose Settler slippage struct names a minimum
  * below the signed `minLoanOut` (the quote's `buyAmount`), even by one unit, is refused with
@@ -173,8 +173,8 @@ const swapBounds = ({
  * When a Close is refused, exit without a swap through the existing Blue methods: `repay` or
  * `supplyCollateral` reduce risk, and `repayWithdrawCollateral` leaves the position.
  *
- * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `3bf5314` keeps its transient initiator
- * set until the transaction ends (L36, L49), so a second Lever, Delever or Close to the bundle in the same smart-account
+ * At most one ZeroExLeverageBundlesV1 call succeeds per transaction: bundles `9fc07a3` keeps its transient initiator
+ * set until the transaction ends (L37, L50), so a second Lever, Delever or Close to the bundle in the same smart-account
  * batch or ERC-4337 bundle reverts with `Reentrancy`. Send each one in its own transaction.
  *
  * @param params - Close encoding parameters.
@@ -231,10 +231,11 @@ const swapBounds = ({
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was fetched with another swap fee than declared, or its
  *   calldata does not encode exactly the declared fee.
  * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
+ * @throws {ZeroExQuoteUnpaidZeroExFeeError} when a reported 0x fee is paid by no checked Settler transfer.
  * @throws {ZeroExQuoteError} for any other quote or calldata mismatch `validateZeroExQuote` refuses.
  * @example
  * ```ts
- * import { createPublicClient, http } from "viem";
+ * import { createPublicClient, http, type Address } from "viem";
  * import { base } from "viem/chains";
  * import {
  *   blueClose,
@@ -244,6 +245,11 @@ const swapBounds = ({
  *   morphoViemExtension,
  * } from "@morpho-org/morpho-sdk";
  * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
+ *
+ * declare const marketParams: MarketParams;
+ * declare const userAddress: Address;
+ * declare const apiKey: string; // 0x API key
  *
  * // Close needs a ZeroExLeverageBundlesV1 registered on the chain; without one the leverage data read
  * // throws LeverageUnsupportedChainError.
@@ -282,16 +288,14 @@ const swapBounds = ({
  * // tx.action.args.mode is "keepCollateral": the Close swaps collateral to repay the debt.
  * ```
  */
-export const blueClose = (
-  params: BlueCloseParams,
-): Readonly<Transaction<BlueCloseAction>> => {
+export const blueClose = (params: BlueCloseParams): Readonly<Transaction<BlueCloseAction>> => {
   const { chainId, marketParams } = params.market;
   const { userAddress, leverageData, quote, slippage } = params.args;
   validateMarketParamsId(marketParams);
   // Refused before any position check, so a malformed txOrigin fails the same way on every position.
   resolveZeroExTxOrigin(params.args.txOrigin, userAddress);
-  if (typeof slippage !== "bigint") {
-    throw new InvalidBigIntInputError("slippage", slippage);
+  if (typeof slippage !== 'bigint') {
+    throw new InvalidBigIntInputError('slippage', slippage);
   }
   if (leverageData.chainId !== chainId) {
     throw new ChainIdMismatchError(leverageData.chainId, chainId);
@@ -306,9 +310,7 @@ export const blueClose = (
   const bundle = getZeroExLeverageBundle(chainId);
   // Validates the data block timestamp before accrual, so a malformed one throws InvalidBigIntInputError.
   const deadline = leverageDeadline(leverageData);
-  const position = leverageData.position.accrueInterest(
-    leverageData.block.timestamp,
-  );
+  const position = leverageData.position.accrueInterest(leverageData.block.timestamp);
 
   if (position.borrowShares === 0n && position.collateral === 0n) {
     throw new LeverageCloseEmptyPositionError({
@@ -317,12 +319,12 @@ export const blueClose = (
     });
   }
   if (slippage < 0n) {
-    throw new NegativeInputError("slippage", slippage);
+    throw new NegativeInputError('slippage', slippage);
   }
   // Checked before the quote's slippage, so a requote advice never names a slippage the quote fetch refuses.
   if (slippage > LEVERAGE_MAX_EXECUTION_LOSS.close) {
     throw new LeverageSlippageAboveLimitError({
-      operation: "close",
+      operation: 'close',
       slippage,
       max: LEVERAGE_MAX_EXECUTION_LOSS.close,
     });
@@ -335,10 +337,10 @@ export const blueClose = (
     });
   }
   if (quote == null) {
-    throw new ZeroExQuoteRequiredError({ operation: "close" });
+    throw new ZeroExQuoteRequiredError({ operation: 'close' });
   }
   validateLeverageQuoteSlippage({
-    operation: "close",
+    operation: 'close',
     slippage,
     quoteSlippage: quote.slippage,
   });
@@ -349,14 +351,8 @@ export const blueClose = (
     value: 0n,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Close",
-      args: [
-        marketParams,
-        bounds.maxCollateralIn,
-        bounds.minLoanOut,
-        bounds.swapData,
-        deadline,
-      ],
+      functionName: 'zeroExLeverageBundlesV1Close',
+      args: [marketParams, bounds.maxCollateralIn, bounds.minLoanOut, bounds.swapData, deadline],
     }),
   };
   if (params.metadata) {
@@ -366,7 +362,7 @@ export const blueClose = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "blueClose",
+      type: 'blueClose',
       args: {
         market: marketParams.id,
         onBehalf: userAddress,

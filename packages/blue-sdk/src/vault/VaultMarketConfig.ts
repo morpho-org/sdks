@@ -1,6 +1,5 @@
-import type { Address, MarketId } from "../types.js";
-
-import type { Pending } from "./Vault.js";
+import type { Address, MarketId } from '../types.js';
+import type { Pending } from './Vault.js';
 
 /** Plain input shape for a vault's configuration on one Morpho Blue market. */
 export interface IVaultMarketConfig {
@@ -44,14 +43,7 @@ export class VaultMarketConfig implements IVaultMarketConfig {
    */
   public enabled: boolean;
 
-  constructor({
-    vault,
-    marketId,
-    cap,
-    pendingCap,
-    removableAt,
-    enabled,
-  }: IVaultMarketConfig) {
+  constructor({ vault, marketId, cap, pendingCap, removableAt, enabled }: IVaultMarketConfig) {
     this.vault = vault;
     this.marketId = marketId;
     this.cap = cap;

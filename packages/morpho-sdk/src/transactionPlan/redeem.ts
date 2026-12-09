@@ -1,22 +1,21 @@
-import type { Token } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import { normalizeBundlesCommonParams } from "../actions/bundles/common.js";
-import { validateUint256Field } from "../helpers/validate.js";
-import {
-  NonPositiveInputError,
-  type ReferenceTimestampParams,
-} from "../types/index.js";
-import { freezePlan, planHeader } from "./assemble.js";
-import { type IntentParams, resolveIntent } from "./intent.js";
-import { getVaultShareSpendingRequirements } from "./shareSpending.js";
-import type { TransactionPlan } from "./types.js";
-import { validatePlanFields, validateVaultPlanAction } from "./validation.js";
+import type { Token } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import { Time } from '@morpho-org/morpho-ts';
+
+import type { TransactionPlan } from './types.js';
+
+import { normalizeBundlesCommonParams } from '../actions/bundles/common.js';
+import { validateUint256Field } from '../helpers/validate.js';
+import { NonPositiveInputError, type ReferenceTimestampParams } from '../types/index.js';
+import { freezePlan, planHeader } from './assemble.js';
+import { type IntentParams, resolveIntent } from './intent.js';
+import { getVaultShareSpendingRequirements } from './shareSpending.js';
+import { validatePlanFields, validateVaultPlanAction } from './validation.js';
 
 /** @internal Shared exact-share intent; V1 callers must supply permit-domain metadata. */
 export interface RedeemPlanParams
-  extends Omit<IntentParams, "deployless">,
-    ReferenceTimestampParams {
+  extends Omit<IntentParams, 'deployless'>, ReferenceTimestampParams {
   /** Vault share token; V1 permits also use its caller-supplied domain metadata. */
   readonly shareToken: Token;
   /** Exact shares burned, in share base units. */
@@ -27,7 +26,7 @@ export interface RedeemPlanParams
 export async function prepareVaultRedeem(
   client: Client,
   params: RedeemPlanParams & {
-    readonly type: "vaultV1Redeem" | "vaultV2Redeem";
+    readonly type: 'vaultV1Redeem' | 'vaultV2Redeem';
   },
 ): Promise<TransactionPlan> {
   const { type, shareToken, chainId, account, shares } = params;
@@ -35,9 +34,9 @@ export async function prepareVaultRedeem(
   const now = params.now ?? Time.timestamp();
   const intent = resolveIntent(params, now);
   if (shares <= 0n) {
-    throw new NonPositiveInputError("shares", shares);
+    throw new NonPositiveInputError('shares', shares);
   }
-  validateUint256Field("shares", shares);
+  validateUint256Field('shares', shares);
   const common = normalizeBundlesCommonParams(intent);
   const { approvals, signatureRequests, tokenPermitRequestId } =
     await getVaultShareSpendingRequirements(client, {
@@ -57,14 +56,12 @@ export async function prepareVaultRedeem(
         ...approvals,
         {
           id: type,
-          label: "Redeem vault shares",
+          label: 'Redeem vault shares',
           action: {
             type,
             inputs: { chainId, account, vault, shares, ...common },
             signatureRequestIds:
-              signatureRequests.length > 0
-                ? { tokenPermit: tokenPermitRequestId }
-                : {},
+              signatureRequests.length > 0 ? { tokenPermit: tokenPermitRequestId } : {},
           },
         },
       ],
@@ -75,13 +72,10 @@ export async function prepareVaultRedeem(
 }
 
 /** @internal Validates stored V1 and V2 exact-share redemption inputs. */
-export function validateRedeemPlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateRedeemPlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = validateVaultPlanAction(action, path);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
-    fields: { shares: "uint256 bigint" },
+    fields: { shares: 'uint256 bigint' },
   });
 }

@@ -1,17 +1,18 @@
-import { maxUint256, parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
-import { morphoViemExtension } from "../../../src/index.js";
-import { WethUsdsBlue } from "../../fixtures/blue.js";
-import { supplyCollateral, supplyLoan } from "../../helpers/blue.js";
+import { maxUint256, parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { morphoViemExtension } from '../../../src/index.js';
+import { WethUsdsBlue } from '../../fixtures/blue.js';
+import { supplyCollateral, supplyLoan } from '../../helpers/blue.js';
 import {
   satisfyBlueBundlesV1Requirements,
   blueBundlesV1Test as test,
-} from "../../helpers/blueBundlesV1.js";
+} from '../../helpers/blueBundlesV1.js';
 
-test("borrow executes through BlueBundlesV1", async ({ client }) => {
-  const collateralAssets = parseUnits("10", 18);
-  const borrowAssets = parseUnits("100", 18);
+test('borrow executes through BlueBundlesV1', async ({ client }) => {
+  const collateralAssets = parseUnits('10', 18);
+  const borrowAssets = parseUnits('100', 18);
   await supplyLoan({
     client,
     chainId: mainnet.id,
@@ -25,9 +26,7 @@ test("borrow executes through BlueBundlesV1", async ({ client }) => {
     collateralAmount: collateralAssets,
   });
 
-  const market = client
-    .extend(morphoViemExtension())
-    .morpho.blue(WethUsdsBlue, mainnet.id);
+  const market = client.extend(morphoViemExtension()).morpho.blue(WethUsdsBlue, mainnet.id);
   const positionData = await market.getPositionData(client.account.address);
   const action = market.borrow({
     userAddress: client.account.address,

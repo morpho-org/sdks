@@ -1,5 +1,5 @@
-import { WAD } from "./adaptiveCurveIrmReference.js";
-import { MAX_UINT_128, VIRTUAL_SHARES } from "./arbitraries.js";
+import { WAD } from './adaptiveCurveIrmReference.js';
+import { MAX_UINT_128, VIRTUAL_SHARES } from './arbitraries.js';
 /** @internal */
 export const VIRTUAL_ASSETS = 1n;
 const MAX_UINT_256 = 2n ** 256n - 1n;
@@ -23,8 +23,7 @@ export function accruedInterestRef({
   state: AccruedInterestState;
   elapsed: bigint;
 }) {
-  const { totalSupplyAssets, totalBorrowAssets, totalSupplyShares, fee } =
-    state;
+  const { totalSupplyAssets, totalBorrowAssets, totalSupplyShares, fee } = state;
   const first = borrowRate * elapsed;
   const second = (first * first) / (2n * WAD);
   const third = (second * first) / (3n * WAD);
@@ -92,8 +91,7 @@ export function blueAccrualUint256RevertsRef({
   }
   const feeAmount = feeProduct / WAD;
 
-  const feeSharesProduct =
-    feeAmount * (state.totalSupplyShares + VIRTUAL_SHARES);
+  const feeSharesProduct = feeAmount * (state.totalSupplyShares + VIRTUAL_SHARES);
   if (feeSharesProduct > MAX_UINT_256) {
     return true;
   }
@@ -118,10 +116,6 @@ export function blueAccrualUint128RevertsRef(
 }
 
 /** @internal */
-export function blueAccrualRevertsRef(
-  args: Parameters<typeof accruedInterestRef>[0],
-): boolean {
-  return (
-    blueAccrualUint256RevertsRef(args) || blueAccrualUint128RevertsRef(args)
-  );
+export function blueAccrualRevertsRef(args: Parameters<typeof accruedInterestRef>[0]): boolean {
+  return blueAccrualUint256RevertsRef(args) || blueAccrualUint128RevertsRef(args);
 }

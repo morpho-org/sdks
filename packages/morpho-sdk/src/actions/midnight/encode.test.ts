@@ -1,25 +1,27 @@
-import { midnightBundlesV2Abi } from "@morpho-org/midnight-sdk";
-import { decodeFunctionData, maxUint256 } from "viem";
-import { expect, expectTypeOf, test } from "vitest";
+import { midnightBundlesV2Abi } from '@morpho-org/midnight-sdk';
+import { decodeFunctionData, maxUint256 } from 'viem';
+import { expect, expectTypeOf, test } from 'vitest';
+
+import type { MidnightTakeableOffer } from './types.js';
+
 import {
   midnightAddresses,
   midnightApiTake,
   midnightChainId,
   midnightMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   encodeMidnightSupplyCollateralTakeBorrow,
   encodeMidnightTakeBorrow,
   encodeMidnightTakeLend,
   encodeMidnightTakeRepayWithdrawCollateral,
   encodeMidnightTakeWithdraw,
-} from "./encode.js";
-import { parseMidnightSupplyCollateralTakeBorrow } from "./supplyCollateralTakeBorrow.js";
-import { parseMidnightTakeBorrow } from "./takeBorrow.js";
-import { parseMidnightTakeLend } from "./takeLend.js";
-import { parseMidnightTakeRepayWithdrawCollateral } from "./takeRepayWithdrawCollateral.js";
-import { parseMidnightTakeWithdraw } from "./takeWithdraw.js";
-import type { MidnightTakeableOffer } from "./types.js";
+} from './encode.js';
+import { parseMidnightSupplyCollateralTakeBorrow } from './supplyCollateralTakeBorrow.js';
+import { parseMidnightTakeBorrow } from './takeBorrow.js';
+import { parseMidnightTakeLend } from './takeLend.js';
+import { parseMidnightTakeRepayWithdrawCollateral } from './takeRepayWithdrawCollateral.js';
+import { parseMidnightTakeWithdraw } from './takeWithdraw.js';
 
 const common = {
   chainId: midnightChainId,
@@ -28,15 +30,15 @@ const common = {
   collateralReceiver: midnightAddresses.taker,
   deadline: 1600n,
   maxContinuousFee: maxUint256,
-  metadata: { origin: "a1b2c3d4" },
+  metadata: { origin: 'a1b2c3d4' },
 };
-const buy = { type: "assets", assets: 1n, minUnits: 1n } as const;
-const sell = { type: "assets", assets: 1n, maxUnits: 2n } as const;
+const buy = { type: 'assets', assets: 1n, minUnits: 1n } as const;
+const sell = { type: 'assets', assets: 1n, maxUnits: 2n } as const;
 const offers = (isBuy: boolean) =>
   [2n, 3n, 4n].map((units) => ({ ...midnightApiTake({ buy: isBuy }), units }));
 
 // Every override must select the complete constructor's owned offers, never substitute raw offers.
-test("all five taker encoders reject replacement arrays at the type boundary", () => {
+test('all five taker encoders reject replacement arrays at the type boundary', () => {
   expectTypeOf<readonly MidnightTakeableOffer[]>().not.toExtend<
     NonNullable<Parameters<typeof encodeMidnightTakeLend>[1]>
   >();
@@ -78,8 +80,7 @@ const cases = [
     });
     return {
       p,
-      encode: (indexes?: readonly number[]) =>
-        encodeMidnightTakeLend(p, indexes),
+      encode: (indexes?: readonly number[]) => encodeMidnightTakeLend(p, indexes),
       fillIndex: 5,
     };
   },
@@ -91,8 +92,7 @@ const cases = [
     });
     return {
       p,
-      encode: (indexes?: readonly number[]) =>
-        encodeMidnightTakeBorrow(p, indexes),
+      encode: (indexes?: readonly number[]) => encodeMidnightTakeBorrow(p, indexes),
       fillIndex: 6,
     };
   },
@@ -104,8 +104,7 @@ const cases = [
     });
     return {
       p,
-      encode: (indexes?: readonly number[]) =>
-        encodeMidnightTakeWithdraw(p, indexes),
+      encode: (indexes?: readonly number[]) => encodeMidnightTakeWithdraw(p, indexes),
       fillIndex: 6,
     };
   },
@@ -118,8 +117,7 @@ const cases = [
     });
     return {
       p,
-      encode: (indexes?: readonly number[]) =>
-        encodeMidnightSupplyCollateralTakeBorrow(p, indexes),
+      encode: (indexes?: readonly number[]) => encodeMidnightSupplyCollateralTakeBorrow(p, indexes),
       fillIndex: 6,
     };
   },
@@ -141,18 +139,12 @@ const cases = [
 ];
 
 test.each(cases)(
-  "checked selection preserves empty, full and filtered calldata and action args %#",
+  'checked selection preserves empty, full and filtered calldata and action args %#',
   (make) => {
     const { p, encode, fillIndex } = make();
     const full = encode();
     expect(encode([0, 1, 2])).toEqual(full);
-    for (const indexes of [
-      [],
-      [2, 0],
-      [1],
-      [2, 2, 0, 99],
-      [-1, 99, Number.NaN, 1.5],
-    ]) {
+    for (const indexes of [[], [2, 0], [1], [2, 2, 0, 99], [-1, 99, Number.NaN, 1.5]]) {
       const tx = encode(indexes);
       const decoded = decodeFunctionData({
         abi: midnightBundlesV2Abi,

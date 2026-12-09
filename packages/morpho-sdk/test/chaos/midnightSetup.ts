@@ -1,23 +1,24 @@
-import { MarketUtils, midnightAbi } from "@morpho-org/midnight-sdk";
+import { MarketUtils, midnightAbi } from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import {
   createFaultProxy,
   type ErrorCategory,
   expectFailClosed,
   type FaultProxy,
   type FaultRule,
-} from "@morpho-org/test/chaos";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { type Client, createClient, http, parseEther } from "viem";
-import { base } from "viem/chains";
-import { expect } from "vitest";
-import { type MorphoClientType, morphoViemExtension } from "../../src/index.js";
+} from '@morpho-org/test/chaos';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Client, createClient, http, parseEther } from 'viem';
+import { base } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { type MorphoClientType, morphoViemExtension } from '../../src/index.js';
 
 // Historical Midnight maker fault-injection baseline.
 const MIDNIGHT_CHAOS_FORK_BLOCK = 52_252_000n;
@@ -32,29 +33,23 @@ export const midnightChaosTest = createViemTest(base, {
   client: async ({ client }, use) => {
     await client.setCode({
       address: client.account.address,
-      bytecode: "0x",
+      bytecode: '0x',
     });
     await use(client);
   },
 });
 
 /** Funds the reusable Midnight lender and borrower and supplies borrower collateral. */
-export const setUpMidnightChaosMarket = async (
-  client: AnvilTestClient<typeof base>,
-) => {
+export const setUpMidnightChaosMarket = async (client: AnvilTestClient<typeof base>) => {
   const { timestamp } = await client.getBlock();
   const maturity = (timestamp / 86_400n + 1n) * 86_400n + 54_000n;
   const sharedClient = client as unknown as AnvilTestClient;
-  const { params, marketData } = await createE2eMidnightMarket(
-    sharedClient,
-    base.id,
-    { maturity },
-  );
+  const { params, marketData } = await createE2eMidnightMarket(sharedClient, base.id, { maturity });
   const lender = E2E_MIDNIGHT_WALLETS.A;
   const borrower = E2E_MIDNIGHT_WALLETS.B;
-  const loanAssets = parseEther("1");
-  const collateralAssets = parseEther("10");
-  const midnight = getChainAddress(base.id, "midnight");
+  const loanAssets = parseEther('1');
+  const collateralAssets = parseEther('10');
+  const midnight = getChainAddress(base.id, 'midnight');
 
   await fundE2eMidnightWallets(sharedClient, {
     market: params,
@@ -68,7 +63,7 @@ export const setUpMidnightChaosMarket = async (
     account: borrower,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(params), 0n, collateralAssets, borrower],
   });
 
@@ -113,11 +108,7 @@ export const expectMidnightFlowFailsClosed = async (
     getRequirements: () => Promise<unknown>;
     buildTx: () => unknown;
   }>,
-  expected:
-    | Exclude<ErrorCategory, "unknown">
-    | (new (
-        ...args: never[]
-      ) => Error),
+  expected: Exclude<ErrorCategory, 'unknown'> | (new (...args: never[]) => Error),
 ) => {
   let transaction: unknown;
   const promise = (async () => {
@@ -126,7 +117,7 @@ export const expectMidnightFlowFailsClosed = async (
     transaction = action.buildTx();
   })();
   let error: Error;
-  if (typeof expected === "string") {
+  if (typeof expected === 'string') {
     error = await expectFailClosed(promise, expected);
   } else {
     await expect(promise).rejects.toBeInstanceOf(expected);

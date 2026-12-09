@@ -1,9 +1,4 @@
-import {
-  type MarketId,
-  MarketParams,
-  MarketUtils,
-  MathLib,
-} from "@morpho-org/blue-sdk";
+import { type MarketId, MarketParams, MarketUtils, MathLib } from '@morpho-org/blue-sdk';
 import {
   blueRepay,
   blueRepayWithdrawCollateral,
@@ -32,25 +27,21 @@ import {
   vaultV2ForceRedeem,
   vaultV2Redeem,
   vaultV2Withdraw,
-} from "@morpho-org/morpho-sdk";
+} from '@morpho-org/morpho-sdk';
 import {
   MarketParams as MidnightMarketParams,
   Offer,
-} from "@morpho-org/morpho-sdk/midnight/entities";
+} from '@morpho-org/morpho-sdk/midnight/entities';
 import {
   MarketUtils as MidnightMarketUtils,
   OfferUtils,
-} from "@morpho-org/morpho-sdk/midnight/utils";
+} from '@morpho-org/morpho-sdk/midnight/utils';
 import {
   type MidnightAdapterBuyAction,
   type MidnightAdapterSellAction,
   midnightAdapterSell,
-} from "@morpho-org/morpho-sdk/unaudited";
-import {
-  getChainAddress,
-  getChainAddresses,
-  registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-sdk/unaudited';
+import { getChainAddress, getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
 import {
   type Address,
   ethAddress,
@@ -59,39 +50,35 @@ import {
   maxUint256,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { describe, expect, it } from "vitest";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { describe, expect, it } from 'vitest';
+
+import type { MidnightMarketStruct, OperationLimit, SlippageQuote } from '../limits.js';
+import type { SimulateParams } from '../params.js';
+
 import {
   AmbiguousExpectedQuoteError,
   LimitAccountMismatchError,
   MissingExpectedQuoteError,
   SimulationValidationError,
   UnsupportedLimitActionError,
-} from "../errors.js";
-import type {
-  MidnightMarketStruct,
-  OperationLimit,
-  SlippageQuote,
-} from "../limits.js";
-import type { SimulateParams } from "../params.js";
-import { parseRequest } from "../simulate/request/parse-request.js";
-import { toSimulationLimits } from "./limits.js";
+} from '../errors.js';
+import { parseRequest } from '../simulate/request/parse-request.js';
+import { toSimulationLimits } from './limits.js';
 
-const OWNER: Address = "0x0000000000000000000000000000000000000001";
-const RECEIVER: Address = "0x0000000000000000000000000000000000000002";
-const OTHER: Address = "0x0000000000000000000000000000000000000003";
-const VAULT: Address = "0x0000000000000000000000000000000000000010";
-const VAULT2: Address = "0x0000000000000000000000000000000000000011";
-const MARKET =
-  "0x3a85e619c15291105e0c6f876f0a14b4a0c3a1f0f8b7d6c5e4f3a2b1c0d9e8f7" as MarketId;
-const MARKET2 =
-  "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as MarketId;
-const BLUE_LOAN = getChainAddress(base.id, "usdc");
-const W_NATIVE = getChainAddress(base.id, "wNative");
+const OWNER: Address = '0x0000000000000000000000000000000000000001';
+const RECEIVER: Address = '0x0000000000000000000000000000000000000002';
+const OTHER: Address = '0x0000000000000000000000000000000000000003';
+const VAULT: Address = '0x0000000000000000000000000000000000000010';
+const VAULT2: Address = '0x0000000000000000000000000000000000000011';
+const MARKET = '0x3a85e619c15291105e0c6f876f0a14b4a0c3a1f0f8b7d6c5e4f3a2b1c0d9e8f7' as MarketId;
+const MARKET2 = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as MarketId;
+const BLUE_LOAN = getChainAddress(base.id, 'usdc');
+const W_NATIVE = getChainAddress(base.id, 'wNative');
 const BATCH_MARKET = new MidnightMarketParams({
   chainId: base.id,
-  midnight: getChainAddress(base.id, "midnight"),
+  midnight: getChainAddress(base.id, 'midnight'),
   loanToken: BLUE_LOAN,
   collateralParams: [W_NATIVE, BLUE_LOAN].map((token) => ({
     token,
@@ -105,7 +92,7 @@ const BATCH_MARKET = new MidnightMarketParams({
   liquidatorGate: zeroAddress,
 });
 
-describe("Midnight adapter sell limits", () => {
+describe('Midnight adapter sell limits', () => {
   const adapter = OTHER;
   registerCustomAddresses({
     addresses: {
@@ -117,7 +104,7 @@ describe("Midnight adapter sell limits", () => {
       },
     },
   });
-  const build = (target: Parameters<typeof midnightAdapterSell>[0]["target"]) =>
+  const build = (target: Parameters<typeof midnightAdapterSell>[0]['target']) =>
     midnightAdapterSell({
       chainId: base.id,
       vault: VAULT,
@@ -129,35 +116,30 @@ describe("Midnight adapter sell limits", () => {
     }).action;
 
   it.each([
-    { type: "units", units: 11n, minSellerAssets: 10n },
-    { type: "assets", assets: 10n, maxUnits: 11n },
-  ] as const)(
-    "derives the vault floor and adapter cap from $type",
-    (target) => {
-      const action = build(target);
-      expect(toSimulationLimits(action, { owner: OWNER })).toEqual({
-        operations: [
-          {
-            type: "midnightAdapterSell",
-            adapter,
-            vault: VAULT,
-            marketId: action.args.market,
-            quote: { assetsReceived: 10n, creditRedeemed: 11n },
-          },
-        ],
-      });
-    },
-  );
+    { type: 'units', units: 11n, minSellerAssets: 10n },
+    { type: 'assets', assets: 10n, maxUnits: 11n },
+  ] as const)('derives the vault floor and adapter cap from $type', (target) => {
+    const action = build(target);
+    expect(toSimulationLimits(action, { owner: OWNER })).toEqual({
+      operations: [
+        {
+          type: 'midnightAdapterSell',
+          adapter,
+          vault: VAULT,
+          marketId: action.args.market,
+          quote: { assetsReceived: 10n, creditRedeemed: 11n },
+        },
+      ],
+    });
+  });
 
-  it("requires a concrete credit cap for an all-credit sale", () => {
+  it('requires a concrete credit cap for an all-credit sale', () => {
     const action = build({
-      type: "units",
+      type: 'units',
       units: maxUint256,
       minSellerAssets: 10n,
     });
-    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(
-      MissingExpectedQuoteError,
-    );
+    expect(() => toSimulationLimits(action, { owner: OWNER })).toThrow(MissingExpectedQuoteError);
     const expected = { assetsReceived: 12n, creditRedeemed: 13n };
     expect(
       toSimulationLimits(action, {
@@ -168,7 +150,7 @@ describe("Midnight adapter sell limits", () => {
     ).toEqual({
       operations: [
         {
-          type: "midnightAdapterSell",
+          type: 'midnightAdapterSell',
           adapter,
           vault: VAULT,
           marketId: action.args.market,
@@ -180,17 +162,17 @@ describe("Midnight adapter sell limits", () => {
   });
 
   it.each([{ receiver: OWNER }, { onBehalf: OWNER }])(
-    "rejects a caller-supplied measurement account",
+    'rejects a caller-supplied measurement account',
     (options) => {
-      const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
-      expect(() =>
-        toSimulationLimits(action, { owner: OWNER, ...options }),
-      ).toThrow(SimulationValidationError);
+      const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
+      expect(() => toSimulationLimits(action, { owner: OWNER, ...options })).toThrow(
+        SimulationValidationError,
+      );
     },
   );
 
-  it("rejects an expected field the sell cannot quote", () => {
-    const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
+  it('rejects an expected field the sell cannot quote', () => {
+    const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
     // A wider quote type reaches the helper when the caller's types are loose.
     const expected: SlippageQuote = {
       assetsPaid: 1n,
@@ -210,16 +192,15 @@ describe("Midnight adapter sell limits", () => {
     ]);
   });
 
-  it("accepts an action typed as either a TransactionAction or a sell", () => {
+  it('accepts an action typed as either a TransactionAction or a sell', () => {
     // The parameter keeps the union type, so the call resolves through the union overload.
     const limitsFor = (action: TransactionAction | MidnightAdapterSellAction) =>
       toSimulationLimits(action, { owner: OWNER });
     expect(
-      limitsFor(build({ type: "units", units: 11n, minSellerAssets: 10n }))
-        .operations,
+      limitsFor(build({ type: 'units', units: 11n, minSellerAssets: 10n })).operations,
     ).toEqual([
       {
-        type: "midnightAdapterSell",
+        type: 'midnightAdapterSell',
         adapter,
         vault: VAULT,
         marketId: MidnightMarketUtils.toId(BATCH_MARKET),
@@ -228,8 +209,8 @@ describe("Midnight adapter sell limits", () => {
     ]);
   });
 
-  it("ignores undefined expected fields the sell cannot quote", () => {
-    const action = build({ type: "units", units: 11n, minSellerAssets: 10n });
+  it('ignores undefined expected fields the sell cannot quote', () => {
+    const action = build({ type: 'units', units: 11n, minSellerAssets: 10n });
     const expected: SlippageQuote = {
       assetsPaid: undefined,
       creditRedeemed: 13n,
@@ -237,7 +218,7 @@ describe("Midnight adapter sell limits", () => {
     const limits = toSimulationLimits(action, { owner: OWNER, expected });
     expect(limits.operations).toEqual([
       {
-        type: "midnightAdapterSell",
+        type: 'midnightAdapterSell',
         adapter,
         vault: VAULT,
         marketId: action.args.market,
@@ -247,23 +228,23 @@ describe("Midnight adapter sell limits", () => {
     expect(
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }],
+          transactions: [{ from: OWNER, to: RECEIVER, data: '0x' }],
           limits,
         },
         base.id,
       ).limits,
-    ).not.toBe("none");
+    ).not.toBe('none');
   });
 });
 
-describe("Midnight adapter buy limits", () => {
-  const market: Hex = `0x${"11".repeat(32)}`;
-  const fundingMarket: Hex = `0x${"22".repeat(32)}`;
+describe('Midnight adapter buy limits', () => {
+  const market: Hex = `0x${'11'.repeat(32)}`;
+  const fundingMarket: Hex = `0x${'22'.repeat(32)}`;
   const action = (
-    target: MidnightAdapterBuyAction["args"]["target"],
-    funding: MidnightAdapterBuyAction["args"]["funding"] = { type: "idle" },
+    target: MidnightAdapterBuyAction['args']['target'],
+    funding: MidnightAdapterBuyAction['args']['funding'] = { type: 'idle' },
   ): MidnightAdapterBuyAction => ({
-    type: "midnightAdapterBuy",
+    type: 'midnightAdapterBuy',
     args: {
       vault: VAULT,
       adapter: OTHER,
@@ -277,49 +258,46 @@ describe("Midnight adapter buy limits", () => {
   });
 
   it.each([
-    { type: "units", units: 11n, maxBuyerAssets: 10n },
-    { type: "assets", assets: 10n, minUnits: 11n },
-  ] as const)(
-    "derives the payment cap and units floor from $type",
-    (target) => {
-      expect(toSimulationLimits(action(target), { owner: OWNER })).toEqual({
-        operations: [
-          {
-            type: "midnightAdapterBuy",
-            adapter: OTHER,
-            vault: VAULT,
-            marketId: market,
-            quote: { assetsPaid: 10n, unitsBought: 11n },
-          },
-        ],
-      });
-    },
-  );
+    { type: 'units', units: 11n, maxBuyerAssets: 10n },
+    { type: 'assets', assets: 10n, minUnits: 11n },
+  ] as const)('derives the payment cap and units floor from $type', (target) => {
+    expect(toSimulationLimits(action(target), { owner: OWNER })).toEqual({
+      operations: [
+        {
+          type: 'midnightAdapterBuy',
+          adapter: OTHER,
+          vault: VAULT,
+          marketId: market,
+          quote: { assetsPaid: 10n, unitsBought: 11n },
+        },
+      ],
+    });
+  });
 
   it.each([
     {
-      funding: { type: "midnightMarket", market: fundingMarket },
+      funding: { type: 'midnightMarket', market: fundingMarket },
       fundingWithdrawal: { adapter: OTHER, marketId: fundingMarket },
     },
     {
       funding: {
-        type: "midnightAdapter",
+        type: 'midnightAdapter',
         adapter: RECEIVER,
         market: fundingMarket,
       },
       fundingWithdrawal: { adapter: RECEIVER, marketId: fundingMarket },
     },
   ] as const)(
-    "declares the funding withdrawal of $funding.type funding",
+    'declares the funding withdrawal of $funding.type funding',
     ({ funding, fundingWithdrawal }) => {
-      const target = { type: "assets", assets: 10n, minUnits: 11n } as const;
+      const target = { type: 'assets', assets: 10n, minUnits: 11n } as const;
       expect(
         toSimulationLimits(action(target, funding), {
           owner: OWNER,
           slippageTolerance: 0n,
         }).operations[0],
       ).toEqual({
-        type: "midnightAdapterBuy",
+        type: 'midnightAdapterBuy',
         adapter: OTHER,
         vault: VAULT,
         marketId: market,
@@ -330,31 +308,30 @@ describe("Midnight adapter buy limits", () => {
     },
   );
 
-  it.each([
-    { type: "idle" },
-    { type: "morphoVaultV1Adapter", adapter: RECEIVER },
-  ] as const)("declares no funding withdrawal for $type funding", (funding) => {
-    expect(
-      toSimulationLimits(
-        action({ type: "assets", assets: 10n, minUnits: 11n }, funding),
-        { owner: OWNER },
-      ).operations[0],
-    ).not.toHaveProperty("fundingWithdrawal");
-  });
+  it.each([{ type: 'idle' }, { type: 'morphoVaultV1Adapter', adapter: RECEIVER }] as const)(
+    'declares no funding withdrawal for $type funding',
+    (funding) => {
+      expect(
+        toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }, funding), {
+          owner: OWNER,
+        }).operations[0],
+      ).not.toHaveProperty('fundingWithdrawal');
+    },
+  );
 
   it.each([{ receiver: OWNER }, { onBehalf: OWNER }])(
-    "rejects a caller-supplied measurement account",
+    'rejects a caller-supplied measurement account',
     (options) => {
       expect(() =>
-        toSimulationLimits(
-          action({ type: "assets", assets: 10n, minUnits: 11n }),
-          { owner: OWNER, ...options },
-        ),
+        toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }), {
+          owner: OWNER,
+          ...options,
+        }),
       ).toThrow(SimulationValidationError);
     },
   );
 
-  it("rejects an expected field the buy cannot quote", () => {
+  it('rejects an expected field the buy cannot quote', () => {
     // A wider quote type reaches the helper when the caller's types are loose.
     const expected: SlippageQuote = {
       assetsPaid: 9n,
@@ -363,10 +340,10 @@ describe("Midnight adapter buy limits", () => {
     };
     let thrown: unknown;
     try {
-      toSimulationLimits(
-        action({ type: "assets", assets: 10n, minUnits: 11n }),
-        { owner: OWNER, expected },
-      );
+      toSimulationLimits(action({ type: 'assets', assets: 10n, minUnits: 11n }), {
+        owner: OWNER,
+        expected,
+      });
     } catch (error) {
       thrown = error;
     }
@@ -377,7 +354,7 @@ describe("Midnight adapter buy limits", () => {
   });
 });
 
-describe("Midnight collateral batch limits", () => {
+describe('Midnight collateral batch limits', () => {
   const entries = [
     { collateralIndex: 0n, assets: 10n },
     { collateralIndex: 1n, assets: 20n },
@@ -396,11 +373,11 @@ describe("Midnight collateral batch limits", () => {
     collateralWithdrawals: entries,
   }).action;
 
-  it("derives exact per-index supplies and parses the batch", () => {
+  it('derives exact per-index supplies and parses the batch', () => {
     const limits = toSimulationLimits(supply, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateralBatch",
+        type: 'midnightSupplyCollateralBatch',
         marketId: MidnightMarketUtils.toId(BATCH_MARKET),
         quote: { collateralSupplies: entries },
       },
@@ -408,22 +385,22 @@ describe("Midnight collateral batch limits", () => {
     expect(
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }],
+          transactions: [{ from: OWNER, to: RECEIVER, data: '0x' }],
           limits,
         },
         base.id,
       ).limits,
-    ).not.toBe("none");
+    ).not.toBe('none');
   });
 
-  it("derives per-index withdrawals and binds the receiver", () => {
+  it('derives per-index withdrawals and binds the receiver', () => {
     const limits = toSimulationLimits(withdraw, {
       owner: OWNER,
       receiver: RECEIVER,
     });
     expect(limits.operations).toEqual([
       {
-        type: "midnightWithdrawCollateralBatch",
+        type: 'midnightWithdrawCollateralBatch',
         marketId: MidnightMarketUtils.toId(BATCH_MARKET),
         receiver: RECEIVER,
         quote: { collateralWithdrawals: entries },
@@ -432,56 +409,54 @@ describe("Midnight collateral batch limits", () => {
     expect(
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }],
+          transactions: [{ from: OWNER, to: RECEIVER, data: '0x' }],
           limits,
         },
         base.id,
       ).limits,
-    ).not.toBe("none");
+    ).not.toBe('none');
     expect(() => toSimulationLimits(withdraw, { owner: OWNER })).toThrow(
       new LimitAccountMismatchError({
-        field: "args.receiver",
+        field: 'args.receiver',
         expected: OWNER,
         actual: RECEIVER,
       }),
     );
   });
 
-  it("rejects a different onBehalf option or encoded owner", () => {
-    expect(() =>
-      toSimulationLimits(supply, { owner: OWNER, onBehalf: OTHER }),
-    ).toThrow(LimitAccountMismatchError);
+  it('rejects a different onBehalf option or encoded owner', () => {
+    expect(() => toSimulationLimits(supply, { owner: OWNER, onBehalf: OTHER })).toThrow(
+      LimitAccountMismatchError,
+    );
     expect(() =>
       toSimulationLimits(
         { ...supply, args: { ...supply.args, onBehalf: OTHER } },
         { owner: OWNER },
       ),
     ).toThrow(LimitAccountMismatchError);
-    expect(() =>
-      toSimulationLimits(supply, { owner: OWNER, onBehalf: OWNER }),
-    ).not.toThrow();
+    expect(() => toSimulationLimits(supply, { owner: OWNER, onBehalf: OWNER })).not.toThrow();
   });
 
-  it.each([
-    "midnightSupplyCollateralBatch",
-    "midnightWithdrawCollateralBatch",
-  ] as const)("rejects empty %s quotes", (type) => {
-    const quote =
-      type === "midnightSupplyCollateralBatch"
-        ? { collateralSupplies: [] }
-        : { collateralWithdrawals: [] };
-    expect(() =>
-      parseRequest(
-        {
-          transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }],
-          limits: { operations: [{ type, marketId: MARKET, quote }] },
-        },
-        base.id,
-      ),
-    ).toThrow(SimulationValidationError);
-  });
+  it.each(['midnightSupplyCollateralBatch', 'midnightWithdrawCollateralBatch'] as const)(
+    'rejects empty %s quotes',
+    (type) => {
+      const quote =
+        type === 'midnightSupplyCollateralBatch'
+          ? { collateralSupplies: [] }
+          : { collateralWithdrawals: [] };
+      expect(() =>
+        parseRequest(
+          {
+            transactions: [{ from: OWNER, to: RECEIVER, data: '0x' }],
+            limits: { operations: [{ type, marketId: MARKET, quote }] },
+          },
+          base.id,
+        ),
+      ).toThrow(SimulationValidationError);
+    },
+  );
 });
-describe("Midnight single collateral withdrawal limits", () => {
+describe('Midnight single collateral withdrawal limits', () => {
   const withdraw = midnightWithdrawCollateral({
     chainId: base.id,
     market: BATCH_MARKET,
@@ -492,7 +467,7 @@ describe("Midnight single collateral withdrawal limits", () => {
   }).action;
 
   it.each([undefined, 0n, 10_000_000_000_000_000n])(
-    "normalizes to the batch limit with tolerance %s",
+    'normalizes to the batch limit with tolerance %s',
     (slippageTolerance) => {
       const options = { owner: OWNER, receiver: RECEIVER, slippageTolerance };
       const limits = toSimulationLimits(withdraw, options);
@@ -510,7 +485,7 @@ describe("Midnight single collateral withdrawal limits", () => {
       );
       expect(limits.operations).toEqual([
         {
-          type: "midnightWithdrawCollateralBatch",
+          type: 'midnightWithdrawCollateralBatch',
           marketId: MidnightMarketUtils.toId(BATCH_MARKET),
           receiver: RECEIVER,
           quote: {
@@ -520,15 +495,13 @@ describe("Midnight single collateral withdrawal limits", () => {
         },
       ]);
       expect(
-        parseRequest(
-          { transactions: [{ from: OWNER, to: RECEIVER, data: "0x" }], limits },
-          base.id,
-        ).limits,
-      ).not.toBe("none");
+        parseRequest({ transactions: [{ from: OWNER, to: RECEIVER, data: '0x' }], limits }, base.id)
+          .limits,
+      ).not.toBe('none');
     },
   );
 
-  it("defaults the receiver to the sender", () => {
+  it('defaults the receiver to the sender', () => {
     const limits = toSimulationLimits(
       { ...withdraw, args: { ...withdraw.args, receiver: OWNER } },
       { owner: OWNER },
@@ -536,16 +509,14 @@ describe("Midnight single collateral withdrawal limits", () => {
     expect(limits.operations[0]?.receiver).toBe(OWNER);
   });
 
-  it("rejects a receiver that differs from caller intent", () => {
+  it('rejects a receiver that differs from caller intent', () => {
     for (const receiver of [undefined, OTHER]) {
-      expect(() =>
-        toSimulationLimits(withdraw, { owner: OWNER, receiver }),
-      ).toThrow(LimitAccountMismatchError);
-      expect(() =>
-        toSimulationLimits(withdraw, { owner: OWNER, receiver }),
-      ).toThrow(
+      expect(() => toSimulationLimits(withdraw, { owner: OWNER, receiver })).toThrow(
+        LimitAccountMismatchError,
+      );
+      expect(() => toSimulationLimits(withdraw, { owner: OWNER, receiver })).toThrow(
         new LimitAccountMismatchError({
-          field: "args.receiver",
+          field: 'args.receiver',
           expected: receiver ?? OWNER,
           actual: RECEIVER,
         }),
@@ -558,14 +529,12 @@ describe("Midnight single collateral withdrawal limits", () => {
       ...withdraw,
       args: { ...withdraw.args, onBehalf: OTHER },
     };
-    expect(() =>
-      toSimulationLimits(delegated, { owner: OWNER, receiver: RECEIVER }),
-    ).toThrow(LimitAccountMismatchError);
-    expect(() =>
-      toSimulationLimits(delegated, { owner: OWNER, receiver: RECEIVER }),
-    ).toThrow(
+    expect(() => toSimulationLimits(delegated, { owner: OWNER, receiver: RECEIVER })).toThrow(
+      LimitAccountMismatchError,
+    );
+    expect(() => toSimulationLimits(delegated, { owner: OWNER, receiver: RECEIVER })).toThrow(
       new LimitAccountMismatchError({
-        field: "onBehalf",
+        field: 'onBehalf',
         expected: OWNER,
         actual: OTHER,
       }),
@@ -579,19 +548,17 @@ describe("Midnight single collateral withdrawal limits", () => {
     ).toThrow(LimitAccountMismatchError);
   });
 
-  it("keeps the derived withdrawal when the quote override is empty", () => {
+  it('keeps the derived withdrawal when the quote override is empty', () => {
     expect(
       toSimulationLimits(withdraw, {
         owner: OWNER,
         receiver: RECEIVER,
         expected: { collateralWithdrawals: [] },
       }),
-    ).toEqual(
-      toSimulationLimits(withdraw, { owner: OWNER, receiver: RECEIVER }),
-    );
+    ).toEqual(toSimulationLimits(withdraw, { owner: OWNER, receiver: RECEIVER }));
   });
 
-  it("rejects quote overrides for an index not withdrawn by the action", () => {
+  it('rejects quote overrides for an index not withdrawn by the action', () => {
     expect(() =>
       toSimulationLimits(withdraw, {
         owner: OWNER,
@@ -605,14 +572,14 @@ describe("Midnight single collateral withdrawal limits", () => {
 });
 const MIDNIGHT_MARKET = new MidnightMarketParams({
   chainId: base.id,
-  midnight: getChainAddress(base.id, "midnight"),
+  midnight: getChainAddress(base.id, 'midnight'),
   loanToken: BLUE_LOAN,
   collateralParams: [
     {
       token: W_NATIVE,
       lltv: 770000000000000000n,
       liquidationCursor: 300000000000000000n,
-      oracle: "0x0000000000000000000000000000000000080000",
+      oracle: '0x0000000000000000000000000000000000080000',
     },
   ],
   maturity: 2_000_000_000n,
@@ -634,14 +601,12 @@ const makeMidnightCancelAndMake = (
     chainId: base.id,
     cancellations: [],
     deadline: maxUint256,
-    ...(options.nativeAmount === undefined
-      ? {}
-      : { nativeAmount: options.nativeAmount }),
+    ...(options.nativeAmount === undefined ? {} : { nativeAmount: options.nativeAmount }),
     publication: {
-      ratifier: getChainAddress(base.id, "rateRatifierV1"),
-      root: `0x${"11".repeat(32)}`,
-      groups: [`0x${"22".repeat(32)}`],
-      payload: "0x1234",
+      ratifier: getChainAddress(base.id, 'rateRatifierV1'),
+      root: `0x${'11'.repeat(32)}`,
+      groups: [`0x${'22'.repeat(32)}`],
+      payload: '0x1234',
       ...(options.blue === false
         ? {}
         : {
@@ -672,10 +637,9 @@ const mkAction = <T extends Record<string, unknown>>(args: T) =>
   args as unknown as TransactionAction;
 
 const onlyLimit = (action: TransactionAction, options = {}) =>
-  toSimulationLimits(action, { owner: OWNER, ...options })
-    .operations[0]! as OperationLimit;
+  toSimulationLimits(action, { owner: OWNER, ...options }).operations[0]! as OperationLimit;
 
-describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
+describe('toSimulationLimits — blueWithdrawBuyCallback', () => {
   const marketParams = new MarketParams({
     loanToken: BLUE_LOAN,
     collateralToken: W_NATIVE,
@@ -693,11 +657,11 @@ describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
     expected: { assetsReceived: 100n },
   };
 
-  it("checks callback shares and owner proceeds through blueWithdraw limits", () => {
+  it('checks callback shares and owner proceeds through blueWithdraw limits', () => {
     const limits = toSimulationLimits(tx.action, options);
     expect(limits.operations).toEqual([
       {
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         marketId: marketParams.id,
         account: OTHER,
         receiver: OWNER,
@@ -708,9 +672,7 @@ describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
     expect(() =>
       parseRequest(
         {
-          transactions: [
-            { from: OWNER, to: tx.to, data: tx.data, value: tx.value },
-          ],
+          transactions: [{ from: OWNER, to: tx.to, data: tx.data, value: tx.value }],
           limits,
         },
         base.id,
@@ -718,32 +680,29 @@ describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
     ).not.toThrow();
   });
 
-  it("requires a payout quote rather than accepting a share-only check", () => {
-    expect(() =>
-      toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OTHER }),
-    ).toThrowError(MissingExpectedQuoteError);
-    expect(() =>
-      toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OTHER }),
-    ).toThrowError(/assetsReceived/);
+  it('requires a payout quote rather than accepting a share-only check', () => {
+    expect(() => toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OTHER })).toThrowError(
+      MissingExpectedQuoteError,
+    );
+    expect(() => toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OTHER })).toThrowError(
+      /assetsReceived/,
+    );
   });
 
-  it.each([undefined, OWNER, RECEIVER])(
-    "rejects callback attribution to %s",
-    (onBehalf) => {
-      expect(() =>
-        toSimulationLimits(tx.action, { ...options, onBehalf }),
-      ).toThrowError(LimitAccountMismatchError);
-    },
-  );
+  it.each([undefined, OWNER, RECEIVER])('rejects callback attribution to %s', (onBehalf) => {
+    expect(() => toSimulationLimits(tx.action, { ...options, onBehalf })).toThrowError(
+      LimitAccountMismatchError,
+    );
+  });
 
-  it("rejects a payout not addressed to the intended owner", () => {
+  it('rejects a payout not addressed to the intended owner', () => {
     const foreignPayout = blueWithdrawBuyCallback({
       market: { chainId: base.id, marketParams },
       args: { callbackAddress: OTHER, userAddress: RECEIVER, shares: 50n },
     });
-    expect(() =>
-      toSimulationLimits(foreignPayout.action, options),
-    ).toThrowError(LimitAccountMismatchError);
+    expect(() => toSimulationLimits(foreignPayout.action, options)).toThrowError(
+      LimitAccountMismatchError,
+    );
     expect(() =>
       toSimulationLimits(foreignPayout.action, {
         ...options,
@@ -752,7 +711,7 @@ describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
     ).toThrowError(LimitAccountMismatchError);
   });
 
-  it("preserves caller quotes and tolerance overrides", () => {
+  it('preserves caller quotes and tolerance overrides', () => {
     expect(
       toSimulationLimits(tx.action, {
         ...options,
@@ -767,29 +726,29 @@ describe("toSimulationLimits — blueWithdrawBuyCallback", () => {
   });
 });
 
-describe("toSimulationLimits", () => {
+describe('toSimulationLimits', () => {
   it.each<TransactionAction>([
-    { type: "erc20Approval", args: { spender: OTHER, amount: 0n } },
+    { type: 'erc20Approval', args: { spender: OTHER, amount: 0n } },
     {
-      type: "blueAuthorization",
+      type: 'blueAuthorization',
       args: { authorized: OTHER, isAuthorized: false },
     },
     {
-      type: "midnightAuthorization",
+      type: 'midnightAuthorization',
       args: { onBehalf: OWNER, authorized: OTHER, isAuthorized: false },
     },
     {
-      type: "midnightCancelOffers",
+      type: 'midnightCancelOffers',
       args: { onBehalf: OWNER, groups: [zeroHash] },
     },
-  ])("enforces account intent for $type control effects", (action) => {
+  ])('enforces account intent for $type control effects', (action) => {
     const options = { owner: OWNER, token: VAULT };
-    expect(() =>
-      toSimulationLimits(action, { ...options, receiver: OTHER }),
-    ).toThrow(LimitAccountMismatchError);
-    expect(() =>
-      toSimulationLimits(action, { ...options, onBehalf: OTHER }),
-    ).toThrow(LimitAccountMismatchError);
+    expect(() => toSimulationLimits(action, { ...options, receiver: OTHER })).toThrow(
+      LimitAccountMismatchError,
+    );
+    expect(() => toSimulationLimits(action, { ...options, onBehalf: OTHER })).toThrow(
+      LimitAccountMismatchError,
+    );
     expect(
       toSimulationLimits(action, {
         ...options,
@@ -799,25 +758,22 @@ describe("toSimulationLimits", () => {
         slippageTolerance: 1n,
       }),
     ).toEqual(toSimulationLimits(action, options));
-    if (
-      action.type === "midnightAuthorization" ||
-      action.type === "midnightCancelOffers"
-    ) {
+    if (action.type === 'midnightAuthorization' || action.type === 'midnightCancelOffers') {
       const delegated = {
         ...action,
         args: { ...action.args, onBehalf: OTHER },
       } as TransactionAction;
       for (const onBehalf of [undefined, OWNER, OTHER]) {
-        expect(() =>
-          toSimulationLimits(delegated, { ...options, onBehalf }),
-        ).toThrow(LimitAccountMismatchError);
+        expect(() => toSimulationLimits(delegated, { ...options, onBehalf })).toThrow(
+          LimitAccountMismatchError,
+        );
       }
     }
   });
-  it("returns a deep-frozen limits object with exactly one operation", () => {
+  it('returns a deep-frozen limits object with exactly one operation', () => {
     const limits = toSimulationLimits(
       mkAction({
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -834,10 +790,10 @@ describe("toSimulationLimits", () => {
     expect(Object.isFrozen(limits.operations[0])).toBe(true);
   });
 
-  describe("per action type", () => {
+  describe('per action type', () => {
     it.each([
       {
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -848,7 +804,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsPaid: 100n, sharesMinted: 90n },
       },
       {
-        type: "vaultV2Deposit",
+        type: 'vaultV2Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -859,19 +815,19 @@ describe("toSimulationLimits", () => {
         quote: { assetsPaid: 100n, sharesMinted: 90n },
       },
       {
-        type: "vaultV1Withdraw",
+        type: 'vaultV1Withdraw',
         args: { vault: VAULT, amount: 100n, netAssets: 95n, onBehalf: OWNER },
         expected: { sharesBurned: 50n },
         quote: { assetsReceived: 95n, sharesBurned: 50n },
       },
       {
-        type: "vaultV1Redeem",
+        type: 'vaultV1Redeem',
         args: { vault: VAULT, shares: 50n, onBehalf: OWNER },
         expected: { assetsReceived: 95n },
         quote: { sharesBurned: 50n, assetsReceived: 95n },
       },
       {
-        type: "vaultV2ForceWithdraw",
+        type: 'vaultV2ForceWithdraw',
         args: {
           vault: VAULT,
           exitAssets: 100n,
@@ -882,7 +838,7 @@ describe("toSimulationLimits", () => {
         quote: { sharesBurned: 50n, assetsReceived: 90n },
       },
       {
-        type: "vaultV2ForceRedeem",
+        type: 'vaultV2ForceRedeem',
         args: { vault: VAULT, redeem: { shares: 60n, recipient: OWNER } },
         // `redeem.shares` is not derivable: penalty deallocations burn extra
         // shares, so the total burn comes from `expected`.
@@ -890,7 +846,7 @@ describe("toSimulationLimits", () => {
         quote: { sharesBurned: 65n, assetsReceived: 90n },
       },
       {
-        type: "vaultV1InKindRedeem",
+        type: 'vaultV1InKindRedeem',
         args: { vault: VAULT, amount: 100n, onBehalf: OWNER },
         expected: {
           sharesBurned: 50n,
@@ -904,7 +860,7 @@ describe("toSimulationLimits", () => {
         },
       },
       {
-        type: "vaultV1MigrateToV2",
+        type: 'vaultV1MigrateToV2',
         args: {
           sourceVault: VAULT,
           targetVault: VAULT2,
@@ -918,13 +874,13 @@ describe("toSimulationLimits", () => {
         quote: { sharesBurned: 50n, sharesMinted: 95n },
       },
       {
-        type: "blueSupply",
+        type: 'blueSupply',
         args: { market: MARKET, assets: 100n, onBehalf: OWNER },
         expected: { sharesMinted: 50n },
         quote: { assetsPaid: 100n, sharesMinted: 50n },
       },
       {
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         args: {
           market: MARKET,
           withdrawAssets: 100n,
@@ -937,7 +893,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsReceived: 90n, sharesBurned: 50n },
       },
       {
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         args: {
           market: MARKET,
           withdrawAssets: 0n,
@@ -949,7 +905,7 @@ describe("toSimulationLimits", () => {
         quote: { sharesBurned: 50n, assetsReceived: 90n },
       },
       {
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         args: {
           market: MARKET,
           collateralAssets: 100n,
@@ -960,7 +916,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsPaid: 100n, collateralSupplied: 100n },
       },
       {
-        type: "blueBorrow",
+        type: 'blueBorrow',
         args: {
           market: MARKET,
           collateralAssets: 0n,
@@ -973,7 +929,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsReceived: 90n, sharesMinted: 50n },
       },
       {
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         args: {
           market: MARKET,
           collateralAssets: 100n,
@@ -990,7 +946,7 @@ describe("toSimulationLimits", () => {
         },
       },
       {
-        type: "blueRepay",
+        type: 'blueRepay',
         args: {
           market: MARKET,
           repayAssets: 100n,
@@ -1004,7 +960,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsPaid: 110n, sharesBurned: 50n },
       },
       {
-        type: "blueRepay",
+        type: 'blueRepay',
         args: {
           market: MARKET,
           repayAssets: 0n,
@@ -1016,7 +972,7 @@ describe("toSimulationLimits", () => {
         quote: { assetsPaid: 110n, sharesBurned: 50n },
       },
       {
-        type: "blueWithdrawCollateral",
+        type: 'blueWithdrawCollateral',
         args: {
           market: MARKET,
           repayAssets: 0n,
@@ -1027,7 +983,7 @@ describe("toSimulationLimits", () => {
         quote: { collateralWithdrawn: 100n, assetsReceived: 100n },
       },
       {
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         args: {
           market: MARKET,
           repayAssets: 100n,
@@ -1045,7 +1001,7 @@ describe("toSimulationLimits", () => {
         },
       },
       {
-        type: "blueRefinance",
+        type: 'blueRefinance',
         args: {
           sourceMarket: MARKET,
           destinationMarket: MARKET2,
@@ -1057,32 +1013,26 @@ describe("toSimulationLimits", () => {
         subject: { sourceMarketId: MARKET, targetMarketId: MARKET2 },
         quote: { sharesBurned: 50n, sharesMinted: 60n },
       },
-    ])(
-      "$type derives the limit sides",
-      ({ type, args, expected, quote, subject }) => {
-        const limit = onlyLimit(
-          mkAction({ type, args }),
-          expected ? { expected } : {},
-        );
-        expect(limit).toMatchObject({
-          type,
-          account: OWNER,
-          quote,
-          ...subject,
-        });
-        // Every payout side carries the receiver.
-        if (quote.assetsReceived !== undefined) {
-          expect((limit as { receiver?: Address }).receiver).toBe(OWNER);
-        }
-      },
-    );
+    ])('$type derives the limit sides', ({ type, args, expected, quote, subject }) => {
+      const limit = onlyLimit(mkAction({ type, args }), expected ? { expected } : {});
+      expect(limit).toMatchObject({
+        type,
+        account: OWNER,
+        quote,
+        ...subject,
+      });
+      // Every payout side carries the receiver.
+      if (quote.assetsReceived !== undefined) {
+        expect((limit as { receiver?: Address }).receiver).toBe(OWNER);
+      }
+    });
   });
 
-  it("rejects an action whose onBehalf differs from owner", () => {
+  it('rejects an action whose onBehalf differs from owner', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OTHER },
         }),
         { expected: { sharesMinted: 50n } },
@@ -1091,7 +1041,7 @@ describe("toSimulationLimits", () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OTHER },
         }),
         { expected: { sharesMinted: 50n } },
@@ -1099,11 +1049,11 @@ describe("toSimulationLimits", () => {
     ).toThrowError(/onBehalf/);
   });
 
-  it("rejects a forceRedeem recipient other than receiver", () => {
+  it('rejects a forceRedeem recipient other than receiver', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "vaultV2ForceRedeem",
+          type: 'vaultV2ForceRedeem',
           args: { vault: VAULT, redeem: { shares: 60n, recipient: OTHER } },
         }),
         { expected: { sharesBurned: 65n, assetsReceived: 90n } },
@@ -1111,26 +1061,26 @@ describe("toSimulationLimits", () => {
     ).toThrowError(LimitAccountMismatchError);
   });
 
-  it("requires expected.sharesBurned on forceRedeem, not just assetsReceived", () => {
+  it('requires expected.sharesBurned on forceRedeem, not just assetsReceived', () => {
     try {
       onlyLimit(
         mkAction({
-          type: "vaultV2ForceRedeem",
+          type: 'vaultV2ForceRedeem',
           args: { vault: VAULT, redeem: { shares: 60n, recipient: OWNER } },
         }),
         { expected: { assetsReceived: 90n } },
       );
-      expect.unreachable("should have thrown");
+      expect.unreachable('should have thrown');
     } catch (error) {
       expect(error).toBeInstanceOf(MissingExpectedQuoteError);
-      expect((error as MissingExpectedQuoteError).field).toBe("sharesBurned");
+      expect((error as MissingExpectedQuoteError).field).toBe('sharesBurned');
     }
   });
 
-  it("accepts a forceRedeem recipient matching the explicit receiver", () => {
+  it('accepts a forceRedeem recipient matching the explicit receiver', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV2ForceRedeem",
+        type: 'vaultV2ForceRedeem',
         args: { vault: VAULT, redeem: { shares: 60n, recipient: RECEIVER } },
       }),
       {
@@ -1141,10 +1091,10 @@ describe("toSimulationLimits", () => {
     expect(limit).toMatchObject({ account: OWNER, receiver: RECEIVER });
   });
 
-  it("lets expected override a derived value", () => {
+  it('lets expected override a derived value', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV1Redeem",
+        type: 'vaultV1Redeem',
         args: { vault: VAULT, shares: 50n, onBehalf: OWNER },
       }),
       { expected: { sharesBurned: 40n, assetsReceived: 95n } },
@@ -1152,17 +1102,16 @@ describe("toSimulationLimits", () => {
     expect(limit.quote.sharesBurned).toBe(40n);
   });
 
-  it("passes expected.positions through to an in-kind redeem limit", () => {
+  it('passes expected.positions through to an in-kind redeem limit', () => {
     const positions = [
       {
-        marketId:
-          "0x00000000000000000000000000000000000000000000000000000000000000bb" as const,
+        marketId: '0x00000000000000000000000000000000000000000000000000000000000000bb' as const,
         supplyShares: 7n,
       },
     ];
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV1InKindRedeem",
+        type: 'vaultV1InKindRedeem',
         args: { vault: VAULT, amount: 100n, onBehalf: OWNER },
       }),
       { expected: { sharesBurned: 50n, positions } },
@@ -1175,14 +1124,14 @@ describe("toSimulationLimits", () => {
     const deallocations = [{ marketId: MARKET, assets: 1_000n }];
     const inKind = onlyLimit(
       mkAction({
-        type: "vaultV1InKindRedeem",
+        type: 'vaultV1InKindRedeem',
         args: { vault: VAULT, amount: 100n, onBehalf: OWNER },
       }),
       { expected: { sharesBurned: 50n, positions } },
     );
     const forceRedeem = onlyLimit(
       mkAction({
-        type: "vaultV2ForceRedeem",
+        type: 'vaultV2ForceRedeem',
         args: { vault: VAULT, redeem: { shares: 60n, recipient: OWNER } },
       }),
       {
@@ -1205,8 +1154,8 @@ describe("toSimulationLimits", () => {
     expect(Object.isFrozen(forceRedeem.quote.deallocations![0])).toBe(true);
   });
 
-  it.each(["vaultV1InKindRedeem", "vaultV2InKindRedeem"] as const)(
-    "throws MissingExpectedQuoteError when %s lacks expected.positions",
+  it.each(['vaultV1InKindRedeem', 'vaultV2InKindRedeem'] as const)(
+    'throws MissingExpectedQuoteError when %s lacks expected.positions',
     (type) => {
       expect(() =>
         onlyLimit(
@@ -1216,7 +1165,7 @@ describe("toSimulationLimits", () => {
           }),
           { expected: { sharesBurned: 50n } },
         ),
-      ).toThrowError(expect.objectContaining({ field: "positions" }));
+      ).toThrowError(expect.objectContaining({ field: 'positions' }));
       expect(() =>
         onlyLimit(
           mkAction({
@@ -1229,11 +1178,11 @@ describe("toSimulationLimits", () => {
     },
   );
 
-  it("throws when a required side is neither derivable nor expected", () => {
+  it('throws when a required side is neither derivable nor expected', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OWNER },
         }),
       ),
@@ -1241,19 +1190,15 @@ describe("toSimulationLimits", () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OWNER },
         }),
       ),
     ).toThrowError(/sharesMinted/);
   });
 
-  it("throws for Midnight and unknown action types", () => {
-    for (const type of [
-      "midnightPredeposit",
-      "midnightDeposit",
-      "unknownAction",
-    ]) {
+  it('throws for Midnight and unknown action types', () => {
+    for (const type of ['midnightPredeposit', 'midnightDeposit', 'unknownAction']) {
       expect(() => onlyLimit(mkAction({ type, args: {} }))).toThrowError(
         UnsupportedLimitActionError,
       );
@@ -1261,44 +1206,34 @@ describe("toSimulationLimits", () => {
   });
 
   it.each([
-    ["one group", [`0x${"aa".repeat(32)}`]],
-    ["several groups", [`0x${"aa".repeat(32)}`, `0x${"bb".repeat(32)}`]],
-  ] as const)(
-    "derives exact direct Midnight cancellation effects for %s",
-    (_, groups) => {
-      const tx = midnightCancelOffers({
-        chainId: base.id,
-        groups,
-        onBehalf: OWNER,
-      });
+    ['one group', [`0x${'aa'.repeat(32)}`]],
+    ['several groups', [`0x${'aa'.repeat(32)}`, `0x${'bb'.repeat(32)}`]],
+  ] as const)('derives exact direct Midnight cancellation effects for %s', (_, groups) => {
+    const tx = midnightCancelOffers({
+      chainId: base.id,
+      groups,
+      onBehalf: OWNER,
+    });
 
-      expect(tx.action.type).toBe("midnightCancelOffers");
-      expect(toSimulationLimits(tx.action, { owner: OWNER })).toEqual({
-        operations: [],
-        effects: [{ type: "midnightCancelOffers", onBehalf: OWNER, groups }],
-      });
-      expect(
-        toSimulationLimits(tx.action, { owner: OWNER, txIdx: 1 }).effects?.[0]
-          ?.txIdx,
-      ).toBe(1);
-    },
-  );
+    expect(tx.action.type).toBe('midnightCancelOffers');
+    expect(toSimulationLimits(tx.action, { owner: OWNER })).toEqual({
+      operations: [],
+      effects: [{ type: 'midnightCancelOffers', onBehalf: OWNER, groups }],
+    });
+    expect(toSimulationLimits(tx.action, { owner: OWNER, txIdx: 1 }).effects?.[0]?.txIdx).toBe(1);
+  });
 
-  it("derives approval and authorization effects, requiring the approval token", () => {
+  it('derives approval and authorization effects, requiring the approval token', () => {
     const approval: TransactionAction = {
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: OTHER, amount: 0n },
     };
-    expect(() => toSimulationLimits(approval, { owner: OWNER })).toThrow(
-      SimulationValidationError,
-    );
-    expect(
-      toSimulationLimits(approval, { owner: OWNER, token: VAULT }),
-    ).toEqual({
+    expect(() => toSimulationLimits(approval, { owner: OWNER })).toThrow(SimulationValidationError);
+    expect(toSimulationLimits(approval, { owner: OWNER, token: VAULT })).toEqual({
       operations: [],
       effects: [
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           token: VAULT,
           owner: OWNER,
           spender: OTHER,
@@ -1309,7 +1244,7 @@ describe("toSimulationLimits", () => {
     expect(
       toSimulationLimits(
         {
-          type: "blueAuthorization",
+          type: 'blueAuthorization',
           args: { authorized: OTHER, isAuthorized: false },
         },
         { owner: OWNER, txIdx: 0 },
@@ -1318,7 +1253,7 @@ describe("toSimulationLimits", () => {
       operations: [],
       effects: [
         {
-          type: "blueAuthorization",
+          type: 'blueAuthorization',
           authorizer: OWNER,
           authorized: OTHER,
           isAuthorized: false,
@@ -1329,7 +1264,7 @@ describe("toSimulationLimits", () => {
     expect(
       toSimulationLimits(
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           args: { onBehalf: OWNER, authorized: OTHER, isAuthorized: true },
         },
         { owner: OWNER },
@@ -1338,7 +1273,7 @@ describe("toSimulationLimits", () => {
       operations: [],
       effects: [
         {
-          type: "midnightAuthorization",
+          type: 'midnightAuthorization',
           onBehalf: OWNER,
           authorized: OTHER,
           isAuthorized: true,
@@ -1347,19 +1282,17 @@ describe("toSimulationLimits", () => {
     });
   });
 
-  it("throws UnsupportedLimitActionError before checking onBehalf", () => {
+  it('throws UnsupportedLimitActionError before checking onBehalf', () => {
     // A Midnight action carrying a foreign onBehalf is unsupported first.
     expect(() =>
-      onlyLimit(
-        mkAction({ type: "midnightCancelAndMake", args: { onBehalf: OTHER } }),
-      ),
+      onlyLimit(mkAction({ type: 'midnightCancelAndMake', args: { onBehalf: OTHER } })),
     ).toThrowError(UnsupportedLimitActionError);
   });
 
-  it("marks native-funded payments with the ETH sentinel", () => {
+  it('marks native-funded payments with the ETH sentinel', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -1373,19 +1306,17 @@ describe("toSimulationLimits", () => {
     expect((limit as { assetPaid?: Address }).assetPaid).toBe(ethAddress);
   });
 
-  it("caps a native assets-mode repay at repayAssets plus the referral fee", () => {
+  it('caps a native assets-mode repay at repayAssets plus the referral fee', () => {
     // Real morpho-sdk builder output: funding exceeds repayAssets + fee, and
     // the surplus is reimbursed through the bundle's native unwrap path.
     const tx = blueRepay({
       market: {
         chainId: mainnet.id,
         marketParams: new MarketParams({
-          loanToken: getAddress("0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"),
-          collateralToken: getAddress(
-            "0x0000000000000000000000000000000000000012",
-          ),
-          oracle: getAddress("0x0000000000000000000000000000000000000013"),
-          irm: getAddress("0x0000000000000000000000000000000000000014"),
+          loanToken: getAddress('0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2'),
+          collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+          oracle: getAddress('0x0000000000000000000000000000000000000013'),
+          irm: getAddress('0x0000000000000000000000000000000000000014'),
           lltv: 860000000000000000n,
         }),
       },
@@ -1403,23 +1334,19 @@ describe("toSimulationLimits", () => {
     const limit = onlyLimit(tx.action, {
       expected: { sharesBurned: 42n },
     });
-    expect(limit.quote.assetsPaid).toBe(
-      100n + (tx.action.args.referralFeeAssets ?? 0n),
-    );
+    expect(limit.quote.assetsPaid).toBe(100n + (tx.action.args.referralFeeAssets ?? 0n));
     expect((limit as { assetPaid?: Address }).assetPaid).toBe(ethAddress);
   });
 
-  it("rejects expected collateral withdrawals for a Blue repay", () => {
+  it('rejects expected collateral withdrawals for a Blue repay', () => {
     const tx = blueRepay({
       market: {
         chainId: mainnet.id,
         marketParams: new MarketParams({
-          loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-          collateralToken: getAddress(
-            "0x0000000000000000000000000000000000000012",
-          ),
-          oracle: getAddress("0x0000000000000000000000000000000000000013"),
-          irm: getAddress("0x0000000000000000000000000000000000000014"),
+          loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+          collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+          oracle: getAddress('0x0000000000000000000000000000000000000013'),
+          irm: getAddress('0x0000000000000000000000000000000000000014'),
           lltv: 860000000000000000n,
         }),
       },
@@ -1437,23 +1364,19 @@ describe("toSimulationLimits", () => {
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         },
       }),
-    ).toThrowError(
-      'expected.collateralWithdrawals: action "blueRepay" withdraws no collateral',
-    );
+    ).toThrowError('expected.collateralWithdrawals: action "blueRepay" withdraws no collateral');
   });
 
-  it("requires expected.sharesBurned for the maxUint256 full-repay sentinel", () => {
+  it('requires expected.sharesBurned for the maxUint256 full-repay sentinel', () => {
     // Real morpho-sdk builder output, not hand-built args.
     const tx = blueRepay({
       market: {
         chainId: mainnet.id,
         marketParams: new MarketParams({
-          loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-          collateralToken: getAddress(
-            "0x0000000000000000000000000000000000000012",
-          ),
-          oracle: getAddress("0x0000000000000000000000000000000000000013"),
-          irm: getAddress("0x0000000000000000000000000000000000000014"),
+          loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+          collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+          oracle: getAddress('0x0000000000000000000000000000000000000013'),
+          irm: getAddress('0x0000000000000000000000000000000000000014'),
           lltv: 860000000000000000n,
         }),
       },
@@ -1473,10 +1396,10 @@ describe("toSimulationLimits", () => {
     expect(limit.quote).toEqual({ assetsPaid: 110n, sharesBurned: 42n });
   });
 
-  it("emits the 1n cap on the inactive leg of a single-leg combined use", () => {
+  it('emits the 1n cap on the inactive leg of a single-leg combined use', () => {
     const collateralOnly = onlyLimit(
       mkAction({
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         args: {
           market: MARKET,
           collateralAssets: 100n,
@@ -1490,7 +1413,7 @@ describe("toSimulationLimits", () => {
 
     const repayOnly = onlyLimit(
       mkAction({
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         args: {
           market: MARKET,
           repayAssets: 0n,
@@ -1509,7 +1432,7 @@ describe("toSimulationLimits", () => {
 
     const borrowOnly = onlyLimit(
       mkAction({
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         args: {
           market: MARKET,
           collateralAssets: 0n,
@@ -1526,7 +1449,7 @@ describe("toSimulationLimits", () => {
 
     const withdrawOnly = onlyLimit(
       mkAction({
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         args: {
           market: MARKET,
           repayAssets: 0n,
@@ -1542,11 +1465,11 @@ describe("toSimulationLimits", () => {
     expect(withdrawOnly.quote.collateralWithdrawn).toBe(80n);
   });
 
-  it("requires expected.sharesBurned on an assets-mode combined repay", () => {
+  it('requires expected.sharesBurned on an assets-mode combined repay', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 100n,
@@ -1560,7 +1483,7 @@ describe("toSimulationLimits", () => {
     expect(
       onlyLimit(
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 100n,
@@ -1574,11 +1497,11 @@ describe("toSimulationLimits", () => {
     ).toBe(50n);
   });
 
-  it("requires expected.sharesBurned on a combined full repay", () => {
+  it('requires expected.sharesBurned on a combined full repay', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 0n,
@@ -1593,7 +1516,7 @@ describe("toSimulationLimits", () => {
     expect(
       onlyLimit(
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 0n,
@@ -1613,10 +1536,10 @@ describe("toSimulationLimits", () => {
     });
   });
 
-  it("omits derived zero sides", () => {
+  it('omits derived zero sides', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         args: {
           market: MARKET,
           collateralAssets: 100n,
@@ -1632,11 +1555,11 @@ describe("toSimulationLimits", () => {
     });
   });
 
-  it("feeds every helper output through parseRequest", () => {
+  it('feeds every helper output through parseRequest', () => {
     const cases: [TransactionAction, { expected?: object }][] = [
       [
         mkAction({
-          type: "vaultV1Deposit",
+          type: 'vaultV1Deposit',
           args: {
             vault: VAULT,
             amount: 100n,
@@ -1649,21 +1572,21 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "vaultV1Withdraw",
+          type: 'vaultV1Withdraw',
           args: { vault: VAULT, amount: 100n, netAssets: 95n, onBehalf: OWNER },
         }),
         { expected: { sharesBurned: 50n, sharesMinted: 60n } },
       ],
       [
         mkAction({
-          type: "vaultV1Redeem",
+          type: 'vaultV1Redeem',
           args: { vault: VAULT, shares: 50n, onBehalf: OWNER },
         }),
         { expected: { assetsReceived: 95n } },
       ],
       [
         mkAction({
-          type: "vaultV2ForceWithdraw",
+          type: 'vaultV2ForceWithdraw',
           args: {
             vault: VAULT,
             exitAssets: 100n,
@@ -1675,14 +1598,14 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "vaultV2ForceRedeem",
+          type: 'vaultV2ForceRedeem',
           args: { vault: VAULT, redeem: { shares: 60n, recipient: OWNER } },
         }),
         { expected: { sharesBurned: 65n, assetsReceived: 90n } },
       ],
       [
         mkAction({
-          type: "vaultV1InKindRedeem",
+          type: 'vaultV1InKindRedeem',
           args: { vault: VAULT, amount: 100n, onBehalf: OWNER },
         }),
         {
@@ -1695,7 +1618,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "vaultV1MigrateToV2",
+          type: 'vaultV1MigrateToV2',
           args: {
             sourceVault: VAULT,
             targetVault: VAULT2,
@@ -1709,14 +1632,14 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OWNER },
         }),
         { expected: { sharesMinted: 50n } },
       ],
       [
         mkAction({
-          type: "blueWithdraw",
+          type: 'blueWithdraw',
           args: {
             market: MARKET,
             withdrawAssets: 0n,
@@ -1729,7 +1652,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueSupplyCollateral",
+          type: 'blueSupplyCollateral',
           args: {
             market: MARKET,
             collateralAssets: 100n,
@@ -1743,7 +1666,7 @@ describe("toSimulationLimits", () => {
       [
         // Collateral-only combined use: the helper emits the 1n inactive-leg cap.
         mkAction({
-          type: "blueSupplyCollateralBorrow",
+          type: 'blueSupplyCollateralBorrow',
           args: {
             market: MARKET,
             collateralAssets: 100n,
@@ -1757,7 +1680,7 @@ describe("toSimulationLimits", () => {
       [
         // Repay-only combined use: the helper emits the 1n inactive-leg cap.
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 0n,
@@ -1773,7 +1696,7 @@ describe("toSimulationLimits", () => {
         // Borrow-only combined use: the supply/pay-in legs quote the 1n
         // inactive-leg cap.
         mkAction({
-          type: "blueSupplyCollateralBorrow",
+          type: 'blueSupplyCollateralBorrow',
           args: {
             market: MARKET,
             collateralAssets: 0n,
@@ -1788,7 +1711,7 @@ describe("toSimulationLimits", () => {
         // Withdraw-only combined use: the repay/pay-in legs quote the 1n
         // inactive-leg cap.
         mkAction({
-          type: "blueRepayWithdrawCollateral",
+          type: 'blueRepayWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 0n,
@@ -1802,7 +1725,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueBorrow",
+          type: 'blueBorrow',
           args: {
             market: MARKET,
             collateralAssets: 0n,
@@ -1815,7 +1738,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueRepay",
+          type: 'blueRepay',
           args: {
             market: MARKET,
             repayAssets: 100n,
@@ -1829,7 +1752,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueWithdrawCollateral",
+          type: 'blueWithdrawCollateral',
           args: {
             market: MARKET,
             repayAssets: 0n,
@@ -1842,7 +1765,7 @@ describe("toSimulationLimits", () => {
       ],
       [
         mkAction({
-          type: "blueRefinance",
+          type: 'blueRefinance',
           args: {
             sourceMarket: MARKET,
             destinationMarket: MARKET2,
@@ -1858,17 +1781,17 @@ describe("toSimulationLimits", () => {
         ...options,
       } as Parameters<typeof toSimulationLimits>[1]);
       const params: SimulateParams = {
-        transactions: [{ from: OWNER, to: VAULT, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: VAULT, data: '0x', value: 0n }],
         limits,
       };
       expect(() => parseRequest(params, 1)).not.toThrow();
     }
   });
 
-  it("keeps the derived side when an expected field is undefined", () => {
+  it('keeps the derived side when an expected field is undefined', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -1882,10 +1805,10 @@ describe("toSimulationLimits", () => {
     expect(limit.quote.sharesMinted).toBe(90n);
   });
 
-  it("passes slippageTolerance through to the limit", () => {
+  it('passes slippageTolerance through to the limit', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         args: {
           vault: VAULT,
           amount: 100n,
@@ -1900,23 +1823,23 @@ describe("toSimulationLimits", () => {
 
   it.each([
     {
-      type: "vaultV2ForceWithdraw" as const,
+      type: 'vaultV2ForceWithdraw' as const,
       args: { vault: VAULT, exitAssets: 100n, minSharePriceE27: 0n },
-      field: "sharesBurned",
+      field: 'sharesBurned',
     },
     {
-      type: "blueRefinance" as const,
+      type: 'blueRefinance' as const,
       args: {
         sourceMarket: MARKET,
         destinationMarket: MARKET2,
         onBehalf: OWNER,
       },
-      field: "sharesBurned",
+      field: 'sharesBurned',
     },
     {
       // The reallocation penalty eats the whole borrow, so neither the debt cap
       // nor the payout floor is derivable.
-      type: "blueSupplyCollateralBorrow" as const,
+      type: 'blueSupplyCollateralBorrow' as const,
       args: {
         market: MARKET,
         collateralAssets: 50n,
@@ -1924,12 +1847,12 @@ describe("toSimulationLimits", () => {
         reallocationPenaltyAssets: 100n,
         onBehalf: OWNER,
       },
-      field: "sharesMinted",
+      field: 'sharesMinted',
     },
     {
       // Active borrow leg with no payout floor: the penalty eats the borrow and
       // expected.sharesMinted above 1n activates assetsReceived.
-      type: "blueSupplyCollateralBorrow" as const,
+      type: 'blueSupplyCollateralBorrow' as const,
       args: {
         market: MARKET,
         collateralAssets: 50n,
@@ -1938,12 +1861,12 @@ describe("toSimulationLimits", () => {
         onBehalf: OWNER,
       },
       expected: { sharesMinted: 2n },
-      field: "assetsReceived",
+      field: 'assetsReceived',
     },
     {
       // Active collateral leg (expected.collateralWithdrawn above 1n) with no
       // withdrawn collateral encoded.
-      type: "blueRepayWithdrawCollateral" as const,
+      type: 'blueRepayWithdrawCollateral' as const,
       args: {
         market: MARKET,
         repayAssets: 0n,
@@ -1953,12 +1876,12 @@ describe("toSimulationLimits", () => {
         onBehalf: OWNER,
       },
       expected: { collateralWithdrawn: 2n, sharesBurned: 50n },
-      field: "assetsReceived",
+      field: 'assetsReceived',
     },
     {
       // Active pay-in leg (expected.assetsPaid above 1n) without the supply
       // leg's position side.
-      type: "blueSupplyCollateralBorrow" as const,
+      type: 'blueSupplyCollateralBorrow' as const,
       args: {
         market: MARKET,
         collateralAssets: 0n,
@@ -1967,12 +1890,12 @@ describe("toSimulationLimits", () => {
         onBehalf: OWNER,
       },
       expected: { assetsPaid: 2n, sharesMinted: 50n },
-      field: "collateralSupplied",
+      field: 'collateralSupplied',
     },
     {
       // Active pay-in leg (expected.assetsPaid above 1n) without the repay
       // leg's position side.
-      type: "blueRepayWithdrawCollateral" as const,
+      type: 'blueRepayWithdrawCollateral' as const,
       args: {
         market: MARKET,
         repayAssets: 0n,
@@ -1982,25 +1905,22 @@ describe("toSimulationLimits", () => {
         onBehalf: OWNER,
       },
       expected: { assetsPaid: 2n },
-      field: "sharesBurned",
+      field: 'sharesBurned',
     },
-  ])(
-    "throws MissingExpectedQuoteError for $type ($field)",
-    ({ type, args, expected, field }) => {
-      let error: unknown;
-      try {
-        onlyLimit(mkAction({ type, args }), expected ? { expected } : {});
-      } catch (thrown) {
-        error = thrown;
-      }
-      expect(error).toBeInstanceOf(MissingExpectedQuoteError);
-      expect((error as MissingExpectedQuoteError).field).toBe(field);
-    },
-  );
+  ])('throws MissingExpectedQuoteError for $type ($field)', ({ type, args, expected, field }) => {
+    let error: unknown;
+    try {
+      onlyLimit(mkAction({ type, args }), expected ? { expected } : {});
+    } catch (thrown) {
+      error = thrown;
+    }
+    expect(error).toBeInstanceOf(MissingExpectedQuoteError);
+    expect((error as MissingExpectedQuoteError).field).toBe(field);
+  });
 
   it.each([
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       args: {
         market: MARKET,
         collateralAssets: 100n,
@@ -2011,7 +1931,7 @@ describe("toSimulationLimits", () => {
       expected: { sharesMinted: 40n, assetsReceived: 80n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       args: {
         market: MARKET,
         repayAssets: 100n,
@@ -2023,7 +1943,7 @@ describe("toSimulationLimits", () => {
       expected: { sharesBurned: 50n, assetsReceived: 70n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       args: {
         market: MARKET,
         repayAssets: 0n,
@@ -2035,7 +1955,7 @@ describe("toSimulationLimits", () => {
       expected: { assetsReceived: 70n },
     },
   ])(
-    "behavior: $type with both legs active requires expected.assetsReceived",
+    'behavior: $type with both legs active requires expected.assetsReceived',
     ({ type, args, expected }) => {
       // Both legs net in the wallet on a same-token market, so the payout
       // floor is underivable and must come from `expected`.
@@ -2048,7 +1968,7 @@ describe("toSimulationLimits", () => {
         error = thrown;
       }
       expect(error).toBeInstanceOf(MissingExpectedQuoteError);
-      expect((error as MissingExpectedQuoteError).field).toBe("assetsReceived");
+      expect((error as MissingExpectedQuoteError).field).toBe('assetsReceived');
 
       const limits = toSimulationLimits(action, {
         owner: OWNER,
@@ -2056,19 +1976,19 @@ describe("toSimulationLimits", () => {
       });
       expect(limits.operations[0]?.quote.assetsReceived).toBe(assetsReceived);
       const params: SimulateParams = {
-        transactions: [{ from: OWNER, to: VAULT, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: VAULT, data: '0x', value: 0n }],
         limits,
       };
       expect(() => parseRequest(params, 1)).not.toThrow();
     },
   );
 
-  it("rejects a non-owner receiver on any action but vaultV2ForceRedeem", () => {
+  it('rejects a non-owner receiver on any action but vaultV2ForceRedeem', () => {
     const error = (() => {
       try {
         onlyLimit(
           mkAction({
-            type: "vaultV2Redeem",
+            type: 'vaultV2Redeem',
             args: { vault: VAULT, shares: 50n, assets: 90n },
           }),
           { receiver: RECEIVER, expected: { assetsReceived: 90n } },
@@ -2078,7 +1998,7 @@ describe("toSimulationLimits", () => {
       }
     })();
     expect(error).toBeInstanceOf(LimitAccountMismatchError);
-    expect((error as LimitAccountMismatchError).field).toBe("receiver");
+    expect((error as LimitAccountMismatchError).field).toBe('receiver');
     expect((error as LimitAccountMismatchError).message).toBe(
       `receiver: "${RECEIVER}" was passed, but this action pays msg.sender, ` +
         `so the limit measures "${OWNER}". Omit receiver or set it to ` +
@@ -2089,10 +2009,10 @@ describe("toSimulationLimits", () => {
     );
   });
 
-  it("passes the receiver through on vaultV2ForceRedeem", () => {
+  it('passes the receiver through on vaultV2ForceRedeem', () => {
     const limit = onlyLimit(
       mkAction({
-        type: "vaultV2ForceRedeem",
+        type: 'vaultV2ForceRedeem',
         args: { vault: VAULT, redeem: { shares: 60n, recipient: RECEIVER } },
       }),
       {
@@ -2103,15 +2023,15 @@ describe("toSimulationLimits", () => {
     expect(limit).toMatchObject({ account: OWNER, receiver: RECEIVER });
   });
 
-  describe("real morpho-sdk builder fixtures", () => {
+  describe('real morpho-sdk builder fixtures', () => {
     const marketParams = new MarketParams({
-      loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-      collateralToken: getAddress("0x0000000000000000000000000000000000000012"),
-      oracle: getAddress("0x0000000000000000000000000000000000000013"),
-      irm: getAddress("0x0000000000000000000000000000000000000014"),
+      loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+      collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+      oracle: getAddress('0x0000000000000000000000000000000000000013'),
+      irm: getAddress('0x0000000000000000000000000000000000000014'),
       lltv: 860000000000000000n,
     });
-    const mainnetWNative = getChainAddress(mainnet.id, "wNative");
+    const mainnetWNative = getChainAddress(mainnet.id, 'wNative');
     const nativeLoanMarketParams = new MarketParams({
       loanToken: mainnetWNative,
       collateralToken: marketParams.collateralToken,
@@ -2127,12 +2047,12 @@ describe("toSimulationLimits", () => {
       lltv: marketParams.lltv,
     });
     const DEADLINE = 1_900_000_000n;
-    const ASSET = getAddress("0x0000000000000000000000000000000000000015");
-    const ADAPTER = getAddress("0x0000000000000000000000000000000000000016");
+    const ASSET = getAddress('0x0000000000000000000000000000000000000015');
+    const ADAPTER = getAddress('0x0000000000000000000000000000000000000016');
     const FEE_PCT = 10000000000000000n; // 1%
     const PENALTY = 10000000000000000n; // 1%
 
-    it("vaultV2Deposit derives assetsPaid and the share-price floor", () => {
+    it('vaultV2Deposit derives assetsPaid and the share-price floor', () => {
       const tx = vaultV2Deposit({
         vault: { chainId: mainnet.id, address: VAULT, asset: ASSET },
         args: {
@@ -2145,7 +2065,7 @@ describe("toSimulationLimits", () => {
         },
       });
       const limit = onlyLimit(tx.action);
-      expect(limit).toMatchObject({ type: "vaultV2Deposit", vault: VAULT });
+      expect(limit).toMatchObject({ type: 'vaultV2Deposit', vault: VAULT });
       expect(limit.quote).toEqual({
         assetsPaid: tx.action.args.amount,
         sharesMinted: MathLib.mulDivDown(
@@ -2160,7 +2080,7 @@ describe("toSimulationLimits", () => {
       );
     });
 
-    it("vaultV2Withdraw derives the fee-deducted payout", () => {
+    it('vaultV2Withdraw derives the fee-deducted payout', () => {
       const tx = vaultV2Withdraw({
         vault: { chainId: mainnet.id, address: VAULT },
         args: {
@@ -2181,7 +2101,7 @@ describe("toSimulationLimits", () => {
       });
     });
 
-    it("vaultV2Redeem derives sharesBurned", () => {
+    it('vaultV2Redeem derives sharesBurned', () => {
       const tx = vaultV2Redeem({
         vault: { chainId: mainnet.id, address: VAULT },
         args: { shares: 50n, userAddress: OWNER, deadline: DEADLINE },
@@ -2195,7 +2115,7 @@ describe("toSimulationLimits", () => {
       });
     });
 
-    it("vaultV2ForceRedeem carries deallocations and requires expected sharesBurned", () => {
+    it('vaultV2ForceRedeem carries deallocations and requires expected sharesBurned', () => {
       const tx = vaultV2ForceRedeem({
         vault: { address: VAULT },
         args: {
@@ -2205,16 +2125,16 @@ describe("toSimulationLimits", () => {
         },
       });
       expect(tx.action.args.deallocations.length).toBeGreaterThan(0);
-      expect(() =>
-        onlyLimit(tx.action, { expected: { assetsReceived: 90n } }),
-      ).toThrowError(MissingExpectedQuoteError);
+      expect(() => onlyLimit(tx.action, { expected: { assetsReceived: 90n } })).toThrowError(
+        MissingExpectedQuoteError,
+      );
       const limit = onlyLimit(tx.action, {
         expected: { sharesBurned: 60n, assetsReceived: 90n },
       });
       expect(limit.quote).toEqual({ sharesBurned: 60n, assetsReceived: 90n });
     });
 
-    it("vaultV2ForceRedeem passes expected penalty and deallocations through", () => {
+    it('vaultV2ForceRedeem passes expected penalty and deallocations through', () => {
       const deallocations = [{ marketId: MARKET, assets: 1_000n }] as const;
       const tx = vaultV2ForceRedeem({
         vault: { address: VAULT },
@@ -2237,13 +2157,13 @@ describe("toSimulationLimits", () => {
       expect(quote.penalty).toBe(0n);
       expect(quote.deallocations).toEqual([...deallocations]);
       const params: SimulateParams = {
-        transactions: [{ from: OWNER, to: VAULT, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: VAULT, data: '0x', value: 0n }],
         limits,
       };
       expect(() => parseRequest(params, 1)).not.toThrow();
     });
 
-    it("blueSupply derives assetsPaid from the gross funded amount", () => {
+    it('blueSupply derives assetsPaid from the gross funded amount', () => {
       const tx = blueSupply({
         market: { chainId: mainnet.id, marketParams },
         args: {
@@ -2266,7 +2186,7 @@ describe("toSimulationLimits", () => {
 
     it.each([
       {
-        name: "blueSupply",
+        name: 'blueSupply',
         action: blueSupply({
           market: { chainId: mainnet.id, marketParams: nativeLoanMarketParams },
           args: {
@@ -2279,7 +2199,7 @@ describe("toSimulationLimits", () => {
         options: { expected: { sharesMinted: 1n } },
       },
       {
-        name: "blueSupplyCollateral",
+        name: 'blueSupplyCollateral',
         action: blueSupplyCollateral({
           market: {
             chainId: mainnet.id,
@@ -2295,7 +2215,7 @@ describe("toSimulationLimits", () => {
         options: {},
       },
       {
-        name: "blueSupplyCollateralBorrow",
+        name: 'blueSupplyCollateralBorrow',
         action: blueSupplyCollateralBorrow({
           market: {
             chainId: mainnet.id,
@@ -2313,7 +2233,7 @@ describe("toSimulationLimits", () => {
         options: {},
       },
       {
-        name: "blueRepayWithdrawCollateral",
+        name: 'blueRepayWithdrawCollateral',
         action: blueRepayWithdrawCollateral({
           market: { chainId: mainnet.id, marketParams: nativeLoanMarketParams },
           args: {
@@ -2330,7 +2250,7 @@ describe("toSimulationLimits", () => {
         options: { expected: { sharesBurned: 1n } },
       },
       {
-        name: "vaultV2Deposit",
+        name: 'vaultV2Deposit',
         action: vaultV2Deposit({
           vault: {
             chainId: mainnet.id,
@@ -2346,12 +2266,12 @@ describe("toSimulationLimits", () => {
         }).action,
         options: {},
       },
-    ])("$name derives assetPaid from native funding", ({ action, options }) => {
+    ])('$name derives assetPaid from native funding', ({ action, options }) => {
       const limit = onlyLimit(action, options);
       expect((limit as { assetPaid?: Address }).assetPaid).toBe(ethAddress);
     });
 
-    it("leaves assetPaid undefined for a builder output without native funding", () => {
+    it('leaves assetPaid undefined for a builder output without native funding', () => {
       const tx = blueSupply({
         market: { chainId: mainnet.id, marketParams: nativeLoanMarketParams },
         args: { userAddress: OWNER, assets: 1_000n, deadline: DEADLINE },
@@ -2379,15 +2299,13 @@ describe("toSimulationLimits", () => {
       });
       expect(limits.operations[0]?.quote.sharesMinted).toBe(0n);
       const params: SimulateParams = {
-        transactions: [{ from: OWNER, to: VAULT, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: VAULT, data: '0x', value: 0n }],
         limits,
       };
-      expect(() => parseRequest(params, 1)).toThrowError(
-        SimulationValidationError,
-      );
+      expect(() => parseRequest(params, 1)).toThrowError(SimulationValidationError);
     });
 
-    it("blueWithdraw derives the penalty- and fee-deducted payout", () => {
+    it('blueWithdraw derives the penalty- and fee-deducted payout', () => {
       const tx = blueWithdraw({
         market: { chainId: mainnet.id, marketParams },
         args: {
@@ -2398,7 +2316,7 @@ describe("toSimulationLimits", () => {
           reallocations: [
             {
               vault: VAULT2,
-              from: { type: "idle" },
+              from: { type: 'idle' },
               to: { adapter: ADAPTER },
               assets: 500n,
               penalty: PENALTY,
@@ -2409,18 +2327,14 @@ describe("toSimulationLimits", () => {
           deadline: DEADLINE,
         },
       });
-      const { withdrawAssets, reallocationPenaltyAssets, referralFeeAssets } =
-        tx.action.args;
+      const { withdrawAssets, reallocationPenaltyAssets, referralFeeAssets } = tx.action.args;
       expect(reallocationPenaltyAssets).toBeGreaterThan(0n);
       expect(referralFeeAssets).toBeGreaterThan(0n);
       const limit = onlyLimit(tx.action, {
         expected: { sharesBurned: 40n },
       });
       expect(limit.quote).toEqual({
-        assetsReceived:
-          withdrawAssets -
-          reallocationPenaltyAssets -
-          (referralFeeAssets ?? 0n),
+        assetsReceived: withdrawAssets - reallocationPenaltyAssets - (referralFeeAssets ?? 0n),
         sharesBurned: 40n,
       });
     });
@@ -2437,7 +2351,7 @@ describe("toSimulationLimits", () => {
           reallocations: [
             {
               vault: VAULT2,
-              from: { type: "idle" },
+              from: { type: 'idle' },
               to: { adapter: ADAPTER },
               assets: 400n,
               penalty: PENALTY,
@@ -2448,27 +2362,24 @@ describe("toSimulationLimits", () => {
           deadline: DEADLINE,
         },
       });
-      const { borrowAssets, reallocationPenaltyAssets, referralFeeAssets } =
-        tx.action.args;
+      const { borrowAssets, reallocationPenaltyAssets, referralFeeAssets } = tx.action.args;
       expect(reallocationPenaltyAssets).toBeGreaterThan(0n);
       expect(referralFeeAssets).toBeGreaterThan(0n);
       const limit = onlyLimit(tx.action, {
         expected: {
           sharesMinted: 70n,
-          assetsReceived:
-            borrowAssets - reallocationPenaltyAssets - referralFeeAssets,
+          assetsReceived: borrowAssets - reallocationPenaltyAssets - referralFeeAssets,
         },
       });
       expect(limit.quote).toEqual({
         assetsPaid: tx.action.args.collateralAssets,
         collateralSupplied: tx.action.args.collateralAssets,
-        assetsReceived:
-          borrowAssets - reallocationPenaltyAssets - referralFeeAssets,
+        assetsReceived: borrowAssets - reallocationPenaltyAssets - referralFeeAssets,
         sharesMinted: 70n,
       });
     });
 
-    it("blueRepayWithdrawCollateral derives the fee-inclusive pay-in cap", () => {
+    it('blueRepayWithdrawCollateral derives the fee-inclusive pay-in cap', () => {
       const tx = blueRepayWithdrawCollateral({
         market: { chainId: mainnet.id, marketParams },
         args: {
@@ -2491,15 +2402,14 @@ describe("toSimulationLimits", () => {
         },
       });
       expect(limit.quote).toEqual({
-        assetsPaid:
-          tx.action.args.repayAssets + (tx.action.args.referralFeeAssets ?? 0n),
+        assetsPaid: tx.action.args.repayAssets + (tx.action.args.referralFeeAssets ?? 0n),
         sharesBurned: 40n,
         collateralWithdrawn: tx.action.args.collateralAssets,
         assetsReceived: tx.action.args.collateralAssets,
       });
     });
 
-    it("requires expected.sharesBurned on an assets-mode repay leg under the cap", () => {
+    it('requires expected.sharesBurned on an assets-mode repay leg under the cap', () => {
       // `repayAssets: 1n` with no fee derives `assetsPaid: 1n`, which reads as
       // an inactive pay-in leg to the conditional rules — the repay leg still
       // runs.
@@ -2522,7 +2432,7 @@ describe("toSimulationLimits", () => {
         thrown = error;
       }
       expect(thrown).toBeInstanceOf(MissingExpectedQuoteError);
-      expect((thrown as MissingExpectedQuoteError).field).toBe("sharesBurned");
+      expect((thrown as MissingExpectedQuoteError).field).toBe('sharesBurned');
 
       const limit = onlyLimit(tx.action, {
         expected: { sharesBurned: 40n, assetsReceived: 80n },
@@ -2532,31 +2442,31 @@ describe("toSimulationLimits", () => {
   });
 });
 
-describe("toSimulationLimits — midnightSupplyCollateral", () => {
-  const midnight = getChainAddress(base.id, "midnight");
+describe('toSimulationLimits — midnightSupplyCollateral', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
   const collateralParams = {
     lltv: 770000000000000000n,
     liquidationCursor: 300000000000000000n,
-    oracle: getAddress("0x0000000000000000000000000000000000000013"),
+    oracle: getAddress('0x0000000000000000000000000000000000000013'),
   };
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
-    loanToken: getAddress("0x0000000000000000000000000000000000000011"),
+    loanToken: getAddress('0x0000000000000000000000000000000000000011'),
     collateralParams: [
       {
-        token: getAddress("0x0000000000000000000000000000000000000012"),
+        token: getAddress('0x0000000000000000000000000000000000000012'),
         ...collateralParams,
       },
       {
-        token: getAddress("0x0000000000000000000000000000000000000014"),
+        token: getAddress('0x0000000000000000000000000000000000000014'),
         ...collateralParams,
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const marketStruct = MidnightMarketUtils.toStruct(market);
   const supply = (onBehalf: Address) =>
@@ -2569,13 +2479,11 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     });
 
   it.each([1_000n, 2_000n])(
-    "quotes the full indexed collateral and binds the native sender (%s wei)",
+    'quotes the full indexed collateral and binds the native sender (%s wei)',
     (nativeAmount) => {
       const nativeMarket = new MidnightMarketParams({
         ...market,
-        collateralParams: [
-          { ...collateralParams, token: getChainAddress(base.id, "wNative") },
-        ],
+        collateralParams: [{ ...collateralParams, token: getChainAddress(base.id, 'wNative') }],
       });
       const { action } = midnightSupplyCollateralWithNative({
         chainId: base.id,
@@ -2585,11 +2493,9 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
         nativeAmount,
         deadline: 1_900_000_000n,
       });
-      expect(
-        toSimulationLimits(action, { owner: market.loanToken }).operations,
-      ).toMatchObject([
+      expect(toSimulationLimits(action, { owner: market.loanToken }).operations).toMatchObject([
         {
-          type: "midnightSupplyCollateral",
+          type: 'midnightSupplyCollateral',
           account: market.loanToken,
           collateralIndex: 0n,
           quote: { assetsPaid: 2_000n, collateralSupplied: 2_000n },
@@ -2607,7 +2513,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       ...market,
       collateralParams: [
         MidnightMarketUtils.getCollateralByIndex(market, 0n),
-        { ...collateralParams, token: getChainAddress(base.id, "wNative") },
+        { ...collateralParams, token: getChainAddress(base.id, 'wNative') },
       ],
     });
     const { action } = midnightSupplyCollateralWithNative({
@@ -2619,18 +2525,16 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       nativeAmount: 1_000n,
       deadline: 1_900_000_000n,
     });
-    expect(
-      toSimulationLimits(action, { owner: market.loanToken }).operations,
-    ).toMatchObject([
+    expect(toSimulationLimits(action, { owner: market.loanToken }).operations).toMatchObject([
       {
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         marketId: MidnightMarketUtils.toId(nativeMarket),
         collateralIndex: 1n,
       },
     ]);
   });
-  const makerRoot = `0x${"aa".repeat(32)}` as Hex;
-  const makerGroup = `0x${"bb".repeat(32)}` as Hex;
+  const makerRoot = `0x${'aa'.repeat(32)}` as Hex;
+  const makerGroup = `0x${'bb'.repeat(32)}` as Hex;
   const maker = (
     collateralSupplies?: readonly {
       readonly collateralIndex: bigint;
@@ -2643,10 +2547,10 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       cancellations: [],
       deadline: maxUint256,
       publication: {
-        ratifier: getChainAddress(base.id, "rateRatifierV1"),
+        ratifier: getChainAddress(base.id, 'rateRatifierV1'),
         root: makerRoot,
         groups: [makerGroup],
-        payload: "0x1234",
+        payload: '0x1234',
         ...(collateralSupplies !== undefined
           ? { collateral: { market, supplies: collateralSupplies } }
           : {}),
@@ -2654,16 +2558,10 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
           ? {
               blueSupply: {
                 market: {
-                  loanToken: getAddress(
-                    "0x0000000000000000000000000000000000000021",
-                  ),
-                  collateralToken: getAddress(
-                    "0x0000000000000000000000000000000000000022",
-                  ),
-                  oracle: getAddress(
-                    "0x0000000000000000000000000000000000000023",
-                  ),
-                  irm: getAddress("0x0000000000000000000000000000000000000024"),
+                  loanToken: getAddress('0x0000000000000000000000000000000000000021'),
+                  collateralToken: getAddress('0x0000000000000000000000000000000000000022'),
+                  oracle: getAddress('0x0000000000000000000000000000000000000023'),
+                  irm: getAddress('0x0000000000000000000000000000000000000024'),
                   lltv: 0n,
                 },
                 assets: 100n,
@@ -2676,13 +2574,13 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
   const parse = (limits: ReturnType<typeof toSimulationLimits>) =>
     parseRequest(
       {
-        transactions: [{ from: OWNER, to: midnight, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: midnight, data: '0x', value: 0n }],
         limits,
       },
       base.id,
     );
 
-  it("derives the debit cap and indexed collateral floor from the real builder", () => {
+  it('derives the debit cap and indexed collateral floor from the real builder', () => {
     const tx = supply(OWNER);
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
@@ -2690,7 +2588,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         marketId: tx.action.args.market,
         market: expect.objectContaining({ loanToken: market.loanToken }),
         collateralIndex: 1n,
@@ -2702,11 +2600,11 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("rejects an invalid market struct with validation context", () => {
+  it('rejects an invalid market struct with validation context', () => {
     const tx = supply(OWNER);
     const invalidMarket = {
       ...marketStruct,
-      maturity: "invalid",
+      maturity: 'invalid',
     } as unknown as MidnightMarketStruct;
     let thrown: unknown;
     try {
@@ -2717,12 +2615,12 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(thrown).toBeInstanceOf(SimulationValidationError);
     expect(thrown).toMatchObject({
       message:
-        "market: must be a valid Midnight market struct; pass the struct used to build the action.",
+        'market: must be a valid Midnight market struct; pass the struct used to build the action.',
       cause: expect.any(Error),
     });
   });
 
-  it("forwards the market struct to every derived maker collateral operation", () => {
+  it('forwards the market struct to every derived maker collateral operation', () => {
     const tx = maker([
       { collateralIndex: 1n, assets: 2_000n },
       { collateralIndex: 0n, assets: 3_000n },
@@ -2734,7 +2632,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(limits.operations).toHaveLength(2);
     for (const operation of limits.operations) {
       expect(operation).toMatchObject({
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: MidnightMarketUtils.toId(market),
         market: MidnightMarketUtils.toStruct(market),
       });
@@ -2742,7 +2640,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("drops market when the maker action has a Blue supply", () => {
+  it('drops market when the maker action has a Blue supply', () => {
     const tx = maker(undefined, true);
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
@@ -2750,13 +2648,13 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       expected: { sharesMinted: 10n },
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightSupplyBlueMakeLend",
+      type: 'midnightSupplyBlueMakeLend',
     });
-    expect(limits.operations[0]).not.toHaveProperty("market");
+    expect(limits.operations[0]).not.toHaveProperty('market');
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("measures collateral on the intended onBehalf, independently of the sender", () => {
+  it('measures collateral on the intended onBehalf, independently of the sender', () => {
     const tx = supply(OTHER);
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
@@ -2766,7 +2664,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("rejects collateral built for an account other than the intended one", () => {
+  it('rejects collateral built for an account other than the intended one', () => {
     let thrown: unknown;
     try {
       toSimulationLimits(supply(OTHER).action, { owner: OWNER });
@@ -2775,7 +2673,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     }
     expect(thrown).toBeInstanceOf(LimitAccountMismatchError);
     expect(thrown).toMatchObject({
-      field: "onBehalf",
+      field: 'onBehalf',
       expected: OWNER,
       actual: OTHER,
     });
@@ -2787,25 +2685,25 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     ).toThrowError(LimitAccountMismatchError);
   });
 
-  it("rejects onBehalf intent on actions that act for owner", () => {
+  it('rejects onBehalf intent on actions that act for owner', () => {
     expect(() =>
       onlyLimit(
         mkAction({
-          type: "blueSupply",
+          type: 'blueSupply',
           args: { market: MARKET, assets: 100n, onBehalf: OWNER },
         }),
         { onBehalf: OTHER, expected: { sharesMinted: 50n } },
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "options.onBehalf",
+        name: 'LimitAccountMismatchError',
+        field: 'options.onBehalf',
         message: expect.stringMatching(/^onBehalf: ".*" was passed/),
       }),
     );
   });
 
-  it("lets expected carry an aggregate quote for two supplies in one bundle", () => {
+  it('lets expected carry an aggregate quote for two supplies in one bundle', () => {
     const limits = toSimulationLimits(supply(OWNER).action, {
       owner: OWNER,
       expected: { assetsPaid: 4_000n, collateralSupplied: 4_000n },
@@ -2817,11 +2715,11 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("derives callback position and wallet debit quotes for Midnight Blue parking", () => {
+  it('derives callback position and wallet debit quotes for Midnight Blue parking', () => {
     const tx = makeMidnightCancelAndMake();
     const sharesMinted = 10n;
     expect(onlyLimit(tx.action, { expected: { sharesMinted } })).toMatchObject({
-      type: "midnightSupplyBlueMakeLend",
+      type: 'midnightSupplyBlueMakeLend',
       loanToken: BLUE_LOAN,
       marketId: MarketUtils.getMarketId({
         loanToken: BLUE_LOAN,
@@ -2836,7 +2734,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     });
   });
 
-  it("quotes the full parked amount for partial native funding", () => {
+  it('quotes the full parked amount for partial native funding', () => {
     const tx = makeMidnightCancelAndMake({
       loanToken: W_NATIVE,
       nativeAmount: 40n,
@@ -2846,7 +2744,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(limit.assetPaid).toBeUndefined();
   });
 
-  it("quotes the full parked amount for fully native-funded parking", () => {
+  it('quotes the full parked amount for fully native-funded parking', () => {
     const tx = makeMidnightCancelAndMake({
       loanToken: W_NATIVE,
       nativeAmount: 100n,
@@ -2856,36 +2754,29 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(limit.assetPaid).toBeUndefined();
   });
 
-  it("requires the caller to quote callback supply shares", () => {
+  it('requires the caller to quote callback supply shares', () => {
     const tx = makeMidnightCancelAndMake();
     expect(() => onlyLimit(tx.action)).toThrowError(MissingExpectedQuoteError);
   });
 
-  it("rejects Blue parking when collateral is also supplied", () => {
+  it('rejects Blue parking when collateral is also supplied', () => {
     const tx = makeMidnightCancelAndMake({ collateral: true });
-    expect(() => onlyLimit(tx.action)).toThrowError(
+    expect(() => onlyLimit(tx.action)).toThrowError(UnsupportedLimitActionError);
+    expect(() => onlyLimit(tx.action, { expected: { assetsPaid: 140n } })).toThrowError(
       UnsupportedLimitActionError,
     );
-    expect(() =>
-      onlyLimit(tx.action, { expected: { assetsPaid: 140n } }),
-    ).toThrowError(UnsupportedLimitActionError);
   });
 
-  it.each([40n, 100n])(
-    "rejects native funding with collateral supplies (%s)",
-    (nativeAmount) => {
-      const tx = makeMidnightCancelAndMake({
-        loanToken: W_NATIVE,
-        nativeAmount,
-        collateral: true,
-      });
-      expect(() => onlyLimit(tx.action)).toThrowError(
-        UnsupportedLimitActionError,
-      );
-    },
-  );
+  it.each([40n, 100n])('rejects native funding with collateral supplies (%s)', (nativeAmount) => {
+    const tx = makeMidnightCancelAndMake({
+      loanToken: W_NATIVE,
+      nativeAmount,
+      collateral: true,
+    });
+    expect(() => onlyLimit(tx.action)).toThrowError(UnsupportedLimitActionError);
+  });
 
-  it("rejects a different onBehalf account on a Midnight maker action", () => {
+  it('rejects a different onBehalf account on a Midnight maker action', () => {
     const tx = makeMidnightCancelAndMake();
     let error: unknown;
     try {
@@ -2894,22 +2785,20 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       error = caught;
     }
     expect(error).toBeInstanceOf(LimitAccountMismatchError);
-    expect(error).toMatchObject({ field: "options.onBehalf" });
+    expect(error).toMatchObject({ field: 'options.onBehalf' });
   });
 
-  it("keeps publication-only Midnight actions unsupported", () => {
+  it('keeps publication-only Midnight actions unsupported', () => {
     const tx = makeMidnightCancelAndMake({ blue: false });
-    expect(() => onlyLimit(tx.action)).toThrowError(
-      UnsupportedLimitActionError,
-    );
+    expect(() => onlyLimit(tx.action)).toThrowError(UnsupportedLimitActionError);
   });
 
-  it("derives one maker collateral operation from a real single-supply publication", () => {
+  it('derives one maker collateral operation from a real single-supply publication', () => {
     const tx = maker([{ collateralIndex: 1n, assets: 2_000n }]);
     const limits = toSimulationLimits(tx.action, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 1n,
         account: OWNER,
@@ -2918,23 +2807,23 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     ]);
   });
 
-  it("rejects a non-owner receiver for a single-index maker action", () => {
+  it('rejects a non-owner receiver for a single-index maker action', () => {
     expect(() =>
-      toSimulationLimits(
-        maker([{ collateralIndex: 1n, assets: 2_000n }]).action,
-        { owner: OWNER, receiver: OTHER },
-      ),
+      toSimulationLimits(maker([{ collateralIndex: 1n, assets: 2_000n }]).action, {
+        owner: OWNER,
+        receiver: OTHER,
+      }),
     ).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "receiver",
+        name: 'LimitAccountMismatchError',
+        field: 'receiver',
         expected: OWNER,
         actual: OTHER,
       }),
     );
   });
 
-  it("rejects a non-owner receiver for a two-index maker action", () => {
+  it('rejects a non-owner receiver for a two-index maker action', () => {
     expect(() =>
       toSimulationLimits(
         maker([
@@ -2945,15 +2834,15 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "receiver",
+        name: 'LimitAccountMismatchError',
+        field: 'receiver',
         expected: OWNER,
         actual: OTHER,
       }),
     );
   });
 
-  it("preserves first-seen order for distinct maker collateral indices", () => {
+  it('preserves first-seen order for distinct maker collateral indices', () => {
     const tx = maker([
       { collateralIndex: 1n, assets: 2_000n },
       { collateralIndex: 0n, assets: 3_000n },
@@ -2961,14 +2850,14 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     const limits = toSimulationLimits(tx.action, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 1n,
         account: OWNER,
         quote: { assetsPaid: 2_000n, collateralSupplied: 2_000n },
       },
       {
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 0n,
         account: OWNER,
@@ -2978,7 +2867,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("aggregates repeated maker collateral indices into one operation", () => {
+  it('aggregates repeated maker collateral indices into one operation', () => {
     const tx = maker([
       { collateralIndex: 1n, assets: 2_000n },
       { collateralIndex: 1n, assets: 3_000n },
@@ -2986,7 +2875,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     const limits = toSimulationLimits(tx.action, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: tx.action.args.market,
         collateralIndex: 1n,
         account: OWNER,
@@ -2996,7 +2885,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("keeps zero-root collateral-only maker limits as midnightSupplyCollateral", () => {
+  it('keeps zero-root collateral-only maker limits as midnightSupplyCollateral', () => {
     const tx = maker([{ collateralIndex: 1n, assets: 2_000n }]);
     const action = {
       ...tx.action,
@@ -3005,7 +2894,7 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     const limits = toSimulationLimits(action, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         marketId: tx.action.args.market,
         collateralIndex: 1n,
         account: OWNER,
@@ -3015,21 +2904,18 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("uses an expected quote for one maker collateral index", () => {
-    const limits = toSimulationLimits(
-      maker([{ collateralIndex: 1n, assets: 2_000n }]).action,
-      {
-        owner: OWNER,
-        expected: { assetsPaid: 2_500n, collateralSupplied: 2_500n },
-      },
-    );
+  it('uses an expected quote for one maker collateral index', () => {
+    const limits = toSimulationLimits(maker([{ collateralIndex: 1n, assets: 2_000n }]).action, {
+      owner: OWNER,
+      expected: { assetsPaid: 2_500n, collateralSupplied: 2_500n },
+    });
     expect((limits.operations[0] as OperationLimit).quote).toEqual({
       assetsPaid: 2_500n,
       collateralSupplied: 2_500n,
     });
   });
 
-  it("rejects expected quotes that cannot be attributed to multiple maker indices", () => {
+  it('rejects expected quotes that cannot be attributed to multiple maker indices', () => {
     let thrown: unknown;
     try {
       toSimulationLimits(
@@ -3044,16 +2930,16 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     }
     expect(thrown).toBeInstanceOf(AmbiguousExpectedQuoteError);
     expect(thrown).toMatchObject({
-      actionType: "midnightCancelAndMake",
+      actionType: 'midnightCancelAndMake',
       operations: 2,
       message:
         '"midnightCancelAndMake": expected cannot be attributed: the action ' +
-        "supplies 2 collateral indexes, each verified as its own operation. " +
-        "Omit expected, or build the limits by hand.",
+        'supplies 2 collateral indexes, each verified as its own operation. ' +
+        'Omit expected, or build the limits by hand.',
     });
   });
 
-  it("always measures maker collateral for owner", () => {
+  it('always measures maker collateral for owner', () => {
     const tx = maker([{ collateralIndex: 1n, assets: 2_000n }]);
     let thrown: unknown;
     try {
@@ -3063,17 +2949,16 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
     }
     expect(thrown).toBeInstanceOf(LimitAccountMismatchError);
     expect(thrown).toMatchObject({
-      field: "options.onBehalf",
+      field: 'options.onBehalf',
       expected: OWNER,
       actual: OTHER,
     });
     expect(
-      toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OWNER })
-        .operations[0],
+      toSimulationLimits(tx.action, { owner: OWNER, onBehalf: OWNER }).operations[0],
     ).toMatchObject({ account: OWNER });
   });
 
-  it("keeps pure and cancel-only maker actions unsupported", () => {
+  it('keeps pure and cancel-only maker actions unsupported', () => {
     const unsupported = [
       maker().action,
       midnightCancelAndMake({
@@ -3090,30 +2975,30 @@ describe("toSimulationLimits — midnightSupplyCollateral", () => {
         thrown = error;
       }
       expect(thrown).toBeInstanceOf(UnsupportedLimitActionError);
-      expect(thrown).toMatchObject({ actionType: "midnightCancelAndMake" });
+      expect(thrown).toMatchObject({ actionType: 'midnightCancelAndMake' });
     }
   });
 });
 
-describe("toSimulationLimits — Midnight sells", () => {
-  const midnight = getChainAddress(base.id, "midnight");
-  const receiver: Address = "0x0000000000000000000000000000000000000c0E";
+describe('toSimulationLimits — Midnight sells', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
+  const receiver: Address = '0x0000000000000000000000000000000000000c0E';
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
-    loanToken: getAddress("0x0000000000000000000000000000000000000011"),
+    loanToken: getAddress('0x0000000000000000000000000000000000000011'),
     collateralParams: [
       {
-        token: getAddress("0x0000000000000000000000000000000000000012"),
+        token: getAddress('0x0000000000000000000000000000000000000012'),
         lltv: 770000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: getAddress("0x0000000000000000000000000000000000000013"),
+        oracle: getAddress('0x0000000000000000000000000000000000000013'),
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const marketStruct = MidnightMarketUtils.toStruct(market);
   const args = {
@@ -3130,12 +3015,12 @@ describe("toSimulationLimits — Midnight sells", () => {
             maker: receiver,
             expiry: market.maturity,
             tick: 5_000n,
-            ratifier: getChainAddress(base.id, "setterRatifier"),
+            ratifier: getChainAddress(base.id, 'setterRatifier'),
             maxUnits: 123n,
             continuousFeeCap: 0n,
           }),
         }),
-        ratifierData: "0x",
+        ratifierData: '0x',
       },
     ],
     deadline: 2_000_000_000n,
@@ -3144,24 +3029,24 @@ describe("toSimulationLimits — Midnight sells", () => {
   } as const;
   const borrowUnits = midnightTakeBorrow({
     ...args,
-    target: { type: "units", units: 123n, minSellerAssets: 100n },
+    target: { type: 'units', units: 123n, minSellerAssets: 100n },
   });
   const borrowAssets = midnightTakeBorrow({
     ...args,
-    target: { type: "assets", assets: 100n, maxUnits: 123n },
+    target: { type: 'assets', assets: 100n, maxUnits: 123n },
   });
   const withdrawUnits = midnightTakeWithdraw({
     ...args,
-    target: { type: "units", units: 123n, minSellerAssets: 100n },
+    target: { type: 'units', units: 123n, minSellerAssets: 100n },
   });
   const withdrawAssets = midnightTakeWithdraw({
     ...args,
-    target: { type: "assets", assets: 100n, maxUnits: 123n },
+    target: { type: 'assets', assets: 100n, maxUnits: 123n },
   });
   const parse = (limits: ReturnType<typeof toSimulationLimits>) =>
     parseRequest(
       {
-        transactions: [{ from: OWNER, to: midnight, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: midnight, data: '0x', value: 0n }],
         limits,
       },
       base.id,
@@ -3172,7 +3057,7 @@ describe("toSimulationLimits — Midnight sells", () => {
     [borrowAssets, { assetsReceived: 100n, unitsSold: 123n }],
     [withdrawUnits, { assetsReceived: 100n, creditRedeemed: 123n }],
     [withdrawAssets, { assetsReceived: 100n, creditRedeemed: 123n }],
-  ] as const)("derives contract bounds from the real builder", (tx, quote) => {
+  ] as const)('derives contract bounds from the real builder', (tx, quote) => {
     const limits = toSimulationLimits(tx.action, { owner: OWNER, receiver });
     expect(limits.operations[0]).toMatchObject({
       type: tx.action.type,
@@ -3180,60 +3065,57 @@ describe("toSimulationLimits — Midnight sells", () => {
       receiver,
       quote,
     });
-    expect(limits.operations[0]).not.toHaveProperty("account");
+    expect(limits.operations[0]).not.toHaveProperty('account');
     expect(() => parse(limits)).not.toThrow();
   });
 
   it.each([
     [
-      { type: "units", units: 123n, minSellerAssets: 100n },
+      { type: 'units', units: 123n, minSellerAssets: 100n },
       { unitsSold: 123n, assetsReceived: 100n },
     ],
     [
-      { type: "assets", assets: 100n, maxUnits: 123n },
+      { type: 'assets', assets: 100n, maxUnits: 123n },
       { unitsSold: 123n, assetsReceived: 100n },
     ],
-  ] as const)(
-    "derives combined supply/take quotes for %s target",
-    (target, quote) => {
-      const tx = midnightSupplyCollateralTakeBorrow({
-        ...args,
-        target,
-        collateralSupplies: [
-          { collateralIndex: 0n, assets: 30n },
-          { collateralIndex: 0n, assets: 70n },
-        ],
-      });
-      const limits = toSimulationLimits(tx.action, {
-        owner: OWNER,
-        receiver,
-        market: marketStruct,
-      });
-      expect(limits.operations[0]).toMatchObject({
-        type: "midnightSupplyCollateralTakeBorrow",
-        marketId: tx.action.args.market,
-        market: { loanToken: market.loanToken },
-        receiver,
-        quote: {
-          ...quote,
-          collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
-        },
-      });
-      expect(limits.operations[0]).not.toHaveProperty("account");
-      expect(tx.value).toBe(0n);
-      expect(() => parse(limits)).not.toThrow();
-    },
-  );
-
-  it("rejects collateral-supply quote overrides for every action", () => {
+  ] as const)('derives combined supply/take quotes for %s target', (target, quote) => {
     const tx = midnightSupplyCollateralTakeBorrow({
       ...args,
-      target: { type: "units", units: 123n, minSellerAssets: 100n },
+      target,
+      collateralSupplies: [
+        { collateralIndex: 0n, assets: 30n },
+        { collateralIndex: 0n, assets: 70n },
+      ],
+    });
+    const limits = toSimulationLimits(tx.action, {
+      owner: OWNER,
+      receiver,
+      market: marketStruct,
+    });
+    expect(limits.operations[0]).toMatchObject({
+      type: 'midnightSupplyCollateralTakeBorrow',
+      marketId: tx.action.args.market,
+      market: { loanToken: market.loanToken },
+      receiver,
+      quote: {
+        ...quote,
+        collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
+      },
+    });
+    expect(limits.operations[0]).not.toHaveProperty('account');
+    expect(tx.value).toBe(0n);
+    expect(() => parse(limits)).not.toThrow();
+  });
+
+  it('rejects collateral-supply quote overrides for every action', () => {
+    const tx = midnightSupplyCollateralTakeBorrow({
+      ...args,
+      target: { type: 'units', units: 123n, minSellerAssets: 100n },
       collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
     });
     const expectedWithCollateralSupplies = {
       collateralSupplies: [],
-    } as NonNullable<Parameters<typeof toSimulationLimits>[1]["expected"]> & {
+    } as NonNullable<Parameters<typeof toSimulationLimits>[1]['expected']> & {
       readonly collateralSupplies: readonly [];
     };
     for (const action of [tx.action, borrowUnits.action])
@@ -3245,10 +3127,8 @@ describe("toSimulationLimits — Midnight sells", () => {
       ).toThrowError(SimulationValidationError);
   });
 
-  it("accepts an external encoded receiver and rejects a mismatch", () => {
-    expect(() =>
-      toSimulationLimits(borrowUnits.action, { owner: OWNER, receiver }),
-    ).not.toThrow();
+  it('accepts an external encoded receiver and rejects a mismatch', () => {
+    expect(() => toSimulationLimits(borrowUnits.action, { owner: OWNER, receiver })).not.toThrow();
     expect(() =>
       toSimulationLimits(borrowUnits.action, {
         owner: OWNER,
@@ -3256,8 +3136,8 @@ describe("toSimulationLimits — Midnight sells", () => {
       }),
     ).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "args.receiver",
+        name: 'LimitAccountMismatchError',
+        field: 'args.receiver',
       }),
     );
     expect(() =>
@@ -3271,7 +3151,7 @@ describe("toSimulationLimits — Midnight sells", () => {
     ).toThrowError(LimitAccountMismatchError);
     const combined = midnightSupplyCollateralTakeBorrow({
       ...args,
-      target: { type: "units", units: 123n, minSellerAssets: 100n },
+      target: { type: 'units', units: 123n, minSellerAssets: 100n },
       collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
     });
     expect(() =>
@@ -3282,7 +3162,7 @@ describe("toSimulationLimits — Midnight sells", () => {
     ).toThrowError(LimitAccountMismatchError);
   });
 
-  it("rejects onBehalf other than owner and preserves expected overrides", () => {
+  it('rejects onBehalf other than owner and preserves expected overrides', () => {
     expect(() =>
       toSimulationLimits(borrowUnits.action, {
         owner: OWNER,
@@ -3297,7 +3177,7 @@ describe("toSimulationLimits — Midnight sells", () => {
       expected: { assetsReceived: 999n, unitsSold: 888n },
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightTakeBorrow",
+      type: 'midnightTakeBorrow',
       market: { loanToken: market.loanToken },
     });
     expect((limits.operations[0] as OperationLimit).quote).toEqual({
@@ -3307,25 +3187,25 @@ describe("toSimulationLimits — Midnight sells", () => {
   });
 });
 
-describe("toSimulationLimits — Midnight buys", () => {
-  const midnight = getChainAddress(base.id, "midnight");
-  const receiver: Address = "0x0000000000000000000000000000000000000c0E";
+describe('toSimulationLimits — Midnight buys', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
+  const receiver: Address = '0x0000000000000000000000000000000000000c0E';
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
-    loanToken: getAddress("0x0000000000000000000000000000000000000011"),
+    loanToken: getAddress('0x0000000000000000000000000000000000000011'),
     collateralParams: [
       {
-        token: getAddress("0x0000000000000000000000000000000000000012"),
+        token: getAddress('0x0000000000000000000000000000000000000012'),
         lltv: 770000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: getAddress("0x0000000000000000000000000000000000000013"),
+        oracle: getAddress('0x0000000000000000000000000000000000000013'),
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const marketStruct = MidnightMarketUtils.toStruct(market);
   const txArgs = (loanMarket: MidnightMarketParams) =>
@@ -3342,12 +3222,12 @@ describe("toSimulationLimits — Midnight buys", () => {
               maker: receiver,
               expiry: loanMarket.maturity,
               tick: 5_000n,
-              ratifier: getChainAddress(base.id, "setterRatifier"),
+              ratifier: getChainAddress(base.id, 'setterRatifier'),
               maxUnits: 123n,
               continuousFeeCap: 0n,
             }),
           }),
-          ratifierData: "0x",
+          ratifierData: '0x',
         },
       ],
       maxContinuousFee: maxUint256,
@@ -3357,38 +3237,38 @@ describe("toSimulationLimits — Midnight buys", () => {
     }) as const;
   const nativeMarket = new MidnightMarketParams({
     ...market,
-    loanToken: getChainAddress(base.id, "wNative"),
+    loanToken: getChainAddress(base.id, 'wNative'),
   });
   const lendAssets = midnightTakeLend({
     ...txArgs(market),
-    target: { type: "assets", assets: 500n, minUnits: 100n },
+    target: { type: 'assets', assets: 500n, minUnits: 100n },
   });
   const lendUnits = midnightTakeLend({
     ...txArgs(market),
-    target: { type: "units", units: 123n, maxBuyerAssets: 600n },
+    target: { type: 'units', units: 123n, maxBuyerAssets: 600n },
   });
 
   it.each([
     [lendAssets, { assetsPaid: 500n, unitsBought: 100n }],
     [lendUnits, { assetsPaid: 600n, unitsBought: 123n }],
-  ] as const)("derives limits from the buy target", (tx, quote) => {
+  ] as const)('derives limits from the buy target', (tx, quote) => {
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
       market: marketStruct,
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       marketId: tx.action.args.market,
       market: { loanToken: market.loanToken },
       quote,
     });
-    expect(limits.operations[0]).not.toHaveProperty("account");
+    expect(limits.operations[0]).not.toHaveProperty('account');
   });
 
-  it("rejects another receiver and keeps expected overrides", () => {
-    expect(() =>
-      toSimulationLimits(lendUnits.action, { owner: OWNER, receiver }),
-    ).toThrowError(LimitAccountMismatchError);
+  it('rejects another receiver and keeps expected overrides', () => {
+    expect(() => toSimulationLimits(lendUnits.action, { owner: OWNER, receiver })).toThrowError(
+      LimitAccountMismatchError,
+    );
     const limits = toSimulationLimits(lendUnits.action, {
       owner: OWNER,
       expected: { assetsPaid: 999n, unitsBought: 888n },
@@ -3400,15 +3280,14 @@ describe("toSimulationLimits — Midnight buys", () => {
   });
 
   it.each([{ nativeAmount: 250n }, { nativeAmount: 500n }] as const)(
-    "%# accounts for native assets in an assets-target spend cap",
+    '%# accounts for native assets in an assets-target spend cap',
     ({ nativeAmount }) => {
       const tx = midnightTakeLend({
         ...txArgs(nativeMarket),
-        target: { type: "assets", assets: 500n, minUnits: 100n },
+        target: { type: 'assets', assets: 500n, minUnits: 100n },
         nativeAmount,
       });
-      const limit = toSimulationLimits(tx.action, { owner: OWNER })
-        .operations[0];
+      const limit = toSimulationLimits(tx.action, { owner: OWNER }).operations[0];
       expect(limit).toMatchObject({
         quote: { assetsPaid: 500n, unitsBought: 100n },
       });
@@ -3416,11 +3295,11 @@ describe("toSimulationLimits — Midnight buys", () => {
     },
   );
 
-  it("quotes the full units-target cap without native payment metadata", () => {
+  it('quotes the full units-target cap without native payment metadata', () => {
     const cap = 600n;
     const tx = midnightTakeLend({
       ...txArgs(nativeMarket),
-      target: { type: "units", units: 123n, maxBuyerAssets: cap },
+      target: { type: 'units', units: 123n, maxBuyerAssets: cap },
       nativeAmount: cap,
     });
     const limit = toSimulationLimits(tx.action, { owner: OWNER }).operations[0];
@@ -3431,25 +3310,25 @@ describe("toSimulationLimits — Midnight buys", () => {
   });
 });
 
-describe("toSimulationLimits — midnightRedeem", () => {
-  const midnight = getChainAddress(base.id, "midnight");
-  const PAYEE: Address = "0x0000000000000000000000000000000000000c0E";
+describe('toSimulationLimits — midnightRedeem', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
+  const PAYEE: Address = '0x0000000000000000000000000000000000000c0E';
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
-    loanToken: getAddress("0x0000000000000000000000000000000000000011"),
+    loanToken: getAddress('0x0000000000000000000000000000000000000011'),
     collateralParams: [
       {
-        token: getAddress("0x0000000000000000000000000000000000000012"),
+        token: getAddress('0x0000000000000000000000000000000000000012'),
         lltv: 770000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: getAddress("0x0000000000000000000000000000000000000013"),
+        oracle: getAddress('0x0000000000000000000000000000000000000013'),
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const marketStruct = MidnightMarketUtils.toStruct(market);
   const redeem = (onBehalf: Address, receiver?: Address) =>
@@ -3463,18 +3342,18 @@ describe("toSimulationLimits — midnightRedeem", () => {
   const parse = (limits: ReturnType<typeof toSimulationLimits>) =>
     parseRequest(
       {
-        transactions: [{ from: OWNER, to: midnight, data: "0x", value: 0n }],
+        transactions: [{ from: OWNER, to: midnight, data: '0x', value: 0n }],
         limits,
       },
       base.id,
     );
 
-  it("derives the exact payout floor and credit cap from the real builder", () => {
+  it('derives the exact payout floor and credit cap from the real builder', () => {
     const tx = redeem(OWNER);
     const limits = toSimulationLimits(tx.action, { owner: OWNER });
     expect(limits.operations).toEqual([
       {
-        type: "midnightRedeem",
+        type: 'midnightRedeem',
         marketId: tx.action.args.market,
         account: OWNER,
         receiver: OWNER,
@@ -3486,7 +3365,7 @@ describe("toSimulationLimits — midnightRedeem", () => {
 
   it.each([
     [
-      "midnightRedeem",
+      'midnightRedeem',
       () =>
         toSimulationLimits(redeem(OWNER).action, {
           owner: OWNER,
@@ -3494,7 +3373,7 @@ describe("toSimulationLimits — midnightRedeem", () => {
         }),
     ],
     [
-      "blueSupply",
+      'blueSupply',
       () =>
         toSimulationLimits(
           blueSupply({
@@ -3523,15 +3402,13 @@ describe("toSimulationLimits — midnightRedeem", () => {
           },
         ),
     ],
-  ])("does not forward market on %s", (_type, buildLimits) => {
+  ])('does not forward market on %s', (_type, buildLimits) => {
     const limits = buildLimits();
-    expect(
-      limits.operations.every((operation) => !("market" in operation)),
-    ).toBe(true);
+    expect(limits.operations.every((operation) => !('market' in operation))).toBe(true);
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("measures credit on onBehalf and the payout on an explicit receiver", () => {
+  it('measures credit on onBehalf and the payout on an explicit receiver', () => {
     const tx = redeem(OTHER, PAYEE);
     const limits = toSimulationLimits(tx.action, {
       owner: OWNER,
@@ -3545,7 +3422,7 @@ describe("toSimulationLimits — midnightRedeem", () => {
     expect(() => parse(limits)).not.toThrow();
   });
 
-  it("rejects an action paying a receiver other than the intended one", () => {
+  it('rejects an action paying a receiver other than the intended one', () => {
     let thrown: unknown;
     try {
       toSimulationLimits(redeem(OWNER, OTHER).action, {
@@ -3557,7 +3434,7 @@ describe("toSimulationLimits — midnightRedeem", () => {
     }
     expect(thrown).toBeInstanceOf(LimitAccountMismatchError);
     expect(thrown).toMatchObject({
-      field: "args.receiver",
+      field: 'args.receiver',
       expected: PAYEE,
       actual: OTHER,
     });
@@ -3571,13 +3448,13 @@ describe("toSimulationLimits — midnightRedeem", () => {
     ).toThrowError(LimitAccountMismatchError);
   });
 
-  it("rejects credit owned by an account other than the intended one", () => {
-    expect(() =>
-      toSimulationLimits(redeem(OTHER).action, { owner: OWNER }),
-    ).toThrowError(LimitAccountMismatchError);
+  it('rejects credit owned by an account other than the intended one', () => {
+    expect(() => toSimulationLimits(redeem(OTHER).action, { owner: OWNER })).toThrowError(
+      LimitAccountMismatchError,
+    );
   });
 
-  it("keeps explicit expected overrides for an aggregate of two redeems", () => {
+  it('keeps explicit expected overrides for an aggregate of two redeems', () => {
     const limits = toSimulationLimits(redeem(OWNER).action, {
       owner: OWNER,
       expected: { assetsReceived: 2_000_001n, creditRedeemed: 2_000_001n },
@@ -3590,12 +3467,10 @@ describe("toSimulationLimits — midnightRedeem", () => {
   });
 });
 
-describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
-  const midnight = getChainAddress(base.id, "midnight");
-  const loanToken = getAddress("0x0000000000000000000000000000000000000011");
-  const collateralToken = getAddress(
-    "0x0000000000000000000000000000000000000012",
-  );
+describe('toSimulationLimits — midnightRepayWithdrawCollateral', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
+  const loanToken = getAddress('0x0000000000000000000000000000000000000011');
+  const collateralToken = getAddress('0x0000000000000000000000000000000000000012');
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
@@ -3605,19 +3480,19 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
         token: collateralToken,
         lltv: 770000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: getAddress("0x0000000000000000000000000000000000000013"),
+        oracle: getAddress('0x0000000000000000000000000000000000000013'),
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const build = (options: {
     readonly repay:
-      | { readonly type: "assets"; readonly assets: bigint }
+      | { readonly type: 'assets'; readonly assets: bigint }
       | {
-          readonly type: "full";
+          readonly type: 'full';
           readonly maxBuyerAssets: bigint;
         };
     readonly collateralWithdrawals?: readonly {
@@ -3635,37 +3510,33 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
       collateralWithdrawals: options.collateralWithdrawals ?? [],
       collateralReceiver: options.collateralReceiver ?? OWNER,
       deadline: 2_000_000_000n,
-      ...(options.nativeAmount === undefined
-        ? {}
-        : { nativeAmount: options.nativeAmount }),
+      ...(options.nativeAmount === undefined ? {} : { nativeAmount: options.nativeAmount }),
     });
 
-  it("derives payment and debt reduction for an assets repay", () => {
-    const tx = build({ repay: { type: "assets", assets: 123n } });
+  it('derives payment and debt reduction for an assets repay', () => {
+    const tx = build({ repay: { type: 'assets', assets: 123n } });
     const limit = onlyLimit(tx.action);
     expect(limit).toMatchObject({
-      type: "midnightRepayWithdrawCollateral",
+      type: 'midnightRepayWithdrawCollateral',
       marketId: tx.action.args.market,
       quote: { assetsPaid: 123n, debtRepaid: 123n },
     });
-    expect(limit).not.toHaveProperty("account");
+    expect(limit).not.toHaveProperty('account');
   });
 
-  it("derives full-repay payment cap and an exact zero final debt bound", () => {
-    const tx = build({ repay: { type: "full", maxBuyerAssets: 500n } });
+  it('derives full-repay payment cap and an exact zero final debt bound', () => {
+    const tx = build({ repay: { type: 'full', maxBuyerAssets: 500n } });
     expect(onlyLimit(tx.action)).toMatchObject({
       quote: { assetsPaid: 500n },
       position: { maxDebt: 0n },
     });
     expect(onlyLimit(tx.action).quote.debtRepaid).toBeUndefined();
-    expect(
-      onlyLimit(tx.action, { expected: { debtRepaid: 400n } }).quote.debtRepaid,
-    ).toBe(400n);
+    expect(onlyLimit(tx.action, { expected: { debtRepaid: 400n } }).quote.debtRepaid).toBe(400n);
   });
 
-  it("does not synthesize repayment quotes for withdraw-only actions", () => {
+  it('does not synthesize repayment quotes for withdraw-only actions', () => {
     const tx = build({
-      repay: { type: "assets", assets: 0n },
+      repay: { type: 'assets', assets: 0n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
     });
     expect(onlyLimit(tx.action).quote).toEqual({
@@ -3673,29 +3544,24 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     });
   });
 
-  it("behavior: uses the expected amount for a finite collateral withdrawal without a position bound", () => {
+  it('behavior: uses the expected amount for a finite collateral withdrawal without a position bound', () => {
     const tx = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
     });
     const limit = onlyLimit(tx.action, {
       expected: {
         collateralWithdrawals: [{ collateralIndex: 0n, assets: 9n }],
       },
-    }) as Extract<
-      OperationLimit,
-      { readonly type: "midnightRepayWithdrawCollateral" }
-    >;
+    }) as Extract<OperationLimit, { readonly type: 'midnightRepayWithdrawCollateral' }>;
 
-    expect(limit.quote.collateralWithdrawals).toEqual([
-      { collateralIndex: 0n, assets: 9n },
-    ]);
+    expect(limit.quote.collateralWithdrawals).toEqual([{ collateralIndex: 0n, assets: 9n }]);
     expect(limit.position?.maxCollateral).toBeUndefined();
   });
 
-  it("aggregates repeated finite indices and requires an expected amount for withdraw-all", () => {
+  it('aggregates repeated finite indices and requires an expected amount for withdraw-all', () => {
     const finite = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [
         { collateralIndex: 0n, assets: 3n },
         { collateralIndex: 0n, assets: 7n },
@@ -3706,12 +3572,10 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     ]);
 
     const unlimited = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
     });
-    expect(() => onlyLimit(unlimited.action)).toThrowError(
-      MissingExpectedQuoteError,
-    );
+    expect(() => onlyLimit(unlimited.action)).toThrowError(MissingExpectedQuoteError);
     expect(
       onlyLimit(unlimited.action, {
         expected: {
@@ -3726,9 +3590,9 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     });
   });
 
-  it("requires the expected quote when a repeated index contains withdraw-all", () => {
+  it('requires the expected quote when a repeated index contains withdraw-all', () => {
     const tx = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [
         { collateralIndex: 0n, assets: 5n },
         { collateralIndex: 0n, assets: maxUint256 },
@@ -3747,9 +3611,9 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     });
   });
 
-  it("accepts a matching external receiver and rejects mismatches and another account", () => {
+  it('accepts a matching external receiver and rejects mismatches and another account', () => {
     const tx = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: 5n }],
       collateralReceiver: RECEIVER,
     });
@@ -3757,30 +3621,28 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     expect(limit).toMatchObject({
       receiver: RECEIVER,
     });
-    expect(limit).not.toHaveProperty("account");
+    expect(limit).not.toHaveProperty('account');
     expect(() => onlyLimit(tx.action, { receiver: OTHER })).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "args.collateralReceiver",
+        name: 'LimitAccountMismatchError',
+        field: 'args.collateralReceiver',
       }),
     );
-    expect(() => onlyLimit(tx.action, { onBehalf: OTHER })).toThrowError(
-      LimitAccountMismatchError,
-    );
+    expect(() => onlyLimit(tx.action, { onBehalf: OTHER })).toThrowError(LimitAccountMismatchError);
   });
 
-  it("rejects an external receiver when there are no collateral withdrawals", () => {
-    const tx = build({ repay: { type: "assets", assets: 10n } });
+  it('rejects an external receiver when there are no collateral withdrawals', () => {
+    const tx = build({ repay: { type: 'assets', assets: 10n } });
     expect(() => onlyLimit(tx.action, { receiver: RECEIVER })).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "receiver",
+        name: 'LimitAccountMismatchError',
+        field: 'receiver',
       }),
     );
   });
 
-  it("rejects expected collateral indices that the action does not withdraw", () => {
-    const tx = build({ repay: { type: "assets", assets: 10n } });
+  it('rejects expected collateral indices that the action does not withdraw', () => {
+    const tx = build({ repay: { type: 'assets', assets: 10n } });
     expect(() =>
       onlyLimit(tx.action, {
         expected: {
@@ -3790,9 +3652,9 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     ).toThrowError(SimulationValidationError);
   });
 
-  it("rejects duplicate expected collateral indices", () => {
+  it('rejects duplicate expected collateral indices', () => {
     const tx = build({
-      repay: { type: "assets", assets: 10n },
+      repay: { type: 'assets', assets: 10n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: 5n }],
     });
     let caught: unknown;
@@ -3810,19 +3672,19 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
     }
     expect(caught).toBeInstanceOf(SimulationValidationError);
     expect(caught).toHaveProperty(
-      "message",
+      'message',
       'expected.collateralWithdrawals: duplicate collateral index "0"',
     );
   });
 
-  it("keeps native-funded repayment measured in the ERC-20 loan token", () => {
+  it('keeps native-funded repayment measured in the ERC-20 loan token', () => {
     const wNativeMarket = new MidnightMarketParams({
       ...market,
-      loanToken: getChainAddress(base.id, "wNative"),
+      loanToken: getChainAddress(base.id, 'wNative'),
     });
     const tx = build({
       market: wNativeMarket,
-      repay: { type: "assets", assets: 100n },
+      repay: { type: 'assets', assets: 100n },
       nativeAmount: 100n,
     });
     expect(onlyLimit(tx.action).assetPaid).toBeUndefined();
@@ -3834,24 +3696,24 @@ describe("toSimulationLimits — midnightRepayWithdrawCollateral", () => {
   });
 });
 
-describe("toSimulationLimits — midnightTakeRepayWithdrawCollateral", () => {
-  const midnight = getChainAddress(base.id, "midnight");
+describe('toSimulationLimits — midnightTakeRepayWithdrawCollateral', () => {
+  const midnight = getChainAddress(base.id, 'midnight');
   const market = new MidnightMarketParams({
     chainId: base.id,
     midnight,
-    loanToken: getAddress("0x0000000000000000000000000000000000000011"),
+    loanToken: getAddress('0x0000000000000000000000000000000000000011'),
     collateralParams: [
       {
-        token: getAddress("0x0000000000000000000000000000000000000012"),
+        token: getAddress('0x0000000000000000000000000000000000000012'),
         lltv: 770000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: getAddress("0x0000000000000000000000000000000000000013"),
+        oracle: getAddress('0x0000000000000000000000000000000000000013'),
       },
     ],
     maturity: 2_000_000_000n,
     rcfThreshold: 0n,
-    enterGate: getAddress("0x0000000000000000000000000000000000000000"),
-    liquidatorGate: getAddress("0x0000000000000000000000000000000000000000"),
+    enterGate: getAddress('0x0000000000000000000000000000000000000000'),
+    liquidatorGate: getAddress('0x0000000000000000000000000000000000000000'),
   });
   const build = (options: {
     readonly target: MidnightBuyTarget;
@@ -3879,40 +3741,38 @@ describe("toSimulationLimits — midnightTakeRepayWithdrawCollateral", () => {
               maker: OTHER,
               expiry: market.maturity,
               tick: 5_000n,
-              ratifier: getChainAddress(base.id, "setterRatifier"),
+              ratifier: getChainAddress(base.id, 'setterRatifier'),
               maxUnits: 123n,
               continuousFeeCap: 0n,
             }),
           }),
-          ratifierData: "0x",
+          ratifierData: '0x',
         },
       ],
       maxContinuousFee: 0n,
       collateralWithdrawals: options.collateralWithdrawals ?? [],
       collateralReceiver: options.collateralReceiver ?? OWNER,
       deadline: 2_000_000_000n,
-      ...(options.nativeAmount === undefined
-        ? {}
-        : { nativeAmount: options.nativeAmount }),
+      ...(options.nativeAmount === undefined ? {} : { nativeAmount: options.nativeAmount }),
     });
   };
 
-  it("derives exact spend and a unit floor for an assets target", () => {
+  it('derives exact spend and a unit floor for an assets target', () => {
     const tx = build({
-      target: { type: "assets", assets: 100n, minUnits: 90n },
+      target: { type: 'assets', assets: 100n, minUnits: 90n },
     });
     expect(onlyLimit(tx.action)).toMatchObject({
-      type: "midnightTakeRepayWithdrawCollateral",
+      type: 'midnightTakeRepayWithdrawCollateral',
       marketId: tx.action.args.market,
       quote: { assetsPaid: 100n, debtRepaid: 90n },
     });
-    expect(onlyLimit(tx.action)).not.toHaveProperty("account");
+    expect(onlyLimit(tx.action)).not.toHaveProperty('account');
     expect(onlyLimit(tx.action).position).toBeUndefined();
   });
 
-  it("derives spend cap and exact units for a finite units target", () => {
+  it('derives spend cap and exact units for a finite units target', () => {
     const tx = build({
-      target: { type: "units", units: 120n, maxBuyerAssets: 110n },
+      target: { type: 'units', units: 120n, maxBuyerAssets: 110n },
     });
     expect(onlyLimit(tx.action).quote).toEqual({
       assetsPaid: 110n,
@@ -3920,9 +3780,9 @@ describe("toSimulationLimits — midnightTakeRepayWithdrawCollateral", () => {
     });
   });
 
-  it("maps the full-debt sentinel to a spend cap and a zero final debt bound", () => {
+  it('maps the full-debt sentinel to a spend cap and a zero final debt bound', () => {
     const tx = build({
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 500n },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 500n },
     });
     expect(onlyLimit(tx.action)).toMatchObject({
       quote: { assetsPaid: 500n },
@@ -3931,9 +3791,9 @@ describe("toSimulationLimits — midnightTakeRepayWithdrawCollateral", () => {
     expect(onlyLimit(tx.action).quote.debtRepaid).toBeUndefined();
   });
 
-  it("derives collateral delivery and withdraw-all bounds like direct repay", () => {
+  it('derives collateral delivery and withdraw-all bounds like direct repay', () => {
     const tx = build({
-      target: { type: "units", units: maxUint256, maxBuyerAssets: 500n },
+      target: { type: 'units', units: maxUint256, maxBuyerAssets: 500n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
       collateralReceiver: RECEIVER,
     });
@@ -3955,35 +3815,31 @@ describe("toSimulationLimits — midnightTakeRepayWithdrawCollateral", () => {
         maxCollateral: [{ collateralIndex: 0n, assets: 0n }],
       },
     });
-    expect(() => onlyLimit(tx.action, { receiver: OTHER })).toThrowError(
-      LimitAccountMismatchError,
-    );
+    expect(() => onlyLimit(tx.action, { receiver: OTHER })).toThrowError(LimitAccountMismatchError);
   });
 
-  it("keeps native-funded spending measured in the ERC-20 loan token", () => {
+  it('keeps native-funded spending measured in the ERC-20 loan token', () => {
     const tx = build({
       market: new MidnightMarketParams({
         ...market,
-        loanToken: getChainAddress(base.id, "wNative"),
+        loanToken: getChainAddress(base.id, 'wNative'),
       }),
-      target: { type: "assets", assets: 100n, minUnits: 90n },
+      target: { type: 'assets', assets: 100n, minUnits: 90n },
       nativeAmount: 40n,
     });
     expect(onlyLimit(tx.action).assetPaid).toBeUndefined();
   });
 
-  it("rejects an external receiver or another account when there are no collateral withdrawals", () => {
+  it('rejects an external receiver or another account when there are no collateral withdrawals', () => {
     const tx = build({
-      target: { type: "assets", assets: 100n, minUnits: 90n },
+      target: { type: 'assets', assets: 100n, minUnits: 90n },
     });
     expect(() => onlyLimit(tx.action, { receiver: RECEIVER })).toThrowError(
       expect.objectContaining({
-        name: "LimitAccountMismatchError",
-        field: "receiver",
+        name: 'LimitAccountMismatchError',
+        field: 'receiver',
       }),
     );
-    expect(() => onlyLimit(tx.action, { onBehalf: OTHER })).toThrowError(
-      LimitAccountMismatchError,
-    );
+    expect(() => onlyLimit(tx.action, { onBehalf: OTHER })).toThrowError(LimitAccountMismatchError);
   });
 });

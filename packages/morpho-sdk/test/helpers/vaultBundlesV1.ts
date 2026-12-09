@@ -1,10 +1,6 @@
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { mainnet } from "viem/chains";
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { mainnet } from 'viem/chains';
 
 /**
  * Mainnet fork fixture pinned after VaultBundlesV1 was deployed.
@@ -15,7 +11,7 @@ export const vaultBundlesV1Test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });

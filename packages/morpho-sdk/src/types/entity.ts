@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import type { Address } from 'viem';
 
 /** Identifies a vault and its underlying asset. */
 export interface VaultParams {

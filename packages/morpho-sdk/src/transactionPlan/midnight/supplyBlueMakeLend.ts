@@ -1,25 +1,26 @@
-import type { InputMarketParams } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import type { Client, Hex } from "viem";
-import { parseMidnightApprovalRequirements } from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
+import type { InputMarketParams } from '@morpho-org/blue-sdk';
+import type { Client, Hex } from 'viem';
 
-import { getTokenRequirements } from "../requirements.js";
-import type { TransactionPlan } from "../types.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+
+import type { TransactionPlan } from '../types.js';
+
+import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import { getTokenRequirements } from '../requirements.js';
+import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
-} from "./makerPublication.js";
-import { parseSupplyBlueMakeLendParams } from "./prepare.js";
+} from './makerPublication.js';
+import { parseSupplyBlueMakeLendParams } from './prepare.js';
 
-const actionId = "midnightSupplyBlueMakeLend";
+const actionId = 'midnightSupplyBlueMakeLend';
 
 /**
  * Inputs for supplying Blue liquidity to a maker's callback and publishing Midnight lend offers.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface MidnightSupplyBlueMakeLendPlanParams
-  extends MidnightMakerPublicationPlanParams {
+export interface MidnightSupplyBlueMakeLendPlanParams extends MidnightMakerPublicationPlanParams {
   /** Blue market with the same loan token as every Midnight offer market. */
   readonly blueMarket: InputMarketParams;
   /** Positive loan assets to park for the callback. */
@@ -170,25 +171,17 @@ export async function prepareMidnightSupplyBlueMakeLend(
   client: Client,
   params: MidnightSupplyBlueMakeLendPlanParams,
 ): Promise<TransactionPlan> {
-  const {
-    chainId,
-    account,
-    blueMarket,
-    assetsToPark,
-    callbackSalt,
-    nativeAmount,
-  } = params;
-  const { parsed, inputs, calldataOrigin } =
-    await prepareMidnightMakerPublication(client, {
-      params,
-      codeRoles: ["blue", "midnightBlueBuyCallbackFactory"],
-      parse: (raw, context) =>
-        parseSupplyBlueMakeLendParams(
-          { ...raw, blueMarket, assetsToPark, callbackSalt, nativeAmount },
-          context,
-        ),
-    });
-  const spender = getChainAddress(chainId, "midnightBundlesV2");
+  const { chainId, account, blueMarket, assetsToPark, callbackSalt, nativeAmount } = params;
+  const { parsed, inputs, calldataOrigin } = await prepareMidnightMakerPublication(client, {
+    params,
+    codeRoles: ['blue', 'midnightBlueBuyCallbackFactory'],
+    parse: (raw, context) =>
+      parseSupplyBlueMakeLendParams(
+        { ...raw, blueMarket, assetsToPark, callbackSalt, nativeAmount },
+        context,
+      ),
+  });
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
   // Validation only; the entity checks the same bound in getRequirements().
   parseMidnightApprovalRequirements({
     viemClient: client,
@@ -220,7 +213,7 @@ export async function prepareMidnightSupplyBlueMakeLend(
       ...(authorization === undefined ? [] : [authorization]),
       {
         id: actionId,
-        label: "Supply Blue liquidity and publish Midnight lend offers",
+        label: 'Supply Blue liquidity and publish Midnight lend offers',
         action: {
           type: actionId,
           inputs: {

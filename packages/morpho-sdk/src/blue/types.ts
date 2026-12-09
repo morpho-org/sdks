@@ -12,7 +12,7 @@ export type {
   MaxPositionCapacities,
   MaxWithdrawCollateralOptions,
   Pending,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 export type {
   AuthorizationArgs,
   DeploylessFetchParameters,
@@ -23,4 +23,4 @@ export type {
   Permit2TransferFromArgs,
   PermitArgs,
   TokenMetadataField,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';

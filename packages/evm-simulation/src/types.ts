@@ -1,4 +1,4 @@
-import type { Address, Chain, Client, Hex, Transport } from "viem";
+import type { Address, Chain, Client, Hex, Transport } from 'viem';
 
 // What the caller passes into `simulate()` besides the request.
 
@@ -77,9 +77,16 @@ export interface SimulationLogger {
  *
  * @example
  * ```ts
- * assertBefore: [
- *   erc20BalanceAssertion({ token: USDC, account: user, min: 1_000_000n }),
- * ]
+ * import { addressesRegistry, ChainId } from "@morpho-org/blue-sdk";
+ * import { type Assertion, erc20BalanceAssertion } from "@morpho-org/evm-simulation";
+ * import type { Address } from "viem";
+ *
+ * declare const owner: Address;
+ * const assertion: Assertion = erc20BalanceAssertion({
+ *   token: addressesRegistry[ChainId.EthMainnet].usdc,
+ *   account: owner,
+ *   min: 1_000_000n,
+ * });
  * ```
  */
 export interface Assertion {
@@ -208,7 +215,7 @@ export interface Transfer {
 export interface SimulationResult {
   /** Caller transaction fields in order, normalized; assertion declarations are omitted. */
   readonly simulationTxs: readonly Readonly<
-    Pick<SimulationTransaction, "from" | "to" | "data" | "value">
+    Pick<SimulationTransaction, 'from' | 'to' | 'data' | 'value'>
   >[];
   /**
    * Per-transaction normalized output. `calls[i]` corresponds 1:1 with

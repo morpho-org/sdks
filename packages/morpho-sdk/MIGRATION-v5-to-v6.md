@@ -6,7 +6,6 @@
 > `permit2Nonce` option is deprecated and ignored; builders still accept previously collected
 > signatures. Permit2 requirement descriptions below document historical behavior.
 
-
 Version 6 keeps the Blue entity at `client.morpho.blue(marketParams, chainId)` and preserves its
 write-method names while routing them through five direct BlueBundlesV1 entrypoints. Blue reads and
 the Vault V2 reallocation-data helper remain on the same entity. There is no parallel
@@ -39,12 +38,12 @@ and World Chain. Bundler3 availability alone does not imply support for v6 vault
 
 Update deposit inputs as follows:
 
-| v5 | v6 |
-| --- | --- |
-| `amount` plus optional additive `nativeAmount` | Choose exactly one positive `amount` or `nativeAmount`. |
-| Low-level `args.recipient` | Remove it. VaultBundlesV1 mints shares to `msg.sender`; `userAddress` must be the signing and submitting account. |
-| Optional Bundler3 `PermitRequirementSignature` | Use an ERC-2612 or Permit2 SignatureTransfer requirement returned by the prepared entity handle. |
-| No deadline or referral fee | Entity methods accept an optional `deadline` that defaults to two hours from preparation; low-level builders require it. Both surfaces accept optional `referralFeePct` and `referralFeeRecipient`. |
+| v5                                             | v6                                                                                                                                                                                                  |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amount` plus optional additive `nativeAmount` | Choose exactly one positive `amount` or `nativeAmount`.                                                                                                                                             |
+| Low-level `args.recipient`                     | Remove it. VaultBundlesV1 mints shares to `msg.sender`; `userAddress` must be the signing and submitting account.                                                                                   |
+| Optional Bundler3 `PermitRequirementSignature` | Use an ERC-2612 or Permit2 SignatureTransfer requirement returned by the prepared entity handle.                                                                                                    |
+| No deadline or referral fee                    | Entity methods accept an optional `deadline` that defaults to two hours from preparation; low-level builders require it. Both surfaces accept optional `referralFeePct` and `referralFeeRecipient`. |
 
 For ERC-20 funding, approvals and ERC-2612 permits now name VaultBundlesV1 as spender. Permit2
 keeps its ERC-20 approval on canonical Permit2, while its one-time SignatureTransfer payload names
@@ -97,12 +96,12 @@ Version 6 also preserves the Vault V1 and Vault V2 method and builder names whil
 
 ## Update Vault V1 and Vault V2 methods
 
-| Stable method | v5 input/workflow | v6 input/workflow |
-| --- | --- | --- |
-| `deposit` | Additive `amount` and `nativeAmount`; Bundler3/GeneralAdapter1 requirements. | Supply exactly one of `amount` or `nativeAmount`; optionally set `deadline`, `referralFeePct`, and `referralFeeRecipient`. Token requirements authorize VaultBundlesV1 and may return Permit2 SignatureTransfer. |
-| `withdraw` | Direct vault withdrawal with no share requirement. | Exact-assets VaultBundlesV1 exit. Pass required `vaultData` (from `await vault.getData()`); optionally set `slippageTolerance`, `deadline`, and referral fields; resolve a vault-share approval or ERC-2612 permit before building. |
-| `redeem` | Direct vault redemption with no share requirement. | Exact-shares VaultBundlesV1 exit. Optionally set `deadline` and referral fields; resolve a vault-share approval or ERC-2612 permit before building. |
-| `migrateToV2` (Vault V1 only) | Share-denominated Bundler3 migration with a source `minSharePriceVaultV1`. | Keep the existing `shares` mode or supply the new `assets` alternative; remove the source share-price bound; optionally set `slippageTolerance`, `deadline`, and referral fields. Resolve source-vault share authorization before building. The destination deposit retains its onchain maximum-share-price bound. |
+| Stable method                 | v5 input/workflow                                                            | v6 input/workflow                                                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `deposit`                     | Additive `amount` and `nativeAmount`; Bundler3/GeneralAdapter1 requirements. | Supply exactly one of `amount` or `nativeAmount`; optionally set `deadline`, `referralFeePct`, and `referralFeeRecipient`. Token requirements authorize VaultBundlesV1 and may return Permit2 SignatureTransfer.                                                                                                   |
+| `withdraw`                    | Direct vault withdrawal with no share requirement.                           | Exact-assets VaultBundlesV1 exit. Pass required `vaultData` (from `await vault.getData()`); optionally set `slippageTolerance`, `deadline`, and referral fields; resolve a vault-share approval or ERC-2612 permit before building.                                                                                |
+| `redeem`                      | Direct vault redemption with no share requirement.                           | Exact-shares VaultBundlesV1 exit. Optionally set `deadline` and referral fields; resolve a vault-share approval or ERC-2612 permit before building.                                                                                                                                                                |
+| `migrateToV2` (Vault V1 only) | Share-denominated Bundler3 migration with a source `minSharePriceVaultV1`.   | Keep the existing `shares` mode or supply the new `assets` alternative; remove the source share-price bound; optionally set `slippageTolerance`, `deadline`, and referral fields. Resolve source-vault share authorization before building. The destination deposit retains its onchain maximum-share-price bound. |
 
 `userAddress` now means the account that will submit the transaction. VaultBundlesV1 always deposits
 for, burns shares from, and pays `msg.sender`; arbitrary `recipient` and `onBehalf` values are no
@@ -117,15 +116,15 @@ targets VaultBundlesV1 rather than Bundler3 or the vault itself.
 
 Pure builder names remain stable, but their `args` objects change:
 
-| Stable builder | v6 `args` fields |
-| --- | --- |
-| `vaultV1Deposit` | Exclusive `amount`/`nativeAmount`, `maxSharePrice`, `userAddress`, optional bundles token `requirementSignature`, required `deadline`, and optional referral fields. |
-| `vaultV1Withdraw` | `amount`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields. |
-| `vaultV1Redeem` | `shares`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields. |
+| Stable builder       | v6 `args` fields                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vaultV1Deposit`     | Exclusive `amount`/`nativeAmount`, `maxSharePrice`, `userAddress`, optional bundles token `requirementSignature`, required `deadline`, and optional referral fields.                              |
+| `vaultV1Withdraw`    | `amount`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields.                                                                          |
+| `vaultV1Redeem`      | `shares`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields.                                                                          |
 | `vaultV1MigrateToV2` | Exclusive `assets`/`shares`, `targetVault`, `targetAsset`, `maxSharePriceVaultV2`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields. |
-| `vaultV2Deposit` | Exclusive `amount`/`nativeAmount`, `maxSharePrice`, `userAddress`, optional bundles token `requirementSignature`, required `deadline`, and optional referral fields. |
-| `vaultV2Withdraw` | `amount`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields. |
-| `vaultV2Redeem` | `shares`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields. |
+| `vaultV2Deposit`     | Exclusive `amount`/`nativeAmount`, `maxSharePrice`, `userAddress`, optional bundles token `requirementSignature`, required `deadline`, and optional referral fields.                              |
+| `vaultV2Withdraw`    | `amount`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields.                                                                          |
+| `vaultV2Redeem`      | `shares`, `userAddress`, optional vault-share `requirementSignature`, required `deadline`, and optional referral fields.                                                                          |
 
 Every vault builder replaces v5's `recipient` and `onBehalf` with a single `userAddress` that must be
 the eventual `msg.sender`, and `vault` now takes `{ chainId, address }` (plus `asset` on the deposit
@@ -136,17 +135,17 @@ explicit deadline beyond the two-hour default remains covered by the computed ma
 
 ## Update Blue methods
 
-| Stable method | v5 input | v6 input |
-| --- | --- | --- |
-| `supply` | `amount`/`nativeAmount`, `marketData`, `slippageTolerance` | Rename gross `amount` to `assets`; remove `marketData` and slippage; add required `deadline` plus optional `referralFeePct` and `referralFeeRecipient`. ERC-20 and native funding are now exclusive. |
-| `withdraw` | `assets` or `shares`, optional `receiver`, `slippageTolerance`, mixed-version `reallocations` | Keep `assets`/`shares`; remove `receiver` and slippage; use only `VaultV2BlueReallocation`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `supplyCollateral` | `amount` plus optional additive `nativeAmount` | Rename `amount` to `collateralAssets`; make native and ERC-20 funding exclusive; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `borrow` | `amount`, `slippageTolerance`, mixed-version `reallocations` | Rename `amount` to `borrowAssets`; remove slippage; use only `VaultV2BlueReallocation`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `supplyCollateralBorrow` | `amount`, `borrowAmount`, required `positionData`, `slippageTolerance`, mixed-version `reallocations` | Rename the legs to `collateralAssets` and `borrowAssets`; `positionData` is required only when borrowing; use exclusive native funding and V2-only reallocations; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `repay` | `amount` or `shares`, optional additive `nativeAmount`, `slippageTolerance` | Rename the modes to `repayAssets` or `repayShares`; use `maxUint256` shares for a full close; remove slippage; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. Native funding must cover the full derived cap. |
-| `withdrawCollateral` | `amount` | Rename `amount` to `collateralAssets`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `repayWithdrawCollateral` | `amount` or `shares`, `withdrawAmount`, optional additive `nativeAmount`, `slippageTolerance` | Rename the repay modes to `repayAssets`/`repayShares` and `withdrawAmount` to `collateralAssets`; remove slippage; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. |
-| `refinance` | `target`, `collateralAmount`, `borrowAssets`/`borrowShares`, `slippageTolerance`, `targetReallocations` | Rename `target` to `destination`; remove partial-leg amounts and share-price inputs; rename V2-only `targetReallocations` to `reallocations`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. The full live position always moves. |
+| Stable method             | v5 input                                                                                                | v6 input                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `supply`                  | `amount`/`nativeAmount`, `marketData`, `slippageTolerance`                                              | Rename gross `amount` to `assets`; remove `marketData` and slippage; add required `deadline` plus optional `referralFeePct` and `referralFeeRecipient`. ERC-20 and native funding are now exclusive.                                             |
+| `withdraw`                | `assets` or `shares`, optional `receiver`, `slippageTolerance`, mixed-version `reallocations`           | Keep `assets`/`shares`; remove `receiver` and slippage; use only `VaultV2BlueReallocation`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                                                                                        |
+| `supplyCollateral`        | `amount` plus optional additive `nativeAmount`                                                          | Rename `amount` to `collateralAssets`; make native and ERC-20 funding exclusive; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                                                                                                   |
+| `borrow`                  | `amount`, `slippageTolerance`, mixed-version `reallocations`                                            | Rename `amount` to `borrowAssets`; remove slippage; use only `VaultV2BlueReallocation`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                                                                                            |
+| `supplyCollateralBorrow`  | `amount`, `borrowAmount`, required `positionData`, `slippageTolerance`, mixed-version `reallocations`   | Rename the legs to `collateralAssets` and `borrowAssets`; `positionData` is required only when borrowing; use exclusive native funding and V2-only reallocations; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                  |
+| `repay`                   | `amount` or `shares`, optional additive `nativeAmount`, `slippageTolerance`                             | Rename the modes to `repayAssets` or `repayShares`; use `maxUint256` shares for a full close; remove slippage; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. Native funding must cover the full derived cap.                     |
+| `withdrawCollateral`      | `amount`                                                                                                | Rename `amount` to `collateralAssets`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                                                                                                                                             |
+| `repayWithdrawCollateral` | `amount` or `shares`, `withdrawAmount`, optional additive `nativeAmount`, `slippageTolerance`           | Rename the repay modes to `repayAssets`/`repayShares` and `withdrawAmount` to `collateralAssets`; remove slippage; add `deadline`, `referralFeePct`, and `referralFeeRecipient`.                                                                 |
+| `refinance`               | `target`, `collateralAmount`, `borrowAssets`/`borrowShares`, `slippageTolerance`, `targetReallocations` | Rename `target` to `destination`; remove partial-leg amounts and share-price inputs; rename V2-only `targetReallocations` to `reallocations`; add `deadline`, `referralFeePct`, and `referralFeeRecipient`. The full live position always moves. |
 
 The two combined methods require at least one non-zero leg. See the dedicated **Blue refinance**
 section below for that method's larger shape change.
@@ -161,8 +160,8 @@ stable, but now encode one direct VaultBundlesV1 call instead of a direct vault 
 > including Fraxtal. Stay on v5 if your application needs withdrawals on an affected chain until
 > VaultBundlesV1 is deployed and registered in the SDK, even if your application makes no deposits.
 
-| Flow | v5 input | v6 input |
-| --- | --- | --- |
+| Flow       | v5 input                | v6 input                                                                                                                                                                                                                                                                          |
+| ---------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `withdraw` | `amount`, `userAddress` | Keep `amount` and `userAddress`; add required `vaultData` (from `await vault.getData()`); remove the implicit `recipient` / `onBehalf` (VaultBundlesV1 burns `msg.sender`'s shares and pays `msg.sender`); add optional `slippageTolerance`, `deadline`, and referral-fee fields. |
 
 `withdraw` now returns `{ buildTx, getRequirements }` instead of `{ buildTx }`. VaultBundlesV1 spends
@@ -190,17 +189,17 @@ its deadline throws `ExpiredDeadlineError` rather than returning cached prerequi
 Direct action consumers keep the root-barrel builder and parameter-type names, but must replace
 their `args` objects as follows. `metadata` is unchanged.
 
-| Stable builder / params | v6 `args` fields |
-| --- | --- |
-| `blueSupply` / `BlueSupplyParams` | `userAddress`, `assets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`. |
-| `blueWithdraw` / `BlueWithdrawParams` | `userAddress`, `withdrawAssets`, `withdrawShares`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`. |
-| `blueSupplyCollateral` / `BlueSupplyCollateralParams` | `userAddress`, `collateralAssets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`. |
-| `blueBorrow` / `BlueBorrowParams` | `userAddress`, `borrowAssets`, `maxLtv`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`. |
-| `blueSupplyCollateralBorrow` / `BlueSupplyCollateralBorrowParams` | `userAddress`, `collateralAssets`, `borrowAssets`, `maxLtv`, optional `nativeAmount`/V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, `requirementSignature`, and `authorizationSignature`. |
-| `blueRepay` / `BlueRepayParams` | `userAddress`, `repayAssets`, `repayShares`, `maxRepayAssets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`. |
-| `blueWithdrawCollateral` / `BlueWithdrawCollateralParams` | `userAddress`, `collateralAssets`, `maxLtv`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`. |
-| `blueRepayWithdrawCollateral` / `BlueRepayWithdrawCollateralParams` | `userAddress`, `repayAssets`, `repayShares`, `maxRepayAssets`, `collateralAssets`, `maxLtv`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, `requirementSignature`, and `authorizationSignature`. |
-| `blueRefinance` / `BlueRefinanceParams` | `userAddress`, `maxLtv`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`; replace `source`/`target` with `market: { chainId, sourceMarketParams, destinationMarketParams }`. |
+| Stable builder / params                                             | v6 `args` fields                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blueSupply` / `BlueSupplyParams`                                   | `userAddress`, `assets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`.                                                                                                          |
+| `blueWithdraw` / `BlueWithdrawParams`                               | `userAddress`, `withdrawAssets`, `withdrawShares`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`.                                                                          |
+| `blueSupplyCollateral` / `BlueSupplyCollateralParams`               | `userAddress`, `collateralAssets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`.                                                                                                |
+| `blueBorrow` / `BlueBorrowParams`                                   | `userAddress`, `borrowAssets`, `maxLtv`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`.                                                                                    |
+| `blueSupplyCollateralBorrow` / `BlueSupplyCollateralBorrowParams`   | `userAddress`, `collateralAssets`, `borrowAssets`, `maxLtv`, optional `nativeAmount`/V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, `requirementSignature`, and `authorizationSignature`.                         |
+| `blueRepay` / `BlueRepayParams`                                     | `userAddress`, `repayAssets`, `repayShares`, `maxRepayAssets`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `requirementSignature`.                                                                    |
+| `blueWithdrawCollateral` / `BlueWithdrawCollateralParams`           | `userAddress`, `collateralAssets`, `maxLtv`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`.                                                                                                             |
+| `blueRepayWithdrawCollateral` / `BlueRepayWithdrawCollateralParams` | `userAddress`, `repayAssets`, `repayShares`, `maxRepayAssets`, `collateralAssets`, `maxLtv`, optional `nativeAmount`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, `requirementSignature`, and `authorizationSignature`.            |
+| `blueRefinance` / `BlueRefinanceParams`                             | `userAddress`, `maxLtv`, optional V2 `reallocations`, required `deadline`, optional `referralFeePct`, `referralFeeRecipient`, and `authorizationSignature`; replace `source`/`target` with `market: { chainId, sourceMarketParams, destinationMarketParams }`. |
 
 The transaction metadata exports and discriminator strings stay stable; their argument fields change
 as below. The table lists only the delta: unchanged fields are retained and omitted. In particular
@@ -208,13 +207,13 @@ every Blue action except `blueRefinance` keeps its `market` (`Hex` market id) fi
 decoder must keep matching it alongside the added fields; `blueRefinance` uses
 `sourceMarket`/`destinationMarket` instead.
 
-| Stable action type / discriminator | Removed v5 `action.args` fields | Changed / added v6 `action.args` fields |
-| --- | --- | --- |
-| `BlueSupplyAction` / `"blueSupply"` | `amount`, `maxSharePrice` | `assets`, `onBehalf`, optional `nativeAmount`, `referralFeePct`, `referralFeeRecipient`, `deadline`. |
-| `BlueWithdrawAction` / `"blueWithdraw"` | `assets`, `shares`, `receiver`, `minSharePrice`, `reallocationFee` | `withdrawAssets`, `withdrawShares`, `onBehalf`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`. |
-| `BlueSupplyCollateralAction`, `BlueBorrowAction`, `BlueSupplyCollateralBorrowAction` | `amount`, `collateralAmount`, `borrowAmount`, `receiver`, `minSharePrice`, `reallocationFee` | All three use the combined shape: `collateralAssets`, `borrowAssets`, `maxLtv`, `onBehalf`, optional `nativeAmount`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`; an inactive simple-method leg is zero. |
-| `BlueRepayAction`, `BlueWithdrawCollateralAction`, `BlueRepayWithdrawCollateralAction` | `amount`, `shares`, `transferAmount`, `withdrawAmount`, `receiver`, `maxSharePrice` | All three use the combined shape: `repayAssets`, `repayShares`, `maxRepayAssets`, `collateralAssets`, `maxLtv`, `onBehalf`, optional `nativeAmount`, `referralFeePct`, `referralFeeRecipient`, `deadline`; inactive simple-method legs are zero. |
-| `BlueRefinanceAction` / `"blueRefinance"` | `targetMarket`, `collateralAmount`, `borrowAssets`, `borrowShares`, borrow/repay share-price bounds, `user`, `reallocationFee` | `sourceMarket`, `destinationMarket`, `maxLtv`, `onBehalf`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`. |
+| Stable action type / discriminator                                                     | Removed v5 `action.args` fields                                                                                                | Changed / added v6 `action.args` fields                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BlueSupplyAction` / `"blueSupply"`                                                    | `amount`, `maxSharePrice`                                                                                                      | `assets`, `onBehalf`, optional `nativeAmount`, `referralFeePct`, `referralFeeRecipient`, `deadline`.                                                                                                                                                            |
+| `BlueWithdrawAction` / `"blueWithdraw"`                                                | `assets`, `shares`, `receiver`, `minSharePrice`, `reallocationFee`                                                             | `withdrawAssets`, `withdrawShares`, `onBehalf`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`.                                                                                                             |
+| `BlueSupplyCollateralAction`, `BlueBorrowAction`, `BlueSupplyCollateralBorrowAction`   | `amount`, `collateralAmount`, `borrowAmount`, `receiver`, `minSharePrice`, `reallocationFee`                                   | All three use the combined shape: `collateralAssets`, `borrowAssets`, `maxLtv`, `onBehalf`, optional `nativeAmount`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`; an inactive simple-method leg is zero. |
+| `BlueRepayAction`, `BlueWithdrawCollateralAction`, `BlueRepayWithdrawCollateralAction` | `amount`, `shares`, `transferAmount`, `withdrawAmount`, `receiver`, `maxSharePrice`                                            | All three use the combined shape: `repayAssets`, `repayShares`, `maxRepayAssets`, `collateralAssets`, `maxLtv`, `onBehalf`, optional `nativeAmount`, `referralFeePct`, `referralFeeRecipient`, `deadline`; inactive simple-method legs are zero.                |
+| `BlueRefinanceAction` / `"blueRefinance"`                                              | `targetMarket`, `collateralAmount`, `borrowAssets`, `borrowShares`, borrow/repay share-price bounds, `user`, `reallocationFee` | `sourceMarket`, `destinationMarket`, `maxLtv`, `onBehalf`, `reallocations`, `reallocationPenaltyAssets`, `referralFeePct`, `referralFeeRecipient`, `deadline`.                                                                                                  |
 
 `RepayAmountArgs` and `RepayActionAmountArgs` are removed. Use the mutually exclusive
 `repayAssets` / `repayShares` fields on the replacement method or builder instead.
@@ -308,9 +307,9 @@ Because the permit and authorization payloads embed the owner and are built eage
 low-level encoders take a new required `owner` parameter. Their `sign(client, userAddress)` rejects
 a `userAddress` different from `owner` with `AddressMismatchError`.
 
-| v5 call | v6 call |
-| --- | --- |
-| `encodeErc20Permit(client, { token, spender, amount, chainId, nonce })` | `encodeErc20Permit(client, { token, owner, spender, amount, chainId, nonce })` |
+| v5 call                                                                                  | v6 call                                                                                         |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `encodeErc20Permit(client, { token, spender, amount, chainId, nonce })`                  | `encodeErc20Permit(client, { token, owner, spender, amount, chainId, nonce })`                  |
 | `encodeBlueSignatureAuthorization(client, { authorized, isAuthorized, chainId, nonce })` | `encodeBlueSignatureAuthorization(client, { owner, authorized, isAuthorized, chainId, nonce })` |
 
 High-level entity flows (`client.morpho.blue(...)`, vault deposits, Midnight) already supply the
@@ -444,13 +443,13 @@ standalone `VaultExitBundlesV1` periphery instead of a `VaultV2.multicall` of ca
 `forceDeallocate` calls. The contract computes its own deallocations and bounds the realized exit
 share price. `forceRedeem` is unchanged and stays on the vault multicall.
 
-| Was (v5) | Now (v6) |
-| --- | --- |
+| Was (v5)                                                              | Now (v6)                                                                                                                                                    |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `forceWithdraw({ deallocations, withdraw: { amount }, userAddress })` | `forceWithdraw({ exitAssets, vaultData, userAddress, adapter?, deadline?, slippageTolerance?, minSharePriceE27?, referralFeePct?, referralFeeRecipient? })` |
-| Returns `{ buildTx }` | Returns an `ActionOutput` — `{ getRequirements(), buildTx(signatures?) }` (`buildTx` stays synchronous) |
-| `withdraw.amount` was the net payout | `exitAssets` is **penalty-inclusive**; quote the split with the new `previewVaultV2ForceWithdraw` |
-| `tx.to` is the vault | `tx.to` is `VaultExitBundlesV1` |
-| No approval needed (the vault burned `msg.sender`'s own shares) | A vault-share allowance or ERC-2612 permit **to `VaultExitBundlesV1`** is now required |
+| Returns `{ buildTx }`                                                 | Returns an `ActionOutput` — `{ getRequirements(), buildTx(signatures?) }` (`buildTx` stays synchronous)                                                     |
+| `withdraw.amount` was the net payout                                  | `exitAssets` is **penalty-inclusive**; quote the split with the new `previewVaultV2ForceWithdraw`                                                           |
+| `tx.to` is the vault                                                  | `tx.to` is `VaultExitBundlesV1`                                                                                                                             |
+| No approval needed (the vault burned `msg.sender`'s own shares)       | A vault-share allowance or ERC-2612 permit **to `VaultExitBundlesV1`** is now required                                                                      |
 
 ### Pure action
 
@@ -568,17 +567,17 @@ const transaction = withdrawal.buildTx(signatures);
 The Blue-only fixed-bundles requirement surface is generalized into a shared surface used by both
 BlueBundlesV1 and VaultBundlesV1.
 
-| v5 symbol | v6 replacement |
-| --- | --- |
-| `getBlueBundlesV1TokenRequirements` (action-layer) | `getBundlesTokenRequirements` (entity-layer; reads state, so it now lives under `entities/requirements` instead of `actions/requirements/blue`). Takes the same funding parameters plus a `spender` naming the registered fixed bundles deployment (BlueBundlesV1 or VaultBundlesV1). |
-| `BlueBundlesV1TokenSignatureRequirement` / `BlueBundlesV1TokenRequirementSignature` | `BundlesTokenSignatureRequirement` / `BundlesTokenRequirementSignature` |
-| `encodeErc20Permit2TransferFrom` | `encodeErc20Permit2SignatureTransfer` |
-| Action discriminator `"permit2TransferFrom"` | `"permit2SignatureTransfer"` |
-| `Permit2TransferFromAction` / `Permit2TransferFromRequirementSignature` | `Permit2SignatureTransferAction` / `Permit2SignatureTransferRequirementSignature` |
-| `isPermit2TransferFromSignature` | `isPermit2SignatureTransferSignature` |
-| `selectRequirementSignatures` option and result field `permit2TransferFrom` | `permit2SignatureTransfer` |
-| `MissingPermit2TransferFromNonceError` | Removed — the nonce is resolved automatically; catch `NoUnusedPermit2NonceError` only if every nonce is consumed |
-| `Permit2TransferFromNonceAlreadyUsedError` | `Permit2SignatureTransferNonceAlreadyUsedError` |
+| v5 symbol                                                                           | v6 replacement                                                                                                                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getBlueBundlesV1TokenRequirements` (action-layer)                                  | `getBundlesTokenRequirements` (entity-layer; reads state, so it now lives under `entities/requirements` instead of `actions/requirements/blue`). Takes the same funding parameters plus a `spender` naming the registered fixed bundles deployment (BlueBundlesV1 or VaultBundlesV1). |
+| `BlueBundlesV1TokenSignatureRequirement` / `BlueBundlesV1TokenRequirementSignature` | `BundlesTokenSignatureRequirement` / `BundlesTokenRequirementSignature`                                                                                                                                                                                                               |
+| `encodeErc20Permit2TransferFrom`                                                    | `encodeErc20Permit2SignatureTransfer`                                                                                                                                                                                                                                                 |
+| Action discriminator `"permit2TransferFrom"`                                        | `"permit2SignatureTransfer"`                                                                                                                                                                                                                                                          |
+| `Permit2TransferFromAction` / `Permit2TransferFromRequirementSignature`             | `Permit2SignatureTransferAction` / `Permit2SignatureTransferRequirementSignature`                                                                                                                                                                                                     |
+| `isPermit2TransferFromSignature`                                                    | `isPermit2SignatureTransferSignature`                                                                                                                                                                                                                                                 |
+| `selectRequirementSignatures` option and result field `permit2TransferFrom`         | `permit2SignatureTransfer`                                                                                                                                                                                                                                                            |
+| `MissingPermit2TransferFromNonceError`                                              | Removed — the nonce is resolved automatically; catch `NoUnusedPermit2NonceError` only if every nonce is consumed                                                                                                                                                                      |
+| `Permit2TransferFromNonceAlreadyUsedError`                                          | `Permit2SignatureTransferNonceAlreadyUsedError`                                                                                                                                                                                                                                       |
 
 Update call sites and `switch`/discriminated-union checks on `action.type` to the new
 `"permit2SignatureTransfer"` tag; the signed payload shape (`nonce`, `deadline`, `signature`) is

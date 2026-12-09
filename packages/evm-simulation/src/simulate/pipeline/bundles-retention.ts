@@ -1,21 +1,14 @@
-import {
-  getChainAddresses,
-  UnsupportedChainIdError,
-} from "@morpho-org/blue-sdk";
-import { isDefined } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  encodeFunctionData,
-  erc20Abi,
-  ethAddress,
-  getAddress,
-} from "viem";
-import { BlacklistViolationError } from "../../errors.js";
-import type { SimulationReportVerification } from "../../result.js";
-import type { AccountAssetChanges, Transfer } from "../../types.js";
-import { freezeWarning, type SimulationWarning } from "../../warnings.js";
-import type { StateRead } from "../state/contract.js";
-import type { StateValue } from "../state/read-state.js";
+import { getChainAddresses, UnsupportedChainIdError } from '@morpho-org/blue-sdk';
+import { isDefined } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, erc20Abi, ethAddress, getAddress } from 'viem';
+
+import type { SimulationReportVerification } from '../../result.js';
+import type { AccountAssetChanges, Transfer } from '../../types.js';
+import type { StateRead } from '../state/contract.js';
+import type { StateValue } from '../state/read-state.js';
+
+import { BlacklistViolationError } from '../../errors.js';
+import { freezeWarning, type SimulationWarning } from '../../warnings.js';
 
 /**
  * Dust tolerance for standalone bundles retention, in raw token units.
@@ -73,9 +66,7 @@ type LeverageRetention = {
 function getRestrictedAddresses(
   chainId: number,
   leverage: LeverageRetention | undefined,
-):
-  | { readonly addresses: ReadonlySet<Address> }
-  | { readonly skipped: SimulationWarning } {
+): { readonly addresses: ReadonlySet<Address> } | { readonly skipped: SimulationWarning } {
   let addresses: ReturnType<typeof getChainAddresses>;
   try {
     addresses = getChainAddresses(chainId);
@@ -83,11 +74,11 @@ function getRestrictedAddresses(
     if (error instanceof UnsupportedChainIdError) {
       return {
         skipped: freezeWarning({
-          code: "RETENTION_CHECK_SKIPPED",
-          severity: "warn",
+          code: 'RETENTION_CHECK_SKIPPED',
+          severity: 'warn',
           chainId,
-          message: "Chain not supported by blue-sdk, retention check skipped",
-          reason: "unsupported-chain",
+          message: 'Chain not supported by blue-sdk, retention check skipped',
+          reason: 'unsupported-chain',
         }),
       };
     }
@@ -109,12 +100,12 @@ function getRestrictedAddresses(
   if (restrictedAddresses.size === 0) {
     return {
       skipped: freezeWarning({
-        code: "RETENTION_CHECK_SKIPPED",
-        severity: "warn",
+        code: 'RETENTION_CHECK_SKIPPED',
+        severity: 'warn',
         chainId,
         message:
-          "Chain known to blue-sdk but has no restricted intermediary config, retention check skipped",
-        reason: "missing-restricted-addresses",
+          'Chain known to blue-sdk but has no restricted intermediary config, retention check skipped',
+        reason: 'missing-restricted-addresses',
       }),
     };
   }
@@ -143,7 +134,7 @@ export function planBundlesRetentionReads(params: {
     return [];
   }
   const restricted = getRestrictedAddresses(params.chainId, params.leverage);
-  if (!("addresses" in restricted)) {
+  if (!('addresses' in restricted)) {
     return [];
   }
   const reads = new Map<string, StateRead>();
@@ -157,14 +148,14 @@ export function planBundlesRetentionReads(params: {
         continue;
       }
       reads.set(id, {
-        kind: "erc20.balance",
+        kind: 'erc20.balance',
         id,
         to: token,
         token,
         account,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [account],
         }),
       });
@@ -222,7 +213,7 @@ export function planBundlesRetentionReads(params: {
  *   swap intermediary is unknown.
  */
 export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
-  readonly status: SimulationReportVerification["retention"];
+  readonly status: SimulationReportVerification['retention'];
   readonly incomplete?: true;
   readonly warnings: readonly SimulationWarning[];
   readonly failures: readonly BlacklistViolationError[];
@@ -231,9 +222,9 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   const warnings: SimulationWarning[] = [];
 
   const restricted = getRestrictedAddresses(chainId, leverage);
-  if (!("addresses" in restricted)) {
+  if (!('addresses' in restricted)) {
     return {
-      status: "skipped-unsupported-chain",
+      status: 'skipped-unsupported-chain',
       failures: [],
       warnings: [restricted.skipped],
     };
@@ -243,12 +234,8 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   // Map keyed by (address, token) → structured entry. Avoids string parse-back.
   const flow = new Map<string, BundlesRetentionEntry>();
 
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
-  const recordFlow = (
-    address: Address,
-    token: Address,
-    delta: bigint,
-  ): void => {
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
+  const recordFlow = (address: Address, token: Address, delta: bigint): void => {
     const key = `${address.toLowerCase()}:${token.toLowerCase()}`;
     const existing = flow.get(key);
     if (existing) {
@@ -295,11 +282,11 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   for (const entry of drained) {
     warnings.push(
       freezeWarning({
-        code: "BUNDLES_BALANCE_SWEPT",
-        severity: "warn",
+        code: 'BUNDLES_BALANCE_SWEPT',
+        severity: 'warn',
         chainId,
         message:
-          "Simulation detected pre-existing balance being swept from a restricted bundles contract",
+          'Simulation detected pre-existing balance being swept from a restricted bundles contract',
         address: entry.address,
         token: entry.token,
         netSwept: -entry.netChange,
@@ -310,28 +297,22 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
   const retained = new Map(
     entries
       .filter((e) => e.netChange > DUST_THRESHOLD)
-      .map((e) => [
-        `${e.address.toLowerCase()}:${e.token.toLowerCase()}`,
-        { ...e },
-      ]),
+      .map((e) => [`${e.address.toLowerCase()}:${e.token.toLowerCase()}`, { ...e }]),
   );
   let incomplete = leverage !== undefined && !leverage.complete;
   for (const read of balances?.reads ?? []) {
-    if (read.kind !== "erc20.balance") {
+    if (read.kind !== 'erc20.balance') {
       continue;
     }
     const before = balances?.before.get(read.id);
     const after = balances?.after.get(read.id);
-    if (typeof before !== "bigint" || typeof after !== "bigint") {
+    if (typeof before !== 'bigint' || typeof after !== 'bigint') {
       incomplete = true;
       continue;
     }
     const netChange = after - before;
     const key = `${read.account.toLowerCase()}:${read.token.toLowerCase()}`;
-    if (
-      netChange > DUST_THRESHOLD &&
-      !((retained.get(key)?.netChange ?? 0n) >= netChange)
-    ) {
+    if (netChange > DUST_THRESHOLD && !((retained.get(key)?.netChange ?? 0n) >= netChange)) {
       retained.set(key, {
         address: getAddress(read.account),
         token: getAddress(read.token),
@@ -340,17 +321,16 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
     }
   }
 
-  const coverage: { readonly status: "checked"; readonly incomplete?: true } =
-    incomplete
-      ? { status: "checked", incomplete: true }
-      : { status: "checked" };
+  const coverage: { readonly status: 'checked'; readonly incomplete?: true } = incomplete
+    ? { status: 'checked', incomplete: true }
+    : { status: 'checked' };
   if (retained.size > 0) {
     return {
       ...coverage,
       warnings,
       failures: [
         new BlacklistViolationError(
-          "Simulation detected asset transfers retained by restricted bundles contracts",
+          'Simulation detected asset transfers retained by restricted bundles contracts',
           [...retained.values()].map((e) => ({
             address: e.address,
             token: e.token,
@@ -364,9 +344,7 @@ export function checkBundlesRetention(params: AssertNoBundlesRetentionParams): {
 }
 
 /** Reject the aggregate bundles-retention failure, if present. @internal */
-export function assertNoBundlesRetention(
-  params: AssertNoBundlesRetentionParams,
-): void {
+export function assertNoBundlesRetention(params: AssertNoBundlesRetentionParams): void {
   const [failure] = checkBundlesRetention(params).failures;
   if (failure !== undefined) {
     throw failure;

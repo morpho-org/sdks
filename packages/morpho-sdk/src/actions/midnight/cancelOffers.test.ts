@@ -1,12 +1,12 @@
-import { fc, test as propertyTest } from "@fast-check/vitest";
-import { midnightAbi } from "@morpho-org/midnight-sdk";
+import { fc, test as propertyTest } from '@fast-check/vitest';
+import { midnightAbi } from '@morpho-org/midnight-sdk';
 import {
   addressesRegistry,
   ChainId,
   getChainAddress,
   UnknownAddressError,
   UnsupportedChainIdError,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   type Address,
   decodeFunctionData,
@@ -14,58 +14,55 @@ import {
   maxUint128,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   DuplicateMidnightGroupCancellationError,
   EmptyMidnightGroupCancellationsError,
   InvalidMidnightHexInputError,
   MidnightCalldataEncodingError,
   MidnightZeroOnBehalfError,
-} from "../../types/index.js";
-import { midnightCancelOffers } from "./cancelOffers.js";
-import { midnightSupplyCollateral } from "./supplyCollateral.js";
+} from '../../types/index.js';
+import { midnightCancelOffers } from './cancelOffers.js';
+import { midnightSupplyCollateral } from './supplyCollateral.js';
 
-const groupA = `0x${"aa".repeat(32)}` as Hex;
-const groupB = `0x${"bb".repeat(32)}` as Hex;
-const groupC = `0x${"cc".repeat(32)}` as Hex;
+const groupA = `0x${'aa'.repeat(32)}` as Hex;
+const groupB = `0x${'bb'.repeat(32)}` as Hex;
+const groupC = `0x${'cc'.repeat(32)}` as Hex;
 const maker = midnightAddresses.maker;
 const params = { chainId: midnightChainId, onBehalf: maker };
 
-const setConsumedSelector = toFunctionSelector(
-  "setConsumed(bytes32,uint128,address)",
-);
-const multicallSelector = toFunctionSelector("multicall(bytes[])");
+const setConsumedSelector = toFunctionSelector('setConsumed(bytes32,uint128,address)');
+const multicallSelector = toFunctionSelector('multicall(bytes[])');
 
 /** Decodes a cancellation into its `setConsumed` argument lists, whichever encoding it uses. */
 const decodeCancellations = (data: Hex) => {
   const decoded = decodeFunctionData({ abi: midnightAbi, data });
   const calls =
-    decoded.functionName === "multicall"
-      ? decoded.args[0].map((call) =>
-          decodeFunctionData({ abi: midnightAbi, data: call }),
-        )
+    decoded.functionName === 'multicall'
+      ? decoded.args[0].map((call) => decodeFunctionData({ abi: midnightAbi, data: call }))
       : [decoded];
   return calls.map((call) => {
-    if (call.functionName !== "setConsumed") {
+    if (call.functionName !== 'setConsumed') {
       throw new Error(`expected setConsumed, got ${call.functionName}`);
     }
     return call.args;
   });
 };
 
-describe("midnightCancelOffers", () => {
-  test("default: one group encodes a bare setConsumed", () => {
+describe('midnightCancelOffers', () => {
+  test('default: one group encodes a bare setConsumed', () => {
     const tx = midnightCancelOffers({ ...params, groups: [groupA] });
 
     expect(tx.data.startsWith(setConsumedSelector)).toBe(true);
     expect(decodeFunctionData({ abi: midnightAbi, data: tx.data })).toEqual({
-      functionName: "setConsumed",
+      functionName: 'setConsumed',
       args: [groupA, maxUint128, maker],
     });
     expect(tx).toMatchInlineSnapshot(`
@@ -86,16 +83,14 @@ describe("midnightCancelOffers", () => {
     `);
   });
 
-  test("behavior: several groups encode one multicall of setConsumed, in list order", () => {
+  test('behavior: several groups encode one multicall of setConsumed, in list order', () => {
     const groups = [groupB, groupA, groupC];
     const tx = midnightCancelOffers({ ...params, groups });
 
     expect(tx.data.startsWith(multicallSelector)).toBe(true);
     const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-    expect(decoded.functionName).toBe("multicall");
-    expect(decodeCancellations(tx.data)).toEqual(
-      groups.map((group) => [group, maxUint128, maker]),
-    );
+    expect(decoded.functionName).toBe('multicall');
+    expect(decodeCancellations(tx.data)).toEqual(groups.map((group) => [group, maxUint128, maker]));
     expect(tx).toMatchInlineSnapshot(`
       {
         "action": {
@@ -116,7 +111,7 @@ describe("midnightCancelOffers", () => {
     `);
   });
 
-  test("behavior: two groups already use multicall", () => {
+  test('behavior: two groups already use multicall', () => {
     const tx = midnightCancelOffers({ ...params, groups: [groupA, groupB] });
 
     expect(tx.data.startsWith(multicallSelector)).toBe(true);
@@ -139,7 +134,7 @@ describe("midnightCancelOffers", () => {
     expect(tx.value).toBe(0n);
   });
 
-  test("behavior: reads the group list once", () => {
+  test('behavior: reads the group list once', () => {
     let reads = 0;
     const tx = midnightCancelOffers({
       ...params,
@@ -153,8 +148,8 @@ describe("midnightCancelOffers", () => {
     expect(tx.action.args.groups).toEqual([groupA]);
   });
 
-  test("behavior: appends metadata the way the direct collateral supply does", () => {
-    const metadata = { origin: "a1b2c3d4" };
+  test('behavior: appends metadata the way the direct collateral supply does', () => {
+    const metadata = { origin: 'a1b2c3d4' };
     const plain = midnightCancelOffers({ ...params, groups: [groupA] });
     const single = midnightCancelOffers({
       ...params,
@@ -178,9 +173,7 @@ describe("midnightCancelOffers", () => {
     expect(batch.data.slice(-8)).toBe(supply.data.slice(-8));
     // The suffix leaves the call matchable and decodable as the same cancellation.
     expect(single.data.startsWith(setConsumedSelector)).toBe(true);
-    expect(decodeCancellations(single.data)).toEqual([
-      [groupA, maxUint128, maker],
-    ]);
+    expect(decodeCancellations(single.data)).toEqual([[groupA, maxUint128, maker]]);
     expect(decodeCancellations(batch.data)).toEqual([
       [groupA, maxUint128, maker],
       [groupB, maxUint128, maker],
@@ -188,12 +181,12 @@ describe("midnightCancelOffers", () => {
   });
 
   const midnightChainIds = Object.entries(addressesRegistry)
-    .filter(([, chainAddresses]) => "midnight" in chainAddresses)
+    .filter(([, chainAddresses]) => 'midnight' in chainAddresses)
     .map(([chainId]) => Number(chainId));
 
-  test("behavior: the registry lists Midnight on every chain with MidnightBundlesV2", () => {
+  test('behavior: the registry lists Midnight on every chain with MidnightBundlesV2', () => {
     const bundleChainIds = Object.entries(addressesRegistry)
-      .filter(([, chainAddresses]) => "midnightBundlesV2" in chainAddresses)
+      .filter(([, chainAddresses]) => 'midnightBundlesV2' in chainAddresses)
       .map(([chainId]) => Number(chainId));
 
     expect(midnightChainIds.length).toBeGreaterThan(0);
@@ -201,12 +194,12 @@ describe("midnightCancelOffers", () => {
   });
 
   test.each(midnightChainIds)(
-    "behavior: targets Midnight, never MidnightBundlesV2, on chain %d",
+    'behavior: targets Midnight, never MidnightBundlesV2, on chain %d',
     (chainId) => {
       for (const groups of [[groupA], [groupA, groupB]]) {
         const tx = midnightCancelOffers({ chainId, groups, onBehalf: maker });
 
-        expect(tx.to).toBe(getChainAddress(chainId, "midnight"));
+        expect(tx.to).toBe(getChainAddress(chainId, 'midnight'));
         expect(decodeCancellations(tx.data)).toEqual(
           groups.map((group) => [group, maxUint128, maker]),
         );
@@ -214,31 +207,28 @@ describe("midnightCancelOffers", () => {
     },
   );
 
-  test("error: EmptyMidnightGroupCancellationsError", () => {
+  test('error: EmptyMidnightGroupCancellationsError', () => {
     expect(() => midnightCancelOffers({ ...params, groups: [] })).toThrow(
       EmptyMidnightGroupCancellationsError,
     );
   });
 
   test.each([
-    ["an exact repeat", [groupA, groupB, groupA]],
-    ["a repeat in another letter case", [groupA, `0x${"AA".repeat(32)}`]],
-  ] as const)(
-    "error: DuplicateMidnightGroupCancellationError on %s",
-    (_, groups) => {
-      expect(() => midnightCancelOffers({ ...params, groups })).toThrow(
-        DuplicateMidnightGroupCancellationError,
-      );
-    },
-  );
+    ['an exact repeat', [groupA, groupB, groupA]],
+    ['a repeat in another letter case', [groupA, `0x${'AA'.repeat(32)}`]],
+  ] as const)('error: DuplicateMidnightGroupCancellationError on %s', (_, groups) => {
+    expect(() => midnightCancelOffers({ ...params, groups })).toThrow(
+      DuplicateMidnightGroupCancellationError,
+    );
+  });
 
   test.each([
-    ["too short", "0x01"],
-    ["too long", `0x${"aa".repeat(33)}`],
-    ["odd length", `0x${"a".repeat(63)}`],
-    ["not hex", `0x${"zz".repeat(32)}`],
-    ["unprefixed", "aa".repeat(32)],
-  ])("error: InvalidMidnightHexInputError when a group is %s", (_, group) => {
+    ['too short', '0x01'],
+    ['too long', `0x${'aa'.repeat(33)}`],
+    ['odd length', `0x${'a'.repeat(63)}`],
+    ['not hex', `0x${'zz'.repeat(32)}`],
+    ['unprefixed', 'aa'.repeat(32)],
+  ])('error: InvalidMidnightHexInputError when a group is %s', (_, group) => {
     let error: unknown;
     try {
       midnightCancelOffers({ ...params, groups: [groupA, group as Hex] });
@@ -247,10 +237,10 @@ describe("midnightCancelOffers", () => {
     }
 
     expect(error).toBeInstanceOf(InvalidMidnightHexInputError);
-    expect(error).toMatchObject({ field: "groups[1]" });
+    expect(error).toMatchObject({ field: 'groups[1]' });
   });
 
-  test("error: MidnightZeroOnBehalfError", () => {
+  test('error: MidnightZeroOnBehalfError', () => {
     expect(() =>
       midnightCancelOffers({
         ...params,
@@ -260,17 +250,17 @@ describe("midnightCancelOffers", () => {
     ).toThrow(MidnightZeroOnBehalfError);
   });
 
-  test("error: MidnightCalldataEncodingError on a malformed onBehalf", () => {
+  test('error: MidnightCalldataEncodingError on a malformed onBehalf', () => {
     expect(() =>
       midnightCancelOffers({
         ...params,
         groups: [groupA],
-        onBehalf: "not-an-address" as Address,
+        onBehalf: 'not-an-address' as Address,
       }),
     ).toThrow(MidnightCalldataEncodingError);
   });
 
-  test("error: UnsupportedChainIdError", () => {
+  test('error: UnsupportedChainIdError', () => {
     expect(() =>
       midnightCancelOffers({
         chainId: 999_999_999,
@@ -280,7 +270,7 @@ describe("midnightCancelOffers", () => {
     ).toThrow(UnsupportedChainIdError);
   });
 
-  test("error: UnknownAddressError on a chain without Midnight", () => {
+  test('error: UnknownAddressError on a chain without Midnight', () => {
     expect(() =>
       midnightCancelOffers({
         chainId: ChainId.XLayerMainnet,
@@ -295,38 +285,35 @@ describe("midnightCancelOffers", () => {
       fc.uniqueArray(
         fc
           .uint8Array({ minLength: 32, maxLength: 32 })
-          .map((bytes) => `0x${Buffer.from(bytes).toString("hex")}` as Hex),
+          .map((bytes) => `0x${Buffer.from(bytes).toString('hex')}` as Hex),
         { minLength: 1, maxLength: 8 },
       ),
       fc
         .uint8Array({ minLength: 20, maxLength: 20 })
-        .map((bytes) => `0x${Buffer.from(bytes).toString("hex")}` as Address)
+        .map((bytes) => `0x${Buffer.from(bytes).toString('hex')}` as Address)
         .filter((address) => BigInt(address) !== 0n),
     ],
     { numRuns: 200 },
-  )(
-    "round trips random group lists and always cancels in full",
-    (groups, onBehalf) => {
-      const tx = midnightCancelOffers({
-        chainId: midnightChainId,
-        groups,
-        onBehalf,
-      });
+  )('round trips random group lists and always cancels in full', (groups, onBehalf) => {
+    const tx = midnightCancelOffers({
+      chainId: midnightChainId,
+      groups,
+      onBehalf,
+    });
 
-      expect(tx.to).toBe(midnightAddresses.midnight);
-      expect(tx.value).toBe(0n);
-      expect(tx.data.startsWith(setConsumedSelector)).toBe(groups.length === 1);
-      expect(tx.data.startsWith(multicallSelector)).toBe(groups.length > 1);
-      const cancellations = decodeCancellations(tx.data);
-      expect(cancellations.map(([group]) => group)).toEqual(groups);
-      for (const [, amount, account] of cancellations) {
-        expect(amount).toBe(maxUint128);
-        expect(account.toLowerCase()).toBe(onBehalf);
-      }
-      expect(tx.action).toEqual({
-        type: "midnightCancelOffers",
-        args: { groups, onBehalf },
-      });
-    },
-  );
+    expect(tx.to).toBe(midnightAddresses.midnight);
+    expect(tx.value).toBe(0n);
+    expect(tx.data.startsWith(setConsumedSelector)).toBe(groups.length === 1);
+    expect(tx.data.startsWith(multicallSelector)).toBe(groups.length > 1);
+    const cancellations = decodeCancellations(tx.data);
+    expect(cancellations.map(([group]) => group)).toEqual(groups);
+    for (const [, amount, account] of cancellations) {
+      expect(amount).toBe(maxUint128);
+      expect(account.toLowerCase()).toBe(onBehalf);
+    }
+    expect(tx.action).toEqual({
+      type: 'midnightCancelOffers',
+      args: { groups, onBehalf },
+    });
+  });
 });

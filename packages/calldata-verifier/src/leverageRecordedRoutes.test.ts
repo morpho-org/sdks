@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   blueClose,
   blueDelever,
@@ -7,21 +6,19 @@ import {
   LEVERAGE_DEADLINE_WINDOW,
   type ZeroExExactInputQuote,
   type ZeroExExactOutputQuote,
-} from "@morpho-org/morpho-sdk";
+} from '@morpho-org/morpho-sdk';
 import {
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
   zeroExSettlerAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  AccrualPosition,
-  MarketParams,
-} from "@morpho-org/morpho-sdk/blue/entities";
+} from '@morpho-org/morpho-sdk/abis';
+import { AccrualPosition, MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
 import {
   addressesRegistry,
   getChainAddresses,
   registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
+import { readFileSync } from 'node:fs';
 import {
   type Address,
   decodeFunctionData,
@@ -31,11 +28,13 @@ import {
   hexToBigInt,
   sliceHex,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import { CalldataAmountError, verifyCalldata } from "./index.js";
-import { sdkCall } from "./test/sdkCall.js";
-import type { CalldataCall, CalldataIntent } from "./types.js";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import type { CalldataCall, CalldataIntent } from './types.js';
+
+import { CalldataAmountError, verifyCalldata } from './index.js';
+import { sdkCall } from './test/sdkCall.js';
 
 /**
  * Real Base 0x allowance-holder quotes recorded for morpho-sdk's leverage round trips, read from morpho-sdk's
@@ -58,21 +57,18 @@ interface RecordedQuote {
 const readRecorded = (name: string): RecordedQuote =>
   JSON.parse(
     readFileSync(
-      new URL(
-        `../../morpho-sdk/test/fixtures/zeroExRecordedQuotes/${name}.json`,
-        import.meta.url,
-      ),
-      "utf8",
+      new URL(`../../morpho-sdk/test/fixtures/zeroExRecordedQuotes/${name}.json`, import.meta.url),
+      'utf8',
     ),
   );
 
 const chainId = 8453;
-const bundle = getAddress("0x1111111111111111111111111111111111111111");
-const user = getAddress("0x2222222222222222222222222222222222222222");
+const bundle = getAddress('0x1111111111111111111111111111111111111111');
+const user = getAddress('0x2222222222222222222222222222222222222222');
 const slippage = 5_000_000_000_000_000n;
 const wNative = getChainAddresses(chainId).wNative as Address;
-const usdc = getAddress("0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
-const wstEth = getAddress("0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452");
+const usdc = getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+const wstEth = getAddress('0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452');
 
 registerCustomAddresses({
   addresses: {
@@ -86,17 +82,17 @@ registerCustomAddresses({
 });
 
 /** Base WETH to wstETH exact output: buys 10 wstETH with at most about 12.57 WETH. */
-const leverQuote = readRecorded("b-wsteth-weth-out");
+const leverQuote = readRecorded('b-wsteth-weth-out');
 /** Base WETH to USDC small exact input: sells 0.001 WETH for at least about 1.65 USDC. */
-const deleverQuote = readRecorded("b-weth-usdc-in-small");
+const deleverQuote = readRecorded('b-weth-usdc-in-small');
 /** Base WETH to USDC exact output: buys exactly 100 USDC with at most about 0.0605 WETH. */
-const closeQuote = readRecorded("b-weth-usdc-close-out");
+const closeQuote = readRecorded('b-weth-usdc-close-out');
 
 /** wstETH/WETH, the pair the recorded Lever route buys. */
 const wstEthMarket = new MarketParams({
   loanToken: wNative,
   collateralToken: wstEth,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 945_000_000_000_000_000n,
 });
@@ -104,7 +100,7 @@ const wstEthMarket = new MarketParams({
 const wethMarket = new MarketParams({
   loanToken: usdc,
   collateralToken: wNative,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
@@ -184,7 +180,7 @@ const quoteBase = (quote: RecordedQuote) => ({
 
 const exactOutput = (quote: RecordedQuote): ZeroExExactOutputQuote => ({
   ...quoteBase(quote),
-  mode: "exactOutput",
+  mode: 'exactOutput',
   buyAmount: BigInt(quote.buyAmount),
   maxSellAmount: BigInt(quote.maxSellAmount as string),
   estimatedNetSellAmount: BigInt(quote.estimatedNetSellAmount as string),
@@ -192,7 +188,7 @@ const exactOutput = (quote: RecordedQuote): ZeroExExactOutputQuote => ({
 
 const exactInput = (quote: RecordedQuote): ZeroExExactInputQuote => ({
   ...quoteBase(quote),
-  mode: "exactInput",
+  mode: 'exactInput',
   sellAmount: BigInt(quote.sellAmount as string),
   buyAmount: BigInt(quote.buyAmount),
   minBuyAmount: BigInt(quote.minBuyAmount as string),
@@ -231,15 +227,13 @@ function leverCall(nativeAmount?: bigint): CalldataCall {
 
 const leverIntent = {
   ...intentBase,
-  action: "blue.lever",
+  action: 'blue.lever',
   market: wstEthMarket.id,
   deadline: recordedDeadline(leverQuote).toString(),
   collateral_assets: collateralAssets.toString(),
   loan_assets: loanAssets.toString(),
   min_collateral_to_buy: leverQuote.buyAmount,
-  max_borrow_assets: (
-    BigInt(leverQuote.maxSellAmount as string) - loanAssets
-  ).toString(),
+  max_borrow_assets: (BigInt(leverQuote.maxSellAmount as string) - loanAssets).toString(),
 } as const satisfies CalldataIntent;
 
 function deleverCall(): CalldataCall {
@@ -263,7 +257,7 @@ function deleverCall(): CalldataCall {
 
 const deleverIntent = {
   ...intentBase,
-  action: "blue.delever",
+  action: 'blue.delever',
   market: wethMarket.id,
   deadline: recordedDeadline(deleverQuote).toString(),
   max_collateral_to_sell: deleverQuote.sellAmount as string,
@@ -288,16 +282,13 @@ function closableLeverageData() {
       collateral: 10n ** 18n,
       debt,
     });
-    const gap =
-      target - data.position.borrowAssets - computeCloseInterestBuffer(data);
+    const gap = target - data.position.borrowAssets - computeCloseInterestBuffer(data);
     if (gap === 0n) {
       return data;
     }
     debt += gap;
   }
-  throw new Error(
-    "debt plus the Close interest buffer never matched the quote",
-  );
+  throw new Error('debt plus the Close interest buffer never matched the quote');
 }
 
 function closeCall(): CalldataCall {
@@ -316,7 +307,7 @@ function closeCall(): CalldataCall {
 
 const closeIntent = {
   ...intentBase,
-  action: "blue.close",
+  action: 'blue.close',
   market: wethMarket.id,
   deadline: recordedDeadline(closeQuote).toString(),
   max_collateral_in: closeQuote.maxSellAmount as string,
@@ -345,7 +336,7 @@ function deleverExactOutputCall(): CalldataCall {
 
 const deleverExactOutputIntent = {
   ...intentBase,
-  action: "blue.delever",
+  action: 'blue.delever',
   market: wethMarket.id,
   deadline: recordedDeadline(closeQuote).toString(),
   max_collateral_to_sell: closeQuote.maxSellAmount as string,
@@ -364,7 +355,7 @@ function withLowerAllowance(call: CalldataCall): CalldataCall {
     abi: zeroExLeverageBundlesV1Abi,
     data: call.data,
   });
-  const swapIndex = functionName === "zeroExLeverageBundlesV1Lever" ? 5 : 3;
+  const swapIndex = functionName === 'zeroExLeverageBundlesV1Lever' ? 5 : 3;
   const [operator, token, amount, target, settlerData] = decodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
     data: args[swapIndex] as Hex,
@@ -372,7 +363,7 @@ function withLowerAllowance(call: CalldataCall): CalldataCall {
   const next = [...(args as readonly unknown[])];
   next[swapIndex] = encodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
-    functionName: "exec",
+    functionName: 'exec',
     args: [operator, token, amount - 1n, target, settlerData],
   });
   return {
@@ -385,54 +376,52 @@ function withLowerAllowance(call: CalldataCall): CalldataCall {
   };
 }
 
-describe("recorded 0x routes", () => {
-  test("default: accepts an SDK-built Lever over the recorded WETH to wstETH route", () => {
+describe('recorded 0x routes', () => {
+  test('default: accepts an SDK-built Lever over the recorded WETH to wstETH route', () => {
     expect(verifyCalldata(leverIntent, [leverCall()])).toHaveLength(1);
   });
 
-  test("behavior: accepts the same Lever funding its WETH pull with native ETH", () => {
+  test('behavior: accepts the same Lever funding its WETH pull with native ETH', () => {
     const call = leverCall(loanAssets);
     expect(call.value).toBe(loanAssets.toString());
     expect(
       verifyCalldata(
         {
           ...leverIntent,
-          funding: { type: "native", max_native_assets: loanAssets.toString() },
+          funding: { type: 'native', max_native_assets: loanAssets.toString() },
         },
         [call],
       ),
     ).toHaveLength(1);
   });
 
-  test("default: accepts an SDK-built Delever over the recorded WETH to USDC route", () => {
+  test('default: accepts an SDK-built Delever over the recorded WETH to USDC route', () => {
     expect(verifyCalldata(deleverIntent, [deleverCall()])).toHaveLength(1);
   });
 
-  test("default: accepts an SDK-built exact-output Delever over the recorded exact-output WETH to USDC route", () => {
-    expect(
-      verifyCalldata(deleverExactOutputIntent, [deleverExactOutputCall()]),
-    ).toHaveLength(1);
+  test('default: accepts an SDK-built exact-output Delever over the recorded exact-output WETH to USDC route', () => {
+    expect(verifyCalldata(deleverExactOutputIntent, [deleverExactOutputCall()])).toHaveLength(1);
   });
 
-  test("default: accepts an SDK-built Close over the recorded exact-output WETH to USDC route", () => {
+  test('default: accepts an SDK-built Close over the recorded exact-output WETH to USDC route', () => {
     expect(verifyCalldata(closeIntent, [closeCall()])).toHaveLength(1);
   });
 
   test.each([
-    { name: "Lever", intent: leverIntent, build: leverCall },
-    { name: "Delever", intent: deleverIntent, build: deleverCall },
+    { name: 'Lever', intent: leverIntent, build: leverCall },
+    { name: 'Delever', intent: deleverIntent, build: deleverCall },
     {
-      name: "exact-output Delever",
+      name: 'exact-output Delever',
       intent: deleverExactOutputIntent,
       build: deleverExactOutputCall,
     },
-    { name: "Close", intent: closeIntent, build: closeCall },
+    { name: 'Close', intent: closeIntent, build: closeCall },
   ] as const)(
-    "error: refuses a $name whose route pulls another amount than it signs",
+    'error: refuses a $name whose route pulls another amount than it signs',
     ({ intent, build }) => {
-      expect(() =>
-        verifyCalldata(intent, [withLowerAllowance(build())]),
-      ).toThrow(expect.objectContaining({ constructor: CalldataAmountError }));
+      expect(() => verifyCalldata(intent, [withLowerAllowance(build())])).toThrow(
+        expect.objectContaining({ constructor: CalldataAmountError }),
+      );
     },
   );
 });

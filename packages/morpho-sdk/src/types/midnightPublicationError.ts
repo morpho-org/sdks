@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 /** Thrown when a maker offer expires at or before the pinned publication timestamp.
  *
@@ -24,7 +24,7 @@ export class MidnightOfferExpiredError extends Error {
     this.index = params.index;
     this.expiry = params.expiry;
     this.now = params.now;
-    this.name = "MidnightOfferExpiredError";
+    this.name = 'MidnightOfferExpiredError';
   }
 
   /** Offer index in its tree. */
@@ -59,7 +59,7 @@ export class MidnightOfferExpiryAfterMaturityError extends Error {
     this.index = params.index;
     this.expiry = params.expiry;
     this.maturity = params.maturity;
-    this.name = "MidnightOfferExpiryAfterMaturityError";
+    this.name = 'MidnightOfferExpiryAfterMaturityError';
   }
 
   /** Offer index in its tree. */
@@ -94,7 +94,7 @@ export class MidnightOfferGroupConsumedError extends Error {
     this.index = params.index;
     this.group = params.group;
     this.consumed = params.consumed;
-    this.name = "MidnightOfferGroupConsumedError";
+    this.name = 'MidnightOfferGroupConsumedError';
   }
 
   /** Offer index in its tree. */
@@ -129,7 +129,7 @@ export class MidnightOfferTickSpacingError extends Error {
     this.index = params.index;
     this.tick = params.tick;
     this.tickSpacing = params.tickSpacing;
-    this.name = "MidnightOfferTickSpacingError";
+    this.name = 'MidnightOfferTickSpacingError';
   }
 
   /** Offer index in its tree. */
@@ -166,7 +166,7 @@ export class MidnightOfferContinuousFeeCapBelowMarketFeeError extends Error {
     this.marketId = params.marketId;
     this.continuousFeeCap = params.continuousFeeCap;
     this.continuousFee = params.continuousFee;
-    this.name = "MidnightOfferContinuousFeeCapBelowMarketFeeError";
+    this.name = 'MidnightOfferContinuousFeeCapBelowMarketFeeError';
   }
 
   /** Offer index in its tree. */
@@ -197,7 +197,7 @@ export class MidnightOfferZeroPriceSellError extends Error {
       `Midnight sell offer "${params.index}" has tick "0" and would sell credit for no proceeds. Choose a positive tick.`,
     );
     this.index = params.index;
-    this.name = "MidnightOfferZeroPriceSellError";
+    this.name = 'MidnightOfferZeroPriceSellError';
   }
 
   /** Offer index in its tree. */
@@ -228,7 +228,7 @@ export class MidnightOfferRateBoundUnreachableError extends Error {
     this.index = params.index;
     this.rate = params.rate;
     this.tick = params.tick;
-    this.name = "MidnightOfferRateBoundUnreachableError";
+    this.name = 'MidnightOfferRateBoundUnreachableError';
   }
 
   /** Offer index in its tree. */
@@ -252,16 +252,13 @@ export class MidnightOfferRateBoundUnreachableError extends Error {
  */
 export class MidnightOfferNoDebtError extends Error {
   /** Creates a no-debt error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly marketId: Hex;
-  }) {
+  public constructor(params: { readonly index: number; readonly marketId: Hex }) {
     super(
       `Midnight reduce-only buy offer "${params.index}" for market "${params.marketId}" has no maker debt to repay. Use a market where the maker has debt.`,
     );
     this.index = params.index;
     this.marketId = params.marketId;
-    this.name = "MidnightOfferNoDebtError";
+    this.name = 'MidnightOfferNoDebtError';
   }
 
   /** Offer index in its tree. */
@@ -283,16 +280,13 @@ export class MidnightOfferNoDebtError extends Error {
  */
 export class MidnightOfferNoCreditError extends Error {
   /** Creates a no-credit error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly marketId: Hex;
-  }) {
+  public constructor(params: { readonly index: number; readonly marketId: Hex }) {
     super(
       `Midnight reduce-only sell offer "${params.index}" for market "${params.marketId}" has no maker credit to withdraw. Use a market where the maker has credit.`,
     );
     this.index = params.index;
     this.marketId = params.marketId;
-    this.name = "MidnightOfferNoCreditError";
+    this.name = 'MidnightOfferNoCreditError';
   }
 
   /** Offer index in its tree. */
@@ -327,7 +321,7 @@ export class MidnightMarketMaturityTooFarError extends Error {
     this.index = params.index;
     this.maturity = params.maturity;
     this.maxMaturity = params.maxMaturity;
-    this.name = "MidnightMarketMaturityTooFarError";
+    this.name = 'MidnightMarketMaturityTooFarError';
   }
 
   /** Offer index in its tree. */
@@ -351,16 +345,13 @@ export class MidnightMarketMaturityTooFarError extends Error {
  */
 export class MidnightMarketLltvNotEnabledError extends Error {
   /** Creates a disabled-LLTV error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly lltv: bigint;
-  }) {
+  public constructor(params: { readonly index: number; readonly lltv: bigint }) {
     super(
       `Midnight offer "${params.index}" uses disabled LLTV "${params.lltv}" for an uncreated market. Choose an enabled LLTV.`,
     );
     this.index = params.index;
     this.lltv = params.lltv;
-    this.name = "MidnightMarketLltvNotEnabledError";
+    this.name = 'MidnightMarketLltvNotEnabledError';
   }
 
   /** Offer index in its tree. */
@@ -382,16 +373,13 @@ export class MidnightMarketLltvNotEnabledError extends Error {
  */
 export class MidnightMarketLiquidationCursorNotEnabledError extends Error {
   /** Creates a disabled-cursor error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly liquidationCursor: bigint;
-  }) {
+  public constructor(params: { readonly index: number; readonly liquidationCursor: bigint }) {
     super(
       `Midnight offer "${params.index}" uses disabled liquidation cursor "${params.liquidationCursor}" for an uncreated market. Choose an enabled cursor.`,
     );
     this.index = params.index;
     this.liquidationCursor = params.liquidationCursor;
-    this.name = "MidnightMarketLiquidationCursorNotEnabledError";
+    this.name = 'MidnightMarketLiquidationCursorNotEnabledError';
   }
 
   /** Offer index in its tree. */
@@ -413,16 +401,13 @@ export class MidnightMarketLiquidationCursorNotEnabledError extends Error {
  */
 export class MidnightMarketOracleWithoutCodeError extends Error {
   /** Creates an oracle-code error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly oracle: Address;
-  }) {
+  public constructor(params: { readonly index: number; readonly oracle: Address }) {
     super(
       `Midnight offer "${params.index}" uses oracle "${params.oracle}" without contract code for an uncreated market. Choose a deployed oracle.`,
     );
     this.index = params.index;
     this.oracle = params.oracle;
-    this.name = "MidnightMarketOracleWithoutCodeError";
+    this.name = 'MidnightMarketOracleWithoutCodeError';
   }
 
   /** Offer index in its tree. */
@@ -444,16 +429,13 @@ export class MidnightMarketOracleWithoutCodeError extends Error {
  */
 export class MidnightOfferCallbackNotSupportedError extends Error {
   /** Creates an unsupported-callback error. */
-  public constructor(params: {
-    readonly index: number;
-    readonly callback: Address;
-  }) {
+  public constructor(params: { readonly index: number; readonly callback: Address }) {
     super(
       `Midnight offer "${params.index}" uses callback "${params.callback}", which this maker flow cannot execute. Use the zero address or a supported callback flow.`,
     );
     this.index = params.index;
     this.callback = params.callback;
-    this.name = "MidnightOfferCallbackNotSupportedError";
+    this.name = 'MidnightOfferCallbackNotSupportedError';
   }
 
   /** Offer index in its tree. */

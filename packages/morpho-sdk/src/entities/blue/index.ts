@@ -1,1 +1,1 @@
-export * from "./blue.js";
+export * from './blue.js';

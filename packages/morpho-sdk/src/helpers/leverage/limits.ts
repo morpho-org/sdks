@@ -3,7 +3,8 @@ import {
   MarketUtils,
   MathLib,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
+
 import {
   InputExceedsMaxError,
   InvalidBigIntInputError,
@@ -22,20 +23,16 @@ import {
   ZeroExQuoteMinBuyAmountBelowSlippageError,
   ZeroExQuoteRequiredError,
   ZeroExQuoteTypeMismatchError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
   LEVERAGE_DEADLINE_WINDOW,
   LEVERAGE_MAX_EXECUTION_LOSS,
   LEVERAGE_MAX_ORACLE_DEVIATION,
-} from "../constant.js";
-import { getExecutionMaxLtv, getSafeLtv } from "../ltv.js";
-import { validateDeadline, validateUint256Field } from "../validate.js";
-import {
-  readZeroExQuoteMode,
-  toZeroExSlippagePpm,
-  ZERO_EX_SLIPPAGE_PPM,
-} from "../zeroExQuote.js";
+} from '../constant.js';
+import { getExecutionMaxLtv, getSafeLtv } from '../ltv.js';
+import { validateDeadline, validateUint256Field } from '../validate.js';
+import { readZeroExQuoteMode, toZeroExSlippagePpm, ZERO_EX_SLIPPAGE_PPM } from '../zeroExQuote.js';
 
 /** Leverage action whose limits are computed. */
 export type LeverageOperation = keyof typeof LEVERAGE_MAX_EXECUTION_LOSS;
@@ -53,13 +50,13 @@ export type LeverageOperation = keyof typeof LEVERAGE_MAX_EXECUTION_LOSS;
  */
 export type LeverageQuoteAmounts =
   | {
-      readonly mode: "exactInput";
+      readonly mode: 'exactInput';
       readonly sellAmount: bigint;
       readonly buyAmount: bigint;
       readonly minBuyAmount: bigint;
     }
   | {
-      readonly mode: "exactOutput";
+      readonly mode: 'exactOutput';
       readonly maxSellAmount: bigint;
       readonly buyAmount: bigint;
     };
@@ -76,9 +73,12 @@ export type LeverageQuoteAmounts =
  * ```ts
  * import { fetchAccrualPosition } from "@morpho-org/blue-sdk-viem";
  * import type { LeverageLimitsData } from "@morpho-org/morpho-sdk";
- * import { createPublicClient, http } from "viem";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
+ * import { createPublicClient, http, type Address } from "viem";
  * import { base } from "viem/chains";
  *
+ * declare const userAddress: Address;
+ * declare const wethUsdcMarketParams: MarketParams;
  * // The funded WETH/USDC position every leverage limits example reads: `userAddress` holds 30 WETH of
  * // collateral against 60,060 USDC of debt on the WETH/USDC market, at block timestamp 1_700_000_000n,
  * // and the market oracle reads 3,000 USDC per WETH.
@@ -176,15 +176,15 @@ export interface LeverageOracleDeviation {
  * with `LeverageCloseWithoutDebtError`.
  */
 export type LeverageActionOracleDeviation = {
-  readonly status: "measured";
+  readonly status: 'measured';
 } & LeverageOracleDeviation;
 
 const quoteSellCap = (quote: LeverageQuoteAmounts) =>
-  quote.mode === "exactOutput" ? quote.maxSellAmount : quote.sellAmount;
+  quote.mode === 'exactOutput' ? quote.maxSellAmount : quote.sellAmount;
 
 // A JavaScript caller can pass any type; refuse a non-bigint before any bigint arithmetic.
 function assertBigInt(field: string, value: unknown): asserts value is bigint {
-  if (typeof value !== "bigint") {
+  if (typeof value !== 'bigint') {
     throw new InvalidBigIntInputError(field, value);
   }
 }
@@ -193,9 +193,7 @@ const valueDown = (collateral: bigint, price: bigint) =>
   MathLib.mulDivDown(collateral, price, ORACLE_PRICE_SCALE);
 
 const ltvOf = (borrowed: bigint, collateralValue: bigint) =>
-  collateralValue === 0n
-    ? MathLib.MAX_UINT_256
-    : MathLib.wDivUp(borrowed, collateralValue);
+  collateralValue === 0n ? MathLib.MAX_UINT_256 : MathLib.wDivUp(borrowed, collateralValue);
 
 /**
  * Returns the deadline of a leverage action: the data block's timestamp plus
@@ -209,9 +207,10 @@ const ltvOf = (borrowed: bigint, collateralValue: bigint) =>
  * @throws {InputExceedsMaxError} when the deadline exceeds `uint256`.
  * @example
  * ```ts
- * import { leverageDeadline } from "@morpho-org/morpho-sdk";
+ * import { leverageDeadline, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * const deadline = leverageDeadline(leverageData);
  * // leverageData.block.timestamp === 1_700_000_000n
  * // deadline === 1_700_003_600n
@@ -219,7 +218,7 @@ const ltvOf = (borrowed: bigint, collateralValue: bigint) =>
  */
 export const leverageDeadline = (leverageData: LeverageLimitsData): bigint => {
   // A hand-built leverage data can carry a string timestamp, which `+` would concatenate.
-  assertBigInt("leverageData.block.timestamp", leverageData.block.timestamp);
+  assertBigInt('leverageData.block.timestamp', leverageData.block.timestamp);
   const deadline = leverageData.block.timestamp + LEVERAGE_DEADLINE_WINDOW;
   validateDeadline(deadline);
   return deadline;
@@ -253,9 +252,10 @@ export const leverageDeadline = (leverageData: LeverageLimitsData): bigint => {
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @example
  * ```ts
- * import { validateLeverageInputs } from "@morpho-org/morpho-sdk";
+ * import { validateLeverageInputs, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * const accrued = validateLeverageInputs({
  *   operation: "delever",
  *   quote: {
@@ -276,44 +276,40 @@ export const validateLeverageInputs = (
 ): AccrualPosition => {
   const { operation, quote, slippage, leverageData } = params;
   // A JavaScript caller can pass numbers or omit fields; refuse them before any bigint arithmetic.
-  assertBigInt("slippage", slippage);
-  assertBigInt("leverageData.block.timestamp", leverageData.block.timestamp);
-  if (
-    typeof operation !== "string" ||
-    !Object.hasOwn(LEVERAGE_MAX_EXECUTION_LOSS, operation)
-  ) {
-    throw new InvalidLeverageOperationError("operation", operation);
+  assertBigInt('slippage', slippage);
+  assertBigInt('leverageData.block.timestamp', leverageData.block.timestamp);
+  if (typeof operation !== 'string' || !Object.hasOwn(LEVERAGE_MAX_EXECUTION_LOSS, operation)) {
+    throw new InvalidLeverageOperationError('operation', operation);
   }
   if (quote == null) {
     throw new ZeroExQuoteRequiredError({ operation });
   }
   if (slippage < 0n) {
-    throw new NegativeInputError("slippage", slippage);
+    throw new NegativeInputError('slippage', slippage);
   }
   const max = LEVERAGE_MAX_EXECUTION_LOSS[operation];
   if (slippage > max) {
     throw new LeverageSlippageAboveLimitError({ operation, slippage, max });
   }
   const mode = readZeroExQuoteMode(quote.mode);
-  if (operation !== "delever" && mode !== "exactOutput") {
+  if (operation !== 'delever' && mode !== 'exactOutput') {
     throw new ZeroExQuoteTypeMismatchError({
-      expected: "exactOutput",
+      expected: 'exactOutput',
       actual: mode,
     });
   }
-  const sellCapField =
-    quote.mode === "exactOutput" ? "quote.maxSellAmount" : "quote.sellAmount";
+  const sellCapField = quote.mode === 'exactOutput' ? 'quote.maxSellAmount' : 'quote.sellAmount';
   const sellCap = quoteSellCap(quote);
   assertBigInt(sellCapField, sellCap);
-  assertBigInt("quote.buyAmount", quote.buyAmount);
+  assertBigInt('quote.buyAmount', quote.buyAmount);
   if (sellCap <= 0n) {
     throw new NonPositiveInputError(sellCapField, sellCap);
   }
   if (quote.buyAmount <= 0n) {
-    throw new NonPositiveInputError("quote.buyAmount", quote.buyAmount);
+    throw new NonPositiveInputError('quote.buyAmount', quote.buyAmount);
   }
-  if (quote.mode === "exactInput") {
-    assertBigInt("quote.minBuyAmount", quote.minBuyAmount);
+  if (quote.mode === 'exactInput') {
+    assertBigInt('quote.minBuyAmount', quote.minBuyAmount);
     // 0x rounds its floor down from the whole-ppm slippage it was sent, so the same bound accepts its quotes.
     const slippageFloor = MathLib.mulDivDown(
       quote.buyAmount,
@@ -332,17 +328,11 @@ export const validateLeverageInputs = (
   return leverageData.position.accrueInterest(leverageData.block.timestamp);
 };
 
-const marketPrice = (
-  position: AccrualPosition,
-  operation: LeverageOperation,
-) => {
+const marketPrice = (position: AccrualPosition, operation: LeverageOperation) => {
   const { price } = position.market;
   // A hand-built position can carry a string price, which `<= 0n` lets through and bigint arithmetic rejects.
-  if (price != null && typeof price !== "bigint") {
-    throw new InvalidBigIntInputError(
-      "leverageData.position.market.price",
-      price,
-    );
+  if (price != null && typeof price !== 'bigint') {
+    throw new InvalidBigIntInputError('leverageData.position.market.price', price);
   }
   if (price == null || price <= 0n) {
     throw new LeverageOraclePriceUnavailableError({
@@ -357,19 +347,16 @@ const marketPrice = (
 /** Inputs of {@link computeLeverageOracleDeviation}: a leverage action's signed swap bounds and the oracle price. */
 export type LeverageOracleDeviationParams = { readonly oraclePrice: bigint } & (
   | {
-      readonly operation: "lever";
-      readonly limits: Pick<LeverLimits, "maxSwapIn" | "minCollateralToBuy">;
+      readonly operation: 'lever';
+      readonly limits: Pick<LeverLimits, 'maxSwapIn' | 'minCollateralToBuy'>;
     }
   | {
-      readonly operation: "delever";
-      readonly limits: Pick<
-        DeleverLimits,
-        "maxCollateralToSell" | "minRepayAssets"
-      >;
+      readonly operation: 'delever';
+      readonly limits: Pick<DeleverLimits, 'maxCollateralToSell' | 'minRepayAssets'>;
     }
   | {
-      readonly operation: "close";
-      readonly limits: Pick<CloseLimits, "maxCollateralIn" | "minLoanOut">;
+      readonly operation: 'close';
+      readonly limits: Pick<CloseLimits, 'maxCollateralIn' | 'minLoanOut'>;
     }
 );
 
@@ -420,24 +407,24 @@ export const computeLeverageOracleDeviation = (
   const operation: unknown = params.operation;
   const [collateralField, loanField, buysCollateral] = (() => {
     switch (operation) {
-      case "lever":
-        return ["minCollateralToBuy", "maxSwapIn", true] as const;
-      case "delever":
-        return ["maxCollateralToSell", "minRepayAssets", false] as const;
-      case "close":
-        return ["maxCollateralIn", "minLoanOut", false] as const;
+      case 'lever':
+        return ['minCollateralToBuy', 'maxSwapIn', true] as const;
+      case 'delever':
+        return ['maxCollateralToSell', 'minRepayAssets', false] as const;
+      case 'close':
+        return ['maxCollateralIn', 'minLoanOut', false] as const;
       default:
-        throw new InvalidLeverageOperationError("operation", operation);
+        throw new InvalidLeverageOperationError('operation', operation);
     }
   })();
   const limits = (params.limits ?? {}) as Readonly<Record<string, unknown>>;
   const collateral = limits[collateralField];
   const loan = limits[loanField];
-  assertBigInt("oraclePrice", oraclePrice);
+  assertBigInt('oraclePrice', oraclePrice);
   assertBigInt(`limits.${collateralField}`, collateral);
   assertBigInt(`limits.${loanField}`, loan);
   if (oraclePrice <= 0n) {
-    throw new NonPositiveInputError("oraclePrice", oraclePrice);
+    throw new NonPositiveInputError('oraclePrice', oraclePrice);
   }
   if (collateral <= 0n) {
     throw new NonPositiveInputError(`limits.${collateralField}`, collateral);
@@ -447,9 +434,7 @@ export const computeLeverageOracleDeviation = (
   }
   const oracleValue = collateral * oraclePrice;
   const quoteValue = loan * ORACLE_PRICE_SCALE;
-  const excess = buysCollateral
-    ? quoteValue - oracleValue
-    : oracleValue - quoteValue;
+  const excess = buysCollateral ? quoteValue - oracleValue : oracleValue - quoteValue;
   return {
     worstPrice: MathLib.mulDivDown(loan, ORACLE_PRICE_SCALE, collateral),
     oraclePrice,
@@ -467,7 +452,7 @@ const validateLeverOraclePrice = (params: {
   readonly price: bigint;
 }) => {
   const result = computeLeverageOracleDeviation({
-    operation: "lever",
+    operation: 'lever',
     limits: params,
     oraclePrice: params.price,
   });
@@ -483,8 +468,8 @@ const validateLeverOraclePrice = (params: {
 };
 
 const validateWorstFillLtv = (params: {
-  readonly operation: Exclude<LeverageOperation, "close">;
-  readonly check: "maxLtv" | "health";
+  readonly operation: Exclude<LeverageOperation, 'close'>;
+  readonly check: 'maxLtv' | 'health';
   readonly borrowed: bigint;
   readonly collateral: bigint;
   readonly price: bigint;
@@ -555,9 +540,10 @@ const validateWorstFillLtv = (params: {
  *   `LEVERAGE_MAX_ORACLE_DEVIATION` (15%) above the oracle price.
  * @example
  * ```ts
- * import { computeLeverLimits } from "@morpho-org/morpho-sdk";
+ * import { computeLeverLimits, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * const limits = computeLeverLimits({
  *   intent: { collateralAssets: 10n ** 19n, loanAssets: 0n },
  *   quote: { mode: "exactOutput", maxSellAmount: 60_360_300_000n, buyAmount: 2n * 10n ** 19n },
@@ -572,78 +558,70 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
   const { intent, quote, penaltyAssets } = params;
   const position = validateLeverageInputs({
     ...params,
-    operation: "lever",
+    operation: 'lever',
   });
   for (const [field, value] of [
-    ["intent.collateralAssets", intent.collateralAssets],
-    ["intent.loanAssets", intent.loanAssets],
-    ["penaltyAssets", penaltyAssets],
+    ['intent.collateralAssets', intent.collateralAssets],
+    ['intent.loanAssets', intent.loanAssets],
+    ['penaltyAssets', penaltyAssets],
   ] as const) {
     assertBigInt(field, value);
   }
   if (intent.collateralAssets < 0n) {
-    throw new NegativeInputError(
-      "intent.collateralAssets",
-      intent.collateralAssets,
-    );
+    throw new NegativeInputError('intent.collateralAssets', intent.collateralAssets);
   }
   if (intent.loanAssets < 0n) {
-    throw new NegativeInputError("intent.loanAssets", intent.loanAssets);
+    throw new NegativeInputError('intent.loanAssets', intent.loanAssets);
   }
   if (penaltyAssets < 0n) {
-    throw new NegativeInputError("penaltyAssets", penaltyAssets);
+    throw new NegativeInputError('penaltyAssets', penaltyAssets);
   }
-  validateUint256Field("intent.collateralAssets", intent.collateralAssets);
-  validateUint256Field("intent.loanAssets", intent.loanAssets);
-  validateUint256Field("penaltyAssets", penaltyAssets);
+  validateUint256Field('intent.collateralAssets', intent.collateralAssets);
+  validateUint256Field('intent.loanAssets', intent.loanAssets);
+  validateUint256Field('penaltyAssets', penaltyAssets);
 
   const minCollateralToBuy = quote.buyAmount;
   const maxSwapIn = quoteSellCap(quote);
   const spendable = maxSwapIn + penaltyAssets;
   if (intent.loanAssets > spendable) {
     throw new InputExceedsMaxError({
-      field: "intent.loanAssets",
+      field: 'intent.loanAssets',
       value: intent.loanAssets,
       max: spendable,
     });
   }
   const maxBorrowAssets = spendable - intent.loanAssets;
-  validateUint256Field("minCollateralToBuy", minCollateralToBuy);
-  validateUint256Field("maxSwapIn", maxSwapIn);
-  validateUint256Field("maxBorrowAssets", maxBorrowAssets);
+  validateUint256Field('minCollateralToBuy', minCollateralToBuy);
+  validateUint256Field('maxSwapIn', maxSwapIn);
+  validateUint256Field('maxBorrowAssets', maxBorrowAssets);
 
-  const price = marketPrice(position, "lever");
+  const price = marketPrice(position, 'lever');
   const deadline = leverageDeadline(params.leverageData);
   // The contract can run up to the deadline, where the debt is highest, so the worst fill is checked there.
   const atDeadline = params.leverageData.position.accrueInterest(deadline);
   const { market } = atDeadline;
   const safeLtv = getSafeLtv(market.params.lltv);
-  const borrowShares = MarketUtils.toBorrowShares(
-    maxBorrowAssets,
-    market,
-    "Up",
-  );
+  const borrowShares = MarketUtils.toBorrowShares(maxBorrowAssets, market, 'Up');
   const borrowed = MarketUtils.toBorrowAssets(
     atDeadline.borrowShares + borrowShares,
     {
       totalBorrowAssets: market.totalBorrowAssets + maxBorrowAssets,
       totalBorrowShares: market.totalBorrowShares + borrowShares,
     },
-    "Up",
+    'Up',
   );
-  const collateral =
-    position.collateral + intent.collateralAssets + minCollateralToBuy;
+  const collateral = position.collateral + intent.collateralAssets + minCollateralToBuy;
   validateWorstFillLtv({
-    operation: "lever",
-    check: "health",
+    operation: 'lever',
+    check: 'health',
     borrowed,
     collateral,
     price,
     maxLtv: market.params.lltv,
   });
   validateWorstFillLtv({
-    operation: "lever",
-    check: "maxLtv",
+    operation: 'lever',
+    check: 'maxLtv',
     borrowed,
     collateral,
     price,
@@ -728,9 +706,10 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  *   that is not a bigint throws `InvalidBigIntInputError`.
  * @example
  * ```ts
- * import { computeDeleverLimits } from "@morpho-org/morpho-sdk";
+ * import { computeDeleverLimits, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * const limits = computeDeleverLimits({
  *   quote: {
  *     mode: "exactInput",
@@ -744,19 +723,16 @@ export const computeLeverLimits = (params: LeverLimitsParams): LeverLimits => {
  * // limits.minRepayAssets === 29_820_150_000n
  * ```
  */
-export const computeDeleverLimits = (
-  params: DeleverLimitsParams,
-): DeleverLimits => {
+export const computeDeleverLimits = (params: DeleverLimitsParams): DeleverLimits => {
   const { quote } = params;
   const position = validateLeverageInputs({
     ...params,
-    operation: "delever",
+    operation: 'delever',
   });
   const { market } = position;
   const maxCollateralToSell = quoteSellCap(quote);
   // An exact-output quote buys exactly `buyAmount`; an exact-input quote guarantees only its `minBuyAmount`.
-  const minRepayAssets =
-    quote.mode === "exactOutput" ? quote.buyAmount : quote.minBuyAmount;
+  const minRepayAssets = quote.mode === 'exactOutput' ? quote.buyAmount : quote.minBuyAmount;
   const debt = position.borrowAssets;
   if (minRepayAssets > debt) {
     throw new RepayExceedsDebtError({
@@ -773,12 +749,12 @@ export const computeDeleverLimits = (
     });
   }
 
-  const price = marketPrice(position, "delever");
+  const price = marketPrice(position, 'delever');
   const collateralValue = valueDown(position.collateral, price);
   if (collateralValue === 0n) {
     throw new LeverageWorstFillLtvError({
-      operation: "delever",
-      check: "maxLtv",
+      operation: 'delever',
+      check: 'maxLtv',
       ltv: MathLib.MAX_UINT_256,
       maxLtv: market.params.lltv,
     });
@@ -790,11 +766,7 @@ export const computeDeleverLimits = (
   const deadline = leverageDeadline(params.leverageData);
   const atDeadline = params.leverageData.position.accrueInterest(deadline);
   const doNothingLtv = MathLib.wDivUp(atDeadline.borrowAssets, collateralValue);
-  const repaidShares = MarketUtils.toBorrowShares(
-    minRepayAssets,
-    market,
-    "Down",
-  );
+  const repaidShares = MarketUtils.toBorrowShares(minRepayAssets, market, 'Down');
   if (repaidShares > position.borrowShares) {
     throw new RepaySharesExceedDebtError({
       repayShares: repaidShares,
@@ -806,29 +778,28 @@ export const computeDeleverLimits = (
   const repaidSharesAtDeadline = MarketUtils.toBorrowShares(
     minRepayAssets,
     atDeadline.market,
-    "Down",
+    'Down',
   );
   const borrowed = MarketUtils.toBorrowAssets(
     atDeadline.borrowShares - repaidSharesAtDeadline,
     {
       totalBorrowAssets: atDeadline.market.totalBorrowAssets - minRepayAssets,
-      totalBorrowShares:
-        atDeadline.market.totalBorrowShares - repaidSharesAtDeadline,
+      totalBorrowShares: atDeadline.market.totalBorrowShares - repaidSharesAtDeadline,
     },
-    "Up",
+    'Up',
   );
   const collateral = position.collateral - maxCollateralToSell;
   validateWorstFillLtv({
-    operation: "delever",
-    check: "health",
+    operation: 'delever',
+    check: 'health',
     borrowed,
     collateral,
     price,
     maxLtv: market.params.lltv,
   });
   validateWorstFillLtv({
-    operation: "delever",
-    check: "maxLtv",
+    operation: 'delever',
+    check: 'maxLtv',
     borrowed,
     collateral,
     price,
@@ -844,7 +815,7 @@ export const computeDeleverLimits = (
     }),
     deadline,
     oracleDeviation: computeLeverageOracleDeviation({
-      operation: "delever",
+      operation: 'delever',
       limits: { maxCollateralToSell, minRepayAssets },
       oraclePrice: price,
     }),
@@ -895,9 +866,10 @@ export const computeDeleverLimits = (
  *   that is not a bigint throws `InvalidBigIntInputError`.
  * @example
  * ```ts
- * import { computeCloseInterestBuffer, computeCloseLimits } from "@morpho-org/morpho-sdk";
+ * import { computeCloseInterestBuffer, computeCloseLimits, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * // Size the exact-output quote from the same snapshot: the debt at the data block plus the interest buffer.
  * const buyAmount =
  *   leverageData.position.accrueInterest(leverageData.block.timestamp).borrowAssets +
@@ -914,11 +886,11 @@ export const computeCloseLimits = (params: CloseLimitsParams): CloseLimits => {
   const { quote } = params;
   const position = validateLeverageInputs({
     ...params,
-    operation: "close",
+    operation: 'close',
   });
   const debt = position.borrowAssets;
   if (debt <= 0n) {
-    throw new NonPositiveInputError("leverageData.position.borrowAssets", debt);
+    throw new NonPositiveInputError('leverageData.position.borrowAssets', debt);
   }
   const maxCollateralIn = quoteSellCap(quote);
   const minLoanOut = quote.buyAmount;
@@ -928,7 +900,7 @@ export const computeCloseLimits = (params: CloseLimitsParams): CloseLimits => {
       collateral: position.collateral,
     });
   }
-  validateUint256Field("minLoanOut", minLoanOut);
+  validateUint256Field('minLoanOut', minLoanOut);
   // The floor covers the estimated interest until the deadline, so a fill at the floor rarely falls short.
   const interestBuffer = computeCloseInterestBuffer(params.leverageData);
   if (minLoanOut < debt + interestBuffer) {
@@ -944,9 +916,9 @@ export const computeCloseLimits = (params: CloseLimitsParams): CloseLimits => {
     minLoanOut,
     deadline: leverageDeadline(params.leverageData),
     oracleDeviation: computeLeverageOracleDeviation({
-      operation: "close",
+      operation: 'close',
       limits: { maxCollateralIn, minLoanOut },
-      oraclePrice: marketPrice(position, "close"),
+      oraclePrice: marketPrice(position, 'close'),
     }),
   };
 };
@@ -969,37 +941,29 @@ export const computeCloseLimits = (params: CloseLimitsParams): CloseLimits => {
  * @throws {BlueErrors.TotalOverflow} when accruing the market's interest overflows.
  * @example
  * ```ts
- * import { computeCloseInterestBuffer } from "@morpho-org/morpho-sdk";
+ * import { computeCloseInterestBuffer, type LeverageLimitsData } from "@morpho-org/morpho-sdk";
  *
  * // `leverageData`: the funded WETH/USDC position of the `LeverageLimitsData` example.
+ * declare const leverageData: LeverageLimitsData;
  * const buffer = computeCloseInterestBuffer(leverageData);
  * const buyAmount =
  *   leverageData.position.accrueInterest(leverageData.block.timestamp).borrowAssets + buffer;
  * ```
  */
-export const computeCloseInterestBuffer = (
-  leverageData: LeverageLimitsData,
-): bigint => {
+export const computeCloseInterestBuffer = (leverageData: LeverageLimitsData): bigint => {
   // Blue accrues to the market's lastUpdate when the timestamp is missing, which would undersize the buffer.
-  assertBigInt("leverageData.block.timestamp", leverageData.block.timestamp);
-  const position = leverageData.position.accrueInterest(
-    leverageData.block.timestamp,
-  );
+  assertBigInt('leverageData.block.timestamp', leverageData.block.timestamp);
+  const position = leverageData.position.accrueInterest(leverageData.block.timestamp);
   if (position.borrowAssets === 0n) {
     return 0n;
   }
-  assertBigInt("leverageData.borrowRate", leverageData.borrowRate);
+  assertBigInt('leverageData.borrowRate', leverageData.borrowRate);
   if (leverageData.borrowRate < 0n) {
-    throw new NegativeInputError(
-      "leverageData.borrowRate",
-      leverageData.borrowRate,
-    );
+    throw new NegativeInputError('leverageData.borrowRate', leverageData.borrowRate);
   }
   const buffer = MathLib.mulDivUp(
     position.borrowAssets,
-    leverageData.borrowRate *
-      LEVERAGE_DEADLINE_WINDOW *
-      LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
+    leverageData.borrowRate * LEVERAGE_DEADLINE_WINDOW * LEVERAGE_CLOSE_INTEREST_BUFFER_FACTOR,
     MathLib.WAD,
   );
   return buffer > 0n ? buffer : 1n;

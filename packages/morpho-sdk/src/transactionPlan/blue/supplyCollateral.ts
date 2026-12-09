@@ -1,32 +1,31 @@
-import { type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import { type Client, zeroAddress } from "viem";
-import { blueSupplyCollateral } from "../../actions/blue/supplyCollateral.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
+import { type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { type Client, zeroAddress } from 'viem';
+
+import type { Funding, IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { blueSupplyCollateral } from '../../actions/blue/supplyCollateral.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import {
   validateNativeAsset,
   validateReferralFee,
   validateUint256Field,
-} from "../../helpers/validate.js";
+} from '../../helpers/validate.js';
 import {
   type BlueSupplyCollateralAction,
   NonPositiveInputError,
   type ReferenceTimestampParams,
   type Transaction,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  InvalidTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import type { Funding, IntentParams } from "../intent.js";
-import { getSignedTokenPermit, validateTokenPermitRequest } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { type BlueMarketSnapshot, prepareBlue } from "./prepare.js";
-import { BUNDLES_COMMON_FIELDS, signatureRoles } from "./stored.js";
+} from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
+import { getSignedTokenPermit, validateTokenPermitRequest } from '../permit.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { type BlueMarketSnapshot, prepareBlue } from './prepare.js';
+import { BUNDLES_COMMON_FIELDS, signatureRoles } from './stored.js';
 
-type SupplyCollateralAction = Extract<Action, { type: "blueSupplyCollateral" }>;
-const actionId = "blueSupplyCollateral";
+type SupplyCollateralAction = Extract<Action, { type: 'blueSupplyCollateral' }>;
+const actionId = 'blueSupplyCollateral';
 
 /**
  * Intent for supplying collateral without borrowing in a Blue market.
@@ -38,9 +37,7 @@ const actionId = "blueSupplyCollateral";
  * ```
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface BlueSupplyCollateralPlanParams
-  extends IntentParams,
-    ReferenceTimestampParams {
+export interface BlueSupplyCollateralPlanParams extends IntentParams, ReferenceTimestampParams {
   /** ID of the market in which to supply collateral. */
   readonly marketId: MarketId;
   /** Market snapshot fetched by the caller on the target chain. */
@@ -113,16 +110,15 @@ export async function prepareBlueSupplyCollateral(
   params: BlueSupplyCollateralPlanParams,
 ): Promise<TransactionPlan> {
   const { chainId, account, collateralAssets, marketData } = params;
-  const { id, loanToken, collateralToken, oracle, irm, lltv } =
-    marketData.market.params;
+  const { id, loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
   const marketParams = { id, loanToken, collateralToken, oracle, irm, lltv };
-  const native = params.funding?.type === "native";
+  const native = params.funding?.type === 'native';
   const { intent, steps, signatureRequests } = await prepareBlue(
     { client, params },
     (resolvedIntent) => {
-      validateUint256Field("collateralAssets", collateralAssets);
+      validateUint256Field('collateralAssets', collateralAssets);
       if (collateralAssets === 0n) {
-        throw new NonPositiveInputError("collateralAssets", collateralAssets);
+        throw new NonPositiveInputError('collateralAssets', collateralAssets);
       }
       // Reject invalid fees before resolving any token prerequisites.
       validateReferralFee(resolvedIntent);
@@ -131,16 +127,14 @@ export async function prepareBlueSupplyCollateral(
       }
       return {
         id: actionId,
-        tokenPull: native
-          ? undefined
-          : { token: collateralToken, amount: collateralAssets },
+        tokenPull: native ? undefined : { token: collateralToken, amount: collateralAssets },
       };
     },
   );
   if (native) {
     await validateClientChainId(client, chainId);
   }
-  const tokenPermit = signatureRequests.find(({ kind }) => kind === "permit");
+  const tokenPermit = signatureRequests.find(({ kind }) => kind === 'permit');
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
@@ -148,7 +142,7 @@ export async function prepareBlueSupplyCollateral(
         ...steps,
         {
           id: actionId,
-          label: "Supply Blue collateral",
+          label: 'Supply Blue collateral',
           action: {
             type: actionId,
             inputs: {
@@ -183,7 +177,7 @@ export function validateSupplyCollateralPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      collateralAssets: "uint256 bigint",
+      collateralAssets: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
     },
   });
@@ -192,28 +186,28 @@ export function validateSupplyCollateralPlanAction(
   validatePlanFields(market, {
     path: marketPath,
     fields: {
-      id: "hex",
-      loanToken: "address",
-      collateralToken: "address",
-      irm: "address",
-      oracle: "address",
-      lltv: "uint256 bigint",
+      id: 'hex',
+      loanToken: 'address',
+      collateralToken: 'address',
+      irm: 'address',
+      oracle: 'address',
+      lltv: 'uint256 bigint',
     },
   });
-  if (typeof market.id !== "string" || market.id.length !== 66) {
+  if (typeof market.id !== 'string' || market.id.length !== 66) {
     throw new InvalidTransactionPlanError({
       path: `${marketPath}.id`,
-      reason: "expected a 32-byte market ID",
+      reason: 'expected a 32-byte market ID',
     });
   }
   validateNativeAssets(inputs, `${inputsPath}.nativeAssets`);
   const rolesPath = `${path}.signatureRequestIds`;
   const roles = getPlanObject(action.signatureRequestIds, rolesPath);
   for (const role of Object.keys(roles)) {
-    if (role !== "tokenPermit" || inputs.nativeAssets !== undefined) {
+    if (role !== 'tokenPermit' || inputs.nativeAssets !== undefined) {
       throw new InvalidTransactionPlanError({
         path: `${rolesPath}.${role}`,
-        reason: "only ERC-20 funding can reference a token permit",
+        reason: 'only ERC-20 funding can reference a token permit',
       });
     }
   }
@@ -226,35 +220,23 @@ function validateNativeAssets(
   }: { readonly collateralAssets?: unknown; readonly nativeAssets?: unknown },
   path: string,
 ): void {
-  if (
-    nativeAssets !== undefined &&
-    (nativeAssets === 0n || nativeAssets !== collateralAssets)
-  ) {
+  if (nativeAssets !== undefined && (nativeAssets === 0n || nativeAssets !== collateralAssets)) {
     throw new InvalidTransactionPlanError({
       path,
-      reason: "expected the full collateral amount for native funding",
+      reason: 'expected the full collateral amount for native funding',
     });
   }
 }
 
 /** @internal Checks that the permit authorizes this exact ERC-20 collateral pull. */
 export function validateSupplyCollateralPermitRequest(
-  request: Extract<SignatureRequest, { kind: "permit" }>,
+  request: Extract<SignatureRequest, { kind: 'permit' }>,
   action: SupplyCollateralAction,
 ): void {
-  const {
-    chainId,
-    account,
-    marketParams,
-    collateralAssets,
-    deadline,
-    nativeAssets,
-  } = action.inputs;
-  if (
-    action.signatureRequestIds.tokenPermit !== request.id ||
-    nativeAssets !== undefined
-  ) {
-    throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+  const { chainId, account, marketParams, collateralAssets, deadline, nativeAssets } =
+    action.inputs;
+  if (action.signatureRequestIds.tokenPermit !== request.id || nativeAssets !== undefined) {
+    throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
   }
   validateTokenPermitRequest(request, {
     chainId,
@@ -262,7 +244,7 @@ export function validateSupplyCollateralPermitRequest(
     asset: marketParams.collateralToken,
     amount: collateralAssets,
     deadline,
-    bundler: "bundles.blueBundlesV1",
+    bundler: 'bundles.blueBundlesV1',
     exact: true,
   });
 }
@@ -282,14 +264,13 @@ export function buildBlueSupplyCollateral(
     referralFeePct,
     referralFeeRecipient,
   } = action.inputs;
-  validateNativeAssets(action.inputs, "action.inputs.nativeAssets");
+  validateNativeAssets(action.inputs, 'action.inputs.nativeAssets');
   return blueSupplyCollateral({
     market: {
       chainId,
       marketParams: {
         ...marketParams,
-        liquidationIncentiveFactor:
-          MarketUtils.getLiquidationIncentiveFactor(marketParams),
+        liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(marketParams),
       },
     },
     args: {

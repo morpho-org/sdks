@@ -1,25 +1,19 @@
-import {
-  addressesRegistry,
-  ChainId,
-  DEAD_ADDRESS,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
+import { addressesRegistry, ChainId, DEAD_ADDRESS, MarketParams } from '@morpho-org/blue-sdk';
+import { markets } from '@morpho-org/morpho-test';
+import { randomAddress } from '@morpho-org/test';
+import { parseUnits } from 'viem';
+import { readContract } from 'viem/actions';
+import { describe, expect } from 'vitest';
 
-import { markets } from "@morpho-org/morpho-test";
-import { randomAddress } from "@morpho-org/test";
-import { parseUnits } from "viem";
-import { readContract } from "viem/actions";
-import { describe, expect } from "vitest";
-import { Market } from "../src/augment/Market.js";
-import { blueAbi } from "../src/index.js";
-import { test } from "./setup.js";
+import { Market } from '../src/augment/Market.js';
+import { blueAbi } from '../src/index.js';
+import { test } from './setup.js';
 
 const { blue, adaptiveCurveIrm } = addressesRegistry[ChainId.EthMainnet];
-const { usdc_wstEth, usdc_idle, eth_wstEth, crvUsd_stkcvx2BTC } =
-  markets[ChainId.EthMainnet];
+const { usdc_wstEth, usdc_idle, eth_wstEth, crvUsd_stkcvx2BTC } = markets[ChainId.EthMainnet];
 
-describe("augment/Market", () => {
-  test("should fetch market data", async ({ client }) => {
+describe('augment/Market', () => {
+  test('should fetch market data', async ({ client }) => {
     const expectedData = new Market({
       deadSupplyShares: 0n,
       params: usdc_wstEth,
@@ -38,7 +32,7 @@ describe("augment/Market", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch price and rate if idle market", async ({ client }) => {
+  test('should fetch price and rate if idle market', async ({ client }) => {
     const expectedData = new Market({
       deadSupplyShares: 0n,
       params: usdc_idle,
@@ -55,13 +49,11 @@ describe("augment/Market", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should not fetch rate at target for unknown irm", async ({
-    client,
-  }) => {
+  test('should not fetch rate at target for unknown irm', async ({ client }) => {
     const owner = await client.readContract({
       address: blue,
       abi: blueAbi,
-      functionName: "owner",
+      functionName: 'owner',
     });
 
     const params = new MarketParams({
@@ -81,13 +73,13 @@ describe("augment/Market", () => {
       account: owner,
       address: blue,
       abi: blueAbi,
-      functionName: "enableIrm",
+      functionName: 'enableIrm',
       args: [params.irm],
     });
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "createMarket",
+      functionName: 'createMarket',
       args: [{ ...params }],
     });
 
@@ -109,7 +101,7 @@ describe("augment/Market", () => {
     expect(value).toStrictEqual(expectedData);
   });
 
-  test("should fetch market with incorrect oracle", async ({ client }) => {
+  test('should fetch market with incorrect oracle', async ({ client }) => {
     const params = new MarketParams({
       ...crvUsd_stkcvx2BTC,
       oracle: randomAddress(),
@@ -117,7 +109,7 @@ describe("augment/Market", () => {
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "createMarket",
+      functionName: 'createMarket',
       args: [{ ...params }],
     });
 
@@ -141,7 +133,7 @@ describe("augment/Market", () => {
   test("behavior: reads the dead deposit's supply shares in both fetch paths", async ({
     client,
   }) => {
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: usdc_wstEth.loanToken, amount: assets });
     await client.approve({
       address: usdc_wstEth.loanToken,
@@ -150,17 +142,17 @@ describe("augment/Market", () => {
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "supply",
-      args: [usdc_wstEth, assets, 0n, DEAD_ADDRESS, "0x"],
+      functionName: 'supply',
+      args: [usdc_wstEth, assets, 0n, DEAD_ADDRESS, '0x'],
     });
 
     const [forced, multicall, [deadSupplyShares]] = await Promise.all([
-      Market.fetch(usdc_wstEth.id, client, { deployless: "force" }),
+      Market.fetch(usdc_wstEth.id, client, { deployless: 'force' }),
       Market.fetch(usdc_wstEth.id, client, { deployless: false }),
       readContract(client, {
         address: blue,
         abi: blueAbi,
-        functionName: "position",
+        functionName: 'position',
         args: [usdc_wstEth.id, DEAD_ADDRESS],
       }),
     ]);

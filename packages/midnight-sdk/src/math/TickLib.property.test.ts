@@ -1,10 +1,10 @@
-import { fc, test } from "@fast-check/vitest";
-import { MathLib, Time } from "@morpho-org/morpho-ts";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { MathLib, Time } from '@morpho-org/morpho-ts';
+import { describe, expect } from 'vitest';
 
-import { MAX_TICK, PRICE_ROUNDING_STEP } from "../constants.js";
-import { TickOutOfRangeError } from "../errors.js";
-import { TickLib } from "./TickLib.js";
+import { MAX_TICK, PRICE_ROUNDING_STEP } from '../constants.js';
+import { TickOutOfRangeError } from '../errors.js';
+import { TickLib } from './TickLib.js';
 
 const WAD = MathLib.WAD;
 const SCALE = 1_000000000000000000000000000000000000n;
@@ -30,10 +30,7 @@ const refDivHalfDown = (x: bigint, d: bigint) => (x + (d - 1n) / 2n) / d;
 
 const refTickToPrice = (tick: bigint) =>
   refDivHalfDown(
-    refDivHalfDown(
-      SCALE,
-      WAD + refWExp(LN_ONE_PLUS_DELTA * (MAX_TICK / 2n - tick)),
-    ),
+    refDivHalfDown(SCALE, WAD + refWExp(LN_ONE_PLUS_DELTA * (MAX_TICK / 2n - tick))),
     PRICE_ROUNDING_STEP,
   ) * PRICE_ROUNDING_STEP;
 
@@ -76,8 +73,7 @@ const spacingArb = fc.constantFrom(
   ),
 );
 
-const clampPrice = (price: bigint) =>
-  price < 0n ? 0n : price > WAD ? WAD : price;
+const clampPrice = (price: bigint) => (price < 0n ? 0n : price > WAD ? WAD : price);
 
 const priceArb = fc.oneof(
   fc.constantFrom(0n, 1n, PRICE_ROUNDING_STEP, WAD - 1n, WAD),
@@ -88,13 +84,13 @@ const priceArb = fc.oneof(
 );
 
 // Midnight src/libraries/TickLib.sol wExp
-describe("TickLib.wExp", () => {
-  test("default", () => {
+describe('TickLib.wExp', () => {
+  test('default', () => {
     expect(TickLib.wExp(0n)).toBe(WAD);
   });
 
   test.prop([wExpInputArb], { numRuns: 1000 })(
-    "behavior: equals the Solidity wExp port on the tickToPrice domain",
+    'behavior: equals the Solidity wExp port on the tickToPrice domain',
     (x) => {
       expect(TickLib.wExp(x)).toBe(refWExp(x));
     },
@@ -102,14 +98,14 @@ describe("TickLib.wExp", () => {
 });
 
 // Midnight src/libraries/TickLib.sol tickToPrice
-describe("TickLib.tickToPrice", () => {
-  test("default", () => {
+describe('TickLib.tickToPrice', () => {
+  test('default', () => {
     expect(TickLib.tickToPrice(MAX_TICK)).toBe(refTickToPrice(MAX_TICK));
     expect(TickLib.tickToPrice(MAX_TICK)).toBeLessThanOrEqual(WAD);
   });
 
   test.prop([tickArb], { numRuns: 1000 })(
-    "behavior: equals the Solidity tickToPrice port, bounded and price-rounded",
+    'behavior: equals the Solidity tickToPrice port, bounded and price-rounded',
     (tick) => {
       const price = TickLib.tickToPrice(tick);
 
@@ -120,31 +116,26 @@ describe("TickLib.tickToPrice", () => {
     },
   );
 
-  test.prop([tickArb, tickArb], { numRuns: 1000 })(
-    "behavior: non-decreasing in tick",
-    (a, b) => {
-      const [t1, t2] = a <= b ? [a, b] : [b, a];
-      expect(TickLib.tickToPrice(t1)).toBeLessThanOrEqual(
-        TickLib.tickToPrice(t2),
-      );
-    },
-  );
+  test.prop([tickArb, tickArb], { numRuns: 1000 })('behavior: non-decreasing in tick', (a, b) => {
+    const [t1, t2] = a <= b ? [a, b] : [b, a];
+    expect(TickLib.tickToPrice(t1)).toBeLessThanOrEqual(TickLib.tickToPrice(t2));
+  });
 
   test.prop([fc.bigInt({ min: MAX_TICK + 1n, max: MAX_TICK + 1_000n })], {
     numRuns: 1000,
-  })("error: TickOutOfRangeError above MAX_TICK", (tick) => {
+  })('error: TickOutOfRangeError above MAX_TICK', (tick) => {
     expect(() => TickLib.tickToPrice(tick)).toThrow(TickOutOfRangeError);
   });
 });
 
 // Midnight src/libraries/TickLib.sol priceToTick
-describe("TickLib.priceToTick", () => {
-  test("default", () => {
+describe('TickLib.priceToTick', () => {
+  test('default', () => {
     expect(TickLib.priceToTick(WAD, 4n)).toBe(MAX_TICK);
   });
 
   test.prop([priceArb, spacingArb], { numRuns: 1000 })(
-    "behavior: equals the Solidity priceToTick port and returns the lowest aligned tick",
+    'behavior: equals the Solidity priceToTick port and returns the lowest aligned tick',
     (price, spacing) => {
       const tick = TickLib.priceToTick(price, spacing);
 
@@ -152,16 +143,14 @@ describe("TickLib.priceToTick", () => {
       expect(tick % spacing).toBe(0n);
       expect(tick).toBeLessThanOrEqual(MAX_TICK);
       expect(refTickToPrice(tick)).toBeGreaterThanOrEqual(price);
-      expect(
-        tick === 0n || refTickToPrice(tick - spacing) < price,
-      ).toBeTruthy();
+      expect(tick === 0n || refTickToPrice(tick - spacing) < price).toBeTruthy();
     },
   );
 });
 
 // Midnight src/libraries/TickLib.sol tickToPrice + priceToTick (round trip)
-describe("TickLib.tickToPrice/priceToTick round trip", () => {
-  test("default", () => {
+describe('TickLib.tickToPrice/priceToTick round trip', () => {
+  test('default', () => {
     const price = TickLib.tickToPrice(5_000n);
     expect(TickLib.priceToTick(price, 1n)).toBe(5_000n);
   });
@@ -169,15 +158,12 @@ describe("TickLib.tickToPrice/priceToTick round trip", () => {
   test.prop(
     [
       spacingArb.chain((spacing) =>
-        fc.tuple(
-          fc.constant(spacing),
-          fc.bigInt({ min: 0n, max: MAX_TICK / spacing }),
-        ),
+        fc.tuple(fc.constant(spacing), fc.bigInt({ min: 0n, max: MAX_TICK / spacing })),
       ),
     ],
     { numRuns: 1000 },
   )(
-    "behavior: aligned tick -> price -> tick returns the lowest aligned tick at or below it with the same price",
+    'behavior: aligned tick -> price -> tick returns the lowest aligned tick at or below it with the same price',
     ([spacing, k]) => {
       const tick = k * spacing;
       const price = TickLib.tickToPrice(tick);
@@ -190,17 +176,15 @@ describe("TickLib.tickToPrice/priceToTick round trip", () => {
 });
 
 // SDK-only rate helpers (no Solidity counterpart): tickToRate, rateToPrice, tickToApr.
-describe("TickLib rate helpers", () => {
-  test("default", () => {
+describe('TickLib rate helpers', () => {
+  test('default', () => {
     const rate = TickLib.tickToRate(MAX_TICK);
-    expect(TickLib.rateToPrice(rate)).toBeLessThanOrEqual(
-      TickLib.tickToPrice(MAX_TICK),
-    );
+    expect(TickLib.rateToPrice(rate)).toBeLessThanOrEqual(TickLib.tickToPrice(MAX_TICK));
     expect(TickLib.tickToApr(MAX_TICK, Time.s.from.y(1n))).toBe(rate);
   });
 
   test.prop([pricedTickArb, pricedTickArb], { numRuns: 1000 })(
-    "behavior: tickToRate inverts tickToPrice within one wei and is non-increasing in tick",
+    'behavior: tickToRate inverts tickToPrice within one wei and is non-increasing in tick',
     (a, b) => {
       const [t1, t2] = a <= b ? [a, b] : [b, a];
       const rate1 = TickLib.tickToRate(t1);
@@ -214,17 +198,11 @@ describe("TickLib rate helpers", () => {
     },
   );
 
-  test.prop(
-    [
-      fc.bigInt({ min: 0n, max: 10n * WAD }),
-      fc.bigInt({ min: 0n, max: 10n * WAD }),
-    ],
-    { numRuns: 1000 },
-  )("behavior: rateToPrice is non-increasing in rate", (a, b) => {
+  test.prop([fc.bigInt({ min: 0n, max: 10n * WAD }), fc.bigInt({ min: 0n, max: 10n * WAD })], {
+    numRuns: 1000,
+  })('behavior: rateToPrice is non-increasing in rate', (a, b) => {
     const [r1, r2] = a <= b ? [a, b] : [b, a];
-    expect(TickLib.rateToPrice(r1)).toBeGreaterThanOrEqual(
-      TickLib.rateToPrice(r2),
-    );
+    expect(TickLib.rateToPrice(r1)).toBeGreaterThanOrEqual(TickLib.rateToPrice(r2));
   });
 
   test.prop(
@@ -237,16 +215,12 @@ describe("TickLib rate helpers", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: tickToApr is non-increasing in time to maturity and equals tickToRate at one year",
+    'behavior: tickToApr is non-increasing in time to maturity and equals tickToRate at one year',
     ({ tick, a, b }) => {
       const [ttm1, ttm2] = a <= b ? [a, b] : [b, a];
 
-      expect(TickLib.tickToApr(tick, ttm1)).toBeGreaterThanOrEqual(
-        TickLib.tickToApr(tick, ttm2),
-      );
-      expect(TickLib.tickToApr(tick, Time.s.from.y(1n))).toBe(
-        TickLib.tickToRate(tick),
-      );
+      expect(TickLib.tickToApr(tick, ttm1)).toBeGreaterThanOrEqual(TickLib.tickToApr(tick, ttm2));
+      expect(TickLib.tickToApr(tick, Time.s.from.y(1n))).toBe(TickLib.tickToRate(tick));
     },
   );
 });

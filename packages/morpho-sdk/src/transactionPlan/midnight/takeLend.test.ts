@@ -5,18 +5,19 @@ import {
   MarketUtils,
   midnightAbi,
   midnightBundlesV2Abi,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { decodeFunctionData, erc20Abi, maxUint256 } from "viem";
-import { base, mainnet } from "viem/chains";
-import { assert, describe, expect, test } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { decodeFunctionData, erc20Abi, maxUint256 } from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { assert, describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
   midnightMarket,
   midnightOtherMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   ExpiredDeadlineError,
@@ -27,28 +28,18 @@ import {
   MidnightTakeableOffersNotFillableError,
   MidnightTakeDeadlineTooFarError,
   MissingContractCodeError,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import {
-  buildTransaction,
-  buildTransactions,
-  getPendingSignatureRequests,
-} from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
-import {
-  type MidnightTakeLendPlanParams,
-  prepareMidnightTakeLend,
-} from "./takeLend.js";
+} from '../../types/index.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { buildTransaction, buildTransactions, getPendingSignatureRequests } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
+import { type MidnightTakeLendPlanParams, prepareMidnightTakeLend } from './takeLend.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
-const spender = getChainAddress(chainId, "midnightBundlesV2");
-const wNative = getChainAddress(chainId, "wNative");
+const spender = getChainAddress(chainId, 'midnightBundlesV2');
+const wNative = getChainAddress(chainId, 'wNative');
 const now = 1_000n;
-const lendMarketData = (
-  marketParams: IMarketParams = midnightMarket,
-  continuousFee = 0,
-) =>
+const lendMarketData = (marketParams: IMarketParams = midnightMarket, continuousFee = 0) =>
   new Market({
     params: marketParams,
     totalUnits: 0n,
@@ -63,7 +54,7 @@ const params = {
   account,
   chainId,
   marketData: lendMarketData(),
-  target: { type: "assets", assets: 100n, minUnits: 100n },
+  target: { type: 'assets', assets: 100n, minUnits: 100n },
   takeableOffers: [midnightApiTake()],
   maxContinuousFee: 17n,
   now,
@@ -83,43 +74,43 @@ function clientWithState({
   mockRead(handle, {
     address: token,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: allowance,
   });
   mockRead(handle, {
     address: midnightMarket.midnight,
     abi: midnightAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result: authorized,
   });
   return handle.client;
 }
 
 const MIDNIGHT_ACTION_TYPES = [
-  "midnightAuthorization",
-  "midnightTakeLend",
-  "midnightSupplyCollateral",
-  "midnightRedeem",
-  "midnightCancelOffers",
-  "midnightTakeBorrow",
-  "midnightTakeWithdraw",
-  "midnightRepayWithdrawCollateral",
-  "midnightMakeBorrow",
-  "midnightMakeLend",
-  "midnightMakeWithdraw",
-  "midnightMakeRepay",
-  "midnightSupplyCollateralMakeBorrow",
-  "midnightSupplyBlueMakeLend",
-  "midnightSupplyCollateralTakeBorrow",
-  "midnightTakeRepayWithdrawCollateral",
-  "midnightWithdrawCollateral",
-  "midnightWithdrawCollateralBatch",
-  "midnightSupplyCollateralWithNative",
-  "midnightSupplyCollateralBatch",
+  'midnightAuthorization',
+  'midnightTakeLend',
+  'midnightSupplyCollateral',
+  'midnightRedeem',
+  'midnightCancelOffers',
+  'midnightTakeBorrow',
+  'midnightTakeWithdraw',
+  'midnightRepayWithdrawCollateral',
+  'midnightMakeBorrow',
+  'midnightMakeLend',
+  'midnightMakeWithdraw',
+  'midnightMakeRepay',
+  'midnightSupplyCollateralMakeBorrow',
+  'midnightSupplyBlueMakeLend',
+  'midnightSupplyCollateralTakeBorrow',
+  'midnightTakeRepayWithdrawCollateral',
+  'midnightWithdrawCollateral',
+  'midnightWithdrawCollateralBatch',
+  'midnightSupplyCollateralWithNative',
+  'midnightSupplyCollateralBatch',
 ] as const;
 
-describe("prepareMidnightTakeLend", () => {
-  test("default", async () => {
+describe('prepareMidnightTakeLend', () => {
+  test('default', async () => {
     const client = clientWithState({ allowance: 0n, authorized: false });
     const plan = await prepareMidnightTakeLend(client, {
       ...params,
@@ -127,9 +118,9 @@ describe("prepareMidnightTakeLend", () => {
     });
     expect(getPendingSignatureRequests(plan)).toEqual([]);
     expect(plan.steps.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-      "midnightAuthorization",
-      "midnightTakeLend",
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightTakeLend',
     ]);
     for (const { action } of plan.steps) {
       expect(action.inputs).toMatchObject({ account, chainId });
@@ -141,22 +132,18 @@ describe("prepareMidnightTakeLend", () => {
     assert(approval && authorization && lend);
     expect(approval.to).toBe(midnightMarket.loanToken);
     expect(decodeFunctionData({ abi: erc20Abi, data: approval.data })).toEqual({
-      functionName: "approve",
+      functionName: 'approve',
       args: [spender, maxUint256],
     });
     expect(authorization.to).toBe(midnightMarket.midnight);
-    expect(
-      decodeFunctionData({ abi: midnightAbi, data: authorization.data }),
-    ).toEqual({
-      functionName: "setIsAuthorized",
+    expect(decodeFunctionData({ abi: midnightAbi, data: authorization.data })).toEqual({
+      functionName: 'setIsAuthorized',
       args: [spender, true, account],
     });
     expect(lend.to).toBe(spender);
     expect(lend.value).toBe(0n);
-    expect(
-      decodeFunctionData({ abi: midnightBundlesV2Abi, data: lend.data }),
-    ).toMatchObject({
-      functionName: "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
+    expect(decodeFunctionData({ abi: midnightBundlesV2Abi, data: lend.data })).toMatchObject({
+      functionName: 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
       args: [
         expect.anything(),
         100n,
@@ -175,30 +162,29 @@ describe("prepareMidnightTakeLend", () => {
     });
   });
 
-  test("behavior: calldataOrigin tags the take but not the approval or Midnight authorization, like the entity flow", async () => {
+  test('behavior: calldataOrigin tags the take but not the approval or Midnight authorization, like the entity flow', async () => {
     const { calldataOrigin: _, ...untagged } = await prepareMidnightTakeLend(
       clientWithState({ allowance: 0n, authorized: false }),
       params,
     );
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: 0n, authorized: false }),
-      { ...params, calldataOrigin: "0xdeadbeef" },
+      { ...params, calldataOrigin: '0xdeadbeef' },
     );
-    expect(plan.calldataOrigin).toBe("0xdeadbeef");
+    expect(plan.calldataOrigin).toBe('0xdeadbeef');
     const [approval, authorization, lend] = buildTransactions(
       parseTransactionPlan(serializeTransactionPlan(plan)),
     );
-    const [plainApproval, plainAuthorization, plainLend] =
-      buildTransactions(untagged);
+    const [plainApproval, plainAuthorization, plainLend] = buildTransactions(untagged);
     assert(lend && plainLend);
     expect(approval).toEqual(plainApproval);
     expect(authorization).toEqual(plainAuthorization);
-    expect(authorization?.action.type).toBe("midnightAuthorization");
+    expect(authorization?.action.type).toBe('midnightAuthorization');
     expect(lend.data).toBe(`${plainLend.data}deadbeef`);
   });
 
   test.each([99n, 100n])(
-    "behavior: native input requires the full wNative allowance (allowance %s)",
+    'behavior: native input requires the full wNative allowance (allowance %s)',
     async (allowance) => {
       const market = { ...midnightMarket, loanToken: wNative };
       const plan = await prepareMidnightTakeLend(
@@ -207,14 +193,12 @@ describe("prepareMidnightTakeLend", () => {
           ...params,
           marketData: lendMarketData(market),
           takeableOffers: [midnightApiTake({ market })],
-          target: { type: "units", units: 100n, maxBuyerAssets: 100n },
+          target: { type: 'units', units: 100n, maxBuyerAssets: 100n },
           nativeAmount: 90n,
         },
       );
       expect(plan.steps.map(({ action }) => action.type)).toEqual(
-        allowance === 99n
-          ? ["erc20Approval", "midnightTakeLend"]
-          : ["midnightTakeLend"],
+        allowance === 99n ? ['erc20Approval', 'midnightTakeLend'] : ['midnightTakeLend'],
       );
       expect(plan.signatureRequests).toEqual([]);
       const txs = buildTransactions(plan);
@@ -222,24 +206,21 @@ describe("prepareMidnightTakeLend", () => {
         const [approval] = txs;
         assert(approval);
         expect(approval.to).toBe(wNative);
-        expect(
-          decodeFunctionData({ abi: erc20Abi, data: approval.data }),
-        ).toEqual({
-          functionName: "approve",
+        expect(decodeFunctionData({ abi: erc20Abi, data: approval.data })).toEqual({
+          functionName: 'approve',
           args: [spender, maxUint256],
         });
       }
       const lend = txs.at(-1);
       assert(lend);
       expect(lend.value).toBe(90n);
-      expect(
-        decodeFunctionData({ abi: midnightBundlesV2Abi, data: lend.data })
-          .functionName,
-      ).toBe("midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral");
+      expect(decodeFunctionData({ abi: midnightBundlesV2Abi, data: lend.data }).functionName).toBe(
+        'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
+      );
     },
   );
 
-  test("behavior: restored assets-target plan keeps its committed calldata", async () => {
+  test('behavior: restored assets-target plan keeps its committed calldata', async () => {
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: maxUint256, authorized: true }),
       params,
@@ -272,7 +253,7 @@ describe("prepareMidnightTakeLend", () => {
     `);
   });
 
-  test("behavior: restored native units-target plan keeps its committed calldata", async () => {
+  test('behavior: restored native units-target plan keeps its committed calldata', async () => {
     const market = { ...midnightMarket, loanToken: wNative };
     const plan = await prepareMidnightTakeLend(
       clientWithState({
@@ -284,7 +265,7 @@ describe("prepareMidnightTakeLend", () => {
         ...params,
         marketData: lendMarketData(market),
         takeableOffers: [midnightApiTake({ market })],
-        target: { type: "units", units: 100n, maxBuyerAssets: 100n },
+        target: { type: 'units', units: 100n, maxBuyerAssets: 100n },
         nativeAmount: 90n,
       },
     );
@@ -316,29 +297,28 @@ describe("prepareMidnightTakeLend", () => {
     `);
   });
 
-  test("behavior: a native amount changed during a read does not reach the plan", async () => {
+  test('behavior: a native amount changed during a read does not reach the plan', async () => {
     const market = { ...midnightMarket, loanToken: wNative };
     const handle = createMockClient(base);
     mockRead(handle, {
       address: wNative,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
     mockRead(handle, {
       address: midnightMarket.midnight,
       abi: midnightAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       result: true,
     });
     const defaultRequest = handle.request.getMockImplementation();
     assert(defaultRequest);
-    const { promise: chainIdHeld, resolve: releaseChainId } =
-      Promise.withResolvers<void>();
+    const { promise: chainIdHeld, resolve: releaseChainId } = Promise.withResolvers<void>();
     const { promise: chainIdRequested, resolve: markChainIdRequested } =
       Promise.withResolvers<void>();
     handle.request.mockImplementation(async (args) => {
-      if (args.method === "eth_chainId") {
+      if (args.method === 'eth_chainId') {
         markChainIdRequested();
         await chainIdHeld;
       }
@@ -357,13 +337,13 @@ describe("prepareMidnightTakeLend", () => {
     const plan = await preparation;
 
     const step = plan.steps.at(-1);
-    assert(step?.action.type === "midnightTakeLend");
-    expect(step.action.inputs).not.toHaveProperty("nativeAssets");
+    assert(step?.action.type === 'midnightTakeLend');
+    expect(step.action.inputs).not.toHaveProperty('nativeAssets');
     expect(buildTransactions(plan).at(-1)?.value).toBe(0n);
   });
 
-  test.each(["midnightAuthorization", "midnightTakeLend"] as const)(
-    "error: InvalidTransactionPlanError for a signature reference on a restored %s step",
+  test.each(['midnightAuthorization', 'midnightTakeLend'] as const)(
+    'error: InvalidTransactionPlanError for a signature reference on a restored %s step',
     async (type) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: false }),
@@ -375,9 +355,7 @@ describe("prepareMidnightTakeLend", () => {
           ? { ...step, action: { ...step.action, signatureRequestIds: {} } }
           : step,
       );
-      expect(() =>
-        parseTransactionPlan(serializeTransactionPlan({ ...plan, steps })),
-      ).toThrow(
+      expect(() => parseTransactionPlan(serializeTransactionPlan({ ...plan, steps }))).toThrow(
         expect.objectContaining({
           constructor: InvalidTransactionPlanError,
           path: `$.steps[${index}].action.signatureRequestIds`,
@@ -386,8 +364,8 @@ describe("prepareMidnightTakeLend", () => {
     },
   );
 
-  test.each(["midnightAuthorization", "midnightTakeLend"] as const)(
-    "error: build and inspection throw InvalidTransactionPlanError for the signature reference restore rejects on a %s step",
+  test.each(['midnightAuthorization', 'midnightTakeLend'] as const)(
+    'error: build and inspection throw InvalidTransactionPlanError for the signature reference restore rejects on a %s step',
     async (type) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: false }),
@@ -398,9 +376,7 @@ describe("prepareMidnightTakeLend", () => {
         ...plan.steps[index],
         action: { ...plan.steps[index]?.action, signatureRequestIds: {} },
       } as (typeof plan.steps)[number];
-      const steps = plan.steps.map((step, stepIndex) =>
-        stepIndex === index ? tampered : step,
-      );
+      const steps = plan.steps.map((step, stepIndex) => (stepIndex === index ? tampered : step));
       const rejection = (stepIndex: number) =>
         expect.objectContaining({
           constructor: InvalidTransactionPlanError,
@@ -408,32 +384,24 @@ describe("prepareMidnightTakeLend", () => {
         });
       const tamperedPlan = { ...plan, steps };
 
-      expect(() =>
-        parseTransactionPlan(serializeTransactionPlan(tamperedPlan)),
-      ).toThrow(rejection(index));
+      expect(() => parseTransactionPlan(serializeTransactionPlan(tamperedPlan))).toThrow(
+        rejection(index),
+      );
       expect(() => buildTransactions(tamperedPlan)).toThrow(rejection(index));
-      expect(() => buildTransaction(tamperedPlan, tampered)).toThrow(
-        rejection(index),
-      );
-      expect(() => getPendingSignatureRequests(tamperedPlan)).toThrow(
-        rejection(index),
-      );
-      expect(() => buildTransaction(plan, tampered)).toThrow(
-        rejection(plan.steps.length),
-      );
+      expect(() => buildTransaction(tamperedPlan, tampered)).toThrow(rejection(index));
+      expect(() => getPendingSignatureRequests(tamperedPlan)).toThrow(rejection(index));
+      expect(() => buildTransaction(plan, tampered)).toThrow(rejection(plan.steps.length));
     },
   );
 
   test.each(MIDNIGHT_ACTION_TYPES)(
-    "error: build and inspection throw InvalidTransactionPlanError for a signature map on any %s step",
+    'error: build and inspection throw InvalidTransactionPlanError for a signature map on any %s step',
     async (type) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: false }),
         params,
       );
-      const index = plan.steps.findIndex(
-        ({ action }) => action.type === "midnightTakeLend",
-      );
+      const index = plan.steps.findIndex(({ action }) => action.type === 'midnightTakeLend');
       const swapped = {
         ...plan.steps[index]?.action,
         type,
@@ -445,9 +413,7 @@ describe("prepareMidnightTakeLend", () => {
       } as (typeof plan.steps)[number];
       const tamperedPlan = {
         ...plan,
-        steps: plan.steps.map((step, stepIndex) =>
-          stepIndex === index ? tampered : step,
-        ),
+        steps: plan.steps.map((step, stepIndex) => (stepIndex === index ? tampered : step)),
       };
       const rejection = (stepIndex: number) =>
         expect.objectContaining({
@@ -456,65 +422,56 @@ describe("prepareMidnightTakeLend", () => {
         });
 
       expect(() => buildTransactions(tamperedPlan)).toThrow(rejection(index));
-      expect(() => getPendingSignatureRequests(tamperedPlan)).toThrow(
-        rejection(index),
-      );
-      expect(() => buildTransaction(plan, tampered)).toThrow(
-        rejection(plan.steps.length),
-      );
+      expect(() => getPendingSignatureRequests(tamperedPlan)).toThrow(rejection(index));
+      expect(() => buildTransaction(plan, tampered)).toThrow(rejection(plan.steps.length));
     },
   );
 
   test.each([
     {
-      name: "expired deadline",
+      name: 'expired deadline',
       overrides: { expiresAt: Number(now) },
       error: ExpiredDeadlineError,
     },
     {
-      name: "deadline too far",
+      name: 'deadline too far',
       overrides: { expiresAt: Number(now + 3_601n) },
       error: MidnightTakeDeadlineTooFarError,
     },
     {
-      name: "offer in another market",
+      name: 'offer in another market',
       overrides: {
         takeableOffers: [midnightApiTake({ market: midnightOtherMarket })],
       },
       error: MidnightTakeableOfferMarketMismatchError,
     },
-  ] as const)(
-    "error: $error.name for $name before RPC",
-    async ({ overrides, error }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightTakeLend(client, { ...params, ...overrides }),
-      ).rejects.toBeInstanceOf(error);
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
-
-  test("error: [INV-05] ChainIdMismatchError for a client on another chain before prerequisites", async () => {
-    const { client, request } = createMockClient(mainnet);
+  ] as const)('error: $error.name for $name before RPC', async ({ overrides, error }) => {
+    const { client, request } = createMockClient(base);
     await expect(
-      prepareMidnightTakeLend(client, params),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
+      prepareMidnightTakeLend(client, { ...params, ...overrides }),
+    ).rejects.toBeInstanceOf(error);
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: [INV-05] ChainIdMismatchError for a transport on another chain before prerequisite reads", async () => {
+  test('error: [INV-05] ChainIdMismatchError for a client on another chain before prerequisites', async () => {
+    const { client, request } = createMockClient(mainnet);
+    await expect(prepareMidnightTakeLend(client, params)).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  test('error: [INV-05] ChainIdMismatchError for a transport on another chain before prerequisite reads', async () => {
     const { client, request } = createMockClient(base);
     const defaultRequest = request.getMockImplementation();
     assert(defaultRequest);
     request.mockImplementation(async (args) =>
-      args.method === "eth_chainId" ? "0x1" : defaultRequest(args),
+      args.method === 'eth_chainId' ? '0x1' : defaultRequest(args),
     );
-    await expect(
-      prepareMidnightTakeLend(client, params),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(request.mock.calls.map(([args]) => args.method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(prepareMidnightTakeLend(client, params)).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(request.mock.calls.map(([args]) => args.method)).toEqual(['eth_chainId']);
   });
 
   test("behavior: a fill's nested params resolve to the market the entity flow encodes", async () => {
@@ -528,7 +485,7 @@ describe("prepareMidnightTakeLend", () => {
       },
     );
     const [step] = plan.steps;
-    assert(step?.action.type === "midnightTakeLend");
+    assert(step?.action.type === 'midnightTakeLend');
     expect(step.action.inputs.takeableOffers[0]?.offer.market).toEqual(
       MarketUtils.toStruct(midnightMarket),
     );
@@ -536,7 +493,7 @@ describe("prepareMidnightTakeLend", () => {
     expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
   });
 
-  test("behavior: drops bundle-reverting offers and keeps dead offers like the entity flow", async () => {
+  test('behavior: drops bundle-reverting offers and keeps dead offers like the entity flow', async () => {
     const live = midnightApiTake();
     const selfTake = midnightApiTake({ maker: account });
     const outOfRange = midnightApiTake({ tick: MAX_TICK + 1n });
@@ -545,38 +502,37 @@ describe("prepareMidnightTakeLend", () => {
       { ...params, takeableOffers: [live, selfTake, outOfRange] },
     );
     const step = plan.steps.at(-1);
-    assert(step?.action.type === "midnightTakeLend");
-    expect(
-      step.action.inputs.takeableOffers.map(({ offer }) => offer.maker),
-    ).toEqual([live.offer.maker, account]);
-    expect(
-      step.action.inputs.takeableOffers.map(({ offer }) => offer.tick),
-    ).toEqual([live.offer.tick, selfTake.offer.tick]);
+    assert(step?.action.type === 'midnightTakeLend');
+    expect(step.action.inputs.takeableOffers.map(({ offer }) => offer.maker)).toEqual([
+      live.offer.maker,
+      account,
+    ]);
+    expect(step.action.inputs.takeableOffers.map(({ offer }) => offer.tick)).toEqual([
+      live.offer.tick,
+      selfTake.offer.tick,
+    ]);
   });
 
   test.each([
     {
-      name: "only self-made offers",
+      name: 'only self-made offers',
       overrides: { takeableOffers: [midnightApiTake({ maker: account })] },
       error: MidnightTakeableOffersNotFillableError,
     },
     {
-      name: "a continuous fee cap below the market fee",
+      name: 'a continuous fee cap below the market fee',
       overrides: { marketData: lendMarketData(midnightMarket, 18) },
       error: MidnightContinuousFeeAboveMaxError,
     },
-  ] as const)(
-    "error: $error.name for $name before RPC",
-    async ({ overrides, error }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightTakeLend(client, { ...params, ...overrides }),
-      ).rejects.toBeInstanceOf(error);
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+  ] as const)('error: $error.name for $name before RPC', async ({ overrides, error }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightTakeLend(client, { ...params, ...overrides }),
+    ).rejects.toBeInstanceOf(error);
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test("error: InvalidBigIntInputError for a numeric now before RPC", async () => {
+  test('error: InvalidBigIntInputError for a numeric now before RPC', async () => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightTakeLend(client, {
@@ -585,50 +541,48 @@ describe("prepareMidnightTakeLend", () => {
       }),
     ).rejects.toMatchObject({
       constructor: InvalidBigIntInputError,
-      field: "now",
+      field: 'now',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidTransactionPlanError for a mistyped units target before RPC", async () => {
+  test('error: InvalidTransactionPlanError for a mistyped units target before RPC', async () => {
     const { client, request } = createMockClient(base);
     const target = {
-      type: "unit",
+      type: 'unit',
       units: 100n,
       maxBuyerAssets: 100n,
-    } as unknown as MidnightTakeLendPlanParams["target"];
-    await expect(
-      prepareMidnightTakeLend(client, { ...params, target }),
-    ).rejects.toMatchObject({
+    } as unknown as MidnightTakeLendPlanParams['target'];
+    await expect(prepareMidnightTakeLend(client, { ...params, target })).rejects.toMatchObject({
       constructor: InvalidTransactionPlanError,
-      path: "$.target.type",
-      reason: "expected assets or units",
+      path: '$.target.type',
+      reason: 'expected assets or units',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: MidnightCalldataEncodingError for a malformed offer field before RPC", async () => {
+  test('error: MidnightCalldataEncodingError for a malformed offer field before RPC', async () => {
     const { client, request } = createMockClient(base);
     const fill = midnightApiTake();
     await expect(
       prepareMidnightTakeLend(client, {
         ...params,
-        takeableOffers: [{ ...fill, offer: { ...fill.offer, group: "0x01" } }],
+        takeableOffers: [{ ...fill, offer: { ...fill.offer, group: '0x01' } }],
       }),
     ).rejects.toMatchObject({
       constructor: MidnightCalldataEncodingError,
-      input: "takeableOffers[0].offer.group",
+      input: 'takeableOffers[0].offer.group',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: MissingContractCodeError for missing bundle code before reading prerequisites", async () => {
+  test('error: MissingContractCodeError for missing bundle code before reading prerequisites', async () => {
     const { client, request } = createMockClient(base);
     const defaultRequest = request.getMockImplementation();
     assert(defaultRequest);
     request.mockImplementation(async (args) => {
-      if (args.method === "eth_getCode" && args.params?.[0] === spender) {
-        return "0x";
+      if (args.method === 'eth_getCode' && args.params?.[0] === spender) {
+        return '0x';
       }
       return defaultRequest(args);
     });
@@ -636,47 +590,45 @@ describe("prepareMidnightTakeLend", () => {
     await expect(preparation).rejects.toBeInstanceOf(MissingContractCodeError);
     await expect(preparation).rejects.toMatchObject({
       address: spender,
-      role: "midnightBundlesV2",
+      role: 'midnightBundlesV2',
     });
     const methods = request.mock.calls.map(([args]) => args.method);
-    expect(methods).not.toContain("eth_call");
-    expect(methods.filter((method) => method === "eth_chainId")).toHaveLength(
-      1,
-    );
+    expect(methods).not.toContain('eth_call');
+    expect(methods.filter((method) => method === 'eth_chainId')).toHaveLength(1);
   });
 
   test.each([
     {
-      field: "maxContinuousFee",
+      field: 'maxContinuousFee',
       error: InvalidBigIntInputError,
       overrides: { maxContinuousFee: 17 },
     },
     {
-      field: "target.assets",
+      field: 'target.assets',
       error: InvalidBigIntInputError,
-      overrides: { target: { type: "assets", assets: 100, minUnits: 100n } },
+      overrides: { target: { type: 'assets', assets: 100, minUnits: 100n } },
     },
     {
-      field: "target.minUnits",
+      field: 'target.minUnits',
       error: InvalidBigIntInputError,
-      overrides: { target: { type: "assets", assets: 100n, minUnits: 100 } },
+      overrides: { target: { type: 'assets', assets: 100n, minUnits: 100 } },
     },
     {
-      field: "target.units",
+      field: 'target.units',
       error: InvalidBigIntInputError,
       overrides: {
-        target: { type: "units", units: 100, maxBuyerAssets: 100n },
+        target: { type: 'units', units: 100, maxBuyerAssets: 100n },
       },
     },
     {
-      field: "target.maxBuyerAssets",
+      field: 'target.maxBuyerAssets',
       error: InvalidBigIntInputError,
       overrides: {
-        target: { type: "units", units: 100n, maxBuyerAssets: 100 },
+        target: { type: 'units', units: 100n, maxBuyerAssets: 100 },
       },
     },
     {
-      field: "takeableOffers[0].offer.maxUnits",
+      field: 'takeableOffers[0].offer.maxUnits',
       error: MidnightCalldataEncodingError,
       overrides: {
         takeableOffers: [
@@ -687,28 +639,22 @@ describe("prepareMidnightTakeLend", () => {
         ],
       },
     },
-  ])(
-    "error: $error.name for a numeric $field before RPC",
-    async ({ field, overrides, error }) => {
-      const { client, request } = createMockClient(base);
-      const preparation = prepareMidnightTakeLend(client, {
-        ...params,
-        ...overrides,
-      } as unknown as MidnightTakeLendPlanParams);
-      await expect(preparation).rejects.toMatchObject(
-        error === InvalidBigIntInputError
-          ? { constructor: error, field }
-          : { constructor: error, input: field },
-      );
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+  ])('error: $error.name for a numeric $field before RPC', async ({ field, overrides, error }) => {
+    const { client, request } = createMockClient(base);
+    const preparation = prepareMidnightTakeLend(client, {
+      ...params,
+      ...overrides,
+    } as unknown as MidnightTakeLendPlanParams);
+    await expect(preparation).rejects.toMatchObject(
+      error === InvalidBigIntInputError
+        ? { constructor: error, field }
+        : { constructor: error, input: field },
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test.each([
-    params.target,
-    { type: "units", units: 100n, maxBuyerAssets: 100n },
-  ] as const)(
-    "behavior: the $type plan drops cyclic quote and target metadata without changing bytes",
+  test.each([params.target, { type: 'units', units: 100n, maxBuyerAssets: 100n }] as const)(
+    'behavior: the $type plan drops cyclic quote and target metadata without changing bytes',
     async (target) => {
       const client = clientWithState({
         allowance: maxUint256,
@@ -743,20 +689,18 @@ describe("prepareMidnightTakeLend", () => {
       const plan = await prepareMidnightTakeLend(client, enriched);
 
       expect(plan).toEqual(clean);
-      expect(serializeTransactionPlan(plan)).toBe(
-        serializeTransactionPlan(clean),
-      );
+      expect(serializeTransactionPlan(plan)).toBe(serializeTransactionPlan(clean));
       expect(buildTransactions(plan)).toEqual(buildTransactions(clean));
     },
   );
 
-  test("behavior: unknown stored fields cannot change built calldata", async () => {
+  test('behavior: unknown stored fields cannot change built calldata', async () => {
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: maxUint256, authorized: true }),
       params,
     );
     const [step] = plan.steps;
-    assert(step?.action.type === "midnightTakeLend");
+    assert(step?.action.type === 'midnightTakeLend');
     const { inputs } = step.action;
     const metadata = { timestamp: true };
     const shadowMarket = { ...inputs.market, loanToken: wNative };
@@ -787,8 +731,8 @@ describe("prepareMidnightTakeLend", () => {
     expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
   });
 
-  test.each(["maxUnits", "maxAssets"] as const)(
-    "error: InvalidTransactionPlanError for a stored offer %s above uint128",
+  test.each(['maxUnits', 'maxAssets'] as const)(
+    'error: InvalidTransactionPlanError for a stored offer %s above uint128',
     async (field) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: true }),
@@ -807,7 +751,7 @@ describe("prepareMidnightTakeLend", () => {
     },
   );
 
-  test("error: InvalidTransactionPlanError for restoring malformed fill fields or mismatched prerequisite context", async () => {
+  test('error: InvalidTransactionPlanError for restoring malformed fill fields or mismatched prerequisite context', async () => {
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: 0n, authorized: false }),
       params,
@@ -824,21 +768,19 @@ describe("prepareMidnightTakeLend", () => {
       ),
     ]) {
       expect(tampered).not.toBe(serialized);
-      expect(() => parseTransactionPlan(tampered)).toThrow(
-        InvalidTransactionPlanError,
-      );
+      expect(() => parseTransactionPlan(tampered)).toThrow(InvalidTransactionPlanError);
     }
   });
 
   test.each([1_599n, 1_601n, 2n ** 128n])(
-    "error: restore throws InvalidTransactionPlanError for a stored deadline of %s that differs from expiresAt",
+    'error: restore throws InvalidTransactionPlanError for a stored deadline of %s that differs from expiresAt',
     async (deadline) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: true }),
         params,
       );
       const [step] = plan.steps;
-      assert(step?.action.type === "midnightTakeLend");
+      assert(step?.action.type === 'midnightTakeLend');
       const serialized = serializeTransactionPlan({
         ...plan,
         steps: [
@@ -854,25 +796,25 @@ describe("prepareMidnightTakeLend", () => {
       expect(() => parseTransactionPlan(serialized)).toThrow(
         expect.objectContaining({
           constructor: InvalidTransactionPlanError,
-          path: "$.steps[0].action.inputs.deadline",
+          path: '$.steps[0].action.inputs.deadline',
           reason:
             deadline < 1_600n
-              ? "expected a deadline no earlier than expiresAt"
-              : "expected the plan expiresAt",
+              ? 'expected a deadline no earlier than expiresAt'
+              : 'expected the plan expiresAt',
         }),
       );
     },
   );
 
   test.each([1_599n, 1_601n, 2n ** 128n])(
-    "error: build functions throw InvalidTransactionPlanError for a deadline of %s that differs from expiresAt",
+    'error: build functions throw InvalidTransactionPlanError for a deadline of %s that differs from expiresAt',
     async (deadline) => {
       const plan = await prepareMidnightTakeLend(
         clientWithState({ allowance: maxUint256, authorized: true }),
         params,
       );
       const [step] = plan.steps;
-      assert(step?.action.type === "midnightTakeLend");
+      assert(step?.action.type === 'midnightTakeLend');
       const tampered = {
         ...step,
         action: {
@@ -882,62 +824,56 @@ describe("prepareMidnightTakeLend", () => {
       };
       const error = expect.objectContaining({
         constructor: InvalidTransactionPlanError,
-        path: "$.steps[0].action.inputs.deadline",
+        path: '$.steps[0].action.inputs.deadline',
       });
-      expect(() => buildTransactions({ ...plan, steps: [tampered] })).toThrow(
-        error,
-      );
-      expect(() =>
-        buildTransaction({ ...plan, steps: [tampered] }, tampered),
-      ).toThrow(error);
-      expect(() =>
-        buildTransaction(plan, { ...tampered, id: "separate" }),
-      ).toThrow(error);
+      expect(() => buildTransactions({ ...plan, steps: [tampered] })).toThrow(error);
+      expect(() => buildTransaction({ ...plan, steps: [tampered] }, tampered)).toThrow(error);
+      expect(() => buildTransaction(plan, { ...tampered, id: 'separate' })).toThrow(error);
     },
   );
 
-  test("error: InvalidTransactionPlanError on a directly built step with an unknown target type", async () => {
+  test('error: InvalidTransactionPlanError on a directly built step with an unknown target type', async () => {
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: maxUint256, authorized: true }),
       params,
     );
     const [step] = plan.steps;
-    assert(step?.action.type === "midnightTakeLend");
+    assert(step?.action.type === 'midnightTakeLend');
     const edited = {
       ...step,
       action: {
         ...step.action,
         inputs: {
           ...step.action.inputs,
-          target: { type: "shares", units: 100n, maxBuyerAssets: 100n },
+          target: { type: 'shares', units: 100n, maxBuyerAssets: 100n },
         },
       },
     } as unknown as typeof step;
     const editedPlan = { ...plan, steps: [edited] };
-    expect(() =>
-      parseTransactionPlan(serializeTransactionPlan(editedPlan)),
-    ).toThrow(InvalidTransactionPlanError);
+    expect(() => parseTransactionPlan(serializeTransactionPlan(editedPlan))).toThrow(
+      InvalidTransactionPlanError,
+    );
     const expected = expect.objectContaining({
       constructor: InvalidTransactionPlanError,
-      path: "$.inputs.target.type",
+      path: '$.inputs.target.type',
     });
     expect(() => buildTransactions(editedPlan)).toThrow(expected);
     expect(() => buildTransaction(editedPlan, edited)).toThrow(expected);
   });
 
-  test("error: InvalidTransactionPlanError for a different chain in either stored market tuple", async () => {
+  test('error: InvalidTransactionPlanError for a different chain in either stored market tuple', async () => {
     const plan = await prepareMidnightTakeLend(
       clientWithState({ allowance: maxUint256, authorized: true }),
       params,
     );
     const [step] = plan.steps;
-    assert(step?.action.type === "midnightTakeLend");
+    assert(step?.action.type === 'midnightTakeLend');
     const { inputs } = step.action;
     const otherChainId = BigInt(mainnet.id);
     for (const [path, overrides] of [
-      ["market", { market: { ...inputs.market, chainId: otherChainId } }],
+      ['market', { market: { ...inputs.market, chainId: otherChainId } }],
       [
-        "takeableOffers[0].offer.market",
+        'takeableOffers[0].offer.market',
         {
           takeableOffers: inputs.takeableOffers.map((fill) => ({
             ...fill,

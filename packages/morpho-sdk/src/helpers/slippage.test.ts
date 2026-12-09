@@ -1,27 +1,24 @@
-import {
-  type AccrualVault,
-  AccrualVaultV2,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import fc from "fast-check";
-import { describe, expect, test } from "vitest";
+import { type AccrualVault, AccrualVaultV2, MathLib } from '@morpho-org/blue-sdk';
+import fc from 'fast-check';
+import { describe, expect, test } from 'vitest';
+
 import {
   ExcessiveSlippageToleranceError,
   NegativeInputError,
   NonPositiveInputError,
   VaultV2ForceWithdrawZeroSharePriceError,
-} from "../types/index.js";
-import { MAX_SLIPPAGE_TOLERANCE } from "./constant.js";
+} from '../types/index.js';
+import { MAX_SLIPPAGE_TOLERANCE } from './constant.js';
 import {
   computeMinForceWithdrawSharePrice,
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
-} from "./slippage.js";
+} from './slippage.js';
 
 const slippage03 = (3n * MathLib.WAD) / 1000n; // 0.3%
 
-describe("computeMinForceWithdrawSharePrice", () => {
-  test("default", () => {
+describe('computeMinForceWithdrawSharePrice', () => {
+  test('default', () => {
     // 1000 assets over 1000 shares at a 0.3% tolerance.
     expect(
       computeMinForceWithdrawSharePrice({
@@ -32,7 +29,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toBe(MathLib.wToRay(MathLib.WAD - slippage03));
   });
 
-  test("behavior: scales down with the tolerance", () => {
+  test('behavior: scales down with the tolerance', () => {
     const tight = computeMinForceWithdrawSharePrice({
       withdrawnAssets: 1_000n,
       sharesBurnt: 1_000n,
@@ -48,7 +45,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     expect(loose).toBeLessThan(tight);
   });
 
-  test("behavior: a penalty lowers the bound below the raw share price", () => {
+  test('behavior: a penalty lowers the bound below the raw share price', () => {
     // 51 assets debited, 50 withdrawn: the penalty is deducted from what the user receives.
     const withPenalty = computeMinForceWithdrawSharePrice({
       withdrawnAssets: 50n,
@@ -59,7 +56,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     expect(withPenalty).toBeLessThan(MathLib.RAY);
   });
 
-  test("behavior: rounds the bound down so a faithful snapshot never trips the check", () => {
+  test('behavior: rounds the bound down so a faithful snapshot never trips the check', () => {
     const minSharePriceE27 = computeMinForceWithdrawSharePrice({
       withdrawnAssets: 50n,
       sharesBurnt: 53n,
@@ -67,12 +64,10 @@ describe("computeMinForceWithdrawSharePrice", () => {
     });
 
     // The on-chain check is `mulDivDown(withdrawn, RAY, sharesBurnt) >= minSharePriceE27`.
-    expect(MathLib.mulDivDown(50n, MathLib.RAY, 53n)).toBeGreaterThanOrEqual(
-      minSharePriceE27,
-    );
+    expect(MathLib.mulDivDown(50n, MathLib.RAY, 53n)).toBeGreaterThanOrEqual(minSharePriceE27);
   });
 
-  test("error: NonPositiveInputError on zero withdrawn assets", () => {
+  test('error: NonPositiveInputError on zero withdrawn assets', () => {
     expect(() =>
       computeMinForceWithdrawSharePrice({
         withdrawnAssets: 0n,
@@ -82,7 +77,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: NonPositiveInputError on zero shares burnt", () => {
+  test('error: NonPositiveInputError on zero shares burnt', () => {
     expect(() =>
       computeMinForceWithdrawSharePrice({
         withdrawnAssets: 1_000n,
@@ -94,7 +89,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
 
   // Security invariant (root AGENTS.md §5): the contract reads `minSharePriceE27 == 0` as "no
   // bound", so a floor that rounds down to zero must fail loudly rather than ship an unbounded exit.
-  test("error: VaultV2ForceWithdrawZeroSharePriceError when the floor rounds down to zero", () => {
+  test('error: VaultV2ForceWithdrawZeroSharePriceError when the floor rounds down to zero', () => {
     // One wei withdrawn against a burn larger than RAY cannot price above zero at 1e27 scale.
     expect(() =>
       computeMinForceWithdrawSharePrice({
@@ -105,7 +100,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toThrow(VaultV2ForceWithdrawZeroSharePriceError);
   });
 
-  test("behavior: the smallest non-zero floor is returned rather than rejected", () => {
+  test('behavior: the smallest non-zero floor is returned rather than rejected', () => {
     // The largest burn one withdrawn wei can still price above zero at 1e27 scale; one wei more
     // rounds the floor to zero, which is the case the test above pins.
     expect(
@@ -117,7 +112,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toBe(1n);
   });
 
-  test("behavior: accepts the maximum slippage tolerance", () => {
+  test('behavior: accepts the maximum slippage tolerance', () => {
     expect(
       computeMinForceWithdrawSharePrice({
         withdrawnAssets: 1_000n,
@@ -127,7 +122,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toBe(MathLib.wToRay(MathLib.WAD - MAX_SLIPPAGE_TOLERANCE));
   });
 
-  test("error: NegativeInputError when slippage is negative", () => {
+  test('error: NegativeInputError when slippage is negative', () => {
     expect(() =>
       computeMinForceWithdrawSharePrice({
         withdrawnAssets: 1_000n,
@@ -137,7 +132,7 @@ describe("computeMinForceWithdrawSharePrice", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("error: ExcessiveSlippageToleranceError above the SDK maximum", () => {
+  test('error: ExcessiveSlippageToleranceError above the SDK maximum', () => {
     expect(() =>
       computeMinForceWithdrawSharePrice({
         withdrawnAssets: 1_000n,
@@ -148,8 +143,8 @@ describe("computeMinForceWithdrawSharePrice", () => {
   });
 });
 
-describe("computeVaultMaxSharePrice", () => {
-  test("behavior: accrues through the supplied bundles deadline", () => {
+describe('computeVaultMaxSharePrice', () => {
+  test('behavior: accrues through the supplied bundles deadline', () => {
     const deadline = 1_800_010_800n;
     let accruedAt: bigint | undefined;
     const vaultData = {
@@ -170,13 +165,13 @@ describe("computeVaultMaxSharePrice", () => {
     expect(accruedAt).toBe(deadline);
   });
 
-  test("behavior: previews shares rounding down, matching the on-chain ERC-4626 deposit()", () => {
-    const roundings: ("Up" | "Down")[] = [];
-    const toShares = (_assets: bigint, rounding: "Up" | "Down") => {
+  test('behavior: previews shares rounding down, matching the on-chain ERC-4626 deposit()', () => {
+    const roundings: ('Up' | 'Down')[] = [];
+    const toShares = (_assets: bigint, rounding: 'Up' | 'Down') => {
       roundings.push(rounding);
       // Vault V1's own default (`"Up"`) would preview 3n here; the on-chain
       // `vault.deposit(...)` share count is rounded down, i.e. 2n.
-      return rounding === "Down" ? 2n : 3n;
+      return rounding === 'Down' ? 2n : 3n;
     };
     const vaultData = {
       toShares,
@@ -190,16 +185,14 @@ describe("computeVaultMaxSharePrice", () => {
       slippageTolerance: 0n,
     });
 
-    expect(roundings).toEqual(["Down", "Down"]);
+    expect(roundings).toEqual(['Down', 'Down']);
     // Rounding down previews fewer shares, which loosens (raises) the bound relative to the
     // `"Up"` default; the reverse would falsely tighten the bound and revert small V1 deposits
     // at zero slippage tolerance.
-    expect(maxSharePrice).toBe(
-      MathLib.mulDivUp(7n, MathLib.wToRay(MathLib.WAD), 2n),
-    );
+    expect(maxSharePrice).toBe(MathLib.mulDivUp(7n, MathLib.wToRay(MathLib.WAD), 2n));
   });
 
-  test("behavior: is monotonic in slippage tolerance", () => {
+  test('behavior: is monotonic in slippage tolerance', () => {
     const vaultData = {
       toShares: (assets: bigint) => assets,
       accrueInterest: () => ({ toShares: (assets: bigint) => assets }),
@@ -234,7 +227,7 @@ describe("computeVaultMaxSharePrice", () => {
     );
   });
 
-  test("behavior: bounds a declining Vault V2 price at the pre-accrual snapshot", () => {
+  test('behavior: bounds a declining Vault V2 price at the pre-accrual snapshot', () => {
     // An idle Vault V2 still charges its management fee, minting shares against an unchanged
     // `_totalAssets`: the deadline preview yields *more* shares, i.e. a *lower* price, than the
     // current one. Bounding on the deadline snapshot alone would false-revert `SlippageExceeded`
@@ -255,7 +248,7 @@ describe("computeVaultMaxSharePrice", () => {
     ).toBe(MathLib.mulDivUp(100n, MathLib.wToRay(MathLib.WAD), 100n));
   });
 
-  test("behavior: keeps a rising price bounded on the deadline-accrued preview", () => {
+  test('behavior: keeps a rising price bounded on the deadline-accrued preview', () => {
     // The common case: interest raises the price, so the deadline preview yields fewer shares
     // and remains the binding endpoint.
     const vaultData = {
@@ -274,7 +267,7 @@ describe("computeVaultMaxSharePrice", () => {
   });
 });
 
-describe("computeVaultMaxShareAllowance", () => {
+describe('computeVaultMaxShareAllowance', () => {
   const vaultData = (lostAssets?: bigint) =>
     ({
       lostAssets,
@@ -282,7 +275,7 @@ describe("computeVaultMaxShareAllowance", () => {
       accrueInterest: () => ({ toShares: () => 12n }),
     }) as unknown as AccrualVault;
 
-  test("behavior: widens MetaMorpho 1.0 against loss realization", () => {
+  test('behavior: widens MetaMorpho 1.0 against loss realization', () => {
     expect(
       computeVaultMaxShareAllowance({
         vaultData: vaultData(),
@@ -293,7 +286,7 @@ describe("computeVaultMaxShareAllowance", () => {
     ).toBe(14n);
   });
 
-  test("behavior: keeps the MetaMorpho 1.1 lost-assets-clamped cap exact", () => {
+  test('behavior: keeps the MetaMorpho 1.1 lost-assets-clamped cap exact', () => {
     expect(
       computeVaultMaxShareAllowance({
         vaultData: vaultData(0n),
@@ -304,12 +297,12 @@ describe("computeVaultMaxShareAllowance", () => {
     ).toBe(12n);
   });
 
-  test.each(["MetaMorpho 1.0", "Vault V2"] as const)(
-    "behavior: covers the full permitted price decline for %s",
+  test.each(['MetaMorpho 1.0', 'Vault V2'] as const)(
+    'behavior: covers the full permitted price decline for %s',
     (version) => {
       const preview = { toShares: () => 100n };
       const snapshot =
-        version === "Vault V2"
+        version === 'Vault V2'
           ? (Object.assign(Object.create(AccrualVaultV2.prototype), {
               ...preview,
               lastUpdate: 1_800_000_000n,
@@ -331,7 +324,7 @@ describe("computeVaultMaxShareAllowance", () => {
     },
   );
 
-  test("behavior: authorizes the minimum whole-share cap covering the price floor", () => {
+  test('behavior: authorizes the minimum whole-share cap covering the price floor', () => {
     fc.assert(
       fc.property(
         fc.bigInt({ min: 1n, max: (1n << 128n) - 1n }),

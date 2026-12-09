@@ -1,6 +1,7 @@
-import { MathLib } from "../../math/index.js";
-import type { BigIntish } from "../../types.js";
-import type { IVaultV2BlueMarketPublicAllocatorConfig } from "./VaultV2BlueMarketPublicAllocatorConfig.js";
+import type { BigIntish } from '../../types.js';
+import type { IVaultV2BlueMarketPublicAllocatorConfig } from './VaultV2BlueMarketPublicAllocatorConfig.js';
+
+import { MathLib } from '../../math/index.js';
 
 /** Deterministic helpers for Vault V2 adapter-market BluePublicAllocator configuration. */
 export namespace VaultV2BlueMarketPublicAllocatorConfigUtils {
@@ -22,7 +23,7 @@ export namespace VaultV2BlueMarketPublicAllocatorConfigUtils {
    * ```
    */
   export function getMaxIn(
-    config: Pick<IVaultV2BlueMarketPublicAllocatorConfig, "absoluteCap">,
+    config: Pick<IVaultV2BlueMarketPublicAllocatorConfig, 'absoluteCap'>,
     allocation: BigIntish,
   ) {
     return MathLib.zeroFloorSub(config.absoluteCap, allocation);

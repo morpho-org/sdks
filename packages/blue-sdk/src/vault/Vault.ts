@@ -1,15 +1,14 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { UnknownMarketAllocationError } from "../errors.js";
-import { MarketUtils } from "../market/index.js";
-import { MathLib, type RoundingDirection } from "../math/index.js";
-import { VaultToken } from "../token/index.js";
-import type { Address, BigIntish, MarketId } from "../types.js";
-import { type CapacityLimit, CapacityLimitReason } from "../utils.js";
-import type { IVaultConfig } from "./VaultConfig.js";
-import {
-  type IVaultMarketAllocation,
-  VaultMarketAllocation,
-} from "./VaultMarketAllocation.js";
+import { Time } from '@morpho-org/morpho-ts';
+
+import type { Address, BigIntish, MarketId } from '../types.js';
+import type { IVaultConfig } from './VaultConfig.js';
+
+import { UnknownMarketAllocationError } from '../errors.js';
+import { MarketUtils } from '../market/index.js';
+import { MathLib, type RoundingDirection } from '../math/index.js';
+import { VaultToken } from '../token/index.js';
+import { type CapacityLimit, CapacityLimitReason } from '../utils.js';
+import { type IVaultMarketAllocation, VaultMarketAllocation } from './VaultMarketAllocation.js';
 
 /** Pending governance value and the timestamp at which it becomes valid. */
 export interface Pending<T> {
@@ -47,12 +46,12 @@ export class Vault extends VaultToken implements IVault {
   /**
    * The vault's share token's name.
    */
-  public declare readonly name: string;
+  declare public readonly name: string;
 
   /**
    * The vault's share token's symbol.
    */
-  public declare readonly symbol: string;
+  declare public readonly symbol: string;
 
   /**
    * The MetaMorpho vault's owner address.
@@ -208,7 +207,7 @@ export class Vault extends VaultToken implements IVault {
    * // assets satisfies bigint
    * ```
    */
-  public toAssets(shares: BigIntish, rounding: RoundingDirection = "Down") {
+  public toAssets(shares: BigIntish, rounding: RoundingDirection = 'Down') {
     return this._unwrap(shares, rounding);
   }
 
@@ -231,7 +230,7 @@ export class Vault extends VaultToken implements IVault {
    * // shares satisfies bigint
    * ```
    */
-  public toShares(assets: BigIntish, rounding: RoundingDirection = "Up") {
+  public toShares(assets: BigIntish, rounding: RoundingDirection = 'Up') {
     return this._wrap(assets, rounding);
   }
 }
@@ -245,8 +244,7 @@ export interface CollateralAllocation {
 }
 
 /** Plain input shape for a MetaMorpho vault paired with accrued market allocations. */
-export interface IAccrualVault
-  extends Omit<IVault, "withdrawQueue" | "totalAssets"> {}
+export interface IAccrualVault extends Omit<IVault, 'withdrawQueue' | 'totalAssets'> {}
 
 /** Represents a MetaMorpho vault with accrued market allocation state. */
 export class AccrualVault extends Vault implements IAccrualVault {
@@ -274,7 +272,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
      * The allocation of the vault on each market of the withdraw queue,
      * in the same order as the withdraw queue.
      */
-    allocations: Omit<IVaultMarketAllocation, "proportion">[],
+    allocations: Omit<IVaultMarketAllocation, 'proportion'>[],
   ) {
     const realTotalAssets = allocations.reduce(
       (total, { position }) => total + position.supplyAssets,
@@ -286,10 +284,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
       totalAssets:
         vault.lostAssets == null
           ? realTotalAssets
-          : MathLib.max(
-              realTotalAssets + vault.lostAssets,
-              vault.lastTotalAssets,
-            ),
+          : MathLib.max(realTotalAssets + vault.lostAssets, vault.lastTotalAssets),
     });
 
     this.allocations = new Map(
@@ -344,10 +339,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
   get liquidity() {
     return this.allocations
       .values()
-      .reduce(
-        (total, { position }) => total + position.withdrawCapacityLimit.value,
-        0n,
-      );
+      .reduce((total, { position }) => total + position.withdrawCapacityLimit.value, 0n);
   }
 
   /**
@@ -417,9 +409,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
     return (
       this.allocations.values().reduce((total, { position }) => {
         const assets = position.supplyAssets;
-        return assets === 0n
-          ? total
-          : total + position.market.getAvgSupplyRate(timestamp) * assets;
+        return assets === 0n ? total : total + position.market.getAvgSupplyRate(timestamp) * assets;
       }, 0n) / this.totalAssets
     );
   }
@@ -541,7 +531,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
    * ```
    */
   public maxDeposit(assets: BigIntish): CapacityLimit {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     assets = BigInt(assets);
 
     const suppliable = this.allocations
@@ -550,9 +540,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
         (total, { config: { cap }, position: { marketId, supplyAssets } }) =>
           MathLib.min(
             total +
-              (this.supplyQueue.includes(marketId)
-                ? MathLib.zeroFloorSub(cap, supplyAssets)
-                : 0n),
+              (this.supplyQueue.includes(marketId) ? MathLib.zeroFloorSub(cap, supplyAssets) : 0n),
             MathLib.MAX_UINT_256,
           ),
         0n,
@@ -677,7 +665,7 @@ export class AccrualVault extends Vault implements IAccrualVault {
 
     vault.totalAssets -= feeAssets;
 
-    const feeShares = vault.toShares(feeAssets, "Down");
+    const feeShares = vault.toShares(feeAssets, 'Down');
 
     vault.totalAssets += feeAssets;
     vault.totalSupply += feeShares;

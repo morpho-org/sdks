@@ -1,10 +1,12 @@
-import type { Address } from "@morpho-org/blue-sdk";
-import { getPermit2TransferFromTypedData } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { maxUint256, type WalletClient } from "viem";
-import { signAndVerifyTypedData } from "../../../helpers/signAndVerifyTypedData.js";
-import { validateUint256Field } from "../../../helpers/validate.js";
-import { validateRequirementSpender } from "../../../helpers/validateRequirementSpender.js";
+import type { Address } from '@morpho-org/blue-sdk';
+
+import { getPermit2TransferFromTypedData } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { maxUint256, type WalletClient } from 'viem';
+
+import { signAndVerifyTypedData } from '../../../helpers/signAndVerifyTypedData.js';
+import { validateUint256Field } from '../../../helpers/validate.js';
+import { validateRequirementSpender } from '../../../helpers/validateRequirementSpender.js';
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
@@ -12,14 +14,13 @@ import {
   type Permit2SignatureTransferRequirementSignature,
   type ReferenceTimestampParams,
   type Requirement,
-} from "../../../types/index.js";
+} from '../../../types/index.js';
 
 /**
  * Parameters for {@link encodeErc20Permit2SignatureTransfer}.
  * @deprecated The SDK no longer requests Permit2 funding; use ERC-2612 permits or ERC-20 approvals.
  */
-export interface EncodeErc20Permit2SignatureTransferParams
-  extends ReferenceTimestampParams {
+export interface EncodeErc20Permit2SignatureTransferParams extends ReferenceTimestampParams {
   /** ERC-20 token pulled through Permit2. */
   readonly token: Address;
   /** Registered fixed bundles deployment receiving permission to pull the token. */
@@ -42,17 +43,15 @@ export type Erc20Permit2SignatureTransferInput =
   };
 
 /** Shared pure bounds check; the public boundary calls this before observing its legacy clock. */
-const validateTransferQuantities = (
-  params: EncodeErc20Permit2SignatureTransferParams,
-): void => {
-  validateUint256Field("amount", params.amount);
-  validateUint256Field("nonce", params.nonce);
+const validateTransferQuantities = (params: EncodeErc20Permit2SignatureTransferParams): void => {
+  validateUint256Field('amount', params.amount);
+  validateUint256Field('nonce', params.nonce);
   if (params.deadline <= 0n) {
-    throw new NonPositiveInputError("deadline", params.deadline);
+    throw new NonPositiveInputError('deadline', params.deadline);
   }
   if (params.deadline > maxUint256) {
     throw new InputExceedsMaxError({
-      field: "deadline",
+      field: 'deadline',
       value: params.deadline,
       max: maxUint256,
     });
@@ -80,9 +79,9 @@ export const parseErc20Permit2SignatureTransfer = (
   validateRequirementSpender({
     chainId: input.chainId,
     spender: input.spender,
-    allowed: ["vaultBundlesV1", "blueBundlesV1"],
+    allowed: ['vaultBundlesV1', 'blueBundlesV1'],
   });
-  getChainAddress(input.chainId, "permit2"); // Reject missing canonical deployment before constructing typed data.
+  getChainAddress(input.chainId, 'permit2'); // Reject missing canonical deployment before constructing typed data.
   return { ...input } as Erc20Permit2SignatureTransferInput;
 };
 
@@ -120,16 +119,19 @@ export const parseErc20Permit2SignatureTransfer = (
  * import { addressesRegistry } from "@morpho-org/blue-sdk";
  * import { encodeErc20Permit2SignatureTransfer } from "@morpho-org/morpho-sdk";
  * import { getChainAddress } from "@morpho-org/morpho-ts";
+ * import { createPublicClient, http } from "viem";
  * import { mainnet } from "viem/chains";
  *
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const { timestamp } = await client.getBlock();
  * const requirement = encodeErc20Permit2SignatureTransfer({
  *   token: addressesRegistry[mainnet.id].usdc,
  *   spender: getChainAddress(mainnet.id, "bundles.vaultBundlesV1"),
  *   amount: 1_000_000n,
  *   chainId: mainnet.id,
  *   nonce: 0n,
- *   now: (await client.getBlock()).timestamp,
- *   deadline: (await client.getBlock()).timestamp + 3_600n,
+ *   now: timestamp,
+ *   deadline: timestamp + 3_600n,
  * });
  * // requirement satisfies Requirement<Permit2SignatureTransferRequirementSignature>
  * ```
@@ -182,12 +184,11 @@ export const encodeParsedErc20Permit2SignatureTransfer = (
     ),
   );
 
-  const action: Requirement<Permit2SignatureTransferRequirementSignature>["action"] =
-    {
-      type: "permit2SignatureTransfer",
-      args: { spender, amount, nonce, deadline },
-      typedData,
-    };
+  const action: Requirement<Permit2SignatureTransferRequirementSignature>['action'] = {
+    type: 'permit2SignatureTransfer',
+    args: { spender, amount, nonce, deadline },
+    typedData,
+  };
 
   return {
     action,

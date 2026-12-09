@@ -5,9 +5,10 @@ import {
   type MarketId,
   MarketParams,
   MathLib,
-} from "@morpho-org/blue-sdk";
-import { type Hex, isAddressEqual, maxUint256, zeroAddress } from "viem";
-import { NonPositiveInputError } from "../types/index.js";
+} from '@morpho-org/blue-sdk';
+import { type Hex, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
+import { NonPositiveInputError } from '../types/index.js';
 
 /**
  * Outcome of resolving a Vault V2 snapshot against VaultExitBundlesV1's force-withdraw
@@ -18,22 +19,22 @@ import { NonPositiveInputError } from "../types/index.js";
  */
 export type VaultV2ForceWithdrawEligibility =
   | {
-      readonly type: "eligible";
+      readonly type: 'eligible';
       /** The vault's sole MorphoMarketV1AdapterV2. */
       readonly adapter: AccrualVaultV2MorphoMarketV1AdapterV2;
       /** Market the vault routes penalty-free liquidity through, or `undefined` when unset. */
       readonly liquidityMarketId: MarketId | undefined;
     }
-  | { readonly type: "adapterCount"; readonly adapters: number }
-  | { readonly type: "adapterMismatch"; readonly adapter: Address }
-  | { readonly type: "unsupportedAdapter"; readonly adapter: Address }
+  | { readonly type: 'adapterCount'; readonly adapters: number }
+  | { readonly type: 'adapterMismatch'; readonly adapter: Address }
+  | { readonly type: 'unsupportedAdapter'; readonly adapter: Address }
   | {
-      readonly type: "unsupportedLiquidityAdapter";
+      readonly type: 'unsupportedLiquidityAdapter';
       readonly liquidityAdapter: Address;
       readonly adapter: Address;
     }
   | {
-      readonly type: "undecodableLiquidityData";
+      readonly type: 'undecodableLiquidityData';
       readonly liquidityAdapter: Address;
       /** Raw `liquidityData` that failed to decode as `MarketParams`. */
       readonly liquidityData: Hex;
@@ -76,27 +77,27 @@ export function resolveVaultV2ForceWithdrawEligibility(
 ): VaultV2ForceWithdrawEligibility {
   const [soleAdapter] = vaultData.accrualAdapters;
   if (vaultData.accrualAdapters.length !== 1 || soleAdapter == null) {
-    return { type: "adapterCount", adapters: vaultData.accrualAdapters.length };
+    return { type: 'adapterCount', adapters: vaultData.accrualAdapters.length };
   }
 
   const adapter = adapterOverride ?? soleAdapter.address;
   if (!isAddressEqual(adapter, soleAdapter.address)) {
-    return { type: "adapterMismatch", adapter };
+    return { type: 'adapterMismatch', adapter };
   }
   if (!(soleAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-    return { type: "unsupportedAdapter", adapter };
+    return { type: 'unsupportedAdapter', adapter };
   }
 
   const { liquidityAdapter } = vaultData;
   if (isAddressEqual(liquidityAdapter, zeroAddress)) {
     return {
-      type: "eligible",
+      type: 'eligible',
       adapter: soleAdapter,
       liquidityMarketId: undefined,
     };
   }
   if (!isAddressEqual(liquidityAdapter, soleAdapter.address)) {
-    return { type: "unsupportedLiquidityAdapter", liquidityAdapter, adapter };
+    return { type: 'unsupportedLiquidityAdapter', liquidityAdapter, adapter };
   }
 
   let liquidityMarketId: MarketId;
@@ -106,14 +107,14 @@ export function resolveVaultV2ForceWithdrawEligibility(
     // Undecodable `liquidityData` reverts the contract's `abi.decode`. Reported separately from a
     // foreign adapter: the adapter here is the right one, only its stored market params are unusable.
     return {
-      type: "undecodableLiquidityData",
+      type: 'undecodableLiquidityData',
       liquidityAdapter,
       liquidityData: vaultData.liquidityData,
       cause,
     };
   }
 
-  return { type: "eligible", adapter: soleAdapter, liquidityMarketId };
+  return { type: 'eligible', adapter: soleAdapter, liquidityMarketId };
 }
 
 /**
@@ -158,17 +159,11 @@ export function computeVaultV2ForceWithdrawFeeSharesMinted(params: {
     vault: accruedVault,
     managementFeeShares,
     performanceFeeShares,
-  } = params.vaultData.accrueInterest(
-    MathLib.max(params.timestamp, params.vaultData.lastUpdate),
-  );
+  } = params.vaultData.accrueInterest(MathLib.max(params.timestamp, params.vaultData.lastUpdate));
 
   return (
-    (isAddressEqual(accruedVault.managementFeeRecipient, params.owner)
-      ? managementFeeShares
-      : 0n) +
-    (isAddressEqual(accruedVault.performanceFeeRecipient, params.owner)
-      ? performanceFeeShares
-      : 0n)
+    (isAddressEqual(accruedVault.managementFeeRecipient, params.owner) ? managementFeeShares : 0n) +
+    (isAddressEqual(accruedVault.performanceFeeRecipient, params.owner) ? performanceFeeShares : 0n)
   );
 }
 
@@ -266,13 +261,12 @@ export function computeVaultV2ForceWithdrawPlan(params: {
   readonly exitAssets: bigint;
   readonly timestamp: bigint;
 }): VaultV2ForceWithdrawPlan {
-  const { vaultData, adapter, liquidityMarketId, exitAssets, timestamp } =
-    params;
+  const { vaultData, adapter, liquidityMarketId, exitAssets, timestamp } = params;
   // Guard the exported planner: a non-positive `exitAssets` would flow a negative through
   // `min(exitAssets, withdrawable)` and return a plan with negative amounts. The entity and preview
   // reject it upstream; this protects direct importers of the advertised helper.
   if (exitAssets <= 0n) {
-    throw new NonPositiveInputError("exitAssets", exitAssets);
+    throw new NonPositiveInputError('exitAssets', exitAssets);
   }
 
   const penalty = vaultData.forceDeallocatePenalties[adapter.address] ?? 0n;
@@ -283,9 +277,7 @@ export function computeVaultV2ForceWithdrawPlan(params: {
   // `AccrualVaultV2` would understate capacity.
   const availableByMarket = new Map(
     adapter.markets.map((market) => {
-      const accrued = market.accrueInterest(
-        MathLib.max(timestamp, market.lastUpdate),
-      );
+      const accrued = market.accrueInterest(MathLib.max(timestamp, market.lastUpdate));
 
       return [
         market.id,
@@ -298,9 +290,7 @@ export function computeVaultV2ForceWithdrawPlan(params: {
   );
 
   const liquidityCapacity =
-    liquidityMarketId == null
-      ? 0n
-      : (availableByMarket.get(liquidityMarketId) ?? 0n);
+    liquidityMarketId == null ? 0n : (availableByMarket.get(liquidityMarketId) ?? 0n);
   const withdrawableAssets = idleAssets + liquidityCapacity;
   const assetsToWithdraw = MathLib.min(exitAssets, withdrawableAssets);
   const assetsToDeallocate = MathLib.mulDivDown(
@@ -311,10 +301,7 @@ export function computeVaultV2ForceWithdrawPlan(params: {
 
   // The penalty-free leg pulls its shortfall through the liquidity adapter, draining that market
   // before the force-deallocation loop reaches it.
-  const drainedFromLiquidityMarket = MathLib.zeroFloorSub(
-    assetsToWithdraw,
-    idleAssets,
-  );
+  const drainedFromLiquidityMarket = MathLib.zeroFloorSub(assetsToWithdraw, idleAssets);
   if (liquidityMarketId != null && drainedFromLiquidityMarket > 0n) {
     availableByMarket.set(
       liquidityMarketId,
@@ -322,8 +309,10 @@ export function computeVaultV2ForceWithdrawPlan(params: {
     );
   }
 
-  const { coveredAssets, nonEmpty, saturatedCoveredAssets } =
-    summarizeMarketCoverage(availableByMarket, liquidityMarketId);
+  const { coveredAssets, nonEmpty, saturatedCoveredAssets } = summarizeMarketCoverage(
+    availableByMarket,
+    liquidityMarketId,
+  );
 
   // Worst-case leg count is the ascending walk: the most markets the loop can touch is the number
   // of smallest positions that together reach `assetsToDeallocate`. Deliberately an upper bound, not
@@ -378,10 +367,7 @@ export function computeVaultV2ForceWithdrawPlan(params: {
         ? 0n
         : MathLib.min(
             withdrawableAssets +
-              MathLib.wMulUp(
-                saturatedCoveredAssets + 1n,
-                MathLib.WAD + penalty,
-              ) -
+              MathLib.wMulUp(saturatedCoveredAssets + 1n, MathLib.WAD + penalty) -
               1n,
             maxUint256,
           ),
@@ -519,8 +505,8 @@ export function computeVaultV2ForceWithdrawSharesBurnt(params: {
 
   return (
     MathLib.max(
-      vaultData.toShares(grossDebited, "Up"),
-      deadlineVaultData.toShares(grossDebited, "Up"),
+      vaultData.toShares(grossDebited, 'Up'),
+      deadlineVaultData.toShares(grossDebited, 'Up'),
     ) +
     // `sum(ceil(sharesᵢ)) <= ceil(sum(sharesᵢ)) + (positiveLegs - 1)`: the aggregate conversion above
     // already spends one ceiling, so only the *additional* positive legs can each cost one more
@@ -569,11 +555,10 @@ export function computeVaultV2ForceWithdrawMinSharesBurnt(params: {
   // execution-time split.
   return vaultData.toShares(
     MathLib.min(
-      plan.withdrawnAssets +
-        MathLib.wMulUp(plan.assetsToDeallocate, plan.penalty),
+      plan.withdrawnAssets + MathLib.wMulUp(plan.assetsToDeallocate, plan.penalty),
       MathLib.zeroFloorSub(plan.exitAssets, 1n),
     ),
-    "Down",
+    'Down',
   );
 }
 

@@ -1,9 +1,10 @@
-import { fc, test } from "@fast-check/vitest";
-import { MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { decodeFunctionData, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { blueBundlesV1Abi } from "../../abis.js";
+import { fc, test } from '@fast-check/vitest';
+import { MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { decodeFunctionData, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   InputExceedsMaxError,
   InvalidBigIntInputError,
@@ -11,17 +12,17 @@ import {
   NegativeInputError,
   NonPositiveInputError,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { blueBorrow } from "./borrow.js";
-import { blueRefinance } from "./refinance.js";
-import { blueSupplyCollateralBorrow } from "./supplyCollateralBorrow.js";
-import { blueWithdraw } from "./withdraw.js";
+} from '../../types/index.js';
+import { blueBorrow } from './borrow.js';
+import { blueRefinance } from './refinance.js';
+import { blueSupplyCollateralBorrow } from './supplyCollateralBorrow.js';
+import { blueWithdraw } from './withdraw.js';
 
 const marketParams = new MarketParams({
-  loanToken: "0x0000000000000000000000000000000000000011",
-  collateralToken: "0x0000000000000000000000000000000000000012",
-  oracle: "0x0000000000000000000000000000000000000013",
-  irm: "0x0000000000000000000000000000000000000014",
+  loanToken: '0x0000000000000000000000000000000000000011',
+  collateralToken: '0x0000000000000000000000000000000000000012',
+  oracle: '0x0000000000000000000000000000000000000013',
+  irm: '0x0000000000000000000000000000000000000014',
   lltv: 860000000000000000n,
 });
 const market = { chainId: mainnet.id, marketParams };
@@ -32,9 +33,9 @@ const baseArgs = {
   deadline: 1_900_000_000n,
 };
 const reallocation = (penalty: bigint): VaultV2BlueReallocation => ({
-  vault: "0x00000000000000000000000000000000000000BA",
-  from: { type: "idle" },
-  to: { adapter: "0x00000000000000000000000000000000000000bb" },
+  vault: '0x00000000000000000000000000000000000000BA',
+  from: { type: 'idle' },
+  to: { adapter: '0x00000000000000000000000000000000000000bb' },
   assets: baseArgs.borrowAssets,
   penalty,
 });
@@ -44,10 +45,10 @@ const build = (penalty: bigint, maxPenalty?: bigint) =>
     args: { ...baseArgs, reallocations: [reallocation(penalty)], maxPenalty },
   });
 
-describe("Blue reallocation penalty bounds", () => {
+describe('Blue reallocation penalty bounds', () => {
   test.each([
     {
-      name: "Vault V1 entry",
+      name: 'Vault V1 entry',
       input: {
         vault: reallocation(0n).vault,
         fee: 0n,
@@ -55,7 +56,7 @@ describe("Blue reallocation penalty bounds", () => {
       },
     },
     {
-      name: "mixed Vault V1 and V2 entry",
+      name: 'mixed Vault V1 and V2 entry',
       input: {
         ...reallocation(0n),
         fee: 0n,
@@ -63,20 +64,20 @@ describe("Blue reallocation penalty bounds", () => {
       },
     },
     {
-      name: "entry matching neither shape",
+      name: 'entry matching neither shape',
       input: { vault: reallocation(0n).vault, fee: 0n },
     },
     {
-      name: "entry with inherited legacy fields",
+      name: 'entry with inherited legacy fields',
       input: Object.create({ ...reallocation(0n), fee: 0n }),
     },
     {
-      name: "entry with a non-enumerable legacy field",
-      input: Object.defineProperty(reallocation(0n), "withdrawals", {
+      name: 'entry with a non-enumerable legacy field',
+      input: Object.defineProperty(reallocation(0n), 'withdrawals', {
         value: [],
       }),
     },
-  ])("rejects $name with the original shape error", ({ input }) => {
+  ])('rejects $name with the original shape error', ({ input }) => {
     expect(() =>
       blueBorrow({
         market,
@@ -88,11 +89,11 @@ describe("Blue reallocation penalty bounds", () => {
     ).toThrow(InvalidVaultV2BlueReallocationShapeError);
   });
 
-  test("ignores an unrelated throwing metadata getter", () => {
+  test('ignores an unrelated throwing metadata getter', () => {
     const input = {
       ...reallocation(0n),
       get metadata(): never {
-        throw new Error("Unrelated metadata must not be read");
+        throw new Error('Unrelated metadata must not be read');
       },
     };
     const transaction = blueBorrow({
@@ -103,9 +104,8 @@ describe("Blue reallocation penalty bounds", () => {
       abi: blueBundlesV1Abi,
       data: transaction.data,
     });
-    expect(decoded.functionName).toBe("blueBundlesV1SupplyCollateralAndBorrow");
-    if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow")
-      return;
+    expect(decoded.functionName).toBe('blueBundlesV1SupplyCollateralAndBorrow');
+    if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') return;
     expect(decoded.args[6][0]).toMatchObject({
       assets: baseArgs.borrowAssets,
       penalty: 0n,
@@ -114,7 +114,7 @@ describe("Blue reallocation penalty bounds", () => {
   });
 
   test.each([0n, MathLib.WAD / 100n])(
-    "snapshots getter-backed penalty %s and assets for validation, accounting and encoding",
+    'snapshots getter-backed penalty %s and assets for validation, accounting and encoding',
     (penalty) => {
       let penaltyReads = 0;
       let assetReads = 0;
@@ -135,11 +135,8 @@ describe("Blue reallocation penalty bounds", () => {
         abi: blueBundlesV1Abi,
         data: transaction.data,
       });
-      expect(decoded.functionName).toBe(
-        "blueBundlesV1SupplyCollateralAndBorrow",
-      );
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow")
-        return;
+      expect(decoded.functionName).toBe('blueBundlesV1SupplyCollateralAndBorrow');
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') return;
       expect(decoded.args[6][0]).toMatchObject({
         penalty,
         assets: baseArgs.borrowAssets,
@@ -152,68 +149,60 @@ describe("Blue reallocation penalty bounds", () => {
     },
   );
 
-  test.each(["penalty", "assets"] as const)(
-    "rejects an invalid first %s getter value",
-    (field) => {
-      let reads = 0;
-      const input = reallocation(0n);
-      Object.defineProperty(input, field, {
-        get: () => {
-          reads++;
-          return field === "penalty" ? MathLib.WAD : 0n;
-        },
-      });
-      expect(() =>
-        blueBorrow({
-          market,
-          args: { ...baseArgs, reallocations: [input] },
-        }),
-      ).toThrow(
-        field === "penalty" ? InputExceedsMaxError : NonPositiveInputError,
-      );
-      expect(reads).toBe(1);
-    },
-  );
-
-  test.each([1, "1", null])("rejects a non-bigint maxPenalty %s", (value) => {
-    const maxPenalty = value as unknown as bigint;
-    expect(() => build(0n, maxPenalty)).toThrow(InvalidBigIntInputError);
+  test.each(['penalty', 'assets'] as const)('rejects an invalid first %s getter value', (field) => {
+    let reads = 0;
+    const input = reallocation(0n);
+    Object.defineProperty(input, field, {
+      get: () => {
+        reads++;
+        return field === 'penalty' ? MathLib.WAD : 0n;
+      },
+    });
     expect(() =>
-      blueBorrow({ market, args: { ...baseArgs, maxPenalty } }),
-    ).toThrow(InvalidBigIntInputError);
+      blueBorrow({
+        market,
+        args: { ...baseArgs, reallocations: [input] },
+      }),
+    ).toThrow(field === 'penalty' ? InputExceedsMaxError : NonPositiveInputError);
+    expect(reads).toBe(1);
   });
 
-  test("default: accepts a zero penalty", () => {
+  test.each([1, '1', null])('rejects a non-bigint maxPenalty %s', (value) => {
+    const maxPenalty = value as unknown as bigint;
+    expect(() => build(0n, maxPenalty)).toThrow(InvalidBigIntInputError);
+    expect(() => blueBorrow({ market, args: { ...baseArgs, maxPenalty } })).toThrow(
+      InvalidBigIntInputError,
+    );
+  });
+
+  test('default: accepts a zero penalty', () => {
     expect(build(0n).action.args.reallocationPenaltyAssets).toBe(0n);
   });
 
-  test("error: rejects a positive penalty by default", () => {
+  test('error: rejects a positive penalty by default', () => {
     expect(() => build(1n)).toThrow(InputExceedsMaxError);
     expect(() => build(1n)).toThrow(
-      expect.objectContaining({ field: "reallocation.penalty", max: 0n }),
+      expect.objectContaining({ field: 'reallocation.penalty', max: 0n }),
     );
   });
 
   test.each([1n, MathLib.WAD - 1n, MathLib.WAD])(
-    "behavior: explicitly accepts and encodes a penalty at its bound %s",
+    'behavior: explicitly accepts and encodes a penalty at its bound %s',
     (penalty) => {
       const decoded = decodeFunctionData({
         abi: blueBundlesV1Abi,
         data: build(penalty, penalty).data,
       });
-      expect(decoded.functionName).toBe(
-        "blueBundlesV1SupplyCollateralAndBorrow",
-      );
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow")
-        return;
+      expect(decoded.functionName).toBe('blueBundlesV1SupplyCollateralAndBorrow');
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') return;
       expect(decoded.args[6][0]?.penalty).toBe(penalty);
     },
   );
 
-  test("error: rejects a penalty above an explicit bound", () => {
+  test('error: rejects a penalty above an explicit bound', () => {
     expect(() => build(2n, 1n)).toThrow(InputExceedsMaxError);
     expect(() => build(2n, 1n)).toThrow(
-      expect.objectContaining({ field: "reallocation.penalty", max: 1n }),
+      expect.objectContaining({ field: 'reallocation.penalty', max: 1n }),
     );
   });
 
@@ -221,16 +210,14 @@ describe("Blue reallocation penalty bounds", () => {
     { maxPenalty: -1n, ErrorClass: NegativeInputError },
     { maxPenalty: MathLib.WAD + 1n, ErrorClass: InputExceedsMaxError },
   ])(
-    "error: validates maxPenalty even without reallocations ($maxPenalty)",
+    'error: validates maxPenalty even without reallocations ($maxPenalty)',
     ({ maxPenalty, ErrorClass }) => {
-      expect(() =>
-        blueBorrow({ market, args: { ...baseArgs, maxPenalty } }),
-      ).toThrow(ErrorClass);
+      expect(() => blueBorrow({ market, args: { ...baseArgs, maxPenalty } })).toThrow(ErrorClass);
     },
   );
 
-  test.each(["borrow", "combined", "withdraw", "refinance"] as const)(
-    "behavior: %s enforces the same default and opt-in bounds",
+  test.each(['borrow', 'combined', 'withdraw', 'refinance'] as const)(
+    'behavior: %s enforces the same default and opt-in bounds',
     (kind) => {
       const run = (penalty: bigint, maxPenalty?: bigint) => {
         const args = {
@@ -239,14 +226,14 @@ describe("Blue reallocation penalty bounds", () => {
           maxPenalty,
         };
         switch (kind) {
-          case "borrow":
+          case 'borrow':
             return blueBorrow({ market, args });
-          case "combined":
+          case 'combined':
             return blueSupplyCollateralBorrow({
               market,
               args: { ...args, collateralAssets: 1n },
             });
-          case "withdraw":
+          case 'withdraw':
             return blueWithdraw({
               market,
               args: {
@@ -255,7 +242,7 @@ describe("Blue reallocation penalty bounds", () => {
                 withdrawShares: 0n,
               },
             });
-          case "refinance":
+          case 'refinance':
             return blueRefinance({
               market: {
                 chainId: mainnet.id,
@@ -282,7 +269,7 @@ describe("Blue reallocation penalty bounds", () => {
     ],
     { numRuns: 200 },
   )(
-    "property: every built borrow encodes penalties within the effective maxPenalty",
+    'property: every built borrow encodes penalties within the effective maxPenalty',
     (penalty, maxPenalty) => {
       const effectiveMaxPenalty = maxPenalty ?? 0n;
       if (penalty > effectiveMaxPenalty) {
@@ -293,11 +280,8 @@ describe("Blue reallocation penalty bounds", () => {
         abi: blueBundlesV1Abi,
         data: build(penalty, maxPenalty).data,
       });
-      expect(decoded.functionName).toBe(
-        "blueBundlesV1SupplyCollateralAndBorrow",
-      );
-      if (decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow")
-        return;
+      expect(decoded.functionName).toBe('blueBundlesV1SupplyCollateralAndBorrow');
+      if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') return;
       for (const allocation of decoded.args[6]) {
         expect(allocation.penalty).toBeLessThanOrEqual(effectiveMaxPenalty);
       }

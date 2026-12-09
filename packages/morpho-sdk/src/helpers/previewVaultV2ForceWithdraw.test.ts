@@ -1,29 +1,30 @@
-import { DEFAULT_SLIPPAGE_TOLERANCE, MathLib } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
-import { zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
+import { DEFAULT_SLIPPAGE_TOLERANCE, MathLib } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
+import { zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   IN_KIND_FOREIGN_ADAPTER,
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindVaultV2Data as vaultV2ExitData,
-} from "../../test/fixtures/inKindRedeem.js";
-import { withChainTimestamp } from "../../test/helpers/time.js";
-import { morphoViemExtension } from "../client/index.js";
+} from '../../test/fixtures/inKindRedeem.js';
+import { withChainTimestamp } from '../../test/helpers/time.js';
+import { morphoViemExtension } from '../client/index.js';
 import {
   VaultV2ForceWithdrawFeeSharesExceedBurnError,
   VaultV2ForceWithdrawZeroSharePriceError,
-} from "../types/index.js";
-import { previewVaultV2ForceWithdraw } from "./previewVaultV2ForceWithdraw.js";
+} from '../types/index.js';
+import { previewVaultV2ForceWithdraw } from './previewVaultV2ForceWithdraw.js';
 import {
   computeVaultV2ForceWithdrawFeeSharesMinted,
   computeVaultV2ForceWithdrawMinSharesBurnt,
   computeVaultV2ForceWithdrawPlan,
   computeVaultV2ForceWithdrawSharesBurnt,
   resolveVaultV2ForceWithdrawEligibility,
-} from "./vaultV2ForceWithdrawPlan.js";
+} from './vaultV2ForceWithdrawPlan.js';
 
 const TWO_PERCENT = 20_000_000_000_000_000n;
 const TEN_PERCENT = 100_000_000_000_000_000n;
@@ -43,16 +44,14 @@ const deadlineCrossingFixture = () => {
 };
 
 const vaultFor = (handle: ReturnType<typeof createMockClient>) =>
-  handle.client
-    .extend(morphoViemExtension())
-    .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
+  handle.client.extend(morphoViemExtension()).morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
 
-describe("previewVaultV2ForceWithdraw", () => {
-  test("default", () => {
-    const preview = previewVaultV2ForceWithdraw(
-      vaultV2ExitData({ penalty: TWO_PERCENT }),
-      { requestedExitAssets: 51n, timestamp: 0n },
-    );
+describe('previewVaultV2ForceWithdraw', () => {
+  test('default', () => {
+    const preview = previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {
+      requestedExitAssets: 51n,
+      timestamp: 0n,
+    });
 
     expect(preview).toEqual({
       maxExitAssets: 103n,
@@ -66,20 +65,20 @@ describe("previewVaultV2ForceWithdraw", () => {
     });
   });
 
-  test("behavior: netAssets is below exitAssets whenever a penalty applies", () => {
-    const preview = previewVaultV2ForceWithdraw(
-      vaultV2ExitData({ penalty: TWO_PERCENT }),
-      { requestedExitAssets: 51n, timestamp: 0n },
-    );
+  test('behavior: netAssets is below exitAssets whenever a penalty applies', () => {
+    const preview = previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {
+      requestedExitAssets: 51n,
+      timestamp: 0n,
+    });
 
     expect(preview?.netAssets).toBeLessThan(51n);
   });
 
-  test("behavior: netAssets equals exitAssets at a zero penalty", () => {
-    const preview = previewVaultV2ForceWithdraw(
-      vaultV2ExitData({ penalty: 0n }),
-      { requestedExitAssets: 51n, timestamp: 0n },
-    );
+  test('behavior: netAssets equals exitAssets at a zero penalty', () => {
+    const preview = previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: 0n }), {
+      requestedExitAssets: 51n,
+      timestamp: 0n,
+    });
 
     expect(preview).toMatchObject({
       exitAssets: 51n,
@@ -89,11 +88,11 @@ describe("previewVaultV2ForceWithdraw", () => {
     });
   });
 
-  test("behavior: caps the request at maxExitAssets and reports the remainder", () => {
-    const preview = previewVaultV2ForceWithdraw(
-      vaultV2ExitData({ penalty: TWO_PERCENT }),
-      { requestedExitAssets: 500n, timestamp: 0n },
-    );
+  test('behavior: caps the request at maxExitAssets and reports the remainder', () => {
+    const preview = previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {
+      requestedExitAssets: 500n,
+      timestamp: 0n,
+    });
 
     expect(preview).toMatchObject({
       maxExitAssets: 103n,
@@ -103,16 +102,16 @@ describe("previewVaultV2ForceWithdraw", () => {
   });
 
   test("behavior: the capped exit stays within the adapter's capacity", () => {
-    const preview = previewVaultV2ForceWithdraw(
-      vaultV2ExitData({ penalty: TWO_PERCENT }),
-      { requestedExitAssets: 500n, timestamp: 0n },
-    );
+    const preview = previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {
+      requestedExitAssets: 500n,
+      timestamp: 0n,
+    });
 
     // The market can only release 100; the capped exit must not ask for more.
     expect(preview?.assetsToDeallocate).toBe(100n);
   });
 
-  test("behavior: splits the penalty-free and penalised legs", () => {
+  test('behavior: splits the penalty-free and penalised legs', () => {
     const preview = previewVaultV2ForceWithdraw(
       vaultV2ExitData({ assetBalance: 20n, penalty: TWO_PERCENT }),
       { requestedExitAssets: 71n, timestamp: 0n },
@@ -126,7 +125,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     });
   });
 
-  test("behavior: quotes the tight per-leg penalty, not the allowance bound", () => {
+  test('behavior: quotes the tight per-leg penalty, not the allowance bound', () => {
     // Both markets fully liquid (1000 + 500), so a 1_400 exit spans two force-deallocation legs.
     const vaultData = vaultV2ExitData({
       additionalMarket: true,
@@ -139,10 +138,8 @@ describe("previewVaultV2ForceWithdraw", () => {
       timestamp: 0n,
     });
     const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-    if (eligibility.type !== "eligible") {
-      throw new Error(
-        `Expected an eligible fixture, got "${eligibility.type}"`,
-      );
+    if (eligibility.type !== 'eligible') {
+      throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
     }
     const plan = computeVaultV2ForceWithdrawPlan({
       vaultData,
@@ -154,9 +151,7 @@ describe("previewVaultV2ForceWithdraw", () => {
 
     expect(plan.penaltyLegs).toBe(2);
     // The tight `ceil(assetsToDeallocate × penalty)`, exact for the on-chain single-market charge.
-    expect(preview?.penaltyAssets).toBe(
-      MathLib.wMulUp(plan.assetsToDeallocate, TWO_PERCENT),
-    );
+    expect(preview?.penaltyAssets).toBe(MathLib.wMulUp(plan.assetsToDeallocate, TWO_PERCENT));
     // Strictly below the `+ (penaltyLegs - 1)` allowance bound the plan carries for approvals.
     expect(preview?.penaltyAssets).toBeLessThan(plan.penaltyAssets);
     // The displayed split never claims a larger debit than the penalty-inclusive exit — the bound
@@ -168,7 +163,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeLessThanOrEqual(preview?.exitAssets ?? 0n);
   });
 
-  test("behavior: self-paid referral fee is added back to netAssets", () => {
+  test('behavior: self-paid referral fee is added back to netAssets', () => {
     const preview = previewVaultV2ForceWithdraw(
       vaultV2ExitData({ assetBalance: 100n, penalty: 0n }),
       {
@@ -191,7 +186,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     );
   });
 
-  test("behavior: third-party referral fee is subtracted at exactly 10%", () => {
+  test('behavior: third-party referral fee is subtracted at exactly 10%', () => {
     const preview = previewVaultV2ForceWithdraw(
       vaultV2ExitData({ assetBalance: 100n, penalty: 0n }),
       {
@@ -209,7 +204,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     });
   });
 
-  test("behavior: referral fee is subtracted without a userAddress", () => {
+  test('behavior: referral fee is subtracted without a userAddress', () => {
     const preview = previewVaultV2ForceWithdraw(
       vaultV2ExitData({ assetBalance: 100n, penalty: 0n }),
       {
@@ -226,7 +221,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     });
   });
 
-  test("behavior: returns undefined for a positive referral fee without a recipient", () => {
+  test('behavior: returns undefined for a positive referral fee without a recipient', () => {
     expect(
       previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: 0n }), {
         requestedExitAssets: 51n,
@@ -236,7 +231,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeUndefined();
   });
 
-  test("behavior: returns undefined for a positive referral fee with a zero recipient", () => {
+  test('behavior: returns undefined for a positive referral fee with a zero recipient', () => {
     expect(
       previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: 0n }), {
         requestedExitAssets: 51n,
@@ -247,7 +242,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeUndefined();
   });
 
-  test("behavior: accepts an explicit adapter override", () => {
+  test('behavior: accepts an explicit adapter override', () => {
     const vaultData = vaultV2ExitData({ penalty: TWO_PERCENT });
     const adapter = vaultData.accrualAdapters[0]?.address;
 
@@ -261,9 +256,9 @@ describe("previewVaultV2ForceWithdraw", () => {
   });
 
   test.each([
-    ["a non-positive request", { requestedExitAssets: 0n }],
-    ["an unknown adapter override", { adapter: IN_KIND_FOREIGN_ADAPTER }],
-  ] as const)("behavior: returns undefined for %s", (_label, overrides) => {
+    ['a non-positive request', { requestedExitAssets: 0n }],
+    ['an unknown adapter override', { adapter: IN_KIND_FOREIGN_ADAPTER }],
+  ] as const)('behavior: returns undefined for %s', (_label, overrides) => {
     expect(
       previewVaultV2ForceWithdraw(vaultV2ExitData(), {
         requestedExitAssets: 51n,
@@ -273,8 +268,8 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeUndefined();
   });
 
-  test.each(["empty", "legacy"] as const)(
-    "behavior: returns undefined for an %s adapter layout",
+  test.each(['empty', 'legacy'] as const)(
+    'behavior: returns undefined for an %s adapter layout',
     (adapters) => {
       expect(
         previewVaultV2ForceWithdraw(vaultV2ExitData({ adapters }), {
@@ -285,8 +280,8 @@ describe("previewVaultV2ForceWithdraw", () => {
     },
   );
 
-  test.each(["foreign", "undecodable"] as const)(
-    "behavior: returns undefined for a %s liquidity adapter",
+  test.each(['foreign', 'undecodable'] as const)(
+    'behavior: returns undefined for a %s liquidity adapter',
     (liquidityAdapter) => {
       expect(
         previewVaultV2ForceWithdraw(vaultV2ExitData({ liquidityAdapter }), {
@@ -297,7 +292,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     },
   );
 
-  test("behavior: returns undefined when the exit would withdraw nothing", () => {
+  test('behavior: returns undefined when the exit would withdraw nothing', () => {
     expect(
       previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {
         requestedExitAssets: 1n,
@@ -306,7 +301,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeUndefined();
   });
 
-  test("behavior: returns undefined when the vault holds no exitable assets", () => {
+  test('behavior: returns undefined when the vault holds no exitable assets', () => {
     expect(
       previewVaultV2ForceWithdraw(vaultV2ExitData({ supplyShares: 0n }), {
         requestedExitAssets: 51n,
@@ -319,7 +314,7 @@ describe("previewVaultV2ForceWithdraw", () => {
   // exit price down to zero, offering no slippage protection. The entity rejects such an exit with
   // `VaultV2ForceWithdrawZeroSharePriceError`, so the preview must not hand back a usable
   // `exitAssets` for it.
-  test("behavior: returns undefined when the realized share price rounds to zero", () => {
+  test('behavior: returns undefined when the realized share price rounds to zero', () => {
     expect(
       previewVaultV2ForceWithdraw(
         vaultV2ExitData({
@@ -338,7 +333,7 @@ describe("previewVaultV2ForceWithdraw", () => {
   // by default, which scales that floor below 1 and rounds it to zero, throwing
   // `VaultV2ForceWithdrawZeroSharePriceError`. The preview must mirror the default tolerance and
   // decline, not hand back an `exitAssets` the default call rejects.
-  test("behavior: returns undefined when only the default-tolerance floor rounds to zero", () => {
+  test('behavior: returns undefined when only the default-tolerance floor rounds to zero', () => {
     const vaultData = vaultV2ExitData({
       penalty: 0n,
       assetBalance: 1_000_000n,
@@ -350,10 +345,8 @@ describe("previewVaultV2ForceWithdraw", () => {
     // Guard the regime: this fixture's tolerance-free price is strictly positive, so the exit is
     // declined by the default-tolerance screen — not by the coarser zero-slippage one above.
     const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-    if (eligibility.type !== "eligible") {
-      throw new Error(
-        `Expected an eligible fixture, got "${eligibility.type}"`,
-      );
+    if (eligibility.type !== 'eligible') {
+      throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
     }
     const plan = computeVaultV2ForceWithdrawPlan({
       vaultData,
@@ -370,14 +363,12 @@ describe("previewVaultV2ForceWithdraw", () => {
       deadlineVaultData: accrued,
       plan,
     });
-    expect(
-      MathLib.mulDivDown(plan.withdrawnAssets, MathLib.RAY, sharesBurnt),
-    ).toBeGreaterThan(0n);
+    expect(MathLib.mulDivDown(plan.withdrawnAssets, MathLib.RAY, sharesBurnt)).toBeGreaterThan(0n);
 
     expect(previewVaultV2ForceWithdraw(vaultData, params)).toBeUndefined();
   });
 
-  test("behavior: returns undefined when the default floor exceeds uint256", () => {
+  test('behavior: returns undefined when the default floor exceeds uint256', () => {
     const preview = previewVaultV2ForceWithdraw(
       vaultV2ExitData({
         totalAssets: 2n ** 250n,
@@ -394,7 +385,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     expect(preview).toBeUndefined();
   });
 
-  test("behavior: a zero fee mint never trips the fee guard on a dust exit", () => {
+  test('behavior: a zero fee mint never trips the fee guard on a dust exit', () => {
     const vaultData = vaultV2ExitData({
       assetBalance: 1n,
       totalAssets: 1_000n,
@@ -406,10 +397,8 @@ describe("previewVaultV2ForceWithdraw", () => {
       userAddress: IN_KIND_USER,
     } as const;
     const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-    if (eligibility.type !== "eligible") {
-      throw new Error(
-        `Expected an eligible fixture, got "${eligibility.type}"`,
-      );
+    if (eligibility.type !== 'eligible') {
+      throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
     }
     const plan = computeVaultV2ForceWithdrawPlan({
       vaultData,
@@ -419,13 +408,11 @@ describe("previewVaultV2ForceWithdraw", () => {
       timestamp: params.timestamp,
     });
 
-    expect(computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan })).toBe(
-      0n,
-    );
+    expect(computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan })).toBe(0n);
     expect(previewVaultV2ForceWithdraw(vaultData, params)).toBeDefined();
   });
 
-  test("behavior: mirrors fee-recipient mints and returns undefined at the lower burn bound", () => {
+  test('behavior: mirrors fee-recipient mints and returns undefined at the lower burn bound', () => {
     const vaultData = vaultV2ExitData({
       managementFee: 40_000_000_000n,
       feeRecipient: IN_KIND_USER,
@@ -445,17 +432,14 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toBeDefined();
   });
 
-  test("behavior: projects fee mints without inflating capacity", () => {
+  test('behavior: projects fee mints without inflating capacity', () => {
     const { vaultData, now, deadline } = deadlineCrossingFixture();
     const recipientParams = {
       requestedExitAssets: 51n,
       timestamp: now,
       userAddress: IN_KIND_USER,
     } as const;
-    const previewAtNow = previewVaultV2ForceWithdraw(
-      vaultData,
-      recipientParams,
-    );
+    const previewAtNow = previewVaultV2ForceWithdraw(vaultData, recipientParams);
     const previewAtDeadline = previewVaultV2ForceWithdraw(vaultData, {
       ...recipientParams,
       feeProjectionTimestamp: deadline,
@@ -470,15 +454,12 @@ describe("previewVaultV2ForceWithdraw", () => {
 
     expect(previewAtNow).toBeDefined();
     expect(previewAtDeadline).toBeUndefined();
-    expect(previewAtNow?.maxExitAssets).toBe(
-      nonRecipientPreview?.maxExitAssets,
-    );
+    expect(previewAtNow?.maxExitAssets).toBe(nonRecipientPreview?.maxExitAssets);
     expect(previewAtNow?.exitAssets).toBe(nonRecipientPreview?.exitAssets);
   });
 
-  test("behavior: preview fee projection matches the entity guard", () => {
-    const { vaultData, now, shortDeadline, deadline } =
-      deadlineCrossingFixture();
+  test('behavior: preview fee projection matches the entity guard', () => {
+    const { vaultData, now, shortDeadline, deadline } = deadlineCrossingFixture();
     const handle = createMockClient(mainnet);
 
     for (const projectionTimestamp of [shortDeadline, deadline]) {
@@ -500,16 +481,14 @@ describe("previewVaultV2ForceWithdraw", () => {
         );
       } catch (error) {
         entityRejected = true;
-        expect(error).toBeInstanceOf(
-          VaultV2ForceWithdrawFeeSharesExceedBurnError,
-        );
+        expect(error).toBeInstanceOf(VaultV2ForceWithdrawFeeSharesExceedBurnError);
       }
 
       expect(preview !== undefined).toBe(!entityRejected);
     }
   });
 
-  test("behavior: clamps fee projection behind the capacity timestamp", () => {
+  test('behavior: clamps fee projection behind the capacity timestamp', () => {
     const { vaultData, now } = deadlineCrossingFixture();
     const params = {
       requestedExitAssets: 51n,
@@ -529,7 +508,7 @@ describe("previewVaultV2ForceWithdraw", () => {
   // below the raw snapshot burn, so the floor's denominator is the raw burn. Screening the old way
   // (`accruedBurn - feeShares`) would clear a unit price the raw denominator rounds to zero — and
   // the entity rejects with `VaultV2ForceWithdrawZeroSharePriceError`.
-  test("behavior: fee-recipient screen mirrors the entity when the raw burn dominates the net accrued burn", () => {
+  test('behavior: fee-recipient screen mirrors the entity when the raw burn dominates the net accrued burn', () => {
     const vaultData = vaultV2ExitData({
       penalty: 0n,
       assetBalance: 1_000_000n,
@@ -546,10 +525,8 @@ describe("previewVaultV2ForceWithdraw", () => {
     } as const;
 
     const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-    if (eligibility.type !== "eligible") {
-      throw new Error(
-        `Expected an eligible fixture, got "${eligibility.type}"`,
-      );
+    if (eligibility.type !== 'eligible') {
+      throw new Error(`Expected an eligible fixture, got "${eligibility.type}"`);
     }
     const plan = computeVaultV2ForceWithdrawPlan({
       vaultData,
@@ -598,7 +575,7 @@ describe("previewVaultV2ForceWithdraw", () => {
     ).toThrow(VaultV2ForceWithdrawZeroSharePriceError);
   });
 
-  test("behavior: non-recipient userAddress preserves the preview", () => {
+  test('behavior: non-recipient userAddress preserves the preview', () => {
     const vaultData = vaultV2ExitData({
       managementFee: 40_000_000_000n,
       feeRecipient: IN_KIND_FOREIGN_ADAPTER,
@@ -617,7 +594,7 @@ describe("previewVaultV2ForceWithdraw", () => {
   });
 
   test.each([-1n, TEN_PERCENT + 1n, MathLib.WAD, MathLib.WAD + 1n])(
-    "behavior: returns undefined for a referralFeePct of %s",
+    'behavior: returns undefined for a referralFeePct of %s',
     (referralFeePct) => {
       expect(
         previewVaultV2ForceWithdraw(vaultV2ExitData({ penalty: TWO_PERCENT }), {

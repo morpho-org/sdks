@@ -17,4 +17,4 @@ export {
   RATE_RATIFIER_V1_OFFER_TYPEHASH,
   SETTLEMENT_FEE_BREAKPOINTS,
   TIME_TO_MAX_LIF,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

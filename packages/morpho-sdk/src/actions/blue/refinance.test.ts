@@ -1,6 +1,6 @@
-import { type MarketId, MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
+import { type MarketId, MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
 import {
   decodeFunctionData,
   getAddress,
@@ -8,10 +8,11 @@ import {
   serializeSignature,
   toHex,
   zeroAddress,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { blueBundlesV1Abi } from "../../abis.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   type AuthorizationRequirementSignature,
   InputExceedsMaxError,
@@ -20,24 +21,22 @@ import {
   RefinanceSameMarketError,
   RefinanceTokenMismatchError,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { blueRefinance } from "./refinance.js";
+} from '../../types/index.js';
+import { blueRefinance } from './refinance.js';
 
 const chainId = mainnet.id;
-const userAddress = getAddress("0x00000000000000000000000000000000000000A1");
-const referralFeeRecipient = getAddress(
-  "0x00000000000000000000000000000000000000f1",
-);
+const userAddress = getAddress('0x00000000000000000000000000000000000000A1');
+const referralFeeRecipient = getAddress('0x00000000000000000000000000000000000000f1');
 const sourceMarketParamsInput = {
-  loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-  collateralToken: getAddress("0x0000000000000000000000000000000000000012"),
-  oracle: getAddress("0x0000000000000000000000000000000000000013"),
-  irm: getAddress("0x0000000000000000000000000000000000000014"),
+  loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+  collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+  oracle: getAddress('0x0000000000000000000000000000000000000013'),
+  irm: getAddress('0x0000000000000000000000000000000000000014'),
   lltv: 860000000000000000n,
 } as const;
 const destinationMarketParamsInput = {
   ...sourceMarketParamsInput,
-  oracle: getAddress("0x0000000000000000000000000000000000000023"),
+  oracle: getAddress('0x0000000000000000000000000000000000000023'),
 } as const;
 const sourceMarketParams = new MarketParams(sourceMarketParamsInput);
 const destinationMarketParams = new MarketParams(destinationMarketParamsInput);
@@ -48,7 +47,7 @@ const market = {
 };
 const maxLtv = 850000000000000000n;
 const deadline = 1_900_000_000n;
-const metadata = { origin: "a1b2c3d4" } as const;
+const metadata = { origin: 'a1b2c3d4' } as const;
 const compatibleMarketOraclesArbitrary = fc
   .bigInt({ min: 1n, max: (1n << 160n) - 2n })
   .map(
@@ -61,9 +60,9 @@ const compatibleMarketOraclesArbitrary = fc
 const ltvArbitrary = fc.bigInt({ min: 0n, max: MathLib.WAD });
 const positiveUint256Arbitrary = fc.bigInt({ min: 1n, max: maxUint256 });
 
-describe("blueRefinance", () => {
-  test("default", () => {
-    const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
+describe('blueRefinance', () => {
+  test('default', () => {
+    const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
     const signature = serializeSignature({
       r: toHex(1n, { size: 32 }),
       s: toHex(2n, { size: 32 }),
@@ -79,7 +78,7 @@ describe("blueRefinance", () => {
         signature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: {
           authorized: blueBundlesV1,
           isAuthorized: true,
@@ -102,10 +101,8 @@ describe("blueRefinance", () => {
     expect(transaction.to).toBe(blueBundlesV1);
     expect(transaction.value).toBe(0n);
     expect(transaction.data).toBe(`${plain.data}${metadata.origin}`);
-    expect(
-      decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "blueBundlesV1MigrateBorrowPosition",
+    expect(decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'blueBundlesV1MigrateBorrowPosition',
       args: [
         sourceMarketParamsInput,
         destinationMarketParamsInput,
@@ -126,7 +123,7 @@ describe("blueRefinance", () => {
       ],
     });
     expect(transaction.action).toEqual({
-      type: "blueRefinance",
+      type: 'blueRefinance',
       args: {
         sourceMarket: sourceMarketParams.id,
         destinationMarket: destinationMarketParams.id,
@@ -143,7 +140,7 @@ describe("blueRefinance", () => {
     expect(Object.isFrozen(transaction.action.args)).toBe(true);
   });
 
-  test("behavior: calldata round-trips across compatible markets", () => {
+  test('behavior: calldata round-trips across compatible markets', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -165,9 +162,7 @@ describe("blueRefinance", () => {
             oracle: destinationOracle,
           } as const;
           const generatedSource = new MarketParams(generatedSourceInput);
-          const generatedDestination = new MarketParams(
-            generatedDestinationInput,
-          );
+          const generatedDestination = new MarketParams(generatedDestinationInput);
           const transaction = blueRefinance({
             market: {
               chainId,
@@ -184,10 +179,8 @@ describe("blueRefinance", () => {
             abi: blueBundlesV1Abi,
             data: transaction.data,
           });
-          if (decoded.functionName !== "blueBundlesV1MigrateBorrowPosition") {
-            throw new TypeError(
-              "Unexpected BlueBundlesV1 borrow migration function",
-            );
+          if (decoded.functionName !== 'blueBundlesV1MigrateBorrowPosition') {
+            throw new TypeError('Unexpected BlueBundlesV1 borrow migration function');
           }
 
           expect(decoded.args[0]).toEqual(generatedSourceInput);
@@ -209,12 +202,12 @@ describe("blueRefinance", () => {
     );
   });
 
-  test("behavior: maps destination reallocations and accounts for rounded-up penalties", () => {
-    const vault = getAddress("0x0000000000000000000000000000000000000031");
-    const adapter = getAddress("0x0000000000000000000000000000000000000032");
+  test('behavior: maps destination reallocations and accounts for rounded-up penalties', () => {
+    const vault = getAddress('0x0000000000000000000000000000000000000031');
+    const adapter = getAddress('0x0000000000000000000000000000000000000032');
     const reallocation = {
       vault,
-      from: { type: "idle" },
+      from: { type: 'idle' },
       to: { adapter },
       assets: 3n,
       penalty: MathLib.WAD / 2n,
@@ -257,7 +250,7 @@ describe("blueRefinance", () => {
     expect(transaction.action.args.reallocationPenaltyAssets).toBe(2n);
   });
 
-  test("error: RefinanceSameMarketError", () => {
+  test('error: RefinanceSameMarketError', () => {
     expect(() =>
       blueRefinance({
         market: {
@@ -272,22 +265,20 @@ describe("blueRefinance", () => {
 
   test.each([
     {
-      name: "loan token",
+      name: 'loan token',
       destination: new MarketParams({
         ...destinationMarketParamsInput,
-        loanToken: getAddress("0x0000000000000000000000000000000000000091"),
+        loanToken: getAddress('0x0000000000000000000000000000000000000091'),
       }),
     },
     {
-      name: "collateral token",
+      name: 'collateral token',
       destination: new MarketParams({
         ...destinationMarketParamsInput,
-        collateralToken: getAddress(
-          "0x0000000000000000000000000000000000000092",
-        ),
+        collateralToken: getAddress('0x0000000000000000000000000000000000000092'),
       }),
     },
-  ])("error: RefinanceTokenMismatchError for $name", ({ destination }) => {
+  ])('error: RefinanceTokenMismatchError for $name', ({ destination }) => {
     expect(() =>
       blueRefinance({
         market: {
@@ -300,7 +291,7 @@ describe("blueRefinance", () => {
     ).toThrow(RefinanceTokenMismatchError);
   });
 
-  test("error: NegativeInputError when maxLtv is negative", () => {
+  test('error: NegativeInputError when maxLtv is negative', () => {
     expect(() =>
       blueRefinance({
         market,
@@ -309,7 +300,7 @@ describe("blueRefinance", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("error: InputExceedsMaxError when maxLtv overflows uint256", () => {
+  test('error: InputExceedsMaxError when maxLtv overflows uint256', () => {
     expect(() =>
       blueRefinance({
         market,
@@ -319,11 +310,11 @@ describe("blueRefinance", () => {
   });
 });
 
-describe("blueRefinance market identity", () => {
+describe('blueRefinance market identity', () => {
   const withStaleId = (tuple: MarketParams, id: MarketId): MarketParams =>
     Object.assign(Object.create(MarketParams.prototype), tuple, { id });
 
-  test("error: rejects a source or destination whose id does not hash from the tuple", () => {
+  test('error: rejects a source or destination whose id does not hash from the tuple', () => {
     const args = {
       userAddress,
       maxLtv: MathLib.WAD / 2n,
@@ -334,10 +325,7 @@ describe("blueRefinance market identity", () => {
       blueRefinance({
         market: {
           chainId,
-          sourceMarketParams: withStaleId(
-            destinationMarketParams,
-            sourceMarketParams.id,
-          ),
+          sourceMarketParams: withStaleId(destinationMarketParams, sourceMarketParams.id),
           destinationMarketParams,
         },
         args,
@@ -348,10 +336,7 @@ describe("blueRefinance market identity", () => {
         market: {
           chainId,
           sourceMarketParams,
-          destinationMarketParams: withStaleId(
-            sourceMarketParams,
-            destinationMarketParams.id,
-          ),
+          destinationMarketParams: withStaleId(sourceMarketParams, destinationMarketParams.id),
         },
         args,
       }),

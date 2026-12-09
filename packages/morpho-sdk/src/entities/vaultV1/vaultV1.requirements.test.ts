@@ -1,11 +1,8 @@
-import type { AccrualVault } from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
+import type { AccrualVault } from '@morpho-org/blue-sdk';
+
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   decodeFunctionData,
@@ -16,9 +13,10 @@ import {
   serializeSignature,
   type TypedData,
   toHex,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   IN_KIND_ASSET,
   IN_KIND_USER,
@@ -26,120 +24,104 @@ import {
   inKindMarketParams,
   inKindVaultV1Data,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import {
-  signerAddress,
-  signerWalletClient,
-} from "../../../test/helpers/signer.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { morphoViemExtension } from "../../client/index.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { signerAddress, signerWalletClient } from '../../../test/helpers/signer.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { morphoViemExtension } from '../../client/index.js';
 import {
   computeVaultMaxShareAllowance,
   MIN_DEAD_SHARES,
   MIN_VAULT_V2_DEAD_ASSETS,
-} from "../../helpers/index.js";
+} from '../../helpers/index.js';
 import {
   type BundlesTokenRequirementSignature,
   ChainIdMismatchError,
   type Erc2612RequirementSignature,
   isRequirementApproval,
   isRequirementSignature,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 const amount = 100n;
 
-test("[INV-05] native deposit validates the served chain exactly once", async () => {
-  for (const servedChain of ["0x2105", "0x1"]) {
+test('[INV-05] native deposit validates the served chain exactly once', async () => {
+  for (const servedChain of ['0x2105', '0x1']) {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") return servedChain;
-      if (method === "eth_getCode") return "0x6000";
+      if (method === 'eth_chainId') return servedChain;
+      if (method === 'eth_getCode') return '0x6000';
       throw new Error(`unexpected ${method}`);
     });
     const vault = handle.client
       .extend(morphoViemExtension())
       .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
     const vaultData = inKindVaultV1Data();
-    expect(
-      Reflect.set(vaultData, "asset", getChainAddress(mainnet.id, "wNative")),
-    ).toBe(true);
+    expect(Reflect.set(vaultData, 'asset', getChainAddress(mainnet.id, 'wNative'))).toBe(true);
     const action = vault.deposit({
       nativeAmount: amount,
       userAddress: IN_KIND_USER,
       vaultData,
     });
-    if (servedChain === "0x1") {
+    if (servedChain === '0x1') {
       expect(await action.getRequirements()).toEqual([]);
     } else {
-      await expect(action.getRequirements()).rejects.toBeInstanceOf(
-        ChainIdMismatchError,
-      );
+      await expect(action.getRequirements()).rejects.toBeInstanceOf(ChainIdMismatchError);
     }
     expect(
-      handle.request.mock.calls.filter(
-        ([call]) => call.method === "eth_chainId",
-      ),
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_chainId'),
     ).toHaveLength(1);
   }
 });
-const ALLOWANCE_SELECTOR = "0xdd62ed3e"; // allowance(address,address)
+const ALLOWANCE_SELECTOR = '0xdd62ed3e'; // allowance(address,address)
 
-const MUTATED_ASSET = "0x0000000000000000000000000000000000002001";
-const MUTATED_USER = "0x0000000000000000000000000000000000002002";
+const MUTATED_ASSET = '0x0000000000000000000000000000000000002001';
+const MUTATED_USER = '0x0000000000000000000000000000000000002002';
 
-const countAllowanceReads = (
-  handle: ReturnType<typeof createMockClient>,
-): number =>
+const countAllowanceReads = (handle: ReturnType<typeof createMockClient>): number =>
   handle.request.mock.calls.filter(([call]) => {
-    if (call.method !== "eth_call") return false;
+    if (call.method !== 'eth_call') return false;
     const [request] = (call.params ?? []) as readonly [{ data?: string }];
     return request?.data?.startsWith(ALLOWANCE_SELECTOR) === true;
   }).length;
 
-const mockShareAllowance = (
-  handle: ReturnType<typeof createMockClient>,
-  allowance: bigint,
-) =>
+const mockShareAllowance = (handle: ReturnType<typeof createMockClient>, allowance: bigint) =>
   mockRead(handle, {
     address: IN_KIND_VAULT,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: allowance,
   });
 
-const mockAssetPermitMetadata = (
-  handle: ReturnType<typeof createMockClient>,
-) => {
+const mockAssetPermitMetadata = (handle: ReturnType<typeof createMockClient>) => {
   mockRead(handle, {
     address: IN_KIND_ASSET,
     abi: erc20Abi,
-    functionName: "decimals",
+    functionName: 'decimals',
     result: 18,
   });
   mockRead(handle, {
     address: IN_KIND_ASSET,
     abi: erc20Abi,
-    functionName: "name",
-    result: "Token",
+    functionName: 'name',
+    result: 'Token',
   });
   mockRead(handle, {
     address: IN_KIND_ASSET,
     abi: erc20Abi,
-    functionName: "symbol",
-    result: "TKN",
+    functionName: 'symbol',
+    result: 'TKN',
   });
-  handle.dispatch.set(`${IN_KIND_ASSET.toLowerCase()}|0x84b0196e`, "0x");
+  handle.dispatch.set(`${IN_KIND_ASSET.toLowerCase()}|0x84b0196e`, '0x');
   const domain = {
-    name: "Token",
-    version: "1",
+    name: 'Token',
+    version: '1',
     chainId: mainnet.id,
     verifyingContract: IN_KIND_ASSET,
   };
   mockRead(handle, {
     address: IN_KIND_ASSET,
     abi: erc2612Abi,
-    functionName: "DOMAIN_SEPARATOR",
+    functionName: 'DOMAIN_SEPARATOR',
     result: hashDomain<TypedData>({
       domain,
       types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
@@ -148,31 +130,28 @@ const mockAssetPermitMetadata = (
 };
 
 const prepareDeposit = (handle: ReturnType<typeof createMockClient>) =>
-  handle.client
-    .extend(morphoViemExtension())
-    .morpho.vaultV1(IN_KIND_VAULT, mainnet.id)
-    .deposit({
-      amount,
-      userAddress: IN_KIND_USER,
-      vaultData: inKindVaultV1Data(),
-    });
+  handle.client.extend(morphoViemExtension()).morpho.vaultV1(IN_KIND_VAULT, mainnet.id).deposit({
+    amount,
+    userAddress: IN_KIND_USER,
+    vaultData: inKindVaultV1Data(),
+  });
 
-describe("MorphoVaultV1 deposit getRequirements", () => {
-  test("a concurrent invocation checks its own served chain before sharing pending state", async () => {
+describe('MorphoVaultV1 deposit getRequirements', () => {
+  test('a concurrent invocation checks its own served chain before sharing pending state', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const base = handle.request.getMockImplementation()!;
     const enteredRead = Promise.withResolvers<void>();
     const releaseRead = Promise.withResolvers<void>();
-    let servedChain = "0x1";
+    let servedChain = '0x1';
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_chainId") return servedChain;
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_chainId') return servedChain;
+      if (call.method === 'eth_call') {
         enteredRead.resolve();
         await releaseRead.promise;
       }
@@ -181,31 +160,25 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     const deposit = prepareDeposit(handle);
     const first = deposit.getRequirements();
     await enteredRead.promise;
-    servedChain = "0x2105";
+    servedChain = '0x2105';
     try {
-      await expect(deposit.getRequirements()).rejects.toBeInstanceOf(
-        ChainIdMismatchError,
-      );
+      await expect(deposit.getRequirements()).rejects.toBeInstanceOf(ChainIdMismatchError);
       expect(countAllowanceReads(handle)).toBe(1);
       expect(
-        handle.request.mock.calls.filter(
-          ([{ method }]) => method === "eth_chainId",
-        ),
+        handle.request.mock.calls.filter(([{ method }]) => method === 'eth_chainId'),
       ).toHaveLength(2);
     } finally {
       releaseRead.resolve();
     }
-    expect((await first).map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-    ]);
+    expect((await first).map(({ action }) => action.type)).toEqual(['erc20Approval']);
   });
 
-  test("behavior: concurrent callers share one requirement resolution", async () => {
+  test('behavior: concurrent callers share one requirement resolution', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const deposit = prepareDeposit(handle);
@@ -218,22 +191,20 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     // One shared in-flight promise: concurrent callers share the same round of reads.
     expect(countAllowanceReads(handle)).toBe(1);
     expect(second).toBe(first);
-    expect(
-      first.filter(isRequirementApproval).map(({ action }) => action.args),
-    ).toEqual([
+    expect(first.filter(isRequirementApproval).map(({ action }) => action.args)).toEqual([
       {
-        spender: getChainAddress(mainnet.id, "bundles.vaultBundlesV1"),
+        spender: getChainAddress(mainnet.id, 'bundles.vaultBundlesV1'),
         amount: maxUint256,
       },
     ]);
   });
 
-  test("behavior: settled reads refresh the allowance after approval", async () => {
+  test('behavior: settled reads refresh the allowance after approval', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const deposit = prepareDeposit(handle);
@@ -242,7 +213,7 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: amount,
     });
     expect(await deposit.getRequirements()).toEqual([]);
@@ -250,19 +221,19 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     expect(() => deposit.buildTx()).not.toThrow();
   });
 
-  test("behavior: concurrent options share a signature while later reads refresh its nonce", async () => {
+  test('behavior: concurrent options share a signature while later reads refresh its nonce', async () => {
     const handle = createMockClient(mainnet);
     mockAssetPermitMetadata(handle);
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const deposit = handle.client
@@ -281,8 +252,8 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     expect(concurrent).toBe(first);
     expect(countAllowanceReads(handle)).toBe(1);
     const requirement = first.find(isRequirementSignature);
-    if (requirement?.action.type !== "permit") {
-      throw new Error("ERC-2612 requirement not found");
+    if (requirement?.action.type !== 'permit') {
+      throw new Error('ERC-2612 requirement not found');
     }
     const signature = {
       action: requirement.action,
@@ -306,13 +277,13 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 1n,
     });
     const refreshed = await deposit.getRequirements({ useSimplePermit: true });
     const nextRequirement = refreshed.find(isRequirementSignature);
-    if (nextRequirement?.action.type !== "permit") {
-      throw new Error("ERC-2612 requirement not found");
+    if (nextRequirement?.action.type !== 'permit') {
+      throw new Error('ERC-2612 requirement not found');
     }
     const nextAction = nextRequirement.action;
     expect(nextAction.args.nonce).toBe(1n);
@@ -330,20 +301,20 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     ).not.toThrow();
   });
 
-  test("behavior: a signature prepared on one handle finalizes on a fresh handle", async () => {
+  test('behavior: a signature prepared on one handle finalizes on a fresh handle', async () => {
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockAssetPermitMetadata(handle);
       mockRead(handle, {
         address: IN_KIND_ASSET,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_ASSET,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       return handle.client
@@ -358,21 +329,19 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     };
     const depositA = makeVault().deposit(params);
 
-    const requirement = (
-      await depositA.getRequirements({ useSimplePermit: true })
-    ).find(isRequirementSignature);
-    if (requirement?.action.type !== "permit") {
-      throw new Error("ERC-2612 requirement not found");
+    const requirement = (await depositA.getRequirements({ useSimplePermit: true })).find(
+      isRequirementSignature,
+    );
+    if (requirement?.action.type !== 'permit') {
+      throw new Error('ERC-2612 requirement not found');
     }
     const signature = await requirement.sign(signerWalletClient, signerAddress);
 
     const depositB = makeVault().deposit(params);
-    expect(depositB.buildTx([signature])).toEqual(
-      depositA.buildTx([signature]),
-    );
+    expect(depositB.buildTx([signature])).toEqual(depositA.buildTx([signature]));
   });
 
-  test("behavior: a failed resolution is not cached", async () => {
+  test('behavior: a failed resolution is not cached', async () => {
     const handle = createMockClient(mainnet);
     const deposit = prepareDeposit(handle);
 
@@ -382,27 +351,27 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: amount,
     });
 
     expect(await deposit.getRequirements()).toEqual([]);
   });
 
-  test("behavior: snapshots the owner, asset and reference time used by the prepared handle", async () => {
+  test('behavior: snapshots the owner, asset and reference time used by the prepared handle', async () => {
     const now = Time.timestamp();
     const handle = createMockClient(mainnet);
     mockAssetPermitMetadata(handle);
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     mockRead(handle, {
       address: IN_KIND_ASSET,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const vault = handle.client
@@ -423,20 +392,20 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
 
     params.userAddress = MUTATED_USER;
     params.now = undefined;
-    expect(Reflect.set(params.vaultData, "asset", MUTATED_ASSET)).toBe(true);
+    expect(Reflect.set(params.vaultData, 'asset', MUTATED_ASSET)).toBe(true);
 
     const requirements = await withChainTimestamp(now + 86_400n, () =>
       deposit.getRequirements({ useSimplePermit: true }),
     );
     const signatureRequirement = requirements.find(isRequirementSignature);
-    if (signatureRequirement?.action.type !== "permit") {
-      throw new Error("ERC-2612 requirement not found");
+    if (signatureRequirement?.action.type !== 'permit') {
+      throw new Error('ERC-2612 requirement not found');
     }
     expect(
       expectReadCall(handle, {
         address: IN_KIND_ASSET,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
       })[0]?.args,
     ).toEqual([IN_KIND_USER]);
 
@@ -456,16 +425,14 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
       action: signatureRequirement.action,
     } satisfies BundlesTokenRequirementSignature;
 
-    expect(deposit.buildTx([requirementSignature]).action.type).toBe(
-      "vaultV1Deposit",
-    );
+    expect(deposit.buildTx([requirementSignature]).action.type).toBe('vaultV1Deposit');
   });
 
-  test("error: an expired deadline rejects before any RPC request", async () => {
+  test('error: an expired deadline rejects before any RPC request', async () => {
     vi.useFakeTimers();
     try {
       const handle = createMockClient(mainnet);
-      const { ExpiredDeadlineError } = await import("../../types/index.js");
+      const { ExpiredDeadlineError } = await import('../../types/index.js');
       const deadline = Time.timestamp() + 60n;
       const deposit = handle.client
         .extend(morphoViemExtension())
@@ -478,9 +445,7 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
         });
       // Valid at handle creation, expired by requirement resolution.
       vi.setSystemTime((Number(deadline) + 60) * 1000);
-      await expect(deposit.getRequirements()).rejects.toBeInstanceOf(
-        ExpiredDeadlineError,
-      );
+      await expect(deposit.getRequirements()).rejects.toBeInstanceOf(ExpiredDeadlineError);
       // The deadline is validated synchronously, ahead of the contract-code
       // check's eth_getCode and every requirement helper's reads.
       expect(handle.request.mock.calls).toHaveLength(0);
@@ -490,22 +455,22 @@ describe("MorphoVaultV1 deposit getRequirements", () => {
   });
 });
 
-describe("MorphoVaultV1 withdraw getRequirements", () => {
-  test.each(["before requirements", "after requirements"] as const)(
-    "behavior: snapshots withdrawal inputs %s are resolved",
+describe('MorphoVaultV1 withdraw getRequirements', () => {
+  test.each(['before requirements', 'after requirements'] as const)(
+    'behavior: snapshots withdrawal inputs %s are resolved',
     async (phase) => {
       const handle = createMockClient(mainnet);
-      const spender = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+      const spender = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
@@ -518,13 +483,11 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
         deadline: Time.timestamp() + 7_200n,
       };
       const reference = vault.withdraw({ ...params });
-      const referenceRequirement = (await reference.getRequirements()).find(
-        isRequirementSignature,
-      );
-      if (referenceRequirement?.action.type !== "permit")
-        throw new Error("Share permit requirement not found");
+      const referenceRequirement = (await reference.getRequirements()).find(isRequirementSignature);
+      if (referenceRequirement?.action.type !== 'permit')
+        throw new Error('Share permit requirement not found');
       const withdraw = vault.withdraw(params);
-      if (phase === "after requirements") await withdraw.getRequirements();
+      if (phase === 'after requirements') await withdraw.getRequirements();
 
       // Mutating caller-owned options must never change the prepared owner, assets, or requirement.
       params.amount = amount / 2n;
@@ -537,15 +500,11 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
       const allowanceReads = expectReadCall(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
       });
-      expect(allowanceReads).toHaveLength(
-        phase === "after requirements" ? 3 : 2,
-      );
+      expect(allowanceReads).toHaveLength(phase === 'after requirements' ? 3 : 2);
       expect(
-        allowanceReads.every(
-          ({ args }) => args?.[0] === IN_KIND_USER && args[1] === spender,
-        ),
+        allowanceReads.every(({ args }) => args?.[0] === IN_KIND_USER && args[1] === spender),
       ).toBe(true);
       const signature = {
         action: referenceRequirement.action,
@@ -562,9 +521,7 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
           }),
         },
       } satisfies BundlesTokenRequirementSignature;
-      expect(withdraw.buildTx([signature])).toEqual(
-        reference.buildTx([signature]),
-      );
+      expect(withdraw.buildTx([signature])).toEqual(reference.buildTx([signature]));
       expect(withdraw.buildTx([signature]).action.args.amount).toBe(amount);
     },
   );
@@ -582,7 +539,7 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     };
   };
 
-  test("behavior: accepts exactly the computed minimum share allowance", async () => {
+  test('behavior: accepts exactly the computed minimum share allowance', async () => {
     const vaultData = inKindVaultV1Data();
     const deadline = Time.timestamp() + Time.s.from.h(2n);
     const slippageTolerance = 0n;
@@ -613,41 +570,38 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     const requirements = await requirementsAt(minimum - 1n);
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { amount: maxUint256 },
     });
   });
 
-  test("behavior: re-reads the share allowance after the approval is executed", async () => {
+  test('behavior: re-reads the share allowance after the approval is executed', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const { withdraw } = prepareWithdraw(handle);
 
-    const [approval] = (await withdraw.getRequirements()).filter(
-      isRequirementApproval,
-    );
+    const [approval] = (await withdraw.getRequirements()).filter(isRequirementApproval);
     const approvedAllowance = approval?.action.args.amount;
-    if (approvedAllowance == null)
-      throw new Error("Share approval requirement not found");
+    if (approvedAllowance == null) throw new Error('Share approval requirement not found');
 
     // The caller executes that approval. Replaying a memoized requirement here would leave the
     // documented first-time withdrawal flow permanently unresolvable.
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: approvedAllowance,
     });
 
     expect(await withdraw.getRequirements()).toEqual([]);
   });
 
-  test("behavior: reuses an allowance above the required share amount", async () => {
+  test('behavior: reuses an allowance above the required share amount', async () => {
     const handle = createMockClient(mainnet);
     mockShareAllowance(handle, 0n);
     const withdraw = handle.client
@@ -662,18 +616,18 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     expect(await withdraw.getRequirements()).toEqual([]);
   });
 
-  test("behavior: drops a signed permit once the allowance becomes oversized", async () => {
+  test('behavior: drops a signed permit once the allowance becomes oversized', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: 0n,
     });
     const vault = handle.client
@@ -685,11 +639,8 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
       vaultData: inKindVaultV1Data(),
       deadline: Time.timestamp() + 7_200n,
     });
-    const permit = (await withdraw.getRequirements()).find(
-      isRequirementSignature,
-    );
-    if (permit?.action.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    const permit = (await withdraw.getRequirements()).find(isRequirementSignature);
+    if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
     const signature = {
       action: permit.action,
       args: {
@@ -712,7 +663,7 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: maxUint256,
     });
     const requirements = await withdraw.getRequirements();
@@ -721,19 +672,19 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     expect(() => withdraw.buildTx([signature])).not.toThrow();
   });
 
-  test("behavior: a signature prepared on one handle finalizes on a fresh handle", async () => {
+  test('behavior: a signature prepared on one handle finalizes on a fresh handle', async () => {
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       return handle.client
@@ -748,25 +699,17 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
     };
     const withdrawA = makeVault().withdraw(params);
 
-    const permit = (await withdrawA.getRequirements()).find(
-      isRequirementSignature,
-    );
-    if (permit?.action.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    const permit = (await withdrawA.getRequirements()).find(isRequirementSignature);
+    if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
     const signature = await permit.sign(signerWalletClient, signerAddress);
 
     const withdrawB = makeVault().withdraw(params);
-    expect(withdrawB.buildTx([signature])).toEqual(
-      withdrawA.buildTx([signature]),
-    );
+    expect(withdrawB.buildTx([signature])).toEqual(withdrawA.buildTx([signature]));
 
     const permitAction = permit.action;
-    if (permitAction.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    if (permitAction.type !== 'permit') throw new Error('Share permit requirement not found');
     const permitArgs = permitAction.args;
-    const oversizedSignature = (
-      signedAmount: bigint,
-    ): Erc2612RequirementSignature => ({
+    const oversizedSignature = (signedAmount: bigint): Erc2612RequirementSignature => ({
       action: {
         ...permitAction,
         args: { ...permitArgs, amount: signedAmount },
@@ -780,25 +723,23 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
         signature: signature.args.signature,
       },
     });
-    expect(() =>
-      withdrawB.buildTx([oversizedSignature(maxUint256)]),
-    ).not.toThrow();
+    expect(() => withdrawB.buildTx([oversizedSignature(maxUint256)])).not.toThrow();
   });
 
-  test("behavior: a permit signed on an earlier snapshot finalizes on a fresher handle", async () => {
+  test('behavior: a permit signed on an earlier snapshot finalizes on a fresher handle', async () => {
     const largerAmount = 10_000_000n;
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       return handle.client
@@ -813,11 +754,8 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
       deadline,
     });
 
-    const permit = (await withdrawA.getRequirements()).find(
-      isRequirementSignature,
-    );
-    if (permit?.action.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    const permit = (await withdrawA.getRequirements()).find(isRequirementSignature);
+    if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
     const signature = await permit.sign(signerWalletClient, signerAddress);
     const signedAmount = permit.action.args.amount;
 
@@ -842,18 +780,18 @@ describe("MorphoVaultV1 withdraw getRequirements", () => {
       abi: vaultBundlesV1Abi,
       data: tx.data,
     });
-    expect(decoded.functionName).toBe("vaultBundlesV1Withdraw");
+    expect(decoded.functionName).toBe('vaultBundlesV1Withdraw');
     expect(decoded.args?.[3]).toMatchObject({ value: signedAmount });
   });
 });
 
-describe("MorphoVaultV1 redeem getRequirements", () => {
+describe('MorphoVaultV1 redeem getRequirements', () => {
   test("nested vault-data and share resolvers reuse only this invocation's preflight", async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const vault = handle.client
@@ -861,48 +799,42 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
       .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
     vi.spyOn(
       vault as unknown as {
-        getDataWithChainCheck: (
-          check: () => Promise<void>,
-        ) => ReturnType<typeof vault.getData>;
+        getDataWithChainCheck: (check: () => Promise<void>) => ReturnType<typeof vault.getData>;
       },
-      "getDataWithChainCheck",
+      'getDataWithChainCheck',
     ).mockImplementation(async (check) => {
       await check();
       return inKindVaultV1Data();
     });
     const output = vault.redeem({ shares: amount, userAddress: IN_KIND_USER });
     const first = await output.getRequirements();
-    expect(first.map(({ action }) => action.type)).toEqual(["erc20Approval"]);
+    expect(first.map(({ action }) => action.type)).toEqual(['erc20Approval']);
     expect(
-      handle.request.mock.calls.filter(
-        ([{ method }]) => method === "eth_chainId",
-      ),
+      handle.request.mock.calls.filter(([{ method }]) => method === 'eth_chainId'),
     ).toHaveLength(1);
     handle.request.mockClear();
+    expect((await output.getRequirements()).map(({ action }) => action)).toEqual(
+      first.map(({ action }) => action),
+    );
     expect(
-      (await output.getRequirements()).map(({ action }) => action),
-    ).toEqual(first.map(({ action }) => action));
-    expect(
-      handle.request.mock.calls.filter(
-        ([{ method }]) => method === "eth_chainId",
-      ),
+      handle.request.mock.calls.filter(([{ method }]) => method === 'eth_chainId'),
     ).toHaveLength(1);
   });
 
-  test.each(["redeem", "migration assets", "migration shares"] as const)(
-    "behavior: %s refreshes allowances and nonces while signed permits stay usable",
+  test.each(['redeem', 'migration assets', 'migration shares'] as const)(
+    'behavior: %s refreshes allowances and nonces while signed permits stay usable',
     async (operation) => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
@@ -910,24 +842,19 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(inKindVaultV1Data());
       const prepared =
-        operation === "redeem"
+        operation === 'redeem'
           ? vault.redeem({ shares: amount, userAddress: IN_KIND_USER })
           : vault.migrateToV2({
-              ...(operation === "migration assets"
-                ? { assets: amount }
-                : { shares: amount }),
+              ...(operation === 'migration assets' ? { assets: amount } : { shares: amount }),
               userAddress: IN_KIND_USER,
               sourceVault: inKindVaultV1Data(),
               targetVault: inKindVaultV2Data({ address: MUTATED_USER }),
             });
-      const first = (await prepared.getRequirements()).find(
-        isRequirementSignature,
-      );
-      if (first?.action.type !== "permit")
-        throw new Error("Share permit requirement not found");
+      const first = (await prepared.getRequirements()).find(isRequirementSignature);
+      if (first?.action.type !== 'permit') throw new Error('Share permit requirement not found');
       const signature = {
         action: first.action,
         args: {
@@ -948,14 +875,12 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 1n,
       });
-      const refreshed = (await prepared.getRequirements()).find(
-        isRequirementSignature,
-      );
-      if (refreshed?.action.type !== "permit")
-        throw new Error("Share permit requirement not found");
+      const refreshed = (await prepared.getRequirements()).find(isRequirementSignature);
+      if (refreshed?.action.type !== 'permit')
+        throw new Error('Share permit requirement not found');
       expect(refreshed.action.args.nonce).toBe(1n);
       // A consumed nonce is not an encoding error: the spender skips the permit onchain and
       // proceeds under the live allowance, so the earlier signature still finalizes.
@@ -970,7 +895,7 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: first.action.args.amount,
       });
       expect(await prepared.getRequirements()).toEqual([]);
@@ -981,7 +906,7 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       expect(await prepared.getRequirements()).toHaveLength(1);
@@ -990,25 +915,25 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
   );
 
   test.each([
-    { mutationTiming: "before", supportSignature: false },
-    { mutationTiming: "after", supportSignature: false },
-    { mutationTiming: "before", supportSignature: true },
-    { mutationTiming: "after", supportSignature: true },
+    { mutationTiming: 'before', supportSignature: false },
+    { mutationTiming: 'after', supportSignature: false },
+    { mutationTiming: 'before', supportSignature: true },
+    { mutationTiming: 'after', supportSignature: true },
   ])(
-    "behavior: snapshots inputs mutated $mutationTiming requirements (supportSignature=$supportSignature)",
+    'behavior: snapshots inputs mutated $mutationTiming requirements (supportSignature=$supportSignature)',
     async ({ mutationTiming, supportSignature }) => {
       const handle = createMockClient(mainnet);
-      const spender = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+      const spender = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
@@ -1016,7 +941,7 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(inKindVaultV1Data());
       const params: { shares: bigint; userAddress: Address } = {
         shares: amount,
@@ -1025,12 +950,12 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
       const redeem = vault.redeem(params);
       const originalTx = redeem.buildTx();
 
-      if (mutationTiming === "before") {
+      if (mutationTiming === 'before') {
         params.shares = amount * 2n;
         params.userAddress = MUTATED_USER;
       }
       const requirements = await redeem.getRequirements();
-      if (mutationTiming === "after") {
+      if (mutationTiming === 'after') {
         params.shares = amount * 2n;
         params.userAddress = MUTATED_USER;
       }
@@ -1039,7 +964,7 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
         expectReadCall(handle, {
           address: IN_KIND_VAULT,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         })[0]?.args,
       ).toEqual([IN_KIND_USER, spender]);
       expect(requirements).toHaveLength(1);
@@ -1047,15 +972,15 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
         amount: maxUint256,
         spender,
       });
-      expect(
-        (await redeem.getRequirements()).map(({ action }) => action),
-      ).toEqual(requirements.map(({ action }) => action));
+      expect((await redeem.getRequirements()).map(({ action }) => action)).toEqual(
+        requirements.map(({ action }) => action),
+      );
       expect(redeem.buildTx()).toEqual(originalTx);
 
       if (supportSignature) {
         const requirement = requirements.find(isRequirementSignature);
-        if (requirement?.action.type !== "permit") {
-          throw new Error("Share permit requirement not found");
+        if (requirement?.action.type !== 'permit') {
+          throw new Error('Share permit requirement not found');
         }
         const signature = {
           action: requirement.action,
@@ -1079,19 +1004,19 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
     },
   );
 
-  test("behavior: a signature prepared on one handle finalizes on a fresh handle", async () => {
+  test('behavior: a signature prepared on one handle finalizes on a fresh handle', async () => {
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
@@ -1099,7 +1024,7 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(inKindVaultV1Data());
       return vault;
     };
@@ -1110,11 +1035,8 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
     };
     const redeemA = makeVault().redeem(params);
 
-    const permit = (await redeemA.getRequirements()).find(
-      isRequirementSignature,
-    );
-    if (permit?.action.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    const permit = (await redeemA.getRequirements()).find(isRequirementSignature);
+    if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
     const signature = await permit.sign(signerWalletClient, signerAddress);
 
     const redeemB = makeVault().redeem(params);
@@ -1122,47 +1044,47 @@ describe("MorphoVaultV1 redeem getRequirements", () => {
   });
 });
 
-describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
+describe('MorphoVaultV1 migrateToV2 getRequirements', () => {
   test.each([
-    { mode: "assets", timing: "before", mutation: "fields" },
-    { mode: "assets", timing: "after", mutation: "fields" },
-    { mode: "shares", timing: "before", mutation: "fields" },
-    { mode: "shares", timing: "after", mutation: "fields" },
-    { mode: "assets", timing: "before", mutation: "objects" },
-    { mode: "assets", timing: "after", mutation: "objects" },
-    { mode: "shares", timing: "before", mutation: "objects" },
-    { mode: "shares", timing: "after", mutation: "objects" },
+    { mode: 'assets', timing: 'before', mutation: 'fields' },
+    { mode: 'assets', timing: 'after', mutation: 'fields' },
+    { mode: 'shares', timing: 'before', mutation: 'fields' },
+    { mode: 'shares', timing: 'after', mutation: 'fields' },
+    { mode: 'assets', timing: 'before', mutation: 'objects' },
+    { mode: 'assets', timing: 'after', mutation: 'objects' },
+    { mode: 'shares', timing: 'before', mutation: 'objects' },
+    { mode: 'shares', timing: 'after', mutation: 'objects' },
   ] as const)(
-    "behavior: snapshots $mode migration $mutation mutated $timing requirements",
+    'behavior: snapshots $mode migration $mutation mutated $timing requirements',
     async ({ mode, timing, mutation }) => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
         .extend(morphoViemExtension({ supportSignature: true }))
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       const params = {
-        ...(mode === "assets" ? { assets: amount } : { shares: amount }),
+        ...(mode === 'assets' ? { assets: amount } : { shares: amount }),
         userAddress: IN_KIND_USER as Address,
         sourceVault: inKindVaultV1Data(),
         targetVault: inKindVaultV2Data({ address: MUTATED_USER }),
       };
       const migration = vault.migrateToV2(params);
       const originalTx = migration.buildTx();
-      if (timing === "after") await migration.getRequirements();
+      if (timing === 'after') await migration.getRequirements();
 
       params.userAddress = MUTATED_USER;
-      if (mutation === "fields") {
+      if (mutation === 'fields') {
         Object.assign(params.sourceVault, {
           address: MUTATED_USER,
           asset: MUTATED_ASSET,
@@ -1178,17 +1100,14 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
 
       const requirements = await migration.getRequirements();
       const permit = requirements.find(isRequirementSignature);
-      if (permit?.action.type !== "permit")
-        throw new Error("Share permit requirement not found");
+      if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
       const allowanceReads = expectReadCall(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
       });
-      expect(allowanceReads).toHaveLength(timing === "after" ? 2 : 1);
-      expect(
-        allowanceReads.every(({ args }) => args?.[0] === IN_KIND_USER),
-      ).toBe(true);
+      expect(allowanceReads).toHaveLength(timing === 'after' ? 2 : 1);
+      expect(allowanceReads.every(({ args }) => args?.[0] === IN_KIND_USER)).toBe(true);
       expect(migration.buildTx()).toEqual(originalTx);
       const signature = {
         action: permit.action,
@@ -1209,8 +1128,7 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     },
   );
 
-  const MIGRATION_TARGET_VAULT =
-    "0x0000000000000000000000000000000000002003" as const;
+  const MIGRATION_TARGET_VAULT = '0x0000000000000000000000000000000000002003' as const;
   const migrationSnapshot = (address: Address, shares: bigint) =>
     ({
       address,
@@ -1238,7 +1156,7 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
         slippageTolerance: 0n,
       });
 
-  test("behavior: assets-mode migration accepts exactly the computed minimum source share allowance", async () => {
+  test('behavior: assets-mode migration accepts exactly the computed minimum source share allowance', async () => {
     const sourceVault = migrationSnapshot(IN_KIND_VAULT, 10n);
     const targetVault = migrationSnapshot(MIGRATION_TARGET_VAULT, 100n);
     const deadline = Time.timestamp() + Time.s.from.h(2n);
@@ -1271,12 +1189,12 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     const requirements = await requirementsAt(minimum - 1n);
     expect(requirements).toHaveLength(1);
     expect(requirements[0]?.action).toMatchObject({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { amount: maxUint256 },
     });
   });
 
-  test("behavior: assets mode reuses a large leftover allowance", async () => {
+  test('behavior: assets mode reuses a large leftover allowance', async () => {
     const handle = createMockClient(mainnet);
     mockShareAllowance(handle, 0n);
     const slippageTolerance = 10n ** 16n;
@@ -1294,7 +1212,7 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     expect(await migration.getRequirements()).toEqual([]);
   });
 
-  test("behavior: shares mode reuses an allowance above the requested shares", async () => {
+  test('behavior: shares mode reuses an allowance above the requested shares', async () => {
     const handle = createMockClient(mainnet);
     const shares = 10n ** 12n;
     mockShareAllowance(handle, shares + 1n);
@@ -1318,28 +1236,25 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     expect(await migration.getRequirements()).toEqual([]);
   });
 
-  test("behavior: re-reads the share allowance after the approval is executed", async () => {
+  test('behavior: re-reads the share allowance after the approval is executed', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const migration = prepareMigration(handle);
 
-    const [approval] = (await migration.getRequirements()).filter(
-      isRequirementApproval,
-    );
+    const [approval] = (await migration.getRequirements()).filter(isRequirementApproval);
     const approvedAllowance = approval?.action.args.amount;
-    if (approvedAllowance == null)
-      throw new Error("Share approval requirement not found");
+    if (approvedAllowance == null) throw new Error('Share approval requirement not found');
 
     // The requested authorization is sufficient when the caller executes its unlimited approval.
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: approvedAllowance,
     });
 
@@ -1347,12 +1262,12 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     expect(countAllowanceReads(handle)).toBe(2);
   });
 
-  test("behavior: reuses an allowance above the required shares", async () => {
+  test('behavior: reuses an allowance above the required shares', async () => {
     const handle = createMockClient(mainnet);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: 0n,
     });
     const migration = prepareMigration(handle);
@@ -1364,26 +1279,26 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: amount,
     });
 
     expect(await migration.getRequirements()).toEqual([]);
   });
 
-  test("behavior: a signature prepared on one handle finalizes on a fresh handle", async () => {
+  test('behavior: a signature prepared on one handle finalizes on a fresh handle', async () => {
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 0n,
       });
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc2612Abi,
-        functionName: "nonces",
+        functionName: 'nonces',
         result: 0n,
       });
       const vault = handle.client
@@ -1391,7 +1306,7 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(inKindVaultV1Data());
       return vault;
     };
@@ -1404,69 +1319,64 @@ describe("MorphoVaultV1 migrateToV2 getRequirements", () => {
     };
     const migrationA = makeVault().migrateToV2(params);
 
-    const permit = (await migrationA.getRequirements()).find(
-      isRequirementSignature,
-    );
-    if (permit?.action.type !== "permit")
-      throw new Error("Share permit requirement not found");
+    const permit = (await migrationA.getRequirements()).find(isRequirementSignature);
+    if (permit?.action.type !== 'permit') throw new Error('Share permit requirement not found');
     const signature = await permit.sign(signerWalletClient, signerAddress);
 
     const migrationB = makeVault().migrateToV2(params);
-    expect(migrationB.buildTx([signature])).toEqual(
-      migrationA.buildTx([signature]),
-    );
+    expect(migrationB.buildTx([signature])).toEqual(migrationA.buildTx([signature]));
   });
 });
 
-describe("MorphoVaultV1 missing contract code", () => {
-  test("error: deposit fails closed on a code-less target before any downstream read", async () => {
+describe('MorphoVaultV1 missing contract code', () => {
+  test('error: deposit fails closed on a code-less target before any downstream read', async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") return "0x1";
-      if (method === "eth_getCode") return "0x";
+      if (method === 'eth_chainId') return '0x1';
+      if (method === 'eth_getCode') return '0x';
       throw new Error(`unhandled RPC ${method}`);
     });
-    const { expectFailClosed } = await import("@morpho-org/test/chaos");
-    const { MissingContractCodeError } = await import("../../types/index.js");
+    const { expectFailClosed } = await import('@morpho-org/test/chaos');
+    const { MissingContractCodeError } = await import('../../types/index.js');
     const promise = prepareDeposit(handle).getRequirements();
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(0);
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      0,
+    );
   });
 
-  test("error: a wrong-chain RPC surfaces ChainIdMismatchError, not missing code", async () => {
+  test('error: a wrong-chain RPC surfaces ChainIdMismatchError, not missing code', async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") return "0x2105";
-      if (method === "eth_getCode") return "0x";
+      if (method === 'eth_chainId') return '0x2105';
+      if (method === 'eth_getCode') return '0x';
       throw new Error(`unhandled RPC ${method}`);
     });
-    const { expectFailClosed } = await import("@morpho-org/test/chaos");
-    const { MissingContractCodeError } = await import("../../types/index.js");
+    const { expectFailClosed } = await import('@morpho-org/test/chaos');
+    const { MissingContractCodeError } = await import('../../types/index.js');
     const promise = prepareDeposit(handle).getRequirements();
-    await expectFailClosed(promise, "chain");
+    await expectFailClosed(promise, 'chain');
     await expect(promise).rejects.toBeInstanceOf(ChainIdMismatchError);
     await expect(promise).rejects.not.toBeInstanceOf(MissingContractCodeError);
   });
 
-  test.each(["withdraw", "redeem"] as const)(
-    "error: %s fails closed on a code-less target before any downstream read",
+  test.each(['withdraw', 'redeem'] as const)(
+    'error: %s fails closed on a code-less target before any downstream read',
     async (method) => {
       const handle = createMockClient(mainnet);
       handle.request.mockImplementation(async ({ method: rpcMethod }) => {
-        if (rpcMethod === "eth_chainId") return "0x1";
-        if (rpcMethod === "eth_getCode") return "0x";
+        if (rpcMethod === 'eth_chainId') return '0x1';
+        if (rpcMethod === 'eth_getCode') return '0x';
         throw new Error(`unhandled RPC ${rpcMethod}`);
       });
-      const { expectFailClosed } = await import("@morpho-org/test/chaos");
-      const { MissingContractCodeError } = await import("../../types/index.js");
+      const { expectFailClosed } = await import('@morpho-org/test/chaos');
+      const { MissingContractCodeError } = await import('../../types/index.js');
       const vault = handle.client
         .extend(morphoViemExtension())
         .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
       const action =
-        method === "withdraw"
+        method === 'withdraw'
           ? vault.withdraw({
               amount,
               userAddress: IN_KIND_USER,
@@ -1474,35 +1384,31 @@ describe("MorphoVaultV1 missing contract code", () => {
             })
           : vault.redeem({ shares: amount, userAddress: IN_KIND_USER });
       const promise = action.getRequirements();
-      await expectFailClosed(promise, "config");
+      await expectFailClosed(promise, 'config');
       await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
       await expect(promise).rejects.toMatchObject({
-        role: "bundles.vaultBundlesV1",
+        role: 'bundles.vaultBundlesV1',
       });
-      expect(
-        handle.request.mock.calls.filter(
-          ([call]) => call.method === "eth_call",
-        ),
-      ).toHaveLength(0);
+      expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+        0,
+      );
     },
   );
 
-  test("error: a natively funded deposit fails closed on a code-less target", async () => {
+  test('error: a natively funded deposit fails closed on a code-less target', async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method: rpcMethod }) => {
-      if (rpcMethod === "eth_chainId") return "0x1";
-      if (rpcMethod === "eth_getCode") return "0x";
+      if (rpcMethod === 'eth_chainId') return '0x1';
+      if (rpcMethod === 'eth_getCode') return '0x';
       throw new Error(`unhandled RPC ${rpcMethod}`);
     });
-    const { expectFailClosed } = await import("@morpho-org/test/chaos");
-    const { MissingContractCodeError } = await import("../../types/index.js");
+    const { expectFailClosed } = await import('@morpho-org/test/chaos');
+    const { MissingContractCodeError } = await import('../../types/index.js');
     const vault = handle.client
       .extend(morphoViemExtension())
       .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
     const vaultData = inKindVaultV1Data();
-    expect(
-      Reflect.set(vaultData, "asset", getChainAddress(mainnet.id, "wNative")),
-    ).toBe(true);
+    expect(Reflect.set(vaultData, 'asset', getChainAddress(mainnet.id, 'wNative'))).toBe(true);
     const promise = vault
       .deposit({
         nativeAmount: amount,
@@ -1510,25 +1416,25 @@ describe("MorphoVaultV1 missing contract code", () => {
         vaultData,
       })
       .getRequirements();
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
     await expect(promise).rejects.toMatchObject({
-      role: "bundles.vaultBundlesV1",
+      role: 'bundles.vaultBundlesV1',
     });
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(0);
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      0,
+    );
   });
 
-  test("error: migrateToV2 fails closed on a code-less target before any downstream read", async () => {
+  test('error: migrateToV2 fails closed on a code-less target before any downstream read', async () => {
     const handle = createMockClient(mainnet);
     handle.request.mockImplementation(async ({ method: rpcMethod }) => {
-      if (rpcMethod === "eth_chainId") return "0x1";
-      if (rpcMethod === "eth_getCode") return "0x";
+      if (rpcMethod === 'eth_chainId') return '0x1';
+      if (rpcMethod === 'eth_getCode') return '0x';
       throw new Error(`unhandled RPC ${rpcMethod}`);
     });
-    const { expectFailClosed } = await import("@morpho-org/test/chaos");
-    const { MissingContractCodeError } = await import("../../types/index.js");
+    const { expectFailClosed } = await import('@morpho-org/test/chaos');
+    const { MissingContractCodeError } = await import('../../types/index.js');
     const vault = handle.client
       .extend(morphoViemExtension())
       .morpho.vaultV1(IN_KIND_VAULT, mainnet.id);
@@ -1538,34 +1444,34 @@ describe("MorphoVaultV1 missing contract code", () => {
         userAddress: IN_KIND_USER,
         sourceVault,
         targetVault: inKindVaultV2Data({
-          address: "0x1111111111111111111111111111111111111111",
+          address: '0x1111111111111111111111111111111111111111',
         }),
         shares: sourceVault.totalSupply,
         deadline: Time.timestamp() + Time.s.from.h(1n),
         slippageTolerance: 0n,
       })
       .getRequirements();
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
     await expect(promise).rejects.toMatchObject({
-      role: "bundles.vaultBundlesV1",
+      role: 'bundles.vaultBundlesV1',
     });
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(0);
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      0,
+    );
   });
 
-  test("error: the exit flow reports a code-less blue", async () => {
+  test('error: the exit flow reports a code-less blue', async () => {
     const handle = createMockClient(mainnet);
     const defaultImpl = handle.request.getMockImplementation();
-    const blue = getChainAddress(mainnet.id, "blue");
+    const blue = getChainAddress(mainnet.id, 'blue');
     handle.request.mockImplementation(async ({ method, params }) => {
-      if (method === "eth_getCode") return params?.[0] === blue ? "0x" : "0x01";
-      if (method === "eth_chainId") return "0x1";
+      if (method === 'eth_getCode') return params?.[0] === blue ? '0x' : '0x01';
+      if (method === 'eth_chainId') return '0x1';
       return defaultImpl?.({ method, params });
     });
-    const { expectFailClosed } = await import("@morpho-org/test/chaos");
-    const { MissingContractCodeError } = await import("../../types/index.js");
+    const { expectFailClosed } = await import('@morpho-org/test/chaos');
+    const { MissingContractCodeError } = await import('../../types/index.js');
     const promise = handle.client
       .extend(morphoViemExtension())
       .morpho.vaultV1(IN_KIND_VAULT, mainnet.id)
@@ -1576,26 +1482,24 @@ describe("MorphoVaultV1 missing contract code", () => {
         userAddress: IN_KIND_USER,
       })
       .getRequirements();
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(MissingContractCodeError);
-    await expect(promise).rejects.toMatchObject({ role: "blue" });
-    expect(
-      handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-    ).toHaveLength(0);
+    await expect(promise).rejects.toMatchObject({ role: 'blue' });
+    expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(
+      0,
+    );
   });
 
-  test("behavior: a code-full deposit sends exactly one eth_chainId", async () => {
+  test('behavior: a code-full deposit sends exactly one eth_chainId', async () => {
     const handle = createMockClient(mainnet);
     const defaultImpl = handle.request.getMockImplementation();
     handle.request.mockImplementation(async ({ method, params }) => {
-      if (method === "eth_call") return `0x${"0".repeat(64)}`;
+      if (method === 'eth_call') return `0x${'0'.repeat(64)}`;
       return defaultImpl?.({ method, params });
     });
     await prepareDeposit(handle).getRequirements();
     expect(
-      handle.request.mock.calls.filter(
-        ([call]) => call.method === "eth_chainId",
-      ),
+      handle.request.mock.calls.filter(([call]) => call.method === 'eth_chainId'),
     ).toHaveLength(1);
   });
 });

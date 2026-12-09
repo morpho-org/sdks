@@ -1,36 +1,27 @@
-import {
-  type Address,
-  ethAddress,
-  getAddress,
-  type Hex,
-  parseEther,
-  zeroAddress,
-} from "viem";
-import {
-  encodeUint256,
-  makeCall,
-  padAddress,
-} from "../../test-helpers/index.js";
-import type { RawLog } from "../../types.js";
-import type { SimulationWarning } from "../../warnings.js";
+import { type Address, ethAddress, getAddress, type Hex, parseEther, zeroAddress } from 'viem';
+
+import type { RawLog } from '../../types.js';
+import type { SimulationWarning } from '../../warnings.js';
+
+import { encodeUint256, makeCall, padAddress } from '../../test-helpers/index.js';
 import {
   DEPOSIT_TOPIC,
   parseTransfers as parseRawTransfers,
   TRANSFER_TOPIC,
   WITHDRAWAL_TOPIC,
-} from "./transfers.js";
+} from './transfers.js';
 
-const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const WETH: Address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
-const DAI: Address = "0x6B175474E89094C44Da98b954EedeAC495271d0F";
-const USER: Address = "0x1111111111111111111111111111111111111111";
-const VAULT: Address = "0x2222222222222222222222222222222222222222";
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const WETH: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+const DAI: Address = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
+const USER: Address = '0x1111111111111111111111111111111111111111';
+const VAULT: Address = '0x2222222222222222222222222222222222222222';
 const NON_MIRRORING_WARN =
-  "kept zero-address wNative Transfer matching a same-call Deposit/Withdrawal; chain is listed as non-mirroring — if this repeats for every wrap/unwrap the wrapper now mirrors and must be removed from the list";
+  'kept zero-address wNative Transfer matching a same-call Deposit/Withdrawal; chain is listed as non-mirroring — if this repeats for every wrap/unwrap the wrapper now mirrors and must be removed from the list';
 
 const parseWithOptions = (
   calls: Parameters<typeof parseRawTransfers>[0],
-  options: Omit<Parameters<typeof parseRawTransfers>[1], "chainId"> & {
+  options: Omit<Parameters<typeof parseRawTransfers>[1], 'chainId'> & {
     warnings?: SimulationWarning[];
   } = {},
 ) => {
@@ -44,8 +35,8 @@ const parseTransfers = (
   warnings?: SimulationWarning[],
 ) => parseWithOptions(calls, { wNative: WETH, warnings });
 
-describe("parseTransfers", () => {
-  it("parses a standard ERC20 Transfer", () => {
+describe('parseTransfers', () => {
+  it('parses a standard ERC20 Transfer', () => {
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -73,7 +64,7 @@ describe("parseTransfers", () => {
       {
         address: ethAddress,
         topics: [TRANSFER_TOPIC, padAddress(USER), padAddress(VAULT)],
-        data: encodeUint256(parseEther("1")),
+        data: encodeUint256(parseEther('1')),
       },
     ];
 
@@ -85,21 +76,21 @@ describe("parseTransfers", () => {
       token: ethAddress,
       from: getAddress(USER),
       to: getAddress(VAULT),
-      amount: parseEther("1"),
+      amount: parseEther('1'),
       txIdx: 0,
     });
   });
 
-  it("returns empty array for empty logs", () => {
+  it('returns empty array for empty logs', () => {
     expect(parseTransfers([makeCall([])])).toEqual([]);
   });
 
-  it("skips logs with undefined topic0", () => {
-    const logs: RawLog[] = [{ address: USDC, topics: [], data: "0x" as Hex }];
+  it('skips logs with undefined topic0', () => {
+    const logs: RawLog[] = [{ address: USDC, topics: [], data: '0x' as Hex }];
     expect(parseTransfers([makeCall(logs)])).toEqual([]);
   });
 
-  it("skips Transfer logs with wrong number of topics", () => {
+  it('skips Transfer logs with wrong number of topics', () => {
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -110,12 +101,12 @@ describe("parseTransfers", () => {
     expect(parseTransfers([makeCall(logs)])).toEqual([]);
   });
 
-  it("skips Transfer logs with short-topic (hex length < 66)", () => {
+  it('skips Transfer logs with short-topic (hex length < 66)', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
         address: USDC,
-        topics: [TRANSFER_TOPIC, "0x0000000000" as Hex, padAddress(VAULT)],
+        topics: [TRANSFER_TOPIC, '0x0000000000' as Hex, padAddress(VAULT)],
         data: encodeUint256(1000n),
       },
     ];
@@ -123,25 +114,25 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  it("skips logs where data is not a 32-byte uint256 word", () => {
+  it('skips logs where data is not a 32-byte uint256 word', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
         address: USDC,
         topics: [TRANSFER_TOPIC, padAddress(USER), padAddress(VAULT)],
-        data: "0x" as Hex, // empty — would throw on BigInt('0x')
+        data: '0x' as Hex, // empty — would throw on BigInt('0x')
       },
     ];
     expect(parseTransfers([makeCall(logs)], warnings)).toEqual([]);
     expect(warnings).toHaveLength(1);
   });
 
-  it("skips WETH9 Withdrawal with short topic or bad data", () => {
+  it('skips WETH9 Withdrawal with short topic or bad data', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
         address: WETH,
-        topics: [WITHDRAWAL_TOPIC, "0x00" as Hex],
+        topics: [WITHDRAWAL_TOPIC, '0x00' as Hex],
         data: encodeUint256(1n),
       },
     ];
@@ -149,12 +140,12 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  it("skips WETH9 Deposit with short topic or bad data", () => {
+  it('skips WETH9 Deposit with short topic or bad data', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
         address: WETH,
-        topics: [DEPOSIT_TOPIC, "0x00" as Hex],
+        topics: [DEPOSIT_TOPIC, '0x00' as Hex],
         data: encodeUint256(1n),
       },
     ];
@@ -162,7 +153,7 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  it("deduplicates WETH9 unwrap (Withdrawal + burn Transfer)", () => {
+  it('deduplicates WETH9 unwrap (Withdrawal + burn Transfer)', () => {
     const amount = 1000000000000000000n; // 1 ETH
     const logs: RawLog[] = [
       {
@@ -172,11 +163,7 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH.toLowerCase() as Address,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
     ];
@@ -189,7 +176,7 @@ describe("parseTransfers", () => {
     expect(result[0]!.to).toBe(zeroAddress);
   });
 
-  it("deduplicates WETH9 wrap (Deposit + mint Transfer)", () => {
+  it('deduplicates WETH9 wrap (Deposit + mint Transfer)', () => {
     const amount = 1000000000000000000n;
     const logs: RawLog[] = [
       {
@@ -199,11 +186,7 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          `0x${"0".repeat(64)}` as Hex,
-          padAddress(USER),
-        ],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
         data: encodeUint256(amount),
       },
     ];
@@ -215,7 +198,7 @@ describe("parseTransfers", () => {
     expect(result[0]!.to).toBe(getAddress(USER));
   });
 
-  it("pairs one unwrap Transfer with one Withdrawal", () => {
+  it('pairs one unwrap Transfer with one Withdrawal', () => {
     const amount = 1000000000000000000n;
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
@@ -226,20 +209,12 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
     ];
@@ -256,7 +231,7 @@ describe("parseTransfers", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("pairs one mint Transfer with one Deposit", () => {
+  it('pairs one mint Transfer with one Deposit', () => {
     const amount = 1000000000000000000n;
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
@@ -267,20 +242,12 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          `0x${"0".repeat(64)}` as Hex,
-          padAddress(USER),
-        ],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
         data: encodeUint256(amount),
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          `0x${"0".repeat(64)}` as Hex,
-          padAddress(USER),
-        ],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
         data: encodeUint256(amount),
       },
     ];
@@ -297,7 +264,7 @@ describe("parseTransfers", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("keeps one independent unwrap Transfer without a registered wNative", () => {
+  it('keeps one independent unwrap Transfer without a registered wNative', () => {
     const amount = 1000000000000000000n;
     const logs: RawLog[] = [
       {
@@ -307,20 +274,12 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
     ];
@@ -337,44 +296,41 @@ describe("parseTransfers", () => {
   });
 
   it.each([
-    { kind: "burn", from: USER, to: zeroAddress },
-    { kind: "mint", from: zeroAddress, to: USER },
-  ])(
-    "keeps an unpaired non-mirroring $kind Transfer without logging",
-    ({ from, to }) => {
-      const amount = 1000000000000000000n;
-      const warnings: SimulationWarning[] = [];
-      const result = parseWithOptions(
-        [
-          makeCall([
-            {
-              address: WETH,
-              topics: [TRANSFER_TOPIC, padAddress(from), padAddress(to)],
-              data: encodeUint256(amount),
-            },
-          ]),
-        ],
-        {
-          wNative: WETH,
-          wNativeEmitsTransfer: false,
-          warnings,
-        },
-      );
+    { kind: 'burn', from: USER, to: zeroAddress },
+    { kind: 'mint', from: zeroAddress, to: USER },
+  ])('keeps an unpaired non-mirroring $kind Transfer without logging', ({ from, to }) => {
+    const amount = 1000000000000000000n;
+    const warnings: SimulationWarning[] = [];
+    const result = parseWithOptions(
+      [
+        makeCall([
+          {
+            address: WETH,
+            topics: [TRANSFER_TOPIC, padAddress(from), padAddress(to)],
+            data: encodeUint256(amount),
+          },
+        ]),
+      ],
+      {
+        wNative: WETH,
+        wNativeEmitsTransfer: false,
+        warnings,
+      },
+    );
 
-      expect(result).toEqual([
-        {
-          token: getAddress(WETH),
-          from: getAddress(from),
-          to: getAddress(to),
-          amount,
-          txIdx: 0,
-        },
-      ]);
-      expect(warnings).toEqual([]);
-    },
-  );
+    expect(result).toEqual([
+      {
+        token: getAddress(WETH),
+        from: getAddress(from),
+        to: getAddress(to),
+        amount,
+        txIdx: 0,
+      },
+    ]);
+    expect(warnings).toEqual([]);
+  });
 
-  it("keeps zero-address WETH9-shaped unwrap transfers when the wrapper does not mirror", () => {
+  it('keeps zero-address WETH9-shaped unwrap transfers when the wrapper does not mirror', () => {
     const amount = 1000000000000000000n;
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
@@ -385,11 +341,7 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
     ];
@@ -418,12 +370,12 @@ describe("parseTransfers", () => {
     ]);
     expect(warnings).toMatchObject([
       {
-        code: "WRAPPED_NATIVE_MIRROR_DETECTED",
-        severity: "warn",
+        code: 'WRAPPED_NATIVE_MIRROR_DETECTED',
+        severity: 'warn',
         chainId: 1,
         message: NON_MIRRORING_WARN,
         token: WETH,
-        kind: "burn",
+        kind: 'burn',
         txIdx: 0,
         data: encodeUint256(amount),
       },
@@ -431,7 +383,7 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  it("keeps zero-address WETH9-shaped deposit transfers when the wrapper does not mirror", () => {
+  it('keeps zero-address WETH9-shaped deposit transfers when the wrapper does not mirror', () => {
     const amount = 1000000000000000000n;
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
@@ -442,11 +394,7 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          `0x${"0".repeat(64)}` as Hex,
-          padAddress(USER),
-        ],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
         data: encodeUint256(amount),
       },
     ];
@@ -475,12 +423,12 @@ describe("parseTransfers", () => {
     ]);
     expect(warnings).toMatchObject([
       {
-        code: "WRAPPED_NATIVE_MIRROR_DETECTED",
-        severity: "warn",
+        code: 'WRAPPED_NATIVE_MIRROR_DETECTED',
+        severity: 'warn',
         chainId: 1,
         message: NON_MIRRORING_WARN,
         token: WETH,
-        kind: "mint",
+        kind: 'mint',
         txIdx: 0,
         data: encodeUint256(amount),
       },
@@ -488,9 +436,9 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
   });
 
-  test("behavior: matches event signatures and pairs case-insensitively", () => {
+  test('behavior: matches event signatures and pairs case-insensitively', () => {
     const upper = (hex: Hex): Hex => `0x${hex.slice(2).toUpperCase()}`;
-    const amount = parseEther("1");
+    const amount = parseEther('1');
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -504,11 +452,7 @@ describe("parseTransfers", () => {
       },
       {
         address: WETH,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(amount),
       },
     ];
@@ -533,7 +477,7 @@ describe("parseTransfers", () => {
     ]);
   });
 
-  test("behavior: ignores WETH9-shaped events from unregistered tokens", () => {
+  test('behavior: ignores WETH9-shaped events from unregistered tokens', () => {
     const logs: RawLog[] = [
       {
         address: DAI,
@@ -545,7 +489,7 @@ describe("parseTransfers", () => {
     expect(parseWithOptions([makeCall(logs)], { wNative: WETH })).toEqual([]);
   });
 
-  test("behavior: rejects WETH9 events without deduplicating ERC20 transfers on known tokenless chains", () => {
+  test('behavior: rejects WETH9 events without deduplicating ERC20 transfers on known tokenless chains', () => {
     const amount = 1_000n;
     const mintLog: RawLog = {
       address: DAI,
@@ -582,7 +526,7 @@ describe("parseTransfers", () => {
     ]);
   });
 
-  test("behavior: keeps signature-based parsing without registry metadata", () => {
+  test('behavior: keeps signature-based parsing without registry metadata', () => {
     const logs: RawLog[] = [
       {
         address: DAI,
@@ -602,7 +546,7 @@ describe("parseTransfers", () => {
     ]);
   });
 
-  it("handles multi-token flows", () => {
+  it('handles multi-token flows', () => {
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -620,7 +564,7 @@ describe("parseTransfers", () => {
     expect(result).toHaveLength(2);
   });
 
-  it("sorts output canonically by token, from, to", () => {
+  it('sorts output canonically by token, from, to', () => {
     const logs: RawLog[] = [
       {
         address: DAI, // 0x6B...
@@ -641,7 +585,7 @@ describe("parseTransfers", () => {
     expect(result[1]!.token.toLowerCase()).toBe(USDC.toLowerCase());
   });
 
-  it("skips a malformed log and warns, while still returning valid transfers", () => {
+  it('skips a malformed log and warns, while still returning valid transfers', () => {
     const warnings: SimulationWarning[] = [];
 
     const validLog: RawLog = {
@@ -652,13 +596,10 @@ describe("parseTransfers", () => {
     const malformedLog: RawLog = {
       address: USDC,
       topics: [TRANSFER_TOPIC, padAddress(USER), padAddress(VAULT)],
-      data: "0xinvalid" as Hex, // wrong length
+      data: '0xinvalid' as Hex, // wrong length
     };
 
-    const result = parseTransfers(
-      [makeCall([validLog, malformedLog])],
-      warnings,
-    );
+    const result = parseTransfers([makeCall([validLog, malformedLog])], warnings);
 
     expect(result).toHaveLength(1);
     expect(result[0]!.amount).toBe(1000000n);
@@ -666,7 +607,7 @@ describe("parseTransfers", () => {
   });
 
   it.each([1, 2, 4, 5])(
-    "warns on a Transfer with %i topics and non-empty data without discarding valid transfers",
+    'warns on a Transfer with %i topics and non-empty data without discarding valid transfers',
     (topicCount) => {
       const warnings: SimulationWarning[] = [];
       const validLog: RawLog = {
@@ -676,60 +617,46 @@ describe("parseTransfers", () => {
       };
       const malformedLog = {
         ...validLog,
-        topics: [
-          ...validLog.topics,
-          encodeUint256(1n),
-          encodeUint256(2n),
-        ].slice(0, topicCount),
+        topics: [...validLog.topics, encodeUint256(1n), encodeUint256(2n)].slice(0, topicCount),
       };
-      const transfers = parseTransfers(
-        [makeCall([malformedLog, validLog])],
-        warnings,
-      );
+      const transfers = parseTransfers([makeCall([malformedLog, validLog])], warnings);
       expect(transfers).toHaveLength(1);
       expect(transfers[0]!.amount).toBe(1n);
       expect(warnings).toMatchObject([
         {
-          code: "MALFORMED_TRANSFER_LOG",
-          severity: "warn",
+          code: 'MALFORMED_TRANSFER_LOG',
+          severity: 'warn',
           chainId: 1,
           address: USDC,
           topics: malformedLog.topics,
-          reason: "ERC20 Transfer: bad topic/data length",
+          reason: 'ERC20 Transfer: bad topic/data length',
         },
       ]);
     },
   );
 
-  it.each(["omitted", "undefined", "empty"])(
-    "distinguishes four-topic Transfer data that is %s from explicit ERC-721 data",
+  it.each(['omitted', 'undefined', 'empty'])(
+    'distinguishes four-topic Transfer data that is %s from explicit ERC-721 data',
     (dataKind) => {
       const warnings: SimulationWarning[] = [];
-      const data = dataKind === "empty" ? "0x" : undefined;
+      const data = dataKind === 'empty' ? '0x' : undefined;
       const log = {
         address: USDC,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          padAddress(VAULT),
-          encodeUint256(1n),
-        ],
-        ...(dataKind === "omitted" ? {} : { data }),
+        topics: [TRANSFER_TOPIC, padAddress(USER), padAddress(VAULT), encodeUint256(1n)],
+        ...(dataKind === 'omitted' ? {} : { data }),
       } as RawLog;
       expect(parseTransfers([makeCall([log])], warnings)).toEqual([]);
-      if (dataKind === "empty") expect(warnings).toEqual([]);
+      if (dataKind === 'empty') expect(warnings).toEqual([]);
       else
-        expect(warnings).toMatchObject([
-          { code: "MALFORMED_TRANSFER_LOG", chainId: 1, txIdx: 0 },
-        ]);
+        expect(warnings).toMatchObject([{ code: 'MALFORMED_TRANSFER_LOG', chainId: 1, txIdx: 0 }]);
     },
   );
 
-  it("warns and skips logs that fail after length validation", () => {
+  it('warns and skips logs that fail after length validation', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
-        address: "0xnotanaddress" as Address,
+        address: '0xnotanaddress' as Address,
         topics: [TRANSFER_TOPIC, padAddress(USER), padAddress(VAULT)],
         data: encodeUint256(1000n),
       },
@@ -738,17 +665,17 @@ describe("parseTransfers", () => {
     expect(parseTransfers([makeCall(logs)], warnings)).toEqual([]);
     expect(warnings).toMatchObject([
       {
-        code: "MALFORMED_TRANSFER_LOG",
-        severity: "warn",
+        code: 'MALFORMED_TRANSFER_LOG',
+        severity: 'warn',
         chainId: 1,
         txIdx: 0,
-        address: "0xnotanaddress",
-        reason: expect.stringContaining("Address"),
+        address: '0xnotanaddress',
+        reason: expect.stringContaining('Address'),
       },
     ]);
   });
 
-  it("sorts equal token/from/to transfers by amount", () => {
+  it('sorts equal token/from/to transfers by amount', () => {
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -767,7 +694,7 @@ describe("parseTransfers", () => {
     expect(result.map((t) => t.amount)).toEqual([1n, 2n]);
   });
 
-  it("keeps already-sorted equal token/from/to transfers by amount", () => {
+  it('keeps already-sorted equal token/from/to transfers by amount', () => {
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -791,8 +718,8 @@ describe("parseTransfers", () => {
     expect(result.map((t) => t.amount)).toEqual([1n, 2n, 2n]);
   });
 
-  it("sorts equal token transfers by sender and recipient in both directions", () => {
-    const HIGHER: Address = "0x3333333333333333333333333333333333333333";
+  it('sorts equal token transfers by sender and recipient in both directions', () => {
+    const HIGHER: Address = '0x3333333333333333333333333333333333333333';
     const logs: RawLog[] = [
       {
         address: USDC,
@@ -820,7 +747,7 @@ describe("parseTransfers", () => {
     ]);
   });
 
-  test("behavior: stamps txIdx according to originating call index", () => {
+  test('behavior: stamps txIdx according to originating call index', () => {
     const calls = [
       makeCall([
         {
@@ -846,7 +773,7 @@ describe("parseTransfers", () => {
     expect(tx1?.txIdx).toBe(1);
   });
 
-  test("behavior: WETH9 unwrap dedup is scoped to the same tx (cross-tx not deduped)", () => {
+  test('behavior: WETH9 unwrap dedup is scoped to the same tx (cross-tx not deduped)', () => {
     const warnings: SimulationWarning[] = [];
     const amount = 1_000_000_000_000_000_000n;
     // Tx 0 has the Withdrawal; tx 1 has a same-amount Transfer to zero on the
@@ -866,11 +793,7 @@ describe("parseTransfers", () => {
       makeCall([
         {
           address: WETH,
-          topics: [
-            TRANSFER_TOPIC,
-            padAddress(USER),
-            `0x${"0".repeat(64)}` as Hex,
-          ],
+          topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
           data: encodeUint256(amount),
         },
       ]),
@@ -882,16 +805,16 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
     expect(warnings).toMatchObject([
       {
-        code: "WRAPPED_NATIVE_DEDUP_MISS",
-        severity: "warn",
+        code: 'WRAPPED_NATIVE_DEDUP_MISS',
+        severity: 'warn',
         chainId: 1,
-        kind: "burn",
+        kind: 'burn',
         txIdx: 1,
       },
     ]);
   });
 
-  test("behavior: WETH9 wrap dedup miss across txs warns (split Deposit + mint Transfer)", () => {
+  test('behavior: WETH9 wrap dedup miss across txs warns (split Deposit + mint Transfer)', () => {
     const warnings: SimulationWarning[] = [];
     const amount = 1_000_000_000_000_000_000n;
     const calls = [
@@ -905,11 +828,7 @@ describe("parseTransfers", () => {
       makeCall([
         {
           address: WETH,
-          topics: [
-            TRANSFER_TOPIC,
-            `0x${"0".repeat(64)}` as Hex,
-            padAddress(USER),
-          ],
+          topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
           data: encodeUint256(amount),
         },
       ]),
@@ -920,16 +839,16 @@ describe("parseTransfers", () => {
     expect(warnings).toHaveLength(1);
     expect(warnings).toMatchObject([
       {
-        code: "WRAPPED_NATIVE_DEDUP_MISS",
-        severity: "warn",
+        code: 'WRAPPED_NATIVE_DEDUP_MISS',
+        severity: 'warn',
         chainId: 1,
-        kind: "mint",
+        kind: 'mint',
         txIdx: 1,
       },
     ]);
   });
 
-  test("behavior: zero-address Transfer on non-wnative token does not warn", () => {
+  test('behavior: zero-address Transfer on non-wnative token does not warn', () => {
     // Plain ERC20 mint — no Deposit/Withdrawal anywhere in the bundle, so
     // USDC is not wnative-shaped and the burn-shaped Transfer is just a
     // legitimate mint. No warning should fire (otherwise we'd spam logs on
@@ -938,11 +857,7 @@ describe("parseTransfers", () => {
     const logs: RawLog[] = [
       {
         address: USDC,
-        topics: [
-          TRANSFER_TOPIC,
-          `0x${"0".repeat(64)}` as Hex,
-          padAddress(USER),
-        ],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddress(USER)],
         data: encodeUint256(1000n),
       },
     ];
@@ -953,16 +868,12 @@ describe("parseTransfers", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("behavior: zero-address burn Transfer on non-wnative token does not warn", () => {
+  test('behavior: zero-address burn Transfer on non-wnative token does not warn', () => {
     const warnings: SimulationWarning[] = [];
     const logs: RawLog[] = [
       {
         address: USDC,
-        topics: [
-          TRANSFER_TOPIC,
-          padAddress(USER),
-          `0x${"0".repeat(64)}` as Hex,
-        ],
+        topics: [TRANSFER_TOPIC, padAddress(USER), `0x${'0'.repeat(64)}` as Hex],
         data: encodeUint256(1000n),
       },
     ];
@@ -974,21 +885,19 @@ describe("parseTransfers", () => {
   });
 });
 
-describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", () => {
-  const AEWETH: Address = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1";
-  const BLUE_BUNDLES: Address = "0x30a388A64b99192702a83D2CA9B95D79702afbf2";
-  const BLUE: Address = "0x6c247b1F6182318877311737BaC0844bAa518F5e";
-  const UNWRAPPER: Address = "0xe6eeDa550918638529c6CF2EA14f9eA0572d6F88";
-  const ZERO_TOPIC = `0x${"0".repeat(64)}` as Hex;
+describe('parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)', () => {
+  const AEWETH: Address = '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1';
+  const BLUE_BUNDLES: Address = '0x30a388A64b99192702a83D2CA9B95D79702afbf2';
+  const BLUE: Address = '0x6c247b1F6182318877311737BaC0844bAa518F5e';
+  const UNWRAPPER: Address = '0xe6eeDa550918638529c6CF2EA14f9eA0572d6F88';
+  const ZERO_TOPIC = `0x${'0'.repeat(64)}` as Hex;
   const WRAP_AMOUNT = 0x14401eab384000n;
   const UNWRAP_AMOUNT = 0x856b93facca84n;
   const parseArbitrum = (logs: RawLog[], wNativeEmitsWrapEvents?: boolean) =>
     parseRawTransfers([makeCall(logs)], {
       chainId: 42161,
       wNative: AEWETH,
-      ...(wNativeEmitsWrapEvents === undefined
-        ? {}
-        : { wNativeEmitsWrapEvents }),
+      ...(wNativeEmitsWrapEvents === undefined ? {} : { wNativeEmitsWrapEvents }),
     });
   // aeWETH logs of Arbitrum tx 0xf857571628503ac52388e5fe6316befe0e3f6a0a7af2495f110fef789ae5e625,
   // a native-funded BlueBundlesV1 collateral supply.
@@ -1013,7 +922,7 @@ describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", ()
     },
   ];
 
-  it("keeps the real wrap mint and supply transfer without warnings", () => {
+  it('keeps the real wrap mint and supply transfer without warnings', () => {
     const { transfers, warnings } = parseArbitrum(wrapLogs, false);
 
     expect(transfers).toEqual([
@@ -1035,7 +944,7 @@ describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", ()
     expect(warnings).toEqual([]);
   });
 
-  it("keeps the real unwrap burn without warnings", () => {
+  it('keeps the real unwrap burn without warnings', () => {
     const { transfers, warnings } = parseArbitrum(unwrapLogs, false);
 
     expect(transfers).toEqual([
@@ -1051,22 +960,19 @@ describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", ()
   });
 
   it.each([
-    { name: "wrap", logs: wrapLogs, kind: "mint" },
-    { name: "unwrap", logs: unwrapLogs, kind: "burn" },
-  ])(
-    "warns WRAPPED_NATIVE_DEDUP_MISS on the real $name logs by default",
-    ({ logs, kind }) => {
-      const { transfers, warnings } = parseArbitrum(logs);
+    { name: 'wrap', logs: wrapLogs, kind: 'mint' },
+    { name: 'unwrap', logs: unwrapLogs, kind: 'burn' },
+  ])('warns WRAPPED_NATIVE_DEDUP_MISS on the real $name logs by default', ({ logs, kind }) => {
+    const { transfers, warnings } = parseArbitrum(logs);
 
-      expect(transfers).toEqual(parseArbitrum(logs, false).transfers);
-      expect(warnings).toMatchObject([
-        { code: "WRAPPED_NATIVE_DEDUP_MISS", token: AEWETH, kind, txIdx: 0 },
-      ]);
-    },
-  );
+    expect(transfers).toEqual(parseArbitrum(logs, false).transfers);
+    expect(warnings).toMatchObject([
+      { code: 'WRAPPED_NATIVE_DEDUP_MISS', token: AEWETH, kind, txIdx: 0 },
+    ]);
+  });
 
-  it("still pairs a Deposit with its mirror Transfer once", () => {
-    const amount = parseEther("1");
+  it('still pairs a Deposit with its mirror Transfer once', () => {
+    const amount = parseEther('1');
     const { transfers, warnings } = parseArbitrum(
       [
         {
@@ -1095,8 +1001,8 @@ describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", ()
     expect(warnings).toEqual([]);
   });
 
-  it("still warns on unregistered wNative-shaped tokens", () => {
-    const amount = parseEther("1");
+  it('still warns on unregistered wNative-shaped tokens', () => {
+    const amount = parseEther('1');
     const { warnings } = parseRawTransfers(
       [
         makeCall([
@@ -1119,9 +1025,9 @@ describe("parseTransfers — Transfer-only wrapped native (Arbitrum aeWETH)", ()
 
     expect(warnings).toMatchObject([
       {
-        code: "WRAPPED_NATIVE_DEDUP_MISS",
+        code: 'WRAPPED_NATIVE_DEDUP_MISS',
         token: WETH,
-        kind: "mint",
+        kind: 'mint',
         txIdx: 1,
       },
     ]);

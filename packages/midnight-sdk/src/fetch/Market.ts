@@ -1,11 +1,14 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Client, Hash } from "viem";
-import { readContract } from "viem/actions";
-import { midnightAbi } from "../abis.js";
-import { InvalidMarketParameterError } from "../errors.js";
-import { Market, MarketParams, MarketUtils } from "../market/index.js";
-import type { MidnightFetchParams } from "./types.js";
-import { callParameters, resolveChainId } from "./utils.js";
+import type { Address, Client, Hash } from 'viem';
+
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { readContract } from 'viem/actions';
+
+import type { MidnightFetchParams } from './types.js';
+
+import { midnightAbi } from '../abis.js';
+import { InvalidMarketParameterError } from '../errors.js';
+import { Market, MarketParams, MarketUtils } from '../market/index.js';
+import { callParameters, resolveChainId } from './utils.js';
 
 /**
  * Fetches immutable market params by id.
@@ -42,12 +45,12 @@ export async function fetchMarketParams(
   },
 ) {
   const chainId = await resolveChainId(client);
-  const midnight = getChainAddress(chainId, "midnight");
+  const midnight = getChainAddress(chainId, 'midnight');
   const market = await readContract(client, {
     ...callParameters(params),
     address: midnight,
     abi: midnightAbi,
-    functionName: "toMarket",
+    functionName: 'toMarket',
     args: [params.marketId],
   });
 
@@ -93,20 +96,20 @@ export async function fetchMarket(
   },
 ) {
   const chainId = await resolveChainId(client);
-  const midnight = getChainAddress(chainId, "midnight");
+  const midnight = getChainAddress(chainId, 'midnight');
   const [market, state] = await Promise.all([
     readContract(client, {
       ...callParameters(params),
       address: midnight,
       abi: midnightAbi,
-      functionName: "toMarket",
+      functionName: 'toMarket',
       args: [params.marketId],
     }),
     readContract(client, {
       ...callParameters(params),
       address: midnight,
       abi: midnightAbi,
-      functionName: "marketState",
+      functionName: 'marketState',
       args: [params.marketId],
     }),
   ]);
@@ -161,14 +164,14 @@ function normalizeFetchedMarketParams(
   const marketParams = new MarketParams(market);
   if (marketParams.chainId !== BigInt(expected.chainId)) {
     throw new InvalidMarketParameterError({
-      parameter: "chainId",
+      parameter: 'chainId',
       value: marketParams.chainId,
       instruction: `Fetched market must use client chain id "${expected.chainId}".`,
     });
   }
   if (marketParams.midnight.toLowerCase() !== expected.midnight.toLowerCase()) {
     throw new InvalidMarketParameterError({
-      parameter: "midnight",
+      parameter: 'midnight',
       value: marketParams.midnight,
       instruction: `Fetched market must use Midnight contract "${expected.midnight}".`,
     });
@@ -177,7 +180,7 @@ function normalizeFetchedMarketParams(
   const actualMarketId = MarketUtils.toId(marketParams);
   if (actualMarketId.toLowerCase() !== expected.marketId.toLowerCase()) {
     throw new InvalidMarketParameterError({
-      parameter: "marketId",
+      parameter: 'marketId',
       value: actualMarketId,
       instruction: `Fetched market must match requested market id "${expected.marketId}".`,
     });

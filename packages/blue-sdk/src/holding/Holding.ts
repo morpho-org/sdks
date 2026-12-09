@@ -1,17 +1,16 @@
-import { entries, fromEntries } from "@morpho-org/morpho-ts";
+import { entries, fromEntries } from '@morpho-org/morpho-ts';
 
-import type { AddressLabel } from "../addresses.js";
-import type { Address } from "../types.js";
+import type { AddressLabel } from '../addresses.js';
+import type { Address } from '../types.js';
 
 /** Address registry labels that may receive ERC-20 allowances from a user. */
 export const ERC20_ALLOWANCE_RECIPIENTS = [
-  "blue",
-  "permit2",
+  'blue',
+  'permit2',
 ] as const satisfies readonly AddressLabel[];
 
 /** Address registry label that may receive an ERC-20 allowance from a user. */
-export type Erc20AllowanceRecipient =
-  (typeof ERC20_ALLOWANCE_RECIPIENTS)[number];
+export type Erc20AllowanceRecipient = (typeof ERC20_ALLOWANCE_RECIPIENTS)[number];
 
 /** Input shape for a user's token holding and allowance state. */
 export interface IHolding {
@@ -61,23 +60,13 @@ export class Holding implements IHolding {
    */
   protected _balance: bigint;
 
-  constructor({
-    user,
-    token,
-    erc20Allowances,
-    balance,
-    erc2612Nonce,
-    canTransfer,
-  }: IHolding) {
+  constructor({ user, token, erc20Allowances, balance, erc2612Nonce, canTransfer }: IHolding) {
     this.user = user;
     this.token = token;
     this._balance = balance;
     this.canTransfer = canTransfer;
     this.erc20Allowances = fromEntries(
-      entries(erc20Allowances).map(([address, allowance]) => [
-        address,
-        allowance,
-      ]),
+      entries(erc20Allowances).map(([address, allowance]) => [address, allowance]),
     );
     if (erc2612Nonce != null) {
       this.erc2612Nonce = erc2612Nonce;

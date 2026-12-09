@@ -1,8 +1,6 @@
-import { type Hex, isHex } from "viem";
-import {
-  isSimulationPackageError,
-  type SimulationErrorCode,
-} from "./errors.js";
+import { type Hex, isHex } from 'viem';
+
+import { isSimulationPackageError, type SimulationErrorCode } from './errors.js';
 
 /** JSON-safe public failure fields. Stack, cause, and specialized diagnostic fields are omitted. */
 export interface SimulationErrorResponse {
@@ -30,40 +28,33 @@ export interface SimulationErrorResponse {
  * // {"code":"SIMULATION_REVERTED","message":"InsufficientBalance(1283)","revertData":"0xdeadbeef"}
  * ```
  */
-export function toSimulationErrorResponse(
-  error: unknown,
-): SimulationErrorResponse {
-  if (
-    !isSimulationPackageError(error) ||
-    error.code === "UNEXPECTED_SIMULATION_ERROR"
-  ) {
+export function toSimulationErrorResponse(error: unknown): SimulationErrorResponse {
+  if (!isSimulationPackageError(error) || error.code === 'UNEXPECTED_SIMULATION_ERROR') {
     return Object.freeze({
-      code: "UNEXPECTED_SIMULATION_ERROR",
-      message: "Simulation failed unexpectedly.",
+      code: 'UNEXPECTED_SIMULATION_ERROR',
+      message: 'Simulation failed unexpectedly.',
     });
   }
-  if (error.code === "RPC_TRANSPORT_ERROR") {
+  if (error.code === 'RPC_TRANSPORT_ERROR') {
     return Object.freeze({
       code: error.code,
-      message: "RPC request failed. Check the endpoint and try again.",
+      message: 'RPC request failed. Check the endpoint and try again.',
     });
   }
   return Object.freeze({
     code: error.code,
     message: error.message,
-    ...(error.code === "SIMULATION_REVERTED" &&
-    "revertData" in error &&
-    isHex(error.revertData)
+    ...(error.code === 'SIMULATION_REVERTED' && 'revertData' in error && isHex(error.revertData)
       ? { revertData: error.revertData }
       : {}),
-    ...((error.code === "SIMULATION_REVERTED" ||
-      error.code === "SIMULATION_ASSERT_FAILED" ||
-      error.code === "SIMULATION_EFFECT_FAILED" ||
-      error.code === "LEVERAGE_ORACLE_DEVIATION" ||
-      error.code === "LEVERAGE_ORACLE_PRICE_UNAVAILABLE" ||
-      error.code === "LEVERAGE_OPERATION_MISMATCH") &&
-    "transactionIndex" in error &&
-    typeof error.transactionIndex === "number" &&
+    ...((error.code === 'SIMULATION_REVERTED' ||
+      error.code === 'SIMULATION_ASSERT_FAILED' ||
+      error.code === 'SIMULATION_EFFECT_FAILED' ||
+      error.code === 'LEVERAGE_ORACLE_DEVIATION' ||
+      error.code === 'LEVERAGE_ORACLE_PRICE_UNAVAILABLE' ||
+      error.code === 'LEVERAGE_OPERATION_MISMATCH') &&
+    'transactionIndex' in error &&
+    typeof error.transactionIndex === 'number' &&
     Number.isSafeInteger(error.transactionIndex) &&
     error.transactionIndex >= 0
       ? { transactionIndex: error.transactionIndex }

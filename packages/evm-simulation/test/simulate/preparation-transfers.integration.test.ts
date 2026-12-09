@@ -1,19 +1,13 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import solc from "solc";
-import { type Abi, encodeFunctionData, erc20Abi } from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
-import { SimulationValidationError } from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import solc from 'solc';
+import { type Abi, encodeFunctionData, erc20Abi } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { SimulationValidationError } from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const source = `
 pragma solidity ^0.8.20;
@@ -41,16 +35,16 @@ contract SideEffectToken {
 const compiled = JSON.parse(
   solc.compile(
     JSON.stringify({
-      language: "Solidity",
-      sources: { "Token.sol": { content: source } },
+      language: 'Solidity',
+      sources: { 'Token.sol': { content: source } },
       settings: {
-        outputSelection: { "*": { "*": ["abi", "evm.bytecode.object"] } },
+        outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } },
       },
     }),
   ),
 ) as {
   contracts: {
-    "Token.sol": {
+    'Token.sol': {
       SideEffectToken: {
         abi: Abi;
         evm: { bytecode: { object: string } };
@@ -58,7 +52,7 @@ const compiled = JSON.parse(
     };
   };
 };
-const artifact = compiled.contracts["Token.sol"].SideEffectToken;
+const artifact = compiled.contracts['Token.sol'].SideEffectToken;
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -66,14 +60,12 @@ const test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-test("preview rejects an approval transferring assets to BlueBundlesV1", async ({
-  client,
-}) => {
+test('preview rejects an approval transferring assets to BlueBundlesV1', async ({ client }) => {
   const owner = client.account.address;
   const restricted = getChainAddresses(mainnet.id).bundles!.blueBundlesV1!;
   const hash = await client.deployContract({
@@ -85,11 +77,11 @@ test("preview rejects an approval transferring assets to BlueBundlesV1", async (
   const token = receipt.contractAddress!;
   await expect(
     simulateOrThrow(simulationClientFor(client.transport.url, mainnet), {
-      mode: "preview",
-      limits: "none",
+      mode: 'preview',
+      limits: 'none',
       authorizations: [
         {
-          type: "erc20Approval",
+          type: 'erc20Approval',
           owner,
           token,
           spender: restricted,
@@ -102,8 +94,8 @@ test("preview rejects an approval transferring assets to BlueBundlesV1", async (
           to: token,
           data: encodeFunctionData({
             abi: erc20Abi,
-            functionName: "transfer",
-            args: ["0x1111111111111111111111111111111111111111", 100n],
+            functionName: 'transfer',
+            args: ['0x1111111111111111111111111111111111111111', 100n],
           }),
         },
       ],

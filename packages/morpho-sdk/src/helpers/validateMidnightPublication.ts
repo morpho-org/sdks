@@ -1,12 +1,12 @@
-import { MarketUtils, Payload } from "@morpho-org/midnight-sdk";
-import { type Hex, isHex } from "viem";
-import { InvalidMidnightHexInputError } from "../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../types/midnightCancelAndMake.js";
+import { MarketUtils, Payload } from '@morpho-org/midnight-sdk';
+import { type Hex, isHex } from 'viem';
+
+import type { MidnightCancelAndMakeParams } from '../types/midnightCancelAndMake.js';
+
+import { InvalidMidnightHexInputError } from '../types/index.js';
 
 /** @internal */
-export const snapshotMidnightCancelAndMakeParams = (
-  params: MidnightCancelAndMakeParams,
-) => {
+export const snapshotMidnightCancelAndMakeParams = (params: MidnightCancelAndMakeParams) => {
   const {
     chainId,
     cancellations: inputCancellations,
@@ -19,24 +19,19 @@ export const snapshotMidnightCancelAndMakeParams = (
     group,
     maxConsumed,
   }));
-  let metadata: MidnightCancelAndMakeParams["metadata"];
+  let metadata: MidnightCancelAndMakeParams['metadata'];
   if (inputMetadata != null) {
     const { origin, timestamp } = inputMetadata;
     metadata = { origin, ...(timestamp !== undefined && { timestamp }) };
   }
 
   let publication:
-    | (Omit<
-        NonNullable<MidnightCancelAndMakeParams["publication"]>,
-        "collateral"
-      > & {
+    | (Omit<NonNullable<MidnightCancelAndMakeParams['publication']>, 'collateral'> & {
         readonly collateral?: {
           readonly market: ReturnType<typeof MarketUtils.toStruct>;
           readonly supplies: NonNullable<
-            NonNullable<
-              MidnightCancelAndMakeParams["publication"]
-            >["collateral"]
-          >["supplies"];
+            NonNullable<MidnightCancelAndMakeParams['publication']>['collateral']
+          >['supplies'];
         };
       })
     | undefined;
@@ -62,9 +57,7 @@ export const snapshotMidnightCancelAndMakeParams = (
             r: inputSignature.r,
             s: inputSignature.s,
           };
-    let blueSupply: NonNullable<
-      MidnightCancelAndMakeParams["publication"]
-    >["blueSupply"];
+    let blueSupply: NonNullable<MidnightCancelAndMakeParams['publication']>['blueSupply'];
     if (inputBlueSupply != null) {
       const { market: inputMarket, assets, callbackSalt } = inputBlueSupply;
       const { loanToken, collateralToken, oracle, irm, lltv } = inputMarket;
@@ -74,7 +67,7 @@ export const snapshotMidnightCancelAndMakeParams = (
         callbackSalt,
       };
     }
-    let collateral: NonNullable<typeof publication>["collateral"];
+    let collateral: NonNullable<typeof publication>['collateral'];
     if (inputCollateral != null) {
       const { market: inputMarket, supplies: inputSupplies } = inputCollateral;
       const supplies = inputSupplies.map(({ collateralIndex, assets }) => ({
@@ -112,9 +105,7 @@ export const snapshotMidnightCancelAndMakeParams = (
  * @throws {InvalidMidnightHexInputError} when a root, publication group, cancellation group,
  *   callback salt, or root-signature `r`/`s` is not 32-byte hex, or payload is malformed or oversized.
  */
-export const validateMidnightPublication = (
-  params: MidnightCancelAndMakeParams,
-): void => {
+export const validateMidnightPublication = (params: MidnightCancelAndMakeParams): void => {
   for (const [index, cancellation] of params.cancellations.entries()) {
     validateHexInput(cancellation.group, `cancellations[${index}].group`, {
       exactBytes: 32,
@@ -125,39 +116,29 @@ export const validateMidnightPublication = (
     return;
   }
 
-  validateHexInput(publication.root, "publication.root", { exactBytes: 32 });
+  validateHexInput(publication.root, 'publication.root', { exactBytes: 32 });
   for (const [index, group] of publication.groups.entries()) {
     validateHexInput(group, `publication.groups[${index}]`, {
       exactBytes: 32,
     });
   }
   if (publication.blueSupply != null) {
-    validateHexInput(
-      publication.blueSupply.callbackSalt,
-      "publication.blueSupply.callbackSalt",
-      { exactBytes: 32 },
-    );
+    validateHexInput(publication.blueSupply.callbackSalt, 'publication.blueSupply.callbackSalt', {
+      exactBytes: 32,
+    });
   }
   if (publication.rootSignature != null) {
-    validateHexInput(
-      publication.rootSignature.r,
-      "publication.rootSignature.r",
-      {
-        exactBytes: 32,
-      },
-    );
-    validateHexInput(
-      publication.rootSignature.s,
-      "publication.rootSignature.s",
-      {
-        exactBytes: 32,
-      },
-    );
+    validateHexInput(publication.rootSignature.r, 'publication.rootSignature.r', {
+      exactBytes: 32,
+    });
+    validateHexInput(publication.rootSignature.s, 'publication.rootSignature.s', {
+      exactBytes: 32,
+    });
   }
-  if (publication.payload === "0x") {
+  if (publication.payload === '0x') {
     return;
   }
-  validateHexInput(publication.payload, "publication.payload", {
+  validateHexInput(publication.payload, 'publication.payload', {
     maxBytes: Payload.MAX_PAYLOAD_BYTES,
   });
 };
@@ -174,7 +155,7 @@ export const validateMidnightPublication = (
 export const validateMidnightBytes32 = (field: string, value: Hex): void =>
   validateHexInput(value, field, { exactBytes: 32 });
 
-// biome-ignore lint/complexity/useMaxParams: Keep value, field, and size explicit.
+// oxlint-disable-next-line eslint/max-params -- Keep value, field, and size explicit.
 const validateHexInput = (
   value: Hex,
   field: string,
@@ -184,29 +165,29 @@ const validateHexInput = (
     throw new InvalidMidnightHexInputError({
       field,
       value,
-      reason: "notHex",
+      reason: 'notHex',
     });
   }
   if (value.length % 2 !== 0) {
     throw new InvalidMidnightHexInputError({
       field,
       value,
-      reason: "oddLength",
+      reason: 'oddLength',
     });
   }
   const byteLength = (value.length - 2) / 2;
-  if ("exactBytes" in size && byteLength !== size.exactBytes) {
+  if ('exactBytes' in size && byteLength !== size.exactBytes) {
     throw new InvalidMidnightHexInputError({
       field,
       value,
-      reason: "wrongSize",
+      reason: 'wrongSize',
     });
   }
-  if ("maxBytes" in size && byteLength > size.maxBytes) {
+  if ('maxBytes' in size && byteLength > size.maxBytes) {
     throw new InvalidMidnightHexInputError({
       field,
       value,
-      reason: "tooLong",
+      reason: 'tooLong',
     });
   }
 };
@@ -221,7 +202,7 @@ const validateHexInput = (
  * @throws {InvalidMidnightHexInputError} when a cancellation group is not 32-byte hex.
  */
 export const validateMidnightCancellationGroups = (
-  cancellations: MidnightCancelAndMakeParams["cancellations"],
+  cancellations: MidnightCancelAndMakeParams['cancellations'],
 ): void => {
   for (const [index, { group }] of cancellations.entries()) {
     validateHexInput(group, `cancellations[${index}].group`, {

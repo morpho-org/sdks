@@ -1,4 +1,4 @@
-import { InvalidTreeError } from "../errors.js";
+import { InvalidTreeError } from '../errors.js';
 
 /** @internal Reads a tree item at a required index, rejecting missing entries. */
 export function requireTreeItem<T>(items: readonly T[], index: number): T {

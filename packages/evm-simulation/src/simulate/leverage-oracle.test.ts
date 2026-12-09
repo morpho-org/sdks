@@ -1,12 +1,15 @@
-import { ChainId, isZeroExLeverageChain } from "@morpho-org/blue-sdk";
-import { LEVERAGE_MAX_ORACLE_DEVIATION } from "@morpho-org/morpho-sdk";
-import { type Address, getAddress, type Hex, slice } from "viem";
-import { beforeAll, describe, expect, test } from "vitest";
+import { ChainId, isZeroExLeverageChain } from '@morpho-org/blue-sdk';
+import { LEVERAGE_MAX_ORACLE_DEVIATION } from '@morpho-org/morpho-sdk';
+import { type Address, getAddress, type Hex, slice } from 'viem';
+import { beforeAll, describe, expect, test } from 'vitest';
+
+import type { ParsedTransaction } from './request/parse-request.js';
+
 import {
   LeverageOracleDeviationError,
   LeverageOraclePriceUnavailableError,
   SimulationValidationError,
-} from "../errors.js";
+} from '../errors.js';
 import {
   encodeZeroExExec,
   encodeZeroExLever,
@@ -15,22 +18,23 @@ import {
   TEST_LEVER_ORACLE,
   TEST_LEVER_ORACLE_PRICE,
   TEST_ZERO_EX_LEVERAGE_BUNDLE,
-} from "../test-helpers/index.js";
+} from '../test-helpers/index.js';
 import {
   findLeverOracleBounds,
   type LeverOracleBounds,
   leverOracleFailures,
-} from "./leverage-oracle.js";
-import type { ParsedTransaction } from "./request/parse-request.js";
+} from './leverage-oracle.js';
 
-const OWNER: Address = "0x1111111111111111111111111111111111111111";
-const OTHER_ORACLE: Address = "0x00000000000000000000000000000000000000Bd";
-const SWAP = encodeZeroExExec("0x5555555555555555555555555555555555555555");
+const OWNER: Address = '0x1111111111111111111111111111111111111111';
+const OTHER_ORACLE: Address = '0x00000000000000000000000000000000000000Bd';
+const SWAP = encodeZeroExExec('0x5555555555555555555555555555555555555555');
 
-const tx = (
-  data: Hex,
-  to: Address = TEST_ZERO_EX_LEVERAGE_BUNDLE,
-): ParsedTransaction => ({ from: OWNER, to, data, value: 0n });
+const tx = (data: Hex, to: Address = TEST_ZERO_EX_LEVERAGE_BUNDLE): ParsedTransaction => ({
+  from: OWNER,
+  to,
+  data,
+  value: 0n,
+});
 
 const find = (...transactions: ParsedTransaction[]) =>
   findLeverOracleBounds({ chainId: ChainId.BaseMainnet, transactions });
@@ -39,11 +43,11 @@ beforeAll(() => {
   registerTestZeroExLeverageBundle(ChainId.BaseMainnet);
 });
 
-describe("findLeverOracleBounds", () => {
-  test("default: decodes the swap input cap, the collateral to buy and the oracle of each Lever", () => {
+describe('findLeverOracleBounds', () => {
+  test('default: decodes the swap input cap, the collateral to buy and the oracle of each Lever', () => {
     expect(
       find(
-        tx(encodeZeroExLeverageCall("delever", SWAP)),
+        tx(encodeZeroExLeverageCall('delever', SWAP)),
         tx(
           encodeZeroExLever({
             swapData: SWAP,
@@ -71,25 +75,25 @@ describe("findLeverOracleBounds", () => {
     ]);
   });
 
-  test("behavior: finds a Lever whose calldata is uppercase hex", () => {
+  test('behavior: finds a Lever whose calldata is uppercase hex', () => {
     const data = encodeZeroExLever({ swapData: SWAP });
     expect(find(tx(`0x${data.slice(2).toUpperCase()}`))).toHaveLength(1);
   });
 
-  test("behavior: ignores Delever, Close, other contracts and short calldata", () => {
+  test('behavior: ignores Delever, Close, other contracts and short calldata', () => {
     const lever = encodeZeroExLever({ swapData: SWAP });
     expect(
       find(
-        tx(encodeZeroExLeverageCall("delever", SWAP)),
-        tx(encodeZeroExLeverageCall("close", SWAP)),
-        tx(lever, "0x9999999999999999999999999999999999999999"),
+        tx(encodeZeroExLeverageCall('delever', SWAP)),
+        tx(encodeZeroExLeverageCall('close', SWAP)),
+        tx(lever, '0x9999999999999999999999999999999999999999'),
         tx(slice(lever, 0, 3)),
-        tx("0x"),
+        tx('0x'),
       ),
     ).toEqual([]);
   });
 
-  test("behavior: finds nothing on a chain without the leverage bundle", () => {
+  test('behavior: finds nothing on a chain without the leverage bundle', () => {
     expect(isZeroExLeverageChain(ChainId.EthMainnet)).toBe(false);
     expect(
       findLeverOracleBounds({
@@ -99,26 +103,21 @@ describe("findLeverOracleBounds", () => {
     ).toEqual([]);
   });
 
-  test("error: SimulationValidationError when the Lever arguments do not decode", () => {
+  test('error: SimulationValidationError when the Lever arguments do not decode', () => {
     const lever = encodeZeroExLever({ swapData: SWAP });
-    expect(() => find(tx(slice(lever, 0, 100)))).toThrow(
-      SimulationValidationError,
-    );
+    expect(() => find(tx(slice(lever, 0, 100)))).toThrow(SimulationValidationError);
   });
 
   test.each([
     { minCollateralToBuy: 0n },
     { loanAssets: 1n, maxBorrowAssets: 1n, penaltyAssets: 3n },
-  ])(
-    "error: SimulationValidationError when the Lever's bounds cannot be priced (%o)",
-    (bounds) => {
-      expect(() =>
-        find(tx(encodeZeroExLever({ swapData: SWAP, ...bounds }))),
-      ).toThrow(SimulationValidationError);
-    },
-  );
+  ])("error: SimulationValidationError when the Lever's bounds cannot be priced (%o)", (bounds) => {
+    expect(() => find(tx(encodeZeroExLever({ swapData: SWAP, ...bounds })))).toThrow(
+      SimulationValidationError,
+    );
+  });
 
-  test("behavior: a penalty equal to the loan and borrow it funds gives a zero cap, which still prices", () => {
+  test('behavior: a penalty equal to the loan and borrow it funds gives a zero cap, which still prices', () => {
     expect(
       find(
         tx(
@@ -140,11 +139,10 @@ const lever = (maxSwapIn: bigint, transactionIndex = 0): LeverOracleBounds => ({
   maxSwapIn,
   minCollateralToBuy: 100n,
 });
-const priced = (price: bigint | null) =>
-  new Map([[TEST_LEVER_ORACLE.toLowerCase(), price]]);
+const priced = (price: bigint | null) => new Map([[TEST_LEVER_ORACLE.toLowerCase(), price]]);
 
-describe("leverOracleFailures", () => {
-  test("[INV-16] default: a Lever exactly 15% above the oracle passes", () => {
+describe('leverOracleFailures', () => {
+  test('[INV-16] default: a Lever exactly 15% above the oracle passes', () => {
     expect(LEVERAGE_MAX_ORACLE_DEVIATION).toBe(150_000_000_000_000_000n);
     expect(
       leverOracleFailures({
@@ -154,7 +152,7 @@ describe("leverOracleFailures", () => {
     ).toEqual([]);
   });
 
-  test("behavior: a Lever priced below the oracle passes", () => {
+  test('behavior: a Lever priced below the oracle passes', () => {
     expect(
       leverOracleFailures({
         levers: [lever(0n), lever(50n)],
@@ -163,11 +161,11 @@ describe("leverOracleFailures", () => {
     ).toEqual([]);
   });
 
-  test("behavior: no Lever gives no failure", () => {
+  test('behavior: no Lever gives no failure', () => {
     expect(leverOracleFailures({ levers: [], prices: new Map() })).toEqual([]);
   });
 
-  test("[INV-16] error: LeverageOracleDeviationError when the worst price is more than 15% above the oracle", () => {
+  test('[INV-16] error: LeverageOracleDeviationError when the worst price is more than 15% above the oracle', () => {
     const [failure, ...rest] = leverOracleFailures({
       levers: [lever(115n), lever(116n, 3)],
       prices: priced(TEST_LEVER_ORACLE_PRICE),
@@ -183,7 +181,7 @@ describe("leverOracleFailures", () => {
     });
   });
 
-  test("error: LeverageOracleDeviationError just above 15%, as the builder rounds", () => {
+  test('error: LeverageOracleDeviationError just above 15%, as the builder rounds', () => {
     const failures = leverOracleFailures({
       levers: [
         {
@@ -197,16 +195,16 @@ describe("leverOracleFailures", () => {
     });
     expect(failures).toHaveLength(1);
     expect(failures[0]).toBeInstanceOf(LeverageOracleDeviationError);
-    expect(
-      (failures[0] as LeverageOracleDeviationError).deviation,
-    ).toBeGreaterThan(LEVERAGE_MAX_ORACLE_DEVIATION);
+    expect((failures[0] as LeverageOracleDeviationError).deviation).toBeGreaterThan(
+      LEVERAGE_MAX_ORACLE_DEVIATION,
+    );
   });
 
   test.each([
-    ["no price", priced(null)],
-    ["a zero price", priced(0n)],
-    ["an oracle that was not read", new Map<string, bigint | null>()],
-  ])("error: LeverageOraclePriceUnavailableError for %s", (_, prices) => {
+    ['no price', priced(null)],
+    ['a zero price', priced(0n)],
+    ['an oracle that was not read', new Map<string, bigint | null>()],
+  ])('error: LeverageOraclePriceUnavailableError for %s', (_, prices) => {
     const failures = leverOracleFailures({ levers: [lever(1n, 2)], prices });
     expect(failures).toHaveLength(1);
     expect(failures[0]).toBeInstanceOf(LeverageOraclePriceUnavailableError);
@@ -216,11 +214,8 @@ describe("leverOracleFailures", () => {
     });
   });
 
-  test("behavior: matches the oracle price whatever the address case", () => {
-    const upper = TEST_LEVER_ORACLE.toUpperCase().replace(
-      "0X",
-      "0x",
-    ) as Address;
+  test('behavior: matches the oracle price whatever the address case', () => {
+    const upper = TEST_LEVER_ORACLE.toUpperCase().replace('0X', '0x') as Address;
     expect(
       leverOracleFailures({
         levers: [{ ...lever(116n), oracle: upper }],

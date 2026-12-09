@@ -12,13 +12,13 @@ canonical routing and ordering summary.
 The established high-level methods on `client.morpho.blue(marketParams, chainId)` map to five
 direct calls on the chain's registered BlueBundlesV1 deployment:
 
-| Blue method | BlueBundlesV1 operation |
-| --- | --- |
-| `supply` | Supply loan assets. |
-| `supplyCollateral`, `borrow`, `supplyCollateralBorrow` | Supply collateral, borrow, or perform both legs atomically. |
-| `repay`, `withdrawCollateral`, `repayWithdrawCollateral` | Repay, withdraw collateral, or perform both legs in that order. |
-| `withdraw` | Withdraw supplied loan assets by assets or shares. |
-| `refinance` | Move the caller's full debt and collateral to a compatible destination market. |
+| Blue method                                              | BlueBundlesV1 operation                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `supply`                                                 | Supply loan assets.                                                            |
+| `supplyCollateral`, `borrow`, `supplyCollateralBorrow`   | Supply collateral, borrow, or perform both legs atomically.                    |
+| `repay`, `withdrawCollateral`, `repayWithdrawCollateral` | Repay, withdraw collateral, or perform both legs in that order.                |
+| `withdraw`                                               | Withdraw supplied loan assets by assets or shares.                             |
+| `refinance`                                              | Move the caller's full debt and collateral to a compatible destination market. |
 
 There is no second `client.morpho.blueBundlesV1(...)` extension.
 

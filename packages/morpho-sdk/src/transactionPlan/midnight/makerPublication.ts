@@ -1,76 +1,71 @@
-import { getChainAddress, MathLib, Time } from "@morpho-org/morpho-ts";
-import { type Client, type Hex, isAddressEqual } from "viem";
-import {
-  type ParsedMidnightCancelAndMake,
-  parseMidnightCancelAndMake,
-} from "../../actions/midnight/cancelAndMake.js";
-import { encodeMidnightCancelAndMake } from "../../actions/midnight/encode.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
+import { getChainAddress, MathLib, Time } from '@morpho-org/morpho-ts';
+import { type Client, type Hex, isAddressEqual } from 'viem';
+
 import type {
   GetOffersDataParams,
   MakeOffersParams,
   OffersData,
-} from "../../entities/midnight/types.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { parseMidnightMakerTree } from "../../helpers/parseMidnightMaker.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import { validateMidnightAccount } from "../../helpers/validateMidnightAccount.js";
+} from '../../entities/midnight/types.js';
+import type { Action } from '../types.js';
+import type { MakerParamsContext } from './prepare.js';
+
+import {
+  type ParsedMidnightCancelAndMake,
+  parseMidnightCancelAndMake,
+} from '../../actions/midnight/cancelAndMake.js';
+import { encodeMidnightCancelAndMake } from '../../actions/midnight/encode.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { parseMidnightMakerTree } from '../../helpers/parseMidnightMaker.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { validateMidnightAccount } from '../../helpers/validateMidnightAccount.js';
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
   UnsupportedMidnightAuthorizationTargetError,
-} from "../../types/error.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
-import { storedMarketTuple, validateStoredCollateralOrder } from "./market.js";
-import type { MakerParamsContext } from "./prepare.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
+import { storedMarketTuple, validateStoredCollateralOrder } from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
 type MakerPublicationAction = Extract<
   Action,
   {
     type:
-      | "midnightMakeBorrow"
-      | "midnightMakeLend"
-      | "midnightMakeRepay"
-      | "midnightMakeWithdraw"
-      | "midnightSupplyCollateralMakeBorrow"
-      | "midnightSupplyBlueMakeLend";
+      | 'midnightMakeBorrow'
+      | 'midnightMakeLend'
+      | 'midnightMakeRepay'
+      | 'midnightMakeWithdraw'
+      | 'midnightSupplyCollateralMakeBorrow'
+      | 'midnightSupplyBlueMakeLend';
   }
 >;
 type CollateralFunding = Pick<
-  Extract<Action, { type: "midnightSupplyCollateralMakeBorrow" }>["inputs"],
-  "collateral" | "nativeAssets"
+  Extract<Action, { type: 'midnightSupplyCollateralMakeBorrow' }>['inputs'],
+  'collateral' | 'nativeAssets'
 >;
 type BlueFunding = Pick<
-  Extract<Action, { type: "midnightSupplyBlueMakeLend" }>["inputs"],
-  "blueSupply" | "nativeAssets"
+  Extract<Action, { type: 'midnightSupplyBlueMakeLend' }>['inputs'],
+  'blueSupply' | 'nativeAssets'
 >;
 const publicationKinds = {
-  midnightMakeBorrow: "borrow",
-  midnightMakeLend: "lend",
-  midnightMakeRepay: "repay",
-  midnightMakeWithdraw: "withdraw",
-  midnightSupplyCollateralMakeBorrow: "collateral-backed borrow",
-  midnightSupplyBlueMakeLend: "Blue-backed lend",
-} as const satisfies Record<MakerPublicationAction["type"], string>;
+  midnightMakeBorrow: 'borrow',
+  midnightMakeLend: 'lend',
+  midnightMakeRepay: 'repay',
+  midnightMakeWithdraw: 'withdraw',
+  midnightSupplyCollateralMakeBorrow: 'collateral-backed borrow',
+  midnightSupplyBlueMakeLend: 'Blue-backed lend',
+} as const satisfies Record<MakerPublicationAction['type'], string>;
 type MidnightMakerPublicationInputs = Omit<
-  MakerPublicationAction["inputs"],
+  MakerPublicationAction['inputs'],
   keyof CollateralFunding | keyof BlueFunding
 >;
 const ratifierRoles = {
-  priceV1: "priceRatifierV1",
-  rateV1: "rateRatifierV1",
+  priceV1: 'priceRatifierV1',
+  rateV1: 'rateRatifierV1',
 } as const;
 
 /**
@@ -78,10 +73,11 @@ const ratifierRoles = {
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightMakerPublicationPlanParams
-  extends Pick<IntentParams, "chainId" | "account" | "calldataOrigin">,
-    Pick<GetOffersDataParams, "offers" | "validation"> {
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'calldataOrigin'>,
+    Pick<GetOffersDataParams, 'offers' | 'validation'> {
   /** Optional groups to cancel atomically with publication; must not overlap the new tree. */
-  readonly cancellations?: MakerPublicationAction["inputs"]["cancellations"];
+  readonly cancellations?: MakerPublicationAction['inputs']['cancellations'];
   /** Unix seconds, strictly before every offer expiry. Defaults to the earlier of now + 2 hours and the earliest offer expiry minus one second. */
   readonly expiresAt?: number;
   /** Reference time in Unix seconds for plan expiry; defaults to the device clock. */
@@ -108,11 +104,8 @@ export async function prepareMidnightMakerPublication<
     codeRoles = [],
   }: {
     readonly params: MidnightMakerPublicationPlanParams;
-    readonly codeRoles?: readonly ("blue" | "midnightBlueBuyCallbackFactory")[];
-    readonly parse: (
-      raw: MakeOffersParams,
-      context: MakerParamsContext,
-    ) => Promise<Parsed>;
+    readonly codeRoles?: readonly ('blue' | 'midnightBlueBuyCallbackFactory')[];
+    readonly parse: (raw: MakeOffersParams, context: MakerParamsContext) => Promise<Parsed>;
   },
 ): Promise<{
   readonly parsed: Parsed;
@@ -145,7 +138,7 @@ export async function prepareMidnightMakerPublication<
   const deadline = offerExpired ? intent.deadline : offerDeadline;
   if (params.expiresAt !== undefined && deadline < intent.deadline) {
     throw new InputExceedsMaxError({
-      field: "expiresAt",
+      field: 'expiresAt',
       value: intent.deadline,
       max: deadline,
     });
@@ -160,14 +153,9 @@ export async function prepareMidnightMakerPublication<
     await assertRegistryTargetsHaveCode(
       client,
       chainId,
-      (
-        [
-          "midnightBundlesV2",
-          "midnight",
-          ratifierRoles[tree.type],
-          ...codeRoles,
-        ] as const
-      ).map((role) => ({ role, address: getChainAddress(chainId, role) })),
+      (['midnightBundlesV2', 'midnight', ratifierRoles[tree.type], ...codeRoles] as const).map(
+        (role) => ({ role, address: getChainAddress(chainId, role) }),
+      ),
       chainCheck,
     );
     preflightPassed = true;
@@ -212,25 +200,13 @@ export async function prepareMidnightMakerPublication<
   };
 }
 
-function parseStoredMidnightMakerPublication({
-  type,
-  inputs,
-}: MakerPublicationAction) {
-  const {
-    chainId,
-    account,
-    deadline,
-    ratifierType,
-    ratifier,
-    root,
-    groups,
-    payload,
-  } = inputs;
-  validateMidnightAccount("accountAddress", account);
-  if (ratifierType !== "priceV1" && ratifierType !== "rateV1") {
+function parseStoredMidnightMakerPublication({ type, inputs }: MakerPublicationAction) {
+  const { chainId, account, deadline, ratifierType, ratifier, root, groups, payload } = inputs;
+  validateMidnightAccount('accountAddress', account);
+  if (ratifierType !== 'priceV1' && ratifierType !== 'rateV1') {
     throw new InvalidTransactionPlanError({
-      path: "inputs.ratifierType",
-      reason: "expected priceV1 or rateV1",
+      path: 'inputs.ratifierType',
+      reason: 'expected priceV1 or rateV1',
     });
   }
   const registered = getChainAddress(chainId, ratifierRoles[ratifierType]);
@@ -246,10 +222,10 @@ function parseStoredMidnightMakerPublication({
     maxConsumed,
   }));
   const publication = { ratifier, root, groups, payload };
-  if (type === "midnightSupplyCollateralMakeBorrow") {
+  if (type === 'midnightSupplyCollateralMakeBorrow') {
     const { collateral } = inputs;
     if (collateral == null) {
-      throw missingFunding("collateral");
+      throw missingFunding('collateral');
     }
     return parseMidnightCancelAndMake({
       chainId,
@@ -268,10 +244,10 @@ function parseStoredMidnightMakerPublication({
       },
     });
   }
-  if (type === "midnightSupplyBlueMakeLend") {
+  if (type === 'midnightSupplyBlueMakeLend') {
     const { blueSupply } = inputs;
     if (blueSupply == null) {
-      throw missingFunding("blueSupply");
+      throw missingFunding('blueSupply');
     }
     const { loanToken, collateralToken, oracle, irm, lltv } = blueSupply.market;
     return parseMidnightCancelAndMake({
@@ -297,27 +273,22 @@ function parseStoredMidnightMakerPublication({
   });
 }
 
-function missingFunding(field: "collateral" | "blueSupply") {
+function missingFunding(field: 'collateral' | 'blueSupply') {
   return new InvalidTransactionPlanError({
     path: `inputs.${field}`,
-    reason: "expected funding for the maker publication",
+    reason: 'expected funding for the maker publication',
   });
 }
 
 /** @internal Encodes a maker recipe's publication, cancellations and optional collateral or Blue funding. */
 export function buildMidnightMakerPublication(action: MakerPublicationAction) {
-  if (
-    action.type === "midnightSupplyCollateralMakeBorrow" &&
-    action.inputs.collateral != null
-  ) {
+  if (action.type === 'midnightSupplyCollateralMakeBorrow' && action.inputs.collateral != null) {
     validateStoredCollateralOrder(
       action.inputs.collateral.market.collateralParams,
-      "$.inputs.collateral.market.collateralParams",
+      '$.inputs.collateral.market.collateralParams',
     );
   }
-  return encodeMidnightCancelAndMake(
-    parseStoredMidnightMakerPublication(action),
-  );
+  return encodeMidnightCancelAndMake(parseStoredMidnightMakerPublication(action));
 }
 
 /**
@@ -334,39 +305,39 @@ export function validateMidnightMakerPublicationPlanAction(
   validatePlanFields(inputs, {
     path: inputPath,
     fields: {
-      ratifier: "address",
-      root: "bytes32",
-      groups: "array",
-      payload: "hex",
-      cancellations: "array",
-      deadline: "uint256 bigint",
+      ratifier: 'address',
+      root: 'bytes32',
+      groups: 'array',
+      payload: 'hex',
+      cancellations: 'array',
+      deadline: 'uint256 bigint',
     },
   });
-  if (inputs.ratifierType !== "priceV1" && inputs.ratifierType !== "rateV1") {
+  if (inputs.ratifierType !== 'priceV1' && inputs.ratifierType !== 'rateV1') {
     throw new InvalidTransactionPlanError({
       path: `${inputPath}.ratifierType`,
-      reason: "expected priceV1 or rateV1",
+      reason: 'expected priceV1 or rateV1',
     });
   }
   for (const [index, group] of (inputs.groups as unknown[]).entries()) {
     validatePlanField(group, {
       path: `${inputPath}.groups[${index}]`,
-      type: "bytes32",
+      type: 'bytes32',
     });
   }
   for (const [index, value] of (inputs.cancellations as unknown[]).entries()) {
     const cancellationPath = `${inputPath}.cancellations[${index}]`;
     validatePlanFields(getPlanObject(value, cancellationPath), {
       path: cancellationPath,
-      fields: { group: "bytes32", maxConsumed: "uint128 bigint" },
+      fields: { group: 'bytes32', maxConsumed: 'uint128 bigint' },
     });
   }
   const publication = action as MakerPublicationAction;
   // Validate only the persisted funding values that feed the parse constructor.
-  if (publication.type === "midnightSupplyCollateralMakeBorrow") {
+  if (publication.type === 'midnightSupplyCollateralMakeBorrow') {
     validateStoredCollateralFunding(inputs, inputPath);
   }
-  if (publication.type === "midnightSupplyBlueMakeLend") {
+  if (publication.type === 'midnightSupplyBlueMakeLend') {
     validateStoredBlueFunding(inputs, inputPath);
   }
   try {
@@ -381,46 +352,37 @@ export function validateMidnightMakerPublicationPlanAction(
   }
 }
 
-function validateStoredNativeAssets(
-  inputs: Record<string, unknown>,
-  inputPath: string,
-): void {
+function validateStoredNativeAssets(inputs: Record<string, unknown>, inputPath: string): void {
   if (inputs.nativeAssets !== undefined) {
     validatePlanField(inputs.nativeAssets, {
       path: `${inputPath}.nativeAssets`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
 }
 
-function validateStoredBlueFunding(
-  inputs: Record<string, unknown>,
-  inputPath: string,
-): void {
+function validateStoredBlueFunding(inputs: Record<string, unknown>, inputPath: string): void {
   validateStoredNativeAssets(inputs, inputPath);
   const path = `${inputPath}.blueSupply`;
   const supply = getPlanObject(inputs.blueSupply, path);
   validatePlanFields(supply, {
     path,
-    fields: { assets: "uint128 bigint", callbackSalt: "bytes32" },
+    fields: { assets: 'uint128 bigint', callbackSalt: 'bytes32' },
   });
   const marketPath = `${path}.market`;
   validatePlanFields(getPlanObject(supply.market, marketPath), {
     path: marketPath,
     fields: {
-      loanToken: "address",
-      collateralToken: "address",
-      oracle: "address",
-      irm: "address",
-      lltv: "uint256 bigint",
+      loanToken: 'address',
+      collateralToken: 'address',
+      oracle: 'address',
+      irm: 'address',
+      lltv: 'uint256 bigint',
     },
   });
 }
 
-function validateStoredCollateralFunding(
-  inputs: Record<string, unknown>,
-  inputPath: string,
-): void {
+function validateStoredCollateralFunding(inputs: Record<string, unknown>, inputPath: string): void {
   validateStoredNativeAssets(inputs, inputPath);
   const path = `${inputPath}.collateral`;
   const collateral = getPlanObject(inputs.collateral, path);
@@ -430,22 +392,19 @@ function validateStoredCollateralFunding(
     path: marketPath,
     chainId: inputs.chainId as number,
   });
-  const { market } = collateral as CollateralFunding["collateral"];
-  validateStoredCollateralOrder(
-    market.collateralParams,
-    `${marketPath}.collateralParams`,
-  );
+  const { market } = collateral as CollateralFunding['collateral'];
+  validateStoredCollateralOrder(market.collateralParams, `${marketPath}.collateralParams`);
   if (!Array.isArray(collateral.supplies)) {
     throw new InvalidTransactionPlanError({
       path: `${path}.supplies`,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, supply] of collateral.supplies.entries()) {
     const supplyPath = `${path}.supplies[${index}]`;
     validatePlanFields(getPlanObject(supply, supplyPath), {
       path: supplyPath,
-      fields: { collateralIndex: "uint256 bigint", assets: "uint128 bigint" },
+      fields: { collateralIndex: 'uint256 bigint', assets: 'uint128 bigint' },
     });
   }
 }

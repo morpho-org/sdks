@@ -1,20 +1,17 @@
-import {
-  type AccrualPosition,
-  type MarketParams,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { isAddressEqual } from "viem";
+import { type AccrualPosition, type MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { isAddressEqual } from 'viem';
+
 import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
-} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
-import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
+} from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
+import { getPositionHealthMaxLtv } from '../../helpers/validate.js';
 import {
   NonPositiveInputError,
   RefinanceSameMarketError,
   RefinanceTokenMismatchError,
-} from "../../types/index.js";
-import { getBlueBundlesV1ReferralFeeAssets } from "./common.js";
+} from '../../types/index.js';
+import { getBlueBundlesV1ReferralFeeAssets } from './common.js';
 
 /** @internal Rejects an empty source debt or incompatible refinance markets. */
 export function validateBlueRefinanceSource({
@@ -27,7 +24,7 @@ export function validateBlueRefinanceSource({
   readonly borrowShares: bigint;
 }): void {
   if (borrowShares <= 0n) {
-    throw new NonPositiveInputError("positionData.borrowShares", borrowShares);
+    throw new NonPositiveInputError('positionData.borrowShares', borrowShares);
   }
   // Reject same-market migrations and token mismatches before quoting.
   validateBlueRefinanceMarkets(sourceMarketParams, destinationMarketParams);
@@ -35,32 +32,17 @@ export function validateBlueRefinanceSource({
 
 /** @internal Requires distinct markets with identical loan and collateral tokens. */
 export function validateBlueRefinanceMarkets(
-  sourceMarketParams: Pick<
-    MarketParams,
-    "id" | "loanToken" | "collateralToken"
-  >,
-  destinationMarketParams: Pick<
-    MarketParams,
-    "id" | "loanToken" | "collateralToken"
-  >,
+  sourceMarketParams: Pick<MarketParams, 'id' | 'loanToken' | 'collateralToken'>,
+  destinationMarketParams: Pick<MarketParams, 'id' | 'loanToken' | 'collateralToken'>,
 ): void {
   if (sourceMarketParams.id === destinationMarketParams.id) {
     throw new RefinanceSameMarketError(sourceMarketParams.id);
   }
   if (
-    !isAddressEqual(
-      sourceMarketParams.loanToken,
-      destinationMarketParams.loanToken,
-    ) ||
-    !isAddressEqual(
-      sourceMarketParams.collateralToken,
-      destinationMarketParams.collateralToken,
-    )
+    !isAddressEqual(sourceMarketParams.loanToken, destinationMarketParams.loanToken) ||
+    !isAddressEqual(sourceMarketParams.collateralToken, destinationMarketParams.collateralToken)
   ) {
-    throw new RefinanceTokenMismatchError(
-      sourceMarketParams.id,
-      destinationMarketParams.id,
-    );
+    throw new RefinanceTokenMismatchError(sourceMarketParams.id, destinationMarketParams.id);
   }
 }
 
@@ -77,7 +59,7 @@ export function validateBlueRefinanceQuote({
   now,
   deadline,
 }: {
-  readonly destinationMarketParams: Pick<MarketParams, "id" | "lltv">;
+  readonly destinationMarketParams: Pick<MarketParams, 'id' | 'lltv'>;
   readonly sourcePosition: Readonly<AccrualPosition>;
   readonly destinationPosition: Readonly<AccrualPosition>;
   readonly penaltyAssets: bigint;
@@ -96,10 +78,7 @@ export function validateBlueRefinanceQuote({
   const quoteTimestamp = getBlueBundlesV1QuoteTimestamp(horizon);
   const source = sourcePosition.accrueInterest(quoteTimestamp);
   const destination = destinationPosition.accrueInterest(quoteTimestamp);
-  const feeAssets = getBlueBundlesV1ReferralFeeAssets(
-    source.borrowAssets,
-    referralFeePct,
-  );
+  const feeAssets = getBlueBundlesV1ReferralFeeAssets(source.borrowAssets, referralFeePct);
   // Health is checked before authorizing or encoding the migration; the contract rechecks maxLtv.
   return getPositionHealthMaxLtv({
     positionData: destination,

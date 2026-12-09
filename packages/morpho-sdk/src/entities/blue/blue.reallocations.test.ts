@@ -1,17 +1,18 @@
-import { MarketParams } from "@morpho-org/blue-sdk";
-import { createPublicClient, http } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
-import { CbbtcUsdcBlue } from "../../../test/fixtures/blue.js";
-import { morphoViemExtension } from "../../client/index.js";
-import { ChainIdMismatchError } from "../../types/index.js";
-import { VaultV2BlueReallocationData } from "../vaultV2BlueReallocationData.js";
+import { MarketParams } from '@morpho-org/blue-sdk';
+import { createPublicClient, http } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
 
-describe("MorphoBlue reallocation APIs", () => {
-  test("error: getVaultV2BlueReallocationData validates the client chain", async () => {
+import { CbbtcUsdcBlue } from '../../../test/fixtures/blue.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { ChainIdMismatchError } from '../../types/index.js';
+import { VaultV2BlueReallocationData } from '../vaultV2BlueReallocationData.js';
+
+describe('MorphoBlue reallocation APIs', () => {
+  test('error: getVaultV2BlueReallocationData validates the client chain', async () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const market = publicClient
       .extend(morphoViemExtension())
@@ -25,10 +26,10 @@ describe("MorphoBlue reallocation APIs", () => {
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
   });
 
-  test("getVaultV2BlueReallocations default: delegates to the Vault V2 planner", () => {
+  test('getVaultV2BlueReallocations default: delegates to the Vault V2 planner', () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const market = publicClient
       .extend(morphoViemExtension())
@@ -38,23 +39,18 @@ describe("MorphoBlue reallocation APIs", () => {
     });
     const expected = { reallocations: [], data: reallocationData } as const;
     const planner = vi
-      .spyOn(reallocationData, "computeVaultV2BlueReallocations")
+      .spyOn(reallocationData, 'computeVaultV2BlueReallocations')
       .mockReturnValue(expected);
     const options = { enabled: false } as const;
 
-    expect(
-      market.getVaultV2BlueReallocations({ reallocationData, options }),
-    ).toBe(expected);
-    expect(planner).toHaveBeenCalledWith(
-      new MarketParams(CbbtcUsdcBlue).id,
-      options,
-    );
+    expect(market.getVaultV2BlueReallocations({ reallocationData, options })).toBe(expected);
+    expect(planner).toHaveBeenCalledWith(new MarketParams(CbbtcUsdcBlue).id, options);
   });
 
-  test("getVaultV2BlueReallocations error: ChainIdMismatchError", () => {
+  test('getVaultV2BlueReallocations error: ChainIdMismatchError', () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const market = publicClient
       .extend(morphoViemExtension())

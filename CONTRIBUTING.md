@@ -88,8 +88,9 @@ bun run coverage:report
 
 ## Code Style
 
-Biome handles formatting and general linting. Oxlint checks Ethereum address
-checksums; run `bun run lint:address --fix` to correct them. Run `bun run lint`
+Oxlint and Oxfmt (extending `@morpho-org/lint-config`) handle linting and
+formatting, including Ethereum address checksums. Run `bun run format` to format
+files, `bun run lint:address --fix` to fix address checksums, and `bun run lint`
 before pushing. With hooks installed, lint-staged runs both tools on staged files.
 
 ## How This Repository Is Released

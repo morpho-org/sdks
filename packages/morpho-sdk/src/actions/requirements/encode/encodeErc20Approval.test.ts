@@ -1,32 +1,24 @@
-import { addressesRegistry } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  decodeFunctionData,
-  erc20Abi,
-  isHex,
-  maxUint96,
-  maxUint256,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import {
-  midnightAddresses,
-  midnightChainId,
-} from "../../../../test/fixtures/midnight.js";
-import { UnsupportedErc20ApprovalSpenderError } from "../../../types/index.js";
-import { encodeErc20Approval } from "./encodeErc20Approval.js";
+import { addressesRegistry } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { decodeFunctionData, erc20Abi, isHex, maxUint96, maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
 
-const midnightBundlesV2 = getChainAddress(midnightChainId, "midnightBundlesV2");
+import { midnightAddresses, midnightChainId } from '../../../../test/fixtures/midnight.js';
+import { UnsupportedErc20ApprovalSpenderError } from '../../../types/index.js';
+import { encodeErc20Approval } from './encodeErc20Approval.js';
 
-describe("encodeErc20Approval", () => {
+const midnightBundlesV2 = getChainAddress(midnightChainId, 'midnightBundlesV2');
+
+describe('encodeErc20Approval', () => {
   const { permit2, usdc } = addressesRegistry[mainnet.id];
   const blueBundlesV1 = addressesRegistry[mainnet.id].bundles?.blueBundlesV1;
-  if (blueBundlesV1 == null) throw new Error("BlueBundlesV1 is not registered");
+  if (blueBundlesV1 == null) throw new Error('BlueBundlesV1 is not registered');
 
   const mockAmount = 1000000n;
-  const customSpender = "0x0000000000000000000000000000000000000001" as const;
+  const customSpender = '0x0000000000000000000000000000000000000001' as const;
 
-  test("should set correct transaction properties", () => {
+  test('should set correct transaction properties', () => {
     const transaction = encodeErc20Approval({
       token: usdc,
       spender: blueBundlesV1,
@@ -39,7 +31,7 @@ describe("encodeErc20Approval", () => {
     expect(isHex(transaction.data)).toBe(true);
   });
 
-  test("should encode approve function call correctly", () => {
+  test('should encode approve function call correctly', () => {
     const transaction = encodeErc20Approval({
       token: usdc,
       spender: blueBundlesV1,
@@ -52,15 +44,15 @@ describe("encodeErc20Approval", () => {
       data: transaction.data,
     });
 
-    expect(decoded.functionName).toBe("approve");
+    expect(decoded.functionName).toBe('approve');
     expect(decoded.args).toHaveLength(2);
     expect(decoded.args[0]).toEqual(blueBundlesV1);
     expect(decoded.args[1]).toEqual(mockAmount);
   });
 
-  test("should encode permit2 approval", () => {
+  test('should encode permit2 approval', () => {
     if (permit2 == null) {
-      throw new Error("Permit2 is not configured");
+      throw new Error('Permit2 is not configured');
     }
 
     const transaction = encodeErc20Approval({
@@ -79,9 +71,9 @@ describe("encodeErc20Approval", () => {
   });
 
   test.each([
-    { name: "Midnight", spender: midnightAddresses.midnight },
-    { name: "MidnightBundlesV2", spender: midnightBundlesV2 },
-  ])("behavior: encodes an approval for $name", ({ spender }) => {
+    { name: 'Midnight', spender: midnightAddresses.midnight },
+    { name: 'MidnightBundlesV2', spender: midnightBundlesV2 },
+  ])('behavior: encodes an approval for $name', ({ spender }) => {
     const transaction = encodeErc20Approval({
       token: midnightAddresses.loanToken,
       spender,
@@ -98,7 +90,7 @@ describe("encodeErc20Approval", () => {
     expect(transaction.action.args.spender).toEqual(spender);
   });
 
-  test("should work with zero amount", () => {
+  test('should work with zero amount', () => {
     const transaction = encodeErc20Approval({
       token: usdc,
       spender: blueBundlesV1,
@@ -115,7 +107,7 @@ describe("encodeErc20Approval", () => {
     expect(decoded.args[1]).toEqual(0n);
   });
 
-  test("should reject unsupported spender", () => {
+  test('should reject unsupported spender', () => {
     expect(() =>
       encodeErc20Approval({
         token: usdc,
@@ -126,11 +118,11 @@ describe("encodeErc20Approval", () => {
     ).toThrow(UnsupportedErc20ApprovalSpenderError);
   });
 
-  describe("per-token approval cap", () => {
+  describe('per-token approval cap', () => {
     // UNI reverts on approvals above `uint96`; MAX_TOKEN_APPROVALS caps it at maxUint96.
-    const uni = "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" as const;
+    const uni = '0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984' as const;
 
-    test("default: caps a checksummed capped token at its registered maximum", () => {
+    test('default: caps a checksummed capped token at its registered maximum', () => {
       const { action } = encodeErc20Approval({
         token: uni,
         spender: blueBundlesV1,
@@ -141,7 +133,7 @@ describe("encodeErc20Approval", () => {
       expect(action.args.amount).toEqual(maxUint96);
     });
 
-    test("behavior: resolves the cap for a differently-cased token address", () => {
+    test('behavior: resolves the cap for a differently-cased token address', () => {
       const { action } = encodeErc20Approval({
         token: uni.toLowerCase() as `0x${string}`,
         spender: blueBundlesV1,

@@ -151,12 +151,14 @@ accruedPosition.borrowAssets; // e.g. 20_400000000000000000n (in loan assets).
 ```
 
 ### Addresses customization
+
 #### `registerCustomAddresses`
 
 Extends the default address registry and unwrapped token mapping for known or custom chains. Useful for testing or adding support for new networks.
 
-> [!Note]  
-> - Custom addresses should be registered statically, at the root level.  
+> [!Note]
+>
+> - Custom addresses should be registered statically, at the root level.
 > - Custom addresses can't be removed nor changed.
 
 ##### ✅ Use Cases
@@ -180,14 +182,14 @@ registerCustomAddresses(options?: {
 
 ##### **Parameters**
 
-- `addresses` *(optional)*  
-  A map of `chainId → ChainAddresses`.  
+- `addresses` _(optional)_  
+  A map of `chainId → ChainAddresses`.
   - For **known chains**, partial overrides are allowed (e.g., add a missing adapter).
   - For **unknown chains**, a complete `ChainAddresses` object with required addresses must be provided.
   - Throws an error if you attempt to override an existing address.
   - Throws `InvalidAddressError` for malformed or mis-checksummed mixed-case addresses.
 
-- `unwrappedTokens` *(optional)*  
+- `unwrappedTokens` _(optional)_  
   A map of `chainId → { wrapped → unwrapped }`.
   - Throws an error if you attempt to override an existing mapping.
   - Throws `InvalidAddressError` for malformed or mis-checksummed mixed-case addresses.
@@ -224,6 +226,7 @@ registerCustomAddresses({
   }
 });
 ```
+
 ## Development
 
 Contribute from the monorepo root. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for setup, checks, and package workflow. Report vulnerabilities through [SECURITY.md](../../SECURITY.md).

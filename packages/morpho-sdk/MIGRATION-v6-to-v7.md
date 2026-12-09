@@ -7,10 +7,10 @@ still need it.
 
 ## Maker methods
 
-| v6 | v7 |
-| --- | --- |
-| `makeLend` | `makeLend` (retyped) |
-| `makeBorrow` | `makeBorrow` (retyped) |
+| v6                           | v7                                     |
+| ---------------------------- | -------------------------------------- |
+| `makeLend`                   | `makeLend` (retyped)                   |
+| `makeBorrow`                 | `makeBorrow` (retyped)                 |
 | `supplyCollateralMakeBorrow` | `supplyCollateralMakeBorrow` (retyped) |
 
 Each MidnightBundlesV2 call cancels the groups you are replacing, authorizes the ratifier, activates
@@ -65,14 +65,14 @@ An empty `supplies` list throws `EmptyMidnightCollateralSuppliesError`.
 `target` that picks the amount the trade is sized by, and acts for the sender: there is no `taker`
 input, and `accountAddress` must send the transaction.
 
-| v6 input | v7 input |
-| --- | --- |
-| `takeLend` `assets`, `minUnits` | `target: { type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }` |
-| `takeBorrow` `loanAssets`, `maxUnits` | `target: { type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }` |
-| `supplyCollateralTakeBorrow` `collateralAssets`, `collateralIndex` | `collateralSupplies: [{ collateralIndex, assets }]` (non-empty) |
-| — | `takeLend` `maxContinuousFee` (required; `maxUint256` for no cap) |
-| — | optional `referralFeePct`, `referralFeeRecipient` |
-| — | `takeBorrow` and `supplyCollateralTakeBorrow` optional `receiver` (defaults to `accountAddress`) |
+| v6 input                                                           | v7 input                                                                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `takeLend` `assets`, `minUnits`                                    | `target: { type: "assets", assets, minUnits }` or `{ type: "units", units, maxBuyerAssets }`     |
+| `takeBorrow` `loanAssets`, `maxUnits`                              | `target: { type: "assets", assets, maxUnits }` or `{ type: "units", units, minSellerAssets }`    |
+| `supplyCollateralTakeBorrow` `collateralAssets`, `collateralIndex` | `collateralSupplies: [{ collateralIndex, assets }]` (non-empty)                                  |
+| —                                                                  | `takeLend` `maxContinuousFee` (required; `maxUint256` for no cap)                                |
+| —                                                                  | optional `referralFeePct`, `referralFeeRecipient`                                                |
+| —                                                                  | `takeBorrow` and `supplyCollateralTakeBorrow` optional `receiver` (defaults to `accountAddress`) |
 
 ```ts
 // v6
@@ -154,11 +154,11 @@ v7 no longer routes anything through the V1 `midnightBundles` contract:
 `repayWithdrawCollateral` now calls MidnightBundlesV2 for the sender (no `onBehalf`). It repays
 debt directly, without taking offers, and can withdraw several collaterals in the same call.
 
-| v6 input | v7 input |
-| --- | --- |
-| `repayAssets` | `repay: { type: "assets", assets }` (repays exactly `assets`; `0n` for withdraw-only) or `repay: { type: "full", maxBuyerAssets }` (repays the whole debt at execution time, pulling the finite `maxBuyerAssets` upfront and refunding the rest, so the sender must hold the full cap; reverts with `Panic(0x11)` if the debt at execution exceeds it) |
-| `withdrawCollateralAssets`, `collateralIndex` | `collateralWithdrawals: [{ collateralIndex, assets }]` (`assets: maxUint256` withdraws the whole balance) |
-| — | optional `collateralReceiver` (defaults to `accountAddress`) |
+| v6 input                                      | v7 input                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repayAssets`                                 | `repay: { type: "assets", assets }` (repays exactly `assets`; `0n` for withdraw-only) or `repay: { type: "full", maxBuyerAssets }` (repays the whole debt at execution time, pulling the finite `maxBuyerAssets` upfront and refunding the rest, so the sender must hold the full cap; reverts with `Panic(0x11)` if the debt at execution exceeds it) |
+| `withdrawCollateralAssets`, `collateralIndex` | `collateralWithdrawals: [{ collateralIndex, assets }]` (`assets: maxUint256` withdraws the whole balance)                                                                                                                                                                                                                                              |
+| —                                             | optional `collateralReceiver` (defaults to `accountAddress`)                                                                                                                                                                                                                                                                                           |
 
 ```ts
 // v6
@@ -212,14 +212,14 @@ address.
 
 ## Renamed and changed types
 
-| v6 | v7 |
-| --- | --- |
-| `MidnightMakeOffersParams` | `MidnightMakeOffersParams` (retyped) |
-| `MidnightMakeLendParams` | `MidnightMakeLendParams` (retyped) |
-| `MidnightSupplyCollateralMakeBorrowParams` | `MidnightSupplyCollateralMakeBorrowParams` (required `collateral`) |
-| `MidnightMakeOffersOutput` | `MidnightMakeOffersOutput` (retyped) |
-| — | `MidnightMakeBorrowCollateral` |
-| — | `MidnightOfferPublication`, `MidnightCancelAndMakeParams`, and `MidnightRootActivationSignature` |
+| v6                                         | v7                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `MidnightMakeOffersParams`                 | `MidnightMakeOffersParams` (retyped)                                                             |
+| `MidnightMakeLendParams`                   | `MidnightMakeLendParams` (retyped)                                                               |
+| `MidnightSupplyCollateralMakeBorrowParams` | `MidnightSupplyCollateralMakeBorrowParams` (required `collateral`)                               |
+| `MidnightMakeOffersOutput`                 | `MidnightMakeOffersOutput` (retyped)                                                             |
+| —                                          | `MidnightMakeBorrowCollateral`                                                                   |
+| —                                          | `MidnightOfferPublication`, `MidnightCancelAndMakeParams`, and `MidnightRootActivationSignature` |
 
 - `MidnightMakeOffersParams`, and so `MidnightMakeLendParams` and
   `MidnightSupplyCollateralMakeBorrowParams`, adds a required `deadline: bigint` bundle execution

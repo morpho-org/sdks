@@ -1,29 +1,23 @@
-import { MidnightPositionLib } from "@morpho-org/morpho-ts";
-import {
-  getAddress,
-  IntegerOutOfRangeError,
-  InvalidAddressError,
-  isAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import {
-  InvalidVaultV2MidnightAdapterMarketsError,
-  VaultV2Errors,
-} from "../../errors.js";
-import { MathLib } from "../../math/index.js";
-import type { Hash } from "../../types.js";
-import { CapacityLimitReason } from "../../utils.js";
+import { MidnightPositionLib } from '@morpho-org/morpho-ts';
+import { getAddress, IntegerOutOfRangeError, InvalidAddressError, isAddress } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import type { Hash } from '../../types.js';
+
+import { InvalidVaultV2MidnightAdapterMarketsError, VaultV2Errors } from '../../errors.js';
+import { MathLib } from '../../math/index.js';
+import { CapacityLimitReason } from '../../utils.js';
 import {
   type IVaultV2MidnightAdapterAccrualMarket,
   type IVaultV2MidnightAdapterMarketData,
   VaultV2MidnightAdapterUtils,
-} from "./VaultV2MidnightAdapterUtils.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+} from './VaultV2MidnightAdapterUtils.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
-const ADDRESS = "0x0000000000000000000000000000000000000001" as const;
-const OTHER = "0x0000000000000000000000000000000000000002" as const;
-const ID = `0x${"01".padStart(64, "0")}` as Hash;
-const SECOND_ID = `0x${"02".padStart(64, "0")}` as Hash;
+const ADDRESS = '0x0000000000000000000000000000000000000001' as const;
+const OTHER = '0x0000000000000000000000000000000000000002' as const;
+const ID = `0x${'01'.padStart(64, '0')}` as Hash;
+const SECOND_ID = `0x${'02'.padStart(64, '0')}` as Hash;
 const MARKET_DATA: IVaultV2MidnightAdapterMarketData = {
   netCredit: 800n,
   netRate: 0n,
@@ -58,7 +52,7 @@ const marketData = {
     minForceSellPrice: 0n,
   },
   [OTHER]: {
-    netCredit: "20",
+    netCredit: '20',
     netRate: 0,
     maturity: 500,
     index: 1,
@@ -68,8 +62,8 @@ const marketData = {
   },
 };
 
-describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
-  test("default: returns zero totals without market data", () => {
+describe('VaultV2MidnightAdapterUtils.durationAllocations', () => {
+  test('default: returns zero totals without market data', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData: {},
@@ -80,7 +74,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([0n, 0n]);
   });
 
-  test("behavior: counts matured markets only in a zero duration", () => {
+  test('behavior: counts matured markets only in a zero duration', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData,
@@ -91,7 +85,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([30n, 10n]);
   });
 
-  test("behavior: truncates durations beyond length", () => {
+  test('behavior: truncates durations beyond length', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData,
@@ -102,7 +96,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([30n]);
   });
 
-  test("behavior: counts a market whose ttm equals the duration (inclusive)", () => {
+  test('behavior: counts a market whose ttm equals the duration (inclusive)', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData,
@@ -113,7 +107,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([10n, 0n]);
   });
 
-  test("behavior: returns an empty array for length 0", () => {
+  test('behavior: returns an empty array for length 0', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData,
@@ -124,7 +118,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([]);
   });
 
-  test("behavior: counts a matured market (ttm 0) in no positive bucket", () => {
+  test('behavior: counts a matured market (ttm 0) in no positive bucket', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData,
@@ -135,7 +129,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
     ).toStrictEqual([10n, 10n]);
   });
 
-  test("default: returns zeros for an adapter with no markets", () => {
+  test('default: returns zeros for an adapter with no markets', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationAllocations({
         marketData: {},
@@ -147,7 +141,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
   });
 
   test.each([-1, 1.5, 2])(
-    "error: rejects bucket length %s outside [0, durations.length]",
+    'error: rejects bucket length %s outside [0, durations.length]',
     (length) => {
       expect(() =>
         VaultV2MidnightAdapterUtils.durationAllocations({
@@ -161,7 +155,7 @@ describe("VaultV2MidnightAdapterUtils.durationAllocations", () => {
   );
 });
 
-describe("VaultV2MidnightAdapterUtils.durationHeadroom", () => {
+describe('VaultV2MidnightAdapterUtils.durationHeadroom', () => {
   const caps = {
     allocation: 60n,
     absoluteCap: 1_000n,
@@ -169,14 +163,14 @@ describe("VaultV2MidnightAdapterUtils.durationHeadroom", () => {
     firstTotalAssets: 200n,
   };
 
-  test("behavior: returns relative-cap headroom when it binds", () => {
+  test('behavior: returns relative-cap headroom when it binds', () => {
     expect(VaultV2MidnightAdapterUtils.durationHeadroom(caps)).toStrictEqual({
       value: 40n,
       limiter: CapacityLimitReason.vaultV2_relativeCap,
     });
   });
 
-  test("behavior: floors headroom at zero when allocation exceeds caps", () => {
+  test('behavior: floors headroom at zero when allocation exceeds caps', () => {
     expect(
       VaultV2MidnightAdapterUtils.durationHeadroom({
         ...caps,
@@ -186,13 +180,11 @@ describe("VaultV2MidnightAdapterUtils.durationHeadroom", () => {
   });
 });
 
-describe("VaultV2MidnightAdapterUtils cap ids", () => {
-  test("error: rejects short and bad-checksum addresses", () => {
+describe('VaultV2MidnightAdapterUtils cap ids', () => {
+  test('error: rejects short and bad-checksum addresses', () => {
     // Built at runtime: `pnpm lint:address` rewrites mixed-case address literals to valid checksums.
-    const checksummed = getAddress(
-      "0xaBCdEf0000000000000000000000000000000001",
-    );
-    expect(checksummed.startsWith("0xa")).toBe(true);
+    const checksummed = getAddress('0xaBCdEf0000000000000000000000000000000001');
+    expect(checksummed.startsWith('0xa')).toBe(true);
     const badChecksum = `0xA${checksummed.slice(3)}` as const;
     expect(isAddress(badChecksum, { strict: true })).toBe(false);
 
@@ -200,13 +192,13 @@ describe("VaultV2MidnightAdapterUtils cap ids", () => {
       VaultV2MidnightAdapterUtils.familyCapId({
         collateralParams: [],
         rcfThreshold: 0n,
-        liquidatorGate: "0x1234",
+        liquidatorGate: '0x1234',
         enterGate: ADDRESS,
       }),
     ).toThrow(InvalidAddressError);
-    expect(() =>
-      VaultV2MidnightAdapterUtils.durationCapId(badChecksum, 1n),
-    ).toThrow(InvalidAddressError);
+    expect(() => VaultV2MidnightAdapterUtils.durationCapId(badChecksum, 1n)).toThrow(
+      InvalidAddressError,
+    );
     expect(() =>
       VaultV2MidnightAdapterUtils.familyCapId({
         collateralParams: [],
@@ -217,7 +209,7 @@ describe("VaultV2MidnightAdapterUtils cap ids", () => {
     ).toThrow(InvalidAddressError);
   });
 
-  test("behavior: empty-collateral families distinguish enter gates", () => {
+  test('behavior: empty-collateral families distinguish enter gates', () => {
     const market = {
       collateralParams: [],
       rcfThreshold: 0n,
@@ -228,12 +220,10 @@ describe("VaultV2MidnightAdapterUtils cap ids", () => {
         ...market,
         enterGate: ADDRESS,
       }),
-    ).not.toBe(
-      VaultV2MidnightAdapterUtils.familyCapId({ ...market, enterGate: OTHER }),
-    );
+    ).not.toBe(VaultV2MidnightAdapterUtils.familyCapId({ ...market, enterGate: OTHER }));
   });
 
-  test("error: rejects integers outside uint256", () => {
+  test('error: rejects integers outside uint256', () => {
     expect(() =>
       VaultV2MidnightAdapterUtils.familyCapId({
         collateralParams: [],
@@ -242,9 +232,9 @@ describe("VaultV2MidnightAdapterUtils cap ids", () => {
         enterGate: ADDRESS,
       }),
     ).toThrow(IntegerOutOfRangeError);
-    expect(() =>
-      VaultV2MidnightAdapterUtils.durationCapId(ADDRESS, 2n ** 256n),
-    ).toThrow(IntegerOutOfRangeError);
+    expect(() => VaultV2MidnightAdapterUtils.durationCapId(ADDRESS, 2n ** 256n)).toThrow(
+      IntegerOutOfRangeError,
+    );
     expect(() =>
       VaultV2MidnightAdapterUtils.familyCapId({
         collateralParams: [
@@ -266,65 +256,60 @@ describe("VaultV2MidnightAdapterUtils cap ids", () => {
 // Fixed-address encoding vectors for vault-v2@de2b5116eba5c03fb8e8ecfa9708569bc25c5ce1.
 // The family vector is computed with `cast abi-encode` and `cast keccak`;
 // deployed-adapter parity is covered by the Midnight fork tests.
-describe("VaultV2MidnightAdapterUtils pinned cap ids", () => {
-  const adapter = "0x56D7EDbA8bEF0AcB4b3c7D8cEb808d166c92309c" as const;
+describe('VaultV2MidnightAdapterUtils pinned cap ids', () => {
+  const adapter = '0x56D7EDbA8bEF0AcB4b3c7D8cEb808d166c92309c' as const;
   const market = {
     collateralParams: [
       {
-        token: "0x4200000000000000000000000000000000000006",
+        token: '0x4200000000000000000000000000000000000006',
         lltv: 860000000000000000n,
         liquidationCursor: 300000000000000000n,
-        oracle: "0x1111111111111111111111111111111111111111",
+        oracle: '0x1111111111111111111111111111111111111111',
       },
       {
-        token: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+        token: '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf',
         lltv: 770000000000000000n,
         liquidationCursor: 250000000000000000n,
-        oracle: "0x2222222222222222222222222222222222222222",
+        oracle: '0x2222222222222222222222222222222222222222',
       },
     ],
     maturity: 1798761600n,
     rcfThreshold: 50000000000000000n,
-    enterGate: "0x3333333333333333333333333333333333333333",
-    liquidatorGate: "0x4444444444444444444444444444444444444444",
+    enterGate: '0x3333333333333333333333333333333333333333',
+    liquidatorGate: '0x4444444444444444444444444444444444444444',
   } as const;
-  const adapterId =
-    "0x6fa08db8133b8ef0976386b0ef2ba7d54955ee25b7e37342088a9ed4d3effc0c";
+  const adapterId = '0x6fa08db8133b8ef0976386b0ef2ba7d54955ee25b7e37342088a9ed4d3effc0c';
   const onchainIds = [
     adapterId,
-    "0xadea0e0a74b9871026c634fee2dfe9d7338e32f7cc2e6390c493ed90b6b089e2",
-    "0x207cf9968961dcdfb8e4007f249958d856244d4356441a5379d11c267f651be4",
-    "0x13ff47043c4f28ff9eb52ff2a760b64b77707c842acabb83558f6415c9cb4797",
+    '0xadea0e0a74b9871026c634fee2dfe9d7338e32f7cc2e6390c493ed90b6b089e2',
+    '0x207cf9968961dcdfb8e4007f249958d856244d4356441a5379d11c267f651be4',
+    '0x13ff47043c4f28ff9eb52ff2a760b64b77707c842acabb83558f6415c9cb4797',
   ];
 
-  test("default: adapterCapId matches adapterId()", () => {
+  test('default: adapterCapId matches adapterId()', () => {
     expect(VaultV2Utils.adapterCapId(adapter)).toBe(adapterId);
   });
 
-  test("default: each tag matches ids(Market)", () => {
+  test('default: each tag matches ids(Market)', () => {
     const [weth, cbBtc] = market.collateralParams;
     expect(VaultV2MidnightAdapterUtils.familyCapId(market)).toBe(onchainIds[1]);
     expect(VaultV2Utils.collateralCapId(weth.token)).toBe(onchainIds[2]);
-    expect(VaultV2MidnightAdapterUtils.collateralTokenCapId(cbBtc.token)).toBe(
-      onchainIds[3],
-    );
+    expect(VaultV2MidnightAdapterUtils.collateralTokenCapId(cbBtc.token)).toBe(onchainIds[3]);
   });
 
-  test("default: ids matches ids(Market)", () => {
-    expect(
-      VaultV2MidnightAdapterUtils.ids({ adapterId, market }),
-    ).toStrictEqual(onchainIds);
+  test('default: ids matches ids(Market)', () => {
+    expect(VaultV2MidnightAdapterUtils.ids({ adapterId, market })).toStrictEqual(onchainIds);
   });
 
   test('default: durationCapId matches abi.encode("this/duration", ...)', () => {
     expect(VaultV2MidnightAdapterUtils.durationCapId(adapter, 2592000n)).toBe(
-      "0xcb2190df1042fc104793376cf39d11bb3dadcce2d93787c6053ca189cb0f4e0c",
+      '0xcb2190df1042fc104793376cf39d11bb3dadcce2d93787c6053ca189cb0f4e0c',
     );
   });
 });
 
-describe("VaultV2MidnightAdapterUtils accrual", () => {
-  test("values zero-loss-factor markets from stored net credit", () => {
+describe('VaultV2MidnightAdapterUtils accrual', () => {
+  test('values zero-loss-factor markets from stored net credit', () => {
     const adapter = {
       marketIds: [ID, SECOND_ID],
       marketData: {
@@ -372,12 +357,10 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
     ];
 
     // Stored net credit, as onchain: 800 / (1 + 0.01 * 100) + 900.
-    expect(VaultV2MidnightAdapterUtils.realAssets(adapter, markets, 100n)).toBe(
-      1_300n,
-    );
+    expect(VaultV2MidnightAdapterUtils.realAssets(adapter, markets, 100n)).toBe(1_300n);
   });
 
-  test("values markets with a loss factor from their live positions", () => {
+  test('values markets with a loss factor from their live positions', () => {
     const adapter = {
       marketIds: [ID],
       marketData: {
@@ -413,12 +396,10 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
     });
 
     expect(liveNetCredit).toBeLessThan(1_000n);
-    expect(VaultV2MidnightAdapterUtils.realAssets(adapter, markets, 100n)).toBe(
-      liveNetCredit / 2n,
-    );
+    expect(VaultV2MidnightAdapterUtils.realAssets(adapter, markets, 100n)).toBe(liveNetCredit / 2n);
   });
 
-  test("projects positions without changing stored market data", () => {
+  test('projects positions without changing stored market data', () => {
     const adapter = {
       marketIds: [ID],
       marketData: {
@@ -446,9 +427,7 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
       },
     ];
 
-    expect(
-      VaultV2MidnightAdapterUtils.accrueMarkets(adapter, markets, 150n),
-    ).toStrictEqual([
+    expect(VaultV2MidnightAdapterUtils.accrueMarkets(adapter, markets, 150n)).toStrictEqual([
       {
         id: ID,
         position: {
@@ -463,52 +442,40 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
     expect(adapter.marketData[ID]?.netCredit).toBe(800n);
   });
 
-  test("error: rejects a held market without a position", () => {
+  test('error: rejects a held market without a position', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<
-        Hash,
-        IVaultV2MidnightAdapterMarketData
-      >,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, []),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [])).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: rejects duplicate market ids", () => {
+  test('error: rejects duplicate market ids', () => {
     const adapter = {
       marketIds: [ID, ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<
-        Hash,
-        IVaultV2MidnightAdapterMarketData
-      >,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()]),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()])).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: rejects duplicate position ids", () => {
+  test('error: rejects duplicate position ids', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<
-        Hash,
-        IVaultV2MidnightAdapterMarketData
-      >,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
     expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, [
-        createMarket(),
-        createMarket(),
-      ]),
+      VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket(), createMarket()]),
     ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
   });
 
-  test("error: validateMarkets rejects unheld market data with held markets", () => {
+  test('error: validateMarkets rejects unheld market data with held markets', () => {
     const adapter = {
       marketIds: [ID],
       marketData: {
@@ -517,12 +484,12 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
       } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()]),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [createMarket()])).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: validateMarkets rejects unheld market data without held markets", () => {
+  test('error: validateMarkets rejects unheld market data without held markets', () => {
     const adapter = {
       marketIds: [],
       marketData: {
@@ -530,12 +497,12 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
       } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.validateMarkets(adapter, []),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.validateMarkets(adapter, [])).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: realAssets rejects unheld market data with held markets", () => {
+  test('error: realAssets rejects unheld market data with held markets', () => {
     const adapter = {
       marketIds: [ID],
       marketData: {
@@ -544,12 +511,12 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
       } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n)).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: realAssets rejects unheld market data without held markets", () => {
+  test('error: realAssets rejects unheld market data without held markets', () => {
     const adapter = {
       marketIds: [],
       marketData: {
@@ -557,29 +524,26 @@ describe("VaultV2MidnightAdapterUtils accrual", () => {
       } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.realAssets(adapter, [], 100n),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [], 100n)).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: realAssets rejects a held market without market data", () => {
+  test('error: realAssets rejects a held market without market data', () => {
     const adapter = {
       marketIds: [ID],
       marketData: {} satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
-    expect(() =>
-      VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n),
-    ).toThrow(InvalidVaultV2MidnightAdapterMarketsError);
+    expect(() => VaultV2MidnightAdapterUtils.realAssets(adapter, [createMarket()], 100n)).toThrow(
+      InvalidVaultV2MidnightAdapterMarketsError,
+    );
   });
 
-  test("error: accrueMarkets rejects a position for an unheld market", () => {
+  test('error: accrueMarkets rejects a position for an unheld market', () => {
     const adapter = {
       marketIds: [ID],
-      marketData: { [ID]: MARKET_DATA } satisfies Record<
-        Hash,
-        IVaultV2MidnightAdapterMarketData
-      >,
+      marketData: { [ID]: MARKET_DATA } satisfies Record<Hash, IVaultV2MidnightAdapterMarketData>,
     };
 
     expect(() =>

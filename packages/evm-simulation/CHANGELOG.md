@@ -1,5 +1,27 @@
 # @morpho-org/evm-simulation
 
+## 9.5.1
+
+### Patch Changes
+
+- Reject unexpected Morpho Blue `SetAuthorization` grants whatever their authorizer. A bundle could previously have the sender's BlueBuyCallback authorize another account on the callback's Blue position and still pass `simulate()`. `midnightSupplyBlueMakeLend` now derives the grant its BlueBuyCallback emits on deployment, from the sender and `callbackSalt`, so callers add no `limits.approvals` entry.
+
+## 9.5.0
+
+### Minor Changes
+
+- Reject `midnightSupplyBlueMakeLend` simulations if the Blue callback already has supply shares in the selected market before the bundle. This prevents accepting a new publication that pools with an existing supply position. A zero balance does not rule out live offers referencing that callback.
+
+### Patch Changes
+
+- Align the 0x leverage bundle fork bytecode with the build prepared for deployment. The SDK ABI retains its published parameter names and function selectors so existing simulation releases can decode leverage calls.
+
+  Update the Midnight adapter factory fixture's source pin. The factory bytecode and `Sell` event topic are unchanged, and decoded logs still expose `shortfall`. No chain addresses are added or changed.
+
+- Updated dependencies
+  - @morpho-org/morpho-sdk@10.9.0
+  - @morpho-org/morpho-ts@4.6.1
+
 ## 9.4.0
 
 ### Minor Changes

@@ -4,35 +4,37 @@ import {
   MarketParams,
   MarketUtils,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { maxUint256, zeroAddress } from "viem";
-import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { maxUint256, zeroAddress } from 'viem';
+import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from 'vitest';
+
+import type { MorphoClientType } from '../../types/client.js';
+
 import {
   midnightAddresses,
   midnightApiTake,
   midnightChainId,
   midnightMarket,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   encodeMidnightRedeem,
   encodeMidnightSupplyCollateral,
   encodeMidnightSupplyCollateralBatch,
   encodeMidnightWithdrawCollateral,
   encodeMidnightWithdrawCollateralBatch,
-} from "../../actions/midnight/encode.js";
+} from '../../actions/midnight/encode.js';
 import {
   parseMidnightSupplyCollateralBatch,
   parseMidnightWithdrawCollateralBatch,
-} from "../../actions/midnight/parseCollateralBatch.js";
-import { parseMidnightRedeem } from "../../actions/midnight/redeem.js";
-import { parseMidnightSupplyCollateral } from "../../actions/midnight/supplyCollateral.js";
-import { parseMidnightWithdrawCollateral } from "../../actions/midnight/withdrawCollateral.js";
-import * as accountGuards from "../../helpers/validateMidnightAccount.js";
-import * as batchGuards from "../../helpers/validateMidnightCollateralBatch.js";
-import * as marketGuards from "../../helpers/validateMidnightMarket.js";
-import type { MorphoClientType } from "../../types/client.js";
+} from '../../actions/midnight/parseCollateralBatch.js';
+import { parseMidnightRedeem } from '../../actions/midnight/redeem.js';
+import { parseMidnightSupplyCollateral } from '../../actions/midnight/supplyCollateral.js';
+import { parseMidnightWithdrawCollateral } from '../../actions/midnight/withdrawCollateral.js';
+import * as accountGuards from '../../helpers/validateMidnightAccount.js';
+import * as batchGuards from '../../helpers/validateMidnightCollateralBatch.js';
+import * as marketGuards from '../../helpers/validateMidnightMarket.js';
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -45,7 +47,7 @@ import {
   MidnightZeroReceiverError,
   NegativeInputError,
   NonPositiveInputError,
-} from "../../types/error.js";
+} from '../../types/error.js';
 import {
   parseCancelOffersParams,
   parseRedeemParams,
@@ -59,13 +61,13 @@ import {
   type parseTakeWithdrawParams,
   parseWithdrawCollateralBatchParams,
   parseWithdrawCollateralParams,
-} from "./parse.js";
+} from './parse.js';
 
 const context = {
   chainId: midnightChainId,
   client: {
     viemClient: { chain: { id: midnightChainId } },
-    options: { metadata: { origin: "a1b2c3d4" } },
+    options: { metadata: { origin: 'a1b2c3d4' } },
   } as unknown as MorphoClientType,
 };
 
@@ -100,10 +102,10 @@ type WithoutWitness<T> = {
   [K in keyof T as K extends symbol ? never : K]: T[K];
 };
 
-beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: 1_000_000 }));
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 }));
 afterEach(() => vi.useRealTimers());
 
-test("raw entity params and field-by-field reconstructions cannot satisfy complete operation contracts", () => {
+test('raw entity params and field-by-field reconstructions cannot satisfy complete operation contracts', () => {
   expectTypeOf<Parameters<typeof parseTakeLendParams>[0]>().not.toExtend<
     ReturnType<typeof parseTakeLendParams>
   >();
@@ -113,52 +115,52 @@ test("raw entity params and field-by-field reconstructions cannot satisfy comple
   expectTypeOf<Parameters<typeof parseTakeWithdrawParams>[0]>().not.toExtend<
     ReturnType<typeof parseTakeWithdrawParams>
   >();
-  expectTypeOf<
-    Parameters<typeof parseSupplyCollateralTakeBorrowParams>[0]
-  >().not.toExtend<ReturnType<typeof parseSupplyCollateralTakeBorrowParams>>();
-  expectTypeOf<
-    Parameters<typeof parseTakeRepayWithdrawCollateralParams>[0]
-  >().not.toExtend<ReturnType<typeof parseTakeRepayWithdrawCollateralParams>>();
-  expectTypeOf<
-    Parameters<typeof parseRepayWithdrawCollateralParams>[0]
-  >().not.toExtend<ReturnType<typeof parseRepayWithdrawCollateralParams>>();
-  expectTypeOf<
-    Parameters<typeof parseSupplyCollateralParams>[0]
-  >().not.toExtend<ReturnType<typeof parseSupplyCollateralParams>>();
-  expectTypeOf<
-    Parameters<typeof parseWithdrawCollateralParams>[0]
-  >().not.toExtend<ReturnType<typeof parseWithdrawCollateralParams>>();
+  expectTypeOf<Parameters<typeof parseSupplyCollateralTakeBorrowParams>[0]>().not.toExtend<
+    ReturnType<typeof parseSupplyCollateralTakeBorrowParams>
+  >();
+  expectTypeOf<Parameters<typeof parseTakeRepayWithdrawCollateralParams>[0]>().not.toExtend<
+    ReturnType<typeof parseTakeRepayWithdrawCollateralParams>
+  >();
+  expectTypeOf<Parameters<typeof parseRepayWithdrawCollateralParams>[0]>().not.toExtend<
+    ReturnType<typeof parseRepayWithdrawCollateralParams>
+  >();
+  expectTypeOf<Parameters<typeof parseSupplyCollateralParams>[0]>().not.toExtend<
+    ReturnType<typeof parseSupplyCollateralParams>
+  >();
+  expectTypeOf<Parameters<typeof parseWithdrawCollateralParams>[0]>().not.toExtend<
+    ReturnType<typeof parseWithdrawCollateralParams>
+  >();
   expectTypeOf<Parameters<typeof parseRedeemParams>[0]>().not.toExtend<
     ReturnType<typeof parseRedeemParams>
   >();
   expectTypeOf<Parameters<typeof parseCancelOffersParams>[0]>().not.toExtend<
     ReturnType<typeof parseCancelOffersParams>
   >();
-  expectTypeOf<
-    WithoutWitness<ReturnType<typeof parseTakeLendParams>>
-  >().not.toExtend<ReturnType<typeof parseTakeLendParams>>();
-  expectTypeOf<
-    WithoutWitness<ReturnType<typeof parseTakeBorrowParams>>
-  >().not.toExtend<ReturnType<typeof parseTakeBorrowParams>>();
-  expectTypeOf<
-    WithoutWitness<ReturnType<typeof parseRedeemParams>>
-  >().not.toExtend<ReturnType<typeof parseRedeemParams>>();
-  expectTypeOf<
-    WithoutWitness<ReturnType<typeof parseCancelOffersParams>>
-  >().not.toExtend<ReturnType<typeof parseCancelOffersParams>>();
+  expectTypeOf<WithoutWitness<ReturnType<typeof parseTakeLendParams>>>().not.toExtend<
+    ReturnType<typeof parseTakeLendParams>
+  >();
+  expectTypeOf<WithoutWitness<ReturnType<typeof parseTakeBorrowParams>>>().not.toExtend<
+    ReturnType<typeof parseTakeBorrowParams>
+  >();
+  expectTypeOf<WithoutWitness<ReturnType<typeof parseRedeemParams>>>().not.toExtend<
+    ReturnType<typeof parseRedeemParams>
+  >();
+  expectTypeOf<WithoutWitness<ReturnType<typeof parseCancelOffersParams>>>().not.toExtend<
+    ReturnType<typeof parseCancelOffersParams>
+  >();
 });
 
-test("complete lend construction owns the market, target, offers, defaults and partial native coverage", () => {
+test('complete lend construction owns the market, target, offers, defaults and partial native coverage', () => {
   const params = new MarketParams({
     ...midnightMarket,
-    loanToken: getChainAddress(midnightChainId, "wNative"),
+    loanToken: getChainAddress(midnightChainId, 'wNative'),
   });
   const market = marketData(params);
   const offer = midnightApiTake({ market: params });
   const raw = {
     accountAddress: midnightAddresses.taker,
     marketData: market,
-    target: { type: "assets", assets: 10n, minUnits: 1n } as const,
+    target: { type: 'assets', assets: 10n, minUnits: 1n } as const,
     takeableOffers: [offer],
     maxContinuousFee: 0n,
     nativeAmount: 4n,
@@ -180,12 +182,12 @@ test("complete lend construction owns the market, target, offers, defaults and p
   expect(Object.isFrozen(market)).toBe(false);
   expect(Object.isFrozen(params)).toBe(false);
   Object.assign(raw.target, { assets: 99n });
-  Object.assign(offer, { ratifierData: "0xabcd" });
+  Object.assign(offer, { ratifierData: '0xabcd' });
   expect(parsed.target).toMatchObject({ assets: 10n });
-  expect(parsed.takeableOffers[0]?.ratifierData).toBe("0x1234");
+  expect(parsed.takeableOffers[0]?.ratifierData).toBe('0x1234');
 });
 
-test("complete direct constructors own defaults and snapshot-dependent max amounts without freezing domain classes", () => {
+test('complete direct constructors own defaults and snapshot-dependent max amounts without freezing domain classes', () => {
   const market = marketData();
   const position = positionData(market);
   const base = {
@@ -194,20 +196,14 @@ test("complete direct constructors own defaults and snapshot-dependent max amoun
     positionData: position,
     collateralPrices: [],
   };
-  const supply = parseSupplyCollateralParams(
-    { ...base, collateralAssets: 5n },
-    context,
-  );
+  const supply = parseSupplyCollateralParams({ ...base, collateralAssets: 5n }, context);
   expect(supply).toMatchObject({
     collateralIndex: 0n,
     assets: 5n,
     reservedCollateralAssets: 0n,
     onBehalf: base.accountAddress,
   });
-  const withdraw = parseWithdrawCollateralParams(
-    { ...base, assets: maxUint256 },
-    context,
-  );
+  const withdraw = parseWithdrawCollateralParams({ ...base, assets: maxUint256 }, context);
   expect(withdraw).toMatchObject({
     collateralIndex: 0n,
     assets: 20n,
@@ -221,7 +217,7 @@ test("complete direct constructors own defaults and snapshot-dependent max amoun
     onBehalf: base.accountAddress,
   });
   const repay = parseRepayWithdrawCollateralParams(
-    { ...base, repay: { type: "assets", assets: 5n }, deadline: maxUint256 },
+    { ...base, repay: { type: 'assets', assets: 5n }, deadline: maxUint256 },
     context,
   );
   expect(repay.collateralWithdrawals).toEqual([]);
@@ -231,8 +227,8 @@ test("complete direct constructors own defaults and snapshot-dependent max amoun
   expect(Object.isFrozen(redeem.market.struct)).toBe(true);
 });
 
-test.each(["supply", "withdraw", "redeem"] as const)(
-  "%s entity construction carries the owning action witness and identical encoding",
+test.each(['supply', 'withdraw', 'redeem'] as const)(
+  '%s entity construction carries the owning action witness and identical encoding',
   (operation) => {
     const market = marketData();
     const base = {
@@ -251,23 +247,17 @@ test.each(["supply", "withdraw", "redeem"] as const)(
       metadata: context.client.options.metadata,
     };
     const [entity, action] =
-      operation === "supply"
+      operation === 'supply'
         ? [
-            parseSupplyCollateralParams(
-              { ...base, collateralAssets: 5n },
-              context,
-            ),
+            parseSupplyCollateralParams({ ...base, collateralAssets: 5n }, context),
             parseMidnightSupplyCollateral(raw),
           ]
-        : operation === "withdraw"
+        : operation === 'withdraw'
           ? [
               parseWithdrawCollateralParams({ ...base, assets: 5n }, context),
               parseMidnightWithdrawCollateral(raw),
             ]
-          : [
-              parseRedeemParams({ ...base, units: 5n }, context),
-              parseMidnightRedeem(raw),
-            ];
+          : [parseRedeemParams({ ...base, units: 5n }, context), parseMidnightRedeem(raw)];
     const witnesses = Object.getOwnPropertySymbols(action);
     expect(witnesses).toHaveLength(1);
     for (const witness of witnesses) {
@@ -276,17 +266,11 @@ test.each(["supply", "withdraw", "redeem"] as const)(
       );
     }
     // Check each complete result at its actual encoder boundary, not a cast or spy.
-    const supply = parseSupplyCollateralParams(
-      { ...base, collateralAssets: 5n },
-      context,
-    );
-    if ("error" in supply) {
+    const supply = parseSupplyCollateralParams({ ...base, collateralAssets: 5n }, context);
+    if ('error' in supply) {
       throw supply.error;
     }
-    const withdraw = parseWithdrawCollateralParams(
-      { ...base, assets: 5n },
-      context,
-    );
+    const withdraw = parseWithdrawCollateralParams({ ...base, assets: 5n }, context);
     const redeem = parseRedeemParams({ ...base, units: 5n }, context);
     expect(encodeMidnightSupplyCollateral(supply)).toEqual(
       encodeMidnightSupplyCollateral(parseMidnightSupplyCollateral(raw)),
@@ -294,16 +278,10 @@ test.each(["supply", "withdraw", "redeem"] as const)(
     expect(encodeMidnightWithdrawCollateral(withdraw)).toEqual(
       encodeMidnightWithdrawCollateral(parseMidnightWithdrawCollateral(raw)),
     );
-    expect(encodeMidnightRedeem(redeem)).toEqual(
-      encodeMidnightRedeem(parseMidnightRedeem(raw)),
-    );
+    expect(encodeMidnightRedeem(redeem)).toEqual(encodeMidnightRedeem(parseMidnightRedeem(raw)));
 
-    expectTypeOf(supply).toExtend<
-      Parameters<typeof encodeMidnightSupplyCollateral>[0]
-    >();
-    expectTypeOf(withdraw).toExtend<
-      Parameters<typeof encodeMidnightWithdrawCollateral>[0]
-    >();
+    expectTypeOf(supply).toExtend<Parameters<typeof encodeMidnightSupplyCollateral>[0]>();
+    expectTypeOf(withdraw).toExtend<Parameters<typeof encodeMidnightWithdrawCollateral>[0]>();
     expectTypeOf(redeem).toExtend<Parameters<typeof encodeMidnightRedeem>[0]>();
     expectTypeOf<WithoutWitness<typeof supply>>().not.toExtend<
       Parameters<typeof encodeMidnightSupplyCollateral>[0]
@@ -314,19 +292,13 @@ test.each(["supply", "withdraw", "redeem"] as const)(
     expectTypeOf<WithoutWitness<typeof redeem>>().not.toExtend<
       Parameters<typeof encodeMidnightRedeem>[0]
     >();
-    expectTypeOf(supply).not.toExtend<
-      Parameters<typeof encodeMidnightWithdrawCollateral>[0]
-    >();
-    expectTypeOf(withdraw).not.toExtend<
-      Parameters<typeof encodeMidnightSupplyCollateral>[0]
-    >();
-    expectTypeOf(redeem).not.toExtend<
-      Parameters<typeof encodeMidnightSupplyCollateral>[0]
-    >();
+    expectTypeOf(supply).not.toExtend<Parameters<typeof encodeMidnightWithdrawCollateral>[0]>();
+    expectTypeOf(withdraw).not.toExtend<Parameters<typeof encodeMidnightSupplyCollateral>[0]>();
+    expectTypeOf(redeem).not.toExtend<Parameters<typeof encodeMidnightSupplyCollateral>[0]>();
   },
 );
 
-test("batch entity construction carries genuine action ownership, snapshots max amounts and preserves metadata", () => {
+test('batch entity construction carries genuine action ownership, snapshots max amounts and preserves metadata', () => {
   const market = marketData();
   const position = positionData(market);
   const base = {
@@ -335,17 +307,15 @@ test("batch entity construction carries genuine action ownership, snapshots max 
     positionData: position,
     collateralPrices: [],
   };
-  const supplies = [
-    { collateralIndex: 0n, assets: 5n, reservedCollateralAssets: 2n },
-  ];
+  const supplies = [{ collateralIndex: 0n, assets: 5n, reservedCollateralAssets: 2n }];
   const supply = parseSupplyCollateralBatchParams(
     { ...base, collateralSupplies: supplies },
     context,
   );
-  if ("error" in supply) {
+  if ('error' in supply) {
     throw supply.error;
   }
-  if ("error" in supply.action) {
+  if ('error' in supply.action) {
     throw supply.action.error;
   }
   const withdraw = parseWithdrawCollateralBatchParams(
@@ -386,12 +356,8 @@ test("batch entity construction carries genuine action ownership, snapshots max 
       );
     }
   }
-  expectTypeOf(supply.action).toExtend<
-    Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]
-  >();
-  expectTypeOf(withdraw).toExtend<
-    Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]
-  >();
+  expectTypeOf(supply.action).toExtend<Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]>();
+  expectTypeOf(withdraw).toExtend<Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]>();
   expectTypeOf<WithoutWitness<typeof withdraw>>().not.toExtend<
     Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]
   >();
@@ -405,8 +371,8 @@ test("batch entity construction carries genuine action ownership, snapshots max 
   expect(Object.isFrozen(position)).toBe(false);
 });
 
-test.each(["supply", "withdraw"] as const)(
-  "%s batch establishes static account, deployment, list and indexes once",
+test.each(['supply', 'withdraw'] as const)(
+  '%s batch establishes static account, deployment, list and indexes once',
   (operation) => {
     const market = marketData(new MarketParams(midnightTwoCollateralMarket));
     const position = positionData(market);
@@ -414,11 +380,11 @@ test.each(["supply", "withdraw"] as const)(
       { collateralIndex: 1n, assets: 1n },
       { collateralIndex: 0n, assets: 2n },
     ];
-    const deployment = vi.spyOn(marketGuards, "validateMidnightMarket");
-    const batch = vi.spyOn(batchGuards, "validateMidnightCollateralBatch");
-    const address = vi.spyOn(accountGuards, "validateMidnightAddress");
-    const account = vi.spyOn(accountGuards, "validateMidnightAccount");
-    const index = vi.spyOn(MarketUtils, "getCollateralByIndex");
+    const deployment = vi.spyOn(marketGuards, 'validateMidnightMarket');
+    const batch = vi.spyOn(batchGuards, 'validateMidnightCollateralBatch');
+    const address = vi.spyOn(accountGuards, 'validateMidnightAddress');
+    const account = vi.spyOn(accountGuards, 'validateMidnightAccount');
+    const index = vi.spyOn(MarketUtils, 'getCollateralByIndex');
     try {
       const base = {
         accountAddress: midnightAddresses.taker,
@@ -426,15 +392,15 @@ test.each(["supply", "withdraw"] as const)(
         positionData: position,
         collateralPrices: [],
       };
-      if (operation === "supply") {
+      if (operation === 'supply') {
         const parsed = parseSupplyCollateralBatchParams(
           { ...base, collateralSupplies: entries },
           context,
         );
-        if ("error" in parsed) {
+        if ('error' in parsed) {
           throw parsed.error;
         }
-        if ("error" in parsed.action) {
+        if ('error' in parsed.action) {
           throw parsed.action.error;
         }
         encodeMidnightSupplyCollateralBatch(parsed.action);
@@ -450,20 +416,13 @@ test.each(["supply", "withdraw"] as const)(
       expect(deployment).toHaveBeenCalledTimes(1);
       expect(batch).toHaveBeenCalledTimes(1);
       expect(index).toHaveBeenCalledTimes(entries.length);
-      if (operation === "supply") {
-        expect(
-          address.mock.calls.filter(([field]) => field === "accountAddress"),
-        ).toHaveLength(1);
+      if (operation === 'supply') {
+        expect(address.mock.calls.filter(([field]) => field === 'accountAddress')).toHaveLength(1);
         expect(account).not.toHaveBeenCalled();
       } else {
-        expect(account).toHaveBeenCalledExactlyOnceWith(
-          "accountAddress",
-          midnightAddresses.taker,
-        );
+        expect(account).toHaveBeenCalledExactlyOnceWith('accountAddress', midnightAddresses.taker);
       }
-      expect(
-        address.mock.calls.filter(([field]) => field === "onBehalf"),
-      ).toHaveLength(0);
+      expect(address.mock.calls.filter(([field]) => field === 'onBehalf')).toHaveLength(0);
     } finally {
       deployment.mockRestore();
       batch.mockRestore();
@@ -474,7 +433,7 @@ test.each(["supply", "withdraw"] as const)(
   },
 );
 
-test("withdrawal batch preserves all-index-before-receiver and per-entry amount/ABI interleaving", () => {
+test('withdrawal batch preserves all-index-before-receiver and per-entry amount/ABI interleaving', () => {
   const market = marketData(new MarketParams(midnightTwoCollateralMarket));
   const maturity = market.params.maturity;
   const raw = {
@@ -519,25 +478,19 @@ test("withdrawal batch preserves all-index-before-receiver and per-entry amount/
   ).toThrow(UnknownCollateralIndexError);
 });
 
-test("supply batch retains deployment/list/amount/reserve/index precedence before lazy owner and ABI errors", () => {
+test('supply batch retains deployment/list/amount/reserve/index precedence before lazy owner and ABI errors', () => {
   const market = marketData(new MarketParams(midnightMarket));
   const raw = {
     accountAddress: zeroAddress,
     marketData: market,
-    collateralSupplies: [
-      { collateralIndex: 99n, assets: 0n, reservedCollateralAssets: -1n },
-    ],
+    collateralSupplies: [{ collateralIndex: 99n, assets: 0n, reservedCollateralAssets: -1n }],
   };
-  expect(() => parseSupplyCollateralBatchParams(raw, context)).toThrow(
-    NonPositiveInputError,
-  );
+  expect(() => parseSupplyCollateralBatchParams(raw, context)).toThrow(NonPositiveInputError);
   expect(() =>
     parseSupplyCollateralBatchParams(
       {
         ...raw,
-        collateralSupplies: [
-          { collateralIndex: 99n, assets: 1n, reservedCollateralAssets: -1n },
-        ],
+        collateralSupplies: [{ collateralIndex: 99n, assets: 1n, reservedCollateralAssets: -1n }],
       },
       context,
     ),
@@ -553,18 +506,12 @@ test("supply batch retains deployment/list/amount/reserve/index precedence befor
     { collateralIndex: 0n, assets: 0n },
   ];
   expect(() =>
-    parseSupplyCollateralBatchParams(
-      { ...raw, collateralSupplies: duplicate },
-      context,
-    ),
+    parseSupplyCollateralBatchParams({ ...raw, collateralSupplies: duplicate }, context),
   ).toThrow(DuplicateMidnightCollateralIndexError);
   Object.assign(market.params, { maturity: -1n });
   const validEntries = [{ collateralIndex: 0n, assets: 1n }];
   expect(
-    parseSupplyCollateralBatchParams(
-      { ...raw, collateralSupplies: validEntries },
-      context,
-    ),
+    parseSupplyCollateralBatchParams({ ...raw, collateralSupplies: validEntries }, context),
   ).toMatchObject({ error: expect.any(MidnightZeroOnBehalfError) });
   const parsed = parseSupplyCollateralBatchParams(
     {
@@ -578,12 +525,10 @@ test("supply batch retains deployment/list/amount/reserve/index precedence befor
     action: { error: expect.any(MidnightCalldataEncodingError) },
   });
   Object.assign(market.params, { chainId: 1n });
-  expect(() => parseSupplyCollateralBatchParams(raw, context)).toThrow(
-    ChainIdMismatchError,
-  );
+  expect(() => parseSupplyCollateralBatchParams(raw, context)).toThrow(ChainIdMismatchError);
 });
 
-test("withdrawal batch binds position then resolves all indexes before receiver/amount/ABI checks", () => {
+test('withdrawal batch binds position then resolves all indexes before receiver/amount/ABI checks', () => {
   const market = marketData();
   const position = positionData(market);
   const raw = {
@@ -621,7 +566,7 @@ test("withdrawal batch binds position then resolves all indexes before receiver/
   ).toThrow(NonPositiveInputError);
 });
 
-test("supply preserves amount and lazy owner errors before market ABI errors", () => {
+test('supply preserves amount and lazy owner errors before market ABI errors', () => {
   const market = marketData(new MarketParams(midnightMarket));
   Object.assign(market.params, { maturity: -1n });
   expect(() =>
@@ -639,24 +584,22 @@ test("supply preserves amount and lazy owner errors before market ABI errors", (
       { accountAddress: zeroAddress, marketData: market, collateralAssets: 1n },
       context,
     ),
-  ).toEqual({ error: new MidnightZeroOnBehalfError("onBehalf") });
+  ).toEqual({ error: new MidnightZeroOnBehalfError('onBehalf') });
 });
 
-test("complete supply construction preserves amount precedence and the lazy zero-owner error", () => {
+test('complete supply construction preserves amount precedence and the lazy zero-owner error', () => {
   const raw = {
     accountAddress: zeroAddress,
     marketData: marketData(),
     collateralAssets: 0n,
   };
-  expect(() => parseSupplyCollateralParams(raw, context)).toThrow(
-    NonPositiveInputError,
-  );
-  expect(
-    parseSupplyCollateralParams({ ...raw, collateralAssets: 1n }, context),
-  ).toMatchObject({ error: expect.any(MidnightZeroOnBehalfError) });
+  expect(() => parseSupplyCollateralParams(raw, context)).toThrow(NonPositiveInputError);
+  expect(parseSupplyCollateralParams({ ...raw, collateralAssets: 1n }, context)).toMatchObject({
+    error: expect.any(MidnightZeroOnBehalfError),
+  });
 });
 
-test("supply preserves deployment/reserve errors before hashing and index errors before lazy owner errors", () => {
+test('supply preserves deployment/reserve errors before hashing and index errors before lazy owner errors', () => {
   const market = marketData(new MarketParams(midnightMarket));
   Object.assign(market.params, { maturity: -1n });
   const raw = {
@@ -677,12 +620,12 @@ test("supply preserves deployment/reserve errors before hashing and index errors
     ),
   ).toThrow(UnknownCollateralIndexError);
   Object.assign(market.params, { chainId: 1 });
-  expect(() =>
-    parseSupplyCollateralParams({ ...raw, collateralAssets: 0n }, context),
-  ).toThrow(ChainIdMismatchError);
+  expect(() => parseSupplyCollateralParams({ ...raw, collateralAssets: 0n }, context)).toThrow(
+    ChainIdMismatchError,
+  );
 });
 
-test("withdraw binds the position before collateral lookup and resolves max before receiver validation", () => {
+test('withdraw binds the position before collateral lookup and resolves max before receiver validation', () => {
   const market = marketData();
   const position = positionData(market);
   const raw = {
@@ -694,20 +637,16 @@ test("withdraw binds the position before collateral lookup and resolves max befo
     receiver: zeroAddress,
   };
   Object.assign(position, { user: midnightAddresses.maker });
-  expect(() =>
-    parseWithdrawCollateralParams({ ...raw, collateralIndex: 99n }, context),
-  ).toThrow(AccrualPositionUserMismatchError);
+  expect(() => parseWithdrawCollateralParams({ ...raw, collateralIndex: 99n }, context)).toThrow(
+    AccrualPositionUserMismatchError,
+  );
   Object.assign(position, { user: midnightAddresses.taker, collateral: [0n] });
-  expect(() => parseWithdrawCollateralParams(raw, context)).toThrow(
-    NonPositiveInputError,
-  );
+  expect(() => parseWithdrawCollateralParams(raw, context)).toThrow(NonPositiveInputError);
   Object.assign(position, { collateral: [20n] });
-  expect(() => parseWithdrawCollateralParams(raw, context)).toThrow(
-    MidnightZeroReceiverError,
-  );
+  expect(() => parseWithdrawCollateralParams(raw, context)).toThrow(MidnightZeroReceiverError);
 });
 
-test("redeem snapshot credit and liquidity errors precede owner and receiver errors", () => {
+test('redeem snapshot credit and liquidity errors precede owner and receiver errors', () => {
   const market = marketData();
   const position = positionData(market);
   const raw = {
@@ -717,9 +656,7 @@ test("redeem snapshot credit and liquidity errors precede owner and receiver err
     receiver: zeroAddress,
   };
   Object.assign(market, { withdrawable: 0n });
-  expect(() => parseRedeemParams(raw, context)).toThrow(
-    MidnightRedeemExceedsCreditError,
-  );
+  expect(() => parseRedeemParams(raw, context)).toThrow(MidnightRedeemExceedsCreditError);
   expect(() => parseRedeemParams({ ...raw, units: 1n }, context)).toThrow(
     InsufficientMidnightWithdrawableLiquidityError,
   );
@@ -729,9 +666,9 @@ test("redeem snapshot credit and liquidity errors precede owner and receiver err
   );
 });
 
-test("complete cancellation construction reads the owner once and ignores unrelated extra raw fields", () => {
+test('complete cancellation construction reads the owner once and ignores unrelated extra raw fields', () => {
   let reads = 0;
-  const group = `0x${"01".repeat(32)}` as const;
+  const group = `0x${'01'.repeat(32)}` as const;
   const groups = [group];
   const raw = {
     get accountAddress() {
@@ -739,19 +676,19 @@ test("complete cancellation construction reads the owner once and ignores unrela
       return midnightAddresses.taker;
     },
     groups,
-    publication: { root: "0x", groups: [], payload: "0x" },
+    publication: { root: '0x', groups: [], payload: '0x' },
     nativeAmount: 100n,
   };
   const parsed = parseCancelOffersParams(raw, context);
   expect(reads).toBe(1);
-  expect(parsed).not.toHaveProperty("publication");
-  expect(parsed).not.toHaveProperty("nativeFunding");
+  expect(parsed).not.toHaveProperty('publication');
+  expect(parsed).not.toHaveProperty('nativeFunding');
   expect(parsed.onBehalf).toBe(midnightAddresses.taker);
-  groups[0] = `0x${"02".repeat(32)}`;
+  groups[0] = `0x${'02'.repeat(32)}`;
   expect(parsed.groups).toEqual([group]);
   expect(Object.isFrozen(parsed.groups)).toBe(true);
   expect(Object.isFrozen(groups)).toBe(false);
-  expect(() =>
-    parseCancelOffersParams({ ...raw, accountAddress: zeroAddress }, context),
-  ).toThrow(MidnightInvalidAccountAddressError);
+  expect(() => parseCancelOffersParams({ ...raw, accountAddress: zeroAddress }, context)).toThrow(
+    MidnightInvalidAccountAddressError,
+  );
 });

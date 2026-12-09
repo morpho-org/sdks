@@ -1,5 +1,5 @@
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
-import { midnightEventsAbi } from "@morpho-org/morpho-sdk/midnight/abis";
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   type Address,
   encodeAbiParameters,
@@ -9,60 +9,59 @@ import {
   type Hex,
   isAddressEqual,
   maxUint128,
-} from "viem";
-import { SimulationEffectError } from "../errors.js";
-import type { ApprovalLimit, SimulationEffect } from "../limits.js";
-import type { RawCall, RawLog, SimulationTransaction } from "../types.js";
-import type { ApprovalEventAddresses } from "./approvals.js";
-import { parseTransfers } from "./parsing/transfers.js";
+} from 'viem';
+
+import type { ApprovalLimit, SimulationEffect } from '../limits.js';
+import type { RawCall, RawLog, SimulationTransaction } from '../types.js';
+import type { ApprovalEventAddresses } from './approvals.js';
+
+import { SimulationEffectError } from '../errors.js';
+import { parseTransfers } from './parsing/transfers.js';
 
 /** Permission pairs allowed only for the transaction bound by an effect. @internal */
 export function effectApprovals(
   effects: readonly SimulationEffect[],
-  {
-    txIdx,
-    transactionCount,
-  }: { readonly txIdx: number; readonly transactionCount: number },
+  { txIdx, transactionCount }: { readonly txIdx: number; readonly transactionCount: number },
 ): readonly ApprovalLimit[] {
   return effects
     .filter((effect) => (effect.txIdx ?? transactionCount - 1) === txIdx)
     .flatMap((effect): ApprovalLimit[] => {
       switch (effect.type) {
-        case "erc20Approval":
+        case 'erc20Approval':
           if (effect.amount === 0n) {
             return [];
           }
           return [
             {
-              type: "token",
+              type: 'token',
               token: effect.token,
               owner: effect.owner,
               spender: effect.spender,
             },
           ];
-        case "blueAuthorization":
+        case 'blueAuthorization':
           if (!effect.isAuthorized) {
             return [];
           }
           return [
             {
-              type: "morphoAuthorization",
+              type: 'morphoAuthorization',
               authorizer: effect.authorizer,
               authorized: effect.authorized,
             },
           ];
-        case "midnightAuthorization":
+        case 'midnightAuthorization':
           if (!effect.isAuthorized) {
             return [];
           }
           return [
             {
-              type: "midnightAuthorization",
+              type: 'midnightAuthorization',
               onBehalf: effect.onBehalf,
               authorized: effect.authorized,
             },
           ];
-        case "midnightCancelOffers":
+        case 'midnightCancelOffers':
           return [];
       }
     });
@@ -79,54 +78,54 @@ function expectedEvents(
   addresses: ApprovalEventAddresses,
 ): readonly ExpectedEvent[] {
   switch (effect.type) {
-    case "erc20Approval":
+    case 'erc20Approval':
       return [
         {
           address: effect.token,
           topics: encodeEventTopics({
             abi: erc20Abi,
-            eventName: "Approval",
+            eventName: 'Approval',
             args: { owner: effect.owner, spender: effect.spender },
           }),
-          data: encodeAbiParameters([{ type: "uint256" }], [effect.amount]),
+          data: encodeAbiParameters([{ type: 'uint256' }], [effect.amount]),
         },
       ];
-    case "blueAuthorization":
+    case 'blueAuthorization':
       return [
         {
           address: addresses.morpho,
           topics: encodeEventTopics({
             abi: blueAbi,
-            eventName: "SetAuthorization",
+            eventName: 'SetAuthorization',
             args: {
               authorizer: effect.authorizer,
               authorized: effect.authorized,
             },
           }),
-          data: encodeAbiParameters([{ type: "bool" }], [effect.isAuthorized]),
+          data: encodeAbiParameters([{ type: 'bool' }], [effect.isAuthorized]),
         },
       ];
-    case "midnightAuthorization":
+    case 'midnightAuthorization':
       return [
         {
           address: addresses.midnight,
           topics: encodeEventTopics({
             abi: midnightEventsAbi,
-            eventName: "SetIsAuthorized",
+            eventName: 'SetIsAuthorized',
             args: { onBehalf: effect.onBehalf, authorized: effect.authorized },
           }),
-          data: encodeAbiParameters([{ type: "bool" }], [effect.isAuthorized]),
+          data: encodeAbiParameters([{ type: 'bool' }], [effect.isAuthorized]),
         },
       ];
-    case "midnightCancelOffers":
+    case 'midnightCancelOffers':
       return effect.groups.map((group) => ({
         address: addresses.midnight,
         topics: encodeEventTopics({
           abi: midnightEventsAbi,
-          eventName: "SetConsumed",
+          eventName: 'SetConsumed',
           args: { onBehalf: effect.onBehalf, group },
         }),
-        data: encodeAbiParameters([{ type: "uint256" }], [maxUint128]),
+        data: encodeAbiParameters([{ type: 'uint256' }], [maxUint128]),
       }));
   }
 }
@@ -139,8 +138,7 @@ function matchesPair(log: RawLog, event: ExpectedEvent): boolean {
     event.topics.every(
       (topic, index) =>
         topic === null ||
-        (typeof topic === "string" &&
-          topic.toLowerCase() === log.topics[index]?.toLowerCase()),
+        (typeof topic === 'string' && topic.toLowerCase() === log.topics[index]?.toLowerCase()),
     )
   );
 }
@@ -148,10 +146,7 @@ function matchesPair(log: RawLog, event: ExpectedEvent): boolean {
 /** Verify exact events and fail closed on sender outflows, untraced native value or malformed transfer evidence. @internal */
 export function verifyEffects(params: {
   readonly effects: readonly SimulationEffect[];
-  readonly transactions: readonly Pick<
-    SimulationTransaction,
-    "from" | "to" | "value"
-  >[];
+  readonly transactions: readonly Pick<SimulationTransaction, 'from' | 'to' | 'value'>[];
   readonly calls: readonly RawCall[];
   readonly addresses: ApprovalEventAddresses;
   readonly transferOptions: Parameters<typeof parseTransfers>[1];
@@ -172,7 +167,7 @@ export function verifyEffects(params: {
       failures.push(
         new SimulationEffectError(txIdx, {
           effectType: effect.type,
-          reason: "the exact expected event is missing or mismatched",
+          reason: 'the exact expected event is missing or mismatched',
         }),
       );
       continue;
@@ -182,8 +177,7 @@ export function verifyEffects(params: {
     const sentValue = transaction.value ?? 0n;
     const tracedNativeOutgoing = evidence.transfers.reduce(
       (total, transfer) =>
-        isAddressEqual(transfer.token, ethAddress) &&
-        isAddressEqual(transfer.from, sender)
+        isAddressEqual(transfer.token, ethAddress) && isAddressEqual(transfer.from, sender)
           ? total + transfer.amount
           : total,
       0n,
@@ -191,9 +185,7 @@ export function verifyEffects(params: {
     if (
       (sentValue > 0n && !isAddressEqual(transaction.to, sender)) ||
       tracedNativeOutgoing < sentValue ||
-      evidence.warnings.some(
-        (warning) => warning.code === "MALFORMED_TRANSFER_LOG",
-      ) ||
+      evidence.warnings.some((warning) => warning.code === 'MALFORMED_TRANSFER_LOG') ||
       evidence.transfers.some(
         (transfer) =>
           transfer.amount > 0n &&
@@ -205,7 +197,7 @@ export function verifyEffects(params: {
         new SimulationEffectError(txIdx, {
           effectType: effect.type,
           reason:
-            "positive sender token/native outflow, missing native transfer evidence or malformed transfer evidence is present",
+            'positive sender token/native outflow, missing native transfer evidence or malformed transfer evidence is present',
         }),
       );
     }

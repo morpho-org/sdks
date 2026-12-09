@@ -1,13 +1,11 @@
-import {
-  getChainAddresses,
-  registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
-import type { Address } from "viem";
-import { shipZeroExLeverageBundle } from "./shippedZeroExLeverageBundle.js";
+import type { Address } from 'viem';
+
+import { getChainAddresses, registerCustomAddresses } from '@morpho-org/morpho-ts';
+
+import { shipZeroExLeverageBundle } from './shippedZeroExLeverageBundle.js';
 
 /** Placeholder ZeroExLeverageBundlesV1 address for forks of chains where the bundle is not deployed yet. */
-const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address =
-  "0x000000000000000000000000000000000000bEEF";
+const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address = '0x000000000000000000000000000000000000bEEF';
 
 /**
  * Registers {@link TEST_ZERO_EX_LEVERAGE_BUNDLE} as the chain's ZeroExLeverageBundlesV1 unless one is registered,

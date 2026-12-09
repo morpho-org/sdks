@@ -1,3 +1,5 @@
+import type { Chain } from 'viem/chains';
+
 import {
   type Abi,
   type Address,
@@ -31,35 +33,30 @@ import {
   type WriteContractParameters,
   type WriteContractReturnType,
   walletActions,
-} from "viem";
+} from 'viem';
+import { type DealActions, dealActions } from 'viem-deal';
+import { type TraceActions, type TracedTransport, traceActions, traced } from 'viem-tracer';
 import {
   getTransactionReceipt as viem_getTransactionReceipt,
   sendRawTransaction as viem_sendRawTransaction,
   sendTransaction as viem_sendTransaction,
   waitForTransactionReceipt as viem_waitForTransactionReceipt,
   writeContract as viem_writeContract,
-} from "viem/actions";
-import type { Chain } from "viem/chains";
-import { type DealActions, dealActions } from "viem-deal";
-import {
-  type TraceActions,
-  type TracedTransport,
-  traceActions,
-  traced,
-} from "viem-tracer";
-import { setFeeTokenBalance as setFeeTokenBalanceForClient } from "./feeToken.js";
-import { testAccount } from "./fixtures.js";
+} from 'viem/actions';
+
+import { setFeeTokenBalance as setFeeTokenBalanceForClient } from './feeToken.js';
+import { testAccount } from './fixtures.js';
 import {
   type FunctionCall,
   type GetFunctionCallsArgs,
   getFunctionCalls,
-} from "./utils/getFunctionCalls.js";
+} from './utils/getFunctionCalls.js';
 
 export type AnvilTestClient<chain extends Chain = Chain> = Client<
   TracedTransport<HttpTransport>,
   chain,
   HDAccount,
-  TestRpcSchema<"anvil"> | PublicRpcSchema | WalletRpcSchema,
+  TestRpcSchema<'anvil'> | PublicRpcSchema | WalletRpcSchema,
   TestActions &
     DealActions &
     TraceActions &
@@ -77,6 +74,12 @@ export type AnvilTestClient<chain extends Chain = Chain> = Client<
        * @throws {AnvilFeeTokenFundingError} when the resulting balance differs from `amount`.
        * @example
        * ```ts
+       * import { createAnvilTestClient } from "@morpho-org/test";
+       * import { http, maxUint128 } from "viem";
+       * import { tempo } from "viem/chains";
+       *
+       * // A local Anvil fork of Tempo, where gas is paid in pathUSD.
+       * const client = createAnvilTestClient(http("http://127.0.0.1:8545"), tempo);
        * await client.setFeeTokenBalance({
        *   account: client.account.address,
        *   amount: maxUint128,
@@ -91,22 +94,12 @@ export type AnvilTestClient<chain extends Chain = Chain> = Client<
       /** Approves ERC-20 spending without modifying the caller's parameters. */
       approve(args: ApproveParameters<chain>): Promise<WriteContractReturnType>;
       balanceOf(args?: { erc20?: Address; owner?: Address }): Promise<bigint>;
-      allowance(args: {
-        erc20?: Address;
-        owner?: Address;
-        spender: Address;
-      }): Promise<bigint>;
+      allowance(args: { erc20?: Address; owner?: Address; spender: Address }): Promise<bigint>;
 
       maxWithdraw(args: { erc4626: Address; owner?: Address }): Promise<bigint>;
       previewMint(args: { erc4626: Address; shares: bigint }): Promise<bigint>;
-      convertToShares(args: {
-        erc4626: Address;
-        assets: bigint;
-      }): Promise<bigint>;
-      convertToAssets(args: {
-        erc4626: Address;
-        shares: bigint;
-      }): Promise<bigint>;
+      convertToShares(args: { erc4626: Address; assets: bigint }): Promise<bigint>;
+      convertToAssets(args: { erc4626: Address; shares: bigint }): Promise<bigint>;
       /** Deposits ERC-4626 assets without modifying the caller's parameters. */
       deposit(args: DepositParameters<chain>): Promise<WriteContractReturnType>;
 
@@ -118,10 +111,7 @@ export type AnvilTestClient<chain extends Chain = Chain> = Client<
         }
       >;
 
-      getFunctionCalls<
-        TAbi extends Abi,
-        TName extends ContractFunctionName<TAbi>,
-      >(
+      getFunctionCalls<TAbi extends Abi, TName extends ContractFunctionName<TAbi>>(
         args: GetFunctionCallsArgs<TAbi, TName>,
       ): Promise<FunctionCall<TAbi, TName>[]>;
     }
@@ -133,13 +123,13 @@ export type ApproveParameters<
 > = UnionPartialBy<
   WriteContractParameters<
     typeof erc20Abi,
-    "approve",
+    'approve',
     [Address, bigint],
     chain,
     HDAccount,
     chainOverride
   >,
-  "abi" | "functionName"
+  'abi' | 'functionName'
 >;
 
 export type DepositParameters<
@@ -148,22 +138,19 @@ export type DepositParameters<
 > = UnionPartialBy<
   WriteContractParameters<
     typeof erc4626Abi,
-    "deposit",
+    'deposit',
     [bigint, Address],
     chain,
     HDAccount,
     chainOverride
   >,
-  "abi" | "functionName"
+  'abi' | 'functionName'
 >;
 
-const createBaseAnvilClient = <chain extends Chain>(
-  transport: HttpTransport,
-  chain: chain,
-) =>
+const createBaseAnvilClient = <chain extends Chain>(transport: HttpTransport, chain: chain) =>
   createTestClient({
     chain,
-    mode: "anvil",
+    mode: 'anvil',
     account: testAccount(),
     // Anvil forwards a receipt lookup it can't answer to the fork RPC, which can
     // take seconds to return null for a hash only Anvil knows. `txpool_content` is
@@ -175,15 +162,13 @@ const createBaseAnvilClient = <chain extends Chain>(
       return {
         ...rest,
         request: async (args, options) => {
-          if (args.method === "eth_getTransactionReceipt") {
+          if (args.method === 'eth_getTransactionReceipt') {
             const [hash] = args.params as [Hash];
             const { pending, queued } = (await request({
-              method: "txpool_content",
+              method: 'txpool_content',
             })) as GetTxpoolContentReturnType;
             const isPooled = [pending, queued].some((pool) =>
-              Object.values(pool).some((txs) =>
-                Object.values(txs).some((tx) => tx.hash === hash),
-              ),
+              Object.values(pool).some((txs) => Object.values(txs).some((tx) => tx.hash === hash)),
             );
             if (isPooled) {
               return null;
@@ -202,13 +187,9 @@ const createBaseAnvilClient = <chain extends Chain>(
     .extend(publicActions)
     .extend(walletActions);
 
-type BaseAnvilClient<chain extends Chain> = ReturnType<
-  typeof createBaseAnvilClient<chain>
->;
+type BaseAnvilClient<chain extends Chain> = ReturnType<typeof createBaseAnvilClient<chain>>;
 
-function createReceiptWaiter<chain extends Chain>(
-  client: BaseAnvilClient<chain>,
-) {
+function createReceiptWaiter<chain extends Chain>(client: BaseAnvilClient<chain>) {
   // viem waits for a new block before re-fetching a missing receipt, and
   // dedupes that fetch into one already in flight. When Anvil mines during
   // that request, automine produces no later block and the wait hangs, so
@@ -233,9 +214,7 @@ function createReceiptWaiter<chain extends Chain>(
         // and `eth_blockNumber` never leaves Anvil, so start at 1 ms and
         // double up to the polling interval.
         let delay = 1;
-        while (
-          (await client.getBlockNumber({ cacheTime: 0 })) <= afterBlockNumber
-        ) {
+        while ((await client.getBlockNumber({ cacheTime: 0 })) <= afterBlockNumber) {
           await new Promise((resolve) => setTimeout(resolve, delay));
           if (timedOut) {
             throw new WaitForTransactionReceiptTimeoutError({ hash });
@@ -253,9 +232,7 @@ function createReceiptWaiter<chain extends Chain>(
           }
         }
 
-        await new Promise((resolve) =>
-          setTimeout(resolve, client.pollingInterval),
-        );
+        await new Promise((resolve) => setTimeout(resolve, client.pollingInterval));
         if (timedOut) {
           throw new WaitForTransactionReceiptTimeoutError({ hash });
         }
@@ -278,25 +255,23 @@ function createReceiptWaiter<chain extends Chain>(
   };
 }
 
-function createTokenActions<chain extends Chain>(
-  client: BaseAnvilClient<chain>,
-) {
+function createTokenActions<chain extends Chain>(client: BaseAnvilClient<chain>) {
   return {
     async approve<chainOverride extends Chain | undefined = undefined>(
-      this: Pick<AnvilTestClient<chain>, "writeContract">,
+      this: Pick<AnvilTestClient<chain>, 'writeContract'>,
       args: ApproveParameters<chain, chainOverride>,
     ) {
       const parameters = {
         ...args,
         abi: erc20Abi,
-        functionName: "approve" as const,
+        functionName: 'approve' as const,
       };
       // TypeScript loses viem's generic chain options when spreading this union.
       return this.writeContract(
         parameters as typeof parameters &
           WriteContractParameters<
             typeof erc20Abi,
-            "approve",
+            'approve',
             [Address, bigint],
             chain,
             HDAccount,
@@ -305,25 +280,25 @@ function createTokenActions<chain extends Chain>(
       );
     },
     async balanceOf({
-      erc20 = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+      erc20 = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       owner = client.account.address,
     }: {
       erc20?: Address;
       owner?: Address;
     } = {}) {
-      if (erc20 === "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE") {
+      if (erc20 === '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
         return client.getBalance({ address: owner });
       }
 
       return client.readContract({
         address: erc20,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [owner],
       });
     },
     async allowance({
-      erc20 = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
+      erc20 = '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
       owner = client.account.address,
       spender,
     }: {
@@ -331,14 +306,14 @@ function createTokenActions<chain extends Chain>(
       owner?: Address;
       spender: Address;
     }) {
-      if (erc20 === "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE") {
+      if (erc20 === '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE') {
         return maxUint256;
       }
 
       return client.readContract({
         address: erc20,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         args: [owner, spender],
       });
     },
@@ -353,67 +328,49 @@ function createTokenActions<chain extends Chain>(
       return client.readContract({
         address: erc4626,
         abi: erc4626Abi,
-        functionName: "maxWithdraw",
+        functionName: 'maxWithdraw',
         args: [owner],
       });
     },
-    async previewMint({
-      erc4626,
-      shares,
-    }: {
-      erc4626: Address;
-      shares: bigint;
-    }) {
+    async previewMint({ erc4626, shares }: { erc4626: Address; shares: bigint }) {
       return client.readContract({
         address: erc4626,
         abi: erc4626Abi,
-        functionName: "previewMint",
+        functionName: 'previewMint',
         args: [shares],
       });
     },
-    async convertToShares({
-      erc4626,
-      assets,
-    }: {
-      erc4626: Address;
-      assets: bigint;
-    }) {
+    async convertToShares({ erc4626, assets }: { erc4626: Address; assets: bigint }) {
       return client.readContract({
         address: erc4626,
         abi: erc4626Abi,
-        functionName: "convertToShares",
+        functionName: 'convertToShares',
         args: [assets],
       });
     },
-    async convertToAssets({
-      erc4626,
-      shares,
-    }: {
-      erc4626: Address;
-      shares: bigint;
-    }) {
+    async convertToAssets({ erc4626, shares }: { erc4626: Address; shares: bigint }) {
       return client.readContract({
         address: erc4626,
         abi: erc4626Abi,
-        functionName: "convertToAssets",
+        functionName: 'convertToAssets',
         args: [shares],
       });
     },
     async deposit<chainOverride extends Chain | undefined = undefined>(
-      this: Pick<AnvilTestClient<chain>, "writeContract">,
+      this: Pick<AnvilTestClient<chain>, 'writeContract'>,
       args: DepositParameters<chain, chainOverride>,
     ) {
       const parameters = {
         ...args,
         abi: erc4626Abi,
-        functionName: "deposit" as const,
+        functionName: 'deposit' as const,
       };
       // TypeScript loses viem's generic chain options when spreading this union.
       return this.writeContract(
         parameters as typeof parameters &
           WriteContractParameters<
             typeof erc4626Abi,
-            "deposit",
+            'deposit',
             [bigint, Address],
             chain,
             HDAccount,
@@ -427,10 +384,7 @@ function createTokenActions<chain extends Chain>(
 function createSendActions<chain extends Chain>(
   client: BaseAnvilClient<chain>,
   waitForTransactionReceipt: ReturnType<typeof createReceiptWaiter<chain>>,
-): Pick<
-  AnvilTestClient<chain>,
-  "writeContract" | "sendTransaction" | "sendRawTransaction"
-> {
+): Pick<AnvilTestClient<chain>, 'writeContract' | 'sendTransaction' | 'sendRawTransaction'> {
   const sendAndWait = async (send: () => Promise<Hash>) => {
     const previousBlockNumber = (await client.getAutomine())
       ? await client.getBlockNumber({ cacheTime: 0 })
@@ -446,31 +400,16 @@ function createSendActions<chain extends Chain>(
   return {
     async writeContract<
       const abi extends Abi | readonly unknown[],
-      functionName extends ContractFunctionName<abi, "nonpayable" | "payable">,
-      args extends ContractFunctionArgs<
-        abi,
-        "nonpayable" | "payable",
-        functionName
-      >,
+      functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
+      args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
       chainOverride extends Chain | undefined,
-    >(
-      args: WriteContractParameters<
-        abi,
-        functionName,
-        args,
-        chain,
-        HDAccount,
-        chainOverride
-      >,
-    ) {
+    >(args: WriteContractParameters<abi, functionName, args, chain, HDAccount, chainOverride>) {
       return sendAndWait(() => viem_writeContract(client, args));
     },
     async sendTransaction<
       const request extends SendTransactionRequest<chain, chainOverride>,
       chainOverride extends Chain | undefined = undefined,
-    >(
-      args: SendTransactionParameters<chain, HDAccount, chainOverride, request>,
-    ) {
+    >(args: SendTransactionParameters<chain, HDAccount, chainOverride, request>) {
       return sendAndWait(() => viem_sendTransaction(client, args));
     },
     async sendRawTransaction(args: SendRawTransactionParameters) {
@@ -498,6 +437,7 @@ function createSendActions<chain extends Chain>(
  * @returns The extended test client.
  *
  * @example
+ * ```ts
  * import { createAnvilTestClient } from "@morpho-org/test";
  * import { http, parseEther, zeroAddress } from "viem";
  * import { mainnet } from "viem/chains";
@@ -508,6 +448,7 @@ function createSendActions<chain extends Chain>(
  *   value: parseEther("1"),
  * });
  * // => "0x…", already mined under automine
+ * ```
  */
 export const createAnvilTestClient = <chain extends Chain>(
   transport: HttpTransport,
@@ -516,9 +457,8 @@ export const createAnvilTestClient = <chain extends Chain>(
   createBaseAnvilClient(transport, chain).extend((client) => {
     const waitForTransactionReceipt = createReceiptWaiter(client);
     return {
-      waitForTransactionReceipt: (
-        args: WaitForTransactionReceiptParameters<chain>,
-      ) => waitForTransactionReceipt(args),
+      waitForTransactionReceipt: (args: WaitForTransactionReceiptParameters<chain>) =>
+        waitForTransactionReceipt(args),
 
       async timestamp() {
         const latestBlock = await client.getBlock();
@@ -531,10 +471,7 @@ export const createAnvilTestClient = <chain extends Chain>(
        *
        * @param params - Account and desired fee-token balance.
        */
-      async setFeeTokenBalance(params: {
-        readonly account: Address;
-        readonly amount: bigint;
-      }) {
+      async setFeeTokenBalance(params: { readonly account: Address; readonly amount: bigint }) {
         await setFeeTokenBalanceForClient(client, params);
       },
       ...createTokenActions(client),
@@ -545,16 +482,15 @@ export const createAnvilTestClient = <chain extends Chain>(
         const receipt = await waitForTransactionReceipt({ hash });
 
         if (receipt.contractAddress == null) {
-          throw Error("no contract address");
+          throw Error('no contract address');
         }
 
         return receipt as typeof receipt & { contractAddress: Address };
       },
       ...createSendActions(client, waitForTransactionReceipt),
-      getFunctionCalls<
-        TAbi extends Abi,
-        TName extends ContractFunctionName<TAbi>,
-      >(args: GetFunctionCallsArgs<TAbi, TName>) {
+      getFunctionCalls<TAbi extends Abi, TName extends ContractFunctionName<TAbi>>(
+        args: GetFunctionCallsArgs<TAbi, TName>,
+      ) {
         return getFunctionCalls(client, args);
       },
     };

@@ -9,13 +9,13 @@ the applicable `bundles` entry instead of the removed `bundler3` tree. See
 
 ## Vault APIs
 
-| Removed | Replacement |
-| --- | --- |
-| `VaultPublicAllocatorConfig`, `Vault.publicAllocatorConfig` | Migrate to Vault V2 and use `VaultV2BluePublicAllocatorConfig`. |
-| `VaultMarketPublicAllocatorConfig`, `IVaultMarketPublicAllocatorConfig`, `VaultMarketConfig.publicAllocatorConfig` | Migrate to Vault V2 and use `VaultV2BlueMarketPublicAllocatorConfig`. |
-| `CollateralAllocation.proportion` | Sum `vault.getAllocationProportion(marketId)` over `CollateralAllocation.markets`. |
-| `AccrualVault.getDepositCapacityLimit(assets)` | `AccrualVault.maxDeposit(assets)` |
-| `AccrualVault.getWithdrawCapacityLimit(shares)` | `AccrualVault.maxWithdraw(shares)` |
+| Removed                                                                                                            | Replacement                                                                        |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `VaultPublicAllocatorConfig`, `Vault.publicAllocatorConfig`                                                        | Migrate to Vault V2 and use `VaultV2BluePublicAllocatorConfig`.                    |
+| `VaultMarketPublicAllocatorConfig`, `IVaultMarketPublicAllocatorConfig`, `VaultMarketConfig.publicAllocatorConfig` | Migrate to Vault V2 and use `VaultV2BlueMarketPublicAllocatorConfig`.              |
+| `CollateralAllocation.proportion`                                                                                  | Sum `vault.getAllocationProportion(marketId)` over `CollateralAllocation.markets`. |
+| `AccrualVault.getDepositCapacityLimit(assets)`                                                                     | `AccrualVault.maxDeposit(assets)`                                                  |
+| `AccrualVault.getWithdrawCapacityLimit(shares)`                                                                    | `AccrualVault.maxWithdraw(shares)`                                                 |
 
 The deprecated Vault V2 adapter helper aliases are also removed:
 

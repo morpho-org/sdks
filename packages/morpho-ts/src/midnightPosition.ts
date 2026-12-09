@@ -1,10 +1,11 @@
+import type { BigIntish } from './types.js';
+
 import {
   InvalidPositionAccrualStateError,
   InvalidPositionAccrualTimestampError,
   InvalidPositionLossFactorError,
-} from "./errors.js";
-import { MathLib } from "./math.js";
-import type { BigIntish } from "./types.js";
+} from './errors.js';
+import { MathLib } from './math.js';
 
 /**
  * Pure helpers for accruing a Midnight position's credit, pending fee, and net credit.
@@ -85,15 +86,10 @@ export namespace MidnightPositionLib {
       throw new InvalidPositionAccrualTimestampError(timestamp, lastAccrual);
     }
     if (marketLossFactor < lastLossFactor) {
-      throw new InvalidPositionLossFactorError(
-        marketLossFactor,
-        lastLossFactor,
-      );
+      throw new InvalidPositionLossFactorError(marketLossFactor, lastLossFactor);
     }
     if (credit < 0n) {
-      throw new InvalidPositionAccrualStateError(
-        `Credit "${credit}" must be non-negative.`,
-      );
+      throw new InvalidPositionAccrualStateError(`Credit "${credit}" must be non-negative.`);
     }
     if (pendingFee < 0n) {
       throw new InvalidPositionAccrualStateError(
@@ -111,9 +107,7 @@ export namespace MidnightPositionLib {
       );
     }
     if (maturity < 0n) {
-      throw new InvalidPositionAccrualStateError(
-        `Maturity "${maturity}" must be non-negative.`,
-      );
+      throw new InvalidPositionAccrualStateError(`Maturity "${maturity}" must be non-negative.`);
     }
     if (marketLossFactor > MathLib.MAX_UINT_128) {
       throw new InvalidPositionAccrualStateError(
@@ -122,7 +116,7 @@ export namespace MidnightPositionLib {
     }
     if (pendingFee > credit) {
       throw new InvalidPositionAccrualStateError(
-        "Pending fee must be less than or equal to credit.",
+        'Pending fee must be less than or equal to credit.',
       );
     }
 
@@ -135,33 +129,25 @@ export namespace MidnightPositionLib {
           )
         : 0n;
     if (postSlashCredit > credit) {
-      throw new InvalidPositionAccrualStateError(
-        "Post-slash credit cannot exceed stored credit.",
-      );
+      throw new InvalidPositionAccrualStateError('Post-slash credit cannot exceed stored credit.');
     }
 
     const creditDecrease = credit - postSlashCredit;
     const pendingFeeDecrease =
       credit > 0n ? MathLib.mulDivUp(pendingFee, creditDecrease, credit) : 0n;
     if (pendingFeeDecrease > pendingFee) {
-      throw new InvalidPositionAccrualStateError(
-        "Pending-fee decrease cannot exceed pending fee.",
-      );
+      throw new InvalidPositionAccrualStateError('Pending-fee decrease cannot exceed pending fee.');
     }
 
     const postSlashPendingFee = pendingFee - pendingFeeDecrease;
     const accrualEnd = MathLib.min(timestamp, maturity);
     const accruedFee =
       lastAccrual < maturity
-        ? MathLib.mulDivDown(
-            postSlashPendingFee,
-            accrualEnd - lastAccrual,
-            maturity - lastAccrual,
-          )
+        ? MathLib.mulDivDown(postSlashPendingFee, accrualEnd - lastAccrual, maturity - lastAccrual)
         : 0n;
     if (accruedFee > postSlashCredit || accruedFee > postSlashPendingFee) {
       throw new InvalidPositionAccrualStateError(
-        "Accrued fee cannot exceed post-slash credit or pending fee.",
+        'Accrued fee cannot exceed post-slash credit or pending fee.',
       );
     }
 

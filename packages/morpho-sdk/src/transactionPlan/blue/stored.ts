@@ -1,26 +1,23 @@
-import { InvalidTransactionPlanError } from "../error.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
+import { InvalidTransactionPlanError } from '../error.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
 
 /** @internal The stored BlueBundlesV1 deadline and referral fields, in their validation order. */
 export const BUNDLES_COMMON_FIELDS = {
-  deadline: "uint256 bigint",
-  referralFeePct: "uint256 bigint",
-  referralFeeRecipient: "address",
+  deadline: 'uint256 bigint',
+  referralFeePct: 'uint256 bigint',
+  referralFeeRecipient: 'address',
 } as const;
 
 const MARKET_PARAMS_FIELDS = {
-  loanToken: "address",
-  collateralToken: "address",
-  oracle: "address",
-  irm: "address",
-  lltv: "uint256 bigint",
+  loanToken: 'address',
+  collateralToken: 'address',
+  oracle: 'address',
+  irm: 'address',
+  lltv: 'uint256 bigint',
 } as const;
 
 /** @internal Validates a stored five-field Blue market tuple at `path`. */
-export function validateStoredBlueMarketParams(
-  value: unknown,
-  path: string,
-): void {
+export function validateStoredBlueMarketParams(value: unknown, path: string): void {
   validatePlanFields(getPlanObject(value, path), {
     path,
     fields: MARKET_PARAMS_FIELDS,
@@ -32,12 +29,12 @@ export function validateStoredBlueMarket(value: unknown, path: string): void {
   const market = getPlanObject(value, path);
   validatePlanFields(market, {
     path,
-    fields: { id: "hex", ...MARKET_PARAMS_FIELDS },
+    fields: { id: 'hex', ...MARKET_PARAMS_FIELDS },
   });
-  if (typeof market.id !== "string" || market.id.length !== 66) {
+  if (typeof market.id !== 'string' || market.id.length !== 66) {
     throw new InvalidTransactionPlanError({
       path: `${path}.id`,
-      reason: "expected a 32-byte market ID",
+      reason: 'expected a 32-byte market ID',
     });
   }
 }
@@ -62,28 +59,28 @@ export function validateStoredReallocations(
     validatePlanFields(entry, {
       path: entryPath,
       fields: {
-        vault: "address",
-        assets: "uint256 bigint",
-        penalty: "uint256 bigint",
+        vault: 'address',
+        assets: 'uint256 bigint',
+        penalty: 'uint256 bigint',
       },
     });
     validatePlanFields(getPlanObject(entry.to, `${entryPath}.to`), {
       path: `${entryPath}.to`,
-      fields: { adapter: "address" },
+      fields: { adapter: 'address' },
     });
     const from = getPlanObject(entry.from, `${entryPath}.from`);
-    if (from.type === "idle") {
+    if (from.type === 'idle') {
       continue;
     }
-    if (from.type !== "market") {
+    if (from.type !== 'market') {
       throw new InvalidTransactionPlanError({
         path: `${entryPath}.from.type`,
-        reason: "expected market or idle",
+        reason: 'expected market or idle',
       });
     }
     validatePlanFields(from, {
       path: `${entryPath}.from`,
-      fields: { adapter: "address" },
+      fields: { adapter: 'address' },
     });
     marketParams(from.marketParams, `${entryPath}.from.marketParams`);
   }

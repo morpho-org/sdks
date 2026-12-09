@@ -1,24 +1,21 @@
-import {
-  createServer,
-  type IncomingMessage,
-  type ServerResponse,
-} from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo } from 'node:net';
+
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 
 const DROPPED_REQUEST_HEADERS = new Set([
-  "accept-encoding",
-  "connection",
-  "content-length",
-  "host",
-  "keep-alive",
-  "transfer-encoding",
+  'accept-encoding',
+  'connection',
+  'content-length',
+  'host',
+  'keep-alive',
+  'transfer-encoding',
 ]);
 const DROPPED_RESPONSE_HEADERS = new Set([
-  "connection",
-  "content-encoding",
-  "content-length",
-  "keep-alive",
-  "transfer-encoding",
+  'connection',
+  'content-encoding',
+  'content-length',
+  'keep-alive',
+  'transfer-encoding',
 ]);
 
 /** @internal A local HTTP proxy in front of a fork RPC. */
@@ -48,15 +45,15 @@ export const createForkBootstrapBlock = (blockNumber: bigint | number) => {
 
   return (payload: unknown) => {
     if (
-      typeof payload !== "object" ||
+      typeof payload !== 'object' ||
       payload === null ||
-      !("jsonrpc" in payload) ||
-      payload.jsonrpc !== "2.0" ||
-      !("id" in payload) ||
-      (typeof payload.id !== "number" && typeof payload.id !== "string") ||
-      !("method" in payload) ||
-      payload.method !== "eth_getBlockByNumber" ||
-      !("params" in payload) ||
+      !('jsonrpc' in payload) ||
+      payload.jsonrpc !== '2.0' ||
+      !('id' in payload) ||
+      (typeof payload.id !== 'number' && typeof payload.id !== 'string') ||
+      !('method' in payload) ||
+      payload.method !== 'eth_getBlockByNumber' ||
+      !('params' in payload) ||
       !Array.isArray(payload.params) ||
       payload.params.length !== 2 ||
       payload.params[0] !== number ||
@@ -67,10 +64,7 @@ export const createForkBootstrapBlock = (blockNumber: bigint | number) => {
 
     const { id } = payload;
     return {
-      hit:
-        block === undefined
-          ? undefined
-          : JSON.stringify({ jsonrpc: "2.0", id, result: block }),
+      hit: block === undefined ? undefined : JSON.stringify({ jsonrpc: '2.0', id, result: block }),
       prepare: (body: Buffer) => {
         if (block !== undefined) {
           return;
@@ -78,26 +72,26 @@ export const createForkBootstrapBlock = (blockNumber: bigint | number) => {
         try {
           const reply: unknown = JSON.parse(body.toString());
           if (
-            typeof reply !== "object" ||
+            typeof reply !== 'object' ||
             reply === null ||
-            !("id" in reply) ||
+            !('id' in reply) ||
             reply.id !== id ||
-            !("jsonrpc" in reply) ||
-            reply.jsonrpc !== "2.0" ||
-            "error" in reply ||
-            !("result" in reply)
+            !('jsonrpc' in reply) ||
+            reply.jsonrpc !== '2.0' ||
+            'error' in reply ||
+            !('result' in reply)
           ) {
             return;
           }
 
           const { result } = reply;
           if (
-            typeof result === "object" &&
+            typeof result === 'object' &&
             result !== null &&
-            "number" in result &&
+            'number' in result &&
             result.number === number &&
-            "hash" in result &&
-            typeof result.hash === "string" &&
+            'hash' in result &&
+            typeof result.hash === 'string' &&
             /^0x[0-9a-f]{64}$/i.test(result.hash)
           ) {
             return () => {
@@ -127,8 +121,7 @@ function createForkStartup(
         hit: match.hit,
         remember(body: Buffer | undefined) {
           if (starting) {
-            rememberBootstrapBlock =
-              body === undefined ? undefined : match.prepare(body);
+            rememberBootstrapBlock = body === undefined ? undefined : match.prepare(body);
           }
         },
       };
@@ -141,13 +134,11 @@ function createForkStartup(
   };
 }
 
-const isNodeInfoRequest = (
-  request: unknown,
-): request is { readonly id?: unknown } =>
-  typeof request === "object" &&
+const isNodeInfoRequest = (request: unknown): request is { readonly id?: unknown } =>
+  typeof request === 'object' &&
   request !== null &&
-  "method" in request &&
-  request.method === "anvil_nodeInfo";
+  'method' in request &&
+  request.method === 'anvil_nodeInfo';
 
 function readPayload(body: Buffer): unknown {
   try {
@@ -161,16 +152,14 @@ function partitionRequests(payload: unknown) {
   const isBatch = Array.isArray(payload);
   const requests: unknown[] = Array.isArray(payload) ? payload : [payload];
   const localResponses = requests.filter(isNodeInfoRequest).map(({ id }) => ({
-    jsonrpc: "2.0",
+    jsonrpc: '2.0',
     id: id ?? null,
-    error: { code: -32601, message: "Method not found" },
+    error: { code: -32601, message: 'Method not found' },
   }));
   return {
     isBatch,
     localResponses,
-    forwardedRequests: requests.filter(
-      (request) => !isNodeInfoRequest(request),
-    ),
+    forwardedRequests: requests.filter((request) => !isNodeInfoRequest(request)),
   };
 }
 
@@ -184,8 +173,8 @@ function forwardHeaders(req: IncomingMessage, authorization?: string) {
       headers.append(name, item);
     }
   }
-  if (authorization !== undefined && !headers.has("authorization")) {
-    headers.set("authorization", authorization);
+  if (authorization !== undefined && !headers.has('authorization')) {
+    headers.set('authorization', authorization);
   }
   return headers;
 }
@@ -198,12 +187,8 @@ async function sendUpstreamResponse(
     rememberBootstrap,
   }: {
     readonly upstream: Response;
-    readonly localResponses: ReturnType<
-      typeof partitionRequests
-    >["localResponses"];
-    readonly rememberBootstrap?:
-      | ((body: Buffer | undefined) => void)
-      | undefined;
+    readonly localResponses: ReturnType<typeof partitionRequests>['localResponses'];
+    readonly rememberBootstrap?: ((body: Buffer | undefined) => void) | undefined;
   },
 ) {
   let responseBody = Buffer.from(await upstream.arrayBuffer());
@@ -212,9 +197,7 @@ async function sendUpstreamResponse(
     try {
       const upstreamResponses: unknown = JSON.parse(responseBody.toString());
       if (Array.isArray(upstreamResponses)) {
-        responseBody = Buffer.from(
-          JSON.stringify([...upstreamResponses, ...localResponses]),
-        );
+        responseBody = Buffer.from(JSON.stringify([...upstreamResponses, ...localResponses]));
       }
     } catch {}
   }
@@ -232,14 +215,11 @@ function sendProxyError(res: ServerResponse, error: unknown) {
   // Only the error name and code: messages can contain the upstream URL.
   const { name, cause } = error instanceof Error ? error : new Error();
   const code =
-    typeof cause === "object" &&
-    cause !== null &&
-    "code" in cause &&
-    typeof cause.code === "string"
+    typeof cause === 'object' && cause !== null && 'code' in cause && typeof cause.code === 'string'
       ? `: ${cause.code}`
-      : "";
+      : '';
   if (!res.headersSent) {
-    res.writeHead(502, { "content-type": "text/plain" });
+    res.writeHead(502, { 'content-type': 'text/plain' });
   }
   res.end(`The fork proxy could not reach the fork RPC (${name}${code}).`);
 }
@@ -256,7 +236,7 @@ function createForkRequestHandler(
 ) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     const controller = new AbortController();
-    res.once("close", () => {
+    res.once('close', () => {
       if (!res.writableFinished) {
         controller.abort();
       }
@@ -269,19 +249,15 @@ function createForkRequestHandler(
       }
       const body = Buffer.concat(chunks);
       const payload = readPayload(body);
-      const bootstrapRequest =
-        req.method === "POST" ? startup.match(payload) : undefined;
+      const bootstrapRequest = req.method === 'POST' ? startup.match(payload) : undefined;
       if (bootstrapRequest?.hit !== undefined) {
-        res
-          .writeHead(200, { "content-type": "application/json" })
-          .end(bootstrapRequest.hit);
+        res.writeHead(200, { 'content-type': 'application/json' }).end(bootstrapRequest.hit);
         return;
       }
-      const { isBatch, localResponses, forwardedRequests } =
-        partitionRequests(payload);
+      const { isBatch, localResponses, forwardedRequests } = partitionRequests(payload);
       if (localResponses.length > 0 && forwardedRequests.length === 0) {
         res
-          .writeHead(200, { "content-type": "application/json" })
+          .writeHead(200, { 'content-type': 'application/json' })
           .end(JSON.stringify(isBatch ? localResponses : localResponses[0]));
         return;
       }
@@ -289,10 +265,7 @@ function createForkRequestHandler(
       const upstream = await fetch(target, {
         method: req.method,
         headers: forwardHeaders(req, authorization),
-        body:
-          localResponses.length === 0
-            ? body
-            : JSON.stringify(forwardedRequests),
+        body: localResponses.length === 0 ? body : JSON.stringify(forwardedRequests),
         signal: controller.signal,
       });
       await sendUpstreamResponse(res, {
@@ -328,26 +301,24 @@ export const startForkProxy = async (
   const url = URL.parse(upstreamUrl);
   let target = upstreamUrl;
   let authorization: string | undefined;
-  if (url !== null && (url.username !== "" || url.password !== "")) {
+  if (url !== null && (url.username !== '' || url.password !== '')) {
     authorization = `Basic ${Buffer.from(
       `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`,
-    ).toString("base64")}`;
-    url.username = "";
-    url.password = "";
+    ).toString('base64')}`;
+    url.username = '';
+    url.password = '';
     target = url.href;
   }
 
   const startup = createForkStartup(bootstrapBlock);
-  const server = createServer(
-    createForkRequestHandler(target, { startup, authorization }),
-  );
+  const server = createServer(createForkRequestHandler(target, { startup, authorization }));
 
   await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.off("error", reject);
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.off('error', reject);
       // A later server error (e.g. EMFILE on accept) closes the proxy instead of crashing the process.
-      server.on("error", () => {
+      server.on('error', () => {
         server.closeAllConnections();
         server.close();
       });

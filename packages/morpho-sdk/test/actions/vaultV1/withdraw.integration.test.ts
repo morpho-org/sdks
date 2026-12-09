@@ -1,23 +1,21 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   isRequirementApproval,
   isRequirementSignature,
   morphoViemExtension,
-} from "../../../src/index.js";
-import {
-  SteakhouseUsdcVaultV1,
-  YearnUsdcVaultV1,
-} from "../../fixtures/vaultV1.js";
-import { testInvariants } from "../../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../../helpers/vaultBundlesV1.js";
+} from '../../../src/index.js';
+import { SteakhouseUsdcVaultV1, YearnUsdcVaultV1 } from '../../fixtures/vaultV1.js';
+import { testInvariants } from '../../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../../helpers/vaultBundlesV1.js';
 
-describe("Withdraw VaultV1", () => {
-  test("should withdraw 1K assets in vaultV1", async ({ client }) => {
-    const shares = parseUnits("1000", 18);
-    const assets = parseUnits("1000", 6);
+describe('Withdraw VaultV1', () => {
+  test('should withdraw 1K assets in vaultV1', async ({ client }) => {
+    const shares = parseUnits('1000', 18);
+    const assets = parseUnits('1000', 6);
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.address,
       amount: shares,
@@ -34,10 +32,7 @@ describe("Withdraw VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const withdraw = vaultV1.withdraw({
           userAddress: client.account.address,
           amount: assets,
@@ -47,7 +42,7 @@ describe("Withdraw VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         const tx = withdraw.buildTx();
@@ -56,28 +51,16 @@ describe("Withdraw VaultV1", () => {
       },
     });
 
-    expect(finalState.userSharesBalance).toBeLessThan(
-      initialState.userSharesBalance,
-    );
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance + assets,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance - assets,
-    );
+    expect(finalState.userSharesBalance).toBeLessThan(initialState.userSharesBalance);
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance + assets);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance - assets);
   });
 
-  test("behavior: pays the exact referral fee and returns net assets", async ({
-    client,
-  }) => {
-    const shares = parseUnits("1000", 18);
-    const assets = parseUnits("1000", 6);
+  test('behavior: pays the exact referral fee and returns net assets', async ({ client }) => {
+    const shares = parseUnits('1000', 18);
+    const assets = parseUnits('1000', 6);
     const referralFeePct = MathLib.WAD / 10n;
-    const referralFeeAssets = MathLib.mulDivDown(
-      assets,
-      referralFeePct,
-      MathLib.WAD,
-    );
+    const referralFeeAssets = MathLib.mulDivDown(assets, referralFeePct, MathLib.WAD);
     const netAssets = assets - referralFeeAssets;
     const referralFeeRecipient = YearnUsdcVaultV1.address;
     await client.deal({
@@ -100,10 +83,7 @@ describe("Withdraw VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const withdraw = vaultV1.withdraw({
           userAddress: client.account.address,
           amount: assets,
@@ -115,7 +95,7 @@ describe("Withdraw VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         await client.sendTransaction(withdraw.buildTx());
@@ -126,24 +106,16 @@ describe("Withdraw VaultV1", () => {
       owner: referralFeeRecipient,
     });
 
-    expect(finalReferralBalance - initialReferralBalance).toBe(
-      referralFeeAssets,
-    );
-    expect(finalState.userSharesBalance).toBeLessThan(
-      initialState.userSharesBalance,
-    );
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance + netAssets,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance - assets,
-    );
+    expect(finalReferralBalance - initialReferralBalance).toBe(referralFeeAssets);
+    expect(finalState.userSharesBalance).toBeLessThan(initialState.userSharesBalance);
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance + netAssets);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance - assets);
   });
 
-  test("should withdraw multiple times from vaultV1", async ({ client }) => {
-    const shares = parseUnits("2000", 18);
-    const firstWithdraw = parseUnits("500", 6);
-    const secondWithdraw = parseUnits("300", 6);
+  test('should withdraw multiple times from vaultV1', async ({ client }) => {
+    const shares = parseUnits('2000', 18);
+    const firstWithdraw = parseUnits('500', 6);
+    const secondWithdraw = parseUnits('300', 6);
 
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.address,
@@ -161,10 +133,7 @@ describe("Withdraw VaultV1", () => {
       },
       actionFn: async () => {
         const morpho = client.extend(morphoViemExtension()).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
         const withdraw1 = vaultV1.withdraw({
           userAddress: client.account.address,
@@ -175,7 +144,7 @@ describe("Withdraw VaultV1", () => {
         expect(requirements1).toHaveLength(1);
         const approval1 = requirements1[0];
         if (!isRequirementApproval(approval1)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval1);
         await client.sendTransaction(withdraw1.buildTx());
@@ -193,22 +162,14 @@ describe("Withdraw VaultV1", () => {
 
     const totalWithdrawn = firstWithdraw + secondWithdraw;
 
-    expect(finalState.userSharesBalance).toBeLessThan(
-      initialState.userSharesBalance,
-    );
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance + totalWithdrawn,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance - totalWithdrawn,
-    );
+    expect(finalState.userSharesBalance).toBeLessThan(initialState.userSharesBalance);
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance + totalWithdrawn);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance - totalWithdrawn);
   });
 
-  test("should withdraw 1K assets with a signed shares permit", async ({
-    client,
-  }) => {
-    const shares = parseUnits("1000", 18);
-    const assets = parseUnits("1000", 6);
+  test('should withdraw 1K assets with a signed shares permit', async ({ client }) => {
+    const shares = parseUnits('1000', 18);
+    const assets = parseUnits('1000', 6);
     await client.deal({
       erc20: SteakhouseUsdcVaultV1.address,
       amount: shares,
@@ -224,13 +185,8 @@ describe("Withdraw VaultV1", () => {
         vaults: { SteakhouseUsdcVaultV1 },
       },
       actionFn: async () => {
-        const morpho = client.extend(
-          morphoViemExtension({ supportSignature: true }),
-        ).morpho;
-        const vaultV1 = morpho.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const morpho = client.extend(morphoViemExtension({ supportSignature: true })).morpho;
+        const vaultV1 = morpho.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
         const withdraw = vaultV1.withdraw({
           userAddress: client.account.address,
           amount: assets,
@@ -240,26 +196,17 @@ describe("Withdraw VaultV1", () => {
         expect(requirements).toHaveLength(1);
         const permitRequirement = requirements[0];
         if (!isRequirementSignature(permitRequirement)) {
-          throw new Error("VaultBundlesV1 shares permit requirement not found");
+          throw new Error('VaultBundlesV1 shares permit requirement not found');
         }
-        const permit = await permitRequirement.sign(
-          client,
-          client.account.address,
-        );
+        const permit = await permitRequirement.sign(client, client.account.address);
 
         // Proves VaultBundlesV1 accepts the signed permit: no approval is sent here.
         await client.sendTransaction(withdraw.buildTx([permit]));
       },
     });
 
-    expect(finalState.userSharesBalance).toBeLessThan(
-      initialState.userSharesBalance,
-    );
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance + assets,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance - assets,
-    );
+    expect(finalState.userSharesBalance).toBeLessThan(initialState.userSharesBalance);
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance + assets);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance - assets);
   });
 });

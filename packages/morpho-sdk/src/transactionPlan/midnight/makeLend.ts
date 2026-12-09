@@ -1,21 +1,23 @@
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { parseMidnightApprovalRequirements } from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { TransactionPlan } from "../types.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
+import type { Address, Client } from 'viem';
+
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+
+import type { TransactionPlan } from '../types.js';
+
+import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import { getTokenRequirements } from '../requirements.js';
+import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
-} from "./makerPublication.js";
-import { parseMakeLendParams, parseMakeRepayParams } from "./prepare.js";
+} from './makerPublication.js';
+import { parseMakeLendParams, parseMakeRepayParams } from './prepare.js';
 
 /**
  * Inputs for publishing resting Midnight lend offers funded from the maker's token balance.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface MidnightMakeLendPlanParams
-  extends MidnightMakerPublicationPlanParams {
+export interface MidnightMakeLendPlanParams extends MidnightMakerPublicationPlanParams {
   /** Loan token shared by every offer market. */
   readonly loanToken: Address;
   /** Loan assets to cover in the core allowance check. Count an alternative offer group's budget once. */
@@ -132,19 +134,19 @@ export async function prepareMidnightMakeLend(
 ): Promise<TransactionPlan> {
   return prepareFundedMidnightMakerPublication(client, {
     params,
-    operation: "lend",
+    operation: 'lend',
   });
 }
 
 const fundedPublications = {
   lend: {
-    type: "midnightMakeLend",
-    label: "Publish Midnight lend offers",
+    type: 'midnightMakeLend',
+    label: 'Publish Midnight lend offers',
     parse: parseMakeLendParams,
   },
   repay: {
-    type: "midnightMakeRepay",
-    label: "Publish Midnight repay offers",
+    type: 'midnightMakeRepay',
+    label: 'Publish Midnight repay offers',
     parse: parseMakeRepayParams,
   },
 } as const;
@@ -163,19 +165,15 @@ export async function prepareFundedMidnightMakerPublication(
     readonly operation: keyof typeof fundedPublications;
   },
 ): Promise<TransactionPlan> {
-  const { chainId, account, loanToken, loanAssets, reservedLoanAssets } =
-    params;
+  const { chainId, account, loanToken, loanAssets, reservedLoanAssets } = params;
   const { type, label, parse } = fundedPublications[operation];
-  const { parsed, inputs, calldataOrigin } =
-    await prepareMidnightMakerPublication<Awaited<ReturnType<typeof parse>>>(
-      client,
-      {
-        params,
-        parse: (raw, context) =>
-          parse({ ...raw, loanToken, loanAssets, reservedLoanAssets }, context),
-      },
-    );
-  const midnight = getChainAddress(chainId, "midnight");
+  const { parsed, inputs, calldataOrigin } = await prepareMidnightMakerPublication<
+    Awaited<ReturnType<typeof parse>>
+  >(client, {
+    params,
+    parse: (raw, context) => parse({ ...raw, loanToken, loanAssets, reservedLoanAssets }, context),
+  });
+  const midnight = getChainAddress(chainId, 'midnight');
   // Validation only; the entity checks the same allowance bound in getRequirements().
   parseMidnightApprovalRequirements({
     viemClient: client,

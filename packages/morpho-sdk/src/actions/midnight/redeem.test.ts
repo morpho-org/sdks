@@ -1,19 +1,20 @@
-import { MarketUtils, midnightAbi } from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
+import { MarketUtils, midnightAbi } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
 import {
   type Address,
   decodeFunctionData,
   InvalidAddressError,
   maxUint128,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightMarket,
   midnightMarketId,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   InputExceedsMaxError,
@@ -22,11 +23,11 @@ import {
   MidnightZeroOnBehalfError,
   MidnightZeroReceiverError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { midnightRedeem, parseMidnightRedeem } from "./redeem.js";
+} from '../../types/index.js';
+import { midnightRedeem, parseMidnightRedeem } from './redeem.js';
 
-describe("midnightRedeem", () => {
-  test("parsed input owns and freezes static transaction values", () => {
+describe('midnightRedeem', () => {
+  test('parsed input owns and freezes static transaction values', () => {
     const parsed = parseMidnightRedeem({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -39,7 +40,7 @@ describe("midnightRedeem", () => {
     expect(Object.isFrozen(parsed.market.struct.collateralParams)).toBe(true);
   });
 
-  test("default", () => {
+  test('default', () => {
     const tx = midnightRedeem({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -54,7 +55,7 @@ describe("midnightRedeem", () => {
       receiver: midnightAddresses.taker,
     });
     expect(decodeFunctionData({ abi: midnightAbi, data: tx.data })).toEqual({
-      functionName: "withdraw",
+      functionName: 'withdraw',
       args: [
         MarketUtils.toStruct(midnightMarket),
         1_000n,
@@ -64,7 +65,7 @@ describe("midnightRedeem", () => {
     });
   });
 
-  test("behavior: encodes explicit receiver", () => {
+  test('behavior: encodes explicit receiver', () => {
     const tx = midnightRedeem({
       chainId: midnightChainId,
       market: midnightMarket,
@@ -80,7 +81,7 @@ describe("midnightRedeem", () => {
       receiver: midnightAddresses.maker,
     });
     expect(decodeFunctionData({ abi: midnightAbi, data: tx.data })).toEqual({
-      functionName: "withdraw",
+      functionName: 'withdraw',
       args: [
         MarketUtils.toStruct(midnightMarket),
         1_000n,
@@ -90,19 +91,19 @@ describe("midnightRedeem", () => {
     });
   });
 
-  test("behavior: appends metadata", () => {
+  test('behavior: appends metadata', () => {
     const tx = midnightRedeem({
       chainId: midnightChainId,
       market: midnightMarket,
       units: 1_000n,
       onBehalf: midnightAddresses.taker,
-      metadata: { origin: "a1b2c3d4" },
+      metadata: { origin: 'a1b2c3d4' },
     });
 
-    expect(tx.data.endsWith("a1b2c3d4")).toBe(true);
+    expect(tx.data.endsWith('a1b2c3d4')).toBe(true);
   });
 
-  test("error: NonPositiveInputError", () => {
+  test('error: NonPositiveInputError', () => {
     expect(() =>
       midnightRedeem({
         chainId: midnightChainId,
@@ -113,7 +114,7 @@ describe("midnightRedeem", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: MidnightZeroOnBehalfError for zero onBehalf", () => {
+  test('error: MidnightZeroOnBehalfError for zero onBehalf', () => {
     const buildTx = () =>
       midnightRedeem({
         chainId: midnightChainId,
@@ -123,10 +124,10 @@ describe("midnightRedeem", () => {
       });
 
     expect(buildTx).toThrow(MidnightZeroOnBehalfError);
-    expect(buildTx).toThrow(expect.objectContaining({ field: "onBehalf" }));
+    expect(buildTx).toThrow(expect.objectContaining({ field: 'onBehalf' }));
   });
 
-  test("error: units above the uint128 credit balance", () => {
+  test('error: units above the uint128 credit balance', () => {
     expect(() =>
       midnightRedeem({
         chainId: midnightChainId,
@@ -137,7 +138,7 @@ describe("midnightRedeem", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: ChainIdMismatchError", () => {
+  test('error: ChainIdMismatchError', () => {
     expect(() =>
       midnightRedeem({
         chainId: midnightChainId,
@@ -155,37 +156,34 @@ describe("midnightRedeem", () => {
     onBehalf: midnightAddresses.taker,
   } as const;
 
-  test("error: MidnightZeroReceiverError for a zero receiver", () => {
+  test('error: MidnightZeroReceiverError for a zero receiver', () => {
     const call = () => midnightRedeem({ ...params, receiver: zeroAddress });
 
     expect(call).toThrow(MidnightZeroReceiverError);
-    expect(call).toThrow(expect.objectContaining({ field: "receiver" }));
+    expect(call).toThrow(expect.objectContaining({ field: 'receiver' }));
   });
 
-  test("error: a malformed receiver throws a typed encoding error", () => {
-    const call = () =>
-      midnightRedeem({ ...params, receiver: "0x123" as Address });
+  test('error: a malformed receiver throws a typed encoding error', () => {
+    const call = () => midnightRedeem({ ...params, receiver: '0x123' as Address });
 
     expect(call).toThrow(MidnightCalldataEncodingError);
     expect(call).toThrow(
       expect.objectContaining({
-        input: "receiver",
+        input: 'receiver',
         cause: expect.any(InvalidAddressError),
       }),
     );
   });
 
-  test("error: MidnightContractReceiverError for protocol receivers", () => {
+  test('error: MidnightContractReceiverError for protocol receivers', () => {
     for (const receiver of [
       midnightAddresses.midnight,
-      getChainAddress(midnightChainId, "midnightBundlesV2"),
+      getChainAddress(midnightChainId, 'midnightBundlesV2'),
     ]) {
       const call = () => midnightRedeem({ ...params, receiver });
 
       expect(call).toThrow(MidnightContractReceiverError);
-      expect(call).toThrow(
-        expect.objectContaining({ field: "receiver", receiver }),
-      );
+      expect(call).toThrow(expect.objectContaining({ field: 'receiver', receiver }));
     }
   });
 });

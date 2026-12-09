@@ -1,11 +1,13 @@
-import { describe, expect, test } from "vitest";
-import type { Address } from "../types.js";
-import { User } from "./User.js";
+import { describe, expect, test } from 'vitest';
 
-const ADDR: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
+import type { Address } from '../types.js';
 
-describe("User", () => {
-  test("stores all fields", () => {
+import { User } from './User.js';
+
+const ADDR: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
+
+describe('User', () => {
+  test('stores all fields', () => {
     const u = new User({
       address: ADDR,
       morphoNonce: 5n,

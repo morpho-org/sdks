@@ -1,16 +1,11 @@
-import { ChainId } from "@morpho-org/blue-sdk";
-import { fetchAccrualVaultV2 } from "@morpho-org/blue-sdk-viem";
-import {
-  type Address,
-  createPublicClient,
-  http,
-  parseUnits,
-  zeroAddress,
-} from "viem";
-import { celo, mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { morphoViemExtension } from "../../../src/client/index.js";
-import { MAX_SLIPPAGE_TOLERANCE } from "../../../src/helpers/constant.js";
+import { ChainId } from '@morpho-org/blue-sdk';
+import { fetchAccrualVaultV2 } from '@morpho-org/blue-sdk-viem';
+import { type Address, createPublicClient, http, parseUnits, zeroAddress } from 'viem';
+import { celo, mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { morphoViemExtension } from '../../../src/client/index.js';
+import { MAX_SLIPPAGE_TOLERANCE } from '../../../src/helpers/constant.js';
 import {
   ChainIdMismatchError,
   ChainWNativeMissingError,
@@ -21,38 +16,30 @@ import {
   NonPositiveInputError,
   VaultAddressMismatchError,
   VaultAssetMismatchError,
-} from "../../../src/types/index.js";
-import { inKindVaultV2Data } from "../../fixtures/inKindRedeem.js";
-import {
-  GauntletWethVaultV1,
-  SteakhouseUsdcVaultV1,
-} from "../../fixtures/vaultV1.js";
+} from '../../../src/types/index.js';
+import { inKindVaultV2Data } from '../../fixtures/inKindRedeem.js';
+import { GauntletWethVaultV1, SteakhouseUsdcVaultV1 } from '../../fixtures/vaultV1.js';
 import {
   AvantgardeWethConservativeVaultV2,
   SkyMoneyUsdcRiskCapitalVaultV2,
-} from "../../fixtures/vaultV2.js";
-import { vaultBundlesV1Test } from "../../helpers/vaultBundlesV1.js";
-import { seedVaultV2DeadDeposits } from "../../helpers/vaultV2.js";
-import { test } from "../../setup.js";
+} from '../../fixtures/vaultV2.js';
+import { vaultBundlesV1Test } from '../../helpers/vaultBundlesV1.js';
+import { seedVaultV2DeadDeposits } from '../../helpers/vaultV2.js';
+import { test } from '../../setup.js';
 
-describe("MorphoVaultV1 entity tests", () => {
-  describe("slippageTolerance boundary", () => {
-    test("should accept slippageTolerance of exactly 0n", async ({
-      client,
-    }) => {
+describe('MorphoVaultV1 entity tests', () => {
+  describe('slippageTolerance boundary', () => {
+    test('should accept slippageTolerance of exactly 0n', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       const result = vault.deposit({
-        amount: parseUnits("100", 6),
+        amount: parseUnits('100', 6),
         userAddress: client.account.address,
         vaultData,
         slippageTolerance: 0n,
@@ -66,7 +53,7 @@ describe("MorphoVaultV1 entity tests", () => {
       expect(tx.value).toBe(0n);
     });
 
-    test("should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE", async ({
+    test('should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -74,14 +61,11 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       const result = vault.deposit({
-        amount: parseUnits("100", 6),
+        amount: parseUnits('100', 6),
         userAddress: client.account.address,
         vaultData,
         slippageTolerance: MAX_SLIPPAGE_TOLERANCE,
@@ -95,7 +79,7 @@ describe("MorphoVaultV1 entity tests", () => {
       expect(tx.value).toBe(0n);
     });
 
-    test("should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX", async ({
+    test('should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -103,15 +87,12 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       expect(() =>
         vault.deposit({
-          amount: parseUnits("100", 6),
+          amount: parseUnits('100', 6),
           userAddress: client.account.address,
           vaultData,
           slippageTolerance: MAX_SLIPPAGE_TOLERANCE + 1n,
@@ -119,7 +100,7 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(ExcessiveSlippageToleranceError);
     });
 
-    test("should throw NegativeInputError when slippageTolerance is negative", async ({
+    test('should throw NegativeInputError when slippageTolerance is negative', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -127,15 +108,12 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       expect(() =>
         vault.deposit({
-          amount: parseUnits("100", 6),
+          amount: parseUnits('100', 6),
           userAddress: client.account.address,
           vaultData,
           slippageTolerance: -1n,
@@ -144,8 +122,8 @@ describe("MorphoVaultV1 entity tests", () => {
     });
   });
 
-  describe("nativeAmount validation", () => {
-    test("should throw VaultAddressMismatchError when data belongs to a different vault", async ({
+  describe('nativeAmount validation', () => {
+    test('should throw VaultAddressMismatchError when data belongs to a different vault', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -153,10 +131,7 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
       const vaultData = await morphoClient
         .vaultV1(GauntletWethVaultV1.address, mainnet.id)
         .getData();
@@ -170,18 +145,13 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(VaultAddressMismatchError);
     });
 
-    test("should throw NegativeInputError for negative amount", async ({
-      client,
-    }) => {
+    test('should throw NegativeInputError for negative amount', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
       const vaultData = await vault.getData();
 
       expect(() =>
@@ -193,18 +163,13 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test("should throw NegativeInputError for negative nativeAmount", async ({
-      client,
-    }) => {
+    test('should throw NegativeInputError for negative nativeAmount', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        GauntletWethVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(GauntletWethVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       expect(() =>
@@ -216,7 +181,7 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test("should throw NativeAmountOnNonWNativeVaultError for non-WETH vault", async ({
+    test('should throw NativeAmountOnNonWNativeVaultError for non-WETH vault', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -224,25 +189,22 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const vaultData = await vault.getData();
       expect(() =>
         vault.deposit({
-          nativeAmount: parseUnits("1", 18),
+          nativeAmount: parseUnits('1', 18),
           userAddress: client.account.address,
           vaultData,
         }),
       ).toThrow(NativeAmountOnNonWNativeVaultError);
     });
 
-    test("should throw ChainWNativeMissingError when native deposit is requested on a chain without wNative", () => {
+    test('should throw ChainWNativeMissingError when native deposit is requested on a chain without wNative', () => {
       const publicClient = createPublicClient({
         chain: celo,
-        transport: http("https://rpc.example"),
+        transport: http('https://rpc.example'),
       });
       const vault = publicClient
         .extend(morphoViemExtension())
@@ -261,23 +223,20 @@ describe("MorphoVaultV1 entity tests", () => {
     });
   });
 
-  describe("getRequirements with supportSignature: false", () => {
+  describe('getRequirements with supportSignature: false', () => {
     vaultBundlesV1Test(
-      "should return classic approval requirements when supportSignature is false",
+      'should return classic approval requirements when supportSignature is false',
       async ({ client }) => {
         const morphoClient = client.extend(
           morphoViemExtension({
             supportSignature: false,
           }),
         ).morpho;
-        const vault = morphoClient.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
         const vaultData = await vault.getData();
         const { getRequirements } = vault.deposit({
-          amount: parseUnits("100", 6),
+          amount: parseUnits('100', 6),
           userAddress: client.account.address,
           vaultData,
         });
@@ -288,17 +247,17 @@ describe("MorphoVaultV1 entity tests", () => {
 
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Requirement is not an approval transaction");
+          throw new Error('Requirement is not an approval transaction');
         }
       },
     );
   });
 
-  describe("migrateToV2", () => {
-    test("should throw ChainIdMismatchError when client chain differs", () => {
+  describe('migrateToV2', () => {
+    test('should throw ChainIdMismatchError when client chain differs', () => {
       const publicClient = createPublicClient({
         chain: mainnet,
-        transport: http("https://rpc.example"),
+        transport: http('https://rpc.example'),
       });
       const vault = publicClient
         .extend(
@@ -318,18 +277,13 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(ChainIdMismatchError);
     });
 
-    test("should throw VaultAddressMismatchError when source vault data differs", ({
-      client,
-    }) => {
+    test('should throw VaultAddressMismatchError when source vault data differs', ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
       const sourceVault = {
         address: GauntletWethVaultV1.address,
       } as never;
@@ -344,18 +298,13 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(VaultAddressMismatchError);
     });
 
-    test("should throw NonPositiveInputError when shares is zero", ({
-      client,
-    }) => {
+    test('should throw NonPositiveInputError when shares is zero', ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
       const sourceVault = {
         address: SteakhouseUsdcVaultV1.address,
         asset: zeroAddress,
@@ -375,7 +324,7 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(NonPositiveInputError);
     });
 
-    test("should throw NonPositiveInputError when the target V2 vault mints zero shares", async ({
+    test('should throw NonPositiveInputError when the target V2 vault mints zero shares', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -383,10 +332,7 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
       const sourceVault = await vault.getData();
 
       expect(() =>
@@ -409,44 +355,38 @@ describe("MorphoVaultV1 entity tests", () => {
       ).toThrow(NonPositiveInputError);
     });
 
-    test("should return buildTx and getRequirements", async ({ client }) => {
+    test('should return buildTx and getRequirements', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       const result = vault.migrateToV2({
         userAddress: client.account.address,
         sourceVault,
         targetVault,
-        shares: parseUnits("1000", 18),
+        shares: parseUnits('1000', 18),
       });
 
       expect(result.buildTx).toBeDefined();
       expect(result.getRequirements).toBeDefined();
 
       const tx = result.buildTx();
-      expect(tx.action.type).toBe("vaultV1MigrateToV2");
+      expect(tx.action.type).toBe('vaultV1MigrateToV2');
       expect(tx.action.args.sourceVault).toBe(SteakhouseUsdcVaultV1.address);
-      expect(tx.action.args.targetVault).toBe(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-      );
+      expect(tx.action.args.targetVault).toBe(SkyMoneyUsdcRiskCapitalVaultV2.address);
       expect(tx.data).toBeDefined();
       expect(tx.value).toBe(0n);
     });
 
-    test("should throw NegativeInputError when slippageTolerance is negative", async ({
+    test('should throw NegativeInputError when slippageTolerance is negative', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -454,15 +394,11 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       expect(() =>
@@ -470,13 +406,13 @@ describe("MorphoVaultV1 entity tests", () => {
           userAddress: client.account.address,
           sourceVault,
           targetVault,
-          shares: parseUnits("1000", 18),
+          shares: parseUnits('1000', 18),
           slippageTolerance: -1n,
         }),
       ).toThrow(NegativeInputError);
     });
 
-    test("should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX", async ({
+    test('should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -484,15 +420,11 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       expect(() =>
@@ -500,13 +432,13 @@ describe("MorphoVaultV1 entity tests", () => {
           userAddress: client.account.address,
           sourceVault,
           targetVault,
-          shares: parseUnits("1000", 18),
+          shares: parseUnits('1000', 18),
           slippageTolerance: MAX_SLIPPAGE_TOLERANCE + 1n,
         }),
       ).toThrow(ExcessiveSlippageToleranceError);
     });
 
-    test("should throw VaultAssetMismatchError when V1 and V2 have different underlying assets", async ({
+    test('should throw VaultAssetMismatchError when V1 and V2 have different underlying assets', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -514,18 +446,11 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(
-            AvantgardeWethConservativeVaultV2.address,
-            client,
-          ),
+        getData: () => fetchAccrualVaultV2(AvantgardeWethConservativeVaultV2.address, client),
       });
 
       expect(() =>
@@ -533,35 +458,29 @@ describe("MorphoVaultV1 entity tests", () => {
           userAddress: client.account.address,
           sourceVault,
           targetVault,
-          shares: parseUnits("1000", 18),
+          shares: parseUnits('1000', 18),
         }),
       ).toThrow(VaultAssetMismatchError);
     });
 
-    test("should accept slippageTolerance of exactly 0n", async ({
-      client,
-    }) => {
+    test('should accept slippageTolerance of exactly 0n', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       const result = vault.migrateToV2({
         userAddress: client.account.address,
         sourceVault,
         targetVault,
-        shares: parseUnits("1000", 18),
+        shares: parseUnits('1000', 18),
         slippageTolerance: 0n,
       });
 
@@ -570,7 +489,7 @@ describe("MorphoVaultV1 entity tests", () => {
       expect(tx.data).toBeDefined();
     });
 
-    test("should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE", async ({
+    test('should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -578,22 +497,18 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       const result = vault.migrateToV2({
         userAddress: client.account.address,
         sourceVault,
         targetVault,
-        shares: parseUnits("1000", 18),
+        shares: parseUnits('1000', 18),
         slippageTolerance: MAX_SLIPPAGE_TOLERANCE,
       });
 
@@ -603,9 +518,9 @@ describe("MorphoVaultV1 entity tests", () => {
     });
 
     vaultBundlesV1Test(
-      "should return classic approval requirement for V1 shares when supportSignature is false",
+      'should return classic approval requirement for V1 shares when supportSignature is false',
       async ({ client }) => {
-        const shares = parseUnits("1000", 18);
+        const shares = parseUnits('1000', 18);
         await client.deal({
           erc20: SteakhouseUsdcVaultV1.address,
           amount: shares,
@@ -616,15 +531,11 @@ describe("MorphoVaultV1 entity tests", () => {
             supportSignature: false,
           }),
         ).morpho;
-        const vault = morphoClient.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
         const sourceVault = await vault.getData();
         await seedVaultV2DeadDeposits(client, {
-          getData: () =>
-            fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+          getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
         });
         const targetVault = await fetchAccrualVaultV2(
           SkyMoneyUsdcRiskCapitalVaultV2.address,
@@ -644,15 +555,15 @@ describe("MorphoVaultV1 entity tests", () => {
 
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Requirement is not an approval transaction");
+          throw new Error('Requirement is not an approval transaction');
         }
       },
     );
 
     vaultBundlesV1Test(
-      "should return requirement for V1 shares when supportSignature is true",
+      'should return requirement for V1 shares when supportSignature is true',
       async ({ client }) => {
-        const shares = parseUnits("1000", 18);
+        const shares = parseUnits('1000', 18);
         await client.deal({
           erc20: SteakhouseUsdcVaultV1.address,
           amount: shares,
@@ -663,15 +574,11 @@ describe("MorphoVaultV1 entity tests", () => {
             supportSignature: true,
           }),
         ).morpho;
-        const vault = morphoClient.vaultV1(
-          SteakhouseUsdcVaultV1.address,
-          mainnet.id,
-        );
+        const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
         const sourceVault = await vault.getData();
         await seedVaultV2DeadDeposits(client, {
-          getData: () =>
-            fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+          getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
         });
         const targetVault = await fetchAccrualVaultV2(
           SkyMoneyUsdcRiskCapitalVaultV2.address,
@@ -692,41 +599,33 @@ describe("MorphoVaultV1 entity tests", () => {
     );
   });
 
-  describe("migrateToV2 submitter independence", () => {
-    const OTHER_USER: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+  describe('migrateToV2 submitter independence', () => {
+    const OTHER_USER: Address = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 
-    test("builds for a userAddress different from client.account", async ({
-      client,
-    }) => {
+    test('builds for a userAddress different from client.account', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       const targetVault = await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, client),
       });
 
       const result = vault.migrateToV2({
         userAddress: OTHER_USER,
         sourceVault,
         targetVault,
-        shares: parseUnits("1000", 18),
+        shares: parseUnits('1000', 18),
       });
 
-      expect(result.buildTx().action.args.sourceVault).toBe(
-        SteakhouseUsdcVaultV1.address,
-      );
+      expect(result.buildTx().action.args.sourceVault).toBe(SteakhouseUsdcVaultV1.address);
     });
 
-    test("builds tx with public client (no account)", async ({ client }) => {
+    test('builds tx with public client (no account)', async ({ client }) => {
       const publicClient = createPublicClient({
         chain: mainnet,
         transport: http(client.transport.url),
@@ -736,18 +635,11 @@ describe("MorphoVaultV1 entity tests", () => {
           supportSignature: false,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV1(
-        SteakhouseUsdcVaultV1.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV1(SteakhouseUsdcVaultV1.address, mainnet.id);
 
       const sourceVault = await vault.getData();
       await seedVaultV2DeadDeposits(client, {
-        getData: () =>
-          fetchAccrualVaultV2(
-            SkyMoneyUsdcRiskCapitalVaultV2.address,
-            publicClient,
-          ),
+        getData: () => fetchAccrualVaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, publicClient),
       });
       const targetVault = await fetchAccrualVaultV2(
         SkyMoneyUsdcRiskCapitalVaultV2.address,
@@ -758,7 +650,7 @@ describe("MorphoVaultV1 entity tests", () => {
         userAddress: OTHER_USER,
         sourceVault,
         targetVault,
-        shares: parseUnits("1000", 18),
+        shares: parseUnits('1000', 18),
       });
 
       const tx = result.buildTx();

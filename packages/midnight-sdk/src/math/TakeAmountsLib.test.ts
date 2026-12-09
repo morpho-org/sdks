@@ -4,26 +4,23 @@ import {
   getChainAddress,
   MathLib,
   NegativeValueError,
-} from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { describe, expect, test } from "vitest";
+} from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { describe, expect, test } from 'vitest';
 
-import { createFixtures } from "../__test__/fixtures.js";
-import { MAX_TICK } from "../constants.js";
-import {
-  PriceGreaterThanOneError,
-  SettlementFeeExceedsPriceError,
-} from "../errors.js";
-import { TakeAmountsLib } from "./TakeAmountsLib.js";
-import { TickLib } from "./TickLib.js";
+import { createFixtures } from '../__test__/fixtures.js';
+import { MAX_TICK } from '../constants.js';
+import { PriceGreaterThanOneError, SettlementFeeExceedsPriceError } from '../errors.js';
+import { TakeAmountsLib } from './TakeAmountsLib.js';
+import { TickLib } from './TickLib.js';
 
 const { baseOffer } = createFixtures({
-  midnight: getChainAddress(ChainId.BaseMainnet, "midnight"),
-  ecrecoverRatifier: getChainAddress(ChainId.BaseMainnet, "ecrecoverRatifier"),
+  midnight: getChainAddress(ChainId.BaseMainnet, 'midnight'),
+  ecrecoverRatifier: getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier'),
 });
 
-describe("TakeAmountsLib.prices", () => {
-  test("default: prices", () => {
+describe('TakeAmountsLib.prices', () => {
+  test('default: prices', () => {
     const prices = TakeAmountsLib.prices({
       offer: { buy: true, tick: MAX_TICK },
       settlementFee: 1n,
@@ -35,7 +32,7 @@ describe("TakeAmountsLib.prices", () => {
     });
   });
 
-  test("error: prices NegativeValueError", () => {
+  test('error: prices NegativeValueError', () => {
     expect(() =>
       TakeAmountsLib.prices({
         offer: baseOffer(),
@@ -44,7 +41,7 @@ describe("TakeAmountsLib.prices", () => {
     ).toThrow(NegativeValueError);
   });
 
-  test("error: SettlementFeeExceedsPriceError", () => {
+  test('error: SettlementFeeExceedsPriceError', () => {
     const offer = baseOffer({ buy: true, tick: 2n });
 
     expect(() =>
@@ -56,8 +53,8 @@ describe("TakeAmountsLib.prices", () => {
   });
 });
 
-describe("TakeAmountsLib.buyerAssetsToUnits", () => {
-  test("behavior: buy offers round borrower max units up", () => {
+describe('TakeAmountsLib.buyerAssetsToUnits', () => {
+  test('behavior: buy offers round borrower max units up', () => {
     const offer = { buy: true, tick: 5_000n };
     const price = TickLib.tickToPrice(offer.tick);
 
@@ -67,10 +64,10 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
         targetBuyerAssets: 123n,
         settlementFee: 0n,
       }),
-    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: "Up" }));
+    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: 'Up' }));
   });
 
-  test("behavior: sell offers round lender min units down", () => {
+  test('behavior: sell offers round lender min units down', () => {
     const offer = baseOffer({ buy: false, tick: 5_000n });
     const price = TickLib.tickToPrice(offer.tick);
 
@@ -80,10 +77,10 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
         targetBuyerAssets: 123n,
         settlementFee: 0n,
       }),
-    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: "Down" }));
+    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: 'Down' }));
   });
 
-  test("behavior: sell offers include settlement fee in buyer price", () => {
+  test('behavior: sell offers include settlement fee in buyer price', () => {
     const offer = baseOffer({ buy: false, tick: 5_000n });
     const settlementFee = 1_000000000000n;
     const price = TickLib.tickToPrice(offer.tick) + settlementFee;
@@ -94,15 +91,12 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
         targetBuyerAssets: 123n,
         settlementFee,
       }),
-    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: "Down" }));
+    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: 'Down' }));
   });
 
-  test("behavior: returned units forward to the reachable target buyer assets", () => {
+  test('behavior: returned units forward to the reachable target buyer assets', () => {
     const settlementFee = 1_000000000000n;
-    const cases = [
-      baseOffer({ buy: true, tick: 5_000n }),
-      baseOffer({ buy: false, tick: 5_000n }),
-    ];
+    const cases = [baseOffer({ buy: true, tick: 5_000n }), baseOffer({ buy: false, tick: 5_000n })];
 
     for (const offer of cases) {
       const { buyerPrice } = TakeAmountsLib.prices({
@@ -113,7 +107,7 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
         123_456789000000000000n,
         buyerPrice,
         MathLib.WAD,
-        offer.buy ? "Down" : "Up",
+        offer.buy ? 'Down' : 'Up',
       );
       const units = TakeAmountsLib.buyerAssetsToUnits({
         offer,
@@ -121,18 +115,13 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
         settlementFee,
       });
 
-      expect(
-        MathLib.mulDiv(
-          units,
-          buyerPrice,
-          MathLib.WAD,
-          offer.buy ? "Down" : "Up",
-        ),
-      ).toBe(targetBuyerAssets);
+      expect(MathLib.mulDiv(units, buyerPrice, MathLib.WAD, offer.buy ? 'Down' : 'Up')).toBe(
+        targetBuyerAssets,
+      );
     }
   });
 
-  test("error: NegativeValueError", () => {
+  test('error: NegativeValueError', () => {
     const offer = baseOffer();
 
     expect(() =>
@@ -151,7 +140,7 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
     ).toThrow(NegativeValueError);
   });
 
-  test("error: DivisionByZeroError", () => {
+  test('error: DivisionByZeroError', () => {
     expect(() =>
       TakeAmountsLib.buyerAssetsToUnits({
         offer: baseOffer({ buy: false, tick: 0n }),
@@ -161,7 +150,7 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
     ).toThrow(DivisionByZeroError);
   });
 
-  test("error: SettlementFeeExceedsPriceError", () => {
+  test('error: SettlementFeeExceedsPriceError', () => {
     const offer = baseOffer({ buy: true, tick: 2n });
 
     expect(() =>
@@ -173,7 +162,7 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
     ).toThrow(SettlementFeeExceedsPriceError);
   });
 
-  test("error: PriceGreaterThanOneError", () => {
+  test('error: PriceGreaterThanOneError', () => {
     expect(() =>
       TakeAmountsLib.buyerAssetsToUnits({
         offer: baseOffer({ buy: false, tick: MAX_TICK }),
@@ -184,8 +173,8 @@ describe("TakeAmountsLib.buyerAssetsToUnits", () => {
   });
 });
 
-describe("TakeAmountsLib.sellerAssetsToUnits", () => {
-  test("behavior: buy offers round seller units up after settlement fee", () => {
+describe('TakeAmountsLib.sellerAssetsToUnits', () => {
+  test('behavior: buy offers round seller units up after settlement fee', () => {
     const offer = { buy: true, tick: 5_000n };
     const settlementFee = 1_000000000000n;
     const price = TickLib.tickToPrice(offer.tick) - settlementFee;
@@ -196,10 +185,10 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
         targetSellerAssets: 123n,
         settlementFee,
       }),
-    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: "Up" }));
+    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: 'Up' }));
   });
 
-  test("behavior: sell offers round seller units down", () => {
+  test('behavior: sell offers round seller units down', () => {
     const offer = baseOffer({ buy: false, tick: 5_000n });
     const price = TickLib.tickToPrice(offer.tick);
 
@@ -209,15 +198,12 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
         targetSellerAssets: 123n,
         settlementFee: 1_000000000000n,
       }),
-    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: "Down" }));
+    ).toBe(TakeAmountsLib.toUnits({ assets: 123n, price, rounding: 'Down' }));
   });
 
-  test("behavior: returned units forward to the reachable target seller assets", () => {
+  test('behavior: returned units forward to the reachable target seller assets', () => {
     const settlementFee = 1_000000000000n;
-    const cases = [
-      baseOffer({ buy: true, tick: 5_000n }),
-      baseOffer({ buy: false, tick: 5_000n }),
-    ];
+    const cases = [baseOffer({ buy: true, tick: 5_000n }), baseOffer({ buy: false, tick: 5_000n })];
 
     for (const offer of cases) {
       const { sellerPrice } = TakeAmountsLib.prices({
@@ -228,7 +214,7 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
         123_456789000000000000n,
         sellerPrice,
         MathLib.WAD,
-        offer.buy ? "Down" : "Up",
+        offer.buy ? 'Down' : 'Up',
       );
       const units = TakeAmountsLib.sellerAssetsToUnits({
         offer,
@@ -236,18 +222,13 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
         settlementFee,
       });
 
-      expect(
-        MathLib.mulDiv(
-          units,
-          sellerPrice,
-          MathLib.WAD,
-          offer.buy ? "Down" : "Up",
-        ),
-      ).toBe(targetSellerAssets);
+      expect(MathLib.mulDiv(units, sellerPrice, MathLib.WAD, offer.buy ? 'Down' : 'Up')).toBe(
+        targetSellerAssets,
+      );
     }
   });
 
-  test("error: DivisionByZeroError", () => {
+  test('error: DivisionByZeroError', () => {
     const offer = baseOffer({ buy: true, tick: 2n });
 
     expect(() =>
@@ -259,7 +240,7 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
     ).toThrow(DivisionByZeroError);
   });
 
-  test("error: NegativeValueError", () => {
+  test('error: NegativeValueError', () => {
     const offer = baseOffer();
 
     expect(() =>
@@ -279,8 +260,8 @@ describe("TakeAmountsLib.sellerAssetsToUnits", () => {
   });
 });
 
-describe("TakeAmountsLib.toUnits", () => {
-  test("behavior: rounded-up units are at most one above rounded-down units", () => {
+describe('TakeAmountsLib.toUnits', () => {
+  test('behavior: rounded-up units are at most one above rounded-down units', () => {
     fc.assert(
       fc.property(
         fc.bigInt({ min: 0n, max: MathLib.WAD * MathLib.WAD }),
@@ -289,12 +270,12 @@ describe("TakeAmountsLib.toUnits", () => {
           const down = TakeAmountsLib.toUnits({
             assets,
             price,
-            rounding: "Down",
+            rounding: 'Down',
           });
           const up = TakeAmountsLib.toUnits({
             assets,
             price,
-            rounding: "Up",
+            rounding: 'Up',
           });
 
           expect(up === down || up === down + 1n).toBe(true);
@@ -304,42 +285,42 @@ describe("TakeAmountsLib.toUnits", () => {
     );
   });
 
-  test("error: NegativeValueError", () => {
+  test('error: NegativeValueError', () => {
     expect(() =>
       TakeAmountsLib.toUnits({
         assets: -1n,
         price: MathLib.WAD,
-        rounding: "Down",
+        rounding: 'Down',
       }),
     ).toThrow(NegativeValueError);
     expect(() =>
       TakeAmountsLib.toUnits({
         assets: 1n,
         price: -1n,
-        rounding: "Down",
+        rounding: 'Down',
       }),
     ).toThrow(NegativeValueError);
   });
 
-  test("error: DivisionByZeroError", () => {
+  test('error: DivisionByZeroError', () => {
     expect(() =>
       TakeAmountsLib.toUnits({
         assets: 1n,
         price: 0n,
-        rounding: "Down",
+        rounding: 'Down',
       }),
     ).toThrow(DivisionByZeroError);
   });
 });
 
-describe("TakeAmountsLib.toUnitsAtTick", () => {
-  test("behavior: matches generic conversion at the tick price", () => {
+describe('TakeAmountsLib.toUnitsAtTick', () => {
+  test('behavior: matches generic conversion at the tick price', () => {
     fc.assert(
       fc.property(
         fc.record({
           assets: fc.bigInt({ min: 0n, max: MathLib.WAD * MathLib.WAD }),
           tick: fc.bigInt({ min: 2n, max: MAX_TICK }),
-          rounding: fc.constantFrom("Up" as const, "Down" as const),
+          rounding: fc.constantFrom('Up' as const, 'Down' as const),
         }),
         ({ assets, tick, rounding }) => {
           expect(TakeAmountsLib.toUnitsAtTick({ assets, tick, rounding })).toBe(

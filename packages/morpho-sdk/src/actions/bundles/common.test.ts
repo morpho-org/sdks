@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import fc from 'fast-check';
 import {
   decodeAbiParameters,
   maxUint256,
@@ -7,9 +7,11 @@ import {
   signatureToCompactSignature,
   toHex,
   zeroHash,
-} from "viem";
-import { describe, expect, expectTypeOf, test } from "vitest";
-import type { BundleSharesPermit } from "../../index.js";
+} from 'viem';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
+import type { BundleSharesPermit } from '../../index.js';
+
 import {
   AmbiguousRequirementSignaturesError,
   type BundlesFundingArgs,
@@ -28,61 +30,51 @@ import {
   type PermitRequirementSignature,
   type TokenRequirementSignature,
   UnsupportedRequirementSignatureError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   getBundlesSharesPermit,
   getBundlesTokenPermit,
   resolveBundlesFunding,
   selectBundlesSharesPermitSignature,
   selectBundlesTokenRequirementSignature,
-} from "./common.js";
+} from './common.js';
 
-const owner = "0x0000000000000000000000000000000000000001" as const;
-const vault = "0x0000000000000000000000000000000000000002" as const;
-const spender = "0x0000000000000000000000000000000000000003" as const;
+const owner = '0x0000000000000000000000000000000000000001' as const;
+const vault = '0x0000000000000000000000000000000000000002' as const;
+const spender = '0x0000000000000000000000000000000000000003' as const;
 const signature = serializeSignature({
   r: toHex(1n, { size: 32 }),
   s: toHex(2n, { size: 32 }),
   yParity: 0,
 });
 
-describe("resolveBundlesFunding", () => {
-  test("behavior: preserves exclusive token and native amounts", () => {
+describe('resolveBundlesFunding', () => {
+  test('behavior: preserves exclusive token and native amounts', () => {
     fc.assert(
-      fc.property(
-        fc.bigInt({ min: 1n, max: maxUint256 }),
-        fc.boolean(),
-        (assets, native) => {
-          const funding: BundlesFundingArgs = native
-            ? { nativeAmount: assets }
-            : { amount: assets };
-          expect(resolveBundlesFunding(funding)).toEqual({
-            assets,
-            value: native ? assets : 0n,
-          });
-        },
-      ),
+      fc.property(fc.bigInt({ min: 1n, max: maxUint256 }), fc.boolean(), (assets, native) => {
+        const funding: BundlesFundingArgs = native ? { nativeAmount: assets } : { amount: assets };
+        expect(resolveBundlesFunding(funding)).toEqual({
+          assets,
+          value: native ? assets : 0n,
+        });
+      }),
       { numRuns: 100 },
     );
   });
 
-  test("error: typed runtime boundaries", () => {
+  test('error: typed runtime boundaries', () => {
     expect(() =>
       resolveBundlesFunding({
         amount: 1n,
         nativeAmount: 1n,
       } as unknown as BundlesFundingArgs),
     ).toThrow(MixedBundlesFundingError);
-    expect(() => resolveBundlesFunding({ amount: -1n })).toThrow(
-      NegativeInputError,
-    );
-    expect(() => resolveBundlesFunding({ nativeAmount: 0n })).toThrow(
-      NonPositiveInputError,
-    );
+    expect(() => resolveBundlesFunding({ amount: -1n })).toThrow(NegativeInputError);
+    expect(() => resolveBundlesFunding({ nativeAmount: 0n })).toThrow(NonPositiveInputError);
   });
 });
 
-describe("getBundlesSharesPermit", () => {
+describe('getBundlesSharesPermit', () => {
   const permit = {
     args: {
       owner,
@@ -93,7 +85,7 @@ describe("getBundlesSharesPermit", () => {
       signature,
     },
     action: {
-      type: "permit",
+      type: 'permit',
       args: { spender, amount: 7n, deadline: 11n, nonce: 9n },
     },
   } satisfies PermitRequirementSignature;
@@ -102,27 +94,22 @@ describe("getBundlesSharesPermit", () => {
     { deadline: -1n, error: NonPositiveInputError },
     { deadline: 0n, error: NonPositiveInputError },
     { deadline: maxUint256 + 1n, error: InputExceedsMaxError },
-  ])(
-    "error: rejects bundle and signed permit deadline $deadline",
-    ({ deadline, error }) => {
-      expect(() => getBundlesSharesPermit({ vault, deadline })).toThrow(error);
-      expect(() =>
-        getBundlesSharesPermit({
-          vault,
-          deadline: 13n,
-          requirementSignature: {
-            ...permit,
-            args: { ...permit.args, deadline },
-          },
-        }),
-      ).toThrow(error);
-    },
-  );
+  ])('error: rejects bundle and signed permit deadline $deadline', ({ deadline, error }) => {
+    expect(() => getBundlesSharesPermit({ vault, deadline })).toThrow(error);
+    expect(() =>
+      getBundlesSharesPermit({
+        vault,
+        deadline: 13n,
+        requirementSignature: {
+          ...permit,
+          args: { ...permit.args, deadline },
+        },
+      }),
+    ).toThrow(error);
+  });
 
-  test("behavior: accepts maxUint256 for the bundle and signed permit", () => {
-    expect(
-      getBundlesSharesPermit({ vault, deadline: maxUint256 }).deadline,
-    ).toBe(maxUint256);
+  test('behavior: accepts maxUint256 for the bundle and signed permit', () => {
+    expect(getBundlesSharesPermit({ vault, deadline: maxUint256 }).deadline).toBe(maxUint256);
     expect(
       getBundlesSharesPermit({
         vault,
@@ -135,10 +122,8 @@ describe("getBundlesSharesPermit", () => {
     ).toBe(maxUint256);
   });
 
-  test("default", () => {
-    expectTypeOf<
-      ReturnType<typeof getBundlesSharesPermit>
-    >().toEqualTypeOf<BundleSharesPermit>();
+  test('default', () => {
+    expectTypeOf<ReturnType<typeof getBundlesSharesPermit>>().toEqualTypeOf<BundleSharesPermit>();
     expect(getBundlesSharesPermit({ vault, deadline: 13n })).toEqual({
       value: 0n,
       nonce: 0n,
@@ -159,7 +144,7 @@ describe("getBundlesSharesPermit", () => {
     ).toMatchObject({ value: 7n, nonce: 9n, deadline: 11n, v: 27 });
   });
 
-  test("behavior: accepts a maxUint256 share permit for a smaller amount", () => {
+  test('behavior: accepts a maxUint256 share permit for a smaller amount', () => {
     const unlimitedPermit = {
       ...permit,
       args: { ...permit.args, amount: maxUint256 },
@@ -181,7 +166,7 @@ describe("getBundlesSharesPermit", () => {
     ).toMatchObject({ value: maxUint256 });
   });
 
-  test("error: BundlesPermitMismatchError", () => {
+  test('error: BundlesPermitMismatchError', () => {
     expect(() =>
       getBundlesSharesPermit({
         vault,
@@ -193,7 +178,7 @@ describe("getBundlesSharesPermit", () => {
       }),
     ).toThrow(BundlesPermitMismatchError);
   });
-  test("error: BundlesPermitMismatchError on amount disagreement", () => {
+  test('error: BundlesPermitMismatchError on amount disagreement', () => {
     expect(() =>
       getBundlesSharesPermit({
         vault,
@@ -212,7 +197,7 @@ describe("getBundlesSharesPermit", () => {
       }),
     ).toThrow(BundlesPermitMismatchError);
   });
-  test("error: BundlesPermitMismatchError on nonce disagreement", () => {
+  test('error: BundlesPermitMismatchError on nonce disagreement', () => {
     expect(() =>
       getBundlesSharesPermit({
         vault,
@@ -230,7 +215,7 @@ describe("getBundlesSharesPermit", () => {
       }),
     ).toThrow(BundlesPermitMismatchError);
   });
-  test("behavior: omitted action nonce falls back to the signed nonce", () => {
+  test('behavior: omitted action nonce falls back to the signed nonce', () => {
     const { nonce: _omitted, ...actionArgs } = permit.action.args;
     expect(
       getBundlesSharesPermit({
@@ -244,7 +229,7 @@ describe("getBundlesSharesPermit", () => {
     ).toMatchObject({ nonce: permit.args.nonce });
   });
 
-  test("behavior: permit tuple round-trips across valid scalar inputs", () => {
+  test('behavior: permit tuple round-trips across valid scalar inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -284,7 +269,7 @@ describe("getBundlesSharesPermit", () => {
   });
 });
 
-describe("getBundlesTokenPermit", () => {
+describe('getBundlesTokenPermit', () => {
   const params = { userAddress: owner, token: vault, spender, amount: 7n };
   const permit = {
     args: {
@@ -296,26 +281,26 @@ describe("getBundlesTokenPermit", () => {
       signature,
     },
     action: {
-      type: "permit",
+      type: 'permit',
       args: { spender, amount: 7n, deadline: 11n, nonce: 9n },
     },
   } satisfies Erc2612RequirementSignature;
   const permit2 = {
-    args: { ...permit.args, signature: "0x1234" },
+    args: { ...permit.args, signature: '0x1234' },
     action: {
-      type: "permit2SignatureTransfer",
+      type: 'permit2SignatureTransfer',
       args: { spender, amount: 7n, deadline: 11n, nonce: 9n },
     },
   } satisfies Permit2SignatureTransferRequirementSignature;
 
-  test("default: returns the empty permit for allowance funding", () => {
-    expect(getBundlesTokenPermit(params)).toEqual({ kind: 0, data: "0x" });
+  test('default: returns the empty permit for allowance funding', () => {
+    expect(getBundlesTokenPermit(params)).toEqual({ kind: 0, data: '0x' });
   });
 
   test.each([
-    { label: "serialized", signature },
+    { label: 'serialized', signature },
     {
-      label: "compact",
+      label: 'compact',
       signature: serializeCompactSignature(
         signatureToCompactSignature({
           r: toHex(1n, { size: 32 }),
@@ -324,32 +309,24 @@ describe("getBundlesTokenPermit", () => {
         }),
       ),
     },
-  ])(
-    "behavior: encodes a $label ERC-2612 permit",
-    ({ signature: encodedSignature }) => {
-      const tokenPermit = getBundlesTokenPermit({
-        ...params,
-        requirementSignature: {
-          ...permit,
-          args: { ...permit.args, signature: encodedSignature },
-        },
-      });
-      expect(tokenPermit.kind).toBe(1);
-      expect(
-        decodeAbiParameters(
-          [
-            { type: "uint256" },
-            { type: "uint8" },
-            { type: "bytes32" },
-            { type: "bytes32" },
-          ],
-          tokenPermit.data,
-        ),
-      ).toEqual([11n, 27, toHex(1n, { size: 32 }), toHex(2n, { size: 32 })]);
-    },
-  );
+  ])('behavior: encodes a $label ERC-2612 permit', ({ signature: encodedSignature }) => {
+    const tokenPermit = getBundlesTokenPermit({
+      ...params,
+      requirementSignature: {
+        ...permit,
+        args: { ...permit.args, signature: encodedSignature },
+      },
+    });
+    expect(tokenPermit.kind).toBe(1);
+    expect(
+      decodeAbiParameters(
+        [{ type: 'uint256' }, { type: 'uint8' }, { type: 'bytes32' }, { type: 'bytes32' }],
+        tokenPermit.data,
+      ),
+    ).toEqual([11n, 27, toHex(1n, { size: 32 }), toHex(2n, { size: 32 })]);
+  });
 
-  test("behavior: encodes Permit2 SignatureTransfer with the raw signature", () => {
+  test('behavior: encodes Permit2 SignatureTransfer with the raw signature', () => {
     const tokenPermit = getBundlesTokenPermit({
       ...params,
       requirementSignature: permit2,
@@ -357,21 +334,21 @@ describe("getBundlesTokenPermit", () => {
     expect(tokenPermit.kind).toBe(2);
     expect(
       decodeAbiParameters(
-        [{ type: "uint256" }, { type: "uint256" }, { type: "bytes" }],
+        [{ type: 'uint256' }, { type: 'uint256' }, { type: 'bytes' }],
         tokenPermit.data,
       ),
-    ).toEqual([9n, 11n, "0x1234"]);
+    ).toEqual([9n, 11n, '0x1234']);
   });
 
-  test("error: UnsupportedRequirementSignatureError", () => {
+  test('error: UnsupportedRequirementSignatureError', () => {
     const requirementSignature = {
       args: { ...permit.args },
-      action: { type: "permit2", args: { ...permit.action.args } },
+      action: { type: 'permit2', args: { ...permit.action.args } },
     } as unknown as TokenRequirementSignature;
 
-    expect(() =>
-      getBundlesTokenPermit({ ...params, requirementSignature }),
-    ).toThrow(UnsupportedRequirementSignatureError);
+    expect(() => getBundlesTokenPermit({ ...params, requirementSignature })).toThrow(
+      UnsupportedRequirementSignatureError,
+    );
   });
 
   test.each([
@@ -379,7 +356,7 @@ describe("getBundlesTokenPermit", () => {
     { overrides: { token: spender }, error: DepositAssetMismatchError },
     { overrides: { amount: 8n }, error: DepositAmountMismatchError },
     { overrides: { spender: owner }, error: DepositSpenderMismatchError },
-  ])("error: $error.name", ({ overrides, error }) => {
+  ])('error: $error.name', ({ overrides, error }) => {
     expect(() =>
       getBundlesTokenPermit({
         ...params,
@@ -389,7 +366,7 @@ describe("getBundlesTokenPermit", () => {
     ).toThrow(error);
   });
 
-  test("error: DepositAmountMismatchError for an inconsistent action amount", () => {
+  test('error: DepositAmountMismatchError for an inconsistent action amount', () => {
     expect(() =>
       getBundlesTokenPermit({
         ...params,
@@ -406,7 +383,7 @@ describe("getBundlesTokenPermit", () => {
 
   test.each([
     {
-      field: "deadline",
+      field: 'deadline',
       requirementSignature: {
         ...permit,
         action: {
@@ -416,7 +393,7 @@ describe("getBundlesTokenPermit", () => {
       },
     },
     {
-      field: "nonce",
+      field: 'nonce',
       requirementSignature: {
         ...permit2,
         action: {
@@ -426,36 +403,33 @@ describe("getBundlesTokenPermit", () => {
       },
     },
   ])(
-    "error: BundlesRequirementSignatureMismatchError for inconsistent $field",
+    'error: BundlesRequirementSignatureMismatchError for inconsistent $field',
     ({ requirementSignature }) => {
-      expect(() =>
-        getBundlesTokenPermit({ ...params, requirementSignature }),
-      ).toThrow(BundlesRequirementSignatureMismatchError);
+      expect(() => getBundlesTokenPermit({ ...params, requirementSignature })).toThrow(
+        BundlesRequirementSignatureMismatchError,
+      );
     },
   );
 
-  test("error: BundlesRequirementSignatureMismatchError preserves the malformed-signature cause", () => {
+  test('error: BundlesRequirementSignatureMismatchError preserves the malformed-signature cause', () => {
     let thrown: unknown;
     try {
       getBundlesTokenPermit({
         ...params,
         requirementSignature: {
           ...permit,
-          args: { ...permit.args, signature: "0x1234" },
+          args: { ...permit.args, signature: '0x1234' },
         },
       });
     } catch (error) {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(BundlesRequirementSignatureMismatchError);
-    expect(thrown).toHaveProperty(
-      "cause",
-      expect.any(BundlesPermitMismatchError),
-    );
+    expect(thrown).toHaveProperty('cause', expect.any(BundlesPermitMismatchError));
   });
 });
 
-describe("selectBundlesSharesPermitSignature", () => {
+describe('selectBundlesSharesPermitSignature', () => {
   const permit = {
     args: {
       owner,
@@ -466,52 +440,45 @@ describe("selectBundlesSharesPermitSignature", () => {
       signature,
     },
     action: {
-      type: "permit",
+      type: 'permit',
       args: { spender, amount: 7n, deadline: 11n, nonce: 9n },
     },
   } satisfies PermitRequirementSignature;
   const expected = { spender, amount: 7n, deadline: 11n };
 
-  test("default", () => {
-    expect(selectBundlesSharesPermitSignature([permit], expected)).toEqual(
-      permit,
-    );
-    expect(selectBundlesSharesPermitSignature(undefined, expected)).toBe(
-      undefined,
-    );
+  test('default', () => {
+    expect(selectBundlesSharesPermitSignature([permit], expected)).toEqual(permit);
+    expect(selectBundlesSharesPermitSignature(undefined, expected)).toBe(undefined);
   });
 
   test.each([
-    ["spender", { spender: owner }],
-    ["amount", { amount: 6n }],
-    ["deadline", { deadline: 12n }],
-  ] as const)(
-    "error: BundlesPermitMismatchError for a different %s",
-    (field, change) => {
-      expect(() =>
-        selectBundlesSharesPermitSignature(
-          [
-            {
-              args: { ...permit.args, ...change },
-              action: {
-                ...permit.action,
-                args: { ...permit.action.args, ...change },
-              },
+    ['spender', { spender: owner }],
+    ['amount', { amount: 6n }],
+    ['deadline', { deadline: 12n }],
+  ] as const)('error: BundlesPermitMismatchError for a different %s', (field, change) => {
+    expect(() =>
+      selectBundlesSharesPermitSignature(
+        [
+          {
+            args: { ...permit.args, ...change },
+            action: {
+              ...permit.action,
+              args: { ...permit.action.args, ...change },
             },
-          ],
-          expected,
-        ),
-      ).toThrowError(
-        expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field,
-        }),
-      );
-    },
-  );
+          },
+        ],
+        expected,
+      ),
+    ).toThrowError(
+      expect.objectContaining({
+        name: 'BundlesPermitMismatchError',
+        field,
+      }),
+    );
+  });
 
   test.each([7n, 8n, 10n, maxUint256])(
-    "behavior: accepts a signed amount of %s at or above the requirement",
+    'behavior: accepts a signed amount of %s at or above the requirement',
     (signedAmount) => {
       const signed = {
         args: { ...permit.args, amount: signedAmount },
@@ -520,13 +487,11 @@ describe("selectBundlesSharesPermitSignature", () => {
           args: { ...permit.action.args, amount: signedAmount },
         },
       };
-      expect(selectBundlesSharesPermitSignature([signed], expected)).toEqual(
-        signed,
-      );
+      expect(selectBundlesSharesPermitSignature([signed], expected)).toEqual(signed);
     },
   );
 
-  test("error: BundlesPermitMismatchError when the signed amount is below the requirement", () => {
+  test('error: BundlesPermitMismatchError when the signed amount is below the requirement', () => {
     const signedAmount = 6n;
     expect(() =>
       selectBundlesSharesPermitSignature(
@@ -543,15 +508,15 @@ describe("selectBundlesSharesPermitSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "amount",
+        name: 'BundlesPermitMismatchError',
+        field: 'amount',
         expected: `at least ${expected.amount}`,
         actual: String(signedAmount),
       }),
     );
   });
 
-  test("behavior: accepts a larger amount without a ceiling", () => {
+  test('behavior: accepts a larger amount without a ceiling', () => {
     expect(
       selectBundlesSharesPermitSignature(
         [
@@ -572,7 +537,7 @@ describe("selectBundlesSharesPermitSignature", () => {
     );
   });
 
-  test("error: BundlesPermitMismatchError when the signed amount differs from its action", () => {
+  test('error: BundlesPermitMismatchError when the signed amount differs from its action', () => {
     expect(() =>
       selectBundlesSharesPermitSignature(
         [
@@ -585,16 +550,16 @@ describe("selectBundlesSharesPermitSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "amount",
-        expected: "7",
-        actual: "8",
+        name: 'BundlesPermitMismatchError',
+        field: 'amount',
+        expected: '7',
+        actual: '8',
       }),
     );
   });
 });
 
-describe("selectBundlesTokenRequirementSignature", () => {
+describe('selectBundlesTokenRequirementSignature', () => {
   const permit = {
     args: {
       owner,
@@ -605,54 +570,45 @@ describe("selectBundlesTokenRequirementSignature", () => {
       signature,
     },
     action: {
-      type: "permit",
+      type: 'permit',
       args: { spender, amount: 7n, deadline: 11n, nonce: 9n },
     },
   } satisfies PermitRequirementSignature;
   const permit2 = {
-    args: { ...permit.args, signature: "0x1234" },
+    args: { ...permit.args, signature: '0x1234' },
     action: {
-      type: "permit2SignatureTransfer",
+      type: 'permit2SignatureTransfer',
       args: { ...permit.action.args },
     },
   } satisfies Permit2SignatureTransferRequirementSignature;
 
   const expected = { spender, amount: 7n, deadline: 11n };
 
-  test("default", () => {
-    expect(selectBundlesTokenRequirementSignature([permit], expected)).toEqual(
-      permit,
-    );
-    expect(selectBundlesTokenRequirementSignature([permit2], expected)).toEqual(
-      permit2,
-    );
-    expect(
-      selectBundlesTokenRequirementSignature(undefined, expected),
-    ).toBeUndefined();
+  test('default', () => {
+    expect(selectBundlesTokenRequirementSignature([permit], expected)).toEqual(permit);
+    expect(selectBundlesTokenRequirementSignature([permit2], expected)).toEqual(permit2);
+    expect(selectBundlesTokenRequirementSignature(undefined, expected)).toBeUndefined();
   });
 
   test.each([
-    ["spender", { spender: owner }],
-    ["amount", { amount: 8n }],
-    ["deadline", { deadline: 12n }],
-  ] as const)(
-    "error: BundlesPermitMismatchError for a different %s",
-    (field, change) => {
-      expect(() =>
-        selectBundlesTokenRequirementSignature([permit], {
-          ...expected,
-          ...change,
-        }),
-      ).toThrowError(
-        expect.objectContaining({
-          name: "BundlesPermitMismatchError",
-          field,
-        }),
-      );
-    },
-  );
+    ['spender', { spender: owner }],
+    ['amount', { amount: 8n }],
+    ['deadline', { deadline: 12n }],
+  ] as const)('error: BundlesPermitMismatchError for a different %s', (field, change) => {
+    expect(() =>
+      selectBundlesTokenRequirementSignature([permit], {
+        ...expected,
+        ...change,
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        name: 'BundlesPermitMismatchError',
+        field,
+      }),
+    );
+  });
 
-  test("error: BundlesPermitMismatchError reports the divergent action amount", () => {
+  test('error: BundlesPermitMismatchError reports the divergent action amount', () => {
     const divergentAmount = expected.amount + 1n;
     expect(() =>
       selectBundlesTokenRequirementSignature(
@@ -669,15 +625,15 @@ describe("selectBundlesTokenRequirementSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "amount",
+        name: 'BundlesPermitMismatchError',
+        field: 'amount',
         expected: String(expected.amount),
         actual: String(divergentAmount),
       }),
     );
   });
 
-  test("error: BundlesPermitMismatchError reports the divergent action deadline", () => {
+  test('error: BundlesPermitMismatchError reports the divergent action deadline', () => {
     const divergentDeadline = expected.deadline + 1n;
     expect(() =>
       selectBundlesTokenRequirementSignature(
@@ -694,15 +650,15 @@ describe("selectBundlesTokenRequirementSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "deadline",
+        name: 'BundlesPermitMismatchError',
+        field: 'deadline',
         expected: String(expected.deadline),
         actual: String(divergentDeadline),
       }),
     );
   });
 
-  test("error: BundlesPermitMismatchError for a divergent ERC-2612 action nonce", () => {
+  test('error: BundlesPermitMismatchError for a divergent ERC-2612 action nonce', () => {
     expect(() =>
       selectBundlesTokenRequirementSignature(
         [
@@ -718,13 +674,13 @@ describe("selectBundlesTokenRequirementSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "nonce",
+        name: 'BundlesPermitMismatchError',
+        field: 'nonce',
       }),
     );
   });
 
-  test("error: BundlesPermitMismatchError for a divergent Permit2 action nonce", () => {
+  test('error: BundlesPermitMismatchError for a divergent Permit2 action nonce', () => {
     expect(() =>
       selectBundlesTokenRequirementSignature(
         [
@@ -740,13 +696,13 @@ describe("selectBundlesTokenRequirementSignature", () => {
       ),
     ).toThrowError(
       expect.objectContaining({
-        name: "BundlesPermitMismatchError",
-        field: "nonce",
+        name: 'BundlesPermitMismatchError',
+        field: 'nonce',
       }),
     );
   });
 
-  test("behavior: accepts a permit whose action omits nonce", () => {
+  test('behavior: accepts a permit whose action omits nonce', () => {
     const { nonce: _omitted, ...actionArgs } = permit.action.args;
     expect(
       selectBundlesTokenRequirementSignature(
@@ -761,9 +717,9 @@ describe("selectBundlesTokenRequirementSignature", () => {
     ).toEqual(expect.objectContaining({ args: permit.args }));
   });
 
-  test("error: AmbiguousRequirementSignaturesError for both token signature kinds", () => {
-    expect(() =>
-      selectBundlesTokenRequirementSignature([permit, permit2], expected),
-    ).toThrow(AmbiguousRequirementSignaturesError);
+  test('error: AmbiguousRequirementSignaturesError for both token signature kinds', () => {
+    expect(() => selectBundlesTokenRequirementSignature([permit, permit2], expected)).toThrow(
+      AmbiguousRequirementSignaturesError,
+    );
   });
 });

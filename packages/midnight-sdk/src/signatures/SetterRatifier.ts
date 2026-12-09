@@ -1,27 +1,21 @@
-import { type BigIntish, deepFreeze } from "@morpho-org/morpho-ts";
-import {
-  decodeAbiParameters,
-  encodeAbiParameters,
-  type Hash,
-  type Hex,
-} from "viem";
-import { InvalidTreeError } from "../errors.js";
-import { type IOffer, Offer } from "../offers/index.js";
-import type { Payload } from "./Payload.js";
-import { Ratifier } from "./Ratifier.js";
-import type {
-  SetterRatifierDataRequest,
-  SetterRatifierRatifyRequest,
-} from "./ratifierRequests.js";
-import { parseStandardRatifierTree } from "./standardRatifierInternal.js";
-import type { RatifierTreeInput } from "./TreeUtils.js";
-import { type TreeProof, TreeUtils } from "./TreeUtils.js";
-import { requireTreeItem } from "./treeMathInternal.js";
+import { type BigIntish, deepFreeze } from '@morpho-org/morpho-ts';
+import { decodeAbiParameters, encodeAbiParameters, type Hash, type Hex } from 'viem';
+
+import type { Payload } from './Payload.js';
+import type { SetterRatifierDataRequest, SetterRatifierRatifyRequest } from './ratifierRequests.js';
+import type { RatifierTreeInput } from './TreeUtils.js';
+
+import { InvalidTreeError } from '../errors.js';
+import { type IOffer, Offer } from '../offers/index.js';
+import { Ratifier } from './Ratifier.js';
+import { parseStandardRatifierTree } from './standardRatifierInternal.js';
+import { requireTreeItem } from './treeMathInternal.js';
+import { type TreeProof, TreeUtils } from './TreeUtils.js';
 
 const setterRatifierDataAbi = [
-  { name: "root", type: "bytes32" },
-  { name: "leafIndex", type: "uint256" },
-  { name: "proof", type: "bytes32[]" },
+  { name: 'root', type: 'bytes32' },
+  { name: 'leafIndex', type: 'uint256' },
+  { name: 'proof', type: 'bytes32[]' },
 ] as const;
 
 /**
@@ -185,10 +179,7 @@ export namespace SetterRatifierUtils {
    * ```
    */
   export function decodeRatifierData(data: Hex): DecodedSetterRatifierData {
-    const [root, leafIndex, proof] = decodeAbiParameters(
-      setterRatifierDataAbi,
-      data,
-    );
+    const [root, leafIndex, proof] = decodeAbiParameters(setterRatifierDataAbi, data);
 
     return deepFreeze({ root, leafIndex, proof: [...proof] });
   }
@@ -206,8 +197,11 @@ export namespace SetterRatifierUtils {
    * @throws {InvalidTreeError} when the proof does not include `offer` in `root`.
    * @example
    * ```ts
-   * import { SetterRatifierUtils } from "@morpho-org/midnight-sdk";
+   * import { type Offer, SetterRatifierUtils } from "@morpho-org/midnight-sdk";
+   * import type { Hex } from "viem";
    *
+   * declare const offer: Offer;
+   * declare const ratifierData: Hex;
    * const decoded = SetterRatifierUtils.verifyRatifierData({
    *   offer,
    *   ratifierData,
@@ -228,7 +222,7 @@ export namespace SetterRatifierUtils {
         proof: decoded.proof,
       })
     ) {
-      throw new InvalidTreeError("Ratifier data proof does not include offer.");
+      throw new InvalidTreeError('Ratifier data proof does not include offer.');
     }
 
     return decoded;
@@ -250,7 +244,7 @@ export namespace SetterRatifierUtils {
    * @throws {InvalidOfferGroupError} when raw standalone offers from one maker repeat an explicit group id.
    * @example
    * ```ts
-   * import { Offer, SetterRatifier, Tree } from "@morpho-org/midnight-sdk";
+   * import { Offer, SetterRatifierUtils, Tree } from "@morpho-org/midnight-sdk";
    * import { zeroAddress } from "viem";
    *
    * const offer = Offer.create({
@@ -288,7 +282,7 @@ export namespace SetterRatifierUtils {
   export function ratifierData(params: SetterRatifierDataParams): Hex {
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: params.tree,
-      label: "Setter",
+      label: 'Setter',
     });
     const proof = TreeUtils.buildProof({ tree, leafIndex: params.leafIndex });
 
@@ -352,12 +346,10 @@ export namespace SetterRatifierUtils {
    * console.log(items.length);
    * ```
    */
-  export function ratify(params: {
-    readonly tree: RatifierTreeInput;
-  }): readonly Payload.Item[] {
+  export function ratify(params: { readonly tree: RatifierTreeInput }): readonly Payload.Item[] {
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: params.tree,
-      label: "Setter",
+      label: 'Setter',
     });
 
     const proofs = TreeUtils.buildProofs({
@@ -393,7 +385,7 @@ export namespace SetterRatifier {
    * ```
    */
   export function ratifierData(request: SetterRatifierDataRequest): Hex {
-    const tree = parseStandardRatifierTree(request.tree, "setter");
+    const tree = parseStandardRatifierTree(request.tree, 'setter');
     return SetterRatifierUtils.ratifierData({ ...request, tree });
   }
 
@@ -411,10 +403,8 @@ export namespace SetterRatifier {
    * }
    * ```
    */
-  export function ratify(
-    request: SetterRatifierRatifyRequest,
-  ): readonly Payload.Item[] {
-    const tree = parseStandardRatifierTree(request.tree, "setter");
+  export function ratify(request: SetterRatifierRatifyRequest): readonly Payload.Item[] {
+    const tree = parseStandardRatifierTree(request.tree, 'setter');
     return SetterRatifierUtils.ratify({ ...request, tree });
   }
 

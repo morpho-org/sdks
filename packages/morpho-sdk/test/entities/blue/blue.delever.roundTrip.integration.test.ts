@@ -1,17 +1,10 @@
-import {
-  MarketParams,
-  MathLib,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { markets } from "@morpho-org/morpho-test";
-import { etchZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
-import {
-  getChainAddresses,
-  isShippedZeroExLeverageBundle,
-} from "@morpho-org/morpho-ts";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+import { MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { markets } from '@morpho-org/morpho-test';
+import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
+import { getChainAddresses, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -27,31 +20,29 @@ import {
   maxUint256,
   parseAbi,
   parseUnits,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { assert, beforeAll, describe, expect, vi } from "vitest";
-import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
-import { getSafeLtv } from "../../../src/helpers/ltv.js";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { assert, beforeAll, describe, expect, vi } from 'vitest';
+
+import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
+import { getSafeLtv } from '../../../src/helpers/ltv.js';
 import {
   fetchZeroExQuote,
   leverageDeadline,
   morphoViemExtension,
   type ZeroExQuote,
-} from "../../../src/index.js";
-import {
-  executeZeroExPoolMover,
-  zeroExMovedPoolQuotes,
-} from "../../fixtures/zeroExMovedPool.js";
-import { readZeroExPermitDeadline } from "../../fixtures/zeroExQuote.js";
-import { zeroExRecording } from "../../fixtures/zeroExRecordedQuotes.js";
+} from '../../../src/index.js';
+import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
+import { readZeroExPermitDeadline } from '../../fixtures/zeroExQuote.js';
+import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
   type RecordedZeroExRoute,
   recordedZeroExRoutes,
-} from "../../fixtures/zeroExRecordedRoutes.js";
+} from '../../fixtures/zeroExRecordedRoutes.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
-} from "../../helpers/shippedZeroExLeverageBundle.js";
+} from '../../helpers/shippedZeroExLeverageBundle.js';
 import {
   baseLeverageForkUrl,
   leverageRoundTripTimeout,
@@ -63,23 +54,22 @@ import {
   recordedZeroExFetch,
   registerRecordedZeroExLeverageBundle,
   sendInNextBlockAs,
-} from "../../helpers/zeroExLeverageFork.js";
+} from '../../helpers/zeroExLeverageFork.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
 const { bundle, user, slippage } = zeroExRecording;
 const deleverRoute = recordedZeroExRoutes.find(
-  (route) => route.label === "Base WETH to USDC small exact input",
+  (route) => route.label === 'Base WETH to USDC small exact input',
 ) as RecordedZeroExRoute;
 const marketParams = markets[base.id].usdc_eth;
-const collateral = parseUnits("1", 18);
-const debt = parseUnits("100", 6);
+const collateral = parseUnits('1', 18);
+const debt = parseUnits('100', 6);
 
 const forkAt = (forkBlockNumber: bigint | undefined) =>
   createViemTest(base, {
@@ -90,7 +80,7 @@ const forkAt = (forkBlockNumber: bigint | undefined) =>
 
 const recordedTest = forkAt(BigInt(deleverRoute.response.blockNumber));
 const wbtcDeleverRoute = recordedZeroExRoutes.find(
-  (route) => route.label === "Ethereum WBTC to USDC exact input (5 fills)",
+  (route) => route.label === 'Ethereum WBTC to USDC exact input (5 fills)',
 ) as RecordedZeroExRoute;
 /**
  * Ethereum fork at the recorded WBTC route's block. Base's cbBTC to USDC recording does not replay: its Kipseli fill
@@ -100,23 +90,21 @@ const wbtcRecordedTest = createViemTest(mainnet, {
   forkUrl:
     process.env.MAINNET_RPC_URL ??
     getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET) ??
-    "https://gateway.tenderly.co/public/mainnet",
+    'https://gateway.tenderly.co/public/mainnet',
   chainId: mainnet.id,
   forkBlockNumber: BigInt(wbtcDeleverRoute.response.blockNumber),
 });
 /** Ethereum WBTC (8 decimals) / USDC (6 decimals) Blue market, the pair the recorded WBTC route sells. */
 const wbtcUsdcMarketParams = new MarketParams({
   loanToken: zeroExRecording[mainnet.id].usdc,
-  collateralToken: getAddress("0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"),
-  oracle: "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
-  irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
-  lltv: parseUnits("86", 16),
+  collateralToken: getAddress('0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599'),
+  oracle: '0xDddd770BADd886dF3864029e4B377B5F6a2B6b83',
+  irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
+  lltv: parseUnits('86', 16),
 });
 /** Second account of the cross-account tests, unrelated to the recording's user. */
-const otherUser = getAddress("0x3333333333333333333333333333333333333333");
-const movedPoolTest = forkAt(
-  BigInt(zeroExMovedPoolQuotes.delever.mover.blockNumber),
-);
+const otherUser = getAddress('0x3333333333333333333333333333333333333333');
+const movedPoolTest = forkAt(BigInt(zeroExMovedPoolQuotes.delever.mover.blockNumber));
 const liveTest = forkAt(liveBaseForkBlock);
 
 beforeAll(() => {
@@ -136,7 +124,7 @@ const readPosition = async (
   const [, borrowShares, positionCollateral] = await client.readContract({
     address: getChainAddresses(client.chain.id).blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [params.id, account],
   });
   return { borrowShares, collateral: positionCollateral };
@@ -151,13 +139,10 @@ const readAccountBalances = (
     client.readContract({
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
-  return Promise.all([
-    balanceOf(params.loanToken),
-    balanceOf(params.collateralToken),
-  ]);
+  return Promise.all([balanceOf(params.loanToken), balanceOf(params.collateralToken)]);
 };
 
 /** Supplies `collateralAssets` for `account` and borrows `borrowed` against it, in the next block. */
@@ -177,7 +162,7 @@ const openPosition = async (
 ) => {
   const { blue } = getChainAddresses(client.chain.id);
   await client.impersonateAccount({ address: account });
-  await client.setBalance({ address: account, value: parseUnits("1", 18) });
+  await client.setBalance({ address: account, value: parseUnits('1', 18) });
   await client.deal({
     erc20: params.collateralToken,
     account,
@@ -190,7 +175,7 @@ const openPosition = async (
         to: params.collateralToken,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [blue, maxUint256],
         }),
       },
@@ -198,15 +183,15 @@ const openPosition = async (
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "supplyCollateral",
-          args: [params, collateralAssets, account, "0x"],
+          functionName: 'supplyCollateral',
+          args: [params, collateralAssets, account, '0x'],
         }),
       },
       {
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "borrow",
+          functionName: 'borrow',
           args: [params, borrowed, 0n, account, account],
         }),
       },
@@ -216,7 +201,7 @@ const openPosition = async (
 
 /** Runtime code of an oracle whose `price()` (any call) returns `price`: PUSH32 price, MSTORE at 0, RETURN 32 bytes. */
 const constantPriceOracleCode = (price: bigint): Hex =>
-  `0x7f${price.toString(16).padStart(64, "0")}60005260206000f3`;
+  `0x7f${price.toString(16).padStart(64, '0')}60005260206000f3`;
 
 /** Opens the user's position on the fork and builds a Delever from `quoteFor`'s quote, with the data read just before. */
 const buildDelever = async (
@@ -236,8 +221,8 @@ const buildDelever = async (
   const borrowed = debtFor(
     await client.readContract({
       address: params.oracle,
-      abi: parseAbi(["function price() view returns (uint256)"]),
-      functionName: "price",
+      abi: parseAbi(['function price() view returns (uint256)']),
+      functionName: 'price',
     }),
   );
   await etchZeroExLeverageBundle(client, bundle);
@@ -247,13 +232,11 @@ const buildDelever = async (
     params,
     collateralAssets,
   });
-  const market = client
-    .extend(morphoViemExtension())
-    .morpho.blue(params, client.chain.id);
+  const market = client.extend(morphoViemExtension()).morpho.blue(params, client.chain.id);
   const leverageData = await market.getLeverageData({ userAddress: user });
   assert(leverageData.market.price != null);
   const quote = await quoteFor(leverageDeadline(leverageData));
-  assert(quote.mode === "exactInput");
+  assert(quote.mode === 'exactInput');
   const { timestamp: now } = await client.getBlock();
   const delever = market.delever({
     userAddress: user,
@@ -273,9 +256,9 @@ const repaidInLatestBlock = async (
   const repays = await client.getContractEvents({
     address: getChainAddresses(client.chain.id).blue,
     abi: blueAbi,
-    eventName: "Repay",
+    eventName: 'Repay',
     args: { id: params.id, onBehalf: account },
-    fromBlock: "latest",
+    fromBlock: 'latest',
   });
   return repays.reduce((total, { args }) => total + (args.assets ?? 0n), 0n);
 };
@@ -328,12 +311,8 @@ const deleverRoundTrip = async (
   const totalRepaid = await repaidInLatestBlock(client, { params });
   // The whole swap output repays debt, surplus included: none leaves the position.
   expect(totalRepaid).toBeGreaterThanOrEqual(quote.minBuyAmount);
-  expect(await readAccountBalances(client, { params })).toEqual(
-    userBalancesBefore,
-  );
-  const borrowAssetsAfter = leverageData.market.toBorrowAssets(
-    after.borrowShares,
-  );
+  expect(await readAccountBalances(client, { params })).toEqual(userBalancesBefore);
+  const borrowAssetsAfter = leverageData.market.toBorrowAssets(after.borrowShares);
   expect(borrowAssetsAfter).toBeLessThan(leverageData.position.borrowAssets);
   expect(await readBundleBalances(client, params)).toEqual(balancesBefore);
   expect(await routerBalances()).toEqual(routerBalancesBefore);
@@ -343,27 +322,24 @@ const deleverRoundTrip = async (
 const recordedDeleverQuote = (deadline: bigint) =>
   fetchZeroExQuote({
     chainId: base.id,
-    kind: "delever",
+    kind: 'delever',
     marketParams,
     userAddress: user,
     amount: deleverRoute.amount,
     slippage,
     deadline,
-    apiKey: "recorded",
+    apiKey: 'recorded',
     fetch: recordedZeroExFetch(deleverRoute.response),
   });
 
 /** The bundle's loan-token and collateral-token balances, in that order. */
-const readBundleBalances = (
-  client: AnvilTestClient,
-  params: MarketParams = marketParams,
-) =>
+const readBundleBalances = (client: AnvilTestClient, params: MarketParams = marketParams) =>
   Promise.all(
     [params.loanToken, params.collateralToken].map((token) =>
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [bundle],
       }),
     ),
@@ -371,7 +347,7 @@ const readBundleBalances = (
 
 // 0x Settler's minimum-output revert, raised when the swap delivers less than its slippage struct's floor.
 const settlerErrorsAbi = parseAbi([
-  "error TooMuchSlippage(address token, uint256 expected, uint256 actual)",
+  'error TooMuchSlippage(address token, uint256 expected, uint256 actual)',
 ]);
 
 /**
@@ -436,9 +412,7 @@ const expectDeleverRevert = async (
     .catch((e: unknown) => e);
   assert(error instanceof BaseError);
   if (errorName !== undefined) {
-    const reverted = error.walk(
-      (e) => e instanceof ContractFunctionRevertedError,
-    );
+    const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
     assert(reverted instanceof ContractFunctionRevertedError);
     expect(reverted.data?.errorName).toBe(errorName);
     errorArgs?.(reverted.data?.args ?? []);
@@ -457,14 +431,14 @@ const expectDeleverRevert = async (
   });
   await client.mine({ blocks: 1 });
   const receipt = await client.getTransactionReceipt({ hash });
-  expect(receipt.status).toBe("reverted");
+  expect(receipt.status).toBe('reverted');
   expect(await readAccounts()).toEqual(before);
   expect(await readBundleBalances(client)).toEqual(balancesBefore);
 };
 
-describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethereum forks", () => {
+describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethereum forks', () => {
   recordedTest(
-    "replays a recorded exact-input quote against ZeroExLeverageBundlesV1 deployed at its taker",
+    'replays a recorded exact-input quote against ZeroExLeverageBundlesV1 deployed at its taker',
     async ({ client }) => {
       await deleverRoundTrip(client as AnvilTestClient, {
         quoteFor: recordedDeleverQuote,
@@ -474,7 +448,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   recordedTest(
-    "deadline: a Base AMM-only Delever the SDK quoted with its deadline lands at quote + 301 s, one second past the permit deadline 0x writes by default",
+    'deadline: a Base AMM-only Delever the SDK quoted with its deadline lands at quote + 301 s, one second past the permit deadline 0x writes by default',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       // 0x's default permit deadline is the quote block's timestamp plus 300 seconds.
@@ -493,22 +467,20 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         },
       });
 
-      expect((await anvilClient.getBlock()).timestamp).toBe(
-        defaultDeadline + 1n,
-      );
+      expect((await anvilClient.getBlock()).timestamp).toBe(defaultDeadline + 1n);
     },
     leverageRoundTripTimeout,
   );
 
   recordedTest(
-    "[INV-14] [S-5] behavior: the recorded quote also delevers through a bundle only registered with registerCustomAddresses, on its code check, with no token approval",
+    '[INV-14] [S-5] behavior: the recorded quote also delevers through a bundle only registered with registerCustomAddresses, on its code check, with no token approval',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       unshipZeroExLeverageBundle(base.id);
       try {
         expect(isShippedZeroExLeverageBundle(base.id, bundle)).toBe(false);
         // Observes the RPC calls without changing them, to see the bundle's code read.
-        const request = vi.spyOn(anvilClient, "request");
+        const request = vi.spyOn(anvilClient, 'request');
         const { requirements } = await deleverRoundTrip(anvilClient, {
           quoteFor: recordedDeleverQuote,
         });
@@ -520,14 +492,11 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
             ])[]
           ).filter(
             ([{ method, params }]) =>
-              method === "eth_getCode" &&
-              isAddressEqual((params as readonly [Address])[0], bundle),
+              method === 'eth_getCode' && isAddressEqual((params as readonly [Address])[0], bundle),
           ),
         ).toHaveLength(1);
         // Delever pulls no token, so the only requirement is the authorization.
-        expect(requirements.map(({ action }) => action.type)).toEqual([
-          "blueAuthorization",
-        ]);
+        expect(requirements.map(({ action }) => action.type)).toEqual(['blueAuthorization']);
       } finally {
         shipZeroExLeverageBundle(base.id, bundle);
       }
@@ -556,24 +525,17 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         requirements: await delever.getRequirements(),
         data: encodeFunctionData({
           abi: zeroExLeverageBundlesV1Abi,
-          functionName: "zeroExLeverageBundlesV1Delever",
-          args: [
-            args[0],
-            args[1],
-            signedFloor,
-            args[3],
-            args[4],
-            args[5],
-          ] as never,
+          functionName: 'zeroExLeverageBundlesV1Delever',
+          args: [args[0], args[1], signedFloor, args[3], args[4], args[5]] as never,
         }),
-        errorName: "InsufficientOutput",
+        errorName: 'InsufficientOutput',
       });
     },
     leverageRoundTripTimeout,
   );
 
   recordedTest(
-    "maxIn error: with the bundle holding enough collateral for the pull, a signed maxCollateralToSell one wei below the AllowanceHolder amount still makes the Delever revert and nothing moves, while the original calldata from the same state delevers",
+    'maxIn error: with the bundle holding enough collateral for the pull, a signed maxCollateralToSell one wei below the AllowanceHolder amount still makes the Delever revert and nothing moves, while the original calldata from the same state delevers',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { quote, delever } = await buildDelever(anvilClient, {
@@ -583,22 +545,15 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         abi: zeroExLeverageBundlesV1Abi,
         data: delever.buildTx().data,
       });
-      assert(quote.mode === "exactInput");
+      assert(quote.mode === 'exactInput');
       expect(args[1]).toBe(quote.sellAmount);
 
       await expectDeleverRevert(anvilClient, {
         requirements: await delever.getRequirements(),
         data: encodeFunctionData({
           abi: zeroExLeverageBundlesV1Abi,
-          functionName: "zeroExLeverageBundlesV1Delever",
-          args: [
-            args[0],
-            quote.sellAmount - 1n,
-            args[2],
-            args[3],
-            args[4],
-            args[5],
-          ] as never,
+          functionName: 'zeroExLeverageBundlesV1Delever',
+          args: [args[0], quote.sellAmount - 1n, args[2], args[3], args[4], args[5]] as never,
         }),
         beforeRevert: () =>
           anvilClient.deal({
@@ -629,15 +584,14 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       });
       const tx = delever.buildTx();
       const deadline = leverageData.block.timestamp + 3_600n;
-      expect(
-        decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-          .args?.[5],
-      ).toBe(deadline);
+      expect(decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[5]).toBe(
+        deadline,
+      );
 
       await expectDeleverRevert(anvilClient, {
         requirements: await delever.getRequirements(),
         data: tx.data,
-        errorName: "DeadlinePassed",
+        errorName: 'DeadlinePassed',
         timestamp: deadline + 1n,
       });
     },
@@ -645,7 +599,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   recordedTest(
-    "S-13 behavior: a position already above LLTV − 0.5% delevers onchain, its worst fill lowering the LTV",
+    'S-13 behavior: a position already above LLTV − 0.5% delevers onchain, its worst fill lowering the LTV',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       // Debt at LLTV − 0.25% of the collateral's oracle value: past the SDK's buffered cap, still healthy on Blue.
@@ -653,10 +607,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       const { leverageData, delever } = await buildDelever(anvilClient, {
         quoteFor: recordedDeleverQuote,
         debtFor: (price) =>
-          MathLib.wMulDown(
-            MathLib.mulDivDown(collateral, price, ORACLE_PRICE_SCALE),
-            ltv,
-          ),
+          MathLib.wMulDown(MathLib.mulDivDown(collateral, price, ORACLE_PRICE_SCALE), ltv),
       });
       const ltvBefore = leverageData.position.ltv;
       assert(ltvBefore != null);
@@ -684,7 +635,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   recordedTest(
-    "S-30 behavior: a Settler 0x pauses after the data read still executes the swap onchain, within the signed bounds",
+    'S-30 behavior: a Settler 0x pauses after the data read still executes the swap onchain, within the signed bounds',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       await deleverRoundTrip(anvilClient, {
@@ -713,17 +664,10 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         requirements: await delever.getRequirements(),
         data: encodeFunctionData({
           abi: zeroExLeverageBundlesV1Abi,
-          functionName: "zeroExLeverageBundlesV1Delever",
-          args: [
-            args[0],
-            args[1],
-            args[2],
-            args[3],
-            tighterMaxLtv,
-            args[5],
-          ] as never,
+          functionName: 'zeroExLeverageBundlesV1Delever',
+          args: [args[0], args[1], args[2], args[3], tighterMaxLtv, args[5]] as never,
         }),
-        errorName: "LtvExceeded",
+        errorName: 'LtvExceeded',
         beforeRevert: () => pauseTakerSettler(anvilClient),
       });
     },
@@ -744,7 +688,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         anvilClient.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "isAuthorized",
+          functionName: 'isAuthorized',
           args: [account, bundle],
         });
       expect(await isAuthorized(user)).toBe(true);
@@ -752,7 +696,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       await anvilClient.impersonateAccount({ address: otherUser });
       await anvilClient.setBalance({
         address: otherUser,
-        value: parseUnits("1", 18),
+        value: parseUnits('1', 18),
       });
       expect(await readPosition(anvilClient, { account: otherUser })).toEqual({
         borrowShares: 0n,
@@ -764,7 +708,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         data: delever.buildTx().data,
         from: otherUser,
         // Blue underflows repaying the signed minRepayAssets for an account without debt (panic 0x11).
-        errorName: "Panic",
+        errorName: 'Panic',
         errorArgs: ([code]) => expect(code).toBe(0x11n),
       });
 
@@ -776,9 +720,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         from: user,
         txs: [delever.buildTx()],
       });
-      expect((await readPosition(anvilClient)).collateral).toBeLessThan(
-        before.collateral,
-      );
+      expect((await readPosition(anvilClient)).collateral).toBeLessThan(before.collateral);
     },
     leverageRoundTripTimeout,
   );
@@ -803,7 +745,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         anvilClient.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "isAuthorized",
+          functionName: 'isAuthorized',
           args: [account, bundle],
         });
       const userBefore = await readPosition(anvilClient);
@@ -823,24 +765,20 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       });
 
       expect(await readPosition(anvilClient)).toEqual(userBefore);
-      expect(await readAccountBalances(anvilClient)).toEqual(
-        userBalancesBefore,
-      );
+      expect(await readAccountBalances(anvilClient)).toEqual(userBalancesBefore);
       expect(await isAuthorized(user)).toBe(true);
       expect(await repaidInLatestBlock(anvilClient)).toBe(0n);
       const otherAfter = await readPosition(anvilClient, {
         account: otherUser,
       });
-      expect(otherAfter.collateral).toBe(
-        otherBefore.collateral - quote.sellAmount,
-      );
+      expect(otherAfter.collateral).toBe(otherBefore.collateral - quote.sellAmount);
       expect(otherAfter.borrowShares).toBeLessThan(otherBefore.borrowShares);
-      expect(
-        await repaidInLatestBlock(anvilClient, { account: otherUser }),
-      ).toBeGreaterThanOrEqual(quote.minBuyAmount);
-      expect(
-        await readAccountBalances(anvilClient, { account: otherUser }),
-      ).toEqual(otherBalancesBefore);
+      expect(await repaidInLatestBlock(anvilClient, { account: otherUser })).toBeGreaterThanOrEqual(
+        quote.minBuyAmount,
+      );
+      expect(await readAccountBalances(anvilClient, { account: otherUser })).toEqual(
+        otherBalancesBefore,
+      );
       expect(await readBundleBalances(anvilClient)).toEqual(bundleBefore);
     },
     leverageRoundTripTimeout,
@@ -869,8 +807,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         txs: await delever.getRequirements(),
       });
       const before = await readPosition(anvilClient);
-      const [userLoanBefore, userCollateralBefore] =
-        await readAccountBalances(anvilClient);
+      const [userLoanBefore, userCollateralBefore] = await readAccountBalances(anvilClient);
       const bundleBefore = await readBundleBalances(anvilClient);
 
       await sendInNextBlockAs(anvilClient, {
@@ -880,15 +817,8 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
             to: bundle,
             data: encodeFunctionData({
               abi: zeroExLeverageBundlesV1Abi,
-              functionName: "zeroExLeverageBundlesV1Delever",
-              args: [
-                args[0],
-                maxCollateralToSell,
-                args[2],
-                args[3],
-                args[4],
-                args[5],
-              ] as never,
+              functionName: 'zeroExLeverageBundlesV1Delever',
+              args: [args[0], maxCollateralToSell, args[2], args[3], args[4], args[5]] as never,
             }),
           },
         ],
@@ -901,17 +831,13 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         await anvilClient.getContractEvents({
           address: marketParams.loanToken,
           abi: erc20Abi,
-          eventName: "Transfer",
+          eventName: 'Transfer',
           args: { to: bundle },
-          fromBlock: "latest",
+          fromBlock: 'latest',
         })
-      ).reduce(
-        (total, { args: transfer }) => total + (transfer.value ?? 0n),
-        0n,
-      );
+      ).reduce((total, { args: transfer }) => total + (transfer.value ?? 0n), 0n);
       const repaid = await repaidInLatestBlock(anvilClient);
-      const [userLoanAfter, userCollateralAfter] =
-        await readAccountBalances(anvilClient);
+      const [userLoanAfter, userCollateralAfter] = await readAccountBalances(anvilClient);
       const surplus = userLoanAfter - userLoanBefore;
       expect(repaid).toBeGreaterThanOrEqual(args[2] as bigint);
       expect(after.borrowShares).toBe(0n);
@@ -924,7 +850,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
     leverageRoundTripTimeout,
   );
 
-  const oracleMoveLtv = marketParams.lltv - parseUnits("6", 16);
+  const oracleMoveLtv = marketParams.lltv - parseUnits('6', 16);
 
   recordedTest(
     "S-13 error: a tiny Delever signed at its position's LTV reverts with LtvExceeded and moves nothing when the oracle price drops 1% before execution (a revert is acceptable, a loss is not)",
@@ -955,7 +881,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
       await expectDeleverRevert(anvilClient, {
         requirements: await delever.getRequirements(),
         data: tx.data,
-        errorName: "LtvExceeded",
+        errorName: 'LtvExceeded',
         beforeRevert: () =>
           anvilClient.setCode({
             address: marketParams.oracle,
@@ -1007,54 +933,44 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
           borrowAssets,
           MathLib.mulDivDown(collateralAssets, newPrice, ORACLE_PRICE_SCALE),
         );
-      const ltvBeforeAtNewPrice = ltvAt(
-        leverageData.position.borrowAssets,
-        collateral,
-      );
+      const ltvBeforeAtNewPrice = ltvAt(leverageData.position.borrowAssets, collateral);
       const ltvAfter = ltvAt(
         leverageData.market.toBorrowAssets(after.borrowShares),
         after.collateral,
       );
       expect(ltvAfter).toBeLessThan(ltvBeforeAtNewPrice);
       expect(ltvAfter).toBeLessThan(args[4] as bigint);
-      expect(await repaidInLatestBlock(anvilClient)).toBeGreaterThanOrEqual(
-        args[2] as bigint,
-      );
-      expect(await readAccountBalances(anvilClient)).toEqual(
-        userBalancesBefore,
-      );
+      expect(await repaidInLatestBlock(anvilClient)).toBeGreaterThanOrEqual(args[2] as bigint);
+      expect(await readAccountBalances(anvilClient)).toEqual(userBalancesBefore);
       expect(await readBundleBalances(anvilClient)).toEqual(bundleBefore);
     },
     leverageRoundTripTimeout,
   );
 
   wbtcRecordedTest(
-    "behavior: a recorded WBTC (8 decimals) to USDC (6 decimals) quote delevers an Ethereum WBTC/USDC position, selling the quoted collateral, repaying at least minRepayAssets and lowering the LTV",
+    'behavior: a recorded WBTC (8 decimals) to USDC (6 decimals) quote delevers an Ethereum WBTC/USDC position, selling the quoted collateral, repaying at least minRepayAssets and lowering the LTV',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const params = wbtcUsdcMarketParams;
-      const collateralAssets = parseUnits("1", 8);
-      const { leverageData, quote, after } = await deleverRoundTrip(
-        anvilClient,
-        {
-          params,
-          collateralAssets,
-          // Debt above the quote's buyAmount, so the whole output repays it.
-          debtFor: () => parseUnits("30000", 6),
-          quoteFor: (deadline) =>
-            fetchZeroExQuote({
-              chainId: mainnet.id,
-              kind: "delever",
-              marketParams: params,
-              userAddress: user,
-              amount: wbtcDeleverRoute.amount,
-              slippage,
-              deadline,
-              apiKey: "recorded",
-              fetch: recordedZeroExFetch(wbtcDeleverRoute.response),
-            }),
-        },
-      );
+      const collateralAssets = parseUnits('1', 8);
+      const { leverageData, quote, after } = await deleverRoundTrip(anvilClient, {
+        params,
+        collateralAssets,
+        // Debt above the quote's buyAmount, so the whole output repays it.
+        debtFor: () => parseUnits('30000', 6),
+        quoteFor: (deadline) =>
+          fetchZeroExQuote({
+            chainId: mainnet.id,
+            kind: 'delever',
+            marketParams: params,
+            userAddress: user,
+            amount: wbtcDeleverRoute.amount,
+            slippage,
+            deadline,
+            apiKey: 'recorded',
+            fetch: recordedZeroExFetch(wbtcDeleverRoute.response),
+          }),
+      });
       expect(quote.sellAmount).toBe(wbtcDeleverRoute.amount);
       const price = leverageData.market.price;
       assert(price != null);
@@ -1070,7 +986,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   movedPoolTest(
-    "S-29 error: a Delever whose pool moves past its floor after the quote reverts and leaves the position unchanged",
+    'S-29 error: a Delever whose pool moves past its floor after the quote reverts and leaves the position unchanged',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { user: userQuote, mover } = zeroExMovedPoolQuotes.delever;
@@ -1078,13 +994,13 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         quoteFor: (deadline) =>
           fetchZeroExQuote({
             chainId: base.id,
-            kind: "delever",
+            kind: 'delever',
             marketParams,
             userAddress: user,
             amount: BigInt(userQuote.sellAmount ?? 0),
             slippage,
             deadline,
-            apiKey: "recorded",
+            apiKey: 'recorded',
             fetch: recordedZeroExFetch(userQuote),
           }),
       });
@@ -1098,7 +1014,7 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
         requirements: await delever.getRequirements(),
         data: tx.data,
         // The pool now pays less than the quote's floor, which the SDK signs as minRepayAssets (argument 2).
-        errorName: "TooMuchSlippage",
+        errorName: 'TooMuchSlippage',
         errorArgs: ([token, expected, actual]) => {
           expect(token).toBe(marketParams.loanToken);
           expect(expected).toBe(args[2]);
@@ -1121,13 +1037,13 @@ describe.sequential("MorphoBlue.delever round trip through 0x on Base and Ethere
   );
 
   liveTest.skipIf(liveBaseForkBlock == null)(
-    "delevers with a live 0x quote against ZeroExLeverageBundlesV1 deployed at its taker",
+    'delevers with a live 0x quote against ZeroExLeverageBundlesV1 deployed at its taker',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const deadline = await liveLeverageDeadline();
       const quote = await fetchZeroExQuote({
         chainId: base.id,
-        kind: "delever",
+        kind: 'delever',
         marketParams,
         userAddress: user,
         amount: deleverRoute.amount,

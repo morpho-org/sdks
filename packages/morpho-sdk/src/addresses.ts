@@ -4,7 +4,7 @@ export type {
   ChainAddresses,
   ChainDeployments,
   DeploymentRegistry,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 export {
   addresses,
   addressesRegistry,
@@ -26,4 +26,4 @@ export {
   ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
   ZERO_EX_TAKER_SUBMITTED_SETTLER_FEATURE,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';

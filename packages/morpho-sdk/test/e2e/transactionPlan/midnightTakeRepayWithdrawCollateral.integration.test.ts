@@ -1,4 +1,4 @@
-import { ORACLE_PRICE_SCALE } from "@morpho-org/blue-sdk";
+import { ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import {
   fetchAccrualPosition,
   MAX_TICK,
@@ -7,21 +7,17 @@ import {
   midnightAbi,
   Offer,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   type Chain,
@@ -30,33 +26,32 @@ import {
   maxUint256,
   parseEther,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
 import {
   buildTransactions,
   parseTransactionPlan,
   prepareMidnightTakeRepayWithdrawCollateral,
   serializeTransactionPlan,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const chain: Chain = base;
 const chainId = base.id;
 const test = createViemTest(chain, {
-  forkUrl:
-    process.env.BASE_RPC_URL ??
-    getErpcForkUrl(chainId, process.env.ERPC_SECRET),
+  forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(chainId, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_FORK_BLOCK,
   stepsTracing: false,
 });
 const { A: borrower, B: lender, C: maker, D: receiver } = E2E_MIDNIGHT_WALLETS;
-const midnight = getChainAddress(chainId, "midnight");
-const bundle = getChainAddress(chainId, "midnightBundlesV2");
-const ratifier = getChainAddress(chainId, "setterRatifier");
-const initialDebt = parseEther("0.1");
-const repayment = parseEther("0.06");
-const collateral = parseEther("10");
-const partialWithdrawal = parseEther("1");
+const midnight = getChainAddress(chainId, 'midnight');
+const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+const ratifier = getChainAddress(chainId, 'setterRatifier');
+const initialDebt = parseEther('0.1');
+const repayment = parseEther('0.06');
+const collateral = parseEther('10');
+const partialWithdrawal = parseEther('1');
 
 type Client = AnvilTestClient<Chain>;
 
@@ -106,7 +101,7 @@ async function setup(client: Client) {
       account,
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
+      functionName: 'supplyCollateral',
       args: [MarketUtils.toStruct(params), 0n, collateral, account],
     });
   }
@@ -120,25 +115,17 @@ async function setup(client: Client) {
     account: borrower,
     address: midnight,
     abi: midnightAbi,
-    functionName: "take",
-    args: [
-      seed.offer,
-      seed.ratifierData,
-      seed.units,
-      borrower,
-      borrower,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'take',
+    args: [seed.offer, seed.ratifierData, seed.units, borrower, borrower, zeroAddress, '0x'],
   });
   return params;
 }
 
-test.for(["assets", "units"] as const)(
-  "executes a restored %s-target repayment from the borrower",
+test.for(['assets', 'units'] as const)(
+  'executes a restored %s-target repayment from the borrower',
   { timeout: 120_000 },
   async (mode, { client }) => {
-    const full = mode === "units";
+    const full = mode === 'units';
     const params = await setup(client);
     const marketId = MarketUtils.toId(params);
     const filled = full ? repayment / 2n : repayment;
@@ -173,11 +160,11 @@ test.for(["assets", "units"] as const)(
       takeableOffers: cancelled ? [cancelled, offer] : [offer],
       target: full
         ? {
-            type: "units",
+            type: 'units',
             units: maxUint256,
             maxBuyerAssets: initialDebt + repayment,
           }
-        : { type: "assets", assets: repayment, minUnits: repayment },
+        : { type: 'assets', assets: repayment, minUnits: repayment },
       collateralReceiver: receiver,
       collateralWithdrawals: [
         { collateralIndex: 0n, assets: full ? maxUint256 : partialWithdrawal },
@@ -191,7 +178,7 @@ test.for(["assets", "units"] as const)(
         account: receiver,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setConsumed",
+        functionName: 'setConsumed',
         args: [cancelled.offer.group, maxUint128, receiver],
       });
     }
@@ -199,9 +186,9 @@ test.for(["assets", "units"] as const)(
     expect(restored.account).toBe(borrower);
     expect(restored.signatureRequests).toEqual([]);
     expect(restored.steps.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-      "midnightAuthorization",
-      "midnightTakeRepayWithdrawCollateral",
+      'erc20Approval',
+      'midnightAuthorization',
+      'midnightTakeRepayWithdrawCollateral',
     ]);
     const transactions = buildTransactions(restored);
     expect(transactions).toEqual(buildTransactions(plan));
@@ -211,14 +198,14 @@ test.for(["assets", "units"] as const)(
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [owner],
       });
     const debt = (account: Address) =>
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, account],
       });
     const balances = () =>
@@ -241,9 +228,7 @@ test.for(["assets", "units"] as const)(
         data,
         value,
       });
-      expect((await client.waitForTransactionReceipt({ hash })).status).toBe(
-        "success",
-      );
+      expect((await client.waitForTransactionReceipt({ hash })).status).toBe('success');
     }
     const paid = full ? initialDebt : repayment;
     const withdrawn = full ? collateral : partialWithdrawal;
@@ -254,7 +239,7 @@ test.for(["assets", "units"] as const)(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, borrower, 0n],
       }),
     ).resolves.toBe(collateral - withdrawn);

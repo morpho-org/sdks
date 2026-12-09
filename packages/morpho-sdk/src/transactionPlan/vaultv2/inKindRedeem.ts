@@ -1,25 +1,24 @@
-import type {
-  AccrualVaultV2,
-  InputMarketParams,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { vaultV2InKindRedeem } from "../../actions/vaultV2/inKindRedeem.js";
-import { getVaultV2InKindRedeemRequirements } from "../../entities/requirements/getVaultV2InKindRedeemRequirements.js";
-import { computeVaultV2InKindRedeemQuote } from "../../entities/vaultV2/inKindRedeemQuote.js";
-import { validateChainId } from "../../helpers/validate.js";
+import type { AccrualVaultV2, InputMarketParams, MarketParams } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
+import { Time } from '@morpho-org/morpho-ts';
+
 import type {
   ReferenceTimestampParams,
   Transaction,
   VaultV2InKindRedeemAction,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { selectVaultPermit } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { vaultRequirementSteps } from "../vaultRequirements.js";
+} from '../../types/index.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV2InKindRedeem } from '../../actions/vaultV2/inKindRedeem.js';
+import { getVaultV2InKindRedeemRequirements } from '../../entities/requirements/getVaultV2InKindRedeemRequirements.js';
+import { computeVaultV2InKindRedeemQuote } from '../../entities/vaultV2/inKindRedeemQuote.js';
+import { validateChainId } from '../../helpers/validate.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { selectVaultPermit } from '../permit.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { vaultRequirementSteps } from '../vaultRequirements.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -53,8 +52,7 @@ import { vaultRequirementSteps } from "../vaultRequirements.js";
  * ```
  */
 export interface VaultV2InKindRedeemPlanParams
-  extends Omit<IntentParams, "referralFee" | "deployless">,
-    ReferenceTimestampParams {
+  extends Omit<IntentParams, 'referralFee' | 'deployless'>, ReferenceTimestampParams {
   readonly vault: AccrualVaultV2;
   /** Penalty-inclusive asset amount, not a number of vault shares. */
   readonly assets: bigint;
@@ -169,22 +167,24 @@ export async function prepareVaultV2InKindRedeem(
     peak: quote.peak,
     now,
   });
-  const { approvals, signatureRequests, signatureRequestIds } =
-    vaultRequirementSteps(requirements, {
-      id: "vaultV2InKindRedeem",
+  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
+    requirements,
+    {
+      id: 'vaultV2InKindRedeem',
       chainId,
       account,
-    });
+    },
+  );
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
-          id: "vaultV2InKindRedeem",
-          label: "Redeem vault in kind",
+          id: 'vaultV2InKindRedeem',
+          label: 'Redeem vault in kind',
           action: {
-            type: "vaultV2InKindRedeem",
+            type: 'vaultV2InKindRedeem',
             inputs: { ...inputs, assets, chainId, account },
             signatureRequestIds,
           },
@@ -198,7 +198,7 @@ export async function prepareVaultV2InKindRedeem(
 
 /** @internal Encodes only the saved inputs and referenced unlimited share permit. */
 export function buildVaultV2InKindRedeem(
-  action: Extract<Action, { type: "vaultV2InKindRedeem" }>,
+  action: Extract<Action, { type: 'vaultV2InKindRedeem' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2InKindRedeemAction>> {
   const { chainId, account, assets, ...args } = action.inputs;
@@ -223,11 +223,11 @@ export function validateInKindRedeemPlanAction(
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      vault: "address",
-      adapter: "address",
-      assets: "uint256 bigint",
-      deadline: "uint256 bigint",
-      marketParamsList: "array",
+      vault: 'address',
+      adapter: 'address',
+      assets: 'uint256 bigint',
+      deadline: 'uint256 bigint',
+      marketParamsList: 'array',
     },
   });
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
@@ -238,11 +238,11 @@ export function validateInKindRedeemPlanAction(
     validatePlanFields(getPlanObject(value, marketPath), {
       path: marketPath,
       fields: {
-        loanToken: "address",
-        collateralToken: "address",
-        oracle: "address",
-        irm: "address",
-        lltv: "uint256 bigint",
+        loanToken: 'address',
+        collateralToken: 'address',
+        oracle: 'address',
+        irm: 'address',
+        lltv: 'uint256 bigint',
       },
     });
   }

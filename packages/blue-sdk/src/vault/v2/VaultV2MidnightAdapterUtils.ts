@@ -1,22 +1,16 @@
-import { MidnightMarketLib, MidnightPositionLib } from "@morpho-org/morpho-ts";
+import { MidnightMarketLib, MidnightPositionLib } from '@morpho-org/morpho-ts';
 import {
   midnightCollateralParamsAbi,
   midnightMarketAbi,
-} from "@morpho-org/morpho-ts/abis/midnight";
-import {
-  decodeAbiParameters,
-  encodeAbiParameters,
-  type Hex,
-  isAddressEqual,
-} from "viem";
-import {
-  InvalidVaultV2MidnightAdapterMarketsError,
-  VaultV2Errors,
-} from "../../errors.js";
-import { MathLib } from "../../math/index.js";
-import type { Address, BigIntish, Hash } from "../../types.js";
-import type { CapacityLimit } from "../../utils.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+} from '@morpho-org/morpho-ts/abis/midnight';
+import { decodeAbiParameters, encodeAbiParameters, type Hex, isAddressEqual } from 'viem';
+
+import type { Address, BigIntish, Hash } from '../../types.js';
+import type { CapacityLimit } from '../../utils.js';
+
+import { InvalidVaultV2MidnightAdapterMarketsError, VaultV2Errors } from '../../errors.js';
+import { MathLib } from '../../math/index.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
 /**
  * Midnight collateral fields used by Vault V2 Midnight adapter cap ids.
@@ -141,8 +135,7 @@ export interface VaultV2MidnightAdapterAccrualMarket {
 }
 
 /** Midnight market struct accepted by `IdLib.toId` and encoded as Midnight adapter liquidity data. */
-export interface IVaultV2MidnightAdapterMidnightMarket
-  extends IVaultV2MidnightAdapterMarket {
+export interface IVaultV2MidnightAdapterMidnightMarket extends IVaultV2MidnightAdapterMarket {
   /** Chain id the market is bound to. */
   readonly chainId: BigIntish;
   /** Midnight core address. */
@@ -199,9 +192,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function validateMarkets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<
-        Record<Hash, IVaultV2MidnightAdapterMarketData>
-      >;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
   ): void {
@@ -286,13 +277,11 @@ export namespace VaultV2MidnightAdapterUtils {
    * // assets is 500n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: plain-object state, positions, and timestamp mirror the class methods
+  // oxlint-disable-next-line eslint/max-params -- plain-object state, positions, and timestamp mirror the class methods
   export function realAssets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<
-        Record<Hash, IVaultV2MidnightAdapterMarketData>
-      >;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
     timestamp: BigIntish,
@@ -316,15 +305,11 @@ export namespace VaultV2MidnightAdapterUtils {
               ...market.position,
               marketLossFactor: market.market.lossFactor,
               maturity: marketData.maturity,
-              timestamp: MathLib.max(
-                requested,
-                BigInt(market.position.lastAccrual),
-              ),
+              timestamp: MathLib.max(requested, BigInt(market.position.lastAccrual)),
             });
       const denominator =
         MathLib.WAD +
-        BigInt(marketData.netRate) *
-          MathLib.zeroFloorSub(BigInt(marketData.maturity), requested);
+        BigInt(marketData.netRate) * MathLib.zeroFloorSub(BigInt(marketData.maturity), requested);
       return total + MathLib.mulDivDown(netCredit, MathLib.WAD, denominator);
     }, 0n);
   }
@@ -377,13 +362,11 @@ export namespace VaultV2MidnightAdapterUtils {
    * // markets[0]?.position.lastAccrual is 150n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: plain-object state, positions, and timestamp mirror the class methods
+  // oxlint-disable-next-line eslint/max-params -- plain-object state, positions, and timestamp mirror the class methods
   export function accrueMarkets(
     adapter: {
       readonly marketIds: readonly Hash[];
-      readonly marketData: Readonly<
-        Record<Hash, IVaultV2MidnightAdapterMarketData>
-      >;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
     },
     markets: readonly IVaultV2MidnightAdapterAccrualMarket[],
     timestamp: BigIntish,
@@ -444,9 +427,7 @@ export namespace VaultV2MidnightAdapterUtils {
    * });
    * ```
    */
-  export function marketId(
-    market: IVaultV2MidnightAdapterMidnightMarket,
-  ): Hash {
+  export function marketId(market: IVaultV2MidnightAdapterMidnightMarket): Hash {
     return MidnightMarketLib.id(
       market.midnight,
       encodeAbiParameters(
@@ -498,9 +479,7 @@ export namespace VaultV2MidnightAdapterUtils {
   export function maxWithdraw(
     adapter: {
       readonly asset: Address;
-      readonly marketData: Readonly<
-        Record<Hash, IVaultV2MidnightAdapterMarketData>
-      >;
+      readonly marketData: Readonly<Record<Hash, IVaultV2MidnightAdapterMarketData>>;
       readonly lastUpdate: BigIntish;
       readonly markets: readonly VaultV2MidnightAdapterAccrualMarket[];
     },
@@ -529,10 +508,7 @@ export namespace VaultV2MidnightAdapterUtils {
       ...held.position,
       marketLossFactor: held.market.lossFactor,
       maturity: adapter.marketData[id].maturity,
-      timestamp: MathLib.max(
-        BigInt(adapter.lastUpdate),
-        held.position.lastAccrual,
-      ),
+      timestamp: MathLib.max(BigInt(adapter.lastUpdate), held.position.lastAccrual),
     });
     return MathLib.min(credit, held.market.withdrawable);
   }
@@ -587,19 +563,19 @@ export namespace VaultV2MidnightAdapterUtils {
   export function familyCapId(
     market: Pick<
       IVaultV2MidnightAdapterMarket,
-      "collateralParams" | "rcfThreshold" | "liquidatorGate" | "enterGate"
+      'collateralParams' | 'rcfThreshold' | 'liquidatorGate' | 'enterGate'
     >,
   ): Hash {
     return VaultV2Utils.capId({
-      tag: "collateralParams/rcfThreshold/liquidatorGate/enterGate",
+      tag: 'collateralParams/rcfThreshold/liquidatorGate/enterGate',
       params: [
         {
-          type: "tuple[]",
+          type: 'tuple[]',
           components: midnightCollateralParamsAbi.components,
         },
-        { type: "uint256" },
-        { type: "address" },
-        { type: "address" },
+        { type: 'uint256' },
+        { type: 'address' },
+        { type: 'address' },
       ],
       values: [
         market.collateralParams.map((params) => ({
@@ -635,8 +611,8 @@ export namespace VaultV2MidnightAdapterUtils {
    */
   export function durationCapId(adapter: Address, duration: BigIntish): Hash {
     return VaultV2Utils.capId({
-      tag: "this/duration",
-      params: [{ type: "address" }, { type: "uint256" }],
+      tag: 'this/duration',
+      params: [{ type: 'address' }, { type: 'uint256' }],
       values: [adapter, BigInt(duration)],
     });
   }
@@ -679,9 +655,7 @@ export namespace VaultV2MidnightAdapterUtils {
     return [
       adapterId,
       familyCapId(market),
-      ...market.collateralParams.map((params) =>
-        collateralTokenCapId(params.token),
-      ),
+      ...market.collateralParams.map((params) => collateralTokenCapId(params.token)),
     ];
   }
 
@@ -720,20 +694,14 @@ export namespace VaultV2MidnightAdapterUtils {
     timestamp,
   }: {
     readonly marketData: Readonly<
-      Record<
-        Hash,
-        IVaultV2MidnightAdapterMarketData | VaultV2MidnightAdapterMarketData
-      >
+      Record<Hash, IVaultV2MidnightAdapterMarketData | VaultV2MidnightAdapterMarketData>
     >;
     readonly durations: readonly BigIntish[];
     readonly length: number;
     readonly timestamp: BigIntish;
   }): bigint[] {
     if (!Number.isInteger(length) || length < 0 || length > durations.length) {
-      throw new VaultV2Errors.InvalidMidnightDurationsLength(
-        length,
-        durations.length,
-      );
+      throw new VaultV2Errors.InvalidMidnightDurationsLength(length, durations.length);
     }
 
     const allocations = Array.from({ length }, () => 0n);

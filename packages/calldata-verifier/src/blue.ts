@@ -1,11 +1,12 @@
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
+import type { ChainAddresses } from '@morpho-org/morpho-ts';
+
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import {
   BundlesPermitKind,
   blueBundlesV1Abi,
   bundlesPermitParameters,
-} from "@morpho-org/morpho-sdk/abis";
-import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import { marketParamsAbi } from "@morpho-org/morpho-ts/abis";
+} from '@morpho-org/morpho-sdk/abis';
+import { marketParamsAbi } from '@morpho-org/morpho-ts/abis';
 import {
   type AbiParameterToPrimitiveType,
   type Address,
@@ -16,7 +17,10 @@ import {
   maxUint256,
   zeroAddress,
   zeroHash,
-} from "viem";
+} from 'viem';
+
+import type { BlueCalldataIntent, CalldataCall, DecodedCalldataCall } from './types.js';
+
 import {
   approval,
   checked,
@@ -29,26 +33,21 @@ import {
   requireTarget,
   sameAddress,
   uint,
-} from "./checks.js";
+} from './checks.js';
 import {
   CalldataAmountError,
   CalldataCallError,
   CalldataDecodeError,
   CalldataFeeError,
   CalldataTargetError,
-} from "./errors.js";
-import type {
-  BlueCalldataIntent,
-  CalldataCall,
-  DecodedCalldataCall,
-} from "./types.js";
+} from './errors.js';
 
 type MarketParams = AbiParameterToPrimitiveType<typeof marketParamsAbi>;
 type Context = {
   readonly calls: readonly CalldataCall[];
   readonly chain: ChainAddresses;
 };
-type Amount = Extract<BlueCalldataIntent, { action: "blue.repay" }>["amount"];
+type Amount = Extract<BlueCalldataIntent, { action: 'blue.repay' }>['amount'];
 type SignedAuthorization = {
   readonly signature: { readonly v: number; readonly r: Hex; readonly s: Hex };
 };
@@ -56,25 +55,21 @@ type SignedAuthorization = {
 const WAD = 10n ** 18n;
 const DEFAULT_LLTV_BUFFER = WAD / 200n;
 const DEFAULT_EXECUTION_LTV_BUFFER = DEFAULT_LLTV_BUFFER / 2n;
-const erc2612PermitParameters =
-  bundlesPermitParameters[BundlesPermitKind.ERC2612];
+const erc2612PermitParameters = bundlesPermitParameters[BundlesPermitKind.ERC2612];
 
 // The SDK signs the position's projected LTV over (1 − ε), capped at LLTV × (1 − b) / (1 − ε); the position is
 // onchain state, so only the cap is checked here.
 /** @internal */
-export function checkLtv(
-  maxLtv: bigint,
-  { lltv, call }: { lltv?: bigint; call: CalldataCall },
-) {
+export function checkLtv(maxLtv: bigint, { lltv, call }: { lltv?: bigint; call: CalldataCall }) {
   if (lltv == null) {
-    requireAmount(maxLtv, { expected: maxUint256, call, field: "max_ltv" });
+    requireAmount(maxLtv, { expected: maxUint256, call, field: 'max_ltv' });
     return;
   }
   const safeLtv = (lltv * (WAD - DEFAULT_LLTV_BUFFER)) / WAD;
   const denominator = WAD - DEFAULT_EXECUTION_LTV_BUFFER;
   const cap = (safeLtv * WAD + denominator - 1n) / denominator;
   if (maxLtv > cap) {
-    throw new CalldataAmountError("max_ltv", call.id);
+    throw new CalldataAmountError('max_ltv', call.id);
   }
 }
 
@@ -82,11 +77,11 @@ function checkPermit(
   { kind, data }: { kind: number; data: Hex },
   { call, funded }: { call: CalldataCall; funded: boolean },
 ) {
-  if (kind === BundlesPermitKind.None && data === "0x") {
+  if (kind === BundlesPermitKind.None && data === '0x') {
     return;
   }
   if (kind !== BundlesPermitKind.ERC2612 || !funded) {
-    throw new CalldataCallError("permit.kind", call.id);
+    throw new CalldataCallError('permit.kind', call.id);
   }
   try {
     const args = decodeAbiParameters(erc2612PermitParameters, data);
@@ -97,13 +92,13 @@ function checkPermit(
       s === zeroHash ||
       encodeAbiParameters(erc2612PermitParameters, args) !== data.toLowerCase()
     ) {
-      throw new CalldataDecodeError("permit.data", call.id);
+      throw new CalldataDecodeError('permit.data', call.id);
     }
   } catch (cause) {
     if (cause instanceof CalldataDecodeError) {
       throw cause;
     }
-    throw new CalldataDecodeError("permit.data", { callId: call.id, cause });
+    throw new CalldataDecodeError('permit.data', { callId: call.id, cause });
   }
 }
 
@@ -115,7 +110,7 @@ function embeddedAuthorization(
     return false;
   }
   if ((v !== 27 && v !== 28) || r === zeroHash || s === zeroHash) {
-    throw new CalldataDecodeError("authorization.signature", call.id);
+    throw new CalldataDecodeError('authorization.signature', call.id);
   }
   return true;
 }
@@ -131,7 +126,7 @@ export function requireMarket(
     chainId,
     selector,
     call,
-    field = "market",
+    field = 'market',
   }: {
     chainId?: number;
     selector: string;
@@ -141,7 +136,7 @@ export function requireMarket(
 ) {
   const id = marketId(params);
   const expected = chainId === undefined ? id : `${chainId}:${id}`;
-  if (typeof selector !== "string" || expected !== selector.toLowerCase()) {
+  if (typeof selector !== 'string' || expected !== selector.toLowerCase()) {
     throw new CalldataTargetError(field, call.id);
   }
 }
@@ -171,12 +166,8 @@ export function requireReallocations(
     maxPenaltyBps: number | undefined;
   },
 ) {
-  if (
-    !Number.isInteger(maxPenaltyBps) ||
-    maxPenaltyBps < 0 ||
-    maxPenaltyBps > 200
-  ) {
-    throw new CalldataFeeError("max_reallocation_penalty_bps", call.id);
+  if (!Number.isInteger(maxPenaltyBps) || maxPenaltyBps < 0 || maxPenaltyBps > 200) {
+    throw new CalldataFeeError('max_reallocation_penalty_bps', call.id);
   }
   const maxPenaltyWad = BigInt(maxPenaltyBps) * WAD_PER_BASIS_POINT;
   const expected = marketId(params);
@@ -184,7 +175,7 @@ export function requireReallocations(
   for (const entry of entries) {
     const destination = `${entry.vault}:${entry.adapter}`;
     if (entry.penalty > maxPenaltyWad) {
-      throw new CalldataFeeError("reallocations.penalty", call.id);
+      throw new CalldataFeeError('reallocations.penalty', call.id);
     }
     if (
       entry.assets === 0n ||
@@ -193,12 +184,11 @@ export function requireReallocations(
       marketId(entry.marketParams) !== expected ||
       !sameAddress(entry.sourceMarketParams.loanToken, params.loanToken) ||
       (entry.fromIdle
-        ? !sameAddress(entry.sourceAdapter, zeroAddress) ||
-          idleDestinations.has(destination)
+        ? !sameAddress(entry.sourceAdapter, zeroAddress) || idleDestinations.has(destination)
         : sameAddress(entry.sourceAdapter, zeroAddress) ||
           marketId(entry.sourceMarketParams) === expected)
     ) {
-      throw new CalldataCallError("reallocations", call.id);
+      throw new CalldataCallError('reallocations', call.id);
     }
     if (entry.fromIdle) {
       idleDestinations.add(destination);
@@ -208,27 +198,22 @@ export function requireReallocations(
 
 function requirePositionAmount(
   amount: Amount,
-  {
-    assets,
-    shares,
-    call,
-  }: { assets: bigint; shares: bigint; call: CalldataCall },
+  { assets, shares, call }: { assets: bigint; shares: bigint; call: CalldataCall },
 ) {
-  if (amount?.unit === "all") {
+  if (amount?.unit === 'all') {
     if ((assets === 0n) === (shares === 0n)) {
-      throw new CalldataAmountError("amount", call.id);
+      throw new CalldataAmountError('amount', call.id);
     }
     return;
   }
-  if (amount?.unit !== "assets" && amount?.unit !== "shares") {
-    throw new CalldataAmountError("amount.unit", call.id);
+  if (amount?.unit !== 'assets' && amount?.unit !== 'shares') {
+    throw new CalldataAmountError('amount.unit', call.id);
   }
-  const expected = uint(amount.value, { field: "amount", call });
+  const expected = uint(amount.value, { field: 'amount', call });
   if (expected === 0n) {
-    throw new CalldataAmountError("amount", call.id);
+    throw new CalldataAmountError('amount', call.id);
   }
-  const [used, unused] =
-    amount.unit === "assets" ? [assets, shares] : [shares, assets];
+  const [used, unused] = amount.unit === 'assets' ? [assets, shares] : [shares, assets];
   requireAmount(used, { expected, call });
   requireAmount(unused, { expected: 0n, call });
 }
@@ -238,14 +223,14 @@ function requireAssets(
   {
     amount,
     call,
-    field = "amount",
+    field = 'amount',
   }: {
-    amount: { unit: "assets"; value: string };
+    amount: { unit: 'assets'; value: string };
     call: CalldataCall;
     field?: string;
   },
 ) {
-  if (amount?.unit !== "assets") {
+  if (amount?.unit !== 'assets') {
     throw new CalldataAmountError(`${field}.unit`, call.id);
   }
   requireAmount(assets, {
@@ -266,8 +251,8 @@ function checkPrerequisites(
     authorization,
   }: {
     approvalSpender: Address;
-    approvalFunding?: Requirements["funding"];
-    authorization?: "call" | "embedded";
+    approvalFunding?: Requirements['funding'];
+    authorization?: 'call' | 'embedded';
   },
 ) {
   const checkedCalls: DecodedCalldataCall[] = [];
@@ -276,40 +261,37 @@ function checkPrerequisites(
   const prerequisites = calls.slice(0, -1);
   for (const [index, call] of prerequisites.entries()) {
     if (sameAddress(call.to, chain.blue)) {
-      if (authorization !== "call" || hasAuthorization) {
-        throw new CalldataCallError("authorization", call.id);
+      if (authorization !== 'call' || hasAuthorization) {
+        throw new CalldataCallError('authorization', call.id);
       }
-      requireAmount(uint(call.value, { field: "value", call }), {
+      requireAmount(uint(call.value, { field: 'value', call }), {
         expected: 0n,
         call,
-        field: "value",
+        field: 'value',
       });
       const decoded = decode(call, { abi: blueAbi });
-      if (decoded.functionName !== "setAuthorization" || !decoded.args[1]) {
-        throw new CalldataCallError("authorization", call.id);
+      if (decoded.functionName !== 'setAuthorization' || !decoded.args[1]) {
+        throw new CalldataCallError('authorization', call.id);
       }
       if (!sameAddress(decoded.args[0], chain.bundles?.blueBundlesV1)) {
-        throw new CalldataTargetError("authorization.spender", call.id);
+        throw new CalldataTargetError('authorization.spender', call.id);
       }
       hasAuthorization = true;
       checkedCalls.push(checked(call, decoded));
     } else {
       if (approvalFunding == null || approvals.length === 2) {
-        throw new CalldataCallError("approval", call.id);
+        throw new CalldataCallError('approval', call.id);
       }
       const verified = approval(call, {
         spender: approvalSpender,
         token: approvalFunding.token,
         minAmount: approvalFunding.amount,
-        allowReset: sameAddress(
-          prerequisites[index + 1]?.to,
-          approvalFunding.token,
-        ),
+        allowReset: sameAddress(prerequisites[index + 1]?.to, approvalFunding.token),
       });
       const [, amount] = verified.args;
       const first = approvals[0];
       if (first != null && (first !== 0n || amount === 0n)) {
-        throw new CalldataCallError("approval", call.id);
+        throw new CalldataCallError('approval', call.id);
       }
       approvals.push(amount);
       checkedCalls.push(verified.call);
@@ -327,15 +309,15 @@ type BundleContext = {
 };
 type Requirements = {
   funding?: { token: Address; amount: bigint; kind: number };
-  authorization?: "call" | "embedded";
+  authorization?: 'call' | 'embedded';
 };
 
 function checkSupply(
-  args: Extract<BundleCall, { functionName: "blueBundlesV1Supply" }>["args"],
+  args: Extract<BundleCall, { functionName: 'blueBundlesV1Supply' }>['args'],
   { intent, call, checkMarket, checkFee }: BundleContext,
 ): Requirements {
-  if (intent.action !== "blue.supply") {
-    throw new CalldataCallError("function", call.id);
+  if (intent.action !== 'blue.supply') {
+    throw new CalldataCallError('function', call.id);
   }
   const [params, assets, permit, fee, recipient] = args;
   checkMarket(params);
@@ -348,48 +330,35 @@ function checkSupply(
 }
 
 function checkSupplyBorrow(
-  args: Extract<
-    BundleCall,
-    { functionName: "blueBundlesV1SupplyCollateralAndBorrow" }
-  >["args"],
+  args: Extract<BundleCall, { functionName: 'blueBundlesV1SupplyCollateralAndBorrow' }>['args'],
   { intent, call, checkMarket, checkFee }: BundleContext,
 ): Requirements {
-  let funding: Requirements["funding"];
-  let authorization: Requirements["authorization"];
-  const [
-    params,
-    collateral,
-    borrow,
-    maxLtv,
-    permit,
-    auth,
-    reallocations,
-    fee,
-    recipient,
-  ] = args;
+  let funding: Requirements['funding'];
+  let authorization: Requirements['authorization'];
+  const [params, collateral, borrow, maxLtv, permit, auth, reallocations, fee, recipient] = args;
   checkMarket(params);
-  if (intent.action === "blue.supply_collateral") {
+  if (intent.action === 'blue.supply_collateral') {
     requireAssets(collateral, { amount: intent.amount, call });
     requireAmount(borrow, { expected: 0n, call });
     if (reallocations.length !== 0 || embeddedAuthorization(auth, call)) {
-      throw new CalldataCallError("borrow", call.id);
+      throw new CalldataCallError('borrow', call.id);
     }
-  } else if (intent.action === "blue.borrow") {
+  } else if (intent.action === 'blue.borrow') {
     requireAssets(borrow, { amount: intent.amount, call });
     if (intent.collateral_amount === undefined) {
       requireAmount(collateral, {
         expected: 0n,
         call,
-        field: "collateral_amount",
+        field: 'collateral_amount',
       });
       if (permit.kind !== 0) {
-        throw new CalldataCallError("permit", call.id);
+        throw new CalldataCallError('permit', call.id);
       }
     } else {
       requireAssets(collateral, {
         amount: intent.collateral_amount,
         call,
-        field: "collateral_amount",
+        field: 'collateral_amount',
       });
     }
     requireReallocations(reallocations, {
@@ -397,9 +366,9 @@ function checkSupplyBorrow(
       call,
       maxPenaltyBps: intent.max_reallocation_penalty_bps,
     });
-    authorization = embeddedAuthorization(auth, call) ? "embedded" : "call";
+    authorization = embeddedAuthorization(auth, call) ? 'embedded' : 'call';
   } else {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
   checkFee(fee, recipient);
   checkLtv(maxLtv, { lltv: borrow > 0n ? params.lltv : undefined, call });
@@ -416,69 +385,52 @@ function checkSupplyBorrow(
 }
 
 function checkRepayWithdraw(
-  args: Extract<
-    BundleCall,
-    { functionName: "blueBundlesV1RepayAndWithdrawCollateral" }
-  >["args"],
+  args: Extract<BundleCall, { functionName: 'blueBundlesV1RepayAndWithdrawCollateral' }>['args'],
   { intent, call, checkMarket, checkFee }: BundleContext,
 ): Requirements {
-  let funding: Requirements["funding"];
-  let authorization: Requirements["authorization"];
-  const [
-    params,
-    assets,
-    shares,
-    maximum,
-    collateral,
-    maxLtv,
-    permit,
-    auth,
-    fee,
-    recipient,
-  ] = args;
+  let funding: Requirements['funding'];
+  let authorization: Requirements['authorization'];
+  const [params, assets, shares, maximum, collateral, maxLtv, permit, auth, fee, recipient] = args;
   checkMarket(params);
   checkFee(fee, recipient);
-  if (intent.action === "blue.withdraw_collateral") {
+  if (intent.action === 'blue.withdraw_collateral') {
     requireAssets(collateral, { amount: intent.amount, call });
     if (assets !== 0n || shares !== 0n || maximum !== 0n || permit.kind !== 0) {
-      throw new CalldataCallError("repay", call.id);
+      throw new CalldataCallError('repay', call.id);
     }
-    authorization = embeddedAuthorization(auth, call) ? "embedded" : "call";
-  } else if (intent.action === "blue.repay") {
+    authorization = embeddedAuthorization(auth, call) ? 'embedded' : 'call';
+  } else if (intent.action === 'blue.repay') {
     requirePositionAmount(intent.amount, { assets, shares, call });
-    if (
-      (intent.amount.unit === "all") !== (shares === maxUint256) ||
-      maximum === 0n
-    ) {
-      throw new CalldataAmountError("amount", call.id);
+    if ((intent.amount.unit === 'all') !== (shares === maxUint256) || maximum === 0n) {
+      throw new CalldataAmountError('amount', call.id);
     }
-    if (intent.amount.unit === "assets") {
+    if (intent.amount.unit === 'assets') {
       requireAmount(maximum, {
         expected: assets + (assets * fee) / (10n ** 18n - fee),
         call,
-        field: "max_repay_assets",
+        field: 'max_repay_assets',
       });
     }
     if (intent.collateral_amount === undefined) {
       requireAmount(collateral, {
         expected: 0n,
         call,
-        field: "collateral_amount",
+        field: 'collateral_amount',
       });
       if (embeddedAuthorization(auth, call)) {
-        throw new CalldataCallError("authorization", call.id);
+        throw new CalldataCallError('authorization', call.id);
       }
     } else {
       requireAssets(collateral, {
         amount: intent.collateral_amount,
         call,
-        field: "collateral_amount",
+        field: 'collateral_amount',
       });
-      authorization = embeddedAuthorization(auth, call) ? "embedded" : "call";
+      authorization = embeddedAuthorization(auth, call) ? 'embedded' : 'call';
     }
     funding = { token: params.loanToken, amount: maximum, kind: permit.kind };
   } else {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
 
   checkLtv(maxLtv, { lltv: collateral > 0n ? params.lltv : undefined, call });
@@ -487,11 +439,11 @@ function checkRepayWithdraw(
 }
 
 function checkWithdraw(
-  args: Extract<BundleCall, { functionName: "blueBundlesV1Withdraw" }>["args"],
+  args: Extract<BundleCall, { functionName: 'blueBundlesV1Withdraw' }>['args'],
   { intent, call, checkMarket, checkFee }: BundleContext,
 ): Requirements {
-  if (intent.action !== "blue.withdraw") {
-    throw new CalldataCallError("function", call.id);
+  if (intent.action !== 'blue.withdraw') {
+    throw new CalldataCallError('function', call.id);
   }
   const [params, assets, shares, auth, reallocations, fee, recipient] = args;
   checkMarket(params);
@@ -503,28 +455,24 @@ function checkWithdraw(
   });
   checkFee(fee, recipient);
   return {
-    authorization: embeddedAuthorization(auth, call) ? "embedded" : "call",
+    authorization: embeddedAuthorization(auth, call) ? 'embedded' : 'call',
   };
 }
 
 function checkRefinance(
-  args: Extract<
-    BundleCall,
-    { functionName: "blueBundlesV1MigrateBorrowPosition" }
-  >["args"],
+  args: Extract<BundleCall, { functionName: 'blueBundlesV1MigrateBorrowPosition' }>['args'],
   { intent, call, checkMarket, checkFee }: BundleContext,
 ): Requirements {
-  if (intent.action !== "blue.refinance") {
-    throw new CalldataCallError("function", call.id);
+  if (intent.action !== 'blue.refinance') {
+    throw new CalldataCallError('function', call.id);
   }
-  const [source, destination, maxLtv, auth, reallocations, fee, recipient] =
-    args;
+  const [source, destination, maxLtv, auth, reallocations, fee, recipient] = args;
   checkMarket(source);
   requireMarket(destination, {
     chainId: intent.chain_id,
     selector: intent.destination_market,
     call,
-    field: "destination_market",
+    field: 'destination_market',
   });
   requireReallocations(reallocations, {
     params: destination,
@@ -534,42 +482,36 @@ function checkRefinance(
   checkLtv(maxLtv, { lltv: destination.lltv, call });
   checkFee(fee, recipient);
   return {
-    authorization: embeddedAuthorization(auth, call) ? "embedded" : "call",
+    authorization: embeddedAuthorization(auth, call) ? 'embedded' : 'call',
   };
 }
 
-function bundleRequirements(
-  decoded: BundleCall,
-  context: BundleContext,
-): Requirements {
+function bundleRequirements(decoded: BundleCall, context: BundleContext): Requirements {
   switch (decoded.functionName) {
-    case "blueBundlesV1Supply":
+    case 'blueBundlesV1Supply':
       return checkSupply(decoded.args, context);
-    case "blueBundlesV1SupplyCollateralAndBorrow":
+    case 'blueBundlesV1SupplyCollateralAndBorrow':
       return checkSupplyBorrow(decoded.args, context);
-    case "blueBundlesV1RepayAndWithdrawCollateral":
+    case 'blueBundlesV1RepayAndWithdrawCollateral':
       return checkRepayWithdraw(decoded.args, context);
-    case "blueBundlesV1Withdraw":
+    case 'blueBundlesV1Withdraw':
       return checkWithdraw(decoded.args, context);
-    case "blueBundlesV1MigrateBorrowPosition":
+    case 'blueBundlesV1MigrateBorrowPosition':
       return checkRefinance(decoded.args, context);
     default:
-      throw new CalldataCallError("function", context.call.id);
+      throw new CalldataCallError('function', context.call.id);
   }
 }
 
-function verifyBlue(
-  intent: BlueCalldataIntent,
-  context: Context,
-): readonly DecodedCalldataCall[] {
+function verifyBlue(intent: BlueCalldataIntent, context: Context): readonly DecodedCalldataCall[] {
   const { calls, chain } = context;
   const call = mainCall(calls, 4);
   requireTarget(call, chain.bundles?.blueBundlesV1);
   const decoded = decode(call, { abi: blueBundlesV1Abi });
   if (decoded.functionName !== functions[intent.action]) {
-    throw new CalldataCallError("function", call.id);
+    throw new CalldataCallError('function', call.id);
   }
-  const value = uint(call.value, { field: "value", call });
+  const value = uint(call.value, { field: 'value', call });
   const checkMarket = (params: MarketParams) =>
     requireMarket(params, {
       selector: intent.market,
@@ -577,11 +519,11 @@ function verifyBlue(
     });
   const checkFee = (pct: bigint, recipient: Address) => {
     requireFee({ pct, recipient }, { intent, call });
-    if (pct > 0n && "amount" in intent && intent.amount?.unit === "all") {
+    if (pct > 0n && 'amount' in intent && intent.amount?.unit === 'all') {
       requireAccount(recipient, {
         expected: intent.account,
         call,
-        field: "referral_fee.recipient",
+        field: 'referral_fee.recipient',
       });
     }
   };
@@ -590,22 +532,16 @@ function verifyBlue(
 
   if (value !== 0n) {
     requireNativeBudget(value, {
-      funding: "funding" in intent ? intent.funding : undefined,
+      funding: 'funding' in intent ? intent.funding : undefined,
       call,
     });
-    if (
-      funding == null ||
-      funding.kind !== 0 ||
-      !sameAddress(funding.token, chain.wNative)
-    ) {
-      throw new CalldataAmountError("value", call.id);
+    if (funding == null || funding.kind !== 0 || !sameAddress(funding.token, chain.wNative)) {
+      throw new CalldataAmountError('value', call.id);
     }
-    requireAmount(value, { expected: funding.amount, call, field: "value" });
+    requireAmount(value, { expected: funding.amount, call, field: 'value' });
   }
   const approvalFunding =
-    value === 0n && funding?.kind === BundlesPermitKind.None
-      ? funding
-      : undefined;
+    value === 0n && funding?.kind === BundlesPermitKind.None ? funding : undefined;
   return [
     ...checkPrerequisites(context, {
       approvalSpender: call.to,
@@ -617,22 +553,22 @@ function verifyBlue(
 }
 
 const functions = {
-  "blue.supply": "blueBundlesV1Supply",
-  "blue.withdraw": "blueBundlesV1Withdraw",
-  "blue.supply_collateral": "blueBundlesV1SupplyCollateralAndBorrow",
-  "blue.withdraw_collateral": "blueBundlesV1RepayAndWithdrawCollateral",
-  "blue.borrow": "blueBundlesV1SupplyCollateralAndBorrow",
-  "blue.repay": "blueBundlesV1RepayAndWithdrawCollateral",
-  "blue.refinance": "blueBundlesV1MigrateBorrowPosition",
-} as const satisfies Record<BlueCalldataIntent["action"], string>;
+  'blue.supply': 'blueBundlesV1Supply',
+  'blue.withdraw': 'blueBundlesV1Withdraw',
+  'blue.supply_collateral': 'blueBundlesV1SupplyCollateralAndBorrow',
+  'blue.withdraw_collateral': 'blueBundlesV1RepayAndWithdrawCollateral',
+  'blue.borrow': 'blueBundlesV1SupplyCollateralAndBorrow',
+  'blue.repay': 'blueBundlesV1RepayAndWithdrawCollateral',
+  'blue.refinance': 'blueBundlesV1MigrateBorrowPosition',
+} as const satisfies Record<BlueCalldataIntent['action'], string>;
 
 /** @internal */
 export const blueRules = {
-  "blue.supply": verifyBlue,
-  "blue.withdraw": verifyBlue,
-  "blue.supply_collateral": verifyBlue,
-  "blue.withdraw_collateral": verifyBlue,
-  "blue.borrow": verifyBlue,
-  "blue.repay": verifyBlue,
-  "blue.refinance": verifyBlue,
+  'blue.supply': verifyBlue,
+  'blue.withdraw': verifyBlue,
+  'blue.supply_collateral': verifyBlue,
+  'blue.withdraw_collateral': verifyBlue,
+  'blue.borrow': verifyBlue,
+  'blue.repay': verifyBlue,
+  'blue.refinance': verifyBlue,
 };

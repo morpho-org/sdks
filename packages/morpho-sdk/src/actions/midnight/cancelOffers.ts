@@ -1,16 +1,11 @@
-import { midnightAbi } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddressEqual,
-  maxUint128,
-  zeroAddress,
-} from "viem";
-import { encodeMidnightCalldata } from "../../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightBytes32 } from "../../helpers/validateMidnightPublication.js";
+import { midnightAbi } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, maxUint128, zeroAddress } from 'viem';
+
+import { encodeMidnightCalldata } from '../../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightBytes32 } from '../../helpers/validateMidnightPublication.js';
 import {
   DuplicateMidnightGroupCancellationError,
   EmptyMidnightGroupCancellationsError,
@@ -18,8 +13,8 @@ import {
   type MidnightCancelOffersAction,
   MidnightZeroOnBehalfError,
   type Transaction,
-} from "../../types/index.js";
-import { snapshotMidnightMetadata } from "./parse.js";
+} from '../../types/index.js';
+import { snapshotMidnightMetadata } from './parse.js';
 
 /** Parameters for a direct Midnight cancellation of one or more offer groups. */
 export interface MidnightCancelOffersParams {
@@ -95,9 +90,9 @@ export const parseMidnightCancelOffers = (
   const groups = [...params.groups];
 
   // Reject a malformed account before comparing it with the zero address.
-  validateMidnightAddress("onBehalf", onBehalf);
+  validateMidnightAddress('onBehalf', onBehalf);
   if (isAddressEqual(onBehalf, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("onBehalf");
+    throw new MidnightZeroOnBehalfError('onBehalf');
   }
   if (groups.length === 0) {
     throw new EmptyMidnightGroupCancellationsError();
@@ -112,7 +107,7 @@ export const parseMidnightCancelOffers = (
     }
     seen.add(key);
   }
-  const midnight = getChainAddress(chainId, "midnight");
+  const midnight = getChainAddress(chainId, 'midnight');
   return deepFreeze({
     chainId,
     onBehalf,
@@ -131,7 +126,7 @@ export const encodeMidnightCancelOffers = (
   const calls = groups.map((group) =>
     encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "setConsumed",
+      functionName: 'setConsumed',
       args: [group, maxUint128, onBehalf],
     }),
   );
@@ -145,7 +140,7 @@ export const encodeMidnightCancelOffers = (
         ? single
         : encodeMidnightCalldata({
             abi: midnightAbi,
-            functionName: "multicall",
+            functionName: 'multicall',
             args: [calls],
           }),
   };
@@ -157,7 +152,7 @@ export const encodeMidnightCancelOffers = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightCancelOffers",
+      type: 'midnightCancelOffers',
       args: { groups, onBehalf },
     },
   });

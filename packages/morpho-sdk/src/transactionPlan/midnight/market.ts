@@ -1,9 +1,11 @@
-import { MarketUtils, type OfferStruct } from "@morpho-org/midnight-sdk";
-import type { MidnightTakeableOffer } from "../../actions/midnight/types.js";
-import { InvalidBigIntInputError } from "../../types/error.js";
-import type { MidnightCollateralTransfer } from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { getPlanObject } from "../validation.js";
+import { MarketUtils, type OfferStruct } from '@morpho-org/midnight-sdk';
+
+import type { MidnightTakeableOffer } from '../../actions/midnight/types.js';
+import type { MidnightCollateralTransfer } from '../../types/index.js';
+
+import { InvalidBigIntInputError } from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { getPlanObject } from '../validation.js';
 
 /** @internal Projects a stored market and its collaterals onto the fields consumed by Midnight. */
 export function storedMarketTuple({
@@ -15,19 +17,17 @@ export function storedMarketTuple({
   rcfThreshold,
   enterGate,
   liquidatorGate,
-}: OfferStruct["market"]): OfferStruct["market"] {
+}: OfferStruct['market']): OfferStruct['market'] {
   return {
     chainId,
     midnight,
     loanToken,
-    collateralParams: collateralParams.map(
-      ({ token, lltv, liquidationCursor, oracle }) => ({
-        token,
-        lltv,
-        liquidationCursor,
-        oracle,
-      }),
-    ),
+    collateralParams: collateralParams.map(({ token, lltv, liquidationCursor, oracle }) => ({
+      token,
+      lltv,
+      liquidationCursor,
+      oracle,
+    })),
     maturity,
     rcfThreshold,
     enterGate,
@@ -40,19 +40,15 @@ export function storedMarketTuple({
  * market's collateral, so a stored `collateralIndex` names the token it shows only in that order.
  */
 export function validateStoredCollateralOrder(
-  collateralParams: OfferStruct["market"]["collateralParams"],
+  collateralParams: OfferStruct['market']['collateralParams'],
   path: string,
 ): void {
   for (const [index, collateral] of collateralParams.entries()) {
     const previous = collateralParams[index - 1];
-    if (
-      previous &&
-      MarketUtils.compareCollateralTokens(previous, collateral) >= 0
-    ) {
+    if (previous && MarketUtils.compareCollateralTokens(previous, collateral) >= 0) {
       throw new InvalidTransactionPlanError({
         path,
-        reason:
-          "expected collateral tokens in strictly ascending address order",
+        reason: 'expected collateral tokens in strictly ascending address order',
       });
     }
   }
@@ -90,12 +86,12 @@ export function storedFills(takeableOffers: readonly MidnightTakeableOffer[]) {
 export function validateCollateralPriceTypes(prices: readonly bigint[]): void {
   if (!Array.isArray(prices)) {
     throw new InvalidTransactionPlanError({
-      path: "$.collateralPrices",
-      reason: "expected an array",
+      path: '$.collateralPrices',
+      reason: 'expected an array',
     });
   }
   for (const [index, price] of prices.entries()) {
-    if (price !== undefined && typeof price !== "bigint") {
+    if (price !== undefined && typeof price !== 'bigint') {
       throw new InvalidBigIntInputError(`collateralPrices[${index}]`, price);
     }
   }
@@ -110,11 +106,8 @@ export function validateCollateralIndexTypes(
   entries: readonly { readonly collateralIndex: bigint }[],
 ): void {
   for (const [index, { collateralIndex }] of entries.entries()) {
-    if (typeof collateralIndex !== "bigint") {
-      throw new InvalidBigIntInputError(
-        `${field}[${index}].collateralIndex`,
-        collateralIndex,
-      );
+    if (typeof collateralIndex !== 'bigint') {
+      throw new InvalidBigIntInputError(`${field}[${index}].collateralIndex`, collateralIndex);
     }
   }
 }
@@ -130,7 +123,7 @@ export function validateCollateralTransferInputs(
   if (!Array.isArray(entries)) {
     throw new InvalidTransactionPlanError({
       path: `$.${field}`,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, entry] of entries.entries()) {
@@ -139,7 +132,7 @@ export function validateCollateralTransferInputs(
   }
   validateCollateralIndexTypes(field, entries);
   for (const [index, { assets }] of entries.entries()) {
-    if (typeof assets !== "bigint") {
+    if (typeof assets !== 'bigint') {
       throw new InvalidBigIntInputError(`${field}[${index}].assets`, assets);
     }
   }

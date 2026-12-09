@@ -1,40 +1,32 @@
-import {
-  addressesRegistry,
-  ChainId,
-  registerCustomAddresses,
-} from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
-import { type Address, erc20Abi, getAddress, maxUint256 } from "viem";
-import { arbitrum, base } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
-import { shipZeroExLeverageBundle } from "../../../../test/helpers/shippedZeroExLeverageBundle.js";
+import { addressesRegistry, ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
+import { type Address, erc20Abi, getAddress, maxUint256 } from 'viem';
+import { arbitrum, base } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
+import { shipZeroExLeverageBundle } from '../../../../test/helpers/shippedZeroExLeverageBundle.js';
 import {
   ChainIdMismatchError,
   InputExceedsMaxError,
   InvalidLeverageOperationError,
   LeverageUnsupportedChainError,
   NegativeInputError,
-} from "../../../types/index.js";
-import { getLeverageRequirements } from "./getLeverageRequirements.js";
+} from '../../../types/index.js';
+import { getLeverageRequirements } from './getLeverageRequirements.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../../../test/helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../../../test/helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
-const bundle = getAddress("0x000000000000000000000000000000000000bE01");
-const user: Address = "0x1111111111111111111111111111111111111111";
-const loanToken: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-const collateralToken: Address = "0x4200000000000000000000000000000000000006";
+const bundle = getAddress('0x000000000000000000000000000000000000bE01');
+const user: Address = '0x1111111111111111111111111111111111111111';
+const loanToken: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const collateralToken: Address = '0x4200000000000000000000000000000000000006';
 const marketParams = { loanToken, collateralToken };
 
 registerCustomAddresses({
@@ -49,7 +41,7 @@ registerCustomAddresses({
 });
 shipZeroExLeverageBundle(ChainId.BaseMainnet, bundle);
 
-const blue = getChainAddress(ChainId.BaseMainnet, "blue");
+const blue = getChainAddress(ChainId.BaseMainnet, 'blue');
 
 const mockState = (state: {
   readonly allowances?: Readonly<Record<Address, bigint>>;
@@ -60,7 +52,7 @@ const mockState = (state: {
     mockRead(handle, {
       address: token as Address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result,
     });
   }
@@ -68,27 +60,25 @@ const mockState = (state: {
     mockRead(handle, {
       address: blue,
       abi: blueAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       result: state.isAuthorized,
     });
   }
   return handle;
 };
 
-const describeTxs = (
-  txs: Awaited<ReturnType<typeof getLeverageRequirements>>,
-) =>
+const describeTxs = (txs: Awaited<ReturnType<typeof getLeverageRequirements>>) =>
   txs.map(({ to, action }) => ({ to, type: action.type, args: action.args }));
 
 const lever = {
-  type: "lever",
+  type: 'lever',
   collateralAssets: 10n,
   loanAssets: 20n,
   maxBorrowAssets: 30n,
 } as const;
 
-describe("getLeverageRequirements", () => {
-  test("default", async () => {
+describe('getLeverageRequirements', () => {
+  test('default', async () => {
     const handle = mockState({
       allowances: { [collateralToken]: 0n, [loanToken]: 5n },
       isAuthorized: false,
@@ -105,17 +95,17 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: collateralToken,
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: bundle, amount: maxUint256 },
       },
       {
         to: loanToken,
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: bundle, amount: maxUint256 },
       },
       {
         to: blue,
-        type: "blueAuthorization",
+        type: 'blueAuthorization',
         args: { authorized: bundle, isAuthorized: true },
       },
     ]);
@@ -123,19 +113,19 @@ describe("getLeverageRequirements", () => {
       expectReadCall(handle, {
         address: collateralToken,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
       }).map(({ args }) => args),
     ).toEqual([[user, bundle]]);
     expect(
       expectReadCall(handle, {
         address: blue,
         abi: blueAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
       }).map(({ args }) => args),
     ).toEqual([[user, bundle]]);
   });
 
-  test("behavior: nothing is returned when allowances and authorization are in place", async () => {
+  test('behavior: nothing is returned when allowances and authorization are in place', async () => {
     const handle = mockState({
       allowances: { [collateralToken]: 10n, [loanToken]: 20n },
       isAuthorized: true,
@@ -156,7 +146,7 @@ describe("getLeverageRequirements", () => {
     { allowance: 9n, approved: [collateralToken] },
     { allowance: 10n, approved: [] },
   ])(
-    "behavior: a collateral allowance of $allowance for a 10 pull approves $approved",
+    'behavior: a collateral allowance of $allowance for a 10 pull approves $approved',
     async ({ allowance, approved }) => {
       const handle = mockState({
         allowances: { [collateralToken]: allowance, [loanToken]: 20n },
@@ -175,7 +165,7 @@ describe("getLeverageRequirements", () => {
     },
   );
 
-  test("behavior: allowances in place with the authorization missing return only the authorization", async () => {
+  test('behavior: allowances in place with the authorization missing return only the authorization', async () => {
     const handle = mockState({
       allowances: { [collateralToken]: 10n, [loanToken]: 20n },
       isAuthorized: false,
@@ -192,13 +182,13 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: blue,
-        type: "blueAuthorization",
+        type: 'blueAuthorization',
         args: { authorized: bundle, isAuthorized: true },
       },
     ]);
   });
 
-  test("behavior: the authorization in place with allowances missing returns only the approvals", async () => {
+  test('behavior: the authorization in place with allowances missing returns only the approvals', async () => {
     const handle = mockState({
       allowances: { [collateralToken]: 0n, [loanToken]: 0n },
       isAuthorized: true,
@@ -213,24 +203,21 @@ describe("getLeverageRequirements", () => {
     });
 
     expect(describeTxs(txs).map(({ to, type }) => ({ to, type }))).toEqual([
-      { to: collateralToken, type: "erc20Approval" },
-      { to: loanToken, type: "erc20Approval" },
+      { to: collateralToken, type: 'erc20Approval' },
+      { to: loanToken, type: 'erc20Approval' },
     ]);
   });
 
-  test("error: a failing allowance read rejects the whole call while the authorization read is in flight", async () => {
+  test('error: a failing allowance read rejects the whole call while the authorization read is in flight', async () => {
     const handle = mockState({
       allowances: { [collateralToken]: 0n },
       isAuthorized: false,
     });
     const respond = handle.request.getMockImplementation()!;
-    const failure = new Error("allowance read failed");
+    const failure = new Error('allowance read failed');
     handle.request.mockImplementation(async (call) => {
       const [tx] = (call.params ?? []) as readonly { to?: string }[];
-      if (
-        call.method === "eth_call" &&
-        tx?.to?.toLowerCase() === loanToken.toLowerCase()
-      ) {
+      if (call.method === 'eth_call' && tx?.to?.toLowerCase() === loanToken.toLowerCase()) {
         throw failure;
       }
       return respond(call);
@@ -244,21 +231,18 @@ describe("getLeverageRequirements", () => {
         marketParams,
         operation: lever,
       }),
-    ).rejects.toThrow("allowance read failed");
+    ).rejects.toThrow('allowance read failed');
   });
 
   test.each([
-    ["userAddress", { userAddress: "0x1234" }],
+    ['userAddress', { userAddress: '0x1234' }],
+    ['marketParams.loanToken', { marketParams: { ...marketParams, loanToken: 'usdc' } }],
     [
-      "marketParams.loanToken",
-      { marketParams: { ...marketParams, loanToken: "usdc" } },
-    ],
-    [
-      "marketParams.collateralToken",
+      'marketParams.collateralToken',
       { marketParams: { ...marketParams, collateralToken: undefined } },
     ],
   ])(
-    "error: InvalidLeverageOperationError on a malformed %s, before any read",
+    'error: InvalidLeverageOperationError on a malformed %s, before any read',
     async (field, overrides) => {
       const handle = mockState({ isAuthorized: false });
 
@@ -271,12 +255,12 @@ describe("getLeverageRequirements", () => {
           operation: lever,
           ...(overrides as object),
         }),
-      ).rejects.toMatchObject({ name: "InvalidLeverageOperationError", field });
+      ).rejects.toMatchObject({ name: 'InvalidLeverageOperationError', field });
       expect(handle.request).not.toHaveBeenCalled();
     },
   );
 
-  test("behavior: a Lever without borrow needs no authorization", async () => {
+  test('behavior: a Lever without borrow needs no authorization', async () => {
     const handle = mockState({ allowances: { [collateralToken]: 0n } });
 
     const txs = await getLeverageRequirements({
@@ -290,7 +274,7 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: collateralToken,
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: bundle, amount: maxUint256 },
       },
     ]);
@@ -298,12 +282,12 @@ describe("getLeverageRequirements", () => {
       expectReadCall(handle, {
         address: blue,
         abi: blueAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
       }),
     ).toEqual([]);
   });
 
-  test("behavior: a market whose tokens are equal checks the allowance against both pulls", async () => {
+  test('behavior: a market whose tokens are equal checks the allowance against both pulls', async () => {
     const handle = mockState({
       allowances: { [loanToken]: 25n },
       isAuthorized: true,
@@ -320,7 +304,7 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: loanToken,
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: bundle, amount: maxUint256 },
       },
     ]);
@@ -349,7 +333,7 @@ describe("getLeverageRequirements", () => {
       expectReadCall(handle, {
         address: loanToken,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
       }),
     ).toEqual([]);
     expect(handle.request).not.toHaveBeenCalled();
@@ -376,13 +360,13 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: loanToken,
-        type: "erc20Approval",
+        type: 'erc20Approval',
         args: { spender: bundle, amount: maxUint256 },
       },
     ]);
   });
 
-  test("behavior: a Lever with no pulled amounts and a borrow needs only the authorization", async () => {
+  test('behavior: a Lever with no pulled amounts and a borrow needs only the authorization', async () => {
     const handle = mockState({ isAuthorized: false });
 
     const txs = await getLeverageRequirements({
@@ -396,7 +380,7 @@ describe("getLeverageRequirements", () => {
     expect(describeTxs(txs)).toEqual([
       {
         to: blue,
-        type: "blueAuthorization",
+        type: 'blueAuthorization',
         args: { authorized: bundle, isAuthorized: true },
       },
     ]);
@@ -405,14 +389,14 @@ describe("getLeverageRequirements", () => {
         expectReadCall(handle, {
           address: token,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         }),
       ).toEqual([]);
     }
   });
 
-  test.each(["delever", "close"] as const)(
-    "behavior: %s needs only the authorization",
+  test.each(['delever', 'close'] as const)(
+    'behavior: %s needs only the authorization',
     async (type) => {
       const handle = mockState({ isAuthorized: false });
 
@@ -427,7 +411,7 @@ describe("getLeverageRequirements", () => {
       expect(describeTxs(txs)).toEqual([
         {
           to: blue,
-          type: "blueAuthorization",
+          type: 'blueAuthorization',
           args: { authorized: bundle, isAuthorized: true },
         },
       ]);
@@ -435,13 +419,13 @@ describe("getLeverageRequirements", () => {
         expectReadCall(handle, {
           address: loanToken,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         }),
       ).toEqual([]);
     },
   );
 
-  test("error: NegativeInputError on a negative Lever amount", async () => {
+  test('error: NegativeInputError on a negative Lever amount', async () => {
     await expect(
       getLeverageRequirements({
         viemClient: mockState({}).client,
@@ -453,8 +437,8 @@ describe("getLeverageRequirements", () => {
     ).rejects.toBeInstanceOf(NegativeInputError);
   });
 
-  test.each(["collateralAssets", "loanAssets", "maxBorrowAssets"] as const)(
-    "error: InvalidLeverageOperationError when Lever omits %s, before any read",
+  test.each(['collateralAssets', 'loanAssets', 'maxBorrowAssets'] as const)(
+    'error: InvalidLeverageOperationError when Lever omits %s, before any read',
     async (field) => {
       const handle = mockState({ isAuthorized: false });
 
@@ -474,7 +458,7 @@ describe("getLeverageRequirements", () => {
     },
   );
 
-  test("error: InvalidLeverageOperationError on an unknown operation tag, before any read", async () => {
+  test('error: InvalidLeverageOperationError on an unknown operation tag, before any read', async () => {
     const handle = mockState({ isAuthorized: false });
 
     await expect(
@@ -483,14 +467,14 @@ describe("getLeverageRequirements", () => {
         chainId: ChainId.BaseMainnet,
         userAddress: user,
         marketParams,
-        operation: { type: "deleverage" } as unknown as { type: "close" },
+        operation: { type: 'deleverage' } as unknown as { type: 'close' },
       }),
     ).rejects.toBeInstanceOf(InvalidLeverageOperationError);
     expect(handle.request).not.toHaveBeenCalled();
   });
 
-  test.each([undefined, null, "lever"])(
-    "error: InvalidLeverageOperationError, not a TypeError, when the operation is %s, before any read",
+  test.each([undefined, null, 'lever'])(
+    'error: InvalidLeverageOperationError, not a TypeError, when the operation is %s, before any read',
     async (operation) => {
       const handle = mockState({ isAuthorized: false });
 
@@ -500,17 +484,17 @@ describe("getLeverageRequirements", () => {
           chainId: ChainId.BaseMainnet,
           userAddress: user,
           marketParams,
-          operation: operation as unknown as { type: "close" },
+          operation: operation as unknown as { type: 'close' },
         }),
       ).rejects.toMatchObject({
-        name: "InvalidLeverageOperationError",
-        field: "operation",
+        name: 'InvalidLeverageOperationError',
+        field: 'operation',
       });
       expect(handle.request).not.toHaveBeenCalled();
     },
   );
 
-  test("error: InvalidLeverageOperationError, not a TypeError, on a tag that cannot be stringified", async () => {
+  test('error: InvalidLeverageOperationError, not a TypeError, on a tag that cannot be stringified', async () => {
     const handle = mockState({ isAuthorized: false });
 
     await expect(
@@ -520,34 +504,34 @@ describe("getLeverageRequirements", () => {
         userAddress: user,
         marketParams,
         operation: { type: Object.create(null) } as unknown as {
-          type: "close";
+          type: 'close';
         },
       }),
     ).rejects.toMatchObject({
-      name: "InvalidLeverageOperationError",
-      field: "type",
+      name: 'InvalidLeverageOperationError',
+      field: 'type',
       value: undefined,
-      valueType: "object",
+      valueType: 'object',
     });
     expect(handle.request).not.toHaveBeenCalled();
   });
 
-  test("error: ChainIdMismatchError when the client chain differs", async () => {
+  test('error: ChainIdMismatchError when the client chain differs', async () => {
     await expect(
       getLeverageRequirements({
         viemClient: createMockClient(arbitrum).client,
         chainId: ChainId.BaseMainnet,
         userAddress: user,
         marketParams,
-        operation: { type: "close" },
+        operation: { type: 'close' },
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
   });
 
-  test("[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId", async () => {
+  test('[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId', async () => {
     const handle = createMockClient(base);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_chainId") {
+      if (method === 'eth_chainId') {
         return `0x${arbitrum.id.toString(16)}`;
       }
       throw new Error(`unexpected ${method}`);
@@ -562,19 +546,17 @@ describe("getLeverageRequirements", () => {
         operation: lever,
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-      "eth_chainId",
-    ]);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   });
 
-  test("error: LeverageUnsupportedChainError without a registered bundle", async () => {
+  test('error: LeverageUnsupportedChainError without a registered bundle', async () => {
     await expect(
       getLeverageRequirements({
         viemClient: createMockClient(arbitrum).client,
         chainId: ChainId.ArbitrumMainnet,
         userAddress: user,
         marketParams,
-        operation: { type: "close" },
+        operation: { type: 'close' },
       }),
     ).rejects.toBeInstanceOf(LeverageUnsupportedChainError);
   });

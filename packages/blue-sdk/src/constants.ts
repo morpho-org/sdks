@@ -1,7 +1,4 @@
-import {
-  ORACLE_PRICE_SCALE as SHARED_ORACLE_PRICE_SCALE,
-  Time,
-} from "@morpho-org/morpho-ts";
+import { ORACLE_PRICE_SCALE as SHARED_ORACLE_PRICE_SCALE, Time } from '@morpho-org/morpho-ts';
 
 /**
  * The liquidation cursor used to calculate the liquidation incentive. Hardcoded to 30%.
@@ -28,7 +25,7 @@ export const DEFAULT_SLIPPAGE_TOLERANCE = 3_00000000000000n;
  * withdrawn. Fetchers read its Blue supply shares and vault share balances as `deadSupplyShares`
  * and `deadShares`.
  */
-export const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
+export const DEAD_ADDRESS = '0x000000000000000000000000000000000000dEaD';
 
 /**
  * The number of seconds in a year.

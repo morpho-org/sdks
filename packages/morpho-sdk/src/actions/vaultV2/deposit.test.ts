@@ -1,10 +1,11 @@
-import { addressesRegistry, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { decodeFunctionData, maxUint256, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { vaultBundlesV1Abi } from "../../abis.js";
+import { addressesRegistry, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { decodeFunctionData, maxUint256, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
 import {
   type BundlesFundingArgs,
   InputExceedsMaxError,
@@ -13,21 +14,20 @@ import {
   NonPositiveInputError,
   ReferralFeeRecipientMissingError,
   UnexpectedRequirementSignatureError,
-} from "../../types/index.js";
-import { vaultV2Deposit } from "./deposit.js";
+} from '../../types/index.js';
+import { vaultV2Deposit } from './deposit.js';
 
 const chainId = mainnet.id;
-const vault = "0x0000000000000000000000000000000000000011" as const;
-const userAddress = "0x0000000000000000000000000000000000000012" as const;
-const referralFeeRecipient =
-  "0x0000000000000000000000000000000000000013" as const;
+const vault = '0x0000000000000000000000000000000000000011' as const;
+const userAddress = '0x0000000000000000000000000000000000000012' as const;
+const referralFeeRecipient = '0x0000000000000000000000000000000000000013' as const;
 const deadline = 1_900_000_000n;
 const { usdc, wNative } = addressesRegistry[chainId];
 const positiveUint128 = fc.bigInt({ min: 1n, max: (1n << 128n) - 1n });
 
-describe("vaultV2Deposit", () => {
+describe('vaultV2Deposit', () => {
   test.each([0n, MathLib.WAD / 10n, MathLib.WAD / 10n + 1n])(
-    "checks referral fee %s against the 10% cap",
+    'checks referral fee %s against the 10% cap',
     (referralFeePct) => {
       const build = () =>
         vaultV2Deposit({
@@ -49,20 +49,20 @@ describe("vaultV2Deposit", () => {
     },
   );
 
-  test.each(["amount", "nativeAmount", "maxSharePrice"] as const)(
-    "error: InputExceedsMaxError for %s above uint256",
+  test.each(['amount', 'nativeAmount', 'maxSharePrice'] as const)(
+    'error: InputExceedsMaxError for %s above uint256',
     (field) => {
       const value = maxUint256 + 1n;
       const funding =
-        field === "nativeAmount"
+        field === 'nativeAmount'
           ? { nativeAmount: value }
-          : { amount: field === "amount" ? value : 1n };
+          : { amount: field === 'amount' ? value : 1n };
       expect(() =>
         vaultV2Deposit({
           vault: { chainId, address: vault, asset: wNative },
           args: {
             ...funding,
-            maxSharePrice: field === "maxSharePrice" ? value : 1n,
+            maxSharePrice: field === 'maxSharePrice' ? value : 1n,
             userAddress,
             deadline,
           },
@@ -71,13 +71,11 @@ describe("vaultV2Deposit", () => {
     },
   );
 
-  test.each(["amount", "nativeAmount"] as const)(
-    "behavior: uint256 maximum remains encodable for %s and maxSharePrice",
+  test.each(['amount', 'nativeAmount'] as const)(
+    'behavior: uint256 maximum remains encodable for %s and maxSharePrice',
     (field) => {
       const funding =
-        field === "nativeAmount"
-          ? { nativeAmount: maxUint256 }
-          : { amount: maxUint256 };
+        field === 'nativeAmount' ? { nativeAmount: maxUint256 } : { amount: maxUint256 };
       const transaction = vaultV2Deposit({
         vault: { chainId, address: vault, asset: wNative },
         args: { ...funding, maxSharePrice: maxUint256, userAddress, deadline },
@@ -88,17 +86,15 @@ describe("vaultV2Deposit", () => {
       });
       expect(decoded.args[1]).toBe(maxUint256);
       expect(decoded.args[2]).toBe(maxUint256);
-      expect(transaction.value).toBe(
-        field === "nativeAmount" ? maxUint256 : 0n,
-      );
+      expect(transaction.value).toBe(field === 'nativeAmount' ? maxUint256 : 0n);
     },
   );
 
-  test.each(["permit", "permit2SignatureTransfer"] as const)(
-    "error: UnexpectedRequirementSignatureError for native funding with %s",
+  test.each(['permit', 'permit2SignatureTransfer'] as const)(
+    'error: UnexpectedRequirementSignatureError for native funding with %s',
     (type) => {
       const args = {
-        spender: getChainAddress(chainId, "bundles.vaultBundlesV1"),
+        spender: getChainAddress(chainId, 'bundles.vaultBundlesV1'),
         amount: 7n,
         deadline,
       };
@@ -108,10 +104,10 @@ describe("vaultV2Deposit", () => {
         amount: 7n,
         nonce: 0n,
         deadline,
-        signature: "0x" as const,
+        signature: '0x' as const,
       };
       const requirementSignature =
-        type === "permit"
+        type === 'permit'
           ? { args: permitArgs, action: { type, args } }
           : {
               args: permitArgs,
@@ -132,7 +128,7 @@ describe("vaultV2Deposit", () => {
     },
   );
 
-  test("default", () => {
+  test('default', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = vaultV2Deposit({
       vault: { chainId, address: vault, asset: usdc },
@@ -145,9 +141,7 @@ describe("vaultV2Deposit", () => {
         deadline,
       },
     });
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.vaultBundlesV1"),
-    );
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.vaultBundlesV1'));
     expect(transaction.action.args).toEqual({
       vault,
       amount: 100n,
@@ -161,7 +155,7 @@ describe("vaultV2Deposit", () => {
     });
   });
 
-  test("behavior: calldata round-trips across bounded primitive inputs", () => {
+  test('behavior: calldata round-trips across bounded primitive inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -185,12 +179,12 @@ describe("vaultV2Deposit", () => {
               data: transaction.data,
             }),
           ).toEqual({
-            functionName: "vaultBundlesV1Deposit",
+            functionName: 'vaultBundlesV1Deposit',
             args: [
               vault,
               amount,
               maxSharePrice,
-              { kind: 0, data: "0x" },
+              { kind: 0, data: '0x' },
               0n,
               zeroAddress,
               generatedDeadline,
@@ -202,7 +196,7 @@ describe("vaultV2Deposit", () => {
     );
   });
 
-  test("behavior: native funding is exclusive", () => {
+  test('behavior: native funding is exclusive', () => {
     const transaction = vaultV2Deposit({
       vault: { chainId, address: vault, asset: wNative },
       args: {
@@ -231,7 +225,7 @@ describe("vaultV2Deposit", () => {
     ).toThrow(MixedBundlesFundingError);
   });
 
-  test("error: ReferralFeeRecipientMissingError", () => {
+  test('error: ReferralFeeRecipientMissingError', () => {
     expect(() =>
       vaultV2Deposit({
         vault: { chainId, address: vault, asset: usdc },
@@ -246,7 +240,7 @@ describe("vaultV2Deposit", () => {
     ).toThrow(ReferralFeeRecipientMissingError);
   });
 
-  test("error: NonPositiveInputError for non-positive maxSharePrice", () => {
+  test('error: NonPositiveInputError for non-positive maxSharePrice', () => {
     let thrown: unknown;
     try {
       vaultV2Deposit({
@@ -258,6 +252,6 @@ describe("vaultV2Deposit", () => {
     }
 
     expect(thrown).toBeInstanceOf(NonPositiveInputError);
-    expect(thrown).toMatchObject({ field: "maxSharePrice", value: 0n });
+    expect(thrown).toMatchObject({ field: 'maxSharePrice', value: 0n });
   });
 });

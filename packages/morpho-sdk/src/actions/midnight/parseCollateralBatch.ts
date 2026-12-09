@@ -3,29 +3,27 @@ import {
   type Market,
   MarketUtils,
   midnightAbi,
-} from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
+} from '@morpho-org/midnight-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
+import type { MidnightSupplyCollateralBatchParams } from './supplyCollateralBatch.js';
+import type { MidnightWithdrawCollateralBatchParams } from './withdrawCollateralBatch.js';
+
 import {
   encodeMidnightCalldata,
   encodeMidnightMarketId,
-} from "../../helpers/encodeMidnightCalldata.js";
-import { parseNonnegative } from "../../helpers/parse.js";
+} from '../../helpers/encodeMidnightCalldata.js';
+import { parseNonnegative } from '../../helpers/parse.js';
 import {
   parseMidnightAccount,
   validateMidnightPositionBinding,
-} from "../../helpers/parseMidnight.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightUint128Field } from "../../helpers/validateMidnightBounds.js";
-import { validateMidnightCollateralBatch } from "../../helpers/validateMidnightCollateralBatch.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
-import { validateMidnightReceiver } from "../../helpers/validateMidnightReceiver.js";
+} from '../../helpers/parseMidnight.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightUint128Field } from '../../helpers/validateMidnightBounds.js';
+import { validateMidnightCollateralBatch } from '../../helpers/validateMidnightCollateralBatch.js';
+import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
+import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
 import {
   EmptyMidnightCollateralSuppliesError,
   EmptyMidnightCollateralWithdrawalsError,
@@ -33,25 +31,27 @@ import {
   type MidnightCollateralTransfer,
   MidnightZeroOnBehalfError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { snapshotMidnightMetadata } from "./parse.js";
-import type { MidnightSupplyCollateralBatchParams } from "./supplyCollateralBatch.js";
-import type { MidnightWithdrawCollateralBatchParams } from "./withdrawCollateralBatch.js";
+} from '../../types/index.js';
+import { snapshotMidnightMetadata } from './parse.js';
 
 const parsedSupplyCollateralBatch = Symbol();
 const parsedWithdrawCollateralBatch = Symbol();
 
 /** Complete owned direct batch, including ABI-bounded ordered calls. @internal */
-export interface ParsedMidnightSupplyCollateralBatch
-  extends Omit<MidnightSupplyCollateralBatchParams, "market"> {
+export interface ParsedMidnightSupplyCollateralBatch extends Omit<
+  MidnightSupplyCollateralBatchParams,
+  'market'
+> {
   readonly marketId: Hex;
   readonly calls: readonly Hex[];
   readonly [parsedSupplyCollateralBatch]: true;
 }
 
 /** Complete owned direct withdrawal batch and its ABI-bounded ordered calls. @internal */
-export interface ParsedMidnightWithdrawCollateralBatch
-  extends Omit<MidnightWithdrawCollateralBatchParams, "market"> {
+export interface ParsedMidnightWithdrawCollateralBatch extends Omit<
+  MidnightWithdrawCollateralBatchParams,
+  'market'
+> {
   readonly marketId: Hex;
   readonly calls: readonly Hex[];
   readonly [parsedWithdrawCollateralBatch]: true;
@@ -61,9 +61,9 @@ export interface ParsedMidnightWithdrawCollateralBatch
 export const parseMidnightSupplyCollateralBatch = (
   params: MidnightSupplyCollateralBatchParams,
 ): ParsedMidnightSupplyCollateralBatch => {
-  validateMidnightAddress("onBehalf", params.onBehalf);
+  validateMidnightAddress('onBehalf', params.onBehalf);
   if (isAddressEqual(params.onBehalf, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("onBehalf");
+    throw new MidnightZeroOnBehalfError('onBehalf');
   }
   validateMidnightMarket({ market: params.market, chainId: params.chainId });
   validateMidnightCollateralBatch(
@@ -72,28 +72,24 @@ export const parseMidnightSupplyCollateralBatch = (
   );
   const calls = params.collateralSupplies.map(({ collateralIndex, assets }) => {
     if (assets <= 0n) {
-      throw new NonPositiveInputError("assets", assets);
+      throw new NonPositiveInputError('assets', assets);
     }
-    validateMidnightUint128Field("assets", assets);
+    validateMidnightUint128Field('assets', assets);
     // ABI checks remain interleaved with entries: a malformed market precedes a later bad amount.
     MarketUtils.getCollateralByIndex(params.market, collateralIndex);
     return encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(params.market),
-        collateralIndex,
-        assets,
-        params.onBehalf,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(params.market), collateralIndex, assets, params.onBehalf],
     });
   });
   return deepFreeze({
     chainId: params.chainId,
     marketId: encodeMidnightMarketId(params.market),
-    collateralSupplies: params.collateralSupplies.map(
-      ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-    ),
+    collateralSupplies: params.collateralSupplies.map(({ collateralIndex, assets }) => ({
+      collateralIndex,
+      assets,
+    })),
     onBehalf: params.onBehalf,
     calls,
     metadata: snapshotMidnightMetadata(params.metadata),
@@ -102,11 +98,10 @@ export const parseMidnightSupplyCollateralBatch = (
 };
 
 /** Complete entity supply input; reserves affect approvals, not calldata. @internal */
-export interface MidnightSupplyCollateralBatchPreparationParams
-  extends Omit<
-    MidnightSupplyCollateralBatchParams,
-    "onBehalf" | "collateralSupplies"
-  > {
+export interface MidnightSupplyCollateralBatchPreparationParams extends Omit<
+  MidnightSupplyCollateralBatchParams,
+  'onBehalf' | 'collateralSupplies'
+> {
   readonly accountAddress: Address;
   readonly collateralSupplies: readonly (MidnightCollateralTransfer & {
     readonly reservedCollateralAssets?: bigint;
@@ -131,7 +126,7 @@ export type ParsedMidnightSupplyCollateralBatchPreparation =
 export const parseMidnightSupplyCollateralBatchPreparation = (
   params: MidnightSupplyCollateralBatchPreparationParams,
 ): ParsedMidnightSupplyCollateralBatchPreparation => {
-  validateMidnightAddress("accountAddress", params.accountAddress);
+  validateMidnightAddress('accountAddress', params.accountAddress);
   validateMidnightMarket({ market: params.market, chainId: params.chainId });
   validateMidnightCollateralBatch(
     params.collateralSupplies,
@@ -140,31 +135,23 @@ export const parseMidnightSupplyCollateralBatchPreparation = (
   const supplies = params.collateralSupplies.map(
     ({ collateralIndex, assets, reservedCollateralAssets }) => {
       if (assets <= 0n) {
-        throw new NonPositiveInputError("assets", assets);
+        throw new NonPositiveInputError('assets', assets);
       }
-      validateMidnightUint128Field("assets", assets);
-      const reserved = parseNonnegative(
-        "reservedCollateralAssets",
-        reservedCollateralAssets ?? 0n,
-      );
-      const token = MarketUtils.getCollateralByIndex(
-        params.market,
-        collateralIndex,
-      ).token;
+      validateMidnightUint128Field('assets', assets);
+      const reserved = parseNonnegative('reservedCollateralAssets', reservedCollateralAssets ?? 0n);
+      const token = MarketUtils.getCollateralByIndex(params.market, collateralIndex).token;
       return { collateralIndex, assets, reserved, token };
     },
   );
   if (isAddressEqual(params.accountAddress, zeroAddress)) {
-    return Object.freeze({ error: new MidnightZeroOnBehalfError("onBehalf") });
+    return Object.freeze({ error: new MidnightZeroOnBehalfError('onBehalf') });
   }
   const onBehalf = params.accountAddress;
   const amounts = new Map<Address, bigint>();
   for (const { token, assets, reserved } of supplies) {
     amounts.set(token, (amounts.get(token) ?? 0n) + assets + reserved);
   }
-  const approvals = deepFreeze(
-    [...amounts].map(([token, amount]) => ({ token, amount })),
-  );
+  const approvals = deepFreeze([...amounts].map(([token, amount]) => ({ token, amount })));
   // Supply historically defers ABI errors until buildTx; approvals must remain usable.
   let action:
     | ParsedMidnightSupplyCollateralBatch
@@ -174,7 +161,7 @@ export const parseMidnightSupplyCollateralBatchPreparation = (
     const calls = supplies.map(({ collateralIndex, assets }) =>
       encodeMidnightCalldata({
         abi: midnightAbi,
-        functionName: "supplyCollateral",
+        functionName: 'supplyCollateral',
         args: [market, collateralIndex, assets, onBehalf],
       }),
     );
@@ -200,11 +187,10 @@ export const parseMidnightSupplyCollateralBatchPreparation = (
 };
 
 /** Complete raw withdrawal preparation; domain snapshots remain entity-owned. @internal */
-export interface MidnightWithdrawCollateralBatchPreparationParams
-  extends Omit<
-    MidnightWithdrawCollateralBatchParams,
-    "market" | "onBehalf" | "receiver"
-  > {
+export interface MidnightWithdrawCollateralBatchPreparationParams extends Omit<
+  MidnightWithdrawCollateralBatchParams,
+  'market' | 'onBehalf' | 'receiver'
+> {
   readonly accountAddress: Address;
   readonly marketData: Market;
   readonly positionData: AccrualPosition;
@@ -217,17 +203,14 @@ export type ParsedMidnightWithdrawCollateralBatchPreparation =
   ParsedMidnightWithdrawCollateralBatch &
     Pick<
       MidnightWithdrawCollateralBatchPreparationParams,
-      "accountAddress" | "marketData" | "positionData" | "collateralPrices"
+      'accountAddress' | 'marketData' | 'positionData' | 'collateralPrices'
     >;
 
 /** Owns entity binding, all-index resolution, then receiver and per-entry amount/ABI checks once. @internal */
 export const parseMidnightWithdrawCollateralBatchPreparation = (
   params: MidnightWithdrawCollateralBatchPreparationParams,
 ): ParsedMidnightWithdrawCollateralBatchPreparation => {
-  const onBehalf = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const onBehalf = parseMidnightAccount('accountAddress', params.accountAddress);
   validateMidnightMarket({
     market: params.marketData,
     chainId: params.chainId,
@@ -238,38 +221,33 @@ export const parseMidnightWithdrawCollateralBatchPreparation = (
     params.collateralWithdrawals,
     new EmptyMidnightCollateralWithdrawalsError(),
   );
-  const collateralWithdrawals = params.collateralWithdrawals.map(
-    ({ collateralIndex, assets }) => {
-      // Every index must precede receiver, amount and ABI errors, including max resolution.
-      MarketUtils.getCollateralByIndex(
-        params.marketData.params,
-        collateralIndex,
-      );
-      return {
-        collateralIndex,
-        assets:
-          assets === maxUint256
-            ? (params.positionData.collateral[Number(collateralIndex)] ?? 0n)
-            : assets,
-      };
-    },
-  );
+  const collateralWithdrawals = params.collateralWithdrawals.map(({ collateralIndex, assets }) => {
+    // Every index must precede receiver, amount and ABI errors, including max resolution.
+    MarketUtils.getCollateralByIndex(params.marketData.params, collateralIndex);
+    return {
+      collateralIndex,
+      assets:
+        assets === maxUint256
+          ? (params.positionData.collateral[Number(collateralIndex)] ?? 0n)
+          : assets,
+    };
+  });
   const receiver = params.receiver ?? onBehalf;
   validateMidnightReceiver({
     chainId: params.chainId,
     market: params.marketData.params,
-    field: "receiver",
+    field: 'receiver',
     receiver,
   });
   const calls = collateralWithdrawals.map(({ collateralIndex, assets }) => {
     if (assets <= 0n) {
-      throw new NonPositiveInputError("assets", assets);
+      throw new NonPositiveInputError('assets', assets);
     }
-    validateMidnightUint128Field("assets", assets);
+    validateMidnightUint128Field('assets', assets);
     // ABI checks stay interleaved with amounts, not ahead of the first or after the last.
     return encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "withdrawCollateral",
+      functionName: 'withdrawCollateral',
       args: [
         MarketUtils.toStruct(params.marketData.params),
         collateralIndex,
@@ -300,48 +278,47 @@ export const parseMidnightWithdrawCollateralBatchPreparation = (
 export const parseMidnightWithdrawCollateralBatch = (
   params: MidnightWithdrawCollateralBatchParams,
 ): ParsedMidnightWithdrawCollateralBatch => {
-  validateMidnightAddress("onBehalf", params.onBehalf);
+  validateMidnightAddress('onBehalf', params.onBehalf);
   if (isAddressEqual(params.onBehalf, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("onBehalf");
+    throw new MidnightZeroOnBehalfError('onBehalf');
   }
   validateMidnightMarket({ market: params.market, chainId: params.chainId });
   validateMidnightReceiver({
     chainId: params.chainId,
     market: params.market,
-    field: "receiver",
+    field: 'receiver',
     receiver: params.receiver,
   });
   validateMidnightCollateralBatch(
     params.collateralWithdrawals,
     new EmptyMidnightCollateralWithdrawalsError(),
   );
-  const calls = params.collateralWithdrawals.map(
-    ({ collateralIndex, assets }) => {
-      if (assets <= 0n) {
-        throw new NonPositiveInputError("assets", assets);
-      }
-      validateMidnightUint128Field("assets", assets);
-      // Preserve index then ABI checks for each entry, not all indexes before all ABI checks.
-      MarketUtils.getCollateralByIndex(params.market, collateralIndex);
-      return encodeMidnightCalldata({
-        abi: midnightAbi,
-        functionName: "withdrawCollateral",
-        args: [
-          MarketUtils.toStruct(params.market),
-          collateralIndex,
-          assets,
-          params.onBehalf,
-          params.receiver,
-        ],
-      });
-    },
-  );
+  const calls = params.collateralWithdrawals.map(({ collateralIndex, assets }) => {
+    if (assets <= 0n) {
+      throw new NonPositiveInputError('assets', assets);
+    }
+    validateMidnightUint128Field('assets', assets);
+    // Preserve index then ABI checks for each entry, not all indexes before all ABI checks.
+    MarketUtils.getCollateralByIndex(params.market, collateralIndex);
+    return encodeMidnightCalldata({
+      abi: midnightAbi,
+      functionName: 'withdrawCollateral',
+      args: [
+        MarketUtils.toStruct(params.market),
+        collateralIndex,
+        assets,
+        params.onBehalf,
+        params.receiver,
+      ],
+    });
+  });
   return deepFreeze({
     chainId: params.chainId,
     marketId: encodeMidnightMarketId(params.market),
-    collateralWithdrawals: params.collateralWithdrawals.map(
-      ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-    ),
+    collateralWithdrawals: params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+      collateralIndex,
+      assets,
+    })),
     onBehalf: params.onBehalf,
     receiver: params.receiver,
     calls,

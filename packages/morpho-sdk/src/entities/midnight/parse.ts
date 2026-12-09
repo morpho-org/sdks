@@ -1,60 +1,10 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import type { AccrualPosition, Market } from "@morpho-org/midnight-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddress,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { parseMidnightCancelOffers } from "../../actions/midnight/cancelOffers.js";
-import {
-  type ParsedMidnightSupplyCollateralBatchPreparation,
-  type ParsedMidnightWithdrawCollateralBatchPreparation,
-  parseMidnightSupplyCollateralBatchPreparation,
-  parseMidnightWithdrawCollateralBatchPreparation,
-} from "../../actions/midnight/parseCollateralBatch.js";
-import {
-  type ParsedMidnightRedeem,
-  parseMidnightRedeem,
-} from "../../actions/midnight/redeem.js";
-import { parseMidnightRepayWithdrawCollateral } from "../../actions/midnight/repayWithdrawCollateral.js";
-import { parseMidnightSupplyCollateralPreparation } from "../../actions/midnight/supplyCollateral.js";
-import { parseMidnightSupplyCollateralTakeBorrow } from "../../actions/midnight/supplyCollateralTakeBorrow.js";
-import { parseMidnightTakeBorrow } from "../../actions/midnight/takeBorrow.js";
-import { parseMidnightTakeLend } from "../../actions/midnight/takeLend.js";
-import { parseMidnightTakeRepayWithdrawCollateral } from "../../actions/midnight/takeRepayWithdrawCollateral.js";
-import { parseMidnightTakeWithdraw } from "../../actions/midnight/takeWithdraw.js";
-import {
-  type ParsedMidnightWithdrawCollateral,
-  parseMidnightWithdrawCollateral,
-} from "../../actions/midnight/withdrawCollateral.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import { validateChainId } from "../../helpers/index.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
-import {
-  parseMidnightAccount,
-  parseMidnightAddress,
-  parseMidnightCollateral,
-  parseMidnightMarket,
-  parseMidnightPositiveAmount,
-  validateMidnightPositionBinding as validatePositionBinding,
-} from "../../helpers/parseMidnight.js";
+import type { AccrualPosition, Market } from '@morpho-org/midnight-sdk';
 
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import type { MorphoClientType } from "../../types/client.js";
-import {
-  AccrualPositionUserMismatchError,
-  InsufficientMidnightWithdrawableLiquidityError,
-  MidnightInvalidAccountAddressError,
-  MidnightRedeemExceedsCreditError,
-  MidnightTakeDeadlineTooFarError,
-  MissingAccrualPositionError,
-  NoMidnightCreditToRedeemError,
-} from "../../types/index.js";
-import { validateMidnightDeadline } from "./deadline.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddress, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
+import type { MorphoClientType } from '../../types/client.js';
 import type {
   RedeemParams,
   RepayWithdrawCollateralParams,
@@ -67,55 +17,89 @@ import type {
   TakeWithdrawParams,
   WithdrawCollateralBatchParams,
   WithdrawCollateralParams,
-} from "./types.js";
+} from './types.js';
+
+import { parseMidnightCancelOffers } from '../../actions/midnight/cancelOffers.js';
+import {
+  type ParsedMidnightSupplyCollateralBatchPreparation,
+  type ParsedMidnightWithdrawCollateralBatchPreparation,
+  parseMidnightSupplyCollateralBatchPreparation,
+  parseMidnightWithdrawCollateralBatchPreparation,
+} from '../../actions/midnight/parseCollateralBatch.js';
+import { type ParsedMidnightRedeem, parseMidnightRedeem } from '../../actions/midnight/redeem.js';
+import { parseMidnightRepayWithdrawCollateral } from '../../actions/midnight/repayWithdrawCollateral.js';
+import { parseMidnightSupplyCollateralPreparation } from '../../actions/midnight/supplyCollateral.js';
+import { parseMidnightSupplyCollateralTakeBorrow } from '../../actions/midnight/supplyCollateralTakeBorrow.js';
+import { parseMidnightTakeBorrow } from '../../actions/midnight/takeBorrow.js';
+import { parseMidnightTakeLend } from '../../actions/midnight/takeLend.js';
+import { parseMidnightTakeRepayWithdrawCollateral } from '../../actions/midnight/takeRepayWithdrawCollateral.js';
+import { parseMidnightTakeWithdraw } from '../../actions/midnight/takeWithdraw.js';
+import {
+  type ParsedMidnightWithdrawCollateral,
+  parseMidnightWithdrawCollateral,
+} from '../../actions/midnight/withdrawCollateral.js';
+import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from '../../helpers/constant.js';
+import { validateChainId } from '../../helpers/index.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
+import {
+  parseMidnightAccount,
+  parseMidnightAddress,
+  parseMidnightCollateral,
+  parseMidnightMarket,
+  parseMidnightPositiveAmount,
+  validateMidnightPositionBinding as validatePositionBinding,
+} from '../../helpers/parseMidnight.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import {
+  AccrualPositionUserMismatchError,
+  InsufficientMidnightWithdrawableLiquidityError,
+  MidnightInvalidAccountAddressError,
+  MidnightRedeemExceedsCreditError,
+  MidnightTakeDeadlineTooFarError,
+  MissingAccrualPositionError,
+  NoMidnightCreditToRedeemError,
+} from '../../types/index.js';
+import { validateMidnightDeadline } from './deadline.js';
 
 /** Checks entity snapshot bindings without depending on the entity layer. @internal */
-export { validateMidnightPositionBinding as validatePositionBinding } from "../../helpers/parseMidnight.js";
+export { validateMidnightPositionBinding as validatePositionBinding } from '../../helpers/parseMidnight.js';
 
 type Context = { readonly client: MorphoClientType; readonly chainId: number };
-type ParsedTakeLendParams = { readonly now?: bigint } & ReturnType<
-  typeof parseMidnightTakeLend
-> &
-  Pick<TakeLendParams, "accountAddress" | "marketData">;
+type ParsedTakeLendParams = { readonly now?: bigint } & ReturnType<typeof parseMidnightTakeLend> &
+  Pick<TakeLendParams, 'accountAddress' | 'marketData'>;
 type ParsedTakeBorrowParams = { readonly now?: bigint } & ReturnType<
   typeof parseMidnightTakeBorrow
 > &
-  Pick<
-    TakeBorrowParams,
-    "accountAddress" | "marketData" | "positionData" | "collateralPrices"
-  >;
+  Pick<TakeBorrowParams, 'accountAddress' | 'marketData' | 'positionData' | 'collateralPrices'>;
 type ParsedTakeWithdrawParams = { readonly now?: bigint } & ReturnType<
   typeof parseMidnightTakeWithdraw
 > &
-  Pick<TakeWithdrawParams, "accountAddress" | "marketData">;
+  Pick<TakeWithdrawParams, 'accountAddress' | 'marketData'>;
 type ParsedSupplyCollateralTakeBorrowParams = {
   readonly now?: bigint;
 } & ReturnType<typeof parseMidnightSupplyCollateralTakeBorrow> &
   Pick<
     SupplyCollateralTakeBorrowParams,
-    "accountAddress" | "marketData" | "positionData" | "collateralPrices"
+    'accountAddress' | 'marketData' | 'positionData' | 'collateralPrices'
   >;
 type ParsedTakeRepayWithdrawCollateralParams = {
   readonly now?: bigint;
 } & ReturnType<typeof parseMidnightTakeRepayWithdrawCollateral> &
   Pick<
     TakeRepayWithdrawCollateralParams,
-    "accountAddress" | "marketData" | "positionData" | "collateralPrices"
+    'accountAddress' | 'marketData' | 'positionData' | 'collateralPrices'
   >;
 type ParsedRepayWithdrawCollateralParams = {
   readonly now?: bigint;
 } & ReturnType<typeof parseMidnightRepayWithdrawCollateral> &
   Pick<
     RepayWithdrawCollateralParams,
-    "accountAddress" | "marketData" | "positionData" | "collateralPrices"
+    'accountAddress' | 'marketData' | 'positionData' | 'collateralPrices'
   >;
 type ParsedCancelOffersParams = ReturnType<typeof parseMidnightCancelOffers>;
 
 /** Rejects a deadline that is not after `now` or more than `MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS` after it. @internal */
-export const validateTakeDeadlineWindow = (
-  deadline: bigint,
-  now = Time.timestamp(),
-): void => {
+export const validateTakeDeadlineWindow = (deadline: bigint, now = Time.timestamp()): void => {
   // Freshness is checked at this invocation, not certified by the static action contract.
   validateMidnightDeadline(deadline, now);
   const maxDeadline = now + MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS;
@@ -129,15 +113,9 @@ export const parseTakeLendParams = (
   params: TakeLendParams,
   { client, chainId }: Context,
 ): ParsedTakeLendParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   validateTakeDeadlineWindow(params.deadline, params.now);
   const action = parseMidnightTakeLend({
     chainId,
@@ -164,15 +142,9 @@ export const parseTakeBorrowParams = (
   params: TakeBorrowParams,
   { client, chainId }: Context,
 ): ParsedTakeBorrowParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   validateTakeDeadlineWindow(params.deadline, params.now);
   const action = parseMidnightTakeBorrow({
     chainId,
@@ -200,15 +172,9 @@ export const parseTakeWithdrawParams = (
   params: TakeWithdrawParams,
   { client, chainId }: Context,
 ): ParsedTakeWithdrawParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   validateTakeDeadlineWindow(params.deadline, params.now);
   const action = parseMidnightTakeWithdraw({
     chainId,
@@ -234,15 +200,9 @@ export const parseSupplyCollateralTakeBorrowParams = (
   params: SupplyCollateralTakeBorrowParams,
   { client, chainId }: Context,
 ): ParsedSupplyCollateralTakeBorrowParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   validateTakeDeadlineWindow(params.deadline, params.now);
   const action = parseMidnightSupplyCollateralTakeBorrow({
     chainId,
@@ -272,15 +232,9 @@ export const parseTakeRepayWithdrawCollateralParams = (
   params: TakeRepayWithdrawCollateralParams,
   { client, chainId }: Context,
 ): ParsedTakeRepayWithdrawCollateralParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   validateTakeDeadlineWindow(params.deadline, params.now);
   const action = parseMidnightTakeRepayWithdrawCollateral({
     chainId,
@@ -312,15 +266,9 @@ export const parseRepayWithdrawCollateralParams = (
   params: RepayWithdrawCollateralParams,
   { client, chainId }: Context,
 ): ParsedRepayWithdrawCollateralParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const accountAddress = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const accountAddress = parseMidnightAccount('accountAddress', params.accountAddress);
   // Preserve account, local deadline, then standalone static guard precedence.
   validateMidnightDeadline(params.deadline, params.now);
   const action = parseMidnightRepayWithdrawCollateral({
@@ -348,10 +296,7 @@ export const parseSupplyCollateralParams = (
   params: SupplyCollateralParams,
   { client, chainId }: Context,
 ): ReturnType<typeof parseMidnightSupplyCollateralPreparation> => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
   return parseMidnightSupplyCollateralPreparation({
     chainId,
@@ -369,10 +314,7 @@ export const parseSupplyCollateralBatchParams = (
   params: SupplyCollateralBatchParams,
   { client, chainId }: Context,
 ): ParsedMidnightSupplyCollateralBatchPreparation => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
   return parseMidnightSupplyCollateralBatchPreparation({
     chainId,
@@ -388,10 +330,7 @@ export const parseWithdrawCollateralBatchParams = (
   params: WithdrawCollateralBatchParams,
   { client, chainId }: Context,
 ): ParsedMidnightWithdrawCollateralBatchPreparation => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
   return parseMidnightWithdrawCollateralBatchPreparation({
     ...params,
@@ -408,27 +347,17 @@ export const parseWithdrawCollateralParams = (
   readonly accountAddress: Address;
   readonly marketData: Market;
   readonly positionData: AccrualPosition;
-  readonly collateralPrices: WithdrawCollateralParams["collateralPrices"];
+  readonly collateralPrices: WithdrawCollateralParams['collateralPrices'];
   readonly available: bigint;
 } => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const onBehalf = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const onBehalf = parseMidnightAccount('accountAddress', params.accountAddress);
   const market = parseMidnightMarket(params.marketData, chainId);
   // Position binding precedes collateral lookup at this boundary.
   validatePositionBinding(params);
-  const collateral = parseMidnightCollateral(
-    market,
-    params.collateralIndex ?? 0n,
-  );
-  const available =
-    params.positionData.collateral[Number(collateral.index)] ?? 0n;
+  const collateral = parseMidnightCollateral(market, params.collateralIndex ?? 0n);
+  const available = params.positionData.collateral[Number(collateral.index)] ?? 0n;
   const action = parseMidnightWithdrawCollateral({
     chainId,
     market: market.struct,
@@ -454,42 +383,30 @@ export const parseRedeemParams = (
   params: RedeemParams,
   { client, chainId }: Context,
 ): ParsedMidnightRedeem => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
-  const address = parseMidnightAddress("accountAddress", params.accountAddress);
+  const address = parseMidnightAddress('accountAddress', params.accountAddress);
   if (!params.positionData) {
     throw new MissingAccrualPositionError();
   }
   if (params.positionData.user != null) {
-    validateMidnightAddress("positionData.user", params.positionData.user);
+    validateMidnightAddress('positionData.user', params.positionData.user);
   }
-  if (
-    params.positionData.user == null ||
-    !isAddressEqual(params.positionData.user, address)
-  ) {
-    throw new AccrualPositionUserMismatchError(
-      params.positionData.user ?? "unbound",
-      address,
-    );
+  if (params.positionData.user == null || !isAddressEqual(params.positionData.user, address)) {
+    throw new AccrualPositionUserMismatchError(params.positionData.user ?? 'unbound', address);
   }
   const marketData = params.positionData.market;
   // Reject market/deployment errors before snapshot accrual and amount checks.
   const market = parseMidnightMarket(marketData, chainId);
   const accrued = params.positionData.accrueInterest(
-    MathLib.max(
-      params.now ?? Time.timestamp(),
-      params.positionData.lastAccrual,
-    ),
+    MathLib.max(params.now ?? Time.timestamp(), params.positionData.lastAccrual),
   );
   const units = params.units ?? accrued.faceValue;
   if (params.units === undefined && units <= 0n) {
     throw new NoMidnightCreditToRedeemError(marketData.id);
   }
   // Bound the resolved amount before checking credit and liquidity.
-  parseMidnightPositiveAmount("units", units);
+  parseMidnightPositiveAmount('units', units);
   if (accrued.credit < units) {
     throw new MidnightRedeemExceedsCreditError({
       market: marketData.id,
@@ -524,16 +441,10 @@ export const parseCancelOffersParams = (
   },
   { client, chainId }: Context,
 ): ParsedCancelOffersParams => {
-  const metadata = resolveTransactionMetadata(
-    client.options.metadata,
-    params.now,
-  );
+  const metadata = resolveTransactionMetadata(client.options.metadata, params.now);
   validateChainId(client.viemClient.chain?.id, chainId);
   const { accountAddress } = params;
-  if (
-    !isAddress(accountAddress) ||
-    isAddressEqual(accountAddress, zeroAddress)
-  ) {
+  if (!isAddress(accountAddress) || isAddressEqual(accountAddress, zeroAddress)) {
     throw new MidnightInvalidAccountAddressError(accountAddress);
   }
   return parseMidnightCancelOffers({

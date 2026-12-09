@@ -29,26 +29,26 @@ Each entity exposes a set of actions. Midnight takes and makes call MidnightBund
 call BlueBundlesV1, common vault writes call VaultBundlesV1, and the remaining rows identify their
 destination.
 
-| Entity | Actions | Route |
-| --- | --- | --- |
-| **Midnight** | `takeLend`, `takeBorrow`, `supplyCollateralTakeBorrow`, `takeRepayWithdrawCollateral`, `repayWithdrawCollateral`, `takeWithdraw` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
-| | `supplyCollateral` | Midnight Core; ERC-20 only, no wrapping |
-| | `supplyCollateralWithNative` | MidnightBundlesV2 `midnightBundlesV2CancelAndMake`; wraps a positive `nativeAmount` into registered wNative (unavailable on chains without one, such as Alpen), requires a `deadline`, and uses bundle approval and Midnight authorization |
-| | `withdrawCollateral`, `redeem` | Direct Midnight call |
-| | `supplyCollateralBatch`, `withdrawCollateralBatch` | Midnight multicall |
-| | `cancelOffers` | Direct call for one group (`setConsumed`), Midnight multicall for several; every Midnight chain |
-| | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend` | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`) |
-| **Blue** | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1 |
-| | `withdrawBuyCallback` | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner) |
-| | `lever` | ZeroExLeverageBundlesV1 (borrow and buy collateral through a 0x swap) |
-| | `delever` | ZeroExLeverageBundlesV1 (pay back with collateral through a 0x swap) |
-| | `close` | ZeroExLeverageBundlesV1 (repay the whole debt with collateral through a 0x swap) |
-| **VaultV2** | `deposit`, `withdraw`, `redeem` | VaultBundlesV1 |
-| | `forceWithdraw` | VaultExitBundlesV1 |
-| | `forceRedeem` (deprecated; use `forceWithdraw`) | Vault multicall |
-| | `inKindRedeem` | VaultExitBundlesV1 |
-| **VaultV1** (MetaMorpho) | `deposit`, `withdraw`, `redeem`, `migrateToV2` | VaultBundlesV1 |
-| | `inKindRedeem` | VaultExitBundlesV1 |
+| Entity                   | Actions                                                                                                                                             | Route                                                                                                                                                                                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Midnight**             | `takeLend`, `takeBorrow`, `supplyCollateralTakeBorrow`, `takeRepayWithdrawCollateral`, `repayWithdrawCollateral`, `takeWithdraw`                    | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`)                                                                                                                                                                      |
+|                          | `supplyCollateral`                                                                                                                                  | Midnight Core; ERC-20 only, no wrapping                                                                                                                                                                                                    |
+|                          | `supplyCollateralWithNative`                                                                                                                        | MidnightBundlesV2 `midnightBundlesV2CancelAndMake`; wraps a positive `nativeAmount` into registered wNative (unavailable on chains without one, such as Alpen), requires a `deadline`, and uses bundle approval and Midnight authorization |
+|                          | `withdrawCollateral`, `redeem`                                                                                                                      | Direct Midnight call                                                                                                                                                                                                                       |
+|                          | `supplyCollateralBatch`, `withdrawCollateralBatch`                                                                                                  | Midnight multicall                                                                                                                                                                                                                         |
+|                          | `cancelOffers`                                                                                                                                      | Direct call for one group (`setConsumed`), Midnight multicall for several; every Midnight chain                                                                                                                                            |
+|                          | `makeLend`, `makeBorrow`, `makeWithdraw`, `makeRepay`, `supplyCollateralMakeBorrow`, `supplyBlueMakeLend`                                           | MidnightBundlesV2 (every chain with a registered `midnightBundlesV2`)                                                                                                                                                                      |
+| **Blue**                 | `supply`, `withdraw`, `supplyCollateral`, `borrow`, `supplyCollateralBorrow`, `repay`, `withdrawCollateral`, `repayWithdrawCollateral`, `refinance` | BlueBundlesV1                                                                                                                                                                                                                              |
+|                          | `withdrawBuyCallback`                                                                                                                               | Morpho Blue (direct `withdraw` for a BlueBuyCallback's owner)                                                                                                                                                                              |
+|                          | `lever`                                                                                                                                             | ZeroExLeverageBundlesV1 (borrow and buy collateral through a 0x swap)                                                                                                                                                                      |
+|                          | `delever`                                                                                                                                           | ZeroExLeverageBundlesV1 (pay back with collateral through a 0x swap)                                                                                                                                                                       |
+|                          | `close`                                                                                                                                             | ZeroExLeverageBundlesV1 (repay the whole debt with collateral through a 0x swap)                                                                                                                                                           |
+| **VaultV2**              | `deposit`, `withdraw`, `redeem`                                                                                                                     | VaultBundlesV1                                                                                                                                                                                                                             |
+|                          | `forceWithdraw`                                                                                                                                     | VaultExitBundlesV1                                                                                                                                                                                                                         |
+|                          | `forceRedeem` (deprecated; use `forceWithdraw`)                                                                                                     | Vault multicall                                                                                                                                                                                                                            |
+|                          | `inKindRedeem`                                                                                                                                      | VaultExitBundlesV1                                                                                                                                                                                                                         |
+| **VaultV1** (MetaMorpho) | `deposit`, `withdraw`, `redeem`, `migrateToV2`                                                                                                      | VaultBundlesV1                                                                                                                                                                                                                             |
+|                          | `inKindRedeem`                                                                                                                                      | VaultExitBundlesV1                                                                                                                                                                                                                         |
 
 `makeBorrow` publishes without collateral; `supplyCollateralMakeBorrow` requires collateral and
 supplies it in the same transaction.
@@ -88,12 +88,12 @@ ZeroExLeverageBundlesV1 has no fee argument: an integrator charges through 0x, i
 the fee is always paid in the token the swap sells. The recipient cannot be the leverage bundle or the Settler:
 a transfer to either reads as a refund, so such a fee is refused with `ZeroExSwapFeeRecipientMissingError`.
 
-| Flow | Fee token | `swapInput` |
-| --- | --- | --- |
-| `lever` | loan token | `maxSwapIn` (the quote's `maxSellAmount`) |
-| `delever`, exact input | collateral | `maxCollateralToSell` (the quote's `sellAmount`) |
+| Flow                    | Fee token  | `swapInput`                                         |
+| ----------------------- | ---------- | --------------------------------------------------- |
+| `lever`                 | loan token | `maxSwapIn` (the quote's `maxSellAmount`)           |
+| `delever`, exact input  | collateral | `maxCollateralToSell` (the quote's `sellAmount`)    |
 | `delever`, exact output | collateral | `maxCollateralToSell` (the quote's `maxSellAmount`) |
-| `close` | collateral | `maxCollateralIn` (the quote's `maxSellAmount`) |
+| `close`                 | collateral | `maxCollateralIn` (the quote's `maxSellAmount`)     |
 
 `fetchZeroExQuote` also returns the fees 0x reports, as `quote.fees`, for display before the action is built:
 `integratorFee`, `zeroExFee` and `gasFee`, each `{ amount, token, type }` or `null`. The SDK checks `integratorFee`
@@ -101,11 +101,27 @@ against the requested fee (the floor below, or one unit above it, as 0x rounds) 
 reports them; on allowance-holder quotes 0x documents `gasFee` only for exact input, and returns it as `null`.
 The calldata check uses the declared integrator fee and the reported `zeroExFee` as separate terms.
 
-0x's own fee can be paid by one top-level sell-token `BASIC` transfer immediately after the full-input
-`TRANSFER_FROM` or the validated integrator fee. Its nominal amount, `floor(swapInput × ppm / 1,000,000)`,
-must match the positive sell-token amount in `quote.fees.zeroExFee` within one base unit. The rate cannot exceed 10%,
-and the reported amount cannot exceed 10% of the swap input. This checks the nominal amount, not the recipient's identity
-or its exact payout, which depends on the Settler's balance at execution.
+0x's own fee, when the API key is charged one, is paid by one top-level `BASIC` transfer of the sell or the buy
+token, on any leverage swap. The SDK accepts one such transfer, at a rate of at most 10%, when
+`quote.fees.zeroExFee` reports it. It does not check who receives it: 0x publishes no record of the account it
+pays, and the rate and the signed bounds limit what the transfer takes whoever receives it.
+
+- In the sell token, the transfer follows the full-input `TRANSFER_FROM` or the validated integrator fee, and the
+  reported amount must be `floor(swapInput × ppm / 1,000,000)` within one base unit.
+- In the buy token, the transfer sits just before output settlement, and the reported amount must be the calldata
+  rate of `buyAmount` plus the fee within 1% plus one base unit. 0x estimates that amount offchain from an output the quote does not
+  carry, so it cannot be matched to the unit; in recorded quotes the two differ by up to 0.04%.
+
+The 10% is a hard cap only. What binds the rate is the amount check: the calldata cannot charge more than the
+reported fee implies, within one unit in the sell token and 1% plus one unit in the buy token. On a fee of a few base units that one
+unit is more than 1% of it; the overpayment is still at most one base unit.
+
+`fees.zeroExFee.amount` is an estimate for display, not the payout: Settler pays the calldata rate of its balance
+when the transfer runs. On an exact-output swap that balance is the whole output before the excess is swapped
+back, so 0x usually receives more than the reported amount (up to 0.9% more when the Ethereum recordings were
+replayed on a fork). The signed bounds do not move: `minBuyAmount` and `buyAmount` are what the bundle receives
+after 0x's fee and `maxSellAmount` includes it, Settler checks its output after paying it, and the bundle checks
+what it receives. A reported fee that no such transfer pays is refused with `ZeroExQuoteUnpaidZeroExFeeError`.
 
 The fee is `floor(swapInput × swapFeePct / WAD)`, reported before signing as `action.args.swapFee`
 (`recipient`, `token`, `assets`, `pct`). That amount is the most the fee takes from the swap input. Settler pays
@@ -170,21 +186,21 @@ loan token on a borrow (the borrow net of reallocation penalties) and `repayAsse
 `lever`, `delever` and `close` refuse before building when a check fails. Check each specific error before
 its base class, in the order of this table.
 
-| Refusal | What to do |
-| --- | --- |
-| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`) | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`. |
-| `ZeroExQuoteNoLiquidityError` | Offer a smaller amount, or a no-swap exit. |
-| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help. |
-| `ZeroExQuoteShortTimeBoundError` | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
-| Any other `ZeroExQuoteError` | Fetch a new 0x quote and rebuild. |
-| `LeverageSlippageAboveLimitError` | Lower the slippage to `error.max` or less, with a new quote if the action swaps. |
-| `LeverageUnsupportedChainError` | Only the no-swap exits are available, where Blue is. |
-| `LeverageCloseEmptyPositionError` | Nothing to close. |
-| `LeverageCloseWithoutDebtError` | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap. |
-| `LeverageOraclePriceUnavailableError` | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit. |
-| `RepayExceedsDebtError` from `delever` | Repay the whole debt with `close`. |
-| Any other `LeverageLimitError` | Offer a smaller action, or a no-swap exit. |
-| `LeverageReallocationError` | Lever with other vaults, or without reallocations (`reallocationOptions`). |
+| Refusal                                                                                                                                                                                                                                                             | What to do                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ExpiredLeverageDeadlineError` (an `ExpiredDeadlineError`)                                                                                                                                                                                                          | Read the leverage data again. Lever and Delever: fetch a new 0x quote and rebuild. Close: do the same if debt is left; if only collateral is left, use `withdrawCollateral`.                                      |
+| `ZeroExQuoteNoLiquidityError`                                                                                                                                                                                                                                       | Offer a smaller amount, or a no-swap exit.                                                                                                                                                                        |
+| `ZeroExExactOutputUnsupportedError`, `ZeroExUnknownSwapKindError`, `ZeroExInvalidTxOriginError`, `ZeroExSwapFeePctExceededError`, `ZeroExSwapFeePrecisionError`, `ZeroExSwapFeeRecipientMissingError`, a `ZeroExQuoteRequestError` with a 4xx status other than 429 | Fix the request (pair, kind, `txOrigin`, fee rate or recipient, API key); a new quote alone does not help.                                                                                                        |
+| `ZeroExQuoteShortTimeBoundError`                                                                                                                                                                                                                                    | Fetch a new 0x quote once. If it refuses again on the same word, the flagged value may be your own amount: offer a different amount, retry later, or a no-swap exit (`repayWithdrawCollateral` to leave at once). |
+| Any other `ZeroExQuoteError`                                                                                                                                                                                                                                        | Fetch a new 0x quote and rebuild.                                                                                                                                                                                 |
+| `LeverageSlippageAboveLimitError`                                                                                                                                                                                                                                   | Lower the slippage to `error.max` or less, with a new quote if the action swaps.                                                                                                                                  |
+| `LeverageUnsupportedChainError`                                                                                                                                                                                                                                     | Only the no-swap exits are available, where Blue is.                                                                                                                                                              |
+| `LeverageCloseEmptyPositionError`                                                                                                                                                                                                                                   | Nothing to close.                                                                                                                                                                                                 |
+| `LeverageCloseWithoutDebtError`                                                                                                                                                                                                                                     | The position has collateral but no debt: withdraw it with `withdrawCollateral`. A Close would revert in its 0x swap.                                                                                              |
+| `LeverageOraclePriceUnavailableError`                                                                                                                                                                                                                               | Lever: read the leverage data again once the oracle answers. Delever and Close: a no-swap exit.                                                                                                                   |
+| `RepayExceedsDebtError` from `delever`                                                                                                                                                                                                                              | Repay the whole debt with `close`.                                                                                                                                                                                |
+| Any other `LeverageLimitError`                                                                                                                                                                                                                                      | Offer a smaller action, or a no-swap exit.                                                                                                                                                                        |
+| `LeverageReallocationError`                                                                                                                                                                                                                                         | Lever with other vaults, or without reallocations (`reallocationOptions`).                                                                                                                                        |
 
 The no-swap exits are the Blue methods `repay` and `supplyCollateral`, which reduce risk, and
 `repayWithdrawCollateral`, which leaves the position.
@@ -786,48 +802,48 @@ Supported action types are `erc20Approval`, `morphoAuthorization`, `blueSupply`,
 `vaultV2ForceWithdraw`, `vaultV2ForceRedeem`, `vaultV2InKindRedeem`, `midnightAuthorization`,
 `midnightTakeLend`, `midnightTakeBorrow`, `midnightSupplyCollateralTakeBorrow`, `midnightTakeWithdraw`, `midnightTakeRepayWithdrawCollateral`, `midnightSupplyCollateral`, `midnightSupplyCollateralWithNative`, `midnightSupplyCollateralBatch`, `midnightWithdrawCollateral`, `midnightWithdrawCollateralBatch`, `midnightRedeem`, `midnightCancelOffers`, `midnightRepayWithdrawCollateral`, `midnightMakeBorrow`, `midnightMakeLend`, `midnightMakeWithdraw`, `midnightMakeRepay`, `midnightSupplyCollateralMakeBorrow` and `midnightSupplyBlueMakeLend`. Builders return plain `Readonly<Transaction>` objects without step metadata.
 
-| Prepare function | Operation |
-| --- | --- |
-| `prepareBlueSupply` | Supply loan assets to a Blue market |
-| `prepareBlueSupplyCollateral` | Supply collateral to a Blue market without borrowing |
-| `prepareBlueBorrow` | Borrow from a Blue market against existing collateral |
-| `prepareBlueSupplyCollateralBorrow` | Supply collateral, borrow, or perform both atomically on Blue |
-| `prepareBlueRepay` | Repay Blue debt by assets or shares |
-| `prepareBlueWithdraw` | Withdraw supplied loan assets from a Blue market |
-| `prepareBlueWithdrawCollateral` | Withdraw collateral from a Blue market |
-| `prepareBlueWithdrawBuyCallback` | Withdraw a BlueBuyCallback's whole supply position to its owner |
-| `prepareBlueRepayWithdrawCollateral` | Repay, withdraw collateral, or perform both atomically on Blue |
-| `prepareBlueRefinance` | Move a Blue borrow position to another market |
-| `prepareMidnightTakeLend` | Lend at a fixed rate on Midnight by taking caller-quoted borrow offers |
-| `prepareMidnightSupplyCollateral` | Supply the selected collateral directly to a Midnight market |
-| `prepareMidnightSupplyCollateralBatch` | Supply several collaterals atomically to a Midnight market |
-| `prepareMidnightSupplyCollateralWithNative` | Supply wNative collateral to a Midnight market, funded partly or fully with native ETH |
-| `prepareMidnightRedeem` | Redeem credit from a caller-fetched Midnight position |
-| `prepareMidnightWithdrawCollateral` | Withdraw one collateral directly from a caller-fetched Midnight position |
-| `prepareMidnightWithdrawCollateralBatch` | Withdraw several collaterals atomically from a caller-fetched Midnight position |
-| `prepareMidnightTakeBorrow` | Borrow from lend-side Midnight offers against an existing position |
-| `prepareMidnightSupplyCollateralTakeBorrow` | Supply collateral and borrow from lend-side Midnight offers atomically |
-| `prepareMidnightMakeBorrow` | Publish resting Midnight borrow offers without supplying collateral |
-| `prepareMidnightSupplyCollateralMakeBorrow` | Supply collateral and publish resting Midnight borrow offers atomically |
-| `prepareMidnightMakeLend` | Publish resting Midnight lend offers funded by the maker when filled |
-| `prepareMidnightSupplyBlueMakeLend` | Supply loan assets to the maker's BlueBuyCallback and publish resting Midnight lend offers atomically |
-| `prepareMidnightMakeWithdraw` | Publish resting Midnight reduce-only sell offers against existing credit |
-| `prepareMidnightMakeRepay` | Publish resting Midnight reduce-only buy offers against existing debt |
-| `prepareMidnightTakeWithdraw` | Withdraw Midnight credit using lend-side offers without opening debt |
+| Prepare function                             | Operation                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `prepareBlueSupply`                          | Supply loan assets to a Blue market                                                                           |
+| `prepareBlueSupplyCollateral`                | Supply collateral to a Blue market without borrowing                                                          |
+| `prepareBlueBorrow`                          | Borrow from a Blue market against existing collateral                                                         |
+| `prepareBlueSupplyCollateralBorrow`          | Supply collateral, borrow, or perform both atomically on Blue                                                 |
+| `prepareBlueRepay`                           | Repay Blue debt by assets or shares                                                                           |
+| `prepareBlueWithdraw`                        | Withdraw supplied loan assets from a Blue market                                                              |
+| `prepareBlueWithdrawCollateral`              | Withdraw collateral from a Blue market                                                                        |
+| `prepareBlueWithdrawBuyCallback`             | Withdraw a BlueBuyCallback's whole supply position to its owner                                               |
+| `prepareBlueRepayWithdrawCollateral`         | Repay, withdraw collateral, or perform both atomically on Blue                                                |
+| `prepareBlueRefinance`                       | Move a Blue borrow position to another market                                                                 |
+| `prepareMidnightTakeLend`                    | Lend at a fixed rate on Midnight by taking caller-quoted borrow offers                                        |
+| `prepareMidnightSupplyCollateral`            | Supply the selected collateral directly to a Midnight market                                                  |
+| `prepareMidnightSupplyCollateralBatch`       | Supply several collaterals atomically to a Midnight market                                                    |
+| `prepareMidnightSupplyCollateralWithNative`  | Supply wNative collateral to a Midnight market, funded partly or fully with native ETH                        |
+| `prepareMidnightRedeem`                      | Redeem credit from a caller-fetched Midnight position                                                         |
+| `prepareMidnightWithdrawCollateral`          | Withdraw one collateral directly from a caller-fetched Midnight position                                      |
+| `prepareMidnightWithdrawCollateralBatch`     | Withdraw several collaterals atomically from a caller-fetched Midnight position                               |
+| `prepareMidnightTakeBorrow`                  | Borrow from lend-side Midnight offers against an existing position                                            |
+| `prepareMidnightSupplyCollateralTakeBorrow`  | Supply collateral and borrow from lend-side Midnight offers atomically                                        |
+| `prepareMidnightMakeBorrow`                  | Publish resting Midnight borrow offers without supplying collateral                                           |
+| `prepareMidnightSupplyCollateralMakeBorrow`  | Supply collateral and publish resting Midnight borrow offers atomically                                       |
+| `prepareMidnightMakeLend`                    | Publish resting Midnight lend offers funded by the maker when filled                                          |
+| `prepareMidnightSupplyBlueMakeLend`          | Supply loan assets to the maker's BlueBuyCallback and publish resting Midnight lend offers atomically         |
+| `prepareMidnightMakeWithdraw`                | Publish resting Midnight reduce-only sell offers against existing credit                                      |
+| `prepareMidnightMakeRepay`                   | Publish resting Midnight reduce-only buy offers against existing debt                                         |
+| `prepareMidnightTakeWithdraw`                | Withdraw Midnight credit using lend-side offers without opening debt                                          |
 | `prepareMidnightTakeRepayWithdrawCollateral` | Repay Midnight debt by taking borrow offers, optionally repaying the rest directly and withdrawing collateral |
-| `prepareMidnightCancelOffers` | Cancel Midnight offer groups in full with a direct Midnight call |
-| `prepareMidnightRepayWithdrawCollateral` | Repay Midnight debt directly or withdraw collateral without filling offers |
-| `prepareVaultV2Deposit` | Deposit assets into Vault V2 |
-| `prepareVaultV2Withdraw` | Withdraw assets from Vault V2 |
-| `prepareVaultV2Redeem` | Redeem an exact number of Vault V2 shares |
-| `prepareVaultV2ForceWithdraw` | Force-withdraw a penalty-inclusive asset amount from Vault V2 |
-| `prepareVaultV2ForceRedeem` | Force-deallocate and redeem an exact number of Vault V2 shares |
-| `prepareVaultV2InKindRedeem` | Exit a penalty-inclusive asset amount from Vault V2 in kind (idle assets and Blue supply positions) |
-| `prepareVaultV1Deposit` | Deposit assets into Vault V1 |
-| `prepareVaultV1Withdraw` | Withdraw assets from Vault V1 |
-| `prepareVaultV1Redeem` | Redeem an exact number of Vault V1 shares |
-| `prepareVaultV1InKindRedeem` | Redeem Vault V1 shares in kind |
-| `prepareVaultV1MigrateToV2` | Migrate exclusive `assets` or `shares` from Vault V1 into Vault V2 |
+| `prepareMidnightCancelOffers`                | Cancel Midnight offer groups in full with a direct Midnight call                                              |
+| `prepareMidnightRepayWithdrawCollateral`     | Repay Midnight debt directly or withdraw collateral without filling offers                                    |
+| `prepareVaultV2Deposit`                      | Deposit assets into Vault V2                                                                                  |
+| `prepareVaultV2Withdraw`                     | Withdraw assets from Vault V2                                                                                 |
+| `prepareVaultV2Redeem`                       | Redeem an exact number of Vault V2 shares                                                                     |
+| `prepareVaultV2ForceWithdraw`                | Force-withdraw a penalty-inclusive asset amount from Vault V2                                                 |
+| `prepareVaultV2ForceRedeem`                  | Force-deallocate and redeem an exact number of Vault V2 shares                                                |
+| `prepareVaultV2InKindRedeem`                 | Exit a penalty-inclusive asset amount from Vault V2 in kind (idle assets and Blue supply positions)           |
+| `prepareVaultV1Deposit`                      | Deposit assets into Vault V1                                                                                  |
+| `prepareVaultV1Withdraw`                     | Withdraw assets from Vault V1                                                                                 |
+| `prepareVaultV1Redeem`                       | Redeem an exact number of Vault V1 shares                                                                     |
+| `prepareVaultV1InKindRedeem`                 | Redeem Vault V1 shares in kind                                                                                |
+| `prepareVaultV1MigrateToV2`                  | Migrate exclusive `assets` or `shares` from Vault V1 into Vault V2                                            |
 
 `prepareBlueSupply` takes a caller-fetched market snapshot. With insufficient ERC-20 allowance,
 it requests an unlimited approval or an exact-amount ERC-2612 permit for BlueBundlesV1.

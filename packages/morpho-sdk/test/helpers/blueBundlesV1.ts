@@ -1,17 +1,14 @@
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { mainnet } from "viem/chains";
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { mainnet } from 'viem/chains';
+
 import {
   type ActionRequirement,
   isRequirementApproval,
   isRequirementBlueAuthorization,
   isRequirementSignature,
   type RequirementSignature,
-} from "../../src/index.js";
+} from '../../src/index.js';
 
 export const blueBundlesV1Test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -19,7 +16,7 @@ export const blueBundlesV1Test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
@@ -48,7 +45,7 @@ export const satisfyBlueBundlesV1Requirements = async (
     } else if (isRequirementSignature(requirement)) {
       signatures.push(await requirement.sign(client, client.account.address));
     } else {
-      throw new Error("Unexpected BlueBundlesV1 requirement");
+      throw new Error('Unexpected BlueBundlesV1 requirement');
     }
   }
 

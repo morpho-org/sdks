@@ -1,5 +1,5 @@
-import { type MarketId, MarketUtils } from "@morpho-org/blue-sdk";
-import { blueAbi, midnightAbi } from "@morpho-org/morpho-sdk/abis";
+import { type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { blueAbi, midnightAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeFunctionResult,
@@ -9,67 +9,62 @@ import {
   type Hex,
   isAddressEqual,
   zeroAddress,
-} from "viem";
+} from 'viem';
+
+import type {
+  ResolvedApprovalOperation,
+  ResolvedSlippageOperation,
+} from '../backends/resolve-assets.js';
+import type { ParsedOperationLimit } from '../request/parse-request.js';
+import type { StateRead } from './contract.js';
+
 import {
   InvalidSimulationResponseError,
   SimulationValidationError,
   SlippageCheckUnavailableError,
-} from "../../errors.js";
+} from '../../errors.js';
 import {
   type OperationInputs,
   type OperationType,
   QUOTE_FIELD_DIRECTION,
   type ScalarQuoteField,
-} from "../../limits.js";
-import type {
-  ResolvedApprovalOperation,
-  ResolvedSlippageOperation,
-} from "../backends/resolve-assets.js";
-import {
-  operationMeasurementPlan,
-  positionBoundsMarketId,
-} from "../measurement-plan.js";
-import type { ParsedOperationLimit } from "../request/parse-request.js";
-import type { StateRead } from "./contract.js";
+} from '../../limits.js';
+import { operationMeasurementPlan, positionBoundsMarketId } from '../measurement-plan.js';
 
 type CounterSideGuard = {
-  readonly field: "supplyShares" | "borrowShares" | "collateral";
-  readonly direction: "increase" | "decrease";
+  readonly field: 'supplyShares' | 'borrowShares' | 'collateral';
+  readonly direction: 'increase' | 'decrease';
 };
 
 const BLUE_INPUT_COUNTER_GUARDS: Readonly<
   Partial<Record<OperationType, readonly CounterSideGuard[]>>
 > = {
   blueSupply: [
-    { field: "borrowShares", direction: "increase" },
-    { field: "collateral", direction: "decrease" },
+    { field: 'borrowShares', direction: 'increase' },
+    { field: 'collateral', direction: 'decrease' },
   ],
   blueWithdraw: [
-    { field: "borrowShares", direction: "increase" },
-    { field: "collateral", direction: "decrease" },
+    { field: 'borrowShares', direction: 'increase' },
+    { field: 'collateral', direction: 'decrease' },
   ],
   blueBorrow: [
-    { field: "collateral", direction: "decrease" },
-    { field: "supplyShares", direction: "decrease" },
+    { field: 'collateral', direction: 'decrease' },
+    { field: 'supplyShares', direction: 'decrease' },
   ],
   blueRepay: [
-    { field: "collateral", direction: "decrease" },
-    { field: "supplyShares", direction: "decrease" },
+    { field: 'collateral', direction: 'decrease' },
+    { field: 'supplyShares', direction: 'decrease' },
   ],
   blueSupplyCollateral: [
-    { field: "borrowShares", direction: "increase" },
-    { field: "supplyShares", direction: "decrease" },
+    { field: 'borrowShares', direction: 'increase' },
+    { field: 'supplyShares', direction: 'decrease' },
   ],
   blueWithdrawCollateral: [
-    { field: "borrowShares", direction: "increase" },
-    { field: "supplyShares", direction: "decrease" },
+    { field: 'borrowShares', direction: 'increase' },
+    { field: 'supplyShares', direction: 'decrease' },
   ],
-  blueSupplyCollateralBorrow: [
-    { field: "supplyShares", direction: "decrease" },
-  ],
-  blueRepayWithdrawCollateral: [
-    { field: "supplyShares", direction: "decrease" },
-  ],
+  blueSupplyCollateralBorrow: [{ field: 'supplyShares', direction: 'decrease' }],
+  blueRepayWithdrawCollateral: [{ field: 'supplyShares', direction: 'decrease' }],
 } as const satisfies Record<
   Extract<keyof OperationInputs, `blue${string}`>,
   readonly CounterSideGuard[]
@@ -77,11 +72,11 @@ const BLUE_INPUT_COUNTER_GUARDS: Readonly<
 
 /** One quoted amount's observation source. @internal */
 type SlippageMeasurement = {
-  readonly field: ScalarQuoteField | "positions";
+  readonly field: ScalarQuoteField | 'positions';
   readonly collateralPayInToken?: Address;
 } & (
   | {
-      readonly type: "native";
+      readonly type: 'native';
       readonly account: Address;
       readonly readId?: string;
       /** Ignore wrapped credits for quote-only native Blue collateral payments. */
@@ -91,26 +86,26 @@ type SlippageMeasurement = {
     }
   /** A scalar read: an ERC-20 balance or a Midnight collateral amount. */
   | {
-      readonly type: "balance";
+      readonly type: 'balance';
       readonly readId: string;
       readonly token?: Address;
       readonly account?: Address;
     }
   | {
-      readonly type: "position";
+      readonly type: 'position';
       readonly readId: string;
       readonly marketId: MarketId;
-      readonly shares: "supplyShares" | "borrowShares" | "collateral";
+      readonly shares: 'supplyShares' | 'borrowShares' | 'collateral';
     }
   | {
-      readonly type: "midnightNet";
+      readonly type: 'midnightNet';
       readonly creditReadId: string;
       readonly debtReadId: string;
     }
-  | { readonly type: "midnightDebt"; readonly readId: string }
+  | { readonly type: 'midnightDebt'; readonly readId: string }
   /** Sum of `buyerAssets` in Midnight `Take` logs where `taker` buys on `marketId`; no state read. */
   | {
-      readonly type: "midnightTakeBuyerAssets";
+      readonly type: 'midnightTakeBuyerAssets';
       readonly midnight: Address;
       readonly marketId: Hex;
       readonly taker: Address;
@@ -172,9 +167,7 @@ export type StateValue =
     };
 
 /** Blue market parameters returned by the in-block observation. @internal */
-export type MarketParamsState = NonNullable<
-  ResolvedSlippageOperation["marketParams"]
->;
+export type MarketParamsState = NonNullable<ResolvedSlippageOperation['marketParams']>;
 
 function planMarketParamsRead(params: {
   readonly reads: Map<string, StateRead>;
@@ -184,14 +177,14 @@ function planMarketParamsRead(params: {
   const { reads, morpho, marketId } = params;
   const id = `market-params:${marketId}`.toLowerCase();
   reads.set(id, {
-    kind: "morpho.marketParams",
+    kind: 'morpho.marketParams',
     id,
     to: morpho,
     morpho,
     marketId,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "idToMarketParams",
+      functionName: 'idToMarketParams',
       args: [marketId],
     }),
   });
@@ -206,14 +199,14 @@ function planBalanceRead(params: {
   const { reads, token, account } = params;
   const id = `balance:${token}:${account}`.toLowerCase();
   reads.set(id, {
-    kind: "erc20.balance",
+    kind: 'erc20.balance',
     id,
     to: token,
     token,
     account,
     data: encodeFunctionData({
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     }),
   });
@@ -229,7 +222,7 @@ function planPositionRead(params: {
   const { reads, morpho, marketId, account } = params;
   const id = `position:${marketId}:${account}`.toLowerCase();
   reads.set(id, {
-    kind: "morpho.position",
+    kind: 'morpho.position',
     id,
     to: morpho,
     morpho,
@@ -237,7 +230,7 @@ function planPositionRead(params: {
     owner: account,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       args: [marketId, account],
     }),
   });
@@ -264,7 +257,7 @@ function planMidnightCollateralRead(params: {
   const readId =
     `midnight-collateral:${params.marketId}:${params.collateralIndex}:${params.account}`.toLowerCase();
   params.reads.set(readId, {
-    kind: "midnight.collateral",
+    kind: 'midnight.collateral',
     id: readId,
     to: params.midnight,
     midnight: params.midnight,
@@ -273,7 +266,7 @@ function planMidnightCollateralRead(params: {
     owner: params.account,
     data: encodeFunctionData({
       abi: midnightAbi,
-      functionName: "collateral",
+      functionName: 'collateral',
       args: [params.marketId, params.account, params.collateralIndex],
     }),
   });
@@ -287,14 +280,14 @@ interface OperationReadContext {
   readonly params: StateReadParams;
   readonly reads: Map<string, StateRead>;
   readonly index: number;
-  readonly limit: ResolvedSlippageOperation["limit"];
-  readonly assetsPaid: ResolvedSlippageOperation["assetsPaid"];
-  readonly assetsReceived: ResolvedSlippageOperation["assetsReceived"];
-  readonly approvalToken: ResolvedApprovalOperation["approvalToken"];
-  readonly midnightMarket: ResolvedSlippageOperation["midnightMarket"];
-  readonly midnightCollateralTokens: ResolvedSlippageOperation["midnightCollateralTokens"];
+  readonly limit: ResolvedSlippageOperation['limit'];
+  readonly assetsPaid: ResolvedSlippageOperation['assetsPaid'];
+  readonly assetsReceived: ResolvedSlippageOperation['assetsReceived'];
+  readonly approvalToken: ResolvedApprovalOperation['approvalToken'];
+  readonly midnightMarket: ResolvedSlippageOperation['midnightMarket'];
+  readonly midnightCollateralTokens: ResolvedSlippageOperation['midnightCollateralTokens'];
   readonly account: Address;
-  readonly adapterAccounts?: SlippageOperationReads["adapterAccounts"];
+  readonly adapterAccounts?: SlippageOperationReads['adapterAccounts'];
   readonly label: string;
 }
 
@@ -316,16 +309,16 @@ function assertSenderMeasured(
     limit,
     index,
   }: {
-    readonly limit: ResolvedSlippageOperation["limit"];
+    readonly limit: ResolvedSlippageOperation['limit'];
     readonly index: number;
   },
 ): void {
   if (
-    (limit.type === "midnightTakeBorrow" ||
-      limit.type === "midnightTakeWithdraw" ||
-      limit.type === "midnightRepayWithdrawCollateral" ||
-      limit.type === "midnightTakeRepayWithdrawCollateral") &&
-    "account" in limit
+    (limit.type === 'midnightTakeBorrow' ||
+      limit.type === 'midnightTakeWithdraw' ||
+      limit.type === 'midnightRepayWithdrawCollateral' ||
+      limit.type === 'midnightTakeRepayWithdrawCollateral') &&
+    'account' in limit
   ) {
     throw new SimulationValidationError(
       `"${limit.type}" always measures the bundle sender "${params.owner}"; omit account.`,
@@ -335,7 +328,7 @@ function assertSenderMeasured(
     );
   }
   if (
-    limit.type === "midnightSupplyBlueMakeLend" &&
+    limit.type === 'midnightSupplyBlueMakeLend' &&
     limit.account !== undefined &&
     !isAddressEqual(limit.account, params.owner)
   ) {
@@ -347,7 +340,7 @@ function assertSenderMeasured(
     );
   }
   if (
-    limit.type === "midnightSupplyCollateralMakeBorrow" &&
+    limit.type === 'midnightSupplyCollateralMakeBorrow' &&
     limit.account !== undefined &&
     !isAddressEqual(limit.account, params.owner)
   ) {
@@ -364,26 +357,26 @@ function assertSenderMeasured(
 function assertNativeFundingMeasurable(ctx: OperationReadContext): void {
   const { params, index, limit, label } = ctx;
   if (
-    (limit.type === "midnightSupplyBlueMakeLend" ||
-      limit.type === "midnightTakeLend" ||
-      limit.type === "midnightSupplyCollateral" ||
-      limit.type === "midnightSupplyCollateralMakeBorrow") &&
+    (limit.type === 'midnightSupplyBlueMakeLend' ||
+      limit.type === 'midnightTakeLend' ||
+      limit.type === 'midnightSupplyCollateral' ||
+      limit.type === 'midnightSupplyCollateralMakeBorrow') &&
     params.nativeValueSent &&
     params.wNative === undefined
   ) {
-    let operation = "native-funded collateral supply";
-    if (limit.type === "midnightSupplyBlueMakeLend") {
-      operation = "native-funded Blue parking";
-    } else if (limit.type === "midnightTakeLend") {
-      operation = "a native-funded take";
+    let operation = 'native-funded collateral supply';
+    if (limit.type === 'midnightSupplyBlueMakeLend') {
+      operation = 'native-funded Blue parking';
+    } else if (limit.type === 'midnightTakeLend') {
+      operation = 'a native-funded take';
     }
     throw new SlippageCheckUnavailableError(
       `${label}: native value is sent but no wNative is registered for this chain, so ${operation} cannot be measured. Send no native value.`,
       {
         operationIndex: index,
         operationType: limit.type,
-        field: "assetsPaid",
-        reason: "noRegisteredWrappedNative",
+        field: 'assetsPaid',
+        reason: 'noRegisteredWrappedNative',
       },
     );
   }
@@ -394,15 +387,15 @@ function planCreditRead(ctx: OperationReadContext): string | undefined {
   const { params, reads, index, limit, midnightMarket, account } = ctx;
   // Redeem bounds and sell measurements share one accrued credit read.
   if (
-    limit.type === "midnightRedeem" ||
-    limit.type === "midnightTakeLend" ||
-    limit.type === "midnightTakeBorrow" ||
-    limit.type === "midnightTakeWithdraw" ||
-    limit.type === "midnightAdapterSell" ||
-    limit.type === "midnightAdapterBuy" ||
-    limit.type === "midnightSupplyCollateralTakeBorrow" ||
-    limit.type === "midnightRepayWithdrawCollateral" ||
-    limit.type === "midnightTakeRepayWithdrawCollateral"
+    limit.type === 'midnightRedeem' ||
+    limit.type === 'midnightTakeLend' ||
+    limit.type === 'midnightTakeBorrow' ||
+    limit.type === 'midnightTakeWithdraw' ||
+    limit.type === 'midnightAdapterSell' ||
+    limit.type === 'midnightAdapterBuy' ||
+    limit.type === 'midnightSupplyCollateralTakeBorrow' ||
+    limit.type === 'midnightRepayWithdrawCollateral' ||
+    limit.type === 'midnightTakeRepayWithdrawCollateral'
   ) {
     if (midnightMarket === undefined) {
       throw new SlippageCheckUnavailableError(
@@ -410,15 +403,14 @@ function planCreditRead(ctx: OperationReadContext): string | undefined {
         {
           operationIndex: index,
           operationType: limit.type,
-          field: "credit",
-          reason: "missingRead",
+          field: 'credit',
+          reason: 'missingRead',
         },
       );
     }
-    const creditReadId =
-      `midnight-credit:${limit.marketId}:${account}`.toLowerCase();
+    const creditReadId = `midnight-credit:${limit.marketId}:${account}`.toLowerCase();
     reads.set(creditReadId, {
-      kind: "midnight.credit",
+      kind: 'midnight.credit',
       id: creditReadId,
       to: params.midnight,
       midnight: params.midnight,
@@ -426,7 +418,7 @@ function planCreditRead(ctx: OperationReadContext): string | undefined {
       owner: account,
       data: encodeFunctionData({
         abi: midnightAbi,
-        functionName: "updatePositionView",
+        functionName: 'updatePositionView',
         args: [midnightMarket, limit.marketId, account],
       }),
     });
@@ -439,19 +431,18 @@ function planCreditRead(ctx: OperationReadContext): string | undefined {
 function planDebtRead(ctx: OperationReadContext): string | undefined {
   const { params, reads, limit, account } = ctx;
   if (
-    limit.type === "midnightTakeLend" ||
-    limit.type === "midnightTakeBorrow" ||
-    limit.type === "midnightTakeWithdraw" ||
-    limit.type === "midnightAdapterSell" ||
-    limit.type === "midnightAdapterBuy" ||
-    limit.type === "midnightSupplyCollateralTakeBorrow" ||
-    limit.type === "midnightRepayWithdrawCollateral" ||
-    limit.type === "midnightTakeRepayWithdrawCollateral"
+    limit.type === 'midnightTakeLend' ||
+    limit.type === 'midnightTakeBorrow' ||
+    limit.type === 'midnightTakeWithdraw' ||
+    limit.type === 'midnightAdapterSell' ||
+    limit.type === 'midnightAdapterBuy' ||
+    limit.type === 'midnightSupplyCollateralTakeBorrow' ||
+    limit.type === 'midnightRepayWithdrawCollateral' ||
+    limit.type === 'midnightTakeRepayWithdrawCollateral'
   ) {
-    const debtReadId =
-      `midnight-debt:${limit.marketId}:${account}`.toLowerCase();
+    const debtReadId = `midnight-debt:${limit.marketId}:${account}`.toLowerCase();
     reads.set(debtReadId, {
-      kind: "midnight.debt",
+      kind: 'midnight.debt',
       id: debtReadId,
       to: params.midnight,
       midnight: params.midnight,
@@ -459,7 +450,7 @@ function planDebtRead(ctx: OperationReadContext): string | undefined {
       owner: account,
       data: encodeFunctionData({
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [limit.marketId, account],
       }),
     });
@@ -471,21 +462,13 @@ function planDebtRead(ctx: OperationReadContext): string | undefined {
 /** Plan per-index Midnight collateral and receiver balance reads for quoted withdrawals. */
 function planCollateralWithdrawalReads(
   ctx: OperationReadContext,
-): SlippageOperationReads["collateralReads"] {
-  const {
-    params,
-    reads,
-    index,
-    limit,
-    midnightMarket,
-    midnightCollateralTokens,
-    account,
-    label,
-  } = ctx;
+): SlippageOperationReads['collateralReads'] {
+  const { params, reads, index, limit, midnightMarket, midnightCollateralTokens, account, label } =
+    ctx;
   if (
-    limit.type === "midnightWithdrawCollateralBatch" ||
-    limit.type === "midnightRepayWithdrawCollateral" ||
-    limit.type === "midnightTakeRepayWithdrawCollateral"
+    limit.type === 'midnightWithdrawCollateralBatch' ||
+    limit.type === 'midnightRepayWithdrawCollateral' ||
+    limit.type === 'midnightTakeRepayWithdrawCollateral'
   ) {
     if (params.nativeValueSent && params.wNative === undefined) {
       throw new SlippageCheckUnavailableError(
@@ -494,10 +477,10 @@ function planCollateralWithdrawalReads(
           operationIndex: index,
           operationType: limit.type,
           field:
-            limit.type === "midnightWithdrawCollateralBatch"
-              ? "collateralWithdrawals"
-              : "assetsPaid",
-          reason: "noRegisteredWrappedNative",
+            limit.type === 'midnightWithdrawCollateralBatch'
+              ? 'collateralWithdrawals'
+              : 'assetsPaid',
+          reason: 'noRegisteredWrappedNative',
         },
       );
     }
@@ -507,24 +490,19 @@ function planCollateralWithdrawalReads(
         {
           operationIndex: index,
           operationType: limit.type,
-          field: "collateralWithdrawals",
-          reason: "missingRead",
+          field: 'collateralWithdrawals',
+          reason: 'missingRead',
         },
       );
     }
     const quoted = limit.quote.collateralWithdrawals ?? [];
     const receiver = limit.receiver ?? params.owner;
-    if (
-      limit.quote.assetsPaid !== undefined &&
-      isAddressEqual(receiver, params.owner)
-    ) {
+    if (limit.quote.assetsPaid !== undefined && isAddressEqual(receiver, params.owner)) {
       const sameTokenWithdrawal = quoted.find(({ collateralIndex }) => {
         const token = midnightCollateralTokens?.find(
           (entry) => entry.collateralIndex === collateralIndex,
         )?.token;
-        return (
-          token !== undefined && isAddressEqual(token, midnightMarket.loanToken)
-        );
+        return token !== undefined && isAddressEqual(token, midnightMarket.loanToken);
       });
       if (sameTokenWithdrawal !== undefined) {
         throw new SimulationValidationError(
@@ -536,11 +514,7 @@ function planCollateralWithdrawalReads(
       }
     }
     const wNative = params.wNative;
-    if (
-      params.nativeValueSent &&
-      wNative !== undefined &&
-      isAddressEqual(receiver, params.owner)
-    ) {
+    if (params.nativeValueSent && wNative !== undefined && isAddressEqual(receiver, params.owner)) {
       const wNativeWithdrawal = quoted.find(({ collateralIndex }) => {
         const token = midnightCollateralTokens?.find(
           (entry) => entry.collateralIndex === collateralIndex,
@@ -557,9 +531,7 @@ function planCollateralWithdrawalReads(
       }
     }
     const midnight = params.midnight;
-    const indexes = new Set(
-      quoted.map(({ collateralIndex }) => collateralIndex),
-    );
+    const indexes = new Set(quoted.map(({ collateralIndex }) => collateralIndex));
     if (indexes.size > 0) {
       return [...indexes].map((collateralIndex) => {
         const { readId: positionReadId, token } = planMidnightCollateralRead({
@@ -576,8 +548,8 @@ function planCollateralWithdrawalReads(
             {
               operationIndex: index,
               operationType: limit.type,
-              field: "collateralWithdrawals",
-              reason: "missingRead",
+              field: 'collateralWithdrawals',
+              reason: 'missingRead',
             },
           );
         }
@@ -598,22 +570,14 @@ function planCollateralWithdrawalReads(
 
 /** Plan per-index Midnight collateral reads and net wallet bounds for quoted supplies. */
 function planCollateralSupplyReads(ctx: OperationReadContext): {
-  readonly collateralSupplyReads?: SlippageOperationReads["collateralSupplyReads"];
-  readonly walletBounds?: SlippageOperationReads["walletBounds"];
+  readonly collateralSupplyReads?: SlippageOperationReads['collateralSupplyReads'];
+  readonly walletBounds?: SlippageOperationReads['walletBounds'];
 } {
-  const {
-    params,
-    reads,
-    index,
-    limit,
-    assetsReceived,
-    midnightCollateralTokens,
-    account,
-    label,
-  } = ctx;
+  const { params, reads, index, limit, assetsReceived, midnightCollateralTokens, account, label } =
+    ctx;
   if (
-    limit.type === "midnightSupplyCollateralTakeBorrow" ||
-    limit.type === "midnightSupplyCollateralBatch"
+    limit.type === 'midnightSupplyCollateralTakeBorrow' ||
+    limit.type === 'midnightSupplyCollateralBatch'
   ) {
     if (params.nativeValueSent && params.wNative === undefined) {
       throw new SlippageCheckUnavailableError(
@@ -621,8 +585,8 @@ function planCollateralSupplyReads(ctx: OperationReadContext): {
         {
           operationIndex: index,
           operationType: limit.type,
-          field: "collateralSupplies",
-          reason: "noRegisteredWrappedNative",
+          field: 'collateralSupplies',
+          reason: 'noRegisteredWrappedNative',
         },
       );
     }
@@ -652,8 +616,8 @@ function planCollateralSupplyReads(ctx: OperationReadContext): {
           {
             operationIndex: index,
             operationType: limit.type,
-            field: "collateralSupplies",
-            reason: "missingRead",
+            field: 'collateralSupplies',
+            reason: 'missingRead',
           },
         );
       }
@@ -668,18 +632,15 @@ function planCollateralSupplyReads(ctx: OperationReadContext): {
       grouped.set(key, bound);
       return { collateralIndex, readId };
     });
-    if (limit.type === "midnightSupplyCollateralTakeBorrow") {
-      if (
-        assetsReceived === undefined ||
-        limit.quote.assetsReceived === undefined
-      ) {
+    if (limit.type === 'midnightSupplyCollateralTakeBorrow') {
+      if (assetsReceived === undefined || limit.quote.assetsReceived === undefined) {
         throw new SlippageCheckUnavailableError(
           `${label}: cannot resolve the loan token or proceeds quote.`,
           {
             operationIndex: index,
             operationType: limit.type,
-            field: "assetsReceived",
-            reason: "missingRead",
+            field: 'assetsReceived',
+            reason: 'missingRead',
           },
         );
       }
@@ -726,7 +687,7 @@ function planCollateralSupplyReads(ctx: OperationReadContext): {
 /** Plan the position, credit, debt or balance measurement of one quoted non-asset side. */
 function planSideMeasurement(
   ctx: QuoteMeasurementContext,
-  field: Exclude<ScalarQuoteField, "assetsPaid" | "assetsReceived">,
+  field: Exclude<ScalarQuoteField, 'assetsPaid' | 'assetsReceived'>,
 ): SlippageMeasurement | undefined {
   const {
     params,
@@ -744,10 +705,10 @@ function planSideMeasurement(
   if (source === undefined) {
     return undefined;
   }
-  if (source.type === "position") {
+  if (source.type === 'position') {
     return {
       field,
-      type: "position",
+      type: 'position',
       marketId: source.marketId,
       readId: planPositionRead({
         reads,
@@ -758,7 +719,7 @@ function planSideMeasurement(
       shares: source.shares,
     };
   }
-  if (source.type === "midnightCredit") {
+  if (source.type === 'midnightCredit') {
     if (creditReadId === undefined) {
       throw new SlippageCheckUnavailableError(
         `Cannot observe "${field}" for "${limit.type}": no credit read is planned.`,
@@ -766,13 +727,13 @@ function planSideMeasurement(
           operationIndex: index,
           operationType: limit.type,
           field: field,
-          reason: "missingRead",
+          reason: 'missingRead',
         },
       );
     }
-    return { field, type: "balance", readId: creditReadId };
+    return { field, type: 'balance', readId: creditReadId };
   }
-  if (source.type === "midnightDebt") {
+  if (source.type === 'midnightDebt') {
     if (debtReadId === undefined) {
       throw new SlippageCheckUnavailableError(
         `Cannot observe "${field}" for "${limit.type}": no debt read is planned.`,
@@ -780,17 +741,17 @@ function planSideMeasurement(
           operationIndex: index,
           operationType: limit.type,
           field: field,
-          reason: "missingRead",
+          reason: 'missingRead',
         },
       );
     }
     return {
       field,
-      type: "midnightDebt",
+      type: 'midnightDebt',
       readId: debtReadId,
     };
   }
-  if (source.type === "midnightNet") {
+  if (source.type === 'midnightNet') {
     if (creditReadId === undefined || debtReadId === undefined) {
       throw new SlippageCheckUnavailableError(
         `Cannot observe "${field}" for "${limit.type}": no credit or debt read is planned.`,
@@ -798,18 +759,18 @@ function planSideMeasurement(
           operationIndex: index,
           operationType: limit.type,
           field: field,
-          reason: "missingRead",
+          reason: 'missingRead',
         },
       );
     }
     return {
       field,
-      type: "midnightNet",
+      type: 'midnightNet',
       creditReadId,
       debtReadId,
     };
   }
-  if (source.type === "midnightCollateral") {
+  if (source.type === 'midnightCollateral') {
     const { readId } = planMidnightCollateralRead({
       reads,
       midnight: params.midnight,
@@ -818,11 +779,11 @@ function planSideMeasurement(
       account,
       midnightCollateralTokens,
     });
-    return { field, type: "balance", readId };
+    return { field, type: 'balance', readId };
   }
   return {
     field,
-    type: "balance",
+    type: 'balance',
     token: source.token,
     account,
     readId: planBalanceRead({
@@ -836,7 +797,7 @@ function planSideMeasurement(
 /** Plan the native or token balance measurement of one quoted asset side. */
 function planAssetMeasurement(
   ctx: QuoteMeasurementContext,
-  field: "assetsPaid" | "assetsReceived",
+  field: 'assetsPaid' | 'assetsReceived',
 ): SlippageMeasurement | undefined {
   const {
     params,
@@ -848,53 +809,48 @@ function planAssetMeasurement(
     paidIsNative,
     receivedIsNative,
   } = ctx;
-  if (limit.type === "midnightAdapterBuy" && field === "assetsPaid") {
+  if (limit.type === 'midnightAdapterBuy' && field === 'assetsPaid') {
     // The vault's balance cannot bound a buy funded by another adapter or market, so take events measure it.
     return {
       field,
-      type: "midnightTakeBuyerAssets",
+      type: 'midnightTakeBuyerAssets',
       midnight: params.midnight,
       marketId: limit.marketId,
       taker: limit.adapter,
     };
   }
-  const token = field === "assetsReceived" ? assetsReceived : assetsPaid;
+  const token = field === 'assetsReceived' ? assetsReceived : assetsPaid;
   const holder =
-    field === "assetsReceived"
+    field === 'assetsReceived'
       ? (ctx.adapterAccounts?.receiver ?? limit.receiver ?? params.owner)
       : params.owner;
   if (token === undefined) {
     return undefined;
   }
   const collateralPayIn =
-    field === "assetsPaid" &&
-    (limit.type === "blueSupplyCollateral" ||
-      limit.type === "blueSupplyCollateralBorrow")
+    field === 'assetsPaid' &&
+    (limit.type === 'blueSupplyCollateral' || limit.type === 'blueSupplyCollateralBorrow')
       ? { collateralPayInToken: token }
       : {};
-  const fieldIsNative =
-    field === "assetsPaid" ? paidIsNative : receivedIsNative;
-  const nativeAlias = netWalletAssets
-    ? paidIsNative || receivedIsNative
-    : fieldIsNative;
+  const fieldIsNative = field === 'assetsPaid' ? paidIsNative : receivedIsNative;
+  const nativeAlias = netWalletAssets ? paidIsNative || receivedIsNative : fieldIsNative;
   const implicitNativeFunding =
     params.nativeValueSent === true && isAddressEqual(holder, params.owner);
   const typedNativeMeasurement =
     limit.inputs !== undefined && (nativeAlias || implicitNativeFunding);
   const midnightNativePayment =
-    field === "assetsPaid" &&
-    (limit.type === "midnightRepayWithdrawCollateral" ||
-      limit.type === "midnightTakeRepayWithdrawCollateral" ||
-      limit.type === "midnightTakeLend" ||
-      limit.type === "midnightSupplyBlueMakeLend" ||
-      ((limit.type === "midnightSupplyCollateral" ||
-        limit.type === "midnightSupplyCollateralMakeBorrow") &&
+    field === 'assetsPaid' &&
+    (limit.type === 'midnightRepayWithdrawCollateral' ||
+      limit.type === 'midnightTakeRepayWithdrawCollateral' ||
+      limit.type === 'midnightTakeLend' ||
+      limit.type === 'midnightSupplyBlueMakeLend' ||
+      ((limit.type === 'midnightSupplyCollateral' ||
+        limit.type === 'midnightSupplyCollateralMakeBorrow') &&
         params.nativeValueSent === true));
   const blueNativeCollateral =
-    field === "assetsPaid" &&
+    field === 'assetsPaid' &&
     fieldIsNative &&
-    (limit.type === "blueSupplyCollateral" ||
-      limit.type === "blueSupplyCollateralBorrow") &&
+    (limit.type === 'blueSupplyCollateral' || limit.type === 'blueSupplyCollateralBorrow') &&
     params.wNative !== undefined &&
     ctx.approvalToken !== undefined &&
     isAddressEqual(ctx.approvalToken, params.wNative);
@@ -907,7 +863,7 @@ function planAssetMeasurement(
   if (isAddressEqual(token, ethAddress) || nativeAndWrapped) {
     return {
       field,
-      type: "native",
+      type: 'native',
       account: holder,
       ...collateralPayIn,
       ...(nativeAndWrapped
@@ -929,31 +885,24 @@ function planAssetMeasurement(
   }
   return {
     field,
-    type: "balance",
+    type: 'balance',
     readId: planBalanceRead({ reads, token, account: holder }),
     ...collateralPayIn,
   };
 }
 
 /** Plan measurements for every quoted scalar side, in direction-table order. */
-function planQuoteMeasurements(
-  ctx: QuoteMeasurementContext,
-): SlippageMeasurement[] {
+function planQuoteMeasurements(ctx: QuoteMeasurementContext): SlippageMeasurement[] {
   const { limit } = ctx;
   const measurements: SlippageMeasurement[] = [];
-  for (const field of Object.keys(
-    QUOTE_FIELD_DIRECTION,
-  ) as ScalarQuoteField[]) {
+  for (const field of Object.keys(QUOTE_FIELD_DIRECTION) as ScalarQuoteField[]) {
     if (limit.quote[field] === undefined) {
       continue;
     }
-    if (
-      limit.type === "midnightSupplyCollateralTakeBorrow" &&
-      field === "assetsReceived"
-    ) {
+    if (limit.type === 'midnightSupplyCollateralTakeBorrow' && field === 'assetsReceived') {
       continue;
     }
-    const assetField = field === "assetsReceived" || field === "assetsPaid";
+    const assetField = field === 'assetsReceived' || field === 'assetsPaid';
     const measurement = assetField
       ? planAssetMeasurement(ctx, field)
       : planSideMeasurement(ctx, field);
@@ -965,15 +914,13 @@ function planQuoteMeasurements(
 }
 
 /** Plan receiver supply-share measurements for in-kind redemption positions. */
-function planInKindPositionMeasurements(
-  ctx: OperationReadContext,
-): SlippageMeasurement[] {
+function planInKindPositionMeasurements(ctx: OperationReadContext): SlippageMeasurement[] {
   const { params, reads, limit } = ctx;
   // In-kind redemption deliveries land on the asset receiver (the
   // transaction sender by default), not on the share `account`.
   return (limit.quote.positions ?? []).map((quoted) => ({
-    field: "positions",
-    type: "position",
+    field: 'positions',
+    type: 'position',
     marketId: quoted.marketId,
     readId: planPositionRead({
       reads,
@@ -981,7 +928,7 @@ function planInKindPositionMeasurements(
       marketId: quoted.marketId,
       account: limit.receiver ?? params.owner,
     }),
-    shares: "supplyShares",
+    shares: 'supplyShares',
   }));
 }
 
@@ -995,10 +942,7 @@ function finishOperationReads(
     walletBounds,
   }: Pick<
     SlippageOperationReads,
-    | "measurements"
-    | "collateralReads"
-    | "collateralSupplyReads"
-    | "walletBounds"
+    'measurements' | 'collateralReads' | 'collateralSupplyReads' | 'walletBounds'
   >,
 ): SlippageOperationReads {
   const {
@@ -1013,10 +957,9 @@ function finishOperationReads(
   } = ctx;
   // `position` bounds read the subject's absolute after-state in the
   // operation's Blue market (the refinance target, where the debt lands).
-  const boundsMarketId =
-    limit.position === undefined ? undefined : positionBoundsMarketId(limit);
+  const boundsMarketId = limit.position === undefined ? undefined : positionBoundsMarketId(limit);
   let positionBoundsReadId: string | undefined;
-  if (limit.position !== undefined && limit.type === "midnightRedeem") {
+  if (limit.position !== undefined && limit.type === 'midnightRedeem') {
     positionBoundsReadId = creditReadId;
   } else if (boundsMarketId !== undefined) {
     positionBoundsReadId = planPositionRead({
@@ -1028,17 +971,13 @@ function finishOperationReads(
   }
   const counterGuards = BLUE_INPUT_COUNTER_GUARDS[limit.type];
   const counterSide =
-    limit.inputs === undefined ||
-    counterGuards === undefined ||
-    !("marketId" in limit)
+    limit.inputs === undefined || counterGuards === undefined || !('marketId' in limit)
       ? undefined
       : { marketId: limit.marketId, guards: counterGuards };
   return {
     limit,
     measurements,
-    ...(ctx.adapterAccounts === undefined
-      ? {}
-      : { adapterAccounts: ctx.adapterAccounts }),
+    ...(ctx.adapterAccounts === undefined ? {} : { adapterAccounts: ctx.adapterAccounts }),
     positionBoundsReadId,
     ...(counterSide === undefined
       ? {}
@@ -1086,24 +1025,18 @@ function planOperationReads(
   } = operation;
   // Throws when the operation names an account its protocol cannot measure.
   assertSenderMeasured(params, { limit, index });
-  let adapterAccounts: SlippageOperationReads["adapterAccounts"];
-  if (
-    limit.type === "midnightAdapterSell" ||
-    limit.type === "midnightAdapterBuy"
-  ) {
+  let adapterAccounts: SlippageOperationReads['adapterAccounts'];
+  if (limit.type === 'midnightAdapterSell' || limit.type === 'midnightAdapterBuy') {
     if (operation.parentVault === undefined) {
       throw new SlippageCheckUnavailableError(
-        limit.type === "midnightAdapterSell"
+        limit.type === 'midnightAdapterSell'
           ? "Cannot measure proceeds without the adapter's parent vault. Check the adapter."
           : "Cannot measure the buy without the adapter's parent vault. Check the adapter.",
         {
           operationIndex: index,
           operationType: limit.type,
-          field:
-            limit.type === "midnightAdapterSell"
-              ? "assetsReceived"
-              : "assetsPaid",
-          reason: "missingRead",
+          field: limit.type === 'midnightAdapterSell' ? 'assetsReceived' : 'assetsPaid',
+          reason: 'missingRead',
         },
       );
     }
@@ -1112,19 +1045,16 @@ function planOperationReads(
       receiver: operation.parentVault,
     };
   }
-  const paidIsNative =
-    limit.assetPaid !== undefined &&
-    isAddressEqual(limit.assetPaid, ethAddress);
+  const paidIsNative = limit.assetPaid !== undefined && isAddressEqual(limit.assetPaid, ethAddress);
   const receivedIsNative =
-    limit.assetReceived !== undefined &&
-    isAddressEqual(limit.assetReceived, ethAddress);
+    limit.assetReceived !== undefined && isAddressEqual(limit.assetReceived, ethAddress);
   const netWalletAssets =
     assetsPaid !== undefined &&
     assetsReceived !== undefined &&
     isAddressEqual(assetsPaid, assetsReceived) &&
     isAddressEqual(params.owner, limit.receiver ?? params.owner);
   const account =
-    limit.type === "midnightSupplyCollateralTakeBorrow"
+    limit.type === 'midnightSupplyCollateralTakeBorrow'
       ? params.owner
       : (adapterAccounts?.account ?? limit.account ?? params.owner);
   const label = `Limit operation ${index} (${limit.type})`;
@@ -1143,15 +1073,15 @@ function planOperationReads(
     label,
   };
   let positionAccount = account;
-  if (limit.type === "midnightSupplyBlueMakeLend") {
+  if (limit.type === 'midnightSupplyBlueMakeLend') {
     if (blueBuyCallback === undefined) {
       throw new SlippageCheckUnavailableError(
         `${label}: no BlueBuyCallback address is resolved for this limit.`,
         {
           operationIndex: index,
           operationType: limit.type,
-          field: "position",
-          reason: "missingRead",
+          field: 'position',
+          reason: 'missingRead',
         },
       );
     }
@@ -1163,8 +1093,7 @@ function planOperationReads(
   const creditReadId = planCreditRead(ctx);
   const debtReadId = planDebtRead(ctx);
   const collateralReads = planCollateralWithdrawalReads(ctx);
-  const { collateralSupplyReads, walletBounds } =
-    planCollateralSupplyReads(ctx);
+  const { collateralSupplyReads, walletBounds } = planCollateralSupplyReads(ctx);
   const measurementCtx: QuoteMeasurementContext = {
     ...ctx,
     plan,
@@ -1197,32 +1126,29 @@ function assertNativeValueMeasured(
     operations.some(
       ({ limit }) =>
         limit.inputs !== undefined ||
-        limit.type === "midnightSupplyCollateral" ||
-        limit.type === "midnightSupplyCollateralMakeBorrow",
+        limit.type === 'midnightSupplyCollateral' ||
+        limit.type === 'midnightSupplyCollateralMakeBorrow',
     ) &&
     !operations.some(({ measurements }) =>
       measurements.some(
         (measurement) =>
-          measurement.type === "native" &&
-          isAddressEqual(measurement.account, params.owner),
+          measurement.type === 'native' && isAddressEqual(measurement.account, params.owner),
       ),
     )
   ) {
     throw new SimulationValidationError(
-      "Native value sent by the request is not covered by any measured native side. Remove the transaction value, or declare the native or wNative asset on the operation it funds.",
-      ["transactions: native value must be covered by a measured native side"],
+      'Native value sent by the request is not covered by any measured native side. Remove the transaction value, or declare the native or wNative asset on the operation it funds.',
+      ['transactions: native value must be covered by a measured native side'],
     );
   }
 }
 
 /** A Midnight combined operation's position reads must not overlap another operation's reads. */
-function assertNoMidnightPositionOverlap(
-  operations: readonly SlippageOperationReads[],
-): void {
+function assertNoMidnightPositionOverlap(operations: readonly SlippageOperationReads[]): void {
   for (const [index, operation] of operations.entries()) {
     if (
-      operation.limit.type !== "midnightSupplyCollateralTakeBorrow" &&
-      operation.limit.type !== "midnightSupplyCollateralBatch"
+      operation.limit.type !== 'midnightSupplyCollateralTakeBorrow' &&
+      operation.limit.type !== 'midnightSupplyCollateralBatch'
     ) {
       continue;
     }
@@ -1237,25 +1163,15 @@ function assertNoMidnightPositionOverlap(
       }
       const otherReadIds = [
         ...other.measurements.flatMap((measurement) =>
-          "readId" in measurement && measurement.readId !== undefined
-            ? [measurement.readId]
-            : [],
+          'readId' in measurement && measurement.readId !== undefined ? [measurement.readId] : [],
         ),
-        ...(other.collateralReads ?? []).map(
-          ({ positionReadId }) => positionReadId,
-        ),
-        ...(other.collateralSupplyReads ?? []).map(
-          ({ readId: otherReadId }) => otherReadId,
-        ),
+        ...(other.collateralReads ?? []).map(({ positionReadId }) => positionReadId),
+        ...(other.collateralSupplyReads ?? []).map(({ readId: otherReadId }) => otherReadId),
         ...(other.creditReadId === undefined ? [] : [other.creditReadId]),
         ...(other.debtReadId === undefined ? [] : [other.debtReadId]),
-        ...(other.positionBoundsReadId === undefined
-          ? []
-          : [other.positionBoundsReadId]),
+        ...(other.positionBoundsReadId === undefined ? [] : [other.positionBoundsReadId]),
       ];
-      const overlappingReadId = positionReadIds.find((id) =>
-        otherReadIds.includes(id),
-      );
+      const overlappingReadId = positionReadIds.find((id) => otherReadIds.includes(id));
       if (overlappingReadId !== undefined) {
         throw new SimulationValidationError(
           `Limit operation ${index} cannot share Midnight position read "${overlappingReadId}" with limit operation ${otherIndex}; whole-bundle position deltas would overlap. ` +
@@ -1274,8 +1190,7 @@ function omitRedundantNativeCollateralReads(
     operations.filter(
       ({ limit }) =>
         limit.inputs === undefined &&
-        (limit.type === "blueSupplyCollateral" ||
-          limit.type === "blueSupplyCollateralBorrow") &&
+        (limit.type === 'blueSupplyCollateral' || limit.type === 'blueSupplyCollateralBorrow') &&
         limit.assetPaid !== undefined &&
         isAddressEqual(limit.assetPaid, ethAddress),
     ),
@@ -1283,10 +1198,9 @@ function omitRedundantNativeCollateralReads(
   const walletReads = new Set(
     operations.flatMap((operation) => [
       ...operation.measurements.flatMap((measurement) =>
-        ((measurement.field === "assetsPaid" &&
-          !nativeCollateralQuotes.has(operation)) ||
-          measurement.field === "assetsReceived") &&
-        (measurement.type === "balance" || measurement.type === "native") &&
+        ((measurement.field === 'assetsPaid' && !nativeCollateralQuotes.has(operation)) ||
+          measurement.field === 'assetsReceived') &&
+        (measurement.type === 'balance' || measurement.type === 'native') &&
         measurement.readId !== undefined
           ? [measurement.readId]
           : [],
@@ -1300,24 +1214,23 @@ function omitRedundantNativeCollateralReads(
     }
     return {
       ...operation,
-      measurements: operation.measurements.map<SlippageMeasurement>(
-        (measurement) =>
-          measurement.field === "assetsPaid" &&
-          measurement.type === "native" &&
-          measurement.readId !== undefined &&
-          walletReads.has(measurement.readId)
-            ? {
-                field: measurement.field,
-                type: "native",
-                account: measurement.account,
-                ...(measurement.collateralPayInToken === undefined
-                  ? {}
-                  : {
-                      collateralPayInToken: ethAddress,
-                      nativeConversionWrapper: measurement.collateralPayInToken,
-                    }),
-              }
-            : measurement,
+      measurements: operation.measurements.map<SlippageMeasurement>((measurement) =>
+        measurement.field === 'assetsPaid' &&
+        measurement.type === 'native' &&
+        measurement.readId !== undefined &&
+        walletReads.has(measurement.readId)
+          ? {
+              field: measurement.field,
+              type: 'native',
+              account: measurement.account,
+              ...(measurement.collateralPayInToken === undefined
+                ? {}
+                : {
+                    collateralPayInToken: ethAddress,
+                    nativeConversionWrapper: measurement.collateralPayInToken,
+                  }),
+            }
+          : measurement,
       ),
     };
   });
@@ -1336,17 +1249,17 @@ function assertNoWalletMeasurementOverlap(
     { index: number; input: boolean; adapterSell: boolean }
   >();
   for (const [index, operation] of operations.entries()) {
-    const adapterSell = operation.limit.type === "midnightAdapterSell";
+    const adapterSell = operation.limit.type === 'midnightAdapterSell';
     const input = operation.limit.inputs !== undefined || adapterSell;
     const keys = new Set<string>();
     for (const measurement of operation.measurements) {
-      if (measurement.type === "native") {
+      if (measurement.type === 'native') {
         keys.add(`native:${measurement.account.toLowerCase()}`);
       }
       if (
-        "readId" in measurement &&
+        'readId' in measurement &&
         measurement.readId !== undefined &&
-        reads.get(measurement.readId)?.kind === "erc20.balance"
+        reads.get(measurement.readId)?.kind === 'erc20.balance'
       ) {
         keys.add(measurement.readId);
       }
@@ -1361,15 +1274,11 @@ function assertNoWalletMeasurementOverlap(
     }
     for (const key of keys) {
       const previous = walletMeasurements.get(key);
-      if (
-        previous !== undefined &&
-        previous.index !== index &&
-        (input || previous.input)
-      ) {
+      if (previous !== undefined && previous.index !== index && (input || previous.input)) {
         throw new SimulationValidationError(
           adapterSell || previous.adapterSell
-            ? "Overlapping adapter-sell proceeds measurements. Simulate each adapter sell in its own request, apart from operations that measure the same balance."
-            : "Overlapping input-based wallet measurements. Split the bundle or use quote-only limits for all overlapping operations.",
+            ? 'Overlapping adapter-sell proceeds measurements. Simulate each adapter sell in its own request, apart from operations that measure the same balance.'
+            : 'Overlapping input-based wallet measurements. Split the bundle or use quote-only limits for all overlapping operations.',
           [
             `limits.operations[${index}]: wallet measurement "${key}" overlaps limits.operations[${previous.index}]`,
           ],
@@ -1395,19 +1304,16 @@ function assertNoWalletBoundOverlap(
   const balanceEntries = operations.flatMap((operation, index) => {
     const readIds = new Set([
       ...operation.measurements.flatMap((measurement) =>
-        "readId" in measurement && measurement.readId !== undefined
-          ? [measurement.readId]
-          : [],
+        'readId' in measurement && measurement.readId !== undefined ? [measurement.readId] : [],
       ),
-      ...(operation.collateralReads ?? []).flatMap(
-        ({ receiverBalanceReadId }) =>
-          receiverBalanceReadId === undefined ? [] : [receiverBalanceReadId],
+      ...(operation.collateralReads ?? []).flatMap(({ receiverBalanceReadId }) =>
+        receiverBalanceReadId === undefined ? [] : [receiverBalanceReadId],
       ),
       ...(operation.walletBounds ?? []).map(({ readId }) => readId),
     ]);
     return [...readIds].flatMap((readId) => {
       const read = reads.get(readId);
-      return read?.kind === "erc20.balance"
+      return read?.kind === 'erc20.balance'
         ? [{ index, token: read.token, account: read.account }]
         : [];
     });
@@ -1494,7 +1400,7 @@ export function planStateReads(params: {
   );
   const refinanceMarketParamReads = params.operations.flatMap((operation) => {
     if (
-      operation.limit.type !== "blueRefinance" ||
+      operation.limit.type !== 'blueRefinance' ||
       !isAddressEqual(operation.limit.account ?? params.owner, params.owner)
     ) {
       return [];
@@ -1540,49 +1446,49 @@ export function planStateReads(params: {
  * @internal
  */
 export function decodeStateRead(read: StateRead, data: Hex): StateValue {
-  if (read.kind === "derivation") {
+  if (read.kind === 'derivation') {
     throw new InvalidSimulationResponseError(
       `Derivation read "${read.id}" requires its dedicated decoder.`,
     );
   }
-  if (data === "0x") {
+  if (data === '0x') {
     throw new SlippageCheckUnavailableError(
       `Cannot observe slippage read "${read.id}": the selected subject returned no data (likely not a contract).`,
-      { field: read.id, reason: "emptyData" },
+      { field: read.id, reason: 'emptyData' },
     );
   }
   try {
-    if (read.kind === "erc20.balance") {
+    if (read.kind === 'erc20.balance') {
       return decodeFunctionResult({
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         data,
       });
     }
-    if (read.kind === "midnight.collateral") {
+    if (read.kind === 'midnight.collateral') {
       return decodeFunctionResult({
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         data,
       });
     }
-    if (read.kind === "midnight.credit") {
+    if (read.kind === 'midnight.credit') {
       return decodeFunctionResult({
         abi: midnightAbi,
-        functionName: "updatePositionView",
+        functionName: 'updatePositionView',
         data,
       })[0];
     }
-    if (read.kind === "midnight.debt") {
+    if (read.kind === 'midnight.debt') {
       return decodeFunctionResult({
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         data,
       });
     }
     const [supplyShares, borrowShares, collateral] = decodeFunctionResult({
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       data,
     });
     return { supplyShares, borrowShares, collateral };
@@ -1596,22 +1502,21 @@ export function decodeStateRead(read: StateRead, data: Hex): StateValue {
 
 /** Decode Blue market metadata, returning undefined for an uncreated market. @internal */
 export function decodeMarketParamsRead(
-  read: Extract<StateRead, { kind: "morpho.marketParams" }>,
+  read: Extract<StateRead, { kind: 'morpho.marketParams' }>,
   data: Hex,
 ): MarketParamsState | undefined {
-  if (data === "0x") {
+  if (data === '0x') {
     throw new SlippageCheckUnavailableError(
       `Cannot observe slippage read "${read.id}": the selected subject returned no data (likely not a contract).`,
-      { field: read.id, reason: "emptyData" },
+      { field: read.id, reason: 'emptyData' },
     );
   }
   try {
-    const [loanToken, collateralToken, oracle, irm, lltv] =
-      decodeFunctionResult({
-        abi: blueAbi,
-        functionName: "idToMarketParams",
-        data,
-      });
+    const [loanToken, collateralToken, oracle, irm, lltv] = decodeFunctionResult({
+      abi: blueAbi,
+      functionName: 'idToMarketParams',
+      data,
+    });
     const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
     if (
       isAddressEqual(loanToken, zeroAddress) &&
@@ -1622,10 +1527,7 @@ export function decodeMarketParamsRead(
     ) {
       return undefined;
     }
-    if (
-      MarketUtils.getMarketId(marketParams).toLowerCase() !==
-      read.marketId.toLowerCase()
-    ) {
+    if (MarketUtils.getMarketId(marketParams).toLowerCase() !== read.marketId.toLowerCase()) {
       throw new InvalidSimulationResponseError(
         `Market parameters do not match market "${read.marketId}". Check the RPC endpoint.`,
       );

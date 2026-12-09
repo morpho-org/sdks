@@ -6,12 +6,9 @@ import {
   MarketParams,
   MathLib,
   VaultV2MorphoMarketV1AdapterV2,
-} from "@morpho-org/blue-sdk";
-import {
-  getChainAddress,
-  isShippedZeroExLeverageBundle,
-} from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
+} from '@morpho-org/blue-sdk';
+import { getChainAddress, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
 import {
   type Address,
   decodeFunctionData,
@@ -22,9 +19,12 @@ import {
   numberToHex,
   toHex,
   zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { beforeAll, describe, expect, test, vi } from "vitest";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
+
+import type { BlueLeverageData } from './blue.js';
+
 import {
   LEVER_SLIPPAGE,
   LEVER_TIMESTAMP,
@@ -33,19 +33,16 @@ import {
   makeLeverQuote,
   WETH_USDC_PRICE,
   wNativeLeverMarketParams,
-} from "../../../test/fixtures/lever.js";
-import {
-  registerZeroExFixtureBundle,
-  zeroExFixture,
-} from "../../../test/fixtures/zeroExQuote.js";
+} from '../../../test/fixtures/lever.js';
+import { registerZeroExFixtureBundle, zeroExFixture } from '../../../test/fixtures/zeroExQuote.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
-} from "../../../test/helpers/shippedZeroExLeverageBundle.js";
-import { zeroExLeverageBundlesV1Abi } from "../../abis.js";
-import { blueLever } from "../../actions/blue/lever.js";
-import { morphoViemExtension } from "../../client/index.js";
-import { LEVERAGE_MAX_REALLOCATION_PENALTY } from "../../helpers/constant.js";
+} from '../../../test/helpers/shippedZeroExLeverageBundle.js';
+import { zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { blueLever } from '../../actions/blue/lever.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { LEVERAGE_MAX_REALLOCATION_PENALTY } from '../../helpers/constant.js';
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -62,21 +59,19 @@ import {
   type ZeroExQuote,
   ZeroExQuoteRequiredError,
   ZeroExQuoteTxOriginMismatchError,
-} from "../../types/index.js";
-import { VaultV2BlueReallocationData } from "../vaultV2BlueReallocationData.js";
-import type { BlueLeverageData } from "./blue.js";
+} from '../../types/index.js';
+import { VaultV2BlueReallocationData } from '../vaultV2BlueReallocationData.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../../test/helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../../test/helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
 const { chainId, bundle, user } = zeroExFixture;
-const vault: Address = "0x0000000000000000000000000000000000000456";
-const adapter: Address = "0x0000000000000000000000000000000000000123";
+const vault: Address = '0x0000000000000000000000000000000000000456';
+const adapter: Address = '0x0000000000000000000000000000000000000123';
 const penalty = MathLib.WAD / 1_000n;
 
 beforeAll(() => {
@@ -100,7 +95,7 @@ const plannerData = (plan = (borrow: bigint) => borrow / 2n) => {
       reallocations: [
         {
           vault,
-          from: { type: "idle" },
+          from: { type: 'idle' },
           to: { adapter },
           assets: plan(options.operation?.amount ?? 0n),
           penalty,
@@ -116,10 +111,7 @@ const plannerData = (plan = (borrow: bigint) => borrow / 2n) => {
     activeAdapters: { [vault]: new Set([adapter]) },
     marketPublicAllocatorConfigs: {
       [vault]: {
-        [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-          adapter,
-          leverMarketParams,
-        )]: {
+        [VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, leverMarketParams)]: {
           vault,
           adapter,
           absoluteCap: 10n ** 15n,
@@ -168,21 +160,17 @@ const makeLeverageData = (
     bundle,
     market: leverageData.position.market,
     reallocationData:
-      reallocationData ??
-      ({ chainId, vaults: {} } as unknown as VaultV2BlueReallocationData),
+      reallocationData ?? ({ chainId, vaults: {} } as unknown as VaultV2BlueReallocationData),
   };
 };
 
 /**
  * Stub-planner Lever leverage data with `liquidity` of market liquidity (600 USDC by default), whose plan is a `marketAssets` leg from another market followed by an idle leg of the whole requested borrow.
  */
-const mixedPlanData = (
-  marketAssets: bigint,
-  liquidity = 600_000_000n,
-): BlueLeverageData => {
+const mixedPlanData = (marketAssets: bigint, liquidity = 600_000_000n): BlueLeverageData => {
   const sourceParams = new MarketParams({
     ...leverMarketParams,
-    collateralToken: "0x0000000000000000000000000000000000000789",
+    collateralToken: '0x0000000000000000000000000000000000000789',
   });
   const capId = (params: MarketParams) =>
     VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, params);
@@ -214,14 +202,14 @@ const mixedPlanData = (
         reallocations: [
           {
             vault,
-            from: { type: "market", adapter, marketParams: sourceParams },
+            from: { type: 'market', adapter, marketParams: sourceParams },
             to: { adapter },
             assets: marketAssets,
             penalty,
           },
           {
             vault,
-            from: { type: "idle" },
+            from: { type: 'idle' },
             to: { adapter },
             assets: options.operation.amount,
             penalty,
@@ -259,7 +247,7 @@ const paidData = ({
   const { market } = leverageData.position;
   const sourceParams = new MarketParams({
     ...leverMarketParams,
-    collateralToken: "0x0000000000000000000000000000000000000789",
+    collateralToken: '0x0000000000000000000000000000000000000789',
   });
   const sourceMarket = new Market({
     params: sourceParams,
@@ -295,22 +283,15 @@ const paidData = ({
         id,
         absoluteCap: 10n ** 15n,
         relativeCap:
-          vaultAdapter.ids(leverMarketParams).includes(id) &&
-          sourceIds.includes(id)
+          vaultAdapter.ids(leverMarketParams).includes(id) && sourceIds.includes(id)
             ? sharedRelativeCap
             : MathLib.WAD,
         allocation: (allocations[id]?.allocation ?? 0n) + allocation,
       };
     }
   }
-  const capId = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-    adapter,
-    leverMarketParams,
-  );
-  const sourceCapId = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-    adapter,
-    sourceParams,
-  );
+  const capId = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, leverMarketParams);
+  const sourceCapId = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, sourceParams);
   const totalAssets = idle + sourceSupply;
   const reallocationData = new VaultV2BlueReallocationData({
     chainId,
@@ -321,8 +302,8 @@ const paidData = ({
       [vault]: new AccrualVaultV2(
         {
           address: vault,
-          name: "Vault V2",
-          symbol: "v2",
+          name: 'Vault V2',
+          symbol: 'v2',
           decimals: 6,
           asset: leverMarketParams.loanToken,
           _totalAssets: totalAssets,
@@ -331,12 +312,9 @@ const paidData = ({
           // A vault below 100% on its shared cap accrues once in the Lever, so a penalty donation
           // lifts the cap.
           maxRate: sharedRelativeCap < MathLib.WAD ? MathLib.WAD : 0n,
-          lastUpdate:
-            sharedRelativeCap < MathLib.WAD
-              ? LEVER_TIMESTAMP - 1n
-              : LEVER_TIMESTAMP,
+          lastUpdate: sharedRelativeCap < MathLib.WAD ? LEVER_TIMESTAMP - 1n : LEVER_TIMESTAMP,
           liquidityAdapter: zeroAddress,
-          liquidityData: "0x",
+          liquidityData: '0x',
           liquidityAllocations: undefined,
           performanceFee: 0n,
           managementFee: 0n,
@@ -394,15 +372,14 @@ const leverInputs = (leverageData: BlueLeverageData) => ({
   now: LEVER_TIMESTAMP,
 });
 
-const smartAccountOrigin =
-  "0x00000000000000000000000000000000000000eE" as const;
+const smartAccountOrigin = '0x00000000000000000000000000000000000000eE' as const;
 const rpcCalls = (calls: readonly unknown[]) =>
   JSON.stringify(calls, (_, value) =>
-    typeof value === "bigint" ? value.toString() : value,
+    typeof value === 'bigint' ? value.toString() : value,
   ).toLowerCase();
 
-describe.sequential("MorphoBlue.lever", () => {
-  test("behavior: forwards txOrigin to the quote check and keeps the transaction and requirement reads on userAddress", async () => {
+describe.sequential('MorphoBlue.lever', () => {
+  test('behavior: forwards txOrigin to the quote check and keeps the transaction and requirement reads on userAddress', async () => {
     const leverageData = makeLeverageData();
     const inputs = {
       ...leverInputs(leverageData),
@@ -411,13 +388,13 @@ describe.sequential("MorphoBlue.lever", () => {
     };
     const { handle, market } = setup();
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
@@ -430,15 +407,14 @@ describe.sequential("MorphoBlue.lever", () => {
         args: { ...inputs, reallocations: [] },
       }),
     );
-    expect(lever.buildTx()).toEqual(
-      setup().market.lever(leverInputs(leverageData)).buildTx(),
+    expect(lever.buildTx()).toEqual(setup().market.lever(leverInputs(leverageData)).buildTx());
+    expect(() => setup().market.lever({ ...inputs, txOrigin: undefined })).toThrow(
+      ZeroExQuoteTxOriginMismatchError,
     );
-    expect(() =>
-      setup().market.lever({ ...inputs, txOrigin: undefined }),
-    ).toThrow(ZeroExQuoteTxOriginMismatchError);
-    expect(
-      (await lever.getRequirements()).map(({ action }) => action.type),
-    ).toEqual(["erc20Approval", "blueAuthorization"]);
+    expect((await lever.getRequirements()).map(({ action }) => action.type)).toEqual([
+      'erc20Approval',
+      'blueAuthorization',
+    ]);
     const reads = rpcCalls(handle.request.mock.calls);
     expect(reads).toContain(user.slice(2).toLowerCase());
     expect(reads).not.toContain(smartAccountOrigin.slice(2).toLowerCase());
@@ -447,13 +423,13 @@ describe.sequential("MorphoBlue.lever", () => {
   test("[S-32] behavior: getRequirements reads Morpho Blue's code but not the leverage bundle's", async () => {
     const { handle, market } = setup();
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
@@ -465,30 +441,27 @@ describe.sequential("MorphoBlue.lever", () => {
       .map(([call]) => call)
       .filter(
         ({ method, params }) =>
-          method === "eth_getCode" &&
-          isAddressEqual((params as readonly [Address])[0], bundle),
+          method === 'eth_getCode' && isAddressEqual((params as readonly [Address])[0], bundle),
       );
     const codeTargets = handle.request.mock.calls
       .map(([call]) => call)
-      .filter(({ method }) => method === "eth_getCode")
+      .filter(({ method }) => method === 'eth_getCode')
       .map(({ params }) => (params as readonly [Address])[0].toLowerCase());
-    expect(codeTargets).toEqual([
-      getChainAddress(base.id, "blue").toLowerCase(),
-    ]);
+    expect(codeTargets).toEqual([getChainAddress(base.id, 'blue').toLowerCase()]);
     expect(bundleCodeReads).toEqual([]);
   });
 
-  test("behavior: timestamp metadata encodes now, not the data block time", () => {
+  test('behavior: timestamp metadata encodes now, not the data block time', () => {
     const now = LEVER_TIMESTAMP + 60n;
     vi.useFakeTimers({
       now: Number(LEVER_TIMESTAMP + 600n) * 1_000,
-      toFake: ["Date"],
+      toFake: ['Date'],
     });
     try {
       const tx = createMockClient(base)
         .client.extend(
           morphoViemExtension({
-            metadata: { origin: "deadbeef", timestamp: true },
+            metadata: { origin: 'deadbeef', timestamp: true },
           }),
         )
         .morpho.blue(leverMarketParams, base.id)
@@ -496,7 +469,7 @@ describe.sequential("MorphoBlue.lever", () => {
         .buildTx();
 
       expect(`0x${tx.data.slice(-16, -8)}`).toBe(numberToHex(now, { size: 4 }));
-      expect(tx.data.slice(-8)).toBe("deadbeef");
+      expect(tx.data.slice(-8)).toBe('deadbeef');
     } finally {
       vi.useRealTimers();
     }
@@ -513,10 +486,10 @@ describe.sequential("MorphoBlue.lever", () => {
         args: { ...leverInputs(leverageData), reallocations: [] },
       }),
     );
-    expect(Object.keys(lever).sort()).toEqual(["buildTx", "getRequirements"]);
+    expect(Object.keys(lever).sort()).toEqual(['buildTx', 'getRequirements']);
   });
 
-  test("error: ExpiredDeadlineError at creation when now is at or past the Lever deadline, before any read", () => {
+  test('error: ExpiredDeadlineError at creation when now is at or past the Lever deadline, before any read', () => {
     const { handle, market } = setup();
     const now = LEVER_TIMESTAMP + 3_600n;
 
@@ -529,40 +502,34 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(handle.request).not.toHaveBeenCalled();
   });
 
-  test("error: ExpiredDeadlineError from getRequirements once the Lever deadline has passed, before any read", async () => {
+  test('error: ExpiredDeadlineError from getRequirements once the Lever deadline has passed, before any read', async () => {
     const { handle, market } = setup();
     vi.useFakeTimers({
       now: Number(LEVER_TIMESTAMP) * 1_000,
-      toFake: ["Date"],
+      toFake: ['Date'],
     });
     try {
       const { now: _, ...inputs } = leverInputs(makeLeverageData());
       const lever = market.lever(inputs);
 
       vi.setSystemTime(Number(lever.buildTx().action.args.deadline) * 1_000);
-      await expect(lever.getRequirements()).rejects.toBeInstanceOf(
-        ExpiredDeadlineError,
-      );
+      await expect(lever.getRequirements()).rejects.toBeInstanceOf(ExpiredDeadlineError);
       expect(handle.request).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  test("error: ExpiredDeadlineError from getRequirements once the deadline has passed since a supplied now", async () => {
+  test('error: ExpiredDeadlineError from getRequirements once the deadline has passed since a supplied now', async () => {
     const { handle, market } = setup();
     const deviceStart = LEVER_TIMESTAMP - 600n;
-    vi.useFakeTimers({ now: Number(deviceStart) * 1_000, toFake: ["Date"] });
+    vi.useFakeTimers({ now: Number(deviceStart) * 1_000, toFake: ['Date'] });
     try {
       const lever = market.lever(leverInputs(makeLeverageData()));
       const { deadline } = lever.buildTx().action.args;
 
-      vi.setSystemTime(
-        Number(deviceStart + deadline - LEVER_TIMESTAMP) * 1_000,
-      );
-      await expect(lever.getRequirements()).rejects.toBeInstanceOf(
-        ExpiredDeadlineError,
-      );
+      vi.setSystemTime(Number(deviceStart + deadline - LEVER_TIMESTAMP) * 1_000);
+      await expect(lever.getRequirements()).rejects.toBeInstanceOf(ExpiredDeadlineError);
       expect(handle.request).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -571,61 +538,57 @@ describe.sequential("MorphoBlue.lever", () => {
 
   test.each([
     [Number.NaN, InvalidBigIntInputError],
-    ["1800000000", InvalidBigIntInputError],
+    ['1800000000', InvalidBigIntInputError],
     [-1n, NegativeInputError],
-  ])(
-    "error: a malformed now %s throws before the deadline check",
-    (now, error) => {
-      const { market } = setup();
+  ])('error: a malformed now %s throws before the deadline check', (now, error) => {
+    const { market } = setup();
 
-      expect(() =>
-        market.lever({
-          ...leverInputs(makeLeverageData()),
-          now: now as unknown as bigint,
-        }),
-      ).toThrow(error);
-    },
-  );
+    expect(() =>
+      market.lever({
+        ...leverInputs(makeLeverageData()),
+        now: now as unknown as bigint,
+      }),
+    ).toThrow(error);
+  });
 
-  test("behavior: getRequirements returns the unlimited collateral approval and the grant", async () => {
+  test('behavior: getRequirements returns the unlimited collateral approval and the grant', async () => {
     const { handle, market } = setup();
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
     });
-    const requirements = await market
-      .lever(leverInputs(makeLeverageData()))
-      .getRequirements();
+    const requirements = await market.lever(leverInputs(makeLeverageData())).getRequirements();
 
     expect(requirements.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-      "blueAuthorization",
+      'erc20Approval',
+      'blueAuthorization',
     ]);
     const [approval] = requirements;
     expect(approval?.to).toBe(leverMarketParams.collateralToken);
-    expect(
-      decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args,
-    ).toEqual([bundle, maxUint256]);
+    expect(decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args).toEqual([
+      bundle,
+      maxUint256,
+    ]);
   });
 
   test("behavior: getRequirements approves the market snapshot's token after the caller mutates its params", async () => {
     const handle = createMockClient(base);
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
@@ -639,17 +602,17 @@ describe.sequential("MorphoBlue.lever", () => {
       raw,
       new MarketParams({
         ...leverMarketParams,
-        collateralToken: "0x0000000000000000000000000000000000000C01",
+        collateralToken: '0x0000000000000000000000000000000000000C01',
       }),
     );
 
     const [approval] = await lever.getRequirements();
 
-    expect(approval?.action.type).toBe("erc20Approval");
+    expect(approval?.action.type).toBe('erc20Approval');
     expect(approval?.to).toBe(leverMarketParams.collateralToken);
   });
 
-  test("behavior: a Safe or ERC-4337 Lever sends nativeAmount as value from userAddress and still approves the whole wNative pull", async () => {
+  test('behavior: a Safe or ERC-4337 Lever sends nativeAmount as value from userAddress and still approves the whole wNative pull', async () => {
     const wNative = zeroExFixture.wNative;
     const position = makeLeverData({
       marketParams: wNativeLeverMarketParams,
@@ -666,13 +629,13 @@ describe.sequential("MorphoBlue.lever", () => {
     };
     const handle = createMockClient(base);
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
@@ -702,35 +665,33 @@ describe.sequential("MorphoBlue.lever", () => {
 
     const tx = lever.buildTx();
     expect(tx.value).toBe(2n * 10n ** 17n);
-    expect(
-      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-        .args?.[10],
-    ).toBe(wNative);
+    expect(decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[10]).toBe(
+      wNative,
+    );
     const requirements = await lever.getRequirements();
     expect(requirements.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-      "blueAuthorization",
+      'erc20Approval',
+      'blueAuthorization',
     ]);
     const [approval] = requirements;
     expect(approval?.to).toBe(wNative);
-    expect(
-      decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args,
-    ).toEqual([bundle, maxUint256]);
-    expect(rpcCalls(handle.request.mock.calls)).not.toContain(
-      smartAccountOrigin.toLowerCase(),
-    );
+    expect(decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args).toEqual([
+      bundle,
+      maxUint256,
+    ]);
+    expect(rpcCalls(handle.request.mock.calls)).not.toContain(smartAccountOrigin.toLowerCase());
   });
 
-  test("behavior: a bundle only registered with registerCustomAddresses gets an exact approval of the pulled amount from lever().getRequirements()", async () => {
+  test('behavior: a bundle only registered with registerCustomAddresses gets an exact approval of the pulled amount from lever().getRequirements()', async () => {
     const { handle, market } = setup();
     handle.request.mockImplementation(async (call) => {
-      if (call.method === "eth_getCode") {
-        return "0x6000";
+      if (call.method === 'eth_getCode') {
+        return '0x6000';
       }
-      if (call.method === "eth_chainId") {
+      if (call.method === 'eth_chainId') {
         return toHex(base.id);
       }
-      if (call.method === "eth_call") {
+      if (call.method === 'eth_call') {
         return toHex(0n, { size: 32 });
       }
       throw new Error(`unexpected RPC ${call.method}`);
@@ -742,18 +703,19 @@ describe.sequential("MorphoBlue.lever", () => {
       const requirements = await market.lever(inputs).getRequirements();
 
       expect(requirements.map(({ action }) => action.type)).toEqual([
-        "erc20Approval",
-        "blueAuthorization",
+        'erc20Approval',
+        'blueAuthorization',
       ]);
       const [approval] = requirements;
       expect(approval?.to).toBe(leverMarketParams.collateralToken);
-      expect(
-        decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args,
-      ).toEqual([bundle, inputs.collateralAssets]);
+      expect(decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args).toEqual([
+        bundle,
+        inputs.collateralAssets,
+      ]);
       expect(
         handle.request.mock.calls
           .map(([call]) => call)
-          .filter(({ method }) => method === "eth_getCode")
+          .filter(({ method }) => method === 'eth_getCode')
           .map(({ params }) => (params as readonly [Address])[0].toLowerCase()),
       ).toContain(bundle.toLowerCase());
     } finally {
@@ -769,7 +731,7 @@ describe.sequential("MorphoBlue.lever", () => {
     // The penalty-free borrow is 1,005 USDC, so the plan is sized for 1,005 / 0.99. Moving the whole
     // borrow from idle at 0.1%, it is trimmed to the fixed point 1,005 + ceil(0.1% × borrow).
     expect(planner.mock.calls.map(([, options]) => options.operation)).toEqual([
-      { type: "borrow", amount: 1_015_151_516n },
+      { type: 'borrow', amount: 1_015_151_516n },
     ]);
     expect(tx.action.args).toMatchObject({
       reallocations: 1,
@@ -782,7 +744,7 @@ describe.sequential("MorphoBlue.lever", () => {
     });
   });
 
-  test("behavior: a caller maxPenalty can only lower the 1% ceiling, and enabled: false skips planning", () => {
+  test('behavior: a caller maxPenalty can only lower the 1% ceiling, and enabled: false skips planning', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
     market.lever({
@@ -804,7 +766,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(tx.action.args.reallocations).toBe(0);
   });
 
-  test("error: NegativeInputError on a negative maxPenalty even when the market covers the borrow", () => {
+  test('error: NegativeInputError on a negative maxPenalty even when the market covers the borrow', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -815,55 +777,47 @@ describe.sequential("MorphoBlue.lever", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "NegativeInputError",
-        field: "reallocationOptions.maxPenalty",
+        name: 'NegativeInputError',
+        field: 'reallocationOptions.maxPenalty',
       }),
     );
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: an out-of-range planner limit is refused even when the market covers the borrow", () => {
+  test('error: an out-of-range planner limit is refused even when the market covers the borrow', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
     for (const [reallocationOptions, name, field] of [
-      [{ capAccrualBuffer: -1n }, "NegativeInputError", "capAccrualBuffer"],
-      [
-        { allocatorCapHeadroom: MathLib.WAD + 1n },
-        "InputExceedsMaxError",
-        "allocatorCapHeadroom",
-      ],
-      [
-        { maxWithdrawalUtilization: -1n },
-        "NegativeInputError",
-        "maxWithdrawalUtilization",
-      ],
+      [{ capAccrualBuffer: -1n }, 'NegativeInputError', 'capAccrualBuffer'],
+      [{ allocatorCapHeadroom: MathLib.WAD + 1n }, 'InputExceedsMaxError', 'allocatorCapHeadroom'],
+      [{ maxWithdrawalUtilization: -1n }, 'NegativeInputError', 'maxWithdrawalUtilization'],
       [
         { maxWithdrawalUtilization: Number.NaN as unknown as bigint },
-        "InvalidBigIntInputError",
-        "reallocationOptions.maxWithdrawalUtilization",
+        'InvalidBigIntInputError',
+        'reallocationOptions.maxWithdrawalUtilization',
       ],
       [
         { allocatorCapHeadroom: 1 as unknown as bigint },
-        "InvalidBigIntInputError",
-        "reallocationOptions.allocatorCapHeadroom",
+        'InvalidBigIntInputError',
+        'reallocationOptions.allocatorCapHeadroom',
       ],
       [
         { capAccrualBuffer: 1.5 },
-        "InvalidBigIntInputError",
-        "reallocationOptions.capAccrualBuffer",
+        'InvalidBigIntInputError',
+        'reallocationOptions.capAccrualBuffer',
       ],
       [
-        { capAccrualBuffer: "1.5" },
-        "InvalidBigIntInputError",
-        "reallocationOptions.capAccrualBuffer",
+        { capAccrualBuffer: '1.5' },
+        'InvalidBigIntInputError',
+        'reallocationOptions.capAccrualBuffer',
       ],
       [
-        { capAccrualBuffer: "two hours" },
-        "InvalidBigIntInputError",
-        "reallocationOptions.capAccrualBuffer",
+        { capAccrualBuffer: 'two hours' },
+        'InvalidBigIntInputError',
+        'reallocationOptions.capAccrualBuffer',
       ],
-      [{ capAccrualBuffer: "-1" }, "NegativeInputError", "capAccrualBuffer"],
+      [{ capAccrualBuffer: '-1' }, 'NegativeInputError', 'capAccrualBuffer'],
     ] as const) {
       expect(() =>
         market.lever({
@@ -875,13 +829,11 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("behavior: any BigIntish capAccrualBuffer that BigInt converts builds like that bigint, as the shared planner reads it", () => {
+  test('behavior: any BigIntish capAccrualBuffer that BigInt converts builds like that bigint, as the shared planner reads it', () => {
     const { market } = setup();
     const build = (capAccrualBuffer: bigint | string | boolean) => {
       const { data, planner } = plannerData((borrow) => borrow);
-      const outsideCaps = vi.fn(
-        (_params: { readonly capAccrualBuffer?: unknown }) => undefined,
-      );
+      const outsideCaps = vi.fn((_params: { readonly capAccrualBuffer?: unknown }) => undefined);
       const tx = market
         .lever({
           ...leverInputs(
@@ -910,14 +862,14 @@ describe.sequential("MorphoBlue.lever", () => {
       return tx;
     };
 
-    for (const capAccrualBuffer of ["7200", "+7200", "0x1c20"]) {
+    for (const capAccrualBuffer of ['7200', '+7200', '0x1c20']) {
       expect(build(capAccrualBuffer)).toEqual(build(7_200n));
     }
     expect(build(false)).toEqual(build(0n));
     expect(build(true)).toEqual(build(1n));
   });
 
-  test("behavior: a plan moving more than the borrow is trimmed to the borrow", () => {
+  test('behavior: a plan moving more than the borrow is trimmed to the borrow', () => {
     const { market } = setup();
     const { data } = plannerData((borrow) => borrow * 2n);
     const tx = market.lever(leverInputs(makeLeverageData(data, 0n))).buildTx();
@@ -929,17 +881,14 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(reallocation?.assets).toBe(tx.action.args.maxBorrowAssets);
   });
 
-  test("behavior: a trimmed leg that breaks a vault cap is raised to the smallest amount the caps accept, below its planned amount", () => {
+  test('behavior: a trimmed leg that breaks a vault cap is raised to the smallest amount the caps accept, below its planned amount', () => {
     const { market } = setup();
-    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx()
-      .action.args.maxBorrowAssets;
+    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx().action
+      .args.maxBorrowAssets;
     const { data, planner } = plannerData((amount) => (amount * 3n) / 4n);
     const outsideCaps = vi.fn(
-      ({
-        reallocations,
-      }: {
-        readonly reallocations: readonly VaultV2BlueReallocation[];
-      }) => reallocations.find(({ assets }) => assets < (borrow * 3n) / 5n),
+      ({ reallocations }: { readonly reallocations: readonly VaultV2BlueReallocation[] }) =>
+        reallocations.find(({ assets }) => assets < (borrow * 3n) / 5n),
     );
     const tx = market
       .lever(
@@ -977,8 +926,7 @@ describe.sequential("MorphoBlue.lever", () => {
       liquidity,
       // The source's 1,000 USDC sits 0.021% over the shared cap: a 0.1% penalty on at least 210 USDC
       // lifts the cap above it.
-      sharedRelativeCap:
-        (MathLib.WAD * 1_000_000_000n) / (1_000_000_000n + 210_000n),
+      sharedRelativeCap: (MathLib.WAD * 1_000_000_000n) / (1_000_000_000n + 210_000n),
     });
     const tx = market.lever(leverInputs(leverageData)).buildTx();
     const [reallocation] =
@@ -989,11 +937,11 @@ describe.sequential("MorphoBlue.lever", () => {
     const leg = (assets: bigint): VaultV2BlueReallocation => ({
       vault,
       from: {
-        type: "market",
+        type: 'market',
         adapter,
         marketParams: new MarketParams({
           ...leverMarketParams,
-          collateralToken: "0x0000000000000000000000000000000000000789",
+          collateralToken: '0x0000000000000000000000000000000000000789',
         }),
       },
       to: { adapter },
@@ -1010,21 +958,17 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(reallocation?.assets).toBe(210_000_001n);
     expect(outsideCaps(210_000_001n)).toBeUndefined();
     expect(outsideCaps(210_000_000n)).toBeDefined();
-    expect(
-      outsideCaps(tx.action.args.maxBorrowAssets - liquidity),
-    ).toBeDefined();
+    expect(outsideCaps(tx.action.args.maxBorrowAssets - liquidity)).toBeDefined();
   });
 
-  test("behavior: a cap that refuses an amount between two it accepts still yields the smallest accepted amount", () => {
+  test('behavior: a cap that refuses an amount between two it accepts still yields the smallest accepted amount', () => {
     const { market } = setup();
-    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx()
-      .action.args.maxBorrowAssets;
+    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx().action
+      .args.maxBorrowAssets;
     const bound = (borrow * 3n) / 5n;
     const { data } = plannerData((amount) => (amount * 3n) / 4n);
     const caps = capStub(
-      (assets) =>
-        assets < bound ||
-        (assets < bound + 1_000n && (assets - bound) % 2n === 1n),
+      (assets) => assets < bound || (assets < bound + 1_000n && (assets - bound) % 2n === 1n),
     );
     const fittingAssets = vi.fn(caps.findVaultV2BlueReallocationFittingAssets);
     const tx = market
@@ -1051,10 +995,10 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(fittingAssets.mock.calls.length).toBeLessThan(80);
   });
 
-  test("error: LeverageReallocationExceedsBorrowError when the smallest amount a vault cap accepts moves more than the borrow", () => {
+  test('error: LeverageReallocationExceedsBorrowError when the smallest amount a vault cap accepts moves more than the borrow', () => {
     const { market } = setup();
-    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx()
-      .action.args.maxBorrowAssets;
+    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx().action
+      .args.maxBorrowAssets;
     const { data } = plannerData((amount) => amount * 2n);
 
     expect(() =>
@@ -1072,10 +1016,10 @@ describe.sequential("MorphoBlue.lever", () => {
     ).toThrow(LeverageReallocationExceedsBorrowError);
   });
 
-  test("error: LeverageReallocationOutsideCapsError when no amount up to the planned one fits a vault cap", () => {
+  test('error: LeverageReallocationOutsideCapsError when no amount up to the planned one fits a vault cap', () => {
     const { market } = setup();
-    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx()
-      .action.args.maxBorrowAssets;
+    const borrow = market.lever(leverInputs(makeLeverageData())).buildTx().action
+      .args.maxBorrowAssets;
     const { data } = plannerData();
 
     expect(() =>
@@ -1093,7 +1037,7 @@ describe.sequential("MorphoBlue.lever", () => {
     ).toThrow(LeverageReallocationOutsideCapsError);
   });
 
-  test("behavior: a one-shot vault allowlist reaches every planning round", () => {
+  test('behavior: a one-shot vault allowlist reaches every planning round', () => {
     const { market } = setup();
     // With a zero penalty ceiling the plan is sized for the penalty-free borrow, but the stub's 0.1%
     // leg always needs a little more, so every round replans.
@@ -1125,7 +1069,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: LeverageQuoteSlippageMismatchError before planning when the quote was fetched with another slippage", () => {
+  test('error: LeverageQuoteSlippageMismatchError before planning when the quote was fetched with another slippage', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -1138,7 +1082,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage before planning", () => {
+  test('error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage before planning', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -1151,12 +1095,12 @@ describe.sequential("MorphoBlue.lever", () => {
             slippage: quoteSlippage as unknown as bigint,
           },
         }),
-      ).toThrow(new InvalidBigIntInputError("quote.slippage", quoteSlippage));
+      ).toThrow(new InvalidBigIntInputError('quote.slippage', quoteSlippage));
     }
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidBigIntInputError, not a quote mismatch, on a number slippage before planning", () => {
+  test('error: InvalidBigIntInputError, not a quote mismatch, on a number slippage before planning', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -1169,7 +1113,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: ZeroExQuoteRequiredError, not a TypeError, when no quote is given, before planning or any read", () => {
+  test('error: ZeroExQuoteRequiredError, not a TypeError, when no quote is given, before planning or any read', () => {
     const { handle, market } = setup();
     const { data, planner } = plannerData();
 
@@ -1183,7 +1127,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(handle.request).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidBigIntInputError on a number intent amount before planning", () => {
+  test('error: InvalidBigIntInputError on a number intent amount before planning', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -1196,7 +1140,7 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidBigIntInputError on a number maxPenalty before planning", () => {
+  test('error: InvalidBigIntInputError on a number maxPenalty before planning', () => {
     const { market } = setup();
     const { data, planner } = plannerData();
 
@@ -1209,38 +1153,30 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: ChainIdMismatchError when the client is on another chain", () => {
+  test('error: ChainIdMismatchError when the client is on another chain', () => {
     const handle = createMockClient(mainnet);
     const market = handle.client
       .extend(morphoViemExtension())
       .morpho.blue(leverMarketParams, base.id);
 
-    expect(() => market.lever(leverInputs(makeLeverageData()))).toThrow(
-      ChainIdMismatchError,
-    );
+    expect(() => market.lever(leverInputs(makeLeverageData()))).toThrow(ChainIdMismatchError);
     expect(handle.request).not.toHaveBeenCalled();
   });
 
   test("behavior: a Lever is planned even when Blue's loan-token balance could not fund a BlueBundlesV1 penalty flash loan", () => {
     const { market } = setup();
     // With Blue holding nothing and no deposit, the BlueBundlesV1 planner check would refuse this plan.
-    const tx = market
-      .lever(leverInputs(paidData({ blueBalance: 0n })))
-      .buildTx();
+    const tx = market.lever(leverInputs(paidData({ blueBalance: 0n }))).buildTx();
 
     expect(tx.action.args.reallocations).toBe(1);
     expect(tx.action.args.penaltyAssets).toBeGreaterThan(0n);
   });
 
-  test("behavior: a Lever whose idle liquidity cannot fund the 1% penalty ceiling is planned from the penalty-free borrow", () => {
+  test('behavior: a Lever whose idle liquidity cannot fund the 1% penalty ceiling is planned from the penalty-free borrow', () => {
     const { market } = setup();
     // 1,010 USDC of idle covers the ~1,006 USDC borrow but not the 1,015 USDC ceiling-sized request.
     const tx = market
-      .lever(
-        leverInputs(
-          paidData({ blueBalance: 10_000_000n, idle: 1_010_000_000n }),
-        ),
-      )
+      .lever(leverInputs(paidData({ blueBalance: 10_000_000n, idle: 1_010_000_000n })))
       .buildTx();
 
     expect(tx.action.args.reallocations).toBe(1);
@@ -1274,39 +1210,29 @@ describe.sequential("MorphoBlue.lever", () => {
     // 600 USDC of liquidity leaves ~405 USDC of the borrow, plus the leg's own 0.1% penalty, to the
     // idle leg, and the leg moves nothing more.
     const tx = market
-      .lever(
-        leverInputs(
-          paidData({ blueBalance: 2_000_000_000n, liquidity: 600_000_000n }),
-        ),
-      )
+      .lever(leverInputs(paidData({ blueBalance: 2_000_000_000n, liquidity: 600_000_000n })))
       .buildTx();
     const [reallocation] =
-      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-        .args?.[7] ?? [];
+      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[7] ?? [];
 
     expect(tx.action.args.reallocations).toBe(1);
-    expect(600_000_000n + (reallocation?.assets ?? 0n)).toBe(
-      tx.action.args.maxBorrowAssets,
-    );
+    expect(600_000_000n + (reallocation?.assets ?? 0n)).toBe(tx.action.args.maxBorrowAssets);
   });
 
-  test("behavior: a plan whose first leg already covers the shortfall drops the legs after it", () => {
+  test('behavior: a plan whose first leg already covers the shortfall drops the legs after it', () => {
     const { market } = setup();
     // The 500 USDC market leg covers the ~405 USDC the 600 USDC of liquidity leaves, so the idle leg is dropped.
     const tx = market.lever(leverInputs(mixedPlanData(500_000_000n))).buildTx();
     const [marketLeg, ...rest] =
-      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-        .args?.[7] ?? [];
+      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[7] ?? [];
 
     expect(tx.action.args.reallocations).toBe(1);
     expect(marketLeg?.fromIdle).toBe(false);
     expect(rest).toEqual([]);
-    expect(600_000_000n + (marketLeg?.assets ?? 0n)).toBe(
-      tx.action.args.maxBorrowAssets,
-    );
+    expect(600_000_000n + (marketLeg?.assets ?? 0n)).toBe(tx.action.args.maxBorrowAssets);
   });
 
-  test("behavior: raising one leg to fit its cap leaves the other legs unchanged", () => {
+  test('behavior: raising one leg to fit its cap leaves the other legs unchanged', () => {
     const { market } = setup();
     // The 100 USDC market leg stays whole and the idle leg covers the rest of the shortfall.
     const mixed = mixedPlanData(100_000_000n);
@@ -1330,29 +1256,24 @@ describe.sequential("MorphoBlue.lever", () => {
       )
       .buildTx();
     const [unchanged, raised] =
-      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-        .args?.[7] ?? [];
+      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[7] ?? [];
 
     expect(raised?.assets).toBe(refused + 1n);
     expect(unchanged?.assets).toBe(marketLeg?.assets);
   });
 
-  test("behavior: idle liquidity just above the borrow funds the Lever when the padded plan does not fit", () => {
+  test('behavior: idle liquidity just above the borrow funds the Lever when the padded plan does not fit', () => {
     const { market } = setup();
     // The Lever needs 1,006.006007 USDC; padded plans ask up to 1,006.015152 USDC, above the idle.
     const tx = market
-      .lever(
-        leverInputs(
-          paidData({ blueBalance: 10_000_000n, idle: 1_006_007_000n }),
-        ),
-      )
+      .lever(leverInputs(paidData({ blueBalance: 10_000_000n, idle: 1_006_007_000n })))
       .buildTx();
 
     expect(tx.action.args.maxBorrowAssets).toBe(1_006_006_007n);
     expect(tx.action.args.penaltyAssets).toBe(1_006_007n);
   });
 
-  test("behavior: idle liquidity exactly equal to the self-covering borrow funds the Lever", () => {
+  test('behavior: idle liquidity exactly equal to the self-covering borrow funds the Lever', () => {
     const { market } = setup();
     // Buying 1 cbBTC at 0.1% slippage with 1 cbBTC deposited, the penalty-free borrow of 100,100 USDC
     // covers its own 0.5% penalty at exactly 100,603.015076 USDC, which is all the idle. Padded plans
@@ -1381,28 +1302,25 @@ describe.sequential("MorphoBlue.lever", () => {
     expect(tx.action.args.penaltyAssets).toBe(503_015_076n);
   });
 
-  test("behavior: one-unit legs ahead of a larger leg still converge, though each one-unit leg pays a whole unit of penalty", () => {
+  test('behavior: one-unit legs ahead of a larger leg still converge, though each one-unit leg pays a whole unit of penalty', () => {
     const { market } = setup();
     const { data } = plannerData();
     const units = 5n;
     const planner = vi.fn(
-      (
-        _marketId: string,
-        options: { readonly operation?: { readonly amount: bigint } },
-      ) => {
+      (_marketId: string, options: { readonly operation?: { readonly amount: bigint } }) => {
         const amount = options.operation?.amount ?? 0n;
         return {
           reallocations: [
             ...Array.from({ length: Number(units) }, () => ({
               vault,
-              from: { type: "idle" as const },
+              from: { type: 'idle' as const },
               to: { adapter },
               assets: 1n,
               penalty,
             })),
             {
               vault,
-              from: { type: "idle" as const },
+              from: { type: 'idle' as const },
               to: { adapter },
               assets: amount - units,
               penalty,
@@ -1428,27 +1346,18 @@ describe.sequential("MorphoBlue.lever", () => {
       .buildTx();
     expect(planner.mock.calls.length).toBeGreaterThan(1);
     const legs =
-      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data })
-        .args?.[7] ?? [];
+      decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data: tx.data }).args?.[7] ?? [];
 
-    expect(legs.reduce((sum, { assets }) => sum + assets, 0n)).toBe(
-      tx.action.args.maxBorrowAssets,
-    );
+    expect(legs.reduce((sum, { assets }) => sum + assets, 0n)).toBe(tx.action.args.maxBorrowAssets);
     expect(tx.action.args.penaltyAssets).toBe(
-      legs.reduce(
-        (sum, { assets }) =>
-          sum + MathLib.mulDivUp(assets, penalty, MathLib.WAD),
-        0n,
-      ),
+      legs.reduce((sum, { assets }) => sum + MathLib.mulDivUp(assets, penalty, MathLib.WAD), 0n),
     );
   });
 
   test("behavior: the Lever signs the final plan's borrow, not the padded plan's", () => {
     const { market } = setup();
     // The final borrow is 1,006.006007 USDC; the padded plan's was 1,006.015152 USDC.
-    const tx = market
-      .lever(leverInputs(paidData({ blueBalance: 10_000_000n })))
-      .buildTx();
+    const tx = market.lever(leverInputs(paidData({ blueBalance: 10_000_000n }))).buildTx();
 
     expect(tx.action.args.maxBorrowAssets).toBe(1_006_006_007n);
   });
@@ -1459,13 +1368,11 @@ describe.sequential("MorphoBlue.lever", () => {
     const leverageData = {
       ...makeLeverageData(data),
       position: makeLeverData({
-        user: "0x0000000000000000000000000000000000000B0b",
+        user: '0x0000000000000000000000000000000000000B0b',
       }).position,
     };
 
-    expect(() => market.lever(leverInputs(leverageData))).toThrow(
-      AccrualPositionUserMismatchError,
-    );
+    expect(() => market.lever(leverInputs(leverageData))).toThrow(AccrualPositionUserMismatchError);
     expect(planner).not.toHaveBeenCalled();
   });
 
@@ -1475,7 +1382,7 @@ describe.sequential("MorphoBlue.lever", () => {
     const leverageData = makeLeverageData(data, 0n);
     const otherParams = new MarketParams({
       ...leverMarketParams,
-      oracle: "0x0000000000000000000000000000000000000023",
+      oracle: '0x0000000000000000000000000000000000000023',
     });
     const nested = Object.assign(
       Object.create(Object.getPrototypeOf(leverageData.position.market)),
@@ -1489,13 +1396,13 @@ describe.sequential("MorphoBlue.lever", () => {
     ) as typeof leverageData.position;
     expect(position.marketId).toBe(leverMarketParams.id);
 
-    expect(() =>
-      market.lever(leverInputs({ ...leverageData, position })),
-    ).toThrow(MarketIdMismatchError);
+    expect(() => market.lever(leverInputs({ ...leverageData, position }))).toThrow(
+      MarketIdMismatchError,
+    );
     expect(planner).not.toHaveBeenCalled();
   });
 
-  test("error: guards throw at handle creation, before any request", () => {
+  test('error: guards throw at handle creation, before any request', () => {
     const { handle, market } = setup();
 
     expect(() =>
@@ -1506,9 +1413,9 @@ describe.sequential("MorphoBlue.lever", () => {
         quote: makeLeverQuote({ slippage: MathLib.WAD / 100n }),
       }),
     ).toThrow(LeverageWorstFillLtvError);
-    expect(() =>
-      market.lever(leverInputs({ ...makeLeverageData(), chainId: 1 })),
-    ).toThrow(ChainIdMismatchError);
+    expect(() => market.lever(leverInputs({ ...makeLeverageData(), chainId: 1 }))).toThrow(
+      ChainIdMismatchError,
+    );
     expect(handle.request).not.toHaveBeenCalled();
   });
 });

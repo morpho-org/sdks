@@ -1,10 +1,7 @@
-import {
-  type IMarketParams,
-  type MarketId,
-  MarketUtils,
-} from "@morpho-org/blue-sdk";
-import { isAddressEqual, zeroAddress } from "viem";
-import { MarketParamsIdMismatchError } from "../error.js";
+import { type IMarketParams, type MarketId, MarketUtils } from '@morpho-org/blue-sdk';
+import { isAddressEqual, zeroAddress } from 'viem';
+
+import { MarketParamsIdMismatchError } from '../error.js';
 
 /**
  * Checks that fetched market params hash to the requested Morpho market id.
@@ -32,18 +29,15 @@ import { MarketParamsIdMismatchError } from "../error.js";
  * validateMarketParamsId(id, params);
  * ```
  */
-export function validateMarketParamsId(
-  id: MarketId,
-  params: IMarketParams,
-): void {
+export function validateMarketParamsId(id: MarketId, params: IMarketParams): void {
   const receivedId = MarketUtils.getMarketId(params);
   if (receivedId === id.toLowerCase()) {
     return;
   }
 
   if (
-    [params.loanToken, params.collateralToken, params.oracle, params.irm].every(
-      (address) => isAddressEqual(address, zeroAddress),
+    [params.loanToken, params.collateralToken, params.oracle, params.irm].every((address) =>
+      isAddressEqual(address, zeroAddress),
     ) &&
     BigInt(params.lltv) === 0n
   ) {

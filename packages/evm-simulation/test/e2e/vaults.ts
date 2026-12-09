@@ -1,20 +1,14 @@
-import {
-  getChainAddresses,
-  MathLib,
-  marketParamsAbi,
-} from "@morpho-org/blue-sdk";
-import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { getChainAddresses, MathLib, marketParamsAbi } from '@morpho-org/blue-sdk';
+import { morphoViemExtension } from '@morpho-org/morpho-sdk';
 import {
   metaMorphoAbi,
   metaMorphoFactoryAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   vaultV2Abi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  DEAD_ADDRESS,
-  MIN_DEAD_SHARES,
-} from "@morpho-org/morpho-sdk/constants";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/morpho-sdk/abis';
+import { DEAD_ADDRESS, MIN_DEAD_SHARES } from '@morpho-org/morpho-sdk/constants';
 import {
   type Address,
   type Chain,
@@ -28,10 +22,11 @@ import {
   parseEventLogs,
   parseUnits,
   zeroHash,
-} from "viem";
-import { deployIdleVaultV2, seededMarketData } from "../setup.js";
-import { type E2eAsset, fundE2eAsset } from "./assets.js";
-import { createE2eMarket } from "./setup.js";
+} from 'viem';
+
+import { deployIdleVaultV2, seededMarketData } from '../setup.js';
+import { type E2eAsset, fundE2eAsset } from './assets.js';
+import { createE2eMarket } from './setup.js';
 
 /** Creates a funded MetaMorpho vault with a single market and real dead deposits. */
 export const createE2eVaultV1 = async (
@@ -50,54 +45,54 @@ export const createE2eVaultV1 = async (
   });
   const { decimals } = await fundE2eAsset(client, {
     token: asset.address,
-    amount: "40",
+    amount: '40',
   });
   // The returned snapshot is not needed until the vault has its allocation.
   await seededMarketData(client, market);
   const { result: vault, request } = await client.simulateContract({
     address: getChainAddresses(chainId).metaMorphoFactory!,
     abi: metaMorphoFactoryAbi,
-    functionName: "createMetaMorpho",
-    args: [owner, 0n, asset.address, "Simulation V1", "simV1", zeroHash],
+    functionName: 'createMetaMorpho',
+    args: [owner, 0n, asset.address, 'Simulation V1', 'simV1', zeroHash],
   });
   await client.writeContract(request);
-  const amount = parseUnits("10", decimals);
+  const amount = parseUnits('10', decimals);
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "submitCap",
+    functionName: 'submitCap',
     args: [market, maxUint128],
   });
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "acceptCap",
+    functionName: 'acceptCap',
     args: [market],
   });
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "setSupplyQueue",
+    functionName: 'setSupplyQueue',
     args: [[market.id]],
   });
   await client.approve({ address: asset.address, args: [vault, maxUint256] });
   const deadAssets = await client.readContract({
     address: vault,
     abi: erc4626Abi,
-    functionName: "previewMint",
+    functionName: 'previewMint',
     args: [MIN_DEAD_SHARES],
   });
   await client.writeContract({
     address: vault,
     abi: erc4626Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [deadAssets, DEAD_ADDRESS],
   });
   if (params.seed)
     await client.writeContract({
       address: vault,
       abi: erc4626Abi,
-      functionName: "deposit",
+      functionName: 'deposit',
       args: [amount, owner],
     });
   const entity = client
@@ -123,7 +118,7 @@ const accept = async (
   await client.writeContract({
     address: params.vault,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [params.data],
   });
   await client.sendTransaction({ to: params.vault, data: params.data });
@@ -147,7 +142,7 @@ export const createE2eVaultV2 = async (
   });
   const { decimals } = await fundE2eAsset(client, {
     token: asset.address,
-    amount: "40",
+    amount: '40',
   });
   // The adapter needs the market's dead supply before its first allocation.
   await seededMarketData(client, market);
@@ -155,58 +150,55 @@ export const createE2eVaultV2 = async (
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [owner],
   });
   await accept(client, {
     vault,
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [owner, true],
     }),
   });
   const hash = await client.writeContract({
     address: getChainAddresses(chainId).morphoMarketV1AdapterV2Factory!,
     abi: morphoMarketV1AdapterV2FactoryAbi,
-    functionName: "createMorphoMarketV1AdapterV2",
+    functionName: 'createMorphoMarketV1AdapterV2',
     args: [vault],
   });
   const receipt = await client.waitForTransactionReceipt({ hash });
   const [created] = parseEventLogs({
     abi: morphoMarketV1AdapterV2FactoryAbi,
-    eventName: "CreateMorphoMarketV1AdapterV2",
+    eventName: 'CreateMorphoMarketV1AdapterV2',
     logs: receipt.logs,
   });
-  if (!created) throw new Error("Missing adapter creation event");
+  if (!created) throw new Error('Missing adapter creation event');
   const adapter = created.args.morphoMarketV1AdapterV2;
   await accept(client, {
     vault,
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "addAdapter",
+      functionName: 'addAdapter',
       args: [adapter],
     }),
   });
   for (const id of [
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', adapter]),
     encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["this", adapter],
+      [{ type: 'string' }, { type: 'address' }],
+      ['collateralToken', market.collateralToken],
     ),
     encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["collateralToken", market.collateralToken],
-    ),
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }, marketParamsAbi],
-      ["this/marketParams", adapter, market],
+      [{ type: 'string' }, { type: 'address' }, marketParamsAbi],
+      ['this/marketParams', adapter, market],
     ),
   ]) {
     await accept(client, {
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
+        functionName: 'increaseAbsoluteCap',
         args: [id, maxUint128],
       }),
     });
@@ -214,16 +206,16 @@ export const createE2eVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseRelativeCap",
+        functionName: 'increaseRelativeCap',
         args: [id, MathLib.WAD],
       }),
     });
   }
   if (params.fees) {
     for (const call of [
-      { functionName: "setPerformanceFeeRecipient", args: [owner] },
-      { functionName: "setManagementFeeRecipient", args: [owner] },
-      { functionName: "setPerformanceFee", args: [MathLib.WAD / 10n] },
+      { functionName: 'setPerformanceFeeRecipient', args: [owner] },
+      { functionName: 'setManagementFeeRecipient', args: [owner] },
+      { functionName: 'setPerformanceFee', args: [MathLib.WAD / 10n] },
     ] as const)
       await accept(client, {
         vault,
@@ -232,16 +224,16 @@ export const createE2eVaultV2 = async (
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "setMaxRate",
+      functionName: 'setMaxRate',
       args: [MathLib.WAD / 31_536_000n],
     });
   }
-  const amount = parseUnits("10", decimals);
+  const amount = parseUnits('10', decimals);
   await client.approve({ address: asset.address, args: [vault, maxUint256] });
   await client.writeContract({
     address: vault,
     abi: erc4626Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [amount, owner],
   });
   const allocation = await client.balanceOf({
@@ -252,22 +244,22 @@ export const createE2eVaultV2 = async (
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "allocate",
+    functionName: 'allocate',
     args: [adapter, data, allocation],
   });
   if (params.liquidity)
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "setLiquidityAdapterAndData",
+      functionName: 'setLiquidityAdapterAndData',
       args: [adapter, data],
     });
   if (params.fees) {
     await client.writeContract({
       address: asset.address,
       abi: erc20Abi,
-      functionName: "transfer",
-      args: [vault, parseUnits("1", decimals)],
+      functionName: 'transfer',
+      args: [vault, parseUnits('1', decimals)],
     });
     await client.setNextBlockTimestamp({
       timestamp: (await client.getBlock()).timestamp + 31_536_000n,

@@ -1,25 +1,19 @@
-import {
-  addressesRegistry,
-  ChainId,
-  MathLib,
-  Token,
-} from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
-import { describe, expect, test } from "vitest";
-import { Permit2ExpirationOutOfRangeError } from "../error.js";
-import { getAuthorizationTypedData } from "./manager.js";
-import { getPermitTypedData } from "./permit.js";
-import {
-  getPermit2PermitTypedData,
-  getPermit2TransferFromTypedData,
-} from "./permit2.js";
+import type { Address } from 'viem';
 
-const OWNER: Address = "0x1111111111111111111111111111111111111111";
-const SPENDER: Address = "0x2222222222222222222222222222222222222222";
-const TOKEN: Address = "0x3333333333333333333333333333333333333333";
+import { addressesRegistry, ChainId, MathLib, Token } from '@morpho-org/blue-sdk';
+import { describe, expect, test } from 'vitest';
 
-describe("getAuthorizationTypedData", () => {
-  test("returns the Morpho authorization typed data", () => {
+import { Permit2ExpirationOutOfRangeError } from '../error.js';
+import { getAuthorizationTypedData } from './manager.js';
+import { getPermitTypedData } from './permit.js';
+import { getPermit2PermitTypedData, getPermit2TransferFromTypedData } from './permit2.js';
+
+const OWNER: Address = '0x1111111111111111111111111111111111111111';
+const SPENDER: Address = '0x2222222222222222222222222222222222222222';
+const TOKEN: Address = '0x3333333333333333333333333333333333333333';
+
+describe('getAuthorizationTypedData', () => {
+  test('returns the Morpho authorization typed data', () => {
     const typedData = getAuthorizationTypedData(
       {
         authorizer: OWNER,
@@ -31,9 +25,7 @@ describe("getAuthorizationTypedData", () => {
       ChainId.EthMainnet,
     );
 
-    expect(typedData.domain?.verifyingContract).toBe(
-      addressesRegistry[ChainId.EthMainnet].blue,
-    );
+    expect(typedData.domain?.verifyingContract).toBe(addressesRegistry[ChainId.EthMainnet].blue);
     expect(typedData.message).toEqual({
       authorizer: OWNER,
       authorized: SPENDER,
@@ -41,18 +33,18 @@ describe("getAuthorizationTypedData", () => {
       nonce: 1n,
       deadline: 2n,
     });
-    expect(typedData.primaryType).toBe("Authorization");
+    expect(typedData.primaryType).toBe('Authorization');
   });
 });
 
-describe("getPermitTypedData", () => {
-  test("builds a default version 2 domain for USDC and EURC", () => {
+describe('getPermitTypedData', () => {
+  test('builds a default version 2 domain for USDC and EURC', () => {
     const { usdc, eurc } = addressesRegistry[ChainId.EthMainnet];
 
     for (const address of [usdc, eurc]) {
       const typedData = getPermitTypedData(
         {
-          erc20: new Token({ address, name: "USD Coin" }),
+          erc20: new Token({ address, name: 'USD Coin' }),
           owner: OWNER,
           spender: SPENDER,
           allowance: 1n,
@@ -62,15 +54,15 @@ describe("getPermitTypedData", () => {
         ChainId.EthMainnet,
       );
 
-      expect(typedData.domain?.version).toBe("2");
+      expect(typedData.domain?.version).toBe('2');
       expect(typedData.domain?.verifyingContract).toBe(address);
     }
   });
 
-  test("builds a default version 1 domain for other ERC20 tokens", () => {
+  test('builds a default version 1 domain for other ERC20 tokens', () => {
     const typedData = getPermitTypedData(
       {
-        erc20: new Token({ address: TOKEN, name: "Mock Token" }),
+        erc20: new Token({ address: TOKEN, name: 'Mock Token' }),
         owner: OWNER,
         spender: SPENDER,
         allowance: 1n,
@@ -81,16 +73,16 @@ describe("getPermitTypedData", () => {
     );
 
     expect(typedData.domain).toEqual({
-      name: "Mock Token",
-      version: "1",
+      name: 'Mock Token',
+      version: '1',
       chainId: ChainId.EthMainnet,
       verifyingContract: TOKEN,
     });
   });
 });
 
-describe("getPermit2PermitTypedData", () => {
-  test("rejects an expiration above MAX_UINT_48", () => {
+describe('getPermit2PermitTypedData', () => {
+  test('rejects an expiration above MAX_UINT_48', () => {
     expect(() =>
       getPermit2PermitTypedData(
         {
@@ -107,7 +99,7 @@ describe("getPermit2PermitTypedData", () => {
   });
 
   test.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    "rejects invalid expiration %s",
+    'rejects invalid expiration %s',
     (expiration) => {
       expect(() =>
         getPermit2PermitTypedData(
@@ -125,7 +117,7 @@ describe("getPermit2PermitTypedData", () => {
     },
   );
 
-  test("accepts the maximum uint48 expiration", () => {
+  test('accepts the maximum uint48 expiration', () => {
     const typedData = getPermit2PermitTypedData(
       {
         erc20: TOKEN,
@@ -146,7 +138,7 @@ describe("getPermit2PermitTypedData", () => {
     });
   });
 
-  test("accepts a zero expiration", () => {
+  test('accepts a zero expiration', () => {
     const typedData = getPermit2PermitTypedData(
       {
         erc20: TOKEN,
@@ -167,7 +159,7 @@ describe("getPermit2PermitTypedData", () => {
     });
   });
 
-  test("clamps allowance and defaults expiration to MAX_UINT_48", () => {
+  test('clamps allowance and defaults expiration to MAX_UINT_48', () => {
     const typedData = getPermit2PermitTypedData(
       {
         erc20: TOKEN,
@@ -179,9 +171,7 @@ describe("getPermit2PermitTypedData", () => {
       ChainId.EthMainnet,
     );
 
-    expect(typedData.domain?.verifyingContract).toBe(
-      addressesRegistry[ChainId.EthMainnet].permit2,
-    );
+    expect(typedData.domain?.verifyingContract).toBe(addressesRegistry[ChainId.EthMainnet].permit2);
     expect(typedData.message.details).toEqual({
       token: TOKEN,
       amount: MathLib.MAX_UINT_160,
@@ -190,7 +180,7 @@ describe("getPermit2PermitTypedData", () => {
     });
   });
 
-  test("preserves finite allowance and expiration", () => {
+  test('preserves finite allowance and expiration', () => {
     const typedData = getPermit2PermitTypedData(
       {
         erc20: TOKEN,
@@ -212,8 +202,8 @@ describe("getPermit2PermitTypedData", () => {
   });
 });
 
-describe("getPermit2TransferFromTypedData", () => {
-  test("clamps transfer allowance to MAX_UINT_256", () => {
+describe('getPermit2TransferFromTypedData', () => {
+  test('clamps transfer allowance to MAX_UINT_256', () => {
     const typedData = getPermit2TransferFromTypedData(
       {
         erc20: TOKEN,

@@ -1,21 +1,17 @@
-import {
-  AccrualPosition,
-  Market,
-  MarketParams,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { type Address, maxUint256, parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { morphoViemExtension } from "../../../src/client/index.js";
-import { NativeFundingAmountMismatchError } from "../../../src/types/index.js";
-import { CbbtcUsdcBlue, WstethWethBlue } from "../../fixtures/blue.js";
-import { blueBundlesV1Test } from "../../helpers/blueBundlesV1.js";
-import { withChainTimestamp } from "../../helpers/time.js";
-import { test } from "../../setup.js";
+import { AccrualPosition, Market, MarketParams, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { type Address, maxUint256, parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { morphoViemExtension } from '../../../src/client/index.js';
+import { NativeFundingAmountMismatchError } from '../../../src/types/index.js';
+import { CbbtcUsdcBlue, WstethWethBlue } from '../../fixtures/blue.js';
+import { blueBundlesV1Test } from '../../helpers/blueBundlesV1.js';
+import { withChainTimestamp } from '../../helpers/time.js';
+import { test } from '../../setup.js';
 
 const MARKET_PARAMS = new MarketParams(CbbtcUsdcBlue);
-const USER: Address = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+const USER: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
 function makePosition(
   overrides: {
@@ -48,9 +44,7 @@ function makePosition(
 }
 
 // Position on a market whose loan token is wNative (WETH), for native-wrap repays.
-function makeWethPosition(
-  overrides: { collateral?: bigint; borrowShares?: bigint } = {},
-) {
+function makeWethPosition(overrides: { collateral?: bigint; borrowShares?: bigint } = {}) {
   const market = new Market({
     params: new MarketParams(WstethWethBlue),
     totalSupplyAssets: 10n ** 24n,
@@ -74,9 +68,9 @@ function makeWethPosition(
   );
 }
 
-describe("MorphoBlue validation", () => {
+describe('MorphoBlue validation', () => {
   blueBundlesV1Test(
-    "withdraw getRequirements includes Blue authorization when missing",
+    'withdraw getRequirements includes Blue authorization when missing',
     async ({ client }) => {
       const market = client
         .extend(
@@ -100,7 +94,7 @@ describe("MorphoBlue validation", () => {
   );
 
   blueBundlesV1Test(
-    "repayWithdrawCollateral getRequirements includes Blue authorization when missing",
+    'repayWithdrawCollateral getRequirements includes Blue authorization when missing',
     async ({ client }) => {
       const market = client
         .extend(
@@ -112,7 +106,7 @@ describe("MorphoBlue validation", () => {
 
       const requirements = await market
         .repayWithdrawCollateral({
-          repayAssets: parseUnits("1", 6),
+          repayAssets: parseUnits('1', 6),
           collateralAssets: 1n,
           userAddress: USER,
           positionData: makePosition(),
@@ -125,7 +119,7 @@ describe("MorphoBlue validation", () => {
   );
 
   blueBundlesV1Test(
-    "repay native: shares mode uses exclusive native funding",
+    'repay native: shares mode uses exclusive native funding',
     async ({ client }) => {
       const market = client
         .extend(morphoViemExtension({ supportSignature: false }))
@@ -135,7 +129,7 @@ describe("MorphoBlue validation", () => {
       const deadline = now + 3_600n;
       const borrowAssets = positionData
         .accrueInterest(deadline)
-        .market.toBorrowAssets(positionData.borrowShares, "Up");
+        .market.toBorrowAssets(positionData.borrowShares, 'Up');
 
       const repay = withChainTimestamp(now, () =>
         market.repay({
@@ -152,25 +146,23 @@ describe("MorphoBlue validation", () => {
       expect(tx.action.args.maxRepayAssets).toBe(borrowAssets);
       expect(tx.action.args.nativeAmount).toBe(borrowAssets);
       expect(tx.value).toBe(borrowAssets);
-      expect(
-        await withChainTimestamp(now, () => repay.getRequirements()),
-      ).toEqual([]);
+      expect(await withChainTimestamp(now, () => repay.getRequirements())).toEqual([]);
     },
   );
 
   blueBundlesV1Test(
-    "repayWithdrawCollateral native: a fully native repay emits no ERC-20 requirement",
+    'repayWithdrawCollateral native: a fully native repay emits no ERC-20 requirement',
     async ({ client }) => {
       const market = client
         .extend(morphoViemExtension({ supportSignature: false }))
         .morpho.blue(WstethWethBlue, mainnet.id);
-      const nativeAmount = parseUnits("0.5", 18);
+      const nativeAmount = parseUnits('0.5', 18);
 
       const requirements = await market
         .repayWithdrawCollateral({
           repayAssets: nativeAmount,
           nativeAmount,
-          collateralAssets: parseUnits("1", 18),
+          collateralAssets: parseUnits('1', 18),
           userAddress: USER,
           positionData: makeWethPosition(),
           deadline: maxUint256,
@@ -183,7 +175,7 @@ describe("MorphoBlue validation", () => {
   );
 
   blueBundlesV1Test(
-    "repayWithdrawCollateral native: shares mode funded entirely by native emits no ERC-20 requirement",
+    'repayWithdrawCollateral native: shares mode funded entirely by native emits no ERC-20 requirement',
     async ({ client }) => {
       const market = client
         .extend(morphoViemExtension({ supportSignature: false }))
@@ -194,7 +186,7 @@ describe("MorphoBlue validation", () => {
 
       const borrowAssets = positionData
         .accrueInterest(deadline)
-        .market.toBorrowAssets(positionData.borrowShares, "Up");
+        .market.toBorrowAssets(positionData.borrowShares, 'Up');
 
       const action = withChainTimestamp(now, () =>
         market.repayWithdrawCollateral({
@@ -213,22 +205,18 @@ describe("MorphoBlue validation", () => {
       expect(tx.action.args.nativeAmount).toBe(borrowAssets);
       expect(tx.value).toBe(borrowAssets);
 
-      expect(
-        await withChainTimestamp(now, () => action.getRequirements()),
-      ).toHaveLength(1);
+      expect(await withChainTimestamp(now, () => action.getRequirements())).toHaveLength(1);
     },
   );
 
-  test("repayWithdrawCollateral native: rejects partial native funding", ({
-    client,
-  }) => {
+  test('repayWithdrawCollateral native: rejects partial native funding', ({ client }) => {
     const market = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(WstethWethBlue, mainnet.id);
     const positionData = makeWethPosition();
     const now = 1_800_000_000n;
     const deadline = now + 3_600n;
-    const nativeAmount = parseUnits("0.1", 18);
+    const nativeAmount = parseUnits('0.1', 18);
 
     expect(() =>
       withChainTimestamp(now, () =>

@@ -1,12 +1,10 @@
-import {
-  assertNonNegative,
-  type BigIntish,
-  MathLib,
-} from "@morpho-org/morpho-ts";
-import type { Address, Hash } from "viem";
-import { MAX_COLLATERALS } from "../constants.js";
-import { InvalidMarketParameterError } from "../errors.js";
-import { MarketUtils } from "./MarketUtils.js";
+import type { Address, Hash } from 'viem';
+
+import { assertNonNegative, type BigIntish, MathLib } from '@morpho-org/morpho-ts';
+
+import { MAX_COLLATERALS } from '../constants.js';
+import { InvalidMarketParameterError } from '../errors.js';
+import { MarketUtils } from './MarketUtils.js';
 
 /**
  * Seven settlement-fee centibip buckets stored on a Midnight market.
@@ -19,15 +17,7 @@ import { MarketUtils } from "./MarketUtils.js";
  * console.log(cbps.length);
  * ```
  */
-export type SettlementFeeCbps = readonly [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
+export type SettlementFeeCbps = readonly [number, number, number, number, number, number, number];
 
 /**
  * Plain collateral params input accepted by {@link MarketParams}.
@@ -190,34 +180,32 @@ export class MarketParams {
       this.chainId = BigInt(params.chainId);
     } catch (cause) {
       throw new InvalidMarketParameterError({
-        parameter: "chainId",
+        parameter: 'chainId',
         value: params.chainId,
-        instruction: "Provide a bigint-compatible EIP-155 chain id.",
+        instruction: 'Provide a bigint-compatible EIP-155 chain id.',
         cause,
       });
     }
     this.midnight = params.midnight;
     this.loanToken = params.loanToken;
-    const collateralParams = params.collateralParams.map(
-      MarketUtils.toCollateralParams,
-    );
+    const collateralParams = params.collateralParams.map(MarketUtils.toCollateralParams);
     if (this.chainId < 0n) {
       throw new InvalidMarketParameterError({
-        parameter: "chainId",
+        parameter: 'chainId',
         value: this.chainId,
-        instruction: "Use a non-negative EIP-155 chain id.",
+        instruction: 'Use a non-negative EIP-155 chain id.',
       });
     }
     if (collateralParams.length === 0) {
       throw new InvalidMarketParameterError({
-        parameter: "collateralParams",
+        parameter: 'collateralParams',
         value: params.collateralParams.length,
-        instruction: "Provide at least one collateral.",
+        instruction: 'Provide at least one collateral.',
       });
     }
     if (collateralParams.length > Number(MAX_COLLATERALS)) {
       throw new InvalidMarketParameterError({
-        parameter: "collateralParams",
+        parameter: 'collateralParams',
         value: collateralParams.length,
         instruction: `Provide at most ${MAX_COLLATERALS} collaterals.`,
       });
@@ -227,20 +215,16 @@ export class MarketParams {
     for (const collateral of collateralParams) {
       if (collateral.lltv < 0n || collateral.lltv > MathLib.WAD) {
         throw new InvalidMarketParameterError({
-          parameter: "collateralParams.lltv",
+          parameter: 'collateralParams.lltv',
           value: collateral.lltv,
-          instruction: "Use an LLTV between 0 and WAD.",
+          instruction: 'Use an LLTV between 0 and WAD.',
         });
       }
-      if (
-        collateral.liquidationCursor < 0n ||
-        collateral.liquidationCursor >= MathLib.WAD
-      ) {
+      if (collateral.liquidationCursor < 0n || collateral.liquidationCursor >= MathLib.WAD) {
         throw new InvalidMarketParameterError({
-          parameter: "collateralParams.liquidationCursor",
+          parameter: 'collateralParams.liquidationCursor',
           value: collateral.liquidationCursor,
-          instruction:
-            "Use a liquidation cursor between 0 and WAD, exclusive of WAD.",
+          instruction: 'Use a liquidation cursor between 0 and WAD, exclusive of WAD.',
         });
       }
       const maxLif = MathLib.mulDivDown(
@@ -255,10 +239,9 @@ export class MarketParams {
       );
       if (maxLif > 2n * MathLib.WAD) {
         throw new InvalidMarketParameterError({
-          parameter: "collateralParams.liquidationCursor",
+          parameter: 'collateralParams.liquidationCursor',
           value: collateral.liquidationCursor,
-          instruction:
-            "Use a liquidation cursor whose computed maximum LIF is at most 2 WAD.",
+          instruction: 'Use a liquidation cursor whose computed maximum LIF is at most 2 WAD.',
         });
       }
       if (
@@ -266,27 +249,25 @@ export class MarketParams {
         collateral.lltv * maxLif > 999000000000000000n * MathLib.WAD
       ) {
         throw new InvalidMarketParameterError({
-          parameter: "collateralParams.liquidationCursor",
+          parameter: 'collateralParams.liquidationCursor',
           value: collateral.liquidationCursor,
           instruction:
-            "Use an LLTV and liquidation cursor whose computed maximum LIF product satisfies the protocol bound.",
+            'Use an LLTV and liquidation cursor whose computed maximum LIF product satisfies the protocol bound.',
         });
       }
 
       const token = collateral.token.toLowerCase();
       if (seenCollateralTokens.has(token)) {
         throw new InvalidMarketParameterError({
-          parameter: "collateralParams",
+          parameter: 'collateralParams',
           value: collateral.token,
-          instruction: "Use each collateral token at most once.",
+          instruction: 'Use each collateral token at most once.',
         });
       }
       seenCollateralTokens.add(token);
     }
 
-    this.collateralParams = collateralParams.sort(
-      MarketUtils.compareCollateralTokens,
-    );
+    this.collateralParams = collateralParams.sort(MarketUtils.compareCollateralTokens);
     this.maturity = BigInt(params.maturity);
     this.rcfThreshold = BigInt(params.rcfThreshold);
     this.enterGate = params.enterGate;
@@ -327,7 +308,7 @@ export class MarketParams {
    * ```
    */
   public static from(market: MarketInput): MarketParams {
-    if ("params" in market) {
+    if ('params' in market) {
       return MarketParams.from(market.params);
     }
     return market instanceof MarketParams ? market : new MarketParams(market);
@@ -607,7 +588,7 @@ export class Market {
    */
   public timeToMaturity(timestamp: BigIntish) {
     const normalizedTimestamp = BigInt(timestamp);
-    assertNonNegative("timestamp", normalizedTimestamp);
+    assertNonNegative('timestamp', normalizedTimestamp);
 
     return normalizedTimestamp >= this.params.maturity
       ? 0n

@@ -23,8 +23,11 @@ export type DeepPartial<T> = {
 export type ArrayElementType<T> = T extends (infer U)[] ? U : never;
 
 type Digit = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-type NextDigit = [1, 2, 3, 4, 5, 6, 7, "MAX"];
-type Inc<T> = T extends Digit ? NextDigit[T] : "MAX";
+type NextDigit = [1, 2, 3, 4, 5, 6, 7, 'MAX'];
+type Inc<T> = T extends Digit ? NextDigit[T] : 'MAX';
+
+// oxlint-disable-next-line typescript/no-explicit-any -- allow any keys from max depth on
+type MaxDepthKeys = any;
 
 /**
  * Builds dot-separated paths for nested object leaves.
@@ -32,32 +35,21 @@ type Inc<T> = T extends Digit ? NextDigit[T] : "MAX";
 export type DottedKeys<T, Depth = 0> = T extends object | null | undefined
   ? {
       [K in keyof T & string]: T[K] extends object | null | undefined
-        ? `${K}.${
-            // biome-ignore lint/suspicious/noExplicitAny: allow any keys from max depth on
-            Depth extends "MAX" ? any : DottedKeys<T[K], Inc<Depth>>
-          }`
+        ? `${K}.${Depth extends 'MAX' ? MaxDepthKeys : DottedKeys<T[K], Inc<Depth>>}`
         : K;
     }[keyof T & string]
-  : "";
+  : '';
 
 /**
  * Builds dot-separated paths for nested objects, including intermediate object keys.
  */
-export type PartialDottedKeys<T, Depth = 0> = T extends
-  | object
-  | null
-  | undefined
+export type PartialDottedKeys<T, Depth = 0> = T extends object | null | undefined
   ? {
       [K in keyof T & string]: T[K] extends object | null | undefined
-        ?
-            | `${K}.${
-                // biome-ignore lint/suspicious/noExplicitAny: allow any keys from max depth on
-                Depth extends "MAX" ? any : PartialDottedKeys<T[K], Inc<Depth>>
-              }`
-            | K
+        ? `${K}.${Depth extends 'MAX' ? MaxDepthKeys : PartialDottedKeys<T[K], Inc<Depth>>}` | K
         : K;
     }[keyof T & string]
-  : "";
+  : '';
 
 /**
  * Resolves the field type addressed by a dot-separated path.

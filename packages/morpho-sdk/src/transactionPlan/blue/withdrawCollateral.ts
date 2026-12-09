@@ -1,47 +1,28 @@
-import {
-  AccrualPosition,
-  type MarketId,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import { blueWithdrawCollateral } from "../../actions/blue/withdrawCollateral.js";
-import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
+import type { Client } from 'viem';
+
+import { AccrualPosition, type MarketId, MarketParams } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+
+import type { IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { blueWithdrawCollateral } from '../../actions/blue/withdrawCollateral.js';
+import { normalizeBundlesCommonParams } from '../../actions/bundles/common.js';
 import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
-} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+} from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
 import {
   getPositionHealthAfterWithdrawMaxLtv,
   validateUint256Field,
-} from "../../helpers/validate.js";
-import {
-  NonPositiveInputError,
-  type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  IncompleteTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import type { IntentParams } from "../intent.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import { validateMorphoAuthorizationRequest } from "./authorization.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
-import {
-  BUNDLES_COMMON_FIELDS,
-  signatureRoles,
-  validateStoredBlueMarketParams,
-} from "./stored.js";
+} from '../../helpers/validate.js';
+import { NonPositiveInputError, type ReferenceTimestampParams } from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { validateMorphoAuthorizationRequest } from './authorization.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
  * Represents caller intent and caller-fetched snapshots for a Blue collateral withdrawal.
@@ -57,9 +38,7 @@ import {
  * ```
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
-export interface BlueWithdrawCollateralPlanParams
-  extends IntentParams,
-    ReferenceTimestampParams {
+export interface BlueWithdrawCollateralPlanParams extends IntentParams, ReferenceTimestampParams {
   /** ID derived from both snapshots' market parameter tuples. */
   readonly marketId: MarketId;
   /** Caller-fetched market and the chain it was read from. */
@@ -167,68 +146,64 @@ export async function prepareBlueWithdrawCollateral(
     calldataOrigin,
     deployless,
   } = params;
-  const { loanToken, collateralToken, oracle, irm, lltv } =
-    marketData.market.params;
+  const { loanToken, collateralToken, oracle, irm, lltv } = marketData.market.params;
   const marketParams = { loanToken, collateralToken, oracle, irm, lltv };
   let maxLtv = 0n;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
-    await prepareBlue(
-      {
-        client,
-        params: {
-          chainId,
-          account,
-          marketId,
-          marketData,
-          positionData,
-          now,
-          expiresAt,
-          supportSignature,
-          referralFee,
-          calldataOrigin,
-          deployless,
-        },
+  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
+    {
+      client,
+      params: {
+        chainId,
+        account,
+        marketId,
+        marketData,
+        positionData,
+        now,
+        expiresAt,
+        supportSignature,
+        referralFee,
+        calldataOrigin,
+        deployless,
       },
-      (resolvedIntent) => {
-        // Reject invalid fees and deadlines before authorization reads.
-        normalizeBundlesCommonParams(resolvedIntent);
-        if (collateralAssets <= 0n) {
-          throw new NonPositiveInputError("collateralAssets", collateralAssets);
-        }
-        // Reject amounts outside the ABI range before reading authorization state.
-        validateUint256Field("collateralAssets", collateralAssets);
-        const { position } = positionData;
-        // Validate health against the same accrual horizon used by the existing handle.
-        const horizon = {
-          lastUpdate: position.market.lastUpdate,
-          now,
-          deadline: resolvedIntent.deadline,
-        };
-        maxLtv = getPositionHealthAfterWithdrawMaxLtv({
-          positionData:
-            position.borrowShares === 0n
-              ? new AccrualPosition(position, position.market)
-              : position.accrueInterest(
-                  getBlueBundlesV1QuoteTimestamp(horizon),
-                ),
-          withdrawAmount: collateralAssets,
-          lltv,
-          marketId,
-          unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
-        });
-        return { id: "blueWithdrawCollateral", needsAuthorization: true };
-      },
-    );
+    },
+    (resolvedIntent) => {
+      // Reject invalid fees and deadlines before authorization reads.
+      normalizeBundlesCommonParams(resolvedIntent);
+      if (collateralAssets <= 0n) {
+        throw new NonPositiveInputError('collateralAssets', collateralAssets);
+      }
+      // Reject amounts outside the ABI range before reading authorization state.
+      validateUint256Field('collateralAssets', collateralAssets);
+      const { position } = positionData;
+      // Validate health against the same accrual horizon used by the existing handle.
+      const horizon = {
+        lastUpdate: position.market.lastUpdate,
+        now,
+        deadline: resolvedIntent.deadline,
+      };
+      maxLtv = getPositionHealthAfterWithdrawMaxLtv({
+        positionData:
+          position.borrowShares === 0n
+            ? new AccrualPosition(position, position.market)
+            : position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
+        withdrawAmount: collateralAssets,
+        lltv,
+        marketId,
+        unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
+      });
+      return { id: 'blueWithdrawCollateral', needsAuthorization: true };
+    },
+  );
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...steps,
         {
-          id: "blueWithdrawCollateral",
-          label: "Withdraw Blue collateral",
+          id: 'blueWithdrawCollateral',
+          label: 'Withdraw Blue collateral',
           action: {
-            type: "blueWithdrawCollateral",
+            type: 'blueWithdrawCollateral',
             signatureRequestIds: signatureRoles({
               morphoAuthorization: morphoAuthorizationRequestId,
             }),
@@ -258,14 +233,14 @@ export async function prepareBlueWithdrawCollateral(
 
 /** @internal Binds an inline authorization to the collateral withdrawal that consumes it. */
 export function validateBlueWithdrawCollateralAuthorizationRequest(
-  request: Extract<SignatureRequest, { kind: "morphoAuthorization" }>,
-  action: Extract<Action, { type: "blueWithdrawCollateral" }>,
+  request: Extract<SignatureRequest, { kind: 'morphoAuthorization' }>,
+  action: Extract<Action, { type: 'blueWithdrawCollateral' }>,
 ): void {
   if (
     action.signatureRequestIds.morphoAuthorization !== request.id ||
     action.inputs.authorizationNonce === undefined
   ) {
-    throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+    throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
   }
   // Pin the signature to the prepared collateral withdrawal's nonce and deadline.
   validateMorphoAuthorizationRequest(request, {
@@ -276,7 +251,7 @@ export function validateBlueWithdrawCollateralAuthorizationRequest(
 
 /** @internal Encodes the self-contained collateral withdrawal recipe. */
 export function buildBlueWithdrawCollateral(
-  action: Extract<Action, { type: "blueWithdrawCollateral" }>,
+  action: Extract<Action, { type: 'blueWithdrawCollateral' }>,
   requests: readonly SignatureRequest[],
 ) {
   const {
@@ -290,17 +265,14 @@ export function buildBlueWithdrawCollateral(
     referralFeeRecipient,
   } = action.inputs;
   const id = action.signatureRequestIds.morphoAuthorization;
-  const request =
-    id === undefined
-      ? undefined
-      : requests.find((candidate) => candidate.id === id);
+  const request = id === undefined ? undefined : requests.find((candidate) => candidate.id === id);
   if (
     id !== undefined &&
-    (request?.kind !== "morphoAuthorization" || request.signature === undefined)
+    (request?.kind !== 'morphoAuthorization' || request.signature === undefined)
   ) {
     throw new IncompleteTransactionPlanError(id);
   }
-  if (request?.kind === "morphoAuthorization") {
+  if (request?.kind === 'morphoAuthorization') {
     validateBlueWithdrawCollateralAuthorizationRequest(request, action);
   }
   return blueWithdrawCollateral({
@@ -313,11 +285,10 @@ export function buildBlueWithdrawCollateral(
       referralFeeRecipient,
       userAddress: account,
       authorizationSignature:
-        request?.kind === "morphoAuthorization" &&
-        request.signature !== undefined
+        request?.kind === 'morphoAuthorization' && request.signature !== undefined
           ? {
               action: {
-                type: "authorization" as const,
+                type: 'authorization' as const,
                 args: {
                   authorized: request.args.authorized,
                   isAuthorized: true,
@@ -342,30 +313,24 @@ export function validateBlueWithdrawCollateralPlanAction(
   path: string,
 ): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
-  const ids = getPlanObject(
-    action.signatureRequestIds,
-    `${path}.signatureRequestIds`,
-  );
+  const ids = getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
   if (ids.morphoAuthorization !== undefined) {
     validatePlanField(ids.morphoAuthorization, {
       path: `${path}.signatureRequestIds.morphoAuthorization`,
-      type: "string",
+      type: 'string',
     });
     validatePlanField(inputs.authorizationNonce, {
       path: `${path}.inputs.authorizationNonce`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      collateralAssets: "uint256 bigint",
-      maxLtv: "uint256 bigint",
+      collateralAssets: 'uint256 bigint',
+      maxLtv: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
     },
   });
-  validateStoredBlueMarketParams(
-    inputs.marketParams,
-    `${path}.inputs.marketParams`,
-  );
+  validateStoredBlueMarketParams(inputs.marketParams, `${path}.inputs.marketParams`);
 }

@@ -1,11 +1,11 @@
-import { BASE_FORK_BLOCK, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import { morphoViemExtension } from "../../../src/client/morphoViemExtension.js";
+import { BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
-const marketId =
-  "0x05959752fdeff325962b9d263edb421efc6e2186a49360dba6c32e86ebf6c84c";
+import { morphoViemExtension } from '../../../src/client/morphoViemExtension.js';
+
+const marketId = '0x05959752fdeff325962b9d263edb421efc6e2186a49360dba6c32e86ebf6c84c';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -13,10 +13,8 @@ const test = createViemTest(base, {
   stepsTracing: false,
 });
 
-describe("MorphoMidnight fetchers on fork", () => {
-  test("fetches market and position data from pinned Base state", async ({
-    client,
-  }) => {
+describe('MorphoMidnight fetchers on fork', () => {
+  test('fetches market and position data from pinned Base state', async ({ client }) => {
     const midnight = client
       .extend(morphoViemExtension({ supportDeployless: true }))
       .morpho.midnight(base.id);

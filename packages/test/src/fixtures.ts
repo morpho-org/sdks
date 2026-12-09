@@ -1,5 +1,5 @@
-import { checksumAddress } from "viem";
-import { type HDAccount, mnemonicToAccount } from "viem/accounts";
+import { checksumAddress } from 'viem';
+import { type HDAccount, mnemonicToAccount } from 'viem/accounts';
 
 let seed = 1;
 const seededRandom = () => {
@@ -12,7 +12,7 @@ export const randomAddress = (chainId?: number) =>
     `0x${new Array(40)
       .fill(0)
       .map(() => Math.floor(seededRandom() * 16).toString(16))
-      .join("")}`,
+      .join('')}`,
     chainId,
   );
 
@@ -39,10 +39,9 @@ export const testAccount = (addressIndex = 0): HDAccount => {
   if (cached !== undefined) {
     return { ...cached };
   }
-  const account = mnemonicToAccount(
-    "test test test test test test test test test test test junk",
-    { addressIndex },
-  );
+  const account = mnemonicToAccount('test test test test test test test test test test test junk', {
+    addressIndex,
+  });
   testAccounts.set(addressIndex, account);
   return { ...account };
 };

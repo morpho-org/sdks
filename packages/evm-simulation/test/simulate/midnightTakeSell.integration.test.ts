@@ -4,27 +4,18 @@ import {
   midnightTakeBorrow,
   midnightTakeWithdraw,
   morphoViemExtension,
-} from "@morpho-org/morpho-sdk";
-import { midnightAbi } from "@morpho-org/morpho-sdk/abis";
-import { setterRatifierAbi } from "@morpho-org/morpho-sdk/midnight/abis";
-import {
-  Market,
-  MarketParams,
-  Offer,
-  Tree,
-} from "@morpho-org/morpho-sdk/midnight/entities";
+} from '@morpho-org/morpho-sdk';
+import { midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { setterRatifierAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { Market, MarketParams, Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
 import {
   MarketUtils,
   OfferUtils,
   SetterRatifierUtils,
-} from "@morpho-org/morpho-sdk/midnight/utils";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/midnight/utils';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -36,18 +27,12 @@ import {
   parseEther,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  ConsumerLimitViolationError,
-  simulate,
-  toSimulationLimits,
-} from "../../src/index.js";
-import {
-  simulateOrThrowFirst,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { ConsumerLimitViolationError, simulate, toSimulationLimits } from '../../src/index.js';
+import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -55,24 +40,21 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const offerMaker: Address = "0x9000000000000000000000000000000000000000";
-const offerBuyer: Address = "0x8000000000000000000000000000000000000000";
-const RECEIVER: Address = "0x00000000000000000000000000000000000c0E57";
-const OTHER: Address = "0x00000000000000000000000000000000000d0e57";
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const offerMaker: Address = '0x9000000000000000000000000000000000000000';
+const offerBuyer: Address = '0x8000000000000000000000000000000000000000';
+const RECEIVER: Address = '0x00000000000000000000000000000000000c0E57';
+const OTHER: Address = '0x00000000000000000000000000000000000d0e57';
 
 const marketData = new Market({
   params: new MarketParams({
@@ -119,7 +101,7 @@ const readCredit = (client: AnvilTestClient<typeof base>, user: Address) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "credit",
+    functionName: 'credit',
     args: [marketId, user],
   });
 
@@ -127,7 +109,7 @@ const readWithdrawable = (client: AnvilTestClient<typeof base>) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "withdrawable",
+    functionName: 'withdrawable',
     args: [marketId],
   });
 
@@ -139,30 +121,26 @@ const setUp = async (
   const user = client.account.address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.setBalance({ address: offerMaker, value: parseEther("1") });
+  await client.setBalance({ address: offerMaker, value: parseEther('1') });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerMaker],
   });
   await client.deal({
     erc20: wNative,
     account: offerMaker,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: offerMaker,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const entity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
@@ -171,7 +149,7 @@ const setUp = async (
       .supplyCollateral({
         marketData,
         accountAddress: offerMaker,
-        collateralAssets: parseEther("10"),
+        collateralAssets: parseEther('10'),
         reservedCollateralAssets: 0n,
       })
       .buildTx(),
@@ -180,13 +158,13 @@ const setUp = async (
   await client.deal({
     erc20: wNative,
     account: user,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: user,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   await client.sendTransaction({
@@ -194,7 +172,7 @@ const setUp = async (
       .supplyCollateral({
         marketData,
         accountAddress: user,
-        collateralAssets: parseEther("10"),
+        collateralAssets: parseEther('10'),
         reservedCollateralAssets: 0n,
       })
       .buildTx(),
@@ -204,7 +182,7 @@ const setUp = async (
     account: user,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [midnightBundlesV2, true, user],
   });
   const tree = Tree.create([
@@ -223,7 +201,7 @@ const setUp = async (
     account: offerMaker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerMaker, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -231,7 +209,7 @@ const setUp = async (
   const lend = entity.takeLend({
     marketData,
     accountAddress: user,
-    target: { type: "units", units: LENT, maxBuyerAssets: LENT },
+    target: { type: 'units', units: LENT, maxBuyerAssets: LENT },
     takeableOffers: [
       {
         units: 2n * LENT,
@@ -243,10 +221,8 @@ const setUp = async (
     deadline: Time.timestamp() + 600n,
   });
   for (const requirement of await lend.getRequirements()) {
-    if (!("to" in requirement)) throw new Error("expected an onchain call");
-    await client.sendTransaction(
-      requirement as Parameters<typeof client.sendTransaction>[0],
-    );
+    if (!('to' in requirement)) throw new Error('expected an onchain call');
+    await client.sendTransaction(requirement as Parameters<typeof client.sendTransaction>[0]);
   }
   await client.sendTransaction(lend.buildTx());
   await client.deal({ erc20: usdc, account: offerMaker, amount: LENT });
@@ -254,33 +230,27 @@ const setUp = async (
     account: offerMaker,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, LENT],
   });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [
-      MarketUtils.toStruct(market),
-      repayAmount,
-      offerMaker,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'repay',
+    args: [MarketUtils.toStruct(market), repayAmount, offerMaker, zeroAddress, '0x'],
   });
   await expect(readCredit(client, user)).resolves.toBe(LENT);
   return { user, entity };
 };
 
 const prepareBuyOffer = async (client: AnvilTestClient<typeof base>) => {
-  await client.setBalance({ address: offerBuyer, value: parseEther("1") });
+  await client.setBalance({ address: offerBuyer, value: parseEther('1') });
   await client.writeContract({
     account: offerBuyer,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerBuyer],
   });
   await client.deal({
@@ -292,7 +262,7 @@ const prepareBuyOffer = async (client: AnvilTestClient<typeof base>) => {
     account: offerBuyer,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const tree = Tree.create([
@@ -311,7 +281,7 @@ const prepareBuyOffer = async (client: AnvilTestClient<typeof base>) => {
     account: offerBuyer,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerBuyer, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -328,30 +298,26 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
   const user = client.account.address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.setBalance({ address: user, value: parseEther("10") });
+  await client.setBalance({ address: user, value: parseEther('10') });
   await client.deal({
     erc20: wNative,
     account: user,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: user,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   await client.writeContract({
     account: user,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [midnightBundlesV2, true, user],
   });
   return {
@@ -360,7 +326,7 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
       chainId: base.id,
       market,
       collateralIndex: 0n,
-      assets: parseEther("10"),
+      assets: parseEther('10'),
       onBehalf: user,
     }),
     offers: await prepareBuyOffer(client),
@@ -369,12 +335,12 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
 
 type SellTarget =
   | {
-      readonly type: "assets";
+      readonly type: 'assets';
       readonly assets: bigint;
       readonly maxUnits: bigint;
     }
   | {
-      readonly type: "units";
+      readonly type: 'units';
       readonly units: bigint;
       readonly minSellerAssets: bigint;
     };
@@ -419,10 +385,7 @@ const withdraw = ({
     referralFeeRecipient: referralFeeRecipient ?? receiver,
   });
 
-const clearCredit = async (
-  client: AnvilTestClient<typeof base>,
-  user: Address,
-) => {
+const clearCredit = async (client: AnvilTestClient<typeof base>, user: Address) => {
   const tx = midnightRedeem({
     chainId: base.id,
     market,
@@ -437,13 +400,13 @@ const clearCredit = async (
   });
 };
 
-describe.sequential("Midnight take sell limits — Base fork", () => {
-  test("first takeBorrow resolves the market created by its collateral supply", async ({
+describe.sequential('Midnight take sell limits — Base fork', () => {
+  test('first takeBorrow resolves the market created by its collateral supply', async ({
     client,
   }) => {
     const { user, seed, offers } = await setUpFirstUse(client);
     const tx = borrow({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -464,7 +427,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       },
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeBorrow",
+      operation: 'midnightTakeBorrow',
       marketId,
       receiver: RECEIVER,
       checkedLimits: {
@@ -474,12 +437,12 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     });
   });
 
-  test("first takeBorrow rejects a violated quote while resolving the supplied market", async ({
+  test('first takeBorrow rejects a violated quote while resolving the supplied market', async ({
     client,
   }) => {
     const { user, seed, offers } = await setUpFirstUse(client);
     const tx = borrow({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
@@ -501,17 +464,17 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       },
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeBorrow");
-    expect((error as Error).message).toContain("unitsSold");
+    expect((error as Error).message).toContain('midnightTakeBorrow');
+    expect((error as Error).message).toContain('unitsSold');
   });
 
-  test("takeBorrow units target passes with accrued credit and receiver fee alias", async ({
+  test('takeBorrow units target passes with accrued credit and receiver fee alias', async ({
     client,
   }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -523,7 +486,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeBorrow",
+      operation: 'midnightTakeBorrow',
       account: user,
       receiver: RECEIVER,
       checkedLimits: {
@@ -533,14 +496,14 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     });
   });
 
-  test("takeBorrow assets target passes when existing credit covers the sale", async ({
+  test('takeBorrow assets target passes when existing credit covers the sale', async ({
     client,
   }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const assets = 120_003n;
     const tx = borrow({
-      target: { type: "assets", assets, maxUnits: 130_007n },
+      target: { type: 'assets', assets, maxUnits: 130_007n },
       takeableOffers: offers,
       referralFeeRecipient: OTHER,
     });
@@ -556,7 +519,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeBorrow",
+      operation: 'midnightTakeBorrow',
       checkedLimits: {
         quote: {
           assetsReceived: assets,
@@ -571,21 +534,18 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     const otherUsdcChange = result.assetChanges
       .find(({ account }) => isAddressEqual(account, OTHER))
       ?.changes.find(({ token }) => isAddressEqual(token, usdc));
-    const referralFeeAssets =
-      (assets * REFERRAL_FEE) / (10n ** 18n - REFERRAL_FEE);
+    const referralFeeAssets = (assets * REFERRAL_FEE) / (10n ** 18n - REFERRAL_FEE);
     expect(receiverUsdcChange?.diff).toBe(assets);
     expect(otherUsdcChange?.diff).toBe(referralFeeAssets);
   });
 
-  test("takeBorrow uses offers when the sender has no credit", async ({
-    client,
-  }) => {
+  test('takeBorrow uses offers when the sender has no credit', async ({ client }) => {
     const { user } = await setUp(client);
     await clearCredit(client, user);
     await expect(readCredit(client, user)).resolves.toBe(0n);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrowFirst(configFor(client), {
@@ -596,19 +556,17 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
         slippageTolerance: 0n,
       }),
     });
-    expect(result.verification.operations[0]?.operation).toBe(
-      "midnightTakeBorrow",
-    );
+    expect(result.verification.operations[0]?.operation).toBe('midnightTakeBorrow');
   });
 
-  test("takeBorrow transitions from credit to debt when the target exceeds credit", async ({
+  test('takeBorrow transitions from credit to debt when the target exceeds credit', async ({
     client,
   }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
       target: {
-        type: "units",
+        type: 'units',
         units: LENT + 123_457n,
         minSellerAssets: 1_000_000n,
       },
@@ -622,19 +580,15 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
         slippageTolerance: 0n,
       }),
     });
-    expect(result.verification.operations[0]?.operation).toBe(
-      "midnightTakeBorrow",
-    );
+    expect(result.verification.operations[0]?.operation).toBe('midnightTakeBorrow');
   });
 
-  test("takeBorrow rejects credit-to-debt growth above the unitsSold quote", async ({
-    client,
-  }) => {
+  test('takeBorrow rejects credit-to-debt growth above the unitsSold quote', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
       target: {
-        type: "units",
+        type: 'units',
         units: LENT + 123_457n,
         minSellerAssets: 1_000_000n,
       },
@@ -650,18 +604,16 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeBorrow");
-    expect((error as Error).message).toContain("unitsSold");
+    expect((error as Error).message).toContain('midnightTakeBorrow');
+    expect((error as Error).message).toContain('unitsSold');
     expect((error as Error).message).not.toMatch(/transaction \d+/);
   });
 
-  test("takeWithdraw units target is covered by withdrawable credit", async ({
-    client,
-  }) => {
+  test('takeWithdraw units target is covered by withdrawable credit', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const unitsTx = withdraw({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const unitsResult = await simulateOrThrowFirst(configFor(client), {
@@ -672,14 +624,10 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
         slippageTolerance: 0n,
       }),
     });
-    expect(unitsResult.verification.operations[0]?.operation).toBe(
-      "midnightTakeWithdraw",
-    );
+    expect(unitsResult.verification.operations[0]?.operation).toBe('midnightTakeWithdraw');
   });
 
-  test("takeWithdraw units target mixes withdrawable credit and offer fill", async ({
-    client,
-  }) => {
+  test('takeWithdraw units target mixes withdrawable credit and offer fill', async ({ client }) => {
     const { user } = await setUp(client, {
       repayAmount: (2n * LENT) / 5n,
     });
@@ -691,7 +639,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
 
     const offers = await prepareBuyOffer(client);
     const unitsTx = withdraw({
-      target: { type: "units", units, minSellerAssets: 100_003n },
+      target: { type: 'units', units, minSellerAssets: 100_003n },
       takeableOffers: offers,
       referralFeeRecipient: OTHER,
     });
@@ -706,7 +654,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeWithdraw",
+      operation: 'midnightTakeWithdraw',
       checkedLimits: {
         quote: { assetsReceived: 100_003n, creditRedeemed: units },
         slippageTolerance: 0n,
@@ -714,14 +662,12 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     });
   });
 
-  test("takeWithdraw assets target is covered by withdrawable credit", async ({
-    client,
-  }) => {
+  test('takeWithdraw assets target is covered by withdrawable credit', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const assets = 120_003n;
     const assetsTx = withdraw({
-      target: { type: "assets", assets, maxUnits: 130_007n },
+      target: { type: 'assets', assets, maxUnits: 130_007n },
       takeableOffers: offers,
       referralFeeRecipient: OTHER,
     });
@@ -737,7 +683,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     });
     expect(assetsResult.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeWithdraw",
+      operation: 'midnightTakeWithdraw',
       checkedLimits: {
         quote: {
           assetsReceived: assets,
@@ -752,19 +698,16 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     const otherUsdcChange = assetsResult.assetChanges
       .find(({ account }) => isAddressEqual(account, OTHER))
       ?.changes.find(({ token }) => isAddressEqual(token, usdc));
-    const referralFeeAssets =
-      (assets * REFERRAL_FEE) / (10n ** 18n - REFERRAL_FEE);
+    const referralFeeAssets = (assets * REFERRAL_FEE) / (10n ** 18n - REFERRAL_FEE);
     expect(receiverUsdcChange?.diff).toBe(assets);
     expect(otherUsdcChange?.diff).toBe(referralFeeAssets);
   });
 
-  test("takeWithdraw rejects an assets target below the credit reduction", async ({
-    client,
-  }) => {
+  test('takeWithdraw rejects an assets target below the credit reduction', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const assetsTx = withdraw({
-      target: { type: "assets", assets: 120_003n, maxUnits: 130_007n },
+      target: { type: 'assets', assets: 120_003n, maxUnits: 130_007n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
@@ -777,18 +720,16 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeWithdraw");
-    expect((error as Error).message).toContain("creditRedeemed");
+    expect((error as Error).message).toContain('midnightTakeWithdraw');
+    expect((error as Error).message).toContain('creditRedeemed');
     expect((error as Error).message).not.toMatch(/transaction \d+/);
   });
 
-  test("receiver proceeds account for a later transfer in the same bundle", async ({
-    client,
-  }) => {
+  test('receiver proceeds account for a later transfer in the same bundle', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: "assets", assets: 120_003n, maxUnits: 130_007n },
+      target: { type: 'assets', assets: 120_003n, maxUnits: 130_007n },
       takeableOffers: offers,
       receiver: user,
       referralFeeRecipient: OTHER,
@@ -803,7 +744,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
             to: usdc,
             data: encodeFunctionData({
               abi: erc20Abi,
-              functionName: "transfer",
+              functionName: 'transfer',
               args: [OTHER, 101n],
             }),
             value: 0n,
@@ -819,22 +760,18 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
     expect(report.ok).toBe(false);
     const error = report.ok
       ? undefined
-      : report.failures.find(
-          (failure) => failure instanceof ConsumerLimitViolationError,
-        );
+      : report.failures.find((failure) => failure instanceof ConsumerLimitViolationError);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeBorrow");
-    expect((error as Error).message).toContain("assetsReceived");
+    expect((error as Error).message).toContain('midnightTakeBorrow');
+    expect((error as Error).message).toContain('assetsReceived');
     expect((error as Error).message).not.toMatch(/transaction \d+/);
   });
 
-  test("takeBorrow rejects excessive net position reduction", async ({
-    client,
-  }) => {
+  test('takeBorrow rejects excessive net position reduction', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const tx = borrow({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
@@ -847,23 +784,21 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeBorrow");
-    expect((error as Error).message).toContain("unitsSold");
+    expect((error as Error).message).toContain('midnightTakeBorrow');
+    expect((error as Error).message).toContain('unitsSold');
     expect((error as Error).message).not.toMatch(/transaction \d+/);
   });
 
-  test("takeWithdraw rejects debt changes elsewhere in the bundle", async ({
-    client,
-  }) => {
+  test('takeWithdraw rejects debt changes elsewhere in the bundle', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareBuyOffer(client);
     const reduce = withdraw({
-      target: { type: "units", units: 123_457n, minSellerAssets: 100_000n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 100_000n },
       takeableOffers: offers,
     });
     const increase = borrow({
       target: {
-        type: "units",
+        type: 'units',
         units: 2n * LENT,
         minSellerAssets: 1_000_000n,
       },
@@ -871,10 +806,7 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       receiver: OTHER,
     });
     const error = await simulateOrThrowFirst(configFor(client), {
-      transactions: [
-        asTransaction(user, reduce),
-        asTransaction(user, increase),
-      ],
+      transactions: [asTransaction(user, reduce), asTransaction(user, increase)],
       limits: toSimulationLimits(reduce.action, {
         owner: user,
         receiver: RECEIVER,
@@ -882,10 +814,8 @@ describe.sequential("Midnight take sell limits — Base fork", () => {
       }),
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain(
-      "Limit operation 0 (midnightTakeWithdraw)",
-    );
-    expect((error as Error).message).toContain("debt changed");
+    expect((error as Error).message).toContain('Limit operation 0 (midnightTakeWithdraw)');
+    expect((error as Error).message).toContain('debt changed');
     expect((error as Error).message).not.toMatch(/transaction \d+/);
   });
 });

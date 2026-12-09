@@ -1,5 +1,20 @@
 # @morpho-org/morpho-sdk
 
+## 10.9.0
+
+### Minor Changes
+
+- Accept 0x quotes that pay 0x's own fee in the buy token, as every Delever and Close does on a key 0x charges a volume fee, and some Levers. The fee is accepted as one Settler transfer in the sell or the buy token, at a rate of at most 10%, on every leverage chain and for every kind; its recipient is not checked, as before. A sell-token fee must still match the reported amount within one unit; a buy-token fee within 1% plus one base unit, because 0x estimates that amount offchain. The signed output floor stays net of the fee. A reported 0x fee that no transfer pays is refused with the new `ZeroExQuoteUnpaidZeroExFeeError` (`CalldataFeeError` field `zero_ex_fee` in the verifier). The calldata verifier requires the approved quote's `buyAmount` as `zero_ex_fee.buy_amount` for a buy-token fee on a Delever intent, exact-input or exact-output; without it that fee is refused. `validateZeroExSwapData` requires it only for an exact-input Delever.
+
+### Patch Changes
+
+- Align the 0x leverage bundle fork bytecode with the build prepared for deployment. The SDK ABI retains its published parameter names and function selectors so existing simulation releases can decode leverage calls.
+
+  Update the Midnight adapter factory fixture's source pin. The factory bytecode and `Sell` event topic are unchanged, and decoded logs still expose `shortfall`. No chain addresses are added or changed.
+
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.6.1
+
 ## 10.8.0
 
 ### Minor Changes

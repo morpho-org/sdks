@@ -1,4 +1,4 @@
-import { type BigIntish, deepFreeze } from "@morpho-org/morpho-ts";
+import { type BigIntish, deepFreeze } from '@morpho-org/morpho-ts';
 import {
   type Account,
   type Address,
@@ -15,9 +15,19 @@ import {
   serializeSignature,
   type Transport,
   verifyHash,
-} from "viem";
-import { signTypedData } from "viem/actions";
-import { EIP712_DOMAIN_TYPEHASH } from "../constants.js";
+} from 'viem';
+import { signTypedData } from 'viem/actions';
+
+import type { Payload } from './Payload.js';
+import type {
+  EcrecoverRatifierDataRequest,
+  EcrecoverRatifierRatifyRequest,
+  EcrecoverRatifierSignRequest,
+  EcrecoverRatifierTypedDataRequest,
+} from './ratifierRequests.js';
+import type { RatifierTreeInput } from './TreeUtils.js';
+
+import { EIP712_DOMAIN_TYPEHASH } from '../constants.js';
 import {
   ChainIdMismatchError,
   InvalidEcrecoverSignatureError,
@@ -25,109 +35,101 @@ import {
   InvalidTreeError,
   InvalidTreeHeightError,
   InvalidTypedDataSignatureError,
-} from "../errors.js";
-import { MarketParams } from "../market/index.js";
-import { type IOffer, Offer, type OfferStruct } from "../offers/index.js";
-import { eip712Digest } from "./eip712.js";
-import type { Payload } from "./Payload.js";
-import { Ratifier } from "./Ratifier.js";
-import type {
-  EcrecoverRatifierDataRequest,
-  EcrecoverRatifierRatifyRequest,
-  EcrecoverRatifierSignRequest,
-  EcrecoverRatifierTypedDataRequest,
-} from "./ratifierRequests.js";
-import { parseStandardRatifierTree } from "./standardRatifierInternal.js";
-import type { RatifierTreeInput } from "./TreeUtils.js";
-import { type TreeProof, TreeUtils } from "./TreeUtils.js";
-import { requireTreeItem } from "./treeMathInternal.js";
+} from '../errors.js';
+import { MarketParams } from '../market/index.js';
+import { type IOffer, Offer, type OfferStruct } from '../offers/index.js';
+import { eip712Digest } from './eip712.js';
+import { Ratifier } from './Ratifier.js';
+import { parseStandardRatifierTree } from './standardRatifierInternal.js';
+import { requireTreeItem } from './treeMathInternal.js';
+import { type TreeProof, TreeUtils } from './TreeUtils.js';
 
 const treeTypeHashes = [
-  "0x270da1ebafc0f24637af3612fb8c3a1d828fcb56d3637c24e86dd006b12ca7f9",
-  "0x828b9cdf8326a1cf234328e4d5229546a98fb72ef73624f5b6b31538e555b96c",
-  "0xfcb7a3ca4094246b8185620c4cf025c93032b6f0384805aa3f22afe04290e982",
-  "0xcc97cb1955496a5269b5a7afca62ba694edcab26ba838a1adbd257931249de92",
-  "0xda3feb08db360ad9e09540132ff04d2b6a596fdaa4747892217aaa4c7c9bcc31",
-  "0x15bd6e2aa1a7a61614187ac16d2cbf8610c8f2f3c3d9eaa380ae7a501ee3cf06",
-  "0xb726cb7fab1a24c28213cbd482fa5a301f127fb25feb01da341919983a72711a",
-  "0xcea9cd557c6f821868ea287304199d0e0554af630bfa8fe36c64eb3bbacca418",
-  "0xf7dbde8234e8e345cec8fc0a8ac5909ee336b214882751ecd51e7b37df4f6cdd",
-  "0x5400a5d43d39e6bfe910af8cb84ac77bf501d310413769dffd62ccecda8b00c6",
-  "0x0754209b60d99d0822b3ecd5a970f9db09df9c8998a8441e24b81f06d6c76fee",
-  "0xf5d561d88647c3b38ed6636709d3166819fc66f8ed52a0daf4ae186387b4646c",
-  "0x5801c07a6c7df039ce00a7a2b8bd92aa1cf333c30b0bc3d78768590b6063d09e",
-  "0xc9da7190eaf4b14c7cb1c14f9898256c0adb6b1dc303afe79594dea64fe199c0",
-  "0xa47534c85ac57c583568465d40fd46683d2d558d8129fe1aca01e93023afca92",
-  "0xb1e841691fb54f4ef85e2ed9de45d610e57f49e1e6eb2510ceead16e447dd519",
-  "0x4fa4f16f09f0c36c7670449a4032073380d28a60071e12ee8874bb3e5a8318fc",
-  "0x817bbaac8bb863670f488b454cdd5d0990d9d81871a68e9df381c3c13d3f2ba2",
-  "0xc447f06079bddf4b011523c4bce119e9e90fdf937de4ee88f48010406560e9c1",
-  "0x1608d5eb56943c667c34b413f9f8a1c24a84ddfe1301a9c25487e638de1f5822",
-  "0x3a677100d2e855c24a62d1e9c365bff90d02287f066a07064843ca1ee70ea113",
+  '0x270da1ebafc0f24637af3612fb8c3a1d828fcb56d3637c24e86dd006b12ca7f9',
+  '0x828b9cdf8326a1cf234328e4d5229546a98fb72ef73624f5b6b31538e555b96c',
+  '0xfcb7a3ca4094246b8185620c4cf025c93032b6f0384805aa3f22afe04290e982',
+  '0xcc97cb1955496a5269b5a7afca62ba694edcab26ba838a1adbd257931249de92',
+  '0xda3feb08db360ad9e09540132ff04d2b6a596fdaa4747892217aaa4c7c9bcc31',
+  '0x15bd6e2aa1a7a61614187ac16d2cbf8610c8f2f3c3d9eaa380ae7a501ee3cf06',
+  '0xb726cb7fab1a24c28213cbd482fa5a301f127fb25feb01da341919983a72711a',
+  '0xcea9cd557c6f821868ea287304199d0e0554af630bfa8fe36c64eb3bbacca418',
+  '0xf7dbde8234e8e345cec8fc0a8ac5909ee336b214882751ecd51e7b37df4f6cdd',
+  '0x5400a5d43d39e6bfe910af8cb84ac77bf501d310413769dffd62ccecda8b00c6',
+  '0x0754209b60d99d0822b3ecd5a970f9db09df9c8998a8441e24b81f06d6c76fee',
+  '0xf5d561d88647c3b38ed6636709d3166819fc66f8ed52a0daf4ae186387b4646c',
+  '0x5801c07a6c7df039ce00a7a2b8bd92aa1cf333c30b0bc3d78768590b6063d09e',
+  '0xc9da7190eaf4b14c7cb1c14f9898256c0adb6b1dc303afe79594dea64fe199c0',
+  '0xa47534c85ac57c583568465d40fd46683d2d558d8129fe1aca01e93023afca92',
+  '0xb1e841691fb54f4ef85e2ed9de45d610e57f49e1e6eb2510ceead16e447dd519',
+  '0x4fa4f16f09f0c36c7670449a4032073380d28a60071e12ee8874bb3e5a8318fc',
+  '0x817bbaac8bb863670f488b454cdd5d0990d9d81871a68e9df381c3c13d3f2ba2',
+  '0xc447f06079bddf4b011523c4bce119e9e90fdf937de4ee88f48010406560e9c1',
+  '0x1608d5eb56943c667c34b413f9f8a1c24a84ddfe1301a9c25487e638de1f5822',
+  '0x3a677100d2e855c24a62d1e9c365bff90d02287f066a07064843ca1ee70ea113',
 ] as const;
 
 const signatureAbi = [
   {
-    type: "tuple",
+    type: 'tuple',
     components: [
-      { name: "v", type: "uint8" },
-      { name: "r", type: "bytes32" },
-      { name: "s", type: "bytes32" },
+      { name: 'v', type: 'uint8' },
+      { name: 'r', type: 'bytes32' },
+      { name: 's', type: 'bytes32' },
     ],
   },
-  { name: "root", type: "bytes32" },
-  { name: "leafIndex", type: "uint256" },
-  { name: "proof", type: "bytes32[]" },
+  { name: 'root', type: 'bytes32' },
+  { name: 'leafIndex', type: 'uint256' },
+  { name: 'proof', type: 'bytes32[]' },
 ] as const;
 
 const domainSeparatorAbi = [
-  { name: "typehash", type: "bytes32" },
-  { name: "chainId", type: "uint256" },
-  { name: "verifyingContract", type: "address" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'chainId', type: 'uint256' },
+  { name: 'verifyingContract', type: 'address' },
 ] as const;
 
 const treeStructHashAbi = [
-  { name: "typehash", type: "bytes32" },
-  { name: "root", type: "bytes32" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'root', type: 'bytes32' },
 ] as const;
 
 const typedDataTypes = {
   EIP712Domain: [
-    { name: "chainId", type: "uint256" },
-    { name: "verifyingContract", type: "address" },
+    { name: 'chainId', type: 'uint256' },
+    { name: 'verifyingContract', type: 'address' },
   ],
   CollateralParams: [
-    { name: "token", type: "address" },
-    { name: "lltv", type: "uint256" },
-    { name: "liquidationCursor", type: "uint256" },
-    { name: "oracle", type: "address" },
+    { name: 'token', type: 'address' },
+    { name: 'lltv', type: 'uint256' },
+    { name: 'liquidationCursor', type: 'uint256' },
+    { name: 'oracle', type: 'address' },
   ],
   Market: [
-    { name: "chainId", type: "uint256" },
-    { name: "midnight", type: "address" },
-    { name: "loanToken", type: "address" },
-    { name: "collateralParams", type: "CollateralParams[]" },
-    { name: "maturity", type: "uint256" },
-    { name: "rcfThreshold", type: "uint256" },
-    { name: "enterGate", type: "address" },
-    { name: "liquidatorGate", type: "address" },
+    { name: 'chainId', type: 'uint256' },
+    { name: 'midnight', type: 'address' },
+    { name: 'loanToken', type: 'address' },
+    { name: 'collateralParams', type: 'CollateralParams[]' },
+    { name: 'maturity', type: 'uint256' },
+    { name: 'rcfThreshold', type: 'uint256' },
+    { name: 'enterGate', type: 'address' },
+    { name: 'liquidatorGate', type: 'address' },
   ],
   Offer: [
-    { name: "market", type: "Market" },
-    { name: "buy", type: "bool" },
-    { name: "maker", type: "address" },
-    { name: "start", type: "uint256" },
-    { name: "expiry", type: "uint256" },
-    { name: "tick", type: "uint256" },
-    { name: "group", type: "bytes32" },
-    { name: "callback", type: "address" },
-    { name: "callbackData", type: "bytes" },
-    { name: "receiverIfMakerIsSeller", type: "address" },
-    { name: "ratifier", type: "address" },
-    { name: "reduceOnly", type: "bool" },
-    { name: "maxUnits", type: "uint128" },
-    { name: "maxAssets", type: "uint128" },
-    { name: "continuousFeeCap", type: "uint256" },
+    { name: 'market', type: 'Market' },
+    { name: 'buy', type: 'bool' },
+    { name: 'maker', type: 'address' },
+    { name: 'start', type: 'uint256' },
+    { name: 'expiry', type: 'uint256' },
+    { name: 'tick', type: 'uint256' },
+    { name: 'group', type: 'bytes32' },
+    { name: 'callback', type: 'address' },
+    { name: 'callbackData', type: 'bytes' },
+    { name: 'receiverIfMakerIsSeller', type: 'address' },
+    { name: 'ratifier', type: 'address' },
+    { name: 'reduceOnly', type: 'bool' },
+    { name: 'maxUnits', type: 'uint128' },
+    { name: 'maxAssets', type: 'uint128' },
+    { name: 'continuousFeeCap', type: 'uint256' },
   ],
 } as const;
 
@@ -136,10 +138,7 @@ const buildTreeValue = (offers: readonly OfferStruct[]): unknown => {
     return requireTreeItem(offers, 0);
   }
   const mid = offers.length / 2;
-  return [
-    buildTreeValue(offers.slice(0, mid)),
-    buildTreeValue(offers.slice(mid)),
-  ];
+  return [buildTreeValue(offers.slice(0, mid)), buildTreeValue(offers.slice(mid))];
 };
 
 function toCanonicalYParity(v: number): 0 | 1 {
@@ -233,12 +232,10 @@ export interface EcrecoverRatificationTypedData {
   };
   /** EIP-712 type map. */
   readonly types: typeof typedDataTypes & {
-    readonly OfferTree: readonly [
-      { readonly name: "offerTree"; readonly type: string },
-    ];
+    readonly OfferTree: readonly [{ readonly name: 'offerTree'; readonly type: string }];
   };
   /** Primary typed-data type. */
-  readonly primaryType: "OfferTree";
+  readonly primaryType: 'OfferTree';
   /** Typed-data message. */
   readonly message: {
     readonly offerTree: unknown;
@@ -256,10 +253,7 @@ export interface EcrecoverRatificationTypedData {
  * console.log(signature);
  * ```
  */
-export type EcrecoverSignatureInput =
-  | Hex
-  | Signature
-  | Signature<number, number>;
+export type EcrecoverSignatureInput = Hex | Signature | Signature<number, number>;
 
 /**
  * Parameters for {@link EcrecoverRatifierUtils.typedData}.
@@ -465,8 +459,7 @@ export interface EcrecoverRatifierDataVerificationParams {
 }
 
 /** Decoded Ecrecover ratifier data after local proof verification and signature recovery. */
-export interface VerifiedEcrecoverRatifierData
-  extends DecodedEcrecoverRatifierData {
+export interface VerifiedEcrecoverRatifierData extends DecodedEcrecoverRatifierData {
   /** Signer recovered from the Ecrecover typed-data digest. */
   readonly signer: Address;
 }
@@ -572,13 +565,11 @@ export namespace EcrecoverRatifierUtils {
   export function typedData(
     params: EcrecoverRatifierTypedDataParams,
   ): EcrecoverRatificationTypedData {
-    const { tree, ratifier: verifyingContract } =
-      Ratifier.normalizeRatifierTree({
-        tree: params.tree,
-        label: "Ecrecover",
-      });
-    const treeType =
-      tree.height === 0 ? "Offer" : `Offer${"[2]".repeat(tree.height)}`;
+    const { tree, ratifier: verifyingContract } = Ratifier.normalizeRatifierTree({
+      tree: params.tree,
+      label: 'Ecrecover',
+    });
+    const treeType = tree.height === 0 ? 'Offer' : `Offer${'[2]'.repeat(tree.height)}`;
 
     return deepFreeze({
       domain: {
@@ -587,9 +578,9 @@ export namespace EcrecoverRatifierUtils {
       },
       types: {
         ...typedDataTypes,
-        OfferTree: [{ name: "offerTree", type: treeType }],
+        OfferTree: [{ name: 'offerTree', type: treeType }],
       },
-      primaryType: "OfferTree",
+      primaryType: 'OfferTree',
       message: {
         offerTree: buildTreeValue(tree.paddedOffers),
       },
@@ -646,11 +637,10 @@ export namespace EcrecoverRatifierUtils {
    * ```
    */
   export function digest(params: EcrecoverRatifierTypedDataParams) {
-    const { tree, ratifier: verifyingContract } =
-      Ratifier.normalizeRatifierTree({
-        tree: params.tree,
-        label: "Ecrecover",
-      });
+    const { tree, ratifier: verifyingContract } = Ratifier.normalizeRatifierTree({
+      tree: params.tree,
+      label: 'Ecrecover',
+    });
     const domainSeparator = keccak256(
       encodeAbiParameters(domainSeparatorAbi, [
         EIP712_DOMAIN_TYPEHASH,
@@ -659,10 +649,7 @@ export namespace EcrecoverRatifierUtils {
       ]),
     );
     const structHash = keccak256(
-      encodeAbiParameters(treeStructHashAbi, [
-        treeTypeHash(tree.height),
-        tree.root,
-      ]),
+      encodeAbiParameters(treeStructHashAbi, [treeTypeHash(tree.height), tree.root]),
     );
 
     return eip712Digest(domainSeparator, structHash);
@@ -686,9 +673,10 @@ export namespace EcrecoverRatifierUtils {
    * @throws {InvalidTreeHeightError} when `proofLength` exceeds 20.
    * @example
    * ```ts
-   * import { EcrecoverRatifierUtils } from "@morpho-org/midnight-sdk";
+   * import { EcrecoverRatifierUtils, type Offer } from "@morpho-org/midnight-sdk";
    * import { zeroHash } from "viem";
    *
+   * declare const offer: Offer;
    * const digest = EcrecoverRatifierUtils.digestForRoot({
    *   chainId: 8453n,
    *   offer,
@@ -698,9 +686,7 @@ export namespace EcrecoverRatifierUtils {
    * console.log(digest);
    * ```
    */
-  export function digestForRoot(
-    params: EcrecoverRatifierRootDigestParams,
-  ): Hash {
+  export function digestForRoot(params: EcrecoverRatifierRootDigestParams): Hash {
     const offer = Offer.from(params.offer);
     const market = MarketParams.from(offer.market);
     const chainId = BigInt(params.chainId);
@@ -708,17 +694,10 @@ export namespace EcrecoverRatifierUtils {
       throw new ChainIdMismatchError(Number(chainId), market.chainId);
     }
     const domainSeparator = keccak256(
-      encodeAbiParameters(domainSeparatorAbi, [
-        EIP712_DOMAIN_TYPEHASH,
-        chainId,
-        offer.ratifier,
-      ]),
+      encodeAbiParameters(domainSeparatorAbi, [EIP712_DOMAIN_TYPEHASH, chainId, offer.ratifier]),
     );
     const structHash = keccak256(
-      encodeAbiParameters(treeStructHashAbi, [
-        treeTypeHash(params.proofLength),
-        params.root,
-      ]),
+      encodeAbiParameters(treeStructHashAbi, [treeTypeHash(params.proofLength), params.root]),
     );
 
     return eip712Digest(domainSeparator, structHash);
@@ -735,8 +714,11 @@ export namespace EcrecoverRatifierUtils {
    * @throws {InvalidTreeHeightError} when the proof height exceeds 20.
    * @example
    * ```ts
-   * import { EcrecoverRatifierUtils } from "@morpho-org/midnight-sdk";
+   * import { EcrecoverRatifierUtils, type Offer } from "@morpho-org/midnight-sdk";
+   * import type { Hex } from "viem";
    *
+   * declare const offer: Offer;
+   * declare const ratifierData: Hex;
    * const digest = EcrecoverRatifierUtils.digestRatifierData({
    *   chainId: 8453n,
    *   offer,
@@ -745,9 +727,7 @@ export namespace EcrecoverRatifierUtils {
    * console.log(digest);
    * ```
    */
-  export function digestRatifierData(
-    params: EcrecoverRatifierDataDigestParams,
-  ): Hash {
+  export function digestRatifierData(params: EcrecoverRatifierDataDigestParams): Hash {
     const decoded = decodeRatifierData(params.ratifierData);
 
     return digestForRoot({
@@ -778,8 +758,11 @@ export namespace EcrecoverRatifierUtils {
    * @throws {InvalidTreeHeightError} when the proof height exceeds 20.
    * @example
    * ```ts
-   * import { EcrecoverRatifierUtils } from "@morpho-org/midnight-sdk";
+   * import { EcrecoverRatifierUtils, type Offer } from "@morpho-org/midnight-sdk";
+   * import type { Hex } from "viem";
    *
+   * declare const offer: Offer;
+   * declare const ratifierData: Hex;
    * const verified = await EcrecoverRatifierUtils.verifyRatifierData({
    *   chainId: 8453n,
    *   offer,
@@ -801,7 +784,7 @@ export namespace EcrecoverRatifierUtils {
         proof: decoded.proof,
       })
     ) {
-      throw new InvalidTreeError("Ratifier data proof does not include offer.");
+      throw new InvalidTreeError('Ratifier data proof does not include offer.');
     }
 
     const hash = digestForRoot({
@@ -853,8 +836,7 @@ export namespace EcrecoverRatifierUtils {
    * ```ts
    * import { EcrecoverRatifierUtils, Tree } from "@morpho-org/midnight-sdk";
    * import { Offer } from "@morpho-org/midnight-sdk";
-   * import { createWalletClient, http, zeroAddress } from "viem";
-   * import { base } from "viem/chains";
+   * import { type Chain, type Transport, type WalletClient, zeroAddress } from "viem";
    *
    * const offer = Offer.create({
    *   market: {
@@ -881,10 +863,7 @@ export namespace EcrecoverRatifierUtils {
    *   ratifier: "0x0000000000000000000000000000000000004000",
    *   maxUnits: 100n,
    * });
-   * const client = createWalletClient({
-   *   chain: base,
-   *   transport: http(),
-   * });
+   * declare const client: WalletClient<Transport, Chain>;
    *
    * const signature = await EcrecoverRatifierUtils.sign({
    *   tree: Tree.create([offer]),
@@ -901,11 +880,9 @@ export namespace EcrecoverRatifierUtils {
   }): Promise<Hex> {
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: params.tree,
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
-    const expectedChainId = MarketParams.from(
-      requireTreeItem(tree.offers, 0).market,
-    ).chainId;
+    const expectedChainId = MarketParams.from(requireTreeItem(tree.offers, 0).market).chainId;
     for (const offer of tree.offers.slice(1)) {
       const offerChainId = MarketParams.from(offer.market).chainId;
       if (offerChainId !== expectedChainId) {
@@ -920,10 +897,7 @@ export namespace EcrecoverRatifierUtils {
       throw new ChainIdMismatchError(clientChainId, expectedChainId);
     }
 
-    const signer =
-      typeof params.account === "string"
-        ? params.account
-        : params.account.address;
+    const signer = typeof params.account === 'string' ? params.account : params.account.address;
     const data = typedData({
       tree,
       chainId: expectedChainId,
@@ -931,7 +905,7 @@ export namespace EcrecoverRatifierUtils {
 
     const signature = await signTypedData<
       Record<string, unknown>,
-      "OfferTree",
+      'OfferTree',
       Chain,
       Account | undefined
     >(params.client, {
@@ -979,9 +953,8 @@ export namespace EcrecoverRatifierUtils {
   export function toSignature(
     signature: EcrecoverSignatureInput,
   ): Signature<number, number> & { readonly v: number } {
-    if (typeof signature !== "string") {
-      const v =
-        signature.v == null ? Number(signature.yParity) : Number(signature.v);
+    if (typeof signature !== 'string') {
+      const v = signature.v == null ? Number(signature.yParity) : Number(signature.v);
       return {
         v: v < 27 ? v + 27 : v,
         r: signature.r,
@@ -1076,10 +1049,7 @@ export namespace EcrecoverRatifierUtils {
    * ```
    */
   export function decodeRatifierData(data: Hex): DecodedEcrecoverRatifierData {
-    const [signature, root, leafIndex, proof] = decodeAbiParameters(
-      signatureAbi,
-      data,
-    );
+    const [signature, root, leafIndex, proof] = decodeAbiParameters(signatureAbi, data);
 
     return deepFreeze({
       signature: {
@@ -1148,7 +1118,7 @@ export namespace EcrecoverRatifierUtils {
   export function ratifierData(params: EcrecoverRatifierDataParams): Hex {
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: params.tree,
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
     const proof = TreeUtils.buildProof({ tree, leafIndex: params.leafIndex });
 
@@ -1182,8 +1152,7 @@ export namespace EcrecoverRatifierUtils {
    * ```ts
    * import { EcrecoverRatifierUtils, Tree } from "@morpho-org/midnight-sdk";
    * import { Offer } from "@morpho-org/midnight-sdk";
-   * import { createWalletClient, http, zeroAddress } from "viem";
-   * import { base } from "viem/chains";
+   * import { type Chain, type Transport, type WalletClient, zeroAddress } from "viem";
    *
    * const offer = Offer.create({
    *   market: {
@@ -1210,10 +1179,7 @@ export namespace EcrecoverRatifierUtils {
    *   ratifier: "0x0000000000000000000000000000000000004000",
    *   maxUnits: 100n,
    * });
-   * const client = createWalletClient({
-   *   chain: base,
-   *   transport: http(),
-   * });
+   * declare const client: WalletClient<Transport, Chain>;
    *
    * const items = await EcrecoverRatifierUtils.ratify({
    *   tree: Tree.create([offer]),
@@ -1228,7 +1194,7 @@ export namespace EcrecoverRatifierUtils {
   ): Promise<readonly Payload.Item[]> {
     const { tree } = Ratifier.normalizeRatifierTree({
       tree: params.tree,
-      label: "Ecrecover",
+      label: 'Ecrecover',
     });
     let signature: Signature<number, number> & { readonly v: number };
     if (params.signature == null) {
@@ -1241,9 +1207,7 @@ export namespace EcrecoverRatifierUtils {
       );
     } else {
       signature = toSignature(params.signature);
-      const expectedChainId = MarketParams.from(
-        requireTreeItem(tree.offers, 0).market,
-      ).chainId;
+      const expectedChainId = MarketParams.from(requireTreeItem(tree.offers, 0).market).chainId;
       for (const offer of tree.offers.slice(1)) {
         const offerChainId = MarketParams.from(offer.market).chainId;
         if (offerChainId !== expectedChainId) {
@@ -1253,10 +1217,7 @@ export namespace EcrecoverRatifierUtils {
         }
       }
 
-      const signer =
-        typeof params.account === "string"
-          ? params.account
-          : params.account.address;
+      const signer = typeof params.account === 'string' ? params.account : params.account.address;
       let isValidSignature = false;
       try {
         isValidSignature = await verifyHash({
@@ -1315,7 +1276,7 @@ export namespace EcrecoverRatifier {
   export function typedData(
     request: EcrecoverRatifierTypedDataRequest,
   ): EcrecoverRatificationTypedData {
-    const tree = parseStandardRatifierTree(request.tree, "ecrecover");
+    const tree = parseStandardRatifierTree(request.tree, 'ecrecover');
     return EcrecoverRatifierUtils.typedData({ ...request, tree });
   }
 
@@ -1335,7 +1296,7 @@ export namespace EcrecoverRatifier {
    * ```
    */
   export function digest(request: EcrecoverRatifierTypedDataRequest): Hash {
-    const tree = parseStandardRatifierTree(request.tree, "ecrecover");
+    const tree = parseStandardRatifierTree(request.tree, 'ecrecover');
     return EcrecoverRatifierUtils.digest({ ...request, tree });
   }
 
@@ -1357,10 +1318,8 @@ export namespace EcrecoverRatifier {
    * }
    * ```
    */
-  export async function sign(
-    request: EcrecoverRatifierSignRequest,
-  ): Promise<Hex> {
-    const tree = parseStandardRatifierTree(request.tree, "ecrecover");
+  export async function sign(request: EcrecoverRatifierSignRequest): Promise<Hex> {
+    const tree = parseStandardRatifierTree(request.tree, 'ecrecover');
     return EcrecoverRatifierUtils.sign({ ...request, tree });
   }
 
@@ -1383,7 +1342,7 @@ export namespace EcrecoverRatifier {
    * ```
    */
   export function ratifierData(request: EcrecoverRatifierDataRequest): Hex {
-    const tree = parseStandardRatifierTree(request.tree, "ecrecover");
+    const tree = parseStandardRatifierTree(request.tree, 'ecrecover');
     return EcrecoverRatifierUtils.ratifierData({ ...request, tree });
   }
 
@@ -1411,7 +1370,7 @@ export namespace EcrecoverRatifier {
   export async function ratify(
     request: EcrecoverRatifierRatifyRequest,
   ): Promise<readonly Payload.Item[]> {
-    const tree = parseStandardRatifierTree(request.tree, "ecrecover");
+    const tree = parseStandardRatifierTree(request.tree, 'ecrecover');
     return EcrecoverRatifierUtils.ratify({ ...request, tree });
   }
 

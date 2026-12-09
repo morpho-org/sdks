@@ -7,8 +7,8 @@ import {
   isUndecodableResultError,
   MissingPermitDomainNameError,
   UnsupportedPermitDomainExtensionsError,
-} from "@morpho-org/blue-sdk-viem";
-import { _try, Time } from "@morpho-org/morpho-ts";
+} from '@morpho-org/blue-sdk-viem';
+import { _try, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Client,
@@ -17,12 +17,13 @@ import {
   hashDomain,
   type TypedData,
   type TypedDataDomain,
-} from "viem";
-import { readContract } from "viem/actions";
-import { validateChainId, validateDeadline } from "../helpers/validate.js";
-import { validateRequirementSpender } from "../helpers/validateRequirementSpender.js";
-import { ExpiredDeadlineError } from "../types/index.js";
-import { validateClientChainId } from "./validateClientChainId.js";
+} from 'viem';
+import { readContract } from 'viem/actions';
+
+import { validateChainId, validateDeadline } from '../helpers/validate.js';
+import { validateRequirementSpender } from '../helpers/validateRequirementSpender.js';
+import { ExpiredDeadlineError } from '../types/index.js';
+import { validateClientChainId } from './validateClientChainId.js';
 
 interface PermitInputs {
   readonly chainId: number;
@@ -39,7 +40,7 @@ function validatePermitInputs(
   validateRequirementSpender({
     chainId,
     spender,
-    allowed: ["vaultBundlesV1", "blueBundlesV1"],
+    allowed: ['vaultBundlesV1', 'blueBundlesV1'],
   });
   if (deadline == null) {
     return now + Time.s.from.h(2n);
@@ -52,10 +53,7 @@ function validatePermitInputs(
 }
 
 /** @internal Validates permit inputs and the transport chain before token metadata reads. */
-export async function validateErc2612Permit(
-  client: Client,
-  params: PermitInputs,
-): Promise<bigint> {
+export async function validateErc2612Permit(client: Client, params: PermitInputs): Promise<bigint> {
   const deadline = validatePermitInputs(client.chain?.id, params);
   await validateClientChainId(client, params.chainId);
   return deadline;
@@ -71,10 +69,7 @@ function unsupportedPermitRead(error: unknown): undefined {
   throw error;
 }
 
-function matchesPermitDomainSeparator(
-  domain: TypedDataDomain,
-  separator: Hex,
-): boolean {
+function matchesPermitDomainSeparator(domain: TypedDataDomain, separator: Hex): boolean {
   return (
     separator.toLowerCase() ===
     hashDomain<TypedData>({
@@ -105,7 +100,7 @@ export async function readErc2612Permit<T>(
   const nonce = await readContract(client, {
     abi: erc2612Abi,
     address: token,
-    functionName: "nonces",
+    functionName: 'nonces',
     args: [owner],
   }).catch(unsupportedPermitRead);
   if (nonce === undefined) {
@@ -126,12 +121,9 @@ export async function readErc2612Permit<T>(
   const separator = await readContract(client, {
     abi: erc2612Abi,
     address: token,
-    functionName: "DOMAIN_SEPARATOR",
+    functionName: 'DOMAIN_SEPARATOR',
   }).catch(unsupportedPermitRead);
-  if (
-    separator === undefined ||
-    !matchesPermitDomainSeparator(permit.domain ?? {}, separator)
-  ) {
+  if (separator === undefined || !matchesPermitDomainSeparator(permit.domain ?? {}, separator)) {
     return undefined;
   }
   return permit.result;

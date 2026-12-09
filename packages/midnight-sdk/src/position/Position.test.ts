@@ -1,31 +1,27 @@
+import type { Hash } from 'viem';
+
 import {
   ChainId,
   getChainAddress,
   MathLib,
   InvalidPositionAccrualTimestampError as SharedPositionAccrualTimestampError,
-} from "@morpho-org/morpho-ts";
-import type { Hash } from "viem";
-import { describe, expect, test } from "vitest";
+} from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
 
-import { addresses, createFixtures } from "../__test__/fixtures.js";
-import { CBP } from "../constants.js";
+import { addresses, createFixtures } from '../__test__/fixtures.js';
+import { CBP } from '../constants.js';
 import {
   InvalidMarketParameterError,
   InvalidPositionAccrualStateError,
   InvalidPositionAccrualTimestampError,
   InvalidPositionLossFactorError,
-} from "../errors.js";
-import {
-  AccrualPosition,
-  type IAccrualPosition,
-  type IPosition,
-  Position,
-} from "./Position.js";
-import { PositionUtils } from "./PositionUtils.js";
+} from '../errors.js';
+import { AccrualPosition, type IAccrualPosition, type IPosition, Position } from './Position.js';
+import { PositionUtils } from './PositionUtils.js';
 
 const { baseMarketInput, baseMarketParamsInput, marketId } = createFixtures({
-  midnight: getChainAddress(ChainId.BaseMainnet, "midnight"),
-  ecrecoverRatifier: getChainAddress(ChainId.BaseMainnet, "ecrecoverRatifier"),
+  midnight: getChainAddress(ChainId.BaseMainnet, 'midnight'),
+  ecrecoverRatifier: getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier'),
 });
 
 const basePositionInput = (overrides: Partial<IPosition> = {}): IPosition => ({
@@ -38,19 +34,16 @@ const basePositionInput = (overrides: Partial<IPosition> = {}): IPosition => ({
   debt: overrides.debt ?? 0n,
   collateralBitmap: overrides.collateralBitmap ?? 1n,
   collateral:
-    overrides.collateral ??
-    Array.from({ length: 128 }, (_, index) => (index === 0 ? 123n : 0n)),
+    overrides.collateral ?? Array.from({ length: 128 }, (_, index) => (index === 0 ? 123n : 0n)),
 });
 
-const baseAccrualPositionInput = (
-  overrides: Partial<IAccrualPosition> = {},
-): IAccrualPosition => {
+const baseAccrualPositionInput = (overrides: Partial<IAccrualPosition> = {}): IAccrualPosition => {
   const { marketId: _, ...position } = basePositionInput(overrides);
   return position;
 };
 
-describe("Position", () => {
-  test("default", () => {
+describe('Position', () => {
+  test('default', () => {
     const position = new Position(basePositionInput());
 
     expect(position.faceValue).toBe(900n);
@@ -59,25 +52,20 @@ describe("Position", () => {
   });
 });
 
-describe("AccrualPosition", () => {
-  test("default", () => {
-    const position = new AccrualPosition(
-      baseAccrualPositionInput(),
-      baseMarketInput(),
-    );
+describe('AccrualPosition', () => {
+  test('default', () => {
+    const position = new AccrualPosition(baseAccrualPositionInput(), baseMarketInput());
 
     expect(position.user).toBe(addresses.taker);
     expect(position.marketId).toBe(marketId);
     expect(position.market.id).toBe(marketId);
     expect(position.faceValue).toBe(900n);
     expect(position.withdrawable).toBe(500n);
-    expect(
-      position.getCollateralBalanceByToken(addresses.collateralToken),
-    ).toBe(123n);
+    expect(position.getCollateralBalanceByToken(addresses.collateralToken)).toBe(123n);
     expect(position.getCollateralBalanceByIndex(1)).toBeUndefined();
   });
 
-  test("behavior: accepts a position carrying the same market id", () => {
+  test('behavior: accepts a position carrying the same market id', () => {
     const position = new AccrualPosition(
       basePositionInput({
         marketId: `0x${marketId.slice(2).toUpperCase()}` as Hash,
@@ -88,26 +76,22 @@ describe("AccrualPosition", () => {
     expect(position.marketId).toBe(marketId);
   });
 
-  test("error: InvalidMarketParameterError when the position carries another market id", () => {
-    const otherMarketId = `0x${"11".repeat(32)}` as const;
+  test('error: InvalidMarketParameterError when the position carries another market id', () => {
+    const otherMarketId = `0x${'11'.repeat(32)}` as const;
 
     expect(
-      () =>
-        new AccrualPosition(
-          basePositionInput({ marketId: otherMarketId }),
-          baseMarketInput(),
-        ),
+      () => new AccrualPosition(basePositionInput({ marketId: otherMarketId }), baseMarketInput()),
     ).toThrow(InvalidMarketParameterError);
   });
 });
 
-describe("PositionUtils.getWithdrawable", () => {
+describe('PositionUtils.getWithdrawable', () => {
   test.each([
     { credit: 1_000n, liquidity: 500n, expected: 500n },
     { credit: 1_000n, liquidity: 950n, expected: 950n },
     { credit: 1_000n, liquidity: 1_200n, expected: 1_000n },
   ])(
-    "behavior: returns $expected when credit is $credit and liquidity is $liquidity",
+    'behavior: returns $expected when credit is $credit and liquidity is $liquidity',
     ({ credit, liquidity, expected }) => {
       expect(
         PositionUtils.getWithdrawable({
@@ -119,8 +103,8 @@ describe("PositionUtils.getWithdrawable", () => {
   );
 });
 
-describe("AccrualPosition.getSettlementFee", () => {
-  test("default", () => {
+describe('AccrualPosition.getSettlementFee', () => {
+  test('default', () => {
     const maturity = 24n * 60n * 60n;
     const position = new AccrualPosition(baseAccrualPositionInput(), {
       ...baseMarketInput(),
@@ -132,8 +116,8 @@ describe("AccrualPosition.getSettlementFee", () => {
   });
 });
 
-describe("AccrualPosition.accrueInterest", () => {
-  test("default", () => {
+describe('AccrualPosition.accrueInterest', () => {
+  test('default', () => {
     const accrued = new AccrualPosition(
       baseAccrualPositionInput(),
       baseMarketInput(),
@@ -146,7 +130,7 @@ describe("AccrualPosition.accrueInterest", () => {
     expect(accrued.market.continuousFeeCredit).toBe(50n);
   });
 
-  test("behavior: post-maturity accrues only until maturity", () => {
+  test('behavior: post-maturity accrues only until maturity', () => {
     const accrued = new AccrualPosition(
       baseAccrualPositionInput(),
       baseMarketInput(),
@@ -158,7 +142,7 @@ describe("AccrualPosition.accrueInterest", () => {
     expect(accrued.market.continuousFeeCredit).toBe(100n);
   });
 
-  test("behavior: bad-debt slashing reduces credit and pending fee before accrual", () => {
+  test('behavior: bad-debt slashing reduces credit and pending fee before accrual', () => {
     const lossFactor = MathLib.MAX_UINT_128 / 2n;
     const accrued = new AccrualPosition(baseAccrualPositionInput(), {
       ...baseMarketInput(),
@@ -171,15 +155,12 @@ describe("AccrualPosition.accrueInterest", () => {
     expect(accrued.market.continuousFeeCredit).toBe(25n);
   });
 
-  test("behavior: zero credit syncs loss factor without fee accrual", () => {
+  test('behavior: zero credit syncs loss factor without fee accrual', () => {
     const lossFactor = MathLib.MAX_UINT_128 / 2n;
-    const accrued = new AccrualPosition(
-      baseAccrualPositionInput({ credit: 0n, pendingFee: 0n }),
-      {
-        ...baseMarketInput(),
-        lossFactor,
-      },
-    ).accrueInterest(1_500n);
+    const accrued = new AccrualPosition(baseAccrualPositionInput({ credit: 0n, pendingFee: 0n }), {
+      ...baseMarketInput(),
+      lossFactor,
+    }).accrueInterest(1_500n);
 
     expect(accrued.credit).toBe(0n);
     expect(accrued.pendingFee).toBe(0n);
@@ -187,16 +168,13 @@ describe("AccrualPosition.accrueInterest", () => {
     expect(accrued.market.continuousFeeCredit).toBe(0n);
   });
 
-  test("error: InvalidPositionAccrualTimestampError", () => {
+  test('error: InvalidPositionAccrualTimestampError', () => {
     expect(() =>
-      new AccrualPosition(
-        baseAccrualPositionInput(),
-        baseMarketInput(),
-      ).accrueInterest(999n),
+      new AccrualPosition(baseAccrualPositionInput(), baseMarketInput()).accrueInterest(999n),
     ).toThrow(InvalidPositionAccrualTimestampError);
   });
 
-  test("error: InvalidPositionLossFactorError", () => {
+  test('error: InvalidPositionLossFactorError', () => {
     expect(() =>
       new AccrualPosition(
         baseAccrualPositionInput({ lastLossFactor: 2n }),
@@ -205,7 +183,7 @@ describe("AccrualPosition.accrueInterest", () => {
     ).toThrow(InvalidPositionLossFactorError);
   });
 
-  test("error: InvalidPositionAccrualStateError", () => {
+  test('error: InvalidPositionAccrualStateError', () => {
     expect(() =>
       new AccrualPosition(
         baseAccrualPositionInput({ credit: 100n, pendingFee: 101n }),
@@ -215,8 +193,8 @@ describe("AccrualPosition.accrueInterest", () => {
   });
 });
 
-describe("PositionUtils.accrueInterest", () => {
-  test("default", () => {
+describe('PositionUtils.accrueInterest', () => {
+  test('default', () => {
     const position = basePositionInput();
     const market = baseMarketInput();
     const result = PositionUtils.accrueInterest({
@@ -244,7 +222,7 @@ describe("PositionUtils.accrueInterest", () => {
     });
   });
 
-  test("throws the shared morpho-ts accrual error", () => {
+  test('throws the shared morpho-ts accrual error', () => {
     let thrown: unknown;
     try {
       PositionUtils.accrueInterest({

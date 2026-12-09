@@ -1,6 +1,7 @@
-import { HttpRequestError } from "viem";
-import { describe, expect, test } from "vitest";
-import { toSimulationErrorResponse } from "./error-response.js";
+import { HttpRequestError } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { toSimulationErrorResponse } from './error-response.js';
 import {
   BlacklistViolationError,
   RpcTransportError,
@@ -10,209 +11,199 @@ import {
   SimulationRevertedError,
   UnexpectedSimulationError,
   UnexpectedTokenTransferError,
-} from "./errors.js";
+} from './errors.js';
 
-describe("toSimulationErrorResponse", () => {
-  test("behavior: retains the caller transaction index for an exact effect failure", () => {
+describe('toSimulationErrorResponse', () => {
+  test('behavior: retains the caller transaction index for an exact effect failure', () => {
     const error = new SimulationEffectError(2, {
-      effectType: "erc20Approval",
-      reason: "expected amount missing",
+      effectType: 'erc20Approval',
+      reason: 'expected amount missing',
     });
     expect(toSimulationErrorResponse(error)).toEqual({
-      code: "SIMULATION_EFFECT_FAILED",
+      code: 'SIMULATION_EFFECT_FAILED',
       message: error.message,
       transactionIndex: 2,
     });
   });
-  test("behavior: serializes undeclared transfer failures without diagnostics", () => {
-    const address = "0x0000000000000000000000000000000000000001";
+  test('behavior: serializes undeclared transfer failures without diagnostics', () => {
+    const address = '0x0000000000000000000000000000000000000001';
     const error = new UnexpectedTokenTransferError({
       token: address,
       sender: address,
       recipients: [address],
     });
-    expect(
-      JSON.parse(JSON.stringify(toSimulationErrorResponse(error))),
-    ).toEqual({
-      code: "UNEXPECTED_TOKEN_TRANSFER",
+    expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+      code: 'UNEXPECTED_TOKEN_TRANSFER',
       message: error.message,
     });
-    expect(error.message).toContain("Do not sign");
+    expect(error.message).toContain('Do not sign');
     expect(error.message).toContain(address);
   });
-  test("behavior: maps a structural package error from another copy", () => {
+  test('behavior: maps a structural package error from another copy', () => {
     const value = {
-      name: "SimulationRevertedError",
-      code: "SIMULATION_REVERTED",
-      message: "reverted",
-      severity: "warn",
+      name: 'SimulationRevertedError',
+      code: 'SIMULATION_REVERTED',
+      message: 'reverted',
+      severity: 'warn',
     };
     expect(toSimulationErrorResponse(value)).toEqual({
-      code: "SIMULATION_REVERTED",
-      message: "reverted",
+      code: 'SIMULATION_REVERTED',
+      message: 'reverted',
     });
   });
 
-  test.each(["0x", "0xDEADBEEF", undefined] as const)(
-    "behavior: preserves message and exact revert data %s",
+  test.each(['0x', '0xDEADBEEF', undefined] as const)(
+    'behavior: preserves message and exact revert data %s',
     (revertData) => {
       const response = toSimulationErrorResponse(
-        new SimulationRevertedError("InsufficientBalance(1283)", revertData),
+        new SimulationRevertedError('InsufficientBalance(1283)', revertData),
       );
       expect(JSON.parse(JSON.stringify(response))).toEqual({
-        code: "SIMULATION_REVERTED",
-        message: "InsufficientBalance(1283)",
+        code: 'SIMULATION_REVERTED',
+        message: 'InsufficientBalance(1283)',
         ...(revertData === undefined ? {} : { revertData }),
       });
       expect(Object.isFrozen(response)).toBe(true);
     },
   );
 
-  test("behavior: omits bigint diagnostics, stack, and cyclic causes", () => {
+  test('behavior: omits bigint diagnostics, stack, and cyclic causes', () => {
     const cause: { self?: unknown } = {};
     cause.self = cause;
     const error = new BlacklistViolationError(
-      "Retained assets",
+      'Retained assets',
       [
         {
-          address: "0x0000000000000000000000000000000000000001",
-          token: "0x0000000000000000000000000000000000000002",
+          address: '0x0000000000000000000000000000000000000001',
+          token: '0x0000000000000000000000000000000000000002',
           netRetained: 2n ** 200n,
         },
       ],
       { cause },
     );
-    expect(
-      JSON.parse(JSON.stringify(toSimulationErrorResponse(error))),
-    ).toEqual({
-      code: "BLACKLIST_ERROR",
-      message: "Retained assets",
+    expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+      code: 'BLACKLIST_ERROR',
+      message: 'Retained assets',
     });
   });
 
   test.each([
     new HttpRequestError({
-      url: "https://rpc.example/secret",
-      body: { private: "payload" },
+      url: 'https://rpc.example/secret',
+      body: { private: 'payload' },
     }),
-    new UnexpectedSimulationError("https://rpc.example/secret"),
-    new Error("https://rpc.example/secret"),
-    "https://rpc.example/secret",
+    new UnexpectedSimulationError('https://rpc.example/secret'),
+    new Error('https://rpc.example/secret'),
+    'https://rpc.example/secret',
     null,
     undefined,
-  ])("behavior: hides infrastructure and unexpected diagnostics", (error) => {
+  ])('behavior: hides infrastructure and unexpected diagnostics', (error) => {
     expect(toSimulationErrorResponse(error)).toEqual({
-      code: "UNEXPECTED_SIMULATION_ERROR",
-      message: "Simulation failed unexpectedly.",
+      code: 'UNEXPECTED_SIMULATION_ERROR',
+      message: 'Simulation failed unexpectedly.',
     });
   });
 
-  test("behavior: exposes the RPC code without provider diagnostics", () => {
-    const cause = new HttpRequestError({ url: "https://rpc.example/secret" });
+  test('behavior: exposes the RPC code without provider diagnostics', () => {
+    const cause = new HttpRequestError({ url: 'https://rpc.example/secret' });
     const error = new RpcTransportError(cause.message, { cause });
     expect(toSimulationErrorResponse(error)).toEqual({
-      code: "RPC_TRANSPORT_ERROR",
-      message: "RPC request failed. Check the endpoint and try again.",
+      code: 'RPC_TRANSPORT_ERROR',
+      message: 'RPC request failed. Check the endpoint and try again.',
     });
   });
 
   test.each([0, 2, undefined])(
-    "behavior: forwards an available user index %s",
+    'behavior: forwards an available user index %s',
     (transactionIndex) => {
-      const error = new SimulationRevertedError("reverted", "0x", {
+      const error = new SimulationRevertedError('reverted', '0x', {
         transactionIndex,
       });
-      expect(
-        JSON.parse(JSON.stringify(toSimulationErrorResponse(error))),
-      ).toEqual({
-        code: "SIMULATION_REVERTED",
-        message: "reverted",
-        revertData: "0x",
+      expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+        code: 'SIMULATION_REVERTED',
+        message: 'reverted',
+        revertData: '0x',
         ...(transactionIndex === undefined ? {} : { transactionIndex }),
       });
     },
   );
 
-  test("behavior: forwards assertion transaction index without bigint fields", () => {
-    const error = new SimulationAssertError("assertion failed", {
+  test('behavior: forwards assertion transaction index without bigint fields', () => {
+    const error = new SimulationAssertError('assertion failed', {
       transactionIndex: 2,
-      phase: "after",
+      phase: 'after',
       assertionIndex: 0,
       assertion: {
-        to: "0x0000000000000000000000000000000000000001",
-        data: "0x",
-        check: () => "failed",
+        to: '0x0000000000000000000000000000000000000001',
+        data: '0x',
+        check: () => 'failed',
       },
-      returnData: "0x32",
+      returnData: '0x32',
     });
-    expect(
-      JSON.parse(JSON.stringify(toSimulationErrorResponse(error))),
-    ).toEqual({
-      code: "SIMULATION_ASSERT_FAILED",
-      message: "assertion failed",
+    expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+      code: 'SIMULATION_ASSERT_FAILED',
+      message: 'assertion failed',
       transactionIndex: 2,
     });
   });
 
-  test("behavior: forwards log assertion transaction index", () => {
-    const error = new SimulationLogAssertError("log assertion failed", {
+  test('behavior: forwards log assertion transaction index', () => {
+    const error = new SimulationLogAssertError('log assertion failed', {
       transactionIndex: 2,
       assertionIndex: 0,
-      assertion: { check: () => "log assertion failed" },
+      assertion: { check: () => 'log assertion failed' },
       logs: [],
     });
-    expect(
-      JSON.parse(JSON.stringify(toSimulationErrorResponse(error))),
-    ).toEqual({
-      code: "SIMULATION_ASSERT_FAILED",
-      message: "log assertion failed",
+    expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+      code: 'SIMULATION_ASSERT_FAILED',
+      message: 'log assertion failed',
       transactionIndex: 2,
     });
   });
 
-  test.each([-1, 0.5, NaN, Infinity, "0", null, Number.MAX_SAFE_INTEGER + 1])(
-    "behavior: omits invalid indexes on cross-bundle errors",
+  test.each([-1, 0.5, NaN, Infinity, '0', null, Number.MAX_SAFE_INTEGER + 1])(
+    'behavior: omits invalid indexes on cross-bundle errors',
     (transactionIndex) => {
       const response = toSimulationErrorResponse({
-        name: "SimulationRevertedError",
-        code: "SIMULATION_REVERTED",
-        message: "reverted",
-        severity: "warn",
+        name: 'SimulationRevertedError',
+        code: 'SIMULATION_REVERTED',
+        message: 'reverted',
+        severity: 'warn',
         transactionIndex,
       });
-      expect(response.code).toBe("SIMULATION_REVERTED");
-      expect(response).not.toHaveProperty("transactionIndex");
+      expect(response.code).toBe('SIMULATION_REVERTED');
+      expect(response).not.toHaveProperty('transactionIndex');
     },
   );
 
-  test("behavior: maps a structural error without a severity to the generic response", () => {
+  test('behavior: maps a structural error without a severity to the generic response', () => {
     expect(
       toSimulationErrorResponse({
-        name: "SimulationRevertedError",
-        code: "SIMULATION_REVERTED",
-        message: "reverted",
+        name: 'SimulationRevertedError',
+        code: 'SIMULATION_REVERTED',
+        message: 'reverted',
       }),
     ).toEqual({
-      code: "UNEXPECTED_SIMULATION_ERROR",
-      message: "Simulation failed unexpectedly.",
+      code: 'UNEXPECTED_SIMULATION_ERROR',
+      message: 'Simulation failed unexpectedly.',
     });
   });
 
-  test.each(["0xdeadbeef", 123, "private data"])(
-    "behavior: validates revert data on errors from another bundle",
+  test.each(['0xdeadbeef', 123, 'private data'])(
+    'behavior: validates revert data on errors from another bundle',
     (revertData) => {
       const response = toSimulationErrorResponse({
-        name: "SimulationRevertedError",
-        code: "SIMULATION_REVERTED",
-        message: "Reverted",
-        severity: "warn",
+        name: 'SimulationRevertedError',
+        code: 'SIMULATION_REVERTED',
+        message: 'Reverted',
+        severity: 'warn',
         revertData,
-        cause: "private diagnostic",
+        cause: 'private diagnostic',
       });
       expect(response).toEqual({
-        code: "SIMULATION_REVERTED",
-        message: "Reverted",
-        ...(revertData === "0xdeadbeef" ? { revertData } : {}),
+        code: 'SIMULATION_REVERTED',
+        message: 'Reverted',
+        ...(revertData === '0xdeadbeef' ? { revertData } : {}),
       });
     },
   );

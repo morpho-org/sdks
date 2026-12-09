@@ -1,44 +1,41 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import type { Address, Hex } from "viem";
-import type { SimulationAuthorization } from "./authorizations.js";
-import type {
-  LeverageOperationType,
-  OperationType,
-  SlippageQuote,
-} from "./limits.js";
-import type { Assertion, LogAssertion, RawLog } from "./types.js";
+import type { MarketId } from '@morpho-org/blue-sdk';
+import type { Address, Hex } from 'viem';
+
+import type { SimulationAuthorization } from './authorizations.js';
+import type { LeverageOperationType, OperationType, SlippageQuote } from './limits.js';
+import type { Assertion, LogAssertion, RawLog } from './types.js';
 
 /** Stable error codes thrown by this package, part of the public API. */
 export const SIMULATION_ERROR_CODES = [
-  "VALIDATION_ERROR",
-  "UNSUPPORTED_CHAIN",
-  "RPC_TRANSPORT_ERROR",
-  "SIMULATION_REVERTED",
-  "SIMULATION_ASSERT_FAILED",
-  "BLACKLIST_ERROR",
-  "UNSUPPORTED_OPERATION",
-  "INVALID_SIMULATION_RESPONSE",
-  "SLIPPAGE_CHECK_UNAVAILABLE",
-  "AUTHORIZATION_REQUEST_MISMATCH",
-  "CONSUMER_LIMIT_VIOLATION",
-  "UNEXPECTED_SIMULATION_ERROR",
-  "LIMIT_ACCOUNT_MISMATCH",
-  "MISSING_EXPECTED_QUOTE",
-  "AMBIGUOUS_EXPECTED_QUOTE",
-  "UNSUPPORTED_LIMIT_ACTION",
-  "UNEXPECTED_TOKEN_APPROVAL",
-  "UNEXPECTED_TOKEN_TRANSFER",
-  "UNEXPECTED_POSITION_CHANGE",
-  "UNEXPECTED_MORPHO_AUTHORIZATION",
-  "UNEXPECTED_MIDNIGHT_AUTHORIZATION",
-  "APPROVAL_CHECK_UNAVAILABLE",
-  "UNUSED_AUTHORIZATION",
-  "SIMULATION_EFFECT_FAILED",
-  "LEVERAGE_ORACLE_DEVIATION",
-  "LEVERAGE_ORACLE_PRICE_UNAVAILABLE",
-  "LEVERAGE_OPERATION_MISMATCH",
-  "LEVERAGE_LIMIT_VIOLATION",
-  "ADAPTER_VAULT_MISMATCH",
+  'VALIDATION_ERROR',
+  'UNSUPPORTED_CHAIN',
+  'RPC_TRANSPORT_ERROR',
+  'SIMULATION_REVERTED',
+  'SIMULATION_ASSERT_FAILED',
+  'BLACKLIST_ERROR',
+  'UNSUPPORTED_OPERATION',
+  'INVALID_SIMULATION_RESPONSE',
+  'SLIPPAGE_CHECK_UNAVAILABLE',
+  'AUTHORIZATION_REQUEST_MISMATCH',
+  'CONSUMER_LIMIT_VIOLATION',
+  'UNEXPECTED_SIMULATION_ERROR',
+  'LIMIT_ACCOUNT_MISMATCH',
+  'MISSING_EXPECTED_QUOTE',
+  'AMBIGUOUS_EXPECTED_QUOTE',
+  'UNSUPPORTED_LIMIT_ACTION',
+  'UNEXPECTED_TOKEN_APPROVAL',
+  'UNEXPECTED_TOKEN_TRANSFER',
+  'UNEXPECTED_POSITION_CHANGE',
+  'UNEXPECTED_MORPHO_AUTHORIZATION',
+  'UNEXPECTED_MIDNIGHT_AUTHORIZATION',
+  'APPROVAL_CHECK_UNAVAILABLE',
+  'UNUSED_AUTHORIZATION',
+  'SIMULATION_EFFECT_FAILED',
+  'LEVERAGE_ORACLE_DEVIATION',
+  'LEVERAGE_ORACLE_PRICE_UNAVAILABLE',
+  'LEVERAGE_OPERATION_MISMATCH',
+  'LEVERAGE_LIMIT_VIOLATION',
+  'ADAPTER_VAULT_MISMATCH',
 ] as const;
 
 /** Stable string discriminator for log aggregation and external mapping. */
@@ -49,7 +46,7 @@ export type SimulationErrorCode = (typeof SIMULATION_ERROR_CODES)[number];
  * Every entry in `report.failures` blocks regardless of severity. A failed
  * report's `severity` is the highest of its failures', excluding warnings.
  */
-export type SimulationErrorSeverity = "fatal" | "error" | "warn";
+export type SimulationErrorSeverity = 'fatal' | 'error' | 'warn';
 
 /**
  * Base class for SDK failures, including wrapped RPC errors. Transport-agnostic — no HTTP status codes.
@@ -66,7 +63,7 @@ export abstract class SimulationPackageError extends Error {
    * Every failure blocks the bundle whatever its severity; it is for logging and alerting only and is
    * absent from the JSON error response. A failed report's `severity` is the highest of its failures'.
    */
-  readonly severity: SimulationErrorSeverity = "error";
+  readonly severity: SimulationErrorSeverity = 'error';
 
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -80,20 +77,17 @@ export abstract class SimulationPackageError extends Error {
  */
 export abstract class SimulationSafetyError extends SimulationPackageError {
   /** Default log level of this group; every severity blocks the bundle. */
-  readonly severity: SimulationErrorSeverity = "fatal";
+  readonly severity: SimulationErrorSeverity = 'fatal';
 }
 
 /** Missing/mismatched control-call evidence, unbound effects-only caller transactions, or positive sender outflow. */
 export class SimulationEffectError extends SimulationSafetyError {
-  override readonly name = "SimulationEffectError";
-  readonly code = "SIMULATION_EFFECT_FAILED";
+  override readonly name = 'SimulationEffectError';
+  readonly code = 'SIMULATION_EFFECT_FAILED';
   readonly effectType: string;
   constructor(
     readonly transactionIndex: number,
-    {
-      effectType,
-      reason,
-    }: { readonly effectType: string; readonly reason: string },
+    { effectType, reason }: { readonly effectType: string; readonly reason: string },
   ) {
     super(
       `Transaction "${transactionIndex}" ${effectType}: ${reason}. Check the effect and transaction before signing.`,
@@ -108,7 +102,7 @@ export class SimulationEffectError extends SimulationSafetyError {
  */
 export abstract class SimulationExecutionError extends SimulationPackageError {
   /** Default log level of this group; every severity blocks the bundle. */
-  readonly severity: SimulationErrorSeverity = "warn";
+  readonly severity: SimulationErrorSeverity = 'warn';
 }
 
 /**
@@ -117,7 +111,7 @@ export abstract class SimulationExecutionError extends SimulationPackageError {
  */
 export abstract class SimulationInvalidRequestError extends SimulationPackageError {
   /** Default log level of this group; every severity blocks the bundle. */
-  readonly severity: SimulationErrorSeverity = "error";
+  readonly severity: SimulationErrorSeverity = 'error';
 }
 
 /**
@@ -126,15 +120,15 @@ export abstract class SimulationInvalidRequestError extends SimulationPackageErr
  */
 export abstract class SimulationInfrastructureError extends SimulationPackageError {
   /** Default log level of this group; every severity blocks the bundle. */
-  readonly severity: SimulationErrorSeverity = "error";
+  readonly severity: SimulationErrorSeverity = 'error';
 }
 
 /** A final-mode signed request has no matching use event in the user transactions. Extends {@link SimulationExecutionError}. */
 export class UnusedAuthorizationError extends SimulationExecutionError {
-  override readonly name = "UnusedAuthorizationError";
-  readonly code = "UNUSED_AUTHORIZATION";
+  override readonly name = 'UnusedAuthorizationError';
+  readonly code = 'UNUSED_AUTHORIZATION';
   /** `"error"`, not the group's `"warn"`: the signed request stays valid and the integrator assembled the bundle wrong. */
-  override readonly severity: SimulationErrorSeverity = "error";
+  override readonly severity: SimulationErrorSeverity = 'error';
 
   /**
    * Identify the signed request whose event evidence is missing.
@@ -146,17 +140,14 @@ export class UnusedAuthorizationError extends SimulationExecutionError {
     public readonly authorization: Extract<
       SimulationAuthorization,
       {
-        type:
-          | "erc2612Permit"
-          | "blueAuthorizationSignature"
-          | "midnightAuthorizationSignature";
+        type: 'erc2612Permit' | 'blueAuthorizationSignature' | 'midnightAuthorizationSignature';
       }
     >,
   ) {
     const event = {
-      erc2612Permit: "Approval",
-      blueAuthorizationSignature: "IncrementNonce",
-      midnightAuthorizationSignature: "SetIsAuthorized",
+      erc2612Permit: 'Approval',
+      blueAuthorizationSignature: 'IncrementNonce',
+      midnightAuthorizationSignature: 'SetIsAuthorized',
     }[authorization.type];
     super(
       `Authorization "${authorizationIndex}" (${authorization.type}) has no matching ${event} event in the bundle. Include and execute the signed request in the final transactions.`,
@@ -180,8 +171,8 @@ export class UnusedAuthorizationError extends SimulationExecutionError {
  * ```
  */
 export class SimulationRevertedError extends SimulationExecutionError {
-  override readonly name = "SimulationRevertedError";
-  readonly code = "SIMULATION_REVERTED";
+  override readonly name = 'SimulationRevertedError';
+  readonly code = 'SIMULATION_REVERTED';
 
   /** Zero-based index in the caller's transactions; absent for preparation or node-level reverts. */
   readonly transactionIndex?: number;
@@ -192,7 +183,7 @@ export class SimulationRevertedError extends SimulationExecutionError {
    * @param revertData - Exact node-returned revert bytes; absent when unavailable.
    * @param options - Original cause and optional zero-based user transaction index.
    */
-  // biome-ignore lint/complexity/useMaxParams: approved public error constructor signature
+  // oxlint-disable-next-line eslint/max-params -- approved public error constructor signature
   constructor(
     message: string,
     public readonly revertData?: Hex,
@@ -229,12 +220,12 @@ export class SimulationRevertedError extends SimulationExecutionError {
  * ```
  */
 export class SimulationAssertError extends SimulationExecutionError {
-  override readonly name = "SimulationAssertError";
-  readonly code = "SIMULATION_ASSERT_FAILED";
+  override readonly name = 'SimulationAssertError';
+  readonly code = 'SIMULATION_ASSERT_FAILED';
   /** Zero-based index in the caller's transactions. */
   readonly transactionIndex: number;
   /** Whether the check ran before or after that transaction. */
-  readonly phase: "before" | "after";
+  readonly phase: 'before' | 'after';
   /** Index in that transaction's `assertBefore` or `assertAfter` list. */
   readonly assertionIndex: number;
   /** A copy of the caller's assertion (`to`, `data`, and `check`). */
@@ -254,12 +245,12 @@ export class SimulationAssertError extends SimulationExecutionError {
    * @param options - Optional original error cause.
    * @param options.cause - Optional error thrown by `check` or node error from a reverted read.
    */
-  // biome-ignore lint/complexity/useMaxParams: public error constructor signature
+  // oxlint-disable-next-line eslint/max-params -- public error constructor signature
   constructor(
     message: string,
     failure: {
       readonly transactionIndex: number;
-      readonly phase: "before" | "after";
+      readonly phase: 'before' | 'after';
       readonly assertionIndex: number;
       readonly assertion: Assertion;
       readonly returnData: Hex;
@@ -299,9 +290,9 @@ export class SimulationAssertError extends SimulationExecutionError {
  */
 export class SimulationLogAssertError extends SimulationExecutionError {
   /** Stable discriminator used by consumers that inspect `error.name`. */
-  override readonly name = "SimulationLogAssertError";
+  override readonly name = 'SimulationLogAssertError';
   /** Shares the existing error code for read-assertion failures. */
-  readonly code = "SIMULATION_ASSERT_FAILED";
+  readonly code = 'SIMULATION_ASSERT_FAILED';
   /** Zero-based index in the caller's transactions. */
   readonly transactionIndex: number;
   /** Index in that transaction's `assertLogs` list. */
@@ -322,7 +313,7 @@ export class SimulationLogAssertError extends SimulationExecutionError {
    * @param options - Optional original error cause.
    * @param options.cause - Optional error thrown by the caller's check.
    */
-  // biome-ignore lint/complexity/useMaxParams: public error constructor signature
+  // oxlint-disable-next-line eslint/max-params -- public error constructor signature
   constructor(
     message: string,
     failure: {
@@ -348,8 +339,8 @@ export class SimulationLogAssertError extends SimulationExecutionError {
  * price, which favours the user, never fails. Not bypassable. Extends {@link SimulationSafetyError}.
  */
 export class LeverageOracleDeviationError extends SimulationSafetyError {
-  override readonly name = "LeverageOracleDeviationError";
-  readonly code = "LEVERAGE_ORACLE_DEVIATION";
+  override readonly name = 'LeverageOracleDeviationError';
+  readonly code = 'LEVERAGE_ORACLE_DEVIATION';
   /** Zero-based index of the Lever in the caller's transactions. */
   readonly transactionIndex: number;
   /** Worst signed price, loan-token units per collateral-token unit scaled by `ORACLE_PRICE_SCALE`, rounded down. */
@@ -396,8 +387,8 @@ export class LeverageOracleDeviationError extends SimulationSafetyError {
  * `RpcTransportError` instead. Not bypassable. Extends {@link SimulationSafetyError}.
  */
 export class LeverageOraclePriceUnavailableError extends SimulationSafetyError {
-  override readonly name = "LeverageOraclePriceUnavailableError";
-  readonly code = "LEVERAGE_ORACLE_PRICE_UNAVAILABLE";
+  override readonly name = 'LeverageOraclePriceUnavailableError';
+  readonly code = 'LEVERAGE_ORACLE_PRICE_UNAVAILABLE';
 
   /**
    * @param transactionIndex - Zero-based index of the Lever in the caller's transactions.
@@ -415,17 +406,17 @@ export class LeverageOraclePriceUnavailableError extends SimulationSafetyError {
 
 /** Why a {@link LeverageOperationMismatchError} was raised. */
 export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
-  "missingCall",
-  "ambiguousCall",
-  "wrongTarget",
-  "calldata",
-  "unsafeMaxLtv",
-  "wrappedNative",
-  "noDebt",
-  "swapEvidence",
-  "debtEvidence",
-  "nativeTransfer",
-  "swapFee",
+  'missingCall',
+  'ambiguousCall',
+  'wrongTarget',
+  'calldata',
+  'unsafeMaxLtv',
+  'wrappedNative',
+  'noDebt',
+  'swapEvidence',
+  'debtEvidence',
+  'nativeTransfer',
+  'swapFee',
 ] as const;
 
 /**
@@ -449,8 +440,7 @@ export const LEVERAGE_OPERATION_MISMATCH_REASONS = [
  *   payment cannot be established. Also, before execution, when the fee's `recipient` is the leverage bundle, whose
  *   refunds from the Settler could not be told from a fee.
  */
-export type LeverageOperationMismatchReason =
-  (typeof LEVERAGE_OPERATION_MISMATCH_REASONS)[number];
+export type LeverageOperationMismatchReason = (typeof LEVERAGE_OPERATION_MISMATCH_REASONS)[number];
 
 /**
  * A ZeroExLeverageBundlesV1 Lever, Delever or Close does not match its operation limit: its call is missing,
@@ -458,8 +448,8 @@ export type LeverageOperationMismatchReason =
  * execution lacks the swap evidence the quote implies. Not bypassable. Extends {@link SimulationSafetyError}.
  */
 export class LeverageOperationMismatchError extends SimulationSafetyError {
-  override readonly name = "LeverageOperationMismatchError";
-  readonly code = "LEVERAGE_OPERATION_MISMATCH";
+  override readonly name = 'LeverageOperationMismatchError';
+  readonly code = 'LEVERAGE_OPERATION_MISMATCH';
   /** The leverage operation's limit type. */
   readonly operationType: LeverageOperationType;
   /** Why the operation does not match. */
@@ -505,8 +495,15 @@ export class LeverageOperationMismatchError extends SimulationSafetyError {
  *
  * @example
  * ```ts
- * import { AdapterVaultMismatchError, simulate } from "@morpho-org/evm-simulation";
+ * import {
+ *   AdapterVaultMismatchError,
+ *   simulate,
+ *   type SimulateParams,
+ *   type SimulationClient,
+ * } from "@morpho-org/evm-simulation";
  *
+ * declare const client: SimulationClient;
+ * declare const request: SimulateParams;
  * // `simulate` reports package errors in `report.failures` instead of throwing them.
  * const report = await simulate(client, request);
  * if (!report.ok) {
@@ -517,8 +514,8 @@ export class LeverageOperationMismatchError extends SimulationSafetyError {
  * ```
  */
 export class AdapterVaultMismatchError extends SimulationSafetyError {
-  override readonly name = "AdapterVaultMismatchError";
-  readonly code = "ADAPTER_VAULT_MISMATCH";
+  override readonly name = 'AdapterVaultMismatchError';
+  readonly code = 'ADAPTER_VAULT_MISMATCH';
   /** Zero-based index of the operation limit naming the adapter. */
   readonly operationIndex: number;
   /** MidnightAdapter whose parent vault was read. */
@@ -570,10 +567,10 @@ export interface RetainedAsset {
  * Extends {@link SimulationSafetyError}.
  */
 export class BlacklistViolationError extends SimulationSafetyError {
-  override readonly name = "BlacklistViolationError";
-  readonly code = "BLACKLIST_ERROR";
+  override readonly name = 'BlacklistViolationError';
+  readonly code = 'BLACKLIST_ERROR';
 
-  // biome-ignore lint/complexity/useMaxParams: public error constructor signature
+  // oxlint-disable-next-line eslint/max-params -- public error constructor signature
   constructor(
     message: string,
     /** Per-asset net retained amounts keyed by restricted contract and token. */
@@ -591,16 +588,16 @@ export class BlacklistViolationError extends SimulationSafetyError {
  * Extends {@link SimulationInfrastructureError}.
  */
 export class RpcTransportError extends SimulationInfrastructureError {
-  override readonly name = "RpcTransportError";
-  readonly code = "RPC_TRANSPORT_ERROR";
+  override readonly name = 'RpcTransportError';
+  readonly code = 'RPC_TRANSPORT_ERROR';
 }
 
 /** Bad input or a preview authorization preparation that emits asset transfers. Not bypassable. Extends {@link SimulationInvalidRequestError}. */
 export class SimulationValidationError extends SimulationInvalidRequestError {
-  override readonly name = "SimulationValidationError";
-  readonly code = "VALIDATION_ERROR";
+  override readonly name = 'SimulationValidationError';
+  readonly code = 'VALIDATION_ERROR';
 
-  // biome-ignore lint/complexity/useMaxParams: public error constructor signature
+  // oxlint-disable-next-line eslint/max-params -- public error constructor signature
   constructor(
     message: string,
     public readonly fieldErrors?: string[],
@@ -616,8 +613,8 @@ export class SimulationValidationError extends SimulationInvalidRequestError {
  * Extends {@link SimulationInvalidRequestError}.
  */
 export class UnsupportedChainError extends SimulationInvalidRequestError {
-  override readonly name = "UnsupportedChainError";
-  readonly code = "UNSUPPORTED_CHAIN";
+  override readonly name = 'UnsupportedChainError';
+  readonly code = 'UNSUPPORTED_CHAIN';
 
   constructor(
     public readonly chainId: number,
@@ -636,8 +633,8 @@ export class UnsupportedChainError extends SimulationInvalidRequestError {
  * Extends {@link SimulationInvalidRequestError}.
  */
 export class UnsupportedOperationError extends SimulationInvalidRequestError {
-  override readonly name = "UnsupportedOperationError";
-  readonly code = "UNSUPPORTED_OPERATION";
+  override readonly name = 'UnsupportedOperationError';
+  readonly code = 'UNSUPPORTED_OPERATION';
 }
 
 /**
@@ -645,31 +642,30 @@ export class UnsupportedOperationError extends SimulationInvalidRequestError {
  * Extends {@link SimulationInfrastructureError}.
  */
 export class InvalidSimulationResponseError extends SimulationInfrastructureError {
-  override readonly name = "InvalidSimulationResponseError";
-  readonly code = "INVALID_SIMULATION_RESPONSE";
+  override readonly name = 'InvalidSimulationResponseError';
+  readonly code = 'INVALID_SIMULATION_RESPONSE';
 }
 
 /** Reasons a slippage check lacks usable evidence. */
 export const SLIPPAGE_CHECK_UNAVAILABLE_REASONS = [
   /** A required state or derivation read is missing or failed. */
-  "missingRead",
+  'missingRead',
   /** A read or resolved subject has no usable data. */
-  "emptyData",
+  'emptyData',
   /** An active quote side derives to zero. */
-  "zeroDerivedAmount",
+  'zeroDerivedAmount',
   /** A required event is absent from the simulation logs. */
-  "missingEvent",
+  'missingEvent',
   /** An observed event cannot be paired with the required operation evidence. */
-  "unmatchedEvent",
+  'unmatchedEvent',
   /** Observed evidence belongs to a different account. */
-  "accountMismatch",
+  'accountMismatch',
   /** Native funding needs a wrapped-native token that the chain has not registered. */
-  "noRegisteredWrappedNative",
+  'noRegisteredWrappedNative',
 ] as const;
 
 /** Reason a slippage limit could not be checked. */
-export type SlippageCheckUnavailableReason =
-  (typeof SLIPPAGE_CHECK_UNAVAILABLE_REASONS)[number];
+export type SlippageCheckUnavailableReason = (typeof SLIPPAGE_CHECK_UNAVAILABLE_REASONS)[number];
 
 /** Structured facts a {@link SlippageCheckUnavailableError} repeats from its message. */
 export interface SlippageCheckUnavailable {
@@ -691,8 +687,8 @@ export interface SlippageCheckUnavailable {
  * Extends {@link SimulationInfrastructureError}.
  */
 export class SlippageCheckUnavailableError extends SimulationInfrastructureError {
-  override readonly name = "SlippageCheckUnavailableError";
-  readonly code = "SLIPPAGE_CHECK_UNAVAILABLE";
+  override readonly name = 'SlippageCheckUnavailableError';
+  readonly code = 'SLIPPAGE_CHECK_UNAVAILABLE';
 
   /** Zero-based index in `limits.operations`, when scoped to one operation. */
   readonly operationIndex?: number;
@@ -707,10 +703,7 @@ export class SlippageCheckUnavailableError extends SimulationInfrastructureError
    * @param message - Human-readable failure, unchanged by the structured facts.
    * @param options - Optional cause and structured evidence failure.
    */
-  constructor(
-    message: string,
-    options?: ErrorOptions & Partial<SlippageCheckUnavailable>,
-  ) {
+  constructor(message: string, options?: ErrorOptions & Partial<SlippageCheckUnavailable>) {
     super(message, options);
     this.operationIndex = options?.operationIndex;
     this.operationType = options?.operationType;
@@ -726,8 +719,8 @@ export class SlippageCheckUnavailableError extends SimulationInfrastructureError
  * Extends {@link SimulationSafetyError}.
  */
 export class UnexpectedTokenTransferError extends SimulationSafetyError {
-  override readonly name = "UnexpectedTokenTransferError";
-  readonly code = "UNEXPECTED_TOKEN_TRANSFER";
+  override readonly name = 'UnexpectedTokenTransferError';
+  readonly code = 'UNEXPECTED_TOKEN_TRANSFER';
   /** Token whose movements are not declared. */
   readonly token: Address;
   /** Simulation owner losing or forwarding tokens. */
@@ -751,7 +744,7 @@ export class UnexpectedTokenTransferError extends SimulationSafetyError {
     readonly recipients: readonly Address[];
   }) {
     super(
-      `Unexpected transfer of token "${token}" from sender "${sender}" to ${recipients.length === 0 ? "an unknown recipient" : recipients.join(", ")}. Do not sign this request.`,
+      `Unexpected transfer of token "${token}" from sender "${sender}" to ${recipients.length === 0 ? 'an unknown recipient' : recipients.join(', ')}. Do not sign this request.`,
     );
     this.recipients = [...recipients];
     this.token = token;
@@ -767,10 +760,10 @@ export class UnexpectedTokenTransferError extends SimulationSafetyError {
  * Extends {@link SimulationSafetyError}.
  */
 export class UnexpectedPositionChangeError extends SimulationSafetyError {
-  override readonly name = "UnexpectedPositionChangeError";
-  readonly code = "UNEXPECTED_POSITION_CHANGE";
+  override readonly name = 'UnexpectedPositionChangeError';
+  readonly code = 'UNEXPECTED_POSITION_CHANGE';
   /** Registered protocol emitting the event. */
-  readonly protocol: "Blue" | "Midnight";
+  readonly protocol: 'Blue' | 'Midnight';
   /** Position-decreasing event name. */
   readonly event: string;
   /** Market id, absent when the event could not be decoded. */
@@ -780,14 +773,14 @@ export class UnexpectedPositionChangeError extends SimulationSafetyError {
 
   /** Identify an undeclared position decrease or an undecodable matching event. */
   constructor(params: {
-    readonly protocol: "Blue" | "Midnight";
+    readonly protocol: 'Blue' | 'Midnight';
     readonly event: string;
     readonly marketId?: Hex;
     readonly owner: Address;
     readonly cause?: unknown;
   }) {
     super(
-      `Unexpected ${params.protocol} ${params.event} position change for owner "${params.owner}" on market "${params.marketId ?? "unknown"}". Do not sign this request.`,
+      `Unexpected ${params.protocol} ${params.event} position change for owner "${params.owner}" on market "${params.marketId ?? 'unknown'}". Do not sign this request.`,
       params.cause === undefined ? undefined : { cause: params.cause },
     );
     this.protocol = params.protocol;
@@ -799,8 +792,8 @@ export class UnexpectedPositionChangeError extends SimulationSafetyError {
 
 /** A sender-granted token approval or permit is not allowed by the request. Extends {@link SimulationSafetyError}. */
 export class UnexpectedTokenApprovalError extends SimulationSafetyError {
-  override readonly name = "UnexpectedTokenApprovalError";
-  readonly code = "UNEXPECTED_TOKEN_APPROVAL";
+  override readonly name = 'UnexpectedTokenApprovalError';
+  readonly code = 'UNEXPECTED_TOKEN_APPROVAL';
   /** Token or NFT collection that emitted or would receive the approval. */
   readonly token: Address;
   /** Account granting the approval. */
@@ -808,7 +801,7 @@ export class UnexpectedTokenApprovalError extends SimulationSafetyError {
   /** Account receiving approval authority. */
   readonly spender: Address;
   /** `"event"` is a grant in simulated logs; `"authorization"` is a pending preview request checked before `eth_simulateV1`. */
-  readonly source: "event" | "authorization";
+  readonly source: 'event' | 'authorization';
   /** Whether callers may add this permission to `limits.approvals`. */
   readonly allowlistable: boolean;
 
@@ -816,7 +809,7 @@ export class UnexpectedTokenApprovalError extends SimulationSafetyError {
     readonly token: Address;
     readonly owner: Address;
     readonly spender: Address;
-    readonly source: "event" | "authorization";
+    readonly source: 'event' | 'authorization';
     readonly allowlistable?: boolean;
   }) {
     super(
@@ -832,23 +825,23 @@ export class UnexpectedTokenApprovalError extends SimulationSafetyError {
   }
 }
 
-/** A sender-granted Morpho authorization is not allowed by the request. Extends {@link SimulationSafetyError}. */
+/** A Morpho authorization, from the sender or any other authorizer, is not allowed by the request. Extends {@link SimulationSafetyError}. */
 export class UnexpectedMorphoAuthorizationError extends SimulationSafetyError {
-  override readonly name = "UnexpectedMorphoAuthorizationError";
-  readonly code = "UNEXPECTED_MORPHO_AUTHORIZATION";
+  override readonly name = 'UnexpectedMorphoAuthorizationError';
+  readonly code = 'UNEXPECTED_MORPHO_AUTHORIZATION';
   /** Account granting Morpho authorization. */
   readonly authorizer: Address;
   /** Account receiving Morpho authorization. */
   readonly authorized: Address;
   /** `"event"` is a grant in simulated logs; `"authorization"` is a pending preview request checked before `eth_simulateV1`. */
-  readonly source: "event" | "authorization";
+  readonly source: 'event' | 'authorization';
   /** Whether callers may add this permission to `limits.approvals`. */
   readonly allowlistable: boolean;
 
   constructor(params: {
     readonly authorizer: Address;
     readonly authorized: Address;
-    readonly source: "event" | "authorization";
+    readonly source: 'event' | 'authorization';
     readonly allowlistable?: boolean;
   }) {
     super(
@@ -865,8 +858,8 @@ export class UnexpectedMorphoAuthorizationError extends SimulationSafetyError {
 
 /** A sender-granted Midnight authorization is not allowed by the request. Extends {@link SimulationSafetyError}. */
 export class UnexpectedMidnightAuthorizationError extends SimulationSafetyError {
-  override readonly name = "UnexpectedMidnightAuthorizationError";
-  readonly code = "UNEXPECTED_MIDNIGHT_AUTHORIZATION";
+  override readonly name = 'UnexpectedMidnightAuthorizationError';
+  readonly code = 'UNEXPECTED_MIDNIGHT_AUTHORIZATION';
   /** Midnight account whose control is granted. */
   readonly onBehalf: Address;
   /** Account receiving full control of `onBehalf`'s Midnight account. */
@@ -892,11 +885,11 @@ export class UnexpectedMidnightAuthorizationError extends SimulationSafetyError 
 
 /** Approval or authorization evidence for a valid request could not be resolved or decoded safely. Extends {@link SimulationInfrastructureError}. */
 export class ApprovalCheckUnavailableError extends SimulationInfrastructureError {
-  override readonly name = "ApprovalCheckUnavailableError";
-  readonly code = "APPROVAL_CHECK_UNAVAILABLE";
+  override readonly name = 'ApprovalCheckUnavailableError';
+  readonly code = 'APPROVAL_CHECK_UNAVAILABLE';
 
   constructor(
-    message = "Approval checks could not be completed. Confirm the chain registry and token contracts are available, then try again.",
+    message = 'Approval checks could not be completed. Confirm the chain registry and token contracts are available, then try again.',
     options?: ErrorOptions,
   ) {
     super(message, options);
@@ -905,8 +898,8 @@ export class ApprovalCheckUnavailableError extends SimulationInfrastructureError
 
 /** A pending authorization does not match the request it was prepared for. Extends {@link SimulationInvalidRequestError}. */
 export class AuthorizationRequestMismatchError extends SimulationInvalidRequestError {
-  override readonly name = "AuthorizationRequestMismatchError";
-  readonly code = "AUTHORIZATION_REQUEST_MISMATCH";
+  override readonly name = 'AuthorizationRequestMismatchError';
+  readonly code = 'AUTHORIZATION_REQUEST_MISMATCH';
 }
 
 /**
@@ -921,21 +914,23 @@ export class AuthorizationRequestMismatchError extends SimulationInvalidRequestE
  * - `noMovement`: a quoted position or share-price pair did not move.
  * - `unquotedMarket`: a force exit deallocated from a market the quote omits.
  * - `positionBound`: a post-bundle position is past its declared bound.
+ * - `callbackAlreadyFunded`: the BlueBuyCallback has supply shares before the bundle.
  * - `unchangedState`: an undeclared position, debt or credit change on a side
  *   the operation must leave unchanged or must not move adversely.
  * - `shareTransfer`: an outgoing vault-share transfer would count toward an
  *   exact `sharesBurned`.
  */
 export const CONSUMER_LIMIT_CHECKS = [
-  "slippageTolerance",
-  "derivedBound",
-  "exactQuote",
-  "inactiveLeg",
-  "noMovement",
-  "unquotedMarket",
-  "positionBound",
-  "unchangedState",
-  "shareTransfer",
+  'slippageTolerance',
+  'derivedBound',
+  'exactQuote',
+  'inactiveLeg',
+  'noMovement',
+  'unquotedMarket',
+  'positionBound',
+  'callbackAlreadyFunded',
+  'unchangedState',
+  'shareTransfer',
 ] as const;
 
 /** Kind of check a {@link ConsumerLimitViolationError} failed. */
@@ -949,25 +944,25 @@ export type ConsumerLimitCheck = (typeof CONSUMER_LIMIT_CHECKS)[number];
  */
 export type ConsumerLimitField =
   | keyof SlippageQuote
-  | "sharePrice"
-  | "maxReallocationPenaltyBps"
-  | "reallocationPenalty"
-  | "position.maxBorrowShares"
-  | "position.minSupplyShares"
-  | "position.minCollateral"
-  | "position.maxCredit"
-  | "position.maxDebt"
-  | "position.maxCollateral"
-  | "supplyShares"
-  | "borrowShares"
-  | "collateral"
-  | "debt"
-  | "credit"
-  | "walletBalance";
+  | 'sharePrice'
+  | 'maxReallocationPenaltyBps'
+  | 'reallocationPenalty'
+  | 'position.maxBorrowShares'
+  | 'position.minSupplyShares'
+  | 'position.minCollateral'
+  | 'position.maxCredit'
+  | 'position.maxDebt'
+  | 'position.maxCollateral'
+  | 'supplyShares'
+  | 'borrowShares'
+  | 'collateral'
+  | 'debt'
+  | 'credit'
+  | 'walletBalance';
 
 /**
- * The failing entry of a quote or bound with several entries, named by the key
- * the entry carries: `marketId` for `positions` and `deallocations`,
+ * The failing entry of a quote or bound, named by the key the entry carries:
+ * `marketId` for `positions`, `deallocations`, and `callbackAlreadyFunded`,
  * `collateralIndex` for `collateralSupplies`, `collateralWithdrawals` and
  * `position.maxCollateral`, `token` and `account` for `walletBalance`.
  */
@@ -994,7 +989,7 @@ export interface ConsumerLimitViolation {
   readonly tolerance?: bigint;
   /** The allowed minimum or maximum the observed value was compared to, when the check applies one. */
   readonly bound?: bigint;
-  /** The failing entry when the quote or bound has several entries; undefined for single-value sides. */
+  /** The failing entry for a multi-entry quote or bound, or `{ marketId }` for `callbackAlreadyFunded`; undefined for other single-value checks. */
   readonly entry?: ConsumerLimitEntry;
 }
 
@@ -1022,8 +1017,8 @@ export interface ConsumerLimitViolation {
  * ```
  */
 export class ConsumerLimitViolationError extends SimulationExecutionError {
-  override readonly name = "ConsumerLimitViolationError";
-  readonly code = "CONSUMER_LIMIT_VIOLATION";
+  override readonly name = 'ConsumerLimitViolationError';
+  readonly code = 'CONSUMER_LIMIT_VIOLATION';
 
   /** Zero-based index in `limits.operations`. */
   readonly operationIndex?: number;
@@ -1041,17 +1036,14 @@ export class ConsumerLimitViolationError extends SimulationExecutionError {
   readonly tolerance?: bigint;
   /** The allowed minimum or maximum, when the check applies one. */
   readonly bound?: bigint;
-  /** The failing entry when the quote or bound has several entries; undefined for single-value sides. */
+  /** The failing entry for a multi-entry quote or bound, or `{ marketId }` for `callbackAlreadyFunded`; undefined for other single-value checks. */
   readonly entry?: ConsumerLimitEntry;
 
   /**
    * @param message - Human-readable failure naming the operation, side and values.
    * @param options - Optional cause and the structured violation facts.
    */
-  constructor(
-    message: string,
-    options?: ErrorOptions & Partial<ConsumerLimitViolation>,
-  ) {
+  constructor(message: string, options?: ErrorOptions & Partial<ConsumerLimitViolation>) {
     super(message, options);
     this.operationIndex = options?.operationIndex;
     this.operationType = options?.operationType;
@@ -1068,7 +1060,7 @@ export class ConsumerLimitViolationError extends SimulationExecutionError {
 /** Structured facts a {@link LeverageLimitViolationError} repeats from its message. */
 export type LeverageLimitViolation = Omit<
   ConsumerLimitViolation,
-  "operationIndex" | "operationType" | "tolerance"
+  'operationIndex' | 'operationType' | 'tolerance'
 > & {
   /** The leverage operation's limit type. */
   readonly operationType: LeverageOperationType;
@@ -1079,8 +1071,8 @@ export type LeverageLimitViolation = Omit<
  * quote imply. `expected` and `bound` both hold the bound. Extends {@link SimulationExecutionError}.
  */
 export class LeverageLimitViolationError extends SimulationExecutionError {
-  override readonly name = "LeverageLimitViolationError";
-  readonly code = "LEVERAGE_LIMIT_VIOLATION";
+  override readonly name = 'LeverageLimitViolationError';
+  readonly code = 'LEVERAGE_LIMIT_VIOLATION';
   /** The leverage operation's limit type. */
   readonly operationType: LeverageOperationType;
   /** The position or wallet side that failed. */
@@ -1114,8 +1106,8 @@ export class LeverageLimitViolationError extends SimulationExecutionError {
 
 /** The simulation failed for a reason that fits no other code. Extends {@link SimulationInfrastructureError}. */
 export class UnexpectedSimulationError extends SimulationInfrastructureError {
-  override readonly name = "UnexpectedSimulationError";
-  readonly code = "UNEXPECTED_SIMULATION_ERROR";
+  override readonly name = 'UnexpectedSimulationError';
+  readonly code = 'UNEXPECTED_SIMULATION_ERROR';
 }
 
 /**
@@ -1139,18 +1131,18 @@ export class UnexpectedSimulationError extends SimulationInfrastructureError {
  * Extends {@link SimulationInvalidRequestError}.
  */
 export class LimitAccountMismatchError extends SimulationInvalidRequestError {
-  override readonly name = "LimitAccountMismatchError";
-  readonly code = "LIMIT_ACCOUNT_MISMATCH";
+  override readonly name = 'LimitAccountMismatchError';
+  readonly code = 'LIMIT_ACCOUNT_MISMATCH';
 
   /** The action arg or `toSimulationLimits` option carrying the mismatched address. */
   readonly field:
-    | "onBehalf"
-    | "receiver"
-    | "redeem.recipient"
-    | "options.onBehalf"
-    | "args.accountAddress"
-    | "args.receiver"
-    | "args.collateralReceiver";
+    | 'onBehalf'
+    | 'receiver'
+    | 'redeem.recipient'
+    | 'options.onBehalf'
+    | 'args.accountAddress'
+    | 'args.receiver'
+    | 'args.collateralReceiver';
   /**
    * The address the limit would measure: `options.onBehalf ?? owner` for
    * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
@@ -1165,13 +1157,13 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
   constructor(mismatch: {
     /** The action arg or `toSimulationLimits` option carrying the mismatched address. */
     readonly field:
-      | "onBehalf"
-      | "receiver"
-      | "redeem.recipient"
-      | "options.onBehalf"
-      | "args.accountAddress"
-      | "args.receiver"
-      | "args.collateralReceiver";
+      | 'onBehalf'
+      | 'receiver'
+      | 'redeem.recipient'
+      | 'options.onBehalf'
+      | 'args.accountAddress'
+      | 'args.receiver'
+      | 'args.collateralReceiver';
     /**
      * The address the limit would measure: `options.onBehalf ?? owner` for
      * `onBehalf` on `midnightSupplyCollateral` and `midnightRedeem`,
@@ -1184,7 +1176,7 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
     readonly actual: Address;
   }) {
     let message: string;
-    if (mismatch.field === "receiver") {
+    if (mismatch.field === 'receiver') {
       message =
         `receiver: "${mismatch.actual}" was passed, but this action pays ` +
         `msg.sender, so the limit measures "${mismatch.expected}". Omit ` +
@@ -1193,13 +1185,13 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
         `midnightSupplyCollateralTakeBorrow, midnightTakeWithdraw and a ` +
         `collateral-withdrawing midnightRepayWithdrawCollateral or ` +
         `midnightTakeRepayWithdrawCollateral encode a distinct receiver.`;
-    } else if (mismatch.field === "options.onBehalf") {
+    } else if (mismatch.field === 'options.onBehalf') {
       message =
         `onBehalf: "${mismatch.actual}" was passed, but this action ` +
         `credits msg.sender, so the limit measures "${mismatch.expected}". ` +
         `Omit onBehalf or set it to owner; only midnightSupplyCollateral ` +
         `and midnightRedeem act on a distinct account.`;
-    } else if (mismatch.field === "args.accountAddress") {
+    } else if (mismatch.field === 'args.accountAddress') {
       message =
         `args.accountAddress: action specifies "${mismatch.actual}", but it ` +
         `must equal the simulation owner "${mismatch.expected}", the account ` +
@@ -1224,8 +1216,8 @@ export class LimitAccountMismatchError extends SimulationInvalidRequestError {
  * Extends {@link SimulationInvalidRequestError}.
  */
 export class MissingExpectedQuoteError extends SimulationInvalidRequestError {
-  override readonly name = "MissingExpectedQuoteError";
-  readonly code = "MISSING_EXPECTED_QUOTE";
+  override readonly name = 'MissingExpectedQuoteError';
+  readonly code = 'MISSING_EXPECTED_QUOTE';
 
   /** The action type whose limit lacks the field. */
   readonly actionType: string;
@@ -1258,8 +1250,8 @@ export class MissingExpectedQuoteError extends SimulationInvalidRequestError {
  * Extends {@link SimulationInvalidRequestError}.
  */
 export class AmbiguousExpectedQuoteError extends SimulationInvalidRequestError {
-  override readonly name = "AmbiguousExpectedQuoteError";
-  readonly code = "AMBIGUOUS_EXPECTED_QUOTE";
+  override readonly name = 'AmbiguousExpectedQuoteError';
+  readonly code = 'AMBIGUOUS_EXPECTED_QUOTE';
 
   /** The action type whose expected quote is ambiguous. */
   readonly actionType: string;
@@ -1287,8 +1279,8 @@ export class AmbiguousExpectedQuoteError extends SimulationInvalidRequestError {
 
 /** An action type `toSimulationLimits` has no {@link OperationType} for. Extends {@link SimulationInvalidRequestError}. */
 export class UnsupportedLimitActionError extends SimulationInvalidRequestError {
-  override readonly name = "UnsupportedLimitActionError";
-  readonly code = "UNSUPPORTED_LIMIT_ACTION";
+  override readonly name = 'UnsupportedLimitActionError';
+  readonly code = 'UNSUPPORTED_LIMIT_ACTION';
 
   constructor(
     /** The action type passed in. */
@@ -1301,41 +1293,36 @@ export class UnsupportedLimitActionError extends SimulationInvalidRequestError {
   }
 }
 
-const ERROR_NAME_BY_CODE: Readonly<
-  Record<SimulationErrorCode, readonly string[]>
-> = Object.freeze({
-  VALIDATION_ERROR: ["SimulationValidationError"],
-  UNSUPPORTED_CHAIN: ["UnsupportedChainError"],
-  RPC_TRANSPORT_ERROR: ["RpcTransportError"],
-  SIMULATION_REVERTED: ["SimulationRevertedError"],
-  SIMULATION_ASSERT_FAILED: [
-    "SimulationAssertError",
-    "SimulationLogAssertError",
-  ],
-  BLACKLIST_ERROR: ["BlacklistViolationError"],
-  UNSUPPORTED_OPERATION: ["UnsupportedOperationError"],
-  INVALID_SIMULATION_RESPONSE: ["InvalidSimulationResponseError"],
-  SLIPPAGE_CHECK_UNAVAILABLE: ["SlippageCheckUnavailableError"],
-  AUTHORIZATION_REQUEST_MISMATCH: ["AuthorizationRequestMismatchError"],
-  CONSUMER_LIMIT_VIOLATION: ["ConsumerLimitViolationError"],
-  UNEXPECTED_SIMULATION_ERROR: ["UnexpectedSimulationError"],
-  LIMIT_ACCOUNT_MISMATCH: ["LimitAccountMismatchError"],
-  MISSING_EXPECTED_QUOTE: ["MissingExpectedQuoteError"],
-  AMBIGUOUS_EXPECTED_QUOTE: ["AmbiguousExpectedQuoteError"],
-  UNSUPPORTED_LIMIT_ACTION: ["UnsupportedLimitActionError"],
-  UNEXPECTED_TOKEN_APPROVAL: ["UnexpectedTokenApprovalError"],
-  UNEXPECTED_TOKEN_TRANSFER: ["UnexpectedTokenTransferError"],
-  UNEXPECTED_POSITION_CHANGE: ["UnexpectedPositionChangeError"],
-  UNEXPECTED_MORPHO_AUTHORIZATION: ["UnexpectedMorphoAuthorizationError"],
-  UNEXPECTED_MIDNIGHT_AUTHORIZATION: ["UnexpectedMidnightAuthorizationError"],
-  APPROVAL_CHECK_UNAVAILABLE: ["ApprovalCheckUnavailableError"],
-  UNUSED_AUTHORIZATION: ["UnusedAuthorizationError"],
-  SIMULATION_EFFECT_FAILED: ["SimulationEffectError"],
-  LEVERAGE_ORACLE_DEVIATION: ["LeverageOracleDeviationError"],
-  LEVERAGE_ORACLE_PRICE_UNAVAILABLE: ["LeverageOraclePriceUnavailableError"],
-  LEVERAGE_OPERATION_MISMATCH: ["LeverageOperationMismatchError"],
-  LEVERAGE_LIMIT_VIOLATION: ["LeverageLimitViolationError"],
-  ADAPTER_VAULT_MISMATCH: ["AdapterVaultMismatchError"],
+const ERROR_NAME_BY_CODE: Readonly<Record<SimulationErrorCode, readonly string[]>> = Object.freeze({
+  VALIDATION_ERROR: ['SimulationValidationError'],
+  UNSUPPORTED_CHAIN: ['UnsupportedChainError'],
+  RPC_TRANSPORT_ERROR: ['RpcTransportError'],
+  SIMULATION_REVERTED: ['SimulationRevertedError'],
+  SIMULATION_ASSERT_FAILED: ['SimulationAssertError', 'SimulationLogAssertError'],
+  BLACKLIST_ERROR: ['BlacklistViolationError'],
+  UNSUPPORTED_OPERATION: ['UnsupportedOperationError'],
+  INVALID_SIMULATION_RESPONSE: ['InvalidSimulationResponseError'],
+  SLIPPAGE_CHECK_UNAVAILABLE: ['SlippageCheckUnavailableError'],
+  AUTHORIZATION_REQUEST_MISMATCH: ['AuthorizationRequestMismatchError'],
+  CONSUMER_LIMIT_VIOLATION: ['ConsumerLimitViolationError'],
+  UNEXPECTED_SIMULATION_ERROR: ['UnexpectedSimulationError'],
+  LIMIT_ACCOUNT_MISMATCH: ['LimitAccountMismatchError'],
+  MISSING_EXPECTED_QUOTE: ['MissingExpectedQuoteError'],
+  AMBIGUOUS_EXPECTED_QUOTE: ['AmbiguousExpectedQuoteError'],
+  UNSUPPORTED_LIMIT_ACTION: ['UnsupportedLimitActionError'],
+  UNEXPECTED_TOKEN_APPROVAL: ['UnexpectedTokenApprovalError'],
+  UNEXPECTED_TOKEN_TRANSFER: ['UnexpectedTokenTransferError'],
+  UNEXPECTED_POSITION_CHANGE: ['UnexpectedPositionChangeError'],
+  UNEXPECTED_MORPHO_AUTHORIZATION: ['UnexpectedMorphoAuthorizationError'],
+  UNEXPECTED_MIDNIGHT_AUTHORIZATION: ['UnexpectedMidnightAuthorizationError'],
+  APPROVAL_CHECK_UNAVAILABLE: ['ApprovalCheckUnavailableError'],
+  UNUSED_AUTHORIZATION: ['UnusedAuthorizationError'],
+  SIMULATION_EFFECT_FAILED: ['SimulationEffectError'],
+  LEVERAGE_ORACLE_DEVIATION: ['LeverageOracleDeviationError'],
+  LEVERAGE_ORACLE_PRICE_UNAVAILABLE: ['LeverageOraclePriceUnavailableError'],
+  LEVERAGE_OPERATION_MISMATCH: ['LeverageOperationMismatchError'],
+  LEVERAGE_LIMIT_VIOLATION: ['LeverageLimitViolationError'],
+  ADAPTER_VAULT_MISMATCH: ['AdapterVaultMismatchError'],
 });
 
 /**
@@ -1357,10 +1344,8 @@ const ERROR_NAME_BY_CODE: Readonly<
  * }
  * ```
  */
-export function isSimulationPackageError(
-  value: unknown,
-): value is SimulationPackageError {
-  if (typeof value !== "object" || value === null) {
+export function isSimulationPackageError(value: unknown): value is SimulationPackageError {
+  if (typeof value !== 'object' || value === null) {
     return false;
   }
   if (value instanceof SimulationPackageError) {
@@ -1371,10 +1356,10 @@ export function isSimulationPackageError(
     message?: unknown;
     code?: unknown;
   };
-  if (typeof message !== "string") {
+  if (typeof message !== 'string') {
     return false;
   }
-  if (typeof name !== "string" || typeof code !== "string") {
+  if (typeof name !== 'string' || typeof code !== 'string') {
     return false;
   }
   if (!(SIMULATION_ERROR_CODES as readonly string[]).includes(code)) {
@@ -1384,5 +1369,5 @@ export function isSimulationPackageError(
     return false;
   }
   const { severity } = value as { severity?: unknown };
-  return severity === "fatal" || severity === "error" || severity === "warn";
+  return severity === 'fatal' || severity === 'error' || severity === 'warn';
 }

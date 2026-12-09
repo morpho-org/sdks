@@ -9,19 +9,21 @@ import {
   numberToHex,
   type PublicRpcSchema,
   UnknownRpcError,
-} from "viem";
+} from 'viem';
+
+import type { StateBlock } from '../../params.js';
+import type { ExecutionPlan, PlannedCall } from '../plan/plan-execution.js';
+import type { SimulationExecution } from './parse-response.js';
+
 import {
   InvalidSimulationResponseError,
   RpcTransportError,
   SimulationPackageError,
   SimulationRevertedError,
-} from "../../errors.js";
-import type { StateBlock } from "../../params.js";
-import type { ExecutionPlan, PlannedCall } from "../plan/plan-execution.js";
-import { formatRevert } from "./decode-revert.js";
-import { evaluateCalls } from "./evaluate-calls.js";
-import type { SimulationExecution } from "./parse-response.js";
-import { parseSimulationResponse } from "./parse-response.js";
+} from '../../errors.js';
+import { formatRevert } from './decode-revert.js';
+import { evaluateCalls } from './evaluate-calls.js';
+import { parseSimulationResponse } from './parse-response.js';
 
 /**
  * Classify a node-level revert: viem's `ExecutionRevertedError`, or a raw
@@ -35,14 +37,12 @@ import { parseSimulationResponse } from "./parse-response.js";
 const isNodeRevert = (error: unknown): boolean =>
   error instanceof ExecutionRevertedError ||
   (error instanceof Error &&
-    (("code" in error && error.code === 3) ||
+    (('code' in error && error.code === 3) ||
       // A JSON-RPC error body arrives as an RPC error, so an HttpRequestError
       // carries a body that is not JSON-RPC: not a node verdict, whatever its
       // wording.
       (!(error instanceof HttpRequestError) &&
-        /insufficient funds|execution reverted|vm execution error/i.test(
-          error.message,
-        ))));
+        /insufficient funds|execution reverted|vm execution error/i.test(error.message))));
 
 /**
  * `eth_simulateV1` error code for a sender that cannot fund `value`
@@ -51,25 +51,19 @@ const isNodeRevert = (error: unknown): boolean =>
 const SIMULATE_INSUFFICIENT_FUNDS_CODE = -38014;
 
 /** The JSON-RPC methods this boundary calls. */
-type RpcLabel = "eth_call" | "eth_getBlock" | "eth_getCode" | "eth_simulateV1";
+type RpcLabel = 'eth_call' | 'eth_getBlock' | 'eth_getCode' | 'eth_simulateV1';
 
 /** Extend viem's number-only simulate selector with EIP-1898 at the RPC boundary. */
 type HashSimulationRpc = {
   Parameters: [
-    Extract<
-      PublicRpcSchema[number],
-      { Method: "eth_simulateV1" }
-    >["Parameters"][0],
+    Extract<PublicRpcSchema[number], { Method: 'eth_simulateV1' }>['Parameters'][0],
     { blockHash: Hex; requireCanonical: true },
   ];
   ReturnType: unknown;
 };
 
 /** Map a caught error to the boundary's typed failure for `label`. */
-const toBoundaryError = (
-  label: RpcLabel,
-  error: unknown,
-): SimulationPackageError => {
+const toBoundaryError = (label: RpcLabel, error: unknown): SimulationPackageError => {
   if (error instanceof SimulationPackageError) {
     return error;
   }
@@ -81,33 +75,27 @@ const toBoundaryError = (
           (cause) =>
             cause instanceof InsufficientFundsError ||
             (cause instanceof BaseError &&
-              "code" in cause &&
+              'code' in cause &&
               cause.code === SIMULATE_INSUFFICIENT_FUNDS_CODE),
         ) !== null
       : error instanceof Error &&
-        "code" in error &&
+        'code' in error &&
         error.code === SIMULATE_INSUFFICIENT_FUNDS_CODE;
   // Preserve node-returned bytes and keep the original provider error as cause.
-  if (
-    label === "eth_simulateV1" &&
-    (insufficientFunds || isNodeRevert(error))
-  ) {
+  if (label === 'eth_simulateV1' && (insufficientFunds || isNodeRevert(error))) {
     const dataError =
       error instanceof BaseError
-        ? error.walk(
-            (cause) =>
-              cause instanceof Error && "data" in cause && isHex(cause.data),
-          )
+        ? error.walk((cause) => cause instanceof Error && 'data' in cause && isHex(cause.data))
         : error;
     const revertData =
-      dataError instanceof Error && "data" in dataError && isHex(dataError.data)
+      dataError instanceof Error && 'data' in dataError && isHex(dataError.data)
         ? dataError.data
         : undefined;
     const message =
       formatRevert(revertData) ??
       (insufficientFunds
-        ? "Sender native balance cannot fund transaction value. Fund the sender or reduce value."
-        : "Revert reason unavailable");
+        ? 'Sender native balance cannot fund transaction value. Fund the sender or reduce value.'
+        : 'Revert reason unavailable');
     return new SimulationRevertedError(message, revertData, { cause: error });
   }
   // A body that is not JSON or not a JSON-RPC object, with no HTTP status, is
@@ -126,10 +114,9 @@ const toBoundaryError = (
     );
   }
 
-  return new RpcTransportError(
-    "RPC request failed. Check the endpoint and try again.",
-    { cause: error },
-  );
+  return new RpcTransportError('RPC request failed. Check the endpoint and try again.', {
+    cause: error,
+  });
 };
 
 /**
@@ -167,15 +154,14 @@ export const EVIDENCE_READ_GAS_BUDGET = 15_000_000n;
 export const EVIDENCE_READ_GAS_FLOOR = 100_000n;
 
 const isEvidenceRead = (call: PlannedCall) =>
-  call.type === "stateRead" && call.read.kind !== "derivation";
+  call.type === 'stateRead' && call.read.kind !== 'derivation';
 
 /** Gas for each evidence read of `plan`: an equal share of the budget (capped at half of `blockGasLimit`) up to the per-read limit, or none below the floor. */
 function evidenceReadGas(
   plan: ExecutionPlan,
   blockGasLimit: bigint | undefined,
 ): bigint | undefined {
-  const halfBlock =
-    blockGasLimit === undefined ? undefined : blockGasLimit / 2n;
+  const halfBlock = blockGasLimit === undefined ? undefined : blockGasLimit / 2n;
   const budget =
     halfBlock !== undefined && halfBlock < EVIDENCE_READ_GAS_BUDGET
       ? halfBlock
@@ -211,10 +197,7 @@ function callGas(
 }
 
 /** Run one RPC call; translate domain failures and wrap other RPC failures. @internal */
-export const rpc = async <T>(
-  label: RpcLabel,
-  call: () => Promise<T>,
-): Promise<T> => {
+export const rpc = async <T>(label: RpcLabel, call: () => Promise<T>): Promise<T> => {
   try {
     return await call();
   } catch (error) {
@@ -285,20 +268,13 @@ export async function executePlan(params: {
   callGasLimit?: bigint | undefined;
   parentHashCheck: boolean;
 }): Promise<SimulationExecution> {
-  const {
-    client,
-    plan,
-    stateBlock,
-    validation,
-    blockGasLimit,
-    callGasLimit,
-    parentHashCheck,
-  } = params;
+  const { client, plan, stateBlock, validation, blockGasLimit, callGasLimit, parentHashCheck } =
+    params;
 
   const evidenceGas = evidenceReadGas(plan, stateBlock.gasLimit);
-  const response = await rpc("eth_simulateV1", () =>
+  const response = await rpc('eth_simulateV1', () =>
     client.request<HashSimulationRpc>({
-      method: "eth_simulateV1",
+      method: 'eth_simulateV1',
       params: [
         {
           blockStateCalls: [

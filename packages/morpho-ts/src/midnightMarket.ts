@@ -1,11 +1,11 @@
-import { keccak_256 } from "@noble/hashes/sha3.js";
-import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { bytesToHex, concatBytes, hexToBytes } from '@noble/hashes/utils.js';
 
-import { isAddress } from "./address.js";
-import { InvalidAddressError, InvalidHexError } from "./errors.js";
+import { isAddress } from './address.js';
+import { InvalidAddressError, InvalidHexError } from './errors.js';
 
 /** Creation-code prefix Midnight's `IdLib` puts before `abi.encode(market)` (SSTORE2). */
-const SSTORE2_PREFIX = hexToBytes("600b380380600b5f395ff3");
+const SSTORE2_PREFIX = hexToBytes('600b380380600b5f395ff3');
 
 const HEX_BYTES = /^0x(?:[0-9a-fA-F]{2})*$/;
 

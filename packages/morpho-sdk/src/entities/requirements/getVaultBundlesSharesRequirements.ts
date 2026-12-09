@@ -1,19 +1,15 @@
-import type { Token } from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { erc20Abi, maxUint256 } from "viem";
-import { readContract } from "viem/actions";
-import {
-  encodeErc20Approval,
-  encodeVaultSharesPermit,
-} from "../../actions/index.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import { validateChainId } from "../../helpers/index.js";
-import { validateDeadline } from "../../helpers/validate.js";
+import type { Token } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { erc20Abi, maxUint256 } from 'viem';
+import { readContract } from 'viem/actions';
+
+import { encodeErc20Approval, encodeVaultSharesPermit } from '../../actions/index.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { validateChainId } from '../../helpers/index.js';
+import { validateDeadline } from '../../helpers/validate.js';
 import {
   type ERC20ApprovalAction,
   ExpiredDeadlineError,
@@ -21,7 +17,7 @@ import {
   type ReferenceTimestampParams,
   type Requirement,
   type Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 declare const vaultBundlesSharesRequirementsInput: unique symbol;
 /** Complete checked vault-share resolver invocation. @internal */
@@ -74,7 +70,7 @@ export const getVaultBundlesSharesRequirements = async (
   viemClient: Client,
   params: {
     readonly vaultData: Token;
-    readonly version: "vaultV1" | "vaultV2";
+    readonly version: 'vaultV1' | 'vaultV2';
     readonly owner: Address;
     readonly chainId: number;
     readonly requiredShareAllowance: bigint;
@@ -82,10 +78,7 @@ export const getVaultBundlesSharesRequirements = async (
     readonly supportSignature: boolean;
   } & ReferenceTimestampParams,
 ): Promise<
-  readonly (
-    | Readonly<Transaction<ERC20ApprovalAction>>
-    | Requirement<PermitRequirementSignature>
-  )[]
+  readonly (Readonly<Transaction<ERC20ApprovalAction>> | Requirement<PermitRequirementSignature>)[]
 > => {
   return getParsedVaultBundlesSharesRequirements(
     { viemClient },
@@ -101,19 +94,18 @@ export const getParsedVaultBundlesSharesRequirements = async (
   }: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
   params: VaultBundlesSharesRequirementsInput,
 ): ReturnType<typeof getVaultBundlesSharesRequirements> => {
-  const chainCheck =
-    providedChainCheck ?? createChainCheck(viemClient, params.chainId);
+  const chainCheck = providedChainCheck ?? createChainCheck(viemClient, params.chainId);
   const now = params.now ?? Time.timestamp();
   if (params.deadline <= now) {
     throw new ExpiredDeadlineError(params.deadline, now);
   }
   await chainCheck();
-  const spender = getChainAddress(params.chainId, "bundles.vaultBundlesV1");
+  const spender = getChainAddress(params.chainId, 'bundles.vaultBundlesV1');
   // The allowance is trusted as returned by the RPC. See THREAT_MODEL.md, RPC.
   const allowance = await readContract(viemClient, {
     address: params.vaultData.address,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     args: [params.owner, spender],
   });
   if (allowance >= params.requiredShareAllowance) {
@@ -123,7 +115,7 @@ export const getParsedVaultBundlesSharesRequirements = async (
     const nonce = await readContract(viemClient, {
       address: params.vaultData.address,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       args: [params.owner],
     });
     return [

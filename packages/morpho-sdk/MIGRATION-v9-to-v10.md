@@ -38,15 +38,15 @@ await output.getRequirements(); // always []
 await walletClient.sendTransaction(output.buildTx()); // to: Midnight
 ```
 
-| | v9 | v10 |
-| --- | --- | --- |
-| Parameters | `{ accountAddress, cancellations, deadline }` | `{ accountAddress, groups }` |
-| Target | MidnightBundlesV2 | Midnight |
-| Calldata, one group | `midnightBundlesV2CancelAndMake(...)` | `setConsumed(group, maxUint128, accountAddress)` |
-| Calldata, two or more groups | `midnightBundlesV2CancelAndMake(...)` | `multicall([setConsumed(...), ...])`, in list order |
-| Requirements | Midnight authorization of MidnightBundlesV2 when missing | none |
-| Action type | `midnightCancelAndMake` | `midnightCancelOffers`, args `{ groups, onBehalf }` |
-| Chains | the six chains with a pinned MidnightBundlesV2 | every chain with a Midnight deployment |
+|                              | v9                                                       | v10                                                 |
+| ---------------------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| Parameters                   | `{ accountAddress, cancellations, deadline }`            | `{ accountAddress, groups }`                        |
+| Target                       | MidnightBundlesV2                                        | Midnight                                            |
+| Calldata, one group          | `midnightBundlesV2CancelAndMake(...)`                    | `setConsumed(group, maxUint128, accountAddress)`    |
+| Calldata, two or more groups | `midnightBundlesV2CancelAndMake(...)`                    | `multicall([setConsumed(...), ...])`, in list order |
+| Requirements                 | Midnight authorization of MidnightBundlesV2 when missing | none                                                |
+| Action type                  | `midnightCancelAndMake`                                  | `midnightCancelOffers`, args `{ groups, onBehalf }` |
+| Chains                       | the six chains with a pinned MidnightBundlesV2           | every chain with a Midnight deployment              |
 
 ## What is gone
 

@@ -1,39 +1,35 @@
-import { MarketUtils, midnightBundlesV2Abi } from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  encodeAbiParameters,
-  getAbiItem,
-  type Hex,
-  zeroHash,
-} from "viem";
-import { wrapMidnightEncoding } from "../../helpers/encodeMidnightCalldata.js";
-import { parseDeadline } from "../../helpers/parse.js";
-import { parseMidnightNativeFunding } from "../../helpers/parseMidnight.js";
-import { validateMidnightUint128Field } from "../../helpers/validateMidnightBounds.js";
+import { MarketUtils, midnightBundlesV2Abi } from '@morpho-org/midnight-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeAbiParameters, getAbiItem, type Hex, zeroHash } from 'viem';
+
+import type { MidnightCancelAndMakeParams } from '../../types/midnightCancelAndMake.js';
+
+import { wrapMidnightEncoding } from '../../helpers/encodeMidnightCalldata.js';
+import { parseDeadline } from '../../helpers/parse.js';
+import { parseMidnightNativeFunding } from '../../helpers/parseMidnight.js';
+import { validateMidnightUint128Field } from '../../helpers/validateMidnightBounds.js';
 import {
   normalizeMidnightCancelAndMakePublication,
   validateMidnightCancelAndMakePublication,
-} from "../../helpers/validateMidnightCancelAndMakePublication.js";
+} from '../../helpers/validateMidnightCancelAndMakePublication.js';
 import {
   snapshotMidnightCancelAndMakeParams,
   validateMidnightPublication,
-} from "../../helpers/validateMidnightPublication.js";
+} from '../../helpers/validateMidnightPublication.js';
 import {
   DuplicateMidnightGroupCancellationError,
   EmptyMidnightGroupCancellationsError,
   type MidnightCancelAndMakeAction,
   type Transaction,
-} from "../../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../../types/midnightCancelAndMake.js";
-import { encodeMidnightCancelAndMake } from "./encode.js";
+} from '../../types/index.js';
+import { encodeMidnightCancelAndMake } from './encode.js';
 
 export type {
   MidnightCancelAndMakeParams,
   MidnightMakeBorrowCollateral,
   MidnightOfferPublication,
   MidnightRootActivationSignature,
-} from "../../types/midnightCancelAndMake.js";
+} from '../../types/midnightCancelAndMake.js';
 
 /**
  * Encodes `MidnightBundlesV2.midnightBundlesV2CancelAndMake` for `msg.sender`: cancel previous
@@ -141,14 +137,12 @@ export const midnightCancelAndMake = (
 
 const parsedCancelAndMake = Symbol();
 /** Owned publication/cancellation constraints, configured pulls and native coverage. @internal */
-export interface ParsedMidnightCancelAndMake
-  extends Omit<MidnightCancelAndMakeParams, "publication"> {
-  readonly publication?: ReturnType<
-    typeof snapshotMidnightCancelAndMakeParams
-  >["publication"];
-  readonly publicationData: ReturnType<
-    typeof normalizeMidnightCancelAndMakePublication
-  >;
+export interface ParsedMidnightCancelAndMake extends Omit<
+  MidnightCancelAndMakeParams,
+  'publication'
+> {
+  readonly publication?: ReturnType<typeof snapshotMidnightCancelAndMakeParams>['publication'];
+  readonly publicationData: ReturnType<typeof normalizeMidnightCancelAndMakePublication>;
   readonly deadline: bigint;
   readonly nativeFunding: ReturnType<typeof parseMidnightNativeFunding>;
   readonly collateralPulls: readonly {
@@ -168,15 +162,9 @@ export const parseMidnightCancelAndMake = (
   validateMidnightPublication(snapshot);
   const deadline = parseDeadline(snapshot.deadline);
   const cancelledGroups = new Set<string>();
-  for (const [
-    index,
-    { group, maxConsumed },
-  ] of snapshot.cancellations.entries()) {
+  for (const [index, { group, maxConsumed }] of snapshot.cancellations.entries()) {
     // Validation only; preserves the upstream cancellation ceiling range and error labels.
-    validateMidnightUint128Field(
-      `cancellations[${index}].maxConsumed`,
-      maxConsumed,
-    );
+    validateMidnightUint128Field(`cancellations[${index}].maxConsumed`, maxConsumed);
     const key = group.toLowerCase();
     if (cancelledGroups.has(key)) {
       throw new DuplicateMidnightGroupCancellationError({ index, group });
@@ -199,10 +187,7 @@ export const parseMidnightCancelAndMake = (
   const collateral = publication?.collateral;
   const collateralPulls =
     collateral?.supplies.map(({ collateralIndex, assets }) => ({
-      token: MarketUtils.getCollateralByIndex(
-        collateral.market,
-        collateralIndex,
-      ).token,
+      token: MarketUtils.getCollateralByIndex(collateral.market, collateralIndex).token,
       assets,
     })) ?? [];
   const nativeFunding = parseMidnightNativeFunding({
@@ -223,11 +208,11 @@ export const parseMidnightCancelAndMake = (
   const signature = publication?.rootSignature;
   // Bound delegated activation fields against the entrypoint ABI, after native coverage as before.
   if (signature != null) {
-    wrapMidnightEncoding("midnightBundlesV2CancelAndMake", () =>
+    wrapMidnightEncoding('midnightBundlesV2CancelAndMake', () =>
       encodeAbiParameters(
         getAbiItem({
           abi: midnightBundlesV2Abi,
-          name: "midnightBundlesV2CancelAndMake",
+          name: 'midnightBundlesV2CancelAndMake',
         }).inputs.slice(7, 13),
         [
           signature.height,
@@ -249,7 +234,7 @@ export const parseMidnightCancelAndMake = (
     marketId:
       collateral == null
         ? zeroHash
-        : wrapMidnightEncoding("midnightBundlesV2CancelAndMake", () =>
+        : wrapMidnightEncoding('midnightBundlesV2CancelAndMake', () =>
             MarketUtils.toId(collateral.market),
           ),
     [parsedCancelAndMake]: true as const,

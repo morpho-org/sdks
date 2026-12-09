@@ -1,6 +1,7 @@
-import type { Hash } from "viem";
-import { type IOffer, Offer, OfferUtils } from "../offers/index.js";
-import { type GroupInput, GroupUtils, type IGroup } from "./GroupUtils.js";
+import type { Hash } from 'viem';
+
+import { type IOffer, Offer, OfferUtils } from '../offers/index.js';
+import { type GroupInput, GroupUtils, type IGroup } from './GroupUtils.js';
 
 /**
  * Protocol offer group with one shared consumption group id.
@@ -55,9 +56,7 @@ export class Group implements IGroup {
   private constructor(offers: Iterable<IOffer>) {
     const validatedOffers = OfferUtils.validateOfferGroup({ offers });
     this.id = GroupUtils.hash(validatedOffers);
-    this._offers = validatedOffers.map(
-      (offer) => new Offer({ ...offer, group: this.id }),
-    );
+    this._offers = validatedOffers.map((offer) => new Offer({ ...offer, group: this.id }));
   }
 
   /**

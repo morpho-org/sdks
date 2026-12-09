@@ -1,19 +1,13 @@
-import {
-  type AccrualVault,
-  type AccrualVaultV2,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { getBundlesReferralFeeAssets } from "../../actions/bundles/common.js";
-import { isMidnightLiquidityAdapter } from "../../helpers/midnightLiquidityAdapter.js";
+import { type AccrualVault, type AccrualVaultV2, MathLib } from '@morpho-org/blue-sdk';
+
+import { getBundlesReferralFeeAssets } from '../../actions/bundles/common.js';
+import { isMidnightLiquidityAdapter } from '../../helpers/midnightLiquidityAdapter.js';
 import {
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
-} from "../../helpers/slippage.js";
-import { validateVaultDepositDeadline } from "../../helpers/validate.js";
-import {
-  InputExceedsMaxError,
-  type VaultV1MigrateToV2AmountArgs,
-} from "../../types/index.js";
+} from '../../helpers/slippage.js';
+import { validateVaultDepositDeadline } from '../../helpers/validate.js';
+import { InputExceedsMaxError, type VaultV1MigrateToV2AmountArgs } from '../../types/index.js';
 
 /**
  * @internal Quotes a migration from validated snapshots and intent without reading chain state.
@@ -51,7 +45,7 @@ export function computeVaultV1MigrateToV2Quote(
   } = params;
   if (isMidnightLiquidityAdapter(targetVault)) {
     throw new InputExceedsMaxError({
-      field: assets == null ? "shares" : "assets",
+      field: assets == null ? 'shares' : 'assets',
       value: assets ?? shares ?? 0n,
       max: 0n,
     });
@@ -65,16 +59,12 @@ export function computeVaultV1MigrateToV2Quote(
         sourceVault.allocations
           .values()
           .reduce(
-            (timestamp, { position }) =>
-              MathLib.max(timestamp, position.market.lastUpdate),
+            (timestamp, { position }) => MathLib.max(timestamp, position.market.lastUpdate),
             now,
           ),
       )
-      .toAssets(shares ?? 0n, "Down");
-  const referralFeeAssets = getBundlesReferralFeeAssets(
-    grossAssets,
-    referralFeePct,
-  );
+      .toAssets(shares ?? 0n, 'Down');
+  const referralFeeAssets = getBundlesReferralFeeAssets(grossAssets, referralFeePct);
   const maxSharePriceVaultV2 = computeVaultMaxSharePrice({
     vaultData: targetVault,
     deadline,

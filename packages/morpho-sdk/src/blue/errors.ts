@@ -24,7 +24,7 @@ export {
   UnsupportedPreLiquidationParamsError,
   UnsupportedVaultV2AdapterError,
   VaultV2Errors,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 export {
   getUnsupportedVaultV2Adapter,
   InvalidNumberError,
@@ -40,4 +40,4 @@ export {
   UnnamedAbiOutputsError,
   UnresolvedBlockNumberError,
   UnsupportedPermitDomainExtensionsError,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';

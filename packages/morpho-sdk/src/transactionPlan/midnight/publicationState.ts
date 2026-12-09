@@ -1,15 +1,18 @@
-import type { Tree } from "@morpho-org/midnight-sdk";
+import type { Tree } from '@morpho-org/midnight-sdk';
+
 import {
   type Client,
   type EIP1193Parameters,
   type EIP1193RequestFn,
   type EIP1193RequestOptions,
   numberToHex,
-} from "viem";
-import { getBlock, getBlockNumber } from "viem/actions";
-import type { ChainCheck } from "../../actions/requirements/chainCheck.js";
-import { fetchMidnightMakerOfferStatesWithChainCheck } from "../../entities/midnight/publication.js";
-import { ExpiredDeadlineError } from "../../types/index.js";
+} from 'viem';
+import { getBlock, getBlockNumber } from 'viem/actions';
+
+import type { ChainCheck } from '../../actions/requirements/chainCheck.js';
+
+import { fetchMidnightMakerOfferStatesWithChainCheck } from '../../entities/midnight/publication.js';
+import { ExpiredDeadlineError } from '../../types/index.js';
 
 /**
  * Reads maker publication state for a TransactionPlan at a block it pins first, and returns that
@@ -27,7 +30,7 @@ export async function fetchMidnightMakerOfferStatesBeforeDeadline(
   params: {
     readonly client: Client;
     readonly chainId: number;
-    readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
+    readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
     readonly bundleDeadline?: bigint;
   },
   chainCheck: ChainCheck,
@@ -47,7 +50,7 @@ export async function fetchMidnightMakerOfferStatesBeforeDeadline(
     options?: EIP1193RequestOptions,
   ): Promise<unknown> => {
     if (
-      args.method !== "eth_getBlockByNumber" ||
+      args.method !== 'eth_getBlockByNumber' ||
       !Array.isArray(args.params) ||
       args.params[0] !== pinnedBlock
     ) {
@@ -58,15 +61,12 @@ export async function fetchMidnightMakerOfferStatesBeforeDeadline(
   };
   const pinnedClient: Client = {
     ...client,
-    request: request as Client["request"],
+    request: request as Client['request'],
   };
   if (bundleDeadline !== undefined) {
     const { timestamp } = await getBlock(pinnedClient, { blockNumber });
     // Let offer validation keep its typed error when an offer has already expired.
-    if (
-      bundleDeadline <= timestamp &&
-      tree.offers.every(({ expiry }) => expiry > timestamp)
-    ) {
+    if (bundleDeadline <= timestamp && tree.offers.every(({ expiry }) => expiry > timestamp)) {
       throw new ExpiredDeadlineError(bundleDeadline, timestamp);
     }
   }

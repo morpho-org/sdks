@@ -3,12 +3,12 @@ import {
   getChainAddresses,
   MarketUtils,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
-} from "@morpho-org/morpho-sdk/abis";
+} from '@morpho-org/morpho-sdk/abis';
 import {
   type Abi,
   type Address,
@@ -24,14 +24,17 @@ import {
   type Hex,
   numberToHex,
   zeroAddress,
-} from "viem";
-import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+} from 'viem';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+
+import type { LeverageOperationLimit } from '../limits.js';
+import type { SimulationTransaction } from '../types.js';
+
 import {
   BlacklistViolationError,
   type LeverageOperationMismatchError,
   simulate,
-} from "../index.js";
-import type { LeverageOperationLimit } from "../limits.js";
+} from '../index.js';
 import {
   TEST_ZERO_EX_LEVERAGE_BUNDLE as BUNDLE,
   encodeZeroExSettlerExecute,
@@ -41,14 +44,13 @@ import {
   simulationClientFor,
   TEST_LEVER_ORACLE,
   TEST_LEVER_ORACLE_PRICE,
-} from "../test-helpers/index.js";
-import type { SimulationTransaction } from "../types.js";
+} from '../test-helpers/index.js';
 
-const OWNER = getAddress("0x1111111111111111111111111111111111111111");
-const SETTLER = getAddress("0x5555555555555555555555555555555555555555");
-const POOL = getAddress("0x9999999999999999999999999999999999999999");
-const LOAN = getAddress("0x00000000000000000000000000000000000000A1");
-const COLLATERAL = getAddress("0x00000000000000000000000000000000000000C1");
+const OWNER = getAddress('0x1111111111111111111111111111111111111111');
+const SETTLER = getAddress('0x5555555555555555555555555555555555555555');
+const POOL = getAddress('0x9999999999999999999999999999999999999999');
+const LOAN = getAddress('0x00000000000000000000000000000000000000A1');
+const COLLATERAL = getAddress('0x00000000000000000000000000000000000000C1');
 const { blue: MORPHO } = getChainAddresses(ChainId.BaseMainnet);
 const MARKET_PARAMS = {
   loanToken: LOAN,
@@ -60,27 +62,27 @@ const MARKET_PARAMS = {
 const MARKET_ID = MarketUtils.getMarketId(MARKET_PARAMS);
 const OTHER_MARKET_ID = MarketUtils.getMarketId({ ...MARKET_PARAMS, lltv: 1n });
 const STATE_BLOCK = 30_000_000n;
-const STATE_BLOCK_HASH: Hex = `0x${"ab".repeat(32)}`;
+const STATE_BLOCK_HASH: Hex = `0x${'ab'.repeat(32)}`;
 
 const LEVER: LeverageOperationLimit = {
-  type: "blueLever",
+  type: 'blueLever',
   marketId: MARKET_ID,
   inputs: { collateralAssets: 100n, loanAssets: 50n },
   zeroExQuote: {
     settler: SETTLER,
     sellToken: LOAN,
     buyToken: COLLATERAL,
-    mode: "exactOutput",
+    mode: 'exactOutput',
     buyAmount: 1_000n,
     maxSellAmount: 1_000n,
   },
 };
 
-const OTHER_TARGET = getAddress("0x00000000000000000000000000000000000000AA");
+const OTHER_TARGET = getAddress('0x00000000000000000000000000000000000000AA');
 const otherCall: SimulationTransaction = {
   from: OWNER,
   to: OTHER_TARGET,
-  data: "0x",
+  data: '0x',
 };
 
 const leverCall = (
@@ -91,7 +93,7 @@ const leverCall = (
   to,
   data: encodeFunctionData({
     abi: zeroExLeverageBundlesV1Abi,
-    functionName: "zeroExLeverageBundlesV1Lever",
+    functionName: 'zeroExLeverageBundlesV1Lever',
     args: [
       MARKET_PARAMS,
       100n,
@@ -100,14 +102,8 @@ const leverCall = (
       950n,
       encodeFunctionData({
         abi: zeroExAllowanceHolderAbi,
-        functionName: "exec",
-        args: [
-          SETTLER,
-          LOAN,
-          1_000n,
-          SETTLER,
-          encodeZeroExSettlerExecute(BUNDLE),
-        ],
+        functionName: 'exec',
+        args: [SETTLER, LOAN, 1_000n, SETTLER, encodeZeroExSettlerExecute(BUNDLE)],
       }),
       0n,
       [],
@@ -149,7 +145,7 @@ const transfer = (
     readonly to: Address;
     readonly value: bigint;
   },
-) => eventLog({ abi: erc20Abi, eventName: "Transfer", args, address: token });
+) => eventLog({ abi: erc20Abi, eventName: 'Transfer', args, address: token });
 const approval = (
   token: Address,
   args: {
@@ -157,11 +153,11 @@ const approval = (
     readonly spender: Address;
     readonly value: bigint;
   },
-) => eventLog({ abi: erc20Abi, eventName: "Approval", args, address: token });
+) => eventLog({ abi: erc20Abi, eventName: 'Approval', args, address: token });
 const borrow = (id: Hex, assets: bigint) =>
   eventLog({
     abi: blueAbi,
-    eventName: "Borrow",
+    eventName: 'Borrow',
     args: {
       id,
       caller: BUNDLE,
@@ -180,7 +176,7 @@ const LEVER_LOGS = [
   approval(COLLATERAL, { owner: OWNER, spender: BUNDLE, value: 100n }),
   eventLog({
     abi: blueAbi,
-    eventName: "SetAuthorization",
+    eventName: 'SetAuthorization',
     args: {
       caller: OWNER,
       authorizer: OWNER,
@@ -195,7 +191,7 @@ const LEVER_LOGS = [
   borrow(OTHER_MARKET_ID, 1n),
   eventLog({
     abi: blueAbi,
-    eventName: "Withdraw",
+    eventName: 'Withdraw',
     args: {
       id: MARKET_ID,
       caller: BUNDLE,
@@ -217,8 +213,8 @@ const LEVER_LOGS = [
   transfer(COLLATERAL, { from: BUNDLE, to: MORPHO, value: 1_100n }),
 ];
 
-const POSITION = getAbiItem({ abi: blueAbi, name: "position" });
-const BALANCE_OF = getAbiItem({ abi: erc20Abi, name: "balanceOf" });
+const POSITION = getAbiItem({ abi: blueAbi, name: 'position' });
+const BALANCE_OF = getAbiItem({ abi: erc20Abi, name: 'balanceOf' });
 type Position = readonly [bigint, bigint, bigint];
 
 const stubChain = ({
@@ -239,7 +235,7 @@ const stubChain = ({
 } = {}) => {
   const methods: string[] = [];
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn<typeof fetch>(async (_input, init) => {
       const body = JSON.parse(String(init?.body)) as {
         method: string;
@@ -256,34 +252,31 @@ const stubChain = ({
       if (price !== undefined || registry !== undefined) {
         return (price ?? registry) as Response;
       }
-      const rpc = (result: unknown) =>
-        Response.json({ jsonrpc: "2.0", id: 1, result });
-      if (body.method === "eth_getBlockByNumber") {
+      const rpc = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
+      if (body.method === 'eth_getBlockByNumber') {
         return rpc({
           number: numberToHex(STATE_BLOCK),
           hash: STATE_BLOCK_HASH,
-          timestamp: "0x1",
+          timestamp: '0x1',
         });
       }
-      if (body.method === "eth_getCode") {
-        return rpc("0x6000");
+      if (body.method === 'eth_getCode') {
+        return rpc('0x6000');
       }
       const [{ blockStateCalls }] = body.params as [
         {
-          blockStateCalls: [
-            { calls: { from: Address; to: Address; data: Hex }[] },
-          ];
+          blockStateCalls: [{ calls: { from: Address; to: Address; data: Hex }[] }];
         },
       ];
       let after = false;
       return rpc([
         {
           number: numberToHex(STATE_BLOCK + 1n),
-          hash: `0x${"cd".repeat(32)}`,
+          hash: `0x${'cd'.repeat(32)}`,
           parentHash: STATE_BLOCK_HASH,
-          timestamp: "0x2",
+          timestamp: '0x2',
           calls: blockStateCalls[0].calls.map((call) => {
-            let returnData: Hex = "0x";
+            let returnData: Hex = '0x';
             let logs: unknown[] = [];
             if (call.to.toLowerCase() === BUNDLE.toLowerCase()) {
               after = true;
@@ -302,23 +295,21 @@ const stubChain = ({
                 abi: [POSITION],
                 result: positions[after ? 1 : 0],
               });
-            } else if (call.data.startsWith("0x70a08231")) {
+            } else if (call.data.startsWith('0x70a08231')) {
               const { args } = decodeFunctionData({
                 abi: [BALANCE_OF],
                 data: call.data,
               });
               const owned = args[0].toLowerCase() === OWNER.toLowerCase();
               const debit = walletDebits[call.to.toLowerCase()] ?? 100n;
-              const held = after
-                ? (heldAfter[`${args[0]}:${call.to}`.toLowerCase()] ?? 0n)
-                : 0n;
+              const held = after ? (heldAfter[`${args[0]}:${call.to}`.toLowerCase()] ?? 0n) : 0n;
               const balance = owned ? 1_000n - (after ? debit : 0n) : held;
               returnData = encodeFunctionResult({
                 abi: [BALANCE_OF],
                 result: balance,
               });
             }
-            return { status: "0x1", gasUsed: "0x5208", returnData, logs };
+            return { status: '0x1', gasUsed: '0x5208', returnData, logs };
           }),
         },
       ]);
@@ -331,7 +322,7 @@ const run = (
   transactions: readonly SimulationTransaction[],
   chainId: number = ChainId.BaseMainnet,
 ) =>
-  simulate(simulationClientFor("https://rpc.example", chainId), {
+  simulate(simulationClientFor('https://rpc.example', chainId), {
     limits: { operations: [LEVER] },
     transactions,
   });
@@ -343,40 +334,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.sequential("simulate: leverage operations", () => {
-  test("default: a Lever within its limit passes, with its pulls, approvals and market borrow declared", async () => {
+describe.sequential('simulate: leverage operations', () => {
+  test('default: a Lever within its limit passes, with its pulls, approvals and market borrow declared', async () => {
     stubChain();
     const report = await run([leverCall()]);
     expect(
-      report.ok
-        ? []
-        : report.failures.map(({ code, message }) => ({ code, message })),
+      report.ok ? [] : report.failures.map(({ code, message }) => ({ code, message })),
     ).toEqual([]);
     expect(report.warnings.map(({ code }) => code)).toEqual([
-      "UNEXPECTED_POSITION_CHANGE",
-      "UNEXPECTED_POSITION_CHANGE",
+      'UNEXPECTED_POSITION_CHANGE',
+      'UNEXPECTED_POSITION_CHANGE',
     ]);
     expect(report.ok && report.result.verification.operations).toEqual([
       {
         checkedLimits: { quote: {}, slippageTolerance: 0n },
-        operation: "blueLever",
+        operation: 'blueLever',
         marketId: MARKET_ID,
         account: OWNER,
         receiver: OWNER,
       },
     ]);
     expect(report.ok && report.result.verification.limits).toEqual({
-      operations: [
-        { ...LEVER, quote: {}, slippageTolerance: 0n, transactionIndex: 0 },
-      ],
+      operations: [{ ...LEVER, quote: {}, slippageTolerance: 0n, transactionIndex: 0 }],
     });
   });
 
   test.each([
-    { label: "collateral", token: COLLATERAL },
-    { label: "loan token", token: LOAN },
+    { label: 'collateral', token: COLLATERAL },
+    { label: 'loan token', token: LOAN },
   ] as const)(
-    "behavior: a Settler whose measured $label balance grows fails retention even when the swap logs net to zero",
+    'behavior: a Settler whose measured $label balance grows fails retention even when the swap logs net to zero',
     async ({ token }) => {
       stubChain({
         heldAfter: { [`${SETTLER}:${token}`.toLowerCase()]: 1_000n },
@@ -393,58 +380,49 @@ describe.sequential("simulate: leverage operations", () => {
     },
   );
 
-  test("behavior: a borrow on the leverage market by another transaction is still flagged", async () => {
+  test('behavior: a borrow on the leverage market by another transaction is still flagged', async () => {
     stubChain({ otherLogs: [borrow(MARKET_ID, 5n)] });
     const report = await run([leverCall(), otherCall]);
     expect(
       report.warnings
-        .filter(({ code }) => code === "UNEXPECTED_POSITION_CHANGE")
+        .filter(({ code }) => code === 'UNEXPECTED_POSITION_CHANGE')
         .map((warning) => ({ ...warning })),
-    ).toContainEqual(
-      expect.objectContaining({ event: "Borrow", marketId: MARKET_ID }),
-    );
+    ).toContainEqual(expect.objectContaining({ event: 'Borrow', marketId: MARKET_ID }));
   });
 
-  test("behavior: native ETH sent by another transaction of a Lever request is an undeclared outflow", async () => {
+  test('behavior: native ETH sent by another transaction of a Lever request is an undeclared outflow', async () => {
     stubChain({
-      otherLogs: [
-        transfer(ethAddress, { from: OWNER, to: OTHER_TARGET, value: 1n }),
-      ],
+      otherLogs: [transfer(ethAddress, { from: OWNER, to: OTHER_TARGET, value: 1n })],
     });
     const report = await run([leverCall(), otherCall]);
     expect(report.warnings).toContainEqual(
       expect.objectContaining({
-        code: "UNEXPECTED_TOKEN_TRANSFER",
+        code: 'UNEXPECTED_TOKEN_TRANSFER',
         token: ethAddress,
         recipients: [OTHER_TARGET],
       }),
     );
   });
 
-  test("behavior: a Lever wrapping ETH passes with its nativeAssets, and any ETH beyond them is an undeclared outflow", async () => {
-    const wNative = getAddress("0x4200000000000000000000000000000000000006");
+  test('behavior: a Lever wrapping ETH passes with its nativeAssets, and any ETH beyond them is an undeclared outflow', async () => {
+    const wNative = getAddress('0x4200000000000000000000000000000000000006');
     expect(getChainAddresses(ChainId.BaseMainnet).wNative).toBe(wNative);
     const wrappingLever = {
       ...leverCall(BUNDLE, wNative),
       value: 30n,
     };
     const runWrapping = () =>
-      simulate(
-        simulationClientFor("https://rpc.example", ChainId.BaseMainnet),
-        {
-          limits: {
-            operations: [
-              { ...LEVER, inputs: { ...LEVER.inputs, nativeAssets: 30n } },
-            ],
-          },
-          transactions: [wrappingLever, otherCall],
+      simulate(simulationClientFor('https://rpc.example', ChainId.BaseMainnet), {
+        limits: {
+          operations: [{ ...LEVER, inputs: { ...LEVER.inputs, nativeAssets: 30n } }],
         },
-      );
+        transactions: [wrappingLever, otherCall],
+      });
     const ethOutflows = (report: Awaited<ReturnType<typeof runWrapping>>) =>
       report.warnings.filter(
         (warning) =>
-          warning.code === "UNEXPECTED_TOKEN_TRANSFER" &&
-          "token" in warning &&
+          warning.code === 'UNEXPECTED_TOKEN_TRANSFER' &&
+          'token' in warning &&
           warning.token === ethAddress,
       );
     const leverLogs = [
@@ -459,22 +437,18 @@ describe.sequential("simulate: leverage operations", () => {
     stubChain({ leverLogs, walletDebits });
     const funded = await runWrapping();
     expect(
-      funded.ok
-        ? []
-        : funded.failures.map(({ code, message }) => ({ code, message })),
+      funded.ok ? [] : funded.failures.map(({ code, message }) => ({ code, message })),
     ).toEqual([]);
     expect(ethOutflows(funded)).toEqual([]);
     stubChain({
       leverLogs,
       walletDebits,
-      otherLogs: [
-        transfer(ethAddress, { from: OWNER, to: OTHER_TARGET, value: 1n }),
-      ],
+      otherLogs: [transfer(ethAddress, { from: OWNER, to: OTHER_TARGET, value: 1n })],
     });
     expect(ethOutflows(await runWrapping())).toHaveLength(1);
   });
 
-  test("behavior: a Lever adding less collateral than it buys fails its limit", async () => {
+  test('behavior: a Lever adding less collateral than it buys fails its limit', async () => {
     stubChain({
       positions: [
         [0n, 0n, 0n],
@@ -483,30 +457,25 @@ describe.sequential("simulate: leverage operations", () => {
     });
     const report = await run([leverCall()]);
     expect(report.ok ? [] : report.failures.map(({ code }) => code)).toEqual([
-      "LEVERAGE_LIMIT_VIOLATION",
+      'LEVERAGE_LIMIT_VIOLATION',
     ]);
   });
 
   test.each([
+    ['without data', (log: ReturnType<typeof borrow>) => ({ ...log, data: '0x' as Hex })],
     [
-      "without data",
-      (log: ReturnType<typeof borrow>) => ({ ...log, data: "0x" as Hex }),
-    ],
-    [
-      "without its indexed topics",
+      'without its indexed topics',
       (log: ReturnType<typeof borrow>) => ({
         ...log,
         topics: log.topics.slice(0, 1),
-        data: "0x" as Hex,
+        data: '0x' as Hex,
       }),
     ],
   ] as const)(
-    "behavior: a Lever whose market Borrow log arrives %s fails on its debt evidence",
+    'behavior: a Lever whose market Borrow log arrives %s fails on its debt evidence',
     async (_, strip) => {
       stubChain({
-        leverLogs: LEVER_LOGS.map((log) =>
-          log === LEVER_BORROW ? strip(LEVER_BORROW) : log,
-        ),
+        leverLogs: LEVER_LOGS.map((log) => (log === LEVER_BORROW ? strip(LEVER_BORROW) : log)),
       });
       const report = await run([leverCall()]);
       expect(
@@ -519,16 +488,16 @@ describe.sequential("simulate: leverage operations", () => {
             })),
       ).toEqual([
         {
-          code: "LEVERAGE_OPERATION_MISMATCH",
-          reason: "debtEvidence",
-          field: "Borrow",
+          code: 'LEVERAGE_OPERATION_MISMATCH',
+          reason: 'debtEvidence',
+          field: 'Borrow',
         },
       ]);
     },
   );
 
-  test("behavior: a Lever paying its declared fee fails on the fee when a Transfer log of the input token is malformed", async () => {
-    const recipient = getAddress("0x3333333333333333333333333333333333333333");
+  test('behavior: a Lever paying its declared fee fails on the fee when a Transfer log of the input token is malformed', async () => {
+    const recipient = getAddress('0x3333333333333333333333333333333333333333');
     const limit: LeverageOperationLimit = {
       ...LEVER,
       zeroExQuote: {
@@ -544,7 +513,7 @@ describe.sequential("simulate: leverage operations", () => {
     const swapFeeFailures = async (leverLogs: readonly unknown[]) => {
       stubChain({ leverLogs });
       const report = await simulate(
-        simulationClientFor("https://rpc.example", ChainId.BaseMainnet),
+        simulationClientFor('https://rpc.example', ChainId.BaseMainnet),
         { limits: { operations: [limit] }, transactions: [leverCall()] },
       );
       return {
@@ -552,7 +521,7 @@ describe.sequential("simulate: leverage operations", () => {
         fields: report.ok
           ? []
           : report.failures.flatMap((failure) =>
-              (failure as LeverageOperationMismatchError).reason === "swapFee"
+              (failure as LeverageOperationMismatchError).reason === 'swapFee'
                 ? [(failure as LeverageOperationMismatchError).field]
                 : [],
             ),
@@ -570,12 +539,12 @@ describe.sequential("simulate: leverage operations", () => {
         feePayment,
         { ...feePayment, topics: feePayment.topics.slice(0, 2) },
       ]),
-    ).toEqual({ ok: false, fields: ["Transfer"] });
+    ).toEqual({ ok: false, fields: ['Transfer'] });
     // Without the payment the fee check fails on its own.
     expect((await swapFeeFailures(LEVER_LOGS)).fields).not.toEqual([]);
   });
 
-  test("behavior: a Lever whose response drops the market Borrow log fails on its debt evidence", async () => {
+  test('behavior: a Lever whose response drops the market Borrow log fails on its debt evidence', async () => {
     stubChain({
       leverLogs: LEVER_LOGS.filter((log) => log !== LEVER_BORROW),
     });
@@ -590,18 +559,16 @@ describe.sequential("simulate: leverage operations", () => {
           })),
     ).toEqual([
       {
-        code: "LEVERAGE_OPERATION_MISMATCH",
-        reason: "debtEvidence",
-        field: "Borrow",
+        code: 'LEVERAGE_OPERATION_MISMATCH',
+        reason: 'debtEvidence',
+        field: 'Borrow',
       },
     ]);
   });
 
-  test("behavior: a Lever whose market Borrow log is dropped fails on its debt evidence even beside another matching Borrow", async () => {
+  test('behavior: a Lever whose market Borrow log is dropped fails on its debt evidence even beside another matching Borrow', async () => {
     stubChain({
-      leverLogs: LEVER_LOGS.map((log) =>
-        log === LEVER_BORROW ? borrow(MARKET_ID, 1n) : log,
-      ),
+      leverLogs: LEVER_LOGS.map((log) => (log === LEVER_BORROW ? borrow(MARKET_ID, 1n) : log)),
     });
     const report = await run([leverCall()]);
     expect(
@@ -614,42 +581,35 @@ describe.sequential("simulate: leverage operations", () => {
           })),
     ).toEqual([
       {
-        code: "LEVERAGE_OPERATION_MISMATCH",
-        reason: "debtEvidence",
-        field: "Borrow",
+        code: 'LEVERAGE_OPERATION_MISMATCH',
+        reason: 'debtEvidence',
+        field: 'Borrow',
       },
     ]);
   });
 
-  test("behavior: a Morpho log without topics is not taken for a Borrow or Repay", async () => {
+  test('behavior: a Morpho log without topics is not taken for a Borrow or Repay', async () => {
     stubChain({
-      leverLogs: [
-        ...LEVER_LOGS,
-        { address: MORPHO, topics: [], data: "0x" as Hex },
-      ],
+      leverLogs: [...LEVER_LOGS, { address: MORPHO, topics: [], data: '0x' as Hex }],
     });
     const report = await run([leverCall()]);
     expect(
-      report.ok
-        ? []
-        : report.failures.map(({ code, message }) => ({ code, message })),
+      report.ok ? [] : report.failures.map(({ code, message }) => ({ code, message })),
     ).toEqual([]);
   });
 
-  test("behavior: a Lever sent to another contract fails before simulating", async () => {
+  test('behavior: a Lever sent to another contract fails before simulating', async () => {
     const methods = stubChain();
     const report = await run([leverCall(POOL)]);
     expect(report.ok ? [] : report.failures.map(({ code }) => code)).toEqual([
-      "LEVERAGE_OPERATION_MISMATCH",
+      'LEVERAGE_OPERATION_MISMATCH',
     ]);
-    expect(methods).not.toContain("eth_simulateV1");
+    expect(methods).not.toContain('eth_simulateV1');
   });
 
-  test("behavior: a leverage operation on a chain without a registered bundle is unsupported", async () => {
+  test('behavior: a leverage operation on a chain without a registered bundle is unsupported', async () => {
     stubChain();
     const report = await run([leverCall()], ChainId.EthMainnet);
-    expect(report.ok ? [] : report.failures.map(({ code }) => code)).toEqual([
-      "UNSUPPORTED_CHAIN",
-    ]);
+    expect(report.ok ? [] : report.failures.map(({ code }) => code)).toEqual(['UNSUPPORTED_CHAIN']);
   });
 });

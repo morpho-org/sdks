@@ -1,13 +1,7 @@
-import type { Address } from "../types.js";
+import type { Address } from '../types.js';
 
 /** Ordered EIP-712 domain fields exposed by EIP-5267. */
-export const EIP_712_FIELDS = [
-  "name",
-  "version",
-  "chainId",
-  "verifyingContract",
-  "salt",
-] as const;
+export const EIP_712_FIELDS = ['name', 'version', 'chainId', 'verifyingContract', 'salt'] as const;
 
 /** EIP-712 domain field name exposed by EIP-5267. */
 export type Eip712Field = (typeof EIP_712_FIELDS)[number];
@@ -90,15 +84,13 @@ export class Eip5267Domain implements IEip5267Domain {
     const fields = BigInt(this.fields);
 
     return EIP_712_FIELDS.reduce<{
-      [field in Eip712Field]?: field extends "chainId"
-        ? number
-        : Eip5267Domain[field];
-      // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+      [field in Eip712Field]?: field extends 'chainId' ? number : Eip5267Domain[field];
+      // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
     }>((acc, field, i) => {
       if (fields & (2n ** BigInt(i))) {
         // @ts-expect-error Typescript doesn't infer value type based on field.
         acc[field] =
-          field === "chainId"
+          field === 'chainId'
             ? // Signature does not correspond if chainId is a bigint.
               Number(this.chainId)
             : this[field];

@@ -1,14 +1,9 @@
-// biome-ignore-all lint/complexity/useMaxParams: property callbacks mirror arbitrary tuples.
-import { fc, test } from "@fast-check/vitest";
-import { NegativeValueError } from "@morpho-org/morpho-ts";
-import { describe, expect } from "vitest";
-import {
-  amount,
-  edgeBiased,
-  MAX_TOTAL,
-  total,
-} from "../__test__/arbitraries.js";
-import { marketInput, marketParams } from "../__test__/fixtures.js";
+import { fc, test } from '@fast-check/vitest';
+import { NegativeValueError } from '@morpho-org/morpho-ts';
+import { describe, expect } from 'vitest';
+
+import { amount, edgeBiased, MAX_TOTAL, total } from '../__test__/arbitraries.js';
+import { marketInput, marketParams } from '../__test__/fixtures.js';
 import {
   isHealthy,
   lltvArbitrary,
@@ -19,87 +14,77 @@ import {
   priceArbitrary,
   uint128,
   VIRTUAL_SHARES,
-} from "../__test__/morphoModel.js";
-import { BlueErrors } from "../errors.js";
-import { Market } from "./Market.js";
-import { MarketUtils } from "./MarketUtils.js";
+} from '../__test__/morphoModel.js';
+import { BlueErrors } from '../errors.js';
+import { Market } from './Market.js';
+import { MarketUtils } from './MarketUtils.js';
 
 const positiveAmount = edgeBiased(1n, MAX_UINT_128);
 const positiveTotal = edgeBiased(1n, MAX_TOTAL);
 const min = (...values: bigint[]) =>
   values.reduce((smallest, value) => (value < smallest ? value : smallest));
 
-describe.each(["supply", "borrow"] as const)(
-  "%s uint128 limits",
-  (operation) => {
-    test("error: asset total overflow takes precedence over liquidity", () => {
-      const market = new Market(
-        marketInput({
-          totalSupplyAssets: MAX_UINT_128,
-          totalSupplyShares: 0n,
-          totalBorrowAssets: operation === "borrow" ? MAX_UINT_128 : 0n,
-          totalBorrowShares: 0n,
-        }),
-      );
-      const before = { ...market };
+describe.each(['supply', 'borrow'] as const)('%s uint128 limits', (operation) => {
+  test('error: asset total overflow takes precedence over liquidity', () => {
+    const market = new Market(
+      marketInput({
+        totalSupplyAssets: MAX_UINT_128,
+        totalSupplyShares: 0n,
+        totalBorrowAssets: operation === 'borrow' ? MAX_UINT_128 : 0n,
+        totalBorrowShares: 0n,
+      }),
+    );
+    const before = { ...market };
 
-      expect(() => market[operation](1n, 0n)).toThrow(BlueErrors.TotalOverflow);
-      expect(market).toEqual(before);
-    });
+    expect(() => market[operation](1n, 0n)).toThrow(BlueErrors.TotalOverflow);
+    expect(market).toEqual(before);
+  });
 
-    test("behavior: asset total may equal uint128 maximum", () => {
-      const market = new Market(
-        marketInput({
-          totalSupplyAssets:
-            operation === "supply" ? MAX_UINT_128 - 1n : MAX_UINT_128,
-          totalSupplyShares: 0n,
-          totalBorrowAssets: operation === "borrow" ? MAX_UINT_128 - 1n : 0n,
-          totalBorrowShares: 0n,
-        }),
-      );
-      const { market: result } = market[operation](1n, 0n);
+  test('behavior: asset total may equal uint128 maximum', () => {
+    const market = new Market(
+      marketInput({
+        totalSupplyAssets: operation === 'supply' ? MAX_UINT_128 - 1n : MAX_UINT_128,
+        totalSupplyShares: 0n,
+        totalBorrowAssets: operation === 'borrow' ? MAX_UINT_128 - 1n : 0n,
+        totalBorrowShares: 0n,
+      }),
+    );
+    const { market: result } = market[operation](1n, 0n);
 
-      expect(
-        operation === "supply"
-          ? result.totalSupplyAssets
-          : result.totalBorrowAssets,
-      ).toBe(MAX_UINT_128);
-    });
+    expect(operation === 'supply' ? result.totalSupplyAssets : result.totalBorrowAssets).toBe(
+      MAX_UINT_128,
+    );
+  });
 
-    test("error: asset input overflows converted share total", () => {
-      const market = new Market(
-        marketInput({
-          totalSupplyAssets: operation === "supply" ? 0n : MAX_UINT_128,
-          totalSupplyShares: 0n,
-          totalBorrowAssets: 0n,
-          totalBorrowShares: 0n,
-        }),
-      );
+  test('error: asset input overflows converted share total', () => {
+    const market = new Market(
+      marketInput({
+        totalSupplyAssets: operation === 'supply' ? 0n : MAX_UINT_128,
+        totalSupplyShares: 0n,
+        totalBorrowAssets: 0n,
+        totalBorrowShares: 0n,
+      }),
+    );
 
-      expect(() => market[operation](MAX_UINT_128, 0n)).toThrow(
-        BlueErrors.TotalOverflow,
-      );
-    });
+    expect(() => market[operation](MAX_UINT_128, 0n)).toThrow(BlueErrors.TotalOverflow);
+  });
 
-    test("behavior: share total may equal uint128 maximum", () => {
-      const market = new Market(
-        marketInput({
-          totalSupplyAssets: operation === "supply" ? 0n : MAX_UINT_128,
-          totalSupplyShares: MAX_UINT_128 - 1n,
-          totalBorrowAssets: 0n,
-          totalBorrowShares: MAX_UINT_128 - 1n,
-        }),
-      );
-      const { market: result } = market[operation](0n, 1n);
+  test('behavior: share total may equal uint128 maximum', () => {
+    const market = new Market(
+      marketInput({
+        totalSupplyAssets: operation === 'supply' ? 0n : MAX_UINT_128,
+        totalSupplyShares: MAX_UINT_128 - 1n,
+        totalBorrowAssets: 0n,
+        totalBorrowShares: MAX_UINT_128 - 1n,
+      }),
+    );
+    const { market: result } = market[operation](0n, 1n);
 
-      expect(
-        operation === "supply"
-          ? result.totalSupplyShares
-          : result.totalBorrowShares,
-      ).toBe(MAX_UINT_128);
-    });
-  },
-);
+    expect(operation === 'supply' ? result.totalSupplyShares : result.totalBorrowShares).toBe(
+      MAX_UINT_128,
+    );
+  });
+});
 
 const marketState = fc
   .record({
@@ -153,8 +138,7 @@ const supplyInput = marketState.chain((state) => {
     (state.totalSupplyShares + VIRTUAL_SHARES);
   const maxAssets = min(assetRoom, maxAssetsByShares);
   const maxSharesByAssets =
-    (assetRoom * (state.totalSupplyShares + VIRTUAL_SHARES)) /
-    (state.totalSupplyAssets + 1n);
+    (assetRoom * (state.totalSupplyShares + VIRTUAL_SHARES)) / (state.totalSupplyAssets + 1n);
   const maxShares = min(shareRoom, maxSharesByAssets);
 
   return chooseInput({ state, maxAssets, maxShares });
@@ -178,8 +162,7 @@ const borrowOverflowInput = positiveAmount.map((shares) => ({
   shares,
 }));
 const withdrawLiquidityInput = marketState.chain((state) => {
-  if (state.totalSupplyShares === 0n)
-    return fc.constant({ state, value: 0n, byShares: false });
+  if (state.totalSupplyShares === 0n) return fc.constant({ state, value: 0n, byShares: false });
 
   const maxAssets =
     (state.totalSupplyShares * (state.totalSupplyAssets + 1n)) /
@@ -199,17 +182,14 @@ const withdrawInput = marketState.chain((state) => {
   const inputState = {
     ...state,
     totalSupplyAssets:
-      state.totalSupplyAssets === state.totalBorrowAssets &&
-      state.totalSupplyAssets < MAX_TOTAL
+      state.totalSupplyAssets === state.totalBorrowAssets && state.totalSupplyAssets < MAX_TOTAL
         ? state.totalSupplyAssets + 1n
         : state.totalSupplyAssets,
     totalBorrowAssets:
-      state.totalSupplyAssets === MAX_TOTAL &&
-      state.totalBorrowAssets === MAX_TOTAL
+      state.totalSupplyAssets === MAX_TOTAL && state.totalBorrowAssets === MAX_TOTAL
         ? state.totalBorrowAssets - 1n
         : state.totalBorrowAssets,
-    totalSupplyShares:
-      state.totalSupplyShares === 0n ? 1n : state.totalSupplyShares,
+    totalSupplyShares: state.totalSupplyShares === 0n ? 1n : state.totalSupplyShares,
   };
   const liquidity = inputState.totalSupplyAssets - inputState.totalBorrowAssets;
   const maxAssetsByShares =
@@ -236,11 +216,9 @@ const withdrawUnderflowInput = marketState.chain((state) => {
 });
 const borrowInput = marketState.chain((state) => {
   const inputState =
-    state.totalSupplyAssets === state.totalBorrowAssets &&
-    state.totalSupplyAssets < MAX_TOTAL
+    state.totalSupplyAssets === state.totalBorrowAssets && state.totalSupplyAssets < MAX_TOTAL
       ? { ...state, totalSupplyAssets: state.totalSupplyAssets + 1n }
-      : state.totalSupplyAssets === MAX_TOTAL &&
-          state.totalBorrowAssets === MAX_TOTAL
+      : state.totalSupplyAssets === MAX_TOTAL && state.totalBorrowAssets === MAX_TOTAL
         ? { ...state, totalBorrowAssets: state.totalBorrowAssets - 1n }
         : state;
   const liquidity = inputState.totalSupplyAssets - inputState.totalBorrowAssets;
@@ -264,8 +242,7 @@ const borrowLiquidityInput = marketState.chain((state) => {
   const assetRoom = MAX_UINT_128 - state.totalBorrowAssets;
   const shareRoom = MAX_UINT_128 - state.totalBorrowShares;
   const maxAssetsByShares =
-    (shareRoom * (state.totalBorrowAssets + 1n)) /
-    (state.totalBorrowShares + VIRTUAL_SHARES);
+    (shareRoom * (state.totalBorrowAssets + 1n)) / (state.totalBorrowShares + VIRTUAL_SHARES);
   const maxAssets = min(assetRoom, maxAssetsByShares);
   const maxSharesByAssets =
     ((assetRoom + 1n) * (state.totalBorrowShares + VIRTUAL_SHARES) - 1n) /
@@ -278,8 +255,7 @@ const borrowRepayInput = marketState.chain((state) => {
   const assetRoom = MAX_UINT_128 - state.totalSupplyAssets;
   const shareRoom = MAX_UINT_128 - state.totalBorrowShares;
   const maxAssetsByShares =
-    (shareRoom * (state.totalBorrowAssets + 1n)) /
-    (state.totalBorrowShares + VIRTUAL_SHARES);
+    (shareRoom * (state.totalBorrowAssets + 1n)) / (state.totalBorrowShares + VIRTUAL_SHARES);
   const maxAssets = min(assetRoom, maxAssetsByShares);
 
   if (maxAssets === 0n) return fc.constant({ state, assets: 0n });
@@ -289,8 +265,7 @@ const borrowRepayInput = marketState.chain((state) => {
 const repayInput = marketState.chain((state) => {
   const inputState = {
     ...state,
-    totalBorrowShares:
-      state.totalBorrowShares === 0n ? 1n : state.totalBorrowShares,
+    totalBorrowShares: state.totalBorrowShares === 0n ? 1n : state.totalBorrowShares,
   };
   const maxAssets =
     (inputState.totalBorrowShares * (inputState.totalBorrowAssets + 1n)) /
@@ -302,9 +277,9 @@ const repayInput = marketState.chain((state) => {
   });
 });
 // morpho-blue/src/Morpho.sol: supply.
-describe.sequential("supply", () => {
+describe.sequential('supply', () => {
   test.prop([supplyInput], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, assets: inputAssets, shares: inputShares }) => {
       if (inputAssets === 0n && inputShares === 0n) return;
 
@@ -326,17 +301,13 @@ describe.sequential("supply", () => {
 
       expect(result.assets).toBe(assets);
       expect(result.shares).toBe(shares);
-      expect(result.market.totalSupplyAssets).toBe(
-        state.totalSupplyAssets + assets,
-      );
-      expect(result.market.totalSupplyShares).toBe(
-        state.totalSupplyShares + shares,
-      );
+      expect(result.market.totalSupplyAssets).toBe(state.totalSupplyAssets + assets);
+      expect(result.market.totalSupplyShares).toBe(state.totalSupplyShares + shares);
     },
   );
 
   test.prop([supplyInput], { numRuns: 1_000 })(
-    "behavior: supplying then withdrawing the minted shares does not overpay",
+    'behavior: supplying then withdrawing the minted shares does not overpay',
     ({ state, assets, shares }) => {
       if (assets === 0n && shares === 0n) return;
 
@@ -344,11 +315,7 @@ describe.sequential("supply", () => {
       const supplied = market.supply(assets, shares, market.lastUpdate);
       if (supplied.shares === 0n) return;
 
-      const withdrawn = supplied.market.withdraw(
-        0n,
-        supplied.shares,
-        supplied.market.lastUpdate,
-      );
+      const withdrawn = supplied.market.withdraw(0n, supplied.shares, supplied.market.lastUpdate);
       expect(withdrawn.assets).toBeLessThanOrEqual(supplied.assets);
     },
   );
@@ -368,14 +335,12 @@ describe.sequential("supply", () => {
       ],
     ],
     numRuns: 1_000,
-  })("error: totals past uint128 throw", ({ state, shares }) => {
+  })('error: totals past uint128 throw', ({ state, shares }) => {
     const market = new Market(marketInput(state));
-    expect(() => market.supply(0n, shares, market.lastUpdate)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => market.supply(0n, shares, market.lastUpdate)).toThrow(BlueErrors.TotalOverflow);
   });
 
-  test("error: pinned supply overflow throws TotalOverflow", () => {
+  test('error: pinned supply overflow throws TotalOverflow', () => {
     const market = new Market(
       marketInput({
         totalSupplyAssets: 0n,
@@ -384,23 +349,17 @@ describe.sequential("supply", () => {
         totalBorrowShares: 0n,
       }),
     );
-    expect(() => market.supply(0n, 1n, market.lastUpdate)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => market.supply(0n, 1n, market.lastUpdate)).toThrow(BlueErrors.TotalOverflow);
   });
 });
 
 // morpho-blue/src/Morpho.sol: withdraw.
-describe.sequential("withdraw", () => {
+describe.sequential('withdraw', () => {
   test.prop([withdrawInput], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, assets: inputAssets, shares: inputShares }) => {
       const market = new Market(marketInput(state));
-      const result = market.withdraw(
-        inputAssets,
-        inputShares,
-        market.lastUpdate,
-      );
+      const result = market.withdraw(inputAssets, inputShares, market.lastUpdate);
       const assets =
         inputShares === 0n
           ? inputAssets
@@ -408,36 +367,29 @@ describe.sequential("withdraw", () => {
             (state.totalSupplyShares + VIRTUAL_SHARES);
       const shares =
         inputShares === 0n
-          ? (inputAssets * (state.totalSupplyShares + VIRTUAL_SHARES) +
-              state.totalSupplyAssets) /
+          ? (inputAssets * (state.totalSupplyShares + VIRTUAL_SHARES) + state.totalSupplyAssets) /
             (state.totalSupplyAssets + 1n)
           : inputShares;
 
       expect(result.assets).toBe(assets);
       expect(result.shares).toBe(shares);
-      expect(result.market.totalSupplyAssets).toBe(
-        state.totalSupplyAssets - assets,
-      );
-      expect(result.market.totalSupplyShares).toBe(
-        state.totalSupplyShares - shares,
-      );
+      expect(result.market.totalSupplyAssets).toBe(state.totalSupplyAssets - assets);
+      expect(result.market.totalSupplyShares).toBe(state.totalSupplyShares - shares);
     },
   );
 
   test.prop([withdrawLiquidityInput], { numRuns: 1_000 })(
-    "behavior: throws InsufficientLiquidity exactly when assets exceed liquidity",
+    'behavior: throws InsufficientLiquidity exactly when assets exceed liquidity',
     ({ state, value, byShares }) => {
       if (value === 0n) return;
 
       const market = new Market(marketInput(state));
       const assets = byShares
-        ? (value * (state.totalSupplyAssets + 1n)) /
-          (state.totalSupplyShares + VIRTUAL_SHARES)
+        ? (value * (state.totalSupplyAssets + 1n)) / (state.totalSupplyShares + VIRTUAL_SHARES)
         : value;
       const shares = byShares ? value : 0n;
       const newTotalSupplyAssets = state.totalSupplyAssets - assets;
-      const operation = () =>
-        market.withdraw(byShares ? 0n : assets, shares, market.lastUpdate);
+      const operation = () => market.withdraw(byShares ? 0n : assets, shares, market.lastUpdate);
 
       if (newTotalSupplyAssets < state.totalBorrowAssets)
         expect(operation).toThrow(BlueErrors.InsufficientLiquidity);
@@ -466,13 +418,13 @@ describe.sequential("withdraw", () => {
       if (extra === 0n) return;
 
       const market = new Market(marketInput(state));
-      expect(() =>
-        market.withdraw(0n, state.totalSupplyShares + extra, market.lastUpdate),
-      ).toThrow(NegativeValueError);
+      expect(() => market.withdraw(0n, state.totalSupplyShares + extra, market.lastUpdate)).toThrow(
+        NegativeValueError,
+      );
     },
   );
 
-  test("error: pinned withdraw underflow throws NegativeValueError", () => {
+  test('error: pinned withdraw underflow throws NegativeValueError', () => {
     const market = new Market(
       marketInput({
         totalSupplyAssets: 0n,
@@ -481,17 +433,15 @@ describe.sequential("withdraw", () => {
         totalBorrowShares: 0n,
       }),
     );
-    expect(() => market.withdraw(0n, 999_999n, market.lastUpdate)).toThrow(
-      NegativeValueError,
-    );
+    expect(() => market.withdraw(0n, 999_999n, market.lastUpdate)).toThrow(NegativeValueError);
     expect(market.totalSupplyShares).toBe(0n);
   });
 });
 
 // morpho-blue/src/Morpho.sol: borrow.
-describe.sequential("borrow", () => {
+describe.sequential('borrow', () => {
   test.prop([borrowInput], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, assets: inputAssets, shares: inputShares }) => {
       if (inputAssets === 0n && inputShares === 0n) return;
 
@@ -504,19 +454,14 @@ describe.sequential("borrow", () => {
             (state.totalBorrowShares + VIRTUAL_SHARES);
       const shares =
         inputShares === 0n
-          ? (inputAssets * (state.totalBorrowShares + VIRTUAL_SHARES) +
-              state.totalBorrowAssets) /
+          ? (inputAssets * (state.totalBorrowShares + VIRTUAL_SHARES) + state.totalBorrowAssets) /
             (state.totalBorrowAssets + 1n)
           : inputShares;
 
       expect(result.assets).toBe(assets);
       expect(result.shares).toBe(shares);
-      expect(result.market.totalBorrowAssets).toBe(
-        state.totalBorrowAssets + assets,
-      );
-      expect(result.market.totalBorrowShares).toBe(
-        state.totalBorrowShares + shares,
-      );
+      expect(result.market.totalBorrowAssets).toBe(state.totalBorrowAssets + assets);
+      expect(result.market.totalBorrowShares).toBe(state.totalBorrowShares + shares);
     },
   );
 
@@ -535,14 +480,12 @@ describe.sequential("borrow", () => {
       ],
     ],
     numRuns: 1_000,
-  })("error: totals past uint128 throw", ({ state, shares }) => {
+  })('error: totals past uint128 throw', ({ state, shares }) => {
     const market = new Market(marketInput(state));
-    expect(() => market.borrow(0n, shares, market.lastUpdate)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => market.borrow(0n, shares, market.lastUpdate)).toThrow(BlueErrors.TotalOverflow);
   });
 
-  test("error: pinned borrow overflow throws TotalOverflow", () => {
+  test('error: pinned borrow overflow throws TotalOverflow', () => {
     const market = new Market(
       marketInput({
         totalSupplyAssets: MAX_TOTAL,
@@ -551,13 +494,11 @@ describe.sequential("borrow", () => {
         totalBorrowShares: MAX_UINT_128,
       }),
     );
-    expect(() => market.borrow(0n, 1n, market.lastUpdate)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => market.borrow(0n, 1n, market.lastUpdate)).toThrow(BlueErrors.TotalOverflow);
   });
 
   test.prop([borrowLiquidityInput], { numRuns: 1_000 })(
-    "behavior: throws InsufficientLiquidity exactly when borrow exceeds supply",
+    'behavior: throws InsufficientLiquidity exactly when borrow exceeds supply',
     ({ state, assets, shares }) => {
       if (assets === 0n && shares === 0n) return;
 
@@ -566,8 +507,7 @@ describe.sequential("borrow", () => {
       const borrowedAssets =
         shares === 0n
           ? assets
-          : (shares * (state.totalBorrowAssets + 1n)) /
-            (state.totalBorrowShares + VIRTUAL_SHARES);
+          : (shares * (state.totalBorrowAssets + 1n)) / (state.totalBorrowShares + VIRTUAL_SHARES);
 
       if (state.totalBorrowAssets + borrowedAssets > state.totalSupplyAssets)
         expect(operation).toThrow(BlueErrors.InsufficientLiquidity);
@@ -576,7 +516,7 @@ describe.sequential("borrow", () => {
   );
 
   test.prop([borrowRepayInput], { numRuns: 1_000 })(
-    "behavior: borrowing then repaying the minted shares costs enough",
+    'behavior: borrowing then repaying the minted shares costs enough',
     ({ state, assets }) => {
       if (assets === 0n) return;
 
@@ -589,20 +529,16 @@ describe.sequential("borrow", () => {
       const borrowed = market.borrow(assets, 0n, market.lastUpdate);
       if (borrowed.shares === 0n) return;
 
-      const repaid = borrowed.market.repay(
-        0n,
-        borrowed.shares,
-        borrowed.market.lastUpdate,
-      );
+      const repaid = borrowed.market.repay(0n, borrowed.shares, borrowed.market.lastUpdate);
       expect(repaid.assets).toBeGreaterThanOrEqual(assets);
     },
   );
 });
 
 // morpho-blue/src/Morpho.sol: repay.
-describe.sequential("repay", () => {
+describe.sequential('repay', () => {
   test.prop([repayInput], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, assets: inputAssets, shares: inputShares }) => {
       const market = new Market(marketInput(state));
       const result = market.repay(inputAssets, inputShares, market.lastUpdate);
@@ -623,13 +559,9 @@ describe.sequential("repay", () => {
       expect(result.assets).toBe(assets);
       expect(result.shares).toBe(shares);
       expect(result.market.totalBorrowAssets).toBe(
-        assets > state.totalBorrowAssets
-          ? 0n
-          : state.totalBorrowAssets - assets,
+        assets > state.totalBorrowAssets ? 0n : state.totalBorrowAssets - assets,
       );
-      expect(result.market.totalBorrowShares).toBe(
-        state.totalBorrowShares - shares,
-      );
+      expect(result.market.totalBorrowShares).toBe(state.totalBorrowShares - shares);
     },
   );
 
@@ -646,17 +578,14 @@ describe.sequential("repay", () => {
       ],
     ],
     numRuns: 1_000,
-  })(
-    "error: repaying more shares than the market's borrow shares throws",
-    (state, extra) => {
-      const market = new Market(marketInput(state));
-      expect(() =>
-        market.repay(0n, state.totalBorrowShares + extra, market.lastUpdate),
-      ).toThrow(NegativeValueError);
-    },
-  );
+  })("error: repaying more shares than the market's borrow shares throws", (state, extra) => {
+    const market = new Market(marketInput(state));
+    expect(() => market.repay(0n, state.totalBorrowShares + extra, market.lastUpdate)).toThrow(
+      NegativeValueError,
+    );
+  });
 
-  test("error: pinned repay underflow throws NegativeValueError", () => {
+  test('error: pinned repay underflow throws NegativeValueError', () => {
     const market = new Market(
       marketInput({
         totalSupplyAssets: 4_000_000n,
@@ -665,55 +594,46 @@ describe.sequential("repay", () => {
         totalBorrowShares: 1_000_001n,
       }),
     );
-    expect(() => market.repay(0n, 1_000_002n, market.lastUpdate)).toThrow(
-      NegativeValueError,
-    );
+    expect(() => market.repay(0n, 1_000_002n, market.lastUpdate)).toThrow(NegativeValueError);
     expect(market.totalBorrowAssets).toBe(2_000_000n);
     expect(market.totalBorrowShares).toBe(1_000_001n);
   });
 });
 
-describe.each(["withdraw", "repay"] as const)(
-  "%s share bounds",
-  (operation) => {
-    const createShareBoundsMarket = () =>
-      new Market(
-        marketInput({
-          totalSupplyAssets: 1n,
-          totalSupplyShares: VIRTUAL_SHARES,
-          totalBorrowAssets: 0n,
-          totalBorrowShares: 0n,
-        }),
-      );
+describe.each(['withdraw', 'repay'] as const)('%s share bounds', (operation) => {
+  const createShareBoundsMarket = () =>
+    new Market(
+      marketInput({
+        totalSupplyAssets: 1n,
+        totalSupplyShares: VIRTUAL_SHARES,
+        totalBorrowAssets: 0n,
+        totalBorrowShares: 0n,
+      }),
+    );
 
-    test("behavior: burning exactly all shares leaves zero shares", () => {
-      const market = createShareBoundsMarket();
-      if (operation === "repay") {
-        market.totalBorrowAssets = 1n;
-        market.totalBorrowShares = VIRTUAL_SHARES;
-      }
-      const result = market[operation](0n, VIRTUAL_SHARES, market.lastUpdate);
-      expect(
-        operation === "withdraw"
-          ? result.market.totalSupplyShares
-          : result.market.totalBorrowShares,
-      ).toBe(0n);
-    });
+  test('behavior: burning exactly all shares leaves zero shares', () => {
+    const market = createShareBoundsMarket();
+    if (operation === 'repay') {
+      market.totalBorrowAssets = 1n;
+      market.totalBorrowShares = VIRTUAL_SHARES;
+    }
+    const result = market[operation](0n, VIRTUAL_SHARES, market.lastUpdate);
+    expect(
+      operation === 'withdraw' ? result.market.totalSupplyShares : result.market.totalBorrowShares,
+    ).toBe(0n);
+  });
 
-    test("error: asset-denominated share underflow throws NegativeValueError", () => {
-      const market = createShareBoundsMarket();
-      expect(() => market[operation](2n, 0n, market.lastUpdate)).toThrow(
-        NegativeValueError,
-      );
-    });
-  },
-);
+  test('error: asset-denominated share underflow throws NegativeValueError', () => {
+    const market = createShareBoundsMarket();
+    expect(() => market[operation](2n, 0n, market.lastUpdate)).toThrow(NegativeValueError);
+  });
+});
 
 // morpho-blue/src/libraries/SharesMathLib.sol conversions delegated by Market.ts.
-describe.sequential("Market conversion methods", () => {
-  test.prop([marketState, amount, fc.constantFrom("Down", "Up")], {
+describe.sequential('Market conversion methods', () => {
+  test.prop([marketState, amount, fc.constantFrom('Down', 'Up')], {
     numRuns: 1_000,
-  })("default", (state, value, rounding) => {
+  })('default', (state, value, rounding) => {
     const market = new Market(marketInput(state));
 
     expect(market.toSupplyAssets(value, rounding)).toBe(
@@ -784,29 +704,22 @@ function createMarket(input: {
 }
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("Market.getMaxBorrowAssets", () => {
-  test.prop([marketCase, lltvArbitrary], { numRuns: 1000 })(
-    "default",
-    (input, maxLtv) => {
-      const market = createMarket(input);
-      const effectiveLtv = min(maxLtv, input.lltv);
-      const maxBorrowAssets = market.getMaxBorrowAssets(input.collateral, {
-        maxLtv,
-      });
+describe('Market.getMaxBorrowAssets', () => {
+  test.prop([marketCase, lltvArbitrary], { numRuns: 1000 })('default', (input, maxLtv) => {
+    const market = createMarket(input);
+    const effectiveLtv = min(maxLtv, input.lltv);
+    const maxBorrowAssets = market.getMaxBorrowAssets(input.collateral, {
+      maxLtv,
+    });
 
-      expect(maxBorrowAssets).toBe(
-        maxBorrow(input.collateral, input.price, effectiveLtv),
-      );
-      expect(maxBorrowAssets!).toBeLessThanOrEqual(
-        market.getMaxBorrowAssets(input.collateral)!,
-      );
-    },
-  );
+    expect(maxBorrowAssets).toBe(maxBorrow(input.collateral, input.price, effectiveLtv));
+    expect(maxBorrowAssets!).toBeLessThanOrEqual(market.getMaxBorrowAssets(input.collateral)!);
+  });
 });
 
 // morpho-blue src/Morpho.sol _isHealthy
-describe("Market.isHealthy", () => {
-  test.prop([marketCase], { numRuns: 1000 })("default", (input) => {
+describe('Market.isHealthy', () => {
+  test.prop([marketCase], { numRuns: 1000 })('default', (input) => {
     expect(
       createMarket(input).isHealthy({
         collateral: input.collateral,
@@ -826,9 +739,9 @@ describe("Market.isHealthy", () => {
 });
 
 // morpho-blue src/Morpho.sol withdrawCollateral and _isHealthy
-describe("Market.getWithdrawableCollateral", () => {
+describe('Market.getWithdrawableCollateral', () => {
   test.prop([withdrawCase], { numRuns: 1000 })(
-    "behavior: decreases with maxLtv and never exceeds the default",
+    'behavior: decreases with maxLtv and never exceeds the default',
     (input) => {
       const market = createMarket(input);
       const position = {
@@ -837,9 +750,7 @@ describe("Market.getWithdrawableCollateral", () => {
       };
       const lowerMaxLtv = min(input.firstMaxLtv, input.secondMaxLtv);
       const higherMaxLtv =
-        input.firstMaxLtv < input.secondMaxLtv
-          ? input.secondMaxLtv
-          : input.firstMaxLtv;
+        input.firstMaxLtv < input.secondMaxLtv ? input.secondMaxLtv : input.firstMaxLtv;
       const lower = market.getWithdrawableCollateral(position, {
         maxLtv: lowerMaxLtv,
       })!;

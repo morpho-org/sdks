@@ -1,5 +1,5 @@
-import { MarketParams, registerCustomAddresses } from "@morpho-org/blue-sdk";
-import fc from "fast-check";
+import { MarketParams, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import fc from 'fast-check';
 import {
   bytesToHex,
   decodeFunctionData,
@@ -7,29 +7,29 @@ import {
   maxUint256,
   serializeSignature,
   zeroHash,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import { vaultExitBundlesV1Abi } from "../../abis.js";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { vaultExitBundlesV1Abi } from '../../abis.js';
 import {
   BundlesPermitMismatchError,
   InputExceedsMaxError,
   NonPositiveInputError,
   type PermitRequirementSignature,
-} from "../../types/index.js";
-import { vaultV2InKindRedeem } from "./inKindRedeem.js";
+} from '../../types/index.js';
+import { vaultV2InKindRedeem } from './inKindRedeem.js';
 
 const chainId = 31_338;
-const blue = "0x0000000000000000000000000000000000000001" as const;
-const vault = "0x0000000000000000000000000000000000000002" as const;
-const adapter = "0x0000000000000000000000000000000000000003" as const;
-const userAddress = "0x0000000000000000000000000000000000000004" as const;
-const vaultExitBundlesV1 =
-  "0x0000000000000000000000000000000000000005" as const;
+const blue = '0x0000000000000000000000000000000000000001' as const;
+const vault = '0x0000000000000000000000000000000000000002' as const;
+const adapter = '0x0000000000000000000000000000000000000003' as const;
+const userAddress = '0x0000000000000000000000000000000000000004' as const;
+const vaultExitBundlesV1 = '0x0000000000000000000000000000000000000005' as const;
 const marketParams = new MarketParams({
-  loanToken: "0x0000000000000000000000000000000000000006",
-  collateralToken: "0x0000000000000000000000000000000000000007",
-  oracle: "0x0000000000000000000000000000000000000008",
-  irm: "0x0000000000000000000000000000000000000009",
+  loanToken: '0x0000000000000000000000000000000000000006',
+  collateralToken: '0x0000000000000000000000000000000000000007',
+  oracle: '0x0000000000000000000000000000000000000008',
+  irm: '0x0000000000000000000000000000000000000009',
   lltv: 860_000_000_000_000_000n,
 });
 const addressArbitrary = fc
@@ -55,8 +55,8 @@ const inKindRedeemArbitrary = fc.record({
   deadline: positiveUint256Arbitrary,
 });
 const serializedSignature = serializeSignature({
-  r: `0x${"11".repeat(32)}`,
-  s: `0x${"22".repeat(32)}`,
+  r: `0x${'11'.repeat(32)}`,
+  s: `0x${'22'.repeat(32)}`,
   yParity: 1,
 });
 const permitAmount = 125n;
@@ -66,7 +66,7 @@ registerCustomAddresses({
     [chainId]: {
       blue,
       bundles: { vaultExitBundlesV1 },
-      adaptiveCurveIrm: "0x0000000000000000000000000000000000000012",
+      adaptiveCurveIrm: '0x0000000000000000000000000000000000000012',
     },
   },
 });
@@ -81,7 +81,7 @@ const permit: PermitRequirementSignature = {
     deadline: 1_900_000_000n,
   },
   action: {
-    type: "permit",
+    type: 'permit',
     args: {
       spender: vaultExitBundlesV1,
       amount: permitAmount,
@@ -90,8 +90,8 @@ const permit: PermitRequirementSignature = {
   },
 };
 
-describe("vaultV2InKindRedeem", () => {
-  test("error: InputExceedsMaxError for an unencodable deadline", () => {
+describe('vaultV2InKindRedeem', () => {
+  test('error: InputExceedsMaxError for an unencodable deadline', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -106,7 +106,7 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("behavior: accepts maxUint256 for the bundle and empty permit", () => {
+  test('behavior: accepts maxUint256 for the bundle and empty permit', () => {
     const tx = vaultV2InKindRedeem({
       vault: { chainId, address: vault },
       args: {
@@ -125,7 +125,7 @@ describe("vaultV2InKindRedeem", () => {
     expect(decoded.args?.[5]).toBe(maxUint256);
   });
 
-  test("default", () => {
+  test('default', () => {
     const tx = vaultV2InKindRedeem({
       vault: { chainId, address: vault },
       args: {
@@ -142,10 +142,8 @@ describe("vaultV2InKindRedeem", () => {
       data: tx.data,
     });
 
-    expect(tx.action.type).toBe("vaultV2InKindRedeem");
-    expect(decoded.functionName).toBe(
-      "vaultExitBundlesV1InKindRedemptionVaultV2",
-    );
+    expect(tx.action.type).toBe('vaultV2InKindRedeem');
+    expect(decoded.functionName).toBe('vaultExitBundlesV1InKindRedemptionVaultV2');
     expect(decoded.args?.[4]).toMatchObject({
       value: permitAmount,
       nonce: 7n,
@@ -182,7 +180,7 @@ describe("vaultV2InKindRedeem", () => {
     `);
   });
 
-  test("error: BundlesPermitMismatchError on deadline disagreement", () => {
+  test('error: BundlesPermitMismatchError on deadline disagreement', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -207,7 +205,7 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(BundlesPermitMismatchError);
   });
 
-  test("error: BundlesPermitMismatchError on nonce disagreement", () => {
+  test('error: BundlesPermitMismatchError on nonce disagreement', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -232,7 +230,7 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(BundlesPermitMismatchError);
   });
 
-  test("error: BundlesPermitMismatchError on amount disagreement", () => {
+  test('error: BundlesPermitMismatchError on amount disagreement', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -257,7 +255,7 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(BundlesPermitMismatchError);
   });
 
-  test("error: BundlesPermitMismatchError for a permit with another owner", () => {
+  test('error: BundlesPermitMismatchError for a permit with another owner', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -279,7 +277,7 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(BundlesPermitMismatchError);
   });
 
-  test("error: BundlesPermitMismatchError for a permit with another spender", () => {
+  test('error: BundlesPermitMismatchError for a permit with another spender', () => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },
@@ -304,18 +302,11 @@ describe("vaultV2InKindRedeem", () => {
     ).toThrow(BundlesPermitMismatchError);
   });
 
-  test("behavior: calldata round-trips across valid primitive inputs", () => {
+  test('behavior: calldata round-trips across valid primitive inputs', () => {
     fc.assert(
       fc.property(
         inKindRedeemArbitrary,
-        ({
-          vaultAddress,
-          adapterAddress,
-          amount,
-          marketParamsList,
-          onBehalf,
-          deadline,
-        }) => {
+        ({ vaultAddress, adapterAddress, amount, marketParamsList, onBehalf, deadline }) => {
           const tx = vaultV2InKindRedeem({
             vault: { chainId, address: vaultAddress },
             args: {
@@ -330,10 +321,8 @@ describe("vaultV2InKindRedeem", () => {
             abi: vaultExitBundlesV1Abi,
             data: tx.data,
           });
-          if (
-            decoded.functionName !== "vaultExitBundlesV1InKindRedemptionVaultV2"
-          ) {
-            throw new TypeError("Unexpected VaultExitBundlesV1 function");
+          if (decoded.functionName !== 'vaultExitBundlesV1InKindRedemptionVaultV2') {
+            throw new TypeError('Unexpected VaultExitBundlesV1 function');
           }
 
           expect(decoded.args[0]).toBe(vaultAddress);
@@ -363,7 +352,7 @@ describe("vaultV2InKindRedeem", () => {
     );
   });
 
-  test("behavior: accepts an empty market list for an idle-only exit", () => {
+  test('behavior: accepts an empty market list for an idle-only exit', () => {
     const tx = vaultV2InKindRedeem({
       vault: { chainId, address: vault },
       args: {
@@ -383,11 +372,11 @@ describe("vaultV2InKindRedeem", () => {
   });
 
   test.each([
-    { field: "amount", amount: 0n, deadline: 1_900_000_000n },
-    { field: "amount", amount: -1n, deadline: 1_900_000_000n },
-    { field: "deadline", amount: 100n, deadline: 0n },
-    { field: "deadline", amount: 100n, deadline: -1n },
-  ])("error: NonPositiveInputError for $field", ({ amount, deadline }) => {
+    { field: 'amount', amount: 0n, deadline: 1_900_000_000n },
+    { field: 'amount', amount: -1n, deadline: 1_900_000_000n },
+    { field: 'deadline', amount: 100n, deadline: 0n },
+    { field: 'deadline', amount: 100n, deadline: -1n },
+  ])('error: NonPositiveInputError for $field', ({ amount, deadline }) => {
     expect(() =>
       vaultV2InKindRedeem({
         vault: { chainId, address: vault },

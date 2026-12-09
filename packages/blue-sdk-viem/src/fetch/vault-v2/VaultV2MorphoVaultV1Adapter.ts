@@ -4,30 +4,28 @@ import {
   UnknownFactory,
   UnknownOfFactory,
   VaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   type Address,
   BaseError,
   type Client,
   ContractFunctionZeroDataError,
   erc20Abi,
-} from "viem";
-import { getChainId, readContract } from "viem/actions";
+} from 'viem';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../../types.js';
+
 import {
   morphoVaultV1AdapterAbi,
   morphoVaultV1AdapterFactoryAbi,
   vaultV2FactoryAbi,
-} from "../../abis.js";
-import { readDeploylessContract } from "../../deployless.js";
-import { isUnknownOfFactoryError } from "../../error.js";
-import {
-  abi,
-  code,
-  deployedCode,
-} from "../../queries/vault-v2/GetVaultV2MorphoVaultV1Adapter.js";
-import type { DeploylessFetchParameters } from "../../types.js";
-import { catchRevertOnly, isTransportError } from "../../utils.js";
-import { fetchAccrualVault } from "../Vault.js";
+} from '../../abis.js';
+import { readDeploylessContract } from '../../deployless.js';
+import { isUnknownOfFactoryError } from '../../error.js';
+import { abi, code, deployedCode } from '../../queries/vault-v2/GetVaultV2MorphoVaultV1Adapter.js';
+import { catchRevertOnly, isTransportError } from '../../utils.js';
+import { fetchAccrualVault } from '../Vault.js';
 
 /**
  * Fetches a MorphoVaultV1Adapter used by VaultV2.
@@ -63,15 +61,13 @@ import { fetchAccrualVault } from "../Vault.js";
  *   await fetchVaultV2MorphoVaultV1Adapter(adapterAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultV2MorphoVaultV1Adapter(
   address: Address,
   client: Client,
   { deployless = true, ...parameters }: DeploylessFetchParameters = {},
 ) {
-  const { morphoVaultV1AdapterFactory } = getChainAddresses(
-    await getChainId(client),
-  );
+  const { morphoVaultV1AdapterFactory } = getChainAddresses(await getChainId(client));
 
   /* v8 ignore next: V8 does not credit this guard's empty false branch; both paths are tested. */
   if (!morphoVaultV1AdapterFactory) {
@@ -85,13 +81,13 @@ export async function fetchVaultV2MorphoVaultV1Adapter(
         abi,
         code,
         deployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [address, morphoVaultV1AdapterFactory],
       });
 
       return new VaultV2MorphoVaultV1Adapter({ ...adapter, address });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
       if (isUnknownOfFactoryError(error)) {
@@ -100,46 +96,41 @@ export async function fetchVaultV2MorphoVaultV1Adapter(
     }
   }
 
-  const [
-    isMorphoVaultV1Adapter,
-    parentVault,
-    skimRecipient,
-    morphoVaultV1,
-    parentAllocation,
-  ] = await Promise.all([
-    readContract(client, {
-      ...parameters,
-      address: morphoVaultV1AdapterFactory,
-      abi: morphoVaultV1AdapterFactoryAbi,
-      functionName: "isMorphoVaultV1Adapter",
-      args: [address],
-    }) // Factory may not have been deployed at requested block tag.
-      .catch(catchRevertOnly(false)),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoVaultV1AdapterAbi,
-      functionName: "parentVault",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoVaultV1AdapterAbi,
-      functionName: "skimRecipient",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoVaultV1AdapterAbi,
-      functionName: "morphoVaultV1",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoVaultV1AdapterAbi,
-      functionName: "allocation",
-    }),
-  ]);
+  const [isMorphoVaultV1Adapter, parentVault, skimRecipient, morphoVaultV1, parentAllocation] =
+    await Promise.all([
+      readContract(client, {
+        ...parameters,
+        address: morphoVaultV1AdapterFactory,
+        abi: morphoVaultV1AdapterFactoryAbi,
+        functionName: 'isMorphoVaultV1Adapter',
+        args: [address],
+      }) // Factory may not have been deployed at requested block tag.
+        .catch(catchRevertOnly(false)),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoVaultV1AdapterAbi,
+        functionName: 'parentVault',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoVaultV1AdapterAbi,
+        functionName: 'skimRecipient',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoVaultV1AdapterAbi,
+        functionName: 'morphoVaultV1',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoVaultV1AdapterAbi,
+        functionName: 'allocation',
+      }),
+    ]);
 
   if (!isMorphoVaultV1Adapter) {
     throw new UnknownOfFactory(morphoVaultV1AdapterFactory, address);
@@ -193,17 +184,13 @@ export async function fetchVaultV2MorphoVaultV1Adapter(
  *   await fetchAccrualVaultV2MorphoVaultV1Adapter(adapterAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
   address: Address,
   client: Client,
   { ...parameters }: DeploylessFetchParameters = {},
 ) {
-  const adapter = await fetchVaultV2MorphoVaultV1Adapter(
-    address,
-    client,
-    parameters,
-  );
+  const adapter = await fetchVaultV2MorphoVaultV1Adapter(address, client, parameters);
   const { vaultV2Factory } = getChainAddresses(await getChainId(client));
   const [wrapsVaultV2, shares] = await Promise.all([
     vaultV2Factory
@@ -211,16 +198,14 @@ export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
           ...parameters,
           address: vaultV2Factory,
           abi: vaultV2FactoryAbi,
-          functionName: "isVaultV2",
+          functionName: 'isVaultV2',
           args: [adapter.morphoVaultV1],
         }).catch((error: unknown) => {
           // A factory address may have no code at the requested historical block.
           if (
             error instanceof BaseError &&
             !isTransportError(error) &&
-            error.walk(
-              (cause) => cause instanceof ContractFunctionZeroDataError,
-            )
+            error.walk((cause) => cause instanceof ContractFunctionZeroDataError)
           ) {
             return false;
           }
@@ -231,7 +216,7 @@ export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
       ...parameters,
       address: adapter.morphoVaultV1,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [adapter.address],
     }),
   ]);
@@ -241,13 +226,9 @@ export async function fetchAccrualVaultV2MorphoVaultV1Adapter(
         ...parameters,
         address: adapter.address,
         abi: morphoVaultV1AdapterAbi,
-        functionName: "realAssets",
+        functionName: 'realAssets',
       })
     : await fetchAccrualVault(adapter.morphoVaultV1, client, parameters);
 
-  return new AccrualVaultV2MorphoVaultV1Adapter(
-    adapter,
-    underlyingVault,
-    shares,
-  );
+  return new AccrualVaultV2MorphoVaultV1Adapter(adapter, underlyingVault, shares);
 }

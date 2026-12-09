@@ -1,44 +1,44 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import type { Address, Hex } from "viem";
+import type { MarketId } from '@morpho-org/blue-sdk';
+import type { Address, Hex } from 'viem';
 
 /** Every operation type; source of `OperationType`. */
 export const OPERATION_TYPES = [
-  "blueSupply",
-  "blueWithdraw",
-  "blueSupplyCollateral",
-  "blueBorrow",
-  "blueSupplyCollateralBorrow",
-  "blueRepay",
-  "blueWithdrawCollateral",
-  "blueRepayWithdrawCollateral",
-  "blueRefinance",
-  "vaultV1Deposit",
-  "vaultV2Deposit",
-  "vaultV1Withdraw",
-  "vaultV2Withdraw",
-  "vaultV1Redeem",
-  "vaultV2Redeem",
-  "vaultV2ForceWithdraw",
-  "vaultV2ForceRedeem",
-  "vaultV1InKindRedeem",
-  "vaultV2InKindRedeem",
-  "vaultV1MigrateToV2",
-  "midnightSupplyCollateral",
-  "midnightSupplyCollateralBatch",
-  "midnightWithdrawCollateralBatch",
-  "midnightSupplyCollateralMakeBorrow",
-  "midnightSupplyBlueMakeLend",
-  "midnightRedeem",
-  "midnightTakeLend",
-  "midnightTakeBorrow",
-  "midnightTakeWithdraw",
+  'blueSupply',
+  'blueWithdraw',
+  'blueSupplyCollateral',
+  'blueBorrow',
+  'blueSupplyCollateralBorrow',
+  'blueRepay',
+  'blueWithdrawCollateral',
+  'blueRepayWithdrawCollateral',
+  'blueRefinance',
+  'vaultV1Deposit',
+  'vaultV2Deposit',
+  'vaultV1Withdraw',
+  'vaultV2Withdraw',
+  'vaultV1Redeem',
+  'vaultV2Redeem',
+  'vaultV2ForceWithdraw',
+  'vaultV2ForceRedeem',
+  'vaultV1InKindRedeem',
+  'vaultV2InKindRedeem',
+  'vaultV1MigrateToV2',
+  'midnightSupplyCollateral',
+  'midnightSupplyCollateralBatch',
+  'midnightWithdrawCollateralBatch',
+  'midnightSupplyCollateralMakeBorrow',
+  'midnightSupplyBlueMakeLend',
+  'midnightRedeem',
+  'midnightTakeLend',
+  'midnightTakeBorrow',
+  'midnightTakeWithdraw',
   /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
-  "midnightAdapterSell",
+  'midnightAdapterSell',
   /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
-  "midnightAdapterBuy",
-  "midnightSupplyCollateralTakeBorrow",
-  "midnightRepayWithdrawCollateral",
-  "midnightTakeRepayWithdrawCollateral",
+  'midnightAdapterBuy',
+  'midnightSupplyCollateralTakeBorrow',
+  'midnightRepayWithdrawCollateral',
+  'midnightTakeRepayWithdrawCollateral',
 ] as const;
 
 /** Discriminator for operations and their limits. */
@@ -81,32 +81,31 @@ export interface MidnightCollateralAmount {
 
 /** Operations acting on one Blue market; source of `BlueMarketOperationType`. */
 export const BLUE_MARKET_OPERATION_TYPES = [
-  "blueSupply",
-  "blueWithdraw",
-  "blueSupplyCollateral",
-  "blueBorrow",
-  "blueSupplyCollateralBorrow",
-  "blueRepay",
-  "blueWithdrawCollateral",
-  "blueRepayWithdrawCollateral",
+  'blueSupply',
+  'blueWithdraw',
+  'blueSupplyCollateral',
+  'blueBorrow',
+  'blueSupplyCollateralBorrow',
+  'blueRepay',
+  'blueWithdrawCollateral',
+  'blueRepayWithdrawCollateral',
 ] as const satisfies readonly OperationType[];
 
 /** Operations acting on one Blue market. */
-export type BlueMarketOperationType =
-  (typeof BLUE_MARKET_OPERATION_TYPES)[number];
+export type BlueMarketOperationType = (typeof BLUE_MARKET_OPERATION_TYPES)[number];
 
 /** Operations acting on one vault (V1 or V2); source of `VaultOperationType`. */
 export const VAULT_OPERATION_TYPES = [
-  "vaultV1Deposit",
-  "vaultV2Deposit",
-  "vaultV1Withdraw",
-  "vaultV2Withdraw",
-  "vaultV1Redeem",
-  "vaultV2Redeem",
-  "vaultV2ForceWithdraw",
-  "vaultV2ForceRedeem",
-  "vaultV1InKindRedeem",
-  "vaultV2InKindRedeem",
+  'vaultV1Deposit',
+  'vaultV2Deposit',
+  'vaultV1Withdraw',
+  'vaultV2Withdraw',
+  'vaultV1Redeem',
+  'vaultV2Redeem',
+  'vaultV2ForceWithdraw',
+  'vaultV2ForceRedeem',
+  'vaultV1InKindRedeem',
+  'vaultV2InKindRedeem',
 ] as const satisfies readonly OperationType[];
 
 /** Operations acting on one vault (V1 or V2). */
@@ -121,7 +120,7 @@ export interface BlueMarketOperationSubject {
 
 /** Subject of a Blue refinance between two markets. */
 export interface BlueRefinanceSubject {
-  readonly operation: "blueRefinance";
+  readonly operation: 'blueRefinance';
   /** Market the refinance closes. */
   readonly sourceMarketId: MarketId;
   /** Market the refinance opens. */
@@ -137,7 +136,7 @@ export interface VaultOperationSubject {
 
 /** Subject of a Vault V1 → V2 migration. */
 export interface VaultV1MigrateToV2Subject {
-  readonly operation: "vaultV1MigrateToV2";
+  readonly operation: 'vaultV1MigrateToV2';
   /** Vault the migration exits. */
   readonly sourceVault: Address;
   /** Vault the migration enters. */
@@ -147,9 +146,7 @@ export interface VaultV1MigrateToV2Subject {
 /** Subject of a Midnight collateral supply: one collateral slot of one Midnight market. */
 export interface MidnightCollateralOperationSubject {
   /** `midnightSupplyCollateralMakeBorrow` is the per-index limit for a MidnightBundlesV2 maker bundle that publishes a borrow offer root through a ratifier. */
-  readonly operation:
-    | "midnightSupplyCollateral"
-    | "midnightSupplyCollateralMakeBorrow";
+  readonly operation: 'midnightSupplyCollateral' | 'midnightSupplyCollateralMakeBorrow';
   /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
   readonly marketId: Hex;
   /** Index of the collateral in the market's `collateralParams`. */
@@ -158,7 +155,7 @@ export interface MidnightCollateralOperationSubject {
 
 /** Subject of a Midnight maker bundle that parks loan assets on Morpho Blue. */
 export interface MidnightBlueParkingSubject {
-  readonly operation: "midnightSupplyBlueMakeLend";
+  readonly operation: 'midnightSupplyBlueMakeLend';
   /** Blue loan token used to measure the sender's debit of the parked amount. */
   readonly loanToken: Address;
   /** Blue market the callback supplies into. */
@@ -169,7 +166,7 @@ export interface MidnightBlueParkingSubject {
 
 /** Subject of a direct Midnight redeem: the account's credit in one Midnight market. */
 export interface MidnightRedeemSubject {
-  readonly operation: "midnightRedeem";
+  readonly operation: 'midnightRedeem';
   /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
   readonly marketId: Hex;
 }
@@ -177,10 +174,10 @@ export interface MidnightRedeemSubject {
 /** Subject of a Midnight sell or direct collateral supply batch. */
 export interface MidnightSellSubject {
   readonly operation:
-    | "midnightSupplyCollateralBatch"
-    | "midnightTakeBorrow"
-    | "midnightTakeWithdraw"
-    | "midnightSupplyCollateralTakeBorrow";
+    | 'midnightSupplyCollateralBatch'
+    | 'midnightTakeBorrow'
+    | 'midnightTakeWithdraw'
+    | 'midnightSupplyCollateralTakeBorrow';
   /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
   readonly marketId: Hex;
 }
@@ -188,16 +185,16 @@ export interface MidnightSellSubject {
 /** Subject of Midnight collateral withdrawal, optionally combined with debt repayment. */
 export interface MidnightRepayWithdrawCollateralSubject {
   readonly operation:
-    | "midnightWithdrawCollateralBatch"
-    | "midnightRepayWithdrawCollateral"
-    | "midnightTakeRepayWithdrawCollateral";
+    | 'midnightWithdrawCollateralBatch'
+    | 'midnightRepayWithdrawCollateral'
+    | 'midnightTakeRepayWithdrawCollateral';
   /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
   readonly marketId: Hex;
 }
 
 /** Subject of a Midnight buy: one market's account net position. */
 export interface MidnightBuySubject {
-  readonly operation: "midnightTakeLend";
+  readonly operation: 'midnightTakeLend';
   /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
   readonly marketId: Hex;
 }
@@ -234,14 +231,14 @@ export type SimulationOperationSubject =
   | MidnightSellSubject
   | {
       /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
-      readonly operation: "midnightAdapterSell";
+      readonly operation: 'midnightAdapterSell';
       /** MidnightAdapter whose credit the vault sells. */
       readonly adapter: Address;
       readonly marketId: Hex;
     }
   | {
       /** The underlying MidnightAdapterBundlesV1 contract is not audited. */
-      readonly operation: "midnightAdapterBuy";
+      readonly operation: 'midnightAdapterBuy';
       /** MidnightAdapter that buys credit for the vault. */
       readonly adapter: Address;
       readonly marketId: Hex;
@@ -251,9 +248,7 @@ export type SimulationOperationSubject =
   | MidnightRepayWithdrawCollateralSubject;
 
 /** Operation subject in an input-based result; adds leverage operations, which only `SimulateInputParams` accepts. */
-export type SimulationInputOperationSubject =
-  | SimulationOperationSubject
-  | LeverageOperationSubject;
+export type SimulationInputOperationSubject = SimulationOperationSubject | LeverageOperationSubject;
 
 /** Caller-quoted net amounts in raw units over the whole bundle.
  * Every operation requires its applicable position side. Midnight Blue parking
@@ -421,9 +416,7 @@ export const QUOTE_FIELD_DIRECTION = {
   unitsSold: { output: false },
   unitsBought: { output: true },
   debtRepaid: { output: true },
-} as const satisfies Partial<
-  Record<keyof SlippageQuote, { readonly output: boolean }>
->;
+} as const satisfies Partial<Record<keyof SlippageQuote, { readonly output: boolean }>>;
 
 /** Scalar amount fields identified by the per-side `fieldChecks` report. */
 export type ScalarQuoteField = keyof typeof QUOTE_FIELD_DIRECTION;
@@ -532,10 +525,7 @@ export interface SlippageLimits {
  * resolved) and the caller's optional `sharePrice`/`position` bounds carried
  * through. Returned in the verification result.
  */
-export type CheckedSlippageLimits = Omit<
-  SlippageLimits,
-  "slippageTolerance" | "position"
-> & {
+export type CheckedSlippageLimits = Omit<SlippageLimits, 'slippageTolerance' | 'position'> & {
   /** Percentage tolerance applied only to explicitly quoted sides. */
   readonly slippageTolerance: bigint;
   /** Blue bounds, `maxCredit` alone on `midnightRedeem`, or debt and collateral bounds on `midnightRepayWithdrawCollateral` and `midnightTakeRepayWithdrawCollateral`. */
@@ -548,9 +538,7 @@ export type CheckedSlippageLimits = Omit<
    * `slippageTolerance`. Absent for quote-only operations.
    */
   readonly fieldChecks?: Readonly<
-    Partial<
-      Record<ScalarQuoteField, "exact" | "minimum" | "maximum" | "quoted">
-    >
+    Partial<Record<ScalarQuoteField, 'exact' | 'minimum' | 'maximum' | 'quoted'>>
   >;
 };
 
@@ -568,8 +556,7 @@ export type CheckedLeverageOperationLimit = LeverageOperationLimit &
   };
 
 /** An input-based operation with its derived quote and per-side checks resolved. */
-export type CheckedInputOperationLimit = InputOperationLimit &
-  CheckedSlippageLimits;
+export type CheckedInputOperationLimit = InputOperationLimit & CheckedSlippageLimits;
 
 /**
  * Checked limits for requests that may contain input-based operations.
@@ -600,31 +587,31 @@ export interface CheckedSimulationLimits {
 /** One approval, Morpho authorization, or Midnight authorization explicitly permitted by the caller. */
 export type ApprovalLimit =
   | {
-      readonly type: "token";
+      readonly type: 'token';
       readonly token: Address;
       readonly owner: Address;
       readonly spender: Address;
     }
   | {
-      readonly type: "morphoAuthorization";
+      readonly type: 'morphoAuthorization';
       readonly authorizer: Address;
       readonly authorized: Address;
     }
   | {
       /** Midnight `setIsAuthorized(authorized, true, onBehalf)`: full control of `onBehalf`'s Midnight account. */
-      readonly type: "midnightAuthorization";
+      readonly type: 'midnightAuthorization';
       readonly onBehalf: Address;
       readonly authorized: Address;
     };
 
 /** Midnight operation limits that accept a supplied market struct. @internal */
 export const MIDNIGHT_MARKET_INPUT_OPERATION_TYPES = [
-  "midnightSupplyCollateralBatch",
-  "midnightSupplyCollateral",
-  "midnightSupplyCollateralMakeBorrow",
-  "midnightTakeLend",
-  "midnightTakeBorrow",
-  "midnightSupplyCollateralTakeBorrow",
+  'midnightSupplyCollateralBatch',
+  'midnightSupplyCollateral',
+  'midnightSupplyCollateralMakeBorrow',
+  'midnightTakeLend',
+  'midnightTakeBorrow',
+  'midnightSupplyCollateralTakeBorrow',
 ] as const satisfies readonly OperationType[];
 
 type MidnightCollateralLimitFields = {
@@ -717,7 +704,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly marketId: MarketId;
       }
     | {
-        readonly type: "blueRefinance";
+        readonly type: 'blueRefinance';
         readonly sourceMarketId: MarketId;
         readonly targetMarketId: MarketId;
       }
@@ -726,17 +713,17 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly vault: Address;
       }
     | {
-        readonly type: "vaultV1MigrateToV2";
+        readonly type: 'vaultV1MigrateToV2';
         readonly sourceVault: Address;
         readonly targetVault: Address;
       }
     | (MidnightCollateralLimitFields & {
         /** Direct Midnight collateral supply limit. */
-        readonly type: "midnightSupplyCollateral";
+        readonly type: 'midnightSupplyCollateral';
       })
     | (MidnightCollateralLimitFields & {
         /** Per-index maker collateral-supply limit that publishes a borrow offer root through a ratifier. */
-        readonly type: "midnightSupplyCollateralMakeBorrow";
+        readonly type: 'midnightSupplyCollateralMakeBorrow';
       })
     | {
         /**
@@ -748,7 +735,7 @@ type QuotedOperationLimit = SlippageLimits & {
          * widen the `assetsPaid` equality; it applies to `sharesMinted`.
          * Blue parking combined with collateral supplies is unsupported.
          */
-        readonly type: "midnightSupplyBlueMakeLend";
+        readonly type: 'midnightSupplyBlueMakeLend';
         /** Loan token used to measure the wallet debit. */
         readonly loanToken: Address;
         /** Blue market whose callback supply shares are measured. */
@@ -761,14 +748,14 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly assetReceived?: never;
       }
     | {
-        readonly type: "midnightRedeem";
+        readonly type: 'midnightRedeem';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /** Bound on the credit left after the bundle; Blue bound fields are rejected. */
         readonly position?: MidnightPositionBounds;
       }
     | {
-        readonly type: "midnightTakeBorrow";
+        readonly type: 'midnightTakeBorrow';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /**
@@ -782,7 +769,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly position?: never;
       }
     | {
-        readonly type: "midnightTakeWithdraw";
+        readonly type: 'midnightTakeWithdraw';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /** Sells always measure the sender; an `account` key is rejected, even when `undefined`. */
@@ -796,7 +783,7 @@ type QuotedOperationLimit = SlippageLimits & {
          * `assetsReceived` (minimum loan tokens paid to its parent vault).
          * The underlying MidnightAdapterBundlesV1 contract is not audited.
          */
-        readonly type: "midnightAdapterSell";
+        readonly type: 'midnightAdapterSell';
         readonly adapter: Address;
         /**
          * Vault V2 the order sells for. `simulate` reads the adapter's `parentVault()` at the pinned block and
@@ -817,7 +804,7 @@ type QuotedOperationLimit = SlippageLimits & {
          * takes pay) and `unitsBought` (minimum increase in the adapter's net
          * position). The underlying MidnightAdapterBundlesV1 contract is not audited.
          */
-        readonly type: "midnightAdapterBuy";
+        readonly type: 'midnightAdapterBuy';
         readonly adapter: Address;
         /**
          * Vault V2 the order buys for. `simulate` reads the adapter's `parentVault()` at the pinned block and
@@ -839,7 +826,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly position?: never;
       }
     | {
-        readonly type: "midnightSupplyCollateralTakeBorrow";
+        readonly type: 'midnightSupplyCollateralTakeBorrow';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`), not a Blue market id. */
         readonly marketId: Hex;
         /**
@@ -857,7 +844,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly assetReceived?: never;
       }
     | {
-        readonly type: "midnightRepayWithdrawCollateral";
+        readonly type: 'midnightRepayWithdrawCollateral';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /** Repay-withdraw always measures the sender and rejects any explicit `account`. */
@@ -870,7 +857,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly position?: MidnightDebtPositionBounds;
       }
     | {
-        readonly type: "midnightTakeRepayWithdrawCollateral";
+        readonly type: 'midnightTakeRepayWithdrawCollateral';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /** Take repay-withdraw always measures the sender and rejects any explicit `account`. */
@@ -884,7 +871,7 @@ type QuotedOperationLimit = SlippageLimits & {
       }
     | {
         /** Direct collateral supply batch, measured per index and per token. */
-        readonly type: "midnightSupplyCollateralBatch";
+        readonly type: 'midnightSupplyCollateralBatch';
         /** Midnight market id. */
         readonly marketId: Hex;
         /** Market struct when the simulation creates the market. */
@@ -902,7 +889,7 @@ type QuotedOperationLimit = SlippageLimits & {
       }
     | {
         /** Direct collateral withdrawal batch, measured on the owner and receiver. */
-        readonly type: "midnightWithdrawCollateralBatch";
+        readonly type: 'midnightWithdrawCollateralBatch';
         /** Midnight market id. */
         readonly marketId: Hex;
         /** Direct batches measure the simulation owner. */
@@ -915,7 +902,7 @@ type QuotedOperationLimit = SlippageLimits & {
         readonly position?: never;
       }
     | {
-        readonly type: "midnightTakeLend";
+        readonly type: 'midnightTakeLend';
         /** Midnight market id (`MidnightMarketUtils.toId(marketParams)`). */
         readonly marketId: Hex;
         /**
@@ -942,7 +929,7 @@ export type AssetsOrShares =
   | { readonly shares: bigint; readonly assets?: never };
 
 /** Repayment by an exact amount, or the owner's entire before-state debt. */
-export type RepayInputs = AssetsOrShares | "full";
+export type RepayInputs = AssetsOrShares | 'full';
 
 /** Typed user amounts for operations with pinned-block derivations. */
 export interface OperationInputs {
@@ -968,11 +955,7 @@ export interface OperationInputs {
 }
 
 /** ZeroExLeverageBundlesV1 operation types, checked against their typed inputs and 0x quote. */
-export const LEVERAGE_OPERATION_TYPES = [
-  "blueLever",
-  "blueDelever",
-  "blueLeverageClose",
-] as const;
+export const LEVERAGE_OPERATION_TYPES = ['blueLever', 'blueDelever', 'blueLeverageClose'] as const;
 
 /** A ZeroExLeverageBundlesV1 operation type. */
 export type LeverageOperationType = (typeof LEVERAGE_OPERATION_TYPES)[number];
@@ -1011,7 +994,7 @@ export type ZeroExLeverageQuote = {
   };
 } & (
   | {
-      readonly mode: "exactOutput";
+      readonly mode: 'exactOutput';
       /** Amount bought: the Lever's `minCollateralToBuy`, the Close's `minLoanOut` or the Delever's `minRepayAssets`. */
       readonly buyAmount: bigint;
       /**
@@ -1021,7 +1004,7 @@ export type ZeroExLeverageQuote = {
       readonly maxSellAmount: bigint;
     }
   | {
-      readonly mode: "exactInput";
+      readonly mode: 'exactInput';
       /** Amount sold: the Delever's `maxCollateralToSell`. */
       readonly sellAmount: bigint;
       /** Floor on the amount bought: the Delever's `minRepayAssets`. */
@@ -1043,7 +1026,7 @@ export type LeverageOperationLimit = {
   readonly receiver?: never;
 } & (
   | {
-      readonly type: "blueLever";
+      readonly type: 'blueLever';
       /** Deposits the bundle pulls from the sender, and the native value it wraps for the sender, in base units. */
       readonly inputs: {
         /** Collateral deposited; may be zero. */
@@ -1054,15 +1037,12 @@ export type LeverageOperationLimit = {
         readonly nativeAssets?: bigint;
       };
       /** Exact-output quote buying the collateral with the loan token. */
-      readonly zeroExQuote: Extract<
-        ZeroExLeverageQuote,
-        { mode: "exactOutput" }
-      >;
+      readonly zeroExQuote: Extract<ZeroExLeverageQuote, { mode: 'exactOutput' }>;
       /** Aggregate public-allocator penalty the Lever pays, in loan-token base units; zero when omitted. */
       readonly reallocationPenalty?: bigint;
     }
   | {
-      readonly type: "blueDelever";
+      readonly type: 'blueDelever';
       readonly inputs?: never;
       /**
        * Quote selling the collateral for the loan token: exact input selling `sellAmount`, or exact output buying
@@ -1071,23 +1051,20 @@ export type LeverageOperationLimit = {
       readonly zeroExQuote: ZeroExLeverageQuote;
     }
   | {
-      readonly type: "blueLeverageClose";
+      readonly type: 'blueLeverageClose';
       readonly inputs?: never;
       /** Exact-output quote selling the collateral for the loan token; a Close requires debt at the pinned block. */
-      readonly zeroExQuote: Extract<
-        ZeroExLeverageQuote,
-        { mode: "exactOutput" }
-      >;
+      readonly zeroExQuote: Extract<ZeroExLeverageQuote, { mode: 'exactOutput' }>;
     }
 );
 
 /** Input operation types that may declare a reallocation penalty. */
 export type ReallocationPenaltyInputType =
-  | "blueBorrow"
-  | "blueWithdraw"
-  | "blueSupplyCollateralBorrow";
+  | 'blueBorrow'
+  | 'blueWithdraw'
+  | 'blueSupplyCollateralBorrow';
 
-type ReallocationRateOperation = ReallocationPenaltyInputType | "blueRefinance";
+type ReallocationRateOperation = ReallocationPenaltyInputType | 'blueRefinance';
 
 type ReallocationRateLimit =
   | ({
@@ -1098,43 +1075,35 @@ type ReallocationRateLimit =
       readonly maxReallocationPenaltyBps?: never;
     };
 
-type ReallocationRateCap<T extends OperationType = ReallocationRateOperation> =
-  {
-    /**
-     * Optional integer cap (0–200 bps) on each Public Allocator leg in matching
-     * direct Blue bundle calls. Pass the original intent's cap (or 0 if omitted).
-     */
-    readonly maxReallocationPenaltyBps?: T extends ReallocationRateOperation
-      ? number
-      : never;
-  };
+type ReallocationRateCap<T extends OperationType = ReallocationRateOperation> = {
+  /**
+   * Optional integer cap (0–200 bps) on each Public Allocator leg in matching
+   * direct Blue bundle calls. Pass the original intent's cap (or 0 if omitted).
+   */
+  readonly maxReallocationPenaltyBps?: T extends ReallocationRateOperation ? number : never;
+};
 
 /** Input operation types without an integrator-fee-bearing leg. */
-export type FeelessInputType =
-  | "blueSupplyCollateral"
-  | "blueWithdrawCollateral";
+export type FeelessInputType = 'blueSupplyCollateral' | 'blueWithdrawCollateral';
 
 /** Operations whose payout may pay an allocator charge. @internal */
 export const REALLOCATION_PENALTY_TYPES = [
-  "blueBorrow",
-  "blueWithdraw",
-  "blueSupplyCollateralBorrow",
+  'blueBorrow',
+  'blueWithdraw',
+  'blueSupplyCollateralBorrow',
 ] as const satisfies readonly ReallocationPenaltyInputType[];
 
 /** Operations without an integrator-fee-bearing leg. @internal */
 export const FEELESS_INPUT_TYPES = [
-  "blueSupplyCollateral",
-  "blueWithdrawCollateral",
+  'blueSupplyCollateral',
+  'blueWithdrawCollateral',
 ] as const satisfies readonly FeelessInputType[];
 
 /** Input-based limits; quote sides override derivations and alone use tolerance. */
 export type InputOperationLimit = {
-  [T in keyof OperationInputs]: Omit<SlippageLimits, "quote"> &
+  [T in keyof OperationInputs]: Omit<SlippageLimits, 'quote'> &
     ReallocationRateCap<T> &
-    Pick<
-      OperationLimit,
-      "account" | "receiver" | "assetPaid" | "assetReceived"
-    > & {
+    Pick<OperationLimit, 'account' | 'receiver' | 'assetPaid' | 'assetReceived'> & {
       /** Operation to derive independently from typed amounts and pinned-block state. */
       readonly type: T;
       /** User-selected amounts, independent of the builder and calldata. */
@@ -1144,10 +1113,8 @@ export type InputOperationLimit = {
       /** WAD-scaled integrator fee, default zero. Not a user-selected amount. */
       readonly referralFee?: T extends FeelessInputType ? never : bigint;
       /** Declared aggregate allocator charge in loan-token base units, default zero. */
-      readonly reallocationPenalty?: T extends ReallocationPenaltyInputType
-        ? bigint
-        : never;
-    } & (T extends "vaultV1MigrateToV2"
+      readonly reallocationPenalty?: T extends ReallocationPenaltyInputType ? bigint : never;
+    } & (T extends 'vaultV1MigrateToV2'
       ? {
           /** Vault whose shares are burned. */
           readonly sourceVault: Address;
@@ -1191,11 +1158,7 @@ export interface SimulationLimits {
 
 /** Caller-selected quoted or input-based operations; input sides derive at the pinned block. */
 export interface SimulationInputLimits {
-  readonly operations: readonly (
-    | OperationLimit
-    | InputOperationLimit
-    | LeverageOperationLimit
-  )[];
+  readonly operations: readonly (OperationLimit | InputOperationLimit | LeverageOperationLimit)[];
   /** Exact transaction effects. Empty operations require at least one validated effect. */
   readonly effects?: readonly SimulationEffect[];
   /**
@@ -1211,26 +1174,26 @@ export type SimulationEffect = {
   readonly txIdx?: number;
 } & (
   | {
-      readonly type: "erc20Approval";
+      readonly type: 'erc20Approval';
       readonly token: Address;
       readonly owner: Address;
       readonly spender: Address;
       readonly amount: bigint;
     }
   | {
-      readonly type: "blueAuthorization";
+      readonly type: 'blueAuthorization';
       readonly authorizer: Address;
       readonly authorized: Address;
       readonly isAuthorized: boolean;
     }
   | {
-      readonly type: "midnightAuthorization";
+      readonly type: 'midnightAuthorization';
       readonly onBehalf: Address;
       readonly authorized: Address;
       readonly isAuthorized: boolean;
     }
   | {
-      readonly type: "midnightCancelOffers";
+      readonly type: 'midnightCancelOffers';
       readonly onBehalf: Address;
       readonly groups: readonly Hex[];
     }

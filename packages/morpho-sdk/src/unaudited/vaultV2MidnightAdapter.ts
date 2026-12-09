@@ -1,6 +1,6 @@
-import { MarketUtils, midnightAbi } from "@morpho-org/midnight-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { midnightAdapterAbi, vaultV2Abi } from "@morpho-org/morpho-ts/abis";
+import { MarketUtils, midnightAbi } from '@morpho-org/midnight-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { midnightAdapterAbi, vaultV2Abi } from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
   type Client,
@@ -9,12 +9,13 @@ import {
   isAddressEqual,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { getBlockNumber, getBytecode, readContract } from "viem/actions";
-import { createChainCheck } from "../actions/requirements/chainCheck.js";
-import { validateTakeDeadlineWindow } from "../entities/midnight/parse.js";
-import { validateChainId, validateReferenceTime } from "../helpers/validate.js";
-import { validateMidnightAddress } from "../helpers/validateMidnightAccount.js";
+} from 'viem';
+import { getBlockNumber, getBytecode, readContract } from 'viem/actions';
+
+import { createChainCheck } from '../actions/requirements/chainCheck.js';
+import { validateTakeDeadlineWindow } from '../entities/midnight/parse.js';
+import { validateChainId, validateReferenceTime } from '../helpers/validate.js';
+import { validateMidnightAddress } from '../helpers/validateMidnightAccount.js';
 import {
   type ActionOutput,
   type ActionRequirement,
@@ -23,7 +24,7 @@ import {
   MidnightTakeableOffersNotFillableError,
   MissingContractCodeError,
   type ReferenceTimestampParams,
-} from "../types/index.js";
+} from '../types/index.js';
 import {
   MidnightAdapterBundleNotAllocatorError,
   MidnightAdapterInsufficientCreditError,
@@ -33,23 +34,23 @@ import {
   MidnightAdapterSenderNotAllocatorError,
   MidnightAdapterVaultMismatchError,
   MidnightAdapterZeroAddressError,
-} from "./errors.js";
+} from './errors.js';
 import {
   type MidnightAdapterBuyAction,
   type MidnightAdapterBuyParams,
   midnightAdapterBuy,
-} from "./midnightAdapterBuy.js";
+} from './midnightAdapterBuy.js';
 import {
   type MidnightAdapterSellAction,
   type MidnightAdapterSellParams,
   midnightAdapterSell,
-} from "./midnightAdapterSell.js";
+} from './midnightAdapterSell.js';
 
 /**
  * Vault V2 role read for the adapter: it allocates for each offer a buy takes, and deallocates for each offer a sell
  * takes, which an allocator or a sentinel may do.
  */
-type AdapterRole = "isAllocator" | "isSentinel";
+type AdapterRole = 'isAllocator' | 'isSentinel';
 
 /**
  * Balance an order spends, checked after the roles: the adapter's Midnight credit on the order's market for a sell,
@@ -57,7 +58,7 @@ type AdapterRole = "isAllocator" | "isSentinel";
  */
 type BalanceCheck =
   | {
-      readonly type: "credit";
+      readonly type: 'credit';
       readonly market: ReturnType<typeof MarketUtils.toStruct>;
       readonly marketId: Hex;
       readonly required: bigint;
@@ -67,7 +68,7 @@ type BalanceCheck =
       readonly sellAll: boolean;
     }
   | {
-      readonly type: "idle";
+      readonly type: 'idle';
       readonly token: Address;
       readonly required: bigint;
     };
@@ -90,7 +91,7 @@ interface OrderCheck {
  * `target.minSellerAssets` for a sell of all the credit, since a unit sells for at most one asset.
  */
 const requiredCredit = (target: MidnightSellTarget) => {
-  if (target.type === "assets") {
+  if (target.type === 'assets') {
     return target.assets;
   }
   return target.units === maxUint256 ? target.minSellerAssets : target.units;
@@ -98,7 +99,7 @@ const requiredCredit = (target: MidnightSellTarget) => {
 
 /** Returns a settled read's value, or rethrows the read's own failure. */
 const settledValue = <T>(result: PromiseSettledResult<T>): T => {
-  if (result.status === "rejected") {
+  if (result.status === 'rejected') {
     throw result.reason;
   }
   return result.value;
@@ -109,14 +110,13 @@ const settledValue = <T>(result: PromiseSettledResult<T>): T => {
  * credit and the market's `withdrawable`. A sell of all the credit needs the whole credit.
  */
 const assertParLiquidity = (
-  read: Extract<BalanceRead, { readonly type: "credit" }> & {
+  read: Extract<BalanceRead, { readonly type: 'credit' }> & {
     readonly withdrawable: bigint;
   },
   context: { readonly adapter: Address; readonly chainId: number },
 ) => {
   const required = read.sellAll ? read.available : read.required;
-  const available =
-    read.withdrawable < read.available ? read.withdrawable : read.available;
+  const available = read.withdrawable < read.available ? read.withdrawable : read.available;
   if (available < required) {
     throw new MidnightAdapterInsufficientParLiquidityError({
       ...context,
@@ -141,7 +141,7 @@ const assertBalance = (
   }
   const { adapter, vault, chainId } = context;
   const { required, available } = read;
-  if (read.type === "credit") {
+  if (read.type === 'credit') {
     if (available < required) {
       throw new MidnightAdapterInsufficientCreditError({
         adapter,
@@ -169,18 +169,12 @@ const assertBalance = (
  * Rejects a buy whose offers have all expired by `now`, as the Midnight take entities do: a buy has no par fallback,
  * so it would revert. Sells pass no expiries because repaid credit can fill them at par.
  */
-const assertSomeOfferLive = (
-  offerExpiries: readonly bigint[] | undefined,
-  now: bigint,
-) => {
-  if (
-    offerExpiries === undefined ||
-    offerExpiries.some((expiry) => expiry >= now)
-  ) {
+const assertSomeOfferLive = (offerExpiries: readonly bigint[] | undefined, now: bigint) => {
+  if (offerExpiries === undefined || offerExpiries.some((expiry) => expiry >= now)) {
     return;
   }
   throw new MidnightTakeableOffersNotFillableError(
-    offerExpiries.map((_, index) => ({ index, reason: "expired" })),
+    offerExpiries.map((_, index) => ({ index, reason: 'expired' })),
   );
 };
 
@@ -206,7 +200,16 @@ const assertSomeOfferLive = (
  * import { createPublicClient, http } from "viem";
  * import { base } from "viem/chains";
  * import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { Address } from "viem";
+ * import type { MarketInput } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { MidnightAdapterSellParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const adapter: Address;
+ * declare const vault: Address;
+ * declare const allocator: Address; // An allocator of the vault.
+ * declare const market: MarketInput;
+ * declare const target: MidnightAdapterSellParams["target"];
+ * declare const takeableOffers: MidnightAdapterSellParams["takeableOffers"];
  * const client = createPublicClient({ chain: base, transport: http() });
  * const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, { chainId: base.id, adapter, vault });
  * const { timestamp: now } = await client.getBlock();
@@ -244,7 +247,11 @@ export class MorphoVaultV2MidnightAdapter {
    * @example
    * ```ts
    * import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+   * import type { Address, PublicClient } from "viem";
    *
+   * declare const client: PublicClient;
+   * declare const adapter: Address;
+   * declare const vault: Address;
    * const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, { chainId: 8453, adapter, vault });
    * ```
    */
@@ -256,9 +263,9 @@ export class MorphoVaultV2MidnightAdapter {
       readonly vault: Address;
     },
   ) {
-    validateMidnightAddress("vault", params.vault);
+    validateMidnightAddress('vault', params.vault);
     if (isAddressEqual(params.vault, zeroAddress)) {
-      throw new MidnightAdapterZeroAddressError("vault");
+      throw new MidnightAdapterZeroAddressError('vault');
     }
     this.chainId = params.chainId;
     this.adapter = params.adapter;
@@ -335,7 +342,16 @@ export class MorphoVaultV2MidnightAdapter {
    * ```ts
    * import { maxUint256 } from "viem";
    * import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+   * import type { Account, Address, Chain, PublicClient, Transport, WalletClient } from "viem";
+   * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
    *
+   * declare const client: PublicClient;
+   * declare const walletClient: WalletClient<Transport, Chain, Account>;
+   * declare const adapter: Address;
+   * declare const vault: Address;
+   * declare const allocator: Address; // An allocator of the vault.
+   * declare const marketData: Market;
+   * declare const takeableOffers: Parameters<MorphoVaultV2MidnightAdapter["sell"]>[0]["takeableOffers"];
    * const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, { chainId: 8453, adapter, vault });
    * const { timestamp: now } = await client.getBlock();
    * const order = midnightAdapter.sell({
@@ -354,15 +370,15 @@ export class MorphoVaultV2MidnightAdapter {
    * ```
    */
   public sell(
-    params: Omit<MidnightAdapterSellParams, "chainId" | "adapter" | "vault"> & {
+    params: Omit<MidnightAdapterSellParams, 'chainId' | 'adapter' | 'vault'> & {
       readonly userAddress: Address;
     } & ReferenceTimestampParams,
   ): ActionOutput<MidnightAdapterSellAction, undefined, undefined> {
     const { userAddress, now, ...order } = params;
     validateChainId(this.client.chain?.id, this.chainId);
-    validateMidnightAddress("userAddress", userAddress);
+    validateMidnightAddress('userAddress', userAddress);
     if (isAddressEqual(userAddress, zeroAddress)) {
-      throw new MidnightAdapterZeroAddressError("userAddress");
+      throw new MidnightAdapterZeroAddressError('userAddress');
     }
     const tx = midnightAdapterSell({
       ...order,
@@ -374,16 +390,14 @@ export class MorphoVaultV2MidnightAdapter {
       userAddress,
       deadline: order.deadline,
       now,
-      adapterRoles:
-        order.takeableOffers.length === 0 ? [] : ["isAllocator", "isSentinel"],
+      adapterRoles: order.takeableOffers.length === 0 ? [] : ['isAllocator', 'isSentinel'],
       balance: {
-        type: "credit",
+        type: 'credit',
         market: MarketUtils.toStruct(order.market),
         marketId: tx.action.args.market,
         required: requiredCredit(order.target),
         parOnly: order.takeableOffers.length === 0,
-        sellAll:
-          order.target.type === "units" && order.target.units === maxUint256,
+        sellAll: order.target.type === 'units' && order.target.units === maxUint256,
       },
     });
   }
@@ -447,7 +461,16 @@ export class MorphoVaultV2MidnightAdapter {
    * @example
    * ```ts
    * import { MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
+   * import type { Account, Address, Chain, PublicClient, Transport, WalletClient } from "viem";
+   * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
    *
+   * declare const client: PublicClient;
+   * declare const walletClient: WalletClient<Transport, Chain, Account>;
+   * declare const adapter: Address;
+   * declare const vault: Address;
+   * declare const allocator: Address; // An allocator of the vault.
+   * declare const marketData: Market;
+   * declare const takeableOffers: Parameters<MorphoVaultV2MidnightAdapter["buy"]>[0]["takeableOffers"];
    * const midnightAdapter = new MorphoVaultV2MidnightAdapter(client, { chainId: 8453, adapter, vault });
    * const { timestamp: now } = await client.getBlock();
    * const order = midnightAdapter.buy({
@@ -468,15 +491,15 @@ export class MorphoVaultV2MidnightAdapter {
    * ```
    */
   public buy(
-    params: Omit<MidnightAdapterBuyParams, "chainId" | "adapter" | "vault"> & {
+    params: Omit<MidnightAdapterBuyParams, 'chainId' | 'adapter' | 'vault'> & {
       readonly userAddress: Address;
     } & ReferenceTimestampParams,
   ): ActionOutput<MidnightAdapterBuyAction, undefined, undefined> {
     const { userAddress, now, ...order } = params;
     validateChainId(this.client.chain?.id, this.chainId);
-    validateMidnightAddress("userAddress", userAddress);
+    validateMidnightAddress('userAddress', userAddress);
     if (isAddressEqual(userAddress, zeroAddress)) {
-      throw new MidnightAdapterZeroAddressError("userAddress");
+      throw new MidnightAdapterZeroAddressError('userAddress');
     }
     const tx = midnightAdapterBuy({
       ...order,
@@ -488,12 +511,12 @@ export class MorphoVaultV2MidnightAdapter {
       userAddress,
       deadline: order.deadline,
       now,
-      adapterRoles: ["isAllocator"],
+      adapterRoles: ['isAllocator'],
       offerExpiries: order.takeableOffers.map(({ offer }) => offer.expiry),
       balance:
-        order.target.type === "assets" && order.funding.type === "idle"
+        order.target.type === 'assets' && order.funding.type === 'idle'
           ? {
-              type: "idle",
+              type: 'idle',
               token: MarketUtils.toStruct(order.market).loanToken,
               required: order.target.assets,
             }
@@ -502,10 +525,7 @@ export class MorphoVaultV2MidnightAdapter {
   }
 
   /** Rejects a stale or too-distant deadline, then returns the lazy handle over the already-built `tx`. */
-  private handle<TTx extends { readonly to: Address }>(
-    tx: TTx,
-    order: OrderCheck,
-  ) {
+  private handle<TTx extends { readonly to: Address }>(tx: TTx, order: OrderCheck) {
     const createdAt = order.now ?? Time.timestamp();
     validateReferenceTime(createdAt);
     validateTakeDeadlineWindow(order.deadline, createdAt);
@@ -541,17 +561,13 @@ export class MorphoVaultV2MidnightAdapter {
       address: bundle,
       blockNumber,
     });
-    if (code === undefined || code === "0x") {
-      throw new MissingContractCodeError(
-        bundle,
-        chainId,
-        "bundles.midnightAdapterBundlesV1",
-      );
+    if (code === undefined || code === '0x') {
+      throw new MissingContractCodeError(bundle, chainId, 'bundles.midnightAdapterBundlesV1');
     }
     const vault = await readContract(this.client, {
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
       blockNumber,
     });
     if (!isAddressEqual(vault, this.vault)) {
@@ -573,12 +589,12 @@ export class MorphoVaultV2MidnightAdapter {
       blockNumber,
     });
     assertBalance(balance, { adapter, vault, chainId });
-    if (balance?.type === "credit" && balance.parOnly) {
+    if (balance?.type === 'credit' && balance.parOnly) {
       // Read only once the credit suffices, so a failing read cannot hide the credit error.
       const withdrawable = await readContract(this.client, {
         address: balance.market.midnight,
         abi: midnightAbi,
-        functionName: "withdrawable",
+        functionName: 'withdrawable',
         args: [balance.marketId],
         blockNumber,
       });
@@ -615,8 +631,8 @@ export class MorphoVaultV2MidnightAdapter {
         blockNumber,
       });
     const [senderRead, bundleRead, adapterRead] = await Promise.allSettled([
-      vaultRole("isAllocator", userAddress),
-      vaultRole("isAllocator", bundle),
+      vaultRole('isAllocator', userAddress),
+      vaultRole('isAllocator', bundle),
       Promise.all(adapterRoles.map((role) => vaultRole(role, adapter))),
     ]);
     // Outcomes are inspected in the documented order, so a later failed read cannot hide an earlier denial.
@@ -649,19 +665,16 @@ export class MorphoVaultV2MidnightAdapter {
    */
   private async readBalance(
     check: BalanceCheck | undefined,
-    {
-      vault,
-      blockNumber,
-    }: { readonly vault: Address; readonly blockNumber: bigint },
+    { vault, blockNumber }: { readonly vault: Address; readonly blockNumber: bigint },
   ): Promise<BalanceRead | undefined> {
     if (check === undefined) {
       return undefined;
     }
-    if (check.type === "credit") {
+    if (check.type === 'credit') {
       const [credit] = await readContract(this.client, {
         address: check.market.midnight,
         abi: midnightAbi,
-        functionName: "updatePositionView",
+        functionName: 'updatePositionView',
         args: [check.market, check.marketId, this.adapter],
         blockNumber,
       });
@@ -670,7 +683,7 @@ export class MorphoVaultV2MidnightAdapter {
     const available = await readContract(this.client, {
       address: check.token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
       blockNumber,
     });

@@ -1,5 +1,5 @@
-import type { BigIntish, MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { BigIntish, MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
 
 /** Options controlling Vault V2 BluePublicAllocator reallocation discovery. */
 export interface VaultV2BluePublicAllocatorOptions {
@@ -105,7 +105,7 @@ export interface VaultV2BluePublicAllocatorOptions {
 export type VaultV2BlueReallocationSource =
   | {
       /** Reallocate from a Morpho Blue market. */
-      readonly type: "market";
+      readonly type: 'market';
       /** Vault V2 adapter supplying the source market. */
       readonly adapter: Address;
       /** Source market parameters. */
@@ -113,7 +113,7 @@ export type VaultV2BlueReallocationSource =
     }
   | {
       /** Allocate from vault idle liquidity without a synthetic market. */
-      readonly type: "idle";
+      readonly type: 'idle';
     };
 
 /**

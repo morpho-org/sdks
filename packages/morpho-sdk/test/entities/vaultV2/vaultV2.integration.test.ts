@@ -1,40 +1,36 @@
-import { ChainId } from "@morpho-org/blue-sdk";
-import { createPublicClient, http, parseUnits } from "viem";
-import { celo, mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { morphoViemExtension } from "../../../src/client/index.js";
-import { MAX_SLIPPAGE_TOLERANCE } from "../../../src/helpers/constant.js";
+import { ChainId } from '@morpho-org/blue-sdk';
+import { createPublicClient, http, parseUnits } from 'viem';
+import { celo, mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { morphoViemExtension } from '../../../src/client/index.js';
+import { MAX_SLIPPAGE_TOLERANCE } from '../../../src/helpers/constant.js';
 import {
   ChainWNativeMissingError,
   ExcessiveSlippageToleranceError,
   NegativeInputError,
   VaultAddressMismatchError,
-} from "../../../src/types/index.js";
+} from '../../../src/types/index.js';
 import {
   AvantgardeWethConservativeVaultV2,
   SkyMoneyUsdcRiskCapitalVaultV2,
-} from "../../fixtures/vaultV2.js";
-import { seedVaultV2DeadDeposits } from "../../helpers/vaultV2.js";
-import { test } from "../../setup.js";
+} from '../../fixtures/vaultV2.js';
+import { seedVaultV2DeadDeposits } from '../../helpers/vaultV2.js';
+import { test } from '../../setup.js';
 
-describe("MorphoVaultV2 entity tests", () => {
-  describe("slippageTolerance boundary", () => {
-    test("should accept slippageTolerance of exactly 0n", async ({
-      client,
-    }) => {
+describe('MorphoVaultV2 entity tests', () => {
+  describe('slippageTolerance boundary', () => {
+    test('should accept slippageTolerance of exactly 0n', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
 
       const vaultData = await seedVaultV2DeadDeposits(client, vault);
       const result = vault.deposit({
-        amount: parseUnits("100", 6),
+        amount: parseUnits('100', 6),
         userAddress: client.account.address,
         vaultData,
         slippageTolerance: 0n,
@@ -48,7 +44,7 @@ describe("MorphoVaultV2 entity tests", () => {
       expect(tx.value).toBe(0n);
     });
 
-    test("should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE", async ({
+    test('should accept slippageTolerance of exactly MAX_SLIPPAGE_TOLERANCE', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -56,14 +52,11 @@ describe("MorphoVaultV2 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
 
       const vaultData = await seedVaultV2DeadDeposits(client, vault);
       const result = vault.deposit({
-        amount: parseUnits("100", 6),
+        amount: parseUnits('100', 6),
         userAddress: client.account.address,
         vaultData,
         slippageTolerance: MAX_SLIPPAGE_TOLERANCE,
@@ -77,7 +70,7 @@ describe("MorphoVaultV2 entity tests", () => {
       expect(tx.value).toBe(0n);
     });
 
-    test("should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX", async ({
+    test('should throw ExcessiveSlippageToleranceError when slippageTolerance exceeds MAX', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -85,15 +78,12 @@ describe("MorphoVaultV2 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
 
       const vaultData = await seedVaultV2DeadDeposits(client, vault);
       expect(() =>
         vault.deposit({
-          amount: parseUnits("100", 6),
+          amount: parseUnits('100', 6),
           userAddress: client.account.address,
           vaultData,
           slippageTolerance: MAX_SLIPPAGE_TOLERANCE + 1n,
@@ -101,7 +91,7 @@ describe("MorphoVaultV2 entity tests", () => {
       ).toThrow(ExcessiveSlippageToleranceError);
     });
 
-    test("should throw NegativeInputError when slippageTolerance is negative", async ({
+    test('should throw NegativeInputError when slippageTolerance is negative', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -109,15 +99,12 @@ describe("MorphoVaultV2 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
 
       const vaultData = await seedVaultV2DeadDeposits(client, vault);
       expect(() =>
         vault.deposit({
-          amount: parseUnits("100", 6),
+          amount: parseUnits('100', 6),
           userAddress: client.account.address,
           vaultData,
           slippageTolerance: -1n,
@@ -126,8 +113,8 @@ describe("MorphoVaultV2 entity tests", () => {
     });
   });
 
-  describe("nativeAmount validation", () => {
-    test("should throw VaultAddressMismatchError when data belongs to a different vault", async ({
+  describe('nativeAmount validation', () => {
+    test('should throw VaultAddressMismatchError when data belongs to a different vault', async ({
       client,
     }) => {
       const morphoClient = client.extend(
@@ -135,10 +122,7 @@ describe("MorphoVaultV2 entity tests", () => {
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
       const vaultData = await morphoClient
         .vaultV2(AvantgardeWethConservativeVaultV2.address, mainnet.id)
         .getData();
@@ -152,18 +136,13 @@ describe("MorphoVaultV2 entity tests", () => {
       ).toThrow(VaultAddressMismatchError);
     });
 
-    test("should throw NegativeInputError for negative amount", async ({
-      client,
-    }) => {
+    test('should throw NegativeInputError for negative amount', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        SkyMoneyUsdcRiskCapitalVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, mainnet.id);
       const vaultData = await vault.getData();
 
       expect(() =>
@@ -175,18 +154,13 @@ describe("MorphoVaultV2 entity tests", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test("should throw NegativeInputError for negative nativeAmount", async ({
-      client,
-    }) => {
+    test('should throw NegativeInputError for negative nativeAmount', async ({ client }) => {
       const morphoClient = client.extend(
         morphoViemExtension({
           supportSignature: true,
         }),
       ).morpho;
-      const vault = morphoClient.vaultV2(
-        AvantgardeWethConservativeVaultV2.address,
-        mainnet.id,
-      );
+      const vault = morphoClient.vaultV2(AvantgardeWethConservativeVaultV2.address, mainnet.id);
 
       const vaultData = await vault.getData();
       expect(() =>
@@ -198,17 +172,14 @@ describe("MorphoVaultV2 entity tests", () => {
       ).toThrow(NegativeInputError);
     });
 
-    test("should throw ChainWNativeMissingError when native deposit is requested on a chain without wNative", () => {
+    test('should throw ChainWNativeMissingError when native deposit is requested on a chain without wNative', () => {
       const publicClient = createPublicClient({
         chain: celo,
-        transport: http("https://rpc.example"),
+        transport: http('https://rpc.example'),
       });
       const vault = publicClient
         .extend(morphoViemExtension())
-        .morpho.vaultV2(
-          SkyMoneyUsdcRiskCapitalVaultV2.address,
-          ChainId.CeloMainnet,
-        );
+        .morpho.vaultV2(SkyMoneyUsdcRiskCapitalVaultV2.address, ChainId.CeloMainnet);
 
       expect(() =>
         vault.deposit({

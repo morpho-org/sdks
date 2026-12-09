@@ -1,6 +1,8 @@
-import { parseEther } from "viem";
-import { UnsupportedPreLiquidationParamsError } from "./errors.js";
-import type { BigIntish } from "./types.js";
+import { parseEther } from 'viem';
+
+import type { BigIntish } from './types.js';
+
+import { UnsupportedPreLiquidationParamsError } from './errors.js';
 
 /**
  * Default PreLiquidation parameter registry keyed by Morpho Blue LLTV.
@@ -9,17 +11,17 @@ import type { BigIntish } from "./types.js";
  */
 export const defaultPreLiquidationParamsRegistry = new Map([
   [
-    parseEther("0.385"),
+    parseEther('0.385'),
     {
       preLltv: 30_1514568055515563n,
       preLCF1: 22637943984157107n,
       preLCF2: 34_9673199983645648n,
-      preLIF1: parseEther("1.15"),
-      preLIF2: parseEther("1.15"),
+      preLIF1: parseEther('1.15'),
+      preLIF2: parseEther('1.15'),
     },
   ],
   [
-    parseEther("0.625"),
+    parseEther('0.625'),
     {
       preLltv: 56_2591950487445723n,
       preLCF1: 7543182567291709n,
@@ -29,7 +31,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.77"),
+    parseEther('0.77'),
     {
       preLltv: 72_7366070175296029n,
       preLCF1: 3706417131700377n,
@@ -39,7 +41,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.86"),
+    parseEther('0.86'),
     {
       preLltv: 83_2603694978499652n,
       preLCF1: 2001493508968667n,
@@ -49,7 +51,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.915"),
+    parseEther('0.915'),
     {
       preLltv: 89_7868776651447149n,
       preLCF1: 1135586186384195n,
@@ -59,7 +61,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.945"),
+    parseEther('0.945'),
     {
       preLltv: 93_3746617913300027n,
       preLCF1: 709220796660800n,
@@ -69,7 +71,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.965"),
+    parseEther('0.965'),
     {
       preLltv: 95_7768981497388846n,
       preLCF1: 441038514876104n,
@@ -79,7 +81,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
     },
   ],
   [
-    parseEther("0.98"),
+    parseEther('0.98'),
     {
       preLltv: 97_5838577830248552n,
       preLCF1: 247773050273784n,
@@ -107,7 +109,7 @@ export const defaultPreLiquidationParamsRegistry = new Map([
  * ```
  */
 export const getDefaultPreLiquidationParams = (lltv: BigIntish) => {
-  // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+  // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
   lltv = BigInt(lltv);
 
   const defaultParams = defaultPreLiquidationParamsRegistry.get(lltv);

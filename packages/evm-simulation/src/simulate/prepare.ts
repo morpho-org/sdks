@@ -1,17 +1,15 @@
-import { blueAbi, midnightAbi } from "@morpho-org/morpho-sdk/abis";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData, erc20Abi, getAddress } from "viem";
-import { SimulationValidationError } from "../errors.js";
-import type { SimulationTransaction } from "../types.js";
-import type { SimulationExecution } from "./backends/parse-response.js";
-import {
-  DEPOSIT_TOPIC,
-  TRANSFER_TOPIC,
-  WITHDRAWAL_TOPIC,
-} from "./parsing/transfers.js";
-import type { ParsedRequest } from "./request/parse-request.js";
+import { blueAbi, midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, erc20Abi, getAddress } from 'viem';
 
-// biome-ignore lint/complexity/useMaxParams: lookup helpers read clearest with positional arguments
+import type { SimulationTransaction } from '../types.js';
+import type { SimulationExecution } from './backends/parse-response.js';
+import type { ParsedRequest } from './request/parse-request.js';
+
+import { SimulationValidationError } from '../errors.js';
+import { DEPOSIT_TOPIC, TRANSFER_TOPIC, WITHDRAWAL_TOPIC } from './parsing/transfers.js';
+
+// oxlint-disable-next-line eslint/max-params -- lookup helpers read clearest with positional arguments
 const approvalTx = (
   owner: Address,
   token: Address,
@@ -22,7 +20,7 @@ const approvalTx = (
   to: token,
   data: encodeFunctionData({
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [spender, amount],
   }),
   value: 0n,
@@ -56,8 +54,8 @@ export interface PlannedPreparation {
  * @internal
  */
 export function prepareAuthorizations(params: {
-  readonly authorizations: ParsedRequest["authorizations"];
-  readonly owner: ParsedRequest["owner"];
+  readonly authorizations: ParsedRequest['authorizations'];
+  readonly owner: ParsedRequest['owner'];
   readonly morpho: Address;
   readonly midnight: Address;
 }): readonly PlannedPreparation[] {
@@ -69,57 +67,45 @@ export function prepareAuthorizations(params: {
     const calls: (SimulationTransaction & { readonly value: bigint })[] = [];
 
     switch (auth.type) {
-      case "erc20Approval":
+      case 'erc20Approval':
         calls.push(approvalTx(owner, auth.token, auth.spender, auth.amount));
         break;
-      case "erc2612Permit": {
+      case 'erc2612Permit': {
         const { message, domain } = auth.typedData;
-        calls.push(
-          approvalTx(
-            owner,
-            domain.verifyingContract,
-            message.spender,
-            message.value,
-          ),
-        );
+        calls.push(approvalTx(owner, domain.verifyingContract, message.spender, message.value));
         break;
       }
-      case "permit2SignatureTransfer": {
+      case 'permit2SignatureTransfer': {
         const { message } = auth.typedData;
         calls.push(
-          approvalTx(
-            owner,
-            message.permitted.token,
-            message.spender,
-            message.permitted.amount,
-          ),
+          approvalTx(owner, message.permitted.token, message.spender, message.permitted.amount),
         );
         break;
       }
-      case "blueAuthorization":
-      case "blueAuthorizationSignature": {
+      case 'blueAuthorization':
+      case 'blueAuthorizationSignature': {
         const { authorized, isAuthorized } =
-          auth.type === "blueAuthorization" ? auth : auth.typedData.message;
+          auth.type === 'blueAuthorization' ? auth : auth.typedData.message;
         calls.push({
           from: owner,
           to: getAddress(morpho),
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "setAuthorization",
+            functionName: 'setAuthorization',
             args: [authorized, isAuthorized],
           }),
           value: 0n,
         });
         break;
       }
-      case "midnightAuthorizationSignature": {
+      case 'midnightAuthorizationSignature': {
         const { authorized, isAuthorized } = auth.typedData.message;
         calls.push({
           from: owner,
           to: getAddress(midnight),
           data: encodeFunctionData({
             abi: midnightAbi,
-            functionName: "setIsAuthorized",
+            functionName: 'setIsAuthorized',
             args: [authorized, isAuthorized, owner],
           }),
           value: 0n,
@@ -148,11 +134,11 @@ export function prepareAuthorizations(params: {
  * @internal
  */
 export function findPreparationTransferFailures(
-  calls: SimulationExecution["calls"],
+  calls: SimulationExecution['calls'],
 ): readonly SimulationValidationError[] {
   const failures: SimulationValidationError[] = [];
   for (const { planned, result } of calls) {
-    if (planned.type !== "preparation") {
+    if (planned.type !== 'preparation') {
       continue;
     }
     if (

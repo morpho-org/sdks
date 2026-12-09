@@ -1,4 +1,4 @@
-import { type BigIntish, deepFreeze } from "@morpho-org/morpho-ts";
+import { type BigIntish, deepFreeze } from '@morpho-org/morpho-ts';
 import {
   type Address,
   decodeAbiParameters,
@@ -9,66 +9,57 @@ import {
   keccak256,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { priceRatifierV1Abi } from "../abis.js";
-import { PRICE_RATIFIER_V1_OFFER_TYPEHASH } from "../constants.js";
-import { InvalidTreeError } from "../errors.js";
-import { MarketUtils } from "../market/index.js";
-import {
-  type IOffer,
-  Offer,
-  type OfferStruct,
-  OfferUtils,
-} from "../offers/index.js";
-import { GroupUtils } from "./GroupUtils.js";
-import {
-  EMPTY_OFFER_STRUCT,
-  isEmptyOfferStruct,
-  isZeroAddress,
-} from "./offerStructInternal.js";
-import type { Payload } from "./Payload.js";
+} from 'viem';
+
+import type { Payload } from './Payload.js';
+import type { TreeData, TreeSnapshot } from './treeTypes.js';
+
+import { priceRatifierV1Abi } from '../abis.js';
+import { PRICE_RATIFIER_V1_OFFER_TYPEHASH } from '../constants.js';
+import { InvalidTreeError } from '../errors.js';
+import { MarketUtils } from '../market/index.js';
+import { type IOffer, Offer, type OfferStruct, OfferUtils } from '../offers/index.js';
+import { GroupUtils } from './GroupUtils.js';
+import { EMPTY_OFFER_STRUCT, isEmptyOfferStruct, isZeroAddress } from './offerStructInternal.js';
 import {
   assertRatifierV1Address,
   assertRatifierV1Taker,
   assignRatifierV1Groups,
   buildRatifierV1Descriptor,
   resolveRatifierV1Tree,
-} from "./ratifierV1Internal.js";
-import { type TreeProof, TreeUtils } from "./TreeUtils.js";
-import { requireTreeItem } from "./treeMathInternal.js";
-import type { TreeData, TreeSnapshot } from "./treeTypes.js";
+} from './ratifierV1Internal.js';
+import { requireTreeItem } from './treeMathInternal.js';
+import { type TreeProof, TreeUtils } from './TreeUtils.js';
 
 const priceRatifierV1DataAbi = [
-  { name: "root", type: "bytes32" },
-  { name: "leafIndex", type: "uint256" },
-  { name: "proof", type: "bytes32[]" },
-  { name: "allowedTaker", type: "address" },
+  { name: 'root', type: 'bytes32' },
+  { name: 'leafIndex', type: 'uint256' },
+  { name: 'proof', type: 'bytes32[]' },
+  { name: 'allowedTaker', type: 'address' },
 ] as const;
 
 const priceRatifierV1LeafHashParams = [
-  { name: "typehash", type: "bytes32" },
-  { name: "marketHash", type: "bytes32" },
-  { name: "buy", type: "bool" },
-  { name: "maker", type: "address" },
-  { name: "start", type: "uint256" },
-  { name: "expiry", type: "uint256" },
-  { name: "tick", type: "uint256" },
-  { name: "allowedTaker", type: "address" },
-  { name: "group", type: "bytes32" },
-  { name: "callback", type: "address" },
-  { name: "callbackDataHash", type: "bytes32" },
-  { name: "receiverIfMakerIsSeller", type: "address" },
-  { name: "ratifier", type: "address" },
-  { name: "reduceOnly", type: "bool" },
-  { name: "maxUnits", type: "uint128" },
-  { name: "maxAssets", type: "uint128" },
-  { name: "continuousFeeCap", type: "uint256" },
+  { name: 'typehash', type: 'bytes32' },
+  { name: 'marketHash', type: 'bytes32' },
+  { name: 'buy', type: 'bool' },
+  { name: 'maker', type: 'address' },
+  { name: 'start', type: 'uint256' },
+  { name: 'expiry', type: 'uint256' },
+  { name: 'tick', type: 'uint256' },
+  { name: 'allowedTaker', type: 'address' },
+  { name: 'group', type: 'bytes32' },
+  { name: 'callback', type: 'address' },
+  { name: 'callbackDataHash', type: 'bytes32' },
+  { name: 'receiverIfMakerIsSeller', type: 'address' },
+  { name: 'ratifier', type: 'address' },
+  { name: 'reduceOnly', type: 'bool' },
+  { name: 'maxUnits', type: 'uint128' },
+  { name: 'maxAssets', type: 'uint128' },
+  { name: 'continuousFeeCap', type: 'uint256' },
 ] as const;
 
-const isPaddingEntry = (entry: {
-  readonly offer: OfferStruct;
-  readonly allowedTaker: Address;
-}) => isEmptyOfferStruct(entry.offer) && isZeroAddress(entry.allowedTaker);
+const isPaddingEntry = (entry: { readonly offer: OfferStruct; readonly allowedTaker: Address }) =>
+  isEmptyOfferStruct(entry.offer) && isZeroAddress(entry.allowedTaker);
 
 /**
  * One PriceRatifierV1 offer leaf.
@@ -127,8 +118,7 @@ export interface PriceRatifierV1LeafStruct {
  * }
  * ```
  */
-export interface PriceRatifierV1TreeDescriptor
-  extends TreeData<PriceRatifierV1LeafStruct> {}
+export interface PriceRatifierV1TreeDescriptor extends TreeData<PriceRatifierV1LeafStruct> {}
 
 /**
  * Decoded PriceRatifierV1 ratifier data.
@@ -176,7 +166,7 @@ export interface DecodedPriceRatifierV1Data extends TreeProof {
  */
 export type PriceRatifierV1TreeInput =
   | (PriceRatifierV1TreeDescriptor & { readonly type?: undefined })
-  | TreeSnapshot<"priceV1">
+  | TreeSnapshot<'priceV1'>
   | readonly PriceRatifierV1Leaf[];
 
 /**
@@ -398,7 +388,7 @@ export namespace PriceRatifierV1 {
       padding: { offer: EMPTY_OFFER_STRUCT, allowedTaker: zeroAddress },
       hashLeaf,
       ratifierOf: (leafStruct) => leafStruct.offer.ratifier,
-      label: "PriceRatifierV1",
+      label: 'PriceRatifierV1',
     });
 
     return Object.freeze({
@@ -414,10 +404,9 @@ export namespace PriceRatifierV1 {
     buildDescriptor,
     hashLeaf,
     isPadding: isPaddingEntry,
-    ratifierOf: (leafStruct: PriceRatifierV1LeafStruct) =>
-      leafStruct.offer.ratifier,
-    label: "PriceRatifierV1",
-    type: "priceV1",
+    ratifierOf: (leafStruct: PriceRatifierV1LeafStruct) => leafStruct.offer.ratifier,
+    label: 'PriceRatifierV1',
+    type: 'priceV1',
   } as const;
 
   /**
@@ -568,7 +557,7 @@ export namespace PriceRatifierV1 {
         proof: decoded.proof,
       })
     ) {
-      throw new InvalidTreeError("Ratifier data proof does not include offer.");
+      throw new InvalidTreeError('Ratifier data proof does not include offer.');
     }
 
     assertRatifierV1Taker({
@@ -709,7 +698,7 @@ export namespace PriceRatifierV1 {
       to: params.ratifier,
       data: encodeFunctionData({
         abi: priceRatifierV1Abi,
-        functionName: "setIsRootRatified",
+        functionName: 'setIsRootRatified',
         args: [params.maker, params.root, params.isRatified],
       }),
     });

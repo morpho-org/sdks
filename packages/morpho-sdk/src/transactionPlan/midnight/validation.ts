@@ -1,13 +1,13 @@
-import { InvalidBigIntInputError } from "../../types/error.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
+import { InvalidBigIntInputError } from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
 
 /** @internal Reports an invalid sell target discriminator in an input or stored recipe. */
 export function invalidSellTargetType(targetPath: string) {
   return new InvalidTransactionPlanError({
     path: `${targetPath}.type`,
-    reason: "expected assets or units",
+    reason: 'expected assets or units',
   });
 }
 
@@ -21,25 +21,25 @@ export function validateMidnightSellPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      receiver: "address",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      receiver: 'address',
+      deadline: 'uint256 bigint',
+      referralFeePct: 'uint256 bigint',
+      referralFeeRecipient: 'address',
     },
   });
   const targetPath = `${inputsPath}.target`;
   const target = getPlanObject(inputs.target, targetPath);
   switch (target.type) {
-    case "assets":
+    case 'assets':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { assets: "uint128 bigint", maxUnits: "uint128 bigint" },
+        fields: { assets: 'uint128 bigint', maxUnits: 'uint128 bigint' },
       });
       break;
-    case "units":
+    case 'units':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { units: "uint128 bigint", minSellerAssets: "uint128 bigint" },
+        fields: { units: 'uint128 bigint', minSellerAssets: 'uint128 bigint' },
       });
       break;
     default:
@@ -71,25 +71,25 @@ export function validateStoredMidnightMarket(
   validatePlanFields(market, {
     path,
     fields: {
-      chainId: "uint256 bigint",
-      midnight: "address",
-      loanToken: "address",
-      maturity: "uint256 bigint",
-      rcfThreshold: "uint256 bigint",
-      enterGate: "address",
-      liquidatorGate: "address",
+      chainId: 'uint256 bigint',
+      midnight: 'address',
+      loanToken: 'address',
+      maturity: 'uint256 bigint',
+      rcfThreshold: 'uint256 bigint',
+      enterGate: 'address',
+      liquidatorGate: 'address',
     },
   });
   if (market.chainId !== BigInt(chainId)) {
     throw new InvalidTransactionPlanError({
       path: `${path}.chainId`,
-      reason: "expected the plan chainId",
+      reason: 'expected the plan chainId',
     });
   }
   if (!Array.isArray(market.collateralParams)) {
     throw new InvalidTransactionPlanError({
       path: `${path}.collateralParams`,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, item] of market.collateralParams.entries()) {
@@ -97,10 +97,10 @@ export function validateStoredMidnightMarket(
     validatePlanFields(getPlanObject(item, collateralPath), {
       path: collateralPath,
       fields: {
-        token: "address",
-        oracle: "address",
-        lltv: "uint256 bigint",
-        liquidationCursor: "uint256 bigint",
+        token: 'address',
+        oracle: 'address',
+        lltv: 'uint256 bigint',
+        liquidationCursor: 'uint256 bigint',
       },
     });
   }
@@ -114,7 +114,7 @@ export function validateStoredMidnightFills(
   if (!Array.isArray(value)) {
     throw new InvalidTransactionPlanError({
       path,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, item] of value.entries()) {
@@ -122,27 +122,27 @@ export function validateStoredMidnightFills(
     const fill = getPlanObject(item, fillPath);
     validatePlanFields(fill, {
       path: fillPath,
-      fields: { units: "uint256 bigint", ratifierData: "hex" },
+      fields: { units: 'uint256 bigint', ratifierData: 'hex' },
     });
     const offerPath = `${fillPath}.offer`;
     const offer = getPlanObject(fill.offer, offerPath);
     validatePlanFields(offer, {
       path: offerPath,
       fields: {
-        buy: "boolean",
-        maker: "address",
-        start: "uint256 bigint",
-        expiry: "uint256 bigint",
-        tick: "uint256 bigint",
-        group: "bytes32",
-        callback: "address",
-        callbackData: "hex",
-        receiverIfMakerIsSeller: "address",
-        ratifier: "address",
-        reduceOnly: "boolean",
-        maxUnits: "uint128 bigint",
-        maxAssets: "uint128 bigint",
-        continuousFeeCap: "uint256 bigint",
+        buy: 'boolean',
+        maker: 'address',
+        start: 'uint256 bigint',
+        expiry: 'uint256 bigint',
+        tick: 'uint256 bigint',
+        group: 'bytes32',
+        callback: 'address',
+        callbackData: 'hex',
+        receiverIfMakerIsSeller: 'address',
+        ratifier: 'address',
+        reduceOnly: 'boolean',
+        maxUnits: 'uint128 bigint',
+        maxAssets: 'uint128 bigint',
+        continuousFeeCap: 'uint256 bigint',
       },
     });
     // The offer's market tuple is independently present in the quote.
@@ -160,13 +160,10 @@ export function validateStoredMidnightFills(
  * @param fields - Amount fields of the target's variant.
  * @throws {InvalidBigIntInputError} If one of `fields` is not a bigint.
  */
-export function validateMidnightTargetAmountTypes(
-  target: object,
-  fields: readonly string[],
-): void {
+export function validateMidnightTargetAmountTypes(target: object, fields: readonly string[]): void {
   for (const field of fields) {
     const value = (target as Record<string, unknown>)[field];
-    if (typeof value !== "bigint") {
+    if (typeof value !== 'bigint') {
       throw new InvalidBigIntInputError(`target.${field}`, value);
     }
   }

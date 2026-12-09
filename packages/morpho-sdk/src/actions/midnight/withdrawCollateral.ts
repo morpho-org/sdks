@@ -1,10 +1,10 @@
-import type {
-  AccrualPosition,
-  Market,
-  MarketInput,
-} from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256 } from "viem";
+import type { AccrualPosition, Market, MarketInput } from '@morpho-org/midnight-sdk';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, maxUint256 } from 'viem';
+
+import type { Metadata, MidnightWithdrawCollateralAction, Transaction } from '../../types/index.js';
+
 import {
   type MidnightMarket,
   parseMidnightAccount,
@@ -14,15 +14,10 @@ import {
   parseMidnightOwner,
   parseMidnightPositiveAmount,
   validateMidnightPositionBinding,
-} from "../../helpers/parseMidnight.js";
-import { validateMidnightReceiver } from "../../helpers/validateMidnightReceiver.js";
-import type {
-  Metadata,
-  MidnightWithdrawCollateralAction,
-  Transaction,
-} from "../../types/index.js";
-import { encodeMidnightWithdrawCollateral } from "./encode.js";
-import { snapshotMidnightMetadata } from "./parse.js";
+} from '../../helpers/parseMidnight.js';
+import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import { encodeMidnightWithdrawCollateral } from './encode.js';
+import { snapshotMidnightMetadata } from './parse.js';
 
 /** Parameters for encoding a direct Midnight collateral withdrawal. */
 export interface MidnightWithdrawCollateralParams {
@@ -60,7 +55,11 @@ export interface MidnightWithdrawCollateralParams {
  * @example
  * ```ts
  * import { midnightWithdrawCollateral } from "@morpho-org/morpho-sdk";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { Address } from "viem";
  *
+ * declare const marketData: Market;
+ * declare const user: Address;
  * const tx = midnightWithdrawCollateral({
  *   chainId: 8453,
  *   market: marketData.params,
@@ -79,8 +78,10 @@ export const midnightWithdrawCollateral = (
 const parsedWithdrawCollateral = Symbol();
 
 /** Owned inputs for the withdrawCollateral encoder. @internal */
-export interface ParsedMidnightWithdrawCollateral
-  extends Omit<MidnightWithdrawCollateralParams, "market"> {
+export interface ParsedMidnightWithdrawCollateral extends Omit<
+  MidnightWithdrawCollateralParams,
+  'market'
+> {
   readonly market: MidnightMarket;
   readonly assets: bigint;
   readonly onBehalf: Address;
@@ -92,22 +93,19 @@ export interface ParsedMidnightWithdrawCollateral
 export const parseMidnightWithdrawCollateral = (
   params: MidnightWithdrawCollateralParams,
 ): ParsedMidnightWithdrawCollateral => {
-  const address = parseMidnightAddress("onBehalf", params.onBehalf);
-  const assets = parseMidnightPositiveAmount("assets", params.assets);
+  const address = parseMidnightAddress('onBehalf', params.onBehalf);
+  const assets = parseMidnightPositiveAmount('assets', params.assets);
   const onBehalf = parseMidnightOwner(address);
 
   // Reject markets from another chain deployment before encoding the call.
   const market = parseMidnightMarket(params.market, params.chainId);
-  const collateral = parseMidnightCollateral(
-    market,
-    params.collateralIndex ?? 0n,
-  );
+  const collateral = parseMidnightCollateral(market, params.collateralIndex ?? 0n);
   const collateralIndex = collateral.index;
 
   validateMidnightReceiver({
     chainId: params.chainId,
     market: market.struct,
-    field: "receiver",
+    field: 'receiver',
     receiver: params.receiver,
   });
 
@@ -124,11 +122,10 @@ export const parseMidnightWithdrawCollateral = (
 };
 
 /** Complete raw withdrawal preparation; domain snapshots stay caller-owned. @internal */
-export interface MidnightWithdrawCollateralPreparationParams
-  extends Omit<
-    MidnightWithdrawCollateralParams,
-    "market" | "onBehalf" | "receiver"
-  > {
+export interface MidnightWithdrawCollateralPreparationParams extends Omit<
+  MidnightWithdrawCollateralParams,
+  'market' | 'onBehalf' | 'receiver'
+> {
   readonly accountAddress: Address;
   readonly marketData: Market;
   readonly positionData: AccrualPosition;
@@ -144,19 +141,12 @@ export interface MidnightWithdrawCollateralPreparationParams
 export const parseMidnightWithdrawCollateralPreparation = (
   params: MidnightWithdrawCollateralPreparationParams,
 ): ParsedMidnightWithdrawCollateral => {
-  const onBehalf = parseMidnightAccount(
-    "accountAddress",
-    params.accountAddress,
-  );
+  const onBehalf = parseMidnightAccount('accountAddress', params.accountAddress);
   const market = parseMidnightMarket(params.marketData, params.chainId);
   // Bind the supplied snapshot before interpreting its collateral balances.
   validateMidnightPositionBinding(params);
-  const collateral = parseMidnightCollateral(
-    market,
-    params.collateralIndex ?? 0n,
-  );
-  const available =
-    params.positionData.collateral[Number(collateral.index)] ?? 0n;
+  const collateral = parseMidnightCollateral(market, params.collateralIndex ?? 0n);
+  const available = params.positionData.collateral[Number(collateral.index)] ?? 0n;
   const action = parseMidnightWithdrawCollateral({
     chainId: params.chainId,
     market: market.struct,

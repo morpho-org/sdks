@@ -85,8 +85,8 @@ The return value will retain the nullability of the input value (giving priority
 >   .digits(4).of(123456789n, 4); // "$12.3456k"
 > ```
 
-
 #### `createOf`
+
 Alternatively, you can create a standalone formatting function by calling `createOf` on your populated formatter.
 
 ```typescript
@@ -144,10 +144,7 @@ format.number.of(123.45); // "123.45"
 - `.readable()`: Makes the value more readable for small numbers.
 - `.default(string)`: Sets a default value in case `value` (or `decimals`) is `null` or `undefined`. <span style="color:#C73E59">*</span>
 
-
-
-_<sub><span style="color:#C73E59">*</span> If the provided value is `null` or `undefined`, the option is ignored.</sub>_
-
+_<sub><span style="color:#C73E59">\*</span> If the provided value is `null` or `undefined`, the option is ignored.</sub>_
 
 ---
 
@@ -247,7 +244,6 @@ The `Time` utility provides a robust way to handle and convert time units in Typ
 - [**Wait**](#timewait): Pause execution for a specified amount of time.
 - [**Timestamp**](#timetimestamp): Get the current Unix timestamp as a bigint.
 
-
 ### Period Types
 
 The `Time` utility also provides types to define periods:
@@ -312,7 +308,6 @@ const days = Time.d.from.w(2); // 14
 const daysFromPeriod = Time.w.fromPeriod({unit: "w", duration: 2}); // 14
 ```
 
-
 ---
 
 ### `Time.wait`
@@ -341,7 +336,6 @@ import { Time } from "@morpho-org/morpho-ts";
 
 Time.timestamp(); // 1692671241n
 ```
-
 
 ## Development
 

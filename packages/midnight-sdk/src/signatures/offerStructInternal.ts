@@ -1,5 +1,6 @@
-import { keccak256, zeroAddress, zeroHash } from "viem";
-import { type OfferStruct, OfferUtils } from "../offers/index.js";
+import { keccak256, zeroAddress, zeroHash } from 'viem';
+
+import { type OfferStruct, OfferUtils } from '../offers/index.js';
 
 /** @internal Empty protocol offer struct used for Merkle padding. */
 export const EMPTY_OFFER_STRUCT: OfferStruct = {
@@ -20,7 +21,7 @@ export const EMPTY_OFFER_STRUCT: OfferStruct = {
   tick: 0n,
   group: zeroHash,
   callback: zeroAddress,
-  callbackData: "0x",
+  callbackData: '0x',
   receiverIfMakerIsSeller: zeroAddress,
   ratifier: zeroAddress,
   reduceOnly: false,
@@ -29,9 +30,7 @@ export const EMPTY_OFFER_STRUCT: OfferStruct = {
   continuousFeeCap: 0n,
 };
 
-const EMPTY_OFFER_DEFAULT_GROUP = keccak256(
-  OfferUtils.hashStruct(EMPTY_OFFER_STRUCT),
-);
+const EMPTY_OFFER_DEFAULT_GROUP = keccak256(OfferUtils.hashStruct(EMPTY_OFFER_STRUCT));
 
 /** @internal Returns whether an address value is the zero address. */
 export function isZeroAddress(value: string): boolean {
@@ -69,7 +68,7 @@ export function isEmptyOfferStruct(
     offer.tick === 0n &&
     hasEmptyGroup &&
     isZeroAddress(offer.callback) &&
-    offer.callbackData === "0x" &&
+    offer.callbackData === '0x' &&
     isZeroAddress(offer.receiverIfMakerIsSeller) &&
     isZeroAddress(offer.ratifier) &&
     offer.reduceOnly === false &&

@@ -4,27 +4,19 @@ import {
   type MarketId,
   MarketParams,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import {
-  getChainAddress,
-  UnsupportedChainIdError,
-} from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import {
-  type Address,
-  type Chain,
-  concatHex,
-  defineChain,
-  zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { expect, test } from "vitest";
+} from '@morpho-org/blue-sdk';
+import { getChainAddress, UnsupportedChainIdError } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { type Address, type Chain, concatHex, defineChain, zeroAddress } from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { expect, test } from 'vitest';
+
 import {
   blueAbi,
   midnightBlueBuyCallbackAbi,
   midnightBlueBuyCallbackFactoryAbi,
-} from "../../abis.js";
-import { blueWithdrawBuyCallback } from "../../actions/blue/withdrawBuyCallback.js";
+} from '../../abis.js';
+import { blueWithdrawBuyCallback } from '../../actions/blue/withdrawBuyCallback.js';
 import {
   AccrualPositionUserMismatchError,
   BlueBuyCallbackOwnerMismatchError,
@@ -38,7 +30,7 @@ import {
   MissingAccrualPositionError,
   MissingContractCodeError,
   NotBlueBuyCallbackError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   BlueSnapshotChainMismatchError,
   BlueSnapshotStateMismatchError,
@@ -46,37 +38,34 @@ import {
   InvalidTransactionPlanError,
   NonIntegerInputError,
   ZeroAccountError,
-} from "../error.js";
-import { buildTransactions } from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
-import { prepareBlueWithdrawBuyCallback } from "./withdrawBuyCallback.js";
+} from '../error.js';
+import { buildTransactions } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
+import { prepareBlueWithdrawBuyCallback } from './withdrawBuyCallback.js';
 
-const account: Address = "0x00000000000000000000000000000000000000A1";
-const otherAddress: Address = "0x00000000000000000000000000000000000000A2";
-const callbackAddress: Address = "0x00000000000000000000000000000000000000C1";
+const account: Address = '0x00000000000000000000000000000000000000A1';
+const otherAddress: Address = '0x00000000000000000000000000000000000000A2';
+const callbackAddress: Address = '0x00000000000000000000000000000000000000C1';
 const marketParams = new MarketParams({
-  loanToken: "0x0000000000000000000000000000000000000011",
-  collateralToken: "0x0000000000000000000000000000000000000012",
-  oracle: "0x0000000000000000000000000000000000000013",
-  irm: "0x0000000000000000000000000000000000000014",
+  loanToken: '0x0000000000000000000000000000000000000011',
+  collateralToken: '0x0000000000000000000000000000000000000012',
+  oracle: '0x0000000000000000000000000000000000000013',
+  irm: '0x0000000000000000000000000000000000000014',
   lltv: 860000000000000000n,
 });
 const otherMarketParams = new MarketParams({
   ...marketParams,
   lltv: 945000000000000000n,
 });
-const unhashedParams: MarketParams = Object.assign(
-  Object.create(MarketParams.prototype),
-  { ...marketParams, lltv: 945000000000000000n },
-);
+const unhashedParams: MarketParams = Object.assign(Object.create(MarketParams.prototype), {
+  ...marketParams,
+  lltv: 945000000000000000n,
+});
 // Built at runtime: the address lint checksums every hex address literal.
-const badChecksum = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed".replace(
-  "F3E9",
-  "f3E9",
-) as Address;
+const badChecksum = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'.replace('F3E9', 'f3E9') as Address;
 const unregisteredChain = defineChain({ ...mainnet, id: 999_999 });
-const blue = getChainAddress(mainnet.id, "blue");
-const factory = getChainAddress(mainnet.id, "midnightBlueBuyCallbackFactory");
+const blue = getChainAddress(mainnet.id, 'blue');
+const factory = getChainAddress(mainnet.id, 'midnightBlueBuyCallbackFactory');
 
 const positionOf = ({
   supplyShares = 10n ** 18n,
@@ -109,7 +98,7 @@ const positionOf = ({
   );
 
 const withMarketId = (position: AccrualPosition, marketId: MarketId) =>
-  Object.defineProperty(position, "marketId", { value: marketId });
+  Object.defineProperty(position, 'marketId', { value: marketId });
 
 const paramsOf = (position = positionOf()) => ({
   chainId: mainnet.id,
@@ -135,37 +124,34 @@ const callbackClient = ({
   mockRead(handle, {
     address: factory,
     abi: midnightBlueBuyCallbackFactoryAbi,
-    functionName: "isBlueBuyCallback",
+    functionName: 'isBlueBuyCallback',
     result: isBlueBuyCallback,
   });
   mockRead(handle, {
     address: callbackAddress,
     abi: midnightBlueBuyCallbackAbi,
-    functionName: "OWNER",
+    functionName: 'OWNER',
     result: owner,
   });
   mockRead(handle, {
     address: blue,
     abi: blueAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result: isAuthorized,
   });
   return handle;
 };
 
-test("default: one direct Blue withdrawal of every callback share, with no prerequisites", async () => {
+test('default: one direct Blue withdrawal of every callback share, with no prerequisites', async () => {
   const position = positionOf();
-  const plan = await prepareBlueWithdrawBuyCallback(
-    callbackClient().client,
-    paramsOf(position),
-  );
+  const plan = await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf(position));
   expect(plan.signatureRequests).toEqual([]);
   expect(plan.steps).toEqual([
     {
-      id: "blueWithdrawBuyCallback",
-      label: "Withdraw BlueBuyCallback supply from Blue",
+      id: 'blueWithdrawBuyCallback',
+      label: 'Withdraw BlueBuyCallback supply from Blue',
       action: {
-        type: "blueWithdrawBuyCallback",
+        type: 'blueWithdrawBuyCallback',
         inputs: {
           chainId: mainnet.id,
           account,
@@ -193,25 +179,22 @@ test("default: one direct Blue withdrawal of every callback share, with no prere
   expect(buildTransactions(restored)).toEqual(buildTransactions(plan));
 });
 
-test("behavior: appends the calldata origin to the withdrawal", async () => {
+test('behavior: appends the calldata origin to the withdrawal', async () => {
   const plan = await prepareBlueWithdrawBuyCallback(callbackClient().client, {
     ...paramsOf(),
-    calldataOrigin: "0xcafe",
+    calldataOrigin: '0xcafe',
   });
   const [transaction] = buildTransactions(plan);
   const [plain] = buildTransactions(
     await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf()),
   );
-  expect(transaction?.data).toBe(concatHex([plain?.data ?? "0x", "0xcafe"]));
+  expect(transaction?.data).toBe(concatHex([plain?.data ?? '0x', '0xcafe']));
 });
 
-test("behavior: uses the validated inputs when options change during preparation", async () => {
+test('behavior: uses the validated inputs when options change during preparation', async () => {
   const params = paramsOf();
   const mutable = { ...params };
-  const pending = prepareBlueWithdrawBuyCallback(
-    callbackClient().client,
-    mutable,
-  );
+  const pending = prepareBlueWithdrawBuyCallback(callbackClient().client, mutable);
   mutable.callbackAddress = otherAddress;
   mutable.account = otherAddress;
   await expect(pending).resolves.toEqual(
@@ -221,7 +204,7 @@ test("behavior: uses the validated inputs when options change during preparation
 
 test.each([
   {
-    name: "a missing position snapshot",
+    name: 'a missing position snapshot',
     params: { ...paramsOf(), positionData: undefined },
     error: MissingAccrualPositionError,
   },
@@ -231,17 +214,17 @@ test.each([
     error: AccrualPositionUserMismatchError,
   },
   {
-    name: "an empty callback position",
+    name: 'an empty callback position',
     params: paramsOf(positionOf({ supplyShares: 0n })),
     error: EmptyBlueSupplyPositionError,
   },
   {
-    name: "a position larger than market liquidity",
+    name: 'a position larger than market liquidity',
     params: paramsOf(positionOf({ totalBorrowAssets: 10n ** 24n })),
     error: InsufficientBlueLiquidityError,
   },
   {
-    name: "a position snapshot from another chain",
+    name: 'a position snapshot from another chain',
     params: {
       ...paramsOf(),
       positionData: { chainId: base.id, position: positionOf() },
@@ -249,7 +232,7 @@ test.each([
     error: BlueSnapshotChainMismatchError,
   },
   {
-    name: "a market snapshot from another chain",
+    name: 'a market snapshot from another chain',
     params: {
       ...paramsOf(),
       marketData: { chainId: base.id, market: positionOf().market },
@@ -257,7 +240,7 @@ test.each([
     error: BlueSnapshotChainMismatchError,
   },
   {
-    name: "a position snapshot from another market",
+    name: 'a position snapshot from another market',
     params: {
       ...paramsOf(),
       positionData: {
@@ -273,12 +256,12 @@ test.each([
     error: MarketIdMismatchError,
   },
   {
-    name: "a callback address that is not an address",
-    params: { ...paramsOf(), callbackAddress: "0x1234" as Address },
+    name: 'a callback address that is not an address',
+    params: { ...paramsOf(), callbackAddress: '0x1234' as Address },
     error: InvalidTransactionPlanError,
   },
   {
-    name: "a callback address with a bad checksum",
+    name: 'a callback address with a bad checksum',
     params: {
       ...paramsOf(positionOf({ user: badChecksum })),
       callbackAddress: badChecksum,
@@ -286,7 +269,7 @@ test.each([
     error: InvalidTransactionPlanError,
   },
   {
-    name: "a chain without a registered Morpho Blue",
+    name: 'a chain without a registered Morpho Blue',
     chain: unregisteredChain,
     params: {
       ...paramsOf(),
@@ -300,13 +283,13 @@ test.each([
     error: UnsupportedChainIdError,
   },
   {
-    name: "a client on another chain, even with an empty position",
+    name: 'a client on another chain, even with an empty position',
     chain: base,
     params: paramsOf(positionOf({ supplyShares: 0n })),
     error: ChainIdMismatchError,
   },
   {
-    name: "a position whose market tuple does not hash to its id",
+    name: 'a position whose market tuple does not hash to its id',
     params: {
       ...paramsOf(),
       positionData: {
@@ -317,7 +300,7 @@ test.each([
     error: MarketIdMismatchError,
   },
   {
-    name: "a position whose marketId names another market",
+    name: 'a position whose marketId names another market',
     params: {
       ...paramsOf(),
       positionData: {
@@ -328,15 +311,12 @@ test.each([
     error: MarketIdMismatchError,
   },
   {
-    name: "a position whose market is another market than its marketId",
+    name: 'a position whose market is another market than its marketId',
     params: {
       ...paramsOf(),
       positionData: {
         chainId: mainnet.id,
-        position: withMarketId(
-          positionOf({ params: otherMarketParams }),
-          marketParams.id,
-        ),
+        position: withMarketId(positionOf({ params: otherMarketParams }), marketParams.id),
       },
     },
     error: MarketIdMismatchError,
@@ -353,7 +333,7 @@ test.each([
     error: BlueSnapshotStateMismatchError,
   },
   {
-    name: "supply shares above uint256",
+    name: 'supply shares above uint256',
     params: paramsOf(
       positionOf({
         supplyShares: 2n ** 256n,
@@ -369,50 +349,44 @@ test.each([
   readonly params: object;
   readonly error: abstract new (...args: never[]) => Error;
   readonly chain?: Chain;
-}[])(
-  "error: rejects $name before any read",
-  async ({ params, error, ...row }) => {
-    const chain: Chain | undefined = "chain" in row ? row.chain : undefined;
-    const handle = chain ? createMockClient(chain) : callbackClient();
-    await expect(
-      prepareBlueWithdrawBuyCallback(
-        handle.client,
-        params as ReturnType<typeof paramsOf>,
-      ),
-    ).rejects.toThrow(error);
-    expect(handle.request).not.toHaveBeenCalled();
-  },
-);
+}[])('error: rejects $name before any read', async ({ params, error, ...row }) => {
+  const chain: Chain | undefined = 'chain' in row ? row.chain : undefined;
+  const handle = chain ? createMockClient(chain) : callbackClient();
+  await expect(
+    prepareBlueWithdrawBuyCallback(handle.client, params as ReturnType<typeof paramsOf>),
+  ).rejects.toThrow(error);
+  expect(handle.request).not.toHaveBeenCalled();
+});
 
 test.each([
   {
-    name: "ZeroAccountError for the zero account",
+    name: 'ZeroAccountError for the zero account',
     intent: { account: zeroAddress },
     error: ZeroAccountError,
   },
   {
-    name: "NonIntegerInputError for a fractional expiresAt",
+    name: 'NonIntegerInputError for a fractional expiresAt',
     intent: { expiresAt: 1.5 },
     error: NonIntegerInputError,
   },
   {
-    name: "ExpiredDeadlineError for expiresAt at the reference time",
+    name: 'ExpiredDeadlineError for expiresAt at the reference time',
     intent: { expiresAt: Number(paramsOf().now) },
     error: ExpiredDeadlineError,
   },
-  ...(["0x", "0xabc", "0xzz"] as const).map((calldataOrigin) => ({
+  ...(['0x', '0xabc', '0xzz'] as const).map((calldataOrigin) => ({
     name: `InvalidCalldataOriginError for calldataOrigin "${calldataOrigin}"`,
     intent: { calldataOrigin },
     error: InvalidCalldataOriginError,
   })),
   {
-    name: "InvalidTransactionPlanError for a calldataOrigin over 1 MiB",
+    name: 'InvalidTransactionPlanError for a calldataOrigin over 1 MiB',
     intent: {
-      calldataOrigin: `0x${"ab".repeat(1024 * 1024 + 1)}` as const,
+      calldataOrigin: `0x${'ab'.repeat(1024 * 1024 + 1)}` as const,
     },
     error: InvalidTransactionPlanError,
   },
-])("error: rejects $name before any read", async ({ intent, error }) => {
+])('error: rejects $name before any read', async ({ intent, error }) => {
   const handle = callbackClient();
   await expect(
     prepareBlueWithdrawBuyCallback(handle.client, {
@@ -427,128 +401,111 @@ test("behavior: accepts supply assets equal to the market's liquidity", async ()
   const { supplyAssets } = positionOf();
   const position = positionOf({ totalBorrowAssets: 10n ** 24n - supplyAssets });
   expect(position.market.liquidity).toBe(supplyAssets);
-  const plan = await prepareBlueWithdrawBuyCallback(
-    callbackClient().client,
-    paramsOf(position),
-  );
+  const plan = await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf(position));
   expect(plan.steps[0]?.action.inputs).toMatchObject({
     shares: position.supplyShares,
   });
 });
 
-test("behavior: building the plan leaves the MarketParams registry entry untouched", async () => {
+test('behavior: building the plan leaves the MarketParams registry entry untouched', async () => {
   const cached = MarketParams.get(marketParams.id);
-  const plan = await prepareBlueWithdrawBuyCallback(
-    callbackClient().client,
-    paramsOf(),
-  );
+  const plan = await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf());
   buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
   expect(MarketParams.get(marketParams.id)).toBe(cached);
 });
 
 test.each([
   {
-    name: "an address the factory did not create",
+    name: 'an address the factory did not create',
     reads: { isBlueBuyCallback: false },
     error: NotBlueBuyCallbackError,
   },
   {
-    name: "an account that is not the callback owner",
+    name: 'an account that is not the callback owner',
     reads: { owner: otherAddress },
     error: BlueBuyCallbackOwnerMismatchError,
   },
   {
-    name: "an owner that Blue no longer authorizes for the callback",
+    name: 'an owner that Blue no longer authorizes for the callback',
     reads: { isAuthorized: false },
     error: BlueBuyCallbackUnauthorizedError,
   },
-])("error: rejects $name", async ({ reads, error }) => {
+])('error: rejects $name', async ({ reads, error }) => {
   await expect(
     prepareBlueWithdrawBuyCallback(callbackClient(reads).client, paramsOf()),
   ).rejects.toThrow(error);
 });
 
-test("error: rejects a factory without code", async () => {
+test('error: rejects a factory without code', async () => {
   const handle = callbackClient();
   const serve = handle.request.getMockImplementation();
   handle.request.mockImplementation(async (call) => {
     const [address] = (call.params ?? []) as [Address];
-    return call.method === "eth_getCode" &&
-      address.toLowerCase() === factory.toLowerCase()
-      ? "0x"
+    return call.method === 'eth_getCode' && address.toLowerCase() === factory.toLowerCase()
+      ? '0x'
       : serve?.(call);
   });
-  await expect(
-    prepareBlueWithdrawBuyCallback(handle.client, paramsOf()),
-  ).rejects.toThrow(MissingContractCodeError);
+  await expect(prepareBlueWithdrawBuyCallback(handle.client, paramsOf())).rejects.toThrow(
+    MissingContractCodeError,
+  );
 });
 
 test.each([
-  { name: "never settles", read: () => new Promise<never>(() => undefined) },
+  { name: 'never settles', read: () => new Promise<never>(() => undefined) },
   {
-    name: "fails",
-    read: () => Promise.reject(new Error("factory eth_getCode failed")),
+    name: 'fails',
+    read: () => Promise.reject(new Error('factory eth_getCode failed')),
   },
-])(
-  "error: reports Blue's missing code when the factory code read $name",
-  async ({ read }) => {
-    const handle = callbackClient();
-    const serve = handle.request.getMockImplementation();
-    handle.request.mockImplementation(async (call) => {
-      const [address] = (call.params ?? []) as [Address];
-      if (call.method !== "eth_getCode") {
-        return serve?.(call);
-      }
-      if (address.toLowerCase() === blue.toLowerCase()) {
-        return "0x";
-      }
-      return address.toLowerCase() === factory.toLowerCase()
-        ? read()
-        : serve?.(call);
-    });
-    await expect(
-      prepareBlueWithdrawBuyCallback(handle.client, paramsOf()),
-    ).rejects.toEqual(new MissingContractCodeError(blue, mainnet.id, "blue"));
-  },
-);
+])("error: reports Blue's missing code when the factory code read $name", async ({ read }) => {
+  const handle = callbackClient();
+  const serve = handle.request.getMockImplementation();
+  handle.request.mockImplementation(async (call) => {
+    const [address] = (call.params ?? []) as [Address];
+    if (call.method !== 'eth_getCode') {
+      return serve?.(call);
+    }
+    if (address.toLowerCase() === blue.toLowerCase()) {
+      return '0x';
+    }
+    return address.toLowerCase() === factory.toLowerCase() ? read() : serve?.(call);
+  });
+  await expect(prepareBlueWithdrawBuyCallback(handle.client, paramsOf())).rejects.toEqual(
+    new MissingContractCodeError(blue, mainnet.id, 'blue'),
+  );
+});
 
-test("error: rejects an RPC that serves another chain before any ownership read", async () => {
+test('error: rejects an RPC that serves another chain before any ownership read', async () => {
   const handle = callbackClient();
   const serve = handle.request.getMockImplementation();
   handle.request.mockImplementation(async (call) =>
-    call.method === "eth_chainId" ? "0x2105" : serve?.(call),
+    call.method === 'eth_chainId' ? '0x2105' : serve?.(call),
   );
-  await expect(
-    prepareBlueWithdrawBuyCallback(handle.client, paramsOf()),
-  ).rejects.toThrow(ChainIdMismatchError);
-  expect(
-    handle.request.mock.calls.filter(([call]) => call.method === "eth_call"),
-  ).toHaveLength(0);
+  await expect(prepareBlueWithdrawBuyCallback(handle.client, paramsOf())).rejects.toThrow(
+    ChainIdMismatchError,
+  );
+  expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_call')).toHaveLength(0);
 });
 
 test.each([
-  { field: "callbackAddress", value: "0x1234" },
-  { field: "shares", value: -1n },
-  { field: "marketParams", value: null },
-])(
-  "error: parse rejects a stored $field that is not well formed",
-  async ({ field, value }) => {
-    const path = `$.steps[0].action.inputs.${field}`;
-    const plan = structuredClone(
-      await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf()),
-    );
-    Object.assign(plan.steps[0]?.action.inputs ?? {}, { [field]: value });
-    expect(() => parseTransactionPlan(serializeTransactionPlan(plan))).toThrow(
-      expect.objectContaining({ path }) as InvalidTransactionPlanError,
-    );
-  },
-);
+  { field: 'callbackAddress', value: '0x1234' },
+  { field: 'shares', value: -1n },
+  { field: 'marketParams', value: null },
+])('error: parse rejects a stored $field that is not well formed', async ({ field, value }) => {
+  const path = `$.steps[0].action.inputs.${field}`;
+  const plan = structuredClone(
+    await prepareBlueWithdrawBuyCallback(callbackClient().client, paramsOf()),
+  );
+  Object.assign(plan.steps[0]?.action.inputs ?? {}, { [field]: value });
+  expect(() => parseTransactionPlan(serializeTransactionPlan(plan))).toThrow(
+    expect.objectContaining({ path }) as InvalidTransactionPlanError,
+  );
+});
 
 test.each([
-  { field: "loanToken", value: "0x1234" },
-  { field: "lltv", value: -1n },
+  { field: 'loanToken', value: '0x1234' },
+  { field: 'lltv', value: -1n },
 ])(
-  "error: parse rejects a stored market tuple whose $field is not well formed",
+  'error: parse rejects a stored market tuple whose $field is not well formed',
   async ({ field, value }) => {
     const path = `$.steps[0].action.inputs.marketParams.${field}`;
     const plan = structuredClone(

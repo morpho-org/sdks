@@ -1,14 +1,13 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type {
-  BlueWithdrawCollateralAction,
-  Transaction,
-} from "../../types/index.js";
-import { encodeBlueRepayWithdrawCollateral } from "./encode.js";
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { BlueWithdrawCollateralAction, Transaction } from '../../types/index.js';
+import type { BlueWithdrawCollateralParams } from './withdrawCollateral.js';
+
+import { encodeBlueRepayWithdrawCollateral } from './encode.js';
 import {
   type BlueRepayInput,
   parseBlueRepayWithdrawCollateral,
-} from "./repayWithdrawCollateral.internal.js";
-import type { BlueWithdrawCollateralParams } from "./withdrawCollateral.js";
+} from './repayWithdrawCollateral.internal.js';
 
 /** Complete collateral-withdrawal input with repayment disabled. @internal */
 export interface BlueWithdrawCollateralInput extends BlueRepayInput {
@@ -22,12 +21,12 @@ export interface BlueWithdrawCollateralInput extends BlueRepayInput {
 export const parseBlueWithdrawCollateral = (
   params: BlueWithdrawCollateralParams & {
     readonly args: Pick<
-      Parameters<typeof parseBlueRepayWithdrawCollateral>[0]["args"],
-      "requirementSignature"
+      Parameters<typeof parseBlueRepayWithdrawCollateral>[0]['args'],
+      'requirementSignature'
     >;
   },
 ): BlueWithdrawCollateralInput &
-  Pick<ReturnType<typeof parseBlueRepayWithdrawCollateral>, "bound"> => ({
+  Pick<ReturnType<typeof parseBlueRepayWithdrawCollateral>, 'bound'> => ({
   ...parseBlueRepayWithdrawCollateral({
     ...params,
     args: {
@@ -57,6 +56,6 @@ export const buildBlueWithdrawCollateral = (
   const transaction = encodeBlueRepayWithdrawCollateral(parsed);
   return deepFreeze({
     ...transaction,
-    action: { ...transaction.action, type: "blueWithdrawCollateral" },
+    action: { ...transaction.action, type: 'blueWithdrawCollateral' },
   });
 };

@@ -1,6 +1,7 @@
-import { MathLib } from "../../math/index.js";
-import type { BigIntish } from "../../types.js";
-import type { IVaultV2BluePublicAllocatorConfig } from "./VaultV2BluePublicAllocatorConfig.js";
+import type { BigIntish } from '../../types.js';
+import type { IVaultV2BluePublicAllocatorConfig } from './VaultV2BluePublicAllocatorConfig.js';
+
+import { MathLib } from '../../math/index.js';
 
 /** Deterministic helpers for Vault V2 BluePublicAllocator configuration. */
 export namespace VaultV2BluePublicAllocatorConfigUtils {
@@ -22,7 +23,7 @@ export namespace VaultV2BluePublicAllocatorConfigUtils {
    * ```
    */
   export function getPenaltyAssets(
-    config: Pick<IVaultV2BluePublicAllocatorConfig, "penalty">,
+    config: Pick<IVaultV2BluePublicAllocatorConfig, 'penalty'>,
     assets: BigIntish,
   ) {
     return MathLib.wMulUp(assets, config.penalty);

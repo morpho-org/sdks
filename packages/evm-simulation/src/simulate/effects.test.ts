@@ -1,5 +1,5 @@
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
-import { midnightEventsAbi } from "@morpho-org/morpho-sdk/midnight/abis";
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
 import {
   type Address,
   encodeAbiParameters,
@@ -9,107 +9,107 @@ import {
   maxUint128,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { describe, expect, it } from "vitest";
-import { SimulationEffectError } from "../errors.js";
-import type { SimulationEffect } from "../limits.js";
-import type { RawCall, RawLog } from "../types.js";
-import { findApprovalEventFailures } from "./approvals.js";
-import { effectApprovals, verifyEffects } from "./effects.js";
-import { WITHDRAWAL_TOPIC } from "./parsing/transfers.js";
+} from 'viem';
+import { describe, expect, it } from 'vitest';
 
-const owner: Address = "0x0000000000000000000000000000000000000001";
-const other: Address = "0x0000000000000000000000000000000000000002";
-const token: Address = "0x0000000000000000000000000000000000000003";
+import type { SimulationEffect } from '../limits.js';
+import type { RawCall, RawLog } from '../types.js';
+
+import { SimulationEffectError } from '../errors.js';
+import { findApprovalEventFailures } from './approvals.js';
+import { effectApprovals, verifyEffects } from './effects.js';
+import { WITHDRAWAL_TOPIC } from './parsing/transfers.js';
+
+const owner: Address = '0x0000000000000000000000000000000000000001';
+const other: Address = '0x0000000000000000000000000000000000000002';
+const token: Address = '0x0000000000000000000000000000000000000003';
 const addresses = { morpho: other, midnight: other };
-const data = (value: bigint) =>
-  encodeAbiParameters([{ type: "uint256" }], [value]);
+const data = (value: bigint) => encodeAbiParameters([{ type: 'uint256' }], [value]);
 const approvalLog = (amount: bigint): RawLog => ({
   address: token,
   topics: encodeEventTopics({
     abi: erc20Abi,
-    eventName: "Approval",
+    eventName: 'Approval',
     args: { owner, spender: other },
-  }) as RawLog["topics"],
+  }) as RawLog['topics'],
   data: data(amount),
 });
 const call = (logs: readonly RawLog[]): RawCall => ({
   logs,
   status: true,
   gasUsed: 0n,
-  returnData: "0x",
+  returnData: '0x',
 });
-const cases: readonly { effect: SimulationEffect; logs: readonly RawLog[] }[] =
-  [
-    ...[0n, 123n].map((amount) => ({
-      effect: {
-        type: "erc20Approval" as const,
-        token,
-        owner,
-        spender: other,
-        amount,
-      },
-      logs: [approvalLog(amount)],
-    })),
-    ...[false, true].flatMap((isAuthorized) => [
-      {
-        effect: {
-          type: "blueAuthorization" as const,
-          authorizer: owner,
-          authorized: other,
-          isAuthorized,
-        },
-        logs: [
-          {
-            address: other,
-            topics: encodeEventTopics({
-              abi: blueAbi,
-              eventName: "SetAuthorization",
-              args: { caller: owner, authorizer: owner, authorized: other },
-            }) as RawLog["topics"],
-            data: encodeAbiParameters([{ type: "bool" }], [isAuthorized]),
-          },
-        ],
-      },
-      {
-        effect: {
-          type: "midnightAuthorization" as const,
-          onBehalf: owner,
-          authorized: other,
-          isAuthorized,
-        },
-        logs: [
-          {
-            address: other,
-            topics: encodeEventTopics({
-              abi: midnightEventsAbi,
-              eventName: "SetIsAuthorized",
-              args: { caller: owner, onBehalf: owner, authorized: other },
-            }) as RawLog["topics"],
-            data: encodeAbiParameters([{ type: "bool" }], [isAuthorized]),
-          },
-        ],
-      },
-    ]),
+const cases: readonly { effect: SimulationEffect; logs: readonly RawLog[] }[] = [
+  ...[0n, 123n].map((amount) => ({
+    effect: {
+      type: 'erc20Approval' as const,
+      token,
+      owner,
+      spender: other,
+      amount,
+    },
+    logs: [approvalLog(amount)],
+  })),
+  ...[false, true].flatMap((isAuthorized) => [
     {
       effect: {
-        type: "midnightCancelOffers",
+        type: 'blueAuthorization' as const,
+        authorizer: owner,
+        authorized: other,
+        isAuthorized,
+      },
+      logs: [
+        {
+          address: other,
+          topics: encodeEventTopics({
+            abi: blueAbi,
+            eventName: 'SetAuthorization',
+            args: { caller: owner, authorizer: owner, authorized: other },
+          }) as RawLog['topics'],
+          data: encodeAbiParameters([{ type: 'bool' }], [isAuthorized]),
+        },
+      ],
+    },
+    {
+      effect: {
+        type: 'midnightAuthorization' as const,
         onBehalf: owner,
-        groups: [zeroHash],
+        authorized: other,
+        isAuthorized,
       },
       logs: [
         {
           address: other,
           topics: encodeEventTopics({
             abi: midnightEventsAbi,
-            eventName: "SetConsumed",
-            args: { caller: owner, onBehalf: owner, group: zeroHash },
-          }) as RawLog["topics"],
-          data: data(maxUint128),
+            eventName: 'SetIsAuthorized',
+            args: { caller: owner, onBehalf: owner, authorized: other },
+          }) as RawLog['topics'],
+          data: encodeAbiParameters([{ type: 'bool' }], [isAuthorized]),
         },
       ],
     },
-  ];
+  ]),
+  {
+    effect: {
+      type: 'midnightCancelOffers',
+      onBehalf: owner,
+      groups: [zeroHash],
+    },
+    logs: [
+      {
+        address: other,
+        topics: encodeEventTopics({
+          abi: midnightEventsAbi,
+          eventName: 'SetConsumed',
+          args: { caller: owner, onBehalf: owner, group: zeroHash },
+        }) as RawLog['topics'],
+        data: data(maxUint128),
+      },
+    ],
+  },
+];
 const verify = (effect: SimulationEffect, logs: readonly RawLog[]) =>
   verifyEffects({
     effects: [effect],
@@ -129,50 +129,41 @@ const transfer = (
   address,
   topics: encodeEventTopics({
     abi: erc20Abi,
-    eventName: "Transfer",
+    eventName: 'Transfer',
     args: { from, to },
-  }) as RawLog["topics"],
+  }) as RawLog['topics'],
   data: data(amount),
 });
 
-describe("transaction-bound control effects", () => {
+describe('transaction-bound control effects', () => {
   it.each(
     cases.filter(({ effect }) =>
-      effect.type === "erc20Approval"
+      effect.type === 'erc20Approval'
         ? effect.amount === 0n
-        : "isAuthorized" in effect && !effect.isAuthorized,
+        : 'isAuthorized' in effect && !effect.isAuthorized,
     ),
-  )(
-    "does not allow a grant preceding $effect.type revocation",
-    ({ effect, logs }) => {
-      const evidence = [
-        ...logs.map((log) => ({ ...log, data: data(1n) })),
-        ...logs,
-      ];
-      expect(verify(effect, evidence)).toEqual([]);
-      const allowed = effectApprovals([effect], {
-        txIdx: 0,
-        transactionCount: 1,
-      });
-      expect(allowed).toEqual([]);
-      expect(
-        findApprovalEventFailures({
-          logs: evidence,
-          owner,
-          allowed,
-          addresses,
-        }),
-      ).toHaveLength(1);
-    },
-  );
-  it("parses wrapper withdrawals only for the registered wrapper", () => {
+  )('does not allow a grant preceding $effect.type revocation', ({ effect, logs }) => {
+    const evidence = [...logs.map((log) => ({ ...log, data: data(1n) })), ...logs];
+    expect(verify(effect, evidence)).toEqual([]);
+    const allowed = effectApprovals([effect], {
+      txIdx: 0,
+      transactionCount: 1,
+    });
+    expect(allowed).toEqual([]);
+    expect(
+      findApprovalEventFailures({
+        logs: evidence,
+        owner,
+        allowed,
+        addresses,
+      }),
+    ).toHaveLength(1);
+  });
+  it('parses wrapper withdrawals only for the registered wrapper', () => {
     const entry = cases[0]!;
     const withdrawal: RawLog = {
       address: token,
-      topics: [
-        WITHDRAWAL_TOPIC,
-        encodeAbiParameters([{ type: "address" }], [owner]),
-      ],
+      topics: [WITHDRAWAL_TOPIC, encodeAbiParameters([{ type: 'address' }], [owner])],
       data: data(1n),
     };
     const params = {
@@ -211,52 +202,40 @@ describe("transaction-bound control effects", () => {
     ).toBeInstanceOf(SimulationEffectError);
   });
   it.each(cases)(
-    "requires the last $effect.type event for each pair to match",
+    'requires the last $effect.type event for each pair to match',
     ({ effect, logs }) => {
       const changedData =
-        effect.type === "blueAuthorization" ||
-        effect.type === "midnightAuthorization"
-          ? encodeAbiParameters([{ type: "bool" }], [!effect.isAuthorized])
+        effect.type === 'blueAuthorization' || effect.type === 'midnightAuthorization'
+          ? encodeAbiParameters([{ type: 'bool' }], [!effect.isAuthorized])
           : data(5n);
       const changed = logs.map((log) => ({ ...log, data: changedData }));
-      expect(verify(effect, [...logs, ...changed])[0]).toBeInstanceOf(
-        SimulationEffectError,
-      );
+      expect(verify(effect, [...logs, ...changed])[0]).toBeInstanceOf(SimulationEffectError);
       expect(verify(effect, [...changed, ...logs])).toEqual([]);
       expect(
-        verify(effect, [
-          ...logs,
-          ...changed.map((log) => ({ ...log, address: zeroAddress })),
-        ]),
+        verify(effect, [...logs, ...changed.map((log) => ({ ...log, address: zeroAddress }))]),
       ).toEqual([]);
     },
   );
-  it.each(cases)(
-    "accepts exact $effect.type including zero/revocation",
-    ({ effect, logs }) => expect(verify(effect, logs)).toEqual([]),
+  it.each(cases)('accepts exact $effect.type including zero/revocation', ({ effect, logs }) =>
+    expect(verify(effect, logs)).toEqual([]),
   );
-  it.each(cases)(
-    "rejects missing or mismatched $effect.type evidence",
-    ({ effect, logs }) => {
-      for (const evidence of [
-        [],
-        logs.map((log) => ({ ...log, address: zeroAddress })),
-        logs.map((log) => ({ ...log, data: data(5n) })),
-        logs.map((log) => ({ ...log, topics: log.topics.slice(0, -1) })),
-      ])
-        expect(verify(effect, evidence)[0]).toBeInstanceOf(
-          SimulationEffectError,
-        );
-    },
-  );
-  it("requires every cancellation group at the exact cancellation value", () => {
+  it.each(cases)('rejects missing or mismatched $effect.type evidence', ({ effect, logs }) => {
+    for (const evidence of [
+      [],
+      logs.map((log) => ({ ...log, address: zeroAddress })),
+      logs.map((log) => ({ ...log, data: data(5n) })),
+      logs.map((log) => ({ ...log, topics: log.topics.slice(0, -1) })),
+    ])
+      expect(verify(effect, evidence)[0]).toBeInstanceOf(SimulationEffectError);
+  });
+  it('requires every cancellation group at the exact cancellation value', () => {
     const entry = cases[cases.length - 1]!;
     expect(
       verify(
         {
-          type: "midnightCancelOffers",
+          type: 'midnightCancelOffers',
           onBehalf: owner,
-          groups: [zeroHash, `0x${"aa".repeat(32)}`],
+          groups: [zeroHash, `0x${'aa'.repeat(32)}`],
         },
         entry.logs,
       )[0],
@@ -268,7 +247,7 @@ describe("transaction-bound control effects", () => {
       )[0],
     ).toBeInstanceOf(SimulationEffectError);
   });
-  it("binds to the last caller transaction, never satisfying an effect from another call", () => {
+  it('binds to the last caller transaction, never satisfying an effect from another call', () => {
     const entry = cases[0]!;
     const params = {
       effects: [entry.effect],
@@ -279,12 +258,10 @@ describe("transaction-bound control effects", () => {
       ],
       transferOptions: { chainId: 1 },
     };
-    expect(
-      verifyEffects({ ...params, calls: [call([]), call(entry.logs)] }),
-    ).toEqual([]);
-    expect(
-      verifyEffects({ ...params, calls: [call(entry.logs), call([])] })[0],
-    ).toMatchObject({ transactionIndex: 1 });
+    expect(verifyEffects({ ...params, calls: [call([]), call(entry.logs)] })).toEqual([]);
+    expect(verifyEffects({ ...params, calls: [call(entry.logs), call([])] })[0]).toMatchObject({
+      transactionIndex: 1,
+    });
     expect(
       verifyEffects({
         ...params,
@@ -293,7 +270,7 @@ describe("transaction-bound control effects", () => {
       }),
     ).toEqual([]);
   });
-  it("blocks positive sender transfers, burns and native transfers even if returned", () => {
+  it('blocks positive sender transfers, burns and native transfers even if returned', () => {
     const entry = cases[0]!;
     for (const logs of [
       [transfer(1n)],
@@ -332,9 +309,7 @@ describe("transaction-bound control effects", () => {
         effects: [entry.effect],
         addresses,
         transactions: [{ from: other, to: token }],
-        calls: [
-          call([...entry.logs, transfer(1n, { from: other, to: owner })]),
-        ],
+        calls: [call([...entry.logs, transfer(1n, { from: other, to: owner })])],
         transferOptions: { chainId: 1 },
       })[0],
     ).toBeInstanceOf(SimulationEffectError);
@@ -347,19 +322,14 @@ describe("transaction-bound control effects", () => {
     { to: owner, value: 1n, traced: 1n, fails: false },
     { to: other, value: 0n, traced: 0n, fails: false },
   ])(
-    "checks declared native value and trace coverage: $to / $value / $traced",
+    'checks declared native value and trace coverage: $to / $value / $traced',
     ({ to, value, traced, fails }) => {
       const entry = cases[0]!;
       const failures = verifyEffects({
         effects: [entry.effect],
         addresses,
         transactions: [{ from: owner, to, value }],
-        calls: [
-          call([
-            ...entry.logs,
-            transfer(traced, { address: ethAddress, to: owner }),
-          ]),
-        ],
+        calls: [call([...entry.logs, transfer(traced, { address: ethAddress, to: owner })])],
         transferOptions: { chainId: 1 },
       });
       if (fails) {
@@ -369,7 +339,7 @@ describe("transaction-bound control effects", () => {
       }
     },
   );
-  it("only checks native value on the bound transaction", () => {
+  it('only checks native value on the bound transaction', () => {
     const entry = cases[0]!;
     const params = {
       effects: [entry.effect],
@@ -382,9 +352,9 @@ describe("transaction-bound control effects", () => {
       transferOptions: { chainId: 1 },
     };
     expect(verifyEffects(params)).toEqual([]);
-    expect(
-      verifyEffects({ ...params, effects: [{ ...entry.effect, txIdx: 0 }] }),
-    ).toEqual([expect.any(SimulationEffectError)]);
+    expect(verifyEffects({ ...params, effects: [{ ...entry.effect, txIdx: 0 }] })).toEqual([
+      expect.any(SimulationEffectError),
+    ]);
     expect(
       verifyEffects({
         ...params,
@@ -393,16 +363,13 @@ describe("transaction-bound control effects", () => {
           { from: owner, to: owner, value: 1n },
         ],
         calls: [
-          call([
-            ...entry.logs,
-            transfer(1n, { address: ethAddress, to: owner }),
-          ]),
+          call([...entry.logs, transfer(1n, { address: ethAddress, to: owner })]),
           call(entry.logs),
         ],
       }),
     ).toEqual([expect.any(SimulationEffectError)]);
   });
-  it("does not count incoming ETH or ERC20 transfers as native debit coverage", () => {
+  it('does not count incoming ETH or ERC20 transfers as native debit coverage', () => {
     const entry = cases[0]!;
     for (const log of [
       transfer(1n, { address: ethAddress, from: other, to: owner }),
@@ -419,36 +386,27 @@ describe("transaction-bound control effects", () => {
       ).toEqual([expect.any(SimulationEffectError)]);
     }
   });
-  it("fails closed on malformed outgoing transfer evidence", () => {
+  it('fails closed on malformed outgoing transfer evidence', () => {
     const entry = cases[0]!;
     expect(
-      verify(entry.effect, [...entry.logs, { ...transfer(1n), data: "0x" }])[0],
+      verify(entry.effect, [...entry.logs, { ...transfer(1n), data: '0x' }])[0],
     ).toBeInstanceOf(SimulationEffectError);
   });
-  it.each(cases)(
-    "scopes the implicit permission pair for $effect.type",
-    ({ effect }) => {
-      expect(
-        effectApprovals([effect], { txIdx: 0, transactionCount: 2 }),
-      ).toEqual([]);
-      expect(
-        effectApprovals([effect], { txIdx: -1, transactionCount: 2 }),
-      ).toEqual([]);
-      expect(
-        effectApprovals([effect], { txIdx: 1, transactionCount: 2 }),
-      ).toHaveLength(
-        effect.type === "erc20Approval"
-          ? Number(effect.amount > 0n)
-          : "isAuthorized" in effect
-            ? Number(effect.isAuthorized)
-            : 0,
-      );
-      expect(
-        effectApprovals([{ ...effect, txIdx: 0 }], {
-          txIdx: 1,
-          transactionCount: 2,
-        }),
-      ).toEqual([]);
-    },
-  );
+  it.each(cases)('scopes the implicit permission pair for $effect.type', ({ effect }) => {
+    expect(effectApprovals([effect], { txIdx: 0, transactionCount: 2 })).toEqual([]);
+    expect(effectApprovals([effect], { txIdx: -1, transactionCount: 2 })).toEqual([]);
+    expect(effectApprovals([effect], { txIdx: 1, transactionCount: 2 })).toHaveLength(
+      effect.type === 'erc20Approval'
+        ? Number(effect.amount > 0n)
+        : 'isAuthorized' in effect
+          ? Number(effect.isAuthorized)
+          : 0,
+    );
+    expect(
+      effectApprovals([{ ...effect, txIdx: 0 }], {
+        txIdx: 1,
+        transactionCount: 2,
+      }),
+    ).toEqual([]);
+  });
 });

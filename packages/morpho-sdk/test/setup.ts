@@ -1,6 +1,6 @@
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { mainnet } from "viem/chains";
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { mainnet } from 'viem/chains';
 
 // Vault V1 adapter allocations used by the ForceRedeem fixtures.
 const FORCE_REDEEM_FORK_BLOCK = 24_593_903n;
@@ -25,7 +25,7 @@ export const test = createViemTest(
     // fully clear the bytecode, so we wipe it explicitly via anvil_setCode.
     await client.setCode({
       address: client.account.address,
-      bytecode: "0x",
+      bytecode: '0x',
     });
     await use(client);
   },

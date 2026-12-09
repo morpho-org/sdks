@@ -1,5 +1,6 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { ExpiredDeadlineError } from "../../types/index.js";
+import { Time } from '@morpho-org/morpho-ts';
+
+import { ExpiredDeadlineError } from '../../types/index.js';
 
 /**
  * Rejects a Midnight bundle deadline that is not strictly after `now`.

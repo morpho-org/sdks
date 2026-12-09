@@ -1,4 +1,4 @@
-import type { Hex } from "viem";
+import type { Hex } from 'viem';
 
 /**
  * Encode a bigint as a 32-byte big-endian hex word — the `data` shape used in
@@ -6,5 +6,5 @@ import type { Hex } from "viem";
  * because input is already `bigint`.
  */
 export function encodeUint256(value: bigint): Hex {
-  return `0x${value.toString(16).padStart(64, "0")}` as Hex;
+  return `0x${value.toString(16).padStart(64, '0')}` as Hex;
 }

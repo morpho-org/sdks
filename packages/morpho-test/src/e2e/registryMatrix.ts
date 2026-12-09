@@ -1,3 +1,5 @@
+import type { Address } from 'viem';
+
 import {
   type AddressLabel,
   type AddressRegistry,
@@ -5,15 +7,14 @@ import {
   ChainId,
   type DeploymentRegistry,
   deployments,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   BASE_FORK_BLOCK,
   getErpcForkUrl,
   MAINNET_FORK_BLOCK,
   OPTIMISM_FORK_BLOCK,
   TEMPO_FORK_BLOCK,
-} from "@morpho-org/test";
-import type { Address } from "viem";
+} from '@morpho-org/test';
 
 /** An E2E scenario family and the registry labels it needs on a chain. */
 export interface E2eScenario {
@@ -69,13 +70,13 @@ export interface E2eTarget {
 
 /** Whether a scenario can run on a chain, and why not when it can't. */
 export type E2eEligibility =
-  | { readonly status: "eligible"; readonly target: E2eTarget }
+  | { readonly status: 'eligible'; readonly target: E2eTarget }
   | {
-      readonly status: "missingDeployments";
+      readonly status: 'missingDeployments';
       readonly chainId: number;
       readonly missing: readonly AddressLabel[];
     }
-  | { readonly status: "missingForkBlock"; readonly chainId: number };
+  | { readonly status: 'missingForkBlock'; readonly chainId: number };
 
 /** Registries an eligibility check reads; defaults to the canonical ones. */
 export interface E2eRegistries {
@@ -93,7 +94,7 @@ export class E2eErpcSecretUnsetError extends Error {
     super(
       `E2E_CHAINS selects "${chainName}" but ERPC_SECRET is unset. Set it or drop the chain from E2E_CHAINS.`,
     );
-    this.name = "E2eErpcSecretUnsetError";
+    this.name = 'E2eErpcSecretUnsetError';
   }
 }
 
@@ -104,7 +105,7 @@ export class E2eUnknownChainError extends Error {
     super(
       `E2E_CHAINS entry "${entry}" matches no chain. Use a chain id (e.g. "8453") or a ChainId key (e.g. "BaseMainnet").`,
     );
-    this.name = "E2eUnknownChainError";
+    this.name = 'E2eUnknownChainError';
   }
 }
 
@@ -124,7 +125,7 @@ export class E2eForkBlockMissingError extends Error {
     super(
       `Scenario "${scenario}" is registered on chain "${chainId}" but has no fork block. Add E2E_FORK_BLOCKS[${chainId}] or the deployment blocks of its required labels.`,
     );
-    this.name = "E2eForkBlockMissingError";
+    this.name = 'E2eForkBlockMissingError';
   }
 }
 
@@ -158,20 +159,20 @@ export const getE2eEligibility = ({
 }): E2eEligibility => {
   const lookup = (root: unknown, label: AddressLabel) =>
     label
-      .split(".")
+      .split('.')
       .reduce<unknown>(
         (node, key) =>
-          node != null && typeof node === "object"
+          node != null && typeof node === 'object'
             ? (node as Record<string, unknown>)[key]
             : undefined,
         root,
       );
   const chainAddresses = (registries.addresses ?? addressesRegistry)[chainId];
   const missing = scenario.requires.filter(
-    (label) => typeof lookup(chainAddresses, label) !== "string",
+    (label) => typeof lookup(chainAddresses, label) !== 'string',
   );
   if (missing.length > 0) {
-    return { status: "missingDeployments", chainId, missing };
+    return { status: 'missingDeployments', chainId, missing };
   }
 
   const chainDeployments = (registries.deployments ?? deployments)[chainId];
@@ -180,7 +181,7 @@ export const getE2eEligibility = ({
   const undatedDeployments: E2eDeployment[] = [];
   for (const label of scenario.requires) {
     const block = lookup(chainDeployments, label);
-    if (typeof block === "bigint") {
+    if (typeof block === 'bigint') {
       known.push(block);
     } else {
       undatedDeployments.push({
@@ -190,16 +191,13 @@ export const getE2eEligibility = ({
     }
   }
   if (pinned == null && (undatedDeployments.length > 0 || known.length === 0)) {
-    return { status: "missingForkBlock", chainId };
+    return { status: 'missingForkBlock', chainId };
   }
 
-  const forkBlockNumber = known.reduce(
-    (max, block) => (block > max ? block : max),
-    pinned ?? 0n,
-  );
+  const forkBlockNumber = known.reduce((max, block) => (block > max ? block : max), pinned ?? 0n);
 
   return {
-    status: "eligible",
+    status: 'eligible',
     target: {
       chainId,
       chainName: ChainId[chainId] ?? `Chain${chainId}`,
@@ -236,12 +234,12 @@ export const getE2eMatrix = (
 /** A target selected to run, or skipped with the reason why. */
 export type E2eRun =
   | {
-      readonly status: "run";
+      readonly status: 'run';
       readonly target: E2eTarget;
       readonly forkUrl: string;
     }
   | {
-      readonly status: "skip";
+      readonly status: 'skip';
       readonly target: E2eTarget;
       readonly reason: string;
     };
@@ -287,22 +285,18 @@ export const getE2eRuns = ({
   readonly env: { readonly [name: string]: string | undefined };
   readonly registries?: E2eRegistries;
 }): readonly E2eRun[] => {
-  const selected = (env.E2E_CHAINS ?? "")
-    .split(",")
+  const selected = (env.E2E_CHAINS ?? '')
+    .split(',')
     .map((chain) => chain.trim())
-    .filter((chain) => chain !== "");
+    .filter((chain) => chain !== '');
   const matrix = getE2eMatrix(scenario, registries);
   const knownChainIds = new Set([
-    ...Object.values(ChainId).filter((id) => typeof id === "number"),
-    ...matrix.map((entry) =>
-      entry.status === "eligible" ? entry.target.chainId : entry.chainId,
-    ),
+    ...Object.values(ChainId).filter((id) => typeof id === 'number'),
+    ...matrix.map((entry) => (entry.status === 'eligible' ? entry.target.chainId : entry.chainId)),
   ]);
   const selectedIds = selected.map((entry) => {
-    const chainId = /^\d+$/.test(entry)
-      ? Number(entry)
-      : ChainId[entry as keyof typeof ChainId];
-    if (typeof chainId !== "number" || !knownChainIds.has(chainId)) {
+    const chainId = /^\d+$/.test(entry) ? Number(entry) : ChainId[entry as keyof typeof ChainId];
+    if (typeof chainId !== 'number' || !knownChainIds.has(chainId)) {
       throw new E2eUnknownChainError(entry);
     }
 
@@ -310,22 +304,21 @@ export const getE2eRuns = ({
   });
 
   return matrix.flatMap((entry): E2eRun[] => {
-    if (entry.status === "missingDeployments") {
+    if (entry.status === 'missingDeployments') {
       return [];
     }
-    const chainId =
-      entry.status === "eligible" ? entry.target.chainId : entry.chainId;
+    const chainId = entry.status === 'eligible' ? entry.target.chainId : entry.chainId;
     if (selectedIds.length > 0 && !selectedIds.includes(chainId)) {
       return [];
     }
-    if (entry.status === "missingForkBlock") {
+    if (entry.status === 'missingForkBlock') {
       throw new E2eForkBlockMissingError(scenario.name, chainId);
     }
 
     const { target } = entry;
     const forkUrl = getErpcForkUrl(target.chainId, env.ERPC_SECRET);
     if (forkUrl !== undefined) {
-      return [{ status: "run", target, forkUrl }];
+      return [{ status: 'run', target, forkUrl }];
     }
     if (selectedIds.length > 0) {
       throw new E2eErpcSecretUnsetError(target.chainName);
@@ -333,9 +326,9 @@ export const getE2eRuns = ({
 
     return [
       {
-        status: "skip",
+        status: 'skip',
         target,
-        reason: "ERPC_SECRET is unset",
+        reason: 'ERPC_SECRET is unset',
       },
     ];
   });

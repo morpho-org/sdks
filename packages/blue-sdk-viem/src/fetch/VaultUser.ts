@@ -1,12 +1,14 @@
-import { VaultUser } from "@morpho-org/blue-sdk";
-import { type Address, type Client, erc20Abi } from "viem";
-import { readContract } from "viem/actions";
-import { metaMorphoAbi } from "../abis.js";
-import { readDeploylessContract } from "../deployless.js";
-import { abi, code, deployedCode } from "../queries/GetVaultUser.js";
-import type { DeploylessFetchParameters } from "../types.js";
-import { isTransportError } from "../utils.js";
-import { fetchVaultConfig } from "./VaultConfig.js";
+import { VaultUser } from '@morpho-org/blue-sdk';
+import { type Address, type Client, erc20Abi } from 'viem';
+import { readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../types.js';
+
+import { metaMorphoAbi } from '../abis.js';
+import { readDeploylessContract } from '../deployless.js';
+import { abi, code, deployedCode } from '../queries/GetVaultUser.js';
+import { isTransportError } from '../utils.js';
+import { fetchVaultConfig } from './VaultConfig.js';
 
 /**
  * Fetches a user's MetaMorpho vault allowance and allocator status.
@@ -52,7 +54,7 @@ import { fetchVaultConfig } from "./VaultConfig.js";
  * const vaultUser: VaultUser = await fetchVaultUser(vault, user, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultUser(
   vault: Address,
   user: Address,
@@ -67,7 +69,7 @@ export async function fetchVaultUser(
         abi,
         code,
         deployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [vault, user],
       });
 
@@ -78,7 +80,7 @@ export async function fetchVaultUser(
         allowance,
       });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
     }
@@ -94,14 +96,14 @@ export async function fetchVaultUser(
       ...parameters,
       address: config.asset,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       args: [user, vault],
     }),
     readContract(client, {
       ...parameters,
       address: vault,
       abi: metaMorphoAbi,
-      functionName: "isAllocator",
+      functionName: 'isAllocator',
       args: [user],
     }),
   ]);

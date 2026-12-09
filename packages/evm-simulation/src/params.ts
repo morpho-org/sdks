@@ -1,10 +1,11 @@
-import type { Address, BlockTag, Hex } from "viem";
-import type { SimulationAuthorization } from "./authorizations.js";
-import type { SimulationInputLimits, SimulationLimits } from "./limits.js";
-import type { SimulationTransaction } from "./types.js";
+import type { Address, BlockTag, Hex } from 'viem';
+
+import type { SimulationAuthorization } from './authorizations.js';
+import type { SimulationInputLimits, SimulationLimits } from './limits.js';
+import type { SimulationTransaction } from './types.js';
 
 /** Every simulation mode; source of `SimulationMode`. */
-export const SIMULATION_MODES = ["preview", "final"] as const;
+export const SIMULATION_MODES = ['preview', 'final'] as const;
 
 /** Preview prepares pending permissions; final executes calldata and checks signed-request use. */
 export type SimulationMode = (typeof SIMULATION_MODES)[number];
@@ -34,9 +35,7 @@ export interface SimulationAccountOverride {
 }
 
 /** Account-address map passed unchanged to `eth_simulateV1`; consumers validate its contents. */
-export type SimulationStateOverrides = Readonly<
-  Record<Address, SimulationAccountOverride>
->;
+export type SimulationStateOverrides = Readonly<Record<Address, SimulationAccountOverride>>;
 
 /**
  * Input to `simulate()`. `mode` defaults to "final".
@@ -55,7 +54,7 @@ export interface SimulateParams {
   /** Resolved once; defaults to "latest" ("finalized" on Monad, whose
    * "latest" block is not final). Only canonical (mined) blocks can be
    * pinned; `pending` has no stable hash and is rejected at runtime. */
-  readonly blockNumber?: bigint | Exclude<BlockTag, "pending">;
+  readonly blockNumber?: bigint | Exclude<BlockTag, 'pending'>;
   /** State block supplied by the caller, verified with one `eth_getBlockByHash`
    * before code or asset reads. Mismatched number, hash or timestamp is an
    * `InvalidSimulationResponseError`; a missing hash is an `RpcTransportError`.
@@ -84,11 +83,11 @@ export interface SimulateParams {
    * Empty operations require non-empty validated effects covering every caller
    * transaction, excluding preparations. Effect violations report `SimulationEffectError`.
    */
-  readonly limits: SimulationLimits | "none";
+  readonly limits: SimulationLimits | 'none';
 }
 
 /** Input to `simulate()` accepting typed input limits alongside quote limits. */
-export interface SimulateInputParams extends Omit<SimulateParams, "limits"> {
+export interface SimulateInputParams extends Omit<SimulateParams, 'limits'> {
   /** Caller-selected quotes, typed inputs with pinned-block derivations and/or validated effects, or the explicit opt-out. Empty operations require validated effects covering every caller transaction, excluding preparations; effect violations report `SimulationEffectError`. */
-  readonly limits: SimulationLimits | SimulationInputLimits | "none";
+  readonly limits: SimulationLimits | SimulationInputLimits | 'none';
 }

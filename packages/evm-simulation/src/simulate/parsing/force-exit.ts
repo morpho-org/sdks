@@ -1,5 +1,6 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import { blueAbi, vaultV2Abi } from "@morpho-org/morpho-sdk/abis";
+import type { MarketId } from '@morpho-org/blue-sdk';
+
+import { blueAbi, vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeEventLog,
@@ -7,26 +8,19 @@ import {
   type Hex,
   isAddressEqual,
   toEventSelector,
-} from "viem";
-import {
-  InvalidSimulationResponseError,
-  SlippageCheckUnavailableError,
-} from "../../errors.js";
-import type { ForceExitDeallocationQuote } from "../../limits.js";
-import type { RawLog } from "../../types.js";
+} from 'viem';
+
+import type { ForceExitDeallocationQuote } from '../../limits.js';
+import type { RawLog } from '../../types.js';
+
+import { InvalidSimulationResponseError, SlippageCheckUnavailableError } from '../../errors.js';
 
 // Topic-0 selectors for the events force-exit quotes read, derived from the
 // pinned ABIs. Emitters are filtered separately (vault for ForceDeallocate and
 // the ERC4626 Withdraw, Morpho for the Blue Withdraw).
-const FORCE_DEALLOCATE = toEventSelector(
-  getAbiItem({ abi: vaultV2Abi, name: "ForceDeallocate" }),
-);
-const BLUE_WITHDRAW = toEventSelector(
-  getAbiItem({ abi: blueAbi, name: "Withdraw" }),
-);
-const VAULT_WITHDRAW = toEventSelector(
-  getAbiItem({ abi: vaultV2Abi, name: "Withdraw" }),
-);
+const FORCE_DEALLOCATE = toEventSelector(getAbiItem({ abi: vaultV2Abi, name: 'ForceDeallocate' }));
+const BLUE_WITHDRAW = toEventSelector(getAbiItem({ abi: blueAbi, name: 'Withdraw' }));
+const VAULT_WITHDRAW = toEventSelector(getAbiItem({ abi: vaultV2Abi, name: 'Withdraw' }));
 
 /**
  * Find force-exit attribution failures and measure the quoted economics.
@@ -40,7 +34,7 @@ export function findForceExitFailures(params: {
   readonly vault: Address;
   readonly morpho: Address;
   readonly account: Address;
-  readonly operationType: "vaultV2ForceWithdraw" | "vaultV2ForceRedeem";
+  readonly operationType: 'vaultV2ForceWithdraw' | 'vaultV2ForceRedeem';
   readonly operationIndex: number;
   readonly requireDeallocations: boolean;
 }): {
@@ -80,14 +74,14 @@ export function findForceExitFailures(params: {
     for (const [index, log] of callLogs.entries()) {
       const topic0 = log.topics[0]?.toLowerCase();
       const topics = [topic0, ...log.topics.slice(1)] as [Hex, ...Hex[]];
-      let eventName: "Withdraw" | "ForceDeallocate" = "Withdraw";
+      let eventName: 'Withdraw' | 'ForceDeallocate' = 'Withdraw';
       try {
         if (isAddressEqual(log.address, vault)) {
           if (topic0 === VAULT_WITHDRAW) {
-            eventName = "Withdraw";
+            eventName = 'Withdraw';
             const event = decodeEventLog({
               abi: vaultV2Abi,
-              eventName: "Withdraw",
+              eventName: 'Withdraw',
               data: log.data,
               topics,
             });
@@ -95,10 +89,10 @@ export function findForceExitFailures(params: {
               exitEvidenced = true;
             }
           } else if (topic0 === FORCE_DEALLOCATE) {
-            eventName = "ForceDeallocate";
+            eventName = 'ForceDeallocate';
             const event = decodeEventLog({
               abi: vaultV2Abi,
-              eventName: "ForceDeallocate",
+              eventName: 'ForceDeallocate',
               data: log.data,
               topics,
             });
@@ -110,14 +104,11 @@ export function findForceExitFailures(params: {
               penaltyAssets: event.args.penaltyAssets,
             });
           }
-        } else if (
-          isAddressEqual(log.address, morpho) &&
-          topic0 === BLUE_WITHDRAW
-        ) {
-          eventName = "Withdraw";
+        } else if (isAddressEqual(log.address, morpho) && topic0 === BLUE_WITHDRAW) {
+          eventName = 'Withdraw';
           const event = decodeEventLog({
             abi: blueAbi,
-            eventName: "Withdraw",
+            eventName: 'Withdraw',
             data: log.data,
             topics,
           });
@@ -188,7 +179,7 @@ function findForceExitEvidenceFailures(
     requireDeallocations,
   }: Pick<
     Parameters<typeof findForceExitFailures>[0],
-    "account" | "operationIndex" | "operationType" | "requireDeallocations"
+    'account' | 'operationIndex' | 'operationType' | 'requireDeallocations'
   >,
   {
     exitEvidenced,
@@ -204,12 +195,12 @@ function findForceExitEvidenceFailures(
   if (penalizedAccounts.size > 0) {
     failures.push(
       new SlippageCheckUnavailableError(
-        `Cannot attribute "penalty" for "${operationType}": ForceDeallocate charged ${[...penalizedAccounts].join(", ")} instead of ${account}. Retry the simulation or report the RPC response.`,
+        `Cannot attribute "penalty" for "${operationType}": ForceDeallocate charged ${[...penalizedAccounts].join(', ')} instead of ${account}. Retry the simulation or report the RPC response.`,
         {
           operationIndex,
           operationType,
-          field: "penalty",
-          reason: "accountMismatch",
+          field: 'penalty',
+          reason: 'accountMismatch',
         },
       ),
     );
@@ -223,8 +214,8 @@ function findForceExitEvidenceFailures(
         {
           operationIndex,
           operationType,
-          field: "penalty",
-          reason: "missingEvent",
+          field: 'penalty',
+          reason: 'missingEvent',
         },
       ),
     );
@@ -232,12 +223,12 @@ function findForceExitEvidenceFailures(
   if (requireDeallocations && unpairedAdapters.size > 0) {
     failures.push(
       new SlippageCheckUnavailableError(
-        `Cannot attribute "deallocations" for "${operationType}": adapter(s) ${[...unpairedAdapters].join(", ")} produced no Blue "Withdraw" evidence; they may not be Blue market adapters. Retry the simulation or report the RPC response.`,
+        `Cannot attribute "deallocations" for "${operationType}": adapter(s) ${[...unpairedAdapters].join(', ')} produced no Blue "Withdraw" evidence; they may not be Blue market adapters. Retry the simulation or report the RPC response.`,
         {
           operationIndex,
           operationType,
-          field: "deallocations",
-          reason: "unmatchedEvent",
+          field: 'deallocations',
+          reason: 'unmatchedEvent',
         },
       ),
     );
@@ -253,9 +244,7 @@ function findForceExitEvidenceFailures(
  * @throws {InvalidSimulationResponseError} When a matching event log cannot be decoded.
  * @internal
  */
-export function measureForceExit(
-  params: Parameters<typeof findForceExitFailures>[0],
-): {
+export function measureForceExit(params: Parameters<typeof findForceExitFailures>[0]): {
   readonly penalty: bigint;
   readonly deallocations: readonly ForceExitDeallocationQuote[];
 } {

@@ -1,36 +1,37 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { AccrualPosition, type Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
+import type { Address, Client } from 'viem';
+
+import { MathLib } from '@morpho-org/blue-sdk';
+import { AccrualPosition, type Market } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   type MidnightTakeWithdrawParams,
   midnightTakeWithdraw,
   parseMidnightTakeWithdraw,
-} from "../../actions/midnight/takeWithdraw.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import { validateMidnightPositionBinding } from "../../helpers/parseMidnight.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import { validateMidnightTakeableOfferFields } from "../../helpers/validateMidnightTakeableOfferFields.js";
-import { MidnightTakeDeadlineTooFarError } from "../../types/error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
-import { storedFills, storedMarketTuple } from "./market.js";
-import { validateMidnightReduceOnlySellFeasibility } from "./reduceOnlySellFeasibility.js";
-import {
-  invalidSellTargetType,
-  validateMidnightTargetAmountTypes,
-} from "./validation.js";
+} from '../../actions/midnight/takeWithdraw.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from '../../helpers/constant.js';
+import { validateMidnightPositionBinding } from '../../helpers/parseMidnight.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { validateMidnightTakeableOfferFields } from '../../helpers/validateMidnightTakeableOfferFields.js';
+import { MidnightTakeDeadlineTooFarError } from '../../types/error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { prepareMidnightBundleAuthorization } from './authorization.js';
+import { storedFills, storedMarketTuple } from './market.js';
+import { validateMidnightReduceOnlySellFeasibility } from './reduceOnlySellFeasibility.js';
+import { invalidSellTargetType, validateMidnightTargetAmountTypes } from './validation.js';
 
 /**
  * Inputs for withdrawing the account's Midnight credit using caller-selected lend offers.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightTakeWithdrawPlanParams
-  extends Omit<IntentParams, "supportSignature" | "deployless">,
-    Pick<MidnightTakeWithdrawParams, "target" | "takeableOffers"> {
+  extends
+    Omit<IntentParams, 'supportSignature' | 'deployless'>,
+    Pick<MidnightTakeWithdrawParams, 'target' | 'takeableOffers'> {
   /** Market snapshot used to assess liquidity and fill feasibility. */
   readonly marketData: Market;
   /** Owner-bound position snapshot for the same market, read at the same block. */
@@ -175,14 +176,12 @@ export async function prepareMidnightTakeWithdraw(
       maxDeadline,
     });
   }
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidSellTargetType("$.target");
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidSellTargetType('$.target');
   }
   validateMidnightTargetAmountTypes(
     target,
-    target.type === "assets"
-      ? ["assets", "maxUnits"]
-      : ["units", "minSellerAssets"],
+    target.type === 'assets' ? ['assets', 'maxUnits'] : ['units', 'minSellerAssets'],
   );
 
   const parsed = parseMidnightTakeWithdraw({
@@ -196,18 +195,17 @@ export async function prepareMidnightTakeWithdraw(
     referralFeeRecipient: intent.referralFeeRecipient,
   });
   validateMidnightTakeableOfferFields(parsed.takeableOffers);
-  const bundle = getChainAddress(chainId, "midnightBundlesV2");
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
   validateMidnightPositionBinding({
     positionData,
     accountAddress: account,
     marketData,
   });
-  const { credit } = new AccrualPosition(
-    positionData,
-    marketData,
-  ).accrueInterest(MathLib.max(now, positionData.lastAccrual));
+  const { credit } = new AccrualPosition(positionData, marketData).accrueInterest(
+    MathLib.max(now, positionData.lastAccrual),
+  );
   const takeableOffers = validateMidnightReduceOnlySellFeasibility({
-    side: "sell",
+    side: 'sell',
     takeableOffers: parsed.takeableOffers,
     accountAddress: account,
     marketData,
@@ -227,8 +225,8 @@ export async function prepareMidnightTakeWithdraw(
     client,
     chainId,
     [
-      { role: "midnightBundlesV2", address: bundle },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnightBundlesV2', address: bundle },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
@@ -245,10 +243,10 @@ export async function prepareMidnightTakeWithdraw(
     steps: [
       ...(authorization === undefined ? [] : [authorization]),
       {
-        id: "midnightTakeWithdraw",
-        label: "Withdraw Midnight credit",
+        id: 'midnightTakeWithdraw',
+        label: 'Withdraw Midnight credit',
         action: {
-          type: "midnightTakeWithdraw",
+          type: 'midnightTakeWithdraw',
           inputs: {
             chainId,
             account,
@@ -279,9 +277,9 @@ export function buildMidnightTakeWithdraw({
     referralFeePct,
     referralFeeRecipient,
   },
-}: Extract<Action, { type: "midnightTakeWithdraw" }>) {
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidSellTargetType("$.inputs.target");
+}: Extract<Action, { type: 'midnightTakeWithdraw' }>) {
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidSellTargetType('$.inputs.target');
   }
   return midnightTakeWithdraw({
     chainId,

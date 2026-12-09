@@ -12,8 +12,9 @@ import {
   VaultMarketAllocation,
   VaultMarketConfig,
   VaultUser,
-} from "@morpho-org/blue-sdk";
-import { describe, expect, test } from "vitest";
+} from '@morpho-org/blue-sdk';
+import { describe, expect, test } from 'vitest';
+
 import {
   fetchAccrualPosition,
   fetchAccrualVault,
@@ -29,12 +30,11 @@ import {
   fetchVaultMarketAllocation,
   fetchVaultMarketConfig,
   fetchVaultUser,
-} from "../fetch/index.js";
-
+} from '../fetch/index.js';
 // Importing this barrel triggers the static augmentation of every blue-sdk class.
-import "./index.js";
+import './index.js';
 
-describe("blue-sdk augmentations", () => {
+describe('blue-sdk augmentations', () => {
   // Identity assertions (`.toBe(...)`) so a regression that wired the static
   // method to a different function (or a no-op stub) is caught — a
   // `typeof X.fetch === "function"` check would not.
@@ -48,75 +48,70 @@ describe("blue-sdk augmentations", () => {
     expected: unknown;
   }
   const wirings: ReadonlyArray<Wiring> = [
-    { label: "Market.fetch", get: () => Market.fetch, expected: fetchMarket },
+    { label: 'Market.fetch', get: () => Market.fetch, expected: fetchMarket },
     {
-      label: "MarketParams.fetch",
+      label: 'MarketParams.fetch',
       get: () => MarketParams.fetch,
       expected: fetchMarketParams,
     },
-    { label: "Token.fetch", get: () => Token.fetch, expected: fetchToken },
+    { label: 'Token.fetch', get: () => Token.fetch, expected: fetchToken },
     {
-      label: "Position.fetch",
+      label: 'Position.fetch',
       get: () => Position.fetch,
       expected: fetchPosition,
     },
     {
-      label: "Holding.fetch",
+      label: 'Holding.fetch',
       get: () => Holding.fetch,
       expected: fetchHolding,
     },
-    { label: "User.fetch", get: () => User.fetch, expected: fetchUser },
-    { label: "Vault.fetch", get: () => Vault.fetch, expected: fetchVault },
+    { label: 'User.fetch', get: () => User.fetch, expected: fetchUser },
+    { label: 'Vault.fetch', get: () => Vault.fetch, expected: fetchVault },
     {
-      label: "VaultConfig.fetch",
+      label: 'VaultConfig.fetch',
       get: () => VaultConfig.fetch,
       expected: fetchVaultConfig,
     },
     {
-      label: "VaultMarketAllocation.fetch",
+      label: 'VaultMarketAllocation.fetch',
       get: () => VaultMarketAllocation.fetch,
       expected: fetchVaultMarketAllocation,
     },
     {
-      label: "VaultMarketConfig.fetch",
+      label: 'VaultMarketConfig.fetch',
       get: () => VaultMarketConfig.fetch,
       expected: fetchVaultMarketConfig,
     },
     {
-      label: "VaultUser.fetch",
+      label: 'VaultUser.fetch',
       get: () => VaultUser.fetch,
       expected: fetchVaultUser,
     },
     {
-      label: "AccrualPosition.fetch",
+      label: 'AccrualPosition.fetch',
       get: () => AccrualPosition.fetch,
       expected: fetchAccrualPosition,
     },
     {
-      label: "AccrualPosition.fetchPreLiquidation",
+      label: 'AccrualPosition.fetchPreLiquidation',
       get: () => AccrualPosition.fetchPreLiquidation,
       expected: fetchPreLiquidationPosition,
     },
     {
-      label: "AccrualVault.fetch",
+      label: 'AccrualVault.fetch',
       get: () => AccrualVault.fetch,
       expected: fetchAccrualVault,
     },
   ];
 
-  test.each(wirings)(
-    "$label is wired to its fetch function",
-    ({ get, expected }) => {
-      expect(get()).toBe(expected);
-    },
-  );
+  test.each(wirings)('$label is wired to its fetch function', ({ get, expected }) => {
+    expect(get()).toBe(expected);
+  });
 
-  test("behavior: augment subpaths resolve through the package exports map", async () => {
-    const mod = await import("@morpho-org/blue-sdk-viem/augment/Market");
+  test('behavior: augment subpaths resolve through the package exports map', async () => {
+    const mod = await import('@morpho-org/blue-sdk-viem/augment/Market');
     expect(mod.Market.fetch).toBe(fetchMarket);
 
-    await expect(
-      import("@morpho-org/blue-sdk-viem/augment"),
-    ).resolves.toBeDefined();
+    await expect(import('@morpho-org/blue-sdk-viem/augment')).resolves.toBeDefined();
   });
 });

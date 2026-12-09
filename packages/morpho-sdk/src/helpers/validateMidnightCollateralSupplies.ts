@@ -1,10 +1,12 @@
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
-import type { MidnightCollateralTransfer } from "../types/index.js";
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
+
+import type { MidnightCollateralTransfer } from '../types/index.js';
+
 import {
   validateMidnightCollateralSupplySums,
   validateMidnightUint128Field,
-} from "./validateMidnightBounds.js";
-import { validatePositiveInput } from "./validatePositiveInput.js";
+} from './validateMidnightBounds.js';
+import { validatePositiveInput } from './validatePositiveInput.js';
 
 /**
  * Validates collateral supply entries and their per-index totals.
@@ -21,10 +23,7 @@ export const validateMidnightCollateralSupplies = (params: {
   readonly field: string;
   readonly supplies: readonly MidnightCollateralTransfer[];
 }): void => {
-  for (const [
-    index,
-    { collateralIndex, assets },
-  ] of params.supplies.entries()) {
+  for (const [index, { collateralIndex, assets }] of params.supplies.entries()) {
     const field = `${params.field}[${index}].assets`;
     // Validation only; rejects non-positive supply amounts.
     validatePositiveInput(field, assets);

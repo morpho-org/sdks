@@ -1,16 +1,17 @@
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256 } from "viem";
-import { parseDeadline, parseUint256 } from "../../helpers/parse.js";
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, maxUint256 } from 'viem';
+
+import { parseDeadline, parseUint256 } from '../../helpers/parse.js';
 import {
   type MidnightMarket,
   parseMidnightMarketDeployment,
   parseMidnightMarketInput,
   parseMidnightNativeFunding,
-} from "../../helpers/parseMidnight.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightReceiver } from "../../helpers/validateMidnightReceiver.js";
-import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
+} from '../../helpers/parseMidnight.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import {
   InputExceedsMaxError,
   type Metadata,
@@ -19,9 +20,9 @@ import {
   type MidnightRepayWithdrawCollateralAction,
   NonPositiveInputError,
   type Transaction,
-} from "../../types/index.js";
-import { encodeMidnightRepayWithdrawCollateral } from "./encode.js";
-import { snapshotMidnightMetadata } from "./parse.js";
+} from '../../types/index.js';
+import { encodeMidnightRepayWithdrawCollateral } from './encode.js';
+import { snapshotMidnightMetadata } from './parse.js';
 
 /** Parameters for encoding a direct Midnight repayment and/or collateral withdrawal. */
 export interface MidnightRepayWithdrawCollateralParams {
@@ -94,9 +95,12 @@ export interface MidnightRepayWithdrawCollateralParams {
  *   contract or a market token contract.
  * @example
  * ```ts
- * import { maxUint256 } from "viem";
  * import { midnightRepayWithdrawCollateral } from "@morpho-org/morpho-sdk";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import { type Address, maxUint256 } from "viem";
  *
+ * declare const marketData: Market;
+ * declare const user: Address;
  * // Close the position: repay all debt, then withdraw all collateral at index 0.
  * const tx = midnightRepayWithdrawCollateral({
  *   chainId: 8453,
@@ -111,15 +115,15 @@ export interface MidnightRepayWithdrawCollateralParams {
 export const midnightRepayWithdrawCollateral = (
   params: MidnightRepayWithdrawCollateralParams,
 ): Readonly<Transaction<MidnightRepayWithdrawCollateralAction>> =>
-  encodeMidnightRepayWithdrawCollateral(
-    parseMidnightRepayWithdrawCollateral(params),
-  );
+  encodeMidnightRepayWithdrawCollateral(parseMidnightRepayWithdrawCollateral(params));
 
 const parsedRepayWithdrawCollateral = Symbol();
 
 /** Owned inputs for the repayWithdrawCollateral encoder. @internal */
-export interface ParsedMidnightRepayWithdrawCollateral
-  extends Omit<MidnightRepayWithdrawCollateralParams, "market"> {
+export interface ParsedMidnightRepayWithdrawCollateral extends Omit<
+  MidnightRepayWithdrawCollateralParams,
+  'market'
+> {
   readonly market: MidnightMarket;
   readonly nativeFunding: ReturnType<typeof parseMidnightNativeFunding>;
   readonly deadline: bigint;
@@ -131,41 +135,32 @@ export const parseMidnightRepayWithdrawCollateral = (
   params: MidnightRepayWithdrawCollateralParams,
 ): ParsedMidnightRepayWithdrawCollateral => {
   const repay = Object.freeze(
-    params.repay.type === "assets"
-      ? { type: "assets" as const, assets: params.repay.assets }
-      : { type: "full" as const, maxBuyerAssets: params.repay.maxBuyerAssets },
+    params.repay.type === 'assets'
+      ? { type: 'assets' as const, assets: params.repay.assets }
+      : { type: 'full' as const, maxBuyerAssets: params.repay.maxBuyerAssets },
   );
-  if (
-    repay.type === "assets" &&
-    repay.assets === 0n &&
-    params.collateralWithdrawals.length === 0
-  ) {
-    throw new NonPositiveInputError("repay or withdraw amount", 0n);
+  if (repay.type === 'assets' && repay.assets === 0n && params.collateralWithdrawals.length === 0) {
+    throw new NonPositiveInputError('repay or withdraw amount', 0n);
   }
-  if (repay.type === "full") {
+  if (repay.type === 'full') {
     // Validation only; rejects non-positive amounts.
-    validatePositiveInput("repay.maxBuyerAssets", repay.maxBuyerAssets);
+    validatePositiveInput('repay.maxBuyerAssets', repay.maxBuyerAssets);
     if (repay.maxBuyerAssets >= maxUint256) {
       throw new InputExceedsMaxError({
-        field: "repay.maxBuyerAssets",
+        field: 'repay.maxBuyerAssets',
         value: repay.maxBuyerAssets,
         max: maxUint256 - 1n,
       });
     }
   }
 
-  const parsedMarket = parseMidnightMarketDeployment(
-    params.market,
-    params.chainId,
-  );
-  const collateralWithdrawals = params.collateralWithdrawals.map(
-    ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-  );
+  const parsedMarket = parseMidnightMarketDeployment(params.market, params.chainId);
+  const collateralWithdrawals = params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+    collateralIndex,
+    assets,
+  }));
 
-  for (const [
-    index,
-    { collateralIndex, assets },
-  ] of collateralWithdrawals.entries()) {
+  for (const [index, { collateralIndex, assets }] of collateralWithdrawals.entries()) {
     // Validation only; retain main's positivity guard and the owned withdrawal ABI bound.
     validatePositiveInput(`collateralWithdrawals[${index}].assets`, assets);
     parseUint256(`collateralWithdrawals[${index}].assets`, assets);
@@ -173,24 +168,24 @@ export const parseMidnightRepayWithdrawCollateral = (
     MarketUtils.getCollateralByIndex(parsedMarket.struct, collateralIndex);
   }
 
-  validateMidnightAddress("collateralReceiver", params.collateralReceiver);
+  validateMidnightAddress('collateralReceiver', params.collateralReceiver);
   if (params.collateralWithdrawals.length > 0) {
     // Rejects receivers that would strand the withdrawn collateral in a contract.
     validateMidnightReceiver({
       chainId: params.chainId,
       market: parsedMarket.struct,
-      field: "collateralReceiver",
+      field: 'collateralReceiver',
       receiver: params.collateralReceiver,
     });
   }
 
-  if (repay.type === "assets") {
+  if (repay.type === 'assets') {
     // Enforce the assets-repay ABI bound.
-    parseUint256("repay.assets", repay.assets);
+    parseUint256('repay.assets', repay.assets);
     // An assets repay has no "whole debt" sentinel; use `{ type: "full" }` for that.
     if (repay.assets === maxUint256) {
       throw new InputExceedsMaxError({
-        field: "repay.assets",
+        field: 'repay.assets',
         value: repay.assets,
         max: maxUint256 - 1n,
       });
@@ -204,7 +199,7 @@ export const parseMidnightRepayWithdrawCollateral = (
     pulls: [
       {
         token: market.loanToken,
-        assets: repay.type === "assets" ? repay.assets : repay.maxBuyerAssets,
+        assets: repay.type === 'assets' ? repay.assets : repay.maxBuyerAssets,
       },
     ],
   });
@@ -212,9 +207,9 @@ export const parseMidnightRepayWithdrawCollateral = (
     chainId: params.chainId,
     market: parseMidnightMarketInput(
       parsedMarket,
-      repay.type === "assets"
-        ? "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral"
-        : "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
+      repay.type === 'assets'
+        ? 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral'
+        : 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
     ),
     repay,
     deadline,

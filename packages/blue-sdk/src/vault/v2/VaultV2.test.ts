@@ -1,5 +1,8 @@
-import { encodeAbiParameters, zeroAddress } from "viem";
-import { describe, expect, test } from "vitest";
+import { encodeAbiParameters, zeroAddress } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import type { IAccrualVaultV2Adapter, IVaultV2Adapter } from './VaultV2Adapter.js';
+
 import {
   ADAPTER,
   accrualPosition,
@@ -12,51 +15,41 @@ import {
   vaultMarketConfig,
   vaultV2AdapterInput,
   vaultV2Input,
-} from "../../__test__/fixtures.js";
+} from '../../__test__/fixtures.js';
 import {
   UnknownMarketAllocationError,
   UnsupportedMarketIrmError,
   VaultV2Errors,
-} from "../../errors.js";
-import { MarketParams, marketParamsAbi } from "../../market/MarketParams.js";
-import { MathLib } from "../../math/MathLib.js";
-import { CapacityLimitReason } from "../../utils.js";
-import { AccrualVault } from "../Vault.js";
-import { AccrualVaultV2, VaultV2 } from "./VaultV2.js";
-import type {
-  IAccrualVaultV2Adapter,
-  IVaultV2Adapter,
-} from "./VaultV2Adapter.js";
-import { VaultV2Adapter } from "./VaultV2Adapter.js";
+} from '../../errors.js';
+import { MarketParams, marketParamsAbi } from '../../market/MarketParams.js';
+import { MathLib } from '../../math/MathLib.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { AccrualVault } from '../Vault.js';
+import { AccrualVaultV2, VaultV2 } from './VaultV2.js';
+import { VaultV2Adapter } from './VaultV2Adapter.js';
 import {
   AccrualVaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1Adapter,
-} from "./VaultV2MorphoMarketV1Adapter.js";
+} from './VaultV2MorphoMarketV1Adapter.js';
 import {
   AccrualVaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoMarketV1AdapterV2,
-} from "./VaultV2MorphoMarketV1AdapterV2.js";
+} from './VaultV2MorphoMarketV1AdapterV2.js';
 import {
   AccrualVaultV2MorphoVaultV1Adapter,
   VaultV2MorphoVaultV1Adapter,
-} from "./VaultV2MorphoVaultV1Adapter.js";
+} from './VaultV2MorphoVaultV1Adapter.js';
 
 class TestVaultV2Adapter extends VaultV2Adapter {}
 
-function adapterBaseInput(): Omit<IVaultV2Adapter, "adapterId" | "type"> {
-  const {
-    adapterId: _adapterId,
-    type: _type,
-    ...adapter
-  } = vaultV2AdapterInput();
+function adapterBaseInput(): Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
+  const { adapterId: _adapterId, type: _type, ...adapter } = vaultV2AdapterInput();
   return adapter;
 }
 
-function accrualAdapter(
-  overrides: Partial<IAccrualVaultV2Adapter> = {},
-): IAccrualVaultV2Adapter {
+function accrualAdapter(overrides: Partial<IAccrualVaultV2Adapter> = {}): IAccrualVaultV2Adapter {
   const adapter: IAccrualVaultV2Adapter = {
-    ...vaultV2AdapterInput({ type: "AccrualAdapter" }),
+    ...vaultV2AdapterInput({ type: 'AccrualAdapter' }),
     realAssets: () => 1_100n,
     accrueInterest: () => adapter,
     maxDeposit: (_data, assets) => ({
@@ -86,8 +79,8 @@ function accrualVaultV2(
   );
 }
 
-describe("VaultV2", () => {
-  test("constructor stores all v2 fields and derives adapters from input", () => {
+describe('VaultV2', () => {
+  test('constructor stores all v2 fields and derives adapters from input', () => {
     const vault = new VaultV2(vaultV2Input());
 
     expect(vault.asset).toBe(vaultV2Input().asset);
@@ -105,34 +98,32 @@ describe("VaultV2", () => {
     expect(vault.managementFeeRecipientCanReceiveShares).toBe(true);
   });
 
-  test("toAssets and toShares use pre-accrual totals", () => {
+  test('toAssets and toShares use pre-accrual totals', () => {
     const vault = new VaultV2(vaultV2Input());
 
     expect(vault.toAssets(110n)).toBe(100n);
     expect(vault.toShares(100n)).toBe(109n);
-    expect(vault.toShares(100n, "Up")).toBe(110n);
+    expect(vault.toShares(100n, 'Up')).toBe(110n);
   });
 });
 
-describe("AccrualVaultV2.maxDeposit", () => {
-  test("zero liquidity adapter is limited only by balance", () => {
+describe('AccrualVaultV2.maxDeposit', () => {
+  test('zero liquidity adapter is limited only by balance', () => {
     const vault = accrualVaultV2(null, { liquidityAdapter: zeroAddress });
 
-    expect(vault.maxDeposit("42")).toStrictEqual({
+    expect(vault.maxDeposit('42')).toStrictEqual({
       value: 42n,
       limiter: CapacityLimitReason.balance,
     });
   });
 
-  test("throws for unsupported non-zero liquidity adapters", () => {
+  test('throws for unsupported non-zero liquidity adapters', () => {
     const vault = accrualVaultV2(null);
 
-    expect(() => vault.maxDeposit(42n)).toThrow(
-      VaultV2Errors.UnsupportedLiquidityAdapter,
-    );
+    expect(() => vault.maxDeposit(42n)).toThrow(VaultV2Errors.UnsupportedLiquidityAdapter);
   });
 
-  test("applies the liquidity adapter limit", () => {
+  test('applies the liquidity adapter limit', () => {
     const vault = accrualVaultV2(
       accrualAdapter({
         maxDeposit: () => ({
@@ -148,11 +139,11 @@ describe("AccrualVaultV2.maxDeposit", () => {
     });
   });
 
-  test("absolute caps can be the limiting reason", () => {
+  test('absolute caps can be the limiting reason', () => {
     const vault = accrualVaultV2(null, {
       liquidityAllocations: [
         {
-          id: "0x1",
+          id: '0x1',
           absoluteCap: 550n,
           relativeCap: MathLib.WAD,
           allocation: 500n,
@@ -167,11 +158,11 @@ describe("AccrualVaultV2.maxDeposit", () => {
     });
   });
 
-  test("relative caps can be the limiting reason", () => {
+  test('relative caps can be the limiting reason', () => {
     const vault = accrualVaultV2(null, {
       liquidityAllocations: [
         {
-          id: "0x1",
+          id: '0x1',
           absoluteCap: 10_000n,
           relativeCap: 600_000_000_000_000_000n,
           allocation: 500n,
@@ -186,7 +177,7 @@ describe("AccrualVaultV2.maxDeposit", () => {
     });
   });
 
-  test("relative caps are ignored when the liquidity limit is already lower", () => {
+  test('relative caps are ignored when the liquidity limit is already lower', () => {
     const vault = accrualVaultV2(
       accrualAdapter({
         maxDeposit: () => ({
@@ -197,7 +188,7 @@ describe("AccrualVaultV2.maxDeposit", () => {
       {
         liquidityAllocations: [
           {
-            id: "0x1",
+            id: '0x1',
             absoluteCap: 10_000n,
             relativeCap: 600_000_000_000_000_000n,
             allocation: 500n,
@@ -213,8 +204,8 @@ describe("AccrualVaultV2.maxDeposit", () => {
   });
 });
 
-describe("pending liquidity allocation interest", () => {
-  test("legacy market adapter includes pending interest in deposit caps", () => {
+describe('pending liquidity allocation interest', () => {
+  test('legacy market adapter includes pending interest in deposit caps', () => {
     const position = accrualPosition(
       { supplyShares: 500_000n },
       { totalSupplyAssets: 1_000n, totalSupplyShares: 1_000_000n },
@@ -223,18 +214,13 @@ describe("pending liquidity allocation interest", () => {
       { ...adapterBaseInput(), marketParamsList: [position.market.params] },
       [position],
     );
-    const data = encodeAbiParameters(
-      [marketParamsAbi],
-      [position.market.params],
-    );
-    const allocations = adapter
-      .ids(position.market.params)
-      .map((id, index) => ({
-        id,
-        allocation: position.supplyAssets - 20n,
-        absoluteCap: index === 2 ? position.supplyAssets + 100n : 10_000n,
-        relativeCap: MathLib.WAD,
-      }));
+    const data = encodeAbiParameters([marketParamsAbi], [position.market.params]);
+    const allocations = adapter.ids(position.market.params).map((id, index) => ({
+      id,
+      allocation: position.supplyAssets - 20n,
+      absoluteCap: index === 2 ? position.supplyAssets + 100n : 10_000n,
+      relativeCap: MathLib.WAD,
+    }));
     expect(
       accrualVaultV2(adapter, {
         liquidityData: data,
@@ -244,7 +230,7 @@ describe("pending liquidity allocation interest", () => {
   });
 
   test.each([false, true])(
-    "market adapter caps include pending interest (relative: %s)",
+    'market adapter caps include pending interest (relative: %s)',
     (relative) => {
       const m = market({
         totalSupplyAssets: 1_000n,
@@ -286,23 +272,18 @@ describe("pending liquidity allocation interest", () => {
         liquidityData: data,
         liquidityAllocations: abovePosition,
       });
-      expect(unchanged.maxDeposit(10n ** 15n).value).toBe(
-        relative ? 490n - assets : 90n,
-      );
+      expect(unchanged.maxDeposit(10n ** 15n).value).toBe(relative ? 490n - assets : 90n);
     },
   );
 
-  test("Vault V1 share appreciation reduces liquidity headroom", () => {
+  test('Vault V1 share appreciation reduces liquidity headroom', () => {
     const position = accrualPosition({ supplyShares: 100_000n });
-    const nested = new AccrualVault(
-      vaultInput({ supplyQueue: [position.marketId] }),
-      [
-        {
-          config: vaultMarketConfig(position.marketId, { cap: 10n ** 18n }),
-          position,
-        },
-      ],
-    );
+    const nested = new AccrualVault(vaultInput({ supplyQueue: [position.marketId] }), [
+      {
+        config: vaultMarketConfig(position.marketId, { cap: 10n ** 18n }),
+        position,
+      },
+    ]);
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
       { ...adapterBaseInput(), morphoVaultV1: RECIPIENT },
       nested,
@@ -325,8 +306,8 @@ describe("pending liquidity allocation interest", () => {
   });
 });
 
-describe("AccrualVaultV2.maxWithdraw", () => {
-  test("returns balance limit when requested assets exceed liquidity", () => {
+describe('AccrualVaultV2.maxWithdraw', () => {
+  test('returns balance limit when requested assets exceed liquidity', () => {
     const vault = accrualVaultV2(null, { liquidityAdapter: zeroAddress });
 
     expect(vault.maxWithdraw(1_100n)).toStrictEqual({
@@ -335,7 +316,7 @@ describe("AccrualVaultV2.maxWithdraw", () => {
     });
   });
 
-  test("includes liquidity adapter withdraw capacity", () => {
+  test('includes liquidity adapter withdraw capacity', () => {
     const vault = accrualVaultV2(
       accrualAdapter({
         maxWithdraw: () => ({
@@ -352,9 +333,9 @@ describe("AccrualVaultV2.maxWithdraw", () => {
   });
 });
 
-describe("AccrualVaultV2.accrueInterest", () => {
+describe('AccrualVaultV2.accrueInterest', () => {
   test.each([99n, 100n])(
-    "behavior: without losses, preserves vault accounting at timestamp %s",
+    'behavior: without losses, preserves vault accounting at timestamp %s',
     (timestamp) => {
       const vault = accrualVaultV2();
       const result = vault.accrueInterest(timestamp);
@@ -368,12 +349,9 @@ describe("AccrualVaultV2.accrueInterest", () => {
   );
 
   test.each([99n])(
-    "behavior: timestamp before lastUpdate preserves nested adapter instances",
+    'behavior: timestamp before lastUpdate preserves nested adapter instances',
     (timestamp) => {
-      const position = accrualPosition(
-        { supplyShares: 100n },
-        { lastUpdate: 105n },
-      );
+      const position = accrualPosition({ supplyShares: 100n }, { lastUpdate: 105n });
       const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
         {
           ...adapterBaseInput(),
@@ -381,10 +359,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
         },
         [position],
       );
-      const liquidityPosition = accrualPosition(
-        { supplyShares: 100n },
-        { lastUpdate: 105n },
-      );
+      const liquidityPosition = accrualPosition({ supplyShares: 100n }, { lastUpdate: 105n });
       const liquidityAdapter = new AccrualVaultV2MorphoMarketV1Adapter(
         {
           ...adapterBaseInput(),
@@ -392,13 +367,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
         },
         [liquidityPosition],
       );
-      const vault = new AccrualVaultV2(
-        vaultV2Input(),
-        liquidityAdapter,
-        [adapter],
-        100n,
-        {},
-      );
+      const vault = new AccrualVaultV2(vaultV2Input(), liquidityAdapter, [adapter], 100n, {});
 
       const { vault: accrued } = vault.accrueInterest(timestamp);
 
@@ -410,7 +379,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
     },
   );
 
-  test("behavior: realizes adapter losses at lastUpdate without minting fees", () => {
+  test('behavior: realizes adapter losses at lastUpdate without minting fees', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 400n }), {
       performanceFee: MathLib.WAD / 10n,
       managementFee: MathLib.WAD / 10n,
@@ -431,7 +400,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
   });
 
   test.each([0n, 100n])(
-    "behavior: preserves a newer nested market with %s supply shares",
+    'behavior: preserves a newer nested market with %s supply shares',
     (supplyShares) => {
       const m = market({
         params: marketParams({ irm: RECIPIENT }),
@@ -453,9 +422,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
       });
       const result = vault.accrueInterest(101n);
 
-      expect(result.vault._totalAssets).toBe(
-        vault.assetBalance + m.toSupplyAssets(supplyShares),
-      );
+      expect(result.vault._totalAssets).toBe(vault.assetBalance + m.toSupplyAssets(supplyShares));
       expect(result.vault.lastUpdate).toBe(101n);
       expect(adapter.markets[0]).toBe(m);
       expect(m.lastUpdate).toBe(102n);
@@ -463,7 +430,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
     },
   );
 
-  test("accrues real assets and mints performance and management fee shares", () => {
+  test('accrues real assets and mints performance and management fee shares', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 1_100n }), {
       maxRate: MathLib.WAD,
       managementFee: 10_000_000_000_000_000n,
@@ -479,7 +446,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
     expect(result.vault.lastUpdate).toBe(101n);
   });
 
-  test("accrual with no interest and no management fee does not mint fee shares", () => {
+  test('accrual with no interest and no management fee does not mint fee shares', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 100n }), {
       managementFee: 0n,
     });
@@ -491,7 +458,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
     expect(result.vault.totalSupply).toBe(1_000n);
   });
 
-  test("accrual with interest and no performance fee skips performance fee shares", () => {
+  test('accrual with interest and no performance fee skips performance fee shares', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 1_100n }), {
       maxRate: MathLib.WAD,
       performanceFee: 0n,
@@ -505,7 +472,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
     expect(result.vault.totalSupply).toBe(1_000n);
   });
 
-  test("does not accrue performance fees when the recipient cannot receive shares", () => {
+  test('does not accrue performance fees when the recipient cannot receive shares', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 1_100n }), {
       maxRate: MathLib.WAD,
       managementFee: 500_000_000_000_000_000n,
@@ -519,18 +486,14 @@ describe("AccrualVaultV2.accrueInterest", () => {
     expect(result.vault.totalSupply).toBe(1_000n + result.managementFeeShares);
   });
 
-  test("does not accrue management fees when the recipient cannot receive shares", () => {
+  test('does not accrue management fees when the recipient cannot receive shares', () => {
     const vault = accrualVaultV2(accrualAdapter({ realAssets: () => 1_100n }), {
       maxRate: MathLib.WAD,
       managementFee: 500_000_000_000_000_000n,
       managementFeeRecipientCanReceiveShares: false,
     });
     const result = vault.accrueInterest(101n);
-    const expectedPerformanceFeeShares = MathLib.mulDivDown(
-      20n,
-      1_100n,
-      1_181n,
-    );
+    const expectedPerformanceFeeShares = MathLib.mulDivDown(20n, 1_100n, 1_181n);
 
     expect(result.performanceFeeShares).toBe(expectedPerformanceFeeShares);
     expect(result.managementFeeShares).toBe(0n);
@@ -538,7 +501,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
   });
 
   test.each([100n, 101n])(
-    "behavior: accrues older nested markets and the liquidity adapter at timestamp %s",
+    'behavior: accrues older nested markets and the liquidity adapter at timestamp %s',
     (timestamp) => {
       const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
         {
@@ -553,15 +516,12 @@ describe("AccrualVaultV2.accrueInterest", () => {
 
       expect(accrued.lastUpdate).toBe(timestamp);
 
-      const accruedAdapter = accrued
-        .accrualAdapters[0] as AccrualVaultV2MorphoMarketV1Adapter;
+      const accruedAdapter = accrued.accrualAdapters[0] as AccrualVaultV2MorphoMarketV1Adapter;
       const accruedLiquidity =
         accrued.accrualLiquidityAdapter as AccrualVaultV2MorphoMarketV1Adapter;
       expect(accruedAdapter).not.toBe(adapter);
       expect(accrued.accrualLiquidityAdapter).toBe(
-        accrued.accrualAdapters.find(
-          (candidate) => candidate.address === accruedAdapter.address,
-        ),
+        accrued.accrualAdapters.find((candidate) => candidate.address === accruedAdapter.address),
       );
       expect(accruedAdapter.positions[0]?.market.lastUpdate).toBe(timestamp);
       expect(accruedLiquidity.positions[0]?.market.lastUpdate).toBe(timestamp);
@@ -580,31 +540,22 @@ describe("AccrualVaultV2.accrueInterest", () => {
     },
   );
 
-  test("behavior: matches the liquidity adapter case-insensitively by address", () => {
-    const adapterAddress =
-      "0xAbCdef0123456789012345678901234567890123" as typeof ADAPTER;
+  test('behavior: matches the liquidity adapter case-insensitively by address', () => {
+    const adapterAddress = '0xAbCdef0123456789012345678901234567890123' as typeof ADAPTER;
     const adapter = accrualAdapter({ address: adapterAddress });
     const liquidityAdapter = accrualAdapter({
       address: adapterAddress.toLowerCase() as typeof ADAPTER,
     });
-    const vault = new AccrualVaultV2(
-      vaultV2Input(),
-      liquidityAdapter,
-      [adapter],
-      100n,
-      {},
-    );
+    const vault = new AccrualVaultV2(vaultV2Input(), liquidityAdapter, [adapter], 100n, {});
 
     const { vault: accrued } = vault.accrueInterest(101n);
 
     expect(accrued.accrualLiquidityAdapter).toBe(
-      accrued.accrualAdapters.find(
-        (candidate) => candidate.address === adapterAddress,
-      ),
+      accrued.accrualAdapters.find((candidate) => candidate.address === adapterAddress),
     );
   });
 
-  test("behavior: accrues adapters without a liquidity adapter", () => {
+  test('behavior: accrues adapters without a liquidity adapter', () => {
     const adapter = accrualAdapter({ realAssets: () => 1_100n });
     const vault = new AccrualVaultV2(
       vaultV2Input({ liquidityAdapter: zeroAddress }),
@@ -628,10 +579,10 @@ describe("AccrualVaultV2.accrueInterest", () => {
     expect(managementFeeShares).toBe(0n);
   });
 
-  test("behavior: leaves adapters without accrueInterest at their pre-accrual state", () => {
+  test('behavior: leaves adapters without accrueInterest at their pre-accrual state', () => {
     // An adapter built before the optional `accrueInterest` method existed.
     const legacyAdapter: IAccrualVaultV2Adapter = {
-      ...vaultV2AdapterInput({ type: "LegacyAdapter" }),
+      ...vaultV2AdapterInput({ type: 'LegacyAdapter' }),
       realAssets: () => 1_100n,
       maxDeposit: (_data, assets) => ({
         value: BigInt(assets),
@@ -652,7 +603,7 @@ describe("AccrualVaultV2.accrueInterest", () => {
   });
 
   test.each([100n, 105n])(
-    "behavior: preserves nested market accounting at or beyond the timestamp (%s)",
+    'behavior: preserves nested market accounting at or beyond the timestamp (%s)',
     (lastUpdate) => {
       const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
         {
@@ -678,36 +629,30 @@ describe("AccrualVaultV2.accrueInterest", () => {
       expect(accrued.accrualAdapters[0]).toStrictEqual(adapter);
       expect(accrued.accrualLiquidityAdapter).toBe(accrued.accrualAdapters[0]);
       expect(
-        (accrued.accrualAdapters[0] as AccrualVaultV2MorphoMarketV1Adapter)
-          .positions[0]?.market.lastUpdate,
+        (accrued.accrualAdapters[0] as AccrualVaultV2MorphoMarketV1Adapter).positions[0]?.market
+          .lastUpdate,
       ).toBe(lastUpdate);
       expect(adapter.positions[0]?.market.lastUpdate).toBe(lastUpdate);
     },
   );
 
-  test("error: UnknownMarketAllocationError when advancing with a stale nested queue", () => {
+  test('error: UnknownMarketAllocationError when advancing with a stale nested queue', () => {
     const staleAdapter = accrualAdapter({
       accrueInterest: () => {
-        throw new UnknownMarketAllocationError(
-          new MarketParams(marketParams()).id,
-        );
+        throw new UnknownMarketAllocationError(new MarketParams(marketParams()).id);
       },
     });
     const vault = accrualVaultV2(staleAdapter);
 
-    expect(() => vault.accrueInterest(101n)).toThrow(
-      UnknownMarketAllocationError,
-    );
+    expect(() => vault.accrueInterest(101n)).toThrow(UnknownMarketAllocationError);
   });
 
-  test("behavior: leaves an unregistered liquidity adapter unchanged", () => {
+  test('behavior: leaves an unregistered liquidity adapter unchanged', () => {
     const registeredAdapter = accrualAdapter();
     const staleLiquidityAdapter = accrualAdapter({
       address: LIQUIDITY_ADAPTER,
       accrueInterest: () => {
-        throw new UnknownMarketAllocationError(
-          new MarketParams(marketParams()).id,
-        );
+        throw new UnknownMarketAllocationError(new MarketParams(marketParams()).id);
       },
     });
     const vault = accrualVaultV2(registeredAdapter);
@@ -719,29 +664,27 @@ describe("AccrualVaultV2.accrueInterest", () => {
   });
 });
 
-describe("VaultV2Adapter", () => {
-  test("constructor stores adapter fields", () => {
+describe('VaultV2Adapter', () => {
+  test('constructor stores adapter fields', () => {
     const adapter = new TestVaultV2Adapter(vaultV2AdapterInput());
 
-    expect(adapter.type).toBe("TestAdapter");
+    expect(adapter.type).toBe('TestAdapter');
     expect(adapter.address).toBe(ADAPTER);
     expect(adapter.parentVault).toBe(vaultV2AdapterInput().parentVault);
     expect(adapter.skimRecipient).toBe(RECIPIENT);
   });
 });
 
-describe("VaultV2MorphoMarketV1Adapter", () => {
-  test("static ids and instance ids are deterministic", () => {
+describe('VaultV2MorphoMarketV1Adapter', () => {
+  test('static ids and instance ids are deterministic', () => {
     const params = new MarketParams(marketParams());
     const adapter = new VaultV2MorphoMarketV1Adapter({
       ...adapterBaseInput(),
       marketParamsList: [params],
     });
 
-    expect(adapter.type).toBe("VaultV2MorphoMarketV1Adapter");
-    expect(adapter.adapterId).toBe(
-      VaultV2MorphoMarketV1Adapter.adapterCapId(adapter.address),
-    );
+    expect(adapter.type).toBe('VaultV2MorphoMarketV1Adapter');
+    expect(adapter.adapterId).toBe(VaultV2MorphoMarketV1Adapter.adapterCapId(adapter.address));
     expect(adapter.marketParamsList[0]).toBeInstanceOf(MarketParams);
     expect(adapter.ids(params)).toStrictEqual([
       adapter.adapterId,
@@ -751,8 +694,8 @@ describe("VaultV2MorphoMarketV1Adapter", () => {
   });
 });
 
-describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
-  test("realAssets sums accrued position supply assets", () => {
+describe('AccrualVaultV2MorphoMarketV1Adapter', () => {
+  test('realAssets sums accrued position supply assets', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const zeroUnsupported = accrualPosition(
       { supplyShares: 0n },
@@ -764,12 +707,10 @@ describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
     );
 
     const timestamp = position.market.lastUpdate + 1n;
-    expect(adapter.realAssets(timestamp)).toBe(
-      position.accrueInterest(timestamp).supplyAssets,
-    );
+    expect(adapter.realAssets(timestamp)).toBe(position.accrueInterest(timestamp).supplyAssets);
   });
 
-  test("maxDeposit is limited by balance", () => {
+  test('maxDeposit is limited by balance', () => {
     const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
       { ...adapterBaseInput(), marketParamsList: [marketParams()] },
       [],
@@ -781,31 +722,26 @@ describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
     });
   });
 
-  test("maxWithdraw returns the matching position capacity or zero", () => {
+  test('maxWithdraw returns the matching position capacity or zero', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
       { ...adapterBaseInput(), marketParamsList: [position.market.params] },
       [position],
     );
-    const data = encodeAbiParameters(
-      [marketParamsAbi],
-      [position.market.params],
-    );
+    const data = encodeAbiParameters([marketParamsAbi], [position.market.params]);
     const missingData = encodeAbiParameters(
       [marketParamsAbi],
       [new MarketParams(marketParams({ collateralToken: RECIPIENT }))],
     );
 
-    expect(adapter.maxWithdraw(data).value).toBe(
-      position.withdrawCapacityLimit.value,
-    );
+    expect(adapter.maxWithdraw(data).value).toBe(position.withdrawCapacityLimit.value);
     expect(adapter.maxWithdraw(missingData)).toStrictEqual({
       value: 0n,
       limiter: CapacityLimitReason.position,
     });
   });
 
-  test("accrueInterest accrues underlying positions and preserves realAssets", () => {
+  test('accrueInterest accrues underlying positions and preserves realAssets', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const adapter = new AccrualVaultV2MorphoMarketV1Adapter(
       { ...adapterBaseInput(), marketParamsList: [position.market.params] },
@@ -820,7 +756,7 @@ describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
     expect(accrued.realAssets(101n)).toBe(adapter.realAssets(101n));
   });
 
-  test("error: UnsupportedMarketIrmError", () => {
+  test('error: UnsupportedMarketIrmError', () => {
     const position = accrualPosition(
       { supplyShares: 100n },
       {
@@ -835,12 +771,12 @@ describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
       [position],
     );
 
-    expect(() =>
-      adapter.accrueInterest(position.market.lastUpdate + 1n),
-    ).toThrow(UnsupportedMarketIrmError);
+    expect(() => adapter.accrueInterest(position.market.lastUpdate + 1n)).toThrow(
+      UnsupportedMarketIrmError,
+    );
   });
 
-  test("accrueInterest keeps zero-share positions unchanged", () => {
+  test('accrueInterest keeps zero-share positions unchanged', () => {
     const position = accrualPosition(
       { supplyShares: 0n },
       { params: marketParams({ irm: RECIPIENT }), rateAtTarget: undefined },
@@ -857,8 +793,8 @@ describe("AccrualVaultV2MorphoMarketV1Adapter", () => {
   });
 });
 
-describe("VaultV2MorphoMarketV1AdapterV2", () => {
-  test("constructor stores market ids and supply shares", () => {
+describe('VaultV2MorphoMarketV1AdapterV2', () => {
+  test('constructor stores market ids and supply shares', () => {
     const m = market();
     const adapter = new VaultV2MorphoMarketV1AdapterV2({
       ...adapterBaseInput(),
@@ -867,26 +803,21 @@ describe("VaultV2MorphoMarketV1AdapterV2", () => {
       supplyShares: { [m.id]: 123n },
     });
 
-    expect(adapter.type).toBe("VaultV2MorphoMarketV1AdapterV2");
-    expect(adapter.adapterId).toBe(
-      VaultV2MorphoMarketV1AdapterV2.adapterCapId(adapter.address),
-    );
+    expect(adapter.type).toBe('VaultV2MorphoMarketV1AdapterV2');
+    expect(adapter.adapterId).toBe(VaultV2MorphoMarketV1AdapterV2.adapterCapId(adapter.address));
     expect(adapter.marketIds).toStrictEqual([m.id]);
     expect(adapter.adaptiveCurveIrm).toBe(ADAPTER);
     expect(adapter.supplyShares[m.id]).toBe(123n);
     expect(adapter.ids(m.params)).toStrictEqual([
       adapter.adapterId,
       VaultV2MorphoMarketV1AdapterV2.collateralCapId(m.params.collateralToken),
-      VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        adapter.address,
-        m.params,
-      ),
+      VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter.address, m.params),
     ]);
   });
 });
 
-describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
-  test("realAssets sums market supply assets", () => {
+describe('AccrualVaultV2MorphoMarketV1AdapterV2', () => {
+  test('realAssets sums market supply assets', () => {
     const m = market();
     const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
@@ -901,7 +832,7 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
     expect(adapter.realAssets()).toBe(m.toSupplyAssets(100n));
   });
 
-  test("realAssets treats missing supply shares as zero", () => {
+  test('realAssets treats missing supply shares as zero', () => {
     const m = market({
       params: marketParams({ irm: RECIPIENT }),
       rateAtTarget: undefined,
@@ -919,7 +850,7 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
     expect(adapter.realAssets(m.lastUpdate + 1n)).toBe(0n);
   });
 
-  test("maxDeposit is limited by balance", () => {
+  test('maxDeposit is limited by balance', () => {
     const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
         ...adapterBaseInput(),
@@ -930,13 +861,13 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
       [],
     );
 
-    expect(adapter.maxDeposit(EMPTY_HEX, "123")).toStrictEqual({
+    expect(adapter.maxDeposit(EMPTY_HEX, '123')).toStrictEqual({
       value: 123n,
       limiter: CapacityLimitReason.balance,
     });
   });
 
-  test("maxWithdraw returns the matching market capacity or zero", () => {
+  test('maxWithdraw returns the matching market capacity or zero', () => {
     const m = market();
     const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
@@ -962,7 +893,7 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
     });
   });
 
-  test("maxWithdraw treats missing supply shares on a known market as zero", () => {
+  test('maxWithdraw treats missing supply shares on a known market as zero', () => {
     const m = market();
     const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
@@ -981,7 +912,7 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
     });
   });
 
-  test("accrueInterest accrues underlying markets and preserves realAssets", () => {
+  test('accrueInterest accrues underlying markets and preserves realAssets', () => {
     const m = market();
     const adapter = new AccrualVaultV2MorphoMarketV1AdapterV2(
       {
@@ -1001,7 +932,7 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
     expect(accrued.realAssets(101n)).toBe(adapter.realAssets(101n));
   });
 
-  test("accrueInterest keeps zero-share markets unchanged", () => {
+  test('accrueInterest keeps zero-share markets unchanged', () => {
     const m = market({
       params: marketParams({ irm: RECIPIENT }),
       rateAtTarget: undefined,
@@ -1023,24 +954,22 @@ describe("AccrualVaultV2MorphoMarketV1AdapterV2", () => {
   });
 });
 
-describe("VaultV2MorphoVaultV1Adapter", () => {
-  test("constructor and ids store the Morpho Vault V1 target", () => {
+describe('VaultV2MorphoVaultV1Adapter', () => {
+  test('constructor and ids store the Morpho Vault V1 target', () => {
     const adapter = new VaultV2MorphoVaultV1Adapter({
       ...adapterBaseInput(),
       morphoVaultV1: RECIPIENT,
     });
 
-    expect(adapter.type).toBe("VaultV2MorphoVaultV1Adapter");
-    expect(adapter.adapterId).toBe(
-      VaultV2MorphoVaultV1Adapter.adapterCapId(adapter.address),
-    );
+    expect(adapter.type).toBe('VaultV2MorphoVaultV1Adapter');
+    expect(adapter.adapterId).toBe(VaultV2MorphoVaultV1Adapter.adapterCapId(adapter.address));
     expect(adapter.morphoVaultV1).toBe(RECIPIENT);
     expect(adapter.ids()).toStrictEqual([adapter.adapterId]);
   });
 });
 
-describe("AccrualVaultV2MorphoVaultV1Adapter", () => {
-  test("delegates asset, deposit and withdraw calculations to the V1 vault", () => {
+describe('AccrualVaultV2MorphoVaultV1Adapter', () => {
+  test('delegates asset, deposit and withdraw calculations to the V1 vault', () => {
     const accrualVaultV1 = {
       accrueInterest: (timestamp?: bigint) => ({
         toAssets: (shares: bigint) => shares + (timestamp ?? 0n),
@@ -1103,7 +1032,7 @@ describe("AccrualVaultV2MorphoVaultV1Adapter", () => {
     expect(accrued.shares).toBe(10n);
   });
 
-  test("error: UnknownMarketAllocationError", () => {
+  test('error: UnknownMarketAllocationError', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const accrualVaultV1 = new AccrualVault(vaultInput(), []);
     accrualVaultV1.withdrawQueue = [position.marketId];
@@ -1117,18 +1046,18 @@ describe("AccrualVaultV2MorphoVaultV1Adapter", () => {
       100n,
     );
 
-    expect(() =>
-      adapter.accrueInterest(position.market.lastUpdate + 1n),
-    ).toThrow(UnknownMarketAllocationError);
+    expect(() => adapter.accrueInterest(position.market.lastUpdate + 1n)).toThrow(
+      UnknownMarketAllocationError,
+    );
   });
 
-  test("accrueInterest leaves a zero-allocation adapter untouched", () => {
+  test('accrueInterest leaves a zero-allocation adapter untouched', () => {
     // A zero-allocation adapter contributes no assets, so accrueInterest must
     // not inspect its nested vault — matching `realAssets`, which short-circuits
     // to 0n — and must never throw for its economically inactive markets.
     const accrualVaultV1 = {
       accrueInterest: () => {
-        throw new Error("nested vault must not be accrued");
+        throw new Error('nested vault must not be accrued');
       },
     } as unknown as AccrualVault;
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
@@ -1140,10 +1069,10 @@ describe("AccrualVaultV2MorphoVaultV1Adapter", () => {
     expect(adapter.accrueInterest(5n)).toBe(adapter);
   });
 
-  test("accrueInterest leaves a zero-share adapter untouched", () => {
+  test('accrueInterest leaves a zero-share adapter untouched', () => {
     const accrualVaultV1 = {
       accrueInterest: () => {
-        throw new Error("nested vault must not be accrued");
+        throw new Error('nested vault must not be accrued');
       },
     } as unknown as AccrualVault;
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
@@ -1155,7 +1084,7 @@ describe("AccrualVaultV2MorphoVaultV1Adapter", () => {
     expect(adapter.accrueInterest(5n)).toBe(adapter);
   });
 
-  test("ignores residual shares when the parent allocation is zero", () => {
+  test('ignores residual shares when the parent allocation is zero', () => {
     const adapter = new AccrualVaultV2MorphoVaultV1Adapter(
       {
         ...adapterBaseInput(),

@@ -1,5 +1,6 @@
-import { DivisionByZeroError, InvalidBitLengthError } from "./errors.js";
-import type { BigIntish } from "./types.js";
+import type { BigIntish } from './types.js';
+
+import { DivisionByZeroError, InvalidBitLengthError } from './errors.js';
 
 /**
  * Rounding direction used by fixed-point multiplication and division helpers.
@@ -11,7 +12,7 @@ import type { BigIntish } from "./types.js";
  * const rounding: RoundingDirection = "Down";
  * ```
  */
-export type RoundingDirection = "Up" | "Down";
+export type RoundingDirection = 'Up' | 'Down';
 
 /**
  * Library to manage fixed-point arithmetic.
@@ -56,7 +57,7 @@ export namespace MathLib {
       throw new InvalidBitLengthError(nBits);
     }
 
-    return BigInt(`0x${"f".repeat(nBits / 4)}`);
+    return BigInt(`0x${'f'.repeat(nBits / 4)}`);
   }
 
   /**
@@ -149,7 +150,7 @@ export namespace MathLib {
    * ```
    */
   export function wMulDown(x: BigIntish, y: BigIntish) {
-    return MathLib.wMul(x, y, "Down");
+    return MathLib.wMul(x, y, 'Down');
   }
 
   /**
@@ -168,7 +169,7 @@ export namespace MathLib {
    * ```
    */
   export function wMulUp(x: BigIntish, y: BigIntish) {
-    return MathLib.wMul(x, y, "Up");
+    return MathLib.wMul(x, y, 'Up');
   }
 
   /**
@@ -187,12 +188,8 @@ export namespace MathLib {
    * console.log(MathLib.wMul(3n, MathLib.WAD / 2n, "Up")); // 2n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
-  export function wMul(
-    x: BigIntish,
-    y: BigIntish,
-    rounding: RoundingDirection,
-  ) {
+  // oxlint-disable-next-line eslint/max-params -- Mirrors Solidity MathLib helper shape.
+  export function wMul(x: BigIntish, y: BigIntish, rounding: RoundingDirection) {
     return MathLib.mulDiv(x, y, MathLib.WAD, rounding);
   }
 
@@ -213,7 +210,7 @@ export namespace MathLib {
    * ```
    */
   export function wDivDown(x: BigIntish, y: BigIntish) {
-    return MathLib.wDiv(x, y, "Down");
+    return MathLib.wDiv(x, y, 'Down');
   }
 
   /**
@@ -233,7 +230,7 @@ export namespace MathLib {
    * ```
    */
   export function wDivUp(x: BigIntish, y: BigIntish) {
-    return MathLib.wDiv(x, y, "Up");
+    return MathLib.wDiv(x, y, 'Up');
   }
 
   /**
@@ -253,12 +250,8 @@ export namespace MathLib {
    * console.log(MathLib.wDiv(1n, 3n, "Down")); // 333333333333333333n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
-  export function wDiv(
-    x: BigIntish,
-    y: BigIntish,
-    rounding: RoundingDirection,
-  ) {
+  // oxlint-disable-next-line eslint/max-params -- Mirrors Solidity MathLib helper shape.
+  export function wDiv(x: BigIntish, y: BigIntish, rounding: RoundingDirection) {
     return MathLib.mulDiv(x, MathLib.WAD, y, rounding);
   }
 
@@ -280,17 +273,13 @@ export namespace MathLib {
    * console.log(MathLib.mulDivDown(5n, 2n, 3n)); // 3n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
-  export function mulDivDown(
-    x: BigIntish,
-    y: BigIntish,
-    denominator: BigIntish,
-  ) {
+  // oxlint-disable-next-line eslint/max-params -- Mirrors Solidity MathLib helper shape.
+  export function mulDivDown(x: BigIntish, y: BigIntish, denominator: BigIntish) {
     const normalizedX = BigInt(x);
     const normalizedY = BigInt(y);
     const normalizedDenominator = BigInt(denominator);
     if (normalizedDenominator === 0n) {
-      throw new DivisionByZeroError("denominator");
+      throw new DivisionByZeroError('denominator');
     }
 
     return (normalizedX * normalizedY) / normalizedDenominator;
@@ -315,13 +304,13 @@ export namespace MathLib {
    * console.log(MathLib.mulDivUp(5n, 2n, 3n)); // 4n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
+  // oxlint-disable-next-line eslint/max-params -- Mirrors Solidity MathLib helper shape.
   export function mulDivUp(x: BigIntish, y: BigIntish, denominator: BigIntish) {
     const normalizedX = BigInt(x);
     const normalizedY = BigInt(y);
     const normalizedDenominator = BigInt(denominator);
     if (normalizedDenominator === 0n) {
-      throw new DivisionByZeroError("denominator");
+      throw new DivisionByZeroError('denominator');
     }
 
     const product = normalizedX * normalizedY;
@@ -349,7 +338,7 @@ export namespace MathLib {
    * console.log(MathLib.mulDiv(5n, 2n, 3n, "Up")); // 4n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: Mirrors Solidity MathLib helper shape.
+  // oxlint-disable-next-line eslint/max-params -- Mirrors Solidity MathLib helper shape.
   export function mulDiv(
     x: BigIntish,
     y: BigIntish,
@@ -376,16 +365,8 @@ export namespace MathLib {
    */
   export function wTaylorCompounded(x: BigIntish, n: BigIntish) {
     const firstTerm = BigInt(x) * BigInt(n);
-    const secondTerm = MathLib.mulDivDown(
-      firstTerm,
-      firstTerm,
-      2n * MathLib.WAD,
-    );
-    const thirdTerm = MathLib.mulDivDown(
-      secondTerm,
-      firstTerm,
-      3n * MathLib.WAD,
-    );
+    const secondTerm = MathLib.mulDivDown(firstTerm, firstTerm, 2n * MathLib.WAD);
+    const thirdTerm = MathLib.mulDivDown(secondTerm, firstTerm, 3n * MathLib.WAD);
 
     return firstTerm + secondTerm + thirdTerm;
   }

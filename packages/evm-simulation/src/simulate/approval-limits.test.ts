@@ -1,7 +1,6 @@
-import {
-  getChainAddresses,
-  registerCustomAddresses,
-} from "@morpho-org/blue-sdk";
+import { getChainAddresses, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import { getMidnightBlueBuyCallbackAddress } from '@morpho-org/morpho-sdk';
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   encodeAbiParameters,
@@ -11,29 +10,32 @@ import {
   isHex,
   maxUint256,
   zeroAddress,
-} from "viem";
-import { describe, expect, test } from "vitest";
+  zeroHash,
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import type { SimulateParams } from '../params.js';
+import type { RawLog } from '../types.js';
+import type { ResolvedApprovalOperation } from './backends/resolve-assets.js';
+
 import {
   ApprovalCheckUnavailableError,
+  UnexpectedMorphoAuthorizationError,
   UnexpectedTokenApprovalError,
-} from "../errors.js";
-import type { SimulateParams } from "../params.js";
-import type { RawLog } from "../types.js";
-import { resolveApprovalLimits } from "./approval-limits.js";
-import { assertApprovalEvents } from "./approvals.js";
-import type { ResolvedApprovalOperation } from "./backends/resolve-assets.js";
-import { parseRequest } from "./request/parse-request.js";
+} from '../errors.js';
+import { resolveApprovalLimits } from './approval-limits.js';
+import { assertApprovalEvents } from './approvals.js';
+import { parseRequest } from './request/parse-request.js';
 
-const OWNER = "0x1111111111111111111111111111111111111111";
-const VAULT = "0x2222222222222222222222222222222222222222";
-const TOKEN = "0x3333333333333333333333333333333333333333";
-const OTHER = "0x4444444444444444444444444444444444444444";
-const LOAN = "0x5555555555555555555555555555555555555555";
-const COLLATERAL = "0x6666666666666666666666666666666666666666";
-const MARKET_ID =
-  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const OWNER = '0x1111111111111111111111111111111111111111';
+const VAULT = '0x2222222222222222222222222222222222222222';
+const TOKEN = '0x3333333333333333333333333333333333333333';
+const OTHER = '0x4444444444444444444444444444444444444444';
+const LOAN = '0x5555555555555555555555555555555555555555';
+const COLLATERAL = '0x6666666666666666666666666666666666666666';
+const MARKET_ID = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
-test("batch supplies allow each distinct collateral token only to Midnight", () => {
+test('batch supplies allow each distinct collateral token only to Midnight', () => {
   const midnight = getChainAddresses(1).midnight!;
   const result = resolveApprovalLimits({
     chainId: 1,
@@ -41,7 +43,7 @@ test("batch supplies allow each distinct collateral token only to Midnight", () 
     operations: [
       {
         limit: {
-          type: "midnightSupplyCollateralBatch",
+          type: 'midnightSupplyCollateralBatch',
           marketId: MARKET_ID,
           quote: {
             collateralSupplies: [
@@ -57,7 +59,7 @@ test("batch supplies allow each distinct collateral token only to Midnight", () 
   });
   expect(result.approvals).toEqual(
     [LOAN, COLLATERAL].map((token) => ({
-      type: "token",
+      type: 'token',
       owner: OWNER,
       token,
       spender: midnight,
@@ -70,7 +72,7 @@ test("batch supplies allow each distinct collateral token only to Midnight", () 
       operations: [
         {
           limit: {
-            type: "midnightWithdrawCollateralBatch",
+            type: 'midnightWithdrawCollateralBatch',
             marketId: MARKET_ID,
             quote: {
               collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
@@ -86,25 +88,25 @@ test("batch supplies allow each distinct collateral token only to Midnight", () 
 const parsed = (operation: object) => {
   const request = parseRequest(
     {
-      transactions: [{ from: OWNER, to: VAULT, data: "0x12345678" }],
+      transactions: [{ from: OWNER, to: VAULT, data: '0x12345678' }],
       limits: { operations: [operation] },
     } as SimulateParams,
     1,
   );
-  if (request.limits === "none") throw new Error("test limit was omitted");
+  if (request.limits === 'none') throw new Error('test limit was omitted');
   const limit = request.limits.operations[0];
-  if (limit === undefined) throw new Error("test limit was not parsed");
+  if (limit === undefined) throw new Error('test limit was not parsed');
   return limit;
 };
 
-test("adapter sells derive no token approvals or Midnight authorizations", () => {
+test('adapter sells derive no token approvals or Midnight authorizations', () => {
   const result = resolveApprovalLimits({
     chainId: 8453,
     owner: OWNER,
     operations: [
       {
         limit: parsed({
-          type: "midnightAdapterSell",
+          type: 'midnightAdapterSell',
           adapter: OTHER,
           vault: OWNER,
           marketId: MARKET_ID,
@@ -114,19 +116,17 @@ test("adapter sells derive no token approvals or Midnight authorizations", () =>
     ],
   });
   expect(result.approvals).toEqual([]);
-  expect(result.eventAddresses.midnight).toEqual(
-    getChainAddresses(8453).midnight,
-  );
+  expect(result.eventAddresses.midnight).toEqual(getChainAddresses(8453).midnight);
 });
 
-test("adapter buys derive no token approvals or Midnight authorizations", () => {
+test('adapter buys derive no token approvals or Midnight authorizations', () => {
   const result = resolveApprovalLimits({
     chainId: 8453,
     owner: OWNER,
     operations: [
       {
         limit: parsed({
-          type: "midnightAdapterBuy",
+          type: 'midnightAdapterBuy',
           adapter: OTHER,
           vault: OWNER,
           marketId: MARKET_ID,
@@ -139,7 +139,7 @@ test("adapter buys derive no token approvals or Midnight authorizations", () => 
   expect(result.approvals).toEqual([]);
 });
 
-test("collateral withdrawals allow only the market loan token approval to BlueBundlesV1", () => {
+test('collateral withdrawals allow only the market loan token approval to BlueBundlesV1', () => {
   const spender = getChainAddresses(1).bundles!.blueBundlesV1!;
   const result = resolveApprovalLimits({
     chainId: 1,
@@ -147,7 +147,7 @@ test("collateral withdrawals allow only the market loan token approval to BlueBu
     operations: [
       {
         limit: parsed({
-          type: "blueWithdrawCollateral",
+          type: 'blueWithdrawCollateral',
           marketId: MARKET_ID,
           quote: { assetsReceived: 1n, collateralWithdrawn: 1n },
         }),
@@ -165,21 +165,17 @@ test("collateral withdrawals allow only the market loan token approval to BlueBu
           address: token,
           topics: encodeEventTopics({
             abi: erc20Abi,
-            eventName: "Approval",
+            eventName: 'Approval',
             args: { owner: OWNER, spender: approvedSpender },
-          }).filter((topic): topic is Hex => typeof topic === "string"),
-          data: encodeAbiParameters([{ type: "uint256" }], [maxUint256 - 1n]),
+          }).filter((topic): topic is Hex => typeof topic === 'string'),
+          data: encodeAbiParameters([{ type: 'uint256' }], [maxUint256 - 1n]),
         },
       ],
     });
   expect(() => check(OTHER, spender)).toThrow(UnexpectedTokenApprovalError);
   expect(() => check(LOAN, OTHER)).toThrow(UnexpectedTokenApprovalError);
-  expect(() => check(LOAN, result.eventAddresses.morpho)).toThrow(
-    UnexpectedTokenApprovalError,
-  );
-  expect(() => check(LOAN, getChainAddresses(1).permit2!)).toThrow(
-    UnexpectedTokenApprovalError,
-  );
+  expect(() => check(LOAN, result.eventAddresses.morpho)).toThrow(UnexpectedTokenApprovalError);
+  expect(() => check(LOAN, getChainAddresses(1).permit2!)).toThrow(UnexpectedTokenApprovalError);
   expect(() =>
     assertApprovalEvents({
       owner: OWNER,
@@ -191,7 +187,7 @@ test("collateral withdrawals allow only the market loan token approval to BlueBu
   expect(() => check(LOAN, spender)).not.toThrow();
 });
 
-test("collateral withdrawals fail closed without a resolved loan token", () => {
+test('collateral withdrawals fail closed without a resolved loan token', () => {
   expect(() =>
     resolveApprovalLimits({
       chainId: 1,
@@ -199,7 +195,7 @@ test("collateral withdrawals fail closed without a resolved loan token", () => {
       operations: [
         {
           limit: parsed({
-            type: "blueWithdrawCollateral",
+            type: 'blueWithdrawCollateral',
             marketId: MARKET_ID,
             quote: { assetsReceived: 1n, collateralWithdrawn: 1n },
           }),
@@ -209,20 +205,20 @@ test("collateral withdrawals fail closed without a resolved loan token", () => {
   ).toThrow(ApprovalCheckUnavailableError);
 });
 
-test("unions explicit approvals with operation-derived registry spenders", () => {
+test('unions explicit approvals with operation-derived registry spenders', () => {
   const request = parseRequest(
     {
       transactions: [
         {
           from: OWNER,
           to: VAULT,
-          data: "0x12345678",
+          data: '0x12345678',
         },
       ],
       limits: {
         operations: [
           {
-            type: "vaultV1Deposit",
+            type: 'vaultV1Deposit',
             vault: VAULT,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
           },
@@ -231,7 +227,7 @@ test("unions explicit approvals with operation-derived registry spenders", () =>
     } as SimulateParams,
     1,
   );
-  if (request.limits === "none") return;
+  if (request.limits === 'none') return;
   const limit = request.limits.operations[0];
   if (limit === undefined) return;
   const operation: ResolvedApprovalOperation = {
@@ -239,7 +235,7 @@ test("unions explicit approvals with operation-derived registry spenders", () =>
     approvalToken: TOKEN,
   };
   const explicit = {
-    type: "token",
+    type: 'token',
     token: OTHER,
     owner: OWNER,
     spender: OTHER,
@@ -254,20 +250,20 @@ test("unions explicit approvals with operation-derived registry spenders", () =>
 
   expect(result.approvals).toContainEqual(explicit);
   expect(result.approvals).toContainEqual({
-    type: "token",
+    type: 'token',
     token: TOKEN,
     owner: OWNER,
     spender: registry.bundles!.vaultBundlesV1,
   });
   expect(result.approvals).toContainEqual({
-    type: "token",
+    type: 'token',
     token: TOKEN,
     owner: OWNER,
     spender: registry.permit2,
   });
 });
 
-test("fails closed when the chain has no approval-check registry", () => {
+test('fails closed when the chain has no approval-check registry', () => {
   expect(() =>
     resolveApprovalLimits({
       chainId: 99_999_999,
@@ -286,7 +282,7 @@ test("blueBorrow allows the collateral Approval re-emitted by BlueBundlesV1's ze
     operations: [
       {
         limit: parsed({
-          type: "blueBorrow",
+          type: 'blueBorrow',
           marketId: MARKET_ID,
           quote: { assetsReceived: 1n, sharesMinted: 1n },
         }),
@@ -298,10 +294,10 @@ test("blueBorrow allows the collateral Approval re-emitted by BlueBundlesV1's ze
     address,
     topics: encodeEventTopics({
       abi: erc20Abi,
-      eventName: "Approval",
+      eventName: 'Approval',
       args: { owner: OWNER, spender },
     }).filter((topic) => isHex(topic)),
-    data: encodeAbiParameters([{ type: "uint256" }] as const, [maxUint256]),
+    data: encodeAbiParameters([{ type: 'uint256' }] as const, [maxUint256]),
   });
   const assertLogs = (logs: readonly RawLog[]) =>
     assertApprovalEvents({
@@ -321,20 +317,20 @@ test("blueBorrow allows the collateral Approval re-emitted by BlueBundlesV1's ze
     expect(() => assertLogs([log])).toThrow(UnexpectedTokenApprovalError);
 });
 
-test("does not derive an approval for V2 forceRedeem", () => {
+test('does not derive an approval for V2 forceRedeem', () => {
   const request = parseRequest(
     {
       transactions: [
         {
           from: OWNER,
           to: VAULT,
-          data: "0x12345678",
+          data: '0x12345678',
         },
       ],
       limits: {
         operations: [
           {
-            type: "vaultV2ForceRedeem",
+            type: 'vaultV2ForceRedeem',
             vault: VAULT,
             quote: { sharesBurned: 1n, assetsReceived: 1n },
           },
@@ -343,7 +339,7 @@ test("does not derive an approval for V2 forceRedeem", () => {
     } as SimulateParams,
     1,
   );
-  if (request.limits === "none") return;
+  if (request.limits === 'none') return;
   const limit = request.limits.operations[0];
   if (limit === undefined) return;
 
@@ -356,21 +352,19 @@ test("does not derive an approval for V2 forceRedeem", () => {
   ).toEqual([]);
 });
 
-describe("approval derivation for every operation type", () => {
+describe('approval derivation for every operation type', () => {
   const registry = getChainAddresses(1)!;
   const requiredAddress = (address: Address | undefined): Address => {
-    if (address === undefined) throw new TypeError("Expected registry address");
+    if (address === undefined) throw new TypeError('Expected registry address');
     return address;
   };
   const blueBundles = requiredAddress(registry.bundles?.blueBundlesV1);
   const vaultBundles = requiredAddress(registry.bundles?.vaultBundlesV1);
-  const vaultExitBundles = requiredAddress(
-    registry.bundles?.vaultExitBundlesV1,
-  );
+  const vaultExitBundles = requiredAddress(registry.bundles?.vaultExitBundlesV1);
   const morpho = requiredAddress(registry.blue);
   const token = (tokenAddress: string, spenders: readonly string[]) =>
     spenders.map((spender) => ({
-      type: "token" as const,
+      type: 'token' as const,
       token: tokenAddress,
       owner: OWNER,
       spender,
@@ -379,49 +373,48 @@ describe("approval derivation for every operation type", () => {
     token(
       tokenAddress,
       [blueBundles, registry.permit2, morpho].filter(
-        (address): address is NonNullable<typeof address> =>
-          address !== undefined,
+        (address): address is NonNullable<typeof address> => address !== undefined,
       ),
     );
   const auth = [
     {
-      type: "morphoAuthorization" as const,
+      type: 'morphoAuthorization' as const,
       authorizer: OWNER,
       authorized: blueBundles,
     },
   ];
   const cases = [
     [
-      "blueSupply",
+      'blueSupply',
       {
-        type: "blueSupply",
+        type: 'blueSupply',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
       funding(LOAN),
     ],
     [
-      "blueRepay",
+      'blueRepay',
       {
-        type: "blueRepay",
+        type: 'blueRepay',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, sharesBurned: 1n },
       },
       funding(LOAN),
     ],
     [
-      "blueSupplyCollateral",
+      'blueSupplyCollateral',
       {
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, collateralSupplied: 1n },
       },
       funding(COLLATERAL),
     ],
     [
-      "blueSupplyCollateralBorrow",
+      'blueSupplyCollateralBorrow',
       {
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         marketId: MARKET_ID,
         quote: {
           assetsPaid: 1n,
@@ -433,9 +426,9 @@ describe("approval derivation for every operation type", () => {
       [...funding(COLLATERAL), ...auth],
     ],
     [
-      "blueRepayWithdrawCollateral",
+      'blueRepayWithdrawCollateral',
       {
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         marketId: MARKET_ID,
         quote: {
           assetsPaid: 1n,
@@ -447,36 +440,36 @@ describe("approval derivation for every operation type", () => {
       [...funding(LOAN), ...auth],
     ],
     [
-      "blueBorrow",
+      'blueBorrow',
       {
-        type: "blueBorrow",
+        type: 'blueBorrow',
         marketId: MARKET_ID,
         quote: { assetsReceived: 1n, sharesMinted: 1n },
       },
       [...token(COLLATERAL, [blueBundles]), ...auth],
     ],
     [
-      "blueWithdraw",
+      'blueWithdraw',
       {
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         marketId: MARKET_ID,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       auth,
     ],
     [
-      "blueWithdrawCollateral",
+      'blueWithdrawCollateral',
       {
-        type: "blueWithdrawCollateral",
+        type: 'blueWithdrawCollateral',
         marketId: MARKET_ID,
         quote: { assetsReceived: 1n, collateralWithdrawn: 1n },
       },
       [...token(LOAN, [blueBundles]), ...auth],
     ],
     [
-      "blueRefinance",
+      'blueRefinance',
       {
-        type: "blueRefinance",
+        type: 'blueRefinance',
         sourceMarketId: MARKET_ID,
         targetMarketId: MARKET_ID,
         quote: { sharesBurned: 1n, sharesMinted: 1n },
@@ -484,9 +477,9 @@ describe("approval derivation for every operation type", () => {
       auth,
     ],
     [
-      "vaultV1Deposit",
+      'vaultV1Deposit',
       {
-        type: "vaultV1Deposit",
+        type: 'vaultV1Deposit',
         vault: VAULT,
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
@@ -495,16 +488,15 @@ describe("approval derivation for every operation type", () => {
         ...token(
           TOKEN,
           [vaultBundles, registry.permit2].filter(
-            (address): address is NonNullable<typeof address> =>
-              address !== undefined,
+            (address): address is NonNullable<typeof address> => address !== undefined,
           ),
         ),
       ],
     ],
     [
-      "vaultV2Deposit",
+      'vaultV2Deposit',
       {
-        type: "vaultV2Deposit",
+        type: 'vaultV2Deposit',
         vault: VAULT,
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
@@ -513,70 +505,69 @@ describe("approval derivation for every operation type", () => {
         ...token(
           TOKEN,
           [vaultBundles, registry.permit2].filter(
-            (address): address is NonNullable<typeof address> =>
-              address !== undefined,
+            (address): address is NonNullable<typeof address> => address !== undefined,
           ),
         ),
       ],
     ],
     [
-      "vaultV1Withdraw",
+      'vaultV1Withdraw',
       {
-        type: "vaultV1Withdraw",
+        type: 'vaultV1Withdraw',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       token(VAULT, [vaultBundles]),
     ],
     [
-      "vaultV2Withdraw",
+      'vaultV2Withdraw',
       {
-        type: "vaultV2Withdraw",
+        type: 'vaultV2Withdraw',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       token(VAULT, [vaultBundles]),
     ],
     [
-      "vaultV1Redeem",
+      'vaultV1Redeem',
       {
-        type: "vaultV1Redeem",
+        type: 'vaultV1Redeem',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       token(VAULT, [vaultBundles]),
     ],
     [
-      "vaultV2Redeem",
+      'vaultV2Redeem',
       {
-        type: "vaultV2Redeem",
+        type: 'vaultV2Redeem',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       token(VAULT, [vaultBundles]),
     ],
     [
-      "vaultV2ForceWithdraw",
+      'vaultV2ForceWithdraw',
       {
-        type: "vaultV2ForceWithdraw",
+        type: 'vaultV2ForceWithdraw',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       token(VAULT, [vaultExitBundles]),
     ],
     [
-      "vaultV2ForceRedeem",
+      'vaultV2ForceRedeem',
       {
-        type: "vaultV2ForceRedeem",
+        type: 'vaultV2ForceRedeem',
         vault: VAULT,
         quote: { assetsReceived: 1n, sharesBurned: 1n },
       },
       [],
     ],
     [
-      "vaultV1InKindRedeem",
+      'vaultV1InKindRedeem',
       {
-        type: "vaultV1InKindRedeem",
+        type: 'vaultV1InKindRedeem',
         vault: VAULT,
         quote: {
           sharesBurned: 1n,
@@ -586,9 +577,9 @@ describe("approval derivation for every operation type", () => {
       token(VAULT, [vaultExitBundles]),
     ],
     [
-      "vaultV2InKindRedeem",
+      'vaultV2InKindRedeem',
       {
-        type: "vaultV2InKindRedeem",
+        type: 'vaultV2InKindRedeem',
         vault: VAULT,
         quote: {
           sharesBurned: 1n,
@@ -598,9 +589,9 @@ describe("approval derivation for every operation type", () => {
       token(VAULT, [vaultExitBundles]),
     ],
     [
-      "vaultV1MigrateToV2",
+      'vaultV1MigrateToV2',
       {
-        type: "vaultV1MigrateToV2",
+        type: 'vaultV1MigrateToV2',
         sourceVault: VAULT,
         targetVault: OTHER,
         quote: { sharesBurned: 1n, sharesMinted: 1n },
@@ -609,36 +600,35 @@ describe("approval derivation for every operation type", () => {
     ],
   ] as const;
 
-  test.each(
-    cases.map(([type, operation, expected]) => ({ type, operation, expected })),
-  )("$type derives its exact approval set", ({ type, operation, expected }) => {
-    const approvalToken =
-      type === "blueBorrow" ||
-      type === "blueSupplyCollateral" ||
-      type === "blueSupplyCollateralBorrow"
-        ? COLLATERAL
-        : type.startsWith("blue")
-          ? LOAN
-          : TOKEN;
-    const result = resolveApprovalLimits({
-      chainId: 1,
-      owner: OWNER,
-      operations: [{ limit: parsed(operation), approvalToken }],
-    });
-    expect(result.approvals).toEqual(expected);
-  });
-
-  test.each(
-    cases.map(([type, operation, expected]) => ({ type, operation, expected })),
-  )(
-    "$type keeps only registry-listed spenders on Fraxtal",
+  test.each(cases.map(([type, operation, expected]) => ({ type, operation, expected })))(
+    '$type derives its exact approval set',
     ({ type, operation, expected }) => {
       const approvalToken =
-        type === "blueBorrow" ||
-        type === "blueSupplyCollateral" ||
-        type === "blueSupplyCollateralBorrow"
+        type === 'blueBorrow' ||
+        type === 'blueSupplyCollateral' ||
+        type === 'blueSupplyCollateralBorrow'
           ? COLLATERAL
-          : type.startsWith("blue")
+          : type.startsWith('blue')
+            ? LOAN
+            : TOKEN;
+      const result = resolveApprovalLimits({
+        chainId: 1,
+        owner: OWNER,
+        operations: [{ limit: parsed(operation), approvalToken }],
+      });
+      expect(result.approvals).toEqual(expected);
+    },
+  );
+
+  test.each(cases.map(([type, operation, expected]) => ({ type, operation, expected })))(
+    '$type keeps only registry-listed spenders on Fraxtal',
+    ({ type, operation, expected }) => {
+      const approvalToken =
+        type === 'blueBorrow' ||
+        type === 'blueSupplyCollateral' ||
+        type === 'blueSupplyCollateralBorrow'
+          ? COLLATERAL
+          : type.startsWith('blue')
             ? LOAN
             : TOKEN;
       const fraxtalMorpho = getChainAddresses(252)!.blue;
@@ -649,9 +639,9 @@ describe("approval derivation for every operation type", () => {
       });
       expect(result.approvals).toEqual(
         expected.flatMap((approval) =>
-          approval.type === "token" && approval.spender === morpho
+          approval.type === 'token' && approval.spender === morpho
             ? [{ ...approval, spender: fraxtalMorpho }]
-            : approval.type === "token" && approval.spender === VAULT
+            : approval.type === 'token' && approval.spender === VAULT
               ? [approval]
               : [],
         ),
@@ -659,7 +649,7 @@ describe("approval derivation for every operation type", () => {
     },
   );
 
-  test("derives funding without Permit2 on World Chain", () => {
+  test('derives funding without Permit2 on World Chain', () => {
     const world = getChainAddresses(480)!;
     const result = resolveApprovalLimits({
       chainId: 480,
@@ -667,7 +657,7 @@ describe("approval derivation for every operation type", () => {
       operations: [
         {
           limit: parsed({
-            type: "vaultV2Deposit",
+            type: 'vaultV2Deposit',
             vault: VAULT,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
           }),
@@ -678,19 +668,18 @@ describe("approval derivation for every operation type", () => {
     expect(world.permit2).toBeUndefined();
     expect(
       result.approvals.some(
-        (approval) =>
-          approval.type === "token" && approval.spender === world.permit2,
+        (approval) => approval.type === 'token' && approval.spender === world.permit2,
       ),
     ).toBe(false);
   });
 
-  test("treats a zero Permit2 registry address as absent", () => {
+  test('treats a zero Permit2 registry address as absent', () => {
     const chainId = 888_000_646;
     registerCustomAddresses({
       addresses: {
         [chainId]: {
-          blue: "0x0000000000000000000000000000000000000001",
-          adaptiveCurveIrm: "0x0000000000000000000000000000000000000002",
+          blue: '0x0000000000000000000000000000000000000001',
+          adaptiveCurveIrm: '0x0000000000000000000000000000000000000002',
           permit2: zeroAddress,
         },
       },
@@ -701,7 +690,7 @@ describe("approval derivation for every operation type", () => {
       operations: [
         {
           limit: parsed({
-            type: "vaultV2Deposit",
+            type: 'vaultV2Deposit',
             vault: VAULT,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
           }),
@@ -711,7 +700,7 @@ describe("approval derivation for every operation type", () => {
     });
 
     expect(result.approvals).not.toContainEqual({
-      type: "token",
+      type: 'token',
       token: TOKEN,
       owner: OWNER,
       spender: zeroAddress,
@@ -719,7 +708,7 @@ describe("approval derivation for every operation type", () => {
     expect(result.eventAddresses.permit2).toBeUndefined();
   });
 
-  test("fails closed when a funding operation has no approval token", () => {
+  test('fails closed when a funding operation has no approval token', () => {
     expect(() =>
       resolveApprovalLimits({
         chainId: 1,
@@ -727,7 +716,7 @@ describe("approval derivation for every operation type", () => {
         operations: [
           {
             limit: parsed({
-              type: "blueSupply",
+              type: 'blueSupply',
               marketId: MARKET_ID,
               quote: { assetsPaid: 1n, sharesMinted: 1n },
             }),
@@ -737,28 +726,28 @@ describe("approval derivation for every operation type", () => {
     ).toThrow(ApprovalCheckUnavailableError);
   });
 
-  test("derives Midnight authorizations for Midnight operations", () => {
+  test('derives Midnight authorizations for Midnight operations', () => {
     const midnight = (authorized: Address | undefined) => ({
-      type: "midnightAuthorization" as const,
+      type: 'midnightAuthorization' as const,
       onBehalf: OWNER,
       authorized: requiredAddress(authorized),
     });
     const base = getChainAddresses(8453)!;
     const midnightOperation = {
       limit: {
-        type: "midnightRedeem",
+        type: 'midnightRedeem',
         marketId: MARKET_ID,
         quote: { creditRedeemed: 1n, assetsReceived: 1n },
       },
     } as unknown as ResolvedApprovalOperation;
     const collateral = {
-      limit: { type: "midnightSupplyCollateral" },
+      limit: { type: 'midnightSupplyCollateral' },
     } as unknown as ResolvedApprovalOperation;
     const makeBorrow = {
-      limit: { type: "midnightSupplyCollateralMakeBorrow" },
+      limit: { type: 'midnightSupplyCollateralMakeBorrow' },
     } as unknown as ResolvedApprovalOperation;
     const parking = {
-      limit: { type: "midnightSupplyBlueMakeLend" },
+      limit: { type: 'midnightSupplyBlueMakeLend', callbackSalt: MARKET_ID },
     } as unknown as ResolvedApprovalOperation;
     const result = resolveApprovalLimits({
       chainId: 8453,
@@ -774,6 +763,15 @@ describe("approval derivation for every operation type", () => {
       midnight(base.midnightBundlesV2),
       midnight(base.priceRatifierV1),
       midnight(base.rateRatifierV1),
+      {
+        type: 'morphoAuthorization',
+        authorizer: getMidnightBlueBuyCallbackAddress({
+          chainId: 8453,
+          owner: OWNER,
+          salt: MARKET_ID,
+        }),
+        authorized: OWNER,
+      },
     ]);
     expect(result.eventAddresses.midnight).toBe(base.midnight);
     expect(() =>
@@ -788,9 +786,9 @@ describe("approval derivation for every operation type", () => {
   const midnightBase = getChainAddresses(8453)!;
   test.each([
     {
-      type: "midnightSupplyCollateral",
+      type: 'midnightSupplyCollateral',
       operation: {
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         marketId: MARKET_ID,
         collateralIndex: 0n,
         quote: { collateralSupplied: 1n, assetsPaid: 1n },
@@ -798,9 +796,9 @@ describe("approval derivation for every operation type", () => {
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightSupplyCollateralMakeBorrow",
+      type: 'midnightSupplyCollateralMakeBorrow',
       operation: {
-        type: "midnightSupplyCollateralMakeBorrow",
+        type: 'midnightSupplyCollateralMakeBorrow',
         marketId: MARKET_ID,
         collateralIndex: 0n,
         quote: { collateralSupplied: 1n, assetsPaid: 1n },
@@ -812,9 +810,9 @@ describe("approval derivation for every operation type", () => {
       ],
     },
     {
-      type: "midnightSupplyBlueMakeLend",
+      type: 'midnightSupplyBlueMakeLend',
       operation: {
-        type: "midnightSupplyBlueMakeLend",
+        type: 'midnightSupplyBlueMakeLend',
         marketId: MARKET_ID,
         loanToken: LOAN,
         callbackSalt: MARKET_ID,
@@ -827,45 +825,45 @@ describe("approval derivation for every operation type", () => {
       ],
     },
     {
-      type: "midnightRedeem",
+      type: 'midnightRedeem',
       operation: {
-        type: "midnightRedeem",
+        type: 'midnightRedeem',
         marketId: MARKET_ID,
         quote: { creditRedeemed: 1n, assetsReceived: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       operation: {
-        type: "midnightTakeLend",
+        type: 'midnightTakeLend',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, unitsBought: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightTakeBorrow",
+      type: 'midnightTakeBorrow',
       operation: {
-        type: "midnightTakeBorrow",
+        type: 'midnightTakeBorrow',
         marketId: MARKET_ID,
         quote: { unitsSold: 1n, assetsReceived: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightTakeWithdraw",
+      type: 'midnightTakeWithdraw',
       operation: {
-        type: "midnightTakeWithdraw",
+        type: 'midnightTakeWithdraw',
         marketId: MARKET_ID,
         quote: { creditRedeemed: 1n, assetsReceived: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightSupplyCollateralTakeBorrow",
+      type: 'midnightSupplyCollateralTakeBorrow',
       operation: {
-        type: "midnightSupplyCollateralTakeBorrow",
+        type: 'midnightSupplyCollateralTakeBorrow',
         marketId: MARKET_ID,
         quote: {
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
@@ -876,77 +874,99 @@ describe("approval derivation for every operation type", () => {
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightRepayWithdrawCollateral",
+      type: 'midnightRepayWithdrawCollateral',
       operation: {
-        type: "midnightRepayWithdrawCollateral",
+        type: 'midnightRepayWithdrawCollateral',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, debtRepaid: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
     {
-      type: "midnightTakeRepayWithdrawCollateral",
+      type: 'midnightTakeRepayWithdrawCollateral',
       operation: {
-        type: "midnightTakeRepayWithdrawCollateral",
+        type: 'midnightTakeRepayWithdrawCollateral',
         marketId: MARKET_ID,
         quote: { assetsPaid: 1n, debtRepaid: 1n },
       },
       expected: [midnightBase.midnightBundlesV2],
     },
-  ] as const)(
-    "$type derives the exact Midnight authorizations",
-    ({ operation, expected }) => {
-      const result = resolveApprovalLimits({
-        chainId: 8453,
-        owner: OWNER,
-        operations: [{ limit: parsed(operation) }],
-      });
-      expect(
-        result.approvals.filter(
-          (approval) => approval.type === "midnightAuthorization",
-        ),
-      ).toEqual(
-        expected.map((authorized) => ({
-          type: "midnightAuthorization",
-          onBehalf: OWNER,
-          authorized: requiredAddress(authorized),
-        })),
-      );
-    },
-  );
-
-  test("checks Midnight grants on bundles without a Midnight operation", () => {
-    const base = getChainAddresses(8453)!;
+  ] as const)('$type derives the exact Midnight authorizations', ({ operation, expected }) => {
     const result = resolveApprovalLimits({
+      chainId: 8453,
+      owner: OWNER,
+      operations: [{ limit: parsed(operation) }],
+    });
+    expect(
+      result.approvals.filter((approval) => approval.type === 'midnightAuthorization'),
+    ).toEqual(
+      expected.map((authorized) => ({
+        type: 'midnightAuthorization',
+        onBehalf: OWNER,
+        authorized: requiredAddress(authorized),
+      })),
+    );
+  });
+
+  test("allows Morpho grants only from the sender's derived BlueBuyCallback to the sender", () => {
+    const base = getChainAddresses(8453)!;
+    const callback = getMidnightBlueBuyCallbackAddress({
+      chainId: 8453,
+      owner: OWNER,
+      salt: MARKET_ID,
+    });
+    const otherCallback = getMidnightBlueBuyCallbackAddress({
+      chainId: 8453,
+      owner: OWNER,
+      salt: zeroHash,
+    });
+    const limits = resolveApprovalLimits({
       chainId: 8453,
       owner: OWNER,
       operations: [
         {
           limit: parsed({
-            type: "blueSupply",
+            type: 'midnightSupplyBlueMakeLend',
             marketId: MARKET_ID,
+            loanToken: LOAN,
+            callbackSalt: MARKET_ID,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
           }),
-          approvalToken: TOKEN,
         },
       ],
     });
-    expect(result.eventAddresses.midnight).toBe(base.midnight);
-    expect(
-      result.approvals.some(
-        (approval) => approval.type === "midnightAuthorization",
-      ),
-    ).toBe(false);
+    const grant = (authorizer: Address, authorized: Address): RawLog => ({
+      address: base.blue,
+      topics: encodeEventTopics({
+        abi: blueAbi,
+        eventName: 'SetAuthorization',
+        args: { caller: authorizer, authorizer, authorized },
+      }) as RawLog['topics'],
+      data: encodeAbiParameters([{ type: 'bool' }], [true]),
+    });
+    const check = (log: RawLog) => () =>
+      assertApprovalEvents({
+        logs: [log],
+        owner: OWNER,
+        allowed: limits.approvals,
+        addresses: limits.eventAddresses,
+      });
+    expect(check(grant(callback, OWNER))).not.toThrow();
+    expect(check(grant(callback, OTHER))).toThrow(UnexpectedMorphoAuthorizationError);
+    expect(check(grant(otherCallback, OWNER))).toThrow(UnexpectedMorphoAuthorizationError);
   });
 
-  test("fails closed when a Midnight operation's chain has no Midnight address", () => {
-    const chainId = 888_000_694;
+  test('fails closed when a Blue parking chain has no BlueBuyCallback factory', () => {
+    const chainId = 888_000_696;
     registerCustomAddresses({
       addresses: {
         [chainId]: {
-          blue: "0x0000000000000000000000000000000000000001",
-          adaptiveCurveIrm: "0x0000000000000000000000000000000000000002",
-          midnightBundlesV2: "0x0000000000000000000000000000000000000003",
+          blue: '0x0000000000000000000000000000000000000001',
+          adaptiveCurveIrm: '0x0000000000000000000000000000000000000002',
+          midnight: '0x0000000000000000000000000000000000000003',
+          midnightBundlesV2: '0x0000000000000000000000000000000000000004',
+          priceRatifierV1: '0x0000000000000000000000000000000000000005',
+          rateRatifierV1: '0x0000000000000000000000000000000000000006',
         },
       },
     });
@@ -956,7 +976,56 @@ describe("approval derivation for every operation type", () => {
         owner: OWNER,
         operations: [
           {
-            limit: { type: "midnightRedeem" },
+            limit: {
+              type: 'midnightSupplyBlueMakeLend',
+              callbackSalt: MARKET_ID,
+            },
+          } as unknown as ResolvedApprovalOperation,
+        ],
+      }),
+    ).toThrow(ApprovalCheckUnavailableError);
+  });
+
+  test('checks Midnight grants on bundles without a Midnight operation', () => {
+    const base = getChainAddresses(8453)!;
+    const result = resolveApprovalLimits({
+      chainId: 8453,
+      owner: OWNER,
+      operations: [
+        {
+          limit: parsed({
+            type: 'blueSupply',
+            marketId: MARKET_ID,
+            quote: { assetsPaid: 1n, sharesMinted: 1n },
+          }),
+          approvalToken: TOKEN,
+        },
+      ],
+    });
+    expect(result.eventAddresses.midnight).toBe(base.midnight);
+    expect(result.approvals.some((approval) => approval.type === 'midnightAuthorization')).toBe(
+      false,
+    );
+  });
+
+  test("fails closed when a Midnight operation's chain has no Midnight address", () => {
+    const chainId = 888_000_694;
+    registerCustomAddresses({
+      addresses: {
+        [chainId]: {
+          blue: '0x0000000000000000000000000000000000000001',
+          adaptiveCurveIrm: '0x0000000000000000000000000000000000000002',
+          midnightBundlesV2: '0x0000000000000000000000000000000000000003',
+        },
+      },
+    });
+    expect(() =>
+      resolveApprovalLimits({
+        chainId,
+        owner: OWNER,
+        operations: [
+          {
+            limit: { type: 'midnightRedeem' },
           } as unknown as ResolvedApprovalOperation,
         ],
       }),
@@ -968,10 +1037,10 @@ describe("approval derivation for every operation type", () => {
     registerCustomAddresses({
       addresses: {
         [chainId]: {
-          blue: "0x0000000000000000000000000000000000000001",
-          adaptiveCurveIrm: "0x0000000000000000000000000000000000000002",
-          midnight: "0x0000000000000000000000000000000000000003",
-          midnightBundlesV2: "0x0000000000000000000000000000000000000004",
+          blue: '0x0000000000000000000000000000000000000001',
+          adaptiveCurveIrm: '0x0000000000000000000000000000000000000002',
+          midnight: '0x0000000000000000000000000000000000000003',
+          midnightBundlesV2: '0x0000000000000000000000000000000000000004',
         },
       },
     });
@@ -979,28 +1048,22 @@ describe("approval derivation for every operation type", () => {
       resolveApprovalLimits({
         chainId,
         owner: OWNER,
-        operations: [
-          { limit: { type } } as unknown as ResolvedApprovalOperation,
-        ],
+        operations: [{ limit: { type } } as unknown as ResolvedApprovalOperation],
       });
-    expect(resolve("midnightSupplyCollateral")).not.toThrow();
-    expect(resolve("midnightSupplyCollateralMakeBorrow")).toThrow(
-      ApprovalCheckUnavailableError,
-    );
-    expect(resolve("midnightSupplyBlueMakeLend")).toThrow(
-      ApprovalCheckUnavailableError,
-    );
-    expect(resolve("midnightRedeem")).not.toThrow();
+    expect(resolve('midnightSupplyCollateral')).not.toThrow();
+    expect(resolve('midnightSupplyCollateralMakeBorrow')).toThrow(ApprovalCheckUnavailableError);
+    expect(resolve('midnightSupplyBlueMakeLend')).toThrow(ApprovalCheckUnavailableError);
+    expect(resolve('midnightRedeem')).not.toThrow();
   });
 
-  test("fails closed when a Midnight pay-in has no MidnightBundlesV2 on the chain", () => {
+  test('fails closed when a Midnight pay-in has no MidnightBundlesV2 on the chain', () => {
     const chainId = 888_000_645;
     registerCustomAddresses({
       addresses: {
         [chainId]: {
-          blue: "0x0000000000000000000000000000000000000001",
-          adaptiveCurveIrm: "0x0000000000000000000000000000000000000002",
-          midnight: "0x0000000000000000000000000000000000000003",
+          blue: '0x0000000000000000000000000000000000000001',
+          adaptiveCurveIrm: '0x0000000000000000000000000000000000000002',
+          midnight: '0x0000000000000000000000000000000000000003',
         },
       },
     });
@@ -1010,7 +1073,7 @@ describe("approval derivation for every operation type", () => {
         owner: OWNER,
         operations: [
           {
-            limit: { type: "midnightSupplyCollateral" },
+            limit: { type: 'midnightSupplyCollateral' },
             midnightApprovalTokens: [COLLATERAL],
           } as unknown as ResolvedApprovalOperation,
         ],
@@ -1019,45 +1082,43 @@ describe("approval derivation for every operation type", () => {
     expect(resolve).toThrow(/midnightBundlesV2/);
   });
 
-  test("Midnight pay-ins allow the paid token to Midnight and MidnightBundlesV2", () => {
+  test('Midnight pay-ins allow the paid token to Midnight and MidnightBundlesV2', () => {
     const base = getChainAddresses(8453)!;
     const result = resolveApprovalLimits({
       chainId: 8453,
       owner: OWNER,
       operations: [
         {
-          limit: { type: "midnightSupplyCollateral" },
+          limit: { type: 'midnightSupplyCollateral' },
           assetsPaid: OTHER,
           midnightApprovalTokens: [COLLATERAL],
         } as unknown as ResolvedApprovalOperation,
         {
-          limit: { type: "midnightTakeBorrow" },
+          limit: { type: 'midnightTakeBorrow' },
           assetsPaid: OTHER,
         } as unknown as ResolvedApprovalOperation,
         {
-          limit: { type: "midnightSupplyCollateralTakeBorrow" },
+          limit: { type: 'midnightSupplyCollateralTakeBorrow' },
           midnightApprovalTokens: [LOAN],
         } as unknown as ResolvedApprovalOperation,
       ],
     });
-    expect(
-      result.approvals.filter((approval) => approval.type === "token"),
-    ).toEqual([
+    expect(result.approvals.filter((approval) => approval.type === 'token')).toEqual([
       {
-        type: "token",
+        type: 'token',
         token: COLLATERAL,
         owner: OWNER,
         spender: base.midnight,
       },
       {
-        type: "token",
+        type: 'token',
         token: COLLATERAL,
         owner: OWNER,
         spender: base.midnightBundlesV2,
       },
-      { type: "token", token: LOAN, owner: OWNER, spender: base.midnight },
+      { type: 'token', token: LOAN, owner: OWNER, spender: base.midnight },
       {
-        type: "token",
+        type: 'token',
         token: LOAN,
         owner: OWNER,
         spender: base.midnightBundlesV2,
@@ -1065,7 +1126,7 @@ describe("approval derivation for every operation type", () => {
     ]);
   });
 
-  test("skips bundles spenders the registry does not list", () => {
+  test('skips bundles spenders the registry does not list', () => {
     expect(
       resolveApprovalLimits({
         chainId: 252,
@@ -1073,7 +1134,7 @@ describe("approval derivation for every operation type", () => {
         operations: [
           {
             limit: parsed({
-              type: "vaultV2Deposit",
+              type: 'vaultV2Deposit',
               vault: VAULT,
               quote: { assetsPaid: 1n, sharesMinted: 1n },
             }),
@@ -1081,6 +1142,6 @@ describe("approval derivation for every operation type", () => {
           },
         ],
       }).approvals,
-    ).toEqual([{ type: "token", token: TOKEN, owner: OWNER, spender: VAULT }]);
+    ).toEqual([{ type: 'token', token: TOKEN, owner: OWNER, spender: VAULT }]);
   });
 });

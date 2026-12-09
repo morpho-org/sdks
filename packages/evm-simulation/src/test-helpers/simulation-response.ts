@@ -1,31 +1,21 @@
-import {
-  type Address,
-  encodeFunctionResult,
-  erc20Abi,
-  getAddress,
-  numberToHex,
-} from "viem";
-import { erc20BalanceAssertion } from "../simulate/assertions.js";
-import { evaluateCalls } from "../simulate/backends/evaluate-calls.js";
-import { parseSimulationResponse } from "../simulate/backends/parse-response.js";
-import { planExecution } from "../simulate/plan/plan-execution.js";
-import { parseRequest } from "../simulate/request/index.js";
-import type { RawLog, SimulationTransaction } from "../types.js";
-import { makeBalanceRead } from "./make-balance-read.js";
+import { type Address, encodeFunctionResult, erc20Abi, getAddress, numberToHex } from 'viem';
 
-export const OWNER: Address = getAddress(
-  "0x1111111111111111111111111111111111111111",
-);
-export const TARGET: Address = getAddress(
-  "0x2222222222222222222222222222222222222222",
-);
-export const TOKEN: Address = getAddress(
-  "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-);
-export const SLIPPAGE_REVERT_DATA = "0x8199f5f3" as const;
+import type { RawLog, SimulationTransaction } from '../types.js';
+
+import { erc20BalanceAssertion } from '../simulate/assertions.js';
+import { evaluateCalls } from '../simulate/backends/evaluate-calls.js';
+import { parseSimulationResponse } from '../simulate/backends/parse-response.js';
+import { planExecution } from '../simulate/plan/plan-execution.js';
+import { parseRequest } from '../simulate/request/index.js';
+import { makeBalanceRead } from './make-balance-read.js';
+
+export const OWNER: Address = getAddress('0x1111111111111111111111111111111111111111');
+export const TARGET: Address = getAddress('0x2222222222222222222222222222222222222222');
+export const TOKEN: Address = getAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48');
+export const SLIPPAGE_REVERT_DATA = '0x8199f5f3' as const;
 
 export const NOW = 1_700_000_000n;
-export const BLOCK_HASH: `0x${string}` = `0x${"ab".repeat(32)}`;
+export const BLOCK_HASH: `0x${string}` = `0x${'ab'.repeat(32)}`;
 
 /** Build an assertion that `OWNER` holds at least `min` of `TOKEN`. */
 export const balanceAssertion = (min: bigint) =>
@@ -33,8 +23,8 @@ export const balanceAssertion = (min: bigint) =>
 
 export const parsed = parseRequest(
   {
-    limits: "none",
-    transactions: [{ from: OWNER, to: TARGET, data: "0x12345678" }],
+    limits: 'none',
+    transactions: [{ from: OWNER, to: TARGET, data: '0x12345678' }],
   },
   1,
 );
@@ -59,7 +49,7 @@ export const makePlan = (
 const allowanceHex = (value: bigint): `0x${string}` =>
   encodeFunctionResult({
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: value,
   });
 
@@ -67,7 +57,7 @@ const allowanceHex = (value: bigint): `0x${string}` =>
 export const balanceHex = (value: bigint): `0x${string}` =>
   encodeFunctionResult({
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     result: value,
   });
 
@@ -77,7 +67,7 @@ export const assertionPlan = (transactions: readonly SimulationTransaction[]) =>
     [],
     parseRequest(
       {
-        limits: "none",
+        limits: 'none',
         transactions,
       },
       1,
@@ -90,7 +80,7 @@ export const buildBlocks = (
   overrides: Record<
     number,
     {
-      status?: "failure" | "success";
+      status?: 'failure' | 'success';
       data?: `0x${string}`;
       errorData?: `0x${string}`;
       errorMessage?: string;
@@ -101,29 +91,25 @@ export const buildBlocks = (
   {
     number: numberToHex(24_000_001n),
     timestamp: numberToHex(NOW),
-    hash: `0x${"cd".repeat(32)}`,
-    parentHash: `0x${"ab".repeat(32)}`,
+    hash: `0x${'cd'.repeat(32)}`,
+    parentHash: `0x${'ab'.repeat(32)}`,
     calls: plan.calls.map((call, index) => {
       const override = overrides[index] ?? {};
-      const status = override.status ?? "success";
+      const status = override.status ?? 'success';
       const data =
         override.data ??
-        (call.type === "stateRead" && call.read.kind === "erc20.balance"
-          ? allowanceHex(1n)
-          : "0x");
+        (call.type === 'stateRead' && call.read.kind === 'erc20.balance' ? allowanceHex(1n) : '0x');
       return {
-        status: status === "success" ? "0x1" : "0x0",
+        status: status === 'success' ? '0x1' : '0x0',
         returnData: data,
         gasUsed: numberToHex(256n),
         logs: override.logs ?? [],
-        ...(status === "success"
+        ...(status === 'success'
           ? {}
           : {
               error: {
-                message: override.errorMessage ?? "reverted",
-                ...(override.errorData === undefined
-                  ? {}
-                  : { data: override.errorData }),
+                message: override.errorMessage ?? 'reverted',
+                ...(override.errorData === undefined ? {} : { data: override.errorData }),
               },
             }),
       };

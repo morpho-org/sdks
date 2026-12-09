@@ -1,9 +1,9 @@
-import { VaultUser as BlueVaultUser } from "@morpho-org/blue-sdk";
-import { fetchVaultUser } from "@morpho-org/blue-sdk-viem";
+import { VaultUser as BlueVaultUser } from '@morpho-org/blue-sdk';
+import { fetchVaultUser } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace VaultUser {
-    let fetch: typeof fetchVaultUser;
+    export let fetch: typeof fetchVaultUser;
   }
 }
 

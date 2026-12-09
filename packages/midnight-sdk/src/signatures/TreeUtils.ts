@@ -1,4 +1,4 @@
-import { type BigIntish, deepFreeze } from "@morpho-org/morpho-ts";
+import { type BigIntish, deepFreeze } from '@morpho-org/morpho-ts';
 import {
   type Account,
   type Address,
@@ -8,55 +8,42 @@ import {
   type Hash,
   keccak256,
   type Transport,
-} from "viem";
-import { MidnightApi } from "../api/MidnightApi.js";
+} from 'viem';
+
 import type {
   MempoolPayloadValidationSuccess,
   MidnightApiFetch,
   MidnightApiRequestOptions,
-} from "../api/types.js";
-import { MAX_TREE_HEIGHT } from "../constants.js";
-import {
-  InvalidOfferGroupError,
-  InvalidTreeError,
-  InvalidTreeHeightError,
-  MidnightMempoolValidationError,
-} from "../errors.js";
-import {
-  type IOffer,
-  Offer,
-  type OfferStruct,
-  OfferUtils,
-} from "../offers/index.js";
-import { assertNonzeroSellReceiver } from "../offers/offerReceiverInternal.js";
-import {
-  EcrecoverRatifierUtils,
-  type EcrecoverSignatureInput,
-} from "./EcrecoverRatifier.js";
-import { Group } from "./Group.js";
-import { type GroupInput, GroupUtils } from "./GroupUtils.js";
-import {
-  EMPTY_OFFER_STRUCT,
-  isEmptyOfferStruct,
-} from "./offerStructInternal.js";
-import { Payload } from "./Payload.js";
-import { PriceRatifierV1 } from "./PriceRatifierV1.js";
-import { RateRatifierV1 } from "./RateRatifierV1.js";
-import { Ratifier } from "./Ratifier.js";
-import { SetterRatifierUtils } from "./SetterRatifier.js";
-import { Tree } from "./Tree.js";
-import {
-  isPowerOfTwo,
-  nextPowerOfTwo,
-  requireTreeItem,
-} from "./treeMathInternal.js";
+} from '../api/types.js';
 import type {
   AnyTree,
   AnyTreeSnapshot,
   EcrecoverTreeCreateRequest,
   TreeCreateRequest,
   TreeSnapshot,
-} from "./treeTypes.js";
+} from './treeTypes.js';
+
+import { MidnightApi } from '../api/MidnightApi.js';
+import { MAX_TREE_HEIGHT } from '../constants.js';
+import {
+  InvalidOfferGroupError,
+  InvalidTreeError,
+  InvalidTreeHeightError,
+  MidnightMempoolValidationError,
+} from '../errors.js';
+import { type IOffer, Offer, type OfferStruct, OfferUtils } from '../offers/index.js';
+import { assertNonzeroSellReceiver } from '../offers/offerReceiverInternal.js';
+import { EcrecoverRatifierUtils, type EcrecoverSignatureInput } from './EcrecoverRatifier.js';
+import { Group } from './Group.js';
+import { type GroupInput, GroupUtils } from './GroupUtils.js';
+import { EMPTY_OFFER_STRUCT, isEmptyOfferStruct } from './offerStructInternal.js';
+import { Payload } from './Payload.js';
+import { PriceRatifierV1 } from './PriceRatifierV1.js';
+import { RateRatifierV1 } from './RateRatifierV1.js';
+import { Ratifier } from './Ratifier.js';
+import { SetterRatifierUtils } from './SetterRatifier.js';
+import { Tree } from './Tree.js';
+import { isPowerOfTwo, nextPowerOfTwo, requireTreeItem } from './treeMathInternal.js';
 
 function padOfferStructs(offers: readonly OfferStruct[]): OfferStruct[] {
   if (isPowerOfTwo(offers.length)) {
@@ -66,20 +53,14 @@ function padOfferStructs(offers: readonly OfferStruct[]): OfferStruct[] {
 
   return [
     ...offers,
-    ...Array.from(
-      { length: paddedLength - offers.length },
-      () => EMPTY_OFFER_STRUCT,
-    ),
+    ...Array.from({ length: paddedLength - offers.length }, () => EMPTY_OFFER_STRUCT),
   ];
 }
 
 function assertIndependentStandaloneOffers(entries: TreeCreateParams): void {
   const seen = new Set<string>();
   for (const entry of entries) {
-    if (
-      GroupUtils.isGroupInput(entry) ||
-      (entry instanceof Offer && !entry.hasExplicitGroup)
-    ) {
+    if (GroupUtils.isGroupInput(entry) || (entry instanceof Offer && !entry.hasExplicitGroup)) {
       continue;
     }
     const group = entry.group?.toLowerCase();
@@ -96,10 +77,7 @@ function assertIndependentStandaloneOffers(entries: TreeCreateParams): void {
   }
 }
 
-function assertLeafOffers(
-  offers: readonly OfferStruct[],
-  leafHashes: readonly Hash[],
-): void {
+function assertLeafOffers(offers: readonly OfferStruct[], leafHashes: readonly Hash[]): void {
   const seen = new Set<Hash>();
   for (const [index, offer] of offers.entries()) {
     if (isEmptyOfferStruct(offer, { allowDefaultGroup: true })) {
@@ -117,7 +95,7 @@ function assertLeafOffers(
 
   /* v8 ignore next: buildDescriptor rejects empty struct lists before padding; this protects direct internal misuse. */
   if (seen.size === 0) {
-    throw new InvalidTreeError("Tree must not be empty.");
+    throw new InvalidTreeError('Tree must not be empty.');
   }
 }
 
@@ -127,12 +105,7 @@ function buildLayers(leaves: readonly Hash[]): readonly (readonly Hash[])[] {
   while (level.length > 1) {
     const next: Hash[] = [];
     for (let i = 0; i < level.length; i += 2) {
-      next.push(
-        TreeUtils.hashNode(
-          requireTreeItem(level, i),
-          requireTreeItem(level, i + 1),
-        ),
-      );
+      next.push(TreeUtils.hashNode(requireTreeItem(level, i), requireTreeItem(level, i + 1)));
     }
     layers.push(next);
     level = next;
@@ -143,9 +116,7 @@ function buildLayers(leaves: readonly Hash[]): readonly (readonly Hash[])[] {
 
 function assertProvableLeaves(leaves: readonly Hash[]): number {
   if (!isPowerOfTwo(leaves.length)) {
-    throw new InvalidTreeError(
-      `Tree leaf count "${leaves.length}" is not a power of two.`,
-    );
+    throw new InvalidTreeError(`Tree leaf count "${leaves.length}" is not a power of two.`);
   }
   const height = Math.log2(leaves.length);
   if (height > MAX_TREE_HEIGHT) {
@@ -310,7 +281,7 @@ export interface TreeProof {
  * console.log(tree.root);
  * ```
  */
-export type TreeCreateParams = EcrecoverTreeCreateRequest["entries"];
+export type TreeCreateParams = EcrecoverTreeCreateRequest['entries'];
 
 /**
  * Plain creation input or class tree accepted by {@link Tree.from}.
@@ -471,7 +442,7 @@ export type RatifierTreeInput = TreeLike | TreeInput;
  * const ratification: TreeMempoolValidateRatification = {
  *   type: "ecrecover",
  *   account: "0x0000000000000000000000000000000000009000",
- *   signature: { v: 27, r: zeroHash, s: zeroHash } satisfies Signature,
+ *   signature: { v: 27n, r: zeroHash, s: zeroHash } satisfies Signature,
  * };
  * console.log(ratification.type);
  * ```
@@ -479,7 +450,7 @@ export type RatifierTreeInput = TreeLike | TreeInput;
 export type TreeMempoolValidateRatification =
   | {
       /** Ecrecover ratifier route. */
-      readonly type: "ecrecover";
+      readonly type: 'ecrecover';
       /** Viem client whose transport signs typed data built from the tree. */
       readonly client: Client<Transport, Chain, Account | undefined>;
       /** Account that signs the tree root. */
@@ -489,7 +460,7 @@ export type TreeMempoolValidateRatification =
     }
   | {
       /** Ecrecover ratifier route. */
-      readonly type: "ecrecover";
+      readonly type: 'ecrecover';
       /** Precomputed signature for this tree root. */
       readonly signature: EcrecoverSignatureInput;
       /** Account that produced the signature. It may be the maker or an address authorized by each maker. */
@@ -499,15 +470,15 @@ export type TreeMempoolValidateRatification =
     }
   | {
       /** Setter ratifier route. */
-      readonly type: "setter";
+      readonly type: 'setter';
     }
   | {
       /** PriceRatifierV1 route assertion; validation always encodes its ratifier data. */
-      readonly type: "priceV1";
+      readonly type: 'priceV1';
     }
   | {
       /** RateRatifierV1 route assertion; validation always encodes its ratifier data. */
-      readonly type: "rateV1";
+      readonly type: 'rateV1';
     };
 
 /**
@@ -608,9 +579,7 @@ export namespace TreeUtils {
    * }
    * ```
    */
-  export function normalizeEntries(
-    entries: TreeCreateParams,
-  ): readonly Offer[] {
+  export function normalizeEntries(entries: TreeCreateParams): readonly Offer[] {
     // Reject shared caps before normalizing standalone offers independently.
     assertIndependentStandaloneOffers(entries);
     return entries.flatMap((entry) =>
@@ -692,34 +661,29 @@ export namespace TreeUtils {
   export async function mempoolValidate(
     params: Pick<
       TreeMempoolValidateParams,
-      "chainId" | "apiUrl" | "timestamp" | "fetch" | "request"
+      'chainId' | 'apiUrl' | 'timestamp' | 'fetch' | 'request'
     > & {
       readonly tree:
         | TreeInput
-        | TreeSnapshot<"ecrecover">
-        | TreeSnapshot<"setter">
-        | TreeSnapshot<"priceV1">
-        | TreeSnapshot<"rateV1">;
+        | TreeSnapshot<'ecrecover'>
+        | TreeSnapshot<'setter'>
+        | TreeSnapshot<'priceV1'>
+        | TreeSnapshot<'rateV1'>;
       readonly ratification?: TreeMempoolValidateRatification;
     },
   ): Promise<MempoolPayloadValidationSuccess> {
     let items: readonly Payload.Item[];
     if (
       !Array.isArray(params.tree) &&
-      "type" in params.tree &&
-      (params.tree.type === "priceV1" || params.tree.type === "rateV1")
+      'type' in params.tree &&
+      (params.tree.type === 'priceV1' || params.tree.type === 'rateV1')
     ) {
       const tree = params.tree;
-      if (
-        params.ratification != null &&
-        params.ratification.type !== tree.type
-      ) {
-        throw new InvalidTreeError(
-          "Ratification route does not match the tree route.",
-        );
+      if (params.ratification != null && params.ratification.type !== tree.type) {
+        throw new InvalidTreeError('Ratification route does not match the tree route.');
       }
       items =
-        tree.type === "priceV1"
+        tree.type === 'priceV1'
           ? PriceRatifierV1.ratify({ tree })
           : RateRatifierV1.ratify({ tree });
     } else {
@@ -729,30 +693,30 @@ export namespace TreeUtils {
       const tree: TreeInput | AnyTree =
         !(rawTree instanceof Tree) &&
         !Array.isArray(rawTree) &&
-        "entries" in rawTree &&
-        "offers" in rawTree &&
-        "leaves" in rawTree &&
-        "root" in rawTree &&
-        "height" in rawTree
+        'entries' in rawTree &&
+        'offers' in rawTree &&
+        'leaves' in rawTree &&
+        'root' in rawTree &&
+        'height' in rawTree
           ? Tree.fromDescriptor(rawTree)
           : rawTree;
       if (params.ratification == null) {
-        if (Array.isArray(tree) || !("paddedOffers" in tree)) {
+        if (Array.isArray(tree) || !('paddedOffers' in tree)) {
           const entries = Array.isArray(tree) ? tree : [tree as GroupInput];
           const offers = normalizeEntries(entries);
 
           buildDescriptor(entries);
           items = offers.map((offer) => ({
             offer,
-            ratifierData: "0x" as const,
+            ratifierData: '0x' as const,
           }));
         } else {
           items = (tree as TreeLike).offers.map((offer) => ({
             offer,
-            ratifierData: "0x" as const,
+            ratifierData: '0x' as const,
           }));
         }
-      } else if (params.ratification.type === "ecrecover") {
+      } else if (params.ratification.type === 'ecrecover') {
         if (params.ratification.signature == null) {
           items = await EcrecoverRatifierUtils.ratify({
             tree,
@@ -766,12 +730,10 @@ export namespace TreeUtils {
             account: params.ratification.account,
           });
         }
-      } else if (params.ratification.type === "setter") {
+      } else if (params.ratification.type === 'setter') {
         items = SetterRatifierUtils.ratify({ tree });
       } else {
-        throw new InvalidTreeError(
-          "Ratification route does not match the tree route.",
-        );
+        throw new InvalidTreeError('Ratification route does not match the tree route.');
       }
     }
 
@@ -870,7 +832,7 @@ export namespace TreeUtils {
    */
   export function buildDescriptor<R extends TreeCreateRequest>(
     entries: R,
-  ): Extract<AnyTreeSnapshot, { readonly type: R["type"] }>;
+  ): Extract<AnyTreeSnapshot, { readonly type: R['type'] }>;
   /**
    * Builds a descriptor using the legacy standard-offer input.
    * @deprecated Pass a TreeCreateRequest with an explicit ratifier type instead.
@@ -892,33 +854,33 @@ export namespace TreeUtils {
   export function buildDescriptor(
     entries: TreeCreateParams | TreeCreateRequest,
   ): TreeDescriptor | AnyTreeSnapshot {
-    if ("type" in entries) {
+    if ('type' in entries) {
       switch (entries.type) {
-        case "priceV1": {
+        case 'priceV1': {
           const descriptor = PriceRatifierV1.buildDescriptor(entries.entries);
           return deepFreeze({
             ...descriptor,
-            type: "priceV1",
+            type: 'priceV1',
             offers: descriptor.entries
               .slice(0, descriptor.offers.length)
               .map((entry) => entry.offer),
           });
         }
-        case "rateV1": {
+        case 'rateV1': {
           const descriptor = RateRatifierV1.buildDescriptor(entries.entries);
           return deepFreeze({
             ...descriptor,
-            type: "rateV1",
+            type: 'rateV1',
             offers: descriptor.entries
               .slice(0, descriptor.offers.length)
               .map((entry) => entry.offer),
           });
         }
-        case "ecrecover":
-        case "setter": {
+        case 'ecrecover':
+        case 'setter': {
           const { tree } = Ratifier.normalizeRatifierTree({
             tree: entries.entries,
-            label: entries.type === "ecrecover" ? "Ecrecover" : "Setter",
+            label: entries.type === 'ecrecover' ? 'Ecrecover' : 'Setter',
           });
           return deepFreeze({
             type: entries.type,
@@ -930,7 +892,7 @@ export namespace TreeUtils {
           });
         }
         default:
-          throw new InvalidTreeError("Unsupported tree ratifier route.");
+          throw new InvalidTreeError('Unsupported tree ratifier route.');
       }
     }
     // Reject shared caps before encoding standalone offers independently.
@@ -946,7 +908,7 @@ export namespace TreeUtils {
           ],
     );
     if (structs.length === 0) {
-      throw new InvalidTreeError("Tree must not be empty.");
+      throw new InvalidTreeError('Tree must not be empty.');
     }
 
     const offerStructs = padOfferStructs(structs);
@@ -1091,14 +1053,12 @@ export namespace TreeUtils {
    * ```
    */
   export function buildProof(params: {
-    readonly tree: Pick<TreeLike, "leaves" | "root">;
+    readonly tree: Pick<TreeLike, 'leaves' | 'root'>;
     readonly leafIndex: BigIntish;
   }): TreeProof {
     const leafIndex = BigInt(params.leafIndex);
     if (leafIndex < 0n || leafIndex >= BigInt(params.tree.leaves.length)) {
-      throw new InvalidTreeError(
-        `Leaf index "${leafIndex}" is outside the tree.`,
-      );
+      throw new InvalidTreeError(`Leaf index "${leafIndex}" is outside the tree.`);
     }
 
     // Height is unused; the call only validates the leaf set is provable.
@@ -1108,9 +1068,7 @@ export namespace TreeUtils {
     const layers = buildLayers(params.tree.leaves);
     const proof = layers
       .slice(0, -1)
-      .map((level, layerIndex) =>
-        requireTreeItem(level, (index >> layerIndex) ^ 1),
-      );
+      .map((level, layerIndex) => requireTreeItem(level, (index >> layerIndex) ^ 1));
 
     return deepFreeze({ root: params.tree.root, leafIndex, proof });
   }
@@ -1166,15 +1124,11 @@ export namespace TreeUtils {
    * ```
    */
   export function buildProofs(params: {
-    readonly tree: Pick<TreeLike, "leaves" | "root">;
+    readonly tree: Pick<TreeLike, 'leaves' | 'root'>;
     readonly count?: number;
   }): readonly TreeProof[] {
     const count = params.count ?? params.tree.leaves.length;
-    if (
-      !Number.isInteger(count) ||
-      count < 0 ||
-      count > params.tree.leaves.length
-    ) {
+    if (!Number.isInteger(count) || count < 0 || count > params.tree.leaves.length) {
       throw new InvalidTreeError(`Proof count "${count}" is outside the tree.`);
     }
     // Height is unused; the call only validates the leaf set is provable.
@@ -1302,10 +1256,7 @@ export namespace TreeUtils {
     let remainingLeafIndex = leafIndex;
 
     for (const sibling of params.proof) {
-      node =
-        (remainingLeafIndex & 1n) === 0n
-          ? hashNode(node, sibling)
-          : hashNode(sibling, node);
+      node = (remainingLeafIndex & 1n) === 0n ? hashNode(node, sibling) : hashNode(sibling, node);
       remainingLeafIndex >>= 1n;
     }
 

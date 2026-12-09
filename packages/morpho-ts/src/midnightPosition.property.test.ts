@@ -1,8 +1,8 @@
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-import { MathLib } from "./math.js";
-import { MidnightPositionLib } from "./midnightPosition.js";
+import { MathLib } from './math.js';
+import { MidnightPositionLib } from './midnightPosition.js';
 
 const U128 = MathLib.MAX_UINT_128;
 const time = fc.bigInt({ min: 0n, max: 1_000_000n });
@@ -30,16 +30,15 @@ const inputs = fc
       pendingFee: pendingFeeSeed % (credit + 1n),
       lastLossFactor,
       lastAccrual,
-      marketLossFactor:
-        lastLossFactor + (marketLossFactorSeed % (U128 - lastLossFactor + 1n)),
+      marketLossFactor: lastLossFactor + (marketLossFactorSeed % (U128 - lastLossFactor + 1n)),
       maturity,
       timestamp: lastAccrual + elapsed,
     }),
   );
 
-describe("MidnightPositionLib properties", () => {
+describe('MidnightPositionLib properties', () => {
   test.prop([inputs], { numRuns: 1_000 })(
-    "behavior: accrual outputs do not exceed their inputs",
+    'behavior: accrual outputs do not exceed their inputs',
     (params) => {
       const accrued = MidnightPositionLib.accrue(params);
 
@@ -54,25 +53,21 @@ describe("MidnightPositionLib properties", () => {
 
   test.prop([inputs, fc.bigInt({ min: 0n, max: 1_000_000n })], {
     numRuns: 1_000,
-  })("behavior: net credit does not depend on timestamp", (params, elapsed) => {
+  })('behavior: net credit does not depend on timestamp', (params, elapsed) => {
     const later = {
       ...params,
       timestamp: params.timestamp + elapsed,
     };
 
-    expect(MidnightPositionLib.netCredit(later)).toBe(
-      MidnightPositionLib.netCredit(params),
-    );
+    expect(MidnightPositionLib.netCredit(later)).toBe(MidnightPositionLib.netCredit(params));
   });
 
   test.prop([inputs, fc.bigInt({ min: 0n, max: 1_000_000n })], {
     numRuns: 1_000,
   })(
-    "behavior: splitting accrual in two steps undercharges the fee by at most 1",
+    'behavior: splitting accrual in two steps undercharges the fee by at most 1',
     (params, split) => {
-      const midpoint =
-        params.lastAccrual +
-        (split % (params.timestamp - params.lastAccrual + 1n));
+      const midpoint = params.lastAccrual + (split % (params.timestamp - params.lastAccrual + 1n));
       const single = MidnightPositionLib.accrue(params);
       const first = MidnightPositionLib.accrue({
         ...params,
@@ -89,18 +84,14 @@ describe("MidnightPositionLib properties", () => {
 
       expect(splitFee).toBeLessThanOrEqual(single.accruedFee);
       expect(splitFee).toBeGreaterThanOrEqual(single.accruedFee - 1n);
-      expect(second.credit - second.pendingFee).toBe(
-        single.credit - single.pendingFee,
-      );
+      expect(second.credit - second.pendingFee).toBe(single.credit - single.pendingFee);
     },
   );
 
   test.prop([inputs], { numRuns: 1_000 })(
-    "behavior: fee remains zero when pending fee is zero",
+    'behavior: fee remains zero when pending fee is zero',
     (params) => {
-      expect(
-        MidnightPositionLib.accrue({ ...params, pendingFee: 0n }).accruedFee,
-      ).toBe(0n);
+      expect(MidnightPositionLib.accrue({ ...params, pendingFee: 0n }).accruedFee).toBe(0n);
     },
   );
 });

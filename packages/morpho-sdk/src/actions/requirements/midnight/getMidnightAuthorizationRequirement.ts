@@ -1,15 +1,14 @@
-import { midnightAbi } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, type Client, encodeFunctionData } from "viem";
-import { readContract } from "viem/actions";
-import { validateChainId } from "../../../helpers/index.js";
-import { validateMidnightAccount } from "../../../helpers/validateMidnightAccount.js";
-import { validateMidnightAuthorizationTarget } from "../../../helpers/validateMidnightAuthorizationTarget.js";
-import type {
-  MidnightAuthorizationAction,
-  Transaction,
-} from "../../../types/index.js";
-import { type ChainCheck, createChainCheck } from "../chainCheck.js";
+import { midnightAbi } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Client, encodeFunctionData } from 'viem';
+import { readContract } from 'viem/actions';
+
+import type { MidnightAuthorizationAction, Transaction } from '../../../types/index.js';
+
+import { validateChainId } from '../../../helpers/index.js';
+import { validateMidnightAccount } from '../../../helpers/validateMidnightAccount.js';
+import { validateMidnightAuthorizationTarget } from '../../../helpers/validateMidnightAuthorizationTarget.js';
+import { type ChainCheck, createChainCheck } from '../chainCheck.js';
 
 /** Parameters for {@link getMidnightAuthorizationRequirement}. */
 export interface GetMidnightAuthorizationRequirementParams {
@@ -36,7 +35,7 @@ export const parseMidnightAuthorizationRequirement = (
     owner: params.owner,
     authorized: params.authorized,
   };
-  validateMidnightAccount("owner", input.owner);
+  validateMidnightAccount('owner', input.owner);
   validateChainId(input.viemClient.chain?.id, input.chainId);
   validateMidnightAuthorizationTarget({
     chainId: input.chainId,
@@ -69,7 +68,19 @@ export const parseMidnightAuthorizationRequirement = (
  * ```ts
  * import { getChainAddress } from "@morpho-org/morpho-sdk/addresses";
  * import { getMidnightAuthorizationRequirement } from "@morpho-org/morpho-sdk";
+ * import {
+ *   createPublicClient,
+ *   http,
+ *   type Account,
+ *   type Chain,
+ *   type Transport,
+ *   type WalletClient,
+ * } from "viem";
+ * import { base } from "viem/chains";
  *
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const user = walletClient.account.address;
+ * const client = createPublicClient({ chain: base, transport: http() });
  * const chainId = 8453;
  * const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
  * const tx = await getMidnightAuthorizationRequirement({
@@ -90,9 +101,7 @@ export const parseMidnightAuthorizationRequirement = (
 export const getMidnightAuthorizationRequirement = async (
   params: GetMidnightAuthorizationRequirementParams,
 ): Promise<Readonly<Transaction<MidnightAuthorizationAction>> | null> => {
-  return getParsedMidnightAuthorizationRequirement(
-    parseMidnightAuthorizationRequirement(params),
-  );
+  return getParsedMidnightAuthorizationRequirement(parseMidnightAuthorizationRequirement(params));
 };
 
 /** Reads and builds from the complete checked authorization invocation. @internal */
@@ -101,11 +110,11 @@ export const getParsedMidnightAuthorizationRequirement = async (
   chainCheck: ChainCheck = createChainCheck(params.viemClient, params.chainId),
 ): Promise<Readonly<Transaction<MidnightAuthorizationAction>> | null> => {
   await chainCheck();
-  const midnight = getChainAddress(params.chainId, "midnight");
+  const midnight = getChainAddress(params.chainId, 'midnight');
   const isAuthorized = await readContract(params.viemClient, {
     address: midnight,
     abi: midnightAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     args: [params.owner, params.authorized],
   });
 
@@ -118,11 +127,11 @@ export const getParsedMidnightAuthorizationRequirement = async (
     value: 0n,
     data: encodeFunctionData({
       abi: midnightAbi,
-      functionName: "setIsAuthorized",
+      functionName: 'setIsAuthorized',
       args: [params.authorized, true, params.owner],
     }),
     action: {
-      type: "midnightAuthorization",
+      type: 'midnightAuthorization',
       args: {
         authorized: params.authorized,
         isAuthorized: true,

@@ -1,12 +1,14 @@
-import { describe, expect, test } from "vitest";
-import type { Address } from "../types.js";
-import { VaultUser } from "./VaultUser.js";
+import { describe, expect, test } from 'vitest';
 
-const VAULT: Address = "0x1111111111111111111111111111111111111111";
-const USER: Address = "0x2222222222222222222222222222222222222222";
+import type { Address } from '../types.js';
 
-describe("VaultUser", () => {
-  test("stores all fields", () => {
+import { VaultUser } from './VaultUser.js';
+
+const VAULT: Address = '0x1111111111111111111111111111111111111111';
+const USER: Address = '0x2222222222222222222222222222222222222222';
+
+describe('VaultUser', () => {
+  test('stores all fields', () => {
     const u = new VaultUser({
       vault: VAULT,
       user: USER,

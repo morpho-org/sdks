@@ -1,23 +1,18 @@
-import { encodeFunctionData } from "viem";
-import { blueBundlesV1Abi } from "../../abis.js";
-import {
-  parseBlueMarket,
-  parseNativeFunding,
-  parseUint256Max,
-} from "../../helpers/parse.js";
-import type { BlueSupplyAction, Transaction } from "../../types/index.js";
-import {
-  NonPositiveInputError,
-  UnexpectedRequirementSignatureError,
-} from "../../types/index.js";
-import { getBundlesReferralFeeAssets } from "../bundles/common.js";
-import type { BlueOperationInput } from "./common.js";
+import { encodeFunctionData } from 'viem';
+
+import type { BlueSupplyAction, Transaction } from '../../types/index.js';
+import type { BlueOperationInput } from './common.js';
+import type { BlueSupplyParams } from './supply.js';
+
+import { blueBundlesV1Abi } from '../../abis.js';
+import { parseBlueMarket, parseNativeFunding, parseUint256Max } from '../../helpers/parse.js';
+import { NonPositiveInputError, UnexpectedRequirementSignatureError } from '../../types/index.js';
+import { getBundlesReferralFeeAssets } from '../bundles/common.js';
 import {
   finalizeBlueBundlesV1Transaction,
   getBlueBundlesV1TokenPermit,
   parseBlueBundlesV1Common,
-} from "./common.js";
-import type { BlueSupplyParams } from "./supply.js";
+} from './common.js';
 
 declare const blueSupplyBrand: unique symbol;
 /** Validated supply inputs. @internal */
@@ -32,9 +27,9 @@ export const parseBlueSupply = (params: BlueSupplyParams) => {
   const marketParams = parseBlueMarket(params.market.marketParams);
   const amount = params.args.assets;
   if (amount <= 0n) {
-    throw new NonPositiveInputError("assets", amount);
+    throw new NonPositiveInputError('assets', amount);
   }
-  const assets = parseUint256Max("assets", amount);
+  const assets = parseUint256Max('assets', amount);
   const common = {
     chainId: params.market.chainId,
     userAddress: params.args.userAddress,
@@ -66,7 +61,7 @@ export const parseBlueSupply = (params: BlueSupplyParams) => {
 /** Encodes parsed inputs and independently validates supplied signatures. @internal */
 export const buildBlueSupply = (
   parsed: BlueSupplyInput,
-  signatures: Pick<BlueSupplyParams["args"], "requirementSignature"> = {},
+  signatures: Pick<BlueSupplyParams['args'], 'requirementSignature'> = {},
 ): Readonly<Transaction<BlueSupplyAction>> => {
   return encodeBlueSupply({
     ...parsed,
@@ -76,14 +71,12 @@ export const buildBlueSupply = (
 
 const bindBlueSupplySignature = (
   parsed: BlueSupplyInput,
-  signatures: Pick<BlueSupplyParams["args"], "requirementSignature">,
+  signatures: Pick<BlueSupplyParams['args'], 'requirementSignature'>,
 ) => {
   const { chainId, marketParams, assets, userAddress, value } = parsed;
   const { requirementSignature } = signatures;
   if (value > 0n && requirementSignature != null) {
-    throw new UnexpectedRequirementSignatureError(
-      requirementSignature.action.type,
-    );
+    throw new UnexpectedRequirementSignatureError(requirementSignature.action.type);
   }
   return getBlueBundlesV1TokenPermit({
     chainId,
@@ -115,18 +108,11 @@ export const encodeBlueSupply = (
     value,
     data: encodeFunctionData({
       abi: blueBundlesV1Abi,
-      functionName: "blueBundlesV1Supply",
-      args: [
-        marketParams,
-        assets,
-        tokenPermit,
-        referralFeePct,
-        referralFeeRecipient,
-        deadline,
-      ],
+      functionName: 'blueBundlesV1Supply',
+      args: [marketParams, assets, tokenPermit, referralFeePct, referralFeeRecipient, deadline],
     }),
     action: {
-      type: "blueSupply",
+      type: 'blueSupply',
       args: {
         market: marketParams.id,
         assets,

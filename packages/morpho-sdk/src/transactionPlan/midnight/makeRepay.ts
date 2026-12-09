@@ -1,9 +1,11 @@
-import type { Client } from "viem";
-import type { TransactionPlan } from "../types.js";
+import type { Client } from 'viem';
+
+import type { TransactionPlan } from '../types.js';
+
 import {
   type MidnightMakeLendPlanParams,
   prepareFundedMidnightMakerPublication,
-} from "./makeLend.js";
+} from './makeLend.js';
 
 /**
  * Inputs for publishing resting reduce-only Midnight buy offers against existing maker debt.
@@ -126,6 +128,6 @@ export async function prepareMidnightMakeRepay(
 ): Promise<TransactionPlan> {
   return prepareFundedMidnightMakerPublication(client, {
     params,
-    operation: "repay",
+    operation: 'repay',
   });
 }

@@ -1,13 +1,14 @@
-import { AccrualPosition, BlueErrors, Market } from "@morpho-org/blue-sdk";
-import { maxUint256, zeroAddress } from "viem";
-import { expect, test, vi } from "vitest";
-import { CbbtcUsdcBlue } from "../../test/fixtures/blue.js";
+import { AccrualPosition, BlueErrors, Market } from '@morpho-org/blue-sdk';
+import { maxUint256, zeroAddress } from 'viem';
+import { expect, test, vi } from 'vitest';
+
+import { CbbtcUsdcBlue } from '../../test/fixtures/blue.js';
 import {
   InputExceedsMaxError,
   RepayExceedsDebtError,
   RepaySharesExceedDebtError,
-} from "../types/error.js";
-import { quoteBlueRepay } from "./quoteBlueRepay.js";
+} from '../types/error.js';
+import { quoteBlueRepay } from './quoteBlueRepay.js';
 
 const now = 1_900_000_000n;
 const positionData = new AccrualPosition(
@@ -32,7 +33,7 @@ const params = {
   now,
 };
 
-test("default: exact assets accrue to the funding horizon", () => {
+test('default: exact assets accrue to the funding horizon', () => {
   const quote = quoteBlueRepay(params);
   expect(quote.expectedRepayAssets).toBe(10n);
   expect(quote.simulatedRepayShares).toBe(0n);
@@ -41,30 +42,27 @@ test("default: exact assets accrue to the funding horizon", () => {
 });
 
 test.each([100n, maxUint256])(
-  "behavior: share repayment %s rounds funding up at the deadline",
+  'behavior: share repayment %s rounds funding up at the deadline',
   (repayShares) => {
     const quote = quoteBlueRepay({ ...params, repayAssets: 0n, repayShares });
-    const shares =
-      repayShares === maxUint256 ? positionData.borrowShares : repayShares;
+    const shares = repayShares === maxUint256 ? positionData.borrowShares : repayShares;
     expect(quote.simulatedRepayShares).toBe(shares);
     expect(quote.accruedPosition.market.lastUpdate).toBe(params.deadline);
     expect(quote.expectedRepayAssets).toBe(
-      quote.accruedPosition.market.toBorrowAssets(shares, "Up"),
+      quote.accruedPosition.market.toBorrowAssets(shares, 'Up'),
     );
   },
 );
 
-test("behavior: no repayment has zero funding", () => {
-  expect(
-    quoteBlueRepay({ ...params, repayAssets: 0n }).expectedRepayAssets,
-  ).toBe(0n);
+test('behavior: no repayment has zero funding', () => {
+  expect(quoteBlueRepay({ ...params, repayAssets: 0n }).expectedRepayAssets).toBe(0n);
 });
 
 test.each([undefined, params.deadline])(
-  "behavior: share funding reuses the deadline accrual with health timestamp %s",
+  'behavior: share funding reuses the deadline accrual with health timestamp %s',
   (healthTimestamp) => {
     const position = new AccrualPosition(positionData, positionData.market);
-    const accrueInterest = vi.spyOn(position, "accrueInterest");
+    const accrueInterest = vi.spyOn(position, 'accrueInterest');
     const quote = quoteBlueRepay({
       ...params,
       positionData: position,
@@ -73,14 +71,12 @@ test.each([undefined, params.deadline])(
       healthTimestamp,
     });
     expect(accrueInterest.mock.calls).toEqual([[params.deadline]]);
-    expect(quote.expectedRepayAssets).toBe(
-      quote.accruedPosition.market.toBorrowAssets(100n, "Up"),
-    );
+    expect(quote.expectedRepayAssets).toBe(quote.accruedPosition.market.toBorrowAssets(100n, 'Up'));
   },
 );
 
 test.each([0n, maxUint256])(
-  "behavior: debt-free quote with repay shares %s never accrues market totals",
+  'behavior: debt-free quote with repay shares %s never accrues market totals',
   (repayShares) => {
     const maxTotal = (1n << 128n) - 1n;
     const debtFree = new AccrualPosition(
@@ -100,9 +96,7 @@ test.each([0n, maxUint256])(
       repayAssets: 0n,
       repayShares,
     };
-    expect(() => debtFree.accrueInterest(params.deadline)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => debtFree.accrueInterest(params.deadline)).toThrow(BlueErrors.TotalOverflow);
     const quote = quoteBlueRepay({
       ...quoteParams,
       healthTimestamp: now + 604_800n,
@@ -118,14 +112,14 @@ test.each([0n, maxUint256])(
         deadline: now + 7201n,
       }),
     ).toThrow(InputExceedsMaxError);
-    expect(() =>
-      quoteBlueRepay({ ...quoteParams, repayAssets: 1n, repayShares: 0n }),
-    ).toThrow(RepayExceedsDebtError);
+    expect(() => quoteBlueRepay({ ...quoteParams, repayAssets: 1n, repayShares: 0n })).toThrow(
+      RepayExceedsDebtError,
+    );
   },
 );
 
 test.each([0n, 10n])(
-  "behavior: health timestamp controls the position without changing asset funding %s",
+  'behavior: health timestamp controls the position without changing asset funding %s',
   (repayAssets) => {
     const healthTimestamp = now + 1800n;
     const quote = quoteBlueRepay({ ...params, repayAssets, healthTimestamp });
@@ -135,7 +129,7 @@ test.each([0n, 10n])(
   },
 );
 
-test("behavior: health timestamp does not shorten share repayment funding", () => {
+test('behavior: health timestamp does not shorten share repayment funding', () => {
   const accruingPosition = new AccrualPosition(
     positionData,
     new Market({ ...positionData.market, rateAtTarget: 100_000_000_000_000n }),
@@ -150,16 +144,14 @@ test("behavior: health timestamp does not shorten share repayment funding", () =
   });
   expect(quote.accruedPosition.market.lastUpdate).toBe(now + 1800n);
   expect(quote.expectedRepayAssets).toBe(
-    accruingPosition
-      .accrueInterest(params.deadline)
-      .market.toBorrowAssets(repayShares, "Up"),
+    accruingPosition.accrueInterest(params.deadline).market.toBorrowAssets(repayShares, 'Up'),
   );
   expect(quote.expectedRepayAssets).toBeGreaterThan(
-    quote.accruedPosition.market.toBorrowAssets(repayShares, "Up"),
+    quote.accruedPosition.market.toBorrowAssets(repayShares, 'Up'),
   );
 });
 
-test("error: health timestamp does not bypass the share funding deadline limit", () => {
+test('error: health timestamp does not bypass the share funding deadline limit', () => {
   expect(() =>
     quoteBlueRepay({
       ...params,
@@ -174,10 +166,7 @@ test("error: health timestamp does not bypass the share funding deadline limit",
 test.each([
   [{ repayAssets: 1000n }, RepayExceedsDebtError],
   [{ repayAssets: 0n, repayShares: 1001n }, RepaySharesExceedDebtError],
-  [
-    { repayAssets: 0n, repayShares: 1n, deadline: now + 7201n },
-    InputExceedsMaxError,
-  ],
-] as const)("error: invalid repayment quote %o", (patch, error) => {
+  [{ repayAssets: 0n, repayShares: 1n, deadline: now + 7201n }, InputExceedsMaxError],
+] as const)('error: invalid repayment quote %o', (patch, error) => {
   expect(() => quoteBlueRepay({ ...params, ...patch })).toThrow(error);
 });

@@ -1,33 +1,28 @@
-import type { AccrualPosition } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import {
-  midnightRedeem,
-  parseMidnightRedeemPreparation,
-} from "../../actions/midnight/redeem.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import {
-  InvalidBigIntInputError,
-  type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
-import { storedMarketTuple } from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+import type { AccrualPosition } from '@morpho-org/midnight-sdk';
+import type { Address, Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
+import { midnightRedeem, parseMidnightRedeemPreparation } from '../../actions/midnight/redeem.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { InvalidBigIntInputError, type ReferenceTimestampParams } from '../../types/index.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
+import { storedMarketTuple } from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Owner-bound snapshot and intent for redeeming Midnight credit.
  */
 export interface MidnightRedeemPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Position to redeem, as returned by the Midnight accrual position fetcher. */
   readonly positionData: AccrualPosition;
@@ -131,8 +126,8 @@ export async function prepareMidnightRedeem(
     },
     now,
   );
-  if (params.units !== undefined && typeof params.units !== "bigint") {
-    throw new InvalidBigIntInputError("units", params.units);
+  if (params.units !== undefined && typeof params.units !== 'bigint') {
+    throw new InvalidBigIntInputError('units', params.units);
   }
   const parsed = parseMidnightRedeemPreparation({
     chainId,
@@ -148,7 +143,7 @@ export async function prepareMidnightRedeem(
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
-    [{ role: "midnight", address: getChainAddress(chainId, "midnight") }],
+    [{ role: 'midnight', address: getChainAddress(chainId, 'midnight') }],
     chainCheck,
   );
   return deepFreeze({
@@ -159,10 +154,10 @@ export async function prepareMidnightRedeem(
     ...(calldataOrigin && { calldataOrigin }),
     steps: [
       {
-        id: "midnightRedeem",
-        label: "Redeem Midnight credit",
+        id: 'midnightRedeem',
+        label: 'Redeem Midnight credit',
         action: {
-          type: "midnightRedeem",
+          type: 'midnightRedeem',
           inputs: {
             account,
             chainId,
@@ -178,9 +173,7 @@ export async function prepareMidnightRedeem(
 }
 
 /** @internal Encodes the stored direct withdrawal without retaining the snapshot. */
-export function buildMidnightRedeem(
-  action: Extract<Action, { type: "midnightRedeem" }>,
-) {
+export function buildMidnightRedeem(action: Extract<Action, { type: 'midnightRedeem' }>) {
   const { account, chainId, market, units, receiver } = action.inputs;
   return midnightRedeem({
     chainId,
@@ -200,7 +193,7 @@ export function validateMidnightRedeemPlanAction(
   const inputs = getPlanObject(action.inputs, inputPath);
   validatePlanFields(inputs, {
     path: inputPath,
-    fields: { units: "uint128 bigint", receiver: "address" },
+    fields: { units: 'uint128 bigint', receiver: 'address' },
   });
   validateStoredMidnightMarket(inputs.market, {
     path: `${inputPath}.market`,

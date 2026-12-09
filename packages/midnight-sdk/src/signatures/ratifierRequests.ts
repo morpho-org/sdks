@@ -1,12 +1,13 @@
-import type { BigIntish } from "@morpho-org/morpho-ts";
-import type { Account, Address, Chain, Client, Transport } from "viem";
-import type { EcrecoverSignatureInput } from "./EcrecoverRatifier.js";
-import type { TreeSnapshot } from "./treeTypes.js";
+import type { BigIntish } from '@morpho-org/morpho-ts';
+import type { Account, Address, Chain, Client, Transport } from 'viem';
+
+import type { EcrecoverSignatureInput } from './EcrecoverRatifier.js';
+import type { TreeSnapshot } from './treeTypes.js';
 
 /** Tagged Ecrecover tree and chain used to construct signing data or a digest. */
 export interface EcrecoverRatifierTypedDataRequest {
   /** Complete Ecrecover leaf commitments, from a tree instance or portable snapshot. */
-  readonly tree: TreeSnapshot<"ecrecover">;
+  readonly tree: TreeSnapshot<'ecrecover'>;
   /** Chain defining the signing domain. */
   readonly chainId: BigIntish;
 }
@@ -14,7 +15,7 @@ export interface EcrecoverRatifierTypedDataRequest {
 /** Tagged Ecrecover tree and signer used to request a signature. */
 export interface EcrecoverRatifierSignRequest {
   /** Complete Ecrecover leaf commitments. */
-  readonly tree: TreeSnapshot<"ecrecover">;
+  readonly tree: TreeSnapshot<'ecrecover'>;
   /** Client used at the signing boundary. */
   readonly client: Client<Transport, Chain, Account | undefined>;
   /** Maker or authorized signer. */
@@ -29,7 +30,7 @@ export type EcrecoverRatifierRatifyRequest =
     })
   | {
       /** Complete Ecrecover leaf commitments. */
-      readonly tree: TreeSnapshot<"ecrecover">;
+      readonly tree: TreeSnapshot<'ecrecover'>;
       /** Maker or authorized signer that produced the signature. */
       readonly account: Account | Address;
       /** Signature over this tree's signing digest. */
@@ -43,7 +44,7 @@ export type EcrecoverRatifierRatifyRequest =
 /** Tagged Ecrecover tree, signature and leaf index used to encode one proof. */
 export interface EcrecoverRatifierDataRequest {
   /** Complete Ecrecover leaf commitments. */
-  readonly tree: TreeSnapshot<"ecrecover">;
+  readonly tree: TreeSnapshot<'ecrecover'>;
   /** Leaf to prove. */
   readonly leafIndex: BigIntish;
   /** Signature over the tree's signing digest. */
@@ -53,7 +54,7 @@ export interface EcrecoverRatifierDataRequest {
 /** Tagged Setter tree whose root has been approved onchain. */
 export interface SetterRatifierRatifyRequest {
   /** Complete Setter leaf commitments; the tag does not prove onchain approval. */
-  readonly tree: TreeSnapshot<"setter">;
+  readonly tree: TreeSnapshot<'setter'>;
 }
 
 /** Tagged Setter tree and leaf index used to encode one proof. */

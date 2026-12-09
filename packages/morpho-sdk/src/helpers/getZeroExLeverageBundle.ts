@@ -1,6 +1,7 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { type Address, isAddress, isAddressEqual, zeroAddress } from "viem";
-import { LeverageUnsupportedChainError } from "../types/index.js";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { type Address, isAddress, isAddressEqual, zeroAddress } from 'viem';
+
+import { LeverageUnsupportedChainError } from '../types/index.js';
 
 /**
  * Returns the ZeroExLeverageBundlesV1 address registered for `chainId`, whether or not the bundle
@@ -16,11 +17,11 @@ import { LeverageUnsupportedChainError } from "../types/index.js";
 export const getRegisteredZeroExLeverageBundle = (chainId: number): Address => {
   const bundle = getChainAddresses(chainId).bundles?.zeroExLeverageBundlesV1;
   if (
-    typeof bundle !== "string" ||
+    typeof bundle !== 'string' ||
     !isAddress(bundle, { strict: false }) ||
     isAddressEqual(bundle, zeroAddress)
   ) {
-    throw new LeverageUnsupportedChainError({ chainId, reason: "noBundle" });
+    throw new LeverageUnsupportedChainError({ chainId, reason: 'noBundle' });
   }
 
   return bundle;

@@ -1,12 +1,12 @@
-import { MathLib, type RoundingDirection } from "../math/index.js";
-import type { Address } from "../types.js";
+import type { Address } from '../types.js';
+import type { IToken } from './Token.js';
 
-import type { IToken } from "./Token.js";
-import { WrappedToken } from "./WrappedToken.js";
+import { MathLib, type RoundingDirection } from '../math/index.js';
+import { WrappedToken } from './WrappedToken.js';
 
 /** Represents a wrapped token whose conversion uses a WAD-scaled exchange rate. */
 export class ExchangeRateWrappedToken extends WrappedToken {
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     token: IToken,
     readonly underlying: Address,

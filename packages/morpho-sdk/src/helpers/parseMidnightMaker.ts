@@ -1,6 +1,9 @@
-import { Tree, type TreeCreateRequest } from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, type Hex, isAddressEqual, zeroAddress } from "viem";
+import { Tree, type TreeCreateRequest } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, zeroAddress } from 'viem';
+
+import type { MidnightCancelAndMakeParams } from '../types/midnightCancelAndMake.js';
+
 import {
   DuplicateMidnightGroupCancellationError,
   InvalidBigIntInputError,
@@ -16,28 +19,27 @@ import {
   MidnightOfferReduceOnlyError,
   MidnightOfferSellerReceiverMismatchError,
   MidnightReplacementGroupCancelledError,
-} from "../types/index.js";
-import type { MidnightCancelAndMakeParams } from "../types/midnightCancelAndMake.js";
-import { wrapMidnightEncoding } from "./encodeMidnightCalldata.js";
-import { validateMidnightUint128Field } from "./validateMidnightBounds.js";
-import { validateMidnightCancellationGroups } from "./validateMidnightPublication.js";
-import { validateOfferSides } from "./validateOfferSides.js";
+} from '../types/index.js';
+import { wrapMidnightEncoding } from './encodeMidnightCalldata.js';
+import { validateMidnightUint128Field } from './validateMidnightBounds.js';
+import { validateMidnightCancellationGroups } from './validateMidnightPublication.js';
+import { validateOfferSides } from './validateOfferSides.js';
 
 /** Preserves maker and sell-receiver errors before the upstream tree constructor. @internal */
 export const parseMidnightMakerTree = (params: {
   readonly offers:
-    | Extract<TreeCreateRequest, { readonly type: "priceV1" }>
-    | Extract<TreeCreateRequest, { readonly type: "rateV1" }>
-    | Tree<"priceV1">
-    | Tree<"rateV1">;
+    | Extract<TreeCreateRequest, { readonly type: 'priceV1' }>
+    | Extract<TreeCreateRequest, { readonly type: 'rateV1' }>
+    | Tree<'priceV1'>
+    | Tree<'rateV1'>;
   readonly accountAddress: Address;
 }) => {
   const { offers, accountAddress } = params;
   if (offers instanceof Tree) {
     return offers;
   }
-  return wrapMidnightEncoding("offers", () => {
-    if ("root" in offers && "leaves" in offers) {
+  return wrapMidnightEncoding('offers', () => {
+    if ('root' in offers && 'leaves' in offers) {
       return Tree.from(offers);
     }
     for (const [index, { offer }] of offers.entries.entries()) {
@@ -62,16 +64,16 @@ export const parseMidnightMakerTree = (params: {
 
 /** Parses a maker tree once, preserving the opening/exit intent check order. @internal */
 export const parseMidnightMakerIntent = (params: {
-  readonly offers: Parameters<typeof parseMidnightMakerTree>[0]["offers"];
+  readonly offers: Parameters<typeof parseMidnightMakerTree>[0]['offers'];
   readonly accountAddress: Address;
-  readonly side: "lend" | "borrow";
+  readonly side: 'lend' | 'borrow';
   readonly reduceOnly: boolean;
 }) => {
   const { side, reduceOnly } = params;
   const tree = parseMidnightMakerTree(params);
   // Reject an exit's wrong side before checking its reduction flags.
   if (reduceOnly) {
-    validateOfferSides(tree.offers, side === "lend");
+    validateOfferSides(tree.offers, side === 'lend');
   }
   tree.offers.forEach((offer, index) => {
     if (reduceOnly && !offer.reduceOnly) {
@@ -89,12 +91,12 @@ export const parseMidnightMakerIntent = (params: {
 };
 /** Parses state-independent maker publication bindings before any maker-state read. @internal */
 export const parseMidnightMakerBinding = (params: {
-  readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
+  readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
   readonly accountAddress: Address;
   readonly chainId: number;
 }) => {
   const { tree, chainId } = params;
-  const midnight = getChainAddress(chainId, "midnight");
+  const midnight = getChainAddress(chainId, 'midnight');
   tree.offers.forEach((offer, index) => {
     if (!isAddressEqual(offer.maker, params.accountAddress)) {
       throw new MidnightOfferMakerMismatchError({
@@ -109,18 +111,14 @@ export const parseMidnightMakerBinding = (params: {
         continuousFeeCap: offer.continuousFeeCap,
       });
     }
-    if (
-      !offer.buy &&
-      !isAddressEqual(offer.receiverIfMakerIsSeller, offer.maker)
-    ) {
+    if (!offer.buy && !isAddressEqual(offer.receiverIfMakerIsSeller, offer.maker)) {
       throw new MidnightOfferSellerReceiverMismatchError({
         index,
         expectedReceiver: offer.maker,
         actualReceiver: offer.receiverIfMakerIsSeller,
       });
     }
-    const market =
-      "params" in offer.market ? offer.market.params : offer.market;
+    const market = 'params' in offer.market ? offer.market.params : offer.market;
     if (market.chainId !== BigInt(chainId)) {
       throw new MidnightOfferMarketChainMismatchError({
         index,
@@ -139,7 +137,7 @@ export const parseMidnightMakerBinding = (params: {
   const ratifierType = tree.type;
   const ratifier = getChainAddress(
     chainId,
-    ratifierType === "priceV1" ? "priceRatifierV1" : "rateRatifierV1",
+    ratifierType === 'priceV1' ? 'priceRatifierV1' : 'rateRatifierV1',
   );
   tree.offers.forEach((offer, index) => {
     if (!isAddressEqual(offer.ratifier, ratifier)) {
@@ -161,13 +159,12 @@ export const parseMidnightMakerBinding = (params: {
 
 /** Parses maker funding relationships without checking chain state or changing their timing. @internal */
 export const parseMidnightMakerFundingBinding = (params: {
-  readonly tree: Tree<"priceV1"> | Tree<"rateV1">;
+  readonly tree: Tree<'priceV1'> | Tree<'rateV1'>;
   readonly loanToken: Address;
   readonly callback?: { readonly address: Address; readonly data: Hex };
 }) => {
   params.tree.offers.forEach((offer, index) => {
-    const market =
-      "params" in offer.market ? offer.market.params : offer.market;
+    const market = 'params' in offer.market ? offer.market.params : offer.market;
     if (!isAddressEqual(market.loanToken, params.loanToken)) {
       throw new MidnightOfferMarketLoanTokenMismatchError({
         index,
@@ -183,9 +180,7 @@ export const parseMidnightMakerFundingBinding = (params: {
           actualCallback: offer.callback,
         });
       }
-      if (
-        offer.callbackData.toLowerCase() !== params.callback.data.toLowerCase()
-      ) {
+      if (offer.callbackData.toLowerCase() !== params.callback.data.toLowerCase()) {
         throw new MidnightOfferCallbackDataMismatchError({
           index,
           expectedCallbackData: params.callback.data,
@@ -214,23 +209,17 @@ export const parseMidnightMakerFundingBinding = (params: {
  * @internal
  */
 export const validateMidnightMakerCancellations = (params: {
-  readonly cancellations: MidnightCancelAndMakeParams["cancellations"];
+  readonly cancellations: MidnightCancelAndMakeParams['cancellations'];
   readonly tree: ReturnType<typeof parseMidnightMakerTree>;
 }): void => {
   const { cancellations, tree } = params;
   validateMidnightCancellationGroups(cancellations);
   const cancelledGroups = new Set<string>();
   for (const [index, { group, maxConsumed }] of cancellations.entries()) {
-    if (typeof maxConsumed !== "bigint") {
-      throw new InvalidBigIntInputError(
-        `cancellations[${index}].maxConsumed`,
-        maxConsumed,
-      );
+    if (typeof maxConsumed !== 'bigint') {
+      throw new InvalidBigIntInputError(`cancellations[${index}].maxConsumed`, maxConsumed);
     }
-    validateMidnightUint128Field(
-      `cancellations[${index}].maxConsumed`,
-      maxConsumed,
-    );
+    validateMidnightUint128Field(`cancellations[${index}].maxConsumed`, maxConsumed);
     const key = group.toLowerCase();
     if (cancelledGroups.has(key)) {
       throw new DuplicateMidnightGroupCancellationError({ index, group });

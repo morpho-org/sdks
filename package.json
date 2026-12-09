@@ -1,21 +1,19 @@
 {
   "name": "@morpho-org/sdks",
   "version": "0.0.0",
+  "private": true,
   "description": "Collection of SDKs to ease interactions with the Morpho protocol and Morpho Vaults",
-  "author": "Morpho Association <contact@morpho.org>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/morpho-org/sdks.git"
-  },
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {
     "url": "https://github.com/morpho-org/sdks/issues",
     "email": "contact@morpho.org"
   },
   "license": "MIT",
-  "type": "module",
-  "private": true,
-  "packageManager": "bun@1.4.5",
+  "author": "Morpho Association <contact@morpho.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/morpho-org/sdks.git"
+  },
   "workspaces": {
     "packages": [
       "packages/*"
@@ -27,27 +25,7 @@
       "fast-check": "^4.9.0"
     }
   },
-  "overrides": {
-    "minimatch": "11.0.8",
-    "tmp": "0.2.7",
-    "ws@8.21.0": "8.23.0",
-    "conventional-commits-parser@7.1.1": "7.1.4",
-    "cross-spawn@7.0.6": "7.1.2",
-    "bip39@3.1.0": "3.1.2",
-    "brace-expansion@5.0.12": "5.0.13",
-    "tinyexec@1.2.4": "1.4.0"
-  },
-  "trustedDependencies": [
-    "@biomejs/biome",
-    "bufferutil",
-    "esbuild",
-    "keccak",
-    "secp256k1",
-    "utf-8-validate"
-  ],
-  "engines": {
-    "node": ">=26 <27"
-  },
+  "type": "module",
   "scripts": {
     "install:checked": "node scripts/check-release-age.ts --all && bun install --frozen-lockfile",
     "deps:add": "node scripts/update-dependencies.ts add",
@@ -56,12 +34,17 @@
     "prepare": "husky",
     "build": "bun run --filter './packages/**' --if-present build",
     "build:ci": "bun run verify:deployless-artifacts && bun run --filter './packages/**' --if-present build",
-    "lint": "biome check && bun run jsdoc:coverage:check && bun run lint:address && bun run lint:security-invariants && bun run lint:jsdoc-params && bun run typecheck:scripts && bun run knip",
-    "lint:ci": "biome check --config-path=biome.ci.json && bun run jsdoc:coverage:check && bun run lint:address && bun run lint:security-invariants && bun run lint:jsdoc-params && bun run typecheck:scripts && bun run knip",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "format:check-commits": "node --no-warnings=ExperimentalWarning scripts/check-format-commit.ts",
+    "lint": "oxlint --deny-warnings && bun run format:check && bun run lint:json-keys && bun run jsdoc:coverage:check && bun run lint:security-invariants && bun run lint:jsdoc-params && bun run typecheck:scripts && bun run lint:jsdoc-examples && bun run knip",
+    "lint:ci": "bun run lint",
     "knip": "knip",
     "lint:security-invariants": "node --no-warnings=ExperimentalWarning scripts/lint/security-invariants.ts",
     "lint:jsdoc-params": "node --no-warnings=ExperimentalWarning scripts/lint/jsdoc-params.ts",
-    "lint:address": "oxlint -c .oxlintrc.sdk.jsonc",
+    "lint:jsdoc-examples": "node --no-warnings=ExperimentalWarning scripts/jsdoc-examples/typecheck.ts",
+    "lint:address": "oxlint -c .oxlintrc.address.json",
+    "lint:json-keys": "node --no-warnings=ExperimentalWarning scripts/lint/json-duplicate-keys.ts",
     "typecheck:scripts": "tsc -p scripts/tsconfig.json",
     "jsdoc:coverage": "node --no-warnings=ExperimentalWarning scripts/jsdoc-coverage.ts",
     "jsdoc:coverage:check": "node --no-warnings=ExperimentalWarning scripts/jsdoc-coverage.ts --self-check",
@@ -77,11 +60,11 @@
     "verify:deployless-artifacts": "bun run --filter @morpho-org/blue-sdk-viem compile && bun run --filter @morpho-org/midnight-sdk compile && git diff --exit-code HEAD -- packages/blue-sdk-viem/src/queries packages/midnight-sdk/src/queries && test -z \"$(git ls-files --others --exclude-standard -- packages/blue-sdk-viem/src/queries packages/midnight-sdk/src/queries)\""
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.6",
     "@changesets/cli": "^2.31.1",
     "@commitlint/cli": "21.2.1",
     "@commitlint/config-conventional": "21.2.0",
     "@fast-check/vitest": "catalog:",
+    "@morpho-org/lint-config": "1.0.2",
     "@types/node": "^26.1.2",
     "@vitest/coverage-v8": "^4.1.12",
     "@vitest/ui": "^4.1.12",
@@ -91,7 +74,9 @@
     "husky": "^9.1.7",
     "knip": "6.47.0",
     "lint-staged": "^17.2.0",
-    "oxlint": "1.93.0",
+    "oxfmt": "0.79.0",
+    "oxlint": "1.94.0",
+    "oxlint-tsgolint": "7.0.2008",
     "solc": "0.8.36",
     "typedoc": "^0.28.20",
     "typescript": "catalog:",
@@ -100,16 +85,41 @@
     "vitest": "catalog:",
     "yaml": "2.9.1"
   },
+  "overrides": {
+    "bip39@3.1.0": "3.1.2",
+    "brace-expansion@5.0.12": "5.0.13",
+    "conventional-commits-parser@7.1.1": "7.1.4",
+    "cross-spawn@7.0.6": "7.1.2",
+    "minimatch": "11.0.8",
+    "tinyexec@1.2.4": "1.4.0",
+    "tmp": "0.2.7",
+    "ws@8.21.0": "8.23.0"
+  },
   "lint-staged": {
-    "*.{json,gql}": "biome check --write --no-errors-on-unmatched",
-    "*.[tj]s*": [
-      "bun run lint:address --fix --no-error-on-unmatched-pattern",
-      "biome check --write --no-errors-on-unmatched"
+    "*.{json,jsonc}": [
+      "bun run lint:json-keys",
+      "oxfmt --no-error-on-unmatched-pattern"
+    ],
+    "*.{gql,md,toml,yml,yaml}": "oxfmt --no-error-on-unmatched-pattern",
+    "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}": [
+      "oxlint --fix --deny-warnings --no-error-on-unmatched-pattern",
+      "oxfmt --no-error-on-unmatched-pattern"
     ]
   },
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"
     ]
-  }
+  },
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [
+    "bufferutil",
+    "esbuild",
+    "keccak",
+    "secp256k1",
+    "utf-8-validate"
+  ]
 }

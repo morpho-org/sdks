@@ -3,12 +3,12 @@ import {
   isZeroExLeverageChain,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
   zeroExSettlerAbi,
-} from "@morpho-org/morpho-sdk/abis";
+} from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeFunctionData,
@@ -18,13 +18,15 @@ import {
   slice,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
+} from 'viem';
+
+import type { ParsedTransaction } from './request/parse-request.js';
+
 import {
   freezeWarning,
   type SimulationWarning,
   type ZeroExSettlerUnverifiedReason,
-} from "../warnings.js";
-import type { ParsedTransaction } from "./request/parse-request.js";
+} from '../warnings.js';
 
 /**
  * Taker-submitted Settler state of the 0x Settler registry at one block.
@@ -33,7 +35,7 @@ import type { ParsedTransaction } from "./request/parse-request.js";
  */
 export type ZeroExSettlerRegistryState =
   | {
-      readonly status: "active";
+      readonly status: 'active';
       /** Registry `ownerOf(2)`. */
       readonly current: Address;
       /** Registry `prev(2)`, or `null` when its lookup reverts. */
@@ -41,11 +43,11 @@ export type ZeroExSettlerRegistryState =
     }
   | {
       /** `ownerOf(2)` reverted: 0x paused the taker Settler. */
-      readonly status: "paused";
+      readonly status: 'paused';
     }
   | {
       /** A lookup returned no data or data too short to decode, as from a registry without code at the block. */
-      readonly status: "unreadable";
+      readonly status: 'unreadable';
       /** Settlers the other lookup did resolve; retention still restricts them. */
       readonly resolved: readonly Address[];
     };
@@ -72,15 +74,15 @@ export interface ZeroExLeverageSwap {
 const ENTRY_POINTS_ABI = [
   getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Lever",
+    name: 'zeroExLeverageBundlesV1Lever',
   }),
   getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Delever",
+    name: 'zeroExLeverageBundlesV1Delever',
   }),
   getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Close",
+    name: 'zeroExLeverageBundlesV1Close',
   }),
 ] as const;
 
@@ -89,9 +91,7 @@ const ENTRY_SELECTORS: ReadonlySet<Hex> = new Set(
 );
 
 /** `swapData` of an entry point call, `undefined` when it runs no swap, `null` when the call does not decode. */
-function decodeSwapData(
-  transaction: ParsedTransaction,
-): Hex | null | undefined {
+function decodeSwapData(transaction: ParsedTransaction): Hex | null | undefined {
   // The chain reads hex in any case; viem matches selectors in lowercase only.
   const data = transaction.data.toLowerCase() as Hex;
   if (!ENTRY_SELECTORS.has(slice(data, 0, 4, { strict: false }))) {
@@ -104,17 +104,15 @@ function decodeSwapData(
   } catch {
     return null;
   }
-  if (decoded.functionName === "zeroExLeverageBundlesV1Lever") {
+  if (decoded.functionName === 'zeroExLeverageBundlesV1Lever') {
     return decoded.args[5];
   }
   // Empty swapData does not decode as exec below; every entry point runs its swap.
   return decoded.args[3];
 }
 
-function decodeExec(swapData: Hex): ZeroExLeverageSwap["exec"] {
-  let exec: ReturnType<
-    typeof decodeFunctionData<typeof zeroExAllowanceHolderAbi>
-  >["args"];
+function decodeExec(swapData: Hex): ZeroExLeverageSwap['exec'] {
+  let exec: ReturnType<typeof decodeFunctionData<typeof zeroExAllowanceHolderAbi>>['args'];
   try {
     ({ args: exec } = decodeFunctionData({
       abi: zeroExAllowanceHolderAbi,
@@ -156,7 +154,7 @@ export function findZeroExLeverageSwaps(params: {
   if (!isZeroExLeverageChain(chainId)) {
     return [];
   }
-  const bundle = getChainAddress(chainId, "bundles.zeroExLeverageBundlesV1");
+  const bundle = getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1');
   return transactions.flatMap((transaction, transactionIndex) => {
     if (!isAddressEqual(transaction.to, bundle)) {
       return [];
@@ -194,20 +192,16 @@ const isSettler = (address: Address | null): address is Address =>
 export function zeroExRetentionAddresses(params: {
   readonly swaps: readonly ZeroExLeverageSwap[];
   readonly settler: ZeroExSettlerRegistryState | null;
-}):
-  | { readonly addresses: readonly Address[]; readonly complete: boolean }
-  | undefined {
+}): { readonly addresses: readonly Address[]; readonly complete: boolean } | undefined {
   const { swaps, settler } = params;
   if (swaps.length === 0) {
     return undefined;
   }
-  const targets = swaps.flatMap(({ exec }) =>
-    exec === null ? [] : [exec.target],
-  );
+  const targets = swaps.flatMap(({ exec }) => (exec === null ? [] : [exec.target]));
   let approved: readonly (Address | null)[] = [];
-  if (settler?.status === "active") {
+  if (settler?.status === 'active') {
     approved = [settler.current, settler.previous];
-  } else if (settler?.status === "unreadable") {
+  } else if (settler?.status === 'unreadable') {
     approved = settler.resolved;
   }
   return {
@@ -217,9 +211,7 @@ export function zeroExRetentionAddresses(params: {
       ...approved.filter(isSettler),
     ],
     complete:
-      targets.length === swaps.length &&
-      settler !== null &&
-      settler.status !== "unreadable",
+      targets.length === swaps.length && settler !== null && settler.status !== 'unreadable',
   };
 }
 
@@ -228,18 +220,16 @@ function registryReasons(
   operator: Address,
   settler: ZeroExSettlerRegistryState,
 ): ZeroExSettlerUnverifiedReason[] {
-  if (settler.status === "paused") {
-    return ["paused"];
+  if (settler.status === 'paused') {
+    return ['paused'];
   }
-  if (settler.status === "unreadable") {
-    return ["registryUnreadable"];
+  if (settler.status === 'unreadable') {
+    return ['registryUnreadable'];
   }
   const official = isSettler(settler.current)
     ? [settler.current, settler.previous].filter(isSettler)
     : [];
-  return official.some((address) => isAddressEqual(address, operator))
-    ? []
-    : ["notOfficial"];
+  return official.some((address) => isAddressEqual(address, operator)) ? [] : ['notOfficial'];
 }
 
 function unverifiedMessage(
@@ -257,17 +247,17 @@ function unverifiedMessage(
   },
 ): string {
   switch (reason) {
-    case "malformedSwapData":
+    case 'malformedSwapData':
       return `Transaction ${transactionIndex} calls the 0x leverage bundle with calldata or swap data that does not decode as a leverage entry point wrapping an AllowanceHolder exec call, so its 0x Settler was not checked.`;
-    case "settlerUndecodable":
+    case 'settlerUndecodable':
       return `Transaction ${transactionIndex} swaps through Settler "${operator}", but its Settler payload does not decode as Settler execute (it is another Settler entry point or an unknown format). The simulation never checks a Settler payload's recipient, buy token or minimum output; only the bundle's signed input cap and output floor bound the swap.`;
-    case "paused":
+    case 'paused':
       return `0x Settler registry "${ZERO_EX_SETTLER_REGISTRY_ADDRESS}" reverted for the taker Settler at simulation block ${blockNumber}, so 0x has paused swaps and transaction ${transactionIndex}'s swap through "${operator}" would not be accepted.`;
-    case "registryUnreadable":
+    case 'registryUnreadable':
       return `0x Settler registry "${ZERO_EX_SETTLER_REGISTRY_ADDRESS}" returned no data or data too short to decode at simulation block ${blockNumber}, so transaction ${transactionIndex}'s Settler "${operator}" was not checked.`;
-    case "notOfficial":
+    case 'notOfficial':
       return `Transaction ${transactionIndex} swaps through Settler "${operator}", which the 0x registry accepts neither as its current nor as its previous Settler at simulation block ${blockNumber}.`;
-    case "operatorTargetMismatch":
+    case 'operatorTargetMismatch':
       return `Transaction ${transactionIndex}'s AllowanceHolder call targets "${target}" but approves operator "${operator}".`;
   }
 }
@@ -297,23 +287,21 @@ export function zeroExSettlerWarnings(params: {
   return swaps.flatMap(({ transactionIndex, exec }) => {
     const reasons: ZeroExSettlerUnverifiedReason[] =
       exec === null
-        ? ["malformedSwapData"]
+        ? ['malformedSwapData']
         : [
-            ...(exec.settlerDecoded ? [] : (["settlerUndecodable"] as const)),
+            ...(exec.settlerDecoded ? [] : (['settlerUndecodable'] as const)),
             ...(isAddressEqual(exec.target, exec.operator)
               ? []
-              : (["operatorTargetMismatch"] as const)),
-            ...(settler === null
-              ? []
-              : registryReasons(exec.operator, settler)),
+              : (['operatorTargetMismatch'] as const)),
+            ...(settler === null ? [] : registryReasons(exec.operator, settler)),
           ];
     const operator = exec?.operator ?? null;
     const target = exec?.target ?? null;
     return reasons.map((reason) =>
       freezeWarning({
-        severity: "warn",
+        severity: 'warn',
         chainId,
-        code: "ZERO_EX_SETTLER_UNVERIFIED",
+        code: 'ZERO_EX_SETTLER_UNVERIFIED',
         reason,
         txIdx: transactionIndex,
         operator,

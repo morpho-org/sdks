@@ -1,3 +1,5 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
   type AccrualVaultV2,
   DEAD_ADDRESS,
@@ -6,14 +8,13 @@ import {
   type MarketParams,
   MathLib,
   marketParamsAbi,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   fetchMarketParams,
   morphoMarketV1AdapterV2FactoryAbi,
   vaultV2Abi,
   vaultV2FactoryAbi,
-} from "@morpho-org/blue-sdk-viem";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/blue-sdk-viem';
 import {
   type Address,
   decodeEventLog,
@@ -27,14 +28,15 @@ import {
   parseEther,
   parseEventLogs,
   toHex,
-} from "viem";
+} from 'viem';
+
 import {
   InsufficientDeadSharesError,
   MIN_DEAD_SHARES,
   MIN_VAULT_V2_DEAD_ASSETS,
   validateVaultV2DeadShares,
-} from "../../src/index.js";
-import { seedDeadSupply } from "./blue.js";
+} from '../../src/index.js';
+import { seedDeadSupply } from './blue.js';
 
 export async function createVaultV2(params: {
   client: AnvilTestClient;
@@ -52,7 +54,7 @@ export async function createVaultV2(params: {
   const txHash = await client.writeContract({
     address: vaultV2Factory,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [client.account?.address, asset, salt],
   });
 
@@ -63,11 +65,11 @@ export async function createVaultV2(params: {
   const [vaultCreatedEvent] = parseEventLogs({
     abi: vaultV2FactoryAbi,
     logs: txReceipt.logs,
-    eventName: "CreateVaultV2",
+    eventName: 'CreateVaultV2',
   });
 
   if (!vaultCreatedEvent) {
-    throw new Error("Could not find CreateVault event in transaction receipt");
+    throw new Error('Could not find CreateVault event in transaction receipt');
   }
 
   const decoded = decodeEventLog({
@@ -89,7 +91,7 @@ export const submitAndAcceptVaultV2Call = async (
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [data],
   });
   const hash = await client.sendTransaction({ to: vault, data });
@@ -102,7 +104,7 @@ export const deployVaultV2 = async (params: {
   readonly salt?: Hex;
 }) => {
   const { client, asset, salt } = params;
-  await client.deal({ amount: parseEther("1") });
+  await client.deal({ amount: parseEther('1') });
   const { address: vault } = await createVaultV2({
     client,
     asset,
@@ -112,7 +114,7 @@ export const deployVaultV2 = async (params: {
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [client.account.address],
   });
 
@@ -148,7 +150,7 @@ export const setUpSingleAdapterVaultV2 = async (
     vault,
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [client.account.address, true],
     }),
   });
@@ -158,24 +160,21 @@ export const setUpSingleAdapterVaultV2 = async (
     vault,
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "addAdapter",
+      functionName: 'addAdapter',
       args: [adapter],
     }),
   });
 
   const capIds = [
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["this", adapter],
-    ),
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', adapter]),
     ...params.markets.flatMap((market) => [
       encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }],
-        ["collateralToken", market.collateralToken],
+        [{ type: 'string' }, { type: 'address' }],
+        ['collateralToken', market.collateralToken],
       ),
       encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }, marketParamsAbi],
-        ["this/marketParams", adapter, market],
+        [{ type: 'string' }, { type: 'address' }, marketParamsAbi],
+        ['this/marketParams', adapter, market],
       ),
     ]),
   ];
@@ -184,7 +183,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
+        functionName: 'increaseAbsoluteCap',
         args: [id, maxUint128],
       }),
     });
@@ -192,7 +191,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseRelativeCap",
+        functionName: 'increaseRelativeCap',
         args: [id, MathLib.WAD],
       }),
     });
@@ -203,7 +202,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setForceDeallocatePenalty",
+        functionName: 'setForceDeallocatePenalty',
         args: [adapter, params.forceDeallocatePenalty],
       }),
     });
@@ -213,7 +212,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setMaxRate",
+        functionName: 'setMaxRate',
         args: [params.maxRate],
       }),
     });
@@ -223,7 +222,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setManagementFeeRecipient",
+        functionName: 'setManagementFeeRecipient',
         args: [client.account.address],
       }),
     });
@@ -231,7 +230,7 @@ export const setUpSingleAdapterVaultV2 = async (
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setManagementFee",
+        functionName: 'setManagementFee',
         args: [params.managementFee],
       }),
     });
@@ -250,7 +249,7 @@ export const setUpSingleAdapterVaultV2 = async (
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "deposit",
+      functionName: 'deposit',
       args: [allocations.assets, client.account.address],
     });
     for (const { market, assets } of allocations.perMarket) {
@@ -258,12 +257,8 @@ export const setUpSingleAdapterVaultV2 = async (
       await client.writeContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "allocate",
-        args: [
-          adapter,
-          encodeAbiParameters([marketParamsAbi], [market]),
-          assets,
-        ],
+        functionName: 'allocate',
+        args: [adapter, encodeAbiParameters([marketParamsAbi], [market]), assets],
       });
     }
     // Set after the deposit and the allocations above so neither is auto-routed through the
@@ -272,11 +267,8 @@ export const setUpSingleAdapterVaultV2 = async (
       await client.writeContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "setLiquidityAdapterAndData",
-        args: [
-          adapter,
-          encodeAbiParameters([marketParamsAbi], [params.liquidityMarket]),
-        ],
+        functionName: 'setLiquidityAdapterAndData',
+        args: [adapter, encodeAbiParameters([marketParamsAbi], [params.liquidityMarket])],
       });
     }
     // Leave the account holding only what the exit pays out.
@@ -287,15 +279,12 @@ export const setUpSingleAdapterVaultV2 = async (
   return { vault, adapter, depositAndAllocate };
 };
 
-export const deployMorphoMarketV1AdapterV2 = async (
-  client: AnvilTestClient,
-  vault: Address,
-) => {
+export const deployMorphoMarketV1AdapterV2 = async (client: AnvilTestClient, vault: Address) => {
   const { morphoMarketV1AdapterV2Factory } = getChainAddresses(client.chain.id);
   const hash = await client.writeContract({
     address: morphoMarketV1AdapterV2Factory!,
     abi: morphoMarketV1AdapterV2FactoryAbi,
-    functionName: "createMorphoMarketV1AdapterV2",
+    functionName: 'createMorphoMarketV1AdapterV2',
     args: [vault],
   });
   const receipt = await client.waitForTransactionReceipt({ hash });
@@ -313,11 +302,11 @@ export const deployMorphoMarketV1AdapterV2 = async (
     })
     .find(
       (candidate) =>
-        candidate?.eventName === "CreateMorphoMarketV1AdapterV2" &&
-        "morphoMarketV1AdapterV2" in candidate.args,
+        candidate?.eventName === 'CreateMorphoMarketV1AdapterV2' &&
+        'morphoMarketV1AdapterV2' in candidate.args,
     );
-  if (event?.eventName !== "CreateMorphoMarketV1AdapterV2") {
-    throw new Error("No CreateMorphoMarketV1AdapterV2 event found.");
+  if (event?.eventName !== 'CreateMorphoMarketV1AdapterV2') {
+    throw new Error('No CreateMorphoMarketV1AdapterV2 event found.');
   }
 
   return event.args.morphoMarketV1AdapterV2;
@@ -345,7 +334,7 @@ export async function seedVaultV2DeadDeposits(
         const asset = await client.readContract({
           address: failing,
           abi: erc4626Abi,
-          functionName: "asset",
+          functionName: 'asset',
         });
         const balance = await client.balanceOf({ erc20: asset });
         await client.deal({ erc20: asset, amount: maxUint128 });
@@ -353,10 +342,10 @@ export async function seedVaultV2DeadDeposits(
         await client.writeContract({
           address: failing,
           abi: erc4626Abi,
-          ...(error.reason === "deadShares"
-            ? { functionName: "mint", args: [MIN_DEAD_SHARES, DEAD_ADDRESS] }
+          ...(error.reason === 'deadShares'
+            ? { functionName: 'mint', args: [MIN_DEAD_SHARES, DEAD_ADDRESS] }
             : {
-                functionName: "deposit",
+                functionName: 'deposit',
                 args: [MIN_VAULT_V2_DEAD_ASSETS, DEAD_ADDRESS],
               }),
         });

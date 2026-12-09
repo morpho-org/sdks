@@ -1,11 +1,11 @@
-import {
-  getChainAddress,
-  VaultV2BlueMarketPublicAllocatorConfig,
-} from "@morpho-org/blue-sdk";
-import type { Address, Client, Hash } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { vaultV2BluePublicAllocatorAbi } from "../../abis.js";
-import type { FetchParameters } from "../../types.js";
+import type { Address, Client, Hash } from 'viem';
+
+import { getChainAddress, VaultV2BlueMarketPublicAllocatorConfig } from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { FetchParameters } from '../../types.js';
+
+import { vaultV2BluePublicAllocatorAbi } from '../../abis.js';
 
 /**
  * Fetches BluePublicAllocator permission and cap state for one Vault V2 adapter-market pair.
@@ -47,7 +47,7 @@ import type { FetchParameters } from "../../types.js";
  * }
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: follows the package's vault/adapter/id/client/options fetcher convention
+// oxlint-disable-next-line eslint/max-params -- follows the package's vault/adapter/id/client/options fetcher convention
 export async function fetchVaultV2BlueMarketPublicAllocatorConfig(
   vault: Address,
   adapter: Address,
@@ -56,20 +56,20 @@ export async function fetchVaultV2BlueMarketPublicAllocatorConfig(
   parameters: FetchParameters = {},
 ): Promise<VaultV2BlueMarketPublicAllocatorConfig> {
   const chainId = await getChainId(client);
-  const allocator = getChainAddress(chainId, "vaultV2BluePublicAllocator");
+  const allocator = getChainAddress(chainId, 'vaultV2BluePublicAllocator');
   const [absoluteCap, canPullFromMarket] = await Promise.all([
     readContract(client, {
       ...parameters,
       address: allocator,
       abi: vaultV2BluePublicAllocatorAbi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       args: [vault, adapterMarketCapId],
     }),
     readContract(client, {
       ...parameters,
       address: allocator,
       abi: vaultV2BluePublicAllocatorAbi,
-      functionName: "canPullFromMarket",
+      functionName: 'canPullFromMarket',
       args: [vault, adapterMarketCapId],
     }),
   ]);

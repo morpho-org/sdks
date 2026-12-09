@@ -1,7 +1,8 @@
-import type { Address, Hex } from "viem";
-import type { BigIntish, Hash } from "../../types.js";
-import type { CapacityLimit } from "../../utils.js";
-import type { IVaultV2Allocation } from "./VaultV2.js";
+import type { Address, Hex } from 'viem';
+
+import type { BigIntish, Hash } from '../../types.js';
+import type { CapacityLimit } from '../../utils.js';
+import type { IVaultV2Allocation } from './VaultV2.js';
 
 /** Plain input shape for a Morpho Vault V2 adapter. */
 export interface IVaultV2Adapter {
@@ -20,13 +21,7 @@ export abstract class VaultV2Adapter implements IVaultV2Adapter {
   public readonly adapterId: Hash;
   public skimRecipient: Address;
 
-  constructor({
-    type,
-    address,
-    parentVault,
-    adapterId,
-    skimRecipient,
-  }: IVaultV2Adapter) {
+  constructor({ type, address, parentVault, adapterId, skimRecipient }: IVaultV2Adapter) {
     this.type = type;
     this.address = address;
     this.parentVault = parentVault;
@@ -66,10 +61,7 @@ export interface IAccrualVaultV2Adapter extends IVaultV2Adapter {
    * ) ?? 0n;
    * ```
    */
-  pendingAllocationIncrease?(
-    data: Hex,
-    allocations: readonly IVaultV2Allocation[],
-  ): bigint;
+  pendingAllocationIncrease?(data: Hex, allocations: readonly IVaultV2Allocation[]): bigint;
 
   /**
    * Returns the adapter's assets after accruing its underlying markets.

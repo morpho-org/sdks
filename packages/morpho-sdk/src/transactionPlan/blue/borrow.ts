@@ -1,44 +1,48 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Client, maxUint256 } from "viem";
-import { blueBorrow } from "../../actions/blue/borrow.js";
-import { normalizeBundlesCommonParams } from "../../actions/bundles/common.js";
+import type { MarketId } from '@morpho-org/blue-sdk';
+
+import { Time } from '@morpho-org/morpho-ts';
+import { type Client, maxUint256 } from 'viem';
+
+import type { VaultV2BlueReallocation } from '../../types/index.js';
+import type { IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { blueBorrow } from '../../actions/blue/borrow.js';
+import { normalizeBundlesCommonParams } from '../../actions/bundles/common.js';
 import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
-} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
-import { getPositionHealthMaxLtv } from "../../helpers/validate.js";
-import type { VaultV2BlueReallocation } from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  IncompleteTransactionPlanError,
-  InvalidTransactionPlanError,
-} from "../error.js";
-import type { IntentParams } from "../intent.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
+} from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
+import { getPositionHealthMaxLtv } from '../../helpers/validate.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { IncompleteTransactionPlanError, InvalidTransactionPlanError } from '../error.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
 import {
   BUNDLES_COMMON_FIELDS,
   signatureRoles,
   validateStoredBlueMarket,
   validateStoredReallocations,
-} from "./stored.js";
+} from './stored.js';
 
 /**
  * Borrow intent backed by caller-fetched market and position snapshots.
  * @example
  * ```ts
- * const params: BlueBorrowPlanParams = { chainId: 1, account, marketId: market.id,
- *   marketData: { chainId: 1, market }, positionData: { chainId: 1, position }, borrowAssets: 100n };
+ * import { markets } from "@morpho-org/morpho-test";
+ * import type { BlueBorrowPlanParams } from "@morpho-org/morpho-sdk";
+ * import { fetchBlueAccrualPosition, fetchBlueMarket } from "@morpho-org/morpho-sdk/fetch";
+ * import { type Address, createPublicClient, http } from "viem";
+ * import { mainnet } from "viem/chains";
+ *
+ * declare const account: Address; // Non-zero borrower with collateral in the market.
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const marketId = markets[mainnet.id].usdc_wbtc.id;
+ * const market = await fetchBlueMarket(marketId, client);
+ * const position = await fetchBlueAccrualPosition(account, marketId, client);
+ * const params: BlueBorrowPlanParams = { chainId: mainnet.id, account, marketId,
+ *   marketData: { chainId: mainnet.id, market }, positionData: { chainId: mainnet.id, position },
+ *   borrowAssets: 100n };
  * ```
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
@@ -142,9 +146,10 @@ export async function prepareBlueBorrow(
     deployless,
     now,
   };
-  let inputs: Extract<Action, { type: "blueBorrow" }>["inputs"] | undefined;
-  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } =
-    await prepareBlue({ client, params }, (resolvedIntent) => {
+  let inputs: Extract<Action, { type: 'blueBorrow' }>['inputs'] | undefined;
+  const { intent, steps, signatureRequests, morphoAuthorizationRequestId } = await prepareBlue(
+    { client, params },
+    (resolvedIntent) => {
       const marketParams = params.marketData.market.params;
       const position = params.positionData.position;
       inputs = {
@@ -163,10 +168,7 @@ export async function prepareBlueBorrow(
         }),
       };
       // Validate the pure encoding, including aggregate penalties, before any RPC reads.
-      buildBlueBorrow(
-        { type: "blueBorrow", inputs, signatureRequestIds: {} },
-        [],
-      );
+      buildBlueBorrow({ type: 'blueBorrow', inputs, signatureRequestIds: {} }, []);
       // Reject debt that exceeds the buffered LLTV at the shared health horizon.
       const horizon = {
         lastUpdate: position.market.lastUpdate,
@@ -174,9 +176,7 @@ export async function prepareBlueBorrow(
         deadline: resolvedIntent.deadline,
       };
       const maxLtv = getPositionHealthMaxLtv({
-        positionData: position.accrueInterest(
-          getBlueBundlesV1QuoteTimestamp(horizon),
-        ),
+        positionData: position.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
         additionalCollateral: 0n,
         borrowAmount: params.borrowAssets,
         marketId: params.marketId,
@@ -184,33 +184,30 @@ export async function prepareBlueBorrow(
         unboundedDeadline: isUnboundedBlueBundlesV1Deadline(horizon),
       });
       inputs = { ...inputs, maxLtv };
-      return { id: "blueBorrow", needsAuthorization: true };
-    });
+      return { id: 'blueBorrow', needsAuthorization: true };
+    },
+  );
   if (inputs === undefined) {
     throw new InvalidTransactionPlanError({
-      path: "inputs",
-      reason: "expected prepared borrow inputs",
+      path: 'inputs',
+      reason: 'expected prepared borrow inputs',
     });
   }
   return freezePlan(
     {
-      ...planHeader(
-        { chainId: inputs.chainId, account: inputs.account },
-        intent,
-      ),
+      ...planHeader({ chainId: inputs.chainId, account: inputs.account }, intent),
       steps: [
         ...steps,
         {
-          id: "blueBorrow",
-          label: "Borrow from Blue",
+          id: 'blueBorrow',
+          label: 'Borrow from Blue',
           action: {
-            type: "blueBorrow",
+            type: 'blueBorrow',
             inputs: {
               ...inputs,
               authorizationNonce:
-                signatureRequests.find(
-                  (request) => request.id === morphoAuthorizationRequestId,
-                )?.args.nonce ?? 0n,
+                signatureRequests.find((request) => request.id === morphoAuthorizationRequestId)
+                  ?.args.nonce ?? 0n,
             },
             signatureRequestIds: signatureRoles({
               morphoAuthorization: morphoAuthorizationRequestId,
@@ -226,7 +223,7 @@ export async function prepareBlueBorrow(
 
 /** @internal Encodes a prepared borrow without state reads or signing. */
 export function buildBlueBorrow(
-  action: Extract<Action, { type: "blueBorrow" }>,
+  action: Extract<Action, { type: 'blueBorrow' }>,
   requests: readonly SignatureRequest[],
 ) {
   const {
@@ -245,15 +242,15 @@ export function buildBlueBorrow(
   const request = requests.find((candidate) => candidate.id === id);
   if (
     id !== undefined &&
-    (request?.kind !== "morphoAuthorization" || request.signature === undefined)
+    (request?.kind !== 'morphoAuthorization' || request.signature === undefined)
   ) {
     throw new IncompleteTransactionPlanError(id);
   }
   const authorizationSignature =
-    request?.kind === "morphoAuthorization" && request.signature !== undefined
+    request?.kind === 'morphoAuthorization' && request.signature !== undefined
       ? {
           action: {
-            type: "authorization" as const,
+            type: 'authorization' as const,
             args: {
               authorized: request.args.authorized,
               isAuthorized: true,
@@ -284,27 +281,24 @@ export function buildBlueBorrow(
 }
 
 /** @internal Validates the stored borrow recipe, including each allocator input. */
-export function validateBorrowPlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateBorrowPlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      borrowAssets: "uint256 bigint",
-      authorizationNonce: "uint256 bigint",
-      maxLtv: "uint256 bigint",
+      borrowAssets: 'uint256 bigint',
+      authorizationNonce: 'uint256 bigint',
+      maxLtv: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
-      reallocations: "array",
+      reallocations: 'array',
     },
   });
   validateStoredBlueMarket(inputs.marketParams, `${path}.inputs.marketParams`);
   if (inputs.maxPenalty !== undefined) {
     validatePlanField(inputs.maxPenalty, {
       path: `${path}.inputs.maxPenalty`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
   validateStoredReallocations(inputs.reallocations as unknown[], {

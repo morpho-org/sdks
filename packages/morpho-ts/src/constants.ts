@@ -1,4 +1,4 @@
-import { MathLib } from "./math.js";
+import { MathLib } from './math.js';
 
 /**
  * Oracle price scale, equal to 1e36.

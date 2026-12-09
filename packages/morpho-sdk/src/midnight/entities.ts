@@ -34,7 +34,7 @@ export type {
   TreeSnapshot,
   TypedRatifierTreeInput,
   TypedTreeMempoolValidateParams,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 export {
   AccrualPosition,
   Group,
@@ -43,4 +43,4 @@ export {
   Offer,
   Position,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

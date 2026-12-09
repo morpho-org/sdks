@@ -1,3 +1,5 @@
+import type { Address, Client, Hash } from 'viem';
+
 import {
   type AccrualVaultV2,
   AccrualVaultV2MorphoMarketV1AdapterV2,
@@ -6,22 +8,20 @@ import {
   type MarketParams,
   VaultV2BlueMarketPublicAllocatorConfig,
   VaultV2BluePublicAllocatorConfig,
-} from "@morpho-org/blue-sdk";
-import type { Address, Client, Hash } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { vaultV2Abi, vaultV2BluePublicAllocatorAbi } from "../../abis.js";
-import { readDeploylessContract } from "../../deployless.js";
+} from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../../types.js';
+
+import { vaultV2Abi, vaultV2BluePublicAllocatorAbi } from '../../abis.js';
+import { readDeploylessContract } from '../../deployless.js';
 import {
   abi,
   code,
   deployedCode,
-} from "../../queries/vault-v2/GetVaultV2BluePublicAllocatorConfig.js";
-import type {
-  DeploylessFetchParameters,
-  FetchParameters,
-} from "../../types.js";
-import { isTransportError } from "../../utils.js";
-import { fetchVaultV2BlueMarketPublicAllocatorConfig } from "./VaultV2BlueMarketPublicAllocatorConfig.js";
+} from '../../queries/vault-v2/GetVaultV2BluePublicAllocatorConfig.js';
+import { isTransportError } from '../../utils.js';
+import { fetchVaultV2BlueMarketPublicAllocatorConfig } from './VaultV2BlueMarketPublicAllocatorConfig.js';
 
 /**
  * Fetches a Vault V2's BluePublicAllocator-wide configuration.
@@ -54,19 +54,19 @@ import { fetchVaultV2BlueMarketPublicAllocatorConfig } from "./VaultV2BlueMarket
  * }
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: follows the package's address/client/options fetcher convention
+// oxlint-disable-next-line eslint/max-params -- follows the package's address/client/options fetcher convention
 export async function fetchVaultV2BluePublicAllocatorConfig(
   vault: Address,
   client: Client,
   parameters: FetchParameters = {},
 ): Promise<VaultV2BluePublicAllocatorConfig> {
   const chainId = await getChainId(client);
-  const allocator = getChainAddress(chainId, "vaultV2BluePublicAllocator");
+  const allocator = getChainAddress(chainId, 'vaultV2BluePublicAllocator');
   const [canPullFromIdle, penalty] = await readContract(client, {
     ...parameters,
     address: allocator,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "vaultData",
+    functionName: 'vaultData',
     args: [vault],
   });
 
@@ -120,7 +120,7 @@ export async function fetchVaultV2BluePublicAllocatorConfig(
  * }
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: follows the package's entity/client/options fetcher convention
+// oxlint-disable-next-line eslint/max-params -- follows the package's entity/client/options fetcher convention
 export async function fetchVaultV2BluePublicAllocatorData(
   vault: AccrualVaultV2,
   client: Client,
@@ -133,7 +133,7 @@ export async function fetchVaultV2BluePublicAllocatorData(
   } = {},
 ) {
   const chainId = await getChainId(client);
-  const allocator = getChainAddress(chainId, "vaultV2BluePublicAllocator");
+  const allocator = getChainAddress(chainId, 'vaultV2BluePublicAllocator');
   const marketRequests: {
     readonly adapter: Address;
     readonly adapterMarketCapId: Hash;
@@ -150,9 +150,7 @@ export async function fetchVaultV2BluePublicAllocatorData(
     const marketParamsList = adapter.markets.map((market) => market.params);
     if (
       targetMarketParams != null &&
-      !marketParamsList.some(
-        (marketParams) => marketParams.id === targetMarketParams.id,
-      )
+      !marketParamsList.some((marketParams) => marketParams.id === targetMarketParams.id)
     ) {
       marketParamsList.push(targetMarketParams);
     }
@@ -184,79 +182,74 @@ export async function fetchVaultV2BluePublicAllocatorData(
         parameters,
       });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
     }
   }
 
-  const [
-    isAllocator,
-    publicAllocatorConfig,
-    isActiveAdapters,
-    marketConfigs,
-    allocationValues,
-  ] = await Promise.all([
-    readContract(client, {
-      ...parameters,
-      address: vault.address,
-      abi: vaultV2Abi,
-      functionName: "isAllocator",
-      args: [allocator],
-    }),
-    fetchVaultV2BluePublicAllocatorConfig(vault.address, client, parameters),
-    Promise.all(
-      adapterList.map((adapter) =>
-        readContract(client, {
-          ...parameters,
-          address: allocator,
-          abi: vaultV2BluePublicAllocatorAbi,
-          functionName: "isActiveAdapter",
-          args: [vault.address, adapter],
-        }),
-      ),
-    ),
-    Promise.all(
-      marketRequests.map(({ adapter, adapterMarketCapId }) =>
-        fetchVaultV2BlueMarketPublicAllocatorConfig(
-          vault.address,
-          adapter,
-          adapterMarketCapId,
-          client,
-          parameters,
+  const [isAllocator, publicAllocatorConfig, isActiveAdapters, marketConfigs, allocationValues] =
+    await Promise.all([
+      readContract(client, {
+        ...parameters,
+        address: vault.address,
+        abi: vaultV2Abi,
+        functionName: 'isAllocator',
+        args: [allocator],
+      }),
+      fetchVaultV2BluePublicAllocatorConfig(vault.address, client, parameters),
+      Promise.all(
+        adapterList.map((adapter) =>
+          readContract(client, {
+            ...parameters,
+            address: allocator,
+            abi: vaultV2BluePublicAllocatorAbi,
+            functionName: 'isActiveAdapter',
+            args: [vault.address, adapter],
+          }),
         ),
       ),
-    ),
-    Promise.all(
-      allocationIdList.map(async (id) => {
-        const [absoluteCap, relativeCap, allocation] = await Promise.all([
-          readContract(client, {
-            ...parameters,
-            address: vault.address,
-            abi: vaultV2Abi,
-            functionName: "absoluteCap",
-            args: [id],
-          }),
-          readContract(client, {
-            ...parameters,
-            address: vault.address,
-            abi: vaultV2Abi,
-            functionName: "relativeCap",
-            args: [id],
-          }),
-          readContract(client, {
-            ...parameters,
-            address: vault.address,
-            abi: vaultV2Abi,
-            functionName: "allocation",
-            args: [id],
-          }),
-        ]);
+      Promise.all(
+        marketRequests.map(({ adapter, adapterMarketCapId }) =>
+          fetchVaultV2BlueMarketPublicAllocatorConfig(
+            vault.address,
+            adapter,
+            adapterMarketCapId,
+            client,
+            parameters,
+          ),
+        ),
+      ),
+      Promise.all(
+        allocationIdList.map(async (id) => {
+          const [absoluteCap, relativeCap, allocation] = await Promise.all([
+            readContract(client, {
+              ...parameters,
+              address: vault.address,
+              abi: vaultV2Abi,
+              functionName: 'absoluteCap',
+              args: [id],
+            }),
+            readContract(client, {
+              ...parameters,
+              address: vault.address,
+              abi: vaultV2Abi,
+              functionName: 'relativeCap',
+              args: [id],
+            }),
+            readContract(client, {
+              ...parameters,
+              address: vault.address,
+              abi: vaultV2Abi,
+              functionName: 'allocation',
+              args: [id],
+            }),
+          ]);
 
-        return { id, absoluteCap, relativeCap, allocation };
-      }),
-    ),
-  ]);
+          return { id, absoluteCap, relativeCap, allocation };
+        }),
+      ),
+    ]);
 
   const marketPublicAllocatorConfigs: Record<
     Hash,
@@ -273,9 +266,7 @@ export async function fetchVaultV2BluePublicAllocatorData(
 
   return {
     publicAllocatorConfig: isAllocator ? publicAllocatorConfig : undefined,
-    activeAdapters: new Set(
-      adapterList.filter((_, index) => isActiveAdapters[index]),
-    ),
+    activeAdapters: new Set(adapterList.filter((_, index) => isActiveAdapters[index])),
     marketPublicAllocatorConfigs,
     allocations,
   };
@@ -307,7 +298,7 @@ async function fetchPublicAllocatorDataWithQuery(
     abi,
     code,
     deployedCode,
-    functionName: "query",
+    functionName: 'query',
     args: [allocator, address, adapterList, marketRequests, allocationIdList],
   });
 
@@ -336,9 +327,7 @@ async function fetchPublicAllocatorDataWithQuery(
           penalty: result.penalty,
         })
       : undefined,
-    activeAdapters: new Set(
-      adapterList.filter((_, index) => result.isActiveAdapters[index]),
-    ),
+    activeAdapters: new Set(adapterList.filter((_, index) => result.isActiveAdapters[index])),
     marketPublicAllocatorConfigs,
     allocations,
   };

@@ -4,25 +4,22 @@
  * supply-collateral+borrow). When changing `parseTransfers`, these must stay
  * green.
  */
-import { type Address, getAddress, type Hex } from "viem";
+import { type Address, getAddress, type Hex } from 'viem';
+
+import type { RawLog } from '../../types.js';
+
 import {
   encodeUint256 as enc256,
   makeCall,
   padAddress as padAddr,
-} from "../../test-helpers/index.js";
-import type { RawLog } from "../../types.js";
-import {
-  DEPOSIT_TOPIC,
-  parseTransfers,
-  TRANSFER_TOPIC,
-  WITHDRAWAL_TOPIC,
-} from "./transfers.js";
+} from '../../test-helpers/index.js';
+import { DEPOSIT_TOPIC, parseTransfers, TRANSFER_TOPIC, WITHDRAWAL_TOPIC } from './transfers.js';
 
-describe("integration: vault V2 deposit", () => {
-  const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-  const bbqUSDC: Address = "0xBeEf01735c132AdA46Aa9AA9cE6ecaEB5Deb0136";
-  const USER: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
-  const ADAPTER: Address = "0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB";
+describe('integration: vault V2 deposit', () => {
+  const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+  const bbqUSDC: Address = '0xBeEf01735c132AdA46Aa9AA9cE6ecaEB5Deb0136';
+  const USER: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
+  const ADAPTER: Address = '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB';
 
   // Realistic log sequence for a batched vault deposit:
   // 1. USDC Transfer: user → adapter (erc20TransferFrom)
@@ -41,12 +38,12 @@ describe("integration: vault V2 deposit", () => {
     },
     {
       address: bbqUSDC,
-      topics: [TRANSFER_TOPIC, `0x${"0".repeat(64)}` as Hex, padAddr(USER)],
+      topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddr(USER)],
       data: enc256(950_000_000_000_000_000n), // shares minted
     },
   ];
 
-  it("emits three transfers with the expected token/from/to/amount triples", () => {
+  it('emits three transfers with the expected token/from/to/amount triples', () => {
     const transfers = parseTransfers([makeCall(depositLogs)], {
       chainId: 1,
     }).transfers;
@@ -76,11 +73,11 @@ describe("integration: vault V2 deposit", () => {
   });
 });
 
-describe("integration: WETH wrap/unwrap", () => {
-  const WETH: Address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
-  const USER: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
+describe('integration: WETH wrap/unwrap', () => {
+  const WETH: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+  const USER: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
 
-  it("WETH deposit deduplicates mint Transfer (net +amount to user)", () => {
+  it('WETH deposit deduplicates mint Transfer (net +amount to user)', () => {
     const amount = 1_000_000_000_000_000_000n; // 1 ETH
     const logs: RawLog[] = [
       {
@@ -90,7 +87,7 @@ describe("integration: WETH wrap/unwrap", () => {
       },
       {
         address: WETH,
-        topics: [TRANSFER_TOPIC, `0x${"0".repeat(64)}` as Hex, padAddr(USER)],
+        topics: [TRANSFER_TOPIC, `0x${'0'.repeat(64)}` as Hex, padAddr(USER)],
         data: enc256(amount),
       },
     ];
@@ -103,7 +100,7 @@ describe("integration: WETH wrap/unwrap", () => {
     expect(transfers[0]!.amount).toBe(amount);
   });
 
-  it("WETH withdrawal deduplicates burn Transfer (net -amount from user)", () => {
+  it('WETH withdrawal deduplicates burn Transfer (net -amount from user)', () => {
     const amount = 500_000_000_000_000_000n; // 0.5 ETH
     const logs: RawLog[] = [
       {
@@ -113,7 +110,7 @@ describe("integration: WETH wrap/unwrap", () => {
       },
       {
         address: WETH,
-        topics: [TRANSFER_TOPIC, padAddr(USER), `0x${"0".repeat(64)}` as Hex],
+        topics: [TRANSFER_TOPIC, padAddr(USER), `0x${'0'.repeat(64)}` as Hex],
         data: enc256(amount),
       },
     ];
@@ -127,13 +124,13 @@ describe("integration: WETH wrap/unwrap", () => {
   });
 });
 
-describe("integration: multi-token market operation", () => {
-  const WETH: Address = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
-  const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-  const USER: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
-  const MORPHO: Address = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb";
+describe('integration: multi-token market operation', () => {
+  const WETH: Address = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+  const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+  const USER: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
+  const MORPHO: Address = '0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb';
 
-  it("emits both collateral-in and borrow-out transfers with correct amounts", () => {
+  it('emits both collateral-in and borrow-out transfers with correct amounts', () => {
     const logs: RawLog[] = [
       // WETH: user → Morpho (supply collateral)
       {
@@ -166,12 +163,12 @@ describe("integration: multi-token market operation", () => {
   });
 });
 
-describe("integration: determinism", () => {
-  it("parseTransfers output is canonically sorted", () => {
-    const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-    const DAI: Address = "0x6B175474E89094C44Da98b954EedeAC495271d0F";
-    const USER: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
-    const VAULT: Address = "0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB";
+describe('integration: determinism', () => {
+  it('parseTransfers output is canonically sorted', () => {
+    const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+    const DAI: Address = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
+    const USER: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
+    const VAULT: Address = '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB';
 
     // Provide logs in reverse alphabetical order
     const logs: RawLog[] = [
@@ -194,10 +191,10 @@ describe("integration: determinism", () => {
     expect(result[1]!.token.toLowerCase()).toBe(USDC.toLowerCase());
   });
 
-  it("same logs produce same output regardless of input order", () => {
-    const A: Address = "0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa";
-    const B: Address = "0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB";
-    const C: Address = "0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC";
+  it('same logs produce same output regardless of input order', () => {
+    const A: Address = '0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa';
+    const B: Address = '0xbBbBBBBbbBBBbbbBbbBbbbbBBbBbbbbBbBbbBBbB';
+    const C: Address = '0xCcCCccccCCCCcCCCCCCcCcCccCcCCCcCcccccccC';
 
     const log1: RawLog = {
       address: A,
@@ -210,9 +207,7 @@ describe("integration: determinism", () => {
       data: enc256(200n),
     };
 
-    expect(
-      parseTransfers([makeCall([log1, log2])], { chainId: 1 }).transfers,
-    ).toEqual(
+    expect(parseTransfers([makeCall([log1, log2])], { chainId: 1 }).transfers).toEqual(
       parseTransfers([makeCall([log2, log1])], { chainId: 1 }).transfers,
     );
   });

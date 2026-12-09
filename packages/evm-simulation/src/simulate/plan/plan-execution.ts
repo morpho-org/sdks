@@ -1,8 +1,10 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { Address } from "viem";
-import type { SimulationTransaction } from "../../types.js";
-import type { ParsedRequest } from "../request/parse-request.js";
-import type { ReadPhase, StateRead } from "../state/contract.js";
+import type { Address } from 'viem';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { SimulationTransaction } from '../../types.js';
+import type { ParsedRequest } from '../request/parse-request.js';
+import type { ReadPhase, StateRead } from '../state/contract.js';
 
 /** One call planned inside the single `eth_simulateV1` run. @internal */
 export type PlannedCall = {
@@ -11,26 +13,26 @@ export type PlannedCall = {
 } & (
   | {
       /** A caller transaction. */
-      readonly type: "transaction";
+      readonly type: 'transaction';
       readonly transactionIndex: number;
     }
   | {
       /** A preview-authorization preparation call. */
-      readonly type: "preparation";
+      readonly type: 'preparation';
       readonly authorizationIndex: number;
       readonly callIndex: number;
     }
   | {
       /** A state read-back call at the `before`/`after` phase. */
-      readonly type: "stateRead";
+      readonly type: 'stateRead';
       readonly phase: ReadPhase;
       readonly read: StateRead;
     }
   | {
       /** A caller-supplied transaction assertion read. */
-      readonly type: "assertion";
+      readonly type: 'assertion';
       readonly transactionIndex: number;
-      readonly phase: "before" | "after";
+      readonly phase: 'before' | 'after';
       readonly assertionIndex: number;
     }
 );
@@ -84,8 +86,8 @@ export function planExecution(params: {
       continue;
     }
     calls.push({
-      type: "stateRead",
-      phase: "before",
+      type: 'stateRead',
+      phase: 'before',
       read,
       transaction: {
         from: owner,
@@ -99,7 +101,7 @@ export function planExecution(params: {
   for (const preparation of preparations) {
     preparation.calls.forEach((transaction, callIndex) => {
       calls.push({
-        type: "preparation",
+        type: 'preparation',
         authorizationIndex: preparation.authorizationIndex,
         callIndex,
         transaction: { ...transaction, from: owner },
@@ -110,9 +112,9 @@ export function planExecution(params: {
   request.transactions.forEach((transaction, i) => {
     transaction.assertBefore?.forEach((assertion, assertionIndex) => {
       calls.push({
-        type: "assertion",
+        type: 'assertion',
         transactionIndex: i,
-        phase: "before",
+        phase: 'before',
         assertionIndex,
         transaction: {
           from: owner,
@@ -123,7 +125,7 @@ export function planExecution(params: {
       });
     });
     calls.push({
-      type: "transaction",
+      type: 'transaction',
       transactionIndex: i,
       transaction: {
         from: transaction.from,
@@ -134,9 +136,9 @@ export function planExecution(params: {
     });
     transaction.assertAfter?.forEach((assertion, assertionIndex) => {
       calls.push({
-        type: "assertion",
+        type: 'assertion',
         transactionIndex: i,
-        phase: "after",
+        phase: 'after',
         assertionIndex,
         transaction: {
           from: owner,
@@ -150,8 +152,8 @@ export function planExecution(params: {
 
   for (const read of reads) {
     calls.push({
-      type: "stateRead",
-      phase: "after",
+      type: 'stateRead',
+      phase: 'after',
       read,
       transaction: {
         from: owner,

@@ -1,9 +1,10 @@
-import * as morphoTs from "@morpho-org/morpho-ts";
-import { describe, expect, test } from "vitest";
-import * as midnightSdk from "./index.js";
+import * as morphoTs from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
 
-describe("deprecated accrual error aliases", () => {
-  test("preserve morpho-ts class identity", () => {
+import * as midnightSdk from './index.js';
+
+describe('deprecated accrual error aliases', () => {
+  test('preserve morpho-ts class identity', () => {
     expect(midnightSdk.InvalidPositionAccrualTimestampError).toBe(
       morphoTs.InvalidPositionAccrualTimestampError,
     );

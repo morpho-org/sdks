@@ -1,59 +1,54 @@
-import {
-  BundlesPermitMismatchError,
-  InvalidSignatureError,
-} from "../types/error.js";
-import { validateApprovalPlanAction } from "./approval.js";
+import type { Action, Step, TransactionPlan } from './types.js';
+
+import { BundlesPermitMismatchError, InvalidSignatureError } from '../types/error.js';
+import { validateApprovalPlanAction } from './approval.js';
 import {
   validateMorphoAuthorizationPlanAction,
   validateMorphoAuthorizationPlanRequest,
-} from "./blue/authorization.js";
-import { validateBorrowPlanAction } from "./blue/borrow.js";
-import { validateRefinancePlanAction } from "./blue/refinance.js";
-import { validateBlueRepayPlanAction } from "./blue/repay.js";
-import { validateRepayWithdrawCollateralPlanAction } from "./blue/repayWithdrawCollateral.js";
-import { validateBlueSupplyPlanAction } from "./blue/supply.js";
-import { validateSupplyCollateralPlanAction } from "./blue/supplyCollateral.js";
-import { validateSupplyCollateralBorrowPlanAction } from "./blue/supplyCollateralBorrow.js";
-import { validateBlueWithdrawPlanAction } from "./blue/withdraw.js";
-import { validateBlueWithdrawBuyCallbackPlanAction } from "./blue/withdrawBuyCallback.js";
-import { validateBlueWithdrawCollateralPlanAction } from "./blue/withdrawCollateral.js";
-import { validateDepositPlanAction } from "./deposit.js";
-import {
-  InvalidTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "./error.js";
-import { validateSignaturelessMidnightAction } from "./midnight/authorization.js";
-import { validateMidnightCancelOffersPlanAction } from "./midnight/cancelOffers.js";
-import { validateMidnightMakerPublicationPlanAction } from "./midnight/makerPublication.js";
-import { validateMidnightRedeemPlanAction } from "./midnight/redeem.js";
-import { validateMidnightRepayWithdrawCollateralPlanAction } from "./midnight/repayWithdrawCollateral.js";
-import { validateMidnightSupplyCollateralPlanAction } from "./midnight/supplyCollateral.js";
-import { validateMidnightSupplyCollateralBatchPlanAction } from "./midnight/supplyCollateralBatch.js";
-import { validateMidnightSupplyCollateralWithNativePlanAction } from "./midnight/supplyCollateralWithNative.js";
-import { validateMidnightSupplyCollateralTakeBorrowPlanAction } from "./midnight/takeBorrow.js";
-import { validateMidnightTakeLendPlanAction } from "./midnight/takeLend.js";
-import { validateMidnightTakeRepayWithdrawCollateralPlanAction } from "./midnight/takeRepayWithdrawCollateral.js";
-import { validateMidnightSellPlanAction } from "./midnight/validation.js";
-import { validateMidnightWithdrawCollateralPlanAction } from "./midnight/withdrawCollateral.js";
-import { validateMidnightWithdrawCollateralBatchPlanAction } from "./midnight/withdrawCollateralBatch.js";
-import { validatePermitPlanRequest } from "./permit.js";
-import { getPendingSignatureRequests, verifyPlanSignature } from "./plan.js";
-import { validateRedeemPlanAction } from "./redeem.js";
-import type { Action, Step, TransactionPlan } from "./types.js";
-import { validateTransactionPlanActions } from "./validateActions.js";
+} from './blue/authorization.js';
+import { validateBorrowPlanAction } from './blue/borrow.js';
+import { validateRefinancePlanAction } from './blue/refinance.js';
+import { validateBlueRepayPlanAction } from './blue/repay.js';
+import { validateRepayWithdrawCollateralPlanAction } from './blue/repayWithdrawCollateral.js';
+import { validateBlueSupplyPlanAction } from './blue/supply.js';
+import { validateSupplyCollateralPlanAction } from './blue/supplyCollateral.js';
+import { validateSupplyCollateralBorrowPlanAction } from './blue/supplyCollateralBorrow.js';
+import { validateBlueWithdrawPlanAction } from './blue/withdraw.js';
+import { validateBlueWithdrawBuyCallbackPlanAction } from './blue/withdrawBuyCallback.js';
+import { validateBlueWithdrawCollateralPlanAction } from './blue/withdrawCollateral.js';
+import { validateDepositPlanAction } from './deposit.js';
+import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from './error.js';
+import { validateSignaturelessMidnightAction } from './midnight/authorization.js';
+import { validateMidnightCancelOffersPlanAction } from './midnight/cancelOffers.js';
+import { validateMidnightMakerPublicationPlanAction } from './midnight/makerPublication.js';
+import { validateMidnightRedeemPlanAction } from './midnight/redeem.js';
+import { validateMidnightRepayWithdrawCollateralPlanAction } from './midnight/repayWithdrawCollateral.js';
+import { validateMidnightSupplyCollateralPlanAction } from './midnight/supplyCollateral.js';
+import { validateMidnightSupplyCollateralBatchPlanAction } from './midnight/supplyCollateralBatch.js';
+import { validateMidnightSupplyCollateralWithNativePlanAction } from './midnight/supplyCollateralWithNative.js';
+import { validateMidnightSupplyCollateralTakeBorrowPlanAction } from './midnight/takeBorrow.js';
+import { validateMidnightTakeLendPlanAction } from './midnight/takeLend.js';
+import { validateMidnightTakeRepayWithdrawCollateralPlanAction } from './midnight/takeRepayWithdrawCollateral.js';
+import { validateMidnightSellPlanAction } from './midnight/validation.js';
+import { validateMidnightWithdrawCollateralPlanAction } from './midnight/withdrawCollateral.js';
+import { validateMidnightWithdrawCollateralBatchPlanAction } from './midnight/withdrawCollateralBatch.js';
+import { validatePermitPlanRequest } from './permit.js';
+import { getPendingSignatureRequests, verifyPlanSignature } from './plan.js';
+import { validateRedeemPlanAction } from './redeem.js';
+import { validateTransactionPlanActions } from './validateActions.js';
 import {
   getPlanObject,
   validatePlanField,
   validatePlanFields,
   validateTransactionPlanHeader,
-} from "./validation.js";
-import { validateInKindRedeemPlanAction as validateVaultV1InKindRedeemPlanAction } from "./vaultv1/inKindRedeem.js";
-import { validateMigrateToV2PlanAction } from "./vaultv1/migrateToV2.js";
-import { validateForceRedeemPlanAction } from "./vaultv2/forceRedeem.js";
-import { validateForceWithdrawPlanAction } from "./vaultv2/forceWithdraw.js";
-import { validateInKindRedeemPlanAction } from "./vaultv2/inKindRedeem.js";
-import { validateTransactionPlanVersion } from "./version.js";
-import { validateWithdrawPlanAction } from "./withdraw.js";
+} from './validation.js';
+import { validateInKindRedeemPlanAction as validateVaultV1InKindRedeemPlanAction } from './vaultv1/inKindRedeem.js';
+import { validateMigrateToV2PlanAction } from './vaultv1/migrateToV2.js';
+import { validateForceRedeemPlanAction } from './vaultv2/forceRedeem.js';
+import { validateForceWithdrawPlanAction } from './vaultv2/forceWithdraw.js';
+import { validateInKindRedeemPlanAction } from './vaultv2/inKindRedeem.js';
+import { validateTransactionPlanVersion } from './version.js';
+import { validateWithdrawPlanAction } from './withdraw.js';
 
 const actionValidators = {
   vaultV1InKindRedeem: validateVaultV1InKindRedeemPlanAction,
@@ -80,36 +75,26 @@ const actionValidators = {
   midnightMakeRepay: validateMidnightMakerPublicationPlanAction,
   midnightMakeWithdraw: validateMidnightMakerPublicationPlanAction,
   midnightSupplyBlueMakeLend: validateMidnightMakerPublicationPlanAction,
-  midnightSupplyCollateralMakeBorrow:
-    validateMidnightMakerPublicationPlanAction,
+  midnightSupplyCollateralMakeBorrow: validateMidnightMakerPublicationPlanAction,
   midnightTakeBorrow: validateMidnightSellPlanAction,
-  midnightSupplyCollateralTakeBorrow:
-    validateMidnightSupplyCollateralTakeBorrowPlanAction,
+  midnightSupplyCollateralTakeBorrow: validateMidnightSupplyCollateralTakeBorrowPlanAction,
   midnightTakeLend: validateMidnightTakeLendPlanAction,
   midnightSupplyCollateral: validateMidnightSupplyCollateralPlanAction,
-  midnightSupplyCollateralBatch:
-    validateMidnightSupplyCollateralBatchPlanAction,
-  midnightSupplyCollateralWithNative:
-    validateMidnightSupplyCollateralWithNativePlanAction,
+  midnightSupplyCollateralBatch: validateMidnightSupplyCollateralBatchPlanAction,
+  midnightSupplyCollateralWithNative: validateMidnightSupplyCollateralWithNativePlanAction,
   midnightWithdrawCollateral: validateMidnightWithdrawCollateralPlanAction,
-  midnightWithdrawCollateralBatch:
-    validateMidnightWithdrawCollateralBatchPlanAction,
+  midnightWithdrawCollateralBatch: validateMidnightWithdrawCollateralBatchPlanAction,
   midnightRedeem: validateMidnightRedeemPlanAction,
-  midnightTakeRepayWithdrawCollateral:
-    validateMidnightTakeRepayWithdrawCollateralPlanAction,
+  midnightTakeRepayWithdrawCollateral: validateMidnightTakeRepayWithdrawCollateralPlanAction,
   midnightTakeWithdraw: validateMidnightSellPlanAction,
-  midnightRepayWithdrawCollateral:
-    validateMidnightRepayWithdrawCollateralPlanAction,
+  midnightRepayWithdrawCollateral: validateMidnightRepayWithdrawCollateralPlanAction,
   midnightCancelOffers: validateMidnightCancelOffersPlanAction,
   vaultV2Deposit: validateDepositPlanAction,
   vaultV2Withdraw: validateWithdrawPlanAction,
   vaultV2ForceRedeem: validateForceRedeemPlanAction,
   vaultV1Withdraw: validateWithdrawPlanAction,
   vaultV2InKindRedeem: validateInKindRedeemPlanAction,
-} satisfies Record<
-  Action["type"],
-  (action: Record<string, unknown>, path: string) => void
->;
+} satisfies Record<Action['type'], (action: Record<string, unknown>, path: string) => void>;
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -123,14 +108,11 @@ const actionValidators = {
  * ```
  */
 export function serializeTransactionPlan(plan: TransactionPlan): string {
-  return JSON.stringify(
-    plan,
-    function (this: Record<string, unknown>, key: string) {
-      // Read the original value even when the host has installed BigInt.prototype.toJSON.
-      const value = this[key];
-      return typeof value === "bigint" ? { $bigint: value.toString() } : value;
-    },
-  );
+  return JSON.stringify(plan, function (this: Record<string, unknown>, key: string) {
+    // Read the original value even when the host has installed BigInt.prototype.toJSON.
+    const value = this[key];
+    return typeof value === 'bigint' ? { $bigint: value.toString() } : value;
+  });
 }
 
 /**
@@ -170,31 +152,31 @@ export function parseTransactionPlan(json: string): TransactionPlan {
   let restored: unknown;
   try {
     restored = JSON.parse(json, (_key, field: unknown) =>
-      typeof field === "object" &&
+      typeof field === 'object' &&
       field !== null &&
-      "$bigint" in field &&
-      typeof field.$bigint === "string"
+      '$bigint' in field &&
+      typeof field.$bigint === 'string'
         ? BigInt(field.$bigint)
         : field,
     );
   } catch (cause) {
     throw new InvalidTransactionPlanError({
-      path: "$",
-      reason: "expected JSON with valid bigint tags",
+      path: '$',
+      reason: 'expected JSON with valid bigint tags',
       cause,
     });
   }
-  const plan = getPlanObject(restored, "$");
-  validatePlanField(plan.version, { path: "$.version", type: "safe integer" });
+  const plan = getPlanObject(restored, '$');
+  validatePlanField(plan.version, { path: '$.version', type: 'safe integer' });
   validateTransactionPlanVersion(plan.version as number);
   validatePlanFields(plan, {
-    path: "$",
+    path: '$',
     fields: {
-      chainId: "positive safe integer",
-      account: "address",
-      expiresAt: "safe integer",
-      steps: "array",
-      signatureRequests: "array",
+      chainId: 'positive safe integer',
+      account: 'address',
+      expiresAt: 'safe integer',
+      steps: 'array',
+      signatureRequests: 'array',
     },
   });
   const steps = plan.steps as unknown[];
@@ -204,12 +186,12 @@ export function parseTransactionPlan(json: string): TransactionPlan {
     const step = getPlanObject(value, path);
     validatePlanFields(step, {
       path,
-      fields: { id: "string", label: "string" },
+      fields: { id: 'string', label: 'string' },
     });
     const action = getPlanObject(step.action, `${path}.action`);
     validatePlanField(action.type, {
       path: `${path}.action.type`,
-      type: "string",
+      type: 'string',
     });
   }
   // Preserve the existing action-type guard before dispatching action schemas.
@@ -220,7 +202,7 @@ export function parseTransactionPlan(json: string): TransactionPlan {
     const inputs = getPlanObject(action.inputs, `${path}.inputs`);
     validatePlanFields(inputs, {
       path: `${path}.inputs`,
-      fields: { chainId: "positive safe integer", account: "address" },
+      fields: { chainId: 'positive safe integer', account: 'address' },
     });
     actionValidators[step.action.type](action, path);
   }
@@ -230,23 +212,23 @@ export function parseTransactionPlan(json: string): TransactionPlan {
     const request = getPlanObject(value, path);
     validatePlanFields(request, {
       path,
-      fields: { id: "string", kind: "string" },
+      fields: { id: 'string', kind: 'string' },
     });
     requestIds.add(request.id as string);
     validatePlanRequest(request, path);
   }
   for (const [index, step] of (steps as readonly Step[]).entries()) {
-    if (!("signatureRequestIds" in step.action)) {
+    if (!('signatureRequestIds' in step.action)) {
       continue;
     }
     const path = `$.steps[${index}].action.signatureRequestIds`;
     const ids = getPlanObject(step.action.signatureRequestIds, path);
     for (const [role, id] of Object.entries(ids)) {
-      validatePlanField(id, { path: `${path}.${role}`, type: "string" });
+      validatePlanField(id, { path: `${path}.${role}`, type: 'string' });
       if (!requestIds.has(id as string)) {
         throw new InvalidTransactionPlanError({
           path: `${path}.${role}`,
-          reason: "expected an existing signature request ID",
+          reason: 'expected an existing signature request ID',
         });
       }
     }
@@ -258,10 +240,7 @@ export function parseTransactionPlan(json: string): TransactionPlan {
     // Check references and request/action consistency, including restored signatures.
     getPendingSignatureRequests(result);
   } catch (cause) {
-    if (
-      cause instanceof InvalidSignatureError ||
-      cause instanceof BundlesPermitMismatchError
-    ) {
+    if (cause instanceof InvalidSignatureError || cause instanceof BundlesPermitMismatchError) {
       const index = result.signatureRequests.findIndex((request) => {
         if (request.signature === undefined) {
           return false;
@@ -278,32 +257,30 @@ export function parseTransactionPlan(json: string): TransactionPlan {
         path: `$.signatureRequests[${index}].signature`,
         reason:
           cause instanceof InvalidSignatureError
-            ? "expected a valid low-s signature from the request owner"
-            : "expected a compact or serialized ECDSA signature",
+            ? 'expected a valid low-s signature from the request owner'
+            : 'expected a compact or serialized ECDSA signature',
         cause,
       });
     }
     if (cause instanceof TransactionPlanSignatureMismatchError) {
-      const index = result.signatureRequests.findIndex(
-        (request) => request.id === cause.id,
-      );
+      const index = result.signatureRequests.findIndex((request) => request.id === cause.id);
       let field = `typedData.${cause.field}`;
-      if (cause.field === "reference") {
-        field = "id";
-      } else if (cause.field === "value") {
-        field = "args.amount";
-      } else if (cause.field.startsWith("args.")) {
+      if (cause.field === 'reference') {
+        field = 'id';
+      } else if (cause.field === 'value') {
+        field = 'args.amount';
+      } else if (cause.field.startsWith('args.')) {
         field = cause.field;
       }
       throw new InvalidTransactionPlanError({
         path: `$.signatureRequests[${index}].${field}`,
-        reason: "expected agreement with every referencing action",
+        reason: 'expected agreement with every referencing action',
         cause,
       });
     }
     throw new InvalidTransactionPlanError({
-      path: "$.signatureRequests",
-      reason: "expected requests consistent with supported action chains",
+      path: '$.signatureRequests',
+      reason: 'expected requests consistent with supported action chains',
       cause,
     });
   }
@@ -312,17 +289,16 @@ export function parseTransactionPlan(json: string): TransactionPlan {
 
 function validatePlanRequest(request: Record<string, unknown>, path: string) {
   switch (request.kind) {
-    case "permit":
+    case 'permit':
       validatePermitPlanRequest(request, path);
       break;
-    case "morphoAuthorization":
+    case 'morphoAuthorization':
       validateMorphoAuthorizationPlanRequest(request, path);
       break;
     default:
       throw new InvalidTransactionPlanError({
         path: `${path}.kind`,
-        reason:
-          "expected a supported signature request kind (permit or morphoAuthorization)",
+        reason: 'expected a supported signature request kind (permit or morphoAuthorization)',
       });
   }
 }

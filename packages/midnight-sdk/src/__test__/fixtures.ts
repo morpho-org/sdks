@@ -1,31 +1,31 @@
-import { ChainId } from "@morpho-org/morpho-ts";
-import type { Address, Hash } from "viem";
-import { zeroAddress } from "viem";
+import type { Address, Hash } from 'viem';
 
-import { MAX_CONTINUOUS_FEE } from "../constants.js";
+import { ChainId } from '@morpho-org/morpho-ts';
+import { zeroAddress } from 'viem';
+
+import { MAX_CONTINUOUS_FEE } from '../constants.js';
 import {
   type IMarket,
   type IMarketParams,
   Market,
   MarketParams,
   MarketUtils,
-} from "../market/index.js";
-import { type IOffer, Offer } from "../offers/index.js";
+} from '../market/index.js';
+import { type IOffer, Offer } from '../offers/index.js';
 
 export const chainId = ChainId.BaseMainnet;
 
 export const addresses = {
-  loanToken: "0x0000000000000000000000000000000000006000" as Address,
-  collateralToken: "0x0000000000000000000000000000000000007000" as Address,
-  oracle: "0x0000000000000000000000000000000000008000" as Address,
-  maker: "0x0000000000000000000000000000000000009000" as Address,
-  taker: "0x000000000000000000000000000000000000A000" as Address,
-  receiver: "0x000000000000000000000000000000000000b000" as Address,
-  callback: "0x000000000000000000000000000000000000c000" as Address,
+  loanToken: '0x0000000000000000000000000000000000006000' as Address,
+  collateralToken: '0x0000000000000000000000000000000000007000' as Address,
+  oracle: '0x0000000000000000000000000000000000008000' as Address,
+  maker: '0x0000000000000000000000000000000000009000' as Address,
+  taker: '0x000000000000000000000000000000000000A000' as Address,
+  receiver: '0x000000000000000000000000000000000000b000' as Address,
+  callback: '0x000000000000000000000000000000000000c000' as Address,
 };
 
-export const group =
-  "0x1111111111111111111111111111111111111111111111111111111111111111" as Hash;
+export const group = '0x1111111111111111111111111111111111111111111111111111111111111111' as Hash;
 
 export const createFixtures = (deploymentAddresses: {
   readonly midnight: Address;
@@ -45,8 +45,8 @@ export const createFixtures = (deploymentAddresses: {
     ],
     maturity: 2_000n,
     rcfThreshold: 0n,
-    enterGate: "0x0000000000000000000000000000000000000000",
-    liquidatorGate: "0x0000000000000000000000000000000000000000",
+    enterGate: '0x0000000000000000000000000000000000000000',
+    liquidatorGate: '0x0000000000000000000000000000000000000000',
   });
 
   const baseMarketParams = () => new MarketParams(baseMarketParamsInput());
@@ -78,10 +78,9 @@ export const createFixtures = (deploymentAddresses: {
       tick: overrides.tick ?? 5_000n,
       group: overrides.group,
       callback: overrides.callback ?? zeroAddress,
-      callbackData: overrides.callbackData ?? "0x",
+      callbackData: overrides.callbackData ?? '0x',
       receiverIfMakerIsSeller:
-        overrides.receiverIfMakerIsSeller ??
-        (buy ? zeroAddress : addresses.maker),
+        overrides.receiverIfMakerIsSeller ?? (buy ? zeroAddress : addresses.maker),
       ratifier: overrides.ratifier ?? deploymentAddresses.ecrecoverRatifier,
       reduceOnly: overrides.reduceOnly ?? false,
       maxUnits: overrides.maxUnits ?? 100n,
@@ -90,8 +89,7 @@ export const createFixtures = (deploymentAddresses: {
     };
   };
 
-  const baseOffer = (overrides: Partial<IOffer> = {}) =>
-    new Offer(baseOfferInput(overrides));
+  const baseOffer = (overrides: Partial<IOffer> = {}) => new Offer(baseOfferInput(overrides));
 
   return {
     baseMarketParamsInput,

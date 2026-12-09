@@ -1,15 +1,10 @@
-import {
-  AccrualPosition,
-  MarketParams,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from "@morpho-org/morpho-ts";
-import { zeroAddress } from "viem";
-import type {
-  ZeroExExactInputQuote,
-  ZeroExExactOutputQuote,
-} from "../../src/types/zeroEx.js";
-import { encodeZeroExSwapData, zeroExFixture } from "./zeroExQuote.js";
+import { AccrualPosition, MarketParams, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/morpho-ts';
+import { zeroAddress } from 'viem';
+
+import type { ZeroExExactInputQuote, ZeroExExactOutputQuote } from '../../src/types/zeroEx.js';
+
+import { encodeZeroExSwapData, zeroExFixture } from './zeroExQuote.js';
 
 /** Delever fixture time: the data block timestamp. */
 export const DELEVER_TIMESTAMP = 1_800_000_000n;
@@ -25,14 +20,13 @@ export const DELEVER_SLIPPAGE = 10_000_000_000_000_000n;
  *
  * @param usdPerBtc - Whole USDC per whole cbBTC.
  */
-export const btcPrice = (usdPerBtc: bigint) =>
-  (usdPerBtc * USDC * ORACLE_PRICE_SCALE) / BTC;
+export const btcPrice = (usdPerBtc: bigint) => (usdPerBtc * USDC * ORACLE_PRICE_SCALE) / BTC;
 
 /** cbBTC/USDC market on the fixture chain, LLTV 86%. */
 export const deleverMarketParams = new MarketParams({
   loanToken: zeroExFixture.loanToken,
   collateralToken: zeroExFixture.collateralToken,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
@@ -103,7 +97,7 @@ export const makeDeleverQuote = (
     sellToken: zeroExFixture.collateralToken,
     buyToken: zeroExFixture.loanToken,
     blockNumber: 38_123_456n,
-    zid: "0x89abcdef0123456789abcdef",
+    zid: '0x89abcdef0123456789abcdef',
     transaction: {
       to: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
       data: encodeZeroExSwapData({
@@ -118,7 +112,7 @@ export const makeDeleverQuote = (
       }),
       value: 0n,
     },
-    mode: "exactInput",
+    mode: 'exactInput',
     sellAmount,
     buyAmount,
     minBuyAmount,
@@ -153,7 +147,7 @@ export const makeDeleverExactOutputQuote = (
     sellToken,
     buyToken,
     blockNumber: 38_123_456n,
-    zid: "0x89abcdef0123456789abcdef",
+    zid: '0x89abcdef0123456789abcdef',
     transaction: {
       to: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
       data: encodeZeroExSwapData({
@@ -167,7 +161,7 @@ export const makeDeleverExactOutputQuote = (
       }),
       value: 0n,
     },
-    mode: "exactOutput",
+    mode: 'exactOutput',
     buyAmount,
     maxSellAmount,
     estimatedNetSellAmount: (maxSellAmount * 99n) / 100n,

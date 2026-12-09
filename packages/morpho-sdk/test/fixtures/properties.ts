@@ -1,12 +1,8 @@
-import { fc } from "@fast-check/vitest";
-import { MathLib, Token } from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
+import { fc } from '@fast-check/vitest';
+import { MathLib, Token } from '@morpho-org/blue-sdk';
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   decodeFunctionData,
@@ -16,14 +12,12 @@ import {
   toHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { afterAll, beforeAll, expect, vi } from "vitest";
-import { getVaultBundlesSharesRequirements } from "../../src/entities/requirements/getVaultBundlesSharesRequirements.js";
-import {
-  isRequirementApproval,
-  isRequirementSignature,
-} from "../../src/types/index.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
+
+import { getVaultBundlesSharesRequirements } from '../../src/entities/requirements/getVaultBundlesSharesRequirements.js';
+import { isRequirementApproval, isRequirementSignature } from '../../src/types/index.js';
 
 /** Arbitraries shared by the calldata builder property tests. */
 export const UINT128_MAX = (1n << 128n) - 1n;
@@ -38,7 +32,7 @@ const propertyNow = 1_800_000_000n;
  */
 export const pinPropertyClock = () => {
   beforeAll(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Number(propertyNow) * 1_000);
   });
   afterAll(() => {
@@ -87,13 +81,7 @@ export const emptySharesPermit = {
 
 /** Live share allowance and nonce read by the share-requirements resolver. */
 export const shareAllowanceStateArbitrary = fc.record({
-  allowanceEdge: fc.constantFrom(
-    "zero",
-    "belowCap",
-    "cap",
-    "aboveCap",
-    "random",
-  ),
+  allowanceEdge: fc.constantFrom('zero', 'belowCap', 'cap', 'aboveCap', 'random'),
   randomAllowance: fc.bigInt({ min: 0n, max: UINT128_MAX }),
   nonce: fc.bigInt({ min: 0n, max: UINT128_MAX }),
   supportSignature: fc.boolean(),
@@ -105,17 +93,13 @@ export const shareAllowanceStateArbitrary = fc.record({
  */
 export const expectVaultBundlesShareRequirements = async (params: {
   readonly vault: Address;
-  readonly version: "vaultV1" | "vaultV2";
+  readonly version: 'vaultV1' | 'vaultV2';
   readonly owner: Address;
   readonly cap: bigint;
-  readonly state: typeof shareAllowanceStateArbitrary extends fc.Arbitrary<
-    infer T
-  >
-    ? T
-    : never;
+  readonly state: typeof shareAllowanceStateArbitrary extends fc.Arbitrary<infer T> ? T : never;
 }) => {
   const { vault, version, owner, cap, state } = params;
-  const spender = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+  const spender = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
   const allowance = {
     zero: 0n,
     belowCap: cap - 1n,
@@ -127,17 +111,17 @@ export const expectVaultBundlesShareRequirements = async (params: {
   mockRead(handle, {
     address: vault,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: allowance,
   });
   mockRead(handle, {
     address: vault,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
     result: state.nonce,
   });
   const requirements = await getVaultBundlesSharesRequirements(handle.client, {
-    vaultData: new Token({ address: vault, name: "Vault" }),
+    vaultData: new Token({ address: vault, name: 'Vault' }),
     version,
     owner,
     chainId: mainnet.id,
@@ -148,15 +132,14 @@ export const expectVaultBundlesShareRequirements = async (params: {
   const allowanceReads = expectReadCall(handle, {
     address: vault,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
   });
   expect(allowanceReads.length).toBeGreaterThan(0);
-  for (const read of allowanceReads)
-    expect(read.args).toEqual([owner, spender]);
+  for (const read of allowanceReads) expect(read.args).toEqual([owner, spender]);
   const nonceReads = expectReadCall(handle, {
     address: vault,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
   });
   for (const read of nonceReads) expect(read.args).toEqual([owner]);
   if (allowance >= cap) {
@@ -167,7 +150,7 @@ export const expectVaultBundlesShareRequirements = async (params: {
   const [requirement] = requirements;
   if (allowance < cap && state.supportSignature) {
     if (!isRequirementSignature(requirement)) {
-      throw new TypeError("Expected a share permit requirement");
+      throw new TypeError('Expected a share permit requirement');
     }
     expect(nonceReads.length).toBeGreaterThan(0);
     expect(requirement.action.typedData.domain).toMatchObject({
@@ -184,10 +167,11 @@ export const expectVaultBundlesShareRequirements = async (params: {
     return;
   }
   if (!isRequirementApproval(requirement)) {
-    throw new TypeError("Expected a share approval requirement");
+    throw new TypeError('Expected a share approval requirement');
   }
   expect(requirement.to).toBe(vault);
-  expect(decodeFunctionData({ abi: erc20Abi, data: requirement.data })).toEqual(
-    { functionName: "approve", args: [spender, maxUint256] },
-  );
+  expect(decodeFunctionData({ abi: erc20Abi, data: requirement.data })).toEqual({
+    functionName: 'approve',
+    args: [spender, maxUint256],
+  });
 };

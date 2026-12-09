@@ -1,26 +1,15 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { isDefined, Time } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Client,
-  erc20Abi,
-  isAddressEqual,
-  maxUint256,
-} from "viem";
-import { readContract } from "viem/actions";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { isDefined, Time } from '@morpho-org/morpho-ts';
+import { type Address, type Client, erc20Abi, isAddressEqual, maxUint256 } from 'viem';
+import { readContract } from 'viem/actions';
+
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
 import {
   getParsedRequirementsApproval,
   parseRequirementsApproval,
-} from "../../actions/requirements/getRequirementsApproval.js";
-import {
-  validateChainId,
-  validateRequirementSpender,
-} from "../../helpers/index.js";
-import { validateDeadline } from "../../helpers/validate.js";
+} from '../../actions/requirements/getRequirementsApproval.js';
+import { validateChainId, validateRequirementSpender } from '../../helpers/index.js';
+import { validateDeadline } from '../../helpers/validate.js';
 import {
   type BundlesTokenSignatureRequirement,
   type ERC20ApprovalAction,
@@ -29,13 +18,11 @@ import {
   NegativeInputError,
   type ReferenceTimestampParams,
   type Transaction,
-} from "../../types/index.js";
-
-import { getBundlesErc2612Permit } from "./getErc2612Permit.js";
+} from '../../types/index.js';
+import { getBundlesErc2612Permit } from './getErc2612Permit.js';
 
 /** Parameters for {@link getBundlesTokenRequirements}. */
-export interface GetBundlesTokenRequirementsParams
-  extends ReferenceTimestampParams {
+export interface GetBundlesTokenRequirementsParams extends ReferenceTimestampParams {
   /** ERC-20 token funded by the operation. */
   readonly token: Address;
   /** Registered fixed bundles contract that pulls the token. */
@@ -60,11 +47,10 @@ export interface GetBundlesTokenRequirementsParams
 
 declare const bundlesTokenRequirementsInput: unique symbol;
 /** Complete checked token resolver invocation. @internal */
-export type GetBundlesTokenRequirementsInput =
-  Readonly<GetBundlesTokenRequirementsParams> & {
-    readonly useSimplePermit: boolean;
-    readonly [bundlesTokenRequirementsInput]: true;
-  };
+export type GetBundlesTokenRequirementsInput = Readonly<GetBundlesTokenRequirementsParams> & {
+  readonly useSimplePermit: boolean;
+  readonly [bundlesTokenRequirementsInput]: true;
+};
 
 /** Owns static checks and defaults without reading state. @internal */
 export const parseGetBundlesTokenRequirements = (
@@ -88,14 +74,14 @@ export const parseGetBundlesTokenRequirements = (
   validateRequirementSpender({
     chainId: input.chainId,
     spender: input.spender,
-    allowed: ["blueBundlesV1", "vaultBundlesV1"],
+    allowed: ['blueBundlesV1', 'vaultBundlesV1'],
   });
   if (input.amount < 0n) {
-    throw new NegativeInputError("amount", input.amount);
+    throw new NegativeInputError('amount', input.amount);
   }
   if (input.amount > maxUint256) {
     throw new InputExceedsMaxError({
-      field: "amount",
+      field: 'amount',
       value: input.amount,
       max: maxUint256,
     });
@@ -178,10 +164,7 @@ export const getBundlesTokenRequirements = async (
   viemClient: Client,
   params: GetBundlesTokenRequirementsParams,
 ): Promise<
-  readonly (
-    | Readonly<Transaction<ERC20ApprovalAction>>
-    | BundlesTokenSignatureRequirement
-  )[]
+  readonly (Readonly<Transaction<ERC20ApprovalAction>> | BundlesTokenSignatureRequirement)[]
 > => {
   return getParsedBundlesTokenRequirements(
     { viemClient },
@@ -197,8 +180,7 @@ export const getParsedBundlesTokenRequirements = async (
   }: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
   params: GetBundlesTokenRequirementsInput,
 ): ReturnType<typeof getBundlesTokenRequirements> => {
-  const chainCheck =
-    providedChainCheck ?? createChainCheck(viemClient, params.chainId);
+  const chainCheck = providedChainCheck ?? createChainCheck(viemClient, params.chainId);
   // Reject an already-expired deadline before the RPC reads so a direct caller of this resolver
   // never signs a permit for a supply the BlueBundlesV1 call would revert. The entity validates
   // this too, but the exported resolver must guard its own callers.
@@ -214,7 +196,7 @@ export const getParsedBundlesTokenRequirements = async (
   const allowance = await readContract(viemClient, {
     abi: erc20Abi,
     address: params.token,
-    functionName: "allowance",
+    functionName: 'allowance',
     args: [params.owner, params.spender],
   });
   if (allowance >= params.amount) {
@@ -223,10 +205,7 @@ export const getParsedBundlesTokenRequirements = async (
 
   const { dai } = getChainAddresses(params.chainId);
 
-  const isDai =
-    params.supportSignature &&
-    isDefined(dai) &&
-    isAddressEqual(params.token, dai);
+  const isDai = params.supportSignature && isDefined(dai) && isAddressEqual(params.token, dai);
   if (params.supportSignature && params.useSimplePermit && !isDai) {
     const permit = await getBundlesErc2612Permit(
       { viemClient, chainCheck },

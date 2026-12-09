@@ -1,9 +1,11 @@
-import { type MarketId, VaultMarketConfig } from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
+import type { Address, Client } from 'viem';
 
-import { readContract } from "viem/actions";
-import { metaMorphoAbi } from "../abis.js";
-import type { FetchParameters } from "../types.js";
+import { type MarketId, VaultMarketConfig } from '@morpho-org/blue-sdk';
+import { readContract } from 'viem/actions';
+
+import type { FetchParameters } from '../types.js';
+
+import { metaMorphoAbi } from '../abis.js';
 
 /**
  * Fetches a MetaMorpho vault market configuration.
@@ -37,7 +39,7 @@ import type { FetchParameters } from "../types.js";
  * );
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultMarketConfig(
   vault: Address,
   marketId: MarketId,
@@ -49,14 +51,14 @@ export async function fetchVaultMarketConfig(
       ...parameters,
       address: vault,
       abi: metaMorphoAbi,
-      functionName: "config",
+      functionName: 'config',
       args: [marketId],
     }),
     readContract(client, {
       ...parameters,
       address: vault,
       abi: metaMorphoAbi,
-      functionName: "pendingCap",
+      functionName: 'pendingCap',
       args: [marketId],
     }).then(([value, validAt]) => ({ value, validAt })),
   ]);

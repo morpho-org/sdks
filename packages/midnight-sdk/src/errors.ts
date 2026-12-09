@@ -1,10 +1,12 @@
+import type { Address } from 'viem';
+
 import {
   InvalidPositionAccrualStateError as SharedInvalidPositionAccrualStateError,
   InvalidPositionAccrualTimestampError as SharedInvalidPositionAccrualTimestampError,
   InvalidPositionLossFactorError as SharedInvalidPositionLossFactorError,
-} from "@morpho-org/morpho-ts";
-import type { Address } from "viem";
-import type { MempoolPayloadValidationIssue } from "./api/types.js";
+} from '@morpho-org/morpho-ts';
+
+import type { MempoolPayloadValidationIssue } from './api/types.js';
 
 /**
  * Thrown when a Midnight offer group violates protocol-level group mechanics.
@@ -19,7 +21,7 @@ import type { MempoolPayloadValidationIssue } from "./api/types.js";
 export class InvalidOfferGroupError extends Error {
   public constructor(reason: string) {
     super(`Invalid Midnight offer group. ${reason}`);
-    this.name = "InvalidOfferGroupError";
+    this.name = 'InvalidOfferGroupError';
   }
 }
 
@@ -37,7 +39,7 @@ export class InvalidOfferGroupError extends Error {
 export class TickOutOfRangeError extends Error {
   public constructor(tick: bigint, maxTick: bigint) {
     super(`Tick "${tick}" exceeds maximum tick "${maxTick}".`);
-    this.name = "TickOutOfRangeError";
+    this.name = 'TickOutOfRangeError';
   }
 }
 
@@ -54,7 +56,7 @@ export class TickOutOfRangeError extends Error {
 export class PriceGreaterThanOneError extends Error {
   public constructor(price: bigint) {
     super(`Price "${price}" is greater than WAD.`);
-    this.name = "PriceGreaterThanOneError";
+    this.name = 'PriceGreaterThanOneError';
   }
 }
 
@@ -77,7 +79,7 @@ export class InvalidTickSpacingError extends Error {
         ? `Tick spacing "${tickOrSpacing}" is invalid. Use a positive spacing that divides the maximum tick.`
         : `Tick "${tickOrSpacing}" is not aligned to spacing "${spacing}". Use a tick aligned to the market spacing.`,
     );
-    this.name = "InvalidTickSpacingError";
+    this.name = 'InvalidTickSpacingError';
   }
 }
 
@@ -96,7 +98,7 @@ export class SettlementFeeExceedsPriceError extends Error {
     super(
       `Settlement fee "${settlementFee}" exceeds offer price "${price}". Use a lower fee or a higher tick.`,
     );
-    this.name = "SettlementFeeExceedsPriceError";
+    this.name = 'SettlementFeeExceedsPriceError';
   }
 }
 
@@ -106,33 +108,27 @@ export class SettlementFeeExceedsPriceError extends Error {
  *
  * @deprecated Import `InvalidPositionAccrualTimestampError` from `@morpho-org/morpho-ts`. Removed in the next major.
  */
-export const InvalidPositionAccrualTimestampError =
-  SharedInvalidPositionAccrualTimestampError;
+export const InvalidPositionAccrualTimestampError = SharedInvalidPositionAccrualTimestampError;
 /** @deprecated Import `InvalidPositionAccrualTimestampError` from `@morpho-org/morpho-ts`. Removed in the next major. */
-export type InvalidPositionAccrualTimestampError =
-  SharedInvalidPositionAccrualTimestampError;
+export type InvalidPositionAccrualTimestampError = SharedInvalidPositionAccrualTimestampError;
 
 /**
  * Thrown when a local position accrual sees a market loss factor older than the position.
  *
  * @deprecated Import `InvalidPositionLossFactorError` from `@morpho-org/morpho-ts`. Removed in the next major.
  */
-export const InvalidPositionLossFactorError =
-  SharedInvalidPositionLossFactorError;
+export const InvalidPositionLossFactorError = SharedInvalidPositionLossFactorError;
 /** @deprecated Import `InvalidPositionLossFactorError` from `@morpho-org/morpho-ts`. Removed in the next major. */
-export type InvalidPositionLossFactorError =
-  SharedInvalidPositionLossFactorError;
+export type InvalidPositionLossFactorError = SharedInvalidPositionLossFactorError;
 
 /**
  * Thrown when local position accrual inputs violate Midnight accounting invariants.
  *
  * @deprecated Import `InvalidPositionAccrualStateError` from `@morpho-org/morpho-ts`. Removed in the next major.
  */
-export const InvalidPositionAccrualStateError =
-  SharedInvalidPositionAccrualStateError;
+export const InvalidPositionAccrualStateError = SharedInvalidPositionAccrualStateError;
 /** @deprecated Import `InvalidPositionAccrualStateError` from `@morpho-org/morpho-ts`. Removed in the next major. */
-export type InvalidPositionAccrualStateError =
-  SharedInvalidPositionAccrualStateError;
+export type InvalidPositionAccrualStateError = SharedInvalidPositionAccrualStateError;
 
 /**
  * Thrown when a market parameter cannot satisfy Midnight protocol rules.
@@ -166,10 +162,10 @@ export class InvalidMarketParameterError extends Error {
     readonly cause?: unknown;
   }) {
     super(
-      `Invalid market parameter "${params.parameter}" with value "${String(params.value)}".${params.instruction == null ? "" : ` ${params.instruction}`}`,
+      `Invalid market parameter "${params.parameter}" with value "${String(params.value)}".${params.instruction == null ? '' : ` ${params.instruction}`}`,
       params.cause === undefined ? undefined : { cause: params.cause },
     );
-    this.name = "InvalidMarketParameterError";
+    this.name = 'InvalidMarketParameterError';
     this.parameter = params.parameter;
     this.value = params.value;
   }
@@ -197,14 +193,11 @@ export class UnknownCollateralIndexError extends Error {
   /** Missing collateral index. */
   public readonly collateralIndex: bigint;
 
-  public constructor(params: {
-    readonly market: string;
-    readonly collateralIndex: bigint;
-  }) {
+  public constructor(params: { readonly market: string; readonly collateralIndex: bigint }) {
     super(
       `Midnight market "${params.market}" has no collateral at index "${params.collateralIndex}". Use a configured collateral index.`,
     );
-    this.name = "UnknownCollateralIndexError";
+    this.name = 'UnknownCollateralIndexError';
     this.market = params.market;
     this.collateralIndex = params.collateralIndex;
   }
@@ -238,10 +231,10 @@ export class InvalidOfferParameterError extends Error {
     readonly cause?: unknown;
   }) {
     super(
-      `Invalid offer parameter "${params.parameter}" with value "${String(params.value)}".${params.instruction == null ? "" : ` ${params.instruction}`}`,
+      `Invalid offer parameter "${params.parameter}" with value "${String(params.value)}".${params.instruction == null ? '' : ` ${params.instruction}`}`,
       params.cause === undefined ? undefined : { cause: params.cause },
     );
-    this.name = "InvalidOfferParameterError";
+    this.name = 'InvalidOfferParameterError';
     this.parameter = params.parameter;
     this.value = params.value;
   }
@@ -263,7 +256,7 @@ export class PayloadDecodeError extends Error {
 
   public constructor(reason: string, cause?: Error) {
     super(`Failed to decode payload: ${reason}`, cause ? { cause } : undefined);
-    this.name = "PayloadDecodeError";
+    this.name = 'PayloadDecodeError';
     this.reason = reason;
   }
 }
@@ -281,7 +274,7 @@ export class PayloadDecodeError extends Error {
 export class InvalidTreeHeightError extends Error {
   public constructor(height: number) {
     super(`Tree height "${height}" is not supported.`);
-    this.name = "InvalidTreeHeightError";
+    this.name = 'InvalidTreeHeightError';
   }
 }
 
@@ -298,7 +291,7 @@ export class InvalidTreeHeightError extends Error {
 export class InvalidTreeError extends Error {
   public constructor(message: string) {
     super(message);
-    this.name = "InvalidTreeError";
+    this.name = 'InvalidTreeError';
   }
 }
 
@@ -318,7 +311,7 @@ export class InvalidRateRatifierV1RateError extends Error {
 
   public constructor(rate: bigint) {
     super(`Rate "${rate}" is negative. Use a non-negative WAD-scaled rate.`);
-    this.name = "InvalidRateRatifierV1RateError";
+    this.name = 'InvalidRateRatifierV1RateError';
     this.rate = rate;
   }
 }
@@ -343,7 +336,7 @@ export class RateRatifierV1BoundOverflowError extends Error {
     super(
       `Rate bound arithmetic overflows uint256 for rate "${rate}" and timeToMaturity "${timeToMaturity}". Lower the rate or time to maturity.`,
     );
-    this.name = "RateRatifierV1BoundOverflowError";
+    this.name = 'RateRatifierV1BoundOverflowError';
     this.rate = rate;
     this.timeToMaturity = timeToMaturity;
   }
@@ -371,7 +364,7 @@ export class InvalidRateRatifierV1TickError extends Error {
     super(
       `Offer tick "${tick}" is below the minimum "${minTick}" (price >= 0.5 WAD). RateRatifierV1 prices from \`rate\`, but the router still validates the committed tick; set a nominal tick of at least "${minTick}".`,
     );
-    this.name = "InvalidRateRatifierV1TickError";
+    this.name = 'InvalidRateRatifierV1TickError';
     this.tick = tick;
     this.minTick = minTick;
   }
@@ -392,13 +385,11 @@ export class InvalidRateRatifierV1TimeError extends Error {
   public readonly value: bigint;
 
   /** Parameter that carried the negative value. */
-  public readonly field: "timeToMaturity" | "timestamp";
+  public readonly field: 'timeToMaturity' | 'timestamp';
 
-  public constructor(value: bigint, field: "timeToMaturity" | "timestamp") {
-    super(
-      `${field} "${value}" is negative. Use a non-negative number of seconds.`,
-    );
-    this.name = "InvalidRateRatifierV1TimeError";
+  public constructor(value: bigint, field: 'timeToMaturity' | 'timestamp') {
+    super(`${field} "${value}" is negative. Use a non-negative number of seconds.`);
+    this.name = 'InvalidRateRatifierV1TimeError';
     this.value = value;
     this.field = field;
   }
@@ -424,7 +415,7 @@ export class InvalidRatifierV1AddressError extends Error {
     super(
       `Ratifier address "${ratifier}" is the zero address. Use a deployed PriceRatifierV1 or RateRatifierV1 address.`,
     );
-    this.name = "InvalidRatifierV1AddressError";
+    this.name = 'InvalidRatifierV1AddressError';
     this.ratifier = ratifier;
   }
 }
@@ -449,14 +440,11 @@ export class RatifierV1TakerNotAllowedError extends Error {
   /** Taker allowed by the ratified leaf. */
   public readonly allowedTaker: Address;
 
-  public constructor(params: {
-    readonly taker: Address;
-    readonly allowedTaker: Address;
-  }) {
+  public constructor(params: { readonly taker: Address; readonly allowedTaker: Address }) {
     super(
       `Taker "${params.taker}" is not the allowed taker "${params.allowedTaker}". Use the allowed taker or an offer without a taker restriction.`,
     );
-    this.name = "RatifierV1TakerNotAllowedError";
+    this.name = 'RatifierV1TakerNotAllowedError';
     this.taker = params.taker;
     this.allowedTaker = params.allowedTaker;
   }
@@ -479,14 +467,11 @@ export class ChainIdMismatchError extends Error {
   /** Chain id required by the data being signed. */
   public readonly expectedChainId: bigint;
 
-  public constructor(
-    clientChainId: number | undefined,
-    expectedChainId: bigint,
-  ) {
+  public constructor(clientChainId: number | undefined, expectedChainId: bigint) {
     super(
       `Client chain id "${clientChainId}" does not match expected chain id "${expectedChainId}". Switch the viem client to the offer market chain before signing.`,
     );
-    this.name = "ChainIdMismatchError";
+    this.name = 'ChainIdMismatchError';
     this.clientChainId = clientChainId;
     this.expectedChainId = expectedChainId;
   }
@@ -508,9 +493,9 @@ export class MidnightMempoolValidationError extends Error {
 
   public constructor(issues: readonly MempoolPayloadValidationIssue[]) {
     super(
-      `Midnight mempool validation failed with "${issues.length}" issue${issues.length === 1 ? "" : "s"}. Adjust the offer parameters and try again.`,
+      `Midnight mempool validation failed with "${issues.length}" issue${issues.length === 1 ? '' : 's'}. Adjust the offer parameters and try again.`,
     );
-    this.name = "MidnightMempoolValidationError";
+    this.name = 'MidnightMempoolValidationError';
     this.issues = issues;
   }
 }
@@ -536,7 +521,7 @@ export class InvalidTypedDataSignatureError extends Error {
       `Typed-data signature does not recover to signer "${signer}". Check the wallet account or signing transport.`,
       cause === undefined ? undefined : { cause },
     );
-    this.name = "InvalidTypedDataSignatureError";
+    this.name = 'InvalidTypedDataSignatureError';
     this.signer = signer;
   }
 }
@@ -554,11 +539,10 @@ export class InvalidTypedDataSignatureError extends Error {
  */
 export class InvalidEcrecoverSignatureError extends Error {
   public constructor(cause: unknown) {
-    super(
-      "Ecrecover signature is malformed. Provide a valid ECDSA signature and try again.",
-      { cause },
-    );
-    this.name = "InvalidEcrecoverSignatureError";
+    super('Ecrecover signature is malformed. Provide a valid ECDSA signature and try again.', {
+      cause,
+    });
+    this.name = 'InvalidEcrecoverSignatureError';
   }
 }
 
@@ -577,10 +561,8 @@ export class InvalidEcrecoverSignatureVError extends Error {
   public readonly v: number;
 
   public constructor(v: number) {
-    super(
-      `Ecrecover signature v "${v}" is invalid. Use canonical Ethereum v 27 or 28.`,
-    );
-    this.name = "InvalidEcrecoverSignatureVError";
+    super(`Ecrecover signature v "${v}" is invalid. Use canonical Ethereum v 27 or 28.`);
+    this.name = 'InvalidEcrecoverSignatureVError';
     this.v = v;
   }
 }
@@ -620,11 +602,10 @@ export class MidnightApiError extends Error {
     readonly cause?: unknown;
   }) {
     super(
-      params.message ??
-        `Midnight API request failed with HTTP status "${params.status}".`,
+      params.message ?? `Midnight API request failed with HTTP status "${params.status}".`,
       params.cause === undefined ? undefined : { cause: params.cause },
     );
-    this.name = "MidnightApiError";
+    this.name = 'MidnightApiError';
     this.status = params.status;
     this.code = params.code;
     this.details = params.details;
@@ -645,7 +626,7 @@ export class MidnightApiError extends Error {
 export class InvalidMidnightApiResponseError extends Error {
   public constructor(message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "InvalidMidnightApiResponseError";
+    this.name = 'InvalidMidnightApiResponseError';
   }
 }
 
@@ -662,9 +643,9 @@ export class InvalidMidnightApiResponseError extends Error {
 export class InvalidMidnightApiQuoteTargetError extends Error {
   public constructor(options?: ErrorOptions) {
     super(
-      "Midnight API quote requires exactly one of `units` or `assets`. Provide a single positive target amount.",
+      'Midnight API quote requires exactly one of `units` or `assets`. Provide a single positive target amount.',
       options,
     );
-    this.name = "InvalidMidnightApiQuoteTargetError";
+    this.name = 'InvalidMidnightApiQuoteTargetError';
   }
 }

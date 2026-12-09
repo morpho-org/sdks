@@ -1,33 +1,33 @@
-import {
-  getChainAddresses,
-  UnsupportedVaultV2AdapterError,
-} from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
-import { getChainId, readContract } from "viem/actions";
+import type { Address, Client } from 'viem';
+
+import { getChainAddresses, UnsupportedVaultV2AdapterError } from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../../types.js';
+
 import {
   midnightAdapterFactoryAbi,
   morphoMarketV1AdapterFactoryAbi,
   morphoMarketV1AdapterV2FactoryAbi,
   morphoVaultV1AdapterFactoryAbi,
-} from "../../abis.js";
-import type { DeploylessFetchParameters } from "../../types.js";
-import { catchRevertOnly } from "../../utils.js";
+} from '../../abis.js';
+import { catchRevertOnly } from '../../utils.js';
 import {
   fetchAccrualVaultV2MidnightAdapter,
   fetchVaultV2MidnightAdapter,
-} from "./VaultV2MidnightAdapter.js";
+} from './VaultV2MidnightAdapter.js';
 import {
   fetchAccrualVaultV2MorphoMarketV1Adapter,
   fetchVaultV2MorphoMarketV1Adapter,
-} from "./VaultV2MorphoMarketV1Adapter.js";
+} from './VaultV2MorphoMarketV1Adapter.js';
 import {
   fetchAccrualVaultV2MorphoMarketV1AdapterV2,
   fetchVaultV2MorphoMarketV1AdapterV2,
-} from "./VaultV2MorphoMarketV1AdapterV2.js";
+} from './VaultV2MorphoMarketV1AdapterV2.js';
 import {
   fetchAccrualVaultV2MorphoVaultV1Adapter,
   fetchVaultV2MorphoVaultV1Adapter,
-} from "./VaultV2MorphoVaultV1Adapter.js";
+} from './VaultV2MorphoVaultV1Adapter.js';
 
 /**
  * Fetches a VaultV2 adapter by detecting its adapter factory type.
@@ -62,7 +62,7 @@ import {
  * const adapter: IVaultV2Adapter = await fetchVaultV2Adapter(adapterAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultV2Adapter(
   address: Address,
   client: Client,
@@ -88,7 +88,7 @@ export async function fetchVaultV2Adapter(
           ...parameters,
           address: morphoVaultV1AdapterFactory,
           abi: morphoVaultV1AdapterFactoryAbi,
-          functionName: "isMorphoVaultV1Adapter",
+          functionName: 'isMorphoVaultV1Adapter',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -99,7 +99,7 @@ export async function fetchVaultV2Adapter(
           ...parameters,
           address: morphoMarketV1AdapterFactory,
           abi: morphoMarketV1AdapterFactoryAbi,
-          functionName: "isMorphoMarketV1Adapter",
+          functionName: 'isMorphoMarketV1Adapter',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -110,7 +110,7 @@ export async function fetchVaultV2Adapter(
           ...parameters,
           address: morphoMarketV1AdapterV2Factory,
           abi: morphoMarketV1AdapterV2FactoryAbi,
-          functionName: "isMorphoMarketV1AdapterV2",
+          functionName: 'isMorphoMarketV1AdapterV2',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -121,7 +121,7 @@ export async function fetchVaultV2Adapter(
           ...parameters,
           address: midnightAdapterFactory,
           abi: midnightAdapterFactoryAbi,
-          functionName: "isCreated",
+          functionName: 'isCreated',
           args: [address],
         }).catch(catchRevertOnly(false))
       : false,
@@ -182,7 +182,7 @@ export async function fetchVaultV2Adapter(
  * );
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVaultV2Adapter(
   address: Address,
   client: Client,
@@ -208,7 +208,7 @@ export async function fetchAccrualVaultV2Adapter(
           ...parameters,
           address: morphoVaultV1AdapterFactory,
           abi: morphoVaultV1AdapterFactoryAbi,
-          functionName: "isMorphoVaultV1Adapter",
+          functionName: 'isMorphoVaultV1Adapter',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -219,7 +219,7 @@ export async function fetchAccrualVaultV2Adapter(
           ...parameters,
           address: morphoMarketV1AdapterFactory,
           abi: morphoMarketV1AdapterFactoryAbi,
-          functionName: "isMorphoMarketV1Adapter",
+          functionName: 'isMorphoMarketV1Adapter',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -230,7 +230,7 @@ export async function fetchAccrualVaultV2Adapter(
           ...parameters,
           address: morphoMarketV1AdapterV2Factory,
           abi: morphoMarketV1AdapterV2FactoryAbi,
-          functionName: "isMorphoMarketV1AdapterV2",
+          functionName: 'isMorphoMarketV1AdapterV2',
           args: [address],
         })
           // Factory may not have been deployed at requested block tag.
@@ -241,7 +241,7 @@ export async function fetchAccrualVaultV2Adapter(
           ...parameters,
           address: midnightAdapterFactory,
           abi: midnightAdapterFactoryAbi,
-          functionName: "isCreated",
+          functionName: 'isCreated',
           args: [address],
         }).catch(catchRevertOnly(false))
       : false,
@@ -252,19 +252,11 @@ export async function fetchAccrualVaultV2Adapter(
   }
 
   if (isMorphoMarketV1Adapter) {
-    return fetchAccrualVaultV2MorphoMarketV1Adapter(
-      address,
-      client,
-      parameters,
-    );
+    return fetchAccrualVaultV2MorphoMarketV1Adapter(address, client, parameters);
   }
 
   if (isMorphoMarketV1AdapterV2) {
-    return fetchAccrualVaultV2MorphoMarketV1AdapterV2(
-      address,
-      client,
-      parameters,
-    );
+    return fetchAccrualVaultV2MorphoMarketV1AdapterV2(address, client, parameters);
   }
 
   if (isMidnightAdapter) {

@@ -1,19 +1,16 @@
-import { readFileSync } from "node:fs";
-import {
-  MarketParams,
-  MathLib,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { markets } from "@morpho-org/morpho-test";
-import { etchZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { markets } from '@morpho-org/morpho-test';
+import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import {
   getChainAddresses,
   isShippedZeroExLeverageBundle,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
-} from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-ts';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { readFileSync } from 'node:fs';
 import {
   type Address,
   BaseError,
@@ -34,10 +31,11 @@ import {
   parseUnits,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { assert, beforeAll, describe, expect, vi } from "vitest";
-import { zeroExLeverageBundlesV1Abi } from "../../../src/abis.js";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { assert, beforeAll, describe, expect, vi } from 'vitest';
+
+import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
   computeCloseInterestBuffer,
   fetchZeroExQuote,
@@ -46,17 +44,17 @@ import {
   leverageDeadline,
   morphoViemExtension,
   type ZeroExQuote,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 import {
   ethereumMarket,
   ethereumResponse,
   ethereumTest,
-} from "../../fixtures/ethereumLeverageFork.js";
-import { zeroExRecording } from "../../fixtures/zeroExRecordedQuotes.js";
+} from '../../fixtures/ethereumLeverageFork.js';
+import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
-} from "../../helpers/shippedZeroExLeverageBundle.js";
+} from '../../helpers/shippedZeroExLeverageBundle.js';
 import {
   baseLeverageForkUrl,
   leverageRoundTripTimeout,
@@ -65,13 +63,12 @@ import {
   recordedZeroExFetch,
   registerRecordedZeroExLeverageBundle,
   sendInNextBlockAs,
-} from "../../helpers/zeroExLeverageFork.js";
+} from '../../helpers/zeroExLeverageFork.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
@@ -81,16 +78,13 @@ vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
  */
 const closeResponse = JSON.parse(
   readFileSync(
-    new URL(
-      "../../fixtures/zeroExRecordedQuotes/b-weth-usdc-close-out.json",
-      import.meta.url,
-    ),
-    "utf8",
+    new URL('../../fixtures/zeroExRecordedQuotes/b-weth-usdc-close-out.json', import.meta.url),
+    'utf8',
   ),
 );
 const { bundle, user, slippage } = zeroExRecording;
 const marketParams = markets[base.id].usdc_eth;
-const collateral = parseUnits("1", 18);
+const collateral = parseUnits('1', 18);
 const closeBuyAmount = BigInt(closeResponse.buyAmount);
 
 const forkAt = (forkBlockNumber: bigint | undefined) =>
@@ -109,7 +103,7 @@ beforeAll(() => {
 });
 
 const blueCall = (
-  functionName: "borrow" | "repay",
+  functionName: 'borrow' | 'repay',
   assets: bigint,
 ): { to: Address; data: ReturnType<typeof encodeFunctionData> } => ({
   to: getChainAddresses(base.id).blue,
@@ -117,9 +111,9 @@ const blueCall = (
     abi: blueAbi,
     functionName,
     args:
-      functionName === "borrow"
+      functionName === 'borrow'
         ? [marketParams, assets, 0n, user, user]
-        : [marketParams, assets, 0n, user, "0x"],
+        : [marketParams, assets, 0n, user, '0x'],
   }),
 });
 
@@ -128,13 +122,10 @@ const blueCall = (
  * keep-collateral Close buys. The buffer follows the debt and the borrow rate, so the debt is adjusted until the
  * leverage data the Close is built from agrees.
  */
-const openPositionClosableFor = async (
-  client: AnvilTestClient,
-  target: bigint,
-) => {
+const openPositionClosableFor = async (client: AnvilTestClient, target: bigint) => {
   const { blue } = getChainAddresses(base.id);
   await client.impersonateAccount({ address: user });
-  await client.setBalance({ address: user, value: parseUnits("1", 18) });
+  await client.setBalance({ address: user, value: parseUnits('1', 18) });
   await client.deal({
     erc20: marketParams.collateralToken,
     account: user,
@@ -143,52 +134,44 @@ const openPositionClosableFor = async (
   await client.deal({
     erc20: marketParams.loanToken,
     account: user,
-    amount: parseUnits("1", 6),
+    amount: parseUnits('1', 6),
   });
   await sendInNextBlockAs(client, {
     from: user,
     txs: [
-      ...[marketParams.collateralToken, marketParams.loanToken].map(
-        (token) => ({
-          to: token,
-          data: encodeFunctionData({
-            abi: erc20Abi,
-            functionName: "approve",
-            args: [blue, maxUint256],
-          }),
+      ...[marketParams.collateralToken, marketParams.loanToken].map((token) => ({
+        to: token,
+        data: encodeFunctionData({
+          abi: erc20Abi,
+          functionName: 'approve',
+          args: [blue, maxUint256],
         }),
-      ),
+      })),
       {
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "supplyCollateral",
-          args: [marketParams, collateral, user, "0x"],
+          functionName: 'supplyCollateral',
+          args: [marketParams, collateral, user, '0x'],
         }),
       },
-      blueCall("borrow", target - target / 10_000n),
+      blueCall('borrow', target - target / 10_000n),
     ],
   });
-  const market = client
-    .extend(morphoViemExtension())
-    .morpho.blue(marketParams, base.id);
+  const market = client.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
   for (let attempt = 0; attempt < 6; attempt++) {
     const leverageData = await market.getLeverageData({ userAddress: user });
     const gap =
-      target -
-      leverageData.position.borrowAssets -
-      computeCloseInterestBuffer(leverageData);
+      target - leverageData.position.borrowAssets - computeCloseInterestBuffer(leverageData);
     if (gap === 0n) {
       return { market, leverageData };
     }
     await sendInNextBlockAs(client, {
       from: user,
-      txs: [gap > 0n ? blueCall("borrow", gap) : blueCall("repay", -gap)],
+      txs: [gap > 0n ? blueCall('borrow', gap) : blueCall('repay', -gap)],
     });
   }
-  throw new Error(
-    "debt plus the Close interest buffer never matched the quote",
-  );
+  throw new Error('debt plus the Close interest buffer never matched the quote');
 };
 
 /** Opens a position the recorded quote closes and builds the keep-collateral Close from `quoteFor`'s quote. */
@@ -198,10 +181,7 @@ const prepareClose = async (
     quoteFor,
     beforeBuild,
   }: {
-    readonly quoteFor: (
-      amount: bigint,
-      deadline: bigint,
-    ) => Promise<ZeroExQuote>;
+    readonly quoteFor: (amount: bigint, deadline: bigint) => Promise<ZeroExQuote>;
     readonly beforeBuild?: () => Promise<void>;
   },
 ) => {
@@ -217,7 +197,7 @@ const prepareClose = async (
   }
   assert(leverageData.market.price != null);
   const quote = await quoteFor(target, leverageDeadline(leverageData));
-  assert(quote.mode === "exactOutput");
+  assert(quote.mode === 'exactOutput');
   const { timestamp: now } = await client.getBlock();
   const close = market.close({
     userAddress: user,
@@ -231,40 +211,34 @@ const prepareClose = async (
 
 /** Runtime code of an oracle whose `price()` always returns `price`. */
 const constantPriceOracleCode = (price: bigint): Hex =>
-  `0x7f${price.toString(16).padStart(64, "0")}60005260206000f3`;
+  `0x7f${price.toString(16).padStart(64, '0')}60005260206000f3`;
 
 const recordedCloseQuote = (amount: bigint, deadline: bigint) =>
   fetchZeroExQuote({
     chainId: base.id,
-    kind: "closeKeepCollateral",
+    kind: 'closeKeepCollateral',
     marketParams,
     userAddress: user,
     amount,
     slippage,
     deadline,
-    apiKey: "recorded",
+    apiKey: 'recorded',
     fetch: recordedZeroExFetch(closeResponse),
   });
 
 /** An account's loan-token and collateral-token balances. */
 const readBalances = (
   client: AnvilTestClient,
-  {
-    account,
-    params = marketParams,
-  }: { readonly account: Address; readonly params?: MarketParams },
+  { account, params = marketParams }: { readonly account: Address; readonly params?: MarketParams },
 ) => {
   const balanceOf = (token: Address) =>
     client.readContract({
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
-  return Promise.all([
-    balanceOf(params.loanToken),
-    balanceOf(params.collateralToken),
-  ]);
+  return Promise.all([balanceOf(params.loanToken), balanceOf(params.collateralToken)]);
 };
 
 /** The user's position, the user's and the bundle's loan-token and collateral-token balances. */
@@ -274,7 +248,7 @@ const readCloseState = async (client: AnvilTestClient) => {
     position: await client.readContract({
       address: getChainAddresses(base.id).blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       args: [marketParams.id, user],
     }),
     user: await balances(user),
@@ -294,10 +268,10 @@ const expectCloseRevert = async (
     errorName,
     revertData,
   }: {
-    readonly bounds: (args: {
+    readonly bounds: (args: { readonly maxCollateralIn: bigint; readonly minLoanOut: bigint }) => {
       readonly maxCollateralIn: bigint;
       readonly minLoanOut: bigint;
-    }) => { readonly maxCollateralIn: bigint; readonly minLoanOut: bigint };
+    };
     readonly errorName?: string;
     readonly revertData?: Hex;
   },
@@ -310,8 +284,13 @@ const expectCloseRevert = async (
     abi: zeroExLeverageBundlesV1Abi,
     data: tx.data,
   });
-  const [market, maxCollateralIn, minLoanOut, swapData, deadline] =
-    args as unknown as readonly [unknown, bigint, bigint, Hex, bigint];
+  const [market, maxCollateralIn, minLoanOut, swapData, deadline] = args as unknown as readonly [
+    unknown,
+    bigint,
+    bigint,
+    Hex,
+    bigint,
+  ];
   const changed = bounds({ maxCollateralIn, minLoanOut });
   const changedArgs = [
     market,
@@ -331,22 +310,18 @@ const expectCloseRevert = async (
       account: user,
       address: bundle,
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Close",
+      functionName: 'zeroExLeverageBundlesV1Close',
       args: changedArgs,
     } as never)
     .catch((e: unknown) => e);
   assert(error instanceof BaseError);
   if (errorName !== undefined) {
-    const reverted = error.walk(
-      (e) => e instanceof ContractFunctionRevertedError,
-    );
+    const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
     assert(reverted instanceof ContractFunctionRevertedError);
     expect(reverted.data?.errorName).toBe(errorName);
   }
   if (revertData !== undefined) {
-    const reverted = error.walk(
-      (e) => e instanceof ContractFunctionRevertedError,
-    );
+    const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
     assert(reverted instanceof ContractFunctionRevertedError);
     expect(reverted.raw).toBe(revertData);
   }
@@ -360,15 +335,13 @@ const expectCloseRevert = async (
     to: bundle,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Close",
+      functionName: 'zeroExLeverageBundlesV1Close',
       args: changedArgs,
     } as never),
     gas: 8_000_000n,
   });
   await client.mine({ blocks: 1 });
-  expect((await client.getTransactionReceipt({ hash })).status).toBe(
-    "reverted",
-  );
+  expect((await client.getTransactionReceipt({ hash })).status).toBe('reverted');
   expect(await readCloseState(client)).toEqual(before);
   expect(before.position[1]).toBeGreaterThan(0n);
 };
@@ -376,10 +349,7 @@ const expectCloseRevert = async (
 const closeRoundTrip = async (
   client: AnvilTestClient,
   steps: {
-    readonly quoteFor: (
-      amount: bigint,
-      deadline: bigint,
-    ) => Promise<ZeroExQuote>;
+    readonly quoteFor: (amount: bigint, deadline: bigint) => Promise<ZeroExQuote>;
     readonly beforeBuild?: () => Promise<void>;
   },
 ) => {
@@ -388,23 +358,18 @@ const closeRoundTrip = async (
     client.readContract({
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
   const tokens = [marketParams.loanToken, marketParams.collateralToken];
-  const bundleBalances = () =>
-    Promise.all(tokens.map((token) => balanceOf(token, bundle)));
+  const bundleBalances = () => Promise.all(tokens.map((token) => balanceOf(token, bundle)));
   const balancesBefore = await bundleBalances();
   const tx = close.buildTx();
   const { settler } = tx.action.args;
   assert(settler != null);
-  const routerBalances = () =>
-    readSwapRouterBalances(client, { tokens, settler });
+  const routerBalances = () => readSwapRouterBalances(client, { tokens, settler });
   const routerBalancesBefore = await routerBalances();
-  const userCollateralBefore = await balanceOf(
-    marketParams.collateralToken,
-    user,
-  );
+  const userCollateralBefore = await balanceOf(marketParams.collateralToken, user);
   const allowancesBefore = await approveAndCheckNoPullFromCaller(client, {
     requirements: await close.getRequirements(),
     data: tx.data,
@@ -417,7 +382,7 @@ const closeRoundTrip = async (
   const [, borrowShares, positionCollateral] = await client.readContract({
     address: getChainAddresses(base.id).blue,
     abi: blueAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [marketParams.id, user],
   });
   expect(borrowShares).toBe(0n);
@@ -431,14 +396,11 @@ const closeRoundTrip = async (
   const surplus = flows.loanBought - flows.repaid;
   expect(surplus).toBeGreaterThan(0n);
   // Exactly the collateral the swap did not sell and the loan tokens above the repaid debt reach the user.
-  expect(
-    (await balanceOf(marketParams.collateralToken, user)) -
-      userCollateralBefore,
-  ).toBe(collateral - flows.collateralSold);
-  expect(flows.collateralToUser).toBe(collateral - flows.collateralSold);
-  expect((await balanceOf(marketParams.loanToken, user)) - userLoanBefore).toBe(
-    surplus,
+  expect((await balanceOf(marketParams.collateralToken, user)) - userCollateralBefore).toBe(
+    collateral - flows.collateralSold,
   );
+  expect(flows.collateralToUser).toBe(collateral - flows.collateralSold);
+  expect((await balanceOf(marketParams.loanToken, user)) - userLoanBefore).toBe(surplus);
   expect(flows.loanToUser).toBe(surplus);
   return flows;
 };
@@ -449,16 +411,13 @@ const closeRoundTrip = async (
  * the bundle, the debt Blue repaid, and what the bundle sent the user of each token. The Close's block is the one
  * holding its Repay: an Anvil that automines puts it in its own block before the empty block a send mines after it.
  */
-const readCloseFlows = async (
-  client: AnvilTestClient,
-  params = marketParams,
-) => {
+const readCloseFlows = async (client: AnvilTestClient, params = marketParams) => {
   const { blue } = getChainAddresses(client.chain.id);
   const latest = await client.getBlockNumber({ cacheTime: 0 });
   const repays = await client.getContractEvents({
     address: blue,
     abi: blueAbi,
-    eventName: "Repay",
+    eventName: 'Repay',
     args: { id: params.id, onBehalf: user },
     fromBlock: latest - 1n,
     toBlock: latest,
@@ -471,7 +430,7 @@ const readCloseFlows = async (
     client.getContractEvents({
       address: token,
       abi: erc20Abi,
-      eventName: "Transfer",
+      eventName: 'Transfer',
       fromBlock: blockNumber,
       toBlock: blockNumber,
     });
@@ -487,9 +446,8 @@ const readCloseFlows = async (
     transfers(params.collateralToken),
     transfers(params.loanToken),
   ]);
-  const fromBundle =
-    (to: (to: Address) => boolean) => (from: Address, recipient: Address) =>
-      isAddressEqual(from, bundle) && to(recipient);
+  const fromBundle = (to: (to: Address) => boolean) => (from: Address, recipient: Address) =>
+    isAddressEqual(from, bundle) && to(recipient);
   const toUser = (to: Address) => isAddressEqual(to, user);
   const notUser = (to: Address) => !isAddressEqual(to, user);
   return {
@@ -510,13 +468,12 @@ const readCloseFlows = async (
 };
 
 /** Account that is not the recording's user, standing for anyone else who calls the bundle. */
-const attacker = getAddress("0x4444444444444444444444444444444444444444");
+const attacker = getAddress('0x4444444444444444444444444444444444444444');
 
 type CloseArgs = readonly [unknown, bigint, bigint, Hex, bigint];
 
 const decodeCloseArgs = (data: Hex) =>
-  decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data })
-    .args as unknown as CloseArgs;
+  decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data }).args as unknown as CloseArgs;
 
 /**
  * A Close another account crafts against the user: it names the user's whole collateral as `maxCollateralIn`, no
@@ -528,9 +485,9 @@ const craftedCloseArgs = (victimCollateral: bigint): CloseArgs => [
   0n,
   encodeFunctionData({
     abi: parseAbi([
-      "function exec(address operator, address token, uint256 amount, address target, bytes data) payable returns (bytes)",
+      'function exec(address operator, address token, uint256 amount, address target, bytes data) payable returns (bytes)',
     ]),
-    functionName: "exec",
+    functionName: 'exec',
     args: [
       getChainAddresses(base.id).blue,
       marketParams.collateralToken,
@@ -538,7 +495,7 @@ const craftedCloseArgs = (victimCollateral: bigint): CloseArgs => [
       getChainAddresses(base.id).blue,
       encodeFunctionData({
         abi: blueAbi,
-        functionName: "withdrawCollateral",
+        functionName: 'withdrawCollateral',
         args: [marketParams, victimCollateral, user, attacker],
       }),
     ],
@@ -566,20 +523,20 @@ const traceClose = async (
 ) =>
   callFrames(
     (await client.request({
-      method: "debug_traceCall",
+      method: 'debug_traceCall',
       params: [
         {
           from,
           to: bundle,
           data: encodeFunctionData({
             abi: zeroExLeverageBundlesV1Abi,
-            functionName: "zeroExLeverageBundlesV1Close",
+            functionName: 'zeroExLeverageBundlesV1Close',
             args,
           } as never),
           gas: numberToHex(8_000_000n),
         },
-        "latest",
-        { tracer: "callTracer" },
+        'latest',
+        { tracer: 'callTracer' },
       ],
     } as never)) as CallFrame,
   );
@@ -601,9 +558,7 @@ const closeCallsAddress = async (
     ({ to }) => to !== undefined && isAddressEqual(to, address),
   );
 
-const transferFromSelector = toFunctionSelector(
-  "function transferFrom(address,address,uint256)",
-);
+const transferFromSelector = toFunctionSelector('function transferFrom(address,address,uint256)');
 
 /**
  * The ERC-20 `transferFrom` calls anywhere in the call tree of a Close with `args` sent by `from`, reverted frames
@@ -625,8 +580,11 @@ const closeTransfersFrom = async (
     if (input === undefined || !input.startsWith(transferFromSelector)) {
       return false;
     }
-    const [source] = decodeFunctionData({ abi: erc20Abi, data: input })
-      .args as readonly [Address, Address, bigint];
+    const [source] = decodeFunctionData({ abi: erc20Abi, data: input }).args as readonly [
+      Address,
+      Address,
+      bigint,
+    ];
     return isAddressEqual(source, owner);
   });
 
@@ -636,7 +594,7 @@ const standingBundleApprovals = () =>
     to: token,
     data: encodeFunctionData({
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [bundle, maxUint256],
     }),
   }));
@@ -648,7 +606,7 @@ const readBundleAllowances = (client: AnvilTestClient, account: Address) =>
       client.readContract({
         address: token,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         args: [account, bundle],
       }),
     ),
@@ -694,14 +652,14 @@ const readAccountState = async (client: AnvilTestClient, account: Address) => {
     position: await client.readContract({
       address: blue,
       abi: blueAbi,
-      functionName: "position",
+      functionName: 'position',
       args: [marketParams.id, account],
     }),
     balances: await readBalances(client, { account }),
     authorized: await client.readContract({
       address: blue,
       abi: blueAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       args: [account, bundle],
     }),
   };
@@ -714,7 +672,7 @@ const openDebtFreePosition = async (
 ) => {
   const { blue } = getChainAddresses(base.id);
   await client.impersonateAccount({ address: account });
-  await client.setBalance({ address: account, value: parseUnits("1", 18) });
+  await client.setBalance({ address: account, value: parseUnits('1', 18) });
   await client.deal({
     erc20: marketParams.collateralToken,
     account,
@@ -727,7 +685,7 @@ const openDebtFreePosition = async (
         to: marketParams.collateralToken,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [blue, amount],
         }),
       },
@@ -735,8 +693,8 @@ const openDebtFreePosition = async (
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "supplyCollateral",
-          args: [marketParams, amount, account, "0x"],
+          functionName: 'supplyCollateral',
+          args: [marketParams, amount, account, '0x'],
         }),
       },
     ],
@@ -765,7 +723,7 @@ const sendCloseAs = async (
       account: from,
       address: bundle,
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Close",
+      functionName: 'zeroExLeverageBundlesV1Close',
       args,
       blockOverrides: timestamp === undefined ? undefined : { time: timestamp },
     } as never)
@@ -786,7 +744,7 @@ const sendCloseAs = async (
     to: bundle,
     data: encodeFunctionData({
       abi: zeroExLeverageBundlesV1Abi,
-      functionName: "zeroExLeverageBundlesV1Close",
+      functionName: 'zeroExLeverageBundlesV1Close',
       args,
     } as never),
     gas: 8_000_000n,
@@ -797,9 +755,7 @@ const sendCloseAs = async (
     return { status };
   }
   assert(error instanceof BaseError);
-  const reverted = error.walk(
-    (e) => e instanceof ContractFunctionRevertedError,
-  );
+  const reverted = error.walk((e) => e instanceof ContractFunctionRevertedError);
   assert(reverted instanceof ContractFunctionRevertedError);
   return {
     status,
@@ -811,16 +767,16 @@ const sendCloseAs = async (
 
 /** Runtime code of a minimal smart account whose `exec(to, datas)` calls `to` with each of `datas` in turn, bubbling a revert. */
 const batchAccountCode: Hex =
-  "0x608060405234801561000f575f5ffd5b5060043610610029575f3560e01c8063ddc703f91461002d575b5f5ffd5b610047600480360381019061004291906101c8565b610049565b005b5f5b828290508110156100ff575f5f8573ffffffffffffffffffffffffffffffffffffffff1685858581811061008257610081610225565b5b9050602002810190610094919061025e565b6040516100a29291906102fc565b5f604051808303815f865af19150503d805f81146100db576040519150601f19603f3d011682016040523d82523d5f602084013e6100e0565b606091505b5091509150816100f257805160208201fd5b505080600101905061004b565b50505050565b5f5ffd5b5f5ffd5b5f73ffffffffffffffffffffffffffffffffffffffff82169050919050565b5f6101368261010d565b9050919050565b6101468161012c565b8114610150575f5ffd5b50565b5f813590506101618161013d565b92915050565b5f5ffd5b5f5ffd5b5f5ffd5b5f5f83601f84011261018857610187610167565b5b8235905067ffffffffffffffff8111156101a5576101a461016b565b5b6020830191508360208202830111156101c1576101c061016f565b5b9250929050565b5f5f5f604084860312156101df576101de610105565b5b5f6101ec86828701610153565b935050602084013567ffffffffffffffff81111561020d5761020c610109565b5b61021986828701610173565b92509250509250925092565b7f4e487b71000000000000000000000000000000000000000000000000000000005f52603260045260245ffd5b5f5ffd5b5f5ffd5b5f5ffd5b5f5f8335600160200384360303811261027a57610279610252565b5b80840192508235915067ffffffffffffffff82111561029c5761029b610256565b5b6020830192506001820236038313156102b8576102b761025a565b5b509250929050565b5f81905092915050565b828183375f83830152505050565b5f6102e383856102c0565b93506102f08385846102ca565b82840190509392505050565b5f6103088284866102d8565b9150819050939250505056fea26469706673582212206106e77db6dfe0e930b9a5ee5e3078ba6a3153720eeb9a328bf618ec99222ef264736f6c63430008220033";
+  '0x608060405234801561000f575f5ffd5b5060043610610029575f3560e01c8063ddc703f91461002d575b5f5ffd5b610047600480360381019061004291906101c8565b610049565b005b5f5b828290508110156100ff575f5f8573ffffffffffffffffffffffffffffffffffffffff1685858581811061008257610081610225565b5b9050602002810190610094919061025e565b6040516100a29291906102fc565b5f604051808303815f865af19150503d805f81146100db576040519150601f19603f3d011682016040523d82523d5f602084013e6100e0565b606091505b5091509150816100f257805160208201fd5b505080600101905061004b565b50505050565b5f5ffd5b5f5ffd5b5f73ffffffffffffffffffffffffffffffffffffffff82169050919050565b5f6101368261010d565b9050919050565b6101468161012c565b8114610150575f5ffd5b50565b5f813590506101618161013d565b92915050565b5f5ffd5b5f5ffd5b5f5ffd5b5f5f83601f84011261018857610187610167565b5b8235905067ffffffffffffffff8111156101a5576101a461016b565b5b6020830191508360208202830111156101c1576101c061016f565b5b9250929050565b5f5f5f604084860312156101df576101de610105565b5b5f6101ec86828701610153565b935050602084013567ffffffffffffffff81111561020d5761020c610109565b5b61021986828701610173565b92509250509250925092565b7f4e487b71000000000000000000000000000000000000000000000000000000005f52603260045260245ffd5b5f5ffd5b5f5ffd5b5f5ffd5b5f5f8335600160200384360303811261027a57610279610252565b5b80840192508235915067ffffffffffffffff82111561029c5761029b610256565b5b6020830192506001820236038313156102b8576102b761025a565b5b509250929050565b5f81905092915050565b828183375f83830152505050565b5f6102e383856102c0565b93506102f08385846102ca565b82840190509392505050565b5f6103088284866102d8565b9150819050939250505056fea26469706673582212206106e77db6dfe0e930b9a5ee5e3078ba6a3153720eeb9a328bf618ec99222ef264736f6c63430008220033';
 
-const batchAccountAbi = parseAbi(["function exec(address to, bytes[] datas)"]);
+const batchAccountAbi = parseAbi(['function exec(address to, bytes[] datas)']);
 
 /** Blue authorization of the bundle, which the SDK no longer requests for a debt-free position. */
 const authorizeBundle = {
   to: getChainAddresses(base.id).blue,
   data: encodeFunctionData({
     abi: blueAbi,
-    functionName: "setAuthorization",
+    functionName: 'setAuthorization',
     args: [bundle, true],
   }),
 };
@@ -830,14 +786,14 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
   const params = new MarketParams({
     loanToken: ethereumMarket.collateralToken,
     collateralToken: ethereumMarket.loanToken,
-    oracle: "0x000000000000000000000000000000000000F00D",
+    oracle: '0x000000000000000000000000000000000000F00D',
     irm: zeroAddress,
     lltv: ethereumMarket.lltv,
   });
   const forwardPrice = await fork.readContract({
     address: ethereumMarket.oracle,
-    abi: parseAbi(["function price() view returns (uint256)"]),
-    functionName: "price",
+    abi: parseAbi(['function price() view returns (uint256)']),
+    functionName: 'price',
   });
   const price = ORACLE_PRICE_SCALE ** 2n / forwardPrice;
   await fork.setCode({
@@ -847,7 +803,7 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
   await fork.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "createMarket",
+    functionName: 'createMarket',
     args: [params],
   });
   const target = BigInt(ethereumResponse.buyAmount);
@@ -856,12 +812,12 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
   await fork.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "supply",
-    args: [params, target, 0n, fork.account.address, "0x"],
+    functionName: 'supply',
+    args: [params, target, 0n, fork.account.address, '0x'],
   });
-  const supplied = parseUnits("5000", 6);
+  const supplied = parseUnits('5000', 6);
   await fork.impersonateAccount({ address: user });
-  await fork.setBalance({ address: user, value: parseUnits("1", 18) });
+  await fork.setBalance({ address: user, value: parseUnits('1', 18) });
   await fork.deal({
     erc20: params.collateralToken,
     account: user,
@@ -876,7 +832,7 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
         to: params.collateralToken,
         data: encodeFunctionData({
           abi: erc20Abi,
-          functionName: "approve",
+          functionName: 'approve',
           args: [blue, supplied],
         }),
       },
@@ -884,15 +840,15 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "supplyCollateral",
-          args: [params, supplied, user, "0x"],
+          functionName: 'supplyCollateral',
+          args: [params, supplied, user, '0x'],
         }),
       },
       {
         to: blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "borrow",
+          functionName: 'borrow',
           args: [params, debt, 0n, user, user],
         }),
       },
@@ -901,27 +857,24 @@ const openEthereumClosePosition = async (fork: AnvilTestClient) => {
   return { blue, params, price, target, supplied, debt };
 };
 
-describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum forks", () => {
+describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum forks', () => {
   ethereumTest(
-    "Ethereum: replays a recorded USDC to WETH Close on a fork-only reverse market and returns the unsold collateral",
+    'Ethereum: replays a recorded USDC to WETH Close on a fork-only reverse market and returns the unsold collateral',
     async ({ client }) => {
       const fork = client as AnvilTestClient;
-      const { blue, params, price, target, supplied, debt } =
-        await openEthereumClosePosition(fork);
+      const { blue, params, price, target, supplied, debt } = await openEthereumClosePosition(fork);
       await etchZeroExLeverageBundle(fork, bundle);
-      const market = fork
-        .extend(morphoViemExtension())
-        .morpho.blue(params, mainnet.id);
+      const market = fork.extend(morphoViemExtension()).morpho.blue(params, mainnet.id);
       const leverageData = await market.getLeverageData({ userAddress: user });
       const quote = await fetchZeroExQuote({
         chainId: mainnet.id,
-        kind: "closeKeepCollateral",
+        kind: 'closeKeepCollateral',
         marketParams: params,
         userAddress: user,
         amount: target,
         deadline: leverageDeadline(leverageData),
         slippage,
-        apiKey: "recorded",
+        apiKey: 'recorded',
         fetch: recordedZeroExFetch(ethereumResponse),
       });
       const close = market.close({
@@ -932,14 +885,11 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         now: leverageData.block.timestamp,
       });
       const tx = close.buildTx();
-      const { settler, maxCollateralIn, minLoanOut, oracleDeviation } =
-        tx.action.args;
+      const { settler, maxCollateralIn, minLoanOut, oracleDeviation } = tx.action.args;
       assert(settler != null);
       const tokens = [params.collateralToken, params.loanToken];
-      const balances = (account: Address) =>
-        readBalances(fork, { account, params });
-      const routerBalances = () =>
-        readSwapRouterBalances(fork, { tokens, settler });
+      const balances = (account: Address) => readBalances(fork, { account, params });
+      const routerBalances = () => readSwapRouterBalances(fork, { tokens, settler });
       const userBefore = await balances(user);
       const bundleBefore = await balances(bundle);
       const routerBefore = await routerBalances();
@@ -951,7 +901,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         await fork.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "position",
+          functionName: 'position',
           args: [params.id, user],
         }),
       ).toEqual([0n, 0n, 0n]);
@@ -963,11 +913,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       expect(flows.collateralSold).toBeLessThanOrEqual(maxCollateralIn);
       expect(oracleDeviation.oraclePrice).toBe(price);
       expect(
-        MathLib.mulDivDown(
-          flows.loanBought,
-          ORACLE_PRICE_SCALE,
-          flows.collateralSold,
-        ),
+        MathLib.mulDivDown(flows.loanBought, ORACLE_PRICE_SCALE, flows.collateralSold),
       ).toBeGreaterThanOrEqual(oracleDeviation.worstPrice);
       expect(await balances(user)).toEqual([
         userBefore[0] + flows.loanBought - debt,
@@ -979,7 +925,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
     leverageRoundTripTimeout,
   );
   recordedTest(
-    "error: a debt-free Close is refused with LeverageCloseWithoutDebtError, and the same Close encoded by hand reverts in its AllowanceHolder swap with nothing moved",
+    'error: a debt-free Close is refused with LeverageCloseWithoutDebtError, and the same Close encoded by hand reverts in its AllowanceHolder swap with nothing moved',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       await etchZeroExLeverageBundle(anvilClient, bundle);
@@ -987,19 +933,17 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         account: user,
         amount: collateral,
       });
-      const market = anvilClient
-        .extend(morphoViemExtension())
-        .morpho.blue(marketParams, base.id);
+      const market = anvilClient.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
       const leverageData = await market.getLeverageData({ userAddress: user });
       expect(leverageData.position.borrowShares).toBe(0n);
       expect(leverageData.position.collateral).toBe(collateral);
       const { timestamp: now } = await anvilClient.getBlock();
-      expect(() =>
-        market.close({ userAddress: user, leverageData, slippage, now }),
-      ).toThrow(LeverageCloseWithoutDebtError);
-      expect(() =>
-        market.close({ userAddress: user, leverageData, slippage, now }),
-      ).toThrow("market.withdrawCollateral (blueWithdrawCollateral)");
+      expect(() => market.close({ userAddress: user, leverageData, slippage, now })).toThrow(
+        LeverageCloseWithoutDebtError,
+      );
+      expect(() => market.close({ userAddress: user, leverageData, slippage, now })).toThrow(
+        'market.withdrawCollateral (blueWithdrawCollateral)',
+      );
 
       await sendInNextBlockAs(anvilClient, {
         from: user,
@@ -1008,9 +952,9 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       const before = await readAccountState(anvilClient, user);
       const bundleBefore = await readAccountState(anvilClient, bundle);
       // The zero bounds and empty swap data the SDK encoded for a debt-free Close before it refused one. Bundles
-      // 3bf5314 L180-L188: without debt the Close still withdraws the collateral and calls AllowanceHolder with the
+      // 9fc07a3 L180-L189: without debt the Close still withdraws the collateral and calls AllowanceHolder with the
       // signed swap data, which reverts on empty calldata.
-      const args = [marketParams, 0n, 0n, "0x", now + 3600n] as const;
+      const args = [marketParams, 0n, 0n, '0x', now + 3600n] as const;
       expect(
         await closeCallsAddress(anvilClient, {
           from: user,
@@ -1018,9 +962,9 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
           address: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS as Address,
         }),
       ).toBe(true);
-      expect(
-        await sendCloseAs(anvilClient, { from: user, args }),
-      ).toMatchObject({ status: "reverted" });
+      expect(await sendCloseAs(anvilClient, { from: user, args })).toMatchObject({
+        status: 'reverted',
+      });
       expect(await readAccountState(anvilClient, user)).toEqual(before);
       expect(await readAccountState(anvilClient, bundle)).toEqual(bundleBefore);
     },
@@ -1028,7 +972,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "replays a recorded exact-output quote against ZeroExLeverageBundlesV1 deployed at its taker",
+    'replays a recorded exact-output quote against ZeroExLeverageBundlesV1 deployed at its taker',
     async ({ client }) => {
       const flows = await closeRoundTrip(client as AnvilTestClient, {
         quoteFor: recordedCloseQuote,
@@ -1051,14 +995,14 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         from: user,
         txs: await close.getRequirements(),
       });
-      // The user becomes a smart account that batches calls: bundles 3bf5314 keeps its transient initiator set for
-      // the whole transaction (L36, L174-L175), so only one entrypoint call can succeed per transaction.
+      // The user becomes a smart account that batches calls: bundles 9fc07a3 keeps its transient initiator set for
+      // the whole transaction (L37, L175-L176), so only one entrypoint call can succeed per transaction.
       await anvilClient.setCode({ address: user, bytecode: batchAccountCode });
       const { data } = close.buildTx();
       const batch = (datas: readonly Hex[]) =>
         encodeFunctionData({
           abi: batchAccountAbi,
-          functionName: "exec",
+          functionName: 'exec',
           args: [bundle, datas],
         });
       const before = await readCloseState(anvilClient);
@@ -1067,14 +1011,13 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         .call({ account: user, to: user, data: batch([data, data]) })
         .catch((e: unknown) => e);
       assert(error instanceof BaseError);
-      const raw = error.walk(
-        (e) => typeof (e as { data?: unknown }).data === "string",
-      ) as { data?: Hex } | null;
+      const raw = error.walk((e) => typeof (e as { data?: unknown }).data === 'string') as {
+        data?: Hex;
+      } | null;
       assert(raw?.data !== undefined);
-      expect(
-        decodeErrorResult({ abi: zeroExLeverageBundlesV1Abi, data: raw.data })
-          .errorName,
-      ).toBe("Reentrancy");
+      expect(decodeErrorResult({ abi: zeroExLeverageBundlesV1Abi, data: raw.data }).errorName).toBe(
+        'Reentrancy',
+      );
 
       const wallet = createWalletClient({
         chain: anvilClient.chain,
@@ -1090,16 +1033,12 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         });
       const reverted = await send([data, data]);
       await anvilClient.mine({ blocks: 1 });
-      expect(
-        (await anvilClient.getTransactionReceipt({ hash: reverted })).status,
-      ).toBe("reverted");
+      expect((await anvilClient.getTransactionReceipt({ hash: reverted })).status).toBe('reverted');
       expect(await readCloseState(anvilClient)).toEqual(before);
 
       const hash = await send([data]);
       await anvilClient.mine({ blocks: 1 });
-      expect((await anvilClient.getTransactionReceipt({ hash })).status).toBe(
-        "success",
-      );
+      expect((await anvilClient.getTransactionReceipt({ hash })).status).toBe('success');
       const [, borrowShares] = (await readCloseState(anvilClient)).position;
       expect(borrowShares).toBe(0n);
     },
@@ -1107,7 +1046,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "S-11 behavior: a position past its LLTV at the oracle still closes, as neither the SDK nor Blue checks health: Blue clears the borrow shares before the repay callback withdraws the collateral",
+    'S-11 behavior: a position past its LLTV at the oracle still closes, as neither the SDK nor Blue checks health: Blue clears the borrow shares before the repay callback withdraws the collateral',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       // 100 USDC per WETH: the position's 1 WETH is worth about its 100 USDC debt, far past the 86% LLTV.
@@ -1134,7 +1073,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "[INV-14] [S-5] behavior: the recorded quote also closes through a bundle only registered with registerCustomAddresses, on its code check, requiring no token approval",
+    '[INV-14] [S-5] behavior: the recorded quote also closes through a bundle only registered with registerCustomAddresses, on its code check, requiring no token approval',
     async ({ client }) => {
       unshipZeroExLeverageBundle(base.id);
       try {
@@ -1150,19 +1089,16 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "S-10 behavior: while the oracle reverts, a Close with debt is refused with LeverageOraclePriceUnavailableError and the no-swap full-repay exit still returns all the collateral",
+    'S-10 behavior: while the oracle reverts, a Close with debt is refused with LeverageOraclePriceUnavailableError and the no-swap full-repay exit still returns all the collateral',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { blue } = getChainAddresses(base.id);
       await etchZeroExLeverageBundle(anvilClient, bundle);
-      const { market } = await openPositionClosableFor(
-        anvilClient,
-        closeBuyAmount,
-      );
+      const { market } = await openPositionClosableFor(anvilClient, closeBuyAmount);
       // PUSH1 0, PUSH1 0, REVERT: every oracle read reverts, as Blue's own would.
       await anvilClient.setCode({
         address: marketParams.oracle,
-        bytecode: "0x60006000fd",
+        bytecode: '0x60006000fd',
       });
       await anvilClient.deal({
         erc20: marketParams.loanToken,
@@ -1173,18 +1109,15 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       expect(leverageData.position.market.price).toBeUndefined();
       expect(leverageData.position.borrowShares).toBeGreaterThan(0n);
       const { timestamp: now } = await anvilClient.getBlock();
-      const quote = await recordedCloseQuote(
-        closeBuyAmount,
-        leverageDeadline(leverageData),
+      const quote = await recordedCloseQuote(closeBuyAmount, leverageDeadline(leverageData));
+      expect(() => market.close({ userAddress: user, leverageData, quote, slippage, now })).toThrow(
+        LeverageOraclePriceUnavailableError,
       );
-      expect(() =>
-        market.close({ userAddress: user, leverageData, quote, slippage, now }),
-      ).toThrow(LeverageOraclePriceUnavailableError);
 
       const userCollateralBefore = await anvilClient.readContract({
         address: marketParams.collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [user],
       });
       // Blue's health check returns true at zero borrow shares before it reads the price.
@@ -1198,7 +1131,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       });
       // The client signs nothing, so every requirement is a transaction.
       const requirements = (await exit.getRequirements()).map((requirement) => {
-        assert("data" in requirement);
+        assert('data' in requirement);
         return requirement;
       });
       await sendInNextBlockAs(anvilClient, {
@@ -1210,7 +1143,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         await anvilClient.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "position",
+          functionName: 'position',
           args: [marketParams.id, user],
         }),
       ).toEqual([0n, 0n, 0n]);
@@ -1218,7 +1151,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         (await anvilClient.readContract({
           address: marketParams.collateralToken,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [user],
         })) - userCollateralBefore,
       ).toBe(collateral);
@@ -1235,14 +1168,14 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
           maxCollateralIn,
           minLoanOut: (closeBuyAmount * 101n) / 100n,
         }),
-        errorName: "InsufficientOutput",
+        errorName: 'InsufficientOutput',
       });
     },
     leverageRoundTripTimeout,
   );
 
   recordedTest(
-    "maxIn error: a signed maxCollateralIn one wei below the AllowanceHolder amount makes the Close revert, and nothing moves",
+    'maxIn error: a signed maxCollateralIn one wei below the AllowanceHolder amount makes the Close revert, and nothing moves',
     async ({ client }) => {
       await expectCloseRevert(client as AnvilTestClient, {
         bounds: ({ maxCollateralIn, minLoanOut }) => ({
@@ -1252,7 +1185,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         // The bundle approves AllowanceHolder for exactly maxCollateralIn, so pulling the quoted amount fails in WETH's
         // transferFrom, which reverts without data. The bundle's and Settler's own checks (InsufficientOutput,
         // ExcessiveInput, TooMuchSlippage) all revert with a selector.
-        revertData: "0x",
+        revertData: '0x',
       });
     },
     leverageRoundTripTimeout,
@@ -1274,40 +1207,33 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       expect(userBefore.position[1]).toBeGreaterThan(0n);
       expect(userBefore.position[2]).toBe(collateral);
       const bundleBefore = await readAccountState(anvilClient, bundle);
-      const closes = [
-        decodeCloseArgs(close.buildTx().data),
-        craftedCloseArgs(collateral),
-      ];
+      const closes = [decodeCloseArgs(close.buildTx().data), craftedCloseArgs(collateral)];
 
       await anvilClient.impersonateAccount({ address: attacker });
       await anvilClient.setBalance({
         address: attacker,
-        value: parseUnits("1", 18),
+        value: parseUnits('1', 18),
       });
       const attackerBefore = await readAccountState(anvilClient, attacker);
       // Without a position of its own, the caller's Close takes the debt-free branch and withdraws zero collateral.
       for (const args of closes) {
-        expect(
-          await sendCloseAs(anvilClient, { from: attacker, args: args }),
-        ).toMatchObject({
-          status: "reverted",
-          errorName: "Error",
-          reason: "zero assets",
+        expect(await sendCloseAs(anvilClient, { from: attacker, args: args })).toMatchObject({
+          status: 'reverted',
+          errorName: 'Error',
+          reason: 'zero assets',
         });
       }
-      expect(await readAccountState(anvilClient, attacker)).toEqual(
-        attackerBefore,
-      );
+      expect(await readAccountState(anvilClient, attacker)).toEqual(attackerBefore);
 
-      // With its own debt-free position, the same Closes act on the caller's own collateral only. Bundles 3bf5314 runs
-      // the swap without debt (L186-L188): the replayed Close withdraws the caller's collateral, sells part of it for
+      // With its own debt-free position, the same Closes act on the caller's own collateral only. Bundles 9fc07a3 runs
+      // the swap without debt (L187-L189): the replayed Close withdraws the caller's collateral, sells part of it for
       // the user's buy amount and sends the loan tokens and the rest to the caller. The crafted one's swap asks Blue
       // to withdraw the user's collateral, which Blue refuses.
       await sendInNextBlockAs(anvilClient, {
         from: attacker,
         txs: [authorizeBundle],
       });
-      const attackerCollateral = parseUnits("0.1", 18);
+      const attackerCollateral = parseUnits('0.1', 18);
       const [replayed, crafted] = closes;
       assert(replayed !== undefined && crafted !== undefined);
 
@@ -1317,16 +1243,14 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       });
       const own = await readAccountState(anvilClient, attacker);
       expect(own.position).toEqual([0n, 0n, attackerCollateral]);
-      expect(
-        await sendCloseAs(anvilClient, { from: attacker, args: replayed }),
-      ).toEqual({ status: "success" });
+      expect(await sendCloseAs(anvilClient, { from: attacker, args: replayed })).toEqual({
+        status: 'success',
+      });
       const sold = await readAccountState(anvilClient, attacker);
       expect(sold.position).toEqual([0n, 0n, 0n]);
       expect(sold.balances[0]).toBeGreaterThan(own.balances[0]);
       expect(sold.balances[1]).toBeGreaterThan(own.balances[1]);
-      expect(sold.balances[1]).toBeLessThan(
-        own.balances[1] + attackerCollateral,
-      );
+      expect(sold.balances[1]).toBeLessThan(own.balances[1] + attackerCollateral);
       expect(await readAccountState(anvilClient, user)).toEqual(userBefore);
       expect(await readAccountState(anvilClient, bundle)).toEqual(bundleBefore);
 
@@ -1335,12 +1259,10 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         amount: attackerCollateral,
       });
       const funded = await readAccountState(anvilClient, attacker);
-      expect(
-        await sendCloseAs(anvilClient, { from: attacker, args: crafted }),
-      ).toMatchObject({
-        status: "reverted",
-        errorName: "Error",
-        reason: "unauthorized",
+      expect(await sendCloseAs(anvilClient, { from: attacker, args: crafted })).toMatchObject({
+        status: 'reverted',
+        errorName: 'Error',
+        reason: 'unauthorized',
       });
       expect(await readAccountState(anvilClient, attacker)).toEqual(funded);
       expect(await readAccountState(anvilClient, user)).toEqual(userBefore);
@@ -1363,13 +1285,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       });
       const { timestamp: now } = await anvilClient.getBlock();
       // The SDK refuses a debt-free Close, so the user's own one is encoded by hand.
-      const ownClose: CloseArgs = [
-        marketParams,
-        collateral,
-        0n,
-        "0x",
-        now + 3600n,
-      ];
+      const ownClose: CloseArgs = [marketParams, collateral, 0n, '0x', now + 3600n];
       await sendInNextBlockAs(anvilClient, {
         from: user,
         txs: [authorizeBundle],
@@ -1381,34 +1297,30 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       await anvilClient.impersonateAccount({ address: attacker });
       await anvilClient.setBalance({
         address: attacker,
-        value: parseUnits("1", 18),
+        value: parseUnits('1', 18),
       });
       const attackerBefore = await readAccountState(anvilClient, attacker);
 
       for (const args of [ownClose, craftedCloseArgs(collateral)]) {
-        expect(
-          await sendCloseAs(anvilClient, { from: attacker, args: args }),
-        ).toMatchObject({
-          status: "reverted",
-          errorName: "Error",
-          reason: "zero assets",
+        expect(await sendCloseAs(anvilClient, { from: attacker, args: args })).toMatchObject({
+          status: 'reverted',
+          errorName: 'Error',
+          reason: 'zero assets',
         });
       }
 
       expect(await readAccountState(anvilClient, user)).toEqual(userBefore);
-      expect(await readAccountState(anvilClient, attacker)).toEqual(
-        attackerBefore,
-      );
+      expect(await readAccountState(anvilClient, attacker)).toEqual(attackerBefore);
       expect(await readAccountState(anvilClient, bundle)).toEqual(bundleBefore);
 
       // The user's own Close reaches its collateral and fails later, in the swap, so the "zero assets" refusals above
       // came from the caller's empty position, not the setup.
-      expect(
-        await sendCloseAs(anvilClient, { from: user, args: ownClose }),
-      ).toMatchObject({ status: "reverted" });
-      expect(
-        (await sendCloseAs(anvilClient, { from: user, args: ownClose })).reason,
-      ).not.toBe("zero assets");
+      expect(await sendCloseAs(anvilClient, { from: user, args: ownClose })).toMatchObject({
+        status: 'reverted',
+      });
+      expect((await sendCloseAs(anvilClient, { from: user, args: ownClose })).reason).not.toBe(
+        'zero assets',
+      );
       expect(await readAccountState(anvilClient, user)).toEqual(userBefore);
     },
     leverageRoundTripTimeout,
@@ -1428,16 +1340,14 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         from: user,
         txs: [
           ...(await close.getRequirements()),
-          ...[marketParams.loanToken, marketParams.collateralToken].map(
-            (token) => ({
-              to: token,
-              data: encodeFunctionData({
-                abi: erc20Abi,
-                functionName: "approve",
-                args: [bundle, maxUint256],
-              }),
+          ...[marketParams.loanToken, marketParams.collateralToken].map((token) => ({
+            to: token,
+            data: encodeFunctionData({
+              abi: erc20Abi,
+              functionName: 'approve',
+              args: [bundle, maxUint256],
             }),
-          ),
+          })),
         ],
       });
       const readUser = async () => ({
@@ -1447,7 +1357,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
             anvilClient.readContract({
               address: token,
               abi: erc20Abi,
-              functionName: "allowance",
+              functionName: 'allowance',
               args: [user, bundle],
             }),
           ),
@@ -1472,7 +1382,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
             to: blue,
             data: encodeFunctionData({
               abi: blueAbi,
-              functionName: "setAuthorization",
+              functionName: 'setAuthorization',
               args: [bundle, true],
             }),
           },
@@ -1480,14 +1390,8 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
             to: blue,
             data: encodeFunctionData({
               abi: blueAbi,
-              functionName: "borrow",
-              args: [
-                marketParams,
-                leverageData.position.borrowAssets,
-                0n,
-                attacker,
-                attacker,
-              ],
+              functionName: 'borrow',
+              args: [marketParams, leverageData.position.borrowAssets, 0n, attacker, attacker],
             }),
           },
         ],
@@ -1523,10 +1427,9 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
         // The replay is a valid Close for the caller's own position, so it must land and repay the caller's debt; the
         // crafted call may revert, and its trace above shows it reached AllowanceHolder.
         if (replayed) {
-          expect(status).toBe("success");
-          const [, borrowShares, collateralLeft] = (
-            await readAccountState(anvilClient, attacker)
-          ).position;
+          expect(status).toBe('success');
+          const [, borrowShares, collateralLeft] = (await readAccountState(anvilClient, attacker))
+            .position;
           expect(borrowShares).toBe(0n);
           expect(collateralLeft).toBeLessThan(collateral);
         }
@@ -1538,7 +1441,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "error: a Close whose debt grew past the interest buffer between build and execution reverts, and nothing moves",
+    'error: a Close whose debt grew past the interest buffer between build and execution reverts, and nothing moves',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { close, leverageData } = await prepareClose(anvilClient, {
@@ -1555,10 +1458,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       // One wei more debt than the buffer covers, on top of the interest that accrues meanwhile.
       await sendInNextBlockAs(anvilClient, {
         from: user,
-        txs: [
-          ...(await close.getRequirements()),
-          blueCall("borrow", buffer + 1n),
-        ],
+        txs: [...(await close.getRequirements()), blueCall('borrow', buffer + 1n)],
       });
       const { position } = await anvilClient
         .extend(morphoViemExtension())
@@ -1572,7 +1472,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
           from: user,
           args: decodeCloseArgs(close.buildTx().data),
         }),
-      ).toMatchObject({ status: "reverted", reason: "transferFrom reverted" });
+      ).toMatchObject({ status: 'reverted', reason: 'transferFrom reverted' });
       expect(await readCloseState(anvilClient)).toEqual(before);
       expect(before.bundle[0]).toBe(0n);
     },
@@ -1580,7 +1480,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
   );
 
   recordedTest(
-    "behavior: with an hour of interest added to the debt, a Close sent at its deadline still repays everything, and fails with DeadlinePassed and nothing moved one second later",
+    'behavior: with an hour of interest added to the debt, a Close sent at its deadline still repays everything, and fails with DeadlinePassed and nothing moved one second later',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { close, leverageData, quote } = await prepareClose(anvilClient, {
@@ -1595,10 +1495,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
       // The buffer is four hours of interest at the data block's rate: add the hour a Close can wait for its deadline.
       await sendInNextBlockAs(anvilClient, {
         from: user,
-        txs: [
-          ...(await close.getRequirements()),
-          blueCall("borrow", buffer / 4n),
-        ],
+        txs: [...(await close.getRequirements()), blueCall('borrow', buffer / 4n)],
       });
       const args = decodeCloseArgs(close.buildTx().data);
       const deadline = args[4];
@@ -1614,7 +1511,7 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
           args: args,
           timestamp: deadline + 1n,
         }),
-      ).toMatchObject({ status: "reverted", errorName: "DeadlinePassed" });
+      ).toMatchObject({ status: 'reverted', errorName: 'DeadlinePassed' });
       expect(await readCloseState(anvilClient)).toEqual(before);
 
       await anvilClient.revert({ id: snapshot });
@@ -1624,14 +1521,12 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
           args: args,
           timestamp: deadline,
         }),
-      ).toEqual({ status: "success" });
+      ).toEqual({ status: 'success' });
       const after = await readCloseState(anvilClient);
       expect(after.position).toEqual([0n, 0n, 0n]);
       expect(after.bundle).toEqual(before.bundle);
       const flows = await readCloseFlows(anvilClient);
-      expect(flows.repaid).toBeGreaterThan(
-        leverageData.position.borrowAssets + buffer / 4n,
-      );
+      expect(flows.repaid).toBeGreaterThan(leverageData.position.borrowAssets + buffer / 4n);
       expect(flows.loanBought).toBe(closeBuyAmount);
       expect(flows.collateralSold).toBeLessThanOrEqual(quote.maxSellAmount);
       expect(after.user).toEqual([
@@ -1649,16 +1544,14 @@ describe.sequential("MorphoBlue.close round trip through 0x on Base and Ethereum
    * The gating Close round trip replays the recorded quote at its pinned block, and the S-29 and maxIn scenarios
    * cover a route that delivers too little.
    */
-  liveTest.skipIf(
-    liveBaseForkBlock == null || process.env.ZEROEX_LIVE_CLOSE !== "1",
-  )(
-    "closes with a live 0x quote against ZeroExLeverageBundlesV1 deployed at its taker",
+  liveTest.skipIf(liveBaseForkBlock == null || process.env.ZEROEX_LIVE_CLOSE !== '1')(
+    'closes with a live 0x quote against ZeroExLeverageBundlesV1 deployed at its taker',
     async ({ client }) => {
       await closeRoundTrip(client as AnvilTestClient, {
         quoteFor: (amount, deadline) =>
           fetchZeroExQuote({
             chainId: base.id,
-            kind: "closeKeepCollateral",
+            kind: 'closeKeepCollateral',
             marketParams,
             userAddress: user,
             amount,

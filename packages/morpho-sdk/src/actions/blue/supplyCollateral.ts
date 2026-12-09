@@ -1,15 +1,17 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   BlueSupplyCollateralAction,
   BundlesTokenRequirementSignature,
   Metadata,
   Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
+
 import {
   buildBlueSupplyCollateral,
   parseBlueSupplyCollateral,
-} from "./supplyCollateral.internal.js";
+} from './supplyCollateral.internal.js';
 
 /** Parameters for {@link blueSupplyCollateral}. */
 export interface BlueSupplyCollateralParams {

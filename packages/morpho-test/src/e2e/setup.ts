@@ -1,16 +1,12 @@
-import { ORACLE_PRICE_SCALE } from "@morpho-org/blue-sdk";
-import type { AnvilTestClient } from "@morpho-org/test";
-import {
-  type Address,
-  type Chain,
-  isAddressEqual,
-  numberToHex,
-  parseEther,
-} from "viem";
-import { E2E_ASSET_BYTECODE, E2E_ASSET_STORAGE, getE2eAsset } from "./asset.js";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { type Address, type Chain, isAddressEqual, numberToHex, parseEther } from 'viem';
+
+import { E2E_ASSET_BYTECODE, E2E_ASSET_STORAGE, getE2eAsset } from './asset.js';
 
 /** Address of the fixed-price oracle installed on every fork. */
-const E2E_ORACLE: Address = "0xE2E0000000000000000000000000000000000001";
+const E2E_ORACLE: Address = '0xE2E0000000000000000000000000000000000001';
 
 /**
  * Installs the E2E test asset code and storage at `address`.
@@ -18,10 +14,7 @@ const E2E_ORACLE: Address = "0xE2E0000000000000000000000000000000000001";
  * @param client - Anvil client whose `setCode` and `setStorageAt` write the asset.
  * @param address - Address where the E2E asset should be installed.
  */
-export const installE2eAsset = async (
-  client: AnvilTestClient<Chain>,
-  address: Address,
-) => {
+export const installE2eAsset = async (client: AnvilTestClient<Chain>, address: Address) => {
   await client.setCode({
     address,
     bytecode: E2E_ASSET_BYTECODE,
@@ -41,9 +34,7 @@ export const installE2eAsset = async (
  * @param client - Anvil client whose `setCode` writes the oracle at `E2E_ORACLE`.
  * @returns The registered oracle address.
  */
-export const installE2eOracle = async (
-  client: AnvilTestClient<Chain>,
-): Promise<Address> => {
+export const installE2eOracle = async (client: AnvilTestClient<Chain>): Promise<Address> => {
   // PUSH15 price; PUSH1 0; MSTORE; PUSH1 32; PUSH1 0; RETURN: answers `price()` with 1e36.
   await client.setCode({
     address: E2E_ORACLE,
@@ -55,9 +46,9 @@ export const installE2eOracle = async (
 /** Minimal ABI for wrapping native currency into wNative. */
 const wNativeDepositAbi = [
   {
-    type: "function",
-    name: "deposit",
-    stateMutability: "payable",
+    type: 'function',
+    name: 'deposit',
+    stateMutability: 'payable',
     inputs: [],
     outputs: [],
   },
@@ -84,9 +75,7 @@ export const wrapE2eNative = async (
     await client.deal({
       erc20: params.wNative,
       account,
-      amount:
-        (await client.balanceOf({ erc20: params.wNative, owner: account })) +
-        params.amount,
+      amount: (await client.balanceOf({ erc20: params.wNative, owner: account })) + params.amount,
     });
     if (
       isAddressEqual(params.wNative, getE2eAsset(client.chain.id).address) &&
@@ -94,30 +83,25 @@ export const wrapE2eNative = async (
     ) {
       await client.setBalance({
         address: params.wNative,
-        value:
-          (await client.getBalance({ address: params.wNative })) +
-          params.amount,
+        value: (await client.getBalance({ address: params.wNative })) + params.amount,
       });
     }
     return;
   }
 
   if (params.account == null) {
-    await client.deal({ amount: params.amount + parseEther("1") });
+    await client.deal({ amount: params.amount + parseEther('1') });
   } else {
     await client.setBalance({
       address: account,
-      value:
-        (await client.getBalance({ address: account })) +
-        params.amount +
-        parseEther("1"),
+      value: (await client.getBalance({ address: account })) + params.amount + parseEther('1'),
     });
   }
   await client.writeContract({
     account,
     address: params.wNative,
     abi: wNativeDepositAbi,
-    functionName: "deposit",
+    functionName: 'deposit',
     value: params.amount,
   });
 };

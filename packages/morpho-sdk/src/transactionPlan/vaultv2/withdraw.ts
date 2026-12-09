@@ -1,17 +1,18 @@
-import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import type { Client } from "viem";
-import { vaultV2Withdraw } from "../../actions/vaultV2/withdraw.js";
-import type { Transaction, VaultV2WithdrawAction } from "../../types/index.js";
-import { selectVaultPermit } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { prepareVaultWithdraw, type WithdrawPlanParams } from "../withdraw.js";
+import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import type { Transaction, VaultV2WithdrawAction } from '../../types/index.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV2Withdraw } from '../../actions/vaultV2/withdraw.js';
+import { selectVaultPermit } from '../permit.js';
+import { prepareVaultWithdraw, type WithdrawPlanParams } from '../withdraw.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Caller intent for a Vault V2 asset withdrawal, mirroring the Actions API withdraw inputs, plus the snapshot.
  */
-export interface VaultV2WithdrawPlanParams
-  extends WithdrawPlanParams<AccrualVaultV2> {}
+export interface VaultV2WithdrawPlanParams extends WithdrawPlanParams<AccrualVaultV2> {}
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -67,16 +68,21 @@ export async function prepareVaultV2Withdraw(
   client: Client,
   params: VaultV2WithdrawPlanParams,
 ): Promise<TransactionPlan> {
-  return prepareVaultWithdraw(client, { ...params, type: "vaultV2Withdraw" });
+  return prepareVaultWithdraw(client, { ...params, type: 'vaultV2Withdraw' });
 }
 
 /** @internal Encodes the withdrawal from its self-contained inputs and resolved signature requests. */
 export function buildVaultV2Withdraw(
-  action: Extract<Action, { type: "vaultV2Withdraw" }>,
+  action: Extract<Action, { type: 'vaultV2Withdraw' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2WithdrawAction>> {
-  const { requiredShareAllowance, chainId, account, assets, ...args } =
-    action.inputs;
+  const {
+    requiredShareAllowance: _requiredShareAllowance,
+    chainId,
+    account,
+    assets,
+    ...args
+  } = action.inputs;
   const permit = selectVaultPermit(action, requests);
   return vaultV2Withdraw({
     vault: { chainId, address: action.inputs.vault },

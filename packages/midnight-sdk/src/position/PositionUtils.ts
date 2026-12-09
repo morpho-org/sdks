@@ -1,16 +1,12 @@
-import {
-  type BigIntish,
-  MathLib,
-  MidnightPositionLib,
-} from "@morpho-org/morpho-ts";
+import { type BigIntish, MathLib, MidnightPositionLib } from '@morpho-org/morpho-ts';
 
 import type {
   CollateralParams,
   IMarket,
   IMarketParams,
   SettlementFeeCbps,
-} from "../market/Market.js";
-import type { IPosition } from "./Position.js";
+} from '../market/Market.js';
+import type { IPosition } from './Position.js';
 
 /**
  * Domain helpers for Midnight positions.
@@ -81,13 +77,10 @@ export namespace PositionUtils {
    * ```
    */
   export function getWithdrawable(params: {
-    readonly position: Pick<IPosition, "credit">;
-    readonly market: Pick<IMarket, "withdrawable">;
+    readonly position: Pick<IPosition, 'credit'>;
+    readonly market: Pick<IMarket, 'withdrawable'>;
   }) {
-    return MathLib.min(
-      BigInt(params.position.credit),
-      BigInt(params.market.withdrawable),
-    );
+    return MathLib.min(BigInt(params.position.credit), BigInt(params.market.withdrawable));
   }
 
   /**
@@ -169,9 +162,7 @@ export namespace PositionUtils {
       timestamp,
     });
 
-    const collateral = params.position.collateral.map((assets) =>
-      BigInt(assets),
-    );
+    const collateral = params.position.collateral.map((assets) => BigInt(assets));
     const collateralParams = params.market.params.collateralParams.map(
       (collateralParam) =>
         ({
@@ -218,8 +209,7 @@ export namespace PositionUtils {
         totalUnits: BigInt(params.market.totalUnits),
         lossFactor: marketLossFactor,
         withdrawable: BigInt(params.market.withdrawable),
-        continuousFeeCredit:
-          BigInt(params.market.continuousFeeCredit) + accruedFee,
+        continuousFeeCredit: BigInt(params.market.continuousFeeCredit) + accruedFee,
         settlementFeeCbps,
         continuousFee: params.market.continuousFee,
         tickSpacing: params.market.tickSpacing,

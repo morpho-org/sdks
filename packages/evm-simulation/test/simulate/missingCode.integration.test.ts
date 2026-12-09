@@ -1,25 +1,19 @@
-import { morphoViemExtension } from "@morpho-org/morpho-sdk";
-import { getChainAddress, getChainAddresses } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { expectFailClosed } from "@morpho-org/test/chaos";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { type Address, getAddress, isAddressEqual, parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
+import { morphoViemExtension } from '@morpho-org/morpho-sdk';
+import { getChainAddress, getChainAddresses } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { expectFailClosed } from '@morpho-org/test/chaos';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, getAddress, isAddressEqual, parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
 import {
   BlacklistViolationError,
   ConsumerLimitViolationError,
   SimulationValidationError,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
-import { deployIdleVaultV2 } from "../setup.js";
+} from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
+import { deployIdleVaultV2 } from '../setup.js';
 
 /**
  * Chaos S8: transactions that target a code-less address. `eth_simulateV1`
@@ -37,103 +31,93 @@ const test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const EOA: Address = getAddress("0x00000000000000000000000000000000DeaDBeef");
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const EOA: Address = getAddress('0x00000000000000000000000000000000DeaDBeef');
 
 const configFor = (client: { transport: { url?: string } }) =>
   simulationClientFor(client.transport.url, mainnet);
 
-describe.sequential("chaos: S8 missing contract", () => {
-  test("error: SimulationValidationError when the calldata target has no code", async ({
+describe.sequential('chaos: S8 missing contract', () => {
+  test('error: SimulationValidationError when the calldata target has no code', async ({
     client,
   }) => {
     const promise = simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
           to: EOA,
           // erc20 transfer(address,uint256)
-          data: "0xa9059cbb00000000000000000000000000000000000000000000000000000000deadbeef0000000000000000000000000000000000000000000000000000000000000001",
+          data: '0xa9059cbb00000000000000000000000000000000000000000000000000000000deadbeef0000000000000000000000000000000000000000000000000000000000000001',
         },
       ],
     });
 
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(SimulationValidationError);
-    const error = (await promise.catch(
-      (e: unknown) => e,
-    )) as SimulationValidationError;
-    expect(error.fieldErrors).toEqual([
-      `transactions[0].to: no contract code at ${EOA}`,
-    ]);
+    const error = (await promise.catch((e: unknown) => e)) as SimulationValidationError;
+    expect(error.fieldErrors).toEqual([`transactions[0].to: no contract code at ${EOA}`]);
   });
 
-  test("error: real contract wiped mid-session is rejected the same way", async ({
-    client,
-  }) => {
-    await client.setCode({ address: USDC, bytecode: "0x" });
+  test('error: real contract wiped mid-session is rejected the same way', async ({ client }) => {
+    await client.setCode({ address: USDC, bytecode: '0x' });
     const promise = simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
           to: USDC,
-          data: "0xa9059cbb00000000000000000000000000000000000000000000000000000000deadbeef0000000000000000000000000000000000000000000000000000000000000001",
+          data: '0xa9059cbb00000000000000000000000000000000000000000000000000000000deadbeef0000000000000000000000000000000000000000000000000000000000000001',
         },
       ],
     });
 
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(SimulationValidationError);
   });
 
-  test("default: value-only transfer to an EOA stays allowed", async ({
-    client,
-  }) => {
+  test('default: value-only transfer to an EOA stays allowed', async ({ client }) => {
     const result = await simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
           to: EOA,
-          data: "0x",
-          value: parseUnits("0.001", 18),
+          data: '0x',
+          value: parseUnits('0.001', 18),
         },
       ],
     });
     expect(result.simulationTxs).toHaveLength(1);
   });
 
-  test("unexpected contract: WETH9 runtime at the bundler on a native deposit", async ({
+  test('unexpected contract: WETH9 runtime at the bundler on a native deposit', async ({
     client,
   }) => {
     // The bundler holds *unexpected* code (WETH9 runtime). The getRequirements
     // code check passes (code is non-empty); the executed call absorbs the
     // deposit value, so the retention check rejects it as BlacklistViolationError.
-    const bundler = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+    const bundler = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
     const weth = getChainAddresses(mainnet.id).wNative!;
     const wethRuntime = await client.getCode({ address: weth });
-    expect(wethRuntime).not.toBe("0x");
+    expect(wethRuntime).not.toBe('0x');
     await client.setCode({
       address: bundler,
       bytecode: wethRuntime!,
     });
 
-    const morpho = client
-      .extend(morphoViemExtension({ supportSignature: false }))
-      .morpho.vaultV2(
-        "0xBb50A5341368751024ddf33385BA8cf61fE65FF9", // KpkWETHVaultV2
-        mainnet.id,
-      );
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho.vaultV2(
+      '0xBb50A5341368751024ddf33385BA8cf61fE65FF9', // KpkWETHVaultV2
+      mainnet.id,
+    );
     const vaultData = await morpho.getData();
     const action = morpho.deposit({
-      nativeAmount: parseUnits("0.001", 18),
+      nativeAmount: parseUnits('0.001', 18),
       userAddress: client.account.address,
       vaultData,
     });
@@ -141,7 +125,7 @@ describe.sequential("chaos: S8 missing contract", () => {
     await action.getRequirements();
     const tx = action.buildTx();
     const promise = simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,
@@ -151,20 +135,20 @@ describe.sequential("chaos: S8 missing contract", () => {
         },
       ],
     });
-    await expectFailClosed(promise, "config");
+    await expectFailClosed(promise, 'config');
     await expect(promise).rejects.toBeInstanceOf(BlacklistViolationError);
   });
 
-  test("unexpected contract: USDC runtime at the bundler fails the declared deposit limits", async ({
+  test('unexpected contract: USDC runtime at the bundler fails the declared deposit limits', async ({
     client,
   }) => {
     // The bundler holds USDC's runtime: its proxy fallback resolves to an
     // implementation slot that is empty at this address, so the deposit call
     // executes as a no-op success. Only the caller-declared outcome limits
     // expose it.
-    const bundler = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+    const bundler = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
     const usdcRuntime = await client.getCode({ address: USDC });
-    expect(usdcRuntime).not.toBe("0x");
+    expect(usdcRuntime).not.toBe('0x');
     await client.setCode({ address: bundler, bytecode: usdcRuntime! });
 
     const vault = await deployIdleVaultV2(client, USDC);
@@ -172,14 +156,14 @@ describe.sequential("chaos: S8 missing contract", () => {
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.vaultV2(vault, mainnet.id);
     const vaultData = await morpho.getData();
-    const assets = parseUnits("1", 6);
+    const assets = parseUnits('1', 6);
     const action = morpho.deposit({
       amount: assets,
       userAddress: client.account.address,
       vaultData,
     });
     for (const requirement of await action.getRequirements()) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -193,7 +177,7 @@ describe.sequential("chaos: S8 missing contract", () => {
       limits: {
         operations: [
           {
-            type: "vaultV2Deposit",
+            type: 'vaultV2Deposit',
             vault,
             account: client.account.address,
             slippageTolerance: 0n,
@@ -210,19 +194,19 @@ describe.sequential("chaos: S8 missing contract", () => {
         },
       ],
     });
-    await expectFailClosed(promise, "revert");
+    await expectFailClosed(promise, 'revert');
     await expect(promise).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   });
 
-  test("accepted residual: unexpected code that no-ops without declared limits", async ({
+  test('accepted residual: unexpected code that no-ops without declared limits', async ({
     client,
   }) => {
     // Same unexpected-code setup with no declared limits: the no-op call
     // resolves and the user receives no vault shares. This pins the
     // documented residual — tightening it must be a deliberate change.
-    const bundler = getChainAddress(mainnet.id, "bundles.vaultBundlesV1");
+    const bundler = getChainAddress(mainnet.id, 'bundles.vaultBundlesV1');
     const usdcRuntime = await client.getCode({ address: USDC });
-    expect(usdcRuntime).not.toBe("0x");
+    expect(usdcRuntime).not.toBe('0x');
     await client.setCode({ address: bundler, bytecode: usdcRuntime! });
 
     const vault = await deployIdleVaultV2(client, USDC);
@@ -230,14 +214,14 @@ describe.sequential("chaos: S8 missing contract", () => {
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.vaultV2(vault, mainnet.id);
     const vaultData = await morpho.getData();
-    const assets = parseUnits("1", 6);
+    const assets = parseUnits('1', 6);
     const action = morpho.deposit({
       amount: assets,
       userAddress: client.account.address,
       vaultData,
     });
     for (const requirement of await action.getRequirements()) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -248,7 +232,7 @@ describe.sequential("chaos: S8 missing contract", () => {
     await client.deal({ erc20: USDC, amount: assets });
     const tx = action.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      limits: "none",
+      limits: 'none',
       transactions: [
         {
           from: client.account.address,

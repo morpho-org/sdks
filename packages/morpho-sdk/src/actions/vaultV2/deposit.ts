@@ -1,8 +1,9 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { parseUint256 } from "../../helpers/parse.js";
-import { validateNativeVaultAsset } from "../../helpers/validate.js";
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { parseUint256 } from '../../helpers/parse.js';
+import { validateNativeVaultAsset } from '../../helpers/validate.js';
 import {
   type BundlesFundingArgs,
   type BundlesTokenRequirementSignature,
@@ -11,14 +12,14 @@ import {
   type Transaction,
   UnexpectedRequirementSignatureError,
   type VaultV2DepositAction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   finalizeVaultBundlesV1Transaction,
   getBundlesReferralFeeAssets,
   getBundlesTokenPermit,
   normalizeBundlesCommonParams,
   resolveBundlesFunding,
-} from "../bundles/common.js";
+} from '../bundles/common.js';
 
 /** Parameters for {@link vaultV2Deposit}. */
 export interface VaultV2DepositParams {
@@ -42,13 +43,13 @@ export interface VaultV2DepositParams {
 declare const vaultV2DepositInput: unique symbol;
 /** Validated deposit values without a carried signature. @internal */
 export interface VaultV2DepositInput {
-  readonly vault: Readonly<VaultV2DepositParams["vault"]>;
+  readonly vault: Readonly<VaultV2DepositParams['vault']>;
   readonly userAddress: Address;
   readonly funding: { readonly assets: bigint; readonly value: bigint };
   readonly maxSharePrice: bigint;
   readonly common: ReturnType<typeof normalizeBundlesCommonParams>;
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV2DepositParams["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV2DepositParams['args']['requirementSignature'];
   readonly [vaultV2DepositInput]: true;
 }
 
@@ -125,28 +126,21 @@ export const vaultV2Deposit = (
   buildVaultV2Deposit(parseVaultV2DepositInput(params));
 
 /** Constructs the complete standalone deposit from raw funding and bounds. @internal */
-export const parseVaultV2DepositInput = (
-  params: VaultV2DepositParams,
-): VaultV2DepositInput => {
+export const parseVaultV2DepositInput = (params: VaultV2DepositParams): VaultV2DepositInput => {
   const funding = resolveBundlesFunding(params.args);
   if (params.args.maxSharePrice <= 0n) {
-    throw new NonPositiveInputError("maxSharePrice", params.args.maxSharePrice);
+    throw new NonPositiveInputError('maxSharePrice', params.args.maxSharePrice);
   }
   // Check ABI bounds after both positive-only checks, preserving first-error order.
-  parseUint256(funding.value > 0n ? "nativeAmount" : "amount", funding.assets);
-  const maxSharePrice = parseUint256(
-    "maxSharePrice",
-    params.args.maxSharePrice,
-  );
+  parseUint256(funding.value > 0n ? 'nativeAmount' : 'amount', funding.assets);
+  const maxSharePrice = parseUint256('maxSharePrice', params.args.maxSharePrice);
   if (funding.value > 0n) {
     // Native deposits must wrap the vault's underlying asset.
     validateNativeVaultAsset(params.vault.chainId, params.vault.asset);
   }
   // Standalone native/signature exclusivity precedes common-field validation.
   if (funding.value > 0n && params.args.requirementSignature != null) {
-    throw new UnexpectedRequirementSignatureError(
-      params.args.requirementSignature.action.type,
-    );
+    throw new UnexpectedRequirementSignatureError(params.args.requirementSignature.action.type);
   }
   const common = normalizeBundlesCommonParams(params.args);
   return {
@@ -167,13 +161,9 @@ export const parseVaultV2DepositInput = (
 /** Encodes parsed funding and binds the supplied token signature. @internal */
 export const buildVaultV2Deposit = (
   parsed: VaultV2DepositInput,
-  signatures: Pick<
-    VaultV2DepositParams["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV2DepositParams['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV2DepositAction>> => {
-  const { funding, common, maxSharePrice, vault, userAddress, metadata } =
-    parsed;
+  const { funding, common, maxSharePrice, vault, userAddress, metadata } = parsed;
   const params = {
     vault,
     args: {
@@ -185,19 +175,11 @@ export const buildVaultV2Deposit = (
   };
   // Signatures are supplied independently of parsed funding.
   if (funding.value > 0n && signatures.requirementSignature != null) {
-    throw new UnexpectedRequirementSignatureError(
-      signatures.requirementSignature.action.type,
-    );
+    throw new UnexpectedRequirementSignatureError(signatures.requirementSignature.action.type);
   }
-  const referralFeeAssets = getBundlesReferralFeeAssets(
-    funding.assets,
-    common.referralFeePct,
-  );
+  const referralFeeAssets = getBundlesReferralFeeAssets(funding.assets, common.referralFeePct);
   const netAssets = funding.assets - referralFeeAssets;
-  const spender = getChainAddress(
-    params.vault.chainId,
-    "bundles.vaultBundlesV1",
-  );
+  const spender = getChainAddress(params.vault.chainId, 'bundles.vaultBundlesV1');
   const tokenPermit = getBundlesTokenPermit({
     userAddress: params.args.userAddress,
     token: params.vault.asset,
@@ -210,7 +192,7 @@ export const buildVaultV2Deposit = (
     value: funding.value,
     data: encodeFunctionData({
       abi: vaultBundlesV1Abi,
-      functionName: "vaultBundlesV1Deposit",
+      functionName: 'vaultBundlesV1Deposit',
       args: [
         params.vault.address,
         funding.assets,
@@ -222,7 +204,7 @@ export const buildVaultV2Deposit = (
       ],
     }),
     action: {
-      type: "vaultV2Deposit",
+      type: 'vaultV2Deposit',
       args: {
         vault: params.vault.address,
         amount: funding.assets,

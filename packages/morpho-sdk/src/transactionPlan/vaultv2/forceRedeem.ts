@@ -1,54 +1,51 @@
-import { MarketUtils } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { vaultV2ForceRedeem } from "../../actions/vaultV2/forceRedeem.js";
+import type { Address, Client } from 'viem';
+
+import { MarketUtils } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+
 import type {
   ReferenceTimestampParams,
   Transaction,
   VaultV2ForceRedeemAction,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
+} from '../../types/index.js';
+import type { Action, TransactionPlan } from '../types.js';
+
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { vaultV2ForceRedeem } from '../../actions/vaultV2/forceRedeem.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
 
 /** @internal Validates the stored force-redeem action's plain input shape. */
-export function validateForceRedeemPlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateForceRedeemPlanAction(action: Record<string, unknown>, path: string): void {
   const inputPath = `${path}.inputs`;
   const inputs = getPlanObject(action.inputs, inputPath);
   validatePlanFields(inputs, {
     path: inputPath,
-    fields: { vault: "address", deallocations: "array" },
+    fields: { vault: 'address', deallocations: 'array' },
   });
   validatePlanFields(getPlanObject(inputs.redeem, `${inputPath}.redeem`), {
     path: `${inputPath}.redeem`,
-    fields: { shares: "uint256 bigint" },
+    fields: { shares: 'uint256 bigint' },
   });
   for (const [index, value] of (inputs.deallocations as unknown[]).entries()) {
     const entryPath = `${inputPath}.deallocations[${index}]`;
     const entry = getPlanObject(value, entryPath);
     validatePlanFields(entry, {
       path: entryPath,
-      fields: { adapter: "address", assets: "uint256 bigint" },
+      fields: { adapter: 'address', assets: 'uint256 bigint' },
     });
     if (entry.marketParams !== undefined) {
-      validatePlanFields(
-        getPlanObject(entry.marketParams, `${entryPath}.marketParams`),
-        {
-          path: `${entryPath}.marketParams`,
-          fields: {
-            loanToken: "address",
-            collateralToken: "address",
-            oracle: "address",
-            irm: "address",
-            lltv: "uint256 bigint",
-          },
+      validatePlanFields(getPlanObject(entry.marketParams, `${entryPath}.marketParams`), {
+        path: `${entryPath}.marketParams`,
+        fields: {
+          loanToken: 'address',
+          collateralToken: 'address',
+          oracle: 'address',
+          irm: 'address',
+          lltv: 'uint256 bigint',
         },
-      );
+      });
     }
   }
 }
@@ -59,26 +56,31 @@ export function validateForceRedeemPlanAction(
  * No approval or signature is needed.
  * @example
  * ```ts
+ * import type { VaultV2ForceRedeemPlanParams } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
+ * import { mainnet } from "viem/chains";
+ *
+ * declare const account: Address; // Non-zero share owner.
+ * declare const adapter: Address; // The vault's adapter to force-deallocate from.
+ * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
  * const params: VaultV2ForceRedeemPlanParams = {
- *   vaultAddress, chainId: 1, account, shares: 100n,
+ *   vaultAddress: keyrockUsdcVaultV2, chainId: mainnet.id, account, shares: 100n,
  *   deallocations: [{ adapter, assets: 100n }],
  * };
  * ```
  * @deprecated Use `VaultV2ForceWithdrawPlanParams` with `prepareVaultV2ForceWithdraw`. Will be removed in the next major.
  */
 export interface VaultV2ForceRedeemPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   readonly vaultAddress: Address;
   readonly shares: bigint;
   /** Fixed, ordered asset deallocations executed before redeeming. Include any required penalty buffer. */
   readonly deallocations: Extract<
     Action,
-    { type: "vaultV2ForceRedeem" }
-  >["inputs"]["deallocations"];
+    { type: 'vaultV2ForceRedeem' }
+  >['inputs']['deallocations'];
 }
 
 /**
@@ -136,30 +138,28 @@ export async function prepareVaultV2ForceRedeem(
     ...planHeader({ chainId: params.chainId, account: params.account }, intent),
     steps: [
       {
-        id: "vaultV2ForceRedeem",
-        label: "Force redeem from vault",
+        id: 'vaultV2ForceRedeem',
+        label: 'Force redeem from vault',
         action: {
-          type: "vaultV2ForceRedeem",
+          type: 'vaultV2ForceRedeem',
           inputs: {
             chainId: params.chainId,
             account: params.account,
             vault: params.vaultAddress,
             redeem: { shares: params.shares },
-            deallocations: params.deallocations.map(
-              ({ adapter, assets, marketParams }) => ({
-                adapter,
-                assets,
-                ...(marketParams && {
-                  marketParams: {
-                    loanToken: marketParams.loanToken,
-                    collateralToken: marketParams.collateralToken,
-                    oracle: marketParams.oracle,
-                    irm: marketParams.irm,
-                    lltv: marketParams.lltv,
-                  },
-                }),
+            deallocations: params.deallocations.map(({ adapter, assets, marketParams }) => ({
+              adapter,
+              assets,
+              ...(marketParams && {
+                marketParams: {
+                  loanToken: marketParams.loanToken,
+                  collateralToken: marketParams.collateralToken,
+                  oracle: marketParams.oracle,
+                  irm: marketParams.irm,
+                  lltv: marketParams.lltv,
+                },
               }),
-            ),
+            })),
           },
         },
       },
@@ -174,25 +174,22 @@ export async function prepareVaultV2ForceRedeem(
 
 /** @internal Encodes the fixed multicall through the same action as the forceRedeem handle. */
 export function buildVaultV2ForceRedeem(
-  action: Extract<Action, { type: "vaultV2ForceRedeem" }>,
+  action: Extract<Action, { type: 'vaultV2ForceRedeem' }>,
 ): Readonly<Transaction<VaultV2ForceRedeemAction>> {
   return vaultV2ForceRedeem({
     vault: { address: action.inputs.vault },
     args: {
-      deallocations: action.inputs.deallocations.map(
-        ({ adapter, assets, marketParams }) => ({
-          adapter,
-          amount: assets,
-          ...(marketParams && {
-            marketParams: {
-              ...marketParams,
-              id: MarketUtils.getMarketId(marketParams),
-              liquidationIncentiveFactor:
-                MarketUtils.getLiquidationIncentiveFactor(marketParams),
-            },
-          }),
+      deallocations: action.inputs.deallocations.map(({ adapter, assets, marketParams }) => ({
+        adapter,
+        amount: assets,
+        ...(marketParams && {
+          marketParams: {
+            ...marketParams,
+            id: MarketUtils.getMarketId(marketParams),
+            liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(marketParams),
+          },
         }),
-      ),
+      })),
       redeem: {
         shares: action.inputs.redeem.shares,
         recipient: action.inputs.account,

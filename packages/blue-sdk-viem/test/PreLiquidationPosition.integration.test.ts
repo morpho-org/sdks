@@ -3,25 +3,26 @@ import {
   getChainAddresses,
   PreLiquidationParams,
   PreLiquidationPosition,
-} from "@morpho-org/blue-sdk";
-import { markets } from "@morpho-org/morpho-test";
-import { testAccount } from "@morpho-org/test";
-import { maxUint256, parseUnits } from "viem";
-import { describe, expect } from "vitest";
+} from '@morpho-org/blue-sdk';
+import { markets } from '@morpho-org/morpho-test';
+import { testAccount } from '@morpho-org/test';
+import { maxUint256, parseUnits } from 'viem';
+import { describe, expect } from 'vitest';
+
 import {
   blueAbi,
   fetchMarket,
   fetchPreLiquidationPosition,
   preLiquidationFactoryAbi,
-} from "../src/index.js";
-import { preLiquidationTest } from "./setup.js";
+} from '../src/index.js';
+import { preLiquidationTest } from './setup.js';
 
 const { blue } = getChainAddresses(ChainId.EthMainnet);
 const { usdt_wbtc } = markets[ChainId.EthMainnet];
 
-const supplyAssets = parseUnits("10", 6);
-const borrowShares = parseUnits("7", 12);
-const collateral = parseUnits("1", 8);
+const supplyAssets = parseUnits('10', 6);
+const borrowShares = parseUnits('7', 12);
+const collateral = parseUnits('1', 8);
 
 const supplier = testAccount(1);
 
@@ -31,13 +32,13 @@ const preLiquidationParams = new PreLiquidationParams({
   preLCF2: 800000000000000000n,
   preLIF1: 1010000000000000000n,
   preLIF2: 1010000000000000000n,
-  preLiquidationOracle: "0x008bF4B1cDA0cc9f0e882E0697f036667652E1ef",
+  preLiquidationOracle: '0x008bF4B1cDA0cc9f0e882E0697f036667652E1ef',
 });
 
-const preLiquidationAddress = "0x0341B93DCB3b27FD4E2A6890cF06D67f64d9Ac8E";
+const preLiquidationAddress = '0x0341B93DCB3b27FD4E2A6890cF06D67f64d9Ac8E';
 
-describe("augment/Position", () => {
-  preLiquidationTest("should fetch position", async ({ client }) => {
+describe('augment/Position', () => {
+  preLiquidationTest('should fetch position', async ({ client }) => {
     await client.deal({
       erc20: usdt_wbtc.loanToken,
       account: supplier.address,
@@ -52,8 +53,8 @@ describe("augment/Position", () => {
       account: supplier,
       address: blue,
       abi: blueAbi,
-      functionName: "supply",
-      args: [usdt_wbtc, supplyAssets, 0n, supplier.address, "0x"],
+      functionName: 'supply',
+      args: [usdt_wbtc, supplyAssets, 0n, supplier.address, '0x'],
     });
 
     await client.deal({
@@ -67,33 +68,27 @@ describe("augment/Position", () => {
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "supplyCollateral",
-      args: [usdt_wbtc, collateral, client.account.address, "0x"],
+      functionName: 'supplyCollateral',
+      args: [usdt_wbtc, collateral, client.account.address, '0x'],
     });
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "borrow",
-      args: [
-        { ...usdt_wbtc },
-        0n,
-        borrowShares,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...usdt_wbtc }, 0n, borrowShares, client.account.address, client.account.address],
     });
 
     await client.writeContract({
-      address: "0x6FF33615e792E35ed1026ea7cACCf42D9BF83476",
+      address: '0x6FF33615e792E35ed1026ea7cACCf42D9BF83476',
       abi: preLiquidationFactoryAbi,
-      functionName: "createPreLiquidation",
+      functionName: 'createPreLiquidation',
       args: [usdt_wbtc.id, { ...preLiquidationParams }],
     });
 
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "setAuthorization",
+      functionName: 'setAuthorization',
       args: [preLiquidationAddress, true],
     });
 

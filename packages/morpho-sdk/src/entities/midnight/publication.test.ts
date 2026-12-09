@@ -1,4 +1,4 @@
-import { UnknownDataError } from "@morpho-org/blue-sdk";
+import { UnknownDataError } from '@morpho-org/blue-sdk';
 import {
   type IOffer,
   Market,
@@ -9,25 +9,20 @@ import {
   RateRatifierV1,
   RateRatifierV1BoundOverflowError,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
-import {
-  decodeFunctionData,
-  encodeFunctionResult,
-  type Hex,
-  maxUint256,
-  parseAbi,
-} from "viem";
-import { arc, base, tempo } from "viem/chains";
-import { describe, expect, test } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
+import { decodeFunctionData, encodeFunctionResult, type Hex, maxUint256, parseAbi } from 'viem';
+import { arc, base, tempo } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightBaseOffer,
   midnightChainId,
   midnightMarket,
-} from "../../../test/fixtures/midnight.js";
-import { ChainIdMismatchError } from "../../types/index.js";
+} from '../../../test/fixtures/midnight.js';
+import { ChainIdMismatchError } from '../../types/index.js';
 import {
   MidnightMarketLiquidationCursorNotEnabledError,
   MidnightMarketLltvNotEnabledError,
@@ -43,18 +38,18 @@ import {
   MidnightOfferRateBoundUnreachableError,
   MidnightOfferTickSpacingError,
   MidnightOfferZeroPriceSellError,
-} from "../../types/midnightPublicationError.js";
+} from '../../types/midnightPublicationError.js';
 import {
   fetchMidnightMakerOfferStates,
   type MidnightMakerOfferState,
   validateMidnightMakerOfferCallbacks,
   validateMidnightMakerOfferStates,
-} from "./publication.js";
+} from './publication.js';
 
-const priceRatifier = getChainAddress(midnightChainId, "priceRatifierV1");
-const rateRatifier = getChainAddress(midnightChainId, "rateRatifierV1");
+const priceRatifier = getChainAddress(midnightChainId, 'priceRatifierV1');
+const rateRatifier = getChainAddress(midnightChainId, 'rateRatifierV1');
 const maturity = 2_000n;
-const group = `0x${"11".repeat(32)}` as const;
+const group = `0x${'11'.repeat(32)}` as const;
 
 const marketParams = (marketMaturity = maturity) =>
   new MarketParams({ ...midnightMarket, maturity: marketMaturity });
@@ -89,33 +84,25 @@ const uncheckedOffer = (overrides: Partial<IOffer> = {}) =>
 
 const priceTree = (...offers: readonly Offer[]) =>
   Tree.create({
-    type: "priceV1",
+    type: 'priceV1',
     entries: offers.map((entry) => ({ offer: entry })),
   });
 
 const rateTree = (entryOffer: Offer, rate: bigint) =>
   Tree.create({
-    type: "rateV1",
+    type: 'rateV1',
     entries: [{ offer: entryOffer, rate }],
   });
 
 const defaultContinuousFeeAbi = parseAbi([
-  "function defaultContinuousFee(address loanToken) view returns (uint32)",
+  'function defaultContinuousFee(address loanToken) view returns (uint32)',
 ]);
 
 const market = (
   overrides: {
     readonly tickSpacing?: number;
     readonly continuousFee?: number;
-    readonly settlementFeeCbps?: readonly [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
+    readonly settlementFeeCbps?: readonly [number, number, number, number, number, number, number];
   } = {},
 ) =>
   new Market({
@@ -129,9 +116,7 @@ const market = (
     tickSpacing: overrides.tickSpacing ?? 4,
   });
 
-const state = (
-  overrides: Partial<MidnightMakerOfferState> = {},
-): MidnightMakerOfferState => ({
+const state = (overrides: Partial<MidnightMakerOfferState> = {}): MidnightMakerOfferState => ({
   consumed: 0n,
   tickSpacing: 4,
   continuousFee: 0n,
@@ -148,7 +133,7 @@ const validate = (params: {
   readonly offer: Offer;
   readonly state?: MidnightMakerOfferState;
   readonly now?: bigint;
-  readonly marketCreationTime?: "expiry" | "now";
+  readonly marketCreationTime?: 'expiry' | 'now';
 }) =>
   validateMidnightMakerOfferStates({
     tree: priceTree(params.offer),
@@ -157,8 +142,8 @@ const validate = (params: {
     marketCreationTime: params.marketCreationTime,
   });
 
-describe("validateMidnightMakerOfferStates", () => {
-  test("rejects missing offer state with a named error", () => {
+describe('validateMidnightMakerOfferStates', () => {
+  test('rejects missing offer state with a named error', () => {
     expect(() =>
       validateMidnightMakerOfferStates({
         tree: priceTree(offer()),
@@ -168,35 +153,31 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(UnknownDataError);
   });
 
-  test("rejects expiry equal to now and accepts expiry one second later", () => {
-    expect(() => validate({ offer: offer({ expiry: 1_000n }) })).toThrow(
-      MidnightOfferExpiredError,
-    );
+  test('rejects expiry equal to now and accepts expiry one second later', () => {
+    expect(() => validate({ offer: offer({ expiry: 1_000n }) })).toThrow(MidnightOfferExpiredError);
     expect(() => validate({ offer: offer({ expiry: 1_001n }) })).not.toThrow();
   });
 
-  test("rejects expiry after market maturity", () => {
+  test('rejects expiry after market maturity', () => {
     expect(() => validate({ offer: offer({ expiry: maturity + 1n }) })).toThrow(
       MidnightOfferExpiryAfterMaturityError,
     );
   });
 
-  test("rejects a fully consumed group but allows a partially consumed group", () => {
-    expect(() =>
-      validate({ offer: offer(), state: state({ consumed: 100n }) }),
-    ).toThrow(MidnightOfferGroupConsumedError);
+  test('rejects a fully consumed group but allows a partially consumed group', () => {
+    expect(() => validate({ offer: offer(), state: state({ consumed: 100n }) })).toThrow(
+      MidnightOfferGroupConsumedError,
+    );
     expect(() =>
       validate({
         offer: offer({ maxUnits: 0n, maxAssets: 100n }),
         state: state({ consumed: 2n ** 128n - 1n }),
       }),
     ).toThrow(MidnightOfferGroupConsumedError);
-    expect(() =>
-      validate({ offer: offer(), state: state({ consumed: 40n }) }),
-    ).not.toThrow();
+    expect(() => validate({ offer: offer(), state: state({ consumed: 40n }) })).not.toThrow();
   });
 
-  test("allows an unused buy capacity below the settlement fee", () => {
+  test('allows an unused buy capacity below the settlement fee', () => {
     const lowPriceBuy = offer({
       buy: true,
       tick: 6_744n,
@@ -208,16 +189,14 @@ describe("validateMidnightMakerOfferStates", () => {
         offer: lowPriceBuy,
         state: state({
           market: market({
-            settlementFeeCbps: [
-              10_000, 10_000, 10_000, 10_000, 10_000, 10_000, 10_000,
-            ],
+            settlementFeeCbps: [10_000, 10_000, 10_000, 10_000, 10_000, 10_000, 10_000],
           }),
         }),
       }),
     ).not.toThrow();
   });
 
-  test("rejects ticks that do not match market spacing", () => {
+  test('rejects ticks that do not match market spacing', () => {
     const error = (() => {
       try {
         validate({
@@ -233,13 +212,13 @@ describe("validateMidnightMakerOfferStates", () => {
     expect(error).toMatchObject({ tickSpacing: 4 });
   });
 
-  test("rejects continuous fees above the offer cap", () => {
-    expect(() =>
-      validate({ offer: offer(), state: state({ continuousFee: 1n }) }),
-    ).toThrow(MidnightOfferContinuousFeeCapBelowMarketFeeError);
+  test('rejects continuous fees above the offer cap', () => {
+    expect(() => validate({ offer: offer(), state: state({ continuousFee: 1n }) })).toThrow(
+      MidnightOfferContinuousFeeCapBelowMarketFeeError,
+    );
   });
 
-  test("rejects an uncreated market whose default fee exceeds the offer cap", () => {
+  test('rejects an uncreated market whose default fee exceeds the offer cap', () => {
     expect(() =>
       validate({
         offer: offer(),
@@ -252,13 +231,11 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferContinuousFeeCapBelowMarketFeeError);
   });
 
-  test("rejects zero-price sells", () => {
-    expect(() => validate({ offer: offer({ tick: 0n }) })).toThrow(
-      MidnightOfferZeroPriceSellError,
-    );
+  test('rejects zero-price sells', () => {
+    expect(() => validate({ offer: offer({ tick: 0n }) })).toThrow(MidnightOfferZeroPriceSellError);
   });
 
-  test("rejects unreachable Rate V1 sell bounds", () => {
+  test('rejects unreachable Rate V1 sell bounds', () => {
     const unreachableSell = offer({
       tick: 5_000n,
       ratifier: rateRatifier,
@@ -272,7 +249,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferRateBoundUnreachableError);
   });
 
-  test("rejects an overflowing Rate V1 sell bound", () => {
+  test('rejects an overflowing Rate V1 sell bound', () => {
     const sell = offer({ tick: 5_000n, ratifier: rateRatifier });
     expect(() =>
       validateMidnightMakerOfferStates({
@@ -283,7 +260,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferRateBoundUnreachableError);
   });
 
-  test("matches Rate V1 sell overflow boundaries at tMax and tMax + 1", () => {
+  test('matches Rate V1 sell overflow boundaries at tMax and tMax + 1', () => {
     const rates = [maxUint256 / 600n, maxUint256 / 300n, maxUint256 / 150n];
     const maxSafeNumerator = maxUint256 - 10n ** 36n - 10n ** 18n + 1n;
 
@@ -328,7 +305,7 @@ describe("validateMidnightMakerOfferStates", () => {
     }
   });
 
-  test("allows a Rate V1 sell when its bound overflow clears before expiry", () => {
+  test('allows a Rate V1 sell when its bound overflow clears before expiry', () => {
     const sell = offer({
       tick: 5_000n,
       expiry: 1_500n,
@@ -343,7 +320,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).not.toThrow();
   });
 
-  test("rejects a Rate V1 sell when its bound overflow clears after expiry", () => {
+  test('rejects a Rate V1 sell when its bound overflow clears after expiry', () => {
     const sell = offer({
       tick: 5_000n,
       expiry: 1_400n,
@@ -358,7 +335,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferRateBoundUnreachableError);
   });
 
-  test("allows a buy that becomes fillable at expiry", () => {
+  test('allows a buy that becomes fillable at expiry', () => {
     const expiryBuy = offer({
       buy: true,
       expiry: maturity,
@@ -374,7 +351,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).not.toThrow();
   });
 
-  test("rejects a Rate V1 buy that is unacceptable even at expiry", () => {
+  test('rejects a Rate V1 buy that is unacceptable even at expiry', () => {
     const expiryBuy = offer({
       buy: true,
       expiry: 1_500n,
@@ -390,7 +367,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferRateBoundUnreachableError);
   });
 
-  test("rejects reduce-only offers without the matching position", () => {
+  test('rejects reduce-only offers without the matching position', () => {
     expect(() =>
       validate({
         offer: offer({ buy: true, reduceOnly: true }),
@@ -405,7 +382,7 @@ describe("validateMidnightMakerOfferStates", () => {
     ).toThrow(MidnightOfferNoCreditError);
   });
 
-  test("checks uncreated-market maturity against the latest creation time", () => {
+  test('checks uncreated-market maturity against the latest creation time', () => {
     const maxTimeToMaturity = 100n * 365n * 86_400n;
     expect(() =>
       validate({
@@ -425,7 +402,7 @@ describe("validateMidnightMakerOfferStates", () => {
       validate({
         offer: offer({ market: marketParams(1_000n + maxTimeToMaturity) }),
         state: state({ tickSpacing: 0 }),
-        marketCreationTime: "now",
+        marketCreationTime: 'now',
       }),
     ).not.toThrow();
     expect(() =>
@@ -434,12 +411,12 @@ describe("validateMidnightMakerOfferStates", () => {
           market: marketParams(1_000n + maxTimeToMaturity + 1n),
         }),
         state: state({ tickSpacing: 0 }),
-        marketCreationTime: "now",
+        marketCreationTime: 'now',
       }),
     ).toThrow(MidnightMarketMaturityTooFarError);
   });
 
-  test("checks uncreated-market collateral settings", () => {
+  test('checks uncreated-market collateral settings', () => {
     expect(() =>
       validate({
         offer: offer(),
@@ -461,25 +438,23 @@ describe("validateMidnightMakerOfferStates", () => {
   });
 });
 
-describe("validateMidnightMakerOfferCallbacks", () => {
-  test("rejects nonzero callbacks and allows the zero address", () => {
+describe('validateMidnightMakerOfferCallbacks', () => {
+  test('rejects nonzero callbacks and allows the zero address', () => {
     expect(() =>
-      validateMidnightMakerOfferCallbacks([
-        offer({ callback: midnightAddresses.maker }),
-      ]),
+      validateMidnightMakerOfferCallbacks([offer({ callback: midnightAddresses.maker })]),
     ).toThrow(MidnightOfferCallbackNotSupportedError);
     expect(() =>
       validateMidnightMakerOfferCallbacks([
-        offer({ callback: "0x0000000000000000000000000000000000000000" }),
+        offer({ callback: '0x0000000000000000000000000000000000000000' }),
       ]),
     ).not.toThrow();
   });
 });
 
-describe("fetchMidnightMakerOfferStates", () => {
-  test("rejects an RPC chain mismatch before any state reads", async () => {
+describe('fetchMidnightMakerOfferStates', () => {
+  test('rejects an RPC chain mismatch before any state reads', async () => {
     const handle = createMockClient(base);
-    handle.request.mockResolvedValue("0x1");
+    handle.request.mockResolvedValue('0x1');
 
     await expect(
       fetchMidnightMakerOfferStates({
@@ -488,12 +463,10 @@ describe("fetchMidnightMakerOfferStates", () => {
         tree: priceTree(offer()),
       }),
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-      "eth_chainId",
-    ]);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   });
 
-  test.for([base, arc, tempo])("reads pinned state on $name", async (chain) => {
+  test.for([base, arc, tempo])('reads pinned state on $name', async (chain) => {
     const secondCursor = 300_000_000_000_000_000n;
     const twoCollateralMarket = new MarketParams({
       ...midnightMarket,
@@ -502,7 +475,7 @@ describe("fetchMidnightMakerOfferStates", () => {
         midnightMarket.collateralParams[0]!,
         {
           ...midnightMarket.collateralParams[0]!,
-          token: "0x0000000000000000000000000000000000007100",
+          token: '0x0000000000000000000000000000000000007100',
           liquidationCursor: secondCursor,
         },
       ],
@@ -515,95 +488,79 @@ describe("fetchMidnightMakerOfferStates", () => {
     const tree = priceTree(uncreatedOffer, createdOffer);
     const uncreatedMarketId = MarketUtils.toId(twoCollateralMarket);
     const handle = createMockClient(chain);
-    if (chain.id !== base.id)
-      expect(chain.contracts?.multicall3).toBeUndefined();
+    if (chain.id !== base.id) expect(chain.contracts?.multicall3).toBeUndefined();
     const block = {
-      baseFeePerGas: "0x0",
-      difficulty: "0x0",
-      extraData: "0x",
-      gasLimit: "0x1c9c380",
-      gasUsed: "0x0",
-      hash: `0x${"01".repeat(32)}`,
-      logsBloom: `0x${"00".repeat(256)}`,
+      baseFeePerGas: '0x0',
+      difficulty: '0x0',
+      extraData: '0x',
+      gasLimit: '0x1c9c380',
+      gasUsed: '0x0',
+      hash: `0x${'01'.repeat(32)}`,
+      logsBloom: `0x${'00'.repeat(256)}`,
       miner: midnightAddresses.maker,
-      mixHash: `0x${"02".repeat(32)}`,
-      nonce: "0x0000000000000000",
-      number: "0x1396",
-      parentHash: `0x${"03".repeat(32)}`,
-      receiptsRoot: `0x${"04".repeat(32)}`,
-      sha3Uncles: `0x${"05".repeat(32)}`,
-      stateRoot: `0x${"06".repeat(32)}`,
-      timestamp: "0x3e8",
-      totalDifficulty: "0x0",
+      mixHash: `0x${'02'.repeat(32)}`,
+      nonce: '0x0000000000000000',
+      number: '0x1396',
+      parentHash: `0x${'03'.repeat(32)}`,
+      receiptsRoot: `0x${'04'.repeat(32)}`,
+      sha3Uncles: `0x${'05'.repeat(32)}`,
+      stateRoot: `0x${'06'.repeat(32)}`,
+      timestamp: '0x3e8',
+      totalDifficulty: '0x0',
       transactions: [],
-      transactionsRoot: `0x${"07".repeat(32)}`,
+      transactionsRoot: `0x${'07'.repeat(32)}`,
     };
     let failReads = false;
     handle.request.mockImplementation(async ({ method, params }) => {
-      if (method === "eth_chainId") return `0x${chain.id.toString(16)}`;
-      if (method === "eth_blockNumber") return "0x1396";
-      if (method === "eth_getBlockByNumber") return block;
-      if (method === "eth_getCode") return "0x01";
-      if (method === "eth_call") {
-        if (failReads) throw new Error("Midnight read unavailable");
+      if (method === 'eth_chainId') return `0x${chain.id.toString(16)}`;
+      if (method === 'eth_blockNumber') return '0x1396';
+      if (method === 'eth_getBlockByNumber') return block;
+      if (method === 'eth_getCode') return '0x01';
+      if (method === 'eth_call') {
+        if (failReads) throw new Error('Midnight read unavailable');
         const transaction = params?.[0] as { data: Hex };
         const call = decodeFunctionData({
           abi: midnightAbi,
           data: transaction.data,
         });
         switch (call.functionName) {
-          case "marketState": {
-            const uncreated =
-              call.args[0].toLowerCase() === uncreatedMarketId.toLowerCase();
+          case 'marketState': {
+            const uncreated = call.args[0].toLowerCase() === uncreatedMarketId.toLowerCase();
             return encodeFunctionResult({
               abi: midnightAbi,
-              functionName: "marketState",
-              result: [
-                1n,
-                0n,
-                0n,
-                0n,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                uncreated ? 0 : 4,
-              ],
+              functionName: 'marketState',
+              result: [1n, 0n, 0n, 0n, 0, 0, 0, 0, 0, 0, 0, 0, uncreated ? 0 : 4],
             });
           }
-          case "defaultContinuousFee":
+          case 'defaultContinuousFee':
             return encodeFunctionResult({
               abi: defaultContinuousFeeAbi,
-              functionName: "defaultContinuousFee",
+              functionName: 'defaultContinuousFee',
               result: 37,
             });
-          case "consumed":
+          case 'consumed':
             return encodeFunctionResult({
               abi: midnightAbi,
-              functionName: "consumed",
+              functionName: 'consumed',
               result: 0n,
             });
-          case "credit":
-          case "debt":
+          case 'credit':
+          case 'debt':
             return encodeFunctionResult({
               abi: midnightAbi,
               functionName: call.functionName,
               result: 1n,
             });
-          case "isLltvEnabled":
+          case 'isLltvEnabled':
             return encodeFunctionResult({
               abi: midnightAbi,
-              functionName: "isLltvEnabled",
+              functionName: 'isLltvEnabled',
               result: true,
             });
-          case "isLiquidationCursorEnabled":
+          case 'isLiquidationCursorEnabled':
             return encodeFunctionResult({
               abi: midnightAbi,
-              functionName: "isLiquidationCursorEnabled",
+              functionName: 'isLiquidationCursorEnabled',
               result: call.args[0] !== secondCursor,
             });
           default:
@@ -628,25 +585,21 @@ describe("fetchMidnightMakerOfferStates", () => {
       { tickSpacing: 0, continuousFee: 37n },
       { tickSpacing: 4, continuousFee: 0n },
     ]);
-    const ethCalls = handle.request.mock.calls.filter(
-      ([{ method }]) => method === "eth_call",
-    );
+    const ethCalls = handle.request.mock.calls.filter(([{ method }]) => method === 'eth_call');
     const ethGetCodeCalls = handle.request.mock.calls.filter(
-      ([{ method }]) => method === "eth_getCode",
+      ([{ method }]) => method === 'eth_getCode',
     );
     expect(ethCalls).not.toHaveLength(0);
     expect(
       ethCalls.every(
         ([{ params }]) =>
           (params as [{ to: string }])[0].to.toLowerCase() ===
-          getChainAddress(chain.id, "midnight").toLowerCase(),
+          getChainAddress(chain.id, 'midnight').toLowerCase(),
       ),
     ).toBe(true);
     expect(ethGetCodeCalls).not.toHaveLength(0);
     expect(
-      [...ethCalls, ...ethGetCodeCalls].every(
-        ([{ params }]) => params?.[1] === "0x139e",
-      ),
+      [...ethCalls, ...ethGetCodeCalls].every(([{ params }]) => params?.[1] === '0x139e'),
     ).toBe(true);
     let error: unknown;
     try {
@@ -654,9 +607,7 @@ describe("fetchMidnightMakerOfferStates", () => {
     } catch (cause) {
       error = cause;
     }
-    expect(error).toBeInstanceOf(
-      MidnightMarketLiquidationCursorNotEnabledError,
-    );
+    expect(error).toBeInstanceOf(MidnightMarketLiquidationCursorNotEnabledError);
     expect(error).toMatchObject({
       index: 0,
       liquidationCursor: secondCursor,
@@ -669,6 +620,6 @@ describe("fetchMidnightMakerOfferStates", () => {
         tree,
         blockNumber: 5_022n,
       }),
-    ).rejects.toThrow("Midnight read unavailable");
+    ).rejects.toThrow('Midnight read unavailable');
   });
 });

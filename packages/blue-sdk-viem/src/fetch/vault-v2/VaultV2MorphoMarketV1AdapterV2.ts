@@ -1,3 +1,5 @@
+import type { Address, Client } from 'viem';
+
 import {
   AccrualVaultV2MorphoMarketV1AdapterV2,
   getChainAddresses,
@@ -5,24 +7,22 @@ import {
   UnknownFactory,
   UnknownOfFactory,
   VaultV2MorphoMarketV1AdapterV2,
-} from "@morpho-org/blue-sdk";
-import { fromEntries } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import {
-  morphoMarketV1AdapterV2Abi,
-  morphoMarketV1AdapterV2FactoryAbi,
-} from "../../abis.js";
-import { readDeploylessContract } from "../../deployless.js";
-import { isUnknownOfFactoryError } from "../../error.js";
+} from '@morpho-org/blue-sdk';
+import { fromEntries } from '@morpho-org/morpho-ts';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../../types.js';
+
+import { morphoMarketV1AdapterV2Abi, morphoMarketV1AdapterV2FactoryAbi } from '../../abis.js';
+import { readDeploylessContract } from '../../deployless.js';
+import { isUnknownOfFactoryError } from '../../error.js';
 import {
   abi,
   code,
   deployedCode,
-} from "../../queries/vault-v2/GetVaultV2MorphoMarketV1AdapterV2.js";
-import type { DeploylessFetchParameters } from "../../types.js";
-import { catchRevertOnly, isTransportError } from "../../utils.js";
-import { fetchMarket } from "../Market.js";
+} from '../../queries/vault-v2/GetVaultV2MorphoMarketV1AdapterV2.js';
+import { catchRevertOnly, isTransportError } from '../../utils.js';
+import { fetchMarket } from '../Market.js';
 
 /**
  * Fetches a MorphoMarketV1AdapterV2 used by VaultV2.
@@ -58,15 +58,13 @@ import { fetchMarket } from "../Market.js";
  *   await fetchVaultV2MorphoMarketV1AdapterV2(adapterAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultV2MorphoMarketV1AdapterV2(
   address: Address,
   client: Client,
   { deployless = true, ...parameters }: DeploylessFetchParameters = {},
 ) {
-  const { morphoMarketV1AdapterV2Factory } = getChainAddresses(
-    await getChainId(client),
-  );
+  const { morphoMarketV1AdapterV2Factory } = getChainAddresses(await getChainId(client));
 
   /* v8 ignore next: V8 does not credit this guard's empty false branch; both paths are tested. */
   if (!morphoMarketV1AdapterV2Factory) {
@@ -80,28 +78,20 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
         abi,
         code,
         deployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [address, morphoMarketV1AdapterV2Factory],
       });
 
       return new VaultV2MorphoMarketV1AdapterV2({
         ...adapter,
-        marketIds: [
-          ...adapter.marketSupplyShares.map(
-            ({ marketId }) => marketId as MarketId,
-          ),
-        ],
+        marketIds: [...adapter.marketSupplyShares.map(({ marketId }) => marketId as MarketId)],
         supplyShares: fromEntries(
-          // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
-          adapter.marketSupplyShares.map(({ marketId, supplyShares }) => [
-            marketId,
-            supplyShares,
-          ]),
+          adapter.marketSupplyShares.map(({ marketId, supplyShares }) => [marketId, supplyShares]),
         ),
         address,
       });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
       if (isUnknownOfFactoryError(error)) {
@@ -110,46 +100,41 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
     }
   }
 
-  const [
-    isMorphoMarketV1AdapterV2,
-    parentVault,
-    skimRecipient,
-    marketIdsLength,
-    adaptiveCurveIrm,
-  ] = await Promise.all([
-    readContract(client, {
-      ...parameters,
-      address: morphoMarketV1AdapterV2Factory,
-      abi: morphoMarketV1AdapterV2FactoryAbi,
-      functionName: "isMorphoMarketV1AdapterV2",
-      args: [address],
-    }) // Factory may not have been deployed at requested block tag.
-      .catch(catchRevertOnly(false)),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoMarketV1AdapterV2Abi,
-      functionName: "parentVault",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoMarketV1AdapterV2Abi,
-      functionName: "skimRecipient",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoMarketV1AdapterV2Abi,
-      functionName: "marketIdsLength",
-    }),
-    readContract(client, {
-      ...parameters,
-      address,
-      abi: morphoMarketV1AdapterV2Abi,
-      functionName: "adaptiveCurveIrm",
-    }),
-  ]);
+  const [isMorphoMarketV1AdapterV2, parentVault, skimRecipient, marketIdsLength, adaptiveCurveIrm] =
+    await Promise.all([
+      readContract(client, {
+        ...parameters,
+        address: morphoMarketV1AdapterV2Factory,
+        abi: morphoMarketV1AdapterV2FactoryAbi,
+        functionName: 'isMorphoMarketV1AdapterV2',
+        args: [address],
+      }) // Factory may not have been deployed at requested block tag.
+        .catch(catchRevertOnly(false)),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoMarketV1AdapterV2Abi,
+        functionName: 'parentVault',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoMarketV1AdapterV2Abi,
+        functionName: 'skimRecipient',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoMarketV1AdapterV2Abi,
+        functionName: 'marketIdsLength',
+      }),
+      readContract(client, {
+        ...parameters,
+        address,
+        abi: morphoMarketV1AdapterV2Abi,
+        functionName: 'adaptiveCurveIrm',
+      }),
+    ]);
 
   if (!isMorphoMarketV1AdapterV2) {
     throw new UnknownOfFactory(morphoMarketV1AdapterV2Factory, address);
@@ -163,7 +148,7 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
           ...parameters,
           address,
           abi: morphoMarketV1AdapterV2Abi,
-          functionName: "marketIds",
+          functionName: 'marketIds',
           args: [BigInt(i)],
         }) as Promise<MarketId>,
     ),
@@ -178,7 +163,7 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
             ...parameters,
             address,
             abi: morphoMarketV1AdapterV2Abi,
-            functionName: "supplyShares",
+            functionName: 'supplyShares',
             args: [marketId],
           }),
         ] as const,
@@ -228,21 +213,15 @@ export async function fetchVaultV2MorphoMarketV1AdapterV2(
  *   await fetchAccrualVaultV2MorphoMarketV1AdapterV2(adapterAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVaultV2MorphoMarketV1AdapterV2(
   address: Address,
   client: Client,
   parameters: DeploylessFetchParameters = {},
 ) {
-  const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(
-    address,
-    client,
-    parameters,
-  );
+  const adapter = await fetchVaultV2MorphoMarketV1AdapterV2(address, client, parameters);
   const markets = await Promise.all(
-    adapter.marketIds.map((marketId) =>
-      fetchMarket(marketId, client, parameters),
-    ),
+    adapter.marketIds.map((marketId) => fetchMarket(marketId, client, parameters)),
   );
 
   return new AccrualVaultV2MorphoMarketV1AdapterV2(adapter, markets);

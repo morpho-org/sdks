@@ -1,6 +1,6 @@
-import { ChainId, MathLib } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Address, maxUint96 } from "viem";
+import { ChainId, MathLib } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Address, maxUint96 } from 'viem';
 
 /** Maximum forward accrual window for vault deposits and V1-to-V2 migration, in seconds. */
 export const VAULT_DEPOSIT_MAX_DEADLINE_SECONDS = 604_800n;
@@ -136,21 +136,19 @@ export const DEFAULT_SUPPLY_TARGET_UTILIZATION = 90_0000000000000000n;
  */
 export const APPROVE_ONLY_ONCE_TOKENS: Partial<Record<number, Address[]>> = {
   [ChainId.EthMainnet]: [
-    "0xdAC17F958D2ee523a2206206994597C13D831ec7", // USDT
-    "0xD533a949740bb3306d119CC777fa900bA034cd52", // CRV
+    '0xdAC17F958D2ee523a2206206994597C13D831ec7', // USDT
+    '0xD533a949740bb3306d119CC777fa900bA034cd52', // CRV
   ],
 };
 
 /**
  * Token-specific maximum approval amounts for tokens that cannot use uint256 max.
  */
-export const MAX_TOKEN_APPROVALS: Partial<
-  Record<number, Record<Address, bigint>>
-> = {
+export const MAX_TOKEN_APPROVALS: Partial<Record<number, Record<Address, bigint>>> = {
   [ChainId.EthMainnet]: {
-    "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984": maxUint96, // UNI
-    "0xfAbA6f8e4a5E8Ab82F62fe7C39859FA577269BE3": maxUint96, // ONDO
-    "0xc00e94Cb662C3520282E6f5717214004A7f26888": maxUint96, // COMP
-    "0x6f40d4A6237C257fff2dB00FA0510DeEECd303eb": maxUint96, // FLUID
+    '0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984': maxUint96, // UNI
+    '0xfAbA6f8e4a5E8Ab82F62fe7C39859FA577269BE3': maxUint96, // ONDO
+    '0xc00e94Cb662C3520282E6f5717214004A7f26888': maxUint96, // COMP
+    '0x6f40d4A6237C257fff2dB00FA0510DeEECd303eb': maxUint96, // FLUID
   },
 };

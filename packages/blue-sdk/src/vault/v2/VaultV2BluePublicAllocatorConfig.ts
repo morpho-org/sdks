@@ -1,5 +1,6 @@
-import type { Address, BigIntish } from "../../types.js";
-import { VaultV2BluePublicAllocatorConfigUtils } from "./VaultV2BluePublicAllocatorConfigUtils.js";
+import type { Address, BigIntish } from '../../types.js';
+
+import { VaultV2BluePublicAllocatorConfigUtils } from './VaultV2BluePublicAllocatorConfigUtils.js';
 
 /** Plain input shape for one Vault V2's BluePublicAllocator configuration. */
 export interface IVaultV2BluePublicAllocatorConfig {
@@ -25,9 +26,7 @@ export interface IVaultV2BluePublicAllocatorConfig {
  * });
  * ```
  */
-export class VaultV2BluePublicAllocatorConfig
-  implements IVaultV2BluePublicAllocatorConfig
-{
+export class VaultV2BluePublicAllocatorConfig implements IVaultV2BluePublicAllocatorConfig {
   /** Configured Vault V2 address. */
   public readonly vault: Address;
   /** Whether the allocator may pull the vault's idle assets into a Blue market. */
@@ -40,11 +39,7 @@ export class VaultV2BluePublicAllocatorConfig
    *
    * @param config - Plain allocator configuration.
    */
-  public constructor({
-    vault,
-    canPullFromIdle,
-    penalty,
-  }: IVaultV2BluePublicAllocatorConfig) {
+  public constructor({ vault, canPullFromIdle, penalty }: IVaultV2BluePublicAllocatorConfig) {
     this.vault = vault;
     this.canPullFromIdle = canPullFromIdle;
     this.penalty = penalty;

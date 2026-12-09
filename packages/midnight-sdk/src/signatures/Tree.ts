@@ -1,18 +1,8 @@
-import { type BigIntish, deepFreeze } from "@morpho-org/morpho-ts";
-import type { Hash } from "viem";
-import type { MempoolPayloadValidationSuccess } from "../api/types.js";
-import { InvalidTreeError } from "../errors.js";
-import { Offer, type OfferStruct, OfferUtils } from "../offers/index.js";
-import { PriceRatifierV1 } from "./PriceRatifierV1.js";
-import { RateRatifierV1 } from "./RateRatifierV1.js";
-import { Ratifier } from "./Ratifier.js";
-import {
-  type TreeCreateParams,
-  type TreeInput,
-  type TreeMempoolValidateParams,
-  type TreeProof,
-  TreeUtils,
-} from "./TreeUtils.js";
+import type { Hash } from 'viem';
+
+import { type BigIntish, deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { MempoolPayloadValidationSuccess } from '../api/types.js';
 import type {
   AnyTree,
   AnyTreeSnapshot,
@@ -22,7 +12,20 @@ import type {
   TreeEntry,
   TreeSnapshot,
   TypedTreeMempoolValidateParams,
-} from "./treeTypes.js";
+} from './treeTypes.js';
+
+import { InvalidTreeError } from '../errors.js';
+import { Offer, type OfferStruct, OfferUtils } from '../offers/index.js';
+import { PriceRatifierV1 } from './PriceRatifierV1.js';
+import { RateRatifierV1 } from './RateRatifierV1.js';
+import { Ratifier } from './Ratifier.js';
+import {
+  type TreeCreateParams,
+  type TreeInput,
+  type TreeMempoolValidateParams,
+  type TreeProof,
+  TreeUtils,
+} from './TreeUtils.js';
 
 export type {
   RatifierTreeInput,
@@ -33,7 +36,7 @@ export type {
   TreeMempoolValidateParams,
   TreeMempoolValidateRatification,
   TreeProof,
-} from "./TreeUtils.js";
+} from './TreeUtils.js';
 
 /**
  * Maker-side Merkle tree used by Midnight ratifiers.
@@ -100,14 +103,11 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
 
   private constructor(type: K, descriptor: TreeData<TreeEntry<K>>) {
     this.type = type;
-    this.offers = Object.freeze(
-      descriptor.offers.map((offer) => Offer.from(offer)),
-    );
+    this.offers = Object.freeze(descriptor.offers.map((offer) => Offer.from(offer)));
     this.entries = deepFreeze(structuredClone(descriptor.entries));
-    const entries: readonly TreeEntry<RatifierKind | undefined>[] =
-      this.entries;
+    const entries: readonly TreeEntry<RatifierKind | undefined>[] = this.entries;
     this.paddedOffers = Object.freeze(
-      entries.map((entry) => ("offer" in entry ? entry.offer : entry)),
+      entries.map((entry) => ('offer' in entry ? entry.offer : entry)),
     );
     this.leaves = Object.freeze([...descriptor.leaves]);
     this.root = descriptor.root;
@@ -165,7 +165,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    */
   public static from<T extends AnyTree | AnyTreeSnapshot | TreeCreateRequest>(
     tree: T,
-  ): Extract<AnyTree, { readonly type: T["type"] }>;
+  ): Extract<AnyTree, { readonly type: T['type'] }>;
   /**
    * Resolves an untagged standard tree or legacy creation input.
    * @deprecated Pass a tagged TreeCreateRequest or a route-typed Tree instead.
@@ -188,17 +188,12 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
       return tree;
     }
     // Portable snapshots resume through descriptor validation instead of rebuilding.
-    if (
-      !Array.isArray(tree) &&
-      "entries" in tree &&
-      "leaves" in tree &&
-      "root" in tree
-    ) {
-      return "type" in tree && tree.type != null
+    if (!Array.isArray(tree) && 'entries' in tree && 'leaves' in tree && 'root' in tree) {
+      return 'type' in tree && tree.type != null
         ? Tree.fromDescriptor(tree as AnyTreeSnapshot)
         : Tree.fromDescriptor(tree as TreeSnapshot<undefined>);
     }
-    if ("type" in tree && tree.type != null) {
+    if ('type' in tree && tree.type != null) {
       return Tree.create(tree);
     }
     return Tree.create(Array.isArray(tree) ? tree : [tree]);
@@ -259,7 +254,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    */
   public static create<R extends TreeCreateRequest>(
     params: R,
-  ): Extract<AnyTree, { readonly type: R["type"] }>;
+  ): Extract<AnyTree, { readonly type: R['type'] }>;
   /**
    * Creates a legacy tree compatible with Ecrecover and Setter.
    * @deprecated Pass `{ type, entries }` to select a ratifier explicitly.
@@ -276,20 +271,18 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    * ```
    */
   public static create(params: TreeCreateParams): Tree;
-  public static create(
-    params: TreeCreateRequest | TreeCreateParams,
-  ): AnyTree | Tree {
-    if ("type" in params) {
+  public static create(params: TreeCreateRequest | TreeCreateParams): AnyTree | Tree {
+    if ('type' in params) {
       const descriptor = TreeUtils.buildDescriptor(params);
       switch (descriptor.type) {
-        case "ecrecover":
-          return new Tree("ecrecover", descriptor);
-        case "setter":
-          return new Tree("setter", descriptor);
-        case "priceV1":
-          return new Tree("priceV1", descriptor);
-        case "rateV1":
-          return new Tree("rateV1", descriptor);
+        case 'ecrecover':
+          return new Tree('ecrecover', descriptor);
+        case 'setter':
+          return new Tree('setter', descriptor);
+        case 'priceV1':
+          return new Tree('priceV1', descriptor);
+        case 'rateV1':
+          return new Tree('rateV1', descriptor);
       }
     }
     const offers = TreeUtils.normalizeEntries(params);
@@ -340,16 +333,16 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
    */
   public static fromDescriptor<D extends AnyTreeSnapshot>(
     descriptor: D,
-  ): Extract<AnyTree, { readonly type: D["type"] }>;
+  ): Extract<AnyTree, { readonly type: D['type'] }>;
   public static fromDescriptor(descriptor: TreeSnapshot<undefined>): Tree;
   public static fromDescriptor(
     descriptor: AnyTreeSnapshot | TreeSnapshot<undefined>,
   ): AnyTree | Tree {
     switch (descriptor.type) {
-      case "priceV1":
+      case 'priceV1':
         // Validate caller-controlled hashes, offers and padding before constructing an instance.
         PriceRatifierV1.buildProof({ tree: descriptor, leafIndex: 0n });
-        return new Tree("priceV1", {
+        return new Tree('priceV1', {
           ...descriptor,
           entries: descriptor.entries.map((entry, index) => ({
             allowedTaker: entry.allowedTaker,
@@ -359,10 +352,10 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
                 : entry.offer,
           })),
         });
-      case "rateV1":
+      case 'rateV1':
         // Validate caller-controlled hashes, offers and padding before constructing an instance.
         RateRatifierV1.buildProof({ tree: descriptor, leafIndex: 0n });
-        return new Tree("rateV1", {
+        return new Tree('rateV1', {
           ...descriptor,
           entries: descriptor.entries.map((entry, index) => ({
             rate: entry.rate,
@@ -373,32 +366,30 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
                 : entry.offer,
           })),
         });
-      case "ecrecover":
-      case "setter":
+      case 'ecrecover':
+      case 'setter':
       case undefined: {
         // Validate the complete standard offer commitment without reassigning groups.
         Ratifier.normalizeRatifierTree({
           tree: { ...descriptor, paddedOffers: descriptor.entries },
-          label: descriptor.type === "setter" ? "Setter" : "Ecrecover",
+          label: descriptor.type === 'setter' ? 'Setter' : 'Ecrecover',
         });
         const normalized = {
           ...descriptor,
           entries: descriptor.entries.map((offer, index) =>
-            index < descriptor.offers.length
-              ? OfferUtils.toStruct({ offer })
-              : offer,
+            index < descriptor.offers.length ? OfferUtils.toStruct({ offer }) : offer,
           ),
         };
-        if (descriptor.type === "ecrecover") {
-          return new Tree("ecrecover", normalized);
+        if (descriptor.type === 'ecrecover') {
+          return new Tree('ecrecover', normalized);
         }
-        if (descriptor.type === "setter") {
-          return new Tree("setter", normalized);
+        if (descriptor.type === 'setter') {
+          return new Tree('setter', normalized);
         }
         return new Tree(undefined, normalized);
       }
       default:
-        throw new InvalidTreeError("Unsupported tree ratifier route.");
+        throw new InvalidTreeError('Unsupported tree ratifier route.');
     }
   }
 
@@ -467,15 +458,12 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
     if (
       params.ratification != null &&
       (this.type == null
-        ? params.ratification.type !== "ecrecover" &&
-          params.ratification.type !== "setter"
+        ? params.ratification.type !== 'ecrecover' && params.ratification.type !== 'setter'
         : params.ratification.type !== this.type)
     ) {
-      throw new InvalidTreeError(
-        "Ratification route does not match the tree route.",
-      );
+      throw new InvalidTreeError('Ratification route does not match the tree route.');
     }
-    if (this.type === "priceV1" || this.type === "rateV1") {
+    if (this.type === 'priceV1' || this.type === 'rateV1') {
       return TreeUtils.mempoolValidate({
         ...params,
         tree: descriptor,
@@ -483,8 +471,7 @@ export class Tree<K extends RatifierKind | undefined = undefined> {
     }
     return TreeUtils.mempoolValidate({
       ...params,
-      ratification:
-        params.ratification as TreeMempoolValidateParams["ratification"],
+      ratification: params.ratification as TreeMempoolValidateParams['ratification'],
       tree: Tree.fromDescriptor({
         ...descriptor,
         type: undefined,

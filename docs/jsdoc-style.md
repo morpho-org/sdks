@@ -24,16 +24,16 @@ Symbols that **do not** need JSDoc:
 
 Every line must say something the signature can't ([`AGENTS.md`](../AGENTS.md) §6). TypeScript already shows the names and types, so a summary, `@param` or `@returns` that only rewords them adds tokens without information. Say the unit or scale, the valid range or constraint, the default, the invariant or rounding direction, what it reads on-chain, its side effects, or what `null` means. When nothing is left to say, a required `@param` keeps the shortest accurate phrase: `@param owner - Owner address.` passes, `@param owner - The address of the owner.` doesn't.
 
-| ❌ Restates the signature | ✅ Says what the signature can't |
-|---|---|
-| `@param marketId - The market id.` | `@param marketId - Id of a market already created on Morpho Blue.` |
+| ❌ Restates the signature           | ✅ Says what the signature can't                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `@param marketId - The market id.`  | `@param marketId - Id of a market already created on Morpho Blue.`                       |
 | `@param timestamp - The timestamp.` | ``@param timestamp - Unix timestamp in seconds; defaults to the market's `lastUpdate`.`` |
-| `@returns The shares.` | `@returns Supply shares minted, rounded down.` |
-| `Gets the vault.` (on `getVault`) | `Reads the vault's config and total assets in one multicall.` |
+| `@returns The shares.`              | `@returns Supply shares minted, rounded down.`                                           |
+| `Gets the vault.` (on `getVault`)   | `Reads the vault's config and total assets in one multicall.`                            |
 
 ### 1. First sentence
 
-A complete, imperative sentence ending with a period. Describes what the symbol *is* or *does*.
+A complete, imperative sentence ending with a period. Describes what the symbol _is_ or _does_.
 
 - Functions: imperative ("Prepares a borrow transaction…", "Fetches the market state…").
 - Classes and types: declarative ("Represents a lending market on Morpho Blue.").
@@ -118,10 +118,11 @@ Rules for examples:
 - Use placeholder transports (`http()` with no URL) — never a real RPC URL or API key.
 - Never include any private key, even an obviously-throwaway one.
 - Show the return type inline so a reader can verify the call without running it.
-- In `morpho-ts` and `blue-sdk`, every `@example` has a fenced block, and every example that uses no `client` runs in `bun run test` (`scripts/jsdoc-examples/`). A value comment after a statement, on the same line or the next one, is checked against the logged argument (`console.log(x); // value`), the expression (`x; // value`) or the declared name (`const x = f(); // value`); so is a comment line `// x === value` (several comparisons separated by `;`). Only top-level code is checked: a value comment inside a block, loop, `try` or function fails the run. Any other comment that starts with a value or holds `===` fails the run. So does a `label: value` comment on the line after a `console.log`, and an output comment on a log of several values or a spread: log one explicit expression per line, such as `console.log(x)`. A `// x satisfies T` comment is left to the typechecker, and a top-level `throw` only constructs the error.
+- In `morpho-ts` and `blue-sdk`, every `@example` has a fenced block, and every example that uses no `client` runs in `bun run test` (`scripts/jsdoc-examples/`). A value comment after a statement, on the same line or the next one, is checked against the logged argument (`console.log(x); // value`), the expression (`x; // value`) or the declared name (`const x = f(); // value`); so is a comment line `// x === value` (several comparisons separated by `;`). Only top-level code is checked: a value comment inside a block, loop, `try` or function fails the run. Any other comment that starts with a value or holds `===` fails the run. So does a `label: value` comment on the line after a `console.log`, and an output comment on a log of several values or a spread: log one explicit expression per line, such as `console.log(x)`. A `// x satisfies T` comment, on its own line or after a statement, is skipped by this run and by the typecheck below, so it is only a hint for readers; write `x satisfies T;` as code when the example should fail lint if the documented type changes. A top-level `throw` only constructs the error.
+- Every fenced `@example` block in `packages/*/src` (tests excluded) is typechecked as its own module in `bun run lint` (`scripts/jsdoc-examples/typecheck.ts`), including examples that need a `client` and every block of an `@example` with several, so each block declares what it uses: imports, the client, and its inputs. A block that imports a module augmentation (an `/augment` path), declares one, or has a `/// <reference>` line is checked in its own program, so a block relying on an augmentation or referenced types must bring it in itself. A published `@example` with no ` ```ts ` fence, or with an empty one, fails lint, and so does a fence anywhere in a published JSDoc comment that is indented or inside a block quote or list item: start every fence at the beginning of the line. A `@ts-nocheck`, `@ts-ignore` or `@ts-expect-error` directive in an example fails lint too, since it would silence the check. Examples on `@internal` symbols are skipped: no entry point exports them and the published docs leave them out.
 - Keep the snippet short — one call per example. If multiple call shapes exist, prefer multiple examples on different methods over a kitchen-sink example.
 
-```ts
+````ts
 /**
  * @example
  * ```ts
@@ -144,7 +145,7 @@ Rules for examples:
  * // tx satisfies Readonly<Transaction<VaultV1DepositAction>>
  * ```
  */
-```
+````
 
 ---
 
@@ -197,7 +198,7 @@ What's wrong:
 
 ### ✅ Good
 
-```ts
+````ts
 /**
  * Encodes a Vault V1 deposit through the registered VaultBundlesV1 contract.
  *
@@ -264,7 +265,7 @@ What's wrong:
  * ```
  */
 export const vaultV1Deposit = (params: VaultV1DepositParams) => { … };
-```
+````
 
 The two cited reference exemplars in this repo are:
 

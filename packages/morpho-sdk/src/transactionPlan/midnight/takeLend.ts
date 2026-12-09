@@ -1,46 +1,47 @@
-import type { Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import type { Market } from '@morpho-org/midnight-sdk';
+import type { Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   type MidnightTakeLendParams,
   midnightTakeLend,
   parseMidnightTakeLend,
-} from "../../actions/midnight/takeLend.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import { validateMidnightTakeableOfferFields } from "../../helpers/validateMidnightTakeableOfferFields.js";
-import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
-import {
-  InvalidBigIntInputError,
-  MidnightTakeDeadlineTooFarError,
-} from "../../types/error.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
+} from '../../actions/midnight/takeLend.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from '../../helpers/constant.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { validateMidnightTakeableOfferFields } from '../../helpers/validateMidnightTakeableOfferFields.js';
+import { validateMidnightTakeFeasibility } from '../../helpers/validateMidnightTakeFeasibility.js';
+import { InvalidBigIntInputError, MidnightTakeDeadlineTooFarError } from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
 import {
   prepareMidnightBundleAuthorization,
   validateSignaturelessMidnightAction,
-} from "./authorization.js";
-import { storedFills, storedMarketTuple } from "./market.js";
+} from './authorization.js';
+import { storedFills, storedMarketTuple } from './market.js';
 import {
   validateMidnightTargetAmountTypes,
   validateStoredMidnightFills,
   validateStoredMidnightMarket,
-} from "./validation.js";
+} from './validation.js';
 
 /**
  * Inputs for preparing a fixed-rate lend from caller-selected borrow offers.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightTakeLendPlanParams
-  extends Omit<IntentParams, "supportSignature" | "deployless">,
+  extends
+    Omit<IntentParams, 'supportSignature' | 'deployless'>,
     Pick<
       MidnightTakeLendParams,
-      "target" | "takeableOffers" | "nativeAmount" | "maxContinuousFee"
+      'target' | 'takeableOffers' | 'nativeAmount' | 'maxContinuousFee'
     > {
   /** Hydrated market snapshot used for validation and fill feasibility. */
   readonly marketData: Market;
@@ -142,20 +143,15 @@ export async function prepareMidnightTakeLend(
       maxDeadline,
     });
   }
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidTargetType("$.target");
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidTargetType('$.target');
   }
-  if (typeof params.maxContinuousFee !== "bigint") {
-    throw new InvalidBigIntInputError(
-      "maxContinuousFee",
-      params.maxContinuousFee,
-    );
+  if (typeof params.maxContinuousFee !== 'bigint') {
+    throw new InvalidBigIntInputError('maxContinuousFee', params.maxContinuousFee);
   }
   validateMidnightTargetAmountTypes(
     target,
-    target.type === "assets"
-      ? ["assets", "minUnits"]
-      : ["units", "maxBuyerAssets"],
+    target.type === 'assets' ? ['assets', 'minUnits'] : ['units', 'maxBuyerAssets'],
   );
 
   const parsed = parseMidnightTakeLend({
@@ -170,9 +166,9 @@ export async function prepareMidnightTakeLend(
     referralFeeRecipient: intent.referralFeeRecipient,
   });
   validateMidnightTakeableOfferFields(parsed.takeableOffers);
-  const bundle = getChainAddress(chainId, "midnightBundlesV2");
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
   const takeableOffers = validateMidnightTakeFeasibility({
-    side: "buy",
+    side: 'buy',
     takeableOffers: parsed.takeableOffers,
     accountAddress: account,
     marketData,
@@ -191,8 +187,8 @@ export async function prepareMidnightTakeLend(
     client,
     chainId,
     [
-      { role: "midnightBundlesV2", address: bundle },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnightBundlesV2', address: bundle },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
@@ -202,10 +198,7 @@ export async function prepareMidnightTakeLend(
       token: parsed.market.loanToken,
       owner: account,
       spender: bundle,
-      amount:
-        parsed.target.type === "assets"
-          ? parsed.target.assets
-          : parsed.target.maxBuyerAssets,
+      amount: parsed.target.type === 'assets' ? parsed.target.assets : parsed.target.maxBuyerAssets,
       approvalId: (index) => `midnightTakeLend:approval:${index}`,
     }),
     prepareMidnightBundleAuthorization(client, { chainId, account }),
@@ -221,10 +214,10 @@ export async function prepareMidnightTakeLend(
       ...approvals,
       ...(authorization === undefined ? [] : [authorization]),
       {
-        id: "midnightTakeLend",
-        label: "Lend on Midnight",
+        id: 'midnightTakeLend',
+        label: 'Lend on Midnight',
         action: {
-          type: "midnightTakeLend",
+          type: 'midnightTakeLend',
           inputs: {
             chainId,
             account,
@@ -244,12 +237,12 @@ export async function prepareMidnightTakeLend(
   });
 }
 
-type TakeLendAction = Extract<Action, { type: "midnightTakeLend" }>;
+type TakeLendAction = Extract<Action, { type: 'midnightTakeLend' }>;
 
 function invalidTargetType(targetPath: string) {
   return new InvalidTransactionPlanError({
     path: `${targetPath}.type`,
-    reason: "expected assets or units",
+    reason: 'expected assets or units',
   });
 }
 
@@ -267,8 +260,8 @@ export function buildMidnightTakeLend({
     nativeAssets,
   },
 }: TakeLendAction) {
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidTargetType("$.inputs.target");
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidTargetType('$.inputs.target');
   }
   return midnightTakeLend({
     chainId,
@@ -293,28 +286,28 @@ export function validateMidnightTakeLendPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      maxContinuousFee: "uint256 bigint",
-      deadline: "uint256 bigint",
-      referralFeePct: "uint256 bigint",
-      referralFeeRecipient: "address",
+      maxContinuousFee: 'uint256 bigint',
+      deadline: 'uint256 bigint',
+      referralFeePct: 'uint256 bigint',
+      referralFeeRecipient: 'address',
       ...(inputs.nativeAssets !== undefined && {
-        nativeAssets: "uint256 bigint",
+        nativeAssets: 'uint256 bigint',
       }),
     },
   });
   const targetPath = `${inputsPath}.target`;
   const target = getPlanObject(inputs.target, targetPath);
   switch (target.type) {
-    case "assets":
+    case 'assets':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { assets: "uint256 bigint", minUnits: "uint256 bigint" },
+        fields: { assets: 'uint256 bigint', minUnits: 'uint256 bigint' },
       });
       break;
-    case "units":
+    case 'units':
       validatePlanFields(target, {
         path: targetPath,
-        fields: { units: "uint256 bigint", maxBuyerAssets: "uint256 bigint" },
+        fields: { units: 'uint256 bigint', maxBuyerAssets: 'uint256 bigint' },
       });
       break;
     default:

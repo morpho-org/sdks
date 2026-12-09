@@ -4,10 +4,18 @@ import {
   getChainAddresses,
   isZeroExLeverageChain,
   UnsupportedChainIdError,
-} from "@morpho-org/blue-sdk";
-import { getMidnightBlueBuyCallbackAddress } from "@morpho-org/morpho-sdk";
-import { _try } from "@morpho-org/morpho-ts";
-import { type Address, type Hex, isAddressEqual, zeroAddress } from "viem";
+} from '@morpho-org/blue-sdk';
+import { getMidnightBlueBuyCallbackAddress } from '@morpho-org/morpho-sdk';
+import { _try } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, zeroAddress } from 'viem';
+
+import type { CheckedInputOperationLimit, CheckedOperationLimit } from '../limits.js';
+import type { StateBlock } from '../params.js';
+import type { SimulationInputReport, SimulationReportVerification } from '../result.js';
+import type { SimulationClient, SimulationOptions } from '../types.js';
+import type { CheckContext } from './context.js';
+import type { ParsedRequest } from './request/parse-request.js';
+
 import {
   ApprovalCheckUnavailableError,
   InvalidSimulationResponseError,
@@ -17,39 +25,22 @@ import {
   SimulationValidationError,
   SlippageCheckUnavailableError,
   UnsupportedChainError,
-} from "../errors.js";
-import type {
-  CheckedInputOperationLimit,
-  CheckedOperationLimit,
-} from "../limits.js";
-import type { StateBlock } from "../params.js";
-import type {
-  SimulationInputReport,
-  SimulationReportVerification,
-} from "../result.js";
-import type { SimulationClient, SimulationOptions } from "../types.js";
-import { freezeWarning, type SimulationWarning } from "../warnings.js";
-import { resolveApprovalLimits } from "./approval-limits.js";
-import {
-  assertPendingApprovals,
-  findApprovalEventFailures,
-} from "./approvals.js";
-import { groupAssetChanges } from "./asset-changes.js";
-import { assertTransactionTargetsHaveCode } from "./backends/contract-code.js";
-import { executePlan } from "./backends/index.js";
-import { readLeverOraclePrices } from "./backends/leverage-oracle.js";
-import { resolveAssets } from "./backends/resolve-assets.js";
-import { resolvePinnedBlock } from "./backends/resolve-pinned-block.js";
-import { readZeroExSettlerRegistry } from "./backends/zero-ex-settler-registry.js";
-import type { CheckContext } from "./context.js";
-import { verifyControlCalls } from "./control-calls.js";
-import {
-  decodeDerivationState,
-  planDerivationReads,
-} from "./derivation-reads.js";
-import { deriveQuote } from "./derive-quote.js";
-import { effectApprovals, verifyEffects } from "./effects.js";
-import { toFailureReport } from "./failure-report.js";
+} from '../errors.js';
+import { freezeWarning, type SimulationWarning } from '../warnings.js';
+import { resolveApprovalLimits } from './approval-limits.js';
+import { assertPendingApprovals, findApprovalEventFailures } from './approvals.js';
+import { groupAssetChanges } from './asset-changes.js';
+import { assertTransactionTargetsHaveCode } from './backends/contract-code.js';
+import { executePlan } from './backends/index.js';
+import { readLeverOraclePrices } from './backends/leverage-oracle.js';
+import { resolveAssets } from './backends/resolve-assets.js';
+import { resolvePinnedBlock } from './backends/resolve-pinned-block.js';
+import { readZeroExSettlerRegistry } from './backends/zero-ex-settler-registry.js';
+import { verifyControlCalls } from './control-calls.js';
+import { decodeDerivationState, planDerivationReads } from './derivation-reads.js';
+import { deriveQuote } from './derive-quote.js';
+import { effectApprovals, verifyEffects } from './effects.js';
+import { toFailureReport } from './failure-report.js';
 import {
   type LeverageCall,
   leverageApprovals,
@@ -59,42 +50,25 @@ import {
   matchLeverageCall,
   planLeverageReads,
   verifyLeverageOperation,
-} from "./leverage-operations.js";
-import {
-  findLeverOracleBounds,
-  leverOracleFailures,
-} from "./leverage-oracle.js";
-import { parseTransfers } from "./parsing/index.js";
-import {
-  checkBundlesRetention,
-  planBundlesRetentionReads,
-} from "./pipeline/bundles-retention.js";
-import { validateOptions } from "./pipeline/validate-options.js";
-import { planExecution } from "./plan/plan-execution.js";
-import { findUnexpectedPositionChanges } from "./position-changes.js";
-import {
-  findPreparationTransferFailures,
-  prepareAuthorizations,
-} from "./prepare.js";
-import type { ParsedRequest } from "./request/parse-request.js";
-import { assembleResult } from "./result.js";
-import {
-  findUnexpectedSenderTransfers,
-  resolveSenderSpendTokens,
-} from "./sender-transfers.js";
-import { findSignedAuthorizationUseFailures } from "./signed-authorizations.js";
-import {
-  decodeMarketParamsRead,
-  decodeStateRead,
-  planStateReads,
-} from "./state/read-state.js";
-import { findOperationSlippageFailures } from "./verify-slippage.js";
+} from './leverage-operations.js';
+import { findLeverOracleBounds, leverOracleFailures } from './leverage-oracle.js';
+import { parseTransfers } from './parsing/index.js';
+import { checkBundlesRetention, planBundlesRetentionReads } from './pipeline/bundles-retention.js';
+import { validateOptions } from './pipeline/validate-options.js';
+import { planExecution } from './plan/plan-execution.js';
+import { findUnexpectedPositionChanges } from './position-changes.js';
+import { findPreparationTransferFailures, prepareAuthorizations } from './prepare.js';
+import { assembleResult } from './result.js';
+import { findUnexpectedSenderTransfers, resolveSenderSpendTokens } from './sender-transfers.js';
+import { findSignedAuthorizationUseFailures } from './signed-authorizations.js';
+import { decodeMarketParamsRead, decodeStateRead, planStateReads } from './state/read-state.js';
+import { findOperationSlippageFailures } from './verify-slippage.js';
 import {
   findZeroExLeverageSwaps,
   type ZeroExSettlerRegistryState,
   zeroExRetentionAddresses,
   zeroExSettlerWarnings,
-} from "./zero-ex-settler.js";
+} from './zero-ex-settler.js';
 
 /**
  * Registered wrapped-native wrappers whose recent on-chain
@@ -109,34 +83,31 @@ import {
  *
  * @internal
  */
-export const NO_WNATIVE_MIRROR_WRAPPERS: ReadonlyMap<number, Address> = new Map<
-  number,
-  Address
->([
-  [ChainId.EthMainnet, "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"],
-  [ChainId.BaseMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.OptimismMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.PolygonMainnet, "0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270"],
-  [ChainId.BscMainnet, "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"],
-  [ChainId.Unichain, "0x4200000000000000000000000000000000000006"],
-  [ChainId.SoneiumMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.MonadMainnet, "0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A"],
-  [ChainId.PharosMainnet, "0x52C48d4213107b20bC583832b0d951FB9CA8F0B0"],
-  [ChainId.HyperliquidMainnet, "0x5555555555555555555555555555555555555555"],
-  [ChainId.HemiMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.WorldChainMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.LineaMainnet, "0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f"],
-  [ChainId.MegaEthMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.CronosMainnet, "0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23"],
-  [ChainId.XdcMainnet, "0x951857744785E80e2De051c32EE7b25f9c458C42"],
-  [ChainId.LiskMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.KaiaMainnet, "0x19Aac5f612f524B754CA7e7c41cbFa2E981A4432"],
-  [ChainId.InkMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.ZeroGMainnet, "0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c"],
-  [ChainId.BitlayerMainnet, "0xfF204e2681A6fA0e2C3FaDe68a1B28fb90E4Fc5F"],
-  [ChainId.ModeMainnet, "0x4200000000000000000000000000000000000006"],
-  [ChainId.SeiMainnet, "0xE30feDd158A2e3b13e9badaeABaFc5516e95e8C7"],
-  [ChainId.AbstractMainnet, "0x3439153EB7AF838Ad19d56E1571FBD09333C2809"],
+export const NO_WNATIVE_MIRROR_WRAPPERS: ReadonlyMap<number, Address> = new Map<number, Address>([
+  [ChainId.EthMainnet, '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2'],
+  [ChainId.BaseMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.OptimismMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.PolygonMainnet, '0x0d500B1d8E8eF31E21C99d1Db9A6444d3ADf1270'],
+  [ChainId.BscMainnet, '0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c'],
+  [ChainId.Unichain, '0x4200000000000000000000000000000000000006'],
+  [ChainId.SoneiumMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.MonadMainnet, '0x3bd359C1119dA7Da1D913D1C4D2B7c461115433A'],
+  [ChainId.PharosMainnet, '0x52C48d4213107b20bC583832b0d951FB9CA8F0B0'],
+  [ChainId.HyperliquidMainnet, '0x5555555555555555555555555555555555555555'],
+  [ChainId.HemiMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.WorldChainMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.LineaMainnet, '0xe5D7C2a44FfDDf6b295A15c148167daaAf5Cf34f'],
+  [ChainId.MegaEthMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.CronosMainnet, '0x5C7F8A570d578ED84E63fdFA7b1eE72dEae1AE23'],
+  [ChainId.XdcMainnet, '0x951857744785E80e2De051c32EE7b25f9c458C42'],
+  [ChainId.LiskMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.KaiaMainnet, '0x19Aac5f612f524B754CA7e7c41cbFa2E981A4432'],
+  [ChainId.InkMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.ZeroGMainnet, '0x1Cd0690fF9a693f5EF2dD976660a8dAFc81A109c'],
+  [ChainId.BitlayerMainnet, '0xfF204e2681A6fA0e2C3FaDe68a1B28fb90E4Fc5F'],
+  [ChainId.ModeMainnet, '0x4200000000000000000000000000000000000006'],
+  [ChainId.SeiMainnet, '0xE30feDd158A2e3b13e9badaeABaFc5516e95e8C7'],
+  [ChainId.AbstractMainnet, '0x3439153EB7AF838Ad19d56E1571FBD09333C2809'],
 ]);
 
 /**
@@ -153,27 +124,24 @@ export const NO_WNATIVE_MIRROR_WRAPPERS: ReadonlyMap<number, Address> = new Map<
  *
  * @internal
  */
-export const TRANSFER_ONLY_WNATIVE_WRAPPERS: ReadonlyMap<number, Address> =
-  new Map<number, Address>([
-    [ChainId.ArbitrumMainnet, "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1"],
-    [ChainId.PlumeMainnet, "0xEa237441c92CAe6FC17Caaf9a7acB3f953be4bd1"],
-    [ChainId.RobinhoodMainnet, "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73"],
-  ]);
+export const TRANSFER_ONLY_WNATIVE_WRAPPERS: ReadonlyMap<number, Address> = new Map<
+  number,
+  Address
+>([
+  [ChainId.ArbitrumMainnet, '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1'],
+  [ChainId.PlumeMainnet, '0xEa237441c92CAe6FC17Caaf9a7acB3f953be4bd1'],
+  [ChainId.RobinhoodMainnet, '0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73'],
+]);
 
 const isMeasuredWrapper = (
   measured: Address | undefined,
   wNative: Address | null | undefined,
-): boolean =>
-  measured !== undefined &&
-  wNative != null &&
-  isAddressEqual(wNative, measured);
+): boolean => measured !== undefined && wNative != null && isAddressEqual(wNative, measured);
 
 function transferParsingOptions({
   request,
   environment,
-}: Pick<VerificationContext, "request" | "environment">): Parameters<
-  typeof parseTransfers
->[1] {
+}: Pick<VerificationContext, 'request' | 'environment'>): Parameters<typeof parseTransfers>[1] {
   const { addresses } = environment;
   return {
     chainId: request.chainId,
@@ -218,10 +186,7 @@ const PUBLIC_OPERATION_FIELDS = {
   callbackSalt: true,
   adapter: true,
   fundingWithdrawal: true,
-} satisfies Record<
-  PublicOperationField<CheckedInputOperationLimit | CheckedOperationLimit>,
-  true
->;
+} satisfies Record<PublicOperationField<CheckedInputOperationLimit | CheckedOperationLimit>, true>;
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -298,10 +263,7 @@ export async function runSimulation(params: {
             limit: environment.leverage,
             transactions: request.transactions,
             owner: environment.owner,
-            bundle: getChainAddress(
-              request.chainId,
-              "bundles.zeroExLeverageBundlesV1",
-            ),
+            bundle: getChainAddress(request.chainId, 'bundles.zeroExLeverageBundlesV1'),
             wNative: environment.wNative,
           });
     // A Lever's worst signed swap price must stay within the builder's maximum
@@ -388,13 +350,13 @@ function deadlineRunner(signal: AbortSignal) {
           if (signal.aborted) {
             onAbort();
           } else {
-            signal.addEventListener("abort", onAbort, { once: true });
+            signal.addEventListener('abort', onAbort, { once: true });
           }
         }),
       ]);
     } finally {
       if (onAbort) {
-        signal.removeEventListener("abort", onAbort);
+        signal.removeEventListener('abort', onAbort);
       }
     }
   };
@@ -405,89 +367,76 @@ function deadlineRunner(signal: AbortSignal) {
 /** Resolve required chain deployments before any RPC call. @internal */
 function resolveEnvironment(request: ParsedRequest) {
   const limits = {
-    operations: request.limits === "none" ? [] : request.limits.operations,
+    operations: request.limits === 'none' ? [] : request.limits.operations,
   };
-  const preview = request.mode === "preview";
+  const preview = request.mode === 'preview';
   const owner = request.owner;
-  const addresses = _try(
-    () => getChainAddresses(request.chainId),
-    UnsupportedChainIdError,
-  );
+  const addresses = _try(() => getChainAddresses(request.chainId), UnsupportedChainIdError);
   const wNative = addresses?.wNative;
   const nativeValue = request.transactions.reduce(
     (total, transaction) =>
-      isAddressEqual(transaction.from, owner)
-        ? total + transaction.value
-        : total,
+      isAddressEqual(transaction.from, owner) ? total + transaction.value : total,
     0n,
   );
   const nativeValueSent = nativeValue > 0n;
   const requiresMorpho =
     limits.operations.length > 0 ||
-    (request.limits !== "none" && request.limits.leverage !== undefined) ||
-    (request.limits !== "none" &&
+    (request.limits !== 'none' && request.limits.leverage !== undefined) ||
+    (request.limits !== 'none' &&
       request.limits.effects?.some(
-        (effect) =>
-          effect.type === "blueAuthorization" ||
-          effect.type === "erc20Approval",
+        (effect) => effect.type === 'blueAuthorization' || effect.type === 'erc20Approval',
       )) ||
     request.authorizations.some(
-      (authorization) => authorization.type === "blueAuthorizationSignature",
+      (authorization) => authorization.type === 'blueAuthorizationSignature',
     ) ||
     (preview && request.authorizations.length > 0);
   if (requiresMorpho && addresses?.blue == null) {
     throw new UnsupportedChainError(request.chainId);
   }
-  const leverage =
-    request.limits === "none" ? undefined : request.limits.leverage;
+  const leverage = request.limits === 'none' ? undefined : request.limits.leverage;
   if (leverage !== undefined && !isZeroExLeverageChain(request.chainId)) {
     throw new UnsupportedChainError(request.chainId);
   }
   const morpho = addresses?.blue ?? zeroAddress;
   const requiresBlueBuyCallback = limits.operations.some(
-    (operation) => operation.type === "midnightSupplyBlueMakeLend",
+    (operation) => operation.type === 'midnightSupplyBlueMakeLend',
   );
   const requiresMidnight =
-    (request.limits !== "none" &&
+    (request.limits !== 'none' &&
       request.limits.effects?.some(
         (effect) =>
-          effect.type === "midnightAuthorization" ||
-          effect.type === "midnightCancelOffers",
+          effect.type === 'midnightAuthorization' || effect.type === 'midnightCancelOffers',
       )) ||
     limits.operations.some(
       (operation) =>
-        operation.type === "midnightSupplyCollateralBatch" ||
-        operation.type === "midnightWithdrawCollateralBatch" ||
-        operation.type === "midnightSupplyCollateral" ||
-        operation.type === "midnightSupplyCollateralMakeBorrow" ||
-        operation.type === "midnightRedeem" ||
-        operation.type === "midnightTakeLend" ||
-        operation.type === "midnightTakeBorrow" ||
-        operation.type === "midnightTakeWithdraw" ||
-        operation.type === "midnightAdapterSell" ||
-        operation.type === "midnightAdapterBuy" ||
-        operation.type === "midnightRepayWithdrawCollateral" ||
-        operation.type === "midnightSupplyCollateralTakeBorrow" ||
-        operation.type === "midnightSupplyBlueMakeLend" ||
-        operation.type === "midnightTakeRepayWithdrawCollateral",
+        operation.type === 'midnightSupplyCollateralBatch' ||
+        operation.type === 'midnightWithdrawCollateralBatch' ||
+        operation.type === 'midnightSupplyCollateral' ||
+        operation.type === 'midnightSupplyCollateralMakeBorrow' ||
+        operation.type === 'midnightRedeem' ||
+        operation.type === 'midnightTakeLend' ||
+        operation.type === 'midnightTakeBorrow' ||
+        operation.type === 'midnightTakeWithdraw' ||
+        operation.type === 'midnightAdapterSell' ||
+        operation.type === 'midnightAdapterBuy' ||
+        operation.type === 'midnightRepayWithdrawCollateral' ||
+        operation.type === 'midnightSupplyCollateralTakeBorrow' ||
+        operation.type === 'midnightSupplyBlueMakeLend' ||
+        operation.type === 'midnightTakeRepayWithdrawCollateral',
     ) ||
     request.authorizations.some(
-      (authorization) =>
-        authorization.type === "midnightAuthorizationSignature",
+      (authorization) => authorization.type === 'midnightAuthorizationSignature',
     );
   if (requiresMidnight && addresses?.midnight == null) {
     throw new UnsupportedChainError(request.chainId);
   }
   const requiresEcrecoverAuthorizer = request.authorizations.some(
-    (authorization) => authorization.type === "midnightAuthorizationSignature",
+    (authorization) => authorization.type === 'midnightAuthorizationSignature',
   );
   if (requiresEcrecoverAuthorizer && addresses?.ecrecoverAuthorizer == null) {
     throw new UnsupportedChainError(request.chainId);
   }
-  if (
-    requiresBlueBuyCallback &&
-    addresses?.midnightBlueBuyCallbackFactory == null
-  ) {
+  if (requiresBlueBuyCallback && addresses?.midnightBlueBuyCallbackFactory == null) {
     throw new UnsupportedChainError(request.chainId);
   }
   const midnight = addresses?.midnight ?? zeroAddress;
@@ -520,7 +469,7 @@ async function pinAndCheckTargets(context: PipelineContext) {
     resolvePinnedBlock({
       client,
       block: request.block,
-      blockNumber: request.blockNumber ?? (monad ? "finalized" : undefined),
+      blockNumber: request.blockNumber ?? (monad ? 'finalized' : undefined),
     }),
   );
 
@@ -575,19 +524,17 @@ async function planAndExecute(
   // entries are the operations: subjects for state reads and per-operation
   // checks come straight from the limit list.
   const resolved = await withinDeadline(assets);
-  const { approvalLimits, observations, retentionReads, plan } =
-    planResolvedExecution(
-      { ...context, leverageRetention, leverageCall },
-      resolved,
-    );
+  const { approvalLimits, observations, retentionReads, plan } = planResolvedExecution(
+    { ...context, leverageRetention, leverageCall },
+    resolved,
+  );
   const senderSpendTokens =
-    request.limits === "none"
+    request.limits === 'none'
       ? undefined
       : new Set([
-          ...(leverageCall === undefined
-            ? []
-            : leverageSpendTokens(leverageCall)
-          ).map((token) => token.toLowerCase()),
+          ...(leverageCall === undefined ? [] : leverageSpendTokens(leverageCall)).map((token) =>
+            token.toLowerCase(),
+          ),
           ...resolveSenderSpendTokens({
             chainId: request.chainId,
             owner: environment.owner,
@@ -597,8 +544,8 @@ async function planAndExecute(
               observations.operations.flatMap(({ measurements }, index) =>
                 measurements.some(
                   (measurement) =>
-                    measurement.type === "native" &&
-                    measurement.field === "assetsPaid" &&
+                    measurement.type === 'native' &&
+                    measurement.field === 'assetsPaid' &&
                     isAddressEqual(measurement.account, environment.owner),
                 )
                   ? [index]
@@ -612,8 +559,7 @@ async function planAndExecute(
     observations.operations.some(({ walletBounds }) =>
       walletBounds?.some(
         (bound) =>
-          isAddressEqual(bound.token, wNative) &&
-          isAddressEqual(bound.account, environment.owner),
+          isAddressEqual(bound.token, wNative) && isAddressEqual(bound.account, environment.owner),
       ),
     )
       ? request.transactions.reduce(
@@ -639,8 +585,7 @@ async function planAndExecute(
       validation: monad,
       blockGasLimit: options.blockOverrides?.gasLimit,
       callGasLimit: options.callGasLimit,
-      parentHashCheck:
-        options.parentHashCheck ?? request.chainId !== ChainId.StableMainnet,
+      parentHashCheck: options.parentHashCheck ?? request.chainId !== ChainId.StableMainnet,
     }),
   );
 
@@ -666,7 +611,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
     return toFailureReport(execution.failures, { warnings });
   }
   const userCalls = execution.calls
-    .filter((call) => call.planned.type === "transaction")
+    .filter((call) => call.planned.type === 'transaction')
     .map((call) => call.result);
   if (userCalls.length !== request.transactions.length) {
     throw new InvalidSimulationResponseError(
@@ -677,8 +622,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
   const failures: SimulationPackageError[] = [...execution.failures];
   const reportedMissingReadIds = new Set(
     failures.flatMap((failure) =>
-      failure instanceof SlippageCheckUnavailableError &&
-      failure.field !== undefined
+      failure instanceof SlippageCheckUnavailableError && failure.field !== undefined
         ? [failure.field]
         : [],
     ),
@@ -700,22 +644,16 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
     failures,
   });
 
-  const {
-    transfers,
-    assetChanges,
-    before,
-    after,
-    derivedOperations,
-    skippedOperationIndices,
-  } = resolveMeasurements({
-    context,
-    warnings,
-    userCalls,
-    skipTransferChecks,
-    failures,
-    reportedMissingReadIds,
-    collect,
-  });
+  const { transfers, assetChanges, before, after, derivedOperations, skippedOperationIndices } =
+    resolveMeasurements({
+      context,
+      warnings,
+      userCalls,
+      skipTransferChecks,
+      failures,
+      reportedMissingReadIds,
+      collect,
+    });
 
   const ctx: CheckContext = {
     chainId: request.chainId,
@@ -730,8 +668,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
       authorizationIndex,
       authorization,
       calls: execution.calls.flatMap(({ planned, result }) =>
-        planned.type === "preparation" &&
-        planned.authorizationIndex === authorizationIndex
+        planned.type === 'preparation' && planned.authorizationIndex === authorizationIndex
           ? [{ transaction: planned.transaction, result }]
           : [],
       ),
@@ -752,7 +689,7 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
       transfers,
       logs: userCalls.map((call) => call.logs),
       logsMissing: execution.calls.some(
-        (call) => call.planned.type === "transaction" && call.logsMissing,
+        (call) => call.planned.type === 'transaction' && call.logsMissing,
       ),
       morpho,
       blueBundles: environment.addresses?.bundles?.blueBundlesV1,
@@ -778,10 +715,8 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
   failures.push(...retention.failures);
   warnings.push(...retention.warnings);
   const verification =
-    execution.calls.some(
-      (call) => call.planned.type === "transaction" && call.logsMissing,
-    ) ||
-    warnings.some((warning) => warning.code === "MALFORMED_TRANSFER_LOG") ||
+    execution.calls.some((call) => call.planned.type === 'transaction' && call.logsMissing) ||
+    warnings.some((warning) => warning.code === 'MALFORMED_TRANSFER_LOG') ||
     retention.incomplete
       ? undefined
       : Object.freeze({ retention: retention.status });
@@ -808,11 +743,8 @@ function verifyExecution(context: VerificationContext): SimulationInputReport {
 /** The leverage operation's post-execution failures; none without one. @internal */
 function leverageFailures(
   context: VerificationContext,
-  measured: Pick<
-    ReturnType<typeof resolveMeasurements>,
-    "before" | "after" | "transfers"
-  > & {
-    readonly userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
+  measured: Pick<ReturnType<typeof resolveMeasurements>, 'before' | 'after' | 'transfers'> & {
+    readonly userCalls: Parameters<typeof assembleResult>[0]['userCalls'];
     readonly warnings: readonly SimulationWarning[];
   },
 ) {
@@ -830,7 +762,7 @@ function leverageFailures(
     logs: measured.userCalls.map((call) => call.logs),
     transfers: measured.transfers,
     discardedTransferLogs: measured.warnings.filter(
-      (warning) => warning.code === "MALFORMED_TRANSFER_LOG",
+      (warning) => warning.code === 'MALFORMED_TRANSFER_LOG',
     ),
   });
 }
@@ -852,9 +784,7 @@ type VerificationContext = Parameters<typeof runSimulation>[0] & {
   };
 
 /** 0x swap intermediaries of the request's leverage calls. @internal */
-type LeverageRetention = NonNullable<
-  ReturnType<typeof zeroExRetentionAddresses>
->;
+type LeverageRetention = NonNullable<ReturnType<typeof zeroExRetentionAddresses>>;
 
 /** Check pending approvals and plan ordered state, preparation and transaction calls. @internal */
 function planResolvedExecution(
@@ -865,17 +795,10 @@ function planResolvedExecution(
   resolved: Awaited<ReturnType<typeof resolveAssets>>,
 ) {
   const { request, leverageCall } = context;
-  const {
-    preview,
-    owner,
-    morpho,
-    midnight,
-    wNative,
-    nativeValue,
-    nativeValueSent,
-  } = context.environment;
+  const { preview, owner, morpho, midnight, wNative, nativeValue, nativeValueSent } =
+    context.environment;
   const approvalLimits =
-    request.limits === "none"
+    request.limits === 'none'
       ? undefined
       : resolveApprovalLimits({
           chainId: request.chainId,
@@ -883,9 +806,7 @@ function planResolvedExecution(
           operations: resolved,
           explicit: [
             ...(request.limits.approvals ?? []),
-            ...(leverageCall === undefined
-              ? []
-              : leverageApprovals(leverageCall, owner)),
+            ...(leverageCall === undefined ? [] : leverageApprovals(leverageCall, owner)),
           ],
         });
   if (preview && approvalLimits !== undefined) {
@@ -896,7 +817,7 @@ function planResolvedExecution(
     });
   }
   const operations = resolved.map((operation) =>
-    operation.limit.type === "midnightSupplyBlueMakeLend"
+    operation.limit.type === 'midnightSupplyBlueMakeLend'
       ? {
           ...operation,
           blueBuyCallback: getMidnightBlueBuyCallbackAddress({
@@ -929,18 +850,12 @@ function planResolvedExecution(
   const retentionReads = planBundlesRetentionReads({
     chainId: request.chainId,
     tokens: [
-      ...observations.reads.flatMap((read) =>
-        read.kind === "erc20.balance" ? [read.token] : [],
-      ),
+      ...observations.reads.flatMap((read) => (read.kind === 'erc20.balance' ? [read.token] : [])),
       // A buy measures assetsPaid from Take events, so no balance read names its loan token.
       ...resolved.flatMap(({ limit, assetsPaid }) =>
-        limit.type === "midnightAdapterBuy" && assetsPaid !== undefined
-          ? [assetsPaid]
-          : [],
+        limit.type === 'midnightAdapterBuy' && assetsPaid !== undefined ? [assetsPaid] : [],
       ),
-      ...(leverageCall === undefined
-        ? []
-        : leverageWalletTokens(leverageCall, wNative)),
+      ...(leverageCall === undefined ? [] : leverageWalletTokens(leverageCall, wNative)),
     ],
     ...(context.leverageRetention !== undefined && {
       leverage: context.leverageRetention,
@@ -959,9 +874,10 @@ function planResolvedExecution(
         : planLeverageReads({ call: leverageCall, owner, morpho, wNative })),
     ],
     afterOnlyReadIds: new Set(
-      observations.refinanceMarketParamReads?.flatMap(
-        ({ sourceReadId, targetReadId }) => [sourceReadId, targetReadId],
-      ),
+      observations.refinanceMarketParamReads?.flatMap(({ sourceReadId, targetReadId }) => [
+        sourceReadId,
+        targetReadId,
+      ]),
     ),
     derivationReads: planDerivationReads(resolved, { morpho, owner }),
   });
@@ -976,7 +892,7 @@ function checkEventEvidence({
   failures,
 }: {
   context: VerificationContext;
-  userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
+  userCalls: Parameters<typeof assembleResult>[0]['userCalls'];
   failures: SimulationPackageError[];
 }) {
   const { execution, request, approvalLimits } = context;
@@ -985,29 +901,21 @@ function checkEventEvidence({
   if (approvalLimits !== undefined) {
     const missingLogs = execution.calls.find(
       (call) =>
-        (call.planned.type === "preparation" ||
-          call.planned.type === "transaction") &&
+        (call.planned.type === 'preparation' || call.planned.type === 'transaction') &&
         call.logsMissing,
     )?.planned;
-    if (
-      missingLogs?.type === "preparation" ||
-      missingLogs?.type === "transaction"
-    ) {
+    if (missingLogs?.type === 'preparation' || missingLogs?.type === 'transaction') {
       approvalLogsMissing = true;
       failures.push(
         new ApprovalCheckUnavailableError(
-          `Simulation response omitted logs for ${missingLogs.type === "preparation" ? `authorization ${missingLogs.authorizationIndex}` : `transaction ${missingLogs.transactionIndex}`}; approval checks cannot run. Retry with an RPC that returns eth_simulateV1 logs.`,
+          `Simulation response omitted logs for ${missingLogs.type === 'preparation' ? `authorization ${missingLogs.authorizationIndex}` : `transaction ${missingLogs.transactionIndex}`}; approval checks cannot run. Retry with an RPC that returns eth_simulateV1 logs.`,
         ),
       );
     } else {
       for (const call of execution.calls) {
-        const effects =
-          request.limits === "none" ? [] : (request.limits.effects ?? []);
+        const effects = request.limits === 'none' ? [] : (request.limits.effects ?? []);
         const scopedApprovals = effectApprovals(effects, {
-          txIdx:
-            call.planned.type === "transaction"
-              ? call.planned.transactionIndex
-              : -1,
+          txIdx: call.planned.type === 'transaction' ? call.planned.transactionIndex : -1,
           transactionCount: request.transactions.length,
         });
         failures.push(
@@ -1016,13 +924,9 @@ function checkEventEvidence({
             owner,
             allowed: [
               ...approvalLimits.approvals,
-              ...scopedApprovals.filter(
-                (approval) => approval.type !== "token",
-              ),
+              ...scopedApprovals.filter((approval) => approval.type !== 'token'),
             ],
-            directTokenApprovals: scopedApprovals.filter(
-              (approval) => approval.type === "token",
-            ),
+            directTokenApprovals: scopedApprovals.filter((approval) => approval.type === 'token'),
             addresses: approvalLimits.eventAddresses,
           }),
         );
@@ -1030,8 +934,7 @@ function checkEventEvidence({
     }
     failures.push(
       ...verifyEffects({
-        effects:
-          request.limits === "none" ? [] : (request.limits.effects ?? []),
+        effects: request.limits === 'none' ? [] : (request.limits.effects ?? []),
         transactions: request.transactions,
         calls: userCalls,
         addresses: approvalLimits.eventAddresses,
@@ -1039,7 +942,7 @@ function checkEventEvidence({
       }),
     );
     if (
-      request.limits !== "none" &&
+      request.limits !== 'none' &&
       request.limits.operations.length === 0 &&
       request.limits.leverage === undefined
     ) {
@@ -1057,20 +960,17 @@ function checkEventEvidence({
 
   // Transfers parsed from partial logs would report slippage that never happened.
   const transactionLogsMissing = execution.calls.some(
-    (call) => call.planned.type === "transaction" && call.logsMissing,
+    (call) => call.planned.type === 'transaction' && call.logsMissing,
   );
   // An `assertLogs` check already reported the missing logs in `evaluateCalls`.
   let missingLogsReported =
     approvalLogsMissing ||
-    (execution.failures.some(
-      (failure) => failure instanceof InvalidSimulationResponseError,
-    ) &&
+    (execution.failures.some((failure) => failure instanceof InvalidSimulationResponseError) &&
       execution.calls.some(
         (call) =>
-          call.planned.type === "transaction" &&
+          call.planned.type === 'transaction' &&
           call.logsMissing &&
-          (request.transactions[call.planned.transactionIndex]?.assertLogs
-            ?.length ?? 0) > 0,
+          (request.transactions[call.planned.transactionIndex]?.assertLogs?.length ?? 0) > 0,
       ));
 
   // Require final signature-use evidence independently of operation limits;
@@ -1078,17 +978,11 @@ function checkEventEvidence({
   if (!preview && !approvalLogsMissing) {
     const signedUseFailures = findSignedAuthorizationUseFailures({
       authorizations: request.authorizations,
-      logs: transactionLogsMissing
-        ? undefined
-        : userCalls.flatMap((call) => call.logs),
+      logs: transactionLogsMissing ? undefined : userCalls.flatMap((call) => call.logs),
       morpho,
       ecrecoverAuthorizer,
     });
-    if (
-      signedUseFailures.some(
-        (failure) => failure instanceof ApprovalCheckUnavailableError,
-      )
-    ) {
+    if (signedUseFailures.some((failure) => failure instanceof ApprovalCheckUnavailableError)) {
       missingLogsReported = true;
     }
     failures.push(...signedUseFailures);
@@ -1100,7 +994,7 @@ function checkEventEvidence({
 }
 
 /** Derive transfers, decode both state phases and derive operation expectations. @internal */
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: post-simulation checks share one ordered failure pipeline
+// oxlint-disable-next-line eslint/max-lines-per-function -- post-simulation checks share one ordered failure pipeline
 function resolveMeasurements({
   context,
   warnings,
@@ -1112,24 +1006,21 @@ function resolveMeasurements({
 }: {
   context: VerificationContext;
   warnings: SimulationWarning[];
-  userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
+  userCalls: Parameters<typeof assembleResult>[0]['userCalls'];
   skipTransferChecks: boolean;
   failures: SimulationPackageError[];
   reportedMissingReadIds: Set<string>;
   collect: <T>(check: () => T) => T | undefined;
 }) {
   const { request, execution, observations } = context;
-  const marketParamsFailures = new Map<
-    string,
-    { marketId: Hex; message: string }
-  >();
-  const decodePhase = (phase: "before" | "after") => {
+  const marketParamsFailures = new Map<string, { marketId: Hex; message: string }>();
+  const decodePhase = (phase: 'before' | 'after') => {
     const values = new Map<string, ReturnType<typeof decodeStateRead>>();
     for (const read of execution.stateReads) {
       if (
         read.phase !== phase ||
-        read.read.kind === "derivation" ||
-        read.read.kind === "morpho.marketParams"
+        read.read.kind === 'derivation' ||
+        read.read.kind === 'morpho.marketParams'
       ) {
         continue;
       }
@@ -1148,17 +1039,14 @@ function resolveMeasurements({
     }
     return values;
   };
-  const decodeMarketParamsPhase = (phase: "before" | "after") => {
+  const decodeMarketParamsPhase = (phase: 'before' | 'after') => {
     const values = new Map<string, ReturnType<typeof decodeMarketParamsRead>>();
     for (const read of execution.stateReads) {
-      if (read.phase !== phase || read.read.kind !== "morpho.marketParams") {
+      if (read.phase !== phase || read.read.kind !== 'morpho.marketParams') {
         continue;
       }
       try {
-        values.set(
-          read.read.id,
-          decodeMarketParamsRead(read.read, read.returnData),
-        );
+        values.set(read.read.id, decodeMarketParamsRead(read.read, read.returnData));
       } catch (error) {
         if (!(error instanceof SimulationPackageError)) {
           throw error;
@@ -1193,9 +1081,9 @@ function resolveMeasurements({
       warnings.push(
         freezeWarning({
           code: finding.code,
-          severity: "warn",
+          severity: 'warn',
           message:
-            "Undeclared sender token outflow detected; simulation continues without blocking.",
+            'Undeclared sender token outflow detected; simulation continues without blocking.',
           token: finding.token,
           sender: finding.sender,
           recipients: finding.recipients,
@@ -1204,26 +1092,25 @@ function resolveMeasurements({
       );
     }
   }
-  const afterMarketParams = decodeMarketParamsPhase("after");
-  if (!skipTransferChecks && request.limits !== "none") {
-    const refinanceMarketTokens =
-      observations.refinanceMarketParamReads?.flatMap(
-        ({ sourceMarketId, targetMarketId, sourceReadId, targetReadId }) => {
-          const source = afterMarketParams.get(sourceReadId);
-          const target = afterMarketParams.get(targetReadId);
-          if (source === undefined || target === undefined) {
-            return [];
-          }
-          return [
-            {
-              sourceMarketId,
-              targetMarketId,
-              sourceToken: source.collateralToken,
-              targetToken: target.collateralToken,
-            },
-          ];
-        },
-      );
+  const afterMarketParams = decodeMarketParamsPhase('after');
+  if (!skipTransferChecks && request.limits !== 'none') {
+    const refinanceMarketTokens = observations.refinanceMarketParamReads?.flatMap(
+      ({ sourceMarketId, targetMarketId, sourceReadId, targetReadId }) => {
+        const source = afterMarketParams.get(sourceReadId);
+        const target = afterMarketParams.get(targetReadId);
+        if (source === undefined || target === undefined) {
+          return [];
+        }
+        return [
+          {
+            sourceMarketId,
+            targetMarketId,
+            sourceToken: source.collateralToken,
+            targetToken: target.collateralToken,
+          },
+        ];
+      },
+    );
     const { leverageCall } = context;
     for (const finding of findUnexpectedPositionChanges({
       owner: context.environment.owner,
@@ -1244,7 +1131,7 @@ function resolveMeasurements({
       warnings.push(
         freezeWarning({
           code: finding.code,
-          severity: "warn",
+          severity: 'warn',
           message: finding.message,
           protocol: finding.protocol,
           event: finding.event,
@@ -1259,10 +1146,7 @@ function resolveMeasurements({
         [route.sourceReadId, route.sourceMarketId],
         [route.targetReadId, route.targetMarketId],
       ] as const) {
-        if (
-          !afterMarketParams.has(readId) &&
-          !marketParamsFailures.has(readId)
-        ) {
+        if (!afterMarketParams.has(readId) && !marketParamsFailures.has(readId)) {
           marketParamsFailures.set(readId, {
             marketId,
             message: `Refinance market-parameter read "${readId}" failed during simulation. Check that the endpoint executes view calls in the same block.`,
@@ -1273,11 +1157,11 @@ function resolveMeasurements({
     for (const { marketId, message } of marketParamsFailures.values()) {
       warnings.push(
         freezeWarning({
-          code: "UNEXPECTED_POSITION_CHANGE",
-          severity: "warn",
+          code: 'UNEXPECTED_POSITION_CHANGE',
+          severity: 'warn',
           message,
-          protocol: "Blue",
-          event: "MarketParams",
+          protocol: 'Blue',
+          event: 'MarketParams',
           marketId,
           owner: context.environment.owner,
           chainId: request.chainId,
@@ -1285,21 +1169,19 @@ function resolveMeasurements({
       );
     }
   }
-  const before = decodePhase("before");
-  const after = decodePhase("after");
+  const before = decodePhase('before');
+  const after = decodePhase('after');
   const derivationData = new Map(
     execution.stateReads
-      .filter(
-        (read) => read.phase === "before" && read.read.kind === "derivation",
-      )
+      .filter((read) => read.phase === 'before' && read.read.kind === 'derivation')
       .map((read) => [read.read.id, read.returnData]),
   );
   const skippedOperationIndices = new Set<number>();
   const derivedOperations = observations.operations.map((operation, index) => {
     const missingDerivation = execution.plan.calls.some(
       (call) =>
-        call.type === "stateRead" &&
-        call.read.kind === "derivation" &&
+        call.type === 'stateRead' &&
+        call.read.kind === 'derivation' &&
         call.read.operationIndex === index &&
         reportedMissingReadIds.has(call.read.id),
     );
@@ -1349,14 +1231,12 @@ function assembleSuccess({
   warnings: readonly SimulationWarning[];
   verification?: SimulationReportVerification;
   ctx: CheckContext;
-  derivedOperations: ReturnType<
-    typeof resolveMeasurements
-  >["derivedOperations"];
-  checked: ReturnType<typeof findOperationSlippageFailures>["checked"];
+  derivedOperations: ReturnType<typeof resolveMeasurements>['derivedOperations'];
+  checked: ReturnType<typeof findOperationSlippageFailures>['checked'];
   leverageCall: LeverageCall | undefined;
-  authorizations: Parameters<typeof assembleResult>[0]["authorizations"];
-  userCalls: Parameters<typeof assembleResult>[0]["userCalls"];
-  transfers: ReturnType<typeof parseTransfers>["transfers"];
+  authorizations: Parameters<typeof assembleResult>[0]['authorizations'];
+  userCalls: Parameters<typeof assembleResult>[0]['userCalls'];
+  transfers: ReturnType<typeof parseTransfers>['transfers'];
   assetChanges: ReturnType<typeof groupAssetChanges>;
 }): SimulationInputReport {
   // A leverage operation is the request's only operation, checked by its own verifier.
@@ -1386,10 +1266,7 @@ function assembleSuccess({
       ...ctx,
       limits: leverage?.limits ?? {
         operations: derivedOperations.map(
-          (
-            { limit },
-            index,
-          ): CheckedInputOperationLimit | CheckedOperationLimit => {
+          ({ limit }, index): CheckedInputOperationLimit | CheckedOperationLimit => {
             const publicLimit = { ...limit };
             for (const field of Object.keys(publicLimit)) {
               if (!Object.hasOwn(PUBLIC_OPERATION_FIELDS, field)) {
@@ -1398,12 +1275,9 @@ function assembleSuccess({
             }
             const checkedOperation = checked[index];
             if (checkedOperation === undefined) {
-              throw new SimulationValidationError(
-                "Missing checked operation limits.",
-              );
+              throw new SimulationValidationError('Missing checked operation limits.');
             }
-            const { quote, slippageTolerance, fieldChecks } =
-              checkedOperation.checkedLimits;
+            const { quote, slippageTolerance, fieldChecks } = checkedOperation.checkedLimits;
             return {
               ...publicLimit,
               quote,

@@ -1,5 +1,6 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueSupplyCollateralBorrowAction,
@@ -7,9 +8,10 @@ import type {
   Metadata,
   Transaction,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { encodeBlueSupplyCollateralBorrow } from "./encode.js";
-import { parseBlueSupplyCollateralBorrow } from "./supplyCollateralBorrow.internal.js";
+} from '../../types/index.js';
+
+import { encodeBlueSupplyCollateralBorrow } from './encode.js';
+import { parseBlueSupplyCollateralBorrow } from './supplyCollateralBorrow.internal.js';
 
 /** Parameters for {@link blueSupplyCollateralBorrow}. */
 export interface BlueSupplyCollateralBorrowParams {

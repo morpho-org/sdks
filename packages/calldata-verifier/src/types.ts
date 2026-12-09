@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 type ReferralFee = {
   /** Requested rate in basis points; encoded fees must not exceed this or `max_fee_bps`. */
@@ -7,18 +7,18 @@ type ReferralFee = {
 };
 
 type Funding =
-  | { readonly type: "erc20" }
+  | { readonly type: 'erc20' }
   | {
-      readonly type: "native" | "auto";
+      readonly type: 'native' | 'auto';
       readonly max_native_assets: string;
     };
 
-type Amount<U extends "assets" | "shares" | "units"> = {
+type Amount<U extends 'assets' | 'shares' | 'units'> = {
   readonly unit: U;
   readonly value: string;
 };
 
-type All = { readonly unit: "all" };
+type All = { readonly unit: 'all' };
 
 interface CommonIntent {
   readonly chain_id: number;
@@ -35,14 +35,14 @@ interface VaultIntent extends CommonIntent {
 
 interface PreparedIntent extends CommonIntent {
   readonly expires_at?: number;
-  readonly signature_mode?: "none" | "auto";
+  readonly signature_mode?: 'none' | 'auto';
 }
 
 type PreparedVaultIntent = PreparedIntent & VaultIntent;
 
 type Deposit<A> = PreparedVaultIntent & {
   readonly action: A;
-  readonly amount: Amount<"assets">;
+  readonly amount: Amount<'assets'>;
   readonly funding: Funding;
   readonly referral_fee?: ReferralFee;
   /**
@@ -60,14 +60,14 @@ type Withdraw<A> = PreparedVaultIntent & {
   readonly action: A;
   readonly referral_fee?: ReferralFee;
 } & (
-    | { readonly amount: Amount<"assets">; readonly slippage_bps?: number }
-    | { readonly amount: Amount<"shares"> | All; readonly slippage_bps?: never }
+    | { readonly amount: Amount<'assets'>; readonly slippage_bps?: number }
+    | { readonly amount: Amount<'shares'> | All; readonly slippage_bps?: never }
   );
 
 type ForceWithdraw =
   | (PreparedVaultIntent & {
-      readonly action: "vault_v2.force_withdraw";
-      readonly amount: Amount<"assets">;
+      readonly action: 'vault_v2.force_withdraw';
+      readonly amount: Amount<'assets'>;
       readonly referral_fee?: ReferralFee;
       /**
        * The verifier rejects a zero force-withdraw share-price floor but does not
@@ -86,7 +86,7 @@ type ForceWithdraw =
       readonly max_penalty_bps?: never;
     })
   | (VaultIntent & {
-      readonly action: "vault_v2.force_withdraw";
+      readonly action: 'vault_v2.force_withdraw';
       /** Checks deallocation structure, account and positive amounts; simulation must bound their total using the onchain position and share price. */
       readonly amount: All;
       /**
@@ -108,8 +108,8 @@ type ForceWithdraw =
     });
 
 type InKindRedeem = PreparedVaultIntent & {
-  readonly action: "vault_v2.redeem_in_kind";
-  readonly amount: Amount<"assets">;
+  readonly action: 'vault_v2.redeem_in_kind';
+  readonly amount: Amount<'assets'>;
   readonly market: `${number}:${Hex}`;
   /**
    * Optional Actions API penalty cap in basis points; not checked by the verifier.
@@ -126,15 +126,15 @@ type InKindRedeem = PreparedVaultIntent & {
 
 /** @internal */
 export type VaultCalldataIntent =
-  | Deposit<"vault_v1.deposit">
-  | Deposit<"vault_v2.deposit">
-  | Withdraw<"vault_v1.withdraw">
-  | Withdraw<"vault_v2.withdraw">
+  | Deposit<'vault_v1.deposit'>
+  | Deposit<'vault_v2.deposit'>
+  | Withdraw<'vault_v1.withdraw'>
+  | Withdraw<'vault_v2.withdraw'>
   | ForceWithdraw
   | InKindRedeem;
 
 type MarketSelector = `${number}:${Hex}`;
-type MarketAmount = Amount<"assets" | "shares"> | All;
+type MarketAmount = Amount<'assets' | 'shares'> | All;
 type BlueMarketIntent = PreparedIntent & { readonly market: Hex };
 type WithFunding = { readonly funding: Funding };
 type WithReferral = { readonly referral_fee?: ReferralFee };
@@ -147,37 +147,32 @@ type WithReallocationPenalty = {
   readonly max_reallocation_penalty_bps?: number;
 };
 type WithAmount<A extends MarketAmount> = { readonly amount: A };
-type WithCollateralAmount = { readonly collateral_amount: Amount<"assets"> };
+type WithCollateralAmount = { readonly collateral_amount: Amount<'assets'> };
 
 /** @internal */
 export type BlueCalldataIntent = BlueMarketIntent &
   (
-    | ({ readonly action: "blue.supply" } & WithAmount<Amount<"assets">> &
+    | ({ readonly action: 'blue.supply' } & WithAmount<Amount<'assets'>> &
         WithFunding &
         WithReferral)
-    | ({ readonly action: "blue.withdraw" } & WithAmount<MarketAmount> &
+    | ({ readonly action: 'blue.withdraw' } & WithAmount<MarketAmount> &
         WithReferral &
         WithReallocationPenalty)
-    | ({ readonly action: "blue.supply_collateral" } & WithAmount<
-        Amount<"assets">
-      > &
-        WithFunding)
-    | ({ readonly action: "blue.withdraw_collateral" } & WithAmount<
-        Amount<"assets">
-      >)
-    | ({ readonly action: "blue.borrow" } & WithAmount<Amount<"assets">> &
+    | ({ readonly action: 'blue.supply_collateral' } & WithAmount<Amount<'assets'>> & WithFunding)
+    | ({ readonly action: 'blue.withdraw_collateral' } & WithAmount<Amount<'assets'>>)
+    | ({ readonly action: 'blue.borrow' } & WithAmount<Amount<'assets'>> &
         WithReferral &
         WithReallocationPenalty &
         (
           | { readonly collateral_amount?: never; readonly funding?: never }
           | (WithCollateralAmount & WithFunding)
         ))
-    | ({ readonly action: "blue.repay" } & WithAmount<MarketAmount> &
+    | ({ readonly action: 'blue.repay' } & WithAmount<MarketAmount> &
         WithFunding &
         WithReferral &
         Partial<WithCollateralAmount>)
     | ({
-        readonly action: "blue.refinance";
+        readonly action: 'blue.refinance';
         readonly destination_market: MarketSelector;
       } & WithReferral &
         WithReallocationPenalty)
@@ -201,11 +196,17 @@ type BlueLeverageMarketIntent = CommonIntent & {
   readonly swap_fee?: LeverageSwapFee | null;
   /**
    * Expected 0x fee from the quote the signer independently approved, not the response being verified. Omit it or
-   * pass `null` to disallow that payout. The amount is a decimal string in sell-token base units.
+   * pass `null` to disallow that payout. The amount is a decimal string in the fee token's base units.
    */
   readonly zero_ex_fee?: {
     readonly token: Address;
     readonly amount: string;
+    /**
+     * The approved quote's `buyAmount` in buy-token base units, for a buy-token fee. Required for a Delever:
+     * an exact-input one signs an output floor below it, and the intent does not say which mode was approved. For a
+     * Lever and a Close the signed floor is that amount and is the default.
+     */
+    readonly buy_amount?: string;
   } | null;
 };
 
@@ -231,7 +232,7 @@ type LeverageSwapFee = {
 export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
   (
     | {
-        readonly action: "blue.lever";
+        readonly action: 'blue.lever';
         /** Collateral the bundle pulls from `account` and supplies. */
         readonly collateral_assets: string;
         /** Loan token the bundle pulls from `account` and swaps. */
@@ -244,7 +245,7 @@ export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
         readonly funding?: Funding;
       }
     | {
-        readonly action: "blue.delever";
+        readonly action: 'blue.delever';
         /** Collateral withdrawn and sold at most. */
         readonly max_collateral_to_sell: string;
         /** Least debt repaid from the swap. */
@@ -253,7 +254,7 @@ export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
         readonly max_ltv: string;
       }
     | {
-        readonly action: "blue.close";
+        readonly action: 'blue.close';
         /** Collateral sold at most to buy the debt. */
         readonly max_collateral_in: string;
         /** Least loan token bought: the debt plus its interest buffer. Must be positive. */
@@ -261,13 +262,13 @@ export type BlueLeverageCalldataIntent = BlueLeverageMarketIntent &
       }
   );
 
-type MidnightAmount = Amount<"assets" | "units">;
+type MidnightAmount = Amount<'assets' | 'units'>;
 type MidnightCollateral<A> = {
   readonly collateral: { readonly address: Address };
   readonly amount: A;
 };
 type MidnightSlippageGuard = {
-  readonly type: "slippage";
+  readonly type: 'slippage';
   readonly bps: number;
 };
 type MidnightBoundGuard<T extends string> = {
@@ -276,10 +277,10 @@ type MidnightBoundGuard<T extends string> = {
 };
 type MidnightBuyGuard =
   | MidnightSlippageGuard
-  | MidnightBoundGuard<"min_units" | "max_assets" | "min_rate">;
+  | MidnightBoundGuard<'min_units' | 'max_assets' | 'min_rate'>;
 type MidnightSellGuard =
   | MidnightSlippageGuard
-  | MidnightBoundGuard<"max_units" | "min_assets" | "max_rate">;
+  | MidnightBoundGuard<'max_units' | 'min_assets' | 'max_rate'>;
 type MidnightMarketParams = {
   readonly loan_token: Address;
   readonly maturity: number;
@@ -298,16 +299,14 @@ type MidnightMarket = CommonIntent & {
   readonly expires_at?: number;
 };
 type MidnightWithdrawals = {
-  readonly collateral_withdrawals: readonly MidnightCollateral<
-    Amount<"assets"> | All
-  >[];
+  readonly collateral_withdrawals: readonly MidnightCollateral<Amount<'assets'> | All>[];
 };
 
 /** @internal */
 export type MidnightMarketIntent = MidnightMarket &
   (
     | ({
-        readonly action: "midnight.borrow";
+        readonly action: 'midnight.borrow';
         readonly amount: MidnightAmount;
         readonly guard?: MidnightSellGuard;
         readonly market_params?: MidnightMarketParams;
@@ -315,32 +314,30 @@ export type MidnightMarketIntent = MidnightMarket &
         (
           | { readonly collateral_supplies?: never; readonly funding?: never }
           | (WithFunding & {
-              readonly collateral_supplies: readonly MidnightCollateral<
-                Amount<"assets">
-              >[];
+              readonly collateral_supplies: readonly MidnightCollateral<Amount<'assets'>>[];
             })
         ))
     | ({
-        readonly action: "midnight.lend";
+        readonly action: 'midnight.lend';
         readonly amount: MidnightAmount;
         readonly guard?: MidnightBuyGuard;
         readonly market_params?: MidnightMarketParams;
       } & WithFunding &
         WithReferral)
     | ({
-        readonly action: "midnight.repay";
-        readonly type: "direct";
-        readonly amount: Amount<"assets"> | All;
+        readonly action: 'midnight.repay';
+        readonly type: 'direct';
+        readonly amount: Amount<'assets'> | All;
       } & WithFunding &
         Partial<MidnightWithdrawals>)
     | ({
-        readonly action: "midnight.market_repay";
-        readonly type: "market";
+        readonly action: 'midnight.market_repay';
+        readonly type: 'market';
         readonly amount: MidnightAmount;
         readonly guard?: MidnightBuyGuard;
       } & WithFunding &
         Partial<MidnightWithdrawals>)
-    | ({ readonly action: "midnight.withdraw" | "midnight.redeem" } & (
+    | ({ readonly action: 'midnight.withdraw' | 'midnight.redeem' } & (
         | (WithReferral & {
             readonly amount: MidnightAmount;
             readonly guard?: MidnightSellGuard;
@@ -354,11 +351,11 @@ export type MidnightMarketIntent = MidnightMarket &
           }
       ))
     | ({
-        readonly action: "midnight.supply_collateral";
+        readonly action: 'midnight.supply_collateral';
         readonly funding?: Funding;
-      } & MidnightCollateral<Amount<"assets">>)
+      } & MidnightCollateral<Amount<'assets'>>)
     | ({
-        readonly action: "midnight.withdraw_collateral";
+        readonly action: 'midnight.withdraw_collateral';
       } & MidnightWithdrawals)
   );
 
@@ -376,13 +373,13 @@ type MidnightOfferEntry = {
 type MidnightMakerRequest = MidnightOfferRequest & {
   readonly offers:
     | {
-        readonly type: "price";
+        readonly type: 'price';
         readonly entries: readonly (MidnightOfferEntry & {
           readonly tick: string;
         })[];
       }
     | {
-        readonly type: "rate";
+        readonly type: 'rate';
         readonly entries: readonly (MidnightOfferEntry & {
           readonly rate_wad: string;
           readonly tick?: string;
@@ -393,26 +390,24 @@ type MidnightMakerRequest = MidnightOfferRequest & {
 type MidnightMakeIntent = MidnightMakerRequest &
   (
     | {
-        readonly action: "midnight.make_borrow";
-        readonly amount: Amount<"assets">;
+        readonly action: 'midnight.make_borrow';
+        readonly amount: Amount<'assets'>;
         readonly market_params?: readonly MidnightMarketParams[];
-        readonly collateral_supplies?: readonly MidnightCollateral<
-          Amount<"assets">
-        >[];
+        readonly collateral_supplies?: readonly MidnightCollateral<Amount<'assets'>>[];
         readonly funding?: Funding;
       }
     | {
-        readonly action: "midnight.make_lend";
-        readonly amount: Amount<"assets">;
+        readonly action: 'midnight.make_lend';
+        readonly amount: Amount<'assets'>;
         readonly market_params?: readonly MidnightMarketParams[];
         readonly funding_source?:
-          | { readonly type: "wallet" }
-          | { readonly type: "variable_rate_market"; readonly market_id: Hex };
+          | { readonly type: 'wallet' }
+          | { readonly type: 'variable_rate_market'; readonly market_id: Hex };
         readonly funding?: Funding;
       }
     | {
-        readonly action: "midnight.make_repay" | "midnight.make_withdraw";
-        readonly amount: Amount<"units">;
+        readonly action: 'midnight.make_repay' | 'midnight.make_withdraw';
+        readonly amount: Amount<'units'>;
       }
   );
 
@@ -425,19 +420,17 @@ export type MidnightTakeIntent = MidnightOfferRequest & {
 } & WithReferral &
   (
     | {
-        readonly action: "midnight.take_borrow";
+        readonly action: 'midnight.take_borrow';
         readonly guard: MidnightSellGuard;
       }
     | {
-        readonly action: "midnight.supply_collateral_take_borrow";
+        readonly action: 'midnight.supply_collateral_take_borrow';
         readonly guard: MidnightSellGuard;
-        readonly collateral_supplies: readonly MidnightCollateral<
-          Amount<"assets">
-        >[];
+        readonly collateral_supplies: readonly MidnightCollateral<Amount<'assets'>>[];
         readonly funding?: Funding;
       }
     | ({
-        readonly action: "midnight.take_lend";
+        readonly action: 'midnight.take_lend';
         readonly guard: MidnightBuyGuard;
       } & WithFunding)
   );
@@ -445,12 +438,12 @@ export type MidnightTakeIntent = MidnightOfferRequest & {
 /** @internal */
 export type MidnightOfferManagementIntent =
   | (CommonIntent & {
-      readonly action: "midnight.cancel_offers";
+      readonly action: 'midnight.cancel_offers';
       readonly expires_at?: number;
       readonly groups: readonly Hex[];
     })
   | (CommonIntent & {
-      readonly action: "midnight.withdraw_funding";
+      readonly action: 'midnight.withdraw_funding';
       readonly expires_at?: number;
       readonly funding_address: Address;
       readonly funding_market: Hex;
@@ -466,7 +459,7 @@ export type MidnightOfferManagementIntent =
  * @internal
  */
 export type MidnightAdapterSellIntent = PreparedVaultIntent & {
-  readonly action: "vault_v2.midnight_adapter_sell";
+  readonly action: 'vault_v2.midnight_adapter_sell';
   readonly adapter: Address;
   readonly market_id: Hex;
   readonly group: Hex;
@@ -483,12 +476,12 @@ export type MidnightAdapterSellIntent = PreparedVaultIntent & {
  */
 type MidnightAdapterSellTarget =
   | {
-      readonly amount: Amount<"assets">;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"max_units">;
+      readonly amount: Amount<'assets'>;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'max_units'>;
     }
   | {
-      readonly amount: Amount<"units"> | All;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"min_assets">;
+      readonly amount: Amount<'units'> | All;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'min_assets'>;
     };
 
 /**
@@ -498,25 +491,25 @@ type MidnightAdapterSellTarget =
  * **Unaudited:** the MidnightAdapterBundlesV1 contract this funding is encoded for has not been audited.
  */
 type MidnightAdapterBuyFunding =
-  | { readonly type: "idle" }
+  | { readonly type: 'idle' }
   | {
-      readonly type: "midnight_market";
+      readonly type: 'midnight_market';
       /** Midnight market whose repaid credit the order's adapter withdraws. */
       readonly market_id: Hex;
     }
   | {
-      readonly type: "morpho_market_v1_adapter";
+      readonly type: 'morpho_market_v1_adapter';
       readonly adapter: Address;
       /** Morpho Blue market the MorphoMarketV1Adapter deallocates from. */
       readonly market_id: Hex;
     }
   | {
-      readonly type: "midnight_adapter";
+      readonly type: 'midnight_adapter';
       readonly adapter: Address;
       /** Midnight market whose repaid credit the funding MidnightAdapter withdraws. */
       readonly market_id: Hex;
     }
-  | { readonly type: "morpho_vault_v1_adapter"; readonly adapter: Address };
+  | { readonly type: 'morpho_vault_v1_adapter'; readonly adapter: Address };
 
 /**
  * Buy of Midnight credit for a Vault V2 MidnightAdapter through MidnightAdapterBundlesV1, sent by an allocator
@@ -528,7 +521,7 @@ type MidnightAdapterBuyFunding =
  * @internal
  */
 export type MidnightAdapterBuyIntent = PreparedVaultIntent & {
-  readonly action: "vault_v2.midnight_adapter_buy";
+  readonly action: 'vault_v2.midnight_adapter_buy';
   readonly adapter: Address;
   readonly market_id: Hex;
   readonly group: Hex;
@@ -551,12 +544,12 @@ export type MidnightAdapterBuyIntent = PreparedVaultIntent & {
  */
 type MidnightAdapterBuyTarget =
   | {
-      readonly amount: Amount<"assets">;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"min_units">;
+      readonly amount: Amount<'assets'>;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'min_units'>;
     }
   | {
-      readonly amount: Amount<"units">;
-      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<"max_assets">;
+      readonly amount: Amount<'units'>;
+      readonly guard: MidnightSlippageGuard | MidnightBoundGuard<'max_assets'>;
     };
 
 /**

@@ -1,23 +1,22 @@
-import { maxUint256, parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
-import { morphoViemExtension } from "../../../src/index.js";
-import { WethUsdsBlue } from "../../fixtures/blue.js";
+import { maxUint256, parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { morphoViemExtension } from '../../../src/index.js';
+import { WethUsdsBlue } from '../../fixtures/blue.js';
 import {
   satisfyBlueBundlesV1Requirements,
   blueBundlesV1Test as test,
-} from "../../helpers/blueBundlesV1.js";
+} from '../../helpers/blueBundlesV1.js';
 
-test("supplyCollateral executes through BlueBundlesV1", async ({ client }) => {
-  const collateralAssets = parseUnits("1", 18);
+test('supplyCollateral executes through BlueBundlesV1', async ({ client }) => {
+  const collateralAssets = parseUnits('1', 18);
   await client.deal({
     erc20: WethUsdsBlue.collateralToken,
     amount: collateralAssets,
   });
 
-  const market = client
-    .extend(morphoViemExtension())
-    .morpho.blue(WethUsdsBlue, mainnet.id);
+  const market = client.extend(morphoViemExtension()).morpho.blue(WethUsdsBlue, mainnet.id);
   const action = market.supplyCollateral({
     userAddress: client.account.address,
     collateralAssets,

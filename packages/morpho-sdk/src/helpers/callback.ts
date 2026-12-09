@@ -1,6 +1,6 @@
-import { type InputMarketParams, marketParamsAbi } from "@morpho-org/blue-sdk";
-import { getBlueBuyCallbackAddress } from "@morpho-org/midnight-sdk";
-import { type Address, encodeAbiParameters, type Hex } from "viem";
+import { type InputMarketParams, marketParamsAbi } from '@morpho-org/blue-sdk';
+import { getBlueBuyCallbackAddress } from '@morpho-org/midnight-sdk';
+import { type Address, encodeAbiParameters, type Hex } from 'viem';
 
 /**
  * Computes the CREATE2 address of `owner`'s `BlueBuyCallback` for `salt`, as deployed or
@@ -55,6 +55,5 @@ export const getMidnightBlueBuyCallbackAddress = (params: {
  * }
  * ```
  */
-export const getMidnightBlueBuyCallbackData = (
-  blueMarket: InputMarketParams,
-): Hex => encodeAbiParameters([marketParamsAbi], [blueMarket]);
+export const getMidnightBlueBuyCallbackData = (blueMarket: InputMarketParams): Hex =>
+  encodeAbiParameters([marketParamsAbi], [blueMarket]);

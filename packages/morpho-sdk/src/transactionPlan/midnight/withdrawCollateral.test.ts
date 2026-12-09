@@ -1,4 +1,4 @@
-import { ORACLE_PRICE_SCALE } from "@morpho-org/blue-sdk";
+import { ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import {
   AccrualPosition,
   Market,
@@ -6,25 +6,19 @@ import {
   MarketUtils,
   midnightAbi,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient } from "@morpho-org/test/mock";
-import {
-  decodeFunctionData,
-  maxUint128,
-  maxUint256,
-  numberToHex,
-  padHex,
-  zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { assert, describe, expect, test } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient } from '@morpho-org/test/mock';
+import { decodeFunctionData, maxUint128, maxUint256, numberToHex, padHex, zeroAddress } from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { assert, describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightMarket,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
-import { midnightWithdrawCollateral } from "../../actions/midnight/withdrawCollateral.js";
+} from '../../../test/fixtures/midnight.js';
+import { midnightWithdrawCollateral } from '../../actions/midnight/withdrawCollateral.js';
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -39,24 +33,20 @@ import {
   NonPositiveInputError,
   WithdrawExceedsCollateralError,
   WithdrawMakesPositionUnhealthyError,
-} from "../../types/index.js";
-import {
-  InvalidTransactionPlanError,
-  NonIntegerInputError,
-  ZeroAccountError,
-} from "../error.js";
-import { buildTransactions } from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
+} from '../../types/index.js';
+import { InvalidTransactionPlanError, NonIntegerInputError, ZeroAccountError } from '../error.js';
+import { buildTransactions } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import {
   type MidnightWithdrawCollateralPlanParams,
   prepareMidnightWithdrawCollateral,
   validateMidnightWithdrawCollateralPlanAction,
-} from "./withdrawCollateral.js";
+} from './withdrawCollateral.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
 const receiver = midnightAddresses.maker;
-const midnight = getChainAddress(chainId, "midnight");
+const midnight = getChainAddress(chainId, 'midnight');
 
 function snapshot({
   market = midnightTwoCollateralMarket,
@@ -110,13 +100,8 @@ function inputs(
   };
 }
 
-function prepare(
-  overrides: Partial<MidnightWithdrawCollateralPlanParams> = {},
-) {
-  return prepareMidnightWithdrawCollateral(
-    createMockClient(base).client,
-    inputs(overrides),
-  );
+function prepare(overrides: Partial<MidnightWithdrawCollateralPlanParams> = {}) {
+  return prepareMidnightWithdrawCollateral(createMockClient(base).client, inputs(overrides));
 }
 
 function directBuild(params: {
@@ -200,56 +185,45 @@ const savedWithdrawal = `{
   "signatureRequests": []
 }`;
 
-describe("prepareMidnightWithdrawCollateral", () => {
-  test("default", async () => {
+describe('prepareMidnightWithdrawCollateral', () => {
+  test('default', async () => {
     const { client, request } = createMockClient(base);
     const plan = await prepareMidnightWithdrawCollateral(client, inputs());
     const restored = parseTransactionPlan(serializeTransactionPlan(plan));
     expect(restored).toEqual(plan);
     expect(plan.signatureRequests).toEqual([]);
-    expect(plan.steps.map(({ action }) => action.type)).toEqual([
-      "midnightWithdrawCollateral",
-    ]);
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['midnightWithdrawCollateral']);
     expect(buildTransactions(restored)).toEqual([directBuild({ assets: 10n })]);
-    expect(request.mock.calls.map(([call]) => call.method)).toEqual([
-      "eth_chainId",
-      "eth_getCode",
-    ]);
+    expect(request.mock.calls.map(([call]) => call.method)).toEqual(['eth_chainId', 'eth_getCode']);
   });
 
-  test("behavior: keeps the expiry and calldata origin through restore and build", async () => {
-    const plan = await prepare({ calldataOrigin: "0x1234" });
+  test('behavior: keeps the expiry and calldata origin through restore and build', async () => {
+    const plan = await prepare({ calldataOrigin: '0x1234' });
     expect(plan.expiresAt).toBe(1_600);
-    expect(plan.calldataOrigin).toBe("0x1234");
-    const [tx] = buildTransactions(
-      parseTransactionPlan(serializeTransactionPlan(plan)),
-    );
+    expect(plan.calldataOrigin).toBe('0x1234');
+    const [tx] = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
     assert(tx);
     expect(tx.data).toBe(`${directBuild({ assets: 10n }).data}1234`);
   });
 
-  test("behavior: the built transaction withdraws the selected collateral to the receiver", async () => {
+  test('behavior: the built transaction withdraws the selected collateral to the receiver', async () => {
     const plan = await prepare({ collateralIndex: 1n, assets: 5n, receiver });
     const [tx] = buildTransactions(plan);
     assert(tx);
-    expect(tx).toEqual(
-      directBuild({ collateralIndex: 1n, assets: 5n, receiver }),
-    );
+    expect(tx).toEqual(directBuild({ collateralIndex: 1n, assets: 5n, receiver }));
     expect(tx.to).toBe(midnight);
     expect(tx.value).toBe(0n);
   });
 
-  test("behavior: maxUint256 withdraws the snapshot balance at the selected index", async () => {
+  test('behavior: maxUint256 withdraws the snapshot balance at the selected index', async () => {
     const plan = await prepare({ collateralIndex: 1n, assets: maxUint256 });
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
+    assert(step?.action.type === 'midnightWithdrawCollateral');
     expect(step.action.inputs.assets).toBe(50n);
-    expect(buildTransactions(plan)).toEqual([
-      directBuild({ collateralIndex: 1n, assets: 50n }),
-    ]);
+    expect(buildTransactions(plan)).toEqual([directBuild({ collateralIndex: 1n, assets: 50n })]);
   });
 
-  test("behavior: a withdrawal that keeps the debt within buffered capacity is prepared", async () => {
+  test('behavior: a withdrawal that keeps the debt within buffered capacity is prepared', async () => {
     const plan = await prepare({
       ...snapshot({ debt: 100n }),
       collateralPrices: [ORACLE_PRICE_SCALE, ORACLE_PRICE_SCALE],
@@ -258,7 +232,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     expect(buildTransactions(plan)).toEqual([directBuild({ assets: 10n })]);
   });
 
-  test("behavior: the health check removes the collateral at the withdrawn index", async () => {
+  test('behavior: the health check removes the collateral at the withdrawn index', async () => {
     // 200 at price 1 and 50 at price 10: withdrawing 30 of index 0 keeps 170 + 500 of value.
     const plan = await prepare({
       ...snapshot({ debt: 400n }),
@@ -266,12 +240,10 @@ describe("prepareMidnightWithdrawCollateral", () => {
       collateralIndex: 0n,
       assets: 30n,
     });
-    expect(buildTransactions(plan)).toEqual([
-      directBuild({ collateralIndex: 0n, assets: 30n }),
-    ]);
+    expect(buildTransactions(plan)).toEqual([directBuild({ collateralIndex: 0n, assets: 30n })]);
   });
 
-  test("error: WithdrawMakesPositionUnhealthyError when the same amount leaves the pricier index", async () => {
+  test('error: WithdrawMakesPositionUnhealthyError when the same amount leaves the pricier index', async () => {
     // Withdrawing 30 of index 1 keeps 200 + 200 of value, below the debt at the buffered LLTV.
     await expect(
       prepare({
@@ -283,7 +255,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     ).rejects.toBeInstanceOf(WithdrawMakesPositionUnhealthyError);
   });
 
-  test("error: WithdrawExceedsCollateralError before any request", async () => {
+  test('error: WithdrawExceedsCollateralError before any request', async () => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightWithdrawCollateral(client, inputs({ assets: 201n })),
@@ -291,7 +263,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: NonPositiveInputError for maxUint256 at an empty index", async () => {
+  test('error: NonPositiveInputError for maxUint256 at an empty index', async () => {
     await expect(
       prepare({
         ...snapshot({ collateral: [200n] }),
@@ -301,7 +273,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     ).rejects.toBeInstanceOf(NonPositiveInputError);
   });
 
-  test("error: WithdrawMakesPositionUnhealthyError when the remaining collateral cannot cover the debt", async () => {
+  test('error: WithdrawMakesPositionUnhealthyError when the remaining collateral cannot cover the debt', async () => {
     await expect(
       prepare({
         ...snapshot({ debt: 100n }),
@@ -311,7 +283,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     ).rejects.toBeInstanceOf(WithdrawMakesPositionUnhealthyError);
   });
 
-  test("error: [INV-03] WithdrawMakesPositionUnhealthyError when only the LLTV buffer rejects the withdrawal, before any request", async () => {
+  test('error: [INV-03] WithdrawMakesPositionUnhealthyError when only the LLTV buffer rejects the withdrawal, before any request', async () => {
     const { client, request } = createMockClient(base);
     // 240 remaining collateral covers 184 debt at the raw 77% LLTV but not at 76.5%.
     await expect(
@@ -327,7 +299,7 @@ describe("prepareMidnightWithdrawCollateral", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: MissingMarketPriceError when the snapshot has debt and no prices", async () => {
+  test('error: MissingMarketPriceError when the snapshot has debt and no prices', async () => {
     await expect(
       prepare({ ...snapshot({ debt: 1n }), collateralPrices: [] }),
     ).rejects.toBeInstanceOf(MissingMarketPriceError);
@@ -339,69 +311,62 @@ describe("prepareMidnightWithdrawCollateral", () => {
     );
   });
 
-  test("error: MarketIdMismatchError for a position from another market", async () => {
+  test('error: MarketIdMismatchError for a position from another market', async () => {
     const { marketData } = snapshot({ market: midnightMarket });
-    await expect(prepare({ marketData })).rejects.toBeInstanceOf(
-      MarketIdMismatchError,
-    );
+    await expect(prepare({ marketData })).rejects.toBeInstanceOf(MarketIdMismatchError);
   });
 
-  test("error: UnknownCollateralIndexError", async () => {
+  test('error: UnknownCollateralIndexError', async () => {
     await expect(prepare({ collateralIndex: 2n })).rejects.toBeInstanceOf(
       UnknownCollateralIndexError,
     );
   });
 
-  test("error: MidnightZeroReceiverError", async () => {
+  test('error: MidnightZeroReceiverError', async () => {
     await expect(prepare({ receiver: zeroAddress })).rejects.toBeInstanceOf(
       MidnightZeroReceiverError,
     );
   });
 
-  test("error: MidnightContractReceiverError for Midnight core", async () => {
+  test('error: MidnightContractReceiverError for Midnight core', async () => {
     await expect(prepare({ receiver: midnight })).rejects.toBeInstanceOf(
       MidnightContractReceiverError,
     );
   });
 
-  test("error: MidnightMarketAddressMismatchError", async () => {
+  test('error: MidnightMarketAddressMismatchError', async () => {
     const market = new MarketParams({
       ...midnightTwoCollateralMarket,
-      midnight: padHex("0x01", { size: 20 }),
+      midnight: padHex('0x01', { size: 20 }),
     });
     await expect(prepare(snapshot({ market }))).rejects.toBeInstanceOf(
       MidnightMarketAddressMismatchError,
     );
   });
 
-  test("error: ChainIdMismatchError for a market on another chain", async () => {
+  test('error: ChainIdMismatchError for a market on another chain', async () => {
     const market = new MarketParams({
       ...midnightTwoCollateralMarket,
       chainId: BigInt(mainnet.id),
     });
-    await expect(prepare(snapshot({ market }))).rejects.toBeInstanceOf(
-      ChainIdMismatchError,
-    );
+    await expect(prepare(snapshot({ market }))).rejects.toBeInstanceOf(ChainIdMismatchError);
   });
 
   test.each([
-    { field: "collateralPrices[1]", prices: [10n, 10] },
-    { field: "collateralPrices[0]", prices: [1.5] },
-  ])(
-    "error: InvalidBigIntInputError for $field before RPC",
-    async ({ field, prices }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightWithdrawCollateral(client, {
-          ...inputs(snapshot({ debt: 1n })),
-          collateralPrices: prices,
-        } as unknown as MidnightWithdrawCollateralPlanParams),
-      ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+    { field: 'collateralPrices[1]', prices: [10n, 10] },
+    { field: 'collateralPrices[0]', prices: [1.5] },
+  ])('error: InvalidBigIntInputError for $field before RPC', async ({ field, prices }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightWithdrawCollateral(client, {
+        ...inputs(snapshot({ debt: 1n })),
+        collateralPrices: prices,
+      } as unknown as MidnightWithdrawCollateralPlanParams),
+    ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test("error: InvalidTransactionPlanError for non-array collateralPrices before RPC", async () => {
+  test('error: InvalidTransactionPlanError for non-array collateralPrices before RPC', async () => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightWithdrawCollateral(client, {
@@ -410,81 +375,76 @@ describe("prepareMidnightWithdrawCollateral", () => {
       } as unknown as MidnightWithdrawCollateralPlanParams),
     ).rejects.toMatchObject({
       constructor: InvalidTransactionPlanError,
-      path: "$.collateralPrices",
+      path: '$.collateralPrices',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
   test.each([
-    { field: "assets", value: 10 },
-    { field: "collateralIndex", value: 1 },
-    { field: "now", value: 1000 },
-  ])(
-    "error: rejects a numeric $field of $value before RPC",
-    async ({ field, value }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightWithdrawCollateral(client, {
-          ...inputs(),
-          [field]: value,
-        } as unknown as MidnightWithdrawCollateralPlanParams),
-      ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+    { field: 'assets', value: 10 },
+    { field: 'collateralIndex', value: 1 },
+    { field: 'now', value: 1000 },
+  ])('error: rejects a numeric $field of $value before RPC', async ({ field, value }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightWithdrawCollateral(client, {
+        ...inputs(),
+        [field]: value,
+      } as unknown as MidnightWithdrawCollateralPlanParams),
+    ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
+    expect(request).not.toHaveBeenCalled();
+  });
 
   test.each([
     {
-      name: "zero assets",
+      name: 'zero assets',
       changes: { assets: 0n },
       error: NonPositiveInputError,
     },
     {
-      name: "negative assets",
+      name: 'negative assets',
       changes: { assets: -1n },
       error: NonPositiveInputError,
     },
     {
-      name: "an expired expiresAt",
+      name: 'an expired expiresAt',
       changes: { expiresAt: 999 },
       error: ExpiredDeadlineError,
     },
     {
-      name: "a non-integer expiresAt",
+      name: 'a non-integer expiresAt',
       changes: { expiresAt: 1_600.5 },
       error: NonIntegerInputError,
     },
     {
-      name: "the zero account",
+      name: 'the zero account',
       changes: { account: zeroAddress },
       error: ZeroAccountError,
     },
-  ])("error: rejects $name before any request", async ({ changes, error }) => {
+  ])('error: rejects $name before any request', async ({ changes, error }) => {
     const { client, request } = createMockClient(base);
-    await expect(
-      prepareMidnightWithdrawCollateral(client, inputs(changes)),
-    ).rejects.toBeInstanceOf(error);
+    await expect(prepareMidnightWithdrawCollateral(client, inputs(changes))).rejects.toBeInstanceOf(
+      error,
+    );
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: [INV-05] ChainIdMismatchError for another RPC chain before reading code", async () => {
+  test('error: [INV-05] ChainIdMismatchError for another RPC chain before reading code', async () => {
     const { client, request } = createMockClient(base);
     request.mockResolvedValueOnce(numberToHex(mainnet.id));
-    await expect(
-      prepareMidnightWithdrawCollateral(client, inputs()),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(request.mock.calls.map(([call]) => call.method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(prepareMidnightWithdrawCollateral(client, inputs())).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(request.mock.calls.map(([call]) => call.method)).toEqual(['eth_chainId']);
   });
 
-  test("error: MissingContractCodeError for a code-less Midnight core", async () => {
+  test('error: MissingContractCodeError for a code-less Midnight core', async () => {
     const { client, request } = createMockClient(base);
     const defaultRequest = request.getMockImplementation();
     assert(defaultRequest);
     request.mockImplementation(async (args) => {
-      if (args.method === "eth_getCode" && args.params?.[0] === midnight) {
-        return "0x";
+      if (args.method === 'eth_getCode' && args.params?.[0] === midnight) {
+        return '0x';
       }
       return defaultRequest(args);
     });
@@ -492,16 +452,16 @@ describe("prepareMidnightWithdrawCollateral", () => {
     await expect(preparation).rejects.toBeInstanceOf(MissingContractCodeError);
     await expect(preparation).rejects.toMatchObject({
       address: midnight,
-      role: "midnight",
+      role: 'midnight',
     });
   });
 });
 
-describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
-  test("error: a directly built step with reversed collateral cannot switch the withdrawn token", async () => {
+describe('parseTransactionPlan with Midnight collateral withdrawals', () => {
+  test('error: a directly built step with reversed collateral cannot switch the withdrawn token', async () => {
     const plan = await prepare({ collateralIndex: 1n });
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
+    assert(step?.action.type === 'midnightWithdrawCollateral');
     const market = step.action.inputs.market;
     const reversed = {
       ...step,
@@ -518,17 +478,14 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
     };
     const build = () => buildTransactions({ ...plan, steps: [reversed] });
     expect(build).toThrow(InvalidTransactionPlanError);
-    expect(build).toThrow(
-      expect.objectContaining({ path: "$.inputs.market.collateralParams" }),
-    );
+    expect(build).toThrow(expect.objectContaining({ path: '$.inputs.market.collateralParams' }));
   });
 
-  test("error: InvalidTransactionPlanError when a restored step has no collateral index", async () => {
+  test('error: InvalidTransactionPlanError when a restored step has no collateral index', async () => {
     const plan = await prepare({ collateralIndex: 1n });
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
-    const { collateralIndex: _collateralIndex, ...unindexed } =
-      step.action.inputs;
+    assert(step?.action.type === 'midnightWithdrawCollateral');
+    const { collateralIndex: _collateralIndex, ...unindexed } = step.action.inputs;
     const stored = serializeTransactionPlan({
       ...plan,
       steps: [{ ...step, action: { ...step.action, inputs: unindexed } }],
@@ -537,15 +494,15 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.inputs.collateralIndex",
+        path: '$.steps[0].action.inputs.collateralIndex',
       }),
     );
   });
 
-  test("error: a directly built step without a collateral index cannot fall back to the first collateral", async () => {
+  test('error: a directly built step without a collateral index cannot fall back to the first collateral', async () => {
     const plan = await prepare({ collateralIndex: 1n });
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
+    assert(step?.action.type === 'midnightWithdrawCollateral');
     const { collateralIndex: _collateralIndex, ...stored } = step.action.inputs;
     const stripped = { ...step, action: { ...step.action, inputs: stored } };
     const build = () =>
@@ -554,12 +511,10 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
         steps: [stripped],
       } as unknown as typeof plan);
     expect(build).toThrow(InvalidTransactionPlanError);
-    expect(build).toThrow(
-      expect.objectContaining({ path: "$.inputs.collateralIndex" }),
-    );
+    expect(build).toThrow(expect.objectContaining({ path: '$.inputs.collateralIndex' }));
   });
 
-  test("behavior: a saved recipe restores to its committed calldata", () => {
+  test('behavior: a saved recipe restores to its committed calldata', () => {
     const [tx] = buildTransactions(parseTransactionPlan(savedWithdrawal));
     assert(tx);
     expect({
@@ -575,10 +530,10 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
     `);
   });
 
-  test("error: InvalidTransactionPlanError for a signature reference", async () => {
+  test('error: InvalidTransactionPlanError for a signature reference', async () => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
+    assert(step?.action.type === 'midnightWithdrawCollateral');
     const action = { ...step.action, signatureRequestIds: {} };
     const stored = serializeTransactionPlan({
       ...plan,
@@ -588,38 +543,34 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.signatureRequestIds",
+        path: '$.steps[0].action.signatureRequestIds',
       }),
     );
-    expect(() =>
-      validateMidnightWithdrawCollateralPlanAction(action, "$.steps[0].action"),
-    ).toThrow(
+    expect(() => validateMidnightWithdrawCollateralPlanAction(action, '$.steps[0].action')).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.signatureRequestIds",
-        reason: "Midnight steps do not consume signatures",
+        path: '$.steps[0].action.signatureRequestIds',
+        reason: 'Midnight steps do not consume signatures',
       }),
     );
   });
 
-  test("behavior: the stored recipe decodes to Midnight core withdrawCollateral", async () => {
+  test('behavior: the stored recipe decodes to Midnight core withdrawCollateral', async () => {
     const plan = await prepare({ collateralIndex: 1n, assets: 5n, receiver });
-    const [tx] = buildTransactions(
-      parseTransactionPlan(serializeTransactionPlan(plan)),
-    );
+    const [tx] = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
     assert(tx);
     const { functionName, args } = decodeFunctionData({
       abi: midnightAbi,
       data: tx.data,
     });
-    expect(functionName).toBe("withdrawCollateral");
+    expect(functionName).toBe('withdrawCollateral');
     expect(args.slice(1)).toEqual([1n, 5n, account, receiver]);
   });
 
   test.each([
-    [{ collateralIndex: 2n }, "collateralIndex"],
-    [{ assets: "10" }, "assets"],
-    [{ assets: maxUint128 + 1n }, "assets"],
-    [{ receiver: "0x01" }, "receiver"],
+    [{ collateralIndex: 2n }, 'collateralIndex'],
+    [{ assets: '10' }, 'assets'],
+    [{ assets: maxUint128 + 1n }, 'assets'],
+    [{ receiver: '0x01' }, 'receiver'],
     [
       {
         market: {
@@ -627,24 +578,23 @@ describe("parseTransactionPlan with Midnight collateral withdrawals", () => {
           chainId: 1n,
         },
       },
-      "market.chainId",
+      'market.chainId',
     ],
     [
       {
         market: {
           ...MarketUtils.toStruct(midnightTwoCollateralMarket),
           collateralParams: [
-            ...MarketUtils.toStruct(midnightTwoCollateralMarket)
-              .collateralParams,
+            ...MarketUtils.toStruct(midnightTwoCollateralMarket).collateralParams,
           ].reverse(),
         },
       },
-      "market.collateralParams",
+      'market.collateralParams',
     ],
-  ])("error: InvalidTransactionPlanError for %s", async (overrides, field) => {
+  ])('error: InvalidTransactionPlanError for %s', async (overrides, field) => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightWithdrawCollateral");
+    assert(step?.action.type === 'midnightWithdrawCollateral');
     const json = serializeTransactionPlan({
       ...plan,
       steps: [

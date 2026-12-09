@@ -1,28 +1,31 @@
-import type { ChainAddresses } from "@morpho-org/morpho-ts";
-import { getChainAddresses } from "@morpho-org/morpho-ts";
-import { zeroAddress } from "viem";
-import { authenticateCalls } from "./actionProof.js";
-import { blueRules } from "./blue.js";
-import { isCallAddress, sameAddress } from "./checks.js";
+import type { ChainAddresses } from '@morpho-org/morpho-ts';
+
+import { getChainAddresses } from '@morpho-org/morpho-ts';
+import { zeroAddress } from 'viem';
+
+import type {
+  ActionProofInput,
+  CalldataCall,
+  CalldataIntent,
+  DecodedCalldataCall,
+} from './types.js';
+
+import { authenticateCalls } from './actionProof.js';
+import { blueRules } from './blue.js';
+import { isCallAddress, sameAddress } from './checks.js';
 import {
   CalldataCallError,
   CalldataChainError,
   CalldataFeeError,
   CalldataRecipientError,
   CalldataTargetError,
-} from "./errors.js";
-import { leverageRules } from "./leverage.js";
-import { midnightRules } from "./midnight.js";
-import { midnightAdapterRules } from "./midnightAdapter.js";
-import { midnightMakerRules } from "./midnightMakers.js";
-import { midnightOfferRules } from "./midnightOffers.js";
-import type {
-  ActionProofInput,
-  CalldataCall,
-  CalldataIntent,
-  DecodedCalldataCall,
-} from "./types.js";
-import { vaultRules } from "./vault.js";
+} from './errors.js';
+import { leverageRules } from './leverage.js';
+import { midnightRules } from './midnight.js';
+import { midnightAdapterRules } from './midnightAdapter.js';
+import { midnightMakerRules } from './midnightMakers.js';
+import { midnightOfferRules } from './midnightOffers.js';
+import { vaultRules } from './vault.js';
 
 type Rule = (
   intent: CalldataIntent,
@@ -113,7 +116,7 @@ const rules: Readonly<Partial<Record<string, Rule>>> = {
  * }
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: Keep the existing two-argument API and add optional proof verification.
+// oxlint-disable-next-line eslint/max-params -- Keep the existing two-argument API and add optional proof verification.
 export function verifyCalldata(
   intent: CalldataIntent,
   calls: readonly CalldataCall[],
@@ -132,63 +135,58 @@ function verifyCalls(
   calls: readonly CalldataCall[],
 ): readonly DecodedCalldataCall[] {
   if (!Array.isArray(calls)) {
-    throw new CalldataCallError("calls");
+    throw new CalldataCallError('calls');
   }
   for (const call of calls) {
-    if (call == null || typeof call !== "object") {
-      throw new CalldataCallError("calls");
+    if (call == null || typeof call !== 'object') {
+      throw new CalldataCallError('calls');
     }
-    if (typeof call.id !== "string") {
-      throw new CalldataCallError("id");
+    if (typeof call.id !== 'string') {
+      throw new CalldataCallError('id');
     }
-    if (typeof call.kind !== "string") {
-      throw new CalldataCallError("kind", call.id);
+    if (typeof call.kind !== 'string') {
+      throw new CalldataCallError('kind', call.id);
     }
   }
   const first = calls[0]?.id;
   let chain: ChainAddresses;
   try {
     if (!Number.isSafeInteger(intent.chain_id) || intent.chain_id <= 0) {
-      throw new CalldataChainError("chain_id", first);
+      throw new CalldataChainError('chain_id', first);
     }
     chain = getChainAddresses(intent.chain_id);
   } catch (cause) {
     if (cause instanceof CalldataChainError) {
       throw cause;
     }
-    throw new CalldataChainError("chain_id", { callId: first, cause });
+    throw new CalldataChainError('chain_id', { callId: first, cause });
+  }
+  if (!isCallAddress(intent.account) || sameAddress(intent.account, zeroAddress)) {
+    throw new CalldataRecipientError('account', first);
   }
   if (
-    !isCallAddress(intent.account) ||
-    sameAddress(intent.account, zeroAddress)
-  ) {
-    throw new CalldataRecipientError("account", first);
-  }
-  if (
-    "vault" in intent &&
+    'vault' in intent &&
     (!isCallAddress(intent.vault) || sameAddress(intent.vault, zeroAddress))
   ) {
-    throw new CalldataTargetError("vault", first);
+    throw new CalldataTargetError('vault', first);
   }
   if (
     !Number.isInteger(intent.max_fee_bps) ||
     intent.max_fee_bps < 0 ||
     intent.max_fee_bps > 10_000
   ) {
-    throw new CalldataFeeError("max_fee_bps", first);
+    throw new CalldataFeeError('max_fee_bps', first);
   }
   for (const call of calls) {
     if (!isCallAddress(call.to) || sameAddress(call.to, zeroAddress)) {
-      throw new CalldataTargetError("to", call.id);
+      throw new CalldataTargetError('to', call.id);
     }
   }
   const { action } = intent;
   const rule =
-    typeof action === "string" && Object.hasOwn(rules, action)
-      ? rules[action]
-      : undefined;
+    typeof action === 'string' && Object.hasOwn(rules, action) ? rules[action] : undefined;
   if (rule == null) {
-    throw new CalldataCallError("action", first);
+    throw new CalldataCallError('action', first);
   }
   return Object.freeze(rule(intent, { calls, chain }));
 }

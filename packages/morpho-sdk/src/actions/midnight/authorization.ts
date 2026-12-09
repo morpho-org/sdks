@@ -1,16 +1,17 @@
-import { midnightAbi } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual, zeroAddress } from "viem";
-import { encodeMidnightCalldata } from "../../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
-import { validateMidnightAuthorizationTarget } from "../../helpers/validateMidnightAuthorizationTarget.js";
+import { midnightAbi } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, isAddressEqual, zeroAddress } from 'viem';
+
+import { encodeMidnightCalldata } from '../../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
+import { validateMidnightAuthorizationTarget } from '../../helpers/validateMidnightAuthorizationTarget.js';
 import {
   type Metadata,
   type MidnightAuthorizationAction,
   MidnightZeroOnBehalfError,
   type Transaction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /** Parameters for encoding a direct Midnight `setIsAuthorized` call. */
 export interface MidnightSetIsAuthorizedParams {
@@ -42,10 +43,14 @@ export interface MidnightSetIsAuthorizedParams {
  * @example
  * ```ts
  * import { midnightSetIsAuthorized } from "@morpho-org/morpho-sdk";
+ * import { getChainAddress } from "@morpho-org/morpho-sdk/addresses";
+ * import type { Address } from "viem";
  *
+ * declare const user: Address;
+ * const chainId = 8453;
  * const tx = midnightSetIsAuthorized({
- *   chainId: 8453,
- *   authorized: midnightBundlesV2,
+ *   chainId,
+ *   authorized: getChainAddress(chainId, "midnightBundlesV2"),
  *   onBehalf: user,
  * });
  * ```
@@ -54,9 +59,9 @@ export const midnightSetIsAuthorized = (
   params: MidnightSetIsAuthorizedParams,
 ): Readonly<Transaction<MidnightAuthorizationAction>> => {
   // Reject a malformed account before comparing it with the zero address.
-  validateMidnightAddress("onBehalf", params.onBehalf);
+  validateMidnightAddress('onBehalf', params.onBehalf);
   if (isAddressEqual(params.onBehalf, zeroAddress)) {
-    throw new MidnightZeroOnBehalfError("onBehalf");
+    throw new MidnightZeroOnBehalfError('onBehalf');
   }
   const isAuthorized = params.isAuthorized ?? true;
   if (isAuthorized) {
@@ -66,14 +71,14 @@ export const midnightSetIsAuthorized = (
       authorized: params.authorized,
     });
   }
-  const midnight = getChainAddress(params.chainId, "midnight");
+  const midnight = getChainAddress(params.chainId, 'midnight');
 
   let tx = {
     to: midnight,
     value: 0n,
     data: encodeMidnightCalldata({
       abi: midnightAbi,
-      functionName: "setIsAuthorized",
+      functionName: 'setIsAuthorized',
       args: [params.authorized, isAuthorized, params.onBehalf],
     }),
   };
@@ -85,7 +90,7 @@ export const midnightSetIsAuthorized = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightAuthorization",
+      type: 'midnightAuthorization',
       args: {
         authorized: params.authorized,
         isAuthorized,

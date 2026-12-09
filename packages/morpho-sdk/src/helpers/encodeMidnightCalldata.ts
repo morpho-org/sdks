@@ -1,4 +1,4 @@
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
 import {
   type Abi,
   BaseError,
@@ -6,8 +6,9 @@ import {
   type EncodeFunctionDataParameters,
   type EncodeFunctionDataReturnType,
   encodeFunctionData,
-} from "viem";
-import { MidnightCalldataEncodingError } from "../types/index.js";
+} from 'viem';
+
+import { MidnightCalldataEncodingError } from '../types/index.js';
 
 /**
  * `encodeFunctionData` for Midnight builders that reports invalid inputs as a typed SDK error.
@@ -30,19 +31,14 @@ import { MidnightCalldataEncodingError } from "../types/index.js";
 export function encodeMidnightCalldata<
   const abi extends Abi | readonly unknown[],
   functionName extends ContractFunctionName<abi> | undefined = undefined,
->(
-  parameters: EncodeFunctionDataParameters<abi, functionName>,
-): EncodeFunctionDataReturnType {
+>(parameters: EncodeFunctionDataParameters<abi, functionName>): EncodeFunctionDataReturnType {
   try {
     return encodeFunctionData(parameters);
   } catch (error) {
     if (!(error instanceof BaseError)) {
       throw error;
     }
-    throw new MidnightCalldataEncodingError(
-      String(parameters.functionName),
-      error,
-    );
+    throw new MidnightCalldataEncodingError(String(parameters.functionName), error);
   }
 }
 
@@ -83,5 +79,5 @@ export function wrapMidnightEncoding<T>(name: string, encode: () => T): T {
  * ```
  */
 export function encodeMidnightMarketId(market: MarketInput) {
-  return wrapMidnightEncoding("marketId", () => MarketUtils.toId(market));
+  return wrapMidnightEncoding('marketId', () => MarketUtils.toId(market));
 }

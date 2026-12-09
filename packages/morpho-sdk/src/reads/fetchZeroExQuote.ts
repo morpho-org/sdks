@@ -1,18 +1,21 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import { _try } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddress,
-  isAddressEqual,
-  isHex,
-  maxUint256,
-} from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
+import { _try } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddress, isAddressEqual, isHex, maxUint256 } from 'viem';
+
+import type {
+  ZeroExLeverageSwapKind,
+  ZeroExQuote,
+  ZeroExQuoteFee,
+  ZeroExQuoteFees,
+  ZeroExSwapFee,
+} from '../types/zeroEx.js';
+
 import {
   validateDeadline,
   validateSlippageTolerance,
   validateUint256Field,
-} from "../helpers/validate.js";
+} from '../helpers/validate.js';
 import {
   getZeroExLeverageBundle,
   getZeroExSwapFeeAssets,
@@ -22,7 +25,7 @@ import {
   toZeroExSwapFeePpm,
   validateZeroExExactOutputPair,
   validateZeroExSwapFee,
-} from "../helpers/zeroExQuote.js";
+} from '../helpers/zeroExQuote.js';
 import {
   InvalidBigIntInputError,
   NonPositiveInputError,
@@ -32,17 +35,10 @@ import {
   ZeroExQuoteSwapFeeMismatchError,
   ZeroExQuoteTokenMismatchError,
   ZeroExQuoteTypeMismatchError,
-} from "../types/index.js";
-import type {
-  ZeroExLeverageSwapKind,
-  ZeroExQuote,
-  ZeroExQuoteFee,
-  ZeroExQuoteFees,
-  ZeroExSwapFee,
-} from "../types/zeroEx.js";
+} from '../types/index.js';
 
-const ZERO_EX_QUOTE_URL = "https://api.0x.org/swap/allowance-holder/quote";
-const ZERO_EX_API_VERSION = "v2";
+const ZERO_EX_QUOTE_URL = 'https://api.0x.org/swap/allowance-holder/quote';
+const ZERO_EX_API_VERSION = 'v2';
 /**
  * 0x liquidity sources `fetchZeroExQuote` excludes from every leverage quote, on every chain, as the `excludedSources`
  * request parameter. 0x (2026-12-02) confirmed that `0x_RFQ`, `Bebop`, `Swaap_V2` and `Native_V2` are its only
@@ -62,12 +58,12 @@ const ZERO_EX_API_VERSION = "v2";
  * ```
  */
 export const ZERO_EX_LEVERAGE_EXCLUDED_SOURCES =
-  "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2";
+  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2';
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
 const isObject = (value: unknown): value is JsonObject =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function readObject(body: JsonObject, field: string): JsonObject {
   const value = body[field];
@@ -81,7 +77,7 @@ function readObject(body: JsonObject, field: string): JsonObject {
 
 function readString(body: JsonObject, field: string): string {
   const value = body[field];
-  if (typeof value !== "string") {
+  if (typeof value !== 'string') {
     throw new ZeroExQuoteMalformedResponseError({
       reason: `${field} is not a string`,
     });
@@ -100,13 +96,13 @@ function readAmount(body: JsonObject, field: string): bigint {
   }
   if (value.length > UINT256_MAX_DIGITS) {
     throw new ZeroExQuoteMalformedResponseError({
-      reason: field + " has more than " + UINT256_MAX_DIGITS + " digits",
+      reason: field + ' has more than ' + UINT256_MAX_DIGITS + ' digits',
     });
   }
   const amount = BigInt(value);
   if (amount > maxUint256) {
     throw new ZeroExQuoteMalformedResponseError({
-      reason: field + " exceeds uint256",
+      reason: field + ' exceeds uint256',
     });
   }
   return amount;
@@ -157,12 +153,10 @@ function assertResponseSwapFee(
     (fees.integratorFee != null && !isObject(fees.integratorFee));
   if (malformed) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "amount",
+      field: 'amount',
       expected:
-        swapFee === undefined
-          ? "none"
-          : String(getZeroExSwapFeeAssets(swapInput, swapFee.pct)),
-      actual: "unknown",
+        swapFee === undefined ? 'none' : String(getZeroExSwapFeeAssets(swapInput, swapFee.pct)),
+      actual: 'unknown',
     });
   }
   const list = Array.isArray(fees.integratorFees) ? fees.integratorFees : [];
@@ -170,12 +164,10 @@ function assertResponseSwapFee(
   if (swapFee === undefined) {
     if (reported !== null || list.length > 0) {
       throw new ZeroExQuoteSwapFeeMismatchError({
-        field: "amount",
-        expected: "none",
+        field: 'amount',
+        expected: 'none',
         actual:
-          isObject(reported) && typeof reported.amount === "string"
-            ? reported.amount
-            : "unknown",
+          isObject(reported) && typeof reported.amount === 'string' ? reported.amount : 'unknown',
       });
     }
     return;
@@ -185,39 +177,37 @@ function assertResponseSwapFee(
   const listed = Array.isArray(fees.integratorFees);
   if (!isObject(reported) || list.length > 1 || (listed && list.length === 0)) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "amount",
+      field: 'amount',
       expected: String(expected),
-      actual: reported === null ? "none" : `${list.length} fees`,
+      actual: reported === null ? 'none' : `${list.length} fees`,
     });
   }
   // 0x reports the fee twice, as `integratorFee` and as the one entry of `integratorFees`: both must match.
   for (const entry of [reported, ...list]) {
     if (!isObject(entry)) {
       throw new ZeroExQuoteSwapFeeMismatchError({
-        field: "amount",
+        field: 'amount',
         expected: String(expected),
-        actual: "unknown",
+        actual: 'unknown',
       });
     }
-    const token = readAddress(entry, "token");
+    const token = readAddress(entry, 'token');
     if (!isAddressEqual(token, sellToken)) {
       throw new ZeroExQuoteSwapFeeMismatchError({
-        field: "token",
+        field: 'token',
         expected: sellToken,
         actual: token,
       });
     }
-    const amount = readAmount(entry, "amount");
+    const amount = readAmount(entry, 'amount');
     // Both summaries describe the same fee, so they must agree before the rounding tolerance applies.
-    const first = readAmount(reported, "amount");
+    const first = readAmount(reported, 'amount');
     if (amount < expected || amount > expected + 1n || amount !== first) {
       throw new ZeroExQuoteSwapFeeMismatchError({
-        field: "amount",
+        field: 'amount',
         expected: String(expected),
         actual:
-          amount === first
-            ? String(amount)
-            : `integratorFee ${first}, integratorFees ${amount}`,
+          amount === first ? String(amount) : `integratorFee ${first}, integratorFees ${amount}`,
       });
     }
   }
@@ -234,9 +224,9 @@ function readQuoteFee(value: unknown, field: string): ZeroExQuoteFee | null {
     });
   }
   return {
-    amount: readAmount(value, "amount"),
-    token: readAddress(value, "token"),
-    type: readString(value, "type"),
+    amount: readAmount(value, 'amount'),
+    token: readAddress(value, 'token'),
+    type: readString(value, 'type'),
   };
 }
 
@@ -245,21 +235,17 @@ function readQuoteFee(value: unknown, field: string): ZeroExQuoteFee | null {
 function readQuoteFees(body: JsonObject): ZeroExQuoteFees {
   const fees = isObject(body.fees) ? body.fees : {};
   const list = Array.isArray(fees.integratorFees) ? fees.integratorFees : [];
-  const integratorFee = readQuoteFee(fees.integratorFee, "integratorFee");
-  const listed = readQuoteFee(list[0], "integratorFees[0]");
-  if (
-    integratorFee !== null &&
-    listed !== null &&
-    integratorFee.type !== listed.type
-  ) {
+  const integratorFee = readQuoteFee(fees.integratorFee, 'integratorFee');
+  const listed = readQuoteFee(list[0], 'integratorFees[0]');
+  if (integratorFee !== null && listed !== null && integratorFee.type !== listed.type) {
     throw new ZeroExQuoteMalformedResponseError({
       reason: `fees.integratorFee type "${integratorFee.type}" differs from fees.integratorFees[0] type "${listed.type}"`,
     });
   }
   return {
     integratorFee: integratorFee ?? listed,
-    zeroExFee: readQuoteFee(fees.zeroExFee, "zeroExFee"),
-    gasFee: readQuoteFee(fees.gasFee, "gasFee"),
+    zeroExFee: readQuoteFee(fees.zeroExFee, 'zeroExFee'),
+    gasFee: readQuoteFee(fees.gasFee, 'gasFee'),
   };
 }
 
@@ -278,10 +264,7 @@ function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new ZeroExQuoteMalformedResponseError(
-      { reason: "body is not JSON" },
-      { cause: error },
-    );
+    throw new ZeroExQuoteMalformedResponseError({ reason: 'body is not JSON' }, { cause: error });
   }
 }
 
@@ -396,7 +379,7 @@ function parseJson(text: string): unknown {
 export async function fetchZeroExQuote(params: {
   readonly chainId: number;
   readonly kind: ZeroExLeverageSwapKind;
-  readonly marketParams: Pick<MarketParams, "loanToken" | "collateralToken">;
+  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
   readonly userAddress: Address;
   readonly txOrigin?: Address;
   readonly amount: bigint;
@@ -411,19 +394,19 @@ export async function fetchZeroExQuote(params: {
   const { chainId, userAddress, amount, slippage, deadline } = params;
   const taker = getZeroExLeverageBundle(chainId);
   const txOrigin = resolveZeroExTxOrigin(params.txOrigin, userAddress);
-  if (typeof amount !== "bigint") {
-    throw new InvalidBigIntInputError("amount", amount);
+  if (typeof amount !== 'bigint') {
+    throw new InvalidBigIntInputError('amount', amount);
   }
   if (amount <= 0n) {
-    throw new NonPositiveInputError("amount", amount);
+    throw new NonPositiveInputError('amount', amount);
   }
-  validateUint256Field("amount", amount);
-  if (typeof slippage !== "bigint") {
-    throw new InvalidBigIntInputError("slippage", slippage);
+  validateUint256Field('amount', amount);
+  if (typeof slippage !== 'bigint') {
+    throw new InvalidBigIntInputError('slippage', slippage);
   }
   validateSlippageTolerance(slippage);
-  if (typeof deadline !== "bigint") {
-    throw new InvalidBigIntInputError("deadline", deadline);
+  if (typeof deadline !== 'bigint') {
+    throw new InvalidBigIntInputError('deadline', deadline);
   }
   validateDeadline(deadline);
   const swapFee = validateZeroExSwapFee(params, taker);
@@ -435,7 +418,7 @@ export async function fetchZeroExQuote(params: {
     chainId: String(chainId),
     sellToken: route.sellToken,
     buyToken: route.buyToken,
-    [route.mode === "exactOutput" ? "buyAmount" : "sellAmount"]: String(amount),
+    [route.mode === 'exactOutput' ? 'buyAmount' : 'sellAmount']: String(amount),
     taker,
     recipient: taker,
     txOrigin,
@@ -454,31 +437,28 @@ export async function fetchZeroExQuote(params: {
   try {
     response = await (params.fetch ?? fetch)(url, {
       headers: {
-        "0x-api-key": params.apiKey,
-        "0x-version": ZERO_EX_API_VERSION,
+        '0x-api-key': params.apiKey,
+        '0x-version': ZERO_EX_API_VERSION,
       },
-      redirect: "error",
+      redirect: 'error',
       signal: params.signal,
     });
   } catch (error) {
-    throw new ZeroExQuoteRequestError(
-      { status: null, code: null },
-      { cause: error },
-    );
+    throw new ZeroExQuoteRequestError({ status: null, code: null }, { cause: error });
   }
   if (!response.ok) {
     const text = await readBody(response);
     const body = _try(() => parseJson(text), ZeroExQuoteMalformedResponseError);
     throw new ZeroExQuoteRequestError({
       status: response.status,
-      code: isObject(body) && typeof body.name === "string" ? body.name : null,
+      code: isObject(body) && typeof body.name === 'string' ? body.name : null,
     });
   }
 
   const body = parseJson(await readBody(response));
   if (!isObject(body)) {
     throw new ZeroExQuoteMalformedResponseError({
-      reason: "body is not an object",
+      reason: 'body is not an object',
     });
   }
   if (body.liquidityAvailable !== true) {
@@ -486,28 +466,28 @@ export async function fetchZeroExQuote(params: {
       throw new ZeroExQuoteNoLiquidityError(route);
     }
     throw new ZeroExQuoteMalformedResponseError({
-      reason: "liquidityAvailable is not a boolean",
+      reason: 'liquidityAvailable is not a boolean',
     });
   }
 
-  const mode = readString(body, "mode");
-  if (mode !== "exact-in" && mode !== "exact-out") {
+  const mode = readString(body, 'mode');
+  if (mode !== 'exact-in' && mode !== 'exact-out') {
     throw new ZeroExQuoteMalformedResponseError({
       reason: `mode "${mode}" is neither exact-in nor exact-out`,
     });
   }
-  const quoteMode = mode === "exact-out" ? "exactOutput" : "exactInput";
+  const quoteMode = mode === 'exact-out' ? 'exactOutput' : 'exactInput';
   if (quoteMode !== route.mode) {
     throw new ZeroExQuoteTypeMismatchError({
       expected: route.mode,
       actual: quoteMode,
     });
   }
-  const sellToken = readAddress(body, "sellToken");
-  const buyToken = readAddress(body, "buyToken");
+  const sellToken = readAddress(body, 'sellToken');
+  const buyToken = readAddress(body, 'buyToken');
   for (const [field, actual] of [
-    ["sellToken", sellToken],
-    ["buyToken", buyToken],
+    ['sellToken', sellToken],
+    ['buyToken', buyToken],
   ] as const) {
     if (!isAddressEqual(actual, route[field])) {
       throw new ZeroExQuoteTokenMismatchError({
@@ -517,7 +497,7 @@ export async function fetchZeroExQuote(params: {
       });
     }
   }
-  const amountField = route.mode === "exactOutput" ? "buyAmount" : "sellAmount";
+  const amountField = route.mode === 'exactOutput' ? 'buyAmount' : 'sellAmount';
   const returnedAmount = readAmount(body, amountField);
   if (returnedAmount !== amount) {
     throw new ZeroExQuoteMalformedResponseError({
@@ -525,7 +505,7 @@ export async function fetchZeroExQuote(params: {
     });
   }
 
-  const transaction = readObject(body, "transaction");
+  const transaction = readObject(body, 'transaction');
   const base = {
     chainId,
     taker,
@@ -533,36 +513,35 @@ export async function fetchZeroExQuote(params: {
     slippage,
     sellToken,
     buyToken,
-    blockNumber: readAmount(body, "blockNumber"),
-    zid: readString(body, "zid"),
+    blockNumber: readAmount(body, 'blockNumber'),
+    zid: readString(body, 'zid'),
     transaction: {
-      to: readAddress(transaction, "to"),
-      data: readHex(transaction, "data"),
-      value: readAmount(transaction, "value"),
+      to: readAddress(transaction, 'to'),
+      data: readHex(transaction, 'data'),
+      value: readAmount(transaction, 'value'),
     },
     ...(swapFee !== undefined && { swapFee }),
   };
   const quote: ZeroExQuote =
-    route.mode === "exactOutput"
+    route.mode === 'exactOutput'
       ? {
           ...base,
-          mode: "exactOutput",
+          mode: 'exactOutput',
           buyAmount: amount,
-          maxSellAmount: readAmount(body, "maxSellAmount"),
-          estimatedNetSellAmount: readAmount(body, "estimatedNetSellAmount"),
+          maxSellAmount: readAmount(body, 'maxSellAmount'),
+          estimatedNetSellAmount: readAmount(body, 'estimatedNetSellAmount'),
         }
       : {
           ...base,
-          mode: "exactInput",
+          mode: 'exactInput',
           sellAmount: amount,
-          buyAmount: readAmount(body, "buyAmount"),
-          minBuyAmount: readAmount(body, "minBuyAmount"),
+          buyAmount: readAmount(body, 'buyAmount'),
+          minBuyAmount: readAmount(body, 'minBuyAmount'),
         };
   assertResponseSwapFee(body, {
     swapFee,
     sellToken: route.sellToken,
-    swapInput:
-      quote.mode === "exactOutput" ? quote.maxSellAmount : quote.sellAmount,
+    swapInput: quote.mode === 'exactOutput' ? quote.maxSellAmount : quote.sellAmount,
   });
   return { ...quote, fees: readQuoteFees(body) };
 }

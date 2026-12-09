@@ -1,4 +1,4 @@
-import type { Address } from "viem";
+import type { Address } from 'viem';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -21,7 +21,7 @@ export class BlueSnapshotChainMismatchError extends Error {
     super(
       `Expected a Blue snapshot on chain "${chainId}", got "${snapshotChainId}". Fetch the snapshot on the operation chain.`,
     );
-    this.name = "BlueSnapshotChainMismatchError";
+    this.name = 'BlueSnapshotChainMismatchError';
   }
 }
 
@@ -67,7 +67,7 @@ export class BlueSnapshotStateMismatchError extends Error {
     this.field = field;
     this.positionValue = positionValue;
     this.marketValue = marketValue;
-    this.name = "BlueSnapshotStateMismatchError";
+    this.name = 'BlueSnapshotStateMismatchError';
   }
 }
 
@@ -87,7 +87,7 @@ export class ZeroAccountError extends Error {
     super(
       `Account "${account}" cannot be the zero address. Pass the account that sends the transaction.`,
     );
-    this.name = "ZeroAccountError";
+    this.name = 'ZeroAccountError';
   }
 }
 
@@ -109,7 +109,7 @@ export class UnsupportedTransactionPlanVersionError extends Error {
     super(
       `Unsupported transaction plan version "${version}". Use an SDK that supports this plan version.`,
     );
-    this.name = "UnsupportedTransactionPlanVersionError";
+    this.name = 'UnsupportedTransactionPlanVersionError';
   }
 }
 
@@ -131,7 +131,7 @@ export class UnsupportedTransactionPlanActionError extends Error {
     super(
       `Unsupported transaction plan action "${actionType}". Use an SDK that supports this action.`,
     );
-    this.name = "UnsupportedTransactionPlanActionError";
+    this.name = 'UnsupportedTransactionPlanActionError';
   }
 }
 
@@ -167,7 +167,7 @@ export class InvalidTransactionPlanError extends Error {
       `Invalid transaction plan at "${path}": ${reason}. Restore a valid saved plan or prepare a new plan.`,
       { cause },
     );
-    this.name = "InvalidTransactionPlanError";
+    this.name = 'InvalidTransactionPlanError';
     this.path = path;
     this.reason = reason;
   }
@@ -179,7 +179,7 @@ export class InvalidTransactionPlanError extends Error {
  */
 export class IncompleteTransactionPlanError extends Error {
   /** The missing dependency is a signature request. */
-  public readonly kind = "signature";
+  public readonly kind = 'signature';
 
   /**
    * Identifies the signature request needed to build the transaction.
@@ -194,7 +194,7 @@ export class IncompleteTransactionPlanError extends Error {
     super(
       `Missing signature for request "${id}". Verify and attach it with applySignatures before building this step.`,
     );
-    this.name = "IncompleteTransactionPlanError";
+    this.name = 'IncompleteTransactionPlanError';
   }
 }
 
@@ -219,7 +219,7 @@ export class TransactionPlanSignatureMismatchError extends Error {
     super(
       `Signature request "${id}" has a mismatched "${field}". Prepare a new plan before signing or building.`,
     );
-    this.name = "TransactionPlanSignatureMismatchError";
+    this.name = 'TransactionPlanSignatureMismatchError';
   }
 }
 
@@ -241,7 +241,7 @@ export class InvalidCalldataOriginError extends Error {
     super(
       `Calldata origin "${calldataOrigin}" must be 0x-prefixed hex with an even number of hex characters, such as "0xdeadbeef". Fix the value or omit it.`,
     );
-    this.name = "InvalidCalldataOriginError";
+    this.name = 'InvalidCalldataOriginError';
   }
 }
 
@@ -265,7 +265,7 @@ export class NonIntegerInputError extends Error {
     public readonly value: number,
   ) {
     super(`Input "${field}" must be a safe integer, got "${value}".`);
-    this.name = "NonIntegerInputError";
+    this.name = 'NonIntegerInputError';
   }
 }
 
@@ -306,6 +306,6 @@ export class MidnightTakeCreditInsufficientError extends Error {
     );
     this.credit = credit;
     this.requiredUnits = requiredUnits;
-    this.name = "MidnightTakeCreditInsufficientError";
+    this.name = 'MidnightTakeCreditInsufficientError';
   }
 }

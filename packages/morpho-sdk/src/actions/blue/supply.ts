@@ -1,12 +1,14 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   BlueSupplyAction,
   BundlesTokenRequirementSignature,
   Metadata,
   Transaction,
-} from "../../types/index.js";
-import { encodeBlueSupply, parseBlueSupply } from "./supply.internal.js";
+} from '../../types/index.js';
+
+import { encodeBlueSupply, parseBlueSupply } from './supply.internal.js';
 
 /** Parameters for {@link blueSupply}. */
 export interface BlueSupplyParams {
@@ -92,7 +94,5 @@ export interface BlueSupplyParams {
  * // tx satisfies Readonly<Transaction<BlueSupplyAction>>
  * ```
  */
-export const blueSupply = (
-  params: BlueSupplyParams,
-): Readonly<Transaction<BlueSupplyAction>> =>
+export const blueSupply = (params: BlueSupplyParams): Readonly<Transaction<BlueSupplyAction>> =>
   encodeBlueSupply(parseBlueSupply(params));

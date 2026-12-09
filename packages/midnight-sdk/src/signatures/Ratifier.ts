@@ -1,30 +1,28 @@
-import type { Address, Hex } from "viem";
-import { MAX_TREE_HEIGHT } from "../constants.js";
-import { InvalidTreeError, InvalidTreeHeightError } from "../errors.js";
-import { type IOffer, OfferUtils } from "../offers/index.js";
-import { isEmptyOfferStruct } from "./offerStructInternal.js";
-import type { RatifierTreeInput, TreeLike } from "./TreeUtils.js";
-import { TreeUtils } from "./TreeUtils.js";
-import { nextPowerOfTwo, requireTreeItem } from "./treeMathInternal.js";
+import type { Address, Hex } from 'viem';
+
+import type { RatifierTreeInput, TreeLike } from './TreeUtils.js';
+
+import { MAX_TREE_HEIGHT } from '../constants.js';
+import { InvalidTreeError, InvalidTreeHeightError } from '../errors.js';
+import { type IOffer, OfferUtils } from '../offers/index.js';
+import { isEmptyOfferStruct } from './offerStructInternal.js';
+import { nextPowerOfTwo, requireTreeItem } from './treeMathInternal.js';
+import { TreeUtils } from './TreeUtils.js';
 
 function isTreeLike(tree: RatifierTreeInput): tree is TreeLike {
   return (
     !Array.isArray(tree) &&
-    "offers" in tree &&
-    "paddedOffers" in tree &&
-    "leaves" in tree &&
-    "root" in tree &&
-    "height" in tree
+    'offers' in tree &&
+    'paddedOffers' in tree &&
+    'leaves' in tree &&
+    'root' in tree &&
+    'height' in tree
   );
 }
 
 function normalizeTree(tree: RatifierTreeInput): TreeLike {
   if (isTreeLike(tree)) {
-    if (
-      !Number.isInteger(tree.height) ||
-      tree.height < 0 ||
-      tree.height > MAX_TREE_HEIGHT
-    ) {
+    if (!Number.isInteger(tree.height) || tree.height < 0 || tree.height > MAX_TREE_HEIGHT) {
       throw new InvalidTreeHeightError(tree.height);
     }
 
@@ -34,9 +32,7 @@ function normalizeTree(tree: RatifierTreeInput): TreeLike {
       tree.leaves.length !== expectedLength ||
       expectedLength !== nextPowerOfTwo(tree.offers.length)
     ) {
-      throw new InvalidTreeError(
-        "Tree offers, leaves, and height describe different trees.",
-      );
+      throw new InvalidTreeError('Tree offers, leaves, and height describe different trees.');
     }
 
     const computedLeaves = tree.paddedOffers.map(OfferUtils.hashStruct);
@@ -47,39 +43,30 @@ function normalizeTree(tree: RatifierTreeInput): TreeLike {
           allowDefaultGroup: true,
         })
       ) {
-        throw new InvalidTreeError(
-          "Visible offers must not contain tree padding.",
-        );
+        throw new InvalidTreeError('Visible offers must not contain tree padding.');
       }
       const hash = OfferUtils.hashStruct(OfferUtils.toStruct({ offer }));
       if (
         hash.toLowerCase() !== computedLeaves[index]?.toLowerCase() ||
         seen.has(hash.toLowerCase())
       ) {
-        throw new InvalidTreeError(
-          "Visible offers do not match the tree leaves.",
-        );
+        throw new InvalidTreeError('Visible offers do not match the tree leaves.');
       }
       seen.add(hash.toLowerCase());
     }
     if (
       tree.paddedOffers
         .slice(tree.offers.length)
-        .some(
-          (offer) => !isEmptyOfferStruct(offer, { allowDefaultGroup: true }),
-        )
+        .some((offer) => !isEmptyOfferStruct(offer, { allowDefaultGroup: true }))
     ) {
       throw new InvalidTreeError(
-        "Tree padding contains offers hidden from the visible offer list.",
+        'Tree padding contains offers hidden from the visible offer list.',
       );
     }
     if (
-      computedLeaves.some(
-        (leaf, index) =>
-          leaf.toLowerCase() !== tree.leaves[index]?.toLowerCase(),
-      )
+      computedLeaves.some((leaf, index) => leaf.toLowerCase() !== tree.leaves[index]?.toLowerCase())
     ) {
-      throw new InvalidTreeError("Tree leaves do not match its padded offers.");
+      throw new InvalidTreeError('Tree leaves do not match its padded offers.');
     }
 
     let level = computedLeaves;
@@ -87,16 +74,13 @@ function normalizeTree(tree: RatifierTreeInput): TreeLike {
       const next: typeof computedLeaves = [];
       for (let index = 0; index < level.length; index += 2) {
         next.push(
-          TreeUtils.hashNode(
-            requireTreeItem(level, index),
-            requireTreeItem(level, index + 1),
-          ),
+          TreeUtils.hashNode(requireTreeItem(level, index), requireTreeItem(level, index + 1)),
         );
       }
       level = next;
     }
     if (level[0]?.toLowerCase() !== tree.root.toLowerCase()) {
-      throw new InvalidTreeError("Tree root does not match its leaves.");
+      throw new InvalidTreeError('Tree root does not match its leaves.');
     }
 
     return tree;
@@ -116,12 +100,12 @@ function normalizeTree(tree: RatifierTreeInput): TreeLike {
 }
 
 function assertRatifierTree(params: {
-  readonly tree: Pick<TreeLike, "offers">;
-  readonly label: "Ecrecover" | "Setter";
+  readonly tree: Pick<TreeLike, 'offers'>;
+  readonly label: 'Ecrecover' | 'Setter';
 }): Address {
   const firstOffer = params.tree.offers[0];
   if (firstOffer == null) {
-    throw new InvalidTreeError("Tree must contain at least one offer.");
+    throw new InvalidTreeError('Tree must contain at least one offer.');
   }
 
   const ratifier = firstOffer.ratifier;
@@ -184,7 +168,7 @@ export interface GetRatifierInfoParams {
  */
 export interface RatifierInfo {
   /** Ratifier family selected for the maker account. */
-  readonly type: "ecrecover" | "setter";
+  readonly type: 'ecrecover' | 'setter';
   /** Ratifier contract address to put on the offer. */
   readonly ratifier: Address;
 }
@@ -258,16 +242,14 @@ export namespace Ratifier {
    */
   export function normalizeRatifierTree(params: {
     readonly tree: RatifierTreeInput;
-    readonly label: "Ecrecover" | "Setter";
+    readonly label: 'Ecrecover' | 'Setter';
   }): { readonly tree: TreeLike; readonly ratifier: Address } {
     if (
-      "type" in params.tree &&
+      'type' in params.tree &&
       params.tree.type != null &&
       params.tree.type !== params.label.toLowerCase()
     ) {
-      throw new InvalidTreeError(
-        "Ratifier route does not match the tree route.",
-      );
+      throw new InvalidTreeError('Ratifier route does not match the tree route.');
     }
     const tree = normalizeTree(params.tree);
     const ratifier = assertRatifierTree({ tree, label: params.label });
@@ -291,7 +273,7 @@ export namespace Ratifier {
    * ```
    */
   export function isEip7702Designator(bytecode: Hex) {
-    return bytecode.toLowerCase().startsWith("0xef0100");
+    return bytecode.toLowerCase().startsWith('0xef0100');
   }
 
   /**
@@ -322,15 +304,11 @@ export namespace Ratifier {
     const ecrecoverRatifier = params.ecrecoverRatifier;
     const setterRatifier = params.setterRatifier;
     const bytecode = params.bytecode;
-    if (
-      bytecode == null ||
-      bytecode === "0x" ||
-      isEip7702Designator(bytecode)
-    ) {
-      return { type: "ecrecover", ratifier: ecrecoverRatifier };
+    if (bytecode == null || bytecode === '0x' || isEip7702Designator(bytecode)) {
+      return { type: 'ecrecover', ratifier: ecrecoverRatifier };
     }
 
-    return { type: "setter", ratifier: setterRatifier };
+    return { type: 'setter', ratifier: setterRatifier };
   }
 }
 

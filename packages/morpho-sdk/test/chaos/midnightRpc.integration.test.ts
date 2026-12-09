@@ -1,25 +1,26 @@
-import { Offer, Tree } from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { fault } from "@morpho-org/test/chaos";
-import { maxUint256, parseEther, zeroAddress } from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+import { Offer, Tree } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { fault } from '@morpho-org/test/chaos';
+import { maxUint256, parseEther, zeroAddress } from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   expectMidnightFlowFailsClosed,
   midnightChaosTest,
   setUpMidnightChaosMarket,
   withMidnightFaultProxy,
-} from "./midnightSetup.js";
+} from './midnightSetup.js';
 
-describe("chaos: Midnight RPC", () => {
+describe('chaos: Midnight RPC', () => {
   midnightChaosTest(
     "fails closed when makeLend's first Midnight eth_call is refused",
-    { tags: ["nightly"] },
+    { tags: ['nightly'] },
     async ({ client }) => {
       const { params, lender } = await setUpMidnightChaosMarket(client);
-      const loanAssets = parseEther("1");
+      const loanAssets = parseEther('1');
       const offers = Tree.create({
-        type: "priceV1",
+        type: 'priceV1',
         entries: [
           {
             offer: Offer.create({
@@ -28,7 +29,7 @@ describe("chaos: Midnight RPC", () => {
               maker: lender,
               expiry: params.maturity,
               tick: 5_000n,
-              ratifier: getChainAddress(base.id, "priceRatifierV1"),
+              ratifier: getChainAddress(base.id, 'priceRatifierV1'),
               receiverIfMakerIsSeller: zeroAddress,
               reduceOnly: false,
               maxUnits: 0n,
@@ -46,36 +47,27 @@ describe("chaos: Midnight RPC", () => {
         validation: false as const,
       };
 
-      await withMidnightFaultProxy(
-        { client },
-        async ({ client: healthyClient, proxy }) => {
-          const action = await healthyClient.morpho
-            .midnight(base.id)
-            .makeLend(makeLendParams);
-          expect(action).toBeDefined();
-          expect(proxy.log.some(({ method }) => method === "eth_call")).toBe(
-            true,
-          );
-        },
-      );
+      await withMidnightFaultProxy({ client }, async ({ client: healthyClient, proxy }) => {
+        const action = await healthyClient.morpho.midnight(base.id).makeLend(makeLendParams);
+        expect(action).toBeDefined();
+        expect(proxy.log.some(({ method }) => method === 'eth_call')).toBe(true);
+      });
 
       await withMidnightFaultProxy(
         {
           client,
-          faults: [{ method: "eth_call", nth: 0, fault: fault.refuse() }],
+          faults: [{ method: 'eth_call', nth: 0, fault: fault.refuse() }],
         },
         async ({ client: faultedClient, proxy }) => {
           await expectMidnightFlowFailsClosed(
-            () =>
-              faultedClient.morpho.midnight(base.id).makeLend(makeLendParams),
-            "infra",
+            () => faultedClient.morpho.midnight(base.id).makeLend(makeLendParams),
+            'infra',
           );
-          expect(proxy.log.find(({ method }) => method === "eth_call")).toEqual(
-            { method: "eth_call", outcome: "refuse" },
-          );
-          expect(
-            proxy.log.some(({ method }) => method === "eth_sendRawTransaction"),
-          ).toBe(false);
+          expect(proxy.log.find(({ method }) => method === 'eth_call')).toEqual({
+            method: 'eth_call',
+            outcome: 'refuse',
+          });
+          expect(proxy.log.some(({ method }) => method === 'eth_sendRawTransaction')).toBe(false);
         },
       );
     },

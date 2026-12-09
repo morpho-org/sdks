@@ -1,14 +1,15 @@
-import { BlueErrors } from "../errors.js";
+import type { Address, BigIntish, MarketId } from '../types.js';
+
+import { BlueErrors } from '../errors.js';
 import {
   type IMarket,
   Market,
   type MaxBorrowOptions,
   type MaxPositionCapacities,
   type MaxWithdrawCollateralOptions,
-} from "../market/index.js";
-import { MathLib } from "../math/MathLib.js";
-import type { Address, BigIntish, MarketId } from "../types.js";
-import { CapacityLimitReason } from "../utils.js";
+} from '../market/index.js';
+import { MathLib } from '../math/MathLib.js';
+import { CapacityLimitReason } from '../utils.js';
 
 /** Plain input shape for a user's Morpho Blue market position. */
 export interface IPosition {
@@ -44,13 +45,7 @@ export class Position implements IPosition {
    */
   public collateral: bigint;
 
-  constructor({
-    user,
-    marketId,
-    supplyShares,
-    borrowShares,
-    collateral,
-  }: IPosition) {
+  constructor({ user, marketId, supplyShares, borrowShares, collateral }: IPosition) {
     this.user = user;
     this.marketId = marketId;
     this.supplyShares = supplyShares;
@@ -60,7 +55,7 @@ export class Position implements IPosition {
 }
 
 /** Plain input shape for a position paired with market state for accrual math. */
-export interface IAccrualPosition extends Omit<IPosition, "marketId"> {}
+export interface IAccrualPosition extends Omit<IPosition, 'marketId'> {}
 
 /** Represents a position paired with market state for derived and accrued values. */
 export class AccrualPosition extends Position implements IAccrualPosition {
@@ -270,10 +265,10 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * // result satisfies { position: AccrualPosition; assets: bigint; shares: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public supply(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     let { _market: market } = this;
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     ({ market, assets, shares } = market.supply(assets, shares, timestamp));
 
     const position = new AccrualPosition(this, market);
@@ -324,10 +319,10 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * // result satisfies { position: AccrualPosition; assets: bigint; shares: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public withdraw(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     let { _market: market } = this;
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     ({ market, assets, shares } = market.withdraw(assets, shares, timestamp));
 
     const position = new AccrualPosition(this, market);
@@ -335,10 +330,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
     position.supplyShares -= shares;
 
     if (position.supplyShares < 0n) {
-      throw new BlueErrors.InsufficientPosition(
-        position.user,
-        position.marketId,
-      );
+      throw new BlueErrors.InsufficientPosition(position.user, position.marketId);
     }
 
     return { position, assets, shares };
@@ -420,17 +412,11 @@ export class AccrualPosition extends Position implements IAccrualPosition {
     position.collateral -= assets;
 
     if (position.collateral < 0n) {
-      throw new BlueErrors.InsufficientPosition(
-        position.user,
-        position.marketId,
-      );
+      throw new BlueErrors.InsufficientPosition(position.user, position.marketId);
     }
 
     if (!position.isHealthy) {
-      throw new BlueErrors.InsufficientCollateral(
-        position.user,
-        position.marketId,
-      );
+      throw new BlueErrors.InsufficientCollateral(position.user, position.marketId);
     }
 
     return position;
@@ -477,14 +463,14 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * // result satisfies { position: AccrualPosition; assets: bigint; shares: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public borrow(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     let { _market: market } = this;
     if (market.price == null) {
       throw new BlueErrors.UnknownOraclePrice(market.id);
     }
 
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     ({ market, assets, shares } = market.borrow(assets, shares, timestamp));
 
     const position = new AccrualPosition(this, market);
@@ -538,10 +524,10 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    * // result satisfies { position: AccrualPosition; assets: bigint; shares: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public repay(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     let { _market: market } = this;
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     ({ market, assets, shares } = market.repay(assets, shares, timestamp));
 
     const position = new AccrualPosition(this, market);
@@ -549,10 +535,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
     position.borrowShares -= shares;
 
     if (position.borrowShares < 0n) {
-      throw new BlueErrors.InsufficientPosition(
-        position.user,
-        position.marketId,
-      );
+      throw new BlueErrors.InsufficientPosition(position.user, position.marketId);
     }
 
     return { position, assets, shares };
@@ -562,20 +545,15 @@ export class AccrualPosition extends Position implements IAccrualPosition {
     return this._market.getBorrowCapacityLimit(this, options);
   }
 
-  public getWithdrawCollateralCapacityLimit(
-    options?: MaxWithdrawCollateralOptions,
-  ) {
+  public getWithdrawCollateralCapacityLimit(options?: MaxWithdrawCollateralOptions) {
     return this._market.getWithdrawCollateralCapacityLimit(this, options);
   }
 
   public getRepayCapacityLimit(loanTokenBalance: bigint) {
-    return this._market.getRepayCapacityLimit(
-      this.borrowShares,
-      loanTokenBalance,
-    );
+    return this._market.getRepayCapacityLimit(this.borrowShares, loanTokenBalance);
   }
 
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public getMaxCapacities(
     loanTokenBalance: bigint,
     collateralTokenBalance: bigint,
@@ -596,9 +574,7 @@ export class AccrualPosition extends Position implements IAccrualPosition {
         value: collateralTokenBalance,
         limiter: CapacityLimitReason.balance,
       },
-      withdrawCollateral: this.getWithdrawCollateralCapacityLimit(
-        options?.withdrawCollateral,
-      ),
+      withdrawCollateral: this.getWithdrawCollateralCapacityLimit(options?.withdrawCollateral),
     };
   }
 }

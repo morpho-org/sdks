@@ -1,20 +1,16 @@
-import { type BigIntish, getChainAddress } from "@morpho-org/morpho-ts";
-import type { Address, Client, Hash } from "viem";
-import { readContract } from "viem/actions";
-import { midnightAbi } from "../abis.js";
-import { MAX_COLLATERALS } from "../constants.js";
-import { AccrualPosition, Position } from "../position/index.js";
-import {
-  abi as getPositionAbi,
-  code as getPositionCode,
-} from "../queries/GetPosition.js";
-import { fetchMarket } from "./Market.js";
-import type { MidnightFetchParams } from "./types.js";
-import {
-  callParameters,
-  resolveChainId,
-  shouldUseDeployless,
-} from "./utils.js";
+import type { Address, Client, Hash } from 'viem';
+
+import { type BigIntish, getChainAddress } from '@morpho-org/morpho-ts';
+import { readContract } from 'viem/actions';
+
+import type { MidnightFetchParams } from './types.js';
+
+import { midnightAbi } from '../abis.js';
+import { MAX_COLLATERALS } from '../constants.js';
+import { AccrualPosition, Position } from '../position/index.js';
+import { abi as getPositionAbi, code as getPositionCode } from '../queries/GetPosition.js';
+import { fetchMarket } from './Market.js';
+import { callParameters, resolveChainId, shouldUseDeployless } from './utils.js';
 
 /**
  * Fetches a Midnight position by id and user.
@@ -64,14 +60,14 @@ export async function fetchPosition(
   },
 ): Promise<Position> {
   const chainId = await resolveChainId(client);
-  const midnight = getChainAddress(chainId, "midnight");
+  const midnight = getChainAddress(chainId, 'midnight');
   if (shouldUseDeployless(params)) {
     try {
       const position = await readContract(client, {
         ...callParameters(params),
         abi: getPositionAbi,
         code: getPositionCode,
-        functionName: "query",
+        functionName: 'query',
         args: [midnight, params.marketId, params.user],
       });
 
@@ -89,7 +85,7 @@ export async function fetchPosition(
         collateral: collateral.map((assets) => BigInt(assets)),
       });
     } catch (error) {
-      if (params.deployless === "force") {
+      if (params.deployless === 'force') {
         throw error;
       }
     }
@@ -99,7 +95,7 @@ export async function fetchPosition(
     ...callParameters(params),
     address: midnight,
     abi: midnightAbi,
-    functionName: "position",
+    functionName: 'position',
     args: [params.marketId, params.user],
   });
   const collateral = await Promise.all(
@@ -108,7 +104,7 @@ export async function fetchPosition(
         ...callParameters(params),
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [params.marketId, params.user, BigInt(collateralIndex)],
       });
     }),

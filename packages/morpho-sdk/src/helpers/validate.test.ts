@@ -1,4 +1,4 @@
-import { test as fastCheckTest, fc } from "@fast-check/vitest";
+import { test as fastCheckTest, fc } from '@fast-check/vitest';
 import {
   AccrualPosition,
   ChainId,
@@ -7,20 +7,18 @@ import {
   MarketParams,
   MathLib,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   Market as MidnightMarket,
   MarketParams as MidnightMarketParams,
   UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { type Address, getAddress, maxUint128, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { CbbtcUsdcBlue, WethUsdsBlue } from "../../test/fixtures/blue.js";
-import {
-  midnightChainId,
-  midnightMarket,
-} from "../../test/fixtures/midnight.js";
+} from '@morpho-org/midnight-sdk';
+import { type Address, getAddress, maxUint128, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { CbbtcUsdcBlue, WethUsdsBlue } from '../../test/fixtures/blue.js';
+import { midnightChainId, midnightMarket } from '../../test/fixtures/midnight.js';
 import {
   AccrualPositionUserMismatchError,
   AddressMismatchError,
@@ -50,14 +48,14 @@ import {
   WithdrawExceedsSupplyError,
   WithdrawMakesPositionUnhealthyError,
   WithdrawSharesExceedSupplyError,
-} from "../types/index.js";
+} from '../types/index.js';
 import {
   DEFAULT_LLTV_BUFFER,
   MAX_REALLOCATION_PENALTY,
   MAX_SLIPPAGE_TOLERANCE,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
-} from "./constant.js";
-import { getExecutionMaxLtv, getLtv, getSafeLtv } from "./ltv.js";
+} from './constant.js';
+import { getExecutionMaxLtv, getLtv, getSafeLtv } from './ltv.js';
 import {
   getMidnightMaxSafeDebt,
   getPositionHealthAfterWithdrawMaxLtv,
@@ -80,10 +78,10 @@ import {
   validateVaultV2BlueReallocations,
   validateWithdrawAmount,
   validateWithdrawShares,
-} from "./validate.js";
+} from './validate.js';
 
-const USER_A: Address = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-const USER_B: Address = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const USER_A: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+const USER_B: Address = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 
 const midnightMarketData = (lltv = 770_000_000_000_000_000n) =>
   new MidnightMarket({
@@ -103,11 +101,9 @@ const midnightMarketData = (lltv = 770_000_000_000_000_000n) =>
     tickSpacing: 1,
   });
 
-describe("getMidnightMaxSafeDebt", () => {
-  test("behavior: sums buffered capacity across collateral indexes", () => {
-    const secondCollateral = getAddress(
-      "0x0000000000000000000000000000000000007100",
-    );
+describe('getMidnightMaxSafeDebt', () => {
+  test('behavior: sums buffered capacity across collateral indexes', () => {
+    const secondCollateral = getAddress('0x0000000000000000000000000000000000007100');
     const market = new MidnightMarket({
       params: new MidnightMarketParams({
         ...midnightMarket,
@@ -136,15 +132,12 @@ describe("getMidnightMaxSafeDebt", () => {
       getMidnightMaxSafeDebt({
         market,
         collateral: [10_000n, 20_000n],
-        collateralPrices: [
-          ORACLE_PRICE_SCALE + ORACLE_PRICE_SCALE / 2n,
-          ORACLE_PRICE_SCALE / 2n,
-        ],
+        collateralPrices: [ORACLE_PRICE_SCALE + ORACLE_PRICE_SCALE / 2n, ORACLE_PRICE_SCALE / 2n],
       }),
     ).toBe(18_905n);
   });
 
-  test("behavior: scales the LLTV down by the relative buffer, down to zero", () => {
+  test('behavior: scales the LLTV down by the relative buffer, down to zero', () => {
     const market = midnightMarketData(DEFAULT_LLTV_BUFFER);
 
     expect(
@@ -163,7 +156,7 @@ describe("getMidnightMaxSafeDebt", () => {
     ).toBe(0n);
   });
 
-  test("error: requires prices only for positive collateral", () => {
+  test('error: requires prices only for positive collateral', () => {
     const market = midnightMarketData();
 
     expect(() =>
@@ -182,7 +175,7 @@ describe("getMidnightMaxSafeDebt", () => {
     ).toBe(0n);
   });
 
-  test("error: rejects positive collateral at an unconfigured index before reading its price", () => {
+  test('error: rejects positive collateral at an unconfigured index before reading its price', () => {
     const market = midnightMarketData();
 
     expect(() =>
@@ -220,11 +213,9 @@ describe("getMidnightMaxSafeDebt", () => {
     ],
     { numRuns: 1_000 },
   )(
-    "property: buffered capacity does not exceed the unbuffered contract formula",
+    'property: buffered capacity does not exceed the unbuffered contract formula',
     ({ collateral0, collateral1, price0, price1, lltv0, lltv1 }) => {
-      const secondCollateral = getAddress(
-        "0x0000000000000000000000000000000000007100",
-      );
+      const secondCollateral = getAddress('0x0000000000000000000000000000000000007100');
       const market = new MidnightMarket({
         params: new MidnightMarketParams({
           ...midnightMarket,
@@ -273,19 +264,19 @@ describe("getMidnightMaxSafeDebt", () => {
 // validateUserAddress
 // ---------------------------------------------------------------------------
 
-describe("validateMidnightBorrowMaturity", () => {
+describe('validateMidnightBorrowMaturity', () => {
   const marketData = midnightMarketData();
   const { maturity } = marketData.params;
   const latestDeadline = maturity - MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY;
   const base = { marketData, now: latestDeadline - 3_600n } as const;
 
-  test("default", () => {
+  test('default', () => {
     expect(() =>
       validateMidnightBorrowMaturity({ ...base, deadline: latestDeadline }),
     ).not.toThrow();
   });
 
-  test("behavior: skips the check once now is past maturity", () => {
+  test('behavior: skips the check once now is past maturity', () => {
     expect(() =>
       validateMidnightBorrowMaturity({
         ...base,
@@ -295,7 +286,7 @@ describe("validateMidnightBorrowMaturity", () => {
     ).not.toThrow();
   });
 
-  test("[INV-11] error: MidnightBorrowTooCloseToMaturityError when now equals maturity", () => {
+  test('[INV-11] error: MidnightBorrowTooCloseToMaturityError when now equals maturity', () => {
     expect(() =>
       validateMidnightBorrowMaturity({
         ...base,
@@ -305,7 +296,7 @@ describe("validateMidnightBorrowMaturity", () => {
     ).toThrow(MidnightBorrowTooCloseToMaturityError);
   });
 
-  test("[INV-11] error: MidnightBorrowTooCloseToMaturityError", () => {
+  test('[INV-11] error: MidnightBorrowTooCloseToMaturityError', () => {
     const borrow = () =>
       validateMidnightBorrowMaturity({
         ...base,
@@ -322,7 +313,7 @@ describe("validateMidnightBorrowMaturity", () => {
     );
   });
 
-  test("error: MidnightBorrowTooCloseToMaturityError one second before maturity", () => {
+  test('error: MidnightBorrowTooCloseToMaturityError one second before maturity', () => {
     expect(() =>
       validateMidnightBorrowMaturity({
         ...base,
@@ -333,7 +324,7 @@ describe("validateMidnightBorrowMaturity", () => {
   });
 });
 
-describe("validateMidnightBorrowHealth", () => {
+describe('validateMidnightBorrowHealth', () => {
   const base = {
     market: midnightMarketData(),
     collateral: [1_000n],
@@ -341,21 +332,18 @@ describe("validateMidnightBorrowHealth", () => {
     debt: 700n,
   };
 
-  test("behavior: accepts post-borrow debt exactly at the buffered capacity", () => {
-    expect(() =>
-      validateMidnightBorrowHealth({ ...base, borrowUnits: 66n }),
-    ).not.toThrow();
+  test('behavior: accepts post-borrow debt exactly at the buffered capacity', () => {
+    expect(() => validateMidnightBorrowHealth({ ...base, borrowUnits: 66n })).not.toThrow();
   });
 
-  test("error: rejects post-borrow debt above the buffered capacity with the remaining headroom", () => {
-    const borrow = () =>
-      validateMidnightBorrowHealth({ ...base, borrowUnits: 67n });
+  test('error: rejects post-borrow debt above the buffered capacity with the remaining headroom', () => {
+    const borrow = () => validateMidnightBorrowHealth({ ...base, borrowUnits: 67n });
 
     expect(borrow).toThrow(BorrowExceedsSafeLtvError);
     expect(borrow).toThrow(new BorrowExceedsSafeLtvError(67n, 66n).message);
   });
 
-  test("behavior: skips prices when the post-borrow debt is zero", () => {
+  test('behavior: skips prices when the post-borrow debt is zero', () => {
     expect(() =>
       validateMidnightBorrowHealth({
         ...base,
@@ -367,7 +355,7 @@ describe("validateMidnightBorrowHealth", () => {
   });
 });
 
-describe("validateMidnightWithdrawHealth", () => {
+describe('validateMidnightWithdrawHealth', () => {
   const base = {
     market: midnightMarketData(),
     collateral: [1_000n],
@@ -375,15 +363,12 @@ describe("validateMidnightWithdrawHealth", () => {
     withdrawAmount: 10n,
   };
 
-  test("behavior: accepts post-withdraw debt exactly at the buffered capacity", () => {
-    expect(() =>
-      validateMidnightWithdrawHealth({ ...base, debt: 766n }),
-    ).not.toThrow();
+  test('behavior: accepts post-withdraw debt exactly at the buffered capacity', () => {
+    expect(() => validateMidnightWithdrawHealth({ ...base, debt: 766n })).not.toThrow();
   });
 
-  test("error: rejects post-withdraw debt above the buffered capacity", () => {
-    const withdraw = () =>
-      validateMidnightWithdrawHealth({ ...base, debt: 767n });
+  test('error: rejects post-withdraw debt above the buffered capacity', () => {
+    const withdraw = () => validateMidnightWithdrawHealth({ ...base, debt: 767n });
 
     expect(withdraw).toThrow(WithdrawMakesPositionUnhealthyError);
     expect(withdraw).toThrow(
@@ -395,7 +380,7 @@ describe("validateMidnightWithdrawHealth", () => {
     );
   });
 
-  test("behavior: skips prices when the position has no debt", () => {
+  test('behavior: skips prices when the position has no debt', () => {
     expect(() =>
       validateMidnightWithdrawHealth({
         ...base,
@@ -406,22 +391,18 @@ describe("validateMidnightWithdrawHealth", () => {
   });
 });
 
-describe("validateUserAddress", () => {
-  test("should pass when addresses match", () => {
+describe('validateUserAddress', () => {
+  test('should pass when addresses match', () => {
     expect(() => validateUserAddress(USER_A, USER_A)).not.toThrow();
   });
 
-  test("should throw MissingClientPropertyError when clientAccountAddress is undefined", () => {
-    expect(() => validateUserAddress(undefined, USER_A)).toThrow(
-      MissingClientPropertyError,
-    );
+  test('should throw MissingClientPropertyError when clientAccountAddress is undefined', () => {
+    expect(() => validateUserAddress(undefined, USER_A)).toThrow(MissingClientPropertyError);
     expect(() => validateUserAddress(undefined, USER_A)).toThrow(/account/);
   });
 
-  test("should throw AddressMismatchError when addresses differ", () => {
-    expect(() => validateUserAddress(USER_A, USER_B)).toThrow(
-      AddressMismatchError,
-    );
+  test('should throw AddressMismatchError when addresses differ', () => {
+    expect(() => validateUserAddress(USER_A, USER_B)).toThrow(AddressMismatchError);
   });
 });
 
@@ -464,8 +445,8 @@ function makePosition(overrides?: {
 // validateAccrualPosition
 // ---------------------------------------------------------------------------
 
-describe("validateAccrualPosition", () => {
-  test("should pass when position matches market and user", () => {
+describe('validateAccrualPosition', () => {
+  test('should pass when position matches market and user', () => {
     const pos = makePosition();
     expect(() =>
       validateAccrualPosition({
@@ -476,7 +457,7 @@ describe("validateAccrualPosition", () => {
     ).not.toThrow();
   });
 
-  test("should throw MarketIdMismatchError when market IDs differ", () => {
+  test('should throw MarketIdMismatchError when market IDs differ', () => {
     const pos = makePosition();
     const otherMarketId = new MarketParams(CbbtcUsdcBlue).id;
     expect(() =>
@@ -488,7 +469,7 @@ describe("validateAccrualPosition", () => {
     ).toThrow(MarketIdMismatchError);
   });
 
-  test("should throw AccrualPositionUserMismatchError when users differ", () => {
+  test('should throw AccrualPositionUserMismatchError when users differ', () => {
     const pos = makePosition({ user: USER_A });
     expect(() =>
       validateAccrualPosition({
@@ -504,10 +485,10 @@ describe("validateAccrualPosition", () => {
 // validatePositionHealth
 // ---------------------------------------------------------------------------
 
-describe("validatePositionHealth", () => {
+describe('validatePositionHealth', () => {
   const lltv = WethUsdsBlue.lltv; // 86%
 
-  test("should pass when borrow is within safe LTV", () => {
+  test('should pass when borrow is within safe LTV', () => {
     const pos = makePosition({
       collateral: 10n ** 18n,
       borrowShares: 0n,
@@ -527,7 +508,7 @@ describe("validatePositionHealth", () => {
     ).not.toThrow();
   });
 
-  test("should throw MissingMarketPriceError when price is undefined", () => {
+  test('should throw MissingMarketPriceError when price is undefined', () => {
     const pos = makePosition({
       market: makeMarket({ price: undefined }),
     });
@@ -542,7 +523,7 @@ describe("validatePositionHealth", () => {
     ).toThrow(MissingMarketPriceError);
   });
 
-  test("should throw BorrowExceedsSafeLtvError when borrow exceeds safe LTV", () => {
+  test('should throw BorrowExceedsSafeLtvError when borrow exceeds safe LTV', () => {
     const pos = makePosition({
       collateral: 10n ** 18n,
       borrowShares: 0n,
@@ -561,7 +542,7 @@ describe("validatePositionHealth", () => {
     ).toThrow(BorrowExceedsSafeLtvError);
   });
 
-  test("should account for additional collateral in health check", () => {
+  test('should account for additional collateral in health check', () => {
     const pos = makePosition({
       collateral: 10n ** 18n,
       borrowShares: 0n,
@@ -581,7 +562,7 @@ describe("validatePositionHealth", () => {
     ).not.toThrow();
   });
 
-  test("should use zero effective LLTV when LLTV is below the buffer", () => {
+  test('should use zero effective LLTV when LLTV is below the buffer', () => {
     const pos = makePosition({
       collateral: 10n ** 18n,
       borrowShares: 0n,
@@ -604,32 +585,26 @@ describe("validatePositionHealth", () => {
 // validateChainId
 // ---------------------------------------------------------------------------
 
-describe("validateChainId", () => {
-  test("should pass when chain IDs match", () => {
+describe('validateChainId', () => {
+  test('should pass when chain IDs match', () => {
     expect(() => validateChainId(mainnet.id, mainnet.id)).not.toThrow();
   });
 
-  test("should throw ChainIdMismatchError when chain IDs differ", () => {
-    expect(() => validateChainId(42161, mainnet.id)).toThrow(
-      ChainIdMismatchError,
-    );
+  test('should throw ChainIdMismatchError when chain IDs differ', () => {
+    expect(() => validateChainId(42161, mainnet.id)).toThrow(ChainIdMismatchError);
   });
 
-  test("should throw ChainIdMismatchError when client chain ID is undefined", () => {
-    expect(() => validateChainId(undefined, mainnet.id)).toThrow(
-      ChainIdMismatchError,
-    );
+  test('should throw ChainIdMismatchError when client chain ID is undefined', () => {
+    expect(() => validateChainId(undefined, mainnet.id)).toThrow(ChainIdMismatchError);
   });
 });
 
-describe("validateMidnightMarketChainId", () => {
-  test("default: accepts raw market params on the expected chain", () => {
-    expect(() =>
-      validateMidnightMarketChainId(midnightMarket, midnightChainId),
-    ).not.toThrow();
+describe('validateMidnightMarketChainId', () => {
+  test('default: accepts raw market params on the expected chain', () => {
+    expect(() => validateMidnightMarketChainId(midnightMarket, midnightChainId)).not.toThrow();
   });
 
-  test("behavior: accepts hydrated market state on the expected chain", () => {
+  test('behavior: accepts hydrated market state on the expected chain', () => {
     expect(() =>
       validateMidnightMarketChainId(
         {
@@ -647,7 +622,7 @@ describe("validateMidnightMarketChainId", () => {
     ).not.toThrow();
   });
 
-  test("error: ChainIdMismatchError", () => {
+  test('error: ChainIdMismatchError', () => {
     expect(() =>
       validateMidnightMarketChainId(
         { ...midnightMarket, chainId: BigInt(midnightChainId + 1) },
@@ -661,33 +636,29 @@ describe("validateMidnightMarketChainId", () => {
 // validateNativeAsset
 // ---------------------------------------------------------------------------
 
-describe("validateNativeAsset", () => {
+describe('validateNativeAsset', () => {
   // On mainnet, wNative = WETH = 0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
-  const wNative = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" as Address;
-  const usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as Address;
+  const wNative = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2' as Address;
+  const usdc = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' as Address;
 
-  test("should pass when asset is wNative", () => {
+  test('should pass when asset is wNative', () => {
     expect(() => validateNativeAsset(mainnet.id, wNative)).not.toThrow();
   });
 
-  test("should throw NativeAmountOnNonWNativeAssetError when asset is not wNative", () => {
-    expect(() => validateNativeAsset(mainnet.id, usdc)).toThrow(
-      NativeAmountOnNonWNativeAssetError,
-    );
+  test('should throw NativeAmountOnNonWNativeAssetError when asset is not wNative', () => {
+    expect(() => validateNativeAsset(mainnet.id, usdc)).toThrow(NativeAmountOnNonWNativeAssetError);
   });
 
-  test("should throw ChainWNativeMissingError when the chain has no wNative", () => {
-    expect(() => validateNativeAsset(ChainId.CeloMainnet, usdc)).toThrow(
-      ChainWNativeMissingError,
-    );
+  test('should throw ChainWNativeMissingError when the chain has no wNative', () => {
+    expect(() => validateNativeAsset(ChainId.CeloMainnet, usdc)).toThrow(ChainWNativeMissingError);
   });
 });
 
-describe("validateMidnightNativeAmount", () => {
-  const wNative = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2" as Address;
-  const usdc = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as Address;
+describe('validateMidnightNativeAmount', () => {
+  const wNative = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2' as Address;
+  const usdc = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' as Address;
 
-  test("returns zero funding for undefined and zero amounts", () => {
+  test('returns zero funding for undefined and zero amounts', () => {
     expect(
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -703,7 +674,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toEqual({ value: 0n, wrappedNative: zeroAddress });
   });
 
-  test.each([0, "1"])("rejects non-bigint amounts %j", (nativeAmount) => {
+  test.each([0, '1'])('rejects non-bigint amounts %j', (nativeAmount) => {
     expect(() =>
       Reflect.apply(validateMidnightNativeAmount, undefined, [
         { chainId: mainnet.id, nativeAmount, pulls: [] },
@@ -711,7 +682,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toThrow(InvalidMidnightNativeAmountTypeError);
   });
 
-  test("rejects negative amounts", () => {
+  test('rejects negative amounts', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -721,7 +692,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("rejects positive funding when no wNative is pulled", () => {
+  test('rejects positive funding when no wNative is pulled', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -731,31 +702,27 @@ describe("validateMidnightNativeAmount", () => {
     ).toThrow(NativeAmountOnNonWNativeAssetError);
   });
 
-  test("rejects funding when the call has no pulls", () => {
+  test('rejects funding when the call has no pulls', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: mainnet.id,
         nativeAmount: 1n,
         pulls: [],
       }),
-    ).toThrow(
-      new InputExceedsMaxError({ field: "nativeAmount", value: 1n, max: 0n }),
-    );
+    ).toThrow(new InputExceedsMaxError({ field: 'nativeAmount', value: 1n, max: 0n }));
   });
 
-  test("rejects funding when a wNative pull is zero", () => {
+  test('rejects funding when a wNative pull is zero', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: mainnet.id,
         nativeAmount: 1n,
         pulls: [{ token: wNative, assets: 0n }],
       }),
-    ).toThrow(
-      new InputExceedsMaxError({ field: "nativeAmount", value: 1n, max: 0n }),
-    );
+    ).toThrow(new InputExceedsMaxError({ field: 'nativeAmount', value: 1n, max: 0n }));
   });
 
-  test("rejects funding above the total wNative pull", () => {
+  test('rejects funding above the total wNative pull', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -765,7 +732,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("allows partial funding", () => {
+  test('allows partial funding', () => {
     expect(
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -775,7 +742,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toEqual({ value: 1_000n, wrappedNative: wNative });
   });
 
-  test("sums multiple wNative pulls", () => {
+  test('sums multiple wNative pulls', () => {
     expect(
       validateMidnightNativeAmount({
         chainId: mainnet.id,
@@ -789,7 +756,7 @@ describe("validateMidnightNativeAmount", () => {
     ).toEqual({ value: 2_000n, wrappedNative: wNative });
   });
 
-  test("rejects a chain without registered wNative", () => {
+  test('rejects a chain without registered wNative', () => {
     expect(() =>
       validateMidnightNativeAmount({
         chainId: ChainId.CeloMainnet,
@@ -804,10 +771,10 @@ describe("validateMidnightNativeAmount", () => {
 // validatePositionHealthAfterWithdraw
 // ---------------------------------------------------------------------------
 
-describe("validatePositionHealthAfterWithdraw", () => {
+describe('validatePositionHealthAfterWithdraw', () => {
   const lltv = WethUsdsBlue.lltv;
 
-  test("should return immediately when borrowAssets is zero (no debt)", () => {
+  test('should return immediately when borrowAssets is zero (no debt)', () => {
     // Position with no debt and no price — would throw MissingMarketPriceError
     // if the early return didn't fire.
     const pos = makePosition({
@@ -824,7 +791,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).not.toThrow();
   });
 
-  test("should pass when position stays healthy after withdrawal", () => {
+  test('should pass when position stays healthy after withdrawal', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     // Borrow shares that translate to a small debt relative to collateral.
     const pos = makePosition({
@@ -844,12 +811,9 @@ describe("validatePositionHealthAfterWithdraw", () => {
   });
 
   test.each([
-    ["uppercase", marketParams.id.slice(2).toUpperCase()],
-    [
-      "mixed-case",
-      marketParams.id.slice(2).replace(/[a-f]/, (hex) => hex.toUpperCase()),
-    ],
-  ])("accepts the same market ID in %s hex", (_, hex) => {
+    ['uppercase', marketParams.id.slice(2).toUpperCase()],
+    ['mixed-case', marketParams.id.slice(2).replace(/[a-f]/, (hex) => hex.toUpperCase())],
+  ])('accepts the same market ID in %s hex', (_, hex) => {
     const positionData = makePosition({ borrowShares: 0n });
     const marketId = `0x${hex}` as typeof marketParams.id;
     expect(marketId).not.toBe(positionData.marketId);
@@ -864,7 +828,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).not.toThrow();
   });
 
-  test("should throw MissingMarketPriceError when price is undefined and there is debt", () => {
+  test('should throw MissingMarketPriceError when price is undefined and there is debt', () => {
     const market = makeMarket({ price: undefined });
     const pos = makePosition({
       borrowShares: 10n ** 17n,
@@ -880,7 +844,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).toThrow(MissingMarketPriceError);
   });
 
-  test("should throw WithdrawMakesPositionUnhealthyError when unhealthy", () => {
+  test('should throw WithdrawMakesPositionUnhealthyError when unhealthy', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     // Position with significant debt relative to collateral.
     const pos = makePosition({
@@ -899,7 +863,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).toThrow(WithdrawMakesPositionUnhealthyError);
   });
 
-  test("should throw MarketIdMismatchError when the position market differs", () => {
+  test('should throw MarketIdMismatchError when the position market differs', () => {
     const pos = makePosition();
     const otherMarketId = new MarketParams(CbbtcUsdcBlue).id;
 
@@ -913,7 +877,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).toThrow(MarketIdMismatchError);
   });
 
-  test("should throw WithdrawExceedsCollateralError when withdrawal exceeds collateral", () => {
+  test('should throw WithdrawExceedsCollateralError when withdrawal exceeds collateral', () => {
     const pos = makePosition({ collateral: 1n });
 
     expect(() =>
@@ -926,7 +890,7 @@ describe("validatePositionHealthAfterWithdraw", () => {
     ).toThrow(WithdrawExceedsCollateralError);
   });
 
-  test("should use zero effective LLTV when LLTV is below the buffer", () => {
+  test('should use zero effective LLTV when LLTV is below the buffer', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = makePosition({
       collateral: 10n ** 18n,
@@ -949,8 +913,8 @@ describe("validatePositionHealthAfterWithdraw", () => {
 // validateRepayAmount
 // ---------------------------------------------------------------------------
 
-describe("validateRepayAmount", () => {
-  test("should pass when repayAssets does not exceed debt", () => {
+describe('validateRepayAmount', () => {
+  test('should pass when repayAssets does not exceed debt', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = makePosition({
       borrowShares: 10n ** 18n,
@@ -965,7 +929,7 @@ describe("validateRepayAmount", () => {
     ).not.toThrow();
   });
 
-  test("should throw RepayExceedsDebtError when repayAssets exceeds debt", () => {
+  test('should throw RepayExceedsDebtError when repayAssets exceeds debt', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = makePosition({
       borrowShares: 10n ** 18n,
@@ -985,8 +949,8 @@ describe("validateRepayAmount", () => {
 // validateRepayShares
 // ---------------------------------------------------------------------------
 
-describe("validateRepayShares", () => {
-  test("should pass when repayShares does not exceed borrowShares", () => {
+describe('validateRepayShares', () => {
+  test('should pass when repayShares does not exceed borrowShares', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = makePosition({
       borrowShares: 10n ** 18n,
@@ -1001,7 +965,7 @@ describe("validateRepayShares", () => {
     ).not.toThrow();
   });
 
-  test("should throw RepaySharesExceedDebtError when repayShares exceeds borrowShares", () => {
+  test('should throw RepaySharesExceedDebtError when repayShares exceeds borrowShares', () => {
     const market = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = makePosition({
       borrowShares: 10n ** 18n,
@@ -1021,19 +985,19 @@ describe("validateRepayShares", () => {
 // validateVaultV2BlueReallocations
 // ---------------------------------------------------------------------------
 
-describe("reallocation validation", () => {
+describe('reallocation validation', () => {
   const targetMarketId = marketParams.id;
   const sourceMarketA = new MarketParams(CbbtcUsdcBlue);
 
   const validBluePublicAllocatorReallocation: VaultV2BlueReallocation = {
     vault: USER_B,
-    from: { type: "idle" },
+    from: { type: 'idle' },
     to: { adapter: USER_A },
     assets: 1n,
     penalty: 0n,
   };
 
-  test("behavior: accepts a valid Blue Public Allocator idle reallocation", () => {
+  test('behavior: accepts a valid Blue Public Allocator idle reallocation', () => {
     expect(() =>
       validateVaultV2BlueReallocations([validBluePublicAllocatorReallocation], {
         targetMarketId,
@@ -1042,14 +1006,11 @@ describe("reallocation validation", () => {
     ).not.toThrow();
   });
 
-  test.each([1, "1", null])(
-    "rejects a non-bigint maxPenalty %s even without reallocations",
+  test.each([1, '1', null])(
+    'rejects a non-bigint maxPenalty %s even without reallocations',
     (value) => {
       const maxPenalty = value as unknown as bigint;
-      for (const reallocations of [
-        [],
-        [validBluePublicAllocatorReallocation],
-      ]) {
+      for (const reallocations of [[], [validBluePublicAllocatorReallocation]]) {
         expect(() =>
           validateVaultV2BlueReallocations(reallocations, {
             targetMarketId,
@@ -1062,7 +1023,7 @@ describe("reallocation validation", () => {
 
   test.each([
     {
-      name: "negative penalty",
+      name: 'negative penalty',
       reallocation: {
         ...validBluePublicAllocatorReallocation,
         penalty: -1n,
@@ -1070,7 +1031,7 @@ describe("reallocation validation", () => {
       ErrorClass: NegativeInputError,
     },
     {
-      name: "penalty above the SDK maximum",
+      name: 'penalty above the SDK maximum',
       reallocation: {
         ...validBluePublicAllocatorReallocation,
         penalty: MAX_REALLOCATION_PENALTY + 1n,
@@ -1078,36 +1039,33 @@ describe("reallocation validation", () => {
       ErrorClass: InputExceedsMaxError,
     },
     {
-      name: "zero assets",
+      name: 'zero assets',
       reallocation: { ...validBluePublicAllocatorReallocation, assets: 0n },
       ErrorClass: NonPositiveInputError,
     },
     {
-      name: "negative assets",
+      name: 'negative assets',
       reallocation: { ...validBluePublicAllocatorReallocation, assets: -1n },
       ErrorClass: NonPositiveInputError,
     },
     {
-      name: "uint128 asset overflow",
+      name: 'uint128 asset overflow',
       reallocation: {
         ...validBluePublicAllocatorReallocation,
         assets: maxUint128 + 1n,
       },
       ErrorClass: InputExceedsMaxError,
     },
-  ])(
-    "error: rejects Blue Public Allocator $name",
-    ({ reallocation, ErrorClass }) => {
-      expect(() =>
-        validateVaultV2BlueReallocations([reallocation], {
-          targetMarketId,
-          maxPenalty: MAX_REALLOCATION_PENALTY,
-        }),
-      ).toThrow(ErrorClass);
-    },
-  );
+  ])('error: rejects Blue Public Allocator $name', ({ reallocation, ErrorClass }) => {
+    expect(() =>
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
+    ).toThrow(ErrorClass);
+  });
 
-  test("error: InconsistentReallocationPenaltyError for one vault", () => {
+  test('error: InconsistentReallocationPenaltyError for one vault', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
@@ -1119,7 +1077,7 @@ describe("reallocation validation", () => {
     ).toThrow(InconsistentReallocationPenaltyError);
   });
 
-  test("behavior: accepts the maximum uint128 asset amount", () => {
+  test('behavior: accepts the maximum uint128 asset amount', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
@@ -1133,7 +1091,7 @@ describe("reallocation validation", () => {
     ).not.toThrow();
   });
 
-  test("behavior: accepts the maximum reallocation penalty", () => {
+  test('behavior: accepts the maximum reallocation penalty', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
@@ -1147,7 +1105,7 @@ describe("reallocation validation", () => {
     ).not.toThrow();
   });
 
-  test("behavior: allows different penalties for different vaults", () => {
+  test('behavior: allows different penalties for different vaults', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
@@ -1163,14 +1121,14 @@ describe("reallocation validation", () => {
     ).not.toThrow();
   });
 
-  test("error: ReallocationWithdrawalOnTargetMarketError for a Blue Public Allocator target-market source", () => {
+  test('error: ReallocationWithdrawalOnTargetMarketError for a Blue Public Allocator target-market source', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
           {
             ...validBluePublicAllocatorReallocation,
             from: {
-              type: "market",
+              type: 'market',
               adapter: USER_A,
               marketParams,
             },
@@ -1181,14 +1139,14 @@ describe("reallocation validation", () => {
     ).toThrow(ReallocationWithdrawalOnTargetMarketError);
   });
 
-  test("error: target market through a different Vault V2 adapter", () => {
+  test('error: target market through a different Vault V2 adapter', () => {
     expect(() =>
       validateVaultV2BlueReallocations(
         [
           {
             ...validBluePublicAllocatorReallocation,
             from: {
-              type: "market",
+              type: 'market',
               adapter: USER_B,
               marketParams,
             },
@@ -1199,7 +1157,7 @@ describe("reallocation validation", () => {
     ).toThrow(ReallocationWithdrawalOnTargetMarketError);
   });
 
-  test("error: target market supplied as plain market params", () => {
+  test('error: target market supplied as plain market params', () => {
     const plainMarketParams = {
       loanToken: marketParams.loanToken,
       collateralToken: marketParams.collateralToken,
@@ -1210,7 +1168,7 @@ describe("reallocation validation", () => {
     const reallocation = {
       ...validBluePublicAllocatorReallocation,
       from: {
-        type: "market",
+        type: 'market',
         adapter: USER_A,
         marketParams: plainMarketParams,
       },
@@ -1225,13 +1183,13 @@ describe("reallocation validation", () => {
   });
 
   test.each([
-    { name: "invalid vault", overrides: { vault: "not-an-address" } },
-    { name: "missing target", overrides: { to: undefined } },
+    { name: 'invalid vault', overrides: { vault: 'not-an-address' } },
+    { name: 'missing target', overrides: { to: undefined } },
     {
-      name: "invalid target adapter",
-      overrides: { to: { adapter: "not-an-address" } },
+      name: 'invalid target adapter',
+      overrides: { to: { adapter: 'not-an-address' } },
     },
-  ])("error: InvalidReallocationAddressError for $name", ({ overrides }) => {
+  ])('error: InvalidReallocationAddressError for $name', ({ overrides }) => {
     const reallocation = {
       ...validBluePublicAllocatorReallocation,
       ...overrides,
@@ -1245,10 +1203,10 @@ describe("reallocation validation", () => {
     ).toThrow(InvalidReallocationAddressError);
   });
 
-  test("error: InvalidReallocationSourceTypeError", () => {
+  test('error: InvalidReallocationSourceTypeError', () => {
     const reallocation = {
       ...validBluePublicAllocatorReallocation,
-      from: { type: "marketTypo" },
+      from: { type: 'marketTypo' },
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
@@ -1260,13 +1218,13 @@ describe("reallocation validation", () => {
   });
 
   test.each([
-    { name: "missing source", from: undefined },
-    { name: "null source", from: null },
+    { name: 'missing source', from: undefined },
+    { name: 'null source', from: null },
     {
-      name: "missing market params",
-      from: { type: "market", adapter: USER_A },
+      name: 'missing market params',
+      from: { type: 'market', adapter: USER_A },
     },
-  ])("error: InvalidReallocationSourceTypeError for $name", ({ from }) => {
+  ])('error: InvalidReallocationSourceTypeError for $name', ({ from }) => {
     const reallocation = {
       ...validBluePublicAllocatorReallocation,
       from,
@@ -1280,10 +1238,10 @@ describe("reallocation validation", () => {
     ).toThrow(InvalidReallocationSourceTypeError);
   });
 
-  test("error: InvalidReallocationAddressError for missing source adapter", () => {
+  test('error: InvalidReallocationAddressError for missing source adapter', () => {
     const reallocation = {
       ...validBluePublicAllocatorReallocation,
-      from: { type: "market", marketParams: sourceMarketA },
+      from: { type: 'market', marketParams: sourceMarketA },
     } as unknown as VaultV2BlueReallocation;
 
     expect(() =>
@@ -1296,75 +1254,68 @@ describe("reallocation validation", () => {
 
   test.each([
     {
-      name: "entry matching neither shape",
+      name: 'entry matching neither shape',
       reallocation: {
         vault: USER_A,
         fee: 0n,
       } as unknown as VaultV2BlueReallocation,
     },
     {
-      name: "entry matching both shapes",
+      name: 'entry matching both shapes',
       reallocation: {
         vault: USER_A,
         fee: 0n,
         withdrawals: [{ marketParams: sourceMarketA, amount: 10n ** 18n }],
-        from: { type: "idle" },
+        from: { type: 'idle' },
         to: { adapter: USER_A },
         assets: 1n,
         penalty: 0n,
       } as unknown as VaultV2BlueReallocation,
     },
     {
-      name: "null entry",
+      name: 'null entry',
       reallocation: null as unknown as VaultV2BlueReallocation,
     },
     {
-      name: "primitive entry",
+      name: 'primitive entry',
       reallocation: 1 as unknown as VaultV2BlueReallocation,
     },
-  ])(
-    "error: InvalidVaultV2BlueReallocationShapeError for $name",
-    ({ reallocation }) => {
-      expect(() =>
-        validateVaultV2BlueReallocations([reallocation], {
-          targetMarketId,
-          maxPenalty: MAX_REALLOCATION_PENALTY,
-        }),
-      ).toThrow(InvalidVaultV2BlueReallocationShapeError);
-    },
-  );
+  ])('error: InvalidVaultV2BlueReallocationShapeError for $name', ({ reallocation }) => {
+    expect(() =>
+      validateVaultV2BlueReallocations([reallocation], {
+        targetMarketId,
+        maxPenalty: MAX_REALLOCATION_PENALTY,
+      }),
+    ).toThrow(InvalidVaultV2BlueReallocationShapeError);
+  });
 });
 
 // ---------------------------------------------------------------------------
 // validateSlippageTolerance
 // ---------------------------------------------------------------------------
 
-describe("validateSlippageTolerance", () => {
-  test("should pass with zero slippage", () => {
+describe('validateSlippageTolerance', () => {
+  test('should pass with zero slippage', () => {
     expect(() => validateSlippageTolerance(0n)).not.toThrow();
   });
 
-  test("should pass with a normal slippage value", () => {
+  test('should pass with a normal slippage value', () => {
     // 0.3% slippage
-    expect(() =>
-      validateSlippageTolerance((3n * MathLib.WAD) / 1000n),
-    ).not.toThrow();
+    expect(() => validateSlippageTolerance((3n * MathLib.WAD) / 1000n)).not.toThrow();
   });
 
-  test("should pass at the upper boundary (MAX_SLIPPAGE_TOLERANCE)", () => {
-    expect(() =>
-      validateSlippageTolerance(MAX_SLIPPAGE_TOLERANCE),
-    ).not.toThrow();
+  test('should pass at the upper boundary (MAX_SLIPPAGE_TOLERANCE)', () => {
+    expect(() => validateSlippageTolerance(MAX_SLIPPAGE_TOLERANCE)).not.toThrow();
   });
 
-  test("should throw NegativeInputError when slippage is negative", () => {
+  test('should throw NegativeInputError when slippage is negative', () => {
     expect(() => validateSlippageTolerance(-1n)).toThrow(NegativeInputError);
   });
 
-  test("should throw ExcessiveSlippageToleranceError just above MAX_SLIPPAGE_TOLERANCE", () => {
-    expect(() =>
-      validateSlippageTolerance(MAX_SLIPPAGE_TOLERANCE + 1n),
-    ).toThrow(ExcessiveSlippageToleranceError);
+  test('should throw ExcessiveSlippageToleranceError just above MAX_SLIPPAGE_TOLERANCE', () => {
+    expect(() => validateSlippageTolerance(MAX_SLIPPAGE_TOLERANCE + 1n)).toThrow(
+      ExcessiveSlippageToleranceError,
+    );
   });
 });
 
@@ -1372,8 +1323,8 @@ describe("validateSlippageTolerance", () => {
 // validateWithdrawAmount / validateWithdrawShares
 // ---------------------------------------------------------------------------
 
-describe("validateWithdrawAmount", () => {
-  test("should pass when withdraw assets are within supplied assets", () => {
+describe('validateWithdrawAmount', () => {
+  test('should pass when withdraw assets are within supplied assets', () => {
     const m = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = new AccrualPosition(
       {
@@ -1393,7 +1344,7 @@ describe("validateWithdrawAmount", () => {
     ).not.toThrow();
   });
 
-  test("should throw WithdrawExceedsSupplyError when withdraw assets exceed supplied assets", () => {
+  test('should throw WithdrawExceedsSupplyError when withdraw assets exceed supplied assets', () => {
     const m = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = new AccrualPosition(
       {
@@ -1414,8 +1365,8 @@ describe("validateWithdrawAmount", () => {
   });
 });
 
-describe("validateWithdrawShares", () => {
-  test("should pass when withdraw shares are within owned supply shares", () => {
+describe('validateWithdrawShares', () => {
+  test('should pass when withdraw shares are within owned supply shares', () => {
     const m = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = new AccrualPosition(
       {
@@ -1435,7 +1386,7 @@ describe("validateWithdrawShares", () => {
     ).not.toThrow();
   });
 
-  test("should throw WithdrawSharesExceedSupplyError when withdraw shares exceed owned supply shares", () => {
+  test('should throw WithdrawSharesExceedSupplyError when withdraw shares exceed owned supply shares', () => {
     const m = makeMarket({ price: ORACLE_PRICE_SCALE });
     const pos = new AccrualPosition(
       {
@@ -1456,15 +1407,15 @@ describe("validateWithdrawShares", () => {
   });
 });
 
-describe("validateMarketParamsId", () => {
-  test("accepts market params built by the constructor", () => {
+describe('validateMarketParamsId', () => {
+  test('accepts market params built by the constructor', () => {
     expect(() => validateMarketParamsId(marketParams)).not.toThrow();
   });
 
-  test("error: rejects an id that does not hash from the tuple", () => {
+  test('error: rejects an id that does not hash from the tuple', () => {
     const staleId = new MarketParams({
       ...marketParams,
-      oracle: "0x0000000000000000000000000000000000000023",
+      oracle: '0x0000000000000000000000000000000000000023',
     }).id;
     const forged: MarketParams = Object.assign(
       Object.create(MarketParams.prototype),
@@ -1476,7 +1427,7 @@ describe("validateMarketParamsId", () => {
   });
 });
 
-describe("getPositionHealthMaxLtv", () => {
+describe('getPositionHealthMaxLtv', () => {
   const lltv = WethUsdsBlue.lltv;
   const params = {
     positionData: makePosition({
@@ -1490,7 +1441,7 @@ describe("getPositionHealthMaxLtv", () => {
   };
   const safeLtv = getSafeLtv(lltv);
 
-  test("default: signs the post-borrow LTV over the execution buffer", () => {
+  test('default: signs the post-borrow LTV over the execution buffer', () => {
     expect(getPositionHealthMaxLtv(params)).toBe(
       getExecutionMaxLtv({
         ltv: getLtv({
@@ -1503,13 +1454,13 @@ describe("getPositionHealthMaxLtv", () => {
     );
   });
 
-  test("behavior: an unbounded deadline signs the cap", () => {
-    expect(
-      getPositionHealthMaxLtv({ ...params, unboundedDeadline: true }),
-    ).toBe(getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }));
+  test('behavior: an unbounded deadline signs the cap', () => {
+    expect(getPositionHealthMaxLtv({ ...params, unboundedDeadline: true })).toBe(
+      getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }),
+    );
   });
 
-  test("error: BorrowExceedsSafeLtvError", () => {
+  test('error: BorrowExceedsSafeLtvError', () => {
     expect(() =>
       getPositionHealthMaxLtv({
         ...params,
@@ -1520,7 +1471,7 @@ describe("getPositionHealthMaxLtv", () => {
   });
 });
 
-describe("getPositionHealthAfterWithdrawMaxLtv", () => {
+describe('getPositionHealthAfterWithdrawMaxLtv', () => {
   const lltv = WethUsdsBlue.lltv;
   const safeLtv = getSafeLtv(lltv);
   const withDebt = makePosition({
@@ -1535,7 +1486,7 @@ describe("getPositionHealthAfterWithdrawMaxLtv", () => {
     lltv,
   };
 
-  test("default: signs the post-withdrawal LTV over the execution buffer", () => {
+  test('default: signs the post-withdrawal LTV over the execution buffer', () => {
     expect(getPositionHealthAfterWithdrawMaxLtv(params)).toBe(
       getExecutionMaxLtv({
         ltv: getLtv({
@@ -1548,7 +1499,7 @@ describe("getPositionHealthAfterWithdrawMaxLtv", () => {
     );
   });
 
-  test("behavior: an unbounded deadline signs the cap", () => {
+  test('behavior: an unbounded deadline signs the cap', () => {
     expect(
       getPositionHealthAfterWithdrawMaxLtv({
         ...params,
@@ -1557,7 +1508,7 @@ describe("getPositionHealthAfterWithdrawMaxLtv", () => {
     ).toBe(getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv }));
   });
 
-  test("behavior: signs zero without debt, even with an unbounded deadline", () => {
+  test('behavior: signs zero without debt, even with an unbounded deadline', () => {
     expect(
       getPositionHealthAfterWithdrawMaxLtv({
         ...params,
@@ -1567,7 +1518,7 @@ describe("getPositionHealthAfterWithdrawMaxLtv", () => {
     ).toBe(0n);
   });
 
-  test("error: WithdrawMakesPositionUnhealthyError", () => {
+  test('error: WithdrawMakesPositionUnhealthyError', () => {
     expect(() =>
       getPositionHealthAfterWithdrawMaxLtv({
         ...params,

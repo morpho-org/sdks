@@ -1,15 +1,11 @@
-import { fc, test } from "@fast-check/vitest";
-import {
-  addressesRegistry,
-  MarketParams,
-  MathLib,
-  marketParamsAbi,
-} from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import { decodeFunctionData, encodeAbiParameters, maxUint256 } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { inKindVaultV2Data } from "../../../test/fixtures/inKindRedeem.js";
+import { fc, test } from '@fast-check/vitest';
+import { addressesRegistry, MarketParams, MathLib, marketParamsAbi } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { decodeFunctionData, encodeAbiParameters, maxUint256 } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { inKindVaultV2Data } from '../../../test/fixtures/inKindRedeem.js';
 import {
   addressArbitrary as address,
   amountArbitrary as amount,
@@ -21,42 +17,33 @@ import {
   referralFeeArbitrary as referralFee,
   shareAllowanceStateArbitrary,
   UINT128_MAX,
-} from "../../../test/fixtures/properties.js";
-import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from "../../abis.js";
-import {
-  MAX_ABSOLUTE_SHARE_PRICE,
-  MAX_SLIPPAGE_TOLERANCE,
-} from "../../helpers/constant.js";
+} from '../../../test/fixtures/properties.js';
+import { vaultBundlesV1Abi, vaultExitBundlesV1Abi } from '../../abis.js';
+import { MAX_ABSOLUTE_SHARE_PRICE, MAX_SLIPPAGE_TOLERANCE } from '../../helpers/constant.js';
 import {
   computeMinForceWithdrawSharePrice,
   computeVaultMaxShareAllowance,
   computeVaultMaxSharePrice,
-} from "../../helpers/slippage.js";
-import { vaultV2Deposit } from "./deposit.js";
-import { vaultV2ForceRedeem } from "./forceRedeem.js";
-import { vaultV2ForceWithdraw } from "./forceWithdraw.js";
-import { vaultV2InKindRedeem } from "./inKindRedeem.js";
-import { vaultV2Redeem } from "./redeem.js";
-import { vaultV2Withdraw } from "./withdraw.js";
+} from '../../helpers/slippage.js';
+import { vaultV2Deposit } from './deposit.js';
+import { vaultV2ForceRedeem } from './forceRedeem.js';
+import { vaultV2ForceWithdraw } from './forceWithdraw.js';
+import { vaultV2InKindRedeem } from './inKindRedeem.js';
+import { vaultV2Redeem } from './redeem.js';
+import { vaultV2Withdraw } from './withdraw.js';
 
 const chainId = mainnet.id;
 const { usdc, bundles } = addressesRegistry[chainId];
 const vaultBundlesV1 = bundles?.vaultBundlesV1;
-if (vaultBundlesV1 == null) throw new Error("VaultBundlesV1 is not registered");
+if (vaultBundlesV1 == null) throw new Error('VaultBundlesV1 is not registered');
 
 const slippageTolerance = fc.oneof(
   fc.constantFrom(0n, MAX_SLIPPAGE_TOLERANCE),
   fc.bigInt({ min: 0n, max: MAX_SLIPPAGE_TOLERANCE }),
 );
 const vaultState = fc.record({
-  totalAssets: fc.oneof(
-    fc.constant(0n),
-    fc.bigInt({ min: 0n, max: UINT128_MAX }),
-  ),
-  totalSupply: fc.oneof(
-    fc.constant(0n),
-    fc.bigInt({ min: 0n, max: UINT128_MAX }),
-  ),
+  totalAssets: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
+  totalSupply: fc.oneof(fc.constant(0n), fc.bigInt({ min: 0n, max: UINT128_MAX })),
   // Vault V2 virtual shares: 10 ** max(0, 18 - asset decimals).
   decimalsOffset: fc.bigInt({ min: 0n, max: 18n }),
   // vault-v2 ConstantsLib.sol MAX_MANAGEMENT_FEE = 0.05e18 / 365 days.
@@ -72,24 +59,16 @@ const { mulDivDown, mulDivUp } = MathLib;
 // VaultV2.sol previewDeposit / previewWithdraw at an already-accrued state:
 // assets.mulDiv{Down,Up}(totalSupply + virtualShares, newTotalAssets + 1).
 const previewDepositShares = (assets: bigint, vault: VaultState) =>
-  mulDivDown(
-    assets,
-    vault.totalSupply + 10n ** vault.decimalsOffset,
-    vault.totalAssets + 1n,
-  );
+  mulDivDown(assets, vault.totalSupply + 10n ** vault.decimalsOffset, vault.totalAssets + 1n);
 const previewWithdrawShares = (assets: bigint, vault: VaultState) =>
-  mulDivUp(
-    assets,
-    vault.totalSupply + 10n ** vault.decimalsOffset,
-    vault.totalAssets + 1n,
-  );
+  mulDivUp(assets, vault.totalSupply + 10n ** vault.decimalsOffset, vault.totalAssets + 1n);
 
 // A real AccrualVaultV2 (so the helpers take their Vault V2 branch) holding only idle assets: with
 // a management fee, accruing to the deadline mints fee shares at unchanged assets, so the accrued
 // endpoint previews more shares per asset than the current one.
 const snapshot = (vault: VaultState) =>
   inKindVaultV2Data({
-    adapters: "empty",
+    adapters: 'empty',
     totalAssets: vault.totalAssets,
     totalSupply: vault.totalSupply,
     virtualShares: 10n ** vault.decimalsOffset,
@@ -103,7 +82,7 @@ const accrued = (snap: ReturnType<typeof snapshot>) =>
 // shares = vault.deposit(assets - fee), require(toDeposit.mulDivUp(1e27, shares) <= maxSharePriceE27).
 pinPropertyClock();
 
-describe("vaultV2Deposit", () => {
+describe('vaultV2Deposit', () => {
   test.prop(
     [
       fc.record({
@@ -118,7 +97,7 @@ describe("vaultV2Deposit", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args match inputs and the snapshot-derived max share price admits the snapshot price below the absolute cap",
+    'behavior: decoded args match inputs and the snapshot-derived max share price admits the snapshot price below the absolute cap',
     ({
       amount: gross,
       referralFeePct,
@@ -153,15 +132,13 @@ describe("vaultV2Deposit", () => {
       expect(transaction.to).toBe(vaultBundlesV1);
       expect(transaction.value).toBe(0n);
       expect(transaction.action.args.netAssets).toBe(toDeposit);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Deposit",
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Deposit',
         args: [
           vaultAddress,
           gross,
           maxSharePrice,
-          { kind: 0, data: "0x" },
+          { kind: 0, data: '0x' },
           referralFeePct,
           feeRecipient,
           deadline,
@@ -170,9 +147,7 @@ describe("vaultV2Deposit", () => {
 
       const realizedPrice = mulDivUp(toDeposit, 10n ** 27n, shares);
       // The accrued endpoint prices no higher, so the bound covers the whole [now, deadline] window.
-      expect(accrued(snap).toShares(toDeposit, "Down")).toBeGreaterThanOrEqual(
-        shares,
-      );
+      expect(accrued(snap).toShares(toDeposit, 'Down')).toBeGreaterThanOrEqual(shares);
       expect(maxSharePrice).toBeGreaterThan(0n);
       expect(maxSharePrice).toBeLessThan(maxUint256);
       expect(maxSharePrice).toBeLessThanOrEqual(MAX_ABSOLUTE_SHARE_PRICE);
@@ -190,7 +165,7 @@ describe("vaultV2Deposit", () => {
 });
 
 // VaultV2.sol withdraw burns previewWithdraw(assets) shares from the allowance VaultBundlesV1 holds.
-describe("vaultV2Withdraw", () => {
+describe('vaultV2Withdraw', () => {
   test.prop(
     [
       fc.record({
@@ -206,7 +181,7 @@ describe("vaultV2Withdraw", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: the unlimited share approval covers the burn and targets VaultBundlesV1",
+    'behavior: the unlimited share approval covers the burn and targets VaultBundlesV1',
     async ({
       amount: rawAssets,
       referralFeePct,
@@ -218,8 +193,7 @@ describe("vaultV2Withdraw", () => {
       shareState,
     }) => {
       // Draw assets in [1, totalAssets]: a withdrawal cannot exceed the vault's assets.
-      const assets =
-        1n + (rawAssets % (vault.totalAssets === 0n ? 1n : vault.totalAssets));
+      const assets = 1n + (rawAssets % (vault.totalAssets === 0n ? 1n : vault.totalAssets));
       fc.pre(assets <= vault.totalAssets);
       const burn = previewWithdrawShares(assets, vault);
       const snap = snapshot(vault);
@@ -229,17 +203,15 @@ describe("vaultV2Withdraw", () => {
         assets,
         slippageTolerance: tolerance,
       });
-      const accruedBurn = accrued(snap).toShares(assets, "Up");
+      const accruedBurn = accrued(snap).toShares(assets, 'Up');
       expect(accruedBurn).toBeGreaterThanOrEqual(burn);
       expect(cap).toBeGreaterThanOrEqual(accruedBurn);
-      expect(cap).toBeLessThanOrEqual(
-        mulDivUp(accruedBurn, MathLib.WAD, MathLib.WAD - tolerance),
-      );
+      expect(cap).toBeLessThanOrEqual(mulDivUp(accruedBurn, MathLib.WAD, MathLib.WAD - tolerance));
       expect(cap).toBeLessThan(maxUint256);
 
       await expectVaultBundlesShareRequirements({
         vault: vaultAddress,
-        version: "vaultV2",
+        version: 'vaultV2',
         owner: recipient,
         cap,
         state: shareState,
@@ -257,26 +229,16 @@ describe("vaultV2Withdraw", () => {
       });
       expect(transaction.to).toBe(vaultBundlesV1);
       expect(transaction.value).toBe(0n);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Withdraw",
-        args: [
-          vaultAddress,
-          assets,
-          0n,
-          emptySharesPermit,
-          referralFeePct,
-          feeRecipient,
-          deadline,
-        ],
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Withdraw',
+        args: [vaultAddress, assets, 0n, emptySharesPermit, referralFeePct, feeRecipient, deadline],
       });
     },
   );
 });
 
 // VaultBundlesV1.sol vaultBundlesV1Withdraw: require((assets == 0) != (shares == 0)).
-describe("vaultV2Redeem", () => {
+describe('vaultV2Redeem', () => {
   test.prop(
     [
       fc.record({
@@ -289,14 +251,8 @@ describe("vaultV2Redeem", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args redeem exactly the input shares with a zero asset leg",
-    ({
-      amount: shares,
-      referralFeePct,
-      vaultAddress,
-      recipient,
-      feeRecipient,
-    }) => {
+    'behavior: decoded args redeem exactly the input shares with a zero asset leg',
+    ({ amount: shares, referralFeePct, vaultAddress, recipient, feeRecipient }) => {
       const transaction = vaultV2Redeem({
         vault: { chainId, address: vaultAddress },
         args: {
@@ -308,19 +264,9 @@ describe("vaultV2Redeem", () => {
         },
       });
       expect(transaction.to).toBe(vaultBundlesV1);
-      expect(
-        decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data }),
-      ).toEqual({
-        functionName: "vaultBundlesV1Withdraw",
-        args: [
-          vaultAddress,
-          0n,
-          shares,
-          emptySharesPermit,
-          referralFeePct,
-          feeRecipient,
-          deadline,
-        ],
+      expect(decodeFunctionData({ abi: vaultBundlesV1Abi, data: transaction.data })).toEqual({
+        functionName: 'vaultBundlesV1Withdraw',
+        args: [vaultAddress, 0n, shares, emptySharesPermit, referralFeePct, feeRecipient, deadline],
       });
     },
   );
@@ -328,12 +274,11 @@ describe("vaultV2Redeem", () => {
 
 const RAY = 10n ** 27n;
 const vaultExitBundlesV1 = bundles?.vaultExitBundlesV1;
-if (vaultExitBundlesV1 == null)
-  throw new Error("VaultExitBundlesV1 is not registered");
+if (vaultExitBundlesV1 == null) throw new Error('VaultExitBundlesV1 is not registered');
 
 // bundles VaultExitBundlesV1.sol vaultExitBundlesV1ForceWithdrawVaultV2: require(totalSharesBurnt == 0
 // || withdrawn.mulDivDown(1e27, totalSharesBurnt) >= minSharePriceE27), a lower bound on the price.
-describe("vaultV2ForceWithdraw", () => {
+describe('vaultV2ForceWithdraw', () => {
   test.prop(
     [
       fc.record({
@@ -350,7 +295,7 @@ describe("vaultV2ForceWithdraw", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: the min share price sits below the price at the bounded burn and the calldata carries it",
+    'behavior: the min share price sits below the price at the bounded burn and the calldata carries it',
     ({
       withdrawn,
       sharesBurnt,
@@ -362,11 +307,7 @@ describe("vaultV2ForceWithdraw", () => {
       user,
       feeRecipient,
     }) => {
-      const reference = mulDivDown(
-        withdrawn,
-        (MathLib.WAD - tolerance) * 10n ** 9n,
-        sharesBurnt,
-      );
+      const reference = mulDivDown(withdrawn, (MathLib.WAD - tolerance) * 10n ** 9n, sharesBurnt);
       fc.pre(reference > 0n);
       const minSharePriceE27 = computeMinForceWithdrawSharePrice({
         withdrawnAssets: withdrawn,
@@ -379,9 +320,7 @@ describe("vaultV2ForceWithdraw", () => {
       // Any actual burn up to the planned one passes the contract check
       // withdrawn.mulDivDown(1e27, burnt) >= minSharePriceE27.
       const actualBurn = (burnRaw % sharesBurnt) + 1n;
-      expect(mulDivDown(withdrawn, RAY, actualBurn)).toBeGreaterThanOrEqual(
-        minSharePriceE27,
-      );
+      expect(mulDivDown(withdrawn, RAY, actualBurn)).toBeGreaterThanOrEqual(minSharePriceE27);
 
       const transaction = vaultV2ForceWithdraw({
         vault: { chainId, address: vaultAddress },
@@ -403,7 +342,7 @@ describe("vaultV2ForceWithdraw", () => {
           data: transaction.data,
         }),
       ).toEqual({
-        functionName: "vaultExitBundlesV1ForceWithdrawVaultV2",
+        functionName: 'vaultExitBundlesV1ForceWithdrawVaultV2',
         args: [
           vaultAddress,
           adapter,
@@ -422,7 +361,7 @@ describe("vaultV2ForceWithdraw", () => {
 // bundles VaultExitBundlesV1.sol vaultExitBundlesV1InKindRedemptionVaultV2: withdraws idle first, then
 // supplies floor((exit - idle) * WAD / (WAD + penalty)) on behalf of the sender across marketParamsList;
 // no share-price check, the share allowance given to VaultExitBundlesV1 bounds the burn.
-describe("vaultV2InKindRedeem", () => {
+describe('vaultV2InKindRedeem', () => {
   test.prop(
     [
       fc.record({
@@ -438,7 +377,7 @@ describe("vaultV2InKindRedeem", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: decoded args carry the vault, adapter, every market and the exit amount",
+    'behavior: decoded args carry the vault, adapter, every market and the exit amount',
     ({ exitAssets, marketParamsList, vaultAddress, adapter, user }) => {
       const transaction = vaultV2InKindRedeem({
         vault: { chainId, address: vaultAddress },
@@ -458,15 +397,8 @@ describe("vaultV2InKindRedeem", () => {
           data: transaction.data,
         }),
       ).toEqual({
-        functionName: "vaultExitBundlesV1InKindRedemptionVaultV2",
-        args: [
-          vaultAddress,
-          adapter,
-          marketParamsList,
-          exitAssets,
-          emptySharesPermit,
-          deadline,
-        ],
+        functionName: 'vaultExitBundlesV1InKindRedemptionVaultV2',
+        args: [vaultAddress, adapter, marketParamsList, exitAssets, emptySharesPermit, deadline],
       });
     },
   );
@@ -474,7 +406,7 @@ describe("vaultV2InKindRedeem", () => {
 
 // vault-v2 VaultV2.sol multicall(bytes[]) of forceDeallocate(adapter, data, assets, onBehalf), which
 // burns penalty assets.mulDivUp(penalty, WAD) from onBehalf, then redeem(shares, receiver, onBehalf).
-describe("vaultV2ForceRedeem", () => {
+describe('vaultV2ForceRedeem', () => {
   test.prop(
     [
       fc.record({
@@ -494,16 +426,14 @@ describe("vaultV2ForceRedeem", () => {
     ],
     { numRuns: 200 },
   )(
-    "behavior: nested calls decode to each deallocation then a redeem of the exact shares",
+    'behavior: nested calls decode to each deallocation then a redeem of the exact shares',
     ({ deallocations, shares, vaultAddress, recipient, onBehalf }) => {
       const transaction = vaultV2ForceRedeem({
         vault: { address: vaultAddress },
         args: {
           deallocations: deallocations.map((deallocation) => ({
             ...deallocation,
-            marketParams:
-              deallocation.marketParams &&
-              new MarketParams(deallocation.marketParams),
+            marketParams: deallocation.marketParams && new MarketParams(deallocation.marketParams),
           })),
           redeem: { shares, recipient },
           onBehalf,
@@ -515,30 +445,24 @@ describe("vaultV2ForceRedeem", () => {
         abi: vaultV2Abi,
         data: transaction.data,
       });
-      if (outer.functionName !== "multicall") {
-        throw new TypeError("Expected a VaultV2 multicall");
+      if (outer.functionName !== 'multicall') {
+        throw new TypeError('Expected a VaultV2 multicall');
       }
       const [calls] = outer.args;
       expect(calls).toHaveLength(deallocations.length + 1);
       deallocations.forEach(({ adapter, amount: assets, marketParams }, i) => {
-        expect(
-          decodeFunctionData({ abi: vaultV2Abi, data: calls[i] ?? "0x" }),
-        ).toEqual({
-          functionName: "forceDeallocate",
+        expect(decodeFunctionData({ abi: vaultV2Abi, data: calls[i] ?? '0x' })).toEqual({
+          functionName: 'forceDeallocate',
           args: [
             adapter,
-            marketParams
-              ? encodeAbiParameters([marketParamsAbi], [marketParams])
-              : "0x",
+            marketParams ? encodeAbiParameters([marketParamsAbi], [marketParams]) : '0x',
             assets,
             onBehalf,
           ],
         });
       });
-      expect(
-        decodeFunctionData({ abi: vaultV2Abi, data: calls.at(-1) ?? "0x" }),
-      ).toEqual({
-        functionName: "redeem",
+      expect(decodeFunctionData({ abi: vaultV2Abi, data: calls.at(-1) ?? '0x' })).toEqual({
+        functionName: 'redeem',
         args: [shares, recipient, onBehalf],
       });
     },

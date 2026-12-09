@@ -1,8 +1,7 @@
-import {
-  parseBlueMarket,
-  parseNativeFunding,
-  parseUint256,
-} from "../../helpers/parse.js";
+import type { BlueAllocations, BlueOperationInput } from './common.js';
+import type { BlueSupplyCollateralBorrowParams } from './supplyCollateralBorrow.js';
+
+import { parseBlueMarket, parseNativeFunding, parseUint256 } from '../../helpers/parse.js';
 import {
   type BlueSupplyCollateralBorrowAction,
   InputExceedsMaxError,
@@ -10,15 +9,13 @@ import {
   ReallocationsRequireBorrowError,
   type Transaction,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import type { BlueAllocations, BlueOperationInput } from "./common.js";
-import { parseBlueAllocations, parseBlueBundlesV1Common } from "./common.js";
-import { encodeBlueSupplyCollateralBorrow } from "./encode.js";
+} from '../../types/index.js';
+import { parseBlueAllocations, parseBlueBundlesV1Common } from './common.js';
+import { encodeBlueSupplyCollateralBorrow } from './encode.js';
 import {
   bindBlueSupplyCollateralBorrowSignatures,
   validateBlueSupplyCollateralBorrowSignatureLegs,
-} from "./signatures.js";
-import type { BlueSupplyCollateralBorrowParams } from "./supplyCollateralBorrow.js";
+} from './signatures.js';
 
 declare const blueSupplyCollateralBorrowBrand: unique symbol;
 /** Validated collateral supply and borrow inputs. @internal */
@@ -27,26 +24,21 @@ export interface BlueSupplyCollateralBorrowInput extends BlueOperationInput {
   readonly borrowAssets: bigint;
   readonly maxLtv: bigint;
   readonly value: bigint;
-  readonly publicAllocations: BlueAllocations["publicAllocations"];
+  readonly publicAllocations: BlueAllocations['publicAllocations'];
   readonly reallocationPenaltyAssets: bigint;
   readonly [blueSupplyCollateralBorrowBrand]: true;
 }
 
 /** Constructs the complete standalone operation from raw params in established error order. @internal */
-export const parseBlueSupplyCollateralBorrow = (
-  params: BlueSupplyCollateralBorrowParams,
-) => {
+export const parseBlueSupplyCollateralBorrow = (params: BlueSupplyCollateralBorrowParams) => {
   const marketParams = parseBlueMarket(params.market.marketParams);
   const amounts = {
-    collateralAssets: parseUint256(
-      "collateralAssets",
-      params.args.collateralAssets,
-    ),
-    borrowAssets: parseUint256("borrowAssets", params.args.borrowAssets),
-    maxLtv: parseUint256("maxLtv", params.args.maxLtv),
+    collateralAssets: parseUint256('collateralAssets', params.args.collateralAssets),
+    borrowAssets: parseUint256('borrowAssets', params.args.borrowAssets),
+    maxLtv: parseUint256('maxLtv', params.args.maxLtv),
   };
   if (amounts.collateralAssets === 0n && amounts.borrowAssets === 0n) {
-    throw new NonPositiveInputError("collateralAssets or borrowAssets", 0n);
+    throw new NonPositiveInputError('collateralAssets or borrowAssets', 0n);
   }
   const mode = parseBlueSupplyCollateralBorrowMode({
     ...amounts,
@@ -79,10 +71,7 @@ export const parseBlueSupplyCollateralBorrow = (
     },
     params.args,
   );
-  const allocations = parseBlueSupplyCollateralBorrowAllocations(
-    marketParams,
-    mode,
-  );
+  const allocations = parseBlueSupplyCollateralBorrowAllocations(marketParams, mode);
   const fields: Omit<BlueSupplyCollateralBorrowInput, symbol> = {
     ...normalized,
     chainId: common.chainId,
@@ -123,7 +112,7 @@ export const parseBlueSupplyCollateralBorrowAllocations = (
   });
   if (allocations.penaltyAssets > mode.borrowAssets) {
     throw new InputExceedsMaxError({
-      field: "reallocationPenaltyAssets",
+      field: 'reallocationPenaltyAssets',
       value: allocations.penaltyAssets,
       max: mode.borrowAssets,
     });
@@ -135,8 +124,8 @@ export const parseBlueSupplyCollateralBorrowAllocations = (
 export const buildBlueSupplyCollateralBorrow = (
   parsed: BlueSupplyCollateralBorrowInput,
   signatures: Pick<
-    BlueSupplyCollateralBorrowParams["args"],
-    "requirementSignature" | "authorizationSignature"
+    BlueSupplyCollateralBorrowParams['args'],
+    'requirementSignature' | 'authorizationSignature'
   > = {},
 ): Readonly<Transaction<BlueSupplyCollateralBorrowAction>> => {
   // Reject signatures for inactive legs before continuing.

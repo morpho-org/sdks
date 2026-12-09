@@ -1,48 +1,43 @@
-import type { Address, Hex } from "viem";
-import { ORACLE_PRICE_SCALE } from "../constants.js";
-import type { IMarket } from "../market/Market.js";
-import { Market } from "../market/Market.js";
-import type { IMarketParams } from "../market/MarketParams.js";
-import { MathLib } from "../math/MathLib.js";
-import type { IAccrualPosition, IPosition } from "../position/Position.js";
-import { AccrualPosition } from "../position/Position.js";
-import type { MarketId } from "../types.js";
-import type { IVault } from "../vault/Vault.js";
-import type { IVaultConfig } from "../vault/VaultConfig.js";
-import type { IVaultMarketConfig } from "../vault/VaultMarketConfig.js";
-import type { IVaultV2 } from "../vault/v2/VaultV2.js";
-import type { IVaultV2Adapter } from "../vault/v2/VaultV2Adapter.js";
+import type { Address, Hex } from 'viem';
+
+import type { IMarket } from '../market/Market.js';
+import type { IMarketParams } from '../market/MarketParams.js';
+import type { IAccrualPosition, IPosition } from '../position/Position.js';
+import type { MarketId } from '../types.js';
+import type { IVaultV2 } from '../vault/v2/VaultV2.js';
+import type { IVaultV2Adapter } from '../vault/v2/VaultV2Adapter.js';
+import type { IVault } from '../vault/Vault.js';
+import type { IVaultConfig } from '../vault/VaultConfig.js';
+import type { IVaultMarketConfig } from '../vault/VaultMarketConfig.js';
+
+import { ORACLE_PRICE_SCALE } from '../constants.js';
+import { Market } from '../market/Market.js';
+import { MathLib } from '../math/MathLib.js';
+import { AccrualPosition } from '../position/Position.js';
 
 /** @internal */
-export const USER = "0x0000000000000000000000000000000000000001" as Address;
+export const USER = '0x0000000000000000000000000000000000000001' as Address;
 /** @internal */
-export const LOAN_TOKEN =
-  "0x0000000000000000000000000000000000000002" as Address;
+export const LOAN_TOKEN = '0x0000000000000000000000000000000000000002' as Address;
 /** @internal */
-const COLLATERAL_TOKEN =
-  "0x0000000000000000000000000000000000000003" as Address;
+const COLLATERAL_TOKEN = '0x0000000000000000000000000000000000000003' as Address;
 /** @internal */
-export const ORACLE = "0x0000000000000000000000000000000000000004" as Address;
+export const ORACLE = '0x0000000000000000000000000000000000000004' as Address;
 /** @internal */
-const IRM = "0x0000000000000000000000000000000000000005" as Address;
+const IRM = '0x0000000000000000000000000000000000000005' as Address;
 /** @internal */
-export const VAULT_ADDRESS =
-  "0x0000000000000000000000000000000000000006" as Address;
+export const VAULT_ADDRESS = '0x0000000000000000000000000000000000000006' as Address;
 /** @internal */
-export const ADAPTER = "0x0000000000000000000000000000000000000007" as Address;
+export const ADAPTER = '0x0000000000000000000000000000000000000007' as Address;
 /** @internal */
-export const LIQUIDITY_ADAPTER =
-  "0x0000000000000000000000000000000000000008" as Address;
+export const LIQUIDITY_ADAPTER = '0x0000000000000000000000000000000000000008' as Address;
 /** @internal */
-export const RECIPIENT =
-  "0x0000000000000000000000000000000000000009" as Address;
+export const RECIPIENT = '0x0000000000000000000000000000000000000009' as Address;
 /** @internal */
-export const EMPTY_HEX = "0x" as Hex;
+export const EMPTY_HEX = '0x' as Hex;
 
 /** @internal */
-export function marketParams(
-  overrides: Partial<IMarketParams> = {},
-): IMarketParams {
+export function marketParams(overrides: Partial<IMarketParams> = {}): IMarketParams {
   return {
     loanToken: LOAN_TOKEN,
     collateralToken: COLLATERAL_TOKEN,
@@ -105,13 +100,11 @@ export function accrualPosition(
 }
 
 /** @internal */
-export function vaultConfig(
-  overrides: Partial<IVaultConfig> = {},
-): IVaultConfig {
+export function vaultConfig(overrides: Partial<IVaultConfig> = {}): IVaultConfig {
   return {
     address: VAULT_ADDRESS,
-    name: "Vault",
-    symbol: "vTKN",
+    name: 'Vault',
+    symbol: 'vTKN',
     asset: LOAN_TOKEN,
     decimalsOffset: 0n,
     ...overrides,
@@ -161,8 +154,8 @@ export function vaultMarketConfig(
 export function vaultV2Input(overrides: Partial<IVaultV2> = {}): IVaultV2 {
   return {
     address: VAULT_ADDRESS,
-    name: "Vault V2",
-    symbol: "v2TKN",
+    name: 'Vault V2',
+    symbol: 'v2TKN',
     decimals: 18,
     asset: LOAN_TOKEN,
     _totalAssets: 1_000n,
@@ -175,7 +168,7 @@ export function vaultV2Input(overrides: Partial<IVaultV2> = {}): IVaultV2 {
     liquidityData: EMPTY_HEX,
     liquidityAllocations: [
       {
-        id: `${"0x"}${"01".padStart(64, "0")}`,
+        id: `${'0x'}${'01'.padStart(64, '0')}`,
         absoluteCap: 2_000n,
         relativeCap: MathLib.WAD,
         allocation: 500n,
@@ -190,14 +183,12 @@ export function vaultV2Input(overrides: Partial<IVaultV2> = {}): IVaultV2 {
 }
 
 /** @internal */
-export function vaultV2AdapterInput(
-  overrides: Partial<IVaultV2Adapter> = {},
-): IVaultV2Adapter {
+export function vaultV2AdapterInput(overrides: Partial<IVaultV2Adapter> = {}): IVaultV2Adapter {
   return {
-    type: "TestAdapter",
+    type: 'TestAdapter',
     address: ADAPTER,
     parentVault: VAULT_ADDRESS,
-    adapterId: `${"0x"}${"02".padStart(64, "0")}`,
+    adapterId: `${'0x'}${'02'.padStart(64, '0')}`,
     skimRecipient: RECIPIENT,
     ...overrides,
   };

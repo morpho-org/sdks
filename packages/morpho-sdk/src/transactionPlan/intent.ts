@@ -1,27 +1,21 @@
-import { MathLib, Time } from "@morpho-org/morpho-ts";
-import { type Address, type Hex, isHex, zeroAddress } from "viem";
-import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from "../helpers/constant.js";
+import { MathLib, Time } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isHex, zeroAddress } from 'viem';
+
+import { MIDNIGHT_MAX_REFERRAL_FEE_PCT } from '../helpers/constant.js';
 import {
   ExpiredDeadlineError,
   InputExceedsMaxError,
   NegativeInputError,
   NonPositiveInputError,
-} from "../types/index.js";
-import {
-  InvalidCalldataOriginError,
-  NonIntegerInputError,
-  ZeroAccountError,
-} from "./error.js";
-import {
-  validateCalldataOriginLength,
-  validatePlanField,
-} from "./validation.js";
+} from '../types/index.js';
+import { InvalidCalldataOriginError, NonIntegerInputError, ZeroAccountError } from './error.js';
+import { validateCalldataOriginLength, validatePlanField } from './validation.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Which balance funds an operation: the ERC-20 token, or native currency the bundle wraps.
  */
-export type Funding = { readonly type: "erc20" } | { readonly type: "native" };
+export type Funding = { readonly type: 'erc20' } | { readonly type: 'native' };
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -53,8 +47,7 @@ export interface IntentParams {
 
 const BASIS_POINTS = 10_000n;
 const WAD_PER_BASIS_POINT = MathLib.WAD / BASIS_POINTS;
-const MAX_REFERRAL_FEE_BPS =
-  MIDNIGHT_MAX_REFERRAL_FEE_PCT / WAD_PER_BASIS_POINT;
+const MAX_REFERRAL_FEE_BPS = MIDNIGHT_MAX_REFERRAL_FEE_PCT / WAD_PER_BASIS_POINT;
 
 /** @internal Validated intent in the bigint units the encoders and requirement helpers take. */
 export interface Intent {
@@ -82,11 +75,11 @@ export function resolveIntent(params: IntentParams, now: bigint): Intent {
   if (params.account === zeroAddress) {
     throw new ZeroAccountError(params.account);
   }
-  validatePlanField(params.account, { path: "$.account", type: "address" });
+  validatePlanField(params.account, { path: '$.account', type: 'address' });
   const expiresAt = params.expiresAt ?? Number(now + Time.s.from.h(2n));
-  const deadline = toSafeInteger("expiresAt", expiresAt);
+  const deadline = toSafeInteger('expiresAt', expiresAt);
   if (deadline <= 0n) {
-    throw new NonPositiveInputError("expiresAt", deadline);
+    throw new NonPositiveInputError('expiresAt', deadline);
   }
   if (deadline <= now) {
     throw new ExpiredDeadlineError(deadline, now);
@@ -95,13 +88,13 @@ export function resolveIntent(params: IntentParams, now: bigint): Intent {
   const bps =
     params.referralFee === undefined
       ? 0n
-      : toSafeInteger("referralFee.bps", params.referralFee.bps);
+      : toSafeInteger('referralFee.bps', params.referralFee.bps);
   if (bps < 0n) {
-    throw new NegativeInputError("referralFee.bps", bps);
+    throw new NegativeInputError('referralFee.bps', bps);
   }
   if (bps > MAX_REFERRAL_FEE_BPS) {
     throw new InputExceedsMaxError({
-      field: "referralFee.bps",
+      field: 'referralFee.bps',
       value: bps,
       max: MAX_REFERRAL_FEE_BPS,
     });

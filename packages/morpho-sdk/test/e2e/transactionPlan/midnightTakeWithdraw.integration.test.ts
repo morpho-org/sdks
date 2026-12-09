@@ -5,65 +5,48 @@ import {
   midnightAbi,
   Offer,
   Tree,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  type Chain,
-  erc20Abi,
-  maxUint256,
-  parseEther,
-  zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, expect } from "vitest";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, type Chain, erc20Abi, maxUint256, parseEther, zeroAddress } from 'viem';
+import { base } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
 import {
   buildTransactions,
   parseTransactionPlan,
   prepareMidnightTakeWithdraw,
   serializeTransactionPlan,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const chain: Chain = base;
 const chainId = base.id;
 const test = createViemTest(chain, {
-  forkUrl:
-    process.env.BASE_RPC_URL ??
-    getErpcForkUrl(chainId, process.env.ERPC_SECRET),
+  forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(chainId, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_FORK_BLOCK,
   stepsTracing: false,
 });
-const {
-  A: borrower,
-  B: creditor,
-  C: lender,
-  D: recipient,
-} = E2E_MIDNIGHT_WALLETS;
-const midnight = getChainAddress(chainId, "midnight");
-const bundle = getChainAddress(chainId, "midnightBundlesV2");
-const credit = parseEther("0.1");
-const repayUnits = parseEther("0.01");
-const fillCap = parseEther("0.08");
-const exitUnits = parseEther("0.05");
+const { A: borrower, B: creditor, C: lender, D: recipient } = E2E_MIDNIGHT_WALLETS;
+const midnight = getChainAddress(chainId, 'midnight');
+const bundle = getChainAddress(chainId, 'midnightBundlesV2');
+const credit = parseEther('0.1');
+const repayUnits = parseEther('0.01');
+const fillCap = parseEther('0.08');
+const exitUnits = parseEther('0.05');
 
 async function setup(client: AnvilTestClient<Chain>) {
   const { params } = await createE2eMidnightMarket(client, chainId);
   const market = MarketUtils.toStruct(params);
   const marketId = MarketUtils.toId(params);
-  const collateralAssets = parseEther("10");
+  const collateralAssets = parseEther('10');
   await fundE2eMidnightWallets(client, {
     market: params,
     wallets: {
@@ -78,7 +61,7 @@ async function setup(client: AnvilTestClient<Chain>) {
     account: borrower,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [market, 0n, collateralAssets, borrower],
   });
   const { timestamp } = await client.getBlock();
@@ -91,7 +74,7 @@ async function setup(client: AnvilTestClient<Chain>) {
         start: timestamp,
         expiry: timestamp + 7_200n,
         tick: MAX_TICK,
-        ratifier: getChainAddress(chainId, "setterRatifier"),
+        ratifier: getChainAddress(chainId, 'setterRatifier'),
         maxUnits: units,
         continuousFeeCap: maxUint256,
       }),
@@ -105,23 +88,15 @@ async function setup(client: AnvilTestClient<Chain>) {
     account: borrower,
     address: midnight,
     abi: midnightAbi,
-    functionName: "take",
-    args: [
-      seed.offer,
-      seed.ratifierData,
-      seed.units,
-      borrower,
-      borrower,
-      zeroAddress,
-      "0x",
-    ],
+    functionName: 'take',
+    args: [seed.offer, seed.ratifierData, seed.units, borrower, borrower, zeroAddress, '0x'],
   });
   await client.writeContract({
     account: borrower,
     address: midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [market, repayUnits, borrower, zeroAddress, "0x"],
+    functionName: 'repay',
+    args: [market, repayUnits, borrower, zeroAddress, '0x'],
   });
   return {
     marketId,
@@ -131,10 +106,10 @@ async function setup(client: AnvilTestClient<Chain>) {
 }
 
 test.for([
-  { mode: "assets", preauthorized: false, receiver: undefined },
-  { mode: "units", preauthorized: true, receiver: recipient },
+  { mode: 'assets', preauthorized: false, receiver: undefined },
+  { mode: 'units', preauthorized: true, receiver: recipient },
 ] as const)(
-  "executes restored reduce-only Midnight withdrawal with $mode target",
+  'executes restored reduce-only Midnight withdrawal with $mode target',
   { timeout: 120_000 },
   async ({ mode, preauthorized, receiver }, { client }) => {
     const { marketId, loanToken, takeableOffers } = await setup(client);
@@ -143,7 +118,7 @@ test.for([
         account: creditor,
         address: midnight,
         abi: midnightAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [bundle, true, creditor],
       });
     }
@@ -163,17 +138,15 @@ test.for([
       positionData,
       takeableOffers,
       target:
-        mode === "assets"
-          ? { type: "assets", assets: exitUnits, maxUnits: exitUnits }
-          : { type: "units", units: exitUnits, minSellerAssets: exitUnits },
+        mode === 'assets'
+          ? { type: 'assets', assets: exitUnits, maxUnits: exitUnits }
+          : { type: 'units', units: exitUnits, minSellerAssets: exitUnits },
       receiver,
       now: block.timestamp,
     });
     const restored = parseTransactionPlan(serializeTransactionPlan(plan));
     expect(restored.steps.map(({ action }) => action.type)).toEqual(
-      preauthorized
-        ? ["midnightTakeWithdraw"]
-        : ["midnightAuthorization", "midnightTakeWithdraw"],
+      preauthorized ? ['midnightTakeWithdraw'] : ['midnightAuthorization', 'midnightTakeWithdraw'],
     );
     expect(restored.signatureRequests).toEqual([]);
     const transactions = buildTransactions(restored);
@@ -183,7 +156,7 @@ test.for([
       client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
     const payeeBefore = await balance(payee);
@@ -196,7 +169,7 @@ test.for([
         value,
       });
       const receipt = await client.waitForTransactionReceipt({ hash });
-      expect(receipt.status).toBe("success");
+      expect(receipt.status).toBe('success');
     }
     const remaining = await fetchAccrualPosition(client, {
       marketId,

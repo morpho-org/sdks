@@ -3,27 +3,18 @@ import {
   midnightTakeBorrow,
   midnightTakeLend,
   morphoViemExtension,
-} from "@morpho-org/morpho-sdk";
-import { midnightAbi } from "@morpho-org/morpho-sdk/abis";
-import { setterRatifierAbi } from "@morpho-org/morpho-sdk/midnight/abis";
-import {
-  Market,
-  MarketParams,
-  Offer,
-  Tree,
-} from "@morpho-org/morpho-sdk/midnight/entities";
+} from '@morpho-org/morpho-sdk';
+import { midnightAbi } from '@morpho-org/morpho-sdk/abis';
+import { setterRatifierAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { Market, MarketParams, Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
 import {
   MarketUtils,
   OfferUtils,
   SetterRatifierUtils,
-} from "@morpho-org/morpho-sdk/midnight/utils";
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/midnight/utils';
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -35,18 +26,12 @@ import {
   parseEther,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  ConsumerLimitViolationError,
-  simulate,
-  toSimulationLimits,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { ConsumerLimitViolationError, simulate, toSimulationLimits } from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -54,23 +39,20 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const offerMaker: Address = "0x9000000000000000000000000000000000000000";
-const offerBuyer: Address = "0x8000000000000000000000000000000000000000";
-const OTHER: Address = "0x00000000000000000000000000000000000d0e57";
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const offerMaker: Address = '0x9000000000000000000000000000000000000000';
+const offerBuyer: Address = '0x8000000000000000000000000000000000000000';
+const OTHER: Address = '0x00000000000000000000000000000000000d0e57';
 const LENT = 1_234_567n;
 const WAD = 10n ** 18n;
 const REFERRAL_FEE = 37n * 10n ** 14n;
@@ -121,17 +103,13 @@ const tokenDiff = (
   { account, token }: { readonly account: Address; readonly token: Address },
 ) =>
   result.assetChanges
-    .find(({ account: changedAccount }) =>
-      isAddressEqual(changedAccount, account),
-    )
-    ?.changes.find(({ token: changedToken }) =>
-      isAddressEqual(changedToken, token),
-    )?.diff;
+    .find(({ account: changedAccount }) => isAddressEqual(changedAccount, account))
+    ?.changes.find(({ token: changedToken }) => isAddressEqual(changedToken, token))?.diff;
 const readDebt = (client: AnvilTestClient<typeof base>, owner: Address) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "debt",
+    functionName: 'debt',
     args: [marketId, owner],
   });
 
@@ -139,7 +117,7 @@ const readCredit = (client: AnvilTestClient<typeof base>, owner: Address) =>
   client.readContract({
     address: midnight,
     abi: midnightAbi,
-    functionName: "credit",
+    functionName: 'credit',
     args: [marketId, owner],
   });
 
@@ -147,19 +125,15 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   const user = client.account.address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.setBalance({ address: user, value: parseEther("10") });
-  await client.setBalance({ address: offerMaker, value: parseEther("2") });
+  await client.setBalance({ address: user, value: parseEther('10') });
+  await client.setBalance({ address: offerMaker, value: parseEther('2') });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerMaker],
   });
   const entity = client.extend(morphoViemExtension()).morpho.midnight(base.id);
@@ -167,13 +141,13 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   await client.deal({
     erc20: wNative,
     account: offerMaker,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: offerMaker,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   await client.sendTransaction({
@@ -181,7 +155,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
       .supplyCollateral({
         marketData,
         accountAddress: offerMaker,
-        collateralAssets: parseEther("10"),
+        collateralAssets: parseEther('10'),
         reservedCollateralAssets: 0n,
       })
       .buildTx(),
@@ -191,13 +165,13 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   await client.deal({
     erc20: wNative,
     account: user,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: user,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   await client.sendTransaction({
@@ -205,7 +179,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
       .supplyCollateral({
         marketData,
         accountAddress: user,
-        collateralAssets: parseEther("10"),
+        collateralAssets: parseEther('10'),
         reservedCollateralAssets: 0n,
       })
       .buildTx(),
@@ -215,7 +189,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
     account: user,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [midnightBundlesV2, true, user],
   });
   await client.deal({ erc20: usdc, account: user, amount: 20n * LENT });
@@ -223,7 +197,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
     account: user,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnightBundlesV2, maxUint256],
   });
   return { user, entity };
@@ -233,45 +207,41 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
   const user = client.account.address;
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.setBalance({ address: user, value: parseEther("10") });
-  await client.setBalance({ address: offerMaker, value: parseEther("2") });
+  await client.setBalance({ address: user, value: parseEther('10') });
+  await client.setBalance({ address: offerMaker, value: parseEther('2') });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerMaker],
   });
   await client.writeContract({
     account: offerMaker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [user, true, offerMaker],
   });
   await client.deal({
     erc20: wNative,
     account: user,
-    amount: parseEther("10"),
+    amount: parseEther('10'),
   });
   await client.writeContract({
     account: user,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   await client.writeContract({
     account: user,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [midnightBundlesV2, true, user],
   });
   await client.deal({ erc20: usdc, account: user, amount: 20n * LENT });
@@ -279,7 +249,7 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
     account: user,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnightBundlesV2, maxUint256],
   });
   return {
@@ -288,7 +258,7 @@ const setUpFirstUse = async (client: AnvilTestClient<typeof base>) => {
       chainId: base.id,
       market,
       collateralIndex: 0n,
-      assets: parseEther("10"),
+      assets: parseEther('10'),
       onBehalf: offerMaker,
     }),
   };
@@ -315,7 +285,7 @@ const prepareLendOffers = async (
     account: offerMaker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerMaker, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -332,12 +302,12 @@ const prepareBorrowOffers = async (
   client: AnvilTestClient<typeof base>,
   borrowMarket: MarketParams,
 ) => {
-  await client.setBalance({ address: offerBuyer, value: parseEther("1") });
+  await client.setBalance({ address: offerBuyer, value: parseEther('1') });
   await client.writeContract({
     account: offerBuyer,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, offerBuyer],
   });
   await client.deal({
@@ -349,7 +319,7 @@ const prepareBorrowOffers = async (
     account: offerBuyer,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const maxUnits = 10n * LENT;
@@ -369,7 +339,7 @@ const prepareBorrowOffers = async (
     account: offerBuyer,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [offerBuyer, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0]!;
@@ -382,7 +352,7 @@ const prepareBorrowOffers = async (
   ] as const;
 };
 
-type LendTarget = Parameters<typeof midnightTakeLend>[0]["target"];
+type LendTarget = Parameters<typeof midnightTakeLend>[0]['target'];
 type LendOffers = Awaited<ReturnType<typeof prepareLendOffers>>;
 const lend = ({
   market: lendMarket,
@@ -421,7 +391,7 @@ const setUpNativeMarket = async (client: AnvilTestClient<typeof base>) => {
       account,
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, maxUint256],
     });
     await client.sendTransaction({
@@ -441,7 +411,7 @@ const setUpNativeMarket = async (client: AnvilTestClient<typeof base>) => {
     account: user,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnightBundlesV2, maxUint256],
   });
   return {
@@ -451,15 +421,15 @@ const setUpNativeMarket = async (client: AnvilTestClient<typeof base>) => {
   };
 };
 
-describe.sequential("Midnight takeLend limits — Base fork", () => {
-  test("first takeLend resolves the market created by an earlier bundle supply", async ({
+describe.sequential('Midnight takeLend limits — Base fork', () => {
+  test('first takeLend resolves the market created by an earlier bundle supply', async ({
     client,
   }) => {
     const { user, seed } = await setUpFirstUse(client);
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: "units", units: 123_457n, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units: 123_457n, maxBuyerAssets: 500_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -480,7 +450,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       },
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
         quote: { assetsPaid: 500_000n, unitsBought: 123_457n },
@@ -489,14 +459,14 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("first takeLend rejects a violated quote while resolving the supplied market", async ({
+  test('first takeLend rejects a violated quote while resolving the supplied market', async ({
     client,
   }) => {
     const { user, seed } = await setUpFirstUse(client);
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: "units", units: 123_457n, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units: 123_457n, maxBuyerAssets: 500_000n },
       takeableOffers: offers,
     });
     const error = await simulateOrThrow(configFor(client), {
@@ -518,18 +488,16 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       },
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightTakeLend");
-    expect((error as Error).message).toContain("assetsPaid");
+    expect((error as Error).message).toContain('midnightTakeLend');
+    expect((error as Error).message).toContain('assetsPaid');
   });
 
-  test("assets target passes with the encoded minimum net units", async ({
-    client,
-  }) => {
+  test('assets target passes with the encoded minimum net units', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: "assets", assets: 120_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 120_003n, minUnits: 1n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -540,7 +508,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       account: user,
       marketId,
       checkedLimits: {
@@ -550,15 +518,13 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("units target passes and refunds the unused loan-token cap", async ({
-    client,
-  }) => {
+  test('units target passes and refunds the unused loan-token cap', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const cap = 1_000_000n;
     const tx = lend({
       market,
-      target: { type: "units", units: 123_457n, maxBuyerAssets: cap },
+      target: { type: 'units', units: 123_457n, maxBuyerAssets: cap },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -572,7 +538,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     expect(paid).toBeLessThan(0n);
     expect(-paid!).toBeLessThan(cap);
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       checkedLimits: {
         quote: { assetsPaid: cap, unitsBought: 123_457n },
         slippageTolerance: 0n,
@@ -589,7 +555,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     const seed = lend({
       market,
       target: {
-        type: "units",
+        type: 'units',
         units: seededUnits,
         maxBuyerAssets: 500_000n,
       },
@@ -606,7 +572,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     expect(creditBefore).toBeGreaterThan(units);
     const tx = lend({
       market,
-      target: { type: "units", units, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units, maxBuyerAssets: 500_000n },
       takeableOffers: offers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -617,7 +583,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
         quote: { assetsPaid: 500_000n, unitsBought: units },
@@ -626,15 +592,13 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("third-party referral fee is covered at zero tolerance", async ({
-    client,
-  }) => {
+  test('third-party referral fee is covered at zero tolerance', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const assets = 120_003n;
     const tx = lend({
       market,
-      target: { type: "assets", assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: 1n },
       takeableOffers: offers,
       referralFeePct: REFERRAL_FEE,
       referralFeeRecipient: OTHER,
@@ -647,23 +611,17 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
         slippageTolerance: 0n,
       }),
     });
-    expect(tokenDiff(result, { account: OTHER, token: usdc })).toBe(
-      (assets * REFERRAL_FEE) / WAD,
-    );
-    expect(result.verification.operations[0]?.operation).toBe(
-      "midnightTakeLend",
-    );
+    expect(tokenDiff(result, { account: OTHER, token: usdc })).toBe((assets * REFERRAL_FEE) / WAD);
+    expect(result.verification.operations[0]?.operation).toBe('midnightTakeLend');
   });
 
-  test("self-referral is netted into the owner's loan-token debit", async ({
-    client,
-  }) => {
+  test("self-referral is netted into the owner's loan-token debit", async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const assets = 120_003n;
     const tx = lend({
       market,
-      target: { type: "assets", assets, minUnits: 1n },
+      target: { type: 'assets', assets, minUnits: 1n },
       takeableOffers: offers,
       referralFeePct: REFERRAL_FEE,
       referralFeeRecipient: user,
@@ -678,20 +636,16 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     const paid = tokenDiff(result, { account: user, token: usdc });
     expect(paid).toBeLessThan(0n);
     expect(-paid!).toBeLessThan(assets);
-    expect(result.verification.operations[0]?.operation).toBe(
-      "midnightTakeLend",
-    );
+    expect(result.verification.operations[0]?.operation).toBe('midnightTakeLend');
   });
 
-  test("buying while in debt is measured as a net-position increase", async ({
-    client,
-  }) => {
+  test('buying while in debt is measured as a net-position increase', async ({ client }) => {
     const { user } = await setUp(client);
     const borrowOffers = await prepareBorrowOffers(client, market);
     const borrowTx = midnightTakeBorrow({
       chainId: base.id,
       market,
-      target: { type: "units", units: 123_457n, minSellerAssets: 1n },
+      target: { type: 'units', units: 123_457n, minSellerAssets: 1n },
       receiver: user,
       takeableOffers: borrowOffers,
       deadline: Time.timestamp() + 600n,
@@ -712,7 +666,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     const units = debt + 1n;
     const tx = lend({
       market,
-      target: { type: "units", units, maxBuyerAssets: 500_000n },
+      target: { type: 'units', units, maxBuyerAssets: 500_000n },
       takeableOffers: lendOffers,
     });
     const result = await simulateOrThrow(configFor(client), {
@@ -723,7 +677,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
         quote: { assetsPaid: 500_000n, unitsBought: units },
@@ -733,7 +687,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     expect(units).toBeGreaterThan(debt);
   });
 
-  test("a later same-market sell violates the takeLend net-position minimum", async ({
+  test('a later same-market sell violates the takeLend net-position minimum', async ({
     client,
   }) => {
     const { user } = await setUp(client);
@@ -742,7 +696,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     const buyTx = lend({
       market,
       target: {
-        type: "units",
+        type: 'units',
         units: buyUnits,
         maxBuyerAssets: 500_000n,
       },
@@ -753,7 +707,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       chainId: base.id,
       market,
       target: {
-        type: "units",
+        type: 'units',
         units: buyUnits + 1n,
         minSellerAssets: 1n,
       },
@@ -768,7 +722,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       slippageTolerance: 0n,
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       marketId,
     });
 
@@ -781,32 +735,25 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       { timeoutMs: 30_000 },
     );
     expect(report.ok).toBe(false);
-    expect(report.warnings.map(({ code }) => code)).toContain(
-      "UNEXPECTED_POSITION_CHANGE",
-    );
+    expect(report.warnings.map(({ code }) => code)).toContain('UNEXPECTED_POSITION_CHANGE');
     const limitError =
-      !report.ok &&
-      report.failures.find(
-        (error) => error instanceof ConsumerLimitViolationError,
-      );
+      !report.ok && report.failures.find((error) => error instanceof ConsumerLimitViolationError);
     expect(limitError).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((limitError as Error).message).toContain(
-      "Limit operation 0 (midnightTakeLend)",
-    );
-    expect((limitError as Error).message).toContain("unitsBought");
+    expect((limitError as Error).message).toContain('Limit operation 0 (midnightTakeLend)');
+    expect((limitError as Error).message).toContain('unitsBought');
   });
 
-  test("two takes use one aggregate market quote", async ({ client }) => {
+  test('two takes use one aggregate market quote', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const first = lend({
       market,
-      target: { type: "assets", assets: 100_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 100_003n, minUnits: 1n },
       takeableOffers: offers,
     });
     const second = lend({
       market,
-      target: { type: "assets", assets: 90_007n, minUnits: 1n },
+      target: { type: 'assets', assets: 90_007n, minUnits: 1n },
       takeableOffers: offers,
     });
     const limits = toSimulationLimits(first.action, {
@@ -820,7 +767,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
     expect(result.verification.operations).toHaveLength(1);
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       marketId,
       checkedLimits: {
         quote: { assetsPaid: 190_010n, unitsBought: 2n },
@@ -829,14 +776,12 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("an unrelated loan-token transfer violates the buy limit subject", async ({
-    client,
-  }) => {
+  test('an unrelated loan-token transfer violates the buy limit subject', async ({ client }) => {
     const { user } = await setUp(client);
     const offers = await prepareLendOffers(client, market);
     const tx = lend({
       market,
-      target: { type: "assets", assets: 120_003n, minUnits: 1n },
+      target: { type: 'assets', assets: 120_003n, minUnits: 1n },
       takeableOffers: offers,
     });
     const limits = toSimulationLimits(tx.action, {
@@ -844,14 +789,14 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       slippageTolerance: 0n,
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       marketId,
     });
     const transfer = {
       to: usdc,
       data: encodeFunctionData({
         abi: erc20Abi,
-        functionName: "transfer",
+        functionName: 'transfer',
         args: [OTHER, 1n],
       }),
       value: 0n,
@@ -866,11 +811,11 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       failure = error;
     }
     expect(failure).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((failure as Error).message).toContain("midnightTakeLend");
-    expect((failure as Error).message).toContain("assetsPaid");
+    expect((failure as Error).message).toContain('midnightTakeLend');
+    expect((failure as Error).message).toContain('assetsPaid');
   });
 
-  test("partial native funding measures ETH and net wNative against the full cap", async ({
+  test('partial native funding measures ETH and net wNative against the full cap', async ({
     client,
   }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
@@ -878,7 +823,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     const nativeAmount = 100_001n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: "assets", assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: 1n },
       takeableOffers: offers,
       nativeAmount,
     });
@@ -890,7 +835,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       checkedLimits: {
         quote: { assetsPaid: cap, unitsBought: 1n },
         slippageTolerance: 0n,
@@ -898,15 +843,13 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("partial native funding bounds ETH sent above the builder value", async ({
-    client,
-  }) => {
+  test('partial native funding bounds ETH sent above the builder value', async ({ client }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
     const cap = 200_003n;
     const nativeAmount = 100_001n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: "assets", assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: 1n },
       takeableOffers: offers,
       nativeAmount,
     });
@@ -920,7 +863,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       checkedLimits: {
         quote: { assetsPaid: cap, unitsBought: 1n },
         slippageTolerance: 0n,
@@ -928,14 +871,12 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("fully native assets target uses native ETH measurement", async ({
-    client,
-  }) => {
+  test('fully native assets target uses native ETH measurement', async ({ client }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
     const cap = 200_003n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: "assets", assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: 1n },
       takeableOffers: offers,
       nativeAmount: cap,
     });
@@ -947,7 +888,7 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       }),
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       checkedLimits: {
         quote: { assetsPaid: cap, unitsBought: 1n },
         slippageTolerance: 0n,
@@ -955,14 +896,12 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
     });
   });
 
-  test("native take plus later wNative transfer violates the spend cap", async ({
-    client,
-  }) => {
+  test('native take plus later wNative transfer violates the spend cap', async ({ client }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
     const cap = 200_003n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: "assets", assets: cap, minUnits: 1n },
+      target: { type: 'assets', assets: cap, minUnits: 1n },
       takeableOffers: offers,
       nativeAmount: cap,
     });
@@ -971,14 +910,14 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       slippageTolerance: 0n,
     });
     expect(limits.operations[0]).toMatchObject({
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       marketId: MarketUtils.toId(nativeMarket),
     });
     const transfer = {
       to: wNative,
       data: encodeFunctionData({
         abi: erc20Abi,
-        functionName: "transfer",
+        functionName: 'transfer',
         args: [OTHER, 1n],
       }),
       value: 0n,
@@ -994,19 +933,17 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
       failure = error;
     }
     expect(failure).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((failure as Error).message).toContain("midnightTakeLend");
-    expect((failure as Error).message).toContain("assetsPaid");
+    expect((failure as Error).message).toContain('midnightTakeLend');
+    expect((failure as Error).message).toContain('assetsPaid');
   });
 
-  test("fully native units target refunds unused wNative", async ({
-    client,
-  }) => {
+  test('fully native units target refunds unused wNative', async ({ client }) => {
     const { user, nativeMarket, offers } = await setUpNativeMarket(client);
     const cap = 1_000_000n;
     const units = 100_003n;
     const tx = lend({
       market: nativeMarket,
-      target: { type: "units", units, maxBuyerAssets: cap },
+      target: { type: 'units', units, maxBuyerAssets: cap },
       takeableOffers: offers,
       nativeAmount: cap,
     });
@@ -1017,11 +954,9 @@ describe.sequential("Midnight takeLend limits — Base fork", () => {
         slippageTolerance: 0n,
       }),
     });
-    expect(
-      tokenDiff(result, { account: user, token: wNative }),
-    ).toBeGreaterThan(0n);
+    expect(tokenDiff(result, { account: user, token: wNative })).toBeGreaterThan(0n);
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightTakeLend",
+      operation: 'midnightTakeLend',
       checkedLimits: {
         quote: { assetsPaid: cap, unitsBought: units },
         slippageTolerance: 0n,

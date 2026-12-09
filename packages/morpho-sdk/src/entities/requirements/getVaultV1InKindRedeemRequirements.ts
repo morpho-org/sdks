@@ -1,14 +1,13 @@
-import type { AccrualVault } from "@morpho-org/blue-sdk";
-import { blueAbi, erc2612Abi, metaMorphoAbi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import { type Address, erc20Abi, isAddressEqual, maxUint256 } from "viem";
-import { readContract } from "viem/actions";
-import {
-  encodeErc20Approval,
-  encodeVaultSharesPermit,
-} from "../../actions/index.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
+import type { AccrualVault } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import { blueAbi, erc2612Abi, metaMorphoAbi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Address, erc20Abi, isAddressEqual, maxUint256 } from 'viem';
+import { readContract } from 'viem/actions';
+
+import { encodeErc20Approval, encodeVaultSharesPermit } from '../../actions/index.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
 import {
   type ActionRequirement,
   ExpiredDeadlineError,
@@ -16,8 +15,8 @@ import {
   type ReferenceTimestampParams,
   VaultIsBlueFeeRecipientError,
   VaultMorphoMismatchError,
-} from "../../types/index.js";
-import { assertRegistryTargetsHaveCode } from "./assertContractCode.js";
+} from '../../types/index.js';
+import { assertRegistryTargetsHaveCode } from './assertContractCode.js';
 /**
  * @internal Resolves exit preflight reads and share authorization without an entity handle.
  * @param client - Client serving the requested chain.
@@ -48,11 +47,8 @@ export async function getVaultV1InKindRedeemRequirements(
     supportSignature,
     amount,
   } = params;
-  const vaultExitBundlesV1 = getChainAddress(
-    chainId,
-    "bundles.vaultExitBundlesV1",
-  );
-  const blue = getChainAddress(chainId, "blue");
+  const vaultExitBundlesV1 = getChainAddress(chainId, 'bundles.vaultExitBundlesV1');
+  const blue = getChainAddress(chainId, 'blue');
   const requirementsTimestamp = params.now ?? Time.timestamp();
   if (deadline <= requirementsTimestamp) {
     throw new ExpiredDeadlineError(deadline, requirementsTimestamp);
@@ -64,45 +60,44 @@ export async function getVaultV1InKindRedeemRequirements(
     chainId,
     [
       {
-        role: "bundles.vaultExitBundlesV1",
-        address: getChainAddress(chainId, "bundles.vaultExitBundlesV1"),
+        role: 'bundles.vaultExitBundlesV1',
+        address: getChainAddress(chainId, 'bundles.vaultExitBundlesV1'),
       },
-      { role: "blue", address: getChainAddress(chainId, "blue") },
+      { role: 'blue', address: getChainAddress(chainId, 'blue') },
     ],
     chainCheck,
   );
-  const [allowance, nonce, blueBalance, morpho, blueFeeRecipient] =
-    await Promise.all([
-      readContract(client, {
-        address: vault,
-        abi: erc20Abi,
-        functionName: "allowance",
-        args: [userAddress, vaultExitBundlesV1],
-      }),
-      readContract(client, {
-        address: vault,
-        abi: erc2612Abi,
-        functionName: "nonces",
-        args: [userAddress],
-      }),
-      readContract(client, {
-        address: vaultData.asset,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [blue],
-      }),
-      readContract(client, {
-        address: vault,
-        abi: metaMorphoAbi,
-        functionName: "MORPHO",
-      }),
-      // feeRecipient() is trusted as returned by the RPC. See THREAT_MODEL.md, RPC.
-      readContract(client, {
-        address: blue,
-        abi: blueAbi,
-        functionName: "feeRecipient",
-      }),
-    ]);
+  const [allowance, nonce, blueBalance, morpho, blueFeeRecipient] = await Promise.all([
+    readContract(client, {
+      address: vault,
+      abi: erc20Abi,
+      functionName: 'allowance',
+      args: [userAddress, vaultExitBundlesV1],
+    }),
+    readContract(client, {
+      address: vault,
+      abi: erc2612Abi,
+      functionName: 'nonces',
+      args: [userAddress],
+    }),
+    readContract(client, {
+      address: vaultData.asset,
+      abi: erc20Abi,
+      functionName: 'balanceOf',
+      args: [blue],
+    }),
+    readContract(client, {
+      address: vault,
+      abi: metaMorphoAbi,
+      functionName: 'MORPHO',
+    }),
+    // feeRecipient() is trusted as returned by the RPC. See THREAT_MODEL.md, RPC.
+    readContract(client, {
+      address: blue,
+      abi: blueAbi,
+      functionName: 'feeRecipient',
+    }),
+  ]);
 
   if (!isAddressEqual(morpho, blue)) {
     throw new VaultMorphoMismatchError({
@@ -132,7 +127,7 @@ export async function getVaultV1InKindRedeemRequirements(
       encodeVaultSharesPermit({
         now: params.now,
         vault: vaultData,
-        version: "vaultV1",
+        version: 'vaultV1',
         spender: vaultExitBundlesV1,
         owner: userAddress,
         chainId: chainId,

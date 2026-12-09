@@ -1,11 +1,12 @@
-import { UnknownCollateralIndexError } from "@morpho-org/midnight-sdk";
-import { maxUint128 } from "viem";
-import { expect, test } from "vitest";
-import { midnightMarket } from "../../test/fixtures/midnight.js";
-import { InputExceedsMaxError, NonPositiveInputError } from "../types/error.js";
-import { validateMidnightCollateralSupplies } from "./validateMidnightCollateralSupplies.js";
+import { UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { maxUint128 } from 'viem';
+import { expect, test } from 'vitest';
 
-test("accepts empty supplies and valid repeated collateral indices", () => {
+import { midnightMarket } from '../../test/fixtures/midnight.js';
+import { InputExceedsMaxError, NonPositiveInputError } from '../types/error.js';
+import { validateMidnightCollateralSupplies } from './validateMidnightCollateralSupplies.js';
+
+test('accepts empty supplies and valid repeated collateral indices', () => {
   for (const supplies of [
     [],
     [{ collateralIndex: 0n, assets: maxUint128 }],
@@ -17,15 +18,15 @@ test("accepts empty supplies and valid repeated collateral indices", () => {
     expect(() =>
       validateMidnightCollateralSupplies({
         market: midnightMarket,
-        field: "collateralSupplies",
+        field: 'collateralSupplies',
         supplies,
       }),
     ).not.toThrow();
   }
 });
 
-test.each(["collateralSupplies", "collateral.supplies"])(
-  "preserves the %s error prefix and validation order",
+test.each(['collateralSupplies', 'collateral.supplies'])(
+  'preserves the %s error prefix and validation order',
   (field) => {
     for (const assets of [0n, -1n]) {
       expect(() =>
@@ -75,11 +76,11 @@ test.each(["collateralSupplies", "collateral.supplies"])(
   },
 );
 
-test("checks every entry before checking aggregate sums", () => {
+test('checks every entry before checking aggregate sums', () => {
   expect(() =>
     validateMidnightCollateralSupplies({
       market: midnightMarket,
-      field: "collateral.supplies",
+      field: 'collateral.supplies',
       supplies: [
         { collateralIndex: 0n, assets: maxUint128 },
         { collateralIndex: 0n, assets: 1n },

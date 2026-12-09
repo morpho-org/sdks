@@ -1,53 +1,54 @@
-import type { AccrualPosition, Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import type { AccrualPosition, Market } from '@morpho-org/midnight-sdk';
+import type { Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   type MidnightRepayWithdrawCollateralParams,
   midnightRepayWithdrawCollateral,
   parseMidnightRepayWithdrawCollateral,
-} from "../../actions/midnight/repayWithdrawCollateral.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateMidnightPositionBinding } from "../../helpers/parseMidnight.js";
+} from '../../actions/midnight/repayWithdrawCollateral.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateMidnightPositionBinding } from '../../helpers/parseMidnight.js';
 import {
   validateMidnightRepayWithdrawCollateralPosition,
   validateReferenceTime,
-} from "../../helpers/validate.js";
+} from '../../helpers/validate.js';
 import {
   InvalidBigIntInputError,
   type MidnightRepay,
   type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
+} from '../../types/index.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
 import {
   prepareMidnightBundleAuthorization,
   validateSignaturelessMidnightAction,
-} from "./authorization.js";
+} from './authorization.js';
 import {
   storedMarketTuple,
   validateCollateralIndexTypes,
   validateStoredCollateralOrder,
-} from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
-type RepayAction = Extract<Action, { type: "midnightRepayWithdrawCollateral" }>;
-const actionId = "midnightRepayWithdrawCollateral";
+type RepayAction = Extract<Action, { type: 'midnightRepayWithdrawCollateral' }>;
+const actionId = 'midnightRepayWithdrawCollateral';
 
 /**
  * Inputs for directly repaying a Midnight position and optionally withdrawing collateral.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightRepayWithdrawCollateralPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams,
-    Pick<MidnightRepayWithdrawCollateralParams, "repay" | "nativeAmount"> {
+    Pick<MidnightRepayWithdrawCollateralParams, 'repay' | 'nativeAmount'> {
   /** Hydrated market snapshot from the same block as `positionData`. */
   readonly marketData: Market;
   /** Position snapshot for the same market, owned by the submitting account. */
@@ -65,12 +66,12 @@ export interface MidnightRepayWithdrawCollateralPlanParams
    * that collateral token's smallest units; `assets: maxUint256` withdraws the remaining
    * balance at that index at execution.
    */
-  readonly collateralWithdrawals?: MidnightRepayWithdrawCollateralParams["collateralWithdrawals"];
+  readonly collateralWithdrawals?: MidnightRepayWithdrawCollateralParams['collateralWithdrawals'];
   /**
    * Defaults to `account`. With withdrawals, the receiver must be nonzero and not a
    * blocked Midnight protocol or market token contract. Unused without withdrawals.
    */
-  readonly collateralReceiver?: MidnightRepayWithdrawCollateralParams["collateralReceiver"];
+  readonly collateralReceiver?: MidnightRepayWithdrawCollateralParams['collateralReceiver'];
 }
 
 /**
@@ -189,25 +190,22 @@ export async function prepareMidnightRepayWithdrawCollateral(
     now,
   );
   // Throws before reading repay.type when a JS caller omits repay or passes a non-object.
-  getPlanObject(params.repay, "$.repay");
-  if (params.repay.type !== "assets" && params.repay.type !== "full") {
-    throw invalidRepayType("$.repay");
+  getPlanObject(params.repay, '$.repay');
+  if (params.repay.type !== 'assets' && params.repay.type !== 'full') {
+    throw invalidRepayType('$.repay');
   }
   const [repayField, repayAmount] =
-    params.repay.type === "assets"
-      ? ["assets", params.repay.assets]
-      : ["maxBuyerAssets", params.repay.maxBuyerAssets];
-  if (typeof repayAmount !== "bigint") {
+    params.repay.type === 'assets'
+      ? ['assets', params.repay.assets]
+      : ['maxBuyerAssets', params.repay.maxBuyerAssets];
+  if (typeof repayAmount !== 'bigint') {
     throw new InvalidBigIntInputError(`repay.${repayField}`, repayAmount);
   }
   const collateralWithdrawals = params.collateralWithdrawals ?? [];
-  validateCollateralIndexTypes("collateralWithdrawals", collateralWithdrawals);
+  validateCollateralIndexTypes('collateralWithdrawals', collateralWithdrawals);
   for (const [index, { assets }] of collateralWithdrawals.entries()) {
-    if (typeof assets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        `collateralWithdrawals[${index}].assets`,
-        assets,
-      );
+    if (typeof assets !== 'bigint') {
+      throw new InvalidBigIntInputError(`collateralWithdrawals[${index}].assets`, assets);
     }
   }
   const parsed = parseMidnightRepayWithdrawCollateral({
@@ -234,19 +232,19 @@ export async function prepareMidnightRepayWithdrawCollateral(
 
   const chainCheck = createChainCheck(client, chainId);
   await chainCheck();
-  const spender = getChainAddress(chainId, "midnightBundlesV2");
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
   // Check deployments before an allowance or authorization read can fail decoding empty data.
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
     [
-      { role: "midnightBundlesV2", address: spender },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnightBundlesV2', address: spender },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
   const { repay, market } = parsed;
-  const amount = repay.type === "assets" ? repay.assets : repay.maxBuyerAssets;
+  const amount = repay.type === 'assets' ? repay.assets : repay.maxBuyerAssets;
   const [{ approvals }, authorization] = await Promise.all([
     amount === 0n
       ? { approvals: [] }
@@ -271,7 +269,7 @@ export async function prepareMidnightRepayWithdrawCollateral(
       ...(authorization === undefined ? [] : [authorization]),
       {
         id: actionId,
-        label: "Repay Midnight debt or withdraw collateral",
+        label: 'Repay Midnight debt or withdraw collateral',
         action: {
           type: actionId,
           inputs: {
@@ -296,20 +294,20 @@ export async function prepareMidnightRepayWithdrawCollateral(
 function invalidRepayType(path: string) {
   return new InvalidTransactionPlanError({
     path: `${path}.type`,
-    reason: "expected assets or full",
+    reason: 'expected assets or full',
   });
 }
 
 function storedRepay(repay: MidnightRepay): MidnightRepay {
   // Throws before reading repay.type when a directly built step omits repay.
-  getPlanObject(repay, "$.repay");
+  getPlanObject(repay, '$.repay');
   switch (repay.type) {
-    case "assets":
-      return { type: "assets", assets: repay.assets };
-    case "full":
-      return { type: "full", maxBuyerAssets: repay.maxBuyerAssets };
+    case 'assets':
+      return { type: 'assets', assets: repay.assets };
+    case 'full':
+      return { type: 'full', maxBuyerAssets: repay.maxBuyerAssets };
     default:
-      throw invalidRepayType("$.repay");
+      throw invalidRepayType('$.repay');
   }
 }
 
@@ -332,10 +330,7 @@ function storedRepay(repay: MidnightRepay): MidnightRepay {
  * @throws {UnknownAddressError} If Midnight or MidnightBundlesV2 is not registered on the chain.
  */
 export function buildMidnightRepayWithdrawCollateral({ inputs }: RepayAction) {
-  validateStoredCollateralOrder(
-    inputs.market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+  validateStoredCollateralOrder(inputs.market.collateralParams, '$.inputs.market.collateralParams');
   return midnightRepayWithdrawCollateral({
     chainId: inputs.chainId,
     market: storedMarketTuple(inputs.market),
@@ -360,26 +355,26 @@ export function validateMidnightRepayWithdrawCollateralPlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      collateralReceiver: "address",
-      deadline: "uint256 bigint",
+      collateralReceiver: 'address',
+      deadline: 'uint256 bigint',
       ...(inputs.nativeAssets !== undefined && {
-        nativeAssets: "uint256 bigint",
+        nativeAssets: 'uint256 bigint',
       }),
     },
   });
   const repayPath = `${inputsPath}.repay`;
   const repay = getPlanObject(inputs.repay, repayPath);
   switch (repay.type) {
-    case "assets":
+    case 'assets':
       validatePlanFields(repay, {
         path: repayPath,
-        fields: { assets: "uint256 bigint" },
+        fields: { assets: 'uint256 bigint' },
       });
       break;
-    case "full":
+    case 'full':
       validatePlanFields(repay, {
         path: repayPath,
-        fields: { maxBuyerAssets: "uint256 bigint" },
+        fields: { maxBuyerAssets: 'uint256 bigint' },
       });
       break;
     default:
@@ -389,14 +384,14 @@ export function validateMidnightRepayWithdrawCollateralPlanAction(
   if (!Array.isArray(inputs.collateralWithdrawals)) {
     throw new InvalidTransactionPlanError({
       path: withdrawalsPath,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
   for (const [index, withdrawal] of inputs.collateralWithdrawals.entries()) {
     const itemPath = `${withdrawalsPath}[${index}]`;
     validatePlanFields(getPlanObject(withdrawal, itemPath), {
       path: itemPath,
-      fields: { collateralIndex: "uint256 bigint", assets: "uint256 bigint" },
+      fields: { collateralIndex: 'uint256 bigint', assets: 'uint256 bigint' },
     });
   }
   validateStoredMidnightMarket(inputs.market, {
@@ -404,7 +399,7 @@ export function validateMidnightRepayWithdrawCollateralPlanAction(
     chainId: inputs.chainId as number, // Checked by the parse dispatcher.
   });
   validateStoredCollateralOrder(
-    (inputs.market as RepayAction["inputs"]["market"]).collateralParams,
+    (inputs.market as RepayAction['inputs']['market']).collateralParams,
     `${inputsPath}.market.collateralParams`,
   );
   // Reject any stored signature-reference field; this action never consumes signatures.

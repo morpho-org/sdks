@@ -1,10 +1,5 @@
-import { zeroExSettlerRegistryAbi } from "@morpho-org/morpho-sdk/abis";
-import {
-  type Address,
-  encodeAbiParameters,
-  type Hex,
-  toFunctionSelector,
-} from "viem";
+import { zeroExSettlerRegistryAbi } from '@morpho-org/morpho-sdk/abis';
+import { type Address, encodeAbiParameters, type Hex, toFunctionSelector } from 'viem';
 
 /**
  * Test adapter: a registry lookup's answer: a Settler, a revert (`revert` with code 3 and data, `revertNoData` as
@@ -14,21 +9,21 @@ import {
  */
 export type RegistryAnswer =
   | Address
-  | "revert"
-  | "revertNoData"
-  | "empty"
-  | "short"
-  | "internalError"
-  | "gasCap"
-  | "httpReverted"
-  | "httpJsonReverted"
-  | "fail";
+  | 'revert'
+  | 'revertNoData'
+  | 'empty'
+  | 'short'
+  | 'internalError'
+  | 'gasCap'
+  | 'httpReverted'
+  | 'httpJsonReverted'
+  | 'fail';
 
 const ERRORS = {
-  revert: { code: 3, message: "execution reverted", data: "0x" },
-  revertNoData: { code: -32000, message: "execution reverted" },
-  internalError: { code: -32603, message: "Internal error" },
-  gasCap: { code: -32000, message: "gas required exceeds allowance (0)" },
+  revert: { code: 3, message: 'execution reverted', data: '0x' },
+  revertNoData: { code: -32000, message: 'execution reverted' },
+  internalError: { code: -32603, message: 'Internal error' },
+  gasCap: { code: -32000, message: 'gas required exceeds allowance (0)' },
 } as const;
 
 const SELECTORS = {
@@ -42,19 +37,17 @@ const SELECTORS = {
  */
 export const registryRpcResponse = (
   body: { readonly method: string; readonly params?: readonly unknown[] },
-  answers: Readonly<Record<"ownerOf" | "prev", RegistryAnswer>>,
+  answers: Readonly<Record<'ownerOf' | 'prev', RegistryAnswer>>,
 ): Response | undefined => {
   const data = ethCallData(body);
-  const name = (["ownerOf", "prev"] as const).find((key) =>
-    data?.startsWith(SELECTORS[key]),
-  );
+  const name = (['ownerOf', 'prev'] as const).find((key) => data?.startsWith(SELECTORS[key]));
   if (name === undefined) {
     return undefined;
   }
   const answer = answers[name];
   return isNamedAnswer(answer)
     ? answerResponse(answer)
-    : resultResponse(encodeAbiParameters([{ type: "address" }], [answer]));
+    : resultResponse(encodeAbiParameters([{ type: 'address' }], [answer]));
 };
 
 /** Test adapter: an oracle `price()` answer, as a price or as one of the registry's failure answers. */
@@ -76,50 +69,37 @@ export const oraclePriceRpcResponse = (
   if (!data?.startsWith(PRICE_SELECTOR) || answer === undefined) {
     return undefined;
   }
-  return typeof answer === "bigint"
-    ? resultResponse(encodeAbiParameters([{ type: "uint256" }], [answer]))
+  return typeof answer === 'bigint'
+    ? resultResponse(encodeAbiParameters([{ type: 'uint256' }], [answer]))
     : answerResponse(answer);
 };
 
-const PRICE_SELECTOR = toFunctionSelector(
-  "function price() view returns (uint256)",
-);
+const PRICE_SELECTOR = toFunctionSelector('function price() view returns (uint256)');
 
 const ethCallData = (body: {
   readonly method: string;
   readonly params?: readonly unknown[];
 }): Hex | undefined =>
-  body.method === "eth_call"
-    ? ((body.params?.[0] ?? {}) as { data?: Hex }).data
-    : undefined;
+  body.method === 'eth_call' ? ((body.params?.[0] ?? {}) as { data?: Hex }).data : undefined;
 
-const resultResponse = (result: Hex) =>
-  Response.json({ jsonrpc: "2.0", id: 1, result });
+const resultResponse = (result: Hex) => Response.json({ jsonrpc: '2.0', id: 1, result });
 
 const ANSWERS = {
-  revert: () => Response.json({ jsonrpc: "2.0", id: 1, error: ERRORS.revert }),
-  revertNoData: () =>
-    Response.json({ jsonrpc: "2.0", id: 1, error: ERRORS.revertNoData }),
-  internalError: () =>
-    Response.json({ jsonrpc: "2.0", id: 1, error: ERRORS.internalError }),
-  gasCap: () => Response.json({ jsonrpc: "2.0", id: 1, error: ERRORS.gasCap }),
-  httpReverted: () =>
-    new Response("upstream: execution reverted", { status: 502 }),
+  revert: () => Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.revert }),
+  revertNoData: () => Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.revertNoData }),
+  internalError: () => Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.internalError }),
+  gasCap: () => Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.gasCap }),
+  httpReverted: () => new Response('upstream: execution reverted', { status: 502 }),
   httpJsonReverted: () =>
-    Response.json(
-      { jsonrpc: "2.0", id: 1, error: ERRORS.revert },
-      { status: 500 },
-    ),
-  empty: () => resultResponse("0x"),
-  short: () => resultResponse("0x01"),
+    Response.json({ jsonrpc: '2.0', id: 1, error: ERRORS.revert }, { status: 500 }),
+  empty: () => resultResponse('0x'),
+  short: () => resultResponse('0x01'),
   fail: () => {
-    throw new TypeError("fetch failed");
+    throw new TypeError('fetch failed');
   },
 } as const satisfies Record<Exclude<RegistryAnswer, Address>, () => Response>;
 
-const isNamedAnswer = (
-  answer: RegistryAnswer,
-): answer is Exclude<RegistryAnswer, Address> => answer in ANSWERS;
+const isNamedAnswer = (answer: RegistryAnswer): answer is Exclude<RegistryAnswer, Address> =>
+  answer in ANSWERS;
 
-const answerResponse = (answer: keyof typeof ANSWERS): Response =>
-  ANSWERS[answer]();
+const answerResponse = (answer: keyof typeof ANSWERS): Response => ANSWERS[answer]();

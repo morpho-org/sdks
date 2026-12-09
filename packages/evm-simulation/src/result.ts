@@ -1,28 +1,22 @@
-import type { Address } from "viem";
-import type { SimulationAuthorization } from "./authorizations.js";
-import type {
-  SimulationErrorSeverity,
-  SimulationPackageError,
-} from "./errors.js";
+import type { Address } from 'viem';
+
+import type { SimulationAuthorization } from './authorizations.js';
+import type { SimulationErrorSeverity, SimulationPackageError } from './errors.js';
 import type {
   CheckedSimulationInputLimits,
   CheckedSimulationLimits,
   CheckedSlippageLimits,
   SimulationInputOperationSubject,
   SimulationOperationSubject,
-} from "./limits.js";
-import type { SimulationMode } from "./params.js";
-import type {
-  SimulationCall,
-  SimulationResult,
-  SimulationTransaction,
-} from "./types.js";
-import type { SimulationWarning } from "./warnings.js";
+} from './limits.js';
+import type { SimulationMode } from './params.js';
+import type { SimulationCall, SimulationResult, SimulationTransaction } from './types.js';
+import type { SimulationWarning } from './warnings.js';
 
 /** Retention coverage after the stage ran with complete user logs, every planned retention balance read and no discarded transfer records. */
 export interface SimulationReportVerification {
   /** Checked against configured restricted addresses, or skipped because none are configured. */
-  readonly retention: "checked" | "skipped-unsupported-chain";
+  readonly retention: 'checked' | 'skipped-unsupported-chain';
 }
 
 type SimulatedOperationChecks = {
@@ -37,12 +31,10 @@ type SimulatedOperationChecks = {
 };
 
 /** One operation described by the caller's `limits.operations`. */
-export type SimulatedOperation = SimulatedOperationChecks &
-  SimulationOperationSubject;
+export type SimulatedOperation = SimulatedOperationChecks & SimulationOperationSubject;
 
 /** One operation of an input-based request, leverage operations included. */
-export type SimulatedInputOperation = SimulatedOperationChecks &
-  SimulationInputOperationSubject;
+export type SimulatedInputOperation = SimulatedOperationChecks & SimulationInputOperationSubject;
 
 /** How a pending authorization was modeled in preview. */
 export interface AuthorizationPreparation {
@@ -74,7 +66,7 @@ export interface SimulationVerification {
    * Caller-supplied quotes and tolerances only: an object holds the checked
    * limits; `"none"` means the caller opted out and nothing was verified.
    */
-  readonly limits: CheckedSimulationLimits | "none";
+  readonly limits: CheckedSimulationLimits | 'none';
   readonly operations: readonly SimulatedOperation[];
   /** Preview only; always empty in final. */
   readonly authorizations: readonly AuthorizationPreparation[];
@@ -86,10 +78,12 @@ export interface VerifiedSimulationResult extends SimulationResult {
 }
 
 /** Verification for requests that may derive operation limits from typed inputs. */
-export interface SimulationInputVerification
-  extends Omit<SimulationVerification, "limits" | "operations"> {
+export interface SimulationInputVerification extends Omit<
+  SimulationVerification,
+  'limits' | 'operations'
+> {
   /** Resolved quotes, per-side checks and quoted-side tolerances, or the explicit opt-out. */
-  readonly limits: CheckedSimulationInputLimits | "none";
+  readonly limits: CheckedSimulationInputLimits | 'none';
   readonly operations: readonly SimulatedInputOperation[];
 }
 

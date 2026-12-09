@@ -4,13 +4,13 @@ import {
   MarketParams,
   MathLib,
   UnknownMarketParamsError,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   fetchAccrualPosition,
   fetchAccrualVaultV2,
   fetchMarket,
   fetchVaultV2BluePublicAllocatorData,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';
 import {
   _try,
   type AddressLabel,
@@ -21,83 +21,74 @@ import {
   Time,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
-} from "@morpho-org/morpho-ts";
-import { type Address, erc20Abi, isAddressEqual, maxUint256 } from "viem";
-import { getBlock, getCode, readContract } from "viem/actions";
+} from '@morpho-org/morpho-ts';
+import { type Address, erc20Abi, isAddressEqual, maxUint256 } from 'viem';
+import { getBlock, getCode, readContract } from 'viem/actions';
+
+import type { BlueBorrowInput } from '../../actions/blue/borrow.internal.js';
+import type { BlueRepayOnlyInput } from '../../actions/blue/repay.internal.js';
+import type { BlueSupplyCollateralInput } from '../../actions/blue/supplyCollateral.internal.js';
+import type { BlueWithdrawCollateralInput } from '../../actions/blue/withdrawCollateral.internal.js';
+import type { FetchParameters } from '../../types/data.js';
+
 import {
   blueAbi,
   midnightBlueBuyCallbackAbi,
   midnightBlueBuyCallbackFactoryAbi,
-} from "../../abis.js";
-import type { BlueBorrowInput } from "../../actions/blue/borrow.internal.js";
+} from '../../abis.js';
 import {
   getBlueBundlesV1PenaltyAssets,
   getBlueBundlesV1ReferralFeeAssets,
   parseBlueAllocations,
   parseBlueBundlesV1Common,
   selectBlueBundlesV1RequirementSignatures,
-} from "../../actions/blue/common.js";
-
+} from '../../actions/blue/common.js';
 import {
   validateLeverageIntentAmount,
   validateLeverageQuoteSlippage,
   validateLeverSlippage,
-} from "../../actions/blue/leverageIntent.js";
+} from '../../actions/blue/leverageIntent.js';
 import {
   type BlueRefinanceInput,
   buildBlueRefinance,
   parseBlueRefinanceMarkets,
-} from "../../actions/blue/refinance.internal.js";
-import { validateBlueRefinanceQuote } from "../../actions/blue/refinanceValidation.js";
-import type { BlueRepayOnlyInput } from "../../actions/blue/repay.internal.js";
+} from '../../actions/blue/refinance.internal.js';
+import { validateBlueRefinanceQuote } from '../../actions/blue/refinanceValidation.js';
 import {
   type BlueRepayInput,
   buildBlueRepayWithdrawCollateral,
   parseBlueRepayCap,
   parseBlueRepayCoverage,
   parseBlueRepayMode,
-} from "../../actions/blue/repayWithdrawCollateral.internal.js";
-import {
-  type BlueSupplyInput,
-  buildBlueSupply,
-} from "../../actions/blue/supply.internal.js";
-import type { BlueSupplyCollateralInput } from "../../actions/blue/supplyCollateral.internal.js";
+} from '../../actions/blue/repayWithdrawCollateral.internal.js';
+import { type BlueSupplyInput, buildBlueSupply } from '../../actions/blue/supply.internal.js';
 import {
   type BlueSupplyCollateralBorrowInput,
   buildBlueSupplyCollateralBorrow,
   parseBlueSupplyCollateralBorrowAllocations,
   parseBlueSupplyCollateralBorrowMode,
-} from "../../actions/blue/supplyCollateralBorrow.internal.js";
+} from '../../actions/blue/supplyCollateralBorrow.internal.js';
 import {
   type BlueWithdrawInput,
   buildBlueWithdraw,
   parseBlueWithdrawMode,
   parseBlueWithdrawPenalty,
-} from "../../actions/blue/withdraw.internal.js";
+} from '../../actions/blue/withdraw.internal.js';
 import {
   type BlueWithdrawBuyCallbackInput,
   buildBlueWithdrawBuyCallback,
-} from "../../actions/blue/withdrawBuyCallback.internal.js";
-import type { BlueWithdrawCollateralInput } from "../../actions/blue/withdrawCollateral.internal.js";
-import {
-  blueClose,
-  blueDelever,
-  blueLever,
-  getLeverageRequirements,
-} from "../../actions/index.js";
+} from '../../actions/blue/withdrawBuyCallback.internal.js';
+import { blueClose, blueDelever, blueLever, getLeverageRequirements } from '../../actions/index.js';
 import {
   getParsedBlueAuthorizationRequirement,
   parseBlueAuthorizationRequirement,
-} from "../../actions/requirements/blue/getBlueAuthorizationRequirement.js";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
+} from '../../actions/requirements/blue/getBlueAuthorizationRequirement.js';
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
 import {
   getBlueBundlesV1QuoteTimestamp,
   isUnboundedBlueBundlesV1Deadline,
-} from "../../helpers/getBlueBundlesV1QuoteTimestamp.js";
+} from '../../helpers/getBlueBundlesV1QuoteTimestamp.js';
 import {
   computeLeverLimits,
   LEVERAGE_MAX_REALLOCATION_PENALTY,
@@ -107,28 +98,27 @@ import {
   validateChainId,
   validateWithdrawAmount,
   validateWithdrawShares,
-} from "../../helpers/index.js";
-import { leverageDeadline } from "../../helpers/leverage/limits.js";
-import { validateLeveragePositionMarket } from "../../helpers/leverage/positionMarket.js";
-import { resolveTransactionMetadata } from "../../helpers/metadata.js";
+} from '../../helpers/index.js';
+import { leverageDeadline } from '../../helpers/leverage/limits.js';
+import { validateLeveragePositionMarket } from '../../helpers/leverage/positionMarket.js';
+import { resolveTransactionMetadata } from '../../helpers/metadata.js';
 import {
   parseBlueMarket,
   parseNativeFunding,
   parseNonnegative,
   parseUint256,
   parseUint256Max,
-} from "../../helpers/parse.js";
-import { quoteBlueRepay } from "../../helpers/quoteBlueRepay.js";
+} from '../../helpers/parse.js';
+import { quoteBlueRepay } from '../../helpers/quoteBlueRepay.js';
 import {
   resolveAllocatorCapHeadroom,
   resolveCapAccrualBuffer,
   resolveMaxWithdrawalUtilization,
-} from "../../helpers/utilization.js";
+} from '../../helpers/utilization.js';
 import {
   getPositionHealthAfterWithdrawMaxLtv,
   getPositionHealthMaxLtv,
-} from "../../helpers/validate.js";
-import type { FetchParameters } from "../../types/data.js";
+} from '../../helpers/validate.js';
 import {
   type ActionOutput,
   type ActionRequirement,
@@ -171,25 +161,25 @@ import {
   type VaultV2BlueReallocation,
   type ZeroExQuote,
   ZeroExQuoteRequiredError,
-} from "../../types/index.js";
-import { assertRegistryTargetsHaveCode } from "../requirements/assertContractCode.js";
+} from '../../types/index.js';
+import { assertRegistryTargetsHaveCode } from '../requirements/assertContractCode.js';
 import {
   getParsedBundlesTokenRequirements,
   parseGetBundlesTokenRequirements,
-} from "../requirements/getBundlesTokenRequirements.js";
-import { validateNativeRequirements } from "../requirements/validateNativeRequirements.js";
-import { VaultV2BlueReallocationData } from "../vaultV2BlueReallocationData.js";
+} from '../requirements/getBundlesTokenRequirements.js';
+import { validateNativeRequirements } from '../requirements/validateNativeRequirements.js';
+import { VaultV2BlueReallocationData } from '../vaultV2BlueReallocationData.js';
 
 type VaultV2BlueReallocationsParams = {
   readonly reallocationData: VaultV2BlueReallocationData;
   readonly options?: VaultV2BluePublicAllocatorOptions & {
     readonly operation?:
       | {
-          readonly type: "borrow" | "withdraw";
+          readonly type: 'borrow' | 'withdraw';
           readonly amount: bigint;
         }
       | {
-          readonly type: "refinance";
+          readonly type: 'refinance';
           readonly amount: bigint;
           readonly referralFeePct?: bigint;
         };
@@ -285,10 +275,7 @@ export interface BlueActions {
    * const position = await market.getPositionData(zeroAddress);
    * ```
    */
-  getPositionData: (
-    userAddress: Address,
-    parameters?: FetchParameters,
-  ) => Promise<AccrualPosition>;
+  getPositionData: (userAddress: Address, parameters?: FetchParameters) => Promise<AccrualPosition>;
 
   /**
    * Reads the state a ZeroExLeverageBundlesV1 action on this market is priced and checked against, all at one block.
@@ -331,14 +318,14 @@ export interface BlueActions {
    * import { createPublicClient, http, zeroAddress, type Address } from "viem";
    * import { base } from "viem/chains";
    * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
-   * import { getChainAddresses, registerCustomAddresses } from "@morpho-org/morpho-sdk/addresses";
+   * import { addressesRegistry, registerCustomAddresses } from "@morpho-org/morpho-sdk/addresses";
    *
    * // The ZeroExLeverageBundlesV1 you deployed and verified on Base; no bundle ships for Base in this release.
    * declare const verifiedBaseLeverageBundle: Address;
    * registerCustomAddresses({
    *   addresses: {
    *     [base.id]: {
-   *       bundles: { ...getChainAddresses(base.id).bundles, zeroExLeverageBundlesV1: verifiedBaseLeverageBundle },
+   *       bundles: { ...addressesRegistry[base.id].bundles, zeroExLeverageBundlesV1: verifiedBaseLeverageBundle },
    *     },
    *   },
    * });
@@ -416,7 +403,7 @@ export interface BlueActions {
    *   it instead of fetching a new quote.
    * @example
    * ```ts
-   * import { createPublicClient, http } from "viem";
+   * import { createPublicClient, http, type Address } from "viem";
    * import { base } from "viem/chains";
    * import {
    *   computeCloseInterestBuffer,
@@ -425,6 +412,11 @@ export interface BlueActions {
    *   morphoViemExtension,
    * } from "@morpho-org/morpho-sdk";
    * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+   * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
+   *
+   * declare const marketParams: MarketParams;
+   * declare const userAddress: Address;
+   * declare const apiKey: string; // 0x API key
    *
    * // Close needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
    * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
@@ -563,7 +555,7 @@ export interface BlueActions {
    * @example
    * ```ts
    * import { markets } from "@morpho-org/morpho-test";
-   * import { createPublicClient, http } from "viem";
+   * import { createPublicClient, http, type Address } from "viem";
    * import { base } from "viem/chains";
    * import {
    *   fetchZeroExQuote,
@@ -571,6 +563,9 @@ export interface BlueActions {
    *   morphoViemExtension,
    * } from "@morpho-org/morpho-sdk";
    * import { isBlueZeroExLeverageChain } from "@morpho-org/morpho-sdk/addresses";
+   *
+   * declare const userAddress: Address;
+   * declare const apiKey: string; // 0x API key
    *
    * // Lever needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
    * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
@@ -616,10 +611,7 @@ export interface BlueActions {
       readonly collateralAssets: bigint;
       readonly loanAssets: bigint;
       readonly nativeAmount?: bigint;
-      readonly reallocationOptions?: Omit<
-        VaultV2BluePublicAllocatorOptions,
-        "timestamp"
-      >;
+      readonly reallocationOptions?: Omit<VaultV2BluePublicAllocatorOptions, 'timestamp'>;
     } & ReferenceTimestampParams,
   ) => LeverageActionOutput<BlueLeverAction>;
 
@@ -898,11 +890,7 @@ export interface BlueActions {
         readonly referralFeePct?: bigint;
         readonly referralFeeRecipient?: Address;
       } & ReferenceTimestampParams,
-    ): ActionOutput<
-      BlueSupplyAction,
-      readonly RequirementSignature[],
-      BlueTokenRequirementsParams
-    >;
+    ): ActionOutput<BlueSupplyAction, readonly RequirementSignature[], BlueTokenRequirementsParams>;
     /**
      * @deprecated Pass `marketData` from `getMarketData()`; the snapshot-free overload is removed in the next major.
      */
@@ -915,11 +903,7 @@ export interface BlueActions {
         readonly referralFeePct?: bigint;
         readonly referralFeeRecipient?: Address;
       } & ReferenceTimestampParams,
-    ): ActionOutput<
-      BlueSupplyAction,
-      readonly RequirementSignature[],
-      BlueTokenRequirementsParams
-    >;
+    ): ActionOutput<BlueSupplyAction, readonly RequirementSignature[], BlueTokenRequirementsParams>;
   };
 
   /**
@@ -1015,11 +999,7 @@ export interface BlueActions {
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams &
       AssetsOrSharesArgs,
-  ) => ActionOutput<
-    BlueWithdrawAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<BlueWithdrawAction, readonly RequirementSignature[], undefined>;
 
   /**
    * Prepares a direct Morpho Blue withdrawal of a BlueBuyCallback's whole supply position to its
@@ -1183,11 +1163,7 @@ export interface BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    BlueBorrowAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<BlueBorrowAction, readonly RequirementSignature[], undefined>;
 
   /**
    * Prepares a direct BlueBundlesV1 loan-asset repayment.
@@ -1281,11 +1257,7 @@ export interface BlueActions {
         | { readonly repayAssets: bigint; readonly repayShares?: never }
         | { readonly repayShares: bigint; readonly repayAssets?: never }
       ),
-  ) => ActionOutput<
-    BlueRepayAction,
-    readonly RequirementSignature[],
-    BlueTokenRequirementsParams
-  >;
+  ) => ActionOutput<BlueRepayAction, readonly RequirementSignature[], BlueTokenRequirementsParams>;
 
   /**
    * Prepares a direct BlueBundlesV1 collateral withdrawal.
@@ -1361,11 +1333,7 @@ export interface BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    BlueWithdrawCollateralAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<BlueWithdrawCollateralAction, readonly RequirementSignature[], undefined>;
 
   /**
    * Prepares a direct BlueBundlesV1 repay, collateral withdrawal, or atomic combination.
@@ -1699,11 +1667,7 @@ export interface BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ) => ActionOutput<
-    BlueRefinanceAction,
-    readonly RequirementSignature[],
-    undefined
-  >;
+  ) => ActionOutput<BlueRefinanceAction, readonly RequirementSignature[], undefined>;
 
   /**
    * Fetches Vault V2 BluePublicAllocator state for this target market.
@@ -1800,6 +1764,19 @@ export interface BlueActions {
    * @throws {ReallocationWithdrawExceedsMarketSupplyError} when a withdrawal exceeds market supply.
    * @example
    * ```ts
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http } from "viem";
+   * import { mainnet } from "viem/chains";
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   *
+   * const client = createPublicClient({ chain: mainnet, transport: http() })
+   *   .extend(morphoViemExtension());
+   * const market = client.morpho.blue(markets[mainnet.id].usdc_wbtc, mainnet.id);
+   * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+   * const reallocationData = await market.getVaultV2BlueReallocationData({
+   *   vaultAddresses: [keyrockUsdcVaultV2],
+   *   block: await client.getBlock(),
+   * });
    * const result = market.getVaultV2BlueReallocations({
    *   reallocationData,
    *   options: { operation: { type: "borrow", amount: 1_000_000n } },
@@ -1836,11 +1813,7 @@ const capLeverReallocations = (
       break;
     }
     const assets = MathLib.min(reallocation.assets, remaining);
-    capped.push(
-      assets === reallocation.assets
-        ? reallocation
-        : { ...reallocation, assets },
-    );
+    capped.push(assets === reallocation.assets ? reallocation : { ...reallocation, assets });
     remaining -= assets;
   }
   return capped;
@@ -1899,11 +1872,7 @@ const fitLeverReallocationCaps = ({
   }) => bigint | undefined;
 }): readonly VaultV2BlueReallocation[] => {
   let legs = trimmed;
-  for (
-    let outside = findOutsideCaps(legs);
-    outside != null;
-    outside = findOutsideCaps(legs)
-  ) {
+  for (let outside = findOutsideCaps(legs); outside != null; outside = findOutsideCaps(legs)) {
     const broken = outside;
     const index = legs.indexOf(broken);
     const earlier = legs.slice(0, index);
@@ -1915,8 +1884,8 @@ const fitLeverReallocationCaps = ({
       });
     /* v8 ignore next: every leg keeps its planned leg's from and to objects, so the lookup always matches. */
     const plannedAssets =
-      planned.find(({ from, to }) => from === broken.from && to === broken.to)
-        ?.assets ?? broken.assets;
+      planned.find(({ from, to }) => from === broken.from && to === broken.to)?.assets ??
+      broken.assets;
     if (plannedAssets <= broken.assets || fits([plannedAssets]) == null) {
       throw new LeverageReallocationOutsideCapsError({
         vault: broken.vault,
@@ -1935,10 +1904,7 @@ const fitLeverReallocationCaps = ({
     }
     // Share rounding can make a shared cap accept an amount below one it refuses, so the bisection
     // may skip a smaller fit: scan the window below its result upward, in one replay of the earlier legs.
-    const scanFrom = MathLib.max(
-      broken.assets + 1n,
-      high - LEVER_CAP_SEARCH_STEPS,
-    );
+    const scanFrom = MathLib.max(broken.assets + 1n, high - LEVER_CAP_SEARCH_STEPS);
     const window = function* () {
       for (let assets = scanFrom; assets < high; assets++) {
         yield assets;
@@ -1979,7 +1945,7 @@ const planLeverReallocations = ({
   readonly marketParams: MarketParams;
   readonly leverageData: BlueLeverageData;
   readonly options: VaultV2BluePublicAllocatorOptions | undefined;
-  readonly limits: Omit<LeverLimitsParams, "penaltyAssets">;
+  readonly limits: Omit<LeverLimitsParams, 'penaltyAssets'>;
 }): readonly VaultV2BlueReallocation[] => {
   if (
     options?.enabled === false ||
@@ -1993,9 +1959,7 @@ const planLeverReallocations = ({
   );
   // Every round replans with the same allowlist, so a one-shot iterable is read once.
   const reallocatableVaults =
-    options?.reallocatableVaults == null
-      ? undefined
-      : [...options.reallocatableVaults];
+    options?.reallocatableVaults == null ? undefined : [...options.reallocatableVaults];
   // The price and LTV checks only tighten as the penalty grows, so they run once here on the
   // penalty-free borrow; `blueLever` reruns them on the final plan. Sizing below is arithmetic: the
   // borrow is the penalty-free borrow plus the plan's penalty.
@@ -2045,7 +2009,7 @@ const planLeverReallocations = ({
         reallocatableVaults,
         timestamp: leverageData.block.timestamp,
         maxPenalty,
-        operation: { type: "borrow", amount },
+        operation: { type: 'borrow', amount },
       }).reallocations;
     // Each plan is first sized for the borrow plus its whole penalty tail at the `maxPenalty`
     // ceiling, then trimmed back down; when the vaults cannot fund that padding, the unpadded
@@ -2057,10 +2021,7 @@ const planLeverReallocations = ({
     let planned: readonly VaultV2BlueReallocation[] = [];
     let reallocations: readonly VaultV2BlueReallocation[] = [];
     for (let round = 0; round < LEVER_REALLOCATION_PLAN_ROUNDS; round++) {
-      const padded = _try(
-        () => planBorrow(target),
-        InsufficientSharedLiquidityError,
-      );
+      const padded = _try(() => planBorrow(target), InsufficientSharedLiquidityError);
       const sizedFor = padded === undefined ? unpadded : target;
       planned = padded ?? planBorrow(unpadded);
       // The plan is trimmed for the borrow it was sized for. A smaller borrow lowers the penalty, so
@@ -2087,9 +2048,7 @@ const planLeverReallocations = ({
   // penalty exceeds the deposit, so a Lever that pays a penalty can revert onchain when Blue is short of cash.
   const { reallocationData } = leverageData;
   return plan(
-    Object.values(reallocationData.blueBalances).every(
-      (balance) => balance == null,
-    )
+    Object.values(reallocationData.blueBalances).every((balance) => balance == null)
       ? reallocationData
       : new VaultV2BlueReallocationData({
           ...reallocationData,
@@ -2109,7 +2068,7 @@ export class MorphoBlue implements BlueActions {
    * @param chainId - Chain the market lives on.
    * @throws {MarketIdMismatchError} when `marketParams.id` does not hash from its tuple fields.
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   constructor(
     private readonly client: MorphoClientType,
     public readonly marketParams: MarketParams,
@@ -2122,18 +2081,15 @@ export class MorphoBlue implements BlueActions {
     if (now === undefined) {
       return;
     }
-    if (typeof now !== "bigint") {
-      throw new InvalidBigIntInputError("now", now);
+    if (typeof now !== 'bigint') {
+      throw new InvalidBigIntInputError('now', now);
     }
     if (now < 0n) {
-      throw new NegativeInputError("now", now);
+      throw new NegativeInputError('now', now);
     }
   }
 
-  private elapsedLeverageNow(
-    now: bigint | undefined,
-    createdAt: bigint,
-  ): bigint | undefined {
+  private elapsedLeverageNow(now: bigint | undefined, createdAt: bigint): bigint | undefined {
     return now === undefined ? undefined : now + Time.timestamp() - createdAt;
   }
 
@@ -2143,10 +2099,7 @@ export class MorphoBlue implements BlueActions {
     }
   }
 
-  private validateLeverageDeadline(
-    deadline: bigint,
-    now = Time.timestamp(),
-  ): void {
+  private validateLeverageDeadline(deadline: bigint, now = Time.timestamp()): void {
     if (deadline <= now) {
       throw new ExpiredLeverageDeadlineError(deadline, now);
     }
@@ -2166,7 +2119,7 @@ export class MorphoBlue implements BlueActions {
     // Reject expiry before continuing this call.
     this.validateDeadline(params.deadline, now);
     // Resolve at handle creation so unsupported deployments fail before any RPC prerequisite work.
-    getChainAddress(this.chainId, "bundles.blueBundlesV1");
+    getChainAddress(this.chainId, 'bundles.blueBundlesV1');
     return parseBlueBundlesV1Common({
       chainId: this.chainId,
       userAddress: params.userAddress,
@@ -2191,18 +2144,13 @@ export class MorphoBlue implements BlueActions {
   ): Promise<void> {
     const targets: { role: AddressLabel; address: Address }[] = [
       {
-        role: "bundles.blueBundlesV1",
-        address: getChainAddress(this.chainId, "bundles.blueBundlesV1"),
+        role: 'bundles.blueBundlesV1',
+        address: getChainAddress(this.chainId, 'bundles.blueBundlesV1'),
       },
-      { role: "blue", address: getChainAddress(this.chainId, "blue") },
+      { role: 'blue', address: getChainAddress(this.chainId, 'blue') },
     ];
     const assertTargets = () =>
-      assertRegistryTargetsHaveCode(
-        this.client.viemClient,
-        this.chainId,
-        targets,
-        chainCheck,
-      );
+      assertRegistryTargetsHaveCode(this.client.viemClient, this.chainId, targets, chainCheck);
     if (nativeFundingOnly) {
       await validateNativeRequirements(this.client.viemClient, {
         chainId: this.chainId,
@@ -2231,7 +2179,7 @@ export class MorphoBlue implements BlueActions {
       { viemClient: this.client.viemClient, chainCheck },
       parseGetBundlesTokenRequirements(this.client.viemClient, {
         token: params.token,
-        spender: getChainAddress(this.chainId, "bundles.blueBundlesV1"),
+        spender: getChainAddress(this.chainId, 'bundles.blueBundlesV1'),
         amount: params.amount,
         owner: params.userAddress,
         chainId: this.chainId,
@@ -2260,7 +2208,7 @@ export class MorphoBlue implements BlueActions {
         chainId: this.chainId,
         userAddress: params.userAddress,
         supportSignature: this.client.options.supportSignature,
-        authorized: getChainAddress(this.chainId, "bundles.blueBundlesV1"),
+        authorized: getChainAddress(this.chainId, 'bundles.blueBundlesV1'),
         deadline: params.deadline,
         now: params.now,
       }),
@@ -2286,15 +2234,10 @@ export class MorphoBlue implements BlueActions {
     // Confirm the RPC chain before contract reads.
     await createChainCheck(this.client.viemClient, this.chainId)();
 
-    return fetchAccrualPosition(
-      userAddress,
-      this.parsedMarket.id,
-      this.client.viemClient,
-      {
-        ...parameters,
-        deployless: this.client.options.supportDeployless,
-      },
-    );
+    return fetchAccrualPosition(userAddress, this.parsedMarket.id, this.client.viemClient, {
+      ...parameters,
+      deployless: this.client.options.supportDeployless,
+    });
   }
 
   /** {@inheritDoc BlueActions.getLeverageData} */
@@ -2311,8 +2254,8 @@ export class MorphoBlue implements BlueActions {
       throw new LeverageUnsupportedChainError({
         chainId: this.chainId,
         reason: ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS.has(this.chainId)
-          ? "noBundle"
-          : "noAllowanceHolder",
+          ? 'noBundle'
+          : 'noAllowanceHolder',
       });
     }
     await validateClientChainId(this.client.viemClient, this.chainId);
@@ -2321,7 +2264,7 @@ export class MorphoBlue implements BlueActions {
     // reallocation read to refuse with its typed error.
     const seenVaults = new Set<unknown>();
     const vaults = [...vaultAddresses].filter((vault) => {
-      const key = typeof vault === "string" ? vault.toLowerCase() : vault;
+      const key = typeof vault === 'string' ? vault.toLowerCase() : vault;
       if (seenVaults.has(key)) {
         return false;
       }
@@ -2339,10 +2282,10 @@ export class MorphoBlue implements BlueActions {
       address: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
       blockNumber: block.number,
     });
-    if (allowanceHolderCode == null || allowanceHolderCode === "0x") {
+    if (allowanceHolderCode == null || allowanceHolderCode === '0x') {
       throw new LeverageUnsupportedChainError({
         chainId: this.chainId,
-        reason: "noAllowanceHolder",
+        reason: 'noAllowanceHolder',
       });
     }
 
@@ -2356,20 +2299,17 @@ export class MorphoBlue implements BlueActions {
         block,
       }),
     ]);
-    if (snapshotRead.status === "rejected") {
+    if (snapshotRead.status === 'rejected') {
       throw snapshotRead.reason;
     }
     const snapshot = snapshotRead.value;
     // Morpho returns an all-zero, never-updated market for an id with no market at the block. Its id is the
     // zero tuple's, which matches only an entity built from the zero tuple, so the last update is checked too.
     // Checked before the sibling reads' errors, which such a market can also cause.
-    if (
-      snapshot.market.id !== this.parsedMarket.id ||
-      snapshot.market.lastUpdate === 0n
-    ) {
+    if (snapshot.market.id !== this.parsedMarket.id || snapshot.market.lastUpdate === 0n) {
       throw new UnknownMarketParamsError(this.parsedMarket.id);
     }
-    if (reallocationRead.status === "rejected") {
+    if (reallocationRead.status === 'rejected') {
       throw reallocationRead.reason;
     }
     const reallocationData = reallocationRead.value;
@@ -2377,13 +2317,11 @@ export class MorphoBlue implements BlueActions {
     return {
       chainId: this.chainId,
       block,
-      bundle: getChainAddress(this.chainId, "bundles.zeroExLeverageBundlesV1"),
+      bundle: getChainAddress(this.chainId, 'bundles.zeroExLeverageBundlesV1'),
       market: snapshot.market,
       // Left as stored: Blue accrues once from its last update, and the leverage limits do the same.
       position: snapshot,
-      borrowRate: snapshot.market
-        .accrueInterest(block.timestamp)
-        .getEndBorrowRate(block.timestamp),
+      borrowRate: snapshot.market.accrueInterest(block.timestamp).getEndBorrowRate(block.timestamp),
       reallocationData,
     };
   }
@@ -2413,10 +2351,7 @@ export class MorphoBlue implements BlueActions {
     readonly collateralAssets: bigint;
     readonly loanAssets: bigint;
     readonly nativeAmount?: bigint;
-    readonly reallocationOptions?: Omit<
-      VaultV2BluePublicAllocatorOptions,
-      "timestamp"
-    >;
+    readonly reallocationOptions?: Omit<VaultV2BluePublicAllocatorOptions, 'timestamp'>;
   } & ReferenceTimestampParams): LeverageActionOutput<BlueLeverAction> {
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
     validateChainId(leverageData.chainId, this.chainId);
@@ -2434,42 +2369,33 @@ export class MorphoBlue implements BlueActions {
     // Built from the snapshot, never the caller's object, which the caller can mutate after construction.
     const marketParams = new MarketParams(this.parsedMarket);
     validateLeveragePositionMarket(leverageData.position, marketParams);
-    validateLeverageIntentAmount("collateralAssets", collateralAssets);
-    validateLeverageIntentAmount("loanAssets", loanAssets);
+    validateLeverageIntentAmount('collateralAssets', collateralAssets);
+    validateLeverageIntentAmount('loanAssets', loanAssets);
     // Checked before the quote's slippage, so a requote advice never names a slippage the quote fetch refuses.
     validateLeverSlippage(slippage);
     if (quote == null) {
-      throw new ZeroExQuoteRequiredError({ operation: "lever" });
+      throw new ZeroExQuoteRequiredError({ operation: 'lever' });
     }
     validateLeverageQuoteSlippage({
-      operation: "lever",
+      operation: 'lever',
       slippage,
       quoteSlippage: quote.slippage,
     });
     const maxPenalty = reallocationOptions?.maxPenalty;
-    if (maxPenalty !== undefined && typeof maxPenalty !== "bigint") {
-      throw new InvalidBigIntInputError(
-        "reallocationOptions.maxPenalty",
-        maxPenalty,
-      );
+    if (maxPenalty !== undefined && typeof maxPenalty !== 'bigint') {
+      throw new InvalidBigIntInputError('reallocationOptions.maxPenalty', maxPenalty);
     }
     // Refused here so a bad setting fails on a liquid market too, where planning returns early.
     if (maxPenalty !== undefined && maxPenalty < 0n) {
-      throw new NegativeInputError(
-        "reallocationOptions.maxPenalty",
-        maxPenalty,
-      );
+      throw new NegativeInputError('reallocationOptions.maxPenalty', maxPenalty);
     }
     const { capAccrualBuffer, allocatorCapHeadroom, maxWithdrawalUtilization } =
       reallocationOptions ?? {};
     for (const [field, value] of [
-      ["reallocationOptions.allocatorCapHeadroom", allocatorCapHeadroom],
-      [
-        "reallocationOptions.maxWithdrawalUtilization",
-        maxWithdrawalUtilization,
-      ],
+      ['reallocationOptions.allocatorCapHeadroom', allocatorCapHeadroom],
+      ['reallocationOptions.maxWithdrawalUtilization', maxWithdrawalUtilization],
     ] as const) {
-      if (value !== undefined && typeof value !== "bigint") {
+      if (value !== undefined && typeof value !== 'bigint') {
         throw new InvalidBigIntInputError(field, value);
       }
     }
@@ -2477,17 +2403,12 @@ export class MorphoBlue implements BlueActions {
       try {
         BigInt(capAccrualBuffer);
       } catch {
-        throw new InvalidBigIntInputError(
-          "reallocationOptions.capAccrualBuffer",
-          capAccrualBuffer,
-        );
+        throw new InvalidBigIntInputError('reallocationOptions.capAccrualBuffer', capAccrualBuffer);
       }
     }
     resolveCapAccrualBuffer(reallocationOptions?.capAccrualBuffer);
     resolveAllocatorCapHeadroom(reallocationOptions?.allocatorCapHeadroom);
-    resolveMaxWithdrawalUtilization(
-      reallocationOptions?.maxWithdrawalUtilization,
-    );
+    resolveMaxWithdrawalUtilization(reallocationOptions?.maxWithdrawalUtilization);
     const reallocations = planLeverReallocations({
       marketParams,
       leverageData,
@@ -2520,24 +2441,19 @@ export class MorphoBlue implements BlueActions {
 
     return {
       getRequirements: async () => {
-        this.validateLeverageDeadline(
-          deadline,
-          this.elapsedLeverageNow(now, createdAt),
-        );
+        this.validateLeverageDeadline(deadline, this.elapsedLeverageNow(now, createdAt));
         // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
         // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
-        await assertRegistryTargetsHaveCode(
-          this.client.viemClient,
-          this.chainId,
-          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
-        );
+        await assertRegistryTargetsHaveCode(this.client.viemClient, this.chainId, [
+          { role: 'blue', address: getChainAddress(this.chainId, 'blue') },
+        ]);
         return getLeverageRequirements({
           viemClient: this.client.viemClient,
           chainId: this.chainId,
           userAddress,
           marketParams: this.parsedMarket,
           operation: {
-            type: "lever",
+            type: 'lever',
             collateralAssets,
             loanAssets,
             maxBorrowAssets,
@@ -2564,10 +2480,7 @@ export class MorphoBlue implements BlueActions {
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
     validateChainId(leverageData.chainId, this.chainId);
     if (leverageData.market.id !== this.parsedMarket.id) {
-      throw new MarketIdMismatchError(
-        leverageData.market.id,
-        this.parsedMarket.id,
-      );
+      throw new MarketIdMismatchError(leverageData.market.id, this.parsedMarket.id);
     }
     this.validateLeverageNow(now);
     const createdAt = Time.timestamp();
@@ -2594,23 +2507,18 @@ export class MorphoBlue implements BlueActions {
 
     return {
       getRequirements: async () => {
-        this.validateLeverageDeadline(
-          deadline,
-          this.elapsedLeverageNow(now, createdAt),
-        );
+        this.validateLeverageDeadline(deadline, this.elapsedLeverageNow(now, createdAt));
         // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
         // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
-        await assertRegistryTargetsHaveCode(
-          this.client.viemClient,
-          this.chainId,
-          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
-        );
+        await assertRegistryTargetsHaveCode(this.client.viemClient, this.chainId, [
+          { role: 'blue', address: getChainAddress(this.chainId, 'blue') },
+        ]);
         return getLeverageRequirements({
           viemClient: this.client.viemClient,
           chainId: this.chainId,
           userAddress,
           marketParams: this.parsedMarket,
-          operation: { type: "delever" },
+          operation: { type: 'delever' },
         });
       },
       buildTx: () => tx,
@@ -2648,23 +2556,18 @@ export class MorphoBlue implements BlueActions {
 
     return {
       getRequirements: async () => {
-        this.validateLeverageDeadline(
-          deadline,
-          this.elapsedLeverageNow(now, createdAt),
-        );
+        this.validateLeverageDeadline(deadline, this.elapsedLeverageNow(now, createdAt));
         // Morpho Blue keeps its code check. A shipped leverage bundle's check is waived (docs/EXCEPTIONS.md); a bundle
         // registered with registerCustomAddresses has its code checked in getLeverageRequirements.
-        await assertRegistryTargetsHaveCode(
-          this.client.viemClient,
-          this.chainId,
-          [{ role: "blue", address: getChainAddress(this.chainId, "blue") }],
-        );
+        await assertRegistryTargetsHaveCode(this.client.viemClient, this.chainId, [
+          { role: 'blue', address: getChainAddress(this.chainId, 'blue') },
+        ]);
         return getLeverageRequirements({
           viemClient: this.client.viemClient,
           chainId: this.chainId,
           userAddress,
           marketParams: this.parsedMarket,
-          operation: { type: "close" },
+          operation: { type: 'close' },
         });
       },
       buildTx: () => tx,
@@ -2682,11 +2585,7 @@ export class MorphoBlue implements BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ): ActionOutput<
-    BlueSupplyAction,
-    readonly RequirementSignature[],
-    BlueTokenRequirementsParams
-  >;
+  ): ActionOutput<BlueSupplyAction, readonly RequirementSignature[], BlueTokenRequirementsParams>;
   /**
    * @deprecated Pass `marketData` from `getMarketData()`; the snapshot-free overload is removed in the next major.
    */
@@ -2699,11 +2598,7 @@ export class MorphoBlue implements BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ): ActionOutput<
-    BlueSupplyAction,
-    readonly RequirementSignature[],
-    BlueTokenRequirementsParams
-  >;
+  ): ActionOutput<BlueSupplyAction, readonly RequirementSignature[], BlueTokenRequirementsParams>;
   supply(
     params: {
       readonly userAddress: Address;
@@ -2719,19 +2614,16 @@ export class MorphoBlue implements BlueActions {
   }
 
   private parseSupplyParams(
-    params: Parameters<BlueActions["supply"]>[0] & {
+    params: Parameters<BlueActions['supply']>[0] & {
       readonly marketData?: Market;
     },
   ): BlueSupplyInput & ReferenceTimestampParams {
     const { assets } = params;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const createdAt = params.now ?? Time.timestamp();
     const normalized = this.validateWriteCommon(params, createdAt);
     if (assets <= 0n) {
-      throw new NonPositiveInputError("assets", assets);
+      throw new NonPositiveInputError('assets', assets);
     }
     const nativeValue = parseNativeFunding({
       chainId: this.chainId,
@@ -2739,14 +2631,8 @@ export class MorphoBlue implements BlueActions {
       fundedAmount: assets,
       nativeAmount: params.nativeAmount,
     });
-    if (
-      params.marketData != null &&
-      params.marketData.id !== this.parsedMarket.id
-    ) {
-      throw new MarketIdMismatchError(
-        params.marketData.id,
-        this.parsedMarket.id,
-      );
+    if (params.marketData != null && params.marketData.id !== this.parsedMarket.id) {
+      throw new MarketIdMismatchError(params.marketData.id, this.parsedMarket.id);
     }
 
     const input: Omit<BlueSupplyInput & ReferenceTimestampParams, symbol> = {
@@ -2756,28 +2642,19 @@ export class MorphoBlue implements BlueActions {
       marketParams: this.parsedMarket,
       now: params.now,
       metadata,
-      assets: parseUint256Max("assets", assets),
+      assets: parseUint256Max('assets', assets),
       value: nativeValue,
     };
     return input as BlueSupplyInput & ReferenceTimestampParams;
   }
 
   private supplyPrepared(parsed: BlueSupplyInput & ReferenceTimestampParams) {
-    const {
-      userAddress,
-      assets,
-      deadline,
-      value: nativeValue,
-      marketParams,
-    } = parsed;
+    const { userAddress, assets, deadline, value: nativeValue, marketParams } = parsed;
     return {
       getRequirements: (
         requirementsParams?: BlueTokenRequirementsParams,
       ): Promise<readonly ActionRequirement[]> => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const now = parsed.now ?? Time.timestamp();
         // Reject expiry before continuing this call.
         this.validateDeadline(deadline, now);
@@ -2823,23 +2700,20 @@ export class MorphoBlue implements BlueActions {
   }
 
   private parseWithdrawParams(
-    params: Parameters<BlueActions["withdraw"]>[0],
+    params: Parameters<BlueActions['withdraw']>[0],
   ): BlueWithdrawInput & ReferenceTimestampParams {
     const { userAddress, positionData } = params;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const createdAt = params.now ?? Time.timestamp();
     const normalized = this.validateWriteCommon(params, createdAt);
-    const assets = ("assets" in params ? params.assets : undefined) ?? 0n;
-    const shares = ("shares" in params ? params.shares : undefined) ?? 0n;
-    const lowerAssets = parseNonnegative("assets", assets);
-    const lowerShares = parseNonnegative("shares", shares);
+    const assets = ('assets' in params ? params.assets : undefined) ?? 0n;
+    const shares = ('shares' in params ? params.shares : undefined) ?? 0n;
+    const lowerAssets = parseNonnegative('assets', assets);
+    const lowerShares = parseNonnegative('shares', shares);
     const mode = parseBlueWithdrawMode(this.parsedMarket, {
       withdrawAssets: assets,
       withdrawShares: shares,
-      field: "assets or shares",
+      field: 'assets or shares',
     });
     if (positionData == null) {
       throw new MissingAccrualPositionError(this.parsedMarket.id);
@@ -2874,10 +2748,10 @@ export class MorphoBlue implements BlueActions {
     );
     const reallocationPenaltyAssets = allocations.penaltyAssets;
     const expectedWithdrawAssets =
-      assets > 0n ? assets : positionData.market.toSupplyAssets(shares, "Down");
+      assets > 0n ? assets : positionData.market.toSupplyAssets(shares, 'Down');
     if (shares > 0n && reallocationPenaltyAssets > expectedWithdrawAssets) {
       throw new InputExceedsMaxError({
-        field: "reallocationPenaltyAssets",
+        field: 'reallocationPenaltyAssets',
         value: reallocationPenaltyAssets,
         max: expectedWithdrawAssets,
       });
@@ -2892,22 +2766,17 @@ export class MorphoBlue implements BlueActions {
       metadata,
       publicAllocations: allocations.publicAllocations,
       reallocationPenaltyAssets,
-      withdrawAssets: parseUint256Max("withdrawAssets", lowerAssets),
-      withdrawShares: parseUint256Max("withdrawShares", lowerShares),
+      withdrawAssets: parseUint256Max('withdrawAssets', lowerAssets),
+      withdrawShares: parseUint256Max('withdrawShares', lowerShares),
     };
     return input as BlueWithdrawInput & ReferenceTimestampParams;
   }
 
-  private withdrawPrepared(
-    parsed: BlueWithdrawInput & ReferenceTimestampParams,
-  ) {
+  private withdrawPrepared(parsed: BlueWithdrawInput & ReferenceTimestampParams) {
     const { userAddress, deadline } = parsed;
     return {
       getRequirements: async () => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const now = parsed.now ?? Time.timestamp();
         // Reject expiry before continuing this call.
         this.validateDeadline(deadline, now);
@@ -2920,12 +2789,9 @@ export class MorphoBlue implements BlueActions {
         });
       },
       buildTx: (signatures?: readonly RequirementSignature[]) => {
-        const { authorization } = selectBlueBundlesV1RequirementSignatures(
-          signatures,
-          {
-            authorization: true,
-          },
-        );
+        const { authorization } = selectBlueBundlesV1RequirementSignatures(signatures, {
+          authorization: true,
+        });
         return buildBlueWithdraw(parsed, {
           authorizationSignature: authorization,
         });
@@ -2941,18 +2807,13 @@ export class MorphoBlue implements BlueActions {
       readonly positionData: AccrualPosition;
     } & ReferenceTimestampParams,
   ): ActionOutput<BlueWithdrawBuyCallbackAction, undefined, undefined> {
-    return this.withdrawBuyCallbackPrepared(
-      this.parseWithdrawBuyCallbackParams(params),
-    );
+    return this.withdrawBuyCallbackPrepared(this.parseWithdrawBuyCallbackParams(params));
   }
 
   private parseWithdrawBuyCallbackParams(
-    params: Parameters<BlueActions["withdrawBuyCallback"]>[0],
+    params: Parameters<BlueActions['withdrawBuyCallback']>[0],
   ): BlueWithdrawBuyCallbackInput & { readonly factory: Address } {
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const { userAddress, callbackAddress, positionData } = params;
     // Reject cross-chain inputs before continuing.
     validateChainId(this.client.viemClient.chain?.id, this.chainId);
@@ -2983,14 +2844,11 @@ export class MorphoBlue implements BlueActions {
       });
     }
 
-    const blue = getChainAddress(this.chainId, "blue");
-    const factory = getChainAddress(
-      this.chainId,
-      "midnightBlueBuyCallbackFactory",
-    );
-    const boundedShares = parseUint256("shares", shares);
+    const blue = getChainAddress(this.chainId, 'blue');
+    const factory = getChainAddress(this.chainId, 'midnightBlueBuyCallbackFactory');
+    const boundedShares = parseUint256('shares', shares);
     if (boundedShares === 0n) {
-      throw new NonPositiveInputError("shares", boundedShares);
+      throw new NonPositiveInputError('shares', boundedShares);
     }
     return {
       marketParams: this.parsedMarket,
@@ -3010,10 +2868,7 @@ export class MorphoBlue implements BlueActions {
     const tx = buildBlueWithdrawBuyCallback(parsed);
     return {
       getRequirements: async () => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const viemClient = this.client.viemClient;
         // Confirm the RPC chain before prerequisite reads.
         await chainCheck();
@@ -3022,8 +2877,8 @@ export class MorphoBlue implements BlueActions {
           viemClient,
           this.chainId,
           [
-            { role: "blue", address: blue },
-            { role: "midnightBlueBuyCallbackFactory", address: factory },
+            { role: 'blue', address: blue },
+            { role: 'midnightBlueBuyCallbackFactory', address: factory },
           ],
           chainCheck,
         );
@@ -3031,7 +2886,7 @@ export class MorphoBlue implements BlueActions {
         const isBlueBuyCallback = await readContract(viemClient, {
           address: factory,
           abi: midnightBlueBuyCallbackFactoryAbi,
-          functionName: "isBlueBuyCallback",
+          functionName: 'isBlueBuyCallback',
           args: [callbackAddress],
         });
         if (!isBlueBuyCallback) {
@@ -3041,12 +2896,12 @@ export class MorphoBlue implements BlueActions {
           readContract(viemClient, {
             address: callbackAddress,
             abi: midnightBlueBuyCallbackAbi,
-            functionName: "OWNER",
+            functionName: 'OWNER',
           }),
           readContract(viemClient, {
             address: blue,
             abi: blueAbi,
-            functionName: "isAuthorized",
+            functionName: 'isAuthorized',
             args: [callbackAddress, userAddress],
           }),
         ]);
@@ -3084,13 +2939,11 @@ export class MorphoBlue implements BlueActions {
     readonly RequirementSignature[],
     BlueTokenRequirementsParams
   > {
-    return this.supplyCollateralPrepared(
-      this.parseSupplyCollateralParams(params),
-    );
+    return this.supplyCollateralPrepared(this.parseSupplyCollateralParams(params));
   }
 
   private parseSupplyCollateralParams(
-    params: Parameters<BlueActions["supplyCollateral"]>[0],
+    params: Parameters<BlueActions['supplyCollateral']>[0],
   ): BlueSupplyCollateralInput & ReferenceTimestampParams {
     const {
       userAddress,
@@ -3115,9 +2968,7 @@ export class MorphoBlue implements BlueActions {
     };
   }
 
-  private supplyCollateralPrepared(
-    parsed: BlueSupplyCollateralInput & ReferenceTimestampParams,
-  ) {
+  private supplyCollateralPrepared(parsed: BlueSupplyCollateralInput & ReferenceTimestampParams) {
     const combinedAction = this.supplyCollateralBorrowPrepared(parsed);
     return {
       getRequirements: combinedAction.getRequirements,
@@ -3127,7 +2978,7 @@ export class MorphoBlue implements BlueActions {
           ...transaction,
           action: {
             ...transaction.action,
-            type: "blueSupplyCollateral" as const,
+            type: 'blueSupplyCollateral' as const,
           },
         });
       },
@@ -3147,16 +2998,12 @@ export class MorphoBlue implements BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ): ActionOutput<
-    BlueBorrowAction,
-    readonly RequirementSignature[],
-    undefined
-  > {
+  ): ActionOutput<BlueBorrowAction, readonly RequirementSignature[], undefined> {
     return this.borrowPrepared(this.parseBorrowParams(params));
   }
 
   private parseBorrowParams(
-    params: Parameters<BlueActions["borrow"]>[0],
+    params: Parameters<BlueActions['borrow']>[0],
   ): BlueBorrowInput & ReferenceTimestampParams {
     const {
       userAddress,
@@ -3194,7 +3041,7 @@ export class MorphoBlue implements BlueActions {
         const transaction = combinedAction.buildTx(signatures);
         return deepFreeze({
           ...transaction,
-          action: { ...transaction.action, type: "blueBorrow" as const },
+          action: { ...transaction.action, type: 'blueBorrow' as const },
         });
       },
     };
@@ -3214,16 +3061,12 @@ export class MorphoBlue implements BlueActions {
         | { readonly repayAssets: bigint; readonly repayShares?: never }
         | { readonly repayShares: bigint; readonly repayAssets?: never }
       ),
-  ): ActionOutput<
-    BlueRepayAction,
-    readonly RequirementSignature[],
-    BlueTokenRequirementsParams
-  > {
+  ): ActionOutput<BlueRepayAction, readonly RequirementSignature[], BlueTokenRequirementsParams> {
     return this.repayPrepared(this.parseRepayParams(params));
   }
 
   private parseRepayParams(
-    params: Parameters<BlueActions["repay"]>[0],
+    params: Parameters<BlueActions['repay']>[0],
   ): BlueRepayOnlyInput & ReferenceTimestampParams {
     return {
       ...this.parseRepayWithdrawCollateralParams({
@@ -3243,7 +3086,7 @@ export class MorphoBlue implements BlueActions {
         const transaction = combinedAction.buildTx(signatures);
         return deepFreeze({
           ...transaction,
-          action: { ...transaction.action, type: "blueRepay" as const },
+          action: { ...transaction.action, type: 'blueRepay' as const },
         });
       },
     };
@@ -3259,18 +3102,12 @@ export class MorphoBlue implements BlueActions {
       readonly referralFeePct?: bigint;
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
-  ): ActionOutput<
-    BlueWithdrawCollateralAction,
-    readonly RequirementSignature[],
-    undefined
-  > {
-    return this.withdrawCollateralPrepared(
-      this.parseWithdrawCollateralParams(params),
-    );
+  ): ActionOutput<BlueWithdrawCollateralAction, readonly RequirementSignature[], undefined> {
+    return this.withdrawCollateralPrepared(this.parseWithdrawCollateralParams(params));
   }
 
   private parseWithdrawCollateralParams(
-    params: Parameters<BlueActions["withdrawCollateral"]>[0],
+    params: Parameters<BlueActions['withdrawCollateral']>[0],
   ): BlueWithdrawCollateralInput & ReferenceTimestampParams {
     const {
       userAddress,
@@ -3310,7 +3147,7 @@ export class MorphoBlue implements BlueActions {
           ...transaction,
           action: {
             ...transaction.action,
-            type: "blueWithdrawCollateral" as const,
+            type: 'blueWithdrawCollateral' as const,
           },
         });
       },
@@ -3334,35 +3171,21 @@ export class MorphoBlue implements BlueActions {
         | { readonly repayAssets?: undefined; readonly repayShares?: undefined }
       ),
   ) {
-    return this.repayWithdrawCollateralPrepared(
-      this.parseRepayWithdrawCollateralParams(params),
-    );
+    return this.repayWithdrawCollateralPrepared(this.parseRepayWithdrawCollateralParams(params));
   }
 
   private parseRepayWithdrawCollateralParams(
-    params: Parameters<BlueActions["repayWithdrawCollateral"]>[0],
+    params: Parameters<BlueActions['repayWithdrawCollateral']>[0],
   ): BlueRepayInput & ReferenceTimestampParams {
-    const {
-      userAddress,
-      positionData,
-      collateralAssets,
-      nativeAmount,
-      deadline,
-    } = params;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const { userAddress, positionData, collateralAssets, nativeAmount, deadline } = params;
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const createdAt = params.now ?? Time.timestamp();
     const normalized = this.validateWriteCommon(params, createdAt);
     const repayAssets = params.repayAssets ?? 0n;
     const repayShares = params.repayShares ?? 0n;
-    const lowerRepayAssets = parseNonnegative("repayAssets", repayAssets);
-    const lowerRepayShares = parseNonnegative("repayShares", repayShares);
-    const lowerCollateralAssets = parseNonnegative(
-      "collateralAssets",
-      collateralAssets,
-    );
+    const lowerRepayAssets = parseNonnegative('repayAssets', repayAssets);
+    const lowerRepayShares = parseNonnegative('repayShares', repayShares);
+    const lowerCollateralAssets = parseNonnegative('collateralAssets', collateralAssets);
     const mode = parseBlueRepayMode(this.parsedMarket, {
       repayAssets,
       repayShares,
@@ -3380,26 +3203,24 @@ export class MorphoBlue implements BlueActions {
       expectedUser: userAddress,
     });
 
-    const { simulatedRepayShares, accruedPosition, expectedRepayAssets } =
-      quoteBlueRepay({
-        marketId: this.parsedMarket.id,
-        positionData,
-        repayAssets,
-        repayShares,
-        deadline,
-        now: createdAt,
-        healthTimestamp:
-          collateralAssets > 0n
-            ? getBlueBundlesV1QuoteTimestamp({
-                lastUpdate: positionData.market.lastUpdate,
-                now: createdAt,
-                deadline,
-              })
-            : undefined,
-      });
+    const { simulatedRepayShares, accruedPosition, expectedRepayAssets } = quoteBlueRepay({
+      marketId: this.parsedMarket.id,
+      positionData,
+      repayAssets,
+      repayShares,
+      deadline,
+      now: createdAt,
+      healthTimestamp:
+        collateralAssets > 0n
+          ? getBlueBundlesV1QuoteTimestamp({
+              lastUpdate: positionData.market.lastUpdate,
+              now: createdAt,
+              deadline,
+            })
+          : undefined,
+    });
     const maxRepayAssets =
-      expectedRepayAssets +
-      getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
+      expectedRepayAssets + getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
     const nativeValue = parseNativeFunding({
       chainId: this.chainId,
       token: this.parsedMarket.loanToken,
@@ -3433,22 +3254,15 @@ export class MorphoBlue implements BlueActions {
       marketParams: this.parsedMarket,
       now: params.now,
       metadata,
-      repayAssets: parseUint256Max("repayAssets", lowerRepayAssets),
-      repayShares: parseUint256Max("repayShares", lowerRepayShares),
-      collateralAssets: parseUint256Max(
-        "collateralAssets",
-        lowerCollateralAssets,
-      ),
-      maxLtv: parseUint256("maxLtv", maxLtv),
+      repayAssets: parseUint256Max('repayAssets', lowerRepayAssets),
+      repayShares: parseUint256Max('repayShares', lowerRepayShares),
+      collateralAssets: parseUint256Max('collateralAssets', lowerCollateralAssets),
+      maxLtv: parseUint256('maxLtv', maxLtv),
       hasRepay,
       minimumRepayAssets:
-        repayAssets +
-        getBlueBundlesV1ReferralFeeAssets(repayAssets, referralFeePct),
+        repayAssets + getBlueBundlesV1ReferralFeeAssets(repayAssets, referralFeePct),
     };
-    const cap = parseBlueRepayCap(
-      mode,
-      parseUint256("maxRepayAssets", maxRepayAssets),
-    );
+    const cap = parseBlueRepayCap(mode, parseUint256('maxRepayAssets', maxRepayAssets));
     const coveredCap = parseBlueRepayCoverage(legs, cap);
     const input: Omit<BlueRepayInput & ReferenceTimestampParams, symbol> = {
       ...legs,
@@ -3458,9 +3272,7 @@ export class MorphoBlue implements BlueActions {
     return input as BlueRepayInput & ReferenceTimestampParams;
   }
 
-  private repayWithdrawCollateralPrepared(
-    parsed: BlueRepayInput & ReferenceTimestampParams,
-  ) {
+  private repayWithdrawCollateralPrepared(parsed: BlueRepayInput & ReferenceTimestampParams) {
     const {
       userAddress,
       collateralAssets,
@@ -3474,43 +3286,38 @@ export class MorphoBlue implements BlueActions {
       getRequirements: async (
         requirementsParams?: BlueTokenRequirementsParams,
       ): Promise<readonly ActionRequirement[]> => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const now = parsed.now ?? Time.timestamp();
         // Reject expiry before continuing this call.
         this.validateDeadline(deadline, now);
         const nativeOnly = nativeValue > 0n && collateralAssets === 0n;
         await this.assertWriteTargets(chainCheck, nativeOnly);
-        const [tokenRequirements, authorizationRequirements] =
-          await Promise.all([
-            hasRepay && nativeValue === 0n
-              ? this.getTokenRequirements(chainCheck, {
-                  token: marketParams.loanToken,
-                  amount: maxRepayAssets,
-                  userAddress,
-                  deadline,
-                  now,
-                  useSimplePermit: requirementsParams?.useSimplePermit,
-                })
-              : Promise.resolve([]),
-            collateralAssets > 0n
-              ? this.getAuthorizationRequirements(chainCheck, {
-                  userAddress,
-                  deadline,
-                  now,
-                })
-              : Promise.resolve([]),
-          ]);
+        const [tokenRequirements, authorizationRequirements] = await Promise.all([
+          hasRepay && nativeValue === 0n
+            ? this.getTokenRequirements(chainCheck, {
+                token: marketParams.loanToken,
+                amount: maxRepayAssets,
+                userAddress,
+                deadline,
+                now,
+                useSimplePermit: requirementsParams?.useSimplePermit,
+              })
+            : Promise.resolve([]),
+          collateralAssets > 0n
+            ? this.getAuthorizationRequirements(chainCheck, {
+                userAddress,
+                deadline,
+                now,
+              })
+            : Promise.resolve([]),
+        ]);
         return [...tokenRequirements, ...authorizationRequirements];
       },
       buildTx: (signatures?: readonly RequirementSignature[]) => {
-        const { token, authorization } =
-          selectBlueBundlesV1RequirementSignatures(signatures, {
-            token: hasRepay && nativeValue === 0n,
-            authorization: collateralAssets > 0n,
-          });
+        const { token, authorization } = selectBlueBundlesV1RequirementSignatures(signatures, {
+          token: hasRepay && nativeValue === 0n,
+          authorization: collateralAssets > 0n,
+        });
         return buildBlueRepayWithdrawCollateral(parsed, {
           requirementSignature: token,
           authorizationSignature: authorization,
@@ -3536,29 +3343,20 @@ export class MorphoBlue implements BlueActions {
       readonly referralFeeRecipient?: Address;
     } & ReferenceTimestampParams,
   ) {
-    return this.supplyCollateralBorrowPrepared(
-      this.parseSupplyCollateralBorrowParams(params),
-    );
+    return this.supplyCollateralBorrowPrepared(this.parseSupplyCollateralBorrowParams(params));
   }
 
   private parseSupplyCollateralBorrowParams(
-    params: Parameters<BlueActions["supplyCollateralBorrow"]>[0],
+    params: Parameters<BlueActions['supplyCollateralBorrow']>[0],
   ): BlueSupplyCollateralBorrowInput & ReferenceTimestampParams {
-    const { userAddress, collateralAssets, borrowAssets, positionData } =
-      params;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const { userAddress, collateralAssets, borrowAssets, positionData } = params;
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const createdAt = params.now ?? Time.timestamp();
     const normalized = this.validateWriteCommon(params, createdAt);
-    const lowerCollateralAssets = parseNonnegative(
-      "collateralAssets",
-      collateralAssets,
-    );
-    const lowerBorrowAssets = parseNonnegative("borrowAssets", borrowAssets);
+    const lowerCollateralAssets = parseNonnegative('collateralAssets', collateralAssets);
+    const lowerBorrowAssets = parseNonnegative('borrowAssets', borrowAssets);
     if (collateralAssets === 0n && borrowAssets === 0n) {
-      throw new NonPositiveInputError("collateralAssets or borrowAssets", 0n);
+      throw new NonPositiveInputError('collateralAssets or borrowAssets', 0n);
     }
     const mode = parseBlueSupplyCollateralBorrowMode({
       collateralAssets,
@@ -3566,10 +3364,7 @@ export class MorphoBlue implements BlueActions {
       reallocations: [...(params.reallocations ?? [])],
       maxPenalty: params.maxPenalty,
     });
-    const allocations = parseBlueSupplyCollateralBorrowAllocations(
-      this.parsedMarket,
-      mode,
-    );
+    const allocations = parseBlueSupplyCollateralBorrowAllocations(this.parsedMarket, mode);
     let maxLtv = maxUint256;
     if (borrowAssets > 0n) {
       if (positionData == null) {
@@ -3588,9 +3383,7 @@ export class MorphoBlue implements BlueActions {
         deadline: normalized.deadline,
       };
       maxLtv = getPositionHealthMaxLtv({
-        positionData: positionData.accrueInterest(
-          getBlueBundlesV1QuoteTimestamp(horizon),
-        ),
+        positionData: positionData.accrueInterest(getBlueBundlesV1QuoteTimestamp(horizon)),
         additionalCollateral: collateralAssets,
         borrowAmount: borrowAssets,
         marketId: this.parsedMarket.id,
@@ -3604,10 +3397,7 @@ export class MorphoBlue implements BlueActions {
       fundedAmount: collateralAssets,
       nativeAmount: params.nativeAmount,
     });
-    const input: Omit<
-      BlueSupplyCollateralBorrowInput & ReferenceTimestampParams,
-      symbol
-    > = {
+    const input: Omit<BlueSupplyCollateralBorrowInput & ReferenceTimestampParams, symbol> = {
       ...normalized,
       chainId: this.chainId,
       userAddress,
@@ -3617,12 +3407,9 @@ export class MorphoBlue implements BlueActions {
       publicAllocations: allocations.publicAllocations,
       reallocationPenaltyAssets: allocations.penaltyAssets,
       value: nativeValue,
-      collateralAssets: parseUint256Max(
-        "collateralAssets",
-        lowerCollateralAssets,
-      ),
-      borrowAssets: parseUint256Max("borrowAssets", lowerBorrowAssets),
-      maxLtv: parseUint256("maxLtv", maxLtv),
+      collateralAssets: parseUint256Max('collateralAssets', lowerCollateralAssets),
+      borrowAssets: parseUint256Max('borrowAssets', lowerBorrowAssets),
+      maxLtv: parseUint256('maxLtv', maxLtv),
     };
     return input as BlueSupplyCollateralBorrowInput & ReferenceTimestampParams;
   }
@@ -3642,46 +3429,38 @@ export class MorphoBlue implements BlueActions {
       getRequirements: async (
         requirementsParams?: BlueTokenRequirementsParams,
       ): Promise<readonly ActionRequirement[]> => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const now = parsed.now ?? Time.timestamp();
         // Reject expiry before continuing this call.
         this.validateDeadline(deadline, now);
         // Native-only funding has no token or authorization chain check.
-        await this.assertWriteTargets(
-          chainCheck,
-          nativeValue > 0n && borrowAssets === 0n,
-        );
-        const [tokenRequirements, authorizationRequirements] =
-          await Promise.all([
-            collateralAssets > 0n && nativeValue === 0n
-              ? this.getTokenRequirements(chainCheck, {
-                  token: marketParams.collateralToken,
-                  amount: collateralAssets,
-                  userAddress,
-                  deadline,
-                  now,
-                  useSimplePermit: requirementsParams?.useSimplePermit,
-                })
-              : Promise.resolve([]),
-            borrowAssets > 0n
-              ? this.getAuthorizationRequirements(chainCheck, {
-                  userAddress,
-                  deadline,
-                  now,
-                })
-              : Promise.resolve([]),
-          ]);
+        await this.assertWriteTargets(chainCheck, nativeValue > 0n && borrowAssets === 0n);
+        const [tokenRequirements, authorizationRequirements] = await Promise.all([
+          collateralAssets > 0n && nativeValue === 0n
+            ? this.getTokenRequirements(chainCheck, {
+                token: marketParams.collateralToken,
+                amount: collateralAssets,
+                userAddress,
+                deadline,
+                now,
+                useSimplePermit: requirementsParams?.useSimplePermit,
+              })
+            : Promise.resolve([]),
+          borrowAssets > 0n
+            ? this.getAuthorizationRequirements(chainCheck, {
+                userAddress,
+                deadline,
+                now,
+              })
+            : Promise.resolve([]),
+        ]);
         return [...tokenRequirements, ...authorizationRequirements];
       },
       buildTx: (signatures?: readonly RequirementSignature[]) => {
-        const { token, authorization } =
-          selectBlueBundlesV1RequirementSignatures(signatures, {
-            token: collateralAssets > 0n && nativeValue === 0n,
-            authorization: borrowAssets > 0n,
-          });
+        const { token, authorization } = selectBlueBundlesV1RequirementSignatures(signatures, {
+          token: collateralAssets > 0n && nativeValue === 0n,
+          authorization: borrowAssets > 0n,
+        });
         return buildBlueSupplyCollateralBorrow(parsed, {
           requirementSignature: token,
           authorizationSignature: authorization,
@@ -3711,13 +3490,10 @@ export class MorphoBlue implements BlueActions {
   }
 
   private parseRefinanceParams(
-    params: Parameters<BlueActions["refinance"]>[0],
+    params: Parameters<BlueActions['refinance']>[0],
   ): BlueRefinanceInput & ReferenceTimestampParams {
     const { userAddress, positionData, destination } = params;
-    const metadata = resolveTransactionMetadata(
-      this.client.options.metadata,
-      params.now,
-    );
+    const metadata = resolveTransactionMetadata(this.client.options.metadata, params.now);
     const createdAt = params.now ?? Time.timestamp();
     const normalized = this.validateWriteCommon(params, createdAt);
     const destinationMarketParams = parseBlueMarket(destination.marketParams);
@@ -3732,10 +3508,7 @@ export class MorphoBlue implements BlueActions {
       expectedUser: userAddress,
     });
     if (positionData.borrowShares <= 0n) {
-      throw new NonPositiveInputError(
-        "positionData.borrowShares",
-        positionData.borrowShares,
-      );
+      throw new NonPositiveInputError('positionData.borrowShares', positionData.borrowShares);
     }
     const markets = parseBlueRefinanceMarkets({
       sourceMarketParams: this.parsedMarket,
@@ -3751,13 +3524,10 @@ export class MorphoBlue implements BlueActions {
       expectedUser: userAddress,
     });
 
-    const allocations = parseBlueAllocations(
-      [...(params.reallocations ?? [])],
-      {
-        marketParams: markets.destinationMarketParams,
-        maxPenalty: params.maxPenalty,
-      },
-    );
+    const allocations = parseBlueAllocations([...(params.reallocations ?? [])], {
+      marketParams: markets.destinationMarketParams,
+      maxPenalty: params.maxPenalty,
+    });
     const maxLtv = validateBlueRefinanceQuote({
       destinationMarketParams,
       sourcePosition: positionData,
@@ -3777,21 +3547,16 @@ export class MorphoBlue implements BlueActions {
       metadata,
       publicAllocations: allocations.publicAllocations,
       reallocationPenaltyAssets: allocations.penaltyAssets,
-      maxLtv: parseUint256("maxLtv", maxLtv),
+      maxLtv: parseUint256('maxLtv', maxLtv),
     };
     return input as BlueRefinanceInput & ReferenceTimestampParams;
   }
 
-  private refinancePrepared(
-    parsed: BlueRefinanceInput & ReferenceTimestampParams,
-  ) {
+  private refinancePrepared(parsed: BlueRefinanceInput & ReferenceTimestampParams) {
     const { userAddress, deadline } = parsed;
     return {
       getRequirements: async () => {
-        const chainCheck = createChainCheck(
-          this.client.viemClient,
-          this.chainId,
-        );
+        const chainCheck = createChainCheck(this.client.viemClient, this.chainId);
         const now = parsed.now ?? Time.timestamp();
         // Reject expiry before continuing this call.
         this.validateDeadline(deadline, now);
@@ -3804,12 +3569,9 @@ export class MorphoBlue implements BlueActions {
         });
       },
       buildTx: (signatures?: readonly RequirementSignature[]) => {
-        const { authorization } = selectBlueBundlesV1RequirementSignatures(
-          signatures,
-          {
-            authorization: true,
-          },
-        );
+        const { authorization } = selectBlueBundlesV1RequirementSignatures(signatures, {
+          authorization: true,
+        });
         return buildBlueRefinance(parsed, {
           authorizationSignature: authorization,
         });
@@ -3894,21 +3656,17 @@ export class MorphoBlue implements BlueActions {
       Promise.all(
         vaultAddresses.map(async (address) => {
           const vault = await fetchAccrualVaultV2(address, client, fetchParams);
-          const publicAllocatorData = await fetchVaultV2BluePublicAllocatorData(
-            vault,
-            client,
-            {
-              ...fetchParams,
-              targetMarketParams: new MarketParams(this.parsedMarket),
-            },
-          );
+          const publicAllocatorData = await fetchVaultV2BluePublicAllocatorData(vault, client, {
+            ...fetchParams,
+            targetMarketParams: new MarketParams(this.parsedMarket),
+          });
           return { publicAllocatorData, vault };
         }),
       ),
       readContract(client, {
         address: this.parsedMarket.loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [getChainAddresses(this.chainId).blue],
         blockNumber: block.number,
       }),
@@ -3919,9 +3677,7 @@ export class MorphoBlue implements BlueActions {
       timestamp: block.timestamp,
       blueBalances: { [this.parsedMarket.loanToken]: blueBalance },
       markets: { [targetMarket.id]: targetMarket },
-      vaults: Object.fromEntries(
-        vaultEntries.map(({ vault }) => [vault.address, vault]),
-      ),
+      vaults: Object.fromEntries(vaultEntries.map(({ vault }) => [vault.address, vault])),
       allocations: Object.fromEntries(
         vaultEntries.map(({ publicAllocatorData, vault }) => [
           vault.address,
@@ -4002,25 +3758,32 @@ export class MorphoBlue implements BlueActions {
    * @throws {ReallocationWithdrawExceedsMarketSupplyError} when a withdrawal exceeds market supply.
    * @example
    * ```ts
+   * import { markets } from "@morpho-org/morpho-test";
+   * import { createPublicClient, http } from "viem";
+   * import { mainnet } from "viem/chains";
+   * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+   *
+   * const client = createPublicClient({ chain: mainnet, transport: http() })
+   *   .extend(morphoViemExtension());
+   * const market = client.morpho.blue(markets[mainnet.id].usdc_wbtc, mainnet.id);
+   * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+   * const reallocationData = await market.getVaultV2BlueReallocationData({
+   *   vaultAddresses: [keyrockUsdcVaultV2],
+   *   block: await client.getBlock(),
+   * });
    * const result = market.getVaultV2BlueReallocations({
    *   reallocationData,
    *   options: { operation: { type: "borrow", amount: 1_000_000n } },
    * });
    * ```
    */
-  getVaultV2BlueReallocations({
-    reallocationData,
-    options,
-  }: VaultV2BlueReallocationsParams): {
+  getVaultV2BlueReallocations({ reallocationData, options }: VaultV2BlueReallocationsParams): {
     readonly reallocations: readonly VaultV2BlueReallocation[];
     readonly data: VaultV2BlueReallocationData;
   } {
     // Reject cross-chain inputs before continuing.
     validateChainId(reallocationData.chainId, this.chainId);
 
-    return reallocationData.computeVaultV2BlueReallocations(
-      this.parsedMarket.id,
-      options,
-    );
+    return reallocationData.computeVaultV2BlueReallocations(this.parsedMarket.id, options);
   }
 }

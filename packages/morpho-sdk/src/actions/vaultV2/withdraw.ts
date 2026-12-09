@@ -1,20 +1,21 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { parseUint256 } from "../../helpers/parse.js";
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { parseUint256 } from '../../helpers/parse.js';
 import {
   type Erc2612RequirementSignature,
   type Metadata,
   NonPositiveInputError,
   type Transaction,
   type VaultV2WithdrawAction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   finalizeVaultBundlesV1Transaction,
   getBundlesReferralFeeAssets,
   getParsedBundlesSharesPermit,
   normalizeBundlesCommonParams as parseBundlesCommon,
-} from "../bundles/common.js";
+} from '../bundles/common.js';
 
 /** Parameters for {@link vaultV2Withdraw}. */
 export interface VaultV2WithdrawParams {
@@ -35,17 +36,17 @@ export interface VaultV2WithdrawParams {
 declare const parsedVaultV2Withdraw: unique symbol;
 /** Validated withdraw inputs, independent of signatures. @internal */
 export type VaultV2WithdrawInput = {
-  readonly vault: Readonly<VaultV2WithdrawParams["vault"]>;
+  readonly vault: Readonly<VaultV2WithdrawParams['vault']>;
   readonly args: Omit<
-    VaultV2WithdrawParams["args"],
-    "requirementSignature" | "amount" | "deadline"
+    VaultV2WithdrawParams['args'],
+    'requirementSignature' | 'amount' | 'deadline'
   > & {
     readonly amount: bigint;
-    readonly deadline: ReturnType<typeof parseBundlesCommon>["deadline"];
+    readonly deadline: ReturnType<typeof parseBundlesCommon>['deadline'];
   };
   readonly common: ReturnType<typeof parseBundlesCommon>;
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV2WithdrawParams["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV2WithdrawParams['args']['requirementSignature'];
   readonly [parsedVaultV2Withdraw]: true;
 };
 
@@ -108,13 +109,11 @@ export const vaultV2Withdraw = (
   buildVaultV2Withdraw(parseVaultV2Withdraw(params));
 
 /** Parses the amount and common fields in standalone order. @internal */
-export const parseVaultV2Withdraw = (
-  params: VaultV2WithdrawParams,
-): VaultV2WithdrawInput => {
+export const parseVaultV2Withdraw = (params: VaultV2WithdrawParams): VaultV2WithdrawInput => {
   if (params.args.amount <= 0n) {
-    throw new NonPositiveInputError("amount", params.args.amount);
+    throw new NonPositiveInputError('amount', params.args.amount);
   }
-  const amount = parseUint256("amount", params.args.amount);
+  const amount = parseUint256('amount', params.args.amount);
   const common = parseBundlesCommon(params.args);
 
   return {
@@ -129,10 +128,7 @@ export const parseVaultV2Withdraw = (
 /** Encodes parsed inputs and validates a fresh share signature. @internal */
 export const buildVaultV2Withdraw = (
   parsed: VaultV2WithdrawInput,
-  signatures: Pick<
-    VaultV2WithdrawParams["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV2WithdrawParams['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV2WithdrawAction>> => {
   const { common } = parsed;
   const params = {
@@ -142,10 +138,7 @@ export const buildVaultV2Withdraw = (
       requirementSignature: signatures.requirementSignature,
     },
   };
-  const spender = getChainAddress(
-    params.vault.chainId,
-    "bundles.vaultBundlesV1",
-  );
+  const spender = getChainAddress(params.vault.chainId, 'bundles.vaultBundlesV1');
   const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
@@ -153,16 +146,13 @@ export const buildVaultV2Withdraw = (
     spender,
     requirementSignature: params.args.requirementSignature,
   });
-  const referralFeeAssets = getBundlesReferralFeeAssets(
-    params.args.amount,
-    common.referralFeePct,
-  );
+  const referralFeeAssets = getBundlesReferralFeeAssets(params.args.amount, common.referralFeePct);
   return finalizeVaultBundlesV1Transaction({
     chainId: params.vault.chainId,
     value: 0n,
     data: encodeFunctionData({
       abi: vaultBundlesV1Abi,
-      functionName: "vaultBundlesV1Withdraw",
+      functionName: 'vaultBundlesV1Withdraw',
       args: [
         params.vault.address,
         params.args.amount,
@@ -174,7 +164,7 @@ export const buildVaultV2Withdraw = (
       ],
     }),
     action: {
-      type: "vaultV2Withdraw",
+      type: 'vaultV2Withdraw',
       args: {
         vault: params.vault.address,
         amount: params.args.amount,

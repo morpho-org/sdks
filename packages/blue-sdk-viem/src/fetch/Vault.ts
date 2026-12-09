@@ -1,3 +1,5 @@
+import type { Address, Client } from 'viem';
+
 import {
   AccrualVault,
   DEAD_ADDRESS,
@@ -8,16 +10,17 @@ import {
   UnknownOfFactory,
   Vault,
   VaultConfig,
-} from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { metaMorphoAbi, metaMorphoFactoryAbi } from "../abis.js";
-import { readDeploylessContract } from "../deployless.js";
-import { abi, code, deployedCode } from "../queries/GetVault.js";
-import type { DeploylessFetchParameters, FetchParameters } from "../types.js";
-import { catchRevertOnly, isTransportError } from "../utils.js";
-import { fetchVaultConfig } from "./VaultConfig.js";
-import { fetchVaultMarketAllocation } from "./VaultMarketAllocation.js";
+} from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../types.js';
+
+import { metaMorphoAbi, metaMorphoFactoryAbi } from '../abis.js';
+import { readDeploylessContract } from '../deployless.js';
+import { abi, code, deployedCode } from '../queries/GetVault.js';
+import { catchRevertOnly, isTransportError } from '../utils.js';
+import { fetchVaultConfig } from './VaultConfig.js';
+import { fetchVaultMarketAllocation } from './VaultMarketAllocation.js';
 
 /**
  * Fetches MetaMorpho vault state, accounting, and queues.
@@ -62,7 +65,7 @@ import { fetchVaultMarketAllocation } from "./VaultMarketAllocation.js";
  * const vault: Vault = await fetchVault(vaultAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVault(
   address: Address,
   client: Client,
@@ -83,7 +86,7 @@ export async function fetchVault(
         parameters,
       });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
     }
@@ -121,9 +124,9 @@ export async function fetchVault(
     !isMetaMorphoV1_1 && (chainId === 1 || chainId === 8453)
       ? readContract(client, {
           ...parameters,
-          address: "0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101",
+          address: '0xA9c3D3a366466Fa809d1Ae982Fb2c46E5fC41101',
           abi: metaMorphoFactoryAbi,
-          functionName: "isMetaMorpho",
+          functionName: 'isMetaMorpho',
           args: [address],
         })
       : Promise.resolve(false);
@@ -137,7 +140,7 @@ export async function fetchVault(
             ...parameters,
             address,
             abi: metaMorphoAbi,
-            functionName: "supplyQueue",
+            functionName: 'supplyQueue',
             args: [BigInt(i)],
           }) as Promise<MarketId>,
       ),
@@ -150,7 +153,7 @@ export async function fetchVault(
             ...parameters,
             address,
             abi: metaMorphoAbi,
-            functionName: "withdrawQueue",
+            functionName: 'withdrawQueue',
             args: [BigInt(i)],
           }) as Promise<MarketId>,
       ),
@@ -223,7 +226,7 @@ async function fetchVaultWithQuery(
     abi,
     code,
     deployedCode,
-    functionName: "query",
+    functionName: 'query',
     args: [address, metaMorphoFactory],
   });
 
@@ -263,7 +266,7 @@ function fetchVaultState(
   }: {
     readonly address: Address;
     readonly metaMorphoFactory: Address;
-    readonly deployless: NonNullable<DeploylessFetchParameters["deployless"]>;
+    readonly deployless: NonNullable<DeploylessFetchParameters['deployless']>;
     readonly parameters: FetchParameters;
   },
 ) {
@@ -273,110 +276,110 @@ function fetchVaultState(
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "curator",
+      functionName: 'curator',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "owner",
+      functionName: 'owner',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "guardian",
+      functionName: 'guardian',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "timelock",
+      functionName: 'timelock',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "pendingTimelock",
+      functionName: 'pendingTimelock',
     }).then(([value, validAt]) => ({ value, validAt })),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "pendingGuardian",
+      functionName: 'pendingGuardian',
     }).then(([value, validAt]) => ({ value, validAt })),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "pendingOwner",
+      functionName: 'pendingOwner',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "fee",
+      functionName: 'fee',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "feeRecipient",
+      functionName: 'feeRecipient',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "totalSupply",
+      functionName: 'totalSupply',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "totalAssets",
+      functionName: 'totalAssets',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "lastTotalAssets",
+      functionName: 'lastTotalAssets',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "lostAssets",
+      functionName: 'lostAssets',
     }).catch(catchRevertOnly(undefined)),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "supplyQueueLength",
+      functionName: 'supplyQueueLength',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "withdrawQueueLength",
+      functionName: 'withdrawQueueLength',
     }),
     readContract(client, {
       ...parameters,
       address: metaMorphoFactory,
       abi: metaMorphoFactoryAbi,
-      functionName: "isMetaMorpho",
+      functionName: 'isMetaMorpho',
       args: [address],
     }).catch(catchRevertOnly(false)),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [DEAD_ADDRESS],
     }),
   ]);
@@ -429,7 +432,7 @@ function fetchVaultState(
  * const vault: AccrualVault = await fetchAccrualVault(vaultAddress, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchAccrualVault(
   address: Address,
   client: Client,

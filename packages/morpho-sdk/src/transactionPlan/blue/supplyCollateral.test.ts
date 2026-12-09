@@ -1,7 +1,7 @@
-import { addressesRegistry, Market, MarketParams } from "@morpho-org/blue-sdk";
-import { erc2612Abi, erc5267Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
+import { addressesRegistry, Market, MarketParams } from '@morpho-org/blue-sdk';
+import { erc2612Abi, erc5267Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
 import {
   erc20Abi,
   getTypesForEIP712Domain,
@@ -9,24 +9,21 @@ import {
   type TypedData,
   toHex,
   zeroAddress,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { mainnet } from "viem/chains";
-import { assert, expect, test } from "vitest";
-import { blueSupplyCollateral } from "../../actions/blue/supplyCollateral.js";
-import { ChainIdMismatchError } from "../../types/index.js";
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet } from 'viem/chains';
+import { assert, expect, test } from 'vitest';
+
+import { blueSupplyCollateral } from '../../actions/blue/supplyCollateral.js';
+import { ChainIdMismatchError } from '../../types/index.js';
 import {
   IncompleteTransactionPlanError,
   InvalidTransactionPlanError,
   TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import {
-  applySignatures,
-  buildTransactions,
-  getPendingSignatureRequests,
-} from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
-import { prepareBlueSupplyCollateral } from "./supplyCollateral.js";
+} from '../error.js';
+import { applySignatures, buildTransactions, getPendingSignatureRequests } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
+import { prepareBlueSupplyCollateral } from './supplyCollateral.js';
 
 const { usdc, wNative } = addressesRegistry[mainnet.id];
 const account = privateKeyToAccount(toHex(1n, { size: 32 }));
@@ -61,17 +58,12 @@ const params = {
 async function prepareWithPermit() {
   const handle = createMockClient(mainnet);
   const metadata = {
-    name: "USD Coin",
-    symbol: "USDC",
+    name: 'USD Coin',
+    symbol: 'USDC',
     decimals: 6,
     allowance: 0n,
   } as const;
-  for (const functionName of [
-    "name",
-    "symbol",
-    "decimals",
-    "allowance",
-  ] as const) {
+  for (const functionName of ['name', 'symbol', 'decimals', 'allowance'] as const) {
     mockRead(handle, {
       address: usdc,
       abi: erc20Abi,
@@ -82,25 +74,25 @@ async function prepareWithPermit() {
   mockRead(handle, {
     address: usdc,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
     result: 7n,
   });
   mockRead(handle, {
     address: usdc,
     abi: erc5267Abi,
-    functionName: "eip712Domain",
-    result: ["0x0f", "USD Coin", "2", 1n, usdc, toHex(0n, { size: 32 }), []],
+    functionName: 'eip712Domain',
+    result: ['0x0f', 'USD Coin', '2', 1n, usdc, toHex(0n, { size: 32 }), []],
   });
   const domain = {
-    name: "USD Coin",
-    version: "2",
+    name: 'USD Coin',
+    version: '2',
     chainId: mainnet.id,
     verifyingContract: usdc,
   };
   mockRead(handle, {
     address: usdc,
     abi: erc2612Abi,
-    functionName: "DOMAIN_SEPARATOR",
+    functionName: 'DOMAIN_SEPARATOR',
     result: hashDomain<TypedData>({
       domain,
       types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
@@ -109,14 +101,14 @@ async function prepareWithPermit() {
   return prepareBlueSupplyCollateral(handle.client, params);
 }
 
-test("builds a signed plan after serialization without the preparing client", async () => {
+test('builds a signed plan after serialization without the preparing client', async () => {
   const plan = await prepareWithPermit();
   const [request] = getPendingSignatureRequests(plan);
-  assert(request?.kind === "permit");
+  assert(request?.kind === 'permit');
   const signature = await account.signTypedData(request.typedData);
   const signed = applySignatures(plan, [{ id: request.id, signature }]);
   const stored = serializeTransactionPlan(signed);
-  expect(stored).not.toContain("liquidationIncentiveFactor");
+  expect(stored).not.toContain('liquidationIncentiveFactor');
   const restored = parseTransactionPlan(stored);
   const built = buildTransactions(restored);
   expect(built).toEqual(buildTransactions(signed));
@@ -160,39 +152,39 @@ function nativeCollateralParams() {
     ...params,
     marketId: nativeMarket.id,
     marketData: { chainId: mainnet.id, market: nativeMarket },
-    funding: { type: "native" },
+    funding: { type: 'native' },
   } as const;
 }
 
-test("rejects a wrong-chain RPC for native collateral even when targets have bytecode", async () => {
+test('rejects a wrong-chain RPC for native collateral even when targets have bytecode', async () => {
   const handle = createMockClient(mainnet);
   const dispatch = handle.request.getMockImplementation();
   assert(dispatch);
   handle.request.mockImplementation(async (call) => {
-    if (call.method === "eth_chainId") {
-      return "0x2105";
+    if (call.method === 'eth_chainId') {
+      return '0x2105';
     }
     return dispatch(call);
   });
   await expect(
     prepareBlueSupplyCollateral(handle.client, nativeCollateralParams()),
   ).rejects.toBeInstanceOf(ChainIdMismatchError);
-  expect(
-    handle.request.mock.calls.filter(([call]) => call.method === "eth_getCode"),
-  ).toHaveLength(2);
+  expect(handle.request.mock.calls.filter(([call]) => call.method === 'eth_getCode')).toHaveLength(
+    2,
+  );
 });
 
-test("stores native funding as nativeAssets and rebuilds it offline", async () => {
+test('stores native funding as nativeAssets and rebuilds it offline', async () => {
   const { client } = createMockClient(mainnet);
   const nativeParams = nativeCollateralParams();
   const nativeMarket = nativeParams.marketData.market;
   const plan = await prepareBlueSupplyCollateral(client, nativeParams);
   const stored = serializeTransactionPlan(plan);
   const { inputs } = JSON.parse(stored).steps[0].action;
-  expect(inputs).toHaveProperty("nativeAssets", {
+  expect(inputs).toHaveProperty('nativeAssets', {
     $bigint: params.collateralAssets.toString(),
   });
-  expect(inputs).not.toHaveProperty("nativeAmount");
+  expect(inputs).not.toHaveProperty('nativeAmount');
   expect(buildTransactions(parseTransactionPlan(stored))).toEqual([
     blueSupplyCollateral({
       market: { chainId: params.chainId, marketParams: nativeMarket.params },
@@ -206,13 +198,11 @@ test("stores native funding as nativeAssets and rebuilds it offline", async () =
   ]);
 });
 
-test("rejects zero native funding both when building and restoring", async () => {
+test('rejects zero native funding both when building and restoring', async () => {
   const { client } = createMockClient(mainnet);
-  const plan = structuredClone(
-    await prepareBlueSupplyCollateral(client, nativeCollateralParams()),
-  );
+  const plan = structuredClone(await prepareBlueSupplyCollateral(client, nativeCollateralParams()));
   const step = plan.steps[0];
-  assert(step?.action.type === "blueSupplyCollateral");
+  assert(step?.action.type === 'blueSupplyCollateral');
   const invalidPlan = {
     ...plan,
     steps: [
@@ -225,28 +215,26 @@ test("rejects zero native funding both when building and restoring", async () =>
       },
     ],
   };
-  expect(() => buildTransactions(invalidPlan)).toThrow(
+  expect(() => buildTransactions(invalidPlan)).toThrow(InvalidTransactionPlanError);
+  expect(() => parseTransactionPlan(serializeTransactionPlan(invalidPlan))).toThrow(
     InvalidTransactionPlanError,
   );
-  expect(() =>
-    parseTransactionPlan(serializeTransactionPlan(invalidPlan)),
-  ).toThrow(InvalidTransactionPlanError);
 });
 
-test("reports the ID of a referenced permit that has no signature", async () => {
+test('reports the ID of a referenced permit that has no signature', async () => {
   const plan = await prepareWithPermit();
   expect(() => buildTransactions(plan)).toThrow(
-    new IncompleteTransactionPlanError("blueSupplyCollateral:tokenPermit"),
+    new IncompleteTransactionPlanError('blueSupplyCollateral:tokenPermit'),
   );
   expect(() => buildTransactions({ ...plan, signatureRequests: [] })).toThrow(
-    new IncompleteTransactionPlanError("blueSupplyCollateral:tokenPermit"),
+    new IncompleteTransactionPlanError('blueSupplyCollateral:tokenPermit'),
   );
 });
 
-test("rejects a token permit for another spender before signing, building, or parsing", async () => {
+test('rejects a token permit for another spender before signing, building, or parsing', async () => {
   const plan = await prepareWithPermit();
   const [permit] = plan.signatureRequests;
-  assert(permit?.kind === "permit");
+  assert(permit?.kind === 'permit');
   const modified = {
     ...plan,
     signatureRequests: [
@@ -254,7 +242,7 @@ test("rejects a token permit for another spender before signing, building, or pa
         ...permit,
         args: {
           ...permit.args,
-          spender: getChainAddress(mainnet.id, "permit2"),
+          spender: getChainAddress(mainnet.id, 'permit2'),
         },
       },
     ],
@@ -262,30 +250,24 @@ test("rejects a token permit for another spender before signing, building, or pa
   expect(() => getPendingSignatureRequests(modified)).toThrow(
     TransactionPlanSignatureMismatchError,
   );
-  expect(() => buildTransactions(modified)).toThrow(
-    TransactionPlanSignatureMismatchError,
+  expect(() => buildTransactions(modified)).toThrow(TransactionPlanSignatureMismatchError);
+  expect(() => parseTransactionPlan(serializeTransactionPlan(modified))).toThrow(
+    InvalidTransactionPlanError,
   );
-  expect(() =>
-    parseTransactionPlan(serializeTransactionPlan(modified)),
-  ).toThrow(InvalidTransactionPlanError);
 });
 
 test.each([
-  ["inputs", "collateralAssets"],
-  ["inputs", "nativeAssets"],
-  ["inputs", "marketParams", "collateralToken"],
-  ["signatureRequestIds", "tokenPermit"],
-  ["signatureRequestIds", "morphoAuthorization"],
-])("rejects malformed stored action field %j", async (...path) => {
-  const stored = JSON.parse(
-    serializeTransactionPlan(await prepareWithPermit()),
-  );
+  ['inputs', 'collateralAssets'],
+  ['inputs', 'nativeAssets'],
+  ['inputs', 'marketParams', 'collateralToken'],
+  ['signatureRequestIds', 'tokenPermit'],
+  ['signatureRequestIds', 'morphoAuthorization'],
+])('rejects malformed stored action field %j', async (...path) => {
+  const stored = JSON.parse(serializeTransactionPlan(await prepareWithPermit()));
   let parent = stored.steps[0].action;
   for (const key of path.slice(0, -1)) {
     parent = parent[key];
   }
   parent[path.at(-1)!] = null;
-  expect(() => parseTransactionPlan(JSON.stringify(stored))).toThrow(
-    InvalidTransactionPlanError,
-  );
+  expect(() => parseTransactionPlan(JSON.stringify(stored))).toThrow(InvalidTransactionPlanError);
 });

@@ -1,5 +1,6 @@
-import type * as MorphoTs from "@morpho-org/morpho-ts";
-import { type Address, isAddressEqual } from "viem";
+import type * as MorphoTs from '@morpho-org/morpho-ts';
+
+import { type Address, isAddressEqual } from 'viem';
 
 const shippedBundles = new Map<number, Address>();
 const customBundles = new Map<number, Address>();
@@ -55,7 +56,7 @@ export const withShippedZeroExLeverageBundles = (actual: typeof MorphoTs) => {
   };
   return new Proxy(actual, {
     get: (target, key) =>
-      key === "isShippedZeroExLeverageBundle"
+      key === 'isShippedZeroExLeverageBundle'
         ? isShippedZeroExLeverageBundle
         : Reflect.get(target, key),
   });

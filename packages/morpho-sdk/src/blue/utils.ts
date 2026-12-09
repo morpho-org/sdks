@@ -1,4 +1,4 @@
-export type { CapacityLimit, RoundingDirection } from "@morpho-org/blue-sdk";
+export type { CapacityLimit, RoundingDirection } from '@morpho-org/blue-sdk';
 export {
   AdaptiveCurveIrmLib,
   CapacityLimitReason,
@@ -14,7 +14,7 @@ export {
   VaultV2BluePublicAllocatorConfigUtils,
   VaultV2MidnightAdapterUtils,
   VaultV2Utils,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 export {
   catchRevertOnly,
   decodeBytes32String,
@@ -32,4 +32,4 @@ export {
   safeGetAddress,
   safeParseNumber,
   safeParseUnits,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';

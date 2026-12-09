@@ -1,34 +1,32 @@
-// biome-ignore-all lint/complexity/useMaxParams: property callbacks mirror arbitrary tuples.
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
-import { amount, MAX_UINT_128 } from "../__test__/arbitraries.js";
-import type { Address } from "../types.js";
-import { ConstantWrappedToken } from "./ConstantWrappedToken.js";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
 
-const WRAPPED: Address = "0x1111111111111111111111111111111111111111";
-const UNDERLYING: Address = "0x2222222222222222222222222222222222222222";
+import type { Address } from '../types.js';
+
+import { amount, MAX_UINT_128 } from '../__test__/arbitraries.js';
+import { ConstantWrappedToken } from './ConstantWrappedToken.js';
+
+const WRAPPED: Address = '0x1111111111111111111111111111111111111111';
+const UNDERLYING: Address = '0x2222222222222222222222222222222222222222';
 const decimals = fc.integer({ min: 0, max: 36 });
 
 // ConstantWrappedToken exact-amount conversions rescale by token decimals.
-describe("ConstantWrappedToken", () => {
-  test.prop([amount, decimals], { numRuns: 1_000 })(
-    "default",
-    (value, decimalCount) => {
-      const token = new ConstantWrappedToken(
-        { address: WRAPPED, decimals: decimalCount },
-        UNDERLYING,
-        decimalCount,
-      );
+describe('ConstantWrappedToken', () => {
+  test.prop([amount, decimals], { numRuns: 1_000 })('default', (value, decimalCount) => {
+    const token = new ConstantWrappedToken(
+      { address: WRAPPED, decimals: decimalCount },
+      UNDERLYING,
+      decimalCount,
+    );
 
-      expect(token.toWrappedExactAmountIn(value)).toBe(value);
-      expect(token.toWrappedExactAmountOut(value)).toBe(value);
-      expect(token.toUnwrappedExactAmountIn(value)).toBe(value);
-      expect(token.toUnwrappedExactAmountOut(value)).toBe(value);
-    },
-  );
+    expect(token.toWrappedExactAmountIn(value)).toBe(value);
+    expect(token.toWrappedExactAmountOut(value)).toBe(value);
+    expect(token.toUnwrappedExactAmountIn(value)).toBe(value);
+    expect(token.toUnwrappedExactAmountOut(value)).toBe(value);
+  });
 
   test.prop([amount, decimals, decimals], { numRuns: 1_000 })(
-    "behavior: down round trips never create value",
+    'behavior: down round trips never create value',
     (value, wrappedDecimals, underlyingDecimals) => {
       const token = new ConstantWrappedToken(
         { address: WRAPPED, decimals: wrappedDecimals },
@@ -37,18 +35,10 @@ describe("ConstantWrappedToken", () => {
       );
 
       expect(
-        token.toUnwrappedExactAmountIn(
-          token.toWrappedExactAmountIn(value, 0n, "Down"),
-          0n,
-          "Down",
-        ),
+        token.toUnwrappedExactAmountIn(token.toWrappedExactAmountIn(value, 0n, 'Down'), 0n, 'Down'),
       ).toBeLessThanOrEqual(value);
       expect(
-        token.toWrappedExactAmountIn(
-          token.toUnwrappedExactAmountIn(value, 0n, "Down"),
-          0n,
-          "Down",
-        ),
+        token.toWrappedExactAmountIn(token.toUnwrappedExactAmountIn(value, 0n, 'Down'), 0n, 'Down'),
       ).toBeLessThanOrEqual(value);
     },
   );
@@ -67,7 +57,7 @@ describe("ConstantWrappedToken", () => {
       numRuns: 1_000,
     },
   )(
-    "behavior: exact-amount-out conversions are enough to receive the target",
+    'behavior: exact-amount-out conversions are enough to receive the target',
     (value, wrappedDecimals, underlyingDecimals) => {
       const token = new ConstantWrappedToken(
         { address: WRAPPED, decimals: wrappedDecimals },
@@ -83,7 +73,7 @@ describe("ConstantWrappedToken", () => {
     },
   );
 
-  test("behavior: pinned exact-amount-out examples round up to receive the target", () => {
+  test('behavior: pinned exact-amount-out examples round up to receive the target', () => {
     const value = 1_000_000_000_001n;
     const wrapped18Underlying6 = new ConstantWrappedToken(
       { address: WRAPPED, decimals: 18 },
@@ -91,8 +81,7 @@ describe("ConstantWrappedToken", () => {
       6,
     );
     const wrappedAmount = wrapped18Underlying6.toWrappedExactAmountOut(value);
-    const wrappedRoundTrip =
-      wrapped18Underlying6.toWrappedExactAmountIn(wrappedAmount);
+    const wrappedRoundTrip = wrapped18Underlying6.toWrappedExactAmountIn(wrappedAmount);
 
     expect(wrappedAmount).toBe(2n);
     expect(wrappedRoundTrip).toBeGreaterThanOrEqual(value);
@@ -103,10 +92,8 @@ describe("ConstantWrappedToken", () => {
       UNDERLYING,
       18,
     );
-    const unwrappedAmount =
-      wrapped6Underlying18.toUnwrappedExactAmountOut(value);
-    const unwrappedRoundTrip =
-      wrapped6Underlying18.toUnwrappedExactAmountIn(unwrappedAmount);
+    const unwrappedAmount = wrapped6Underlying18.toUnwrappedExactAmountOut(value);
+    const unwrappedRoundTrip = wrapped6Underlying18.toUnwrappedExactAmountIn(unwrappedAmount);
 
     expect(unwrappedAmount).toBe(2n);
     expect(unwrappedRoundTrip).toBeGreaterThanOrEqual(value);

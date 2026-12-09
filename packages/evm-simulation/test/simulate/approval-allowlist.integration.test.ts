@@ -1,13 +1,9 @@
-import { getChainAddresses, MarketParams } from "@morpho-org/blue-sdk";
-import { morphoViemExtension } from "@morpho-org/morpho-sdk";
-import { blueAbi } from "@morpho-org/morpho-sdk/abis";
-import { markets } from "@morpho-org/morpho-test";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+import { getChainAddresses, MarketParams } from '@morpho-org/blue-sdk';
+import { morphoViemExtension } from '@morpho-org/morpho-sdk';
+import { blueAbi } from '@morpho-org/morpho-sdk/abis';
+import { markets } from '@morpho-org/morpho-test';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   encodeAbiParameters,
@@ -17,18 +13,16 @@ import {
   isAddressEqual,
   maxUint256,
   parseUnits,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
 import {
   toSimulationAuthorizations,
   UnexpectedMorphoAuthorizationError,
   UnexpectedTokenApprovalError,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -36,21 +30,21 @@ const test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const CBBTC: Address = "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf";
-const STEAKHOUSE: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
-const UNKNOWN_SPENDER: Address = "0x0000000000000000000000000000000000000Bad";
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const CBBTC: Address = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';
+const STEAKHOUSE: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
+const UNKNOWN_SPENDER: Address = '0x0000000000000000000000000000000000000Bad';
 
 const CbbtcUsdcBlue = new MarketParams({
   collateralToken: CBBTC,
   loanToken: USDC,
-  oracle: "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
-  irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+  oracle: '0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a',
+  irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
   lltv: 860_000_000_000_000_000n,
 });
 
@@ -63,7 +57,7 @@ const expectTokenApprovalFailure = async (
     readonly token: Address;
     readonly owner: Address;
     readonly spender: Address;
-    readonly source: "event" | "authorization";
+    readonly source: 'event' | 'authorization';
   },
 ) => {
   const error = await simulation.then(
@@ -78,15 +72,11 @@ const expectTokenApprovalFailure = async (
   expect(isAddressEqual(error.spender, fields.spender)).toBe(true);
 };
 
-describe.sequential("simulate approval allowlist", () => {
-  test("rejects an unrelated-token approval alongside a vault deposit", async ({
-    client,
-  }) => {
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+describe.sequential('simulate approval allowlist', () => {
+  test('rejects an unrelated-token approval alongside a vault deposit', async ({ client }) => {
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morpho.vaultV1(STEAKHOUSE, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await vault.getData();
     const deposit = vault.deposit({
@@ -97,7 +87,7 @@ describe.sequential("simulate approval allowlist", () => {
       deadline: BigInt(Math.floor(Date.now() / 1_000)) + 3600n,
     });
     for (const requirement of await deposit.getRequirements()) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -110,7 +100,7 @@ describe.sequential("simulate approval allowlist", () => {
       to: CBBTC,
       data: encodeFunctionData({
         abi: erc20Abi,
-        functionName: "approve",
+        functionName: 'approve',
         args: [UNKNOWN_SPENDER, maxUint256],
       }),
     };
@@ -120,7 +110,7 @@ describe.sequential("simulate approval allowlist", () => {
         limits: {
           operations: [
             {
-              type: "vaultV1Deposit",
+              type: 'vaultV1Deposit',
               vault: STEAKHOUSE,
               quote: { assetsPaid: assets, sharesMinted: 1n },
               slippageTolerance: 0n,
@@ -141,19 +131,15 @@ describe.sequential("simulate approval allowlist", () => {
         token: CBBTC,
         owner: client.account.address,
         spender: UNKNOWN_SPENDER,
-        source: "event",
+        source: 'event',
       },
     );
   }, 120_000);
 
-  test("rejects an unknown-spender approval of the vault asset", async ({
-    client,
-  }) => {
-    const morpho = client.extend(
-      morphoViemExtension({ supportSignature: false }),
-    ).morpho;
+  test('rejects an unknown-spender approval of the vault asset', async ({ client }) => {
+    const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
     const vault = morpho.vaultV1(STEAKHOUSE, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await vault.getData();
     const deposit = vault.deposit({
@@ -164,7 +150,7 @@ describe.sequential("simulate approval allowlist", () => {
       deadline: BigInt(Math.floor(Date.now() / 1_000)) + 3600n,
     });
     for (const requirement of await deposit.getRequirements()) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -177,7 +163,7 @@ describe.sequential("simulate approval allowlist", () => {
       to: USDC,
       data: encodeFunctionData({
         abi: erc20Abi,
-        functionName: "approve",
+        functionName: 'approve',
         args: [UNKNOWN_SPENDER, maxUint256],
       }),
     };
@@ -187,7 +173,7 @@ describe.sequential("simulate approval allowlist", () => {
         limits: {
           operations: [
             {
-              type: "vaultV1Deposit",
+              type: 'vaultV1Deposit',
               vault: STEAKHOUSE,
               quote: { assetsPaid: assets, sharesMinted: 1n },
               slippageTolerance: 0n,
@@ -208,19 +194,19 @@ describe.sequential("simulate approval allowlist", () => {
         token: USDC,
         owner: client.account.address,
         spender: UNKNOWN_SPENDER,
-        source: "event",
+        source: 'event',
       },
     );
   }, 120_000);
 
-  test("rejects a Morpho authorization for an unknown address alongside a borrow", async ({
+  test('rejects a Morpho authorization for an unknown address alongside a borrow', async ({
     client,
   }) => {
     const morpho = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(CbbtcUsdcBlue, mainnet.id);
-    const collateralAssets = parseUnits("0.05", 8);
-    const borrowAssets = parseUnits("5", 6);
+    const collateralAssets = parseUnits('0.05', 8);
+    const borrowAssets = parseUnits('5', 6);
     await client.deal({ erc20: CBBTC, amount: collateralAssets });
 
     const action = morpho.supplyCollateralBorrow({
@@ -238,22 +224,18 @@ describe.sequential("simulate approval allowlist", () => {
     const addresses = getChainAddresses(mainnet.id)!;
     const tx = action.buildTx();
     const error = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow",
+            type: 'blueSupplyCollateralBorrow',
             marketId: CbbtcUsdcBlue.id,
             quote: {
               assetsReceived: borrowAssets,
               assetsPaid: collateralAssets,
               collateralSupplied: collateralAssets,
-              sharesMinted:
-                (await morpho.getMarketData()).toBorrowShares(
-                  borrowAssets,
-                  "Up",
-                ) * 2n,
+              sharesMinted: (await morpho.getMarketData()).toBorrowShares(borrowAssets, 'Up') * 2n,
             },
             slippageTolerance: 0n,
           },
@@ -265,7 +247,7 @@ describe.sequential("simulate approval allowlist", () => {
           to: addresses.blue,
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "setAuthorization",
+            functionName: 'setAuthorization',
             args: [UNKNOWN_SPENDER, true],
           }),
         },
@@ -284,11 +266,11 @@ describe.sequential("simulate approval allowlist", () => {
     expect(error).toMatchObject({
       authorizer: client.account.address,
       authorized: UNKNOWN_SPENDER,
-      source: "event",
+      source: 'event',
     });
   }, 120_000);
 
-  test("allows the collateral Approval re-emitted by a zero-collateral borrow", async ({
+  test('allows the collateral Approval re-emitted by a zero-collateral borrow', async ({
     client,
   }) => {
     const addresses = getChainAddresses(mainnet.id)!;
@@ -297,8 +279,8 @@ describe.sequential("simulate approval allowlist", () => {
     const market = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.blue(marketParams, mainnet.id);
-    const collateralAssets = parseUnits("0.1", 18);
-    const borrowAssets = parseUnits("5", 6);
+    const collateralAssets = parseUnits('0.1', 18);
+    const borrowAssets = parseUnits('5', 6);
 
     await client.deal({
       erc20: marketParams.collateralToken,
@@ -308,21 +290,21 @@ describe.sequential("simulate approval allowlist", () => {
       account: client.account,
       address: marketParams.collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [addresses.blue, maxUint256],
     });
     await client.writeContract({
       account: client.account,
       address: addresses.blue,
       abi: blueAbi,
-      functionName: "supplyCollateral",
-      args: [marketParams, collateralAssets, client.account.address, "0x"],
+      functionName: 'supplyCollateral',
+      args: [marketParams, collateralAssets, client.account.address, '0x'],
     });
     await client.writeContract({
       account: client.account,
       address: marketParams.collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [blueBundles, maxUint256],
     });
 
@@ -340,20 +322,16 @@ describe.sequential("simulate approval allowlist", () => {
     });
     const tx = action.buildTx();
     const result = await simulateOrThrow(configFor(client), {
-      mode: "preview",
+      mode: 'preview',
       authorizations,
       limits: {
         operations: [
           {
-            type: "blueBorrow",
+            type: 'blueBorrow',
             marketId: marketParams.id,
             quote: {
               assetsReceived: borrowAssets,
-              sharesMinted:
-                (await market.getMarketData()).toBorrowShares(
-                  borrowAssets,
-                  "Up",
-                ) * 2n,
+              sharesMinted: (await market.getMarketData()).toBorrowShares(borrowAssets, 'Up') * 2n,
             },
             slippageTolerance: 0n,
           },
@@ -371,12 +349,10 @@ describe.sequential("simulate approval allowlist", () => {
 
     const approvalTopics = encodeEventTopics({
       abi: erc20Abi,
-      eventName: "Approval",
+      eventName: 'Approval',
       args: { owner: client.account.address, spender: blueBundles },
     });
-    const approvalData = encodeAbiParameters([{ type: "uint256" }] as const, [
-      maxUint256,
-    ]);
+    const approvalData = encodeAbiParameters([{ type: 'uint256' }] as const, [maxUint256]);
     expect(
       result.calls
         .flatMap(({ logs }) => logs)
@@ -391,13 +367,11 @@ describe.sequential("simulate approval allowlist", () => {
     ).toBe(true);
   }, 120_000);
 
-  test("allows approve(0) for the derived VaultBundlesV1 spender", async ({
-    client,
-  }) => {
+  test('allows approve(0) for the derived VaultBundlesV1 spender', async ({ client }) => {
     const vault = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.vaultV1(STEAKHOUSE, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await vault.getData();
     const deposit = vault.deposit({
@@ -408,7 +382,7 @@ describe.sequential("simulate approval allowlist", () => {
       deadline: BigInt(Math.floor(Date.now() / 1_000)) + 3600n,
     });
     for (const requirement of await deposit.getRequirements()) {
-      if (!("to" in requirement)) continue;
+      if (!('to' in requirement)) continue;
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -422,7 +396,7 @@ describe.sequential("simulate approval allowlist", () => {
       limits: {
         operations: [
           {
-            type: "vaultV1Deposit",
+            type: 'vaultV1Deposit',
             vault: STEAKHOUSE,
             quote: { assetsPaid: assets, sharesMinted: 1n },
             slippageTolerance: 0n,
@@ -441,7 +415,7 @@ describe.sequential("simulate approval allowlist", () => {
           to: USDC,
           data: encodeFunctionData({
             abi: erc20Abi,
-            functionName: "approve",
+            functionName: 'approve',
             args: [addresses.bundles!.vaultBundlesV1!, 0n],
           }),
         },
@@ -450,13 +424,11 @@ describe.sequential("simulate approval allowlist", () => {
     expect(result.calls).toHaveLength(2);
   }, 120_000);
 
-  test("rejects an unrelated ERC-2612 preview permit spender", async ({
-    client,
-  }) => {
+  test('rejects an unrelated ERC-2612 preview permit spender', async ({ client }) => {
     const vault = client
       .extend(morphoViemExtension({ supportSignature: false }))
       .morpho.vaultV1(STEAKHOUSE, mainnet.id);
-    const assets = parseUnits("10", 6);
+    const assets = parseUnits('10', 6);
     await client.deal({ erc20: USDC, amount: assets });
     const vaultData = await vault.getData();
     const deposit = vault.deposit({
@@ -469,25 +441,25 @@ describe.sequential("simulate approval allowlist", () => {
     const transaction = deposit.buildTx();
     await expectTokenApprovalFailure(
       simulateOrThrow(configFor(client), {
-        mode: "preview",
+        mode: 'preview',
         authorizations: [
           {
-            type: "erc2612Permit",
+            type: 'erc2612Permit',
             typedData: {
               domain: {
-                name: "USD Coin",
-                version: "2",
+                name: 'USD Coin',
+                version: '2',
                 chainId: mainnet.id,
                 verifyingContract: USDC,
               },
-              primaryType: "Permit",
+              primaryType: 'Permit',
               types: {
                 Permit: [
-                  { name: "owner", type: "address" },
-                  { name: "spender", type: "address" },
-                  { name: "value", type: "uint256" },
-                  { name: "nonce", type: "uint256" },
-                  { name: "deadline", type: "uint256" },
+                  { name: 'owner', type: 'address' },
+                  { name: 'spender', type: 'address' },
+                  { name: 'value', type: 'uint256' },
+                  { name: 'nonce', type: 'uint256' },
+                  { name: 'deadline', type: 'uint256' },
                 ],
               },
               message: {
@@ -503,7 +475,7 @@ describe.sequential("simulate approval allowlist", () => {
         limits: {
           operations: [
             {
-              type: "vaultV1Deposit",
+              type: 'vaultV1Deposit',
               vault: STEAKHOUSE,
               quote: { assetsPaid: assets, sharesMinted: 1n },
               slippageTolerance: 0n,
@@ -523,7 +495,7 @@ describe.sequential("simulate approval allowlist", () => {
         token: USDC,
         owner: client.account.address,
         spender: UNKNOWN_SPENDER,
-        source: "authorization",
+        source: 'authorization',
       },
     );
   }, 120_000);

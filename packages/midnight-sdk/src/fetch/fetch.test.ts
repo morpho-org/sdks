@@ -1,9 +1,5 @@
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  type MockClientHandle,
-  mockRead,
-} from "@morpho-org/test/mock";
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, type MockClientHandle, mockRead } from '@morpho-org/test/mock';
 import {
   type Address,
   type ContractFunctionReturnType,
@@ -12,26 +8,24 @@ import {
   encodeFunctionResult,
   type Hex,
   numberToHex,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { addresses, createFixtures } from "../__test__/fixtures.js";
-import { midnightAbi } from "../abis.js";
-import { MarketUtils } from "../market/index.js";
-import { abi as getPositionAbi } from "../queries/GetPosition.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { addresses, createFixtures } from '../__test__/fixtures.js';
+import { midnightAbi } from '../abis.js';
+import { MarketUtils } from '../market/index.js';
+import { abi as getPositionAbi } from '../queries/GetPosition.js';
 import {
   fetchAccrualPosition,
   fetchMarket,
   fetchMarketParams,
   fetchPosition,
   fetchRatifierInfo,
-} from "./index.js";
+} from './index.js';
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const ecrecoverRatifier = getChainAddress(
-  ChainId.BaseMainnet,
-  "ecrecoverRatifier",
-);
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const ecrecoverRatifier = getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier');
 const { baseMarketParams, marketId } = createFixtures({
   midnight,
   ecrecoverRatifier,
@@ -39,23 +33,23 @@ const { baseMarketParams, marketId } = createFixtures({
 
 function mockDeploylessPosition(
   handle: MockClientHandle,
-  position: ContractFunctionReturnType<typeof getPositionAbi, "view", "query">,
+  position: ContractFunctionReturnType<typeof getPositionAbi, 'view', 'query'>,
 ) {
   const defaultRequest = handle.request.getMockImplementation();
   const result = encodeFunctionResult({
     abi: getPositionAbi,
-    functionName: "query",
+    functionName: 'query',
     result: position,
   });
 
   handle.request.mockImplementation(async (call) => {
-    if (call.method === "eth_call") {
+    if (call.method === 'eth_call') {
       const [tx] = (call.params ?? []) as [{ to?: Address; data?: Hex }];
-      if (tx?.to == null && typeof tx?.data === "string") return result;
+      if (tx?.to == null && typeof tx?.data === 'string') return result;
     }
 
     if (defaultRequest != null) return defaultRequest(call);
-    throw new TypeError("missing default mock request implementation");
+    throw new TypeError('missing default mock request implementation');
   });
 }
 
@@ -63,25 +57,25 @@ function mockDeploylessFailure(handle: MockClientHandle) {
   const defaultRequest = handle.request.getMockImplementation();
 
   handle.request.mockImplementation(async (call) => {
-    if (call.method === "eth_call") {
+    if (call.method === 'eth_call') {
       const [tx] = (call.params ?? []) as [{ to?: Address; data?: Hex }];
-      if (tx?.to == null && typeof tx?.data === "string") {
-        throw new TypeError("deployless unavailable");
+      if (tx?.to == null && typeof tx?.data === 'string') {
+        throw new TypeError('deployless unavailable');
       }
     }
 
     if (defaultRequest != null) return defaultRequest(call);
-    throw new TypeError("missing default mock request implementation");
+    throw new TypeError('missing default mock request implementation');
   });
 }
 
-describe("fetchMarketParams", () => {
-  test("default", async () => {
+describe('fetchMarketParams', () => {
+  test('default', async () => {
     const handle = createMockClient(base);
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "toMarket",
+      functionName: 'toMarket',
       result: MarketUtils.toStruct(baseMarketParams()),
     });
 
@@ -93,7 +87,7 @@ describe("fetchMarketParams", () => {
     expect(params.collateralParams[0]?.token).toBe(addresses.collateralToken);
   });
 
-  test("behavior: fetches chain id when client has no configured chain", async () => {
+  test('behavior: fetches chain id when client has no configured chain', async () => {
     const handle = createMockClient(base);
     const client = createClient({
       transport: custom({ request: handle.request }),
@@ -101,7 +95,7 @@ describe("fetchMarketParams", () => {
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "toMarket",
+      functionName: 'toMarket',
       result: MarketUtils.toStruct(baseMarketParams()),
     });
 
@@ -110,25 +104,23 @@ describe("fetchMarketParams", () => {
     });
 
     expect(params.loanToken).toBe(addresses.loanToken);
-    expect(
-      handle.request.mock.calls.some(([call]) => call.method === "eth_chainId"),
-    ).toBe(true);
+    expect(handle.request.mock.calls.some(([call]) => call.method === 'eth_chainId')).toBe(true);
   });
 });
 
-describe("fetchMarket", () => {
-  test("default", async () => {
+describe('fetchMarket', () => {
+  test('default', async () => {
     const handle = createMockClient(base);
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "toMarket",
+      functionName: 'toMarket',
       result: MarketUtils.toStruct(baseMarketParams()),
     });
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "marketState",
+      functionName: 'marketState',
       result: [1n, 2n, 3n, 4n, 5, 6, 7, 8, 9, 10, 11, 12, 4],
     });
 
@@ -143,8 +135,8 @@ describe("fetchMarket", () => {
   });
 });
 
-describe("fetchPosition", () => {
-  test("default", async () => {
+describe('fetchPosition', () => {
+  test('default', async () => {
     const handle = createMockClient(base);
     mockDeploylessPosition(handle, {
       credit: 1n,
@@ -153,9 +145,7 @@ describe("fetchPosition", () => {
       lastAccrual: 4n,
       debt: 5n,
       collateralBitmap: 6n,
-      collateral: Array.from({ length: 128 }, (_, index) =>
-        index === 0 ? 7n : 0n,
-      ),
+      collateral: Array.from({ length: 128 }, (_, index) => (index === 0 ? 7n : 0n)),
     });
 
     const position = await fetchPosition(handle.client, {
@@ -172,18 +162,18 @@ describe("fetchPosition", () => {
     expect(position.collateral[127]).toBe(0n);
   });
 
-  test("behavior: direct reads when deployless is disabled", async () => {
+  test('behavior: direct reads when deployless is disabled', async () => {
     const handle = createMockClient(base);
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "position",
+      functionName: 'position',
       result: [1n, 2n, 3n, 4n, 5n, 6n],
     });
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "collateral",
+      functionName: 'collateral',
       result: 7n,
     });
 
@@ -202,24 +192,24 @@ describe("fetchPosition", () => {
     expect(
       handle.request.mock.calls
         .map(([call]) => call)
-        .filter((call) => call.method === "eth_call")
-        .every((call) => call.params?.[1] === "0x7b"),
+        .filter((call) => call.method === 'eth_call')
+        .every((call) => call.params?.[1] === '0x7b'),
     ).toBe(true);
   });
 
-  test("behavior: falls back when deployless fails", async () => {
+  test('behavior: falls back when deployless fails', async () => {
     const handle = createMockClient(base);
     mockDeploylessFailure(handle);
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "position",
+      functionName: 'position',
       result: [1n, 2n, 3n, 4n, 5n, 6n],
     });
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "collateral",
+      functionName: 'collateral',
       result: 7n,
     });
 
@@ -232,7 +222,7 @@ describe("fetchPosition", () => {
     expect(position.collateral[127]).toBe(7n);
   });
 
-  test("error: forced deployless failure", async () => {
+  test('error: forced deployless failure', async () => {
     const handle = createMockClient(base);
     mockDeploylessFailure(handle);
 
@@ -240,14 +230,14 @@ describe("fetchPosition", () => {
       fetchPosition(handle.client, {
         marketId,
         user: addresses.taker,
-        deployless: "force",
+        deployless: 'force',
       }),
-    ).rejects.toThrow("deployless unavailable");
+    ).rejects.toThrow('deployless unavailable');
   });
 });
 
-describe("fetchAccrualPosition", () => {
-  test("behavior: returns a position that locally matches updatePositionView", async () => {
+describe('fetchAccrualPosition', () => {
+  test('behavior: returns a position that locally matches updatePositionView', async () => {
     const handle = createMockClient(base);
     mockDeploylessPosition(handle, {
       credit: 1_000n,
@@ -261,13 +251,13 @@ describe("fetchAccrualPosition", () => {
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "toMarket",
+      functionName: 'toMarket',
       result: MarketUtils.toStruct(baseMarketParams()),
     });
     mockRead(handle, {
       address: midnight,
       abi: midnightAbi,
-      functionName: "marketState",
+      functionName: 'marketState',
       result: [1_000n, 0n, 0n, 0n, 1, 2, 3, 4, 5, 6, 7, 10, 4],
     });
 
@@ -287,20 +277,20 @@ describe("fetchAccrualPosition", () => {
   });
 });
 
-describe("fetchRatifierInfo", () => {
-  test("behavior: EIP-7702 designator routes through Ecrecover", async () => {
+describe('fetchRatifierInfo', () => {
+  test('behavior: EIP-7702 designator routes through Ecrecover', async () => {
     const handle = createMockClient(base);
     handle.request.mockImplementation(async ({ method }) => {
-      if (method === "eth_getCode") return "0xef0100";
-      if (method === "eth_chainId") return numberToHex(base.id);
-      throw new TypeError("unexpected method");
+      if (method === 'eth_getCode') return '0xef0100';
+      if (method === 'eth_chainId') return numberToHex(base.id);
+      throw new TypeError('unexpected method');
     });
 
     const info = await fetchRatifierInfo(handle.client, {
       maker: addresses.maker,
     });
 
-    expect(info.type).toBe("ecrecover");
+    expect(info.type).toBe('ecrecover');
     expect(info.ratifier).toBe(ecrecoverRatifier);
   });
 });

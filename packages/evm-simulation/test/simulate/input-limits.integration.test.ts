@@ -1,10 +1,5 @@
-import {
-  getChainAddresses,
-  MarketParams,
-  MathLib,
-  marketParamsAbi,
-} from "@morpho-org/blue-sdk";
-import { morphoViemExtension } from "@morpho-org/morpho-sdk";
+import { getChainAddresses, MarketParams, MathLib, marketParamsAbi } from '@morpho-org/blue-sdk';
+import { morphoViemExtension } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   morphoMarketV1AdapterV2FactoryAbi,
@@ -12,13 +7,9 @@ import {
   vaultV2Abi,
   vaultV2BluePublicAllocatorAbi,
   vaultV2FactoryAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/abis';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   encodeAbiParameters,
@@ -32,9 +23,10 @@ import {
   maxUint256,
   parseEventLogs,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
 import {
   ConsumerLimitViolationError,
   type InputOperationLimit,
@@ -43,12 +35,9 @@ import {
   SlippageCheckUnavailableError,
   simulate,
   toSimulationAuthorizations,
-} from "../../src/index.js";
-import {
-  simulateOrThrowFirst,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
-import { seededMarketData, seededVaultData } from "../setup.js";
+} from '../../src/index.js';
+import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
+import { seededMarketData, seededVaultData } from '../setup.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -56,37 +45,29 @@ const test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const expectPositionWarningAndLimitViolation = (
-  report: SimulationInputReport,
-) => {
+const expectPositionWarningAndLimitViolation = (report: SimulationInputReport) => {
   expect(report.ok).toBe(false);
-  expect(!report.ok && report.failures).toContainEqual(
-    expect.any(ConsumerLimitViolationError),
-  );
-  expect(report.warnings.map(({ code }) => code)).toContain(
-    "UNEXPECTED_POSITION_CHANGE",
-  );
+  expect(!report.ok && report.failures).toContainEqual(expect.any(ConsumerLimitViolationError));
+  expect(report.warnings.map(({ code }) => code)).toContain('UNEXPECTED_POSITION_CHANGE');
 };
-const USDC: Address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
-const CBBTC: Address = "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf";
-const V1: Address = "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB";
-const V2: Address = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+const USDC: Address = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const CBBTC: Address = '0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf';
+const V1: Address = '0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB';
+const V2: Address = '0x04422053aDDbc9bB2759b248B574e3FCA76Bc145';
 const VAULT_BUNDLES_V1 = getChainAddresses(1).bundles!.vaultBundlesV1!;
 const marketParams = new MarketParams({
   collateralToken: CBBTC,
   loanToken: USDC,
-  oracle: "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
-  irm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+  oracle: '0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a',
+  irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
   lltv: 860_000_000_000_000_000n,
 });
-type Requirements = Parameters<
-  typeof toSimulationAuthorizations
->[0]["requirements"];
+type Requirements = Parameters<typeof toSimulationAuthorizations>[0]['requirements'];
 type Action = {
   getRequirements(): Promise<Requirements>;
   buildTx(): {
@@ -96,12 +77,9 @@ type Action = {
   };
 };
 
-async function execute(
-  client: AnvilTestClient<typeof mainnet>,
-  action: Action,
-) {
+async function execute(client: AnvilTestClient<typeof mainnet>, action: Action) {
   for (const requirement of await action.getRequirements()) {
-    if ("to" in requirement)
+    if ('to' in requirement)
       await client.sendTransaction({
         account: client.account,
         to: requirement.to,
@@ -128,7 +106,7 @@ async function govern(
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [data],
   });
   await client.sendTransaction({ to: vault, data });
@@ -136,15 +114,11 @@ async function govern(
 
 async function check(
   client: AnvilTestClient<typeof mainnet>,
-  [action, operation, wrongAmount]: readonly [
-    Action,
-    InputOperationLimit,
-    InputOperationLimit,
-  ],
+  [action, operation, wrongAmount]: readonly [Action, InputOperationLimit, InputOperationLimit],
 ) {
   const tx = action.buildTx();
   const params = {
-    mode: "preview" as const,
+    mode: 'preview' as const,
     authorizations: toSimulationAuthorizations({
       owner: client.account.address,
       requirements: await action.getRequirements(),
@@ -167,15 +141,15 @@ async function check(
   expect(result.simulationTxs).toHaveLength(1);
   expect(result.calls).toHaveLength(1);
   const reported = result.verification.limits;
-  expect(reported).not.toBe("none");
-  if (reported !== "none") {
+  expect(reported).not.toBe('none');
+  if (reported !== 'none') {
     expect(reported.operations[0]?.fieldChecks).toEqual(
       result.verification.operations[0]?.checkedLimits.fieldChecks,
     );
     expect(reported.operations[0]?.fieldChecks).toBeDefined();
-    expect(reported.operations[0]).not.toHaveProperty("derivedFields");
-    expect(reported.operations[0]).not.toHaveProperty("exactFields");
-    expect(reported.operations[0]).not.toHaveProperty("inactiveFields");
+    expect(reported.operations[0]).not.toHaveProperty('derivedFields');
+    expect(reported.operations[0]).not.toHaveProperty('exactFields');
+    expect(reported.operations[0]).not.toHaveProperty('inactiveFields');
   }
   await expect(
     simulateOrThrowFirst(config, {
@@ -184,23 +158,23 @@ async function check(
     }),
   ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   const wrongSubject =
-    "marketId" in operation
+    'marketId' in operation
       ? {
           ...operation,
           marketId: new MarketParams({
             ...marketParams,
-            oracle: "0xc7BE7593FD5453Db5AdcC1d7103f2211d4F2e40D",
+            oracle: '0xc7BE7593FD5453Db5AdcC1d7103f2211d4F2e40D',
           }).id,
         }
-      : operation.type === "vaultV1MigrateToV2"
+      : operation.type === 'vaultV1MigrateToV2'
         ? { ...operation, targetVault: V1 }
         : { ...operation, vault: operation.vault === V1 ? V2 : V1 };
   // Allow the bundle's real share approval so the operation check, not the approval check, rejects.
   const approvals =
-    "vault" in operation
+    'vault' in operation
       ? [
           {
-            type: "token" as const,
+            type: 'token' as const,
             token: operation.vault,
             owner: client.account.address,
             spender: VAULT_BUNDLES_V1,
@@ -219,24 +193,24 @@ async function check(
     ok: false,
     failures: expect.arrayContaining([
       expect.any(
-        operation.type === "vaultV1MigrateToV2"
+        operation.type === 'vaultV1MigrateToV2'
           ? SlippageCheckUnavailableError
           : ConsumerLimitViolationError,
       ),
     ]),
   });
   if (
-    operation.type === "vaultV1Withdraw" ||
-    operation.type === "vaultV2Withdraw" ||
-    operation.type === "blueWithdraw" ||
-    operation.type === "blueBorrow" ||
-    operation.type === "blueWithdrawCollateral" ||
-    operation.type === "blueRepayWithdrawCollateral"
+    operation.type === 'vaultV1Withdraw' ||
+    operation.type === 'vaultV2Withdraw' ||
+    operation.type === 'blueWithdraw' ||
+    operation.type === 'blueBorrow' ||
+    operation.type === 'blueWithdrawCollateral' ||
+    operation.type === 'blueRepayWithdrawCollateral'
   ) {
     const checkedQuote = result.verification.operations[0]!.checkedLimits.quote;
     const quote =
-      operation.type === "blueWithdrawCollateral" ||
-      operation.type === "blueRepayWithdrawCollateral"
+      operation.type === 'blueWithdrawCollateral' ||
+      operation.type === 'blueRepayWithdrawCollateral'
         ? { collateralWithdrawn: checkedQuote.collateralWithdrawn }
         : checkedQuote;
     await expect(
@@ -255,37 +229,29 @@ async function check(
     );
     expect(wrongQuotedSubjectReport).toMatchObject({
       ok: false,
-      failures: expect.arrayContaining([
-        expect.any(ConsumerLimitViolationError),
-      ]),
+      failures: expect.arrayContaining([expect.any(ConsumerLimitViolationError)]),
     });
   }
-  if (
-    operation.type === "vaultV1Redeem" ||
-    operation.type === "vaultV2Redeem"
-  ) {
+  if (operation.type === 'vaultV1Redeem' || operation.type === 'vaultV2Redeem') {
     await expect(
       simulateOrThrowFirst(config, {
         ...params,
         limits: {
-          operations: [
-            operation,
-            { ...operation, vault: operation.vault === V1 ? V2 : V1 },
-          ],
+          operations: [operation, { ...operation, vault: operation.vault === V1 ? V2 : V1 }],
         },
       }),
     ).rejects.toBeInstanceOf(SimulationValidationError);
   }
 }
 
-test("same-token combined Blue operations derive net wallets, including on-behalf positions", async ({
+test('same-token combined Blue operations derive net wallets, including on-behalf positions', async ({
   client,
 }) => {
   const params = new MarketParams({ ...marketParams, collateralToken: USDC });
   await client.writeContract({
     address: getChainAddresses(1).blue,
     abi: blueAbi,
-    functionName: "createMarket",
+    functionName: 'createMarket',
     args: [params],
   });
   const market = client
@@ -317,12 +283,12 @@ test("same-token combined Blue operations derive net wallets, including on-behal
   await check(client, [
     borrow,
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       marketId: params.id,
       inputs: { collateralAssets: 100_000_000n, borrowAssets: 50_000_000n },
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       marketId: params.id,
       inputs: { collateralAssets: 100_000_001n, borrowAssets: 50_000_000n },
     },
@@ -338,17 +304,17 @@ test("same-token combined Blue operations derive net wallets, including on-behal
   await check(client, [
     repay,
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       marketId: params.id,
       inputs: { repay: { assets: 20_000_000n }, collateralAssets: 30_000_000n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       marketId: params.id,
       inputs: { repay: { assets: 20_000_001n }, collateralAssets: 30_000_000n },
     },
   ]);
-  const account: Address = "0x0000000000000000000000000000000000000005";
+  const account: Address = '0x0000000000000000000000000000000000000005';
   const blue = getChainAddresses(1).blue;
   await client.setBalance({ address: account, value: 10n ** 18n });
   await client.impersonateAccount({ address: account });
@@ -356,25 +322,25 @@ test("same-token combined Blue operations derive net wallets, including on-behal
     account,
     address: blue,
     abi: blueAbi,
-    functionName: "setAuthorization",
+    functionName: 'setAuthorization',
     args: [userAddress, true],
   });
   await client.stopImpersonatingAccount({ address: account });
   await client.writeContract({
     address: USDC,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [blue, maxUint256],
   });
   const onBehalfBorrow = [
     encodeFunctionData({
       abi: blueAbi,
-      functionName: "supplyCollateral",
-      args: [params, 100_000_000n, account, "0x"],
+      functionName: 'supplyCollateral',
+      args: [params, 100_000_000n, account, '0x'],
     }),
     encodeFunctionData({
       abi: blueAbi,
-      functionName: "borrow",
+      functionName: 'borrow',
       args: [params, 25_000_000n, 0n, account, userAddress],
     }),
   ].map((data) => ({ from: userAddress, to: blue, data }));
@@ -385,7 +351,7 @@ test("same-token combined Blue operations derive net wallets, including on-behal
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow",
+            type: 'blueSupplyCollateralBorrow',
             marketId: params.id,
             account,
             inputs: {
@@ -402,12 +368,12 @@ test("same-token combined Blue operations derive net wallets, including on-behal
   const onBehalfRepay = [
     encodeFunctionData({
       abi: blueAbi,
-      functionName: "repay",
-      args: [params, 10_000_000n, 0n, account, "0x"],
+      functionName: 'repay',
+      args: [params, 10_000_000n, 0n, account, '0x'],
     }),
     encodeFunctionData({
       abi: blueAbi,
-      functionName: "withdrawCollateral",
+      functionName: 'withdrawCollateral',
       args: [params, 20_000_000n, account, userAddress],
     }),
   ].map((data) => ({ from: userAddress, to: blue, data }));
@@ -417,7 +383,7 @@ test("same-token combined Blue operations derive net wallets, including on-behal
       limits: {
         operations: [
           {
-            type: "blueRepayWithdrawCollateral",
+            type: 'blueRepayWithdrawCollateral',
             marketId: params.id,
             account,
             inputs: {
@@ -431,9 +397,7 @@ test("same-token combined Blue operations derive net wallets, including on-behal
   ).resolves.toBeDefined();
 }, 180_000);
 
-test("full and share-mode Blue repayments derive from live debt", async ({
-  client,
-}) => {
+test('full and share-mode Blue repayments derive from live debt', async ({ client }) => {
   const market = client
     .extend(morphoViemExtension({ supportSignature: false }))
     .morpho.blue(marketParams, 1);
@@ -473,7 +437,7 @@ test("full and share-mode Blue repayments derive from live debt", async ({
     });
     const combinedTx = combined.buildTx();
     const combinedParams = {
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations: toSimulationAuthorizations({
         owner: userAddress,
         requirements: await combined.getRequirements(),
@@ -489,9 +453,9 @@ test("full and share-mode Blue repayments derive from live debt", async ({
     };
     const config = simulationClientFor(client.transport.url, mainnet);
     const operation: InputOperationLimit = {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       marketId: marketParams.id,
-      inputs: { repay: fullRepay ? "full" : { shares }, collateralAssets: 1n },
+      inputs: { repay: fullRepay ? 'full' : { shares }, collateralAssets: 1n },
     };
     await expect(
       simulateOrThrowFirst(config, {
@@ -520,9 +484,9 @@ test("full and share-mode Blue repayments derive from live debt", async ({
   }
   await check(client, [
     market.repay({ userAddress, deadline, positionData, repayShares: shares }),
-    { type: "blueRepay", marketId: marketParams.id, inputs: { shares } },
+    { type: 'blueRepay', marketId: marketParams.id, inputs: { shares } },
     {
-      type: "blueRepay",
+      type: 'blueRepay',
       marketId: marketParams.id,
       inputs: { shares: shares + 1n },
     },
@@ -534,30 +498,23 @@ test("full and share-mode Blue repayments derive from live debt", async ({
     repayShares: maxUint256,
   });
   const tx = full.buildTx();
-  const result = await simulateOrThrowFirst(
-    simulationClientFor(client.transport.url, mainnet),
-    {
-      mode: "preview",
-      authorizations: toSimulationAuthorizations({
-        owner: userAddress,
-        requirements: await full.getRequirements(),
-      }),
-      transactions: [
-        { from: userAddress, to: tx.to, data: tx.data, value: tx.value },
-      ],
-      limits: {
-        operations: [
-          { type: "blueRepay", marketId: marketParams.id, inputs: "full" },
-        ],
-      },
+  const result = await simulateOrThrowFirst(simulationClientFor(client.transport.url, mainnet), {
+    mode: 'preview',
+    authorizations: toSimulationAuthorizations({
+      owner: userAddress,
+      requirements: await full.getRequirements(),
+    }),
+    transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
+    limits: {
+      operations: [{ type: 'blueRepay', marketId: marketParams.id, inputs: 'full' }],
     },
+  });
+  expect(result.verification.operations[0]?.checkedLimits.quote.sharesBurned).toBe(
+    positionData.borrowShares,
   );
-  expect(
-    result.verification.operations[0]?.checkedLimits.quote.sharesBurned,
-  ).toBe(positionData.borrowShares);
 });
 
-test("all Blue input-derived operations round-trip; amount and subject mismatches fail", async ({
+test('all Blue input-derived operations round-trip; amount and subject mismatches fail', async ({
   client,
 }) => {
   const market = client
@@ -593,24 +550,24 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
         ...common,
         assets: 1_000_000n,
       }),
-      { ...subject, type: "blueSupply", inputs: { assets: 1_000_000n } },
-      { ...subject, type: "blueSupply", inputs: { assets: 1_000_001n } },
+      { ...subject, type: 'blueSupply', inputs: { assets: 1_000_000n } },
+      { ...subject, type: 'blueSupply', inputs: { assets: 1_000_001n } },
     ],
     [
       market.withdraw({ ...common, positionData, assets: 1_000_000n }),
-      { ...subject, type: "blueWithdraw", inputs: { assets: 1_000_000n } },
-      { ...subject, type: "blueWithdraw", inputs: { assets: 1_000_001n } },
+      { ...subject, type: 'blueWithdraw', inputs: { assets: 1_000_000n } },
+      { ...subject, type: 'blueWithdraw', inputs: { assets: 1_000_001n } },
     ],
     [
       market.supplyCollateral({ ...common, collateralAssets: 100_000n }),
       {
         ...subject,
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         inputs: { assets: 100_000n },
       },
       {
         ...subject,
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         inputs: { assets: 100_001n },
       },
     ],
@@ -622,19 +579,19 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
       }),
       {
         ...subject,
-        type: "blueWithdrawCollateral",
+        type: 'blueWithdrawCollateral',
         inputs: { assets: 100_000n },
       },
       {
         ...subject,
-        type: "blueWithdrawCollateral",
+        type: 'blueWithdrawCollateral',
         inputs: { assets: 100_001n },
       },
     ],
     [
       market.borrow({ ...common, positionData, borrowAssets: 1_000_000n }),
-      { ...subject, type: "blueBorrow", inputs: { assets: 1_000_000n } },
-      { ...subject, type: "blueBorrow", inputs: { assets: 1_000_001n } },
+      { ...subject, type: 'blueBorrow', inputs: { assets: 1_000_000n } },
+      { ...subject, type: 'blueBorrow', inputs: { assets: 1_000_001n } },
     ],
     [
       market.repay({
@@ -643,8 +600,8 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
         deadline: BigInt(Math.floor(Date.now() / 1000)) + 3600n,
         repayAssets: 1_000_000n,
       }),
-      { ...subject, type: "blueRepay", inputs: { assets: 1_000_000n } },
-      { ...subject, type: "blueRepay", inputs: { assets: 1_000_001n } },
+      { ...subject, type: 'blueRepay', inputs: { assets: 1_000_000n } },
+      { ...subject, type: 'blueRepay', inputs: { assets: 1_000_001n } },
     ],
     [
       market.supplyCollateralBorrow({
@@ -655,12 +612,12 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
       }),
       {
         ...subject,
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         inputs: { collateralAssets: 100_000n, borrowAssets: 1_000_000n },
       },
       {
         ...subject,
-        type: "blueSupplyCollateralBorrow",
+        type: 'blueSupplyCollateralBorrow',
         inputs: { collateralAssets: 100_001n, borrowAssets: 1_000_000n },
       },
     ],
@@ -674,12 +631,12 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
       }),
       {
         ...subject,
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         inputs: { repay: { assets: 1_000_000n }, collateralAssets: 100_000n },
       },
       {
         ...subject,
-        type: "blueRepayWithdrawCollateral",
+        type: 'blueRepayWithdrawCollateral',
         inputs: { repay: { assets: 1_000_001n }, collateralAssets: 100_000n },
       },
     ],
@@ -688,7 +645,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
   const withdrawal = cases[3]![0];
   const withdrawalTx = withdrawal.buildTx();
   const params = {
-    mode: "preview" as const,
+    mode: 'preview' as const,
     authorizations: toSimulationAuthorizations({
       owner: userAddress,
       requirements: await withdrawal.getRequirements(),
@@ -705,7 +662,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
         to: getChainAddresses(1).blue,
         data: encodeFunctionData({
           abi: blueAbi,
-          functionName: "borrow",
+          functionName: 'borrow',
           args: [marketParams, 1_000_000n, 0n, userAddress, V1],
         }),
       },
@@ -729,7 +686,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
       limits: {
         operations: [
           {
-            type: "blueWithdrawCollateral",
+            type: 'blueWithdrawCollateral',
             marketId: marketParams.id,
             quote: { collateralWithdrawn: 100_000n, assetsReceived: 100_000n },
           },
@@ -739,9 +696,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
     { timeoutMs: 30_000 },
   );
   expect(quoteOnly.ok).toBe(true);
-  expect(quoteOnly.warnings.map(({ code }) => code)).toContain(
-    "UNEXPECTED_POSITION_CHANGE",
-  );
+  expect(quoteOnly.warnings.map(({ code }) => code)).toContain('UNEXPECTED_POSITION_CHANGE');
   const supplyWithdrawal = cases[1]![0];
   const supplyWithdrawalTx = supplyWithdrawal.buildTx();
   expectPositionWarningAndLimitViolation(
@@ -765,7 +720,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
             to: getChainAddresses(1).blue,
             data: encodeFunctionData({
               abi: blueAbi,
-              functionName: "withdrawCollateral",
+              functionName: 'withdrawCollateral',
               args: [marketParams, 1n, userAddress, V1],
             }),
           },
@@ -793,7 +748,7 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
               to: getChainAddresses(1).blue,
               data: encodeFunctionData({
                 abi: blueAbi,
-                functionName: "withdraw",
+                functionName: 'withdraw',
                 args: [marketParams, 1n, 0n, userAddress, V1],
               }),
             },
@@ -806,13 +761,13 @@ test("all Blue input-derived operations round-trip; amount and subject mismatche
   }
 }, 180_000);
 
-test("native input aliases verify real SDK wrapping and reject mismatched amounts", async ({
+test('native input aliases verify real SDK wrapping and reject mismatched amounts', async ({
   client,
 }) => {
   const nativeMarket = new MarketParams({
-    collateralToken: "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0",
-    loanToken: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
-    oracle: "0x2a01EB9496094dA03c4E364Def50f5aD1280AD72",
+    collateralToken: '0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0',
+    loanToken: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    oracle: '0x2a01EB9496094dA03c4E364Def50f5aD1280AD72',
     irm: marketParams.irm,
     lltv: 945_000_000_000_000_000n,
   });
@@ -832,17 +787,15 @@ test("native input aliases verify real SDK wrapping and reject mismatched amount
   const tx = action.buildTx();
   const config = simulationClientFor(client.transport.url, mainnet);
   const params = {
-    mode: "preview" as const,
+    mode: 'preview' as const,
     authorizations: toSimulationAuthorizations({
       owner: userAddress,
       requirements: await action.getRequirements(),
     }),
-    transactions: [
-      { from: userAddress, to: tx.to, data: tx.data, value: tx.value },
-    ],
+    transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
   };
   const limit = {
-    type: "blueSupply" as const,
+    type: 'blueSupply' as const,
     marketId: nativeMarket.id,
     inputs: { assets },
     assetPaid: ethAddress,
@@ -860,7 +813,7 @@ test("native input aliases verify real SDK wrapping and reject mismatched amount
     }),
   ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   const implicitLimit = {
-    type: "blueSupply" as const,
+    type: 'blueSupply' as const,
     marketId: nativeMarket.id,
     inputs: { assets },
   };
@@ -878,8 +831,8 @@ test("native input aliases verify real SDK wrapping and reject mismatched amount
         ...params.transactions,
         {
           from: userAddress,
-          to: "0x000000000000000000000000000000000000dEaD",
-          data: "0x",
+          to: '0x000000000000000000000000000000000000dEaD',
+          data: '0x',
           value: 1n,
         },
       ],
@@ -888,21 +841,16 @@ test("native input aliases verify real SDK wrapping and reject mismatched amount
   ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
 }, 180_000);
 
-test("borrows and withdrawals split across same-token markets fail while honest bundles pass", async ({
+test('borrows and withdrawals split across same-token markets fail while honest bundles pass', async ({
   client,
 }) => {
   const otherParams = new MarketParams({
     ...marketParams,
-    collateralToken: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
-    oracle: "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
+    collateralToken: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599',
+    oracle: '0xDddd770BADd886dF3864029e4B377B5F6a2B6b83',
   });
-  const morpho = client.extend(
-    morphoViemExtension({ supportSignature: false }),
-  ).morpho;
-  const markets = [
-    morpho.blue(marketParams, 1),
-    morpho.blue(otherParams, 1),
-  ] as const;
+  const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
+  const markets = [morpho.blue(marketParams, 1), morpho.blue(otherParams, 1)] as const;
   const userAddress = client.account.address;
   const common = {
     userAddress,
@@ -929,13 +877,9 @@ test("borrows and withdrawals split across same-token markets fail while honest 
   }
   const position = await markets[0].getPositionData(userAddress);
   const otherPosition = await markets[1].getPositionData(userAddress);
-  for (const type of [
-    "blueBorrow",
-    "blueSupplyCollateralBorrow",
-    "blueWithdraw",
-  ] as const) {
+  for (const type of ['blueBorrow', 'blueSupplyCollateralBorrow', 'blueWithdraw'] as const) {
     const operation: InputOperationLimit =
-      type === "blueSupplyCollateralBorrow"
+      type === 'blueSupplyCollateralBorrow'
         ? {
             type,
             marketId: marketParams.id,
@@ -943,13 +887,13 @@ test("borrows and withdrawals split across same-token markets fail while honest 
           }
         : { type, marketId: marketParams.id, inputs: { assets: 1_000_000n } };
     const honest =
-      type === "blueWithdraw"
+      type === 'blueWithdraw'
         ? markets[0].withdraw({
             ...common,
             positionData: position,
             assets: 1_000_000n,
           })
-        : type === "blueSupplyCollateralBorrow"
+        : type === 'blueSupplyCollateralBorrow'
           ? markets[0].supplyCollateralBorrow({
               ...common,
               positionData: position,
@@ -962,9 +906,9 @@ test("borrows and withdrawals split across same-token markets fail while honest 
               borrowAssets: 1_000_000n,
             });
     const tiny =
-      type === "blueWithdraw"
+      type === 'blueWithdraw'
         ? markets[0].withdraw({ ...common, positionData: position, assets: 1n })
-        : type === "blueSupplyCollateralBorrow"
+        : type === 'blueSupplyCollateralBorrow'
           ? markets[0].supplyCollateralBorrow({
               ...common,
               positionData: position,
@@ -977,7 +921,7 @@ test("borrows and withdrawals split across same-token markets fail while honest 
               borrowAssets: 1n,
             });
     const hidden =
-      type === "blueWithdraw"
+      type === 'blueWithdraw'
         ? markets[1].withdraw({
             ...common,
             positionData: otherPosition,
@@ -990,7 +934,7 @@ test("borrows and withdrawals split across same-token markets fail while honest 
           });
     // Both bundle legs share one Morpho authorization; repeated authorization reverts.
     for (const requirement of await honest.getRequirements())
-      if ("to" in requirement)
+      if ('to' in requirement)
         await client.sendTransaction({
           account: client.account,
           to: requirement.to,
@@ -1003,7 +947,7 @@ test("borrows and withdrawals split across same-token markets fail while honest 
       const report = await simulate(
         simulationClientFor(client.transport.url, mainnet),
         {
-          mode: "preview",
+          mode: 'preview',
           authorizations: toSimulationAuthorizations({
             owner: userAddress,
             requirements,
@@ -1023,29 +967,24 @@ test("borrows and withdrawals split across same-token markets fail while honest 
       );
       if (actions.length === 1) {
         expect(report.ok).toBe(true);
-        expect(report.warnings.map(({ code }) => code)).not.toContain(
-          "UNEXPECTED_POSITION_CHANGE",
-        );
+        expect(report.warnings.map(({ code }) => code)).not.toContain('UNEXPECTED_POSITION_CHANGE');
       } else expectPositionWarningAndLimitViolation(report);
     }
   }
 }, 180_000);
 
-test("V1/V2 inputs derive without builder metadata; overlapping redemption wallets fail", async ({
+test('V1/V2 inputs derive without builder metadata; overlapping redemption wallets fail', async ({
   client,
 }) => {
-  const morpho = client.extend(
-    morphoViemExtension({ supportSignature: false }),
-  ).morpho;
+  const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
   const userAddress = client.account.address;
   const deadline = BigInt(Math.floor(Date.now() / 1000)) + 3600n;
   await client.deal({ erc20: USDC, amount: 100_000_000n });
-  for (const version of ["v1", "v2"] as const) {
-    const vault = version === "v1" ? V1 : V2;
-    const entity =
-      version === "v1" ? morpho.vaultV1(vault, 1) : morpho.vaultV2(vault, 1);
+  for (const version of ['v1', 'v2'] as const) {
+    const vault = version === 'v1' ? V1 : V2;
+    const entity = version === 'v1' ? morpho.vaultV1(vault, 1) : morpho.vaultV2(vault, 1);
     const deposit =
-      version === "v1"
+      version === 'v1'
         ? morpho.vaultV1(vault, 1).deposit({
             amount: 10_000_000n,
             userAddress,
@@ -1058,7 +997,7 @@ test("V1/V2 inputs derive without builder metadata; overlapping redemption walle
             deadline,
             vaultData: await seededVaultData(client, morpho.vaultV2(vault, 1)),
           });
-    const depositType = version === "v1" ? "vaultV1Deposit" : "vaultV2Deposit";
+    const depositType = version === 'v1' ? 'vaultV1Deposit' : 'vaultV2Deposit';
     await check(client, [
       deposit,
       { type: depositType, vault, inputs: { assets: 10_000_000n } },
@@ -1066,7 +1005,7 @@ test("V1/V2 inputs derive without builder metadata; overlapping redemption walle
     ]);
     await execute(client, deposit);
     const withdraw =
-      version === "v1"
+      version === 'v1'
         ? morpho.vaultV1(vault, 1).withdraw({
             amount: 1_000_000n,
             userAddress,
@@ -1079,8 +1018,7 @@ test("V1/V2 inputs derive without builder metadata; overlapping redemption walle
             deadline,
             vaultData: await morpho.vaultV2(vault, 1).getData(),
           });
-    const withdrawType =
-      version === "v1" ? "vaultV1Withdraw" : "vaultV2Withdraw";
+    const withdrawType = version === 'v1' ? 'vaultV1Withdraw' : 'vaultV2Withdraw';
     await check(client, [
       withdraw,
       { type: withdrawType, vault, inputs: { assets: 1_000_000n } },
@@ -1090,10 +1028,10 @@ test("V1/V2 inputs derive without builder metadata; overlapping redemption walle
       (await client.readContract({
         address: vault,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [userAddress],
       })) / 10n;
-    const redeemType = version === "v1" ? "vaultV1Redeem" : "vaultV2Redeem";
+    const redeemType = version === 'v1' ? 'vaultV1Redeem' : 'vaultV2Redeem';
     await check(client, [
       entity.redeem({ shares, userAddress, deadline }),
       { type: redeemType, vault, inputs: { shares } },
@@ -1102,13 +1040,9 @@ test("V1/V2 inputs derive without builder metadata; overlapping redemption walle
   }
 }, 180_000);
 
-test("assets-mode migration rejects a different V1 source vault", async ({
-  client,
-}) => {
-  const actualSource: Address = "0xdd0f28e19C1780eb6396170735D45153D261490d";
-  const morpho = client.extend(
-    morphoViemExtension({ supportSignature: false }),
-  ).morpho;
+test('assets-mode migration rejects a different V1 source vault', async ({ client }) => {
+  const actualSource: Address = '0xdd0f28e19C1780eb6396170735D45153D261490d';
+  const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
   const source = morpho.vaultV1(actualSource, 1);
   const target = morpho.vaultV2(V2, 1);
   const userAddress = client.account.address;
@@ -1132,18 +1066,16 @@ test("assets-mode migration rejects a different V1 source vault", async ({
   });
   const tx = action.buildTx();
   const params = {
-    mode: "preview" as const,
+    mode: 'preview' as const,
     authorizations: toSimulationAuthorizations({
       owner: userAddress,
       requirements: await action.getRequirements(),
     }),
-    transactions: [
-      { from: userAddress, to: tx.to, data: tx.data, value: tx.value },
-    ],
+    transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
   };
   const config = simulationClientFor(client.transport.url, mainnet);
   const operation: InputOperationLimit = {
-    type: "vaultV1MigrateToV2",
+    type: 'vaultV1MigrateToV2',
     sourceVault: actualSource,
     targetVault: V2,
     inputs: { assets: 1_000_000n },
@@ -1162,7 +1094,7 @@ test("assets-mode migration rejects a different V1 source vault", async ({
         operations: [{ ...operation, sourceVault: V1 }],
         approvals: [
           {
-            type: "token",
+            type: 'token',
             token: actualSource,
             owner: userAddress,
             spender: VAULT_BUNDLES_V1,
@@ -1178,12 +1110,8 @@ test("assets-mode migration rejects a different V1 source vault", async ({
   });
 }, 180_000);
 
-test("migration derives both assets and shares modes, net of referral fee", async ({
-  client,
-}) => {
-  const morpho = client.extend(
-    morphoViemExtension({ supportSignature: false }),
-  ).morpho;
+test('migration derives both assets and shares modes, net of referral fee', async ({ client }) => {
+  const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
   const source = morpho.vaultV1(V1, 1);
   const target = morpho.vaultV2(V2, 1);
   const userAddress = client.account.address;
@@ -1202,7 +1130,7 @@ test("migration derives both assets and shares modes, net of referral fee", asyn
     (await client.readContract({
       address: V1,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [userAddress],
     })) / 10n;
   for (const inputs of [{ assets: 1_000_000n }, { shares }] as const) {
@@ -1214,10 +1142,10 @@ test("migration derives both assets and shares modes, net of referral fee", asyn
       sourceVault: await source.getData(),
       targetVault: await seededVaultData(client, target),
       referralFeePct: referralFee,
-      referralFeeRecipient: "0x000000000000000000000000000000000000dEaD",
+      referralFeeRecipient: '0x000000000000000000000000000000000000dEaD',
     });
     const operation: InputOperationLimit = {
-      type: "vaultV1MigrateToV2",
+      type: 'vaultV1MigrateToV2',
       sourceVault: V1,
       targetVault: V2,
       inputs,
@@ -1234,7 +1162,7 @@ test("migration derives both assets and shares modes, net of referral fee", asyn
   }
 }, 180_000);
 
-test("migration into a target holding the source fails closed on any adverse conversion shift", async ({
+test('migration into a target holding the source fails closed on any adverse conversion shift', async ({
   client,
 }) => {
   const userAddress = client.account.address;
@@ -1242,38 +1170,38 @@ test("migration into a target holding the source fails closed on any adverse con
   const creation = await client.writeContract({
     address: addresses.vaultV2Factory!,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [userAddress, USDC, zeroHash],
   });
   const receipt = await client.waitForTransactionReceipt({ hash: creation });
   const targetVault = parseEventLogs({
     abi: vaultV2FactoryAbi,
-    eventName: "CreateVaultV2",
+    eventName: 'CreateVaultV2',
     logs: receipt.logs,
   })[0]!.args.newVaultV2;
   await client.writeContract({
     address: targetVault,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [userAddress],
   });
   await client.writeContract({
     address: addresses.morphoVaultV1AdapterFactory!,
     abi: morphoVaultV1AdapterFactoryAbi,
-    functionName: "createMorphoVaultV1Adapter",
+    functionName: 'createMorphoVaultV1Adapter',
     args: [targetVault, V1],
   });
   const adapter = await client.readContract({
     address: addresses.morphoVaultV1AdapterFactory!,
     abi: morphoVaultV1AdapterFactoryAbi,
-    functionName: "morphoVaultV1Adapter",
+    functionName: 'morphoVaultV1Adapter',
     args: [targetVault, V1],
   });
   await govern(
     { client, vault: targetVault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "addAdapter",
+      functionName: 'addAdapter',
       args: [adapter],
     }),
   );
@@ -1281,19 +1209,16 @@ test("migration into a target holding the source fails closed on any adverse con
     { client, vault: targetVault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [userAddress, true],
     }),
   );
-  const cap = encodeAbiParameters(
-    [{ type: "string" }, { type: "address" }],
-    ["this", adapter],
-  );
+  const cap = encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', adapter]);
   await govern(
     { client, vault: targetVault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "increaseAbsoluteCap",
+      functionName: 'increaseAbsoluteCap',
       args: [cap, maxUint128],
     }),
   );
@@ -1301,40 +1226,38 @@ test("migration into a target holding the source fails closed on any adverse con
     { client, vault: targetVault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "increaseRelativeCap",
+      functionName: 'increaseRelativeCap',
       args: [cap, MathLib.WAD],
     }),
   );
   await client.writeContract({
     address: targetVault,
     abi: vaultV2Abi,
-    functionName: "setLiquidityAdapterAndData",
-    args: [adapter, "0x"],
+    functionName: 'setLiquidityAdapterAndData',
+    args: [adapter, '0x'],
   });
   await client.deal({ erc20: USDC, amount: 200_000_000n });
   await client.writeContract({
     address: USDC,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [targetVault, maxUint256],
   });
   await client.writeContract({
     address: targetVault,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [100_000_000n, userAddress],
   });
   expect(
     await client.readContract({
       address: V1,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [adapter],
     }),
   ).toBeGreaterThan(0n);
-  const morpho = client.extend(
-    morphoViemExtension({ supportSignature: false }),
-  ).morpho;
+  const morpho = client.extend(morphoViemExtension({ supportSignature: false })).morpho;
   const source = morpho.vaultV1(V1, 1);
   const deadline = BigInt(Math.floor(Date.now() / 1000)) + 3600n;
   await execute(
@@ -1363,21 +1286,19 @@ test("migration into a target holding the source fails closed on any adverse con
   const expected = await client.readContract({
     address: targetVault,
     abi: erc4626Abi,
-    functionName: "previewDeposit",
+    functionName: 'previewDeposit',
     args: [assets],
     blockNumber: block.number,
   });
   const params = {
-    mode: "preview" as const,
+    mode: 'preview' as const,
     blockNumber: block.number,
     authorizations,
-    transactions: [
-      { from: userAddress, to: tx.to, data: tx.data, value: tx.value },
-    ],
+    transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
   };
   const config = simulationClientFor(client.transport.url, mainnet);
   const operation: InputOperationLimit = {
-    type: "vaultV1MigrateToV2",
+    type: 'vaultV1MigrateToV2',
     sourceVault: V1,
     targetVault,
     inputs: { assets },
@@ -1390,7 +1311,7 @@ test("migration into a target holding the source fails closed on any adverse con
     .find(({ account }) => isAddressEqual(account, userAddress))
     ?.changes.find(({ token }) => isAddressEqual(token, targetVault))?.diff;
   expect(actual).toBeDefined();
-  console.info("migration target rounding", { expected, actual });
+  console.info('migration target rounding', { expected, actual });
   if (actual! < expected)
     await expect(
       simulateOrThrowFirst(config, {
@@ -1407,34 +1328,32 @@ test("migration into a target holding the source fails closed on any adverse con
     ).resolves.toBeDefined();
 }, 180_000);
 
-test("allocator penalties precede referral fees; undeclared charges fail", async ({
-  client,
-}) => {
+test('allocator penalties precede referral fees; undeclared charges fail', async ({ client }) => {
   const userAddress = client.account.address;
   const addresses = getChainAddresses(1);
   const allocator = addresses.vaultV2BluePublicAllocator!;
   const creation = await client.writeContract({
     address: addresses.vaultV2Factory!,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [userAddress, USDC, zeroHash],
   });
   const receipt = await client.waitForTransactionReceipt({ hash: creation });
   const vault = parseEventLogs({
     abi: vaultV2FactoryAbi,
-    eventName: "CreateVaultV2",
+    eventName: 'CreateVaultV2',
     logs: receipt.logs,
   })[0]!.args.newVaultV2;
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [userAddress],
   });
   const adapterTx = await client.writeContract({
     address: addresses.morphoMarketV1AdapterV2Factory!,
     abi: morphoMarketV1AdapterV2FactoryAbi,
-    functionName: "createMorphoMarketV1AdapterV2",
+    functionName: 'createMorphoMarketV1AdapterV2',
     args: [vault],
   });
   const adapterReceipt = await client.waitForTransactionReceipt({
@@ -1442,14 +1361,14 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
   });
   const adapter = parseEventLogs({
     abi: morphoMarketV1AdapterV2FactoryAbi,
-    eventName: "CreateMorphoMarketV1AdapterV2",
+    eventName: 'CreateMorphoMarketV1AdapterV2',
     logs: adapterReceipt.logs,
   })[0]!.args.morphoMarketV1AdapterV2;
   await govern(
     { client, vault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "addAdapter",
+      functionName: 'addAdapter',
       args: [adapter],
     }),
   );
@@ -1457,7 +1376,7 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
     { client, vault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [allocator, true],
     }),
   );
@@ -1465,22 +1384,16 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
     { client, vault },
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [userAddress, true],
     }),
   );
   const ids = [
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', adapter]),
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['collateralToken', CBBTC]),
     encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["this", adapter],
-    ),
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["collateralToken", CBBTC],
-    ),
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }, marketParamsAbi],
-      ["this/marketParams", adapter, marketParams],
+      [{ type: 'string' }, { type: 'address' }, marketParamsAbi],
+      ['this/marketParams', adapter, marketParams],
     ),
   ];
   for (const id of ids) {
@@ -1488,7 +1401,7 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
       { client, vault },
       encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
+        functionName: 'increaseAbsoluteCap',
         args: [id, maxUint128],
       }),
     );
@@ -1496,7 +1409,7 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
       { client, vault },
       encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseRelativeCap",
+        functionName: 'increaseRelativeCap',
         args: [id, MathLib.WAD],
       }),
     );
@@ -1504,39 +1417,39 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
   await client.writeContract({
     address: allocator,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "setIsActiveAdapter",
+    functionName: 'setIsActiveAdapter',
     args: [vault, adapter, true],
   });
   await client.writeContract({
     address: allocator,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "setAbsoluteCap",
+    functionName: 'setAbsoluteCap',
     args: [vault, adapter, marketParams, maxUint128],
   });
   await client.writeContract({
     address: allocator,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "setCanPullFromIdle",
+    functionName: 'setCanPullFromIdle',
     args: [vault, true],
   });
   const penalty = MathLib.WAD / 100n;
   await client.writeContract({
     address: allocator,
     abi: vaultV2BluePublicAllocatorAbi,
-    functionName: "setPenalty",
+    functionName: 'setPenalty',
     args: [vault, penalty],
   });
   await client.deal({ erc20: USDC, amount: 100_000_000n });
   await client.writeContract({
     address: USDC,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [vault, maxUint256],
   });
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [100_000_000n, userAddress],
   });
   await client.deal({ erc20: CBBTC, amount: 5_000_000n });
@@ -1561,16 +1474,11 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
     timestamp: block.timestamp,
     maxPenalty: penalty,
   });
-  const reallocation = discovery.reallocations.find(
-    ({ from }) => from.type === "idle",
-  )!;
+  const reallocation = discovery.reallocations.find(({ from }) => from.type === 'idle')!;
   expect(reallocation).toBeDefined();
-  const reallocationPenalty = MathLib.wMulUp(
-    reallocation.assets,
-    reallocation.penalty,
-  );
+  const reallocationPenalty = MathLib.wMulUp(reallocation.assets, reallocation.penalty);
   expect(reallocationPenalty).toBeGreaterThan(0n);
-  const referralFeeRecipient = "0x000000000000000000000000000000000000dEaD";
+  const referralFeeRecipient = '0x000000000000000000000000000000000000dEaD';
   const borrowAssets = 5_000_000n;
   for (const referralFee of [0n, MathLib.WAD / 100n]) {
     const action = market.borrow({
@@ -1585,18 +1493,16 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
     });
     const tx = action.buildTx();
     const params = {
-      mode: "preview" as const,
+      mode: 'preview' as const,
       authorizations: toSimulationAuthorizations({
         owner: userAddress,
         requirements: await action.getRequirements(),
       }),
-      transactions: [
-        { from: userAddress, to: tx.to, data: tx.data, value: tx.value },
-      ],
+      transactions: [{ from: userAddress, to: tx.to, data: tx.data, value: tx.value }],
     };
     const config = simulationClientFor(client.transport.url, mainnet);
     const operation: InputOperationLimit = {
-      type: "blueBorrow",
+      type: 'blueBorrow',
       marketId: marketParams.id,
       inputs: { assets: borrowAssets },
       reallocationPenalty,
@@ -1614,9 +1520,7 @@ test("allocator penalties precede referral fees; undeclared charges fail", async
     expect(assetsReceived).toBe(remaining - feeAssets);
     if (referralFee > 0n) {
       expect(feeAssets).toBeGreaterThan(0n);
-      expect(assetsReceived).not.toBe(
-        remaining - MathLib.wMulDown(borrowAssets, referralFee),
-      );
+      expect(assetsReceived).not.toBe(remaining - MathLib.wMulDown(borrowAssets, referralFee));
       expect(
         result.assetChanges
           .find(({ account }) => isAddressEqual(account, referralFeeRecipient))

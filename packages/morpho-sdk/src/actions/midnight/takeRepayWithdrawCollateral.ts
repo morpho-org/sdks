@@ -1,21 +1,20 @@
-import { type MarketInput, MarketUtils } from "@morpho-org/midnight-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, type Hex, maxUint256 } from "viem";
-import {
-  parseDeadline,
-  parseReferralFee,
-  parseUint256,
-} from "../../helpers/parse.js";
-import { parseMidnightNativeFunding } from "../../helpers/parseMidnight.js";
-import { validateMidnightAddress } from "../../helpers/validateMidnightAccount.js";
+import { type MarketInput, MarketUtils } from '@morpho-org/midnight-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, maxUint256 } from 'viem';
+
+import type { MidnightReferralFeeParams, MidnightTakeableOffer } from './types.js';
+
+import { parseDeadline, parseReferralFee, parseUint256 } from '../../helpers/parse.js';
+import { parseMidnightNativeFunding } from '../../helpers/parseMidnight.js';
+import { validateMidnightAddress } from '../../helpers/validateMidnightAccount.js';
 import {
   validateMidnightTakeableOfferBounds,
   validateMidnightUint128Field,
-} from "../../helpers/validateMidnightBounds.js";
-import { validateMidnightMarket } from "../../helpers/validateMidnightMarket.js";
-import { validateMidnightReceiver } from "../../helpers/validateMidnightReceiver.js";
-import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
-import { validateTakeableOffers } from "../../helpers/validateTakeableOffers.js";
+} from '../../helpers/validateMidnightBounds.js';
+import { validateMidnightMarket } from '../../helpers/validateMidnightMarket.js';
+import { validateMidnightReceiver } from '../../helpers/validateMidnightReceiver.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
+import { validateTakeableOffers } from '../../helpers/validateTakeableOffers.js';
 import {
   type Metadata,
   type MidnightBuyTarget,
@@ -24,16 +23,11 @@ import {
   NonPositiveInputError,
   type Transaction,
   UnboundedMidnightTakeInputError,
-} from "../../types/index.js";
-import { encodeMidnightTakeRepayWithdrawCollateral } from "./encode.js";
-import { snapshotMidnightTakeParams } from "./parse.js";
-import type {
-  MidnightReferralFeeParams,
-  MidnightTakeableOffer,
-} from "./types.js";
+} from '../../types/index.js';
+import { encodeMidnightTakeRepayWithdrawCollateral } from './encode.js';
+import { snapshotMidnightTakeParams } from './parse.js';
 /** Parameters for encoding a Midnight debt repayment through offers, then collateral withdrawals. */
-export interface MidnightTakeRepayWithdrawCollateralParams
-  extends MidnightReferralFeeParams {
+export interface MidnightTakeRepayWithdrawCollateralParams extends MidnightReferralFeeParams {
   readonly chainId: number;
   readonly market: MarketInput;
   /** Loan assets paid with a unit floor, or debt units repaid with a loan-asset cap. */
@@ -126,10 +120,16 @@ export interface MidnightTakeRepayWithdrawCollateralParams
  *   referral fee.
  * @example
  * ```ts
- * import { Time } from "@morpho-org/morpho-ts";
- * import { maxUint256 } from "viem";
  * import { midnightTakeRepayWithdrawCollateral } from "@morpho-org/morpho-sdk";
+ * import type { MidnightApiQuoteResult } from "@morpho-org/morpho-sdk/midnight-api";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import { createPublicClient, http, type Address, maxUint256 } from "viem";
+ * import { base } from "viem/chains";
  *
+ * declare const marketData: Market;
+ * declare const borrower: Address;
+ * declare const quote: MidnightApiQuoteResult;
+ * const client = createPublicClient({ chain: base, transport: http() });
  * const tx = midnightTakeRepayWithdrawCollateral({
  *   chainId: 8453,
  *   market: marketData.params,
@@ -146,28 +146,25 @@ export interface MidnightTakeRepayWithdrawCollateralParams
 export const midnightTakeRepayWithdrawCollateral = (
   params: MidnightTakeRepayWithdrawCollateralParams,
 ): Readonly<Transaction<MidnightTakeRepayWithdrawCollateralAction>> =>
-  encodeMidnightTakeRepayWithdrawCollateral(
-    parseMidnightTakeRepayWithdrawCollateral(params),
-  );
+  encodeMidnightTakeRepayWithdrawCollateral(parseMidnightTakeRepayWithdrawCollateral(params));
 
 const parsedTakeRepayWithdrawCollateral = Symbol();
 
 /** Owned TakeRepayWithdrawCollateral constraints: side/market/caps, target sentinel rules, bounded deadline, referral. @internal */
-export interface ParsedMidnightTakeRepayWithdrawCollateral
-  extends Omit<
-    MidnightTakeRepayWithdrawCollateralParams,
-    "market" | "target" | "takeableOffers" | "collateralWithdrawals"
-  > {
+export interface ParsedMidnightTakeRepayWithdrawCollateral extends Omit<
+  MidnightTakeRepayWithdrawCollateralParams,
+  'market' | 'target' | 'takeableOffers' | 'collateralWithdrawals'
+> {
   readonly market: ReturnType<typeof MarketUtils.toStruct>;
   readonly marketId: Hex;
-  readonly target: MidnightTakeRepayWithdrawCollateralParams["target"];
+  readonly target: MidnightTakeRepayWithdrawCollateralParams['target'];
   readonly takeableOffers: readonly MidnightTakeableOffer[];
   readonly deadline: bigint;
   readonly referralFeePct: bigint;
   readonly referralFeeRecipient: Address;
   readonly maxContinuousFee: bigint;
   readonly nativeFunding: ReturnType<typeof parseMidnightNativeFunding>;
-  readonly collateralWithdrawals: MidnightTakeRepayWithdrawCollateralParams["collateralWithdrawals"];
+  readonly collateralWithdrawals: MidnightTakeRepayWithdrawCollateralParams['collateralWithdrawals'];
   readonly [parsedTakeRepayWithdrawCollateral]: true;
 }
 
@@ -176,33 +173,27 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
   params: MidnightTakeRepayWithdrawCollateralParams,
 ): ParsedMidnightTakeRepayWithdrawCollateral => {
   const { market, target, takeableOffers } = params;
-  if (target.type === "assets" && target.assets <= 0n) {
-    throw new NonPositiveInputError("target.assets", target.assets);
+  if (target.type === 'assets' && target.assets <= 0n) {
+    throw new NonPositiveInputError('target.assets', target.assets);
   }
   // Reject markets from another chain deployment before checking offers against them.
   validateMidnightMarket({ market, chainId: params.chainId });
-  for (const [
-    index,
-    { collateralIndex, assets },
-  ] of params.collateralWithdrawals.entries()) {
+  for (const [index, { collateralIndex, assets }] of params.collateralWithdrawals.entries()) {
     // Validation only; rejects non-positive amounts.
     validatePositiveInput(`collateralWithdrawals[${index}].assets`, assets);
     if (assets !== maxUint256) {
-      validateMidnightUint128Field(
-        `collateralWithdrawals[${index}].assets`,
-        assets,
-      );
+      validateMidnightUint128Field(`collateralWithdrawals[${index}].assets`, assets);
     }
     // Throws UnknownCollateralIndexError when the index is not configured on the market.
     MarketUtils.getCollateralByIndex(market, collateralIndex);
   }
-  validateMidnightAddress("collateralReceiver", params.collateralReceiver);
+  validateMidnightAddress('collateralReceiver', params.collateralReceiver);
   if (params.collateralWithdrawals.length > 0) {
     // Rejects receivers that would strand the withdrawn collateral in a contract.
     validateMidnightReceiver({
       chainId: params.chainId,
       market,
-      field: "collateralReceiver",
+      field: 'collateralReceiver',
       receiver: params.collateralReceiver,
     });
   }
@@ -214,41 +205,32 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
   validateMidnightTakeableOfferBounds(takeableOffers);
 
   switch (target.type) {
-    case "assets": {
+    case 'assets': {
       // Validation only; rejects non-positive amounts.
-      validatePositiveInput("target.minUnits", target.minUnits);
-      validateMidnightUint128Field("target.assets", target.assets);
-      validateMidnightUint128Field("target.minUnits", target.minUnits);
+      validatePositiveInput('target.minUnits', target.minUnits);
+      validateMidnightUint128Field('target.assets', target.assets);
+      validateMidnightUint128Field('target.minUnits', target.minUnits);
       break;
     }
     default: {
       // Validation only; rejects non-positive amounts.
-      validatePositiveInput("target.units", target.units);
+      validatePositiveInput('target.units', target.units);
       // Validation only; rejects non-positive amounts.
-      validatePositiveInput("target.maxBuyerAssets", target.maxBuyerAssets);
+      validatePositiveInput('target.maxBuyerAssets', target.maxBuyerAssets);
       if (target.units !== maxUint256) {
-        validateMidnightUint128Field("target.units", target.units);
+        validateMidnightUint128Field('target.units', target.units);
       }
-      validateMidnightUint128Field(
-        "target.maxBuyerAssets",
-        target.maxBuyerAssets,
-      );
+      validateMidnightUint128Field('target.maxBuyerAssets', target.maxBuyerAssets);
       break;
     }
   }
-  const maxContinuousFee = parseUint256(
-    "maxContinuousFee",
-    params.maxContinuousFee,
-  );
+  const maxContinuousFee = parseUint256('maxContinuousFee', params.maxContinuousFee);
   if (params.deadline === maxUint256) {
-    throw new UnboundedMidnightTakeInputError("deadline");
+    throw new UnboundedMidnightTakeInputError('deadline');
   }
   const deadline = parseDeadline(params.deadline);
   if (params.referralFeeRecipient !== undefined) {
-    validateMidnightAddress(
-      "referralFeeRecipient",
-      params.referralFeeRecipient,
-    );
+    validateMidnightAddress('referralFeeRecipient', params.referralFeeRecipient);
   }
   const { referralFeePct, referralFeeRecipient } = parseReferralFee(params);
   if (referralFeePct > 0n) {
@@ -256,7 +238,7 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
     validateMidnightReceiver({
       chainId: params.chainId,
       market,
-      field: "referralFeeRecipient",
+      field: 'referralFeeRecipient',
       receiver: referralFeeRecipient,
     });
   }
@@ -267,14 +249,13 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
     pulls: [
       {
         token: marketStruct.loanToken,
-        assets:
-          target.type === "assets" ? target.assets : target.maxBuyerAssets,
+        assets: target.type === 'assets' ? target.assets : target.maxBuyerAssets,
       },
     ],
   });
 
   const snapshot = snapshotMidnightTakeParams({
-    direction: "buy",
+    direction: 'buy',
     market,
     target,
     takeableOffers,
@@ -291,12 +272,10 @@ export const parseMidnightTakeRepayWithdrawCollateral = (
     referralFeeRecipient,
     maxContinuousFee,
     nativeFunding,
-    collateralWithdrawals: params.collateralWithdrawals.map(
-      ({ collateralIndex, assets }) => ({
-        collateralIndex,
-        assets,
-      }),
-    ),
+    collateralWithdrawals: params.collateralWithdrawals.map(({ collateralIndex, assets }) => ({
+      collateralIndex,
+      assets,
+    })),
     [parsedTakeRepayWithdrawCollateral]: true as const,
   });
 };

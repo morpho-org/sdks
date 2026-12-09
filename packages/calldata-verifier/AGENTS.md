@@ -10,4 +10,5 @@
 - Names follow the Actions API: action ids (`vault_v2.deposit`), snake_case fields, `chain_id`.
 - Adding or modifying an action — including any Actions API action, SDK action, or transaction builder — must update both this decoder (`calldata-verifier`) and [`evm-simulation`](../evm-simulation/AGENTS.md) in the same PR: add or update the verification rule, README, and no-fork unit tests covering valid and tampered calldata. Add an intent type for a new action; update an existing intent type only when the action's request fields change. No per-endpoint branches in the rules.
 - Every rule has a passing test and a tampered test; every action has an e2e fixture.
+- See the scoped [drained Blue callback reuse exception](../../docs/EXCEPTIONS.md#drained-blue-callback-reuse-in-midnight-lend-publications) to the same-PR rule.
 - Public API changes ship a changeset; breaking changes need a major and an explicit reason.

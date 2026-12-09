@@ -1,3 +1,5 @@
+import type { Address, Hash } from 'viem';
+
 import {
   type AccrualVault,
   type AccrualVaultV2,
@@ -10,13 +12,10 @@ import {
   VaultV2MorphoMarketV1Adapter,
   VaultV2MorphoMarketV1AdapterV2,
   VaultV2MorphoVaultV1Adapter,
-} from "@morpho-org/blue-sdk";
-import type { Address, Hash } from "viem";
-import {
-  InsufficientDeadSharesError,
-  MissingDeadSharesDataError,
-} from "../types/error.js";
-import { MIN_DEAD_SHARES, MIN_VAULT_V2_DEAD_ASSETS } from "./constant.js";
+} from '@morpho-org/blue-sdk';
+
+import { InsufficientDeadSharesError, MissingDeadSharesDataError } from '../types/error.js';
+import { MIN_DEAD_SHARES, MIN_VAULT_V2_DEAD_ASSETS } from './constant.js';
 
 type DeadSharesPath = readonly (Address | Hash)[];
 
@@ -43,17 +42,17 @@ type DeadSharesPath = readonly (Address | Hash)[];
  * ```
  */
 export function validateBlueMarketDeadShares(
-  market: Pick<IMarket, "params" | "deadSupplyShares"> & { readonly id: Hash },
+  market: Pick<IMarket, 'params' | 'deadSupplyShares'> & { readonly id: Hash },
   path: DeadSharesPath = [],
 ): void {
   const entity = [...path, market.id];
   if (market.deadSupplyShares == null) {
-    throw new MissingDeadSharesDataError({ entity, field: "deadSupplyShares" });
+    throw new MissingDeadSharesDataError({ entity, field: 'deadSupplyShares' });
   }
   if (market.deadSupplyShares < MIN_DEAD_SHARES) {
     throw new InsufficientDeadSharesError({
       entity,
-      reason: "deadShares",
+      reason: 'deadShares',
       observed: market.deadSupplyShares,
       required: MIN_DEAD_SHARES,
     });
@@ -85,18 +84,15 @@ export function validateBlueMarketDeadShares(
  * // Returns void on success; throws if the snapshot fails the rule.
  * ```
  */
-export function validateVaultV1DeadShares(
-  vault: AccrualVault,
-  path: DeadSharesPath = [],
-): void {
+export function validateVaultV1DeadShares(vault: AccrualVault, path: DeadSharesPath = []): void {
   const entity = [...path, vault.address];
   if (vault.deadShares == null) {
-    throw new MissingDeadSharesDataError({ entity, field: "deadShares" });
+    throw new MissingDeadSharesDataError({ entity, field: 'deadShares' });
   }
   if (vault.deadShares < MIN_DEAD_SHARES) {
     throw new InsufficientDeadSharesError({
       entity,
-      reason: "deadShares",
+      reason: 'deadShares',
       observed: vault.deadShares,
       required: MIN_DEAD_SHARES,
     });
@@ -106,7 +102,7 @@ export function validateVaultV1DeadShares(
     if (allocation == null) {
       throw new MissingDeadSharesDataError({
         entity: [...entity, marketId],
-        field: "allocation",
+        field: 'allocation',
       });
     }
     validateBlueMarketDeadShares(allocation.position.market, entity);
@@ -140,25 +136,22 @@ export function validateVaultV1DeadShares(
  * // Returns void on success; throws if the snapshot fails the rule.
  * ```
  */
-export function validateVaultV2DeadShares(
-  vault: AccrualVaultV2,
-  path: DeadSharesPath = [],
-): void {
+export function validateVaultV2DeadShares(vault: AccrualVaultV2, path: DeadSharesPath = []): void {
   const entity = [...path, vault.address];
   const { deadShares, deadAssets, absoluteCaps } = vault;
   if (deadShares == null) {
-    throw new MissingDeadSharesDataError({ entity, field: "deadShares" });
+    throw new MissingDeadSharesDataError({ entity, field: 'deadShares' });
   }
   if (deadAssets == null) {
-    throw new MissingDeadSharesDataError({ entity, field: "deadAssets" });
+    throw new MissingDeadSharesDataError({ entity, field: 'deadAssets' });
   }
   if (absoluteCaps == null) {
-    throw new MissingDeadSharesDataError({ entity, field: "absoluteCaps" });
+    throw new MissingDeadSharesDataError({ entity, field: 'absoluteCaps' });
   }
   if (deadShares < MIN_DEAD_SHARES) {
     throw new InsufficientDeadSharesError({
       entity,
-      reason: "deadShares",
+      reason: 'deadShares',
       observed: deadShares,
       required: MIN_DEAD_SHARES,
     });
@@ -166,7 +159,7 @@ export function validateVaultV2DeadShares(
   if (deadAssets < MIN_VAULT_V2_DEAD_ASSETS) {
     throw new InsufficientDeadSharesError({
       entity,
-      reason: "deadAssets",
+      reason: 'deadAssets',
       observed: deadAssets,
       required: MIN_VAULT_V2_DEAD_ASSETS,
     });
@@ -177,7 +170,7 @@ export function validateVaultV2DeadShares(
   if (priceNumerator <= priceDenominator) {
     throw new InsufficientDeadSharesError({
       entity,
-      reason: "sharePrice",
+      reason: 'sharePrice',
       observed: priceNumerator,
       required: priceDenominator + 1n,
     });
@@ -192,7 +185,7 @@ export function validateVaultV2DeadShares(
   // has no allocation yet (the adapters only list markets they currently supply to).
   const liquidityAdapter = vault.accrualLiquidityAdapter;
   if (
-    vault.liquidityData === "0x" ||
+    vault.liquidityData === '0x' ||
     !(
       liquidityAdapter instanceof AccrualVaultV2MorphoMarketV1Adapter ||
       liquidityAdapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2
@@ -208,7 +201,7 @@ export function validateVaultV2DeadShares(
   if (!markets.some(({ id }) => id === liquidityMarketId)) {
     throw new MissingDeadSharesDataError({
       entity: [...entity, liquidityAdapter.address, liquidityMarketId],
-      field: "liquidityMarket",
+      field: 'liquidityMarket',
     });
   }
 }
@@ -221,7 +214,7 @@ function getDeadSharesAbsoluteCap(
     entity,
     adapter,
   }: {
-    readonly absoluteCaps: NonNullable<AccrualVaultV2["absoluteCaps"]>;
+    readonly absoluteCaps: NonNullable<AccrualVaultV2['absoluteCaps']>;
     readonly entity: DeadSharesPath;
     readonly adapter: Address;
   },
@@ -230,7 +223,7 @@ function getDeadSharesAbsoluteCap(
   if (cap == null) {
     throw new MissingDeadSharesDataError({
       entity: [...entity, adapter],
-      field: "absoluteCaps",
+      field: 'absoluteCaps',
     });
   }
   return cap;
@@ -238,12 +231,12 @@ function getDeadSharesAbsoluteCap(
 
 /** Checks the currently allocated positions of one supported adapter. @internal */
 function assertAdapterDeadShares(
-  adapter: AccrualVaultV2["accrualAdapters"][number],
+  adapter: AccrualVaultV2['accrualAdapters'][number],
   {
     absoluteCaps,
     entity,
   }: {
-    readonly absoluteCaps: NonNullable<AccrualVaultV2["absoluteCaps"]>;
+    readonly absoluteCaps: NonNullable<AccrualVaultV2['absoluteCaps']>;
     readonly entity: DeadSharesPath;
   },
 ): void {
@@ -263,7 +256,7 @@ function assertAdapterDeadShares(
       if (adapter.underlyingVaultV2Assets != null) {
         throw new MissingDeadSharesDataError({
           entity: [...entity, adapter.address, adapter.morphoVaultV1],
-          field: "adapter",
+          field: 'adapter',
         });
       }
       validateVaultV1DeadShares(adapter.accrualVaultV1, entity);
@@ -272,10 +265,7 @@ function assertAdapterDeadShares(
   }
   if (adapter instanceof AccrualVaultV2MorphoMarketV1Adapter) {
     for (const { market } of adapter.positions) {
-      const id = VaultV2MorphoMarketV1Adapter.adapterMarketCapId(
-        adapter.address,
-        market.params,
-      );
+      const id = VaultV2MorphoMarketV1Adapter.adapterMarketCapId(adapter.address, market.params);
       if (
         getDeadSharesAbsoluteCap(id, {
           absoluteCaps,
@@ -290,10 +280,7 @@ function assertAdapterDeadShares(
   }
   if (adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2) {
     for (const market of adapter.markets) {
-      const id = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(
-        adapter.address,
-        market.params,
-      );
+      const id = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter.address, market.params);
       if (
         getDeadSharesAbsoluteCap(id, {
           absoluteCaps,
@@ -308,6 +295,6 @@ function assertAdapterDeadShares(
   }
   throw new MissingDeadSharesDataError({
     entity: [...entity, adapter.address],
-    field: "adapter",
+    field: 'adapter',
   });
 }

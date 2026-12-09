@@ -1,9 +1,11 @@
-import { type Address, MathLib } from "@morpho-org/blue-sdk";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { encodeFunctionData, erc20Abi, maxUint256 } from "viem";
-import { capTokenApproval } from "../../../helpers/tokenApproval.js";
-import { validateRequirementSpender } from "../../../helpers/validateRequirementSpender.js";
-import type { ERC20ApprovalAction, Transaction } from "../../../types/index.js";
+import { type Address, MathLib } from '@morpho-org/blue-sdk';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { encodeFunctionData, erc20Abi, maxUint256 } from 'viem';
+
+import type { ERC20ApprovalAction, Transaction } from '../../../types/index.js';
+
+import { capTokenApproval } from '../../../helpers/tokenApproval.js';
+import { validateRequirementSpender } from '../../../helpers/validateRequirementSpender.js';
 
 /** Parameters for {@link encodeErc20Approval}. */
 interface EncodeErc20ApprovalParams {
@@ -21,9 +23,7 @@ export type Erc20ApprovalInput = Readonly<EncodeErc20ApprovalParams> & {
 };
 
 /** Checks the complete standalone approval before encoding. @internal */
-export const parseErc20Approval = (
-  params: EncodeErc20ApprovalParams,
-): Erc20ApprovalInput => {
+export const parseErc20Approval = (params: EncodeErc20ApprovalParams): Erc20ApprovalInput => {
   const input = {
     token: params.token,
     spender: params.spender,
@@ -34,13 +34,13 @@ export const parseErc20Approval = (
     chainId: input.chainId,
     spender: input.spender,
     allowed: [
-      "permit2",
-      "midnight",
-      "midnightBundlesV2",
-      "vaultExitBundlesV1",
-      "vaultBundlesV1",
-      "blueBundlesV1",
-      "zeroExLeverageBundlesV1",
+      'permit2',
+      'midnight',
+      'midnightBundlesV2',
+      'vaultExitBundlesV1',
+      'vaultBundlesV1',
+      'blueBundlesV1',
+      'zeroExLeverageBundlesV1',
     ],
   });
   return {
@@ -68,12 +68,14 @@ export const parseErc20Approval = (
  * @example
  * ```ts
  * import { encodeErc20Approval } from "@morpho-org/morpho-sdk";
+ * import { addressesRegistry, getChainAddress } from "@morpho-org/morpho-sdk/addresses";
+ * import { mainnet } from "viem/chains";
  *
  * const tx = encodeErc20Approval({
- *   token: USDC,
- *   spender: blueBundlesV1,
+ *   token: addressesRegistry[mainnet.id].usdc,
+ *   spender: getChainAddress(mainnet.id, "bundles.blueBundlesV1"),
  *   amount: 1_000_000n,
- *   chainId: 1,
+ *   chainId: mainnet.id,
  * });
  * // tx satisfies Readonly<Transaction<ERC20ApprovalAction>>
  * ```
@@ -95,12 +97,12 @@ export const encodeParsedErc20Approval = (
     to: token,
     data: encodeFunctionData({
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [spender, amountValue],
     }),
     value: 0n,
     action: {
-      type: "erc20Approval" as const,
+      type: 'erc20Approval' as const,
       args: { spender, amount: amountValue },
     },
   });

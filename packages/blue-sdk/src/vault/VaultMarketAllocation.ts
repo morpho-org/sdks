@@ -1,10 +1,7 @@
-import { MathLib } from "../math/index.js";
-import type { AccrualPosition } from "../position/index.js";
+import type { AccrualPosition } from '../position/index.js';
 
-import {
-  type IVaultMarketConfig,
-  VaultMarketConfig,
-} from "./VaultMarketConfig.js";
+import { MathLib } from '../math/index.js';
+import { type IVaultMarketConfig, VaultMarketConfig } from './VaultMarketConfig.js';
 
 /** Plain input shape for a vault allocation on one Morpho Blue market. */
 export interface IVaultMarketAllocation {

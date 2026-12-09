@@ -1,9 +1,9 @@
-import { registerZeroExLeverageBundle } from "@morpho-org/morpho-test/leverage";
+import { registerZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import {
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
-} from "@morpho-org/morpho-ts";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
+} from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import {
   type Address,
   createPublicClient,
@@ -19,13 +19,14 @@ import {
   pad,
   parseAbi,
   sliceHex,
-} from "viem";
-import { base } from "viem/chains";
-import { expect } from "vitest";
-import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from "../../src/abis.js";
-import { LEVERAGE_DEADLINE_WINDOW } from "../../src/index.js";
-import { zeroExRecording } from "../fixtures/zeroExRecordedQuotes.js";
-import { shipZeroExLeverageBundle } from "./shippedZeroExLeverageBundle.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from '../../src/abis.js';
+import { LEVERAGE_DEADLINE_WINDOW } from '../../src/index.js';
+import { zeroExRecording } from '../fixtures/zeroExRecordedQuotes.js';
+import { shipZeroExLeverageBundle } from './shippedZeroExLeverageBundle.js';
 
 /** Per-test timeout of the leverage round trips: a cold fork can take minutes to serve a 0x route's state. */
 export const leverageRoundTripTimeout = 300_000;
@@ -34,7 +35,7 @@ export const leverageRoundTripTimeout = 300_000;
 export const baseLeverageForkUrl =
   process.env.BASE_RPC_URL ??
   getErpcForkUrl(base.id, process.env.ERPC_SECRET) ??
-  "https://base-rpc.publicnode.com";
+  'https://base-rpc.publicnode.com';
 
 /**
  * Latest Base block when `ZEROEX_API_KEY` is set, where the live round trips' fork starts; the fork harness needs a
@@ -77,11 +78,7 @@ export const setZeroExQuoteDeadline = (data: Hex, deadline: bigint): Hex => {
   const replacement = pad(numberToHex(deadline)).slice(2);
   const rewrite = (action: Hex): Hex => {
     let hex = action.slice(2);
-    for (
-      let at = hex.indexOf(recorded);
-      at !== -1;
-      at = hex.indexOf(recorded, at + 1)
-    ) {
+    for (let at = hex.indexOf(recorded); at !== -1; at = hex.indexOf(recorded, at + 1)) {
       if (at % 2 === 0) {
         hex = hex.slice(0, at) + replacement + hex.slice(at + 64);
       }
@@ -90,7 +87,7 @@ export const setZeroExQuoteDeadline = (data: Hex, deadline: bigint): Hex => {
   };
   return encodeFunctionData({
     abi: zeroExAllowanceHolderAbi,
-    functionName: "exec",
+    functionName: 'exec',
     args: [
       execArgs[0],
       execArgs[1],
@@ -98,7 +95,7 @@ export const setZeroExQuoteDeadline = (data: Hex, deadline: bigint): Hex => {
       execArgs[3],
       encodeFunctionData({
         abi: zeroExSettlerAbi,
-        functionName: "execute",
+        functionName: 'execute',
         args: [slippage, actions.map((action) => rewrite(action as Hex)), zid],
       }),
     ],
@@ -120,16 +117,13 @@ export const recordedZeroExFetch =
   async (input) => {
     const url = new URL(String(input));
     onRequest?.(url);
-    const deadline = BigInt(url.searchParams.get("deadline") ?? "0");
+    const deadline = BigInt(url.searchParams.get('deadline') ?? '0');
     return new Response(
       JSON.stringify({
         ...response,
         transaction: {
           ...response.transaction,
-          data: setZeroExQuoteDeadline(
-            response.transaction.data as Hex,
-            deadline,
-          ),
+          data: setZeroExQuoteDeadline(response.transaction.data as Hex, deadline),
         },
       }),
       { status: 200 },
@@ -157,10 +151,7 @@ export const liveLeverageDeadline = async () =>
  * @param client - Fork client at the quote's block.
  * @param deadline - Deadline the live quote was fetched with.
  */
-export const mineLeverageDataBlock = async (
-  client: AnvilTestClient,
-  deadline: bigint,
-) => {
+export const mineLeverageDataBlock = async (client: AnvilTestClient, deadline: bigint) => {
   await client.setNextBlockTimestamp({
     timestamp: deadline - LEVERAGE_DEADLINE_WINDOW,
   });
@@ -194,10 +185,7 @@ export const registerRecordedZeroExLeverageBundle = (chainId: number) => {
  */
 export const readSwapRouterBalances = (
   client: AnvilTestClient,
-  {
-    tokens,
-    settler,
-  }: { readonly tokens: readonly Address[]; readonly settler: Address },
+  { tokens, settler }: { readonly tokens: readonly Address[]; readonly settler: Address },
 ) =>
   Promise.all(
     [ZERO_EX_ALLOWANCE_HOLDER_ADDRESS as Address, settler].flatMap((account) =>
@@ -205,7 +193,7 @@ export const readSwapRouterBalances = (
         client.readContract({
           address: token,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [account],
         }),
       ),
@@ -250,14 +238,14 @@ export const sendInNextBlockAs = async (
   // Mining runs the swap, which can read hundreds of cold fork slots: give it longer than the test client's
   // 30 s request timeout, and never retry it, so a slow fork cannot mine the block twice.
   await createTestClient({
-    mode: "anvil",
+    mode: 'anvil',
     chain: client.chain,
     transport: http(client.transport.url, { retryCount: 0, timeout: 120_000 }),
   }).mine({ blocks: 1 });
   await client.setAutomine(true);
   for (const hash of hashes) {
     const receipt = await client.getTransactionReceipt({ hash });
-    if (receipt.status !== "success") {
+    if (receipt.status !== 'success') {
       throw new Error(`transaction ${hash} reverted`);
     }
   }
@@ -270,14 +258,12 @@ export const sendInNextBlockAs = async (
  * the bundle, AllowanceHolder nor the Settler reads the registry when the swap runs.
  */
 export const pauseTakerSettler = async (client: AnvilTestClient) => {
-  const featureSlot = pad(
-    "0x24280742a05a11e9eb6e463dd88f5b0c4ed7130dc3dfa5228e250dab4cccc9b3",
-  );
+  const featureSlot = pad('0x24280742a05a11e9eb6e463dd88f5b0c4ed7130dc3dfa5228e250dab4cccc9b3');
   const ownerOf = () =>
     client.readContract({
       address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
-      abi: parseAbi(["function ownerOf(uint256) view returns (address)"]),
-      functionName: "ownerOf",
+      abi: parseAbi(['function ownerOf(uint256) view returns (address)']),
+      functionName: 'ownerOf',
       args: [2n],
     });
   await ownerOf();
@@ -285,7 +271,7 @@ export const pauseTakerSettler = async (client: AnvilTestClient) => {
     (await client.getStorageAt({
       address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,
       slot: featureSlot,
-    })) ?? "0x0",
+    })) ?? '0x0',
   );
   await client.setStorageAt({
     address: ZERO_EX_SETTLER_REGISTRY_ADDRESS,

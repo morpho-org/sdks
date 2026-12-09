@@ -1,19 +1,20 @@
-import { BASE_FORK_BLOCK, getErpcForkUrl } from "@morpho-org/test";
+import { BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import {
   classifyError,
   createFaultProxy,
   expectFailClosed,
   type FaultProxy,
   fault,
-} from "@morpho-org/test/chaos";
-import { createViemTest } from "@morpho-org/test/vitest";
-import { type Chain, createClient, http, maxUint256, parseUnits } from "viem";
-import { base, mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import { ChainIdMismatchError, morphoViemExtension } from "../../src/index.js";
-import { CbbtcUsdcBlue, deadSeededMarketData } from "../fixtures/blue.js";
-import { KeyrockUsdcVaultV2 } from "../fixtures/vaultV2.js";
-import { test as mainnetTest } from "../setup.js";
+} from '@morpho-org/test/chaos';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Chain, createClient, http, maxUint256, parseUnits } from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { ChainIdMismatchError, morphoViemExtension } from '../../src/index.js';
+import { CbbtcUsdcBlue, deadSeededMarketData } from '../fixtures/blue.js';
+import { KeyrockUsdcVaultV2 } from '../fixtures/vaultV2.js';
+import { test as mainnetTest } from '../setup.js';
 
 const baseTest = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -21,7 +22,7 @@ const baseTest = createViemTest(base, {
   stepsTracing: false,
 });
 
-const USER = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+const USER = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
 /** A client that declares `chain` while its honest transport serves another fork. */
 const mismatchedClient = async (
@@ -38,22 +39,20 @@ const mismatchedClient = async (
 };
 
 const downstreamCalls = (proxy: FaultProxy) =>
-  proxy.log.filter(({ method }) => method !== "eth_chainId");
+  proxy.log.filter(({ method }) => method !== 'eth_chainId');
 
 const expectChainMismatch = async (
   promise: Promise<unknown>,
   { observed, expected }: { observed: number; expected: number },
 ) => {
-  const error = await expectFailClosed(promise, "chain");
+  const error = await expectFailClosed(promise, 'chain');
   expect(error).toBeInstanceOf(ChainIdMismatchError);
-  expect(error.message).toBe(
-    `Chain ID mismatch between client: ${observed} and args: ${expected}`,
-  );
+  expect(error.message).toBe(`Chain ID mismatch between client: ${observed} and args: ${expected}`);
 };
 
-describe("chaos: S5 wrong chain", () => {
+describe('chaos: S5 wrong chain', () => {
   baseTest(
-    "blue supply on a mainnet-declared client over Base rejects before any Requirement",
+    'blue supply on a mainnet-declared client over Base rejects before any Requirement',
     async ({ client: baseFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: baseFork.transport.url! },
@@ -62,7 +61,7 @@ describe("chaos: S5 wrong chain", () => {
       const action = client.morpho.blue(CbbtcUsdcBlue, mainnet.id).supply({
         userAddress: USER,
         marketData: deadSeededMarketData(CbbtcUsdcBlue),
-        assets: parseUnits("10", 6),
+        assets: parseUnits('10', 6),
         deadline: maxUint256,
       });
 
@@ -71,15 +70,15 @@ describe("chaos: S5 wrong chain", () => {
         expected: mainnet.id,
       });
       expect(proxy.log).toEqual([
-        { method: "eth_getCode", outcome: "forwarded" },
-        { method: "eth_getCode", outcome: "forwarded" },
-        { method: "eth_chainId", outcome: "forwarded" },
+        { method: 'eth_getCode', outcome: 'forwarded' },
+        { method: 'eth_getCode', outcome: 'forwarded' },
+        { method: 'eth_chainId', outcome: 'forwarded' },
       ]);
     },
   );
 
   baseTest(
-    "blue borrow on a mainnet-declared client over Base rejects the reads it is built from",
+    'blue borrow on a mainnet-declared client over Base rejects the reads it is built from',
     async ({ client: baseFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: baseFork.transport.url! },
@@ -101,7 +100,7 @@ describe("chaos: S5 wrong chain", () => {
   );
 
   baseTest(
-    "blue reallocation data on a mainnet-declared client over Base rejects before any read",
+    'blue reallocation data on a mainnet-declared client over Base rejects before any read',
     async ({ client: baseFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: baseFork.transport.url! },
@@ -116,23 +115,18 @@ describe("chaos: S5 wrong chain", () => {
         }),
         { observed: base.id, expected: mainnet.id },
       );
-      expect(proxy.log).toEqual([
-        { method: "eth_chainId", outcome: "forwarded" },
-      ]);
+      expect(proxy.log).toEqual([{ method: 'eth_chainId', outcome: 'forwarded' }]);
     },
   );
 
   baseTest(
-    "vault V2 deposit on a mainnet-declared client over Base rejects its vault read",
+    'vault V2 deposit on a mainnet-declared client over Base rejects its vault read',
     async ({ client: baseFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: baseFork.transport.url! },
         onTestFinished,
       );
-      const vault = client.morpho.vaultV2(
-        KeyrockUsdcVaultV2.address,
-        mainnet.id,
-      );
+      const vault = client.morpho.vaultV2(KeyrockUsdcVaultV2.address, mainnet.id);
 
       await expectChainMismatch(vault.getData(), {
         observed: base.id,
@@ -143,7 +137,7 @@ describe("chaos: S5 wrong chain", () => {
   );
 
   mainnetTest(
-    "a Base-declared client over a mainnet transport rejects before any read",
+    'a Base-declared client over a mainnet transport rejects before any read',
     async ({ client: mainnetFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: base, forkUrl: mainnetFork.transport.url! },
@@ -160,7 +154,7 @@ describe("chaos: S5 wrong chain", () => {
   );
 
   mainnetTest(
-    "observes eth_chainId once per flow instead of caching it",
+    'observes eth_chainId once per flow instead of caching it',
     async ({ client: mainnetFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: mainnetFork.transport.url! },
@@ -172,7 +166,7 @@ describe("chaos: S5 wrong chain", () => {
       const firstFlowCalls = proxy.log.length;
       proxy.setFaults([
         {
-          method: "eth_chainId",
+          method: 'eth_chainId',
           fault: fault.rawBody('{"jsonrpc":"2.0","id":0,"result":"0x2105"}'),
         },
       ]);
@@ -181,13 +175,13 @@ describe("chaos: S5 wrong chain", () => {
         expected: mainnet.id,
       });
       expect(proxy.log.slice(firstFlowCalls)).toEqual([
-        { method: "eth_chainId", outcome: "rawBody" },
+        { method: 'eth_chainId', outcome: 'rawBody' },
       ]);
     },
   );
 
   baseTest(
-    "accepted residual: provider lying about eth_chainId",
+    'accepted residual: provider lying about eth_chainId',
     async ({ client: baseFork, onTestFinished }) => {
       const { client, proxy } = await mismatchedClient(
         { chain: mainnet, forkUrl: baseFork.transport.url! },
@@ -195,7 +189,7 @@ describe("chaos: S5 wrong chain", () => {
       );
       proxy.setFaults([
         {
-          method: "eth_chainId",
+          method: 'eth_chainId',
           fault: fault.rawBody('{"jsonrpc":"2.0","id":0,"result":"0x1"}'),
         },
       ]);
@@ -210,10 +204,10 @@ describe("chaos: S5 wrong chain", () => {
           (error: unknown) => error,
         );
       expect(outcome).not.toBeInstanceOf(ChainIdMismatchError);
-      expect(classifyError(outcome)).not.toBe("chain");
+      expect(classifyError(outcome)).not.toBe('chain');
       expect(proxy.log[0]).toEqual({
-        method: "eth_chainId",
-        outcome: "rawBody",
+        method: 'eth_chainId',
+        outcome: 'rawBody',
       });
       expect(downstreamCalls(proxy).length).toBeGreaterThan(0);
     },

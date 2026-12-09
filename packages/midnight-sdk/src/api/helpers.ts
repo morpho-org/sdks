@@ -1,4 +1,4 @@
-import { BLUE_API_BASE_URL, isHexEqual } from "@morpho-org/morpho-ts";
+import { BLUE_API_BASE_URL, isHexEqual } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Hash,
@@ -7,16 +7,17 @@ import {
   isHex,
   maxUint256,
   zeroAddress,
-} from "viem";
+} from 'viem';
+
 import {
   InvalidMidnightApiResponseError,
   InvalidOfferParameterError,
   MidnightApiError,
-} from "../errors.js";
-import { MarketUtils } from "../market/index.js";
-import { TickLib } from "../math/index.js";
-import { OfferUtils } from "../offers/index.js";
-import { version } from "../version.js";
+} from '../errors.js';
+import { MarketUtils } from '../market/index.js';
+import { TickLib } from '../math/index.js';
+import { OfferUtils } from '../offers/index.js';
+import { version } from '../version.js';
 import {
   type ApiBookMarketResponse,
   type ApiCollateralResponse,
@@ -30,9 +31,9 @@ import {
   type MidnightApiCollateral,
   type MidnightApiPriceLevel,
   type MidnightApiTake,
-} from "./types.js";
+} from './types.js';
 
-const DEFAULT_MIDNIGHT_API_URL = new URL("/v0/midnight", BLUE_API_BASE_URL);
+const DEFAULT_MIDNIGHT_API_URL = new URL('/v0/midnight', BLUE_API_BASE_URL);
 const MAX_UINT256_DECIMAL_LENGTH = maxUint256.toString().length;
 
 /** @internal Sends one Midnight API request and maps non-2xx responses to SDK errors. */
@@ -40,17 +41,15 @@ export async function requestMidnightApi<Response = unknown>(
   params: ApiRequestParams,
 ): Promise<Response> {
   const baseUrl = new URL(params.baseUrl ?? DEFAULT_MIDNIGHT_API_URL);
-  baseUrl.search = "";
-  baseUrl.hash = "";
-  if (!baseUrl.pathname.endsWith("/")) {
+  baseUrl.search = '';
+  baseUrl.hash = '';
+  if (!baseUrl.pathname.endsWith('/')) {
     baseUrl.pathname = `${baseUrl.pathname}/`;
   }
-  const relativePath = params.path.startsWith("/")
-    ? params.path.slice(1)
-    : params.path;
+  const relativePath = params.path.startsWith('/') ? params.path.slice(1) : params.path;
   const url = new URL(relativePath, baseUrl);
-  url.search = "";
-  url.hash = "";
+  url.search = '';
+  url.hash = '';
   if (params.query != null) {
     for (const [key, value] of Object.entries(params.query)) {
       if (value === undefined) {
@@ -60,28 +59,24 @@ export async function requestMidnightApi<Response = unknown>(
         continue;
       }
       if (Array.isArray(value)) {
-        url.searchParams.set(key, value.map(String).join(","));
+        url.searchParams.set(key, value.map(String).join(','));
       } else {
-        url.searchParams.set(
-          key,
-          value instanceof Date ? value.toISOString() : String(value),
-        );
+        url.searchParams.set(key, value instanceof Date ? value.toISOString() : String(value));
       }
     }
   }
   const headers = new Headers(params.request?.headers);
   if (params.body !== undefined) {
-    headers.set("Content-Type", "application/json");
+    headers.set('Content-Type', 'application/json');
   }
-  headers.set("sdk-version", version);
+  headers.set('sdk-version', version);
 
   const init: RequestInit = {
     ...params.request,
     method: params.method,
     headers,
   };
-  init.body =
-    params.body === undefined ? undefined : JSON.stringify(params.body);
+  init.body = params.body === undefined ? undefined : JSON.stringify(params.body);
 
   const response = await (params.fetch ?? globalThis.fetch)(url, init);
   let json: unknown;
@@ -91,7 +86,7 @@ export async function requestMidnightApi<Response = unknown>(
   } catch (error) {
     if (response.ok) {
       throw new InvalidMidnightApiResponseError(
-        "Midnight API success response did not contain valid JSON.",
+        'Midnight API success response did not contain valid JSON.',
         { cause: error },
       );
     }
@@ -100,16 +95,14 @@ export async function requestMidnightApi<Response = unknown>(
   }
 
   if (!response.ok) {
-    const error =
-      isRecord(json) && isRecord(json.error) ? json.error : undefined;
+    const error = isRecord(json) && isRecord(json.error) ? json.error : undefined;
 
     throw new MidnightApiError({
       status: response.status,
-      code: typeof error?.code === "string" ? error.code : undefined,
-      message: typeof error?.message === "string" ? error.message : undefined,
-      details: error != null && "details" in error ? error.details : undefined,
-      requestId:
-        typeof error?.request_id === "string" ? error.request_id : undefined,
+      code: typeof error?.code === 'string' ? error.code : undefined,
+      message: typeof error?.message === 'string' ? error.message : undefined,
+      details: error != null && 'details' in error ? error.details : undefined,
+      requestId: typeof error?.request_id === 'string' ? error.request_id : undefined,
       cause: jsonParseError,
     });
   }
@@ -121,16 +114,13 @@ export async function requestMidnightApi<Response = unknown>(
 export function buildBookPath(params: {
   readonly marketId: Hash;
   readonly side?: MidnightApiBookSide;
-  readonly suffix?: "quote" | "takeable-offers";
+  readonly suffix?: 'quote' | 'takeable-offers';
 }) {
-  const segments = [
-    "books",
-    params.marketId,
-    params.side,
-    params.suffix,
-  ].filter((segment): segment is string => segment !== undefined);
+  const segments = ['books', params.marketId, params.side, params.suffix].filter(
+    (segment): segment is string => segment !== undefined,
+  );
 
-  return segments.map(encodeURIComponent).join("/");
+  return segments.map(encodeURIComponent).join('/');
 }
 
 /**
@@ -144,11 +134,9 @@ export function buildBookPath(params: {
  */
 function mapBookMarket(book: ApiBookMarketResponse): MidnightApiBookMarket {
   // Validate the response shape before reading its fields.
-  requireObject(book, "book");
-  if (typeof book.market_id !== "string") {
-    throw new InvalidMidnightApiResponseError(
-      "Midnight API book market_id is not a string.",
-    );
+  requireObject(book, 'book');
+  if (typeof book.market_id !== 'string') {
+    throw new InvalidMidnightApiResponseError('Midnight API book market_id is not a string.');
   }
   let derivedMarketId: Hash;
   let matchesAdvertisedId: boolean;
@@ -187,15 +175,13 @@ function mapBookMarket(book: ApiBookMarketResponse): MidnightApiBookMarket {
     chainId: book.chain_id,
     midnight: book.midnight,
     loanToken: book.loan_token,
-    collaterals: [...book.collaterals]
-      .sort(MarketUtils.compareCollateralTokens)
-      .map(mapCollateral),
+    collaterals: [...book.collaterals].sort(MarketUtils.compareCollateralTokens).map(mapCollateral),
     maturity: book.maturity,
     rcfThreshold: book.rcf_threshold,
     enterGate: book.enter_gate,
     liquidatorGate: book.liquidator_gate,
-    asks: mapPriceLevels(book.asks, "asks"),
-    bids: mapPriceLevels(book.bids, "bids"),
+    asks: mapPriceLevels(book.asks, 'asks'),
+    bids: mapPriceLevels(book.bids, 'bids'),
   };
 }
 
@@ -227,14 +213,12 @@ export function mapBoundBooks(
   books: readonly ApiBookMarketResponse[],
   context: BookFilterContext = {},
 ): MidnightApiBookMarket[] {
-  return requireArray(books, "books").map((book) => {
+  return requireArray(books, 'books').map((book) => {
     const market = mapBookMarket(book);
     if (
       context.marketIds != null &&
       context.marketIds.length > 0 &&
-      !context.marketIds.some((marketId) =>
-        isHexEqual(marketId, market.marketId),
-      )
+      !context.marketIds.some((marketId) => isHexEqual(marketId, market.marketId))
     ) {
       throw new InvalidMidnightApiResponseError(
         `Midnight API book market_id "${market.marketId}" is outside the requested market_ids filter.`,
@@ -252,9 +236,7 @@ export function mapBoundBooks(
     if (
       context.loanTokens != null &&
       context.loanTokens.length > 0 &&
-      !context.loanTokens.some((token) =>
-        isAddressEqual(token, market.loanToken),
-      )
+      !context.loanTokens.some((token) => isAddressEqual(token, market.loanToken))
     ) {
       throw new InvalidMidnightApiResponseError(
         `Midnight API book market_id "${market.marketId}" is outside the requested loan_tokens filter.`,
@@ -265,9 +247,7 @@ export function mapBoundBooks(
       collateralTokens != null &&
       collateralTokens.length > 0 &&
       !market.collaterals.some((collateral) =>
-        collateralTokens.some((token) =>
-          isAddressEqual(token, collateral.token),
-        ),
+        collateralTokens.some((token) => isAddressEqual(token, collateral.token)),
       )
     ) {
       throw new InvalidMidnightApiResponseError(
@@ -288,9 +268,7 @@ export function mapBoundBooks(
 }
 
 /** @internal Maps a collateral API payload to the SDK response shape. */
-function mapCollateral(
-  collateral: ApiCollateralResponse,
-): MidnightApiCollateral {
+function mapCollateral(collateral: ApiCollateralResponse): MidnightApiCollateral {
   return {
     token: collateral.token,
     lltv: collateral.lltv,
@@ -302,16 +280,16 @@ function mapCollateral(
 /** @internal Maps a price-level API payload to the SDK response shape. */
 function mapPriceLevel(level: ApiPriceLevelResponse): MidnightApiPriceLevel {
   // Validate the response shape before reading its fields.
-  requireObject(level, "price level");
-  if (typeof level.tick !== "number" || !Number.isSafeInteger(level.tick)) {
+  requireObject(level, 'price level');
+  if (typeof level.tick !== 'number' || !Number.isSafeInteger(level.tick)) {
     throw new InvalidMidnightApiResponseError(
       `Midnight API price level tick (${typeof level.tick}) is not a safe integer.`,
     );
   }
-  const price = requireBigIntString(level.price, "price level price");
-  const units = requireBigIntString(level.units, "price level units");
-  const assets = requireBigIntString(level.assets, "price level assets");
-  if (typeof level.count !== "number" || !Number.isSafeInteger(level.count)) {
+  const price = requireBigIntString(level.price, 'price level price');
+  const units = requireBigIntString(level.units, 'price level units');
+  const assets = requireBigIntString(level.assets, 'price level assets');
+  if (typeof level.count !== 'number' || !Number.isSafeInteger(level.count)) {
     throw new InvalidMidnightApiResponseError(
       `Midnight API price level count (${typeof level.count}) is not a safe integer.`,
     );
@@ -330,9 +308,9 @@ export function mapPriceLevels(
   levels: readonly ApiPriceLevelResponse[],
   side: MidnightApiBookSide,
 ): MidnightApiPriceLevel[] {
-  return requireArray(levels, "price levels")
+  return requireArray(levels, 'price levels')
     .map(mapPriceLevel)
-    .sort((a, b) => (side === "asks" ? a.tick - b.tick : b.tick - a.tick));
+    .sort((a, b) => (side === 'asks' ? a.tick - b.tick : b.tick - a.tick));
 }
 
 /**
@@ -340,45 +318,41 @@ export function mapPriceLevels(
  * in canonical protocol order so the struct validated by the SDK is the one
  * ABI-encoded onchain.
  */
-function mapTakeableOffer(
-  takeableOffer: ApiTakeableOfferResponse,
-): MidnightApiTake {
+function mapTakeableOffer(takeableOffer: ApiTakeableOfferResponse): MidnightApiTake {
   const offer = takeableOffer.offer;
-  const expiry = BigInt(
-    requireNonNegativeSafeInteger(offer.expiry, "offer expiry"),
-  );
+  const expiry = BigInt(requireNonNegativeSafeInteger(offer.expiry, 'offer expiry'));
   const validUntil = takeableOffer.valid_until;
   if (
-    typeof validUntil !== "number" ||
+    typeof validUntil !== 'number' ||
     !Number.isSafeInteger(validUntil) ||
     validUntil < 0 ||
     BigInt(validUntil) > expiry
   ) {
     throw new InvalidMidnightApiResponseError(
-      "Midnight API takeable offer valid_until must be a non-negative safe integer no greater than offer.expiry.",
+      'Midnight API takeable offer valid_until must be a non-negative safe integer no greater than offer.expiry.',
     );
   }
   // The filters after mapping call viem helpers that throw their own errors on non-address values.
   for (const [field, value] of [
-    ["maker", offer.maker],
-    ["receiver_if_maker_is_seller", offer.receiver_if_maker_is_seller],
+    ['maker', offer.maker],
+    ['receiver_if_maker_is_seller', offer.receiver_if_maker_is_seller],
   ] as const) {
-    if (typeof value !== "string" || !isAddress(value, { strict: false })) {
+    if (typeof value !== 'string' || !isAddress(value, { strict: false })) {
       throw new InvalidMidnightApiResponseError(
         `Midnight API takeable offer ${field} (${typeof value}) is not an address.`,
       );
     }
   }
-  if (typeof offer.group !== "string" || !isHex(offer.group)) {
+  if (typeof offer.group !== 'string' || !isHex(offer.group)) {
     throw new InvalidMidnightApiResponseError(
       `Midnight API takeable offer group (${typeof offer.group}) is not a hex string.`,
     );
   }
   for (const [field, value] of [
-    ["buy", offer.buy],
-    ["reduce_only", offer.reduce_only],
+    ['buy', offer.buy],
+    ['reduce_only', offer.reduce_only],
   ] as const) {
-    if (typeof value !== "boolean") {
+    if (typeof value !== 'boolean') {
       throw new InvalidMidnightApiResponseError(
         `Midnight API takeable offer ${field} (${typeof value}) is not a boolean.`,
       );
@@ -387,16 +361,11 @@ function mapTakeableOffer(
 
   return {
     marketId: takeableOffer.market_id,
-    units: BigInt(
-      requireBigIntString(takeableOffer.units, "takeable offer units"),
-    ),
+    units: BigInt(requireBigIntString(takeableOffer.units, 'takeable offer units')),
     offer: {
       market: {
         chainId: BigInt(
-          requireNonNegativeSafeInteger(
-            offer.market.chain_id,
-            "offer market chain_id",
-          ),
+          requireNonNegativeSafeInteger(offer.market.chain_id, 'offer market chain_id'),
         ),
         midnight: offer.market.midnight,
         loanToken: offer.market.loan_token,
@@ -404,35 +373,27 @@ function mapTakeableOffer(
           .sort(MarketUtils.compareCollateralTokens)
           .map((collateral) => ({
             token: collateral.token,
-            lltv: BigInt(
-              requireBigIntString(collateral.lltv, "offer collateral lltv"),
-            ),
+            lltv: BigInt(requireBigIntString(collateral.lltv, 'offer collateral lltv')),
             liquidationCursor: BigInt(
               requireBigIntString(
                 collateral.liquidation_cursor,
-                "offer collateral liquidation_cursor",
+                'offer collateral liquidation_cursor',
               ),
             ),
             oracle: collateral.oracle,
           })),
         maturity: BigInt(
-          requireNonNegativeSafeInteger(
-            offer.market.maturity,
-            "offer market maturity",
-          ),
+          requireNonNegativeSafeInteger(offer.market.maturity, 'offer market maturity'),
         ),
         rcfThreshold: BigInt(
-          requireBigIntString(
-            offer.market.rcf_threshold,
-            "offer market rcf_threshold",
-          ),
+          requireBigIntString(offer.market.rcf_threshold, 'offer market rcf_threshold'),
         ),
         enterGate: offer.market.enter_gate,
         liquidatorGate: offer.market.liquidator_gate,
       },
       buy: offer.buy,
       maker: offer.maker,
-      start: BigInt(requireNonNegativeSafeInteger(offer.start, "offer start")),
+      start: BigInt(requireNonNegativeSafeInteger(offer.start, 'offer start')),
       expiry,
       tick: TickLib.assertTickInRange(BigInt(offer.tick)),
       group: offer.group,
@@ -441,15 +402,10 @@ function mapTakeableOffer(
       receiverIfMakerIsSeller: offer.receiver_if_maker_is_seller,
       ratifier: offer.ratifier,
       reduceOnly: offer.reduce_only,
-      maxUnits: BigInt(requireBigIntString(offer.max_units, "offer max_units")),
-      maxAssets: BigInt(
-        requireBigIntString(offer.max_assets, "offer max_assets"),
-      ),
+      maxUnits: BigInt(requireBigIntString(offer.max_units, 'offer max_units')),
+      maxAssets: BigInt(requireBigIntString(offer.max_assets, 'offer max_assets')),
       continuousFeeCap: BigInt(
-        requireBigIntString(
-          offer.continuous_fee_cap,
-          "offer continuous_fee_cap",
-        ),
+        requireBigIntString(offer.continuous_fee_cap, 'offer continuous_fee_cap'),
       ),
     },
     ratifierData: takeableOffer.ratifier_data,
@@ -473,123 +429,109 @@ export function mapBoundTakeableOffers(
   takeableOffers: readonly ApiTakeableOfferResponse[],
   context: TakeableOfferContext,
 ): MidnightApiTake[] {
-  const mapped = requireArray(takeableOffers, "takeable offers").map(
-    (takeableOffer) => {
-      // Validate the response shape before reading its fields.
-      requireObject(takeableOffer, "takeable offer");
-      // Rejects malformed entries before the catch below interpolates their market_id.
-      if (typeof takeableOffer.market_id !== "string") {
+  const mapped = requireArray(takeableOffers, 'takeable offers').map((takeableOffer) => {
+    // Validate the response shape before reading its fields.
+    requireObject(takeableOffer, 'takeable offer');
+    // Rejects malformed entries before the catch below interpolates their market_id.
+    if (typeof takeableOffer.market_id !== 'string') {
+      throw new InvalidMidnightApiResponseError(
+        'Midnight API takeable offer market_id is not a string.',
+      );
+    }
+    let take: MidnightApiTake;
+    let matchesAdvertisedId: boolean;
+    let embeddedMarketId: Hash;
+    try {
+      take = mapTakeableOffer(takeableOffer);
+      embeddedMarketId = MarketUtils.toId(take.offer.market);
+      matchesAdvertisedId = isHexEqual(embeddedMarketId, take.marketId);
+    } catch (cause) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer market_id "${takeableOffer.market_id}" could not be mapped or validated against its embedded offer market.`,
+        { cause },
+      );
+    }
+    if (!matchesAdvertisedId) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer market_id "${take.marketId}" does not match embedded offer market "${embeddedMarketId}".`,
+      );
+    }
+    const { maxUnits, maxAssets, buy, maker, receiverIfMakerIsSeller } = take.offer;
+    if (!isAddress(receiverIfMakerIsSeller)) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer receiverIfMakerIsSeller "${receiverIfMakerIsSeller}" is not an address.`,
+      );
+    }
+    if (!buy && isAddressEqual(receiverIfMakerIsSeller, zeroAddress)) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API sell offer for market_id "${take.marketId}" routes seller proceeds to the zero address. Sell offers must use a non-zero receiverIfMakerIsSeller.`,
+      );
+    }
+    try {
+      // Return values unused: called only to enforce the cap-shape and buy-receiver invariants.
+      OfferUtils.validateOfferCaps({ maxUnits, maxAssets });
+      OfferUtils.resolveReceiverIfMakerIsSeller({
+        buy,
+        maker,
+        receiverIfMakerIsSeller,
+      });
+    } catch (cause) {
+      if (!(cause instanceof InvalidOfferParameterError)) {
+        throw cause;
+      }
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer for market_id "${take.marketId}" is not executable: ${cause.message}`,
+        { cause },
+      );
+    }
+    if (maxUnits > 0n && take.units > maxUnits) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer for market_id "${take.marketId}" reports units "${take.units}" above offer maxUnits "${maxUnits}".`,
+      );
+    }
+    if (context.marketId != null && !isHexEqual(take.marketId, context.marketId)) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer market_id "${take.marketId}" does not match requested market "${context.marketId}".`,
+      );
+    }
+    if (
+      context.marketIds != null &&
+      context.marketIds.length > 0 &&
+      !context.marketIds.some((marketId) => isHexEqual(marketId, take.marketId))
+    ) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer market_id "${take.marketId}" is outside the requested market_ids filter.`,
+      );
+    }
+    if (context.side != null) {
+      const expectedBuy = context.side === 'bids';
+      if (take.offer.buy !== expectedBuy) {
         throw new InvalidMidnightApiResponseError(
-          "Midnight API takeable offer market_id is not a string.",
+          `Midnight API ${context.side} takeable offer returned offer.buy "${take.offer.buy}".`,
         );
       }
-      let take: MidnightApiTake;
-      let matchesAdvertisedId: boolean;
-      let embeddedMarketId: Hash;
-      try {
-        take = mapTakeableOffer(takeableOffer);
-        embeddedMarketId = MarketUtils.toId(take.offer.market);
-        matchesAdvertisedId = isHexEqual(embeddedMarketId, take.marketId);
-      } catch (cause) {
+    }
+    if (context.maker != null && !isAddressEqual(take.offer.maker, context.maker)) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer maker "${take.offer.maker}" does not match requested maker "${context.maker}".`,
+      );
+    }
+    if (context.taker != null && isAddressEqual(take.offer.maker, context.taker)) {
+      throw new InvalidMidnightApiResponseError(
+        `Midnight API takeable offer maker "${take.offer.maker}" matches the requested taker "${context.taker}".`,
+      );
+    }
+    if (context.groups != null && context.groups.length > 0) {
+      const offerGroup = take.offer.group;
+      if (!context.groups.some((group) => isHexEqual(group, offerGroup))) {
         throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer market_id "${takeableOffer.market_id}" could not be mapped or validated against its embedded offer market.`,
-          { cause },
+          `Midnight API takeable offer group "${offerGroup}" is outside the requested groups filter.`,
         );
       }
-      if (!matchesAdvertisedId) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer market_id "${take.marketId}" does not match embedded offer market "${embeddedMarketId}".`,
-        );
-      }
-      const { maxUnits, maxAssets, buy, maker, receiverIfMakerIsSeller } =
-        take.offer;
-      if (!isAddress(receiverIfMakerIsSeller)) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer receiverIfMakerIsSeller "${receiverIfMakerIsSeller}" is not an address.`,
-        );
-      }
-      if (!buy && isAddressEqual(receiverIfMakerIsSeller, zeroAddress)) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API sell offer for market_id "${take.marketId}" routes seller proceeds to the zero address. Sell offers must use a non-zero receiverIfMakerIsSeller.`,
-        );
-      }
-      try {
-        // Return values unused: called only to enforce the cap-shape and buy-receiver invariants.
-        OfferUtils.validateOfferCaps({ maxUnits, maxAssets });
-        OfferUtils.resolveReceiverIfMakerIsSeller({
-          buy,
-          maker,
-          receiverIfMakerIsSeller,
-        });
-      } catch (cause) {
-        if (!(cause instanceof InvalidOfferParameterError)) {
-          throw cause;
-        }
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer for market_id "${take.marketId}" is not executable: ${cause.message}`,
-          { cause },
-        );
-      }
-      if (maxUnits > 0n && take.units > maxUnits) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer for market_id "${take.marketId}" reports units "${take.units}" above offer maxUnits "${maxUnits}".`,
-        );
-      }
-      if (
-        context.marketId != null &&
-        !isHexEqual(take.marketId, context.marketId)
-      ) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer market_id "${take.marketId}" does not match requested market "${context.marketId}".`,
-        );
-      }
-      if (
-        context.marketIds != null &&
-        context.marketIds.length > 0 &&
-        !context.marketIds.some((marketId) =>
-          isHexEqual(marketId, take.marketId),
-        )
-      ) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer market_id "${take.marketId}" is outside the requested market_ids filter.`,
-        );
-      }
-      if (context.side != null) {
-        const expectedBuy = context.side === "bids";
-        if (take.offer.buy !== expectedBuy) {
-          throw new InvalidMidnightApiResponseError(
-            `Midnight API ${context.side} takeable offer returned offer.buy "${take.offer.buy}".`,
-          );
-        }
-      }
-      if (
-        context.maker != null &&
-        !isAddressEqual(take.offer.maker, context.maker)
-      ) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer maker "${take.offer.maker}" does not match requested maker "${context.maker}".`,
-        );
-      }
-      if (
-        context.taker != null &&
-        isAddressEqual(take.offer.maker, context.taker)
-      ) {
-        throw new InvalidMidnightApiResponseError(
-          `Midnight API takeable offer maker "${take.offer.maker}" matches the requested taker "${context.taker}".`,
-        );
-      }
-      if (context.groups != null && context.groups.length > 0) {
-        const offerGroup = take.offer.group;
-        if (!context.groups.some((group) => isHexEqual(group, offerGroup))) {
-          throw new InvalidMidnightApiResponseError(
-            `Midnight API takeable offer group "${offerGroup}" is outside the requested groups filter.`,
-          );
-        }
-      }
+    }
 
-      return take;
-    },
-  );
+    return take;
+  });
 
   if (context.side == null) {
     return mapped;
@@ -599,7 +541,7 @@ export function mapBoundTakeableOffers(
     if (a.offer.tick === b.offer.tick) {
       return 0;
     }
-    if (context.side === "asks") {
+    if (context.side === 'asks') {
       return a.offer.tick < b.offer.tick ? -1 : 1;
     }
     return a.offer.tick > b.offer.tick ? -1 : 1;
@@ -607,11 +549,9 @@ export function mapBoundTakeableOffers(
 }
 
 /** @internal Parses the mempool validation response envelope. */
-export function parseValidationResponse(
-  response: unknown,
-): MempoolPayloadValidationResult {
-  const parsedResponse = requireRecord(response, "validation response");
-  const data = requireRecord(parsedResponse.data, "validation response data");
+export function parseValidationResponse(response: unknown): MempoolPayloadValidationResult {
+  const parsedResponse = requireRecord(response, 'validation response');
+  const data = requireRecord(parsedResponse.data, 'validation response data');
   if (!Array.isArray(data.issues)) {
     throw new InvalidMidnightApiResponseError(
       'Midnight API validation response is missing "data.issues".',
@@ -619,12 +559,10 @@ export function parseValidationResponse(
   }
 
   const issues = data.issues.map((issue) => {
-    const record = requireRecord(issue, "validation issue");
+    const record = requireRecord(issue, 'validation issue');
     const rule = record.rule;
-    if (typeof rule !== "string") {
-      throw new InvalidMidnightApiResponseError(
-        'Midnight API validation issue is missing "rule".',
-      );
+    if (typeof rule !== 'string') {
+      throw new InvalidMidnightApiResponseError('Midnight API validation issue is missing "rule".');
     }
 
     const details = record.details;
@@ -632,16 +570,13 @@ export function parseValidationResponse(
       return { rule };
     }
 
-    if (
-      rule === MempoolPayloadValidationRule.MinOfferAssetsUsd &&
-      isRecord(details)
-    ) {
+    if (rule === MempoolPayloadValidationRule.MinOfferAssetsUsd && isRecord(details)) {
       const loanToken = details.loan_token;
       const rawMinAssets = details.min_assets;
       if (
-        typeof loanToken === "string" &&
+        typeof loanToken === 'string' &&
         isAddress(loanToken) &&
-        typeof rawMinAssets === "string" &&
+        typeof rawMinAssets === 'string' &&
         rawMinAssets.length <= MAX_UINT256_DECIMAL_LENGTH &&
         /^\d+$/.test(rawMinAssets)
       ) {
@@ -650,7 +585,7 @@ export function parseValidationResponse(
           return {
             rule,
             details: {
-              type: "minOfferAssetsUsd" as const,
+              type: 'minOfferAssetsUsd' as const,
               loanToken,
               minAssets,
             },
@@ -662,7 +597,7 @@ export function parseValidationResponse(
     return {
       rule,
       details: {
-        type: "unknown" as const,
+        type: 'unknown' as const,
         raw: details,
       },
     };
@@ -676,10 +611,8 @@ export function parseValidationResponse(
 
 /** @internal Returns `value` when it is a non-null, non-array object. */
 export function requireObject<T extends object>(value: T, context: string): T {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new InvalidMidnightApiResponseError(
-      `Midnight API ${context} is malformed.`,
-    );
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new InvalidMidnightApiResponseError(`Midnight API ${context} is malformed.`);
   }
   return value;
 }
@@ -707,18 +640,16 @@ export function parseResponseCursor(
   if (cursor == null) {
     return null;
   }
-  if (typeof cursor === "string") {
+  if (typeof cursor === 'string') {
     return cursor;
   }
-  throw new InvalidMidnightApiResponseError(
-    `Midnight API ${context} cursor is malformed.`,
-  );
+  throw new InvalidMidnightApiResponseError(`Midnight API ${context} cursor is malformed.`);
 }
 
 /** @internal Returns `value` when it is a decimal string of a uint256. */
 export function requireBigIntString(value: string, context: string): string {
   if (
-    typeof value === "string" &&
+    typeof value === 'string' &&
     value.length <= MAX_UINT256_DECIMAL_LENGTH &&
     /^\d+$/.test(value) &&
     BigInt(value) <= maxUint256
@@ -730,11 +661,8 @@ export function requireBigIntString(value: string, context: string): string {
   );
 }
 
-function requireNonNegativeSafeInteger(
-  value: unknown,
-  context: string,
-): number {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+function requireNonNegativeSafeInteger(value: unknown, context: string): number {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) {
     return value;
   }
   throw new InvalidMidnightApiResponseError(
@@ -746,24 +674,17 @@ function requireArray<T>(value: readonly T[], context: string): readonly T[] {
   if (Array.isArray(value)) {
     return value;
   }
-  throw new InvalidMidnightApiResponseError(
-    `Midnight API ${context} is malformed.`,
-  );
+  throw new InvalidMidnightApiResponseError(`Midnight API ${context} is malformed.`);
 }
 
 /** @internal Returns `value` when it is a plain object, else throws `InvalidMidnightApiResponseError`. */
-function requireRecord(
-  value: unknown,
-  context: string,
-): Readonly<Record<string, unknown>> {
+function requireRecord(value: unknown, context: string): Readonly<Record<string, unknown>> {
   if (isRecord(value)) {
     return value;
   }
-  throw new InvalidMidnightApiResponseError(
-    `Midnight API ${context} is malformed.`,
-  );
+  throw new InvalidMidnightApiResponseError(`Midnight API ${context} is malformed.`);
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

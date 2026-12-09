@@ -1,14 +1,10 @@
-import {
-  type MarketId,
-  MarketUtils,
-  ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
-} from "@morpho-org/blue-sdk";
-import { getExecutionMaxLtv, getSafeLtv } from "@morpho-org/morpho-sdk";
+import { type MarketId, MarketUtils, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/blue-sdk';
+import { getExecutionMaxLtv, getSafeLtv } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
-} from "@morpho-org/morpho-sdk/abis";
+} from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   decodeEventLog,
@@ -25,7 +21,19 @@ import {
   toEventSelector,
   toFunctionSelector,
   toHex,
-} from "viem";
+} from 'viem';
+
+import type {
+  ApprovalLimit,
+  LeverageOperationLimit,
+  LeverageOperationType,
+  ZeroExLeverageQuote,
+} from '../limits.js';
+import type { RawLog, Transfer } from '../types.js';
+import type { ParsedTransaction } from './request/parse-request.js';
+import type { StateRead } from './state/contract.js';
+import type { StateValue } from './state/read-state.js';
+
 import {
   type ConsumerLimitCheck,
   type ConsumerLimitEntry,
@@ -34,30 +42,20 @@ import {
   LeverageOperationMismatchError,
   type LeverageOperationMismatchReason,
   type SimulationPackageError,
-} from "../errors.js";
-import type {
-  ApprovalLimit,
-  LeverageOperationLimit,
-  LeverageOperationType,
-  ZeroExLeverageQuote,
-} from "../limits.js";
-import type { RawLog, Transfer } from "../types.js";
-import type { ParsedTransaction } from "./request/parse-request.js";
-import type { StateRead } from "./state/contract.js";
-import type { StateValue } from "./state/read-state.js";
+} from '../errors.js';
 
 const ENTRY_POINTS = {
   blueLever: getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Lever",
+    name: 'zeroExLeverageBundlesV1Lever',
   }),
   blueDelever: getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Delever",
+    name: 'zeroExLeverageBundlesV1Delever',
   }),
   blueLeverageClose: getAbiItem({
     abi: zeroExLeverageBundlesV1Abi,
-    name: "zeroExLeverageBundlesV1Close",
+    name: 'zeroExLeverageBundlesV1Close',
   }),
 } as const;
 
@@ -117,11 +115,11 @@ const fail = (
 
 /** The amount a quote lets the swap take from the bundle: an exact-output quote's cap, an exact-input quote's input. */
 const quoteInput = (quote: ZeroExLeverageQuote) =>
-  quote.mode === "exactOutput" ? quote.maxSellAmount : quote.sellAmount;
+  quote.mode === 'exactOutput' ? quote.maxSellAmount : quote.sellAmount;
 
 /** The amount a quote buys at least: an exact-output quote's output, an exact-input quote's floor. */
 const quoteOutput = (quote: ZeroExLeverageQuote) =>
-  quote.mode === "exactOutput" ? quote.buyAmount : quote.minBuyAmount;
+  quote.mode === 'exactOutput' ? quote.buyAmount : quote.minBuyAmount;
 
 function decodeEntryPoint(
   type: LeverageOperationType,
@@ -150,38 +148,28 @@ function signedAmounts(
 ): readonly (readonly [string, bigint, bigint])[] {
   const amount = (name: string) => args[name] as bigint;
   const { zeroExQuote: quote } = limit;
-  if (limit.type === "blueLever") {
+  if (limit.type === 'blueLever') {
     return [
+      ['collateralAssets', amount('collateralAssets'), limit.inputs.collateralAssets],
+      ['loanAssets', amount('loanAssets'), limit.inputs.loanAssets],
+      ['penaltyAssets', amount('penaltyAssets'), limit.reallocationPenalty ?? 0n],
+      ['minCollateralToBuy', amount('minCollateralToBuy'), quoteOutput(quote)],
       [
-        "collateralAssets",
-        amount("collateralAssets"),
-        limit.inputs.collateralAssets,
-      ],
-      ["loanAssets", amount("loanAssets"), limit.inputs.loanAssets],
-      [
-        "penaltyAssets",
-        amount("penaltyAssets"),
-        limit.reallocationPenalty ?? 0n,
-      ],
-      ["minCollateralToBuy", amount("minCollateralToBuy"), quoteOutput(quote)],
-      [
-        "loanAssets + maxBorrowAssets - penaltyAssets",
-        amount("loanAssets") +
-          amount("maxBorrowAssets") -
-          amount("penaltyAssets"),
+        'loanAssets + maxBorrowAssets - penaltyAssets',
+        amount('loanAssets') + amount('maxBorrowAssets') - amount('penaltyAssets'),
         quoteInput(quote),
       ],
     ];
   }
-  if (limit.type === "blueDelever") {
+  if (limit.type === 'blueDelever') {
     return [
-      ["maxCollateralToSell", amount("maxCollateralToSell"), quoteInput(quote)],
-      ["minRepayAssets", amount("minRepayAssets"), quoteOutput(quote)],
+      ['maxCollateralToSell', amount('maxCollateralToSell'), quoteInput(quote)],
+      ['minRepayAssets', amount('minRepayAssets'), quoteOutput(quote)],
     ];
   }
   return [
-    ["maxCollateralIn", amount("maxCollateralIn"), quoteInput(quote)],
-    ["minLoanOut", amount("minLoanOut"), quoteOutput(quote)],
+    ['maxCollateralIn', amount('maxCollateralIn'), quoteInput(quote)],
+    ['minLoanOut', amount('minLoanOut'), quoteOutput(quote)],
   ];
 }
 
@@ -192,15 +180,12 @@ function signedAmounts(
  * caps it at the position's LTV accrued to the deadline, which is at or above the LLTV for a position at or past it,
  * and Blue's health check bounds the withdrawal anyway.
  */
-function unsafeMaxLtv(
-  type: LeverageOperationType,
-  args: SignedArguments,
-): string | undefined {
-  if (type === "blueLeverageClose") {
+function unsafeMaxLtv(type: LeverageOperationType, args: SignedArguments): string | undefined {
+  if (type === 'blueLeverageClose') {
     return undefined;
   }
   const maxLtv = args.maxLtv as bigint;
-  if (type === "blueLever") {
+  if (type === 'blueLever') {
     const { lltv } = args.marketParams;
     const safeLtv = getSafeLtv(lltv);
     const cap = getExecutionMaxLtv({ ltv: safeLtv, cap: safeLtv });
@@ -226,15 +211,15 @@ function swapMismatch(
     }));
   } catch {
     return {
-      field: "swapData",
-      message: "its swapData is not an AllowanceHolder exec call.",
+      field: 'swapData',
+      message: 'its swapData is not an AllowanceHolder exec call.',
     };
   }
   const [operator, token, amount, target] = exec;
   for (const [field, signed, quoted] of [
-    ["swapData.operator", operator, quote.settler],
-    ["swapData.target", target, quote.settler],
-    ["swapData.token", token, quote.sellToken],
+    ['swapData.operator', operator, quote.settler],
+    ['swapData.target', target, quote.settler],
+    ['swapData.token', token, quote.sellToken],
   ] as const) {
     if (!isAddressEqual(signed, quoted)) {
       return {
@@ -245,7 +230,7 @@ function swapMismatch(
   }
   if (amount !== quoteInput(quote)) {
     return {
-      field: "swapData.amount",
+      field: 'swapData.amount',
       message: `its swapData.amount "${amount}" is not the quote's input "${quoteInput(quote)}".`,
     };
   }
@@ -279,25 +264,22 @@ export function matchLeverageCall(params: {
   const { limit, owner, bundle, wNative } = params;
   const entryPoint = ENTRY_POINTS[limit.type].name;
   const candidates = params.transactions.flatMap((sent, index) => {
-    const args = isAddressEqual(sent.from, owner)
-      ? decodeEntryPoint(limit.type, sent)
-      : undefined;
+    const args = isAddressEqual(sent.from, owner) ? decodeEntryPoint(limit.type, sent) : undefined;
     return args !== undefined &&
-      MarketUtils.getMarketId(args.marketParams).toLowerCase() ===
-        limit.marketId.toLowerCase()
+      MarketUtils.getMarketId(args.marketParams).toLowerCase() === limit.marketId.toLowerCase()
       ? [{ transaction: sent, index, args }]
       : [];
   });
   const [candidate] = candidates;
   if (candidate === undefined) {
     throw fail(limit, {
-      reason: "missingCall",
+      reason: 'missingCall',
       message: `no sender call runs "${entryPoint}" on this market.`,
     });
   }
   if (candidates.length > 1) {
     throw fail(limit, {
-      reason: "ambiguousCall",
+      reason: 'ambiguousCall',
       message: `${candidates.length} sender calls run "${entryPoint}" on this market.`,
     });
   }
@@ -307,37 +289,26 @@ export function matchLeverageCall(params: {
     details: { readonly field?: string; readonly message: string },
   ) => fail(limit, { reason, transactionIndex, ...details });
   if (!isAddressEqual(transaction.to, bundle)) {
-    throw mismatch("wrongTarget", {
+    throw mismatch('wrongTarget', {
       message: `the call targets "${transaction.to}", not the registered ZeroExLeverageBundlesV1 "${bundle}".`,
     });
   }
   const { loanToken, collateralToken } = args.marketParams;
   const { zeroExQuote: quote } = limit;
-  const lever = limit.type === "blueLever";
+  const lever = limit.type === 'blueLever';
   // The Settler refunds unspent input to the bundle, which would count as a fee paid to it.
-  if (
-    quote.swapFee !== undefined &&
-    isAddressEqual(quote.swapFee.recipient, bundle)
-  ) {
-    throw mismatch("swapFee", {
-      field: "zeroExQuote.swapFee.recipient",
+  if (quote.swapFee !== undefined && isAddressEqual(quote.swapFee.recipient, bundle)) {
+    throw mismatch('swapFee', {
+      field: 'zeroExQuote.swapFee.recipient',
       message: `the quote's fee recipient "${quote.swapFee.recipient}" is the leverage bundle, which the Settler refunds: a refund cannot be told from a fee.`,
     });
   }
   for (const [field, quoted, market] of [
-    [
-      "zeroExQuote.sellToken",
-      quote.sellToken,
-      lever ? loanToken : collateralToken,
-    ],
-    [
-      "zeroExQuote.buyToken",
-      quote.buyToken,
-      lever ? collateralToken : loanToken,
-    ],
+    ['zeroExQuote.sellToken', quote.sellToken, lever ? loanToken : collateralToken],
+    ['zeroExQuote.buyToken', quote.buyToken, lever ? collateralToken : loanToken],
   ] as const) {
     if (!isAddressEqual(quoted, market)) {
-      throw mismatch("calldata", {
+      throw mismatch('calldata', {
         field,
         message: `the quote's ${field} "${quoted}" is not the market's "${market}".`,
       });
@@ -345,7 +316,7 @@ export function matchLeverageCall(params: {
   }
   for (const [field, signed, expected] of signedAmounts(limit, args)) {
     if (signed !== expected) {
-      throw mismatch("calldata", {
+      throw mismatch('calldata', {
         field,
         message: `its signed ${field} "${signed}" is not the expected "${expected}".`,
       });
@@ -353,28 +324,27 @@ export function matchLeverageCall(params: {
   }
   const ltv = unsafeMaxLtv(limit.type, args);
   if (ltv !== undefined) {
-    throw mismatch("unsafeMaxLtv", { field: "maxLtv", message: ltv });
+    throw mismatch('unsafeMaxLtv', { field: 'maxLtv', message: ltv });
   }
   const swap = swapMismatch(quote, args.swapData);
   if (swap !== undefined) {
-    throw mismatch("calldata", swap);
+    throw mismatch('calldata', swap);
   }
   const nativeAssets = lever ? (limit.inputs.nativeAssets ?? 0n) : 0n;
   if (transaction.value !== nativeAssets) {
-    throw mismatch("calldata", {
-      field: "value",
+    throw mismatch('calldata', {
+      field: 'value',
       message: `its msg.value "${transaction.value}" is not the declared native value "${nativeAssets}".`,
     });
   }
   const wrappedNative = args.wrappedNative as Address | undefined;
   if (
     nativeAssets > 0n &&
-    (wNative === undefined ||
-      !isAddressEqual(wrappedNative as Address, wNative))
+    (wNative === undefined || !isAddressEqual(wrappedNative as Address, wNative))
   ) {
-    throw mismatch("wrappedNative", {
-      field: "wrappedNative",
-      message: `it wraps native value with "${wrappedNative}", not the chain's registered wNative "${wNative ?? "none"}".`,
+    throw mismatch('wrappedNative', {
+      field: 'wrappedNative',
+      message: `it wraps native value with "${wrappedNative}", not the chain's registered wNative "${wNative ?? 'none'}".`,
     });
   }
   return {
@@ -396,15 +366,12 @@ export function matchLeverageCall(params: {
  * @param owner - Transaction sender.
  * @returns Approval limits to union with the request's.
  */
-export function leverageApprovals(
-  call: LeverageCall,
-  owner: Address,
-): ApprovalLimit[] {
+export function leverageApprovals(call: LeverageCall, owner: Address): ApprovalLimit[] {
   const { limit, bundle } = call;
   const approvals: ApprovalLimit[] = [
-    { type: "morphoAuthorization", authorizer: owner, authorized: bundle },
+    { type: 'morphoAuthorization', authorizer: owner, authorized: bundle },
   ];
-  if (limit.type !== "blueLever") {
+  if (limit.type !== 'blueLever') {
     return approvals;
   }
   for (const [token, assets] of [
@@ -412,7 +379,7 @@ export function leverageApprovals(
     [call.loanToken, limit.inputs.loanAssets],
   ] as const) {
     if (assets > 0n) {
-      approvals.push({ type: "token", token, owner, spender: bundle });
+      approvals.push({ type: 'token', token, owner, spender: bundle });
     }
   }
   return approvals;
@@ -427,7 +394,7 @@ export function leverageApprovals(
  * @returns The Lever's `nativeAssets`, or zero.
  */
 export function leverageNativeValue({ limit }: LeverageCall): bigint {
-  return limit.type === "blueLever" ? (limit.inputs.nativeAssets ?? 0n) : 0n;
+  return limit.type === 'blueLever' ? (limit.inputs.nativeAssets ?? 0n) : 0n;
 }
 
 /**
@@ -441,7 +408,7 @@ export function leverageNativeValue({ limit }: LeverageCall): bigint {
 export function leverageSpendTokens(call: LeverageCall): Address[] {
   return [
     ...leverageApprovals(call, call.bundle).flatMap((approval) =>
-      approval.type === "token" ? [approval.token] : [],
+      approval.type === 'token' ? [approval.token] : [],
     ),
   ];
 }
@@ -455,10 +422,7 @@ export function leverageSpendTokens(call: LeverageCall): Address[] {
  * @param wNative - The chain's registered wNative, when it has one.
  * @returns The tokens, each once.
  */
-export function leverageWalletTokens(
-  call: LeverageCall,
-  wNative: Address | undefined,
-): Address[] {
+export function leverageWalletTokens(call: LeverageCall, wNative: Address | undefined): Address[] {
   const tokens = [call.collateralToken, call.loanToken];
   if (
     leverageNativeValue(call) > 0n &&
@@ -470,9 +434,8 @@ export function leverageWalletTokens(
   return tokens;
 }
 
-const POSITION_READ_ID = "leverage:position";
-const balanceReadId = (token: Address) =>
-  `leverage:balance:${token}`.toLowerCase();
+const POSITION_READ_ID = 'leverage:position';
+const balanceReadId = (token: Address) => `leverage:balance:${token}`.toLowerCase();
 
 /**
  * State reads a leverage operation is measured with, before and after the bundle: the sender's position on the
@@ -496,7 +459,7 @@ export function planLeverageReads(params: {
   const { marketId } = call.limit;
   return [
     {
-      kind: "morpho.position",
+      kind: 'morpho.position',
       id: POSITION_READ_ID,
       to: morpho,
       morpho,
@@ -504,31 +467,29 @@ export function planLeverageReads(params: {
       owner,
       data: encodeFunctionData({
         abi: blueAbi,
-        functionName: "position",
+        functionName: 'position',
         args: [marketId, owner],
       }),
     },
-    ...leverageWalletTokens(call, params.wNative).map(
-      (token): StateRead => ({
-        kind: "erc20.balance",
-        id: balanceReadId(token),
-        to: token,
-        token,
-        account: owner,
-        data: encodeFunctionData({
-          abi: erc20Abi,
-          functionName: "balanceOf",
-          args: [owner],
-        }),
+    ...leverageWalletTokens(call, params.wNative).map((token): StateRead => ({
+      kind: 'erc20.balance',
+      id: balanceReadId(token),
+      to: token,
+      token,
+      account: owner,
+      data: encodeFunctionData({
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [owner],
       }),
-    ),
+    })),
   ];
 }
 
 type Position = Exclude<StateValue, bigint>;
 
 const DEBT_EVENT_TOPICS = new Map(
-  (["Borrow", "Repay"] as const).map((name) => [
+  (['Borrow', 'Repay'] as const).map((name) => [
     toEventSelector(getAbiItem({ abi: blueAbi, name })),
     name,
   ]),
@@ -545,9 +506,7 @@ function debtChange(params: {
   readonly owner: Address;
   readonly marketId: MarketId;
   readonly sharesAdded: bigint;
-}):
-  | { readonly change: bigint }
-  | { readonly field: string; readonly message: string } {
+}): { readonly change: bigint } | { readonly field: string; readonly message: string } {
   let change = 0n;
   let sharesEvidenced = 0n;
   for (const log of params.logs) {
@@ -562,9 +521,7 @@ function debtChange(params: {
         topics: log.topics as [Hex, ...Hex[]],
       });
     } catch {
-      const undecoded = DEBT_EVENT_TOPICS.get(
-        (log.topics[0] ?? "0x").toLowerCase() as Hex,
-      );
+      const undecoded = DEBT_EVENT_TOPICS.get((log.topics[0] ?? '0x').toLowerCase() as Hex);
       if (undecoded !== undefined) {
         return {
           field: undecoded,
@@ -574,17 +531,17 @@ function debtChange(params: {
       continue;
     }
     if (
-      (event.eventName === "Borrow" || event.eventName === "Repay") &&
+      (event.eventName === 'Borrow' || event.eventName === 'Repay') &&
       event.args.id.toLowerCase() === params.marketId.toLowerCase() &&
       isAddressEqual(event.args.onBehalf, params.owner)
     ) {
-      const sign = event.eventName === "Borrow" ? 1n : -1n;
+      const sign = event.eventName === 'Borrow' ? 1n : -1n;
       change += sign * event.args.assets;
       sharesEvidenced += sign * event.args.shares;
     }
   }
   if (sharesEvidenced !== params.sharesAdded) {
-    const missing = params.sharesAdded > sharesEvidenced ? "Borrow" : "Repay";
+    const missing = params.sharesAdded > sharesEvidenced ? 'Borrow' : 'Repay';
     return {
       field: missing,
       message: `the sender's borrow shares change by "${params.sharesAdded}" but its Morpho Blue Borrow and Repay logs account for "${sharesEvidenced}", so a "${missing}" log is missing and the debt change cannot be bounded.`,
@@ -593,8 +550,7 @@ function debtChange(params: {
   return { change };
 }
 
-const APPROVAL_TOPIC =
-  "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
+const APPROVAL_TOPIC = '0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925';
 
 const addressTopic = (address: Address) => pad(address).toLowerCase();
 
@@ -623,14 +579,11 @@ function findExecutionEvidenceFailures({
       isAddressEqual(log.address, quote.sellToken) &&
       log.topics[0]?.toLowerCase() === APPROVAL_TOPIC &&
       log.topics[1]?.toLowerCase() === addressTopic(bundle) &&
-      log.topics[2]?.toLowerCase() ===
-        addressTopic(ZERO_EX_ALLOWANCE_HOLDER_ADDRESS) &&
+      log.topics[2]?.toLowerCase() === addressTopic(ZERO_EX_ALLOWANCE_HOLDER_ADDRESS) &&
       log.data.toLowerCase() === pad(toHex(quoteInput(quote))),
   );
   const callTransfers = transfers.filter(
-    (transfer) =>
-      transfer.txIdx === transactionIndex &&
-      isAddressEqual(transfer.from, bundle),
+    (transfer) => transfer.txIdx === transactionIndex && isAddressEqual(transfer.from, bundle),
   );
   const sold = callTransfers.some(
     (transfer) =>
@@ -641,9 +594,9 @@ function findExecutionEvidenceFailures({
   if (!approved || !sold) {
     failures.push(
       fail(limit, {
-        reason: "swapEvidence",
+        reason: 'swapEvidence',
         transactionIndex,
-        field: approved ? "Transfer" : "Approval",
+        field: approved ? 'Transfer' : 'Approval',
         message: approved
           ? `no transfer of the input token "${quote.sellToken}" leaves the bundle.`
           : `the bundle does not approve AllowanceHolder for the quote's input "${quoteInput(quote)}" of "${quote.sellToken}".`,
@@ -667,16 +620,14 @@ function findExecutionEvidenceFailures({
     // A dropped Transfer log of the input token could hide a payment to the recipient: the total is then unknown.
     if (
       discardedTransferLogs.some(
-        (log) =>
-          log.txIdx === transactionIndex &&
-          isAddressEqual(log.address, quote.sellToken),
+        (log) => log.txIdx === transactionIndex && isAddressEqual(log.address, quote.sellToken),
       )
     ) {
       failures.push(
         fail(limit, {
-          reason: "swapFee",
+          reason: 'swapFee',
           transactionIndex,
-          field: "Transfer",
+          field: 'Transfer',
           message: `a Transfer log of the input token "${quote.sellToken}" is malformed, so what the fee recipient "${swapFee.recipient}" receives cannot be established.`,
         }),
       );
@@ -685,9 +636,9 @@ function findExecutionEvidenceFailures({
     if (paid > swapFee.assets || paid + 1n < swapFee.assets) {
       failures.push(
         fail(limit, {
-          reason: "swapFee",
+          reason: 'swapFee',
           transactionIndex,
-          field: "zeroExQuote.swapFee.assets",
+          field: 'zeroExQuote.swapFee.assets',
           message: `the Settler transfers "${paid}" of the input token "${quote.sellToken}" to the fee recipient "${swapFee.recipient}", where the quote declares "${swapFee.assets}".`,
         }),
       );
@@ -695,22 +646,18 @@ function findExecutionEvidenceFailures({
   }
 
   const nativeAssets = leverageNativeValue(call);
-  const nativeSent = callTransfers.filter((transfer) =>
-    isAddressEqual(transfer.token, ethAddress),
-  );
+  const nativeSent = callTransfers.filter((transfer) => isAddressEqual(transfer.token, ethAddress));
   const [wrap] = nativeSent;
   const wrapsOnly =
     nativeSent.length === (nativeAssets > 0n ? 1 : 0) &&
     (wrap === undefined ||
-      (wNative !== undefined &&
-        isAddressEqual(wrap.to, wNative) &&
-        wrap.amount === nativeAssets));
+      (wNative !== undefined && isAddressEqual(wrap.to, wNative) && wrap.amount === nativeAssets));
   if (!wrapsOnly) {
     failures.push(
       fail(limit, {
-        reason: "nativeTransfer",
+        reason: 'nativeTransfer',
         transactionIndex,
-        message: `the bundle sends native value ${nativeSent.map(({ to, amount }) => `"${amount}" to "${to}"`).join(", ") || "nowhere"}, where it may only wrap "${nativeAssets}" into the registered wNative.`,
+        message: `the bundle sends native value ${nativeSent.map(({ to, amount }) => `"${amount}" to "${to}"`).join(', ') || 'nowhere'}, where it may only wrap "${nativeAssets}" into the registered wNative.`,
       }),
     );
   }
@@ -728,16 +675,12 @@ const boundChecker =
     readonly minimum: boolean;
     readonly entry?: ConsumerLimitEntry;
   }) => {
-    if (
-      details.minimum
-        ? details.observed >= details.bound
-        : details.observed <= details.bound
-    ) {
+    if (details.minimum ? details.observed >= details.bound : details.observed <= details.bound) {
       return;
     }
     failures.push(
       new LeverageLimitViolationError(
-        `Limit operation 0 (${limit.type}): ${details.field} change "${details.observed}" is ${details.minimum ? "below the minimum" : "above the maximum"} "${details.bound}".`,
+        `Limit operation 0 (${limit.type}): ${details.field} change "${details.observed}" is ${details.minimum ? 'below the minimum' : 'above the maximum'} "${details.bound}".`,
         {
           operationType: limit.type,
           field: details.field,
@@ -798,16 +741,12 @@ export function verifyLeverageOperation(params: {
   if (positionBefore === undefined || positionAfter === undefined) {
     return [];
   }
-  if (
-    limit.type === "blueLeverageClose" &&
-    positionBefore.borrowShares === 0n
-  ) {
+  if (limit.type === 'blueLeverageClose' && positionBefore.borrowShares === 0n) {
     return [
       fail(limit, {
-        reason: "noDebt",
+        reason: 'noDebt',
         transactionIndex,
-        message:
-          "the position has no debt at the pinned block, and a Close requires debt.",
+        message: 'the position has no debt at the pinned block, and a Close requires debt.',
       }),
     ];
   }
@@ -822,13 +761,13 @@ export function verifyLeverageOperation(params: {
     marketId: limit.marketId,
     sharesAdded: positionAfter.borrowShares - positionBefore.borrowShares,
   });
-  if (!("change" in debt)) {
-    return [fail(limit, { reason: "debtEvidence", transactionIndex, ...debt })];
+  if (!('change' in debt)) {
+    return [fail(limit, { reason: 'debtEvidence', transactionIndex, ...debt })];
   }
   const debtAdded = debt.change;
   bound({
-    field: "supplyShares",
-    check: "unchangedState",
+    field: 'supplyShares',
+    check: 'unchangedState',
     observed: positionAfter.supplyShares - positionBefore.supplyShares,
     bound: 0n,
     minimum: true,
@@ -836,22 +775,19 @@ export function verifyLeverageOperation(params: {
   // The most each wallet token may lose; a negative entry is an amount the sender must gain.
   const debits = new Map<string, bigint>();
   const debit = (token: Address, assets: bigint) =>
-    debits.set(
-      token.toLowerCase(),
-      (debits.get(token.toLowerCase()) ?? 0n) + assets,
-    );
-  if (limit.type === "blueLever") {
+    debits.set(token.toLowerCase(), (debits.get(token.toLowerCase()) ?? 0n) + assets);
+  if (limit.type === 'blueLever') {
     const { collateralAssets, loanAssets } = limit.inputs;
     bound({
-      field: "collateral",
-      check: "derivedBound",
+      field: 'collateral',
+      check: 'derivedBound',
       observed: collateralAdded,
       bound: collateralAssets + quoteOutput(quote),
       minimum: true,
     });
     bound({
-      field: "debt",
-      check: "derivedBound",
+      field: 'debt',
+      check: 'derivedBound',
       observed: debtAdded,
       bound: quoteInput(quote) - loanAssets + (limit.reallocationPenalty ?? 0n),
       minimum: false,
@@ -861,32 +797,32 @@ export function verifyLeverageOperation(params: {
     if (wNative !== undefined) {
       debit(wNative, -leverageNativeValue(call));
     }
-  } else if (limit.type === "blueDelever") {
+  } else if (limit.type === 'blueDelever') {
     bound({
-      field: "collateral",
-      check: "derivedBound",
+      field: 'collateral',
+      check: 'derivedBound',
       observed: -collateralAdded,
       bound: quoteInput(quote),
       minimum: false,
     });
     bound({
-      field: "debt",
-      check: "derivedBound",
+      field: 'debt',
+      check: 'derivedBound',
       observed: -debtAdded,
       bound: quoteOutput(quote),
       minimum: true,
     });
   } else {
     bound({
-      field: "borrowShares",
-      check: "positionBound",
+      field: 'borrowShares',
+      check: 'positionBound',
       observed: positionAfter.borrowShares,
       bound: 0n,
       minimum: false,
     });
     bound({
-      field: "collateral",
-      check: "positionBound",
+      field: 'collateral',
+      check: 'positionBound',
       observed: positionAfter.collateral,
       bound: 0n,
       minimum: false,
@@ -896,14 +832,12 @@ export function verifyLeverageOperation(params: {
     debit(call.collateralToken, unsold > 0n ? -unsold : 0n);
   }
   for (const token of leverageWalletTokens(call, wNative)) {
-    const balanceBefore = before.get(balanceReadId(token)) as
-      | bigint
-      | undefined;
+    const balanceBefore = before.get(balanceReadId(token)) as bigint | undefined;
     const balanceAfter = after.get(balanceReadId(token)) as bigint | undefined;
     if (balanceBefore !== undefined && balanceAfter !== undefined) {
       bound({
-        field: "walletBalance",
-        check: "derivedBound",
+        field: 'walletBalance',
+        check: 'derivedBound',
         observed: balanceAfter - balanceBefore,
         bound: -(debits.get(token.toLowerCase()) ?? 0n),
         minimum: true,

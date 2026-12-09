@@ -1,32 +1,22 @@
-import {
-  AccrualPosition,
-  MarketParams,
-  MathLib,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  decodeFunctionData,
-  encodeFunctionData,
-  zeroAddress,
-} from "viem";
-import { describe, expect, expectTypeOf, test, vi } from "vitest";
+import { AccrualPosition, MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/morpho-ts';
+import { type Address, decodeFunctionData, encodeFunctionData, zeroAddress } from 'viem';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
+
+import type { ZeroExExactInputQuote, ZeroExExactOutputQuote } from '../../types/zeroEx.js';
+
 import {
   encodeZeroExSwapData,
   registerZeroExFixtureBundle,
   zeroExFixture,
-} from "../../../test/fixtures/zeroExQuote.js";
+} from '../../../test/fixtures/zeroExQuote.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
-} from "../../../test/helpers/shippedZeroExLeverageBundle.js";
-import {
-  zeroExAllowanceHolderAbi,
-  zeroExLeverageBundlesV1Abi,
-} from "../../abis.js";
-import { LEVERAGE_DEADLINE_WINDOW } from "../../helpers/constant.js";
-import { computeCloseInterestBuffer } from "../../helpers/leverage/limits.js";
+} from '../../../test/helpers/shippedZeroExLeverageBundle.js';
+import { zeroExAllowanceHolderAbi, zeroExLeverageBundlesV1Abi } from '../../abis.js';
+import { LEVERAGE_DEADLINE_WINDOW } from '../../helpers/constant.js';
+import { computeCloseInterestBuffer } from '../../helpers/leverage/limits.js';
 import {
   AccrualPositionUserMismatchError,
   ChainIdMismatchError,
@@ -48,29 +38,19 @@ import {
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
   ZeroExQuoteUndecodableCalldataError,
-} from "../../types/index.js";
-import type {
-  ZeroExExactInputQuote,
-  ZeroExExactOutputQuote,
-} from "../../types/zeroEx.js";
-import {
-  type BlueCloseData,
-  type BlueCloseParams,
-  blueClose,
-} from "./close.js";
+} from '../../types/index.js';
+import { type BlueCloseData, type BlueCloseParams, blueClose } from './close.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock("@morpho-org/morpho-ts", async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } = await import(
-    "../../../test/helpers/shippedZeroExLeverageBundle.js"
-  );
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withShippedZeroExLeverageBundles } =
+    await import('../../../test/helpers/shippedZeroExLeverageBundle.js');
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
 registerZeroExFixtureBundle();
 
-const { chainId, bundle, user, settler, loanToken, collateralToken } =
-  zeroExFixture;
+const { chainId, bundle, user, settler, loanToken, collateralToken } = zeroExFixture;
 
 const TIMESTAMP = 1_800_000_000n;
 const BLOCK = 38_123_456n;
@@ -82,12 +62,12 @@ const BTC_USD = (100_000n * USDC * ORACLE_PRICE_SCALE) / BTC;
 /** About 10% a year, WAD-scaled per second. */
 const BORROW_RATE = 3_170_979_198n;
 const DEBT = 50_000n * USDC;
-const NO_SWAP_EXITS = ["repay", "supplyCollateral", "repayWithdrawCollateral"];
+const NO_SWAP_EXITS = ['repay', 'supplyCollateral', 'repayWithdrawCollateral'];
 
 const marketParams = new MarketParams({
   loanToken,
   collateralToken,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
@@ -98,7 +78,7 @@ const makeLeverageData = (
     readonly debt?: bigint;
     readonly user?: typeof user;
     readonly withoutOraclePrice?: boolean;
-  } & Partial<Pick<BlueCloseData, "chainId">> = {},
+  } & Partial<Pick<BlueCloseData, 'chainId'>> = {},
 ): BlueCloseData => {
   const debt = params.debt ?? DEBT;
   const totalBorrowAssets = debt + 10n ** 12n;
@@ -138,7 +118,7 @@ const quoteBase = {
   sellToken: collateralToken,
   buyToken: loanToken,
   blockNumber: BLOCK,
-  zid: "0x0123456789abcdef01234567",
+  zid: '0x0123456789abcdef01234567',
 } as const;
 
 const keepQuote = (
@@ -151,13 +131,10 @@ const keepQuote = (
 ): ZeroExExactOutputQuote => {
   const buyAmount = params.buyAmount ?? DEBT + buffer;
   const estimatedNetSellAmount = params.estimatedNetSellAmount ?? 50_000_003n;
-  const maxSellAmount = MathLib.wMulDown(
-    estimatedNetSellAmount,
-    MathLib.WAD + SLIPPAGE,
-  );
+  const maxSellAmount = MathLib.wMulDown(estimatedNetSellAmount, MathLib.WAD + SLIPPAGE);
   return {
     ...quoteBase,
-    mode: "exactOutput",
+    mode: 'exactOutput',
     buyAmount,
     maxSellAmount,
     estimatedNetSellAmount,
@@ -178,9 +155,7 @@ const keepQuote = (
   };
 };
 
-const closeParams = (
-  args: Partial<BlueCloseParams["args"]> = {},
-): BlueCloseParams => ({
+const closeParams = (args: Partial<BlueCloseParams['args']> = {}): BlueCloseParams => ({
   market: { chainId, marketParams },
   args: {
     userAddress: user,
@@ -191,7 +166,7 @@ const closeParams = (
   },
 });
 
-const decodeClose = (data: Parameters<typeof decodeFunctionData>[0]["data"]) =>
+const decodeClose = (data: Parameters<typeof decodeFunctionData>[0]['data']) =>
   decodeFunctionData({ abi: zeroExLeverageBundlesV1Abi, data });
 
 const expectNoSwapExits = (build: () => unknown) => {
@@ -201,7 +176,7 @@ const expectNoSwapExits = (build: () => unknown) => {
     } catch (failure) {
       return failure as Error;
     }
-    throw new Error("expected a refusal");
+    throw new Error('expected a refusal');
   })();
   for (const exit of NO_SWAP_EXITS) {
     expect(error.message).toContain(exit);
@@ -209,7 +184,7 @@ const expectNoSwapExits = (build: () => unknown) => {
   return error;
 };
 
-describe.sequential("blueClose", () => {
+describe.sequential('blueClose', () => {
   test("behavior: freezes its own copy of the data block, never the caller's", () => {
     const input = closeParams();
     const tx = blueClose(input);
@@ -221,7 +196,7 @@ describe.sequential("blueClose", () => {
   });
 
   test("behavior: a smart account's txOrigin only changes which quote is accepted, never the transaction", () => {
-    const eoa = "0x00000000000000000000000000000000000000eE" as const;
+    const eoa = '0x00000000000000000000000000000000000000eE' as const;
     const eoaQuote = { ...keepQuote(), txOrigin: eoa };
 
     expect(blueClose(closeParams({ quote: eoaQuote, txOrigin: eoa }))).toEqual(
@@ -230,12 +205,12 @@ describe.sequential("blueClose", () => {
     expect(() => blueClose(closeParams({ quote: eoaQuote }))).toThrow(
       ZeroExQuoteTxOriginMismatchError,
     );
-    expect(() =>
-      blueClose(closeParams({ quote: keepQuote(), txOrigin: eoa })),
-    ).toThrow(ZeroExQuoteTxOriginMismatchError);
+    expect(() => blueClose(closeParams({ quote: keepQuote(), txOrigin: eoa }))).toThrow(
+      ZeroExQuoteTxOriginMismatchError,
+    );
   });
 
-  test("error: LeverageOraclePriceUnavailableError on a Close with debt from leverage data without an oracle price", () => {
+  test('error: LeverageOraclePriceUnavailableError on a Close with debt from leverage data without an oracle price', () => {
     const priceless = makeLeverageData({ withoutOraclePrice: true });
     expect(priceless.position.market.price).toBeUndefined();
 
@@ -244,15 +219,15 @@ describe.sequential("blueClose", () => {
     );
   });
 
-  test("behavior: a Close without debt is refused for its debt before the oracle price is checked", () => {
+  test('behavior: a Close without debt is refused for its debt before the oracle price is checked', () => {
     const priceless = makeLeverageData({ debt: 0n, withoutOraclePrice: true });
 
-    expect(() =>
-      blueClose(closeParams({ leverageData: priceless, quote: undefined })),
-    ).toThrow(LeverageCloseWithoutDebtError);
+    expect(() => blueClose(closeParams({ leverageData: priceless, quote: undefined }))).toThrow(
+      LeverageCloseWithoutDebtError,
+    );
   });
 
-  test("default: keeps collateral, buying the debt plus the interest buffer with an exact-output quote (S-15)", () => {
+  test('default: keeps collateral, buying the debt plus the interest buffer with an exact-output quote (S-15)', () => {
     const quote = keepQuote();
     const tx = blueClose(closeParams({ quote }));
     const { maxSellAmount: maxCollateralIn } = quote;
@@ -261,7 +236,7 @@ describe.sequential("blueClose", () => {
     expect(tx.to).toBe(bundle);
     expect(tx.value).toBe(0n);
     expect(decodeClose(tx.data)).toEqual({
-      functionName: "zeroExLeverageBundlesV1Close",
+      functionName: 'zeroExLeverageBundlesV1Close',
       args: [
         {
           loanToken,
@@ -277,17 +252,17 @@ describe.sequential("blueClose", () => {
       ],
     });
     expect(tx.action).toEqual({
-      type: "blueClose",
+      type: 'blueClose',
       args: {
         market: marketParams.id,
         onBehalf: user,
-        mode: "keepCollateral",
+        mode: 'keepCollateral',
         maxCollateralIn,
         minLoanOut: DEBT + buffer,
         settler,
         // (collateral × price − loan × 1e36) / (collateral × price), WAD, rounded up: 0.49% below the oracle value.
         oracleDeviation: expect.objectContaining({
-          status: "measured",
+          status: 'measured',
           deviation: 4_929_748_840_014_995n,
         }),
         deadline: TIMESTAMP + LEVERAGE_DEADLINE_WINDOW,
@@ -297,41 +272,31 @@ describe.sequential("blueClose", () => {
     expect(Object.isFrozen(tx)).toBe(true);
   });
 
-  test("[INV-14] error: ZeroExQuoteUndecodableCalldataError on an undecodable quote, through the shipped bundle and one only registered with registerCustomAddresses", () => {
+  test('[INV-14] error: ZeroExQuoteUndecodableCalldataError on an undecodable quote, through the shipped bundle and one only registered with registerCustomAddresses', () => {
     const quote = keepQuote();
     const data = encodeFunctionData({
       abi: zeroExAllowanceHolderAbi,
-      functionName: "exec",
-      args: [
-        settler,
-        collateralToken,
-        quote.maxSellAmount,
-        settler,
-        "0xdeadbeef",
-      ],
+      functionName: 'exec',
+      args: [settler, collateralToken, quote.maxSellAmount, settler, '0xdeadbeef'],
     });
     const params = closeParams({
       quote: { ...quote, transaction: { ...quote.transaction, data } },
     });
-    expect(() => blueClose(params)).toThrow(
-      ZeroExQuoteUndecodableCalldataError,
-    );
+    expect(() => blueClose(params)).toThrow(ZeroExQuoteUndecodableCalldataError);
 
     unshipZeroExLeverageBundle(chainId);
     try {
-      expect(() => blueClose(params)).toThrow(
-        ZeroExQuoteUndecodableCalldataError,
-      );
+      expect(() => blueClose(params)).toThrow(ZeroExQuoteUndecodableCalldataError);
     } finally {
       shipZeroExLeverageBundle(chainId, bundle);
     }
   });
 
-  test("behavior: repeated builds from the same inputs are identical", () => {
+  test('behavior: repeated builds from the same inputs are identical', () => {
     expect(blueClose(closeParams())).toEqual(blueClose(closeParams()));
   });
 
-  test("error: LeverageCloseBuyAboveDebtError when a keep-collateral quote buys more than the debt plus the buffer, naming the expected amount", () => {
+  test('error: LeverageCloseBuyAboveDebtError when a keep-collateral quote buys more than the debt plus the buffer, naming the expected amount', () => {
     for (const buyAmount of [DEBT + buffer + 1n, 3n * DEBT]) {
       const error = expectNoSwapExits(() =>
         blueClose(closeParams({ quote: keepQuote({ buyAmount }) })),
@@ -346,7 +311,7 @@ describe.sequential("blueClose", () => {
     }
   });
 
-  test("error: LeverageCloseFloorBelowDebtPlusBufferError when a keep-collateral quote buys less than the debt plus the buffer", () => {
+  test('error: LeverageCloseFloorBelowDebtPlusBufferError when a keep-collateral quote buys less than the debt plus the buffer', () => {
     for (const buyAmount of [DEBT + buffer - 1n, DEBT, DEBT - 1n]) {
       const error = expectNoSwapExits(() =>
         blueClose(closeParams({ quote: keepQuote({ buyAmount }) })),
@@ -364,10 +329,10 @@ describe.sequential("blueClose", () => {
     }
   });
 
-  test("error: on a stale market the buy amount must equal exactly the debt accrued to the data block plus the buffer", () => {
+  test('error: on a stale market the buy amount must equal exactly the debt accrued to the data block plus the buffer', () => {
     const staleMarketParams = new MarketParams({
       ...marketParams,
-      irm: "0x0000000000000000000000000000000000000006",
+      irm: '0x0000000000000000000000000000000000000006',
     });
     const base = makeLeverageData();
     const staleData: BlueCloseData = {
@@ -387,8 +352,7 @@ describe.sequential("blueClose", () => {
         },
       ),
     };
-    const accruedDebt =
-      staleData.position.accrueInterest(TIMESTAMP).borrowAssets;
+    const accruedDebt = staleData.position.accrueInterest(TIMESTAMP).borrowAssets;
     const staleBuffer = computeCloseInterestBuffer(staleData);
     const exact = accruedDebt + staleBuffer;
     expect(accruedDebt).toBeGreaterThan(staleData.position.borrowAssets);
@@ -404,19 +368,16 @@ describe.sequential("blueClose", () => {
       });
 
     expect(decodeClose(build(exact).data).args?.[2]).toBe(exact);
-    for (const buyAmount of [
-      exact - 1n,
-      staleData.position.borrowAssets + staleBuffer,
-    ]) {
+    for (const buyAmount of [exact - 1n, staleData.position.borrowAssets + staleBuffer]) {
       expect(expectNoSwapExits(() => build(buyAmount))).toMatchObject({
-        name: "LeverageCloseFloorBelowDebtPlusBufferError",
+        name: 'LeverageCloseFloorBelowDebtPlusBufferError',
         floor: buyAmount,
         debt: accruedDebt,
         interestBuffer: staleBuffer,
       });
     }
     expect(expectNoSwapExits(() => build(exact + 1n))).toMatchObject({
-      name: "LeverageCloseBuyAboveDebtError",
+      name: 'LeverageCloseBuyAboveDebtError',
       buyAmount: exact + 1n,
       debt: accruedDebt,
       interestBuffer: staleBuffer,
@@ -430,11 +391,11 @@ describe.sequential("blueClose", () => {
     expect(error).toBeInstanceOf(LeverageCloseInputExceedsCollateralError);
   });
 
-  test("error: ZeroExQuoteTypeMismatchError when the quote is not an exact-output quote", () => {
+  test('error: ZeroExQuoteTypeMismatchError when the quote is not an exact-output quote', () => {
     const { maxSellAmount, estimatedNetSellAmount: _, ...rest } = keepQuote();
     const exactInput: ZeroExExactInputQuote = {
       ...rest,
-      mode: "exactInput",
+      mode: 'exactInput',
       sellAmount: maxSellAmount,
       minBuyAmount: rest.buyAmount,
     };
@@ -449,7 +410,7 @@ describe.sequential("blueClose", () => {
 
     expect(() => blueClose(closeParams({ quote }))).toThrow(
       expect.objectContaining({
-        name: "ZeroExQuoteDeadlineMismatchError",
+        name: 'ZeroExQuoteDeadlineMismatchError',
         expected: TIMESTAMP + LEVERAGE_DEADLINE_WINDOW,
         actual: TIMESTAMP + 300n,
       }),
@@ -458,21 +419,17 @@ describe.sequential("blueClose", () => {
 
   test("error: ZeroExQuoteMinAmountOutMismatchError when the Settler minimum is below the quote's buyAmount", () => {
     expect(() =>
-      blueClose(
-        closeParams({ quote: keepQuote({ minAmountOut: DEBT + buffer - 1n }) }),
-      ),
+      blueClose(closeParams({ quote: keepQuote({ minAmountOut: DEBT + buffer - 1n }) })),
     ).toThrow(ZeroExQuoteMinAmountOutMismatchError);
   });
 
-  test("error: ZeroExQuoteRequiredError when the position has debt and no quote is given, naming the no-swap exits", () => {
-    const error = expectNoSwapExits(() =>
-      blueClose(closeParams({ quote: undefined })),
-    );
+  test('error: ZeroExQuoteRequiredError when the position has debt and no quote is given, naming the no-swap exits', () => {
+    const error = expectNoSwapExits(() => blueClose(closeParams({ quote: undefined })));
     expect(error).toBeInstanceOf(ZeroExQuoteRequiredError);
   });
 
-  test("error: LeverageCloseWithoutDebtError on a position without debt, with or without a quote, naming withdrawCollateral", () => {
-    // Bundles 3bf5314 runs the swap on a position without debt, and AllowanceHolder reverts on empty calldata.
+  test('error: LeverageCloseWithoutDebtError on a position without debt, with or without a quote, naming withdrawCollateral', () => {
+    // Bundles 9fc07a3 runs the swap on a position without debt, and AllowanceHolder reverts on empty calldata.
     const noDebt = makeLeverageData({ debt: 0n });
 
     for (const quote of [undefined, keepQuote()]) {
@@ -491,21 +448,21 @@ describe.sequential("blueClose", () => {
         collateral: noDebt.position.collateral,
       });
       expect((error as Error).message).toContain(
-        "market.withdrawCollateral (blueWithdrawCollateral)",
+        'market.withdrawCollateral (blueWithdrawCollateral)',
       );
     }
   });
 
-  test("[S-16] type: blueClose takes no Close mode", () => {
-    expectTypeOf<BlueCloseParams["args"]>().not.toHaveProperty("mode");
-    expectTypeOf<keyof BlueCloseParams["args"]>().toEqualTypeOf<
-      | "userAddress"
-      | "txOrigin"
-      | "leverageData"
-      | "quote"
-      | "slippage"
-      | "swapFeePct"
-      | "swapFeeRecipient"
+  test('[S-16] type: blueClose takes no Close mode', () => {
+    expectTypeOf<BlueCloseParams['args']>().not.toHaveProperty('mode');
+    expectTypeOf<keyof BlueCloseParams['args']>().toEqualTypeOf<
+      | 'userAddress'
+      | 'txOrigin'
+      | 'leverageData'
+      | 'quote'
+      | 'slippage'
+      | 'swapFeePct'
+      | 'swapFeeRecipient'
     >();
   });
 
@@ -520,21 +477,21 @@ describe.sequential("blueClose", () => {
         }),
       );
 
-    expect(() => build("0x1234")).toThrow(ZeroExInvalidTxOriginError);
-    expect(() => build("0x00000000000000000000000000000000000000eE")).toThrow(
+    expect(() => build('0x1234')).toThrow(ZeroExInvalidTxOriginError);
+    expect(() => build('0x00000000000000000000000000000000000000eE')).toThrow(
       LeverageCloseWithoutDebtError,
     );
   });
 
-  test("error: LeverageCloseEmptyPositionError when the position has neither debt nor collateral", () => {
+  test('error: LeverageCloseEmptyPositionError when the position has neither debt nor collateral', () => {
     const empty = makeLeverageData({ debt: 0n, collateral: 0n });
 
-    expect(() =>
-      blueClose(closeParams({ leverageData: empty, quote: undefined })),
-    ).toThrow(LeverageCloseEmptyPositionError);
+    expect(() => blueClose(closeParams({ leverageData: empty, quote: undefined }))).toThrow(
+      LeverageCloseEmptyPositionError,
+    );
   });
 
-  test("error: LeverageSlippageAboveLimitError also refuses a no-debt Close", () => {
+  test('error: LeverageSlippageAboveLimitError also refuses a no-debt Close', () => {
     const noDebt = makeLeverageData({ debt: 0n });
 
     expect(() =>
@@ -547,7 +504,7 @@ describe.sequential("blueClose", () => {
     ).toThrow(LeverageSlippageAboveLimitError);
   });
 
-  test("[INV-04] error: NegativeInputError on a negative slippage for a debt-free Close", () => {
+  test('[INV-04] error: NegativeInputError on a negative slippage for a debt-free Close', () => {
     expect(() =>
       blueClose(
         closeParams({
@@ -558,11 +515,9 @@ describe.sequential("blueClose", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("[INV-04] error: a missing slippage refuses on every path before any range check", () => {
+  test('[INV-04] error: a missing slippage refuses on every path before any range check', () => {
     for (const positionData of [leverageData, makeLeverageData({ debt: 0n })]) {
-      for (const [field, args] of [
-        ["slippage", { slippage: undefined }],
-      ] as const) {
+      for (const [field, args] of [['slippage', { slippage: undefined }]] as const) {
         expect(() =>
           blueClose(
             closeParams({
@@ -575,7 +530,7 @@ describe.sequential("blueClose", () => {
     }
   });
 
-  test("error: InvalidBigIntInputError on a NaN data block timestamp on both paths, before accrual", () => {
+  test('error: InvalidBigIntInputError on a NaN data block timestamp on both paths, before accrual', () => {
     for (const positionData of [leverageData, makeLeverageData({ debt: 0n })]) {
       expect(() =>
         blueClose(
@@ -588,18 +543,18 @@ describe.sequential("blueClose", () => {
         ),
       ).toThrow(
         expect.objectContaining({
-          name: "InvalidBigIntInputError",
-          field: "leverageData.block.timestamp",
+          name: 'InvalidBigIntInputError',
+          field: 'leverageData.block.timestamp',
         }),
       );
     }
   });
 
-  test("[INV-04] error: LeverageSlippageAboveLimitError above 10% on the swap path", () => {
+  test('[INV-04] error: LeverageSlippageAboveLimitError above 10% on the swap path', () => {
     const slippage = MathLib.WAD / 10n + 1n;
-    expect(() =>
-      blueClose(closeParams({ slippage, quote: { ...keepQuote(), slippage } })),
-    ).toThrow(LeverageSlippageAboveLimitError);
+    expect(() => blueClose(closeParams({ slippage, quote: { ...keepQuote(), slippage } }))).toThrow(
+      LeverageSlippageAboveLimitError,
+    );
   });
 
   test("accepts a quote fetched with the caller's slippage", () => {
@@ -607,12 +562,12 @@ describe.sequential("blueClose", () => {
   });
 
   test("error: LeverageSlippageAboveLimitError, not a quote mismatch, when the caller's slippage exceeds 10% and the quote's does not", () => {
-    expect(() =>
-      blueClose(closeParams({ slippage: MathLib.WAD / 10n + 1n })),
-    ).toThrow(LeverageSlippageAboveLimitError);
+    expect(() => blueClose(closeParams({ slippage: MathLib.WAD / 10n + 1n }))).toThrow(
+      LeverageSlippageAboveLimitError,
+    );
   });
 
-  test("error: LeverageQuoteSlippageMismatchError when the quote was fetched with another slippage", () => {
+  test('error: LeverageQuoteSlippageMismatchError when the quote was fetched with another slippage', () => {
     const error = (() => {
       try {
         blueClose(closeParams({ slippage: SLIPPAGE / 2n }));
@@ -622,13 +577,13 @@ describe.sequential("blueClose", () => {
     })();
     expect(error).toBeInstanceOf(LeverageQuoteSlippageMismatchError);
     expect(error).toMatchObject({
-      operation: "close",
+      operation: 'close',
       slippage: SLIPPAGE / 2n,
       quoteSlippage: SLIPPAGE,
     });
   });
 
-  test("error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage", () => {
+  test('error: InvalidBigIntInputError, not a slippage mismatch, when the quote carries no bigint slippage', () => {
     for (const quoteSlippage of [undefined, 5e15]) {
       expect(() =>
         blueClose(
@@ -639,24 +594,20 @@ describe.sequential("blueClose", () => {
             },
           }),
         ),
-      ).toThrow(new InvalidBigIntInputError("quote.slippage", quoteSlippage));
+      ).toThrow(new InvalidBigIntInputError('quote.slippage', quoteSlippage));
     }
   });
 
-  test("error: ChainIdMismatchError when the leverage data was read on another chain", () => {
+  test('error: ChainIdMismatchError when the leverage data was read on another chain', () => {
     expect(() =>
-      blueClose(
-        closeParams({ leverageData: makeLeverageData({ chainId: 1 }) }),
-      ),
+      blueClose(closeParams({ leverageData: makeLeverageData({ chainId: 1 }) })),
     ).toThrow(ChainIdMismatchError);
   });
 
-  test("error: MarketIdMismatchError when the encoded tuple does not hash to its cached id", () => {
-    const staleParams = Object.assign(
-      Object.create(MarketParams.prototype),
-      marketParams,
-      { oracle: "0x0000000000000000000000000000000000000023" },
-    ) as MarketParams;
+  test('error: MarketIdMismatchError when the encoded tuple does not hash to its cached id', () => {
+    const staleParams = Object.assign(Object.create(MarketParams.prototype), marketParams, {
+      oracle: '0x0000000000000000000000000000000000000023',
+    }) as MarketParams;
     expect(staleParams.id).toBe(marketParams.id);
 
     expect(() =>
@@ -669,11 +620,9 @@ describe.sequential("blueClose", () => {
 
   test("error: MarketIdMismatchError when the position's nested market tuple does not hash to its cached id", () => {
     const data = closeParams().args.leverageData;
-    const staleParams = Object.assign(
-      Object.create(MarketParams.prototype),
-      marketParams,
-      { lltv: marketParams.lltv - 1n },
-    ) as MarketParams;
+    const staleParams = Object.assign(Object.create(MarketParams.prototype), marketParams, {
+      lltv: marketParams.lltv - 1n,
+    }) as MarketParams;
     expect(staleParams.id).toBe(marketParams.id);
     const market = Object.assign(
       Object.create(Object.getPrototypeOf(data.position.market)),
@@ -686,16 +635,16 @@ describe.sequential("blueClose", () => {
       { _market: market },
     ) as typeof data.position;
 
-    expect(() =>
-      blueClose(closeParams({ leverageData: { ...data, position } })),
-    ).toThrow(MarketIdMismatchError);
+    expect(() => blueClose(closeParams({ leverageData: { ...data, position } }))).toThrow(
+      MarketIdMismatchError,
+    );
   });
 
   test("error: MarketIdMismatchError when only the position's nested market tuple is another market's", () => {
     const data = makeLeverageData();
     const otherParams = new MarketParams({
       ...marketParams,
-      oracle: "0x0000000000000000000000000000000000000023",
+      oracle: '0x0000000000000000000000000000000000000023',
     });
     const market = Object.assign(
       Object.create(Object.getPrototypeOf(data.position.market)),
@@ -710,17 +659,17 @@ describe.sequential("blueClose", () => {
     expect(position.marketId).toBe(marketParams.id);
     expect(position.market.params.id).toBe(otherParams.id);
 
-    expect(() =>
-      blueClose(closeParams({ leverageData: { ...data, position } })),
-    ).toThrow(MarketIdMismatchError);
+    expect(() => blueClose(closeParams({ leverageData: { ...data, position } }))).toThrow(
+      MarketIdMismatchError,
+    );
   });
 
-  test("error: AccrualPositionUserMismatchError when the leverage data position belongs to another user", () => {
+  test('error: AccrualPositionUserMismatchError when the leverage data position belongs to another user', () => {
     expect(() =>
       blueClose(
         closeParams({
           leverageData: makeLeverageData({
-            user: "0x0000000000000000000000000000000000000Bad",
+            user: '0x0000000000000000000000000000000000000Bad',
           }),
         }),
       ),

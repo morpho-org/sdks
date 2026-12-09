@@ -1,23 +1,24 @@
-import { addressesRegistry, ChainId } from "@morpho-org/blue-sdk";
-import { markets } from "@morpho-org/morpho-test";
-import { testAccount } from "@morpho-org/test";
-import { maxUint256, parseUnits } from "viem";
-import { describe, expect } from "vitest";
-import { Position } from "../src/augment/Position.js";
-import { blueAbi } from "../src/index.js";
-import { test } from "./setup.js";
+import { addressesRegistry, ChainId } from '@morpho-org/blue-sdk';
+import { markets } from '@morpho-org/morpho-test';
+import { testAccount } from '@morpho-org/test';
+import { maxUint256, parseUnits } from 'viem';
+import { describe, expect } from 'vitest';
+
+import { Position } from '../src/augment/Position.js';
+import { blueAbi } from '../src/index.js';
+import { test } from './setup.js';
 
 const { blue } = addressesRegistry[ChainId.EthMainnet];
 const { usdc_wstEth } = markets[ChainId.EthMainnet];
 
-const supplyAssets = parseUnits("10", 6);
-const borrowShares = parseUnits("7", 12);
-const collateral = parseUnits("1", 18);
+const supplyAssets = parseUnits('10', 6);
+const borrowShares = parseUnits('7', 12);
+const collateral = parseUnits('1', 18);
 
 const supplier = testAccount(1);
 
-describe("augment/Position", () => {
-  test("should fetch position", async ({ client }) => {
+describe('augment/Position', () => {
+  test('should fetch position', async ({ client }) => {
     await client.deal({
       erc20: usdc_wstEth.loanToken,
       account: supplier.address,
@@ -32,8 +33,8 @@ describe("augment/Position", () => {
       account: supplier,
       address: blue,
       abi: blueAbi,
-      functionName: "supply",
-      args: [usdc_wstEth, supplyAssets, 0n, supplier.address, "0x"],
+      functionName: 'supply',
+      args: [usdc_wstEth, supplyAssets, 0n, supplier.address, '0x'],
     });
 
     await client.deal({
@@ -47,20 +48,14 @@ describe("augment/Position", () => {
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "supplyCollateral",
-      args: [usdc_wstEth, collateral, client.account.address, "0x"],
+      functionName: 'supplyCollateral',
+      args: [usdc_wstEth, collateral, client.account.address, '0x'],
     });
     await client.writeContract({
       address: blue,
       abi: blueAbi,
-      functionName: "borrow",
-      args: [
-        { ...usdc_wstEth },
-        0n,
-        borrowShares,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'borrow',
+      args: [{ ...usdc_wstEth }, 0n, borrowShares, client.account.address, client.account.address],
     });
 
     const expectedData = new Position({
@@ -71,11 +66,7 @@ describe("augment/Position", () => {
       collateral,
     });
 
-    const value = await Position.fetch(
-      client.account.address,
-      usdc_wstEth.id,
-      client,
-    );
+    const value = await Position.fetch(client.account.address, usdc_wstEth.id, client);
 
     expect(value).toStrictEqual(expectedData);
   });

@@ -1,17 +1,17 @@
-import { grossFromNetAssets } from "../../helpers/referralFee.js";
+import { grossFromNetAssets } from '../../helpers/referralFee.js';
 import {
   type MidnightTakeFeasibilityParams,
   validateMidnightTakeFeasibility,
-} from "../../helpers/validateMidnightTakeFeasibility.js";
+} from '../../helpers/validateMidnightTakeFeasibility.js';
 import {
   MidnightTakeableOffersNotFillableError,
   MidnightTakeTargetUnreachableError,
-} from "../../types/error.js";
-import { MidnightTakeCreditInsufficientError } from "../error.js";
+} from '../../types/error.js';
+import { MidnightTakeCreditInsufficientError } from '../error.js';
 
 type ReduceOnlySellFeasibilityParams<
-  T extends MidnightTakeFeasibilityParams["takeableOffers"][number],
-> = Extract<MidnightTakeFeasibilityParams<T>, { side: "sell" }> & {
+  T extends MidnightTakeFeasibilityParams['takeableOffers'][number],
+> = Extract<MidnightTakeFeasibilityParams<T>, { side: 'sell' }> & {
   readonly increasesDebt: false;
   readonly credit: bigint;
 };
@@ -33,13 +33,13 @@ type ReduceOnlySellFeasibilityParams<
  * @internal
  */
 export const validateMidnightReduceOnlySellFeasibility = <
-  T extends MidnightTakeFeasibilityParams["takeableOffers"][number],
+  T extends MidnightTakeFeasibilityParams['takeableOffers'][number],
 >(
   params: ReduceOnlySellFeasibilityParams<T>,
 ): readonly T[] => {
   const { target, referralFeePct, credit } = params;
   const requiredUnits =
-    target.type === "units"
+    target.type === 'units'
       ? target.units
       : grossFromNetAssets({ netAssets: target.assets, referralFeePct });
   let takeableOffers: readonly T[];
@@ -48,8 +48,7 @@ export const validateMidnightReduceOnlySellFeasibility = <
   } catch (error) {
     const offerShortfall =
       error instanceof MidnightTakeableOffersNotFillableError ||
-      (error instanceof MidnightTakeTargetUnreachableError &&
-        error.field === "takeableOffers");
+      (error instanceof MidnightTakeTargetUnreachableError && error.field === 'takeableOffers');
     if (offerShortfall && credit < requiredUnits) {
       throw new MidnightTakeCreditInsufficientError({
         credit,

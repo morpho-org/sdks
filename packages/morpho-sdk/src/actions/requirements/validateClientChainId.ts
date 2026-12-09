@@ -1,1 +1,1 @@
-export { validateClientChainId } from "../../reads/validateClientChainId.js";
+export { validateClientChainId } from '../../reads/validateClientChainId.js';

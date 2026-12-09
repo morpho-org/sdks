@@ -1,6 +1,6 @@
-import { getChainAddresses, type MarketParams } from "@morpho-org/blue-sdk";
-import { blueAbi } from "@morpho-org/blue-sdk-viem";
-import { isShippedZeroExLeverageBundle } from "@morpho-org/morpho-ts";
+import { getChainAddresses, type MarketParams } from '@morpho-org/blue-sdk';
+import { blueAbi } from '@morpho-org/blue-sdk-viem';
+import { isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
 import {
   type Address,
   type Client,
@@ -8,22 +8,20 @@ import {
   isAddress,
   isAddressEqual,
   publicActions,
-} from "viem";
-import {
-  validateChainId,
-  validateUint256Field,
-} from "../../../helpers/validate.js";
-import { getZeroExLeverageBundle } from "../../../helpers/zeroExQuote.js";
-import { assertContractCode } from "../../../reads/assertContractCode.js";
+} from 'viem';
+
+import { validateChainId, validateUint256Field } from '../../../helpers/validate.js';
+import { getZeroExLeverageBundle } from '../../../helpers/zeroExQuote.js';
+import { assertContractCode } from '../../../reads/assertContractCode.js';
 import {
   type BlueAuthorizationAction,
   type ERC20ApprovalAction,
   InvalidLeverageOperationError,
   type Transaction,
-} from "../../../types/index.js";
-import { validateClientChainId } from "../validateClientChainId.js";
-import { encodeLeverageAuthorization } from "./encodeLeverageAuthorization.js";
-import { getLeverageRequirementsApproval } from "./getLeverageRequirementsApproval.js";
+} from '../../../types/index.js';
+import { validateClientChainId } from '../validateClientChainId.js';
+import { encodeLeverageAuthorization } from './encodeLeverageAuthorization.js';
+import { getLeverageRequirementsApproval } from './getLeverageRequirementsApproval.js';
 
 /**
  * Leverage entry point whose prerequisites to resolve. Lever carries the amounts its entry point
@@ -31,7 +29,7 @@ import { getLeverageRequirementsApproval } from "./getLeverageRequirementsApprov
  */
 export type LeverageRequirementsOperation =
   | {
-      readonly type: "lever";
+      readonly type: 'lever';
       /** Collateral the bundle pulls from the user. */
       readonly collateralAssets: bigint;
       /** Loan assets the bundle pulls from the user. */
@@ -43,20 +41,16 @@ export type LeverageRequirementsOperation =
        */
       readonly maxBorrowAssets: bigint;
     }
-  | { readonly type: "delever" }
-  | { readonly type: "close" };
+  | { readonly type: 'delever' }
+  | { readonly type: 'close' };
 
 const LEVERAGE_OPERATION_TYPES = [
-  "lever",
-  "delever",
-  "close",
-] as const satisfies readonly LeverageRequirementsOperation["type"][];
+  'lever',
+  'delever',
+  'close',
+] as const satisfies readonly LeverageRequirementsOperation['type'][];
 
-const LEVER_AMOUNT_FIELDS = [
-  "collateralAssets",
-  "loanAssets",
-  "maxBorrowAssets",
-] as const;
+const LEVER_AMOUNT_FIELDS = ['collateralAssets', 'loanAssets', 'maxBorrowAssets'] as const;
 
 interface TokenPull {
   readonly token: Address;
@@ -64,18 +58,18 @@ interface TokenPull {
 }
 
 const getTokenPulls = (
-  marketParams: Pick<MarketParams, "loanToken" | "collateralToken">,
+  marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>,
   operation: LeverageRequirementsOperation,
 ): readonly TokenPull[] => {
-  if (operation.type !== "lever") {
+  if (operation.type !== 'lever') {
     return [];
   }
 
-  validateUint256Field("collateralAssets", operation.collateralAssets);
-  validateUint256Field("loanAssets", operation.loanAssets);
+  validateUint256Field('collateralAssets', operation.collateralAssets);
+  validateUint256Field('loanAssets', operation.loanAssets);
   if (isAddressEqual(marketParams.collateralToken, marketParams.loanToken)) {
     const amount = operation.collateralAssets + operation.loanAssets;
-    validateUint256Field("amount", amount);
+    validateUint256Field('amount', amount);
     return [{ token: marketParams.loanToken, amount }];
   }
 
@@ -88,14 +82,12 @@ const getTokenPulls = (
   ];
 };
 
-const needsAuthorization = (
-  operation: LeverageRequirementsOperation,
-): boolean => {
-  if (operation.type !== "lever") {
+const needsAuthorization = (operation: LeverageRequirementsOperation): boolean => {
+  if (operation.type !== 'lever') {
     return true;
   }
 
-  validateUint256Field("maxBorrowAssets", operation.maxBorrowAssets);
+  validateUint256Field('maxBorrowAssets', operation.maxBorrowAssets);
   return operation.maxBorrowAssets > 0n;
 };
 
@@ -151,10 +143,14 @@ const needsAuthorization = (
  *   fails.
  * @example
  * ```ts
- * import { createPublicClient, http } from "viem";
+ * import { createPublicClient, http, type Address } from "viem";
  * import { base } from "viem/chains";
- * import { getLeverageRequirements } from "@morpho-org/morpho-sdk";
+ * import { type blueLever, getLeverageRequirements } from "@morpho-org/morpho-sdk";
+ * import type { MarketParams } from "@morpho-org/morpho-sdk/blue/entities";
  *
+ * declare const userAddress: Address;
+ * declare const marketParams: MarketParams;
+ * declare const leverTx: ReturnType<typeof blueLever>;
  * const client = createPublicClient({ chain: base, transport: http() });
  * // `leverTx`: the built Lever transaction; its args carry the amounts the Lever signs.
  * const { collateralAssets, loanAssets, maxBorrowAssets } = leverTx.action.args;
@@ -176,43 +172,37 @@ export const getLeverageRequirements = async (params: {
   readonly viemClient: Client;
   readonly chainId: number;
   readonly userAddress: Address;
-  readonly marketParams: Pick<MarketParams, "loanToken" | "collateralToken">;
+  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
   readonly operation: LeverageRequirementsOperation;
-}): Promise<
-  readonly Readonly<
-    Transaction<ERC20ApprovalAction | BlueAuthorizationAction>
-  >[]
-> => {
+}): Promise<readonly Readonly<Transaction<ERC20ApprovalAction | BlueAuthorizationAction>>[]> => {
   const { viemClient, chainId, userAddress, marketParams, operation } = params;
   // A JavaScript caller can pass any shape; only well-formed known entry points may get a grant.
-  if (operation == null || typeof operation !== "object") {
-    throw new InvalidLeverageOperationError("operation", operation);
+  if (operation == null || typeof operation !== 'object') {
+    throw new InvalidLeverageOperationError('operation', operation);
   }
   if (!LEVERAGE_OPERATION_TYPES.includes(operation.type)) {
-    throw new InvalidLeverageOperationError("type", operation.type);
+    throw new InvalidLeverageOperationError('type', operation.type);
   }
-  if (operation.type === "lever") {
+  if (operation.type === 'lever') {
     for (const field of LEVER_AMOUNT_FIELDS) {
-      if (typeof operation[field] !== "bigint") {
+      if (typeof operation[field] !== 'bigint') {
         throw new InvalidLeverageOperationError(field, operation[field]);
       }
     }
   }
   // A JavaScript caller can pass any value; a malformed address must never reach a read or a grant.
   for (const [field, address] of [
-    ["userAddress", userAddress],
-    ["marketParams.loanToken", marketParams?.loanToken],
-    ["marketParams.collateralToken", marketParams?.collateralToken],
+    ['userAddress', userAddress],
+    ['marketParams.loanToken', marketParams?.loanToken],
+    ['marketParams.collateralToken', marketParams?.collateralToken],
   ] as const) {
-    if (typeof address !== "string" || !isAddress(address, { strict: false })) {
+    if (typeof address !== 'string' || !isAddress(address, { strict: false })) {
       throw new InvalidLeverageOperationError(field, address);
     }
   }
   validateChainId(viemClient.chain?.id, chainId);
   const bundle = getZeroExLeverageBundle(chainId);
-  const pulls = getTokenPulls(marketParams, operation).filter(
-    ({ amount }) => amount > 0n,
-  );
+  const pulls = getTokenPulls(marketParams, operation).filter(({ amount }) => amount > 0n);
   const authorize = needsAuthorization(operation);
 
   await validateClientChainId(viemClient, chainId);
@@ -222,7 +212,7 @@ export const getLeverageRequirements = async (params: {
     await assertContractCode(pc, {
       address: bundle,
       chainId,
-      role: "bundles.zeroExLeverageBundlesV1",
+      role: 'bundles.zeroExLeverageBundlesV1',
     });
   }
   const [approvals, isAuthorized] = await Promise.all([
@@ -235,7 +225,7 @@ export const getLeverageRequirements = async (params: {
           allowance: await pc.readContract({
             address: token,
             abi: erc20Abi,
-            functionName: "allowance",
+            functionName: 'allowance',
             args: [userAddress, bundle],
           }),
         }),
@@ -245,7 +235,7 @@ export const getLeverageRequirements = async (params: {
       ? pc.readContract({
           address: getChainAddresses(chainId).blue,
           abi: blueAbi,
-          functionName: "isAuthorized",
+          functionName: 'isAuthorized',
           args: [userAddress, bundle],
         })
       : true,
@@ -255,8 +245,5 @@ export const getLeverageRequirements = async (params: {
     return approvals.flat();
   }
 
-  return [
-    ...approvals.flat(),
-    encodeLeverageAuthorization({ chainId, isAuthorized: true }),
-  ];
+  return [...approvals.flat(), encodeLeverageAuthorization({ chainId, isAuthorized: true })];
 };

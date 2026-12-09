@@ -1,16 +1,13 @@
-import { fc, test as propertyTest } from "@fast-check/vitest";
-import {
-  MarketUtils,
-  midnightAbi,
-  UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { decodeFunctionData, maxUint128, zeroAddress } from "viem";
-import { expect, test } from "vitest";
+import { fc, test as propertyTest } from '@fast-check/vitest';
+import { MarketUtils, midnightAbi, UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { decodeFunctionData, maxUint128, zeroAddress } from 'viem';
+import { expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   DuplicateMidnightCollateralIndexError,
@@ -20,9 +17,9 @@ import {
   MidnightMarketAddressMismatchError,
   MidnightZeroOnBehalfError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { midnightSupplyCollateral } from "./supplyCollateral.js";
-import { midnightSupplyCollateralBatch } from "./supplyCollateralBatch.js";
+} from '../../types/index.js';
+import { midnightSupplyCollateral } from './supplyCollateral.js';
+import { midnightSupplyCollateralBatch } from './supplyCollateralBatch.js';
 
 const params = {
   chainId: midnightChainId,
@@ -34,7 +31,7 @@ const params = {
   ],
 };
 
-test("does not freeze caller-owned collateral supplies", () => {
+test('does not freeze caller-owned collateral supplies', () => {
   const collateralSupplies = params.collateralSupplies.map((supply) => ({
     ...supply,
   }));
@@ -45,25 +42,15 @@ test("does not freeze caller-owned collateral supplies", () => {
   }
 });
 
-test("ordered multicall and frozen transaction shape", () => {
+test('ordered multicall and frozen transaction shape', () => {
   const tx = midnightSupplyCollateralBatch(params);
   const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-  expect(decoded.functionName).toBe("multicall");
-  if (decoded.functionName !== "multicall")
-    throw new Error("expected multicall");
-  expect(
-    decoded.args[0].map((data) =>
-      decodeFunctionData({ abi: midnightAbi, data }),
-    ),
-  ).toEqual(
+  expect(decoded.functionName).toBe('multicall');
+  if (decoded.functionName !== 'multicall') throw new Error('expected multicall');
+  expect(decoded.args[0].map((data) => decodeFunctionData({ abi: midnightAbi, data }))).toEqual(
     params.collateralSupplies.map(({ collateralIndex, assets }) => ({
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(params.market),
-        collateralIndex,
-        assets,
-        params.onBehalf,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(params.market), collateralIndex, assets, params.onBehalf],
     })),
   );
   expect(Object.isFrozen(tx)).toBe(true);
@@ -98,57 +85,37 @@ test.each([
   [{ collateralSupplies: [] }, EmptyMidnightCollateralSuppliesError],
   [
     {
-      collateralSupplies: [
-        params.collateralSupplies[0]!,
-        params.collateralSupplies[0]!,
-      ],
+      collateralSupplies: [params.collateralSupplies[0]!, params.collateralSupplies[0]!],
     },
     DuplicateMidnightCollateralIndexError,
   ],
   [{ onBehalf: zeroAddress }, MidnightZeroOnBehalfError],
-  [{ onBehalf: "bad" as typeof zeroAddress }, MidnightCalldataEncodingError],
+  [{ onBehalf: 'bad' as typeof zeroAddress }, MidnightCalldataEncodingError],
   [{ market: { ...params.market, chainId: 1n } }, ChainIdMismatchError],
-  [
-    { market: { ...params.market, midnight: zeroAddress } },
-    MidnightMarketAddressMismatchError,
-  ],
-  [
-    { collateralSupplies: [{ collateralIndex: 0n, assets: 0n }] },
-    NonPositiveInputError,
-  ],
-  [
-    { collateralSupplies: [{ collateralIndex: 0n, assets: -1n }] },
-    NonPositiveInputError,
-  ],
+  [{ market: { ...params.market, midnight: zeroAddress } }, MidnightMarketAddressMismatchError],
+  [{ collateralSupplies: [{ collateralIndex: 0n, assets: 0n }] }, NonPositiveInputError],
+  [{ collateralSupplies: [{ collateralIndex: 0n, assets: -1n }] }, NonPositiveInputError],
   [
     { collateralSupplies: [{ collateralIndex: 0n, assets: maxUint128 + 1n }] },
     InputExceedsMaxError,
   ],
-  [
-    { collateralSupplies: [{ collateralIndex: 2n, assets: 1n }] },
-    UnknownCollateralIndexError,
-  ],
-])("rejects invalid batch %#", (overrides, error) => {
-  expect(() =>
-    midnightSupplyCollateralBatch({ ...params, ...overrides }),
-  ).toThrow(error);
+  [{ collateralSupplies: [{ collateralIndex: 2n, assets: 1n }] }, UnknownCollateralIndexError],
+])('rejects invalid batch %#', (overrides, error) => {
+  expect(() => midnightSupplyCollateralBatch({ ...params, ...overrides })).toThrow(error);
 });
 
-test("duplicate message names index and metadata matches single action suffix", () => {
+test('duplicate message names index and metadata matches single action suffix', () => {
   expect(() =>
     midnightSupplyCollateralBatch({
       ...params,
-      collateralSupplies: [
-        params.collateralSupplies[0]!,
-        params.collateralSupplies[0]!,
-      ],
+      collateralSupplies: [params.collateralSupplies[0]!, params.collateralSupplies[0]!],
     }),
   ).toThrow('index "1"');
-  const metadata = { origin: "a1b2c3d4" };
+  const metadata = { origin: 'a1b2c3d4' };
   const single = midnightSupplyCollateral({ ...params, assets: 1n, metadata });
-  expect(
-    midnightSupplyCollateralBatch({ ...params, metadata }).data.slice(-8),
-  ).toBe(single.data.slice(-8));
+  expect(midnightSupplyCollateralBatch({ ...params, metadata }).data.slice(-8)).toBe(
+    single.data.slice(-8),
+  );
 });
 
 propertyTest.prop(
@@ -166,16 +133,13 @@ propertyTest.prop(
     ),
   ],
   { numRuns: 200 },
-)("round trips unique supplies", (collateralSupplies) => {
+)('round trips unique supplies', (collateralSupplies) => {
   const tx = midnightSupplyCollateralBatch({ ...params, collateralSupplies });
   const decoded = decodeFunctionData({ abi: midnightAbi, data: tx.data });
-  expect(decoded.functionName).toBe("multicall");
-  if (decoded.functionName !== "multicall")
-    throw new Error("expected multicall");
+  expect(decoded.functionName).toBe('multicall');
+  if (decoded.functionName !== 'multicall') throw new Error('expected multicall');
   expect(
-    decoded.args[0].map(
-      (data) => decodeFunctionData({ abi: midnightAbi, data }).args,
-    ),
+    decoded.args[0].map((data) => decodeFunctionData({ abi: midnightAbi, data }).args),
   ).toEqual(
     collateralSupplies.map(({ collateralIndex, assets }) => [
       MarketUtils.toStruct(params.market),

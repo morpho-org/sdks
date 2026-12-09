@@ -1,11 +1,7 @@
-import {
-  type ChainAddresses,
-  getChainAddress,
-  shippedAddressesRegistry,
-} from "./addresses.js";
-import { ChainId } from "./chain.js";
-import { _try, UnknownAddressError } from "./errors.js";
-import { isHexEqual, ZERO_ADDRESS } from "./utils.js";
+import { type ChainAddresses, getChainAddress, shippedAddressesRegistry } from './addresses.js';
+import { ChainId } from './chain.js';
+import { _try, UnknownAddressError } from './errors.js';
+import { isHexEqual, ZERO_ADDRESS } from './utils.js';
 
 /**
  * 0x AllowanceHolder address on chains supporting the Cancun hardfork.
@@ -13,7 +9,7 @@ import { isHexEqual, ZERO_ADDRESS } from "./utils.js";
  * ZeroExLeverageBundlesV1 hardcodes this address as `ALLOWANCE_HOLDER`, so the bundle cannot swap on a chain where
  * AllowanceHolder lives elsewhere.
  *
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L44
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L45
  * @see https://github.com/0xProject/0x-settler/blob/f7340e6237146b2dfd40a40b3efeea527e4eb689/README.md#L120-L129
  * @example
  * ```ts
@@ -22,8 +18,7 @@ import { isHexEqual, ZERO_ADDRESS } from "./utils.js";
  * console.log(ZERO_EX_ALLOWANCE_HOLDER_ADDRESS);
  * ```
  */
-export const ZERO_EX_ALLOWANCE_HOLDER_ADDRESS =
-  "0x0000000000001fF3684f28c67538d4D072C22734";
+export const ZERO_EX_ALLOWANCE_HOLDER_ADDRESS = '0x0000000000001fF3684f28c67538d4D072C22734';
 
 /**
  * 0x Settler deployer and registry address, identical on every chain.
@@ -40,8 +35,7 @@ export const ZERO_EX_ALLOWANCE_HOLDER_ADDRESS =
  * console.log(ZERO_EX_SETTLER_REGISTRY_ADDRESS);
  * ```
  */
-export const ZERO_EX_SETTLER_REGISTRY_ADDRESS =
-  "0x00000000000004533Fe15556B1E086BB1A72cEae";
+export const ZERO_EX_SETTLER_REGISTRY_ADDRESS = '0x00000000000004533Fe15556B1E086BB1A72cEae';
 
 /**
  * 0x Settler registry feature id of the taker-submitted Settler, the one AllowanceHolder quotes target.
@@ -115,7 +109,7 @@ export const isZeroExLeverageChain = (chainId: number) => {
   }
   // Resolved like the builders resolve it, so both agree on a malformed custom registration.
   const bundle = _try(
-    () => getChainAddress(chainId, "bundles.zeroExLeverageBundlesV1"),
+    () => getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1'),
     UnknownAddressError,
   );
   return bundle != null && !isHexEqual(bundle, ZERO_ADDRESS);
@@ -139,12 +133,8 @@ export const isZeroExLeverageChain = (chainId: number) => {
  * isShippedZeroExLeverageBundle(ChainId.BaseMainnet, "0x000000000000000000000000000000000000bE01"); // false
  * ```
  */
-export const isShippedZeroExLeverageBundle = (
-  chainId: number,
-  address: string,
-) => {
-  const shipped = (
-    shippedAddressesRegistry as Record<number, ChainAddresses | undefined>
-  )[chainId]?.bundles?.zeroExLeverageBundlesV1;
+export const isShippedZeroExLeverageBundle = (chainId: number, address: string) => {
+  const shipped = (shippedAddressesRegistry as Record<number, ChainAddresses | undefined>)[chainId]
+    ?.bundles?.zeroExLeverageBundlesV1;
   return shipped != null && isHexEqual(shipped, address);
 };

@@ -1,15 +1,17 @@
-import { keccak_256 } from "@noble/hashes/sha3.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
-import { formatEther } from "viem";
+import { keccak_256 } from '@noble/hashes/sha3.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
+import { formatEther } from 'viem';
+
+import type { BigIntish, MarketId } from '../types.js';
+import type { IMarketParams } from './MarketParams.js';
+
 import {
   LIQUIDATION_CURSOR,
   MAX_LIQUIDATION_INCENTIVE_FACTOR,
   ORACLE_PRICE_SCALE,
   SECONDS_PER_YEAR,
-} from "../constants.js";
-import { MathLib, type RoundingDirection, SharesMath } from "../math/index.js";
-import type { BigIntish, MarketId } from "../types.js";
-import type { IMarketParams } from "./MarketParams.js";
+} from '../constants.js';
+import { MathLib, type RoundingDirection, SharesMath } from '../math/index.js';
 
 /**
  * Namespace of utility functions to ease market-related calculations.
@@ -41,14 +43,11 @@ export namespace MarketUtils {
       keccak_256(
         hexToBytes(
           `${
-            market.loanToken.substring(2).toLowerCase().padStart(64, "0") +
-            market.collateralToken
-              .substring(2)
-              .toLowerCase()
-              .padStart(64, "0") +
-            market.oracle.substring(2).padStart(64, "0") +
-            market.irm.substring(2).toLowerCase().padStart(64, "0") +
-            BigInt(market.lltv).toString(16).padStart(64, "0")
+            market.loanToken.substring(2).toLowerCase().padStart(64, '0') +
+            market.collateralToken.substring(2).toLowerCase().padStart(64, '0') +
+            market.oracle.substring(2).padStart(64, '0') +
+            market.irm.substring(2).toLowerCase().padStart(64, '0') +
+            BigInt(market.lltv).toString(16).padStart(64, '0')
           }`,
         ),
       ),
@@ -73,8 +72,7 @@ export namespace MarketUtils {
       MAX_LIQUIDATION_INCENTIVE_FACTOR,
       MathLib.wDivDown(
         MathLib.WAD,
-        MathLib.WAD -
-          MathLib.wMulDown(LIQUIDATION_CURSOR, MathLib.WAD - BigInt(lltv)),
+        MathLib.WAD - MathLib.wMulDown(LIQUIDATION_CURSOR, MathLib.WAD - BigInt(lltv)),
       ),
     );
   }
@@ -101,7 +99,9 @@ export namespace MarketUtils {
     totalSupplyAssets: BigIntish;
     totalBorrowAssets: BigIntish;
   }) {
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     totalSupplyAssets = BigInt(totalSupplyAssets);
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     totalBorrowAssets = BigInt(totalBorrowAssets);
 
     if (totalSupplyAssets === 0n) {
@@ -163,7 +163,7 @@ export namespace MarketUtils {
    * // { interest, feeShares } satisfies { interest: bigint; feeShares: bigint }
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getAccruedInterest(
     borrowRate: BigIntish,
     market: {
@@ -174,8 +174,7 @@ export namespace MarketUtils {
     },
     elapsed = 0n,
   ) {
-    const { totalSupplyAssets, totalBorrowAssets, totalSupplyShares, fee } =
-      market;
+    const { totalSupplyAssets, totalBorrowAssets, totalSupplyShares, fee } = market;
 
     const interest = MathLib.wMulDown(
       totalBorrowAssets,
@@ -189,7 +188,7 @@ export namespace MarketUtils {
         totalSupplyAssets: BigInt(totalSupplyAssets) + interest - feeAmount,
         totalSupplyShares,
       },
-      "Down",
+      'Down',
     );
 
     return { interest, feeShares };
@@ -218,7 +217,7 @@ export namespace MarketUtils {
     },
     utilization: BigIntish,
   ) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     utilization = BigInt(utilization);
     if (utilization === 0n) {
       if (getUtilization(market) === 0n) {
@@ -260,9 +259,11 @@ export namespace MarketUtils {
     },
     utilization: BigIntish,
   ) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     utilization = BigInt(utilization);
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     totalSupplyAssets = BigInt(totalSupplyAssets);
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     totalBorrowAssets = BigInt(totalBorrowAssets);
     if (utilization === 0n) {
       if (totalBorrowAssets === 0n) {
@@ -272,10 +273,7 @@ export namespace MarketUtils {
       return 0n;
     }
 
-    return MathLib.zeroFloorSub(
-      totalSupplyAssets,
-      MathLib.wDivUp(totalBorrowAssets, utilization),
-    );
+    return MathLib.zeroFloorSub(totalSupplyAssets, MathLib.wDivUp(totalBorrowAssets, utilization));
   }
 
   /**
@@ -356,10 +354,7 @@ export namespace MarketUtils {
    * // power === 50n
    * ```
    */
-  export function getCollateralPower(
-    collateral: BigIntish,
-    { lltv }: { lltv: BigIntish },
-  ) {
+  export function getCollateralPower(collateral: BigIntish, { lltv }: { lltv: BigIntish }) {
     return MathLib.wMulDown(collateral, lltv);
   }
 
@@ -378,10 +373,7 @@ export namespace MarketUtils {
    * // value === 2n
    * ```
    */
-  export function getCollateralValue(
-    collateral: BigIntish,
-    { price }: { price?: BigIntish },
-  ) {
+  export function getCollateralValue(collateral: BigIntish, { price }: { price?: BigIntish }) {
     if (price == null) {
       return;
     }
@@ -410,7 +402,7 @@ export namespace MarketUtils {
    * // maxBorrow === 1n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getMaxBorrowAssets(
     collateral: BigIntish,
     market: { price?: BigIntish },
@@ -447,12 +439,9 @@ export namespace MarketUtils {
    * // borrowable satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getMaxBorrowableAssets(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
@@ -460,11 +449,7 @@ export namespace MarketUtils {
     },
     marketParams: { lltv: BigIntish },
   ) {
-    const maxBorrowAssets = getMaxBorrowAssets(
-      collateral,
-      market,
-      marketParams,
-    );
+    const maxBorrowAssets = getMaxBorrowAssets(collateral, market, marketParams);
     if (maxBorrowAssets == null) {
       return;
     }
@@ -472,12 +457,9 @@ export namespace MarketUtils {
     const totalBorrowAssets = BigInt(market.totalBorrowAssets);
     const totalBorrowShares = BigInt(market.totalBorrowShares);
     const currentBorrowAssets = toBorrowAssets(borrowShares, market);
-    const upperBound = MathLib.zeroFloorSub(
-      maxBorrowAssets,
-      currentBorrowAssets,
-    );
+    const upperBound = MathLib.zeroFloorSub(maxBorrowAssets, currentBorrowAssets);
     const isHealthyAfterBorrow = (assets: bigint) => {
-      const shares = toBorrowShares(assets, market, "Up");
+      const shares = toBorrowShares(assets, market, 'Up');
       return (
         toBorrowAssets(
           BigInt(borrowShares) + shares,
@@ -485,7 +467,7 @@ export namespace MarketUtils {
             totalBorrowAssets: totalBorrowAssets + assets,
             totalBorrowShares: totalBorrowShares + shares,
           },
-          "Up",
+          'Up',
         ) <= maxBorrowAssets
       );
     };
@@ -529,7 +511,7 @@ export namespace MarketUtils {
    * // seized satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getLiquidationSeizedAssets(
     repaidShares: BigIntish,
     market: {
@@ -550,7 +532,7 @@ export namespace MarketUtils {
 
     return MathLib.mulDivDown(
       MathLib.wMulDown(
-        toBorrowAssets(repaidShares, market, "Down"),
+        toBorrowAssets(repaidShares, market, 'Down'),
         getLiquidationIncentiveFactor(config),
       ),
       ORACLE_PRICE_SCALE,
@@ -580,7 +562,7 @@ export namespace MarketUtils {
    * // shares satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getLiquidationRepaidShares(
     seizedAssets: BigIntish,
     market: {
@@ -600,7 +582,7 @@ export namespace MarketUtils {
         getLiquidationIncentiveFactor(config),
       ),
       market,
-      "Up",
+      'Up',
     );
   }
 
@@ -627,7 +609,7 @@ export namespace MarketUtils {
    * // collateral satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getSeizableCollateral(
     position: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
@@ -646,11 +628,7 @@ export namespace MarketUtils {
       return 0n;
     }
 
-    const seizedAssets = getLiquidationSeizedAssets(
-      position.borrowShares,
-      market,
-      config,
-    );
+    const seizedAssets = getLiquidationSeizedAssets(position.borrowShares, market, config);
     if (seizedAssets == null) {
       return;
     }
@@ -680,12 +658,9 @@ export namespace MarketUtils {
    * // collateral satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getWithdrawableCollateral(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
@@ -731,12 +706,9 @@ export namespace MarketUtils {
    * // healthy satisfies boolean | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function isHealthy(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
@@ -744,11 +716,7 @@ export namespace MarketUtils {
     },
     marketParams: { lltv: BigIntish },
   ) {
-    const maxBorrowAssets = getMaxBorrowAssets(
-      collateral,
-      market,
-      marketParams,
-    );
+    const maxBorrowAssets = getMaxBorrowAssets(collateral, market, marketParams);
     if (maxBorrowAssets == null) {
       return;
     }
@@ -779,18 +747,16 @@ export namespace MarketUtils {
    * // price satisfies bigint | null
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getLiquidationPrice(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
     },
     marketParams: { lltv: BigIntish },
   ) {
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     borrowShares = BigInt(borrowShares);
     const totalBorrowShares = BigInt(market.totalBorrowShares);
     if (borrowShares === 0n || totalBorrowShares === 0n) {
@@ -806,11 +772,7 @@ export namespace MarketUtils {
     const borrowAssets = toBorrowAssets(borrowShares, market);
     const minCollateralValue = MathLib.wDivUp(borrowAssets, lltv);
 
-    return MathLib.mulDivUp(
-      minCollateralValue,
-      ORACLE_PRICE_SCALE,
-      collateralAmount,
-    );
+    return MathLib.mulDivUp(minCollateralValue, ORACLE_PRICE_SCALE, collateralAmount);
   }
 
   /**
@@ -835,7 +797,7 @@ export namespace MarketUtils {
    * // variation satisfies bigint | null | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getPriceVariationToLiquidationPrice(
     position: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
@@ -854,11 +816,7 @@ export namespace MarketUtils {
       return null;
     }
 
-    const liquidationPrice = getLiquidationPrice(
-      position,
-      market,
-      marketParams,
-    );
+    const liquidationPrice = getLiquidationPrice(position, market, marketParams);
     if (liquidationPrice == null) {
       return null;
     }
@@ -890,12 +848,9 @@ export namespace MarketUtils {
    * // healthFactor satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getHealthFactor(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
@@ -908,11 +863,7 @@ export namespace MarketUtils {
       return MathLib.MAX_UINT_256;
     }
 
-    const maxBorrowAssets = getMaxBorrowAssets(
-      collateral,
-      market,
-      marketParams,
-    );
+    const maxBorrowAssets = getMaxBorrowAssets(collateral, market, marketParams);
     if (maxBorrowAssets == null) {
       return;
     }
@@ -943,16 +894,14 @@ export namespace MarketUtils {
    * ```
    */
   export function getLtv(
-    {
-      collateral,
-      borrowShares,
-    }: { collateral: BigIntish; borrowShares: BigIntish },
+    { collateral, borrowShares }: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
       price?: BigIntish;
     },
   ) {
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     borrowShares = BigInt(borrowShares);
     const totalBorrowShares = BigInt(market.totalBorrowShares);
     if (borrowShares === 0n || totalBorrowShares === 0n) {
@@ -967,10 +916,7 @@ export namespace MarketUtils {
       return MathLib.MAX_UINT_256;
     }
 
-    return MathLib.wDivUp(
-      toBorrowAssets(borrowShares, market),
-      collateralValue,
-    );
+    return MathLib.wDivUp(toBorrowAssets(borrowShares, market), collateralValue);
   }
 
   /**
@@ -993,7 +939,7 @@ export namespace MarketUtils {
    * // usage satisfies bigint | undefined
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function getBorrowCapacityUsage(
     position: { collateral: BigIntish; borrowShares: BigIntish },
     market: {
@@ -1033,14 +979,14 @@ export namespace MarketUtils {
    * // assets satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toSupplyAssets(
     shares: BigIntish,
     market: {
       totalSupplyAssets: BigIntish;
       totalSupplyShares: BigIntish;
     },
-    rounding: RoundingDirection = "Down",
+    rounding: RoundingDirection = 'Down',
   ) {
     return SharesMath.toAssets(
       shares,
@@ -1069,14 +1015,14 @@ export namespace MarketUtils {
    * // shares satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toSupplyShares(
     assets: BigIntish,
     market: {
       totalSupplyAssets: BigIntish;
       totalSupplyShares: BigIntish;
     },
-    rounding: RoundingDirection = "Up",
+    rounding: RoundingDirection = 'Up',
   ) {
     return SharesMath.toShares(
       assets,
@@ -1105,14 +1051,14 @@ export namespace MarketUtils {
    * // assets satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toBorrowAssets(
     shares: BigIntish,
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
     },
-    rounding: RoundingDirection = "Up",
+    rounding: RoundingDirection = 'Up',
   ) {
     return SharesMath.toAssets(
       shares,
@@ -1141,14 +1087,14 @@ export namespace MarketUtils {
    * // shares satisfies bigint
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   export function toBorrowShares(
     assets: BigIntish,
     market: {
       totalBorrowAssets: BigIntish;
       totalBorrowShares: BigIntish;
     },
-    rounding: RoundingDirection = "Down",
+    rounding: RoundingDirection = 'Down',
   ) {
     return SharesMath.toShares(
       assets,

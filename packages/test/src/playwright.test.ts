@@ -1,40 +1,38 @@
-import { mainnet } from "viem/chains";
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { AnvilArgs } from "./anvil.js";
-import type { AnvilTestClient } from "./client.js";
+import { mainnet } from 'viem/chains';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const {
-  createAnvilTestClientMock,
-  expectExtendMock,
-  spawnAnvilMock,
-  testExtendMock,
-} = vi.hoisted(() => ({
-  createAnvilTestClientMock: vi.fn(),
-  expectExtendMock: vi.fn(() => vi.fn()),
-  spawnAnvilMock: vi.fn(),
-  testExtendMock: vi.fn(),
-}));
+import type { AnvilArgs } from './anvil.js';
+import type { AnvilTestClient } from './client.js';
 
-vi.mock("@playwright/test", () => ({
+const { createAnvilTestClientMock, expectExtendMock, spawnAnvilMock, testExtendMock } = vi.hoisted(
+  () => ({
+    createAnvilTestClientMock: vi.fn(),
+    expectExtendMock: vi.fn(() => vi.fn()),
+    spawnAnvilMock: vi.fn(),
+    testExtendMock: vi.fn(),
+  }),
+);
+
+vi.mock('@playwright/test', () => ({
   test: {
     expect: { extend: expectExtendMock },
     extend: testExtendMock,
   },
 }));
-vi.mock("./anvil.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./anvil.js")>();
+vi.mock('./anvil.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./anvil.js')>();
   return { ...actual, spawnAnvil: spawnAnvilMock };
 });
-vi.mock("./client.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./client.js")>();
+vi.mock('./client.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./client.js')>();
   return {
     ...actual,
     createAnvilTestClient: createAnvilTestClientMock,
   };
 });
 
-import { AnvilCleanupError } from "./errors.js";
-import { createViemTest } from "./playwright.js";
+import { AnvilCleanupError } from './errors.js';
+import { createViemTest } from './playwright.js';
 
 type PlaywrightClientFixture = (
   context: Record<string, never>,
@@ -49,7 +47,7 @@ const fakeClient = {
 } as unknown as AnvilTestClient<typeof mainnet>;
 
 // These tests intentionally share captured fixture and module mocks.
-describe.sequential("createViemTest", () => {
+describe.sequential('createViemTest', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clientFixture = undefined;
@@ -60,15 +58,15 @@ describe.sequential("createViemTest", () => {
     createAnvilTestClientMock.mockReturnValue(fakeClient);
     stopAndWaitMock.mockResolvedValue(true);
     spawnAnvilMock.mockResolvedValue({
-      rpcUrl: "http://localhost:31001",
+      rpcUrl: 'http://localhost:31001',
       stop: vi.fn(),
       stopAndWait: stopAndWaitMock,
     });
   });
 
-  test("default", async () => {
+  test('default', async () => {
     const parameters: AnvilArgs = {
-      forkUrl: "https://rpc.example",
+      forkUrl: 'https://rpc.example',
       stepsTracing: false,
     };
     const originalParameters = { ...parameters };
@@ -102,16 +100,16 @@ describe.sequential("createViemTest", () => {
       blockBaseFeePerGas: 0n,
       forkChainId: mainnet.id,
       gasPrice: 0n,
-      order: "fifo",
+      order: 'fifo',
     });
     expect(setBlockTimestampIntervalMock).toHaveBeenCalledWith({
       interval: 1,
     });
   });
 
-  test("behavior: cleans up after use failure", async () => {
+  test('behavior: cleans up after use failure', async () => {
     createViemTest(mainnet);
-    const useError = new Error("use failed");
+    const useError = new Error('use failed');
 
     await expect(
       clientFixture?.({}, async () => {
@@ -121,29 +119,27 @@ describe.sequential("createViemTest", () => {
     expect(stopAndWaitMock).toHaveBeenCalledOnce();
   });
 
-  test("behavior: cleans up after setup failure", async () => {
+  test('behavior: cleans up after setup failure', async () => {
     createViemTest(mainnet);
-    const setupError = new Error("setup failed");
+    const setupError = new Error('setup failed');
     setBlockTimestampIntervalMock.mockRejectedValueOnce(setupError);
 
     await expect(clientFixture?.({}, async () => {})).rejects.toBe(setupError);
     expect(stopAndWaitMock).toHaveBeenCalledOnce();
   });
 
-  test("error: preserves a lone cleanup failure", async () => {
-    const cleanupError = new AnvilCleanupError("cleanup failed");
+  test('error: preserves a lone cleanup failure', async () => {
+    const cleanupError = new AnvilCleanupError('cleanup failed');
     stopAndWaitMock.mockRejectedValueOnce(cleanupError);
     createViemTest(mainnet);
 
-    await expect(clientFixture?.({}, async () => {})).rejects.toBe(
-      cleanupError,
-    );
+    await expect(clientFixture?.({}, async () => {})).rejects.toBe(cleanupError);
     expect(stopAndWaitMock).toHaveBeenCalledOnce();
   });
 
-  test("error: preserves use and cleanup failures together", async () => {
-    const useError = new Error("use failed");
-    const cleanupError = new AnvilCleanupError("cleanup failed");
+  test('error: preserves use and cleanup failures together', async () => {
+    const useError = new Error('use failed');
+    const cleanupError = new AnvilCleanupError('cleanup failed');
     stopAndWaitMock.mockRejectedValueOnce(cleanupError);
     createViemTest(mainnet);
 
@@ -158,16 +154,14 @@ describe.sequential("createViemTest", () => {
     expect(error.cause.errors).toEqual([useError, cleanupError]);
   });
 
-  test("error: preserves setup and cleanup failures together", async () => {
-    const setupError = new Error("setup failed");
-    const cleanupError = new AnvilCleanupError("cleanup failed");
+  test('error: preserves setup and cleanup failures together', async () => {
+    const setupError = new Error('setup failed');
+    const cleanupError = new AnvilCleanupError('cleanup failed');
     setBlockTimestampIntervalMock.mockRejectedValueOnce(setupError);
     stopAndWaitMock.mockRejectedValueOnce(cleanupError);
     createViemTest(mainnet);
 
-    const error = await clientFixture?.({}, async () => {}).catch(
-      (caught: unknown) => caught,
-    );
+    const error = await clientFixture?.({}, async () => {}).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(AnvilCleanupError);
     if (!(error instanceof AnvilCleanupError)) throw error;

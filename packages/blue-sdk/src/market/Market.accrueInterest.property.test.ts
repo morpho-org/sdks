@@ -1,6 +1,7 @@
-import { fc, test } from "@fast-check/vitest";
-import { ZERO_ADDRESS } from "@morpho-org/morpho-ts";
-import { describe, expect } from "vitest";
+import { fc, test } from '@fast-check/vitest';
+import { ZERO_ADDRESS } from '@morpho-org/morpho-ts';
+import { describe, expect } from 'vitest';
+
 import {
   borrowRateRef,
   MAX_RATE_AT_TARGET,
@@ -8,8 +9,8 @@ import {
   SECONDS_PER_YEAR,
   TARGET_UTILIZATION,
   WAD,
-} from "../__test__/adaptiveCurveIrmReference.js";
-import { edgeBiased, VIRTUAL_SHARES } from "../__test__/arbitraries.js";
+} from '../__test__/adaptiveCurveIrmReference.js';
+import { edgeBiased, VIRTUAL_SHARES } from '../__test__/arbitraries.js';
 import {
   type AccruedInterestState,
   accruedInterestRef,
@@ -17,13 +18,13 @@ import {
   blueAccrualUint128RevertsRef,
   blueAccrualUint256RevertsRef,
   VIRTUAL_ASSETS,
-} from "../__test__/blueAccrualReference.js";
-import { marketInput, marketParams } from "../__test__/fixtures.js";
-import { BlueErrors } from "../errors.js";
-import { MathLib } from "../math/MathLib.js";
-import { SharesMath } from "../math/SharesMath.js";
-import { Market } from "./Market.js";
-import { MarketUtils } from "./MarketUtils.js";
+} from '../__test__/blueAccrualReference.js';
+import { marketInput, marketParams } from '../__test__/fixtures.js';
+import { BlueErrors } from '../errors.js';
+import { MathLib } from '../math/MathLib.js';
+import { SharesMath } from '../math/SharesMath.js';
+import { Market } from './Market.js';
+import { MarketUtils } from './MarketUtils.js';
 
 const MAX_FEE = 250_000000000000000n;
 
@@ -57,8 +58,7 @@ const accruedInterestCaseArb = fc.record({
   elapsed: elapsedArb,
 });
 const revertingAccruedInterestCaseArb = accruedInterestCaseArb.filter(
-  ({ state, borrowRate, elapsed }) =>
-    blueAccrualUint256RevertsRef({ borrowRate, state, elapsed }),
+  ({ state, borrowRate, elapsed }) => blueAccrualUint256RevertsRef({ borrowRate, state, elapsed }),
 );
 const positiveElapsedAccruedInterestCaseArb = fc.record({
   state: marketStateArb,
@@ -85,21 +85,19 @@ const marketBeforeUpdateCaseArb = fc.record({
   rateAtTarget: rateAtTargetArb,
   elapsed: edgeBiased(0n, 100n),
 });
-const marketAtTargetUtilizationStateArb = edgeBiased(
-  1n,
-  MathLib.MAX_UINT_128 / 10n,
-).chain((multiple) =>
-  fc
-    .record({
-      totalSupplyShares: sharesArb,
-      totalBorrowShares: sharesArb,
-      fee: feeArb,
-    })
-    .map((state) => ({
-      ...state,
-      totalSupplyAssets: 10n * multiple,
-      totalBorrowAssets: 9n * multiple,
-    })),
+const marketAtTargetUtilizationStateArb = edgeBiased(1n, MathLib.MAX_UINT_128 / 10n).chain(
+  (multiple) =>
+    fc
+      .record({
+        totalSupplyShares: sharesArb,
+        totalBorrowShares: sharesArb,
+        fee: feeArb,
+      })
+      .map((state) => ({
+        ...state,
+        totalSupplyAssets: 10n * multiple,
+        totalBorrowAssets: 9n * multiple,
+      })),
 );
 const nonAdaptingMarketElapsedCaseArb = fc.record({
   state: marketAtTargetUtilizationStateArb,
@@ -121,9 +119,7 @@ function marketAccrualRef({
   elapsed: bigint;
 }) {
   const utilization =
-    state.totalSupplyAssets === 0n
-      ? 0n
-      : (state.totalBorrowAssets * WAD) / state.totalSupplyAssets;
+    state.totalSupplyAssets === 0n ? 0n : (state.totalBorrowAssets * WAD) / state.totalSupplyAssets;
   const { avgBorrowRate, endRateAtTarget } = borrowRateRef({
     utilization,
     startRateAtTarget: rateAtTarget,
@@ -146,9 +142,9 @@ function marketAccrualRef({
 }
 
 // morpho-blue src/Morpho.sol _accrueInterest, MathLib.wTaylorCompounded, SharesMathLib.toSharesDown
-describe("MarketUtils.getAccruedInterest", () => {
+describe('MarketUtils.getAccruedInterest', () => {
   test.prop([accruedInterestCaseArb], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, borrowRate, elapsed }) => {
       fc.pre(!blueAccrualRevertsRef({ borrowRate, state, elapsed }));
       const { interest, feeShares } = accruedInterestRef({
@@ -157,29 +153,31 @@ describe("MarketUtils.getAccruedInterest", () => {
         elapsed,
       });
 
-      expect(
-        MarketUtils.getAccruedInterest(borrowRate, state, elapsed),
-      ).toStrictEqual({ interest, feeShares });
+      expect(MarketUtils.getAccruedInterest(borrowRate, state, elapsed)).toStrictEqual({
+        interest,
+        feeShares,
+      });
     },
   );
 
-  test("constants match Solidity", () => {
+  test('constants match Solidity', () => {
     expect(MathLib.WAD).toBe(WAD);
     expect(SharesMath.VIRTUAL_SHARES).toBe(VIRTUAL_SHARES);
     expect(SharesMath.VIRTUAL_ASSETS).toBe(VIRTUAL_ASSETS);
   });
 
   test.prop([marketStateArb, borrowRateArb], { numRuns: 1_000 })(
-    "behavior: elapsed 0 accrues nothing",
+    'behavior: elapsed 0 accrues nothing',
     (state, borrowRate) => {
-      expect(
-        MarketUtils.getAccruedInterest(borrowRate, state, 0n),
-      ).toStrictEqual({ interest: 0n, feeShares: 0n });
+      expect(MarketUtils.getAccruedInterest(borrowRate, state, 0n)).toStrictEqual({
+        interest: 0n,
+        feeShares: 0n,
+      });
     },
   );
 
   test.prop([positiveElapsedAccruedInterestCaseArb], { numRuns: 1_000 })(
-    "behavior: zero fee mints no fee shares",
+    'behavior: zero fee mints no fee shares',
     ({ state, borrowRate, elapsed }) => {
       const zeroFeeState = { ...state, fee: 0n };
       fc.pre(
@@ -189,11 +187,7 @@ describe("MarketUtils.getAccruedInterest", () => {
           elapsed,
         }),
       );
-      const result = MarketUtils.getAccruedInterest(
-        borrowRate,
-        zeroFeeState,
-        elapsed,
-      );
+      const result = MarketUtils.getAccruedInterest(borrowRate, zeroFeeState, elapsed);
       const expected = accruedInterestRef({
         borrowRate,
         state: zeroFeeState,
@@ -206,12 +200,10 @@ describe("MarketUtils.getAccruedInterest", () => {
   );
 
   test.prop([elapsedInterestCaseArb], { numRuns: 1_000 })(
-    "behavior: interest is non-decreasing in elapsed time",
+    'behavior: interest is non-decreasing in elapsed time',
     ({ state, borrowRate, elapsedPair }) => {
       const [elapsed1, elapsed2] =
-        elapsedPair[0] <= elapsedPair[1]
-          ? elapsedPair
-          : [elapsedPair[1], elapsedPair[0]];
+        elapsedPair[0] <= elapsedPair[1] ? elapsedPair : [elapsedPair[1], elapsedPair[0]];
       fc.pre(!blueAccrualRevertsRef({ borrowRate, state, elapsed: elapsed2 }));
       const first = accruedInterestRef({
         borrowRate,
@@ -227,21 +219,15 @@ describe("MarketUtils.getAccruedInterest", () => {
       expect(first.interest).toBeLessThanOrEqual(second.interest);
       expect(
         MarketUtils.getAccruedInterest(borrowRate, state, elapsed1).interest,
-      ).toBeLessThanOrEqual(
-        MarketUtils.getAccruedInterest(borrowRate, state, elapsed2).interest,
-      );
+      ).toBeLessThanOrEqual(MarketUtils.getAccruedInterest(borrowRate, state, elapsed2).interest);
     },
   );
 
   test.prop([accruedInterestCaseArb], { numRuns: 1_000 })(
-    "behavior: fee shares never exceed the fee value",
+    'behavior: fee shares never exceed the fee value',
     ({ state, borrowRate, elapsed }) => {
       fc.pre(!blueAccrualRevertsRef({ borrowRate, state, elapsed }));
-      const { interest, feeShares } = MarketUtils.getAccruedInterest(
-        borrowRate,
-        state,
-        elapsed,
-      );
+      const { interest, feeShares } = MarketUtils.getAccruedInterest(borrowRate, state, elapsed);
       const feeAmount = (interest * state.fee) / WAD;
       const value =
         (feeShares * (state.totalSupplyAssets + interest + VIRTUAL_ASSETS)) /
@@ -269,18 +255,13 @@ describe("MarketUtils.getAccruedInterest", () => {
         },
       ],
     ],
-  })(
-    "behavior: throws where Morpho reverts",
-    ({ state, borrowRate, elapsed }) => {
-      expect(() =>
-        MarketUtils.getAccruedInterest(borrowRate, state, elapsed),
-      ).toThrow();
-    },
-  );
+  })('behavior: throws where Morpho reverts', ({ state, borrowRate, elapsed }) => {
+    expect(() => MarketUtils.getAccruedInterest(borrowRate, state, elapsed)).toThrow();
+  });
 });
 
 // morpho-blue src/Morpho.sol _accrueInterest
-describe("Market.accrueInterest", () => {
+describe('Market.accrueInterest', () => {
   test.prop([marketForwardCaseArb], {
     numRuns: 1_000,
     examples: [
@@ -299,7 +280,7 @@ describe("Market.accrueInterest", () => {
       ],
     ],
   })(
-    "behavior: throws where Morpho reverts at uint128 bounds only",
+    'behavior: throws where Morpho reverts at uint128 bounds only',
     ({ state, rateAtTarget, elapsed }) => {
       const { avgBorrowRate: borrowRate } = marketAccrualRef({
         state,
@@ -311,14 +292,14 @@ describe("Market.accrueInterest", () => {
       fc.pre(blueAccrualUint128RevertsRef(args));
       const original = new Market(marketInput({ ...state, rateAtTarget }));
       const snapshot = new Market(original);
-      expect(() =>
-        original.accrueInterest(original.lastUpdate + elapsed),
-      ).toThrow(BlueErrors.TotalOverflow);
+      expect(() => original.accrueInterest(original.lastUpdate + elapsed)).toThrow(
+        BlueErrors.TotalOverflow,
+      );
       expect(original).toStrictEqual(snapshot);
     },
   );
 
-  test("behavior: exactly uint128 max is valid and one past throws", () => {
+  test('behavior: exactly uint128 max is valid and one past throws', () => {
     const input = marketInput({
       totalSupplyAssets: MathLib.MAX_UINT_128 - 1n,
       totalBorrowAssets: WAD,
@@ -335,24 +316,18 @@ describe("Market.accrueInterest", () => {
       ...input,
       totalSupplyAssets: MathLib.MAX_UINT_128 - interest,
     });
-    expect(atLimit.accrueInterest(101n).totalSupplyAssets).toBe(
-      MathLib.MAX_UINT_128,
-    );
+    expect(atLimit.accrueInterest(101n).totalSupplyAssets).toBe(MathLib.MAX_UINT_128);
     const overLimit = new Market({
       ...input,
       totalSupplyAssets: MathLib.MAX_UINT_128 - interest + 1n,
     });
-    expect(() => overLimit.accrueInterest(101n)).toThrow(
-      BlueErrors.TotalOverflow,
-    );
+    expect(() => overLimit.accrueInterest(101n)).toThrow(BlueErrors.TotalOverflow);
   });
 
   test.prop([marketForwardCaseArb], { numRuns: 1_000 })(
-    "default",
+    'default',
     ({ state, rateAtTarget, elapsed }) => {
-      const original = new Market(
-        marketInput({ ...state, rateAtTarget, lastUpdate: 100n }),
-      );
+      const original = new Market(marketInput({ ...state, rateAtTarget, lastUpdate: 100n }));
       expect(original.params.irm).not.toBe(ZERO_ADDRESS);
       expect(original.rateAtTarget).toBeDefined();
 
@@ -361,9 +336,7 @@ describe("Market.accrueInterest", () => {
         rateAtTarget,
         elapsed,
       });
-      fc.pre(
-        !blueAccrualRevertsRef({ borrowRate: avgBorrowRate, state, elapsed }),
-      );
+      fc.pre(!blueAccrualRevertsRef({ borrowRate: avgBorrowRate, state, elapsed }));
       const result = original.accrueInterest(original.lastUpdate + elapsed);
 
       expect({
@@ -381,40 +354,28 @@ describe("Market.accrueInterest", () => {
   );
 
   test.prop([marketBeforeUpdateCaseArb], { numRuns: 1_000 })(
-    "behavior: timestamp at or before lastUpdate returns an unchanged copy",
+    'behavior: timestamp at or before lastUpdate returns an unchanged copy',
     ({ state, rateAtTarget, elapsed }) => {
-      const original = new Market(
-        marketInput({ ...state, rateAtTarget, lastUpdate: 100n }),
-      );
+      const original = new Market(marketInput({ ...state, rateAtTarget, lastUpdate: 100n }));
 
-      expect(
-        original.accrueInterest(original.lastUpdate - elapsed),
-      ).toStrictEqual(original);
+      expect(original.accrueInterest(original.lastUpdate - elapsed)).toStrictEqual(original);
     },
   );
 
   test.prop([marketAccrualCaseArb], { numRuns: 1_000 })(
-    "behavior: totals increase together and liquidity is unchanged",
+    'behavior: totals increase together and liquidity is unchanged',
     ({ state, rateAtTarget, elapsed }) => {
       const { avgBorrowRate } = marketAccrualRef({
         state,
         rateAtTarget,
         elapsed,
       });
-      fc.pre(
-        !blueAccrualRevertsRef({ borrowRate: avgBorrowRate, state, elapsed }),
-      );
-      const original = new Market(
-        marketInput({ ...state, rateAtTarget, lastUpdate: 100n }),
-      );
+      fc.pre(!blueAccrualRevertsRef({ borrowRate: avgBorrowRate, state, elapsed }));
+      const original = new Market(marketInput({ ...state, rateAtTarget, lastUpdate: 100n }));
       const result = original.accrueInterest(original.lastUpdate + elapsed);
 
-      expect(result.totalSupplyAssets).toBeGreaterThanOrEqual(
-        original.totalSupplyAssets,
-      );
-      expect(result.totalBorrowAssets).toBeGreaterThanOrEqual(
-        original.totalBorrowAssets,
-      );
+      expect(result.totalSupplyAssets).toBeGreaterThanOrEqual(original.totalSupplyAssets);
+      expect(result.totalBorrowAssets).toBeGreaterThanOrEqual(original.totalBorrowAssets);
       expect(result.totalSupplyAssets - result.totalBorrowAssets).toBe(
         original.totalSupplyAssets - original.totalBorrowAssets,
       );
@@ -425,13 +386,9 @@ describe("Market.accrueInterest", () => {
   test.prop([nonAdaptingMarketElapsedCaseArb], { numRuns: 1_000 })(
     "behavior: totals are non-decreasing in elapsed time when the rate can't adapt",
     ({ state, rateAtTarget, elapsedPair }) => {
-      expect((state.totalBorrowAssets * WAD) / state.totalSupplyAssets).toBe(
-        TARGET_UTILIZATION,
-      );
+      expect((state.totalBorrowAssets * WAD) / state.totalSupplyAssets).toBe(TARGET_UTILIZATION);
       const [elapsed1, elapsed2] =
-        elapsedPair[0] <= elapsedPair[1]
-          ? elapsedPair
-          : [elapsedPair[1], elapsedPair[0]];
+        elapsedPair[0] <= elapsedPair[1] ? elapsedPair : [elapsedPair[1], elapsedPair[0]];
       const expected1 = marketAccrualRef({
         state,
         rateAtTarget,
@@ -456,28 +413,18 @@ describe("Market.accrueInterest", () => {
           elapsed: elapsed2,
         }),
       );
-      const original = new Market(
-        marketInput({ ...state, rateAtTarget, lastUpdate: 100n }),
-      );
+      const original = new Market(marketInput({ ...state, rateAtTarget, lastUpdate: 100n }));
       const first = original.accrueInterest(original.lastUpdate + elapsed1);
       const second = original.accrueInterest(original.lastUpdate + elapsed2);
 
-      expect(expected1.totalBorrowAssets).toBeLessThanOrEqual(
-        expected2.totalBorrowAssets,
-      );
-      expect(expected1.totalSupplyAssets).toBeLessThanOrEqual(
-        expected2.totalSupplyAssets,
-      );
-      expect(first.totalBorrowAssets).toBeLessThanOrEqual(
-        second.totalBorrowAssets,
-      );
-      expect(first.totalSupplyAssets).toBeLessThanOrEqual(
-        second.totalSupplyAssets,
-      );
+      expect(expected1.totalBorrowAssets).toBeLessThanOrEqual(expected2.totalBorrowAssets);
+      expect(expected1.totalSupplyAssets).toBeLessThanOrEqual(expected2.totalSupplyAssets);
+      expect(first.totalBorrowAssets).toBeLessThanOrEqual(second.totalBorrowAssets);
+      expect(first.totalSupplyAssets).toBeLessThanOrEqual(second.totalSupplyAssets);
     },
   );
 
-  test("behavior: totals can decrease by one second under adaptation, like Morpho", () => {
+  test('behavior: totals can decrease by one second under adaptation, like Morpho', () => {
     const state = {
       totalSupplyAssets: 10n ** 30n,
       totalBorrowAssets: 899999n * 10n ** 24n,
@@ -486,9 +433,7 @@ describe("Market.accrueInterest", () => {
       fee: 0n,
     };
     const rateAtTarget = 100_000_000n;
-    const original = new Market(
-      marketInput({ ...state, rateAtTarget, lastUpdate: 100n }),
-    );
+    const original = new Market(marketInput({ ...state, rateAtTarget, lastUpdate: 100n }));
     const elapsed1 = 110_253_955n;
     const elapsed2 = 110_253_956n;
     const expected1 = marketAccrualRef({
@@ -537,7 +482,7 @@ describe("Market.accrueInterest", () => {
   });
 
   test.prop([marketAccrualCaseArb], { numRuns: 1_000 })(
-    "behavior: zero fee leaves supply shares unchanged",
+    'behavior: zero fee leaves supply shares unchanged',
     ({ state, rateAtTarget, elapsed }) => {
       const zeroFeeState = { ...state, fee: 0n };
       const { avgBorrowRate } = marketAccrualRef({
@@ -560,15 +505,14 @@ describe("Market.accrueInterest", () => {
         }),
       );
 
-      expect(
-        original.accrueInterest(original.lastUpdate + elapsed)
-          .totalSupplyShares,
-      ).toBe(original.totalSupplyShares);
+      expect(original.accrueInterest(original.lastUpdate + elapsed).totalSupplyShares).toBe(
+        original.totalSupplyShares,
+      );
     },
   );
 
   test.prop([zeroIrmCaseArb], { numRuns: 1_000 })(
-    "behavior: zero address IRM accrues without interest",
+    'behavior: zero address IRM accrues without interest',
     ({ state, elapsed }) => {
       fc.pre(!blueAccrualRevertsRef({ borrowRate: 0n, state, elapsed }));
       const original = new Market(

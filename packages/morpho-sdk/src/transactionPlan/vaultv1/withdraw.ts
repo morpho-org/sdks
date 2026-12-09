@@ -1,25 +1,34 @@
-import type { AccrualVault } from "@morpho-org/blue-sdk";
-import type { Client } from "viem";
-import { vaultV1Withdraw } from "../../actions/vaultV1/withdraw.js";
-import type { Transaction, VaultV1WithdrawAction } from "../../types/index.js";
-import { selectVaultPermit } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { prepareVaultWithdraw, type WithdrawPlanParams } from "../withdraw.js";
+import type { AccrualVault } from '@morpho-org/blue-sdk';
+import type { Client } from 'viem';
+
+import type { Transaction, VaultV1WithdrawAction } from '../../types/index.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV1Withdraw } from '../../actions/vaultV1/withdraw.js';
+import { selectVaultPermit } from '../permit.js';
+import { prepareVaultWithdraw, type WithdrawPlanParams } from '../withdraw.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  * Caller intent for a Vault V1 asset withdrawal plus its accrual snapshot.
  * @example
  * ```ts
+ * import { vaults } from "@morpho-org/morpho-test";
  * import type { VaultV1WithdrawPlanParams } from "@morpho-org/morpho-sdk";
+ * import { fetchAccrualVault } from "@morpho-org/morpho-sdk/fetch";
+ * import { type Address, createPublicClient, http } from "viem";
+ * import { mainnet } from "viem/chains";
+ *
+ * declare const account: Address; // Non-zero share owner.
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const vault = await fetchAccrualVault(vaults[mainnet.id].steakUsdc.address, client);
  * const params: VaultV1WithdrawPlanParams = {
- *   vault, chainId: 1, account, assets: 1_000_000n,
+ *   vault, chainId: mainnet.id, account, assets: 1_000_000n,
  *   supportSignature: true,
  * };
  * ```
  */
-export interface VaultV1WithdrawPlanParams
-  extends WithdrawPlanParams<AccrualVault> {}
+export interface VaultV1WithdrawPlanParams extends WithdrawPlanParams<AccrualVault> {}
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -78,16 +87,21 @@ export async function prepareVaultV1Withdraw(
   client: Client,
   params: VaultV1WithdrawPlanParams,
 ): Promise<TransactionPlan> {
-  return prepareVaultWithdraw(client, { ...params, type: "vaultV1Withdraw" });
+  return prepareVaultWithdraw(client, { ...params, type: 'vaultV1Withdraw' });
 }
 
 /** @internal Encodes the withdrawal from its self-contained inputs and resolved signature requests. */
 export function buildVaultV1Withdraw(
-  action: Extract<Action, { type: "vaultV1Withdraw" }>,
+  action: Extract<Action, { type: 'vaultV1Withdraw' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV1WithdrawAction>> {
-  const { requiredShareAllowance, chainId, account, assets, ...args } =
-    action.inputs;
+  const {
+    requiredShareAllowance: _requiredShareAllowance,
+    chainId,
+    account,
+    assets,
+    ...args
+  } = action.inputs;
   const permit = selectVaultPermit(action, requests);
   return vaultV1Withdraw({
     vault: { chainId, address: action.inputs.vault },

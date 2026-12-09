@@ -81,3 +81,5 @@ same minor as the actions themselves.
   record supersedes its bundles pin, its `collateralToBuy` and `collateralToSell` names, its `"noSwap"`
   oracle-deviation status, and every rule on a Close without debt, including scenarios S-7, S-9, S-16 and
   S-17 where they cover it.
+- Bundle pin and ABI provenance superseded by
+  [ADR-2026-12-09-zero-ex-leverage-bundles-9fc07a3](./ADR-2026-12-09-zero-ex-leverage-bundles-9fc07a3.md).

@@ -1,20 +1,20 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
+import type { MarketId } from '@morpho-org/blue-sdk';
+
 import {
   Market as MidnightMarket,
   MarketParams as MidnightMarketParams,
-} from "@morpho-org/morpho-sdk/midnight/entities";
-import { MarketUtils as MidnightMarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
-import { type Address, getAddress, maxUint256, zeroAddress } from "viem";
-import { expectTypeOf } from "vitest";
-import type { SimulationAuthorization } from "../../authorizations.js";
-import { SimulationValidationError } from "../../errors.js";
-import type {
-  MidnightCollateralAmount,
-  MidnightMarketStruct,
-} from "../../limits.js";
-import type { SimulateParams } from "../../params.js";
-import type { SimulationVerification } from "../../result.js";
-import type { SimulationTransaction } from "../../types.js";
+} from '@morpho-org/morpho-sdk/midnight/entities';
+import { MarketUtils as MidnightMarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import { type Address, getAddress, maxUint256, zeroAddress } from 'viem';
+import { expectTypeOf } from 'vitest';
+
+import type { SimulationAuthorization } from '../../authorizations.js';
+import type { MidnightCollateralAmount, MidnightMarketStruct } from '../../limits.js';
+import type { SimulateParams } from '../../params.js';
+import type { SimulationVerification } from '../../result.js';
+import type { SimulationTransaction } from '../../types.js';
+
+import { SimulationValidationError } from '../../errors.js';
 import {
   conditionalQuoteViolations,
   missingInKindProceeds,
@@ -22,18 +22,13 @@ import {
   type ParsedRequest,
   type ParsedTransaction,
   parseRequest,
-} from "./parse-request.js";
+} from './parse-request.js';
 
-const OWNER: Address = getAddress("0x1111111111111111111111111111111111111111");
-const TARGET: Address = getAddress(
-  "0x2222222222222222222222222222222222222222",
-);
-const SPENDER: Address = getAddress(
-  "0x3333333333333333333333333333333333333333",
-);
-const TOKEN: Address = getAddress("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
-const _MARKET_ID =
-  "0x00000000000000000000000000000000000000000000000000000000000000aa";
+const OWNER: Address = getAddress('0x1111111111111111111111111111111111111111');
+const TARGET: Address = getAddress('0x2222222222222222222222222222222222222222');
+const SPENDER: Address = getAddress('0x3333333333333333333333333333333333333333');
+const TOKEN: Address = getAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48');
+const _MARKET_ID = '0x00000000000000000000000000000000000000000000000000000000000000aa';
 const MIDNIGHT_MARKET_PARAMS = new MidnightMarketParams({
   chainId: 1,
   midnight: TARGET,
@@ -53,17 +48,15 @@ const MIDNIGHT_MARKET_PARAMS = new MidnightMarketParams({
 });
 const MIDNIGHT_MARKET = MidnightMarketUtils.toStruct(MIDNIGHT_MARKET_PARAMS);
 
-test.each(["vaultV1Deposit", "vaultV2Deposit"] as const)(
-  "%s undefined quote fields behave like omitted fields",
+test.each(['vaultV1Deposit', 'vaultV2Deposit'] as const)(
+  '%s undefined quote fields behave like omitted fields',
   (type) => {
     const parse = (quote: { sharesMinted?: bigint } | undefined) =>
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: TARGET, data: "0x12345678" }],
+          transactions: [{ from: OWNER, to: TARGET, data: '0x12345678' }],
           limits: {
-            operations: [
-              { type, vault: TARGET, inputs: { assets: 100n }, quote },
-            ],
+            operations: [{ type, vault: TARGET, inputs: { assets: 100n }, quote }],
           },
         },
         1,
@@ -74,11 +67,8 @@ test.each(["vaultV1Deposit", "vaultV2Deposit"] as const)(
 );
 const MIDNIGHT_MARKET_ID = MidnightMarketUtils.toId(MIDNIGHT_MARKET);
 
-test.each([
-  "midnightSupplyCollateralBatch",
-  "midnightWithdrawCollateralBatch",
-] as const)(
-  "%s validates per-index quotes and rejects duplicate indices",
+test.each(['midnightSupplyCollateralBatch', 'midnightWithdrawCollateralBatch'] as const)(
+  '%s validates per-index quotes and rejects duplicate indices',
   (type) => {
     const entries = [
       { collateralIndex: 0n, assets: 10n },
@@ -87,14 +77,14 @@ test.each([
     const parse = (amounts: typeof entries) =>
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: TARGET, data: "0x12345678" }],
+          transactions: [{ from: OWNER, to: TARGET, data: '0x12345678' }],
           limits: {
             operations: [
               {
                 type,
                 marketId: MIDNIGHT_MARKET_ID,
                 quote:
-                  type === "midnightSupplyCollateralBatch"
+                  type === 'midnightSupplyCollateralBatch'
                     ? { collateralSupplies: amounts }
                     : { collateralWithdrawals: amounts },
               },
@@ -103,27 +93,23 @@ test.each([
         },
         1,
       );
-    expect(parse(entries).limits).not.toBe("none");
+    expect(parse(entries).limits).not.toBe('none');
     expect(() => parse([])).toThrow(SimulationValidationError);
-    expect(() => parse([entries[0]!, entries[0]!])).toThrow(
-      SimulationValidationError,
-    );
-    expect(() => parse([{ collateralIndex: 0n, assets: 0n }])).toThrow(
-      SimulationValidationError,
-    );
+    expect(() => parse([entries[0]!, entries[0]!])).toThrow(SimulationValidationError);
+    expect(() => parse([{ collateralIndex: 0n, assets: 0n }])).toThrow(SimulationValidationError);
   },
 );
 test.each([{}, { collateralWithdrawals: undefined }])(
-  "error: withdraw batches reject missing collateral withdrawals in quote %j",
+  'error: withdraw batches reject missing collateral withdrawals in quote %j',
   (quote) => {
     expect(() =>
       parseRequest(
         {
-          transactions: [{ from: OWNER, to: TARGET, data: "0x12345678" }],
+          transactions: [{ from: OWNER, to: TARGET, data: '0x12345678' }],
           limits: {
             operations: [
               {
-                type: "midnightWithdrawCollateralBatch",
+                type: 'midnightWithdrawCollateralBatch',
                 marketId: MIDNIGHT_MARKET_ID,
                 quote,
               },
@@ -134,10 +120,10 @@ test.each([{}, { collateralWithdrawals: undefined }])(
       ),
     ).toThrow(
       expect.objectContaining({
-        name: "SimulationValidationError",
+        name: 'SimulationValidationError',
         fieldErrors: expect.arrayContaining([
           expect.stringContaining(
-            "quote.collateralWithdrawals: must be an array of { collateralIndex, assets }",
+            'quote.collateralWithdrawals: must be an array of { collateralIndex, assets }',
           ),
         ]),
       }),
@@ -145,15 +131,15 @@ test.each([{}, { collateralWithdrawals: undefined }])(
   },
 );
 
-test("error: withdraw batches reject position.maxCollateral as an unknown field", () => {
+test('error: withdraw batches reject position.maxCollateral as an unknown field', () => {
   expect(() =>
     parseRequest(
       {
-        transactions: [{ from: OWNER, to: TARGET, data: "0x12345678" }],
+        transactions: [{ from: OWNER, to: TARGET, data: '0x12345678' }],
         limits: {
           operations: [
             {
-              type: "midnightWithdrawCollateralBatch",
+              type: 'midnightWithdrawCollateralBatch',
               marketId: MIDNIGHT_MARKET_ID,
               quote: {
                 collateralWithdrawals: [{ collateralIndex: 0n, assets: 10n }],
@@ -170,7 +156,7 @@ test("error: withdraw batches reject position.maxCollateral as an unknown field"
   ).toThrowError(
     expect.objectContaining({
       fieldErrors: expect.arrayContaining([
-        "limits.operations[0].position.maxCollateral: unknown field",
+        'limits.operations[0].position.maxCollateral: unknown field',
       ]),
     }),
   );
@@ -189,38 +175,35 @@ const MIDNIGHT_HYDRATED_MARKET = new MidnightMarket({
 const MIDNIGHT_MARKET_WITHOUT_COLLATERAL_PARAMS: object = {
   ...MIDNIGHT_MARKET,
 };
-Reflect.deleteProperty(
-  MIDNIGHT_MARKET_WITHOUT_COLLATERAL_PARAMS,
-  "collateralParams",
-);
+Reflect.deleteProperty(MIDNIGHT_MARKET_WITHOUT_COLLATERAL_PARAMS, 'collateralParams');
 
 const tx = (overrides: object = {}) => ({
   from: OWNER,
   to: TARGET,
-  data: "0x12345678",
+  data: '0x12345678',
   ...overrides,
 });
 
-describe("state overrides", () => {
+describe('state overrides', () => {
   const parse = (stateOverrides?: unknown) =>
     parseRequest(
       {
         transactions: [tx()],
-        limits: "none",
+        limits: 'none',
         stateOverrides,
       } as unknown as SimulateParams,
       1,
     );
 
-  test("copies and freezes overrides without changing keys or freezing the input", () => {
+  test('copies and freezes overrides without changing keys or freezing the input', () => {
     const address = TOKEN.toLowerCase() as Address;
-    const slot = `0x${"00".repeat(32)}` as const;
-    const value = `0x${"ab".repeat(32)}`;
+    const slot = `0x${'00'.repeat(32)}` as const;
+    const value = `0x${'ab'.repeat(32)}`;
     const input = {
       [address]: {
-        balance: "0x0",
-        nonce: "0x1",
-        code: "0x",
+        balance: '0x0',
+        nonce: '0x1',
+        code: '0x',
         stateDiff: { [slot]: value },
       },
       [OWNER]: { state: {} },
@@ -228,29 +211,27 @@ describe("state overrides", () => {
     const parsed = parse(input);
     expect(parsed.stateOverrides).toEqual(input);
     expect(Object.isFrozen(parsed.stateOverrides)).toBe(true);
-    expect(Object.isFrozen(parsed.stateOverrides?.[address]?.stateDiff)).toBe(
-      true,
-    );
+    expect(Object.isFrozen(parsed.stateOverrides?.[address]?.stateDiff)).toBe(true);
     expect(Object.isFrozen(input[address]?.stateDiff)).toBe(false);
     input[address]!.stateDiff![slot] = slot;
     expect(parsed.stateOverrides?.[address]?.stateDiff?.[slot]).toBe(value);
   });
 
-  test("keeps omission distinct from an explicit empty map", () => {
-    expect(parse()).not.toHaveProperty("stateOverrides");
+  test('keeps omission distinct from an explicit empty map', () => {
+    expect(parse()).not.toHaveProperty('stateOverrides');
     expect(parse({}).stateOverrides).toEqual({});
   });
 
-  test("leaves override validation and normalization to the consumer", () => {
+  test('leaves override validation and normalization to the consumer', () => {
     const input = {
       [TOKEN]: {},
       [TOKEN.toLowerCase()]: {
-        balance: "0x01",
-        nonce: "0x10000000000000000",
-        code: "0x1",
-        state: { "0xAB": "0x00" },
+        balance: '0x01',
+        nonce: '0x10000000000000000',
+        code: '0x1',
+        state: { '0xAB': '0x00' },
         stateDiff: {},
-        unknown: "0x",
+        unknown: '0x',
       },
     };
     expect(parse(input).stateOverrides).toEqual(input);
@@ -258,40 +239,38 @@ describe("state overrides", () => {
 });
 
 const erc20Approval: SimulationAuthorization = {
-  type: "erc20Approval",
-  token: getAddress("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"),
+  type: 'erc20Approval',
+  token: getAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'),
   owner: OWNER,
   spender: SPENDER,
   amount: 100n,
 };
 
 const permit2Auth: SimulationAuthorization = {
-  type: "permit2SignatureTransfer",
+  type: 'permit2SignatureTransfer',
   owner: OWNER,
   typedData: {
     domain: {
-      name: "Permit2",
+      name: 'Permit2',
       chainId: 1,
-      verifyingContract: getAddress(
-        "0x000000000022D473030F116dDEE9F6B43aC78BA3",
-      ),
+      verifyingContract: getAddress('0x000000000022D473030F116dDEE9F6B43aC78BA3'),
     },
-    primaryType: "PermitTransferFrom",
+    primaryType: 'PermitTransferFrom',
     types: {
       PermitTransferFrom: [
-        { name: "permitted", type: "TokenPermissions" },
-        { name: "spender", type: "address" },
-        { name: "nonce", type: "uint256" },
-        { name: "deadline", type: "uint256" },
+        { name: 'permitted', type: 'TokenPermissions' },
+        { name: 'spender', type: 'address' },
+        { name: 'nonce', type: 'uint256' },
+        { name: 'deadline', type: 'uint256' },
       ],
       TokenPermissions: [
-        { name: "token", type: "address" },
-        { name: "amount", type: "uint256" },
+        { name: 'token', type: 'address' },
+        { name: 'amount', type: 'uint256' },
       ],
     },
     message: {
       permitted: {
-        token: getAddress("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"),
+        token: getAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'),
         amount: 5n,
       },
       spender: SPENDER,
@@ -303,59 +282,59 @@ const permit2Auth: SimulationAuthorization = {
 
 const parse = (input: unknown) => {
   const { chainId = 1, ...rest } = input as { readonly chainId?: unknown };
-  return parseRequest({ limits: "none", ...rest } as SimulateParams, chainId);
+  return parseRequest({ limits: 'none', ...rest } as SimulateParams, chainId);
 };
 
 /** Operations of a parsed request whose limits are an object. */
 const limitsOperations = (request: ParsedRequest) =>
-  request.limits === "none" ? undefined : request.limits.operations;
+  request.limits === 'none' ? undefined : request.limits.operations;
 
-describe("parseRequest", () => {
-  test("parses token and Morpho approval limits", () => {
+describe('parseRequest', () => {
+  test('parses token and Morpho approval limits', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
       limits: {
         operations: [
           {
-            type: "vaultV2Deposit",
+            type: 'vaultV2Deposit',
             vault: TARGET,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
           },
         ],
         approvals: [
-          { type: "token", token: TOKEN, owner: OWNER, spender: SPENDER },
+          { type: 'token', token: TOKEN, owner: OWNER, spender: SPENDER },
           {
-            type: "morphoAuthorization",
+            type: 'morphoAuthorization',
             authorizer: OWNER,
             authorized: SPENDER,
           },
           {
-            type: "midnightAuthorization",
+            type: 'midnightAuthorization',
             onBehalf: OWNER,
             authorized: SPENDER,
           },
         ],
       },
     });
-    expect(request.limits).not.toBe("none");
-    if (request.limits === "none") return;
+    expect(request.limits).not.toBe('none');
+    if (request.limits === 'none') return;
     expect(request.limits.approvals).toEqual([
-      { type: "token", token: TOKEN, owner: OWNER, spender: SPENDER },
+      { type: 'token', token: TOKEN, owner: OWNER, spender: SPENDER },
       {
-        type: "morphoAuthorization",
+        type: 'morphoAuthorization',
         authorizer: OWNER,
         authorized: SPENDER,
       },
       {
-        type: "midnightAuthorization",
+        type: 'midnightAuthorization',
         onBehalf: OWNER,
         authorized: SPENDER,
       },
     ]);
   });
 
-  test("rejects non-array approval limits", () => {
+  test('rejects non-array approval limits', () => {
     let error: unknown;
     try {
       parse({
@@ -364,7 +343,7 @@ describe("parseRequest", () => {
         limits: {
           operations: [
             {
-              type: "vaultV2Deposit",
+              type: 'vaultV2Deposit',
               vault: TARGET,
               quote: { assetsPaid: 1n, sharesMinted: 1n },
             },
@@ -377,77 +356,77 @@ describe("parseRequest", () => {
     }
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect((error as SimulationValidationError).fieldErrors).toContain(
-      "limits.approvals: must be an array",
+      'limits.approvals: must be an array',
     );
   });
 
   test.each([
     {
-      name: "non-object entry",
+      name: 'non-object entry',
       approval: null,
-      path: "limits.approvals[0].type",
+      path: 'limits.approvals[0].type',
     },
     {
-      name: "missing type",
+      name: 'missing type',
       approval: { token: TOKEN, owner: OWNER, spender: SPENDER },
-      path: "limits.approvals[0].type",
+      path: 'limits.approvals[0].type',
     },
     {
-      name: "unknown type",
-      approval: { type: "unknown" },
-      path: "limits.approvals[0].type",
+      name: 'unknown type',
+      approval: { type: 'unknown' },
+      path: 'limits.approvals[0].type',
     },
     {
-      name: "extra token key",
+      name: 'extra token key',
       approval: {
-        type: "token",
+        type: 'token',
         token: TOKEN,
         owner: OWNER,
         spender: SPENDER,
         extra: 1,
       },
-      path: "limits.approvals[0].extra",
+      path: 'limits.approvals[0].extra',
     },
     {
-      name: "extra Morpho authorization key",
+      name: 'extra Morpho authorization key',
       approval: {
-        type: "morphoAuthorization",
+        type: 'morphoAuthorization',
         authorizer: OWNER,
         authorized: SPENDER,
         extra: true,
       },
-      path: "limits.approvals[0].extra",
+      path: 'limits.approvals[0].extra',
     },
     {
-      name: "invalid address",
-      approval: { type: "token", token: "bad", owner: OWNER, spender: SPENDER },
-      path: "limits.approvals[0].token",
+      name: 'invalid address',
+      approval: { type: 'token', token: 'bad', owner: OWNER, spender: SPENDER },
+      path: 'limits.approvals[0].token',
     },
     {
-      name: "invalid Midnight authorization address",
+      name: 'invalid Midnight authorization address',
       approval: {
-        type: "midnightAuthorization",
-        onBehalf: "bad",
+        type: 'midnightAuthorization',
+        onBehalf: 'bad',
         authorized: SPENDER,
       },
-      path: "limits.approvals[0].onBehalf",
+      path: 'limits.approvals[0].onBehalf',
     },
     {
-      name: "missing Midnight authorization address",
-      approval: { type: "midnightAuthorization", onBehalf: OWNER },
-      path: "limits.approvals[0].authorized",
+      name: 'missing Midnight authorization address',
+      approval: { type: 'midnightAuthorization', onBehalf: OWNER },
+      path: 'limits.approvals[0].authorized',
     },
     {
-      name: "extra Midnight authorization key",
+      name: 'extra Midnight authorization key',
       approval: {
-        type: "midnightAuthorization",
+        type: 'midnightAuthorization',
         onBehalf: OWNER,
         authorized: SPENDER,
         authorizer: OWNER,
       },
-      path: "limits.approvals[0].authorizer",
+      path: 'limits.approvals[0].authorizer',
     },
-  ])("rejects malformed approval limits: $name", ({ approval, path }) => {
+  ])('rejects malformed approval limits: $name', ({ approval, path }) => {
     let error: unknown;
     try {
       parse({
@@ -456,7 +435,7 @@ describe("parseRequest", () => {
         limits: {
           operations: [
             {
-              type: "vaultV2Deposit",
+              type: 'vaultV2Deposit',
               vault: TARGET,
               quote: { assetsPaid: 1n, sharesMinted: 1n },
             },
@@ -477,26 +456,26 @@ describe("parseRequest", () => {
 
   test.each([
     {
-      type: "blueWithdraw",
+      type: 'blueWithdraw',
       marketId: _MARKET_ID,
       inputs: { assets: 1n, shares: undefined },
     },
     {
-      type: "blueRepay",
+      type: 'blueRepay',
       marketId: _MARKET_ID,
       inputs: { assets: undefined, shares: 1n },
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       marketId: _MARKET_ID,
       inputs: { collateralAssets: 1n, borrowAssets: undefined },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       marketId: _MARKET_ID,
       inputs: { collateralAssets: 1n, repay: undefined },
     },
-  ])("ignores undefined optional input amounts %#", (operation) => {
+  ])('ignores undefined optional input amounts %#', (operation) => {
     expect(() =>
       parse({
         chainId: 1,
@@ -507,16 +486,16 @@ describe("parseRequest", () => {
   });
   test.each([
     {
-      type: "blueRepay",
+      type: 'blueRepay',
       marketId: _MARKET_ID,
       inputs: { assets: undefined, shares: undefined },
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       marketId: _MARKET_ID,
       inputs: { collateralAssets: undefined, borrowAssets: undefined },
     },
-  ])("undefined-only inputs still fail closed %#", (operation) => {
+  ])('undefined-only inputs still fail closed %#', (operation) => {
     expect(() =>
       parse({
         chainId: 1,
@@ -526,46 +505,41 @@ describe("parseRequest", () => {
     ).toThrow(SimulationValidationError);
   });
   test.each([
-    { type: "blueWithdraw", marketId: _MARKET_ID },
-    { type: "vaultV1MigrateToV2", sourceVault: TARGET, targetVault: TOKEN },
-  ])(
-    "non-repayment input instructions exclude full repayment %#",
-    (operation) => {
-      const call = () =>
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: { operations: [{ ...operation, inputs: 5n }] },
-        });
-      expect(call).toThrow(SimulationValidationError);
-      try {
-        call();
-      } catch (error) {
-        expect(JSON.stringify(error)).toContain(
-          "supply exactly one of assets or shares",
-        );
-        expect(JSON.stringify(error)).not.toContain('or \\"full\\"');
-      }
-    },
-  );
+    { type: 'blueWithdraw', marketId: _MARKET_ID },
+    { type: 'vaultV1MigrateToV2', sourceVault: TARGET, targetVault: TOKEN },
+  ])('non-repayment input instructions exclude full repayment %#', (operation) => {
+    const call = () =>
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: { operations: [{ ...operation, inputs: 5n }] },
+      });
+    expect(call).toThrow(SimulationValidationError);
+    try {
+      call();
+    } catch (error) {
+      expect(JSON.stringify(error)).toContain('supply exactly one of assets or shares');
+      expect(JSON.stringify(error)).not.toContain('or \\"full\\"');
+    }
+  });
   test.each([
     { quote: {}, slippageTolerance: 0n },
     { slippageTolerance: 0n },
     { quote: { sharesMinted: -1n }, slippageTolerance: 0n },
     { quote: { sharesMinted: 1n, unexpected: 1n }, slippageTolerance: 0n },
-  ])("error: SimulationValidationError for malformed quote %#", (fields) => {
+  ])('error: SimulationValidationError for malformed quote %#', (fields) => {
     expect(() =>
       parse({
         chainId: 1,
         transactions: [tx()],
         limits: {
-          operations: [{ type: "vaultV2Deposit", vault: TARGET, ...fields }],
+          operations: [{ type: 'vaultV2Deposit', vault: TARGET, ...fields }],
         },
       }),
     ).toThrow(SimulationValidationError);
   });
   test.each([-1n, 10n ** 18n, 10n ** 18n + 1n, 0.01])(
-    "error: SimulationValidationError for malformed slippageTolerance %s",
+    'error: SimulationValidationError for malformed slippageTolerance %s',
     (slippageTolerance) => {
       let error: unknown;
       try {
@@ -575,7 +549,7 @@ describe("parseRequest", () => {
           limits: {
             operations: [
               {
-                type: "vaultV2Deposit",
+                type: 'vaultV2Deposit',
                 vault: TARGET,
                 quote: { sharesMinted: 1n, assetsPaid: 1n },
                 slippageTolerance,
@@ -589,16 +563,16 @@ describe("parseRequest", () => {
       expect(error).toBeInstanceOf(SimulationValidationError);
       expect(
         (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.startsWith("limits.operations[0].slippageTolerance"),
+          message.startsWith('limits.operations[0].slippageTolerance'),
         ),
       ).toBe(true);
     },
   );
   test.each([0n, 10_000000000000000n, 10n ** 18n - 1n])(
-    "behavior: accepts tolerance %s below 1e18",
+    'behavior: accepts tolerance %s below 1e18',
     (slippageTolerance) => {
       const operation = {
-        type: "vaultV2Deposit",
+        type: 'vaultV2Deposit',
         vault: TARGET,
         quote: { sharesMinted: 1n, assetsPaid: 1n },
         slippageTolerance,
@@ -614,53 +588,51 @@ describe("parseRequest", () => {
       ).toEqual([operation]);
     },
   );
-  test("behavior: an omitted tolerance defaults to DEFAULT_SLIPPAGE_TOLERANCE", () => {
+  test('behavior: an omitted tolerance defaults to DEFAULT_SLIPPAGE_TOLERANCE', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
       limits: {
         operations: [
           {
-            type: "vaultV2Deposit",
+            type: 'vaultV2Deposit',
             vault: TARGET,
             quote: { sharesMinted: 1n, assetsPaid: 1n },
           },
         ],
       },
     });
-    expect(limitsOperations(request)?.[0]?.slippageTolerance).toBe(
-      3_00000000000000n,
-    );
+    expect(limitsOperations(request)?.[0]?.slippageTolerance).toBe(3_00000000000000n);
   });
   test.each([
     {
-      type: "vaultV2Deposit",
+      type: 'vaultV2Deposit',
       subject: { vault: TARGET },
-      field: "assetsReceived",
+      field: 'assetsReceived',
     },
-    { type: "vaultV2Deposit", subject: { vault: TARGET }, field: "assetsPaid" },
+    { type: 'vaultV2Deposit', subject: { vault: TARGET }, field: 'assetsPaid' },
     {
-      type: "vaultV2Deposit",
+      type: 'vaultV2Deposit',
       subject: { vault: TARGET },
-      field: "sharesMinted",
-    },
-    {
-      type: "vaultV2Deposit",
-      subject: { vault: TARGET },
-      field: "sharesBurned",
+      field: 'sharesMinted',
     },
     {
-      type: "blueSupplyCollateral",
+      type: 'vaultV2Deposit',
+      subject: { vault: TARGET },
+      field: 'sharesBurned',
+    },
+    {
+      type: 'blueSupplyCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "collateralSupplied",
+      field: 'collateralSupplied',
     },
     {
-      type: "blueWithdrawCollateral",
+      type: 'blueWithdrawCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "collateralWithdrawn",
+      field: 'collateralWithdrawn',
     },
   ] as const)(
-    "error: SimulationValidationError for a zero $field quote",
+    'error: SimulationValidationError for a zero $field quote',
     ({ type, subject, field }) => {
       const error = (() => {
         try {
@@ -689,41 +661,35 @@ describe("parseRequest", () => {
     },
   );
   const mintSideOps = [
-    ["blueSupply", { marketId: _MARKET_ID }],
-    ["blueBorrow", { marketId: _MARKET_ID }],
-    ["vaultV1Deposit", { vault: TARGET }],
-    ["vaultV2Deposit", { vault: TARGET }],
-    ["vaultV1MigrateToV2", { sourceVault: SPENDER, targetVault: TARGET }],
+    ['blueSupply', { marketId: _MARKET_ID }],
+    ['blueBorrow', { marketId: _MARKET_ID }],
+    ['vaultV1Deposit', { vault: TARGET }],
+    ['vaultV2Deposit', { vault: TARGET }],
+    ['vaultV1MigrateToV2', { sourceVault: SPENDER, targetVault: TARGET }],
   ] as const;
   const burnSideOps = [
-    ["blueWithdraw", { marketId: _MARKET_ID }],
-    ["blueRepay", { marketId: _MARKET_ID }],
-    [
-      "blueRefinance",
-      { sourceMarketId: _MARKET_ID, targetMarketId: _MARKET_ID },
-    ],
-    ["vaultV1Withdraw", { vault: TARGET }],
-    ["vaultV2Withdraw", { vault: TARGET }],
-    ["vaultV1Redeem", { vault: TARGET }],
-    ["vaultV2Redeem", { vault: TARGET }],
-    ["vaultV2ForceWithdraw", { vault: TARGET }],
-    ["vaultV2ForceRedeem", { vault: TARGET }],
-    ["vaultV1InKindRedeem", { vault: TARGET }],
-    ["vaultV2InKindRedeem", { vault: TARGET }],
-    ["vaultV1MigrateToV2", { sourceVault: SPENDER, targetVault: TARGET }],
+    ['blueWithdraw', { marketId: _MARKET_ID }],
+    ['blueRepay', { marketId: _MARKET_ID }],
+    ['blueRefinance', { sourceMarketId: _MARKET_ID, targetMarketId: _MARKET_ID }],
+    ['vaultV1Withdraw', { vault: TARGET }],
+    ['vaultV2Withdraw', { vault: TARGET }],
+    ['vaultV1Redeem', { vault: TARGET }],
+    ['vaultV2Redeem', { vault: TARGET }],
+    ['vaultV2ForceWithdraw', { vault: TARGET }],
+    ['vaultV2ForceRedeem', { vault: TARGET }],
+    ['vaultV1InKindRedeem', { vault: TARGET }],
+    ['vaultV2InKindRedeem', { vault: TARGET }],
+    ['vaultV1MigrateToV2', { sourceVault: SPENDER, targetVault: TARGET }],
   ] as const;
   test.each(
     mintSideOps.map(([type, subject]) => ({
       type,
       subject,
-      field: "sharesMinted",
-      quote:
-        type === "vaultV1MigrateToV2"
-          ? { sharesBurned: 1n }
-          : { assetsPaid: 1n },
+      field: 'sharesMinted',
+      quote: type === 'vaultV1MigrateToV2' ? { sharesBurned: 1n } : { assetsPaid: 1n },
     })),
   )(
-    "error: SimulationValidationError for $type missing $field",
+    'error: SimulationValidationError for $type missing $field',
     ({ type, subject, field, quote }) => {
       const error = (() => {
         try {
@@ -748,14 +714,11 @@ describe("parseRequest", () => {
     burnSideOps.map(([type, subject]) => ({
       type,
       subject,
-      field: "sharesBurned",
-      quote:
-        type === "vaultV1MigrateToV2"
-          ? { sharesMinted: 1n }
-          : { assetsReceived: 1n },
+      field: 'sharesBurned',
+      quote: type === 'vaultV1MigrateToV2' ? { sharesMinted: 1n } : { assetsReceived: 1n },
     })),
   )(
-    "error: SimulationValidationError for $type missing $field",
+    'error: SimulationValidationError for $type missing $field',
     ({ type, subject, field, quote }) => {
       const error = (() => {
         try {
@@ -778,92 +741,92 @@ describe("parseRequest", () => {
   );
   test.each([
     {
-      type: "blueSupply",
+      type: 'blueSupply',
       subject: { marketId: _MARKET_ID },
-      field: "assetsPaid",
+      field: 'assetsPaid',
       quote: { sharesMinted: 1n },
     },
     {
-      type: "blueRepay",
+      type: 'blueRepay',
       subject: { marketId: _MARKET_ID },
-      field: "assetsPaid",
+      field: 'assetsPaid',
       quote: { sharesBurned: 1n },
     },
     {
-      type: "vaultV1Deposit",
+      type: 'vaultV1Deposit',
       subject: { vault: TARGET },
-      field: "assetsPaid",
+      field: 'assetsPaid',
       quote: { sharesMinted: 1n },
     },
     {
-      type: "vaultV2Deposit",
+      type: 'vaultV2Deposit',
       subject: { vault: TARGET },
-      field: "assetsPaid",
+      field: 'assetsPaid',
       quote: { sharesMinted: 1n },
     },
     {
-      type: "blueRefinance",
+      type: 'blueRefinance',
       subject: { sourceMarketId: _MARKET_ID, targetMarketId: _MARKET_ID },
-      field: "sharesBurned",
+      field: 'sharesBurned',
       quote: { sharesMinted: 1n },
     },
     {
-      type: "blueRefinance",
+      type: 'blueRefinance',
       subject: { sourceMarketId: _MARKET_ID, targetMarketId: _MARKET_ID },
-      field: "sharesMinted",
+      field: 'sharesMinted',
       quote: { sharesBurned: 1n },
     },
     {
-      type: "blueSupplyCollateral",
+      type: 'blueSupplyCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "collateralSupplied",
+      field: 'collateralSupplied',
       quote: { assetsPaid: 1n },
     },
     {
-      type: "blueSupplyCollateral",
+      type: 'blueSupplyCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "assetsPaid",
+      field: 'assetsPaid',
       quote: { collateralSupplied: 1n },
     },
     {
-      type: "blueWithdrawCollateral",
+      type: 'blueWithdrawCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "collateralWithdrawn",
+      field: 'collateralWithdrawn',
       quote: { assetsReceived: 1n },
     },
     {
-      type: "blueWithdrawCollateral",
+      type: 'blueWithdrawCollateral',
       subject: { marketId: _MARKET_ID },
-      field: "assetsReceived",
+      field: 'assetsReceived',
       quote: { collateralWithdrawn: 1n },
     },
     {
-      type: "blueWithdraw",
+      type: 'blueWithdraw',
       subject: { marketId: _MARKET_ID },
-      field: "assetsReceived",
+      field: 'assetsReceived',
       quote: { sharesBurned: 1n },
     },
     {
-      type: "blueBorrow",
+      type: 'blueBorrow',
       subject: { marketId: _MARKET_ID },
-      field: "assetsReceived",
+      field: 'assetsReceived',
       quote: { sharesMinted: 1n },
     },
     ...[
-      "vaultV1Withdraw",
-      "vaultV2Withdraw",
-      "vaultV1Redeem",
-      "vaultV2Redeem",
-      "vaultV2ForceWithdraw",
-      "vaultV2ForceRedeem",
+      'vaultV1Withdraw',
+      'vaultV2Withdraw',
+      'vaultV1Redeem',
+      'vaultV2Redeem',
+      'vaultV2ForceWithdraw',
+      'vaultV2ForceRedeem',
     ].map((type) => ({
       type,
       subject: { vault: TARGET },
-      field: "assetsReceived",
+      field: 'assetsReceived',
       quote: { sharesBurned: 1n },
     })),
   ] as const)(
-    "error: SimulationValidationError for $type missing $field",
+    'error: SimulationValidationError for $type missing $field',
     ({ type, subject, field, quote }) => {
       const error = (() => {
         try {
@@ -886,7 +849,7 @@ describe("parseRequest", () => {
   );
   test.each([
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       fields: 'collateralSupplied", "assetsReceived',
       rejects: { assetsPaid: 1n },
       accepts: [
@@ -895,10 +858,10 @@ describe("parseRequest", () => {
         { assetsReceived: 1n, sharesMinted: 1n, assetsPaid: 1n },
       ],
       missingCap: { collateralSupplied: 1n },
-      capField: "sharesMinted",
+      capField: 'sharesMinted',
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       fields: 'sharesBurned", "assetsReceived',
       rejects: { assetsPaid: 1n },
       accepts: [
@@ -907,10 +870,10 @@ describe("parseRequest", () => {
         { assetsReceived: 1n, collateralWithdrawn: 1n, assetsPaid: 1n },
       ],
       missingCap: { sharesBurned: 1n },
-      capField: "collateralWithdrawn",
+      capField: 'collateralWithdrawn',
     },
   ] as const)(
-    "behavior: $type requires at least one quoted side",
+    'behavior: $type requires at least one quoted side',
     ({ type, fields, rejects, accepts, missingCap, capField }) => {
       const error = (() => {
         try {
@@ -979,66 +942,61 @@ describe("parseRequest", () => {
         }
       })();
       expect(missingCapError).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (missingCapError as SimulationValidationError).fieldErrors,
-      ).toContainEqual(
+      expect((missingCapError as SimulationValidationError).fieldErrors).toContainEqual(
         `limits.operations[0].quote.${capField}: required for "${type}"`,
       );
     },
   );
   test.each([
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { collateralSupplied: 1n, sharesMinted: 1n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       quote: { sharesBurned: 1n, collateralWithdrawn: 1n },
     },
-  ] as const)(
-    "error: $type requires the assetsPaid cap unconditionally",
-    ({ type, quote }) => {
-      const error = (() => {
-        try {
-          parse({
-            chainId: 1,
-            transactions: [tx()],
-            limits: {
-              operations: [
-                {
-                  type,
-                  marketId: _MARKET_ID,
-                  quote,
-                  slippageTolerance: 0n,
-                },
-              ],
-            },
-          });
-        } catch (thrown) {
-          return thrown;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.startsWith("limits.operations[0].quote.assetsPaid: required"),
-        ),
-      ).toBe(true);
-    },
-  );
+  ] as const)('error: $type requires the assetsPaid cap unconditionally', ({ type, quote }) => {
+    const error = (() => {
+      try {
+        parse({
+          chainId: 1,
+          transactions: [tx()],
+          limits: {
+            operations: [
+              {
+                type,
+                marketId: _MARKET_ID,
+                quote,
+                slippageTolerance: 0n,
+              },
+            ],
+          },
+        });
+      } catch (thrown) {
+        return thrown;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect(
+      (error as SimulationValidationError).fieldErrors?.some((message) =>
+        message.startsWith('limits.operations[0].quote.assetsPaid: required'),
+      ),
+    ).toBe(true);
+  });
   test.each([
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { assetsPaid: 2n, sharesMinted: 1n },
-      field: "collateralSupplied",
-      leg: "supply",
+      field: 'collateralSupplied',
+      leg: 'supply',
       accepts: { collateralSupplied: 1n, sharesMinted: 1n, assetsPaid: 1n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       quote: { assetsPaid: 2n, collateralWithdrawn: 1n },
-      field: "sharesBurned",
-      leg: "repay",
+      field: 'sharesBurned',
+      leg: 'repay',
       accepts: { sharesBurned: 1n, collateralWithdrawn: 1n, assetsPaid: 1n },
     },
   ] as const)(
@@ -1050,9 +1008,7 @@ describe("parseRequest", () => {
             chainId: 1,
             transactions: [tx()],
             limits: {
-              operations: [
-                { type, marketId: _MARKET_ID, quote, slippageTolerance: 0n },
-              ],
+              operations: [{ type, marketId: _MARKET_ID, quote, slippageTolerance: 0n }],
             },
           });
         } catch (thrown) {
@@ -1086,8 +1042,8 @@ describe("parseRequest", () => {
   );
   test.each([
     {
-      type: "blueSupplyCollateralBorrow",
-      activeField: "sharesMinted",
+      type: 'blueSupplyCollateralBorrow',
+      activeField: 'sharesMinted',
       accepts: [
         {
           collateralSupplied: 1n,
@@ -1098,8 +1054,8 @@ describe("parseRequest", () => {
       rejects: { collateralSupplied: 1n, assetsPaid: 1n, sharesMinted: 2n },
     },
     {
-      type: "blueRepayWithdrawCollateral",
-      activeField: "collateralWithdrawn",
+      type: 'blueRepayWithdrawCollateral',
+      activeField: 'collateralWithdrawn',
       accepts: [
         {
           sharesBurned: 1n,
@@ -1114,7 +1070,7 @@ describe("parseRequest", () => {
       },
     },
   ] as const)(
-    "error: $type with an active leg ($activeField above 1n) requires assetsReceived",
+    'error: $type with an active leg ($activeField above 1n) requires assetsReceived',
     ({ type, accepts, rejects }) => {
       for (const quote of accepts) {
         expect(
@@ -1159,31 +1115,29 @@ describe("parseRequest", () => {
       expect(error).toBeInstanceOf(SimulationValidationError);
       expect(
         (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.startsWith(
-            "limits.operations[0].quote.assetsReceived: required",
-          ),
+          message.startsWith('limits.operations[0].quote.assetsReceived: required'),
         ),
       ).toBe(true);
     },
   );
 
   test.each([
-    { type: "blueSupply", field: "collateralSupplied" },
-    { type: "blueWithdraw", field: "collateralWithdrawn" },
-    { type: "vaultV2Deposit", field: "collateralSupplied" },
-    { type: "vaultV2Deposit", field: "collateralWithdrawn" },
+    { type: 'blueSupply', field: 'collateralSupplied' },
+    { type: 'blueWithdraw', field: 'collateralWithdrawn' },
+    { type: 'vaultV2Deposit', field: 'collateralSupplied' },
+    { type: 'vaultV2Deposit', field: 'collateralWithdrawn' },
     {
-      type: "blueSupplyCollateral",
-      field: "collateralWithdrawn",
+      type: 'blueSupplyCollateral',
+      field: 'collateralWithdrawn',
       extra: { collateralSupplied: 1n },
     },
     {
-      type: "blueWithdrawCollateral",
-      field: "collateralSupplied",
+      type: 'blueWithdrawCollateral',
+      field: 'collateralSupplied',
       extra: { collateralWithdrawn: 1n },
     },
   ] as const)(
-    "error: SimulationValidationError for unmeasurable $field on $type",
+    'error: SimulationValidationError for unmeasurable $field on $type',
     ({ type, field, extra }) => {
       const error = (() => {
         try {
@@ -1216,51 +1170,48 @@ describe("parseRequest", () => {
   );
 
   test.each([
-    ["missing", undefined],
-    ["empty operations", { operations: [] }],
-    ["missing operations", {}],
-    ["non-object", 7],
-  ] as const)(
-    "error: SimulationValidationError for %s limits",
-    (_name, limits) => {
-      const error = (() => {
-        try {
-          parseRequest(
-            {
-              transactions: [tx()],
-              ...(limits === undefined ? {} : { limits }),
-            } as SimulateParams,
-            1,
-          );
-        } catch (caught) {
-          return caught;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.startsWith("limits"),
-        ),
-      ).toBe(true);
-    },
-  );
+    ['missing', undefined],
+    ['empty operations', { operations: [] }],
+    ['missing operations', {}],
+    ['non-object', 7],
+  ] as const)('error: SimulationValidationError for %s limits', (_name, limits) => {
+    const error = (() => {
+      try {
+        parseRequest(
+          {
+            transactions: [tx()],
+            ...(limits === undefined ? {} : { limits }),
+          } as SimulateParams,
+          1,
+        );
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect(
+      (error as SimulationValidationError).fieldErrors?.some((message) =>
+        message.startsWith('limits'),
+      ),
+    ).toBe(true);
+  });
 
   test("behavior: 'none' opts out of every limit check", () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
-      limits: "none",
+      limits: 'none',
     });
-    expect(request.limits).toBe("none");
+    expect(request.limits).toBe('none');
   });
-  test("behavior: separate asset overrides are preserved", () => {
+  test('behavior: separate asset overrides are preserved', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
       limits: {
         operations: [
           {
-            type: "blueSupplyCollateralBorrow",
+            type: 'blueSupplyCollateralBorrow',
             marketId: _MARKET_ID,
             assetPaid: TARGET,
             assetReceived: SPENDER,
@@ -1281,13 +1232,13 @@ describe("parseRequest", () => {
     });
   });
   test.each([
-    "minAssetsReceived",
-    "minSharesMinted",
-    "maxAssetsPaid",
-    "maxSharesBurned",
-    "maxPenaltyAssets",
-    "minRefundAssets",
-  ])("error: SimulationValidationError for removed bound %s", (field) => {
+    'minAssetsReceived',
+    'minSharesMinted',
+    'maxAssetsPaid',
+    'maxSharesBurned',
+    'maxPenaltyAssets',
+    'minRefundAssets',
+  ])('error: SimulationValidationError for removed bound %s', (field) => {
     expect(() =>
       parse({
         chainId: 1,
@@ -1295,7 +1246,7 @@ describe("parseRequest", () => {
         limits: {
           operations: [
             {
-              type: "vaultV2Deposit",
+              type: 'vaultV2Deposit',
               vault: TARGET,
               quote: { sharesMinted: 1n },
               slippageTolerance: 0n,
@@ -1307,43 +1258,40 @@ describe("parseRequest", () => {
     ).toThrow(SimulationValidationError);
   });
   test.each([
-    { type: "blueSupplyCollateral", field: "sharesMinted" },
-    { type: "blueSupplyCollateral", field: "sharesBurned" },
-    { type: "blueWithdrawCollateral", field: "sharesMinted" },
-    { type: "blueWithdrawCollateral", field: "sharesBurned" },
-  ])(
-    "error: SimulationValidationError for $field on $type",
-    ({ type, field }) => {
-      const error = (() => {
-        try {
-          parse({
-            chainId: 1,
-            transactions: [tx()],
-            limits: {
-              operations: [
-                {
-                  type,
-                  marketId: _MARKET_ID,
-                  quote: { [field]: 1n },
-                  slippageTolerance: 0n,
-                },
-              ],
-            },
-          });
-        } catch (caught) {
-          return caught;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.includes(`quote.${field}`),
-        ),
-      ).toBe(true);
-    },
-  );
-  test.each(["blueSupply", "vaultV2Redeem", "vaultV2ForceRedeem"] as const)(
-    "error: SimulationValidationError for positions on %s",
+    { type: 'blueSupplyCollateral', field: 'sharesMinted' },
+    { type: 'blueSupplyCollateral', field: 'sharesBurned' },
+    { type: 'blueWithdrawCollateral', field: 'sharesMinted' },
+    { type: 'blueWithdrawCollateral', field: 'sharesBurned' },
+  ])('error: SimulationValidationError for $field on $type', ({ type, field }) => {
+    const error = (() => {
+      try {
+        parse({
+          chainId: 1,
+          transactions: [tx()],
+          limits: {
+            operations: [
+              {
+                type,
+                marketId: _MARKET_ID,
+                quote: { [field]: 1n },
+                slippageTolerance: 0n,
+              },
+            ],
+          },
+        });
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect(
+      (error as SimulationValidationError).fieldErrors?.some((message) =>
+        message.includes(`quote.${field}`),
+      ),
+    ).toBe(true);
+  });
+  test.each(['blueSupply', 'vaultV2Redeem', 'vaultV2ForceRedeem'] as const)(
+    'error: SimulationValidationError for positions on %s',
     (type) => {
       const error = (() => {
         try {
@@ -1371,16 +1319,16 @@ describe("parseRequest", () => {
       expect(error).toBeInstanceOf(SimulationValidationError);
       expect(
         (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.includes("quote.positions"),
+          message.includes('quote.positions'),
         ),
       ).toBe(true);
     },
   );
   test.each([
-    ["an empty array", { positions: [] }],
-    ["a non-array", { positions: "0x00" }],
+    ['an empty array', { positions: [] }],
+    ['a non-array', { positions: '0x00' }],
     [
-      "a duplicate marketId",
+      'a duplicate marketId',
       {
         positions: [
           { marketId: _MARKET_ID, supplyShares: 1n },
@@ -1389,66 +1337,61 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "a negative supplyShares",
+      'a negative supplyShares',
       {
         positions: [{ marketId: _MARKET_ID, supplyShares: -1n }],
       },
     ],
     [
-      "an unknown entry field",
+      'an unknown entry field',
       {
-        positions: [
-          { marketId: _MARKET_ID, supplyShares: 1n, borrowShares: 0n },
-        ],
+        positions: [{ marketId: _MARKET_ID, supplyShares: 1n, borrowShares: 0n }],
       },
     ],
     [
-      "a malformed marketId",
+      'a malformed marketId',
       {
-        positions: [{ marketId: "0x00", supplyShares: 1n }],
+        positions: [{ marketId: '0x00', supplyShares: 1n }],
       },
     ],
     [
-      "a non-object entry",
+      'a non-object entry',
       {
         positions: [1n],
       },
     ],
     [
-      "a duplicate marketId differing only in hex case",
+      'a duplicate marketId differing only in hex case',
       {
         positions: [
           { marketId: _MARKET_ID, supplyShares: 1n },
           {
-            marketId: _MARKET_ID.toUpperCase().replace("0X", "0x"),
+            marketId: _MARKET_ID.toUpperCase().replace('0X', '0x'),
             supplyShares: 2n,
           },
         ],
       },
     ],
-  ])(
-    "error: SimulationValidationError for positions with %s",
-    (_name, positions) => {
-      expect(() =>
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: {
-            operations: [
-              {
-                type: "vaultV1InKindRedeem",
-                vault: TARGET,
-                quote: positions,
-                slippageTolerance: 0n,
-              },
-            ],
-          },
-        }),
-      ).toThrow(SimulationValidationError);
-    },
-  );
-  test.each(["blueSupply", "vaultV2Redeem", "vaultV1InKindRedeem"] as const)(
-    "error: SimulationValidationError for penalty/deallocations on %s",
+  ])('error: SimulationValidationError for positions with %s', (_name, positions) => {
+    expect(() =>
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: {
+          operations: [
+            {
+              type: 'vaultV1InKindRedeem',
+              vault: TARGET,
+              quote: positions,
+              slippageTolerance: 0n,
+            },
+          ],
+        },
+      }),
+    ).toThrow(SimulationValidationError);
+  });
+  test.each(['blueSupply', 'vaultV2Redeem', 'vaultV1InKindRedeem'] as const)(
+    'error: SimulationValidationError for penalty/deallocations on %s',
     (type) => {
       for (const quote of [
         { penalty: 1n, sharesBurned: 1n, assetsReceived: 1n },
@@ -1484,10 +1427,10 @@ describe("parseRequest", () => {
     },
   );
   test.each([
-    ["an empty array", { deallocations: [] }],
-    ["a non-array", { deallocations: "0x00" }],
+    ['an empty array', { deallocations: [] }],
+    ['a non-array', { deallocations: '0x00' }],
     [
-      "a duplicate marketId",
+      'a duplicate marketId',
       {
         deallocations: [
           { marketId: _MARKET_ID, assets: 1n },
@@ -1496,58 +1439,55 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "a negative assets",
+      'a negative assets',
       {
         deallocations: [{ marketId: _MARKET_ID, assets: -1n }],
       },
     ],
     [
-      "an unknown entry field",
+      'an unknown entry field',
       {
         deallocations: [{ marketId: _MARKET_ID, assets: 1n, shares: 0n }],
       },
     ],
     [
-      "a non-object entry",
+      'a non-object entry',
       {
         deallocations: [1n],
       },
     ],
     [
-      "a duplicate marketId differing only in hex case",
+      'a duplicate marketId differing only in hex case',
       {
         deallocations: [
           { marketId: _MARKET_ID, assets: 1n },
           {
-            marketId: _MARKET_ID.toUpperCase().replace("0X", "0x"),
+            marketId: _MARKET_ID.toUpperCase().replace('0X', '0x'),
             assets: 2n,
           },
         ],
       },
     ],
-  ])(
-    "error: SimulationValidationError for deallocations with %s",
-    (_name, quote) => {
-      expect(() =>
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: {
-            operations: [
-              {
-                type: "vaultV2ForceRedeem",
-                vault: TARGET,
-                quote,
-                slippageTolerance: 0n,
-              },
-            ],
-          },
-        }),
-      ).toThrow(SimulationValidationError);
-    },
-  );
-  test.each(["vaultV2ForceWithdraw", "vaultV2ForceRedeem"] as const)(
-    "behavior: penalty and deallocations quotes on %s count as non-empty",
+  ])('error: SimulationValidationError for deallocations with %s', (_name, quote) => {
+    expect(() =>
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: {
+          operations: [
+            {
+              type: 'vaultV2ForceRedeem',
+              vault: TARGET,
+              quote,
+              slippageTolerance: 0n,
+            },
+          ],
+        },
+      }),
+    ).toThrow(SimulationValidationError);
+  });
+  test.each(['vaultV2ForceWithdraw', 'vaultV2ForceRedeem'] as const)(
+    'behavior: penalty and deallocations quotes on %s count as non-empty',
     (type) => {
       for (const quote of [
         { penalty: 1n, sharesBurned: 1n, assetsReceived: 1n },
@@ -1575,7 +1515,7 @@ describe("parseRequest", () => {
       }
     },
   );
-  test("behavior: a zero penalty quote on vaultV2ForceWithdraw survives parsing", () => {
+  test('behavior: a zero penalty quote on vaultV2ForceWithdraw survives parsing', () => {
     const quote = { penalty: 0n, sharesBurned: 1n, assetsReceived: 1n };
     const parsed = parse({
       chainId: 1,
@@ -1583,7 +1523,7 @@ describe("parseRequest", () => {
       limits: {
         operations: [
           {
-            type: "vaultV2ForceWithdraw",
+            type: 'vaultV2ForceWithdraw',
             vault: TARGET,
             quote,
             slippageTolerance: 0n,
@@ -1593,8 +1533,8 @@ describe("parseRequest", () => {
     });
     expect(limitsOperations(parsed)?.[0]?.quote).toEqual(quote);
   });
-  test.each(["vaultV1InKindRedeem", "vaultV2InKindRedeem"] as const)(
-    "error: SimulationValidationError for %s without positions or assetsReceived",
+  test.each(['vaultV1InKindRedeem', 'vaultV2InKindRedeem'] as const)(
+    'error: SimulationValidationError for %s without positions or assetsReceived',
     (type) => {
       const error = (() => {
         try {
@@ -1622,8 +1562,8 @@ describe("parseRequest", () => {
       );
     },
   );
-  test.each(["vaultV1InKindRedeem", "vaultV2InKindRedeem"] as const)(
-    "behavior: %s parses with assetsReceived and no positions",
+  test.each(['vaultV1InKindRedeem', 'vaultV2InKindRedeem'] as const)(
+    'behavior: %s parses with assetsReceived and no positions',
     (type) => {
       expect(() =>
         parse({
@@ -1643,8 +1583,8 @@ describe("parseRequest", () => {
       ).not.toThrow();
     },
   );
-  test.each(["vaultV1InKindRedeem", "vaultV2InKindRedeem"] as const)(
-    "error: SimulationValidationError for a zero supplyShares on %s",
+  test.each(['vaultV1InKindRedeem', 'vaultV2InKindRedeem'] as const)(
+    'error: SimulationValidationError for a zero supplyShares on %s',
     (type) => {
       const error = (() => {
         try {
@@ -1672,13 +1612,13 @@ describe("parseRequest", () => {
       expect(error).toBeInstanceOf(SimulationValidationError);
       expect(
         (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.includes("quote.positions[0].supplyShares: must be positive"),
+          message.includes('quote.positions[0].supplyShares: must be positive'),
         ),
       ).toBe(true);
     },
   );
-  test.each(["vaultV1InKindRedeem", "vaultV2InKindRedeem"] as const)(
-    "behavior: a positions-only quote on %s counts as non-empty",
+  test.each(['vaultV1InKindRedeem', 'vaultV2InKindRedeem'] as const)(
+    'behavior: a positions-only quote on %s counts as non-empty',
     (type) => {
       const operation = {
         type,
@@ -1688,8 +1628,7 @@ describe("parseRequest", () => {
           positions: [
             { marketId: _MARKET_ID, supplyShares: 1n },
             {
-              marketId:
-                "0x00000000000000000000000000000000000000000000000000000000000000bb",
+              marketId: '0x00000000000000000000000000000000000000000000000000000000000000bb',
               supplyShares: 2n,
             },
           ],
@@ -1709,82 +1648,76 @@ describe("parseRequest", () => {
   );
 
   test.each([
+    ['a non-object', { sharePrice: '0x00', quote: { assetsPaid: 1n, sharesMinted: 1n } }],
     [
-      "a non-object",
-      { sharePrice: "0x00", quote: { assetsPaid: 1n, sharesMinted: 1n } },
-    ],
-    [
-      "an unknown key",
+      'an unknown key',
       {
         sharePrice: { expected: 1n, tolerance: 0n, minPrice: 1n },
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
     ],
     [
-      "a zero expected",
+      'a zero expected',
       {
         sharePrice: { expected: 0n, tolerance: 0n },
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
     ],
     [
-      "a negative tolerance",
+      'a negative tolerance',
       {
         sharePrice: { expected: 1n, tolerance: -1n },
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
     ],
     [
-      "a tolerance above 100%",
+      'a tolerance above 100%',
       {
         sharePrice: { expected: 1n, tolerance: 10n ** 18n + 1n },
         quote: { assetsPaid: 1n, sharesMinted: 1n },
       },
     ],
-  ])(
-    "error: SimulationValidationError for sharePrice with %s",
-    (_name, fields) => {
-      expect(() =>
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: {
-            operations: [
-              {
-                type: "vaultV2Deposit",
-                vault: TARGET,
-                slippageTolerance: 0n,
-                ...fields,
-              },
-            ],
-          },
-        }),
-      ).toThrow(SimulationValidationError);
-    },
-  );
+  ])('error: SimulationValidationError for sharePrice with %s', (_name, fields) => {
+    expect(() =>
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: {
+          operations: [
+            {
+              type: 'vaultV2Deposit',
+              vault: TARGET,
+              slippageTolerance: 0n,
+              ...fields,
+            },
+          ],
+        },
+      }),
+    ).toThrow(SimulationValidationError);
+  });
   test.each([
     {
-      type: "vaultV2Deposit" as const,
+      type: 'vaultV2Deposit' as const,
       quote: { assetsPaid: 1n },
-      missing: "quote.sharesMinted",
+      missing: 'quote.sharesMinted',
     },
     {
-      type: "vaultV2Deposit" as const,
+      type: 'vaultV2Deposit' as const,
       quote: { sharesMinted: 1n },
-      missing: "quote.assetsPaid",
+      missing: 'quote.assetsPaid',
     },
     {
-      type: "blueWithdraw" as const,
+      type: 'blueWithdraw' as const,
       quote: { sharesBurned: 1n },
-      missing: "quote.assetsReceived",
+      missing: 'quote.assetsReceived',
     },
     {
-      type: "blueRepay" as const,
+      type: 'blueRepay' as const,
       quote: { assetsPaid: 1n },
-      missing: "quote.sharesBurned",
+      missing: 'quote.sharesBurned',
     },
   ])(
-    "error: SimulationValidationError for sharePrice on $type missing $missing",
+    'error: SimulationValidationError for sharePrice on $type missing $missing',
     ({ type, quote, missing }) => {
       const error = (() => {
         try {
@@ -1817,57 +1750,54 @@ describe("parseRequest", () => {
     },
   );
   test.each([
-    "blueSupplyCollateral",
-    "blueWithdrawCollateral",
-    "blueRefinance",
-    "vaultV1InKindRedeem",
-    "vaultV2InKindRedeem",
-    "vaultV1MigrateToV2",
-  ] as const)(
-    "error: SimulationValidationError for sharePrice on %s",
-    (type) => {
-      const error = (() => {
-        try {
-          parse({
-            chainId: 1,
-            transactions: [tx()],
-            limits: {
-              operations: [
-                {
-                  type,
-                  marketId: _MARKET_ID,
-                  sourceMarketId: _MARKET_ID,
-                  targetMarketId: _MARKET_ID,
-                  vault: TARGET,
-                  sourceVault: TARGET,
-                  targetVault: TARGET,
-                  quote: {
-                    assetsPaid: 1n,
-                    sharesBurned: 1n,
-                    sharesMinted: 1n,
-                    assetsReceived: 1n,
-                  },
-                  slippageTolerance: 0n,
-                  sharePrice: { expected: 1n, tolerance: 0n },
+    'blueSupplyCollateral',
+    'blueWithdrawCollateral',
+    'blueRefinance',
+    'vaultV1InKindRedeem',
+    'vaultV2InKindRedeem',
+    'vaultV1MigrateToV2',
+  ] as const)('error: SimulationValidationError for sharePrice on %s', (type) => {
+    const error = (() => {
+      try {
+        parse({
+          chainId: 1,
+          transactions: [tx()],
+          limits: {
+            operations: [
+              {
+                type,
+                marketId: _MARKET_ID,
+                sourceMarketId: _MARKET_ID,
+                targetMarketId: _MARKET_ID,
+                vault: TARGET,
+                sourceVault: TARGET,
+                targetVault: TARGET,
+                quote: {
+                  assetsPaid: 1n,
+                  sharesBurned: 1n,
+                  sharesMinted: 1n,
+                  assetsReceived: 1n,
                 },
-              ],
-            },
-          });
-        } catch (caught) {
-          return caught;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (error as SimulationValidationError).fieldErrors?.some((message) =>
-          message.includes("sharePrice: cannot be measured"),
-        ),
-      ).toBe(true);
-    },
-  );
-  test("behavior: a valid sharePrice bound is preserved", () => {
+                slippageTolerance: 0n,
+                sharePrice: { expected: 1n, tolerance: 0n },
+              },
+            ],
+          },
+        });
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect(
+      (error as SimulationValidationError).fieldErrors?.some((message) =>
+        message.includes('sharePrice: cannot be measured'),
+      ),
+    ).toBe(true);
+  });
+  test('behavior: a valid sharePrice bound is preserved', () => {
     const operation = {
-      type: "vaultV2Redeem",
+      type: 'vaultV2Redeem',
       vault: TARGET,
       quote: { assetsReceived: 1n, sharesBurned: 1n },
       slippageTolerance: 0n,
@@ -1886,57 +1816,54 @@ describe("parseRequest", () => {
 
   test.each([
     {
-      name: "a non-object",
+      name: 'a non-object',
       fields: { position: 1n, quote: { assetsPaid: 1n } },
     },
     {
-      name: "an unknown key",
+      name: 'an unknown key',
       fields: {
         position: { maxBorrowShares: 1n, maxSupplyShares: 1n },
         quote: { assetsPaid: 1n },
       },
     },
     {
-      name: "an empty object",
+      name: 'an empty object',
       fields: { position: {}, quote: { assetsPaid: 1n } },
     },
     {
-      name: "a non-uint256 bound",
-      fields: { position: { minCollateral: "1" }, quote: { assetsPaid: 1n } },
+      name: 'a non-uint256 bound',
+      fields: { position: { minCollateral: '1' }, quote: { assetsPaid: 1n } },
     },
     {
-      name: "a negative bound",
+      name: 'a negative bound',
       fields: { position: { minCollateral: -1n }, quote: { assetsPaid: 1n } },
     },
-  ])(
-    "error: SimulationValidationError for position with $name",
-    ({ fields }) => {
-      expect(() =>
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: {
-            operations: [
-              {
-                type: "blueSupply",
-                marketId: _MARKET_ID,
-                slippageTolerance: 0n,
-                ...fields,
-              },
-            ],
-          },
-        }),
-      ).toThrow(SimulationValidationError);
-    },
-  );
+  ])('error: SimulationValidationError for position with $name', ({ fields }) => {
+    expect(() =>
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: {
+          operations: [
+            {
+              type: 'blueSupply',
+              marketId: _MARKET_ID,
+              slippageTolerance: 0n,
+              ...fields,
+            },
+          ],
+        },
+      }),
+    ).toThrow(SimulationValidationError);
+  });
   test.each([
-    "vaultV1Deposit",
-    "vaultV2Withdraw",
-    "vaultV2ForceRedeem",
-    "vaultV1InKindRedeem",
-    "vaultV2InKindRedeem",
-    "vaultV1MigrateToV2",
-  ] as const)("error: SimulationValidationError for position on %s", (type) => {
+    'vaultV1Deposit',
+    'vaultV2Withdraw',
+    'vaultV2ForceRedeem',
+    'vaultV1InKindRedeem',
+    'vaultV2InKindRedeem',
+    'vaultV1MigrateToV2',
+  ] as const)('error: SimulationValidationError for position on %s', (type) => {
     const error = (() => {
       try {
         parse({
@@ -1963,11 +1890,11 @@ describe("parseRequest", () => {
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect(
       (error as SimulationValidationError).fieldErrors?.some((message) =>
-        message.includes("position: cannot be measured"),
+        message.includes('position: cannot be measured'),
       ),
     ).toBe(true);
   });
-  test("error: malformed Blue market id does not make position unmeasurable", () => {
+  test('error: malformed Blue market id does not make position unmeasurable', () => {
     const error = (() => {
       try {
         parse({
@@ -1976,8 +1903,8 @@ describe("parseRequest", () => {
           limits: {
             operations: [
               {
-                type: "blueSupply",
-                marketId: "0x12",
+                type: 'blueSupply',
+                marketId: '0x12',
                 quote: { assetsPaid: 1n },
                 slippageTolerance: 0n,
                 position: { maxBorrowShares: 1n },
@@ -1991,16 +1918,12 @@ describe("parseRequest", () => {
     })();
     expect(error).toBeInstanceOf(SimulationValidationError);
     const fieldErrors = (error as SimulationValidationError).fieldErrors ?? [];
-    expect(fieldErrors.some((message) => message.includes("marketId"))).toBe(
-      true,
+    expect(fieldErrors.some((message) => message.includes('marketId'))).toBe(true);
+    expect(fieldErrors.some((message) => message.includes('position: cannot be measured'))).toBe(
+      false,
     );
-    expect(
-      fieldErrors.some((message) =>
-        message.includes("position: cannot be measured"),
-      ),
-    ).toBe(false);
   });
-  test("error: invalid position bound does not add empty-bounds error", () => {
+  test('error: invalid position bound does not add empty-bounds error', () => {
     const error = (() => {
       try {
         parse({
@@ -2009,11 +1932,11 @@ describe("parseRequest", () => {
           limits: {
             operations: [
               {
-                type: "blueSupply",
+                type: 'blueSupply',
                 marketId: _MARKET_ID,
                 quote: { assetsPaid: 1n },
                 slippageTolerance: 0n,
-                position: { minCollateral: "1" },
+                position: { minCollateral: '1' },
               },
             ],
           },
@@ -2024,28 +1947,24 @@ describe("parseRequest", () => {
     })();
     expect(error).toBeInstanceOf(SimulationValidationError);
     const fieldErrors = (error as SimulationValidationError).fieldErrors ?? [];
-    expect(
-      fieldErrors.some((message) => message.includes("position.minCollateral")),
-    ).toBe(true);
-    expect(
-      fieldErrors.some((message) =>
-        message.includes("supply at least one bound"),
-      ),
-    ).toBe(false);
+    expect(fieldErrors.some((message) => message.includes('position.minCollateral'))).toBe(true);
+    expect(fieldErrors.some((message) => message.includes('supply at least one bound'))).toBe(
+      false,
+    );
   });
-  test.each(["blueSupply", "blueRefinance"] as const)(
-    "behavior: valid position bounds are preserved on %s",
+  test.each(['blueSupply', 'blueRefinance'] as const)(
+    'behavior: valid position bounds are preserved on %s',
     (type) => {
       const shared = {
         quote:
-          type === "blueRefinance"
+          type === 'blueRefinance'
             ? { sharesBurned: 1n, sharesMinted: 1n }
             : { assetsPaid: 1n, sharesMinted: 1n },
         slippageTolerance: 0n,
         position: { maxBorrowShares: 10n, minCollateral: 5n },
       };
       const operation =
-        type === "blueRefinance"
+        type === 'blueRefinance'
           ? {
               type,
               sourceMarketId: _MARKET_ID,
@@ -2065,28 +1984,28 @@ describe("parseRequest", () => {
     },
   );
 
-  test("default", () => {
+  test('default', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
     });
-    expect(request.mode).toBe("final");
+    expect(request.mode).toBe('final');
     expect(request.authorizations).toEqual([]);
     expect(request.chainId).toBe(1);
     expect(request.transactions).toEqual([
-      { from: OWNER, to: TARGET, data: "0x12345678", value: 0n },
+      { from: OWNER, to: TARGET, data: '0x12345678', value: 0n },
     ]);
   });
 
-  test("behavior: normalizes addresses, value, mode and authorizations", () => {
+  test('behavior: normalizes addresses, value, mode and authorizations', () => {
     const request = parse({
       chainId: 1,
-      mode: "preview",
+      mode: 'preview',
       transactions: [
         {
           from: OWNER.toLowerCase(),
           to: TARGET.toLowerCase(),
-          data: "0x12",
+          data: '0x12',
           value: 5n,
         },
       ],
@@ -2094,7 +2013,7 @@ describe("parseRequest", () => {
       limits: {
         operations: [
           {
-            type: "vaultV1Deposit",
+            type: 'vaultV1Deposit',
             vault: SPENDER.toLowerCase(),
             slippageTolerance: 0n,
             quote: {
@@ -2105,7 +2024,7 @@ describe("parseRequest", () => {
         ],
       },
     });
-    expect(request.mode).toBe("preview");
+    expect(request.mode).toBe('preview');
     expect(request.transactions[0]?.from).toBe(OWNER);
     expect(request.transactions[0]?.to).toBe(TARGET);
     expect(request.transactions[0]?.value).toBe(5n);
@@ -2117,7 +2036,7 @@ describe("parseRequest", () => {
   test("behavior: copies the caller's assertion without checksumming its address", () => {
     const callerAssertion = {
       to: TOKEN.toLowerCase(),
-      data: "0x12345678",
+      data: '0x12345678',
       check: () => undefined,
     };
     const request = parse({
@@ -2131,7 +2050,7 @@ describe("parseRequest", () => {
     expect(parsedAssertion?.to).toBe(callerAssertion.to);
   });
 
-  test("behavior: copies log assertions without freezing caller objects", () => {
+  test('behavior: copies log assertions without freezing caller objects', () => {
     const callerAssertion = { check: () => undefined };
     const request = parse({
       chainId: 1,
@@ -2144,17 +2063,17 @@ describe("parseRequest", () => {
     expect(Object.isFrozen(parsedAssertion)).toBe(true);
   });
 
-  test("behavior: empty assertion arrays are omitted", () => {
+  test('behavior: empty assertion arrays are omitted', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx({ assertBefore: [], assertAfter: [], assertLogs: [] })],
     });
-    expect(request.transactions[0]).not.toHaveProperty("assertBefore");
-    expect(request.transactions[0]).not.toHaveProperty("assertAfter");
-    expect(request.transactions[0]).not.toHaveProperty("assertLogs");
+    expect(request.transactions[0]).not.toHaveProperty('assertBefore');
+    expect(request.transactions[0]).not.toHaveProperty('assertAfter');
+    expect(request.transactions[0]).not.toHaveProperty('assertLogs');
   });
 
-  test("error: rejects a non-array log assertion list", () => {
+  test('error: rejects a non-array log assertion list', () => {
     let error: unknown;
     try {
       parse({
@@ -2166,14 +2085,14 @@ describe("parseRequest", () => {
     }
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect((error as SimulationValidationError).fieldErrors).toContain(
-      "transactions[0].assertLogs: must be an array",
+      'transactions[0].assertLogs: must be an array',
     );
   });
 
   test.each([
-    ["missing check", {}],
-    ["non-function check", { check: null }],
-  ])("error: rejects log assertion with %s", (_name, assertion) => {
+    ['missing check', {}],
+    ['non-function check', { check: null }],
+  ])('error: rejects log assertion with %s', (_name, assertion) => {
     let error: unknown;
     try {
       parse({
@@ -2185,92 +2104,83 @@ describe("parseRequest", () => {
     }
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect((error as SimulationValidationError).fieldErrors).toContain(
-      "transactions[0].assertLogs[0].check: must be a function",
+      'transactions[0].assertLogs[0].check: must be a function',
     );
   });
 
-  test.each([null, 42])(
-    "error: rejects non-object log assertion %s",
-    (assertion) => {
-      let error: unknown;
-      try {
-        parse({
-          chainId: 1,
-          transactions: [tx({ assertLogs: [assertion] })],
-        });
-      } catch (caught) {
-        error = caught;
-      }
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect((error as SimulationValidationError).fieldErrors).toContain(
-        "transactions[0].assertLogs[0]: must be an object",
-      );
-    },
-  );
-
-  test("error: rejects extra log assertion keys", () => {
+  test.each([null, 42])('error: rejects non-object log assertion %s', (assertion) => {
     let error: unknown;
     try {
       parse({
         chainId: 1,
-        transactions: [
-          tx({ assertLogs: [{ check: () => undefined, extra: true }] }),
-        ],
+        transactions: [tx({ assertLogs: [assertion] })],
       });
     } catch (caught) {
       error = caught;
     }
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect((error as SimulationValidationError).fieldErrors).toContain(
-      "transactions[0].assertLogs[0].extra: unknown field",
+      'transactions[0].assertLogs[0]: must be an object',
+    );
+  });
+
+  test('error: rejects extra log assertion keys', () => {
+    let error: unknown;
+    try {
+      parse({
+        chainId: 1,
+        transactions: [tx({ assertLogs: [{ check: () => undefined, extra: true }] })],
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect((error as SimulationValidationError).fieldErrors).toContain(
+      'transactions[0].assertLogs[0].extra: unknown field',
     );
   });
 
   test.each([
     {
-      assertion: { to: "not-an-address", data: "0x", check: () => undefined },
-      field: "to",
+      assertion: { to: 'not-an-address', data: '0x', check: () => undefined },
+      field: 'to',
     },
     {
-      assertion: { to: TARGET, data: "not-hex", check: () => undefined },
-      field: "data",
+      assertion: { to: TARGET, data: 'not-hex', check: () => undefined },
+      field: 'data',
     },
-    { assertion: { to: TARGET, data: "0x", check: null }, field: "check" },
+    { assertion: { to: TARGET, data: '0x', check: null }, field: 'check' },
     {
       assertion: {
         to: TARGET,
-        data: "0x",
+        data: '0x',
         check: () => undefined,
         extra: true,
       },
-      field: "extra",
+      field: 'extra',
     },
-    { assertion: null, field: "" },
-  ])(
-    "error: rejects invalid assertion field $field",
-    ({ assertion, field }) => {
-      const error = (() => {
-        try {
-          parse({
-            chainId: 1,
-            transactions: [tx({ assertBefore: [assertion] })],
-          });
-        } catch (caught) {
-          return caught;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      const message =
-        (error as SimulationValidationError).fieldErrors?.join("\n") ?? "";
-      expect(message).toContain(
-        field === ""
-          ? "transactions[0].assertBefore[0]: must be an object"
-          : `transactions[0].assertBefore[0].${field}`,
-      );
-    },
-  );
+    { assertion: null, field: '' },
+  ])('error: rejects invalid assertion field $field', ({ assertion, field }) => {
+    const error = (() => {
+      try {
+        parse({
+          chainId: 1,
+          transactions: [tx({ assertBefore: [assertion] })],
+        });
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    const message = (error as SimulationValidationError).fieldErrors?.join('\n') ?? '';
+    expect(message).toContain(
+      field === ''
+        ? 'transactions[0].assertBefore[0]: must be an object'
+        : `transactions[0].assertBefore[0].${field}`,
+    );
+  });
 
-  test("error: rejects a non-array assertion list", () => {
+  test('error: rejects a non-array assertion list', () => {
     const error = (() => {
       try {
         parse({
@@ -2279,7 +2189,7 @@ describe("parseRequest", () => {
             tx({
               assertBefore: {
                 to: TOKEN,
-                data: "0x",
+                data: '0x',
                 check: () => undefined,
               },
             }),
@@ -2290,31 +2200,31 @@ describe("parseRequest", () => {
       }
     })();
     expect(error).toBeInstanceOf(SimulationValidationError);
-    expect(
-      (error as SimulationValidationError).fieldErrors?.join("\n"),
-    ).toContain("transactions[0].assertBefore: must be an array");
+    expect((error as SimulationValidationError).fieldErrors?.join('\n')).toContain(
+      'transactions[0].assertBefore: must be an array',
+    );
   });
 
-  test("behavior: preview without authorizations parses", () => {
+  test('behavior: preview without authorizations parses', () => {
     const request = parse({
       chainId: 1,
-      mode: "preview",
+      mode: 'preview',
       transactions: [tx()],
     });
     expect(request.authorizations).toEqual([]);
   });
 
-  test("behavior: accepts typed authorizations in preview", () => {
+  test('behavior: accepts typed authorizations in preview', () => {
     const request = parse({
       chainId: 1,
-      mode: "preview",
+      mode: 'preview',
       transactions: [tx()],
       authorizations: [erc20Approval, permit2Auth],
     });
     expect(request.authorizations).toHaveLength(2);
   });
 
-  test("behavior: result is deep-frozen", () => {
+  test('behavior: result is deep-frozen', () => {
     const request = parse({ chainId: 1, transactions: [tx()] });
     expect(Object.isFrozen(request)).toBe(true);
     expect(Object.isFrozen(request.transactions)).toBe(true);
@@ -2322,34 +2232,31 @@ describe("parseRequest", () => {
   });
 
   test.each([
-    [
-      "legacy signature variant",
-      { type: "signature", token: TARGET, spender: SPENDER },
-    ],
-    ["legacy approval variant", { type: "approval", transaction: tx() }],
-  ])("error: SimulationValidationError for %s", (_name, authorization) => {
+    ['legacy signature variant', { type: 'signature', token: TARGET, spender: SPENDER }],
+    ['legacy approval variant', { type: 'approval', transaction: tx() }],
+  ])('error: SimulationValidationError for %s', (_name, authorization) => {
     expect(() =>
       parse({
         chainId: 1,
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [authorization],
       }),
     ).toThrow(SimulationValidationError);
   });
 
-  test("error: SimulationValidationError for PermitSingle-shaped typedData", () => {
+  test('error: SimulationValidationError for PermitSingle-shaped typedData', () => {
     expect(() =>
       parse({
         chainId: 1,
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
             ...permit2Auth,
             typedData: {
               ...permit2Auth.typedData,
-              primaryType: "PermitSingle",
+              primaryType: 'PermitSingle',
             },
           },
         ],
@@ -2358,24 +2265,24 @@ describe("parseRequest", () => {
   });
 
   test.each([
-    ["negative value", { transactions: [tx({ value: -1n })] }],
-    ["oversized value", { transactions: [tx({ value: maxUint256 + 1n })] }],
-    ["mixed senders", { transactions: [tx(), tx({ from: SPENDER })] }],
-    ["empty transactions", { transactions: [] }],
-    ["bad chainId", { chainId: 0, transactions: [tx()] }],
-    ["malformed from", { transactions: [tx({ from: "0xnotanaddress" })] }],
+    ['negative value', { transactions: [tx({ value: -1n })] }],
+    ['oversized value', { transactions: [tx({ value: maxUint256 + 1n })] }],
+    ['mixed senders', { transactions: [tx(), tx({ from: SPENDER })] }],
+    ['empty transactions', { transactions: [] }],
+    ['bad chainId', { chainId: 0, transactions: [tx()] }],
+    ['malformed from', { transactions: [tx({ from: '0xnotanaddress' })] }],
     [
-      "authorization owner mismatch",
+      'authorization owner mismatch',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [{ ...erc20Approval, owner: SPENDER }],
       },
     ],
     [
-      "typedData chainId mismatch",
+      'typedData chainId mismatch',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -2389,13 +2296,13 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "operation transactionIndex",
+      'operation transactionIndex',
       {
         transactions: [tx()],
         limits: {
           operations: [
             {
-              type: "blueSupply",
+              type: 'blueSupply',
               marketId: _MARKET_ID,
               quote: { assetsPaid: 1n },
               slippageTolerance: 0n,
@@ -2405,57 +2312,46 @@ describe("parseRequest", () => {
         },
       },
     ],
-    [
-      "removed policy field",
-      { transactions: [tx()], limits: { legacyPolicy: 1n } },
-    ],
-  ])("error: SimulationValidationError for %s", (_name, input) => {
-    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(
-      SimulationValidationError,
-    );
+    ['removed policy field', { transactions: [tx()], limits: { legacyPolicy: 1n } }],
+  ])('error: SimulationValidationError for %s', (_name, input) => {
+    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(SimulationValidationError);
   });
 
   test.each([
     [
-      "shares and asset bounds",
+      'shares and asset bounds',
       {
         quote: { sharesMinted: 1n, sharesBurned: 1n, assetsPaid: 1n },
         slippageTolerance: 0n,
       },
     ],
-    [
-      "share bounds only",
-      { quote: { sharesMinted: 1n, sharesBurned: 1n }, slippageTolerance: 0n },
-    ],
-  ])(
-    "behavior: accepts a vaultV1MigrateToV2 limit with %s",
-    (_name, fields) => {
-      const request = parse({
-        chainId: 1,
-        transactions: [tx()],
-        limits: {
-          operations: [
-            {
-              type: "vaultV1MigrateToV2",
-              sourceVault: SPENDER,
-              targetVault: TARGET,
-              ...fields,
-            },
-          ],
-        },
-      });
-      expect(limitsOperations(request)).toHaveLength(1);
-    },
-  );
-
-  test("behavior: accepts assetPaid on a vaultV1MigrateToV2 limit", () => {
+    ['share bounds only', { quote: { sharesMinted: 1n, sharesBurned: 1n }, slippageTolerance: 0n }],
+  ])('behavior: accepts a vaultV1MigrateToV2 limit with %s', (_name, fields) => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
       limits: {
         operations: [
           {
-            type: "vaultV1MigrateToV2",
+            type: 'vaultV1MigrateToV2',
+            sourceVault: SPENDER,
+            targetVault: TARGET,
+            ...fields,
+          },
+        ],
+      },
+    });
+    expect(limitsOperations(request)).toHaveLength(1);
+  });
+
+  test('behavior: accepts assetPaid on a vaultV1MigrateToV2 limit', () => {
+    const request = parse({
+      chainId: 1,
+      transactions: [tx()],
+      limits: {
+        operations: [
+          {
+            type: 'vaultV1MigrateToV2',
             sourceVault: SPENDER,
             targetVault: TARGET,
             assetPaid: SPENDER,
@@ -2470,7 +2366,7 @@ describe("parseRequest", () => {
     });
   });
 
-  test("error: rejects asset on a vaultV1MigrateToV2 limit", () => {
+  test('error: rejects asset on a vaultV1MigrateToV2 limit', () => {
     expect(() =>
       parse({
         chainId: 1,
@@ -2478,7 +2374,7 @@ describe("parseRequest", () => {
         limits: {
           operations: [
             {
-              type: "vaultV1MigrateToV2",
+              type: 'vaultV1MigrateToV2',
               sourceVault: SPENDER,
               targetVault: TARGET,
               asset: SPENDER,
@@ -2491,7 +2387,7 @@ describe("parseRequest", () => {
     ).toThrow(SimulationValidationError);
   });
 
-  test("error: rejects adapter on a vault limit as an unknown key", () => {
+  test('error: rejects adapter on a vault limit as an unknown key', () => {
     const error = (() => {
       try {
         parse({
@@ -2500,7 +2396,7 @@ describe("parseRequest", () => {
           limits: {
             operations: [
               {
-                type: "vaultV2Deposit",
+                type: 'vaultV2Deposit',
                 vault: SPENDER,
                 adapter: TARGET,
                 quote: { sharesMinted: 1n },
@@ -2516,16 +2412,14 @@ describe("parseRequest", () => {
 
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect(error).toMatchObject({
-      fieldErrors: expect.arrayContaining([
-        "limits.operations[0].adapter: unknown field",
-      ]),
+      fieldErrors: expect.arrayContaining(['limits.operations[0].adapter: unknown field']),
     });
   });
 
   test("error: SimulationValidationError for blockNumber 'pending'", () => {
     const error = (() => {
       try {
-        parse({ chainId: 1, transactions: [tx()], blockNumber: "pending" });
+        parse({ chainId: 1, transactions: [tx()], blockNumber: 'pending' });
       } catch (caught) {
         return caught;
       }
@@ -2533,21 +2427,17 @@ describe("parseRequest", () => {
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect(
       (error as SimulationValidationError).fieldErrors?.some((field) =>
-        field.includes("blockNumber"),
+        field.includes('blockNumber'),
       ),
     ).toBe(true);
   });
 
-  test("error: same-sender errors name the raw transaction index", () => {
+  test('error: same-sender errors name the raw transaction index', () => {
     const error = (() => {
       try {
         parse({
           chainId: 1,
-          transactions: [
-            tx({ to: "0xnotanaddress" }),
-            tx(),
-            tx({ from: SPENDER }),
-          ],
+          transactions: [tx({ to: '0xnotanaddress' }), tx(), tx({ from: SPENDER })],
         });
       } catch (caught) {
         return caught;
@@ -2555,22 +2445,16 @@ describe("parseRequest", () => {
     })();
     expect(error).toBeInstanceOf(SimulationValidationError);
     const fieldErrors = (error as SimulationValidationError).fieldErrors ?? [];
-    expect(
-      fieldErrors.some((field) => field.startsWith("transactions[0].to")),
-    ).toBe(true);
+    expect(fieldErrors.some((field) => field.startsWith('transactions[0].to'))).toBe(true);
     // The rejected first transaction must not shift the reported index.
-    expect(
-      fieldErrors.some((field) => field.startsWith("transactions[2].from")),
-    ).toBe(true);
-    expect(
-      fieldErrors.some((field) => field.startsWith("transactions[1].from")),
-    ).toBe(false);
+    expect(fieldErrors.some((field) => field.startsWith('transactions[2].from'))).toBe(true);
+    expect(fieldErrors.some((field) => field.startsWith('transactions[1].from'))).toBe(false);
   });
 
-  test("behavior: accepts a supplied block", () => {
+  test('behavior: accepts a supplied block', () => {
     const block = {
       number: 20_000_000n,
-      hash: `0x${"ab".repeat(32)}`,
+      hash: `0x${'ab'.repeat(32)}`,
       timestamp: 1_700_000_000n,
     } as const;
     const request = parse({ chainId: 1, transactions: [tx()], block });
@@ -2578,16 +2462,16 @@ describe("parseRequest", () => {
     expect(request.blockNumber).toBeUndefined();
   });
 
-  test("behavior: lowercases a supplied block hash", () => {
+  test('behavior: lowercases a supplied block hash', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
-      block: { number: 1n, hash: `0x${"AB".repeat(32)}`, timestamp: 1n },
+      block: { number: 1n, hash: `0x${'AB'.repeat(32)}`, timestamp: 1n },
     });
-    expect(request.block?.hash).toBe(`0x${"ab".repeat(32)}`);
+    expect(request.block?.hash).toBe(`0x${'ab'.repeat(32)}`);
   });
 
-  test("error: SimulationValidationError for block combined with blockNumber", () => {
+  test('error: SimulationValidationError for block combined with blockNumber', () => {
     expect(() =>
       parse({
         chainId: 1,
@@ -2595,7 +2479,7 @@ describe("parseRequest", () => {
         blockNumber: 1n,
         block: {
           number: 1n,
-          hash: `0x${"ab".repeat(32)}`,
+          hash: `0x${'ab'.repeat(32)}`,
           timestamp: 1n,
         },
       }),
@@ -2606,16 +2490,16 @@ describe("parseRequest", () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
-      blockNumber: "finalized",
+      blockNumber: 'finalized',
     });
-    expect(request.blockNumber).toBe("finalized");
+    expect(request.blockNumber).toBe('finalized');
   });
 
-  test("error: SimulationValidationError for non-object input", () => {
+  test('error: SimulationValidationError for non-object input', () => {
     expect(() => parseRequest(null as unknown as SimulateParams, 1)).toThrow(
       SimulationValidationError,
     );
-    expect(() => parseRequest("x" as unknown as SimulateParams, 1)).toThrow(
+    expect(() => parseRequest('x' as unknown as SimulateParams, 1)).toThrow(
       SimulationValidationError,
     );
     expect(() => parseRequest(42 as unknown as SimulateParams, 1)).toThrow(
@@ -2623,77 +2507,65 @@ describe("parseRequest", () => {
     );
   });
 
-  test("type-level: SimulateParams accepts readonly arrays", () => {
+  test('type-level: SimulateParams accepts readonly arrays', () => {
     expectTypeOf<{
       readonly transactions: readonly Readonly<SimulationTransaction>[];
-      readonly limits: "none";
+      readonly limits: 'none';
     }>().toExtend<SimulateParams>();
   });
 
-  test("behavior: missingInKindProceeds flags only in-kind redeems lacking both proceeds sides", () => {
-    expect(missingInKindProceeds("vaultV1InKindRedeem", {})).toBe(true);
-    expect(missingInKindProceeds("vaultV2InKindRedeem", {})).toBe(true);
+  test('behavior: missingInKindProceeds flags only in-kind redeems lacking both proceeds sides', () => {
+    expect(missingInKindProceeds('vaultV1InKindRedeem', {})).toBe(true);
+    expect(missingInKindProceeds('vaultV2InKindRedeem', {})).toBe(true);
+    expect(missingInKindProceeds('vaultV2InKindRedeem', { assetsReceived: 1n })).toBe(false);
     expect(
-      missingInKindProceeds("vaultV2InKindRedeem", { assetsReceived: 1n }),
-    ).toBe(false);
-    expect(
-      missingInKindProceeds("vaultV1InKindRedeem", {
+      missingInKindProceeds('vaultV1InKindRedeem', {
         positions: [{ marketId: _MARKET_ID as MarketId, supplyShares: 1n }],
       }),
     ).toBe(false);
-    expect(missingInKindProceeds("blueSupply", {})).toBe(false);
+    expect(missingInKindProceeds('blueSupply', {})).toBe(false);
   });
 
-  test("type-level: checked limits always carry the applied tolerance", () => {
+  test('type-level: checked limits always carry the applied tolerance', () => {
     expectTypeOf<
-      Exclude<
-        SimulationVerification["limits"],
-        "none"
-      >["operations"][number]["slippageTolerance"]
+      Exclude<SimulationVerification['limits'], 'none'>['operations'][number]['slippageTolerance']
     >().toEqualTypeOf<bigint>();
   });
 
-  test("type-level: ParsedRequest fields are readonly", () => {
-    expectTypeOf<ParsedRequest["transactions"]>().toEqualTypeOf<
+  test('type-level: ParsedRequest fields are readonly', () => {
+    expectTypeOf<ParsedRequest['transactions']>().toEqualTypeOf<
       readonly [ParsedTransaction, ...ParsedTransaction[]]
     >();
-    expectTypeOf<ParsedRequest["chainId"]>().toEqualTypeOf<number>();
-    expectTypeOf<ParsedRequest["owner"]>().toEqualTypeOf<Address>();
+    expectTypeOf<ParsedRequest['chainId']>().toEqualTypeOf<number>();
+    expectTypeOf<ParsedRequest['owner']>().toEqualTypeOf<Address>();
     expectTypeOf<{
       chainId: number;
       owner: Address;
-      mode: "final";
+      mode: 'final';
       transactions: readonly [ParsedTransaction];
       authorizations: readonly [];
-      limits: "none";
+      limits: 'none';
     }>().not.toExtend<ParsedRequest>();
     type Quote = Extract<
       ParsedOperationLimit,
-      { type: "midnightSupplyCollateralTakeBorrow" }
-    >["quote"];
-    expectTypeOf<Quote["assetsReceived"]>().toEqualTypeOf<bigint>();
-    expectTypeOf<
-      Quote["collateralSupplies"][0]
-    >().toEqualTypeOf<MidnightCollateralAmount>();
+      { type: 'midnightSupplyCollateralTakeBorrow' }
+    >['quote'];
+    expectTypeOf<Quote['assetsReceived']>().toEqualTypeOf<bigint>();
+    expectTypeOf<Quote['collateralSupplies'][0]>().toEqualTypeOf<MidnightCollateralAmount>();
     type BatchQuote = Extract<
       ParsedOperationLimit,
-      { type: "midnightSupplyCollateralBatch" }
-    >["quote"];
-    expectTypeOf<
-      BatchQuote["collateralSupplies"][0]
-    >().toEqualTypeOf<MidnightCollateralAmount>();
-    expectTypeOf<[]>().not.toExtend<BatchQuote["collateralSupplies"]>();
+      { type: 'midnightSupplyCollateralBatch' }
+    >['quote'];
+    expectTypeOf<BatchQuote['collateralSupplies'][0]>().toEqualTypeOf<MidnightCollateralAmount>();
+    expectTypeOf<[]>().not.toExtend<BatchQuote['collateralSupplies']>();
     expectTypeOf<{}>().not.toExtend<BatchQuote>();
   });
 
-  test("behavior: parsed owner is the normalized common sender", () => {
+  test('behavior: parsed owner is the normalized common sender', () => {
     const request = parse({
       chainId: 1,
-      transactions: [
-        tx({ from: TOKEN.toLowerCase() as Address }),
-        tx({ from: TOKEN }),
-      ],
-      limits: "none",
+      transactions: [tx({ from: TOKEN.toLowerCase() as Address }), tx({ from: TOKEN })],
+      limits: 'none',
     });
     expect(request.owner).toBe(TOKEN);
     expect(request.transactions[0].from).toBe(request.owner);
@@ -2702,24 +2574,22 @@ describe("parseRequest", () => {
   });
 
   const permitAuth: SimulationAuthorization = {
-    type: "erc2612Permit",
+    type: 'erc2612Permit',
     typedData: {
       domain: {
-        name: "USD Coin",
-        version: "2",
+        name: 'USD Coin',
+        version: '2',
         chainId: 1,
-        verifyingContract: getAddress(
-          "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-        ),
+        verifyingContract: getAddress('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'),
       },
-      primaryType: "Permit",
+      primaryType: 'Permit',
       types: {
         Permit: [
-          { name: "owner", type: "address" },
-          { name: "spender", type: "address" },
-          { name: "value", type: "uint256" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -2733,24 +2603,22 @@ describe("parseRequest", () => {
   };
 
   const blueSigAuth: SimulationAuthorization = {
-    type: "blueAuthorizationSignature",
+    type: 'blueAuthorizationSignature',
     typedData: {
       domain: {
-        name: "Morpho",
-        version: "1",
+        name: 'Morpho',
+        version: '1',
         chainId: 1,
-        verifyingContract: getAddress(
-          "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-        ),
+        verifyingContract: getAddress('0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb'),
       },
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: {
         Authorization: [
-          { name: "authorizer", type: "address" },
-          { name: "authorized", type: "address" },
-          { name: "isAuthorized", type: "bool" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'authorizer', type: 'address' },
+          { name: 'authorized', type: 'address' },
+          { name: 'isAuthorized', type: 'bool' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -2764,17 +2632,17 @@ describe("parseRequest", () => {
   };
 
   const midnightSigAuth: SimulationAuthorization = {
-    type: "midnightAuthorizationSignature",
+    type: 'midnightAuthorizationSignature',
     typedData: {
       domain: { chainId: 1, verifyingContract: TARGET },
-      primaryType: "Authorization",
+      primaryType: 'Authorization',
       types: {
         Authorization: [
-          { name: "authorizer", type: "address" },
-          { name: "authorized", type: "address" },
-          { name: "isAuthorized", type: "bool" },
-          { name: "nonce", type: "uint256" },
-          { name: "deadline", type: "uint256" },
+          { name: 'authorizer', type: 'address' },
+          { name: 'authorized', type: 'address' },
+          { name: 'isAuthorized', type: 'bool' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
         ],
       },
       message: {
@@ -2787,16 +2655,16 @@ describe("parseRequest", () => {
     },
   };
 
-  test("behavior: input objects are not returned or frozen", () => {
+  test('behavior: input objects are not returned or frozen', () => {
     const input = {
       chainId: 1,
-      mode: "preview",
+      mode: 'preview',
       transactions: [tx()],
       authorizations: [erc20Approval, permit2Auth],
       limits: {
         operations: [
           {
-            type: "blueSupply",
+            type: 'blueSupply',
             marketId: _MARKET_ID,
             quote: { assetsPaid: 1n, sharesMinted: 1n },
             slippageTolerance: 0n,
@@ -2813,24 +2681,21 @@ describe("parseRequest", () => {
     expect(request.authorizations[0]).toEqual(erc20Approval);
     expect(request.authorizations[1]).not.toBe(permit2Auth);
     expect(limitsOperations(request)?.[0]).toMatchObject({
-      type: "blueSupply",
+      type: 'blueSupply',
       marketId: _MARKET_ID,
     });
   });
 
   test.each([
+    ['unknown limit field', { transactions: [tx()], limits: { legacyPolicy: 1n } }],
     [
-      "unknown limit field",
-      { transactions: [tx()], limits: { legacyPolicy: 1n } },
-    ],
-    [
-      "removed asset override",
+      'removed asset override',
       {
         transactions: [tx()],
         limits: {
           operations: [
             {
-              type: "blueSupply",
+              type: 'blueSupply',
               marketId: _MARKET_ID,
               asset: TARGET,
               quote: { assetsPaid: 1n },
@@ -2841,13 +2706,13 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "unknown operation field",
+      'unknown operation field',
       {
         transactions: [tx()],
         limits: {
           operations: [
             {
-              type: "blueBorrow",
+              type: 'blueBorrow',
               marketId: _MARKET_ID,
               maxLtvAftrWad: 1n,
             },
@@ -2855,44 +2720,39 @@ describe("parseRequest", () => {
         },
       },
     ],
-    ["unknown transaction field", { transactions: [tx({ gasPrice: 1n })] }],
-    ["unknown input field", { transactions: [tx()], unknownField: {} }],
+    ['unknown transaction field', { transactions: [tx({ gasPrice: 1n })] }],
+    ['unknown input field', { transactions: [tx()], unknownField: {} }],
     [
-      "unknown authorization field",
+      'unknown authorization field',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [{ ...erc20Approval, nonce: 0n }],
       },
     ],
-  ])("error: SimulationValidationError for %s", (_name, input) => {
-    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(
-      SimulationValidationError,
-    );
+  ])('error: SimulationValidationError for %s', (_name, input) => {
+    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(SimulationValidationError);
   });
 
   test.each([
+    ['null operation', { transactions: [tx()], limits: { operations: [null] } }],
     [
-      "null operation",
-      { transactions: [tx()], limits: { operations: [null] } },
-    ],
-    [
-      "non-array transactions",
+      'non-array transactions',
       {
         transactions: null,
       },
     ],
     [
-      "prototype-polluting type",
+      'prototype-polluting type',
       {
         transactions: [tx()],
-        limits: { operations: [{ type: "constructor" }] },
+        limits: { operations: [{ type: 'constructor' }] },
       },
     ],
     [
-      "erc2612Permit typedData chainId mismatch",
+      'erc2612Permit typedData chainId mismatch',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -2906,9 +2766,9 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "blueAuthorizationSignature typedData chainId mismatch",
+      'blueAuthorizationSignature typedData chainId mismatch',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -2922,9 +2782,9 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "midnightAuthorizationSignature typedData chainId mismatch",
+      'midnightAuthorizationSignature typedData chainId mismatch',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -2938,26 +2798,26 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "erc2612Permit wrong primaryType",
+      'erc2612Permit wrong primaryType',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "erc2612Permit",
-            typedData: { ...permitAuth.typedData, primaryType: "PermitX" },
+            type: 'erc2612Permit',
+            typedData: { ...permitAuth.typedData, primaryType: 'PermitX' },
           },
         ],
       },
     ],
     [
-      "erc2612Permit reordered fields",
+      'erc2612Permit reordered fields',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "erc2612Permit",
+            type: 'erc2612Permit',
             typedData: {
               ...permitAuth.typedData,
               types: {
@@ -2969,13 +2829,13 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "erc2612Permit out-of-range nonce",
+      'erc2612Permit out-of-range nonce',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "erc2612Permit",
+            type: 'erc2612Permit',
             typedData: {
               ...permitAuth.typedData,
               message: { ...permitAuth.typedData.message, nonce: -1n },
@@ -2985,13 +2845,13 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "erc2612Permit out-of-range deadline",
+      'erc2612Permit out-of-range deadline',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "erc2612Permit",
+            type: 'erc2612Permit',
             typedData: {
               ...permitAuth.typedData,
               message: {
@@ -3004,18 +2864,18 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "blueAuthorizationSignature non-bool isAuthorized",
+      'blueAuthorizationSignature non-bool isAuthorized',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "blueAuthorizationSignature",
+            type: 'blueAuthorizationSignature',
             typedData: {
               ...blueSigAuth.typedData,
               message: {
                 ...blueSigAuth.typedData.message,
-                isAuthorized: "yes",
+                isAuthorized: 'yes',
               },
             },
           },
@@ -3023,19 +2883,17 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "blueAuthorizationSignature reordered fields",
+      'blueAuthorizationSignature reordered fields',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
-            type: "blueAuthorizationSignature",
+            type: 'blueAuthorizationSignature',
             typedData: {
               ...blueSigAuth.typedData,
               types: {
-                Authorization: [
-                  ...blueSigAuth.typedData.types.Authorization,
-                ].reverse(),
+                Authorization: [...blueSigAuth.typedData.types.Authorization].reverse(),
               },
             },
           },
@@ -3043,9 +2901,9 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "permit2 TokenPermissions order",
+      'permit2 TokenPermissions order',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -3054,9 +2912,7 @@ describe("parseRequest", () => {
               ...permit2Auth.typedData,
               types: {
                 ...permit2Auth.typedData.types,
-                TokenPermissions: [
-                  ...permit2Auth.typedData.types.TokenPermissions,
-                ].reverse(),
+                TokenPermissions: [...permit2Auth.typedData.types.TokenPermissions].reverse(),
               },
             },
           },
@@ -3064,9 +2920,9 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "domain bad verifyingContract",
+      'domain bad verifyingContract',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
@@ -3075,7 +2931,7 @@ describe("parseRequest", () => {
               ...permit2Auth.typedData,
               domain: {
                 ...permit2Auth.typedData.domain,
-                verifyingContract: "0xnot",
+                verifyingContract: '0xnot',
               },
             },
           },
@@ -3083,62 +2939,62 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "domain bad salt",
+      'domain bad salt',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
             ...permit2Auth,
             typedData: {
               ...permit2Auth.typedData,
-              domain: { ...permit2Auth.typedData.domain, salt: "0x1234" },
+              domain: { ...permit2Auth.typedData.domain, salt: '0x1234' },
             },
           },
         ],
       },
     ],
     [
-      "domain invalid chainId",
+      'domain invalid chainId',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
         authorizations: [
           {
             ...permit2Auth,
             typedData: {
               ...permit2Auth.typedData,
-              domain: { ...permit2Auth.typedData.domain, chainId: "one" },
+              domain: { ...permit2Auth.typedData.domain, chainId: 'one' },
             },
           },
         ],
       },
     ],
     [
-      "unknown authorization type",
+      'unknown authorization type',
       {
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
-        authorizations: [{ type: "mystery" }],
+        authorizations: [{ type: 'mystery' }],
       },
     ],
     [
-      "operation bad marketId",
+      'operation bad marketId',
       {
         transactions: [tx()],
-        limits: { operations: [{ type: "blueBorrow", marketId: "0x12" }] },
+        limits: { operations: [{ type: 'blueBorrow', marketId: '0x12' }] },
       },
     ],
     [
-      "operation bad assetPaid address",
+      'operation bad assetPaid address',
       {
         transactions: [tx()],
         limits: {
           operations: [
             {
-              type: "blueSupply",
+              type: 'blueSupply',
               marketId: _MARKET_ID,
-              assetPaid: "0xnot",
+              assetPaid: '0xnot',
               quote: { assetsPaid: 1n },
               slippageTolerance: 0n,
             },
@@ -3146,22 +3002,22 @@ describe("parseRequest", () => {
         },
       },
     ],
-    ["invalid mode", { mode: "draft", transactions: [tx()] }],
-    ["negative blockNumber", { blockNumber: -1n, transactions: [tx()] }],
-    ["non-object block", { block: 1n, transactions: [tx()] }],
+    ['invalid mode', { mode: 'draft', transactions: [tx()] }],
+    ['negative blockNumber', { blockNumber: -1n, transactions: [tx()] }],
+    ['non-object block', { block: 1n, transactions: [tx()] }],
     [
-      "short block hash",
+      'short block hash',
       {
-        block: { number: 1n, hash: "0xab", timestamp: 1n },
+        block: { number: 1n, hash: '0xab', timestamp: 1n },
         transactions: [tx()],
       },
     ],
     [
-      "unknown block key",
+      'unknown block key',
       {
         block: {
           number: 1n,
-          hash: `0x${"ab".repeat(32)}`,
+          hash: `0x${'ab'.repeat(32)}`,
           timestamp: 1n,
           extra: 1,
         },
@@ -3169,62 +3025,54 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "negative block number",
+      'negative block number',
       {
-        block: { number: -1n, hash: `0x${"ab".repeat(32)}`, timestamp: 1n },
+        block: { number: -1n, hash: `0x${'ab'.repeat(32)}`, timestamp: 1n },
         transactions: [tx()],
       },
     ],
     [
-      "missing block timestamp",
+      'missing block timestamp',
       {
-        block: { number: 1n, hash: `0x${"ab".repeat(32)}` },
+        block: { number: 1n, hash: `0x${'ab'.repeat(32)}` },
         transactions: [tx()],
       },
     ],
     [
-      "non-bigint block timestamp",
+      'non-bigint block timestamp',
       {
-        block: { number: 1n, hash: `0x${"ab".repeat(32)}`, timestamp: 1 },
+        block: { number: 1n, hash: `0x${'ab'.repeat(32)}`, timestamp: 1 },
         transactions: [tx()],
       },
     ],
-    ["non-hex data", { transactions: [tx({ data: "0xzz" })] }],
-    ["non-object transaction", { transactions: [42] }],
-    [
-      "non-array authorizations",
-      { mode: "preview", transactions: [tx()], authorizations: {} },
-    ],
-    ["non-object limits", { transactions: [tx()], limits: 7 }],
-    [
-      "non-array operations",
-      { transactions: [tx()], limits: { operations: {} } },
-    ],
-  ])("error: SimulationValidationError for %s", (_name, input) => {
-    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(
-      SimulationValidationError,
-    );
+    ['non-hex data', { transactions: [tx({ data: '0xzz' })] }],
+    ['non-object transaction', { transactions: [42] }],
+    ['non-array authorizations', { mode: 'preview', transactions: [tx()], authorizations: {} }],
+    ['non-object limits', { transactions: [tx()], limits: 7 }],
+    ['non-array operations', { transactions: [tx()], limits: { operations: {} } }],
+  ])('error: SimulationValidationError for %s', (_name, input) => {
+    expect(() => parse({ chainId: 1, ...(input as object) })).toThrow(SimulationValidationError);
   });
 
-  test("error: SimulationValidationError for a prototype-polluting authorization type", () => {
+  test('error: SimulationValidationError for a prototype-polluting authorization type', () => {
     expect(() =>
       parse({
         chainId: 1,
-        mode: "preview",
+        mode: 'preview',
         transactions: [tx()],
-        authorizations: [{ type: "constructor" }],
+        authorizations: [{ type: 'constructor' }],
       }),
     ).toThrow(SimulationValidationError);
   });
 
-  test("behavior: accepts a blueWithdraw limit with share and asset bounds", () => {
+  test('behavior: accepts a blueWithdraw limit with share and asset bounds', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
       limits: {
         operations: [
           {
-            type: "blueWithdraw",
+            type: 'blueWithdraw',
             marketId: _MARKET_ID,
             slippageTolerance: 0n,
             quote: {
@@ -3238,62 +3086,58 @@ describe("parseRequest", () => {
     expect(limitsOperations(request)).toHaveLength(1);
   });
 
-  test("behavior: preview parses permit and blue signature authorizations", () => {
+  test('behavior: preview parses permit and blue signature authorizations', () => {
     const request = parse({
       chainId: 1,
-      mode: "preview",
+      mode: 'preview',
       transactions: [tx()],
       authorizations: [permitAuth, blueSigAuth],
     });
     expect(request.authorizations).toHaveLength(2);
   });
 
-  test.each([undefined, "final"] as const)(
-    "behavior: retains final signed requests in mode %s",
+  test.each([undefined, 'final'] as const)(
+    'behavior: retains final signed requests in mode %s',
     (mode) => {
       const request = parseRequest(
         {
           mode,
-          limits: "none",
-          transactions: [{ ...tx(), data: "0x12345678" }],
+          limits: 'none',
+          transactions: [{ ...tx(), data: '0x12345678' }],
           authorizations: [permitAuth, blueSigAuth, midnightSigAuth],
         },
         1,
       );
-      expect(request.authorizations).toEqual([
-        permitAuth,
-        blueSigAuth,
-        midnightSigAuth,
-      ]);
+      expect(request.authorizations).toEqual([permitAuth, blueSigAuth, midnightSigAuth]);
       expect(Object.isFrozen(request.authorizations[0])).toBe(true);
     },
   );
 
   test.each([
     [
-      "erc2612Permit",
+      'erc2612Permit',
       {
-        type: "erc2612Permit",
+        type: 'erc2612Permit',
         typedData: {
           ...permitAuth.typedData,
           message: { ...permitAuth.typedData.message, owner: SPENDER },
         },
       },
     ],
-    ["permit2SignatureTransfer", { ...permit2Auth, owner: SPENDER }],
+    ['permit2SignatureTransfer', { ...permit2Auth, owner: SPENDER }],
     [
-      "blueAuthorization",
+      'blueAuthorization',
       {
-        type: "blueAuthorization",
+        type: 'blueAuthorization',
         authorizer: SPENDER,
         authorized: TARGET,
         isAuthorized: true,
       },
     ],
     [
-      "blueAuthorizationSignature",
+      'blueAuthorizationSignature',
       {
-        type: "blueAuthorizationSignature",
+        type: 'blueAuthorizationSignature',
         typedData: {
           ...blueSigAuth.typedData,
           message: {
@@ -3304,9 +3148,9 @@ describe("parseRequest", () => {
       },
     ],
     [
-      "midnightAuthorizationSignature",
+      'midnightAuthorizationSignature',
       {
-        type: "midnightAuthorizationSignature",
+        type: 'midnightAuthorizationSignature',
         typedData: {
           ...midnightSigAuth.typedData,
           message: {
@@ -3316,34 +3160,31 @@ describe("parseRequest", () => {
         },
       },
     ],
-  ])(
-    "error: SimulationValidationError for %s owner mismatch",
-    (_name, authorization) => {
-      const error = (() => {
-        try {
-          parse({
-            chainId: 1,
-            mode: "preview",
-            transactions: [tx()],
-            authorizations: [authorization],
-          });
-        } catch (caught) {
-          return caught;
-        }
-      })();
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect(
-        (error as SimulationValidationError).fieldErrors?.some((line) =>
-          line.includes("authorizations[0]"),
-        ),
-      ).toBe(true);
-    },
-  );
+  ])('error: SimulationValidationError for %s owner mismatch', (_name, authorization) => {
+    const error = (() => {
+      try {
+        parse({
+          chainId: 1,
+          mode: 'preview',
+          transactions: [tx()],
+          authorizations: [authorization],
+        });
+      } catch (caught) {
+        return caught;
+      }
+    })();
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect(
+      (error as SimulationValidationError).fieldErrors?.some((line) =>
+        line.includes('authorizations[0]'),
+      ),
+    ).toBe(true);
+  });
 
-  test("error: SimulationValidationError for a zero-address transaction", () => {
+  test('error: SimulationValidationError for a zero-address transaction', () => {
     for (const [field, txOverrides] of [
-      ["from", { from: zeroAddress }],
-      ["to", { to: zeroAddress }],
+      ['from', { from: zeroAddress }],
+      ['to', { to: zeroAddress }],
     ] as const) {
       const error = (() => {
         try {
@@ -3360,9 +3201,9 @@ describe("parseRequest", () => {
   });
 });
 
-describe("parseRequest — Midnight market struct", () => {
+describe('parseRequest — Midnight market struct', () => {
   const valid = {
-    type: "midnightTakeLend",
+    type: 'midnightTakeLend',
     marketId: MIDNIGHT_MARKET_ID,
     market: MIDNIGHT_MARKET,
     quote: { assetsPaid: 1n, unitsBought: 1n },
@@ -3370,22 +3211,22 @@ describe("parseRequest — Midnight market struct", () => {
 
   test.each([
     {
-      type: "midnightSupplyCollateral",
+      type: 'midnightSupplyCollateral',
       fields: {
         collateralIndex: 0n,
         quote: { assetsPaid: 1n, collateralSupplied: 1n },
       },
     },
     {
-      type: "midnightTakeLend",
+      type: 'midnightTakeLend',
       fields: { quote: { assetsPaid: 1n, unitsBought: 1n } },
     },
     {
-      type: "midnightTakeBorrow",
+      type: 'midnightTakeBorrow',
       fields: { quote: { unitsSold: 1n, assetsReceived: 1n } },
     },
     {
-      type: "midnightSupplyCollateralTakeBorrow",
+      type: 'midnightSupplyCollateralTakeBorrow',
       fields: {
         quote: {
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
@@ -3394,7 +3235,7 @@ describe("parseRequest — Midnight market struct", () => {
         },
       },
     },
-  ] as const)("accepts and normalizes market on $type", ({ type, fields }) => {
+  ] as const)('accepts and normalizes market on $type', ({ type, fields }) => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
@@ -3411,13 +3252,10 @@ describe("parseRequest — Midnight market struct", () => {
     });
     const operation = limitsOperations(request)?.[0];
     expect(operation).toMatchObject({ type });
-    expect(operation).toHaveProperty(
-      "market",
-      MidnightMarketUtils.toStruct(MIDNIGHT_MARKET),
-    );
+    expect(operation).toHaveProperty('market', MidnightMarketUtils.toStruct(MIDNIGHT_MARKET));
   });
 
-  test("accepts a hydrated market and normalizes it to a struct", () => {
+  test('accepts a hydrated market and normalizes it to a struct', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
@@ -3431,12 +3269,12 @@ describe("parseRequest — Midnight market struct", () => {
       },
     });
     expect(limitsOperations(request)?.[0]).toHaveProperty(
-      "market",
+      'market',
       MidnightMarketUtils.toStruct(MIDNIGHT_MARKET),
     );
   });
 
-  test("accepts a market id that matches case-insensitively", () => {
+  test('accepts a market id that matches case-insensitively', () => {
     const request = parse({
       chainId: 1,
       transactions: [tx()],
@@ -3455,7 +3293,7 @@ describe("parseRequest — Midnight market struct", () => {
     });
   });
 
-  test("rejects a market struct whose id does not match marketId", () => {
+  test('rejects a market struct whose id does not match marketId', () => {
     let error: unknown;
     try {
       parse({
@@ -3470,38 +3308,35 @@ describe("parseRequest — Midnight market struct", () => {
     }
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect((error as SimulationValidationError).fieldErrors).toContain(
-      "limits.operations[0].market: must identify the same Midnight market as marketId; pass the struct used to build the operation.",
+      'limits.operations[0].market: must identify the same Midnight market as marketId; pass the struct used to build the operation.',
     );
   });
 
   test.each([
-    ["null", null],
-    ["empty collateralParams", { ...MIDNIGHT_MARKET, collateralParams: [] }],
-    ["missing collateralParams", MIDNIGHT_MARKET_WITHOUT_COLLATERAL_PARAMS],
-    ["invalid maturity", { ...MIDNIGHT_MARKET, maturity: "invalid" }],
-  ] as const)(
-    "rejects malformed market (%s) as a request validation error",
-    (_case, market) => {
-      let error: unknown;
-      try {
-        parse({
-          chainId: 1,
-          transactions: [tx()],
-          limits: {
-            operations: [{ ...valid, market }],
-          },
-        });
-      } catch (caught) {
-        error = caught;
-      }
-      expect(error).toBeInstanceOf(SimulationValidationError);
-      expect((error as SimulationValidationError).fieldErrors).toContain(
-        "limits.operations[0].market: must be a valid Midnight market struct; pass the struct used to build the operation.",
-      );
-    },
-  );
+    ['null', null],
+    ['empty collateralParams', { ...MIDNIGHT_MARKET, collateralParams: [] }],
+    ['missing collateralParams', MIDNIGHT_MARKET_WITHOUT_COLLATERAL_PARAMS],
+    ['invalid maturity', { ...MIDNIGHT_MARKET, maturity: 'invalid' }],
+  ] as const)('rejects malformed market (%s) as a request validation error', (_case, market) => {
+    let error: unknown;
+    try {
+      parse({
+        chainId: 1,
+        transactions: [tx()],
+        limits: {
+          operations: [{ ...valid, market }],
+        },
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(SimulationValidationError);
+    expect((error as SimulationValidationError).fieldErrors).toContain(
+      'limits.operations[0].market: must be a valid Midnight market struct; pass the struct used to build the operation.',
+    );
+  });
 
-  test("rejects market on an operation that does not accept it", () => {
+  test('rejects market on an operation that does not accept it', () => {
     let error: unknown;
     try {
       parse({
@@ -3510,7 +3345,7 @@ describe("parseRequest — Midnight market struct", () => {
         limits: {
           operations: [
             {
-              type: "midnightRedeem",
+              type: 'midnightRedeem',
               marketId: MIDNIGHT_MARKET_ID,
               market: MIDNIGHT_MARKET,
               quote: { creditRedeemed: 1n, assetsReceived: 1n },
@@ -3524,59 +3359,56 @@ describe("parseRequest — Midnight market struct", () => {
     expect(error).toBeInstanceOf(SimulationValidationError);
     expect(
       (error as SimulationValidationError).fieldErrors?.some(
-        (line) =>
-          line.includes("limits.operations[0]") && line.includes("market"),
+        (line) => line.includes('limits.operations[0]') && line.includes('market'),
       ),
     ).toBe(true);
   });
 });
 
-describe("conditionalQuoteViolations", () => {
+describe('conditionalQuoteViolations', () => {
   test.each([
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { sharesMinted: 2n },
-      expected: ["assetsReceived"],
+      expected: ['assetsReceived'],
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { assetsPaid: 2n },
-      expected: ["collateralSupplied"],
+      expected: ['collateralSupplied'],
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { sharesMinted: 2n, assetsPaid: 2n },
-      expected: ["assetsReceived", "collateralSupplied"],
+      expected: ['assetsReceived', 'collateralSupplied'],
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       quote: { collateralWithdrawn: 2n },
-      expected: ["assetsReceived"],
+      expected: ['assetsReceived'],
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       quote: { assetsPaid: 2n },
-      expected: ["sharesBurned"],
+      expected: ['sharesBurned'],
     },
     {
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       quote: { sharesMinted: 1n, assetsPaid: 1n },
       expected: [],
     },
     {
-      type: "blueRepayWithdrawCollateral",
+      type: 'blueRepayWithdrawCollateral',
       quote: { collateralWithdrawn: 1n, assetsPaid: 1n },
       expected: [],
     },
-    { type: "blueSupply", quote: { assetsPaid: 2n }, expected: [] },
-  ] as const)("$type → $expected", ({ type, quote, expected }) => {
-    expect(conditionalQuoteViolations(type, quote).map((v) => v.field)).toEqual(
-      expected,
-    );
+    { type: 'blueSupply', quote: { assetsPaid: 2n }, expected: [] },
+  ] as const)('$type → $expected', ({ type, quote, expected }) => {
+    expect(conditionalQuoteViolations(type, quote).map((v) => v.field)).toEqual(expected);
   });
 });
 
-describe("parseRequest — midnightSupplyCollateral", () => {
+describe('parseRequest — midnightSupplyCollateral', () => {
   const fieldErrors = (operation: object): readonly string[] => {
     try {
       parse({
@@ -3591,83 +3423,69 @@ describe("parseRequest — midnightSupplyCollateral", () => {
     return [];
   };
   const valid = {
-    type: "midnightSupplyCollateral",
+    type: 'midnightSupplyCollateral',
     marketId: _MARKET_ID,
     collateralIndex: 1n,
     account: TARGET,
     quote: { assetsPaid: 5n, collateralSupplied: 5n },
   };
 
-  test("behavior: parses the Midnight market id and collateral index", () => {
+  test('behavior: parses the Midnight market id and collateral index', () => {
     const request = parse({
       chainId: 8453,
       transactions: [tx()],
       limits: { operations: [valid] },
     });
     expect(limitsOperations(request)?.[0]).toMatchObject({
-      type: "midnightSupplyCollateral",
+      type: 'midnightSupplyCollateral',
       marketId: _MARKET_ID,
       collateralIndex: 1n,
       account: TARGET,
       quote: { assetsPaid: 5n, collateralSupplied: 5n },
     });
   });
-  test("error: requires collateralIndex", () => {
+  test('error: requires collateralIndex', () => {
     const { collateralIndex: _, ...rest } = valid;
-    expect(fieldErrors(rest)).toContain(
-      "limits.operations[0].collateralIndex: must be a bigint",
-    );
+    expect(fieldErrors(rest)).toContain('limits.operations[0].collateralIndex: must be a bigint');
   });
   test.each([
-    ["collateralSupplied", { assetsPaid: 5n }],
-    ["assetsPaid", { collateralSupplied: 5n }],
-  ] as const)("error: requires quote.%s", (field, quote) => {
+    ['collateralSupplied', { assetsPaid: 5n }],
+    ['assetsPaid', { collateralSupplied: 5n }],
+  ] as const)('error: requires quote.%s', (field, quote) => {
     expect(fieldErrors({ ...valid, quote })).toContain(
       `limits.operations[0].quote.${field}: required for "midnightSupplyCollateral"`,
     );
   });
-  test("error: a final-zero collateral quote is rejected, not treated as absent", () => {
+  test('error: a final-zero collateral quote is rejected, not treated as absent', () => {
     expect(
       fieldErrors({
         ...valid,
         quote: { assetsPaid: 5n, collateralSupplied: 0n },
       }),
-    ).toContain(
-      'limits.operations[0].quote.collateralSupplied: must be positive (got "0")',
-    );
+    ).toContain('limits.operations[0].quote.collateralSupplied: must be positive (got "0")');
   });
   test.each([
-    [
-      { quote: { ...valid.quote, sharesMinted: 1n } },
-      "quote.sharesMinted: cannot be measured",
-    ],
-    [{ position: { minCollateral: 1n } }, "position: cannot be measured"],
-    [
-      { sharePrice: { expected: 1n, tolerance: 0n } },
-      "sharePrice: cannot be measured",
-    ],
-    [{ vault: TARGET }, "vault: unknown field"],
-  ] as const)("error: rejects unsupported field %#", (extra, message) => {
-    expect(
-      fieldErrors({ ...valid, ...extra }).some((error) =>
-        error.includes(message),
-      ),
-    ).toBe(true);
+    [{ quote: { ...valid.quote, sharesMinted: 1n } }, 'quote.sharesMinted: cannot be measured'],
+    [{ position: { minCollateral: 1n } }, 'position: cannot be measured'],
+    [{ sharePrice: { expected: 1n, tolerance: 0n } }, 'sharePrice: cannot be measured'],
+    [{ vault: TARGET }, 'vault: unknown field'],
+  ] as const)('error: rejects unsupported field %#', (extra, message) => {
+    expect(fieldErrors({ ...valid, ...extra }).some((error) => error.includes(message))).toBe(true);
   });
-  test("error: collateralIndex is unknown on other operation types", () => {
+  test('error: collateralIndex is unknown on other operation types', () => {
     expect(
       fieldErrors({
-        type: "blueSupplyCollateral",
+        type: 'blueSupplyCollateral',
         marketId: _MARKET_ID,
         collateralIndex: 0n,
         quote: { assetsPaid: 5n, collateralSupplied: 5n },
       }),
-    ).toContain("limits.operations[0].collateralIndex: unknown field");
+    ).toContain('limits.operations[0].collateralIndex: unknown field');
   });
 });
-describe("parseRequest — midnightSupplyCollateralMakeBorrow", () => {
+describe('parseRequest — midnightSupplyCollateralMakeBorrow', () => {
   const valid = {
-    type: "midnightSupplyCollateralMakeBorrow",
+    type: 'midnightSupplyCollateralMakeBorrow',
     marketId: _MARKET_ID,
     collateralIndex: 1n,
     account: TARGET,
@@ -3687,7 +3505,7 @@ describe("parseRequest — midnightSupplyCollateralMakeBorrow", () => {
     return [];
   };
 
-  test("behavior: parses its market id and collateral index", () => {
+  test('behavior: parses its market id and collateral index', () => {
     const request = parse({
       chainId: 8453,
       transactions: [tx()],
@@ -3695,23 +3513,21 @@ describe("parseRequest — midnightSupplyCollateralMakeBorrow", () => {
     });
     expect(limitsOperations(request)?.[0]).toMatchObject(valid);
   });
-  test("error: requires collateralIndex", () => {
+  test('error: requires collateralIndex', () => {
     const { collateralIndex: _, ...rest } = valid;
-    expect(fieldErrors(rest)).toContain(
-      "limits.operations[0].collateralIndex: must be a bigint",
-    );
+    expect(fieldErrors(rest)).toContain('limits.operations[0].collateralIndex: must be a bigint');
   });
-  test("error: rejects unknown fields", () => {
+  test('error: rejects unknown fields', () => {
     expect(
       fieldErrors({ ...valid, vault: TARGET }).some((error) =>
-        error.includes("vault: unknown field"),
+        error.includes('vault: unknown field'),
       ),
     ).toBe(true);
   });
 });
-describe("parseRequest — midnightSupplyBlueMakeLend", () => {
+describe('parseRequest — midnightSupplyBlueMakeLend', () => {
   const valid = {
-    type: "midnightSupplyBlueMakeLend",
+    type: 'midnightSupplyBlueMakeLend',
     loanToken: TOKEN,
     marketId: _MARKET_ID,
     callbackSalt: _MARKET_ID,
@@ -3726,13 +3542,11 @@ describe("parseRequest — midnightSupplyBlueMakeLend", () => {
       });
       return [];
     } catch (error) {
-      return error instanceof SimulationValidationError
-        ? (error.fieldErrors ?? [])
-        : [];
+      return error instanceof SimulationValidationError ? (error.fieldErrors ?? []) : [];
     }
   };
 
-  test("requires a positive assetsPaid quote", () => {
+  test('requires a positive assetsPaid quote', () => {
     expect(fieldErrors({ ...valid, quote: {} })).toContain(
       'limits.operations[0].quote.assetsPaid: required for "midnightSupplyBlueMakeLend"',
     );
@@ -3741,7 +3555,7 @@ describe("parseRequest — midnightSupplyBlueMakeLend", () => {
     );
   });
 
-  test("requires a positive sharesMinted quote", () => {
+  test('requires a positive sharesMinted quote', () => {
     expect(fieldErrors({ ...valid, quote: { assetsPaid: 5n } })).toContain(
       'limits.operations[0].quote.sharesMinted: required for "midnightSupplyBlueMakeLend"',
     );
@@ -3750,30 +3564,20 @@ describe("parseRequest — midnightSupplyBlueMakeLend", () => {
         ...valid,
         quote: { assetsPaid: 5n, sharesMinted: 0n },
       }),
-    ).toContain(
-      'limits.operations[0].quote.sharesMinted: must be positive (got "0")',
-    );
+    ).toContain('limits.operations[0].quote.sharesMinted: must be positive (got "0")');
   });
 
-  test.each(["marketId", "callbackSalt"] as const)(
-    "requires %s as bytes32",
-    (field) => {
-      const invalid = { ...valid };
-      Reflect.deleteProperty(invalid, field);
-      expect(fieldErrors(invalid)).toContain(
-        `limits.operations[0].${field}: must be 32-byte hex`,
-      );
-    },
-  );
+  test.each(['marketId', 'callbackSalt'] as const)('requires %s as bytes32', (field) => {
+    const invalid = { ...valid };
+    Reflect.deleteProperty(invalid, field);
+    expect(fieldErrors(invalid)).toContain(`limits.operations[0].${field}: must be 32-byte hex`);
+  });
 
-  test.each(["assetPaid", "assetReceived"] as const)(
-    "rejects %s address overrides",
-    (field) => {
-      expect(fieldErrors({ ...valid, [field]: TARGET })).toContain(
-        `limits.operations[0].${field}: unknown field`,
-      );
-    },
-  );
+  test.each(['assetPaid', 'assetReceived'] as const)('rejects %s address overrides', (field) => {
+    expect(fieldErrors({ ...valid, [field]: TARGET })).toContain(
+      `limits.operations[0].${field}: unknown field`,
+    );
+  });
 
   test.each([
     { quote: { ...valid.quote, assetsReceived: 1n } },
@@ -3785,12 +3589,12 @@ describe("parseRequest — midnightSupplyBlueMakeLend", () => {
     },
     { sharePrice: { expected: 1n, tolerance: 0n } },
     { position: { minCollateral: 1n } },
-  ])("rejects unmeasured fields %#", (extra) => {
+  ])('rejects unmeasured fields %#', (extra) => {
     expect(fieldErrors({ ...valid, ...extra }).length).toBeGreaterThan(0);
   });
 });
 
-describe("parseRequest — midnightRedeem", () => {
+describe('parseRequest — midnightRedeem', () => {
   const fieldErrors = (operation: object): readonly string[] => {
     try {
       parse({
@@ -3805,14 +3609,14 @@ describe("parseRequest — midnightRedeem", () => {
     return [];
   };
   const valid = {
-    type: "midnightRedeem",
+    type: 'midnightRedeem',
     marketId: _MARKET_ID,
     account: TARGET,
     quote: { assetsReceived: 5n, creditRedeemed: 5n },
     position: { maxCredit: 0n },
   };
 
-  test("behavior: parses the credit quote and final-credit bound", () => {
+  test('behavior: parses the credit quote and final-credit bound', () => {
     const request = parse({
       chainId: 8453,
       transactions: [tx()],
@@ -3821,41 +3625,39 @@ describe("parseRequest — midnightRedeem", () => {
     expect(limitsOperations(request)?.[0]).toMatchObject(valid);
   });
   test.each([
-    ["creditRedeemed", { assetsReceived: 5n }],
-    ["assetsReceived", { creditRedeemed: 5n }],
-  ] as const)("error: requires quote.%s", (field, quote) => {
+    ['creditRedeemed', { assetsReceived: 5n }],
+    ['assetsReceived', { creditRedeemed: 5n }],
+  ] as const)('error: requires quote.%s', (field, quote) => {
     expect(fieldErrors({ ...valid, quote })).toContain(
       `limits.operations[0].quote.${field}: required for "midnightRedeem"`,
     );
   });
-  test("error: Blue position bounds are rejected on a redeem, and maxCredit elsewhere", () => {
-    expect(
-      fieldErrors({ ...valid, position: { maxBorrowShares: 0n } }).join("\n"),
-    ).toContain("limits.operations[0].position");
+  test('error: Blue position bounds are rejected on a redeem, and maxCredit elsewhere', () => {
+    expect(fieldErrors({ ...valid, position: { maxBorrowShares: 0n } }).join('\n')).toContain(
+      'limits.operations[0].position',
+    );
     expect(
       fieldErrors({
-        type: "midnightSupplyCollateral",
+        type: 'midnightSupplyCollateral',
         marketId: _MARKET_ID,
         collateralIndex: 0n,
         quote: { assetsPaid: 5n, collateralSupplied: 5n },
         position: { maxCredit: 0n },
-      }).join("\n"),
-    ).toContain("limits.operations[0].position");
+      }).join('\n'),
+    ).toContain('limits.operations[0].position');
   });
-  test("error: creditRedeemed cannot be quoted on other operations", () => {
+  test('error: creditRedeemed cannot be quoted on other operations', () => {
     expect(
       fieldErrors({
-        type: "blueWithdraw",
+        type: 'blueWithdraw',
         marketId: _MARKET_ID,
         quote: { assetsReceived: 5n, sharesBurned: 5n, creditRedeemed: 5n },
       }),
-    ).toContain(
-      'limits.operations[0].quote.creditRedeemed: cannot be measured for "blueWithdraw"',
-    );
+    ).toContain('limits.operations[0].quote.creditRedeemed: cannot be measured for "blueWithdraw"');
   });
 });
 
-describe("parseRequest — Midnight sells", () => {
+describe('parseRequest — Midnight sells', () => {
   const fieldErrors = (operation: object): readonly string[] => {
     try {
       parse({
@@ -3870,17 +3672,17 @@ describe("parseRequest — Midnight sells", () => {
     return [];
   };
   const borrow = {
-    type: "midnightTakeBorrow",
+    type: 'midnightTakeBorrow',
     marketId: _MARKET_ID,
     quote: { unitsSold: 5n, assetsReceived: 5n },
   };
   const withdraw = {
-    type: "midnightTakeWithdraw",
+    type: 'midnightTakeWithdraw',
     marketId: _MARKET_ID,
     quote: { creditRedeemed: 5n, assetsReceived: 5n },
   };
   const adapterSell = {
-    type: "midnightAdapterSell",
+    type: 'midnightAdapterSell',
     adapter: TOKEN.toLowerCase(),
     vault: TARGET.toLowerCase(),
     marketId: _MARKET_ID,
@@ -3888,81 +3690,77 @@ describe("parseRequest — Midnight sells", () => {
     slippageTolerance: 0n,
   };
 
-  test("behavior: an adapter sell checksums its adapter and vault and retains both quote sides", () => {
+  test('behavior: an adapter sell checksums its adapter and vault and retains both quote sides', () => {
     const request = parse({
       transactions: [tx()],
       limits: { operations: [adapterSell] },
     });
-    expect(limitsOperations(request)).toEqual([
-      { ...adapterSell, adapter: TOKEN, vault: TARGET },
-    ]);
+    expect(limitsOperations(request)).toEqual([{ ...adapterSell, adapter: TOKEN, vault: TARGET }]);
   });
 
-  test.each([undefined, "0x1234", zeroAddress])(
-    "error: adapter sell requires a valid non-zero adapter, got %s",
+  test.each([undefined, '0x1234', zeroAddress])(
+    'error: adapter sell requires a valid non-zero adapter, got %s',
     (adapter) => {
-      expect(fieldErrors({ ...adapterSell, adapter }).join("\n")).toContain(
-        "limits.operations[0].adapter:",
+      expect(fieldErrors({ ...adapterSell, adapter }).join('\n')).toContain(
+        'limits.operations[0].adapter:',
       );
     },
   );
 
-  test.each([undefined, "0x1234", zeroAddress])(
-    "error: adapter sell requires a valid non-zero vault, got %s",
+  test.each([undefined, '0x1234', zeroAddress])(
+    'error: adapter sell requires a valid non-zero vault, got %s',
     (vault) => {
-      expect(fieldErrors({ ...adapterSell, vault }).join("\n")).toContain(
-        "limits.operations[0].vault:",
+      expect(fieldErrors({ ...adapterSell, vault }).join('\n')).toContain(
+        'limits.operations[0].vault:',
       );
     },
   );
 
   test.each([
-    "account",
-    "receiver",
-    "assetPaid",
-    "assetReceived",
-    "market",
-    "position",
-    "sharePrice",
-    "inputs",
-    "approvals",
-    "maxReallocationPenaltyBps",
-  ])("error: adapter sell rejects the %s field even when undefined", (key) => {
+    'account',
+    'receiver',
+    'assetPaid',
+    'assetReceived',
+    'market',
+    'position',
+    'sharePrice',
+    'inputs',
+    'approvals',
+    'maxReallocationPenaltyBps',
+  ])('error: adapter sell rejects the %s field even when undefined', (key) => {
     expect(fieldErrors({ ...adapterSell, [key]: undefined })).toContain(
       `limits.operations[0].${key}: unknown field`,
     );
   });
 
-  test.each(["creditRedeemed", "assetsReceived"] as const)(
-    "error: adapter sell requires a positive quote.%s",
+  test.each(['creditRedeemed', 'assetsReceived'] as const)(
+    'error: adapter sell requires a positive quote.%s',
     (field) => {
       expect(
         fieldErrors({
           ...adapterSell,
           quote: { ...adapterSell.quote, [field]: undefined },
         }),
-      ).toContain(
-        `limits.operations[0].quote.${field}: required for "midnightAdapterSell"`,
-      );
+      ).toContain(`limits.operations[0].quote.${field}: required for "midnightAdapterSell"`);
       expect(
         fieldErrors({
           ...adapterSell,
           quote: { ...adapterSell.quote, [field]: 0n },
-        }).join("\n"),
+        }).join('\n'),
       ).toContain(`limits.operations[0].quote.${field}: must be positive`);
     },
   );
 
-  test("error: adapter sell rejects wallet debit quotes", () => {
+  test('error: adapter sell rejects wallet debit quotes', () => {
     expect(
       fieldErrors({
         ...adapterSell,
         quote: { ...adapterSell.quote, assetsPaid: 1n },
       }),
-    ).toContain("limits.operations[0].quote.assetsPaid: unknown field");
+    ).toContain('limits.operations[0].quote.assetsPaid: unknown field');
   });
 
-  test("error: an adapter sell requires every transaction to carry zero native value", () => {
+  test('error: an adapter sell requires every transaction to carry zero native value', () => {
     expect(() =>
       parse({
         transactions: [tx(), tx({ value: 1n })],
@@ -3970,15 +3768,13 @@ describe("parseRequest — Midnight sells", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        fieldErrors: [
-          'transactions[1].value: must be zero for "midnightAdapterSell"',
-        ],
+        fieldErrors: ['transactions[1].value: must be zero for "midnightAdapterSell"'],
       }),
     );
   });
 
   const adapterBuy = {
-    type: "midnightAdapterBuy",
+    type: 'midnightAdapterBuy',
     adapter: TOKEN.toLowerCase(),
     vault: TARGET.toLowerCase(),
     marketId: _MARKET_ID,
@@ -3987,7 +3783,7 @@ describe("parseRequest — Midnight sells", () => {
     slippageTolerance: 0n,
   };
 
-  test("behavior: an adapter buy checksums its adapters and keeps its funding withdrawal", () => {
+  test('behavior: an adapter buy checksums its adapters and keeps its funding withdrawal', () => {
     const request = parse({
       transactions: [tx()],
       limits: { operations: [adapterBuy] },
@@ -4002,46 +3798,44 @@ describe("parseRequest — Midnight sells", () => {
     ]);
   });
 
-  test("behavior: an adapter buy accepts an omitted funding withdrawal", () => {
+  test('behavior: an adapter buy accepts an omitted funding withdrawal', () => {
     const { fundingWithdrawal: _, ...idle } = adapterBuy;
     const request = parse({
       transactions: [tx()],
       limits: { operations: [idle] },
     });
-    expect(limitsOperations(request)).toEqual([
-      { ...idle, adapter: TOKEN, vault: TARGET },
-    ]);
+    expect(limitsOperations(request)).toEqual([{ ...idle, adapter: TOKEN, vault: TARGET }]);
   });
 
-  test.each([undefined, "0x1234", zeroAddress])(
-    "error: adapter buy requires a valid non-zero vault, got %s",
+  test.each([undefined, '0x1234', zeroAddress])(
+    'error: adapter buy requires a valid non-zero vault, got %s',
     (vault) => {
-      expect(fieldErrors({ ...adapterBuy, vault }).join("\n")).toContain(
-        "limits.operations[0].vault:",
+      expect(fieldErrors({ ...adapterBuy, vault }).join('\n')).toContain(
+        'limits.operations[0].vault:',
       );
     },
   );
 
   test.each([
-    ["marketId", { adapter: TOKEN, marketId: "0x1234" }],
-    ["adapter", { adapter: "0x1234", marketId: _MARKET_ID }],
-    ["adapter", { adapter: zeroAddress, marketId: _MARKET_ID }],
+    ['marketId', { adapter: TOKEN, marketId: '0x1234' }],
+    ['adapter', { adapter: '0x1234', marketId: _MARKET_ID }],
+    ['adapter', { adapter: zeroAddress, marketId: _MARKET_ID }],
   ] as const)(
-    "error: an adapter buy rejects a malformed funding withdrawal %s",
+    'error: an adapter buy rejects a malformed funding withdrawal %s',
     (field, fundingWithdrawal) => {
-      expect(
-        fieldErrors({ ...adapterBuy, fundingWithdrawal }).join("\n"),
-      ).toContain(`limits.operations[0].fundingWithdrawal.${field}:`);
+      expect(fieldErrors({ ...adapterBuy, fundingWithdrawal }).join('\n')).toContain(
+        `limits.operations[0].fundingWithdrawal.${field}:`,
+      );
     },
   );
 
-  test("error: an adapter buy rejects a funding withdrawal that is not an object", () => {
-    expect(
-      fieldErrors({ ...adapterBuy, fundingWithdrawal: _MARKET_ID }),
-    ).toContain("limits.operations[0].fundingWithdrawal: must be an object");
+  test('error: an adapter buy rejects a funding withdrawal that is not an object', () => {
+    expect(fieldErrors({ ...adapterBuy, fundingWithdrawal: _MARKET_ID })).toContain(
+      'limits.operations[0].fundingWithdrawal: must be an object',
+    );
   });
 
-  test("error: an adapter buy rejects unknown funding withdrawal fields", () => {
+  test('error: an adapter buy rejects unknown funding withdrawal fields', () => {
     expect(
       fieldErrors({
         ...adapterBuy,
@@ -4050,46 +3844,44 @@ describe("parseRequest — Midnight sells", () => {
           market: _MARKET_ID,
         },
       }),
-    ).toContain("limits.operations[0].fundingWithdrawal.market: unknown field");
+    ).toContain('limits.operations[0].fundingWithdrawal.market: unknown field');
   });
 
-  test("error: only an adapter buy accepts a funding withdrawal", () => {
+  test('error: only an adapter buy accepts a funding withdrawal', () => {
     expect(
       fieldErrors({
         ...adapterSell,
         fundingWithdrawal: adapterBuy.fundingWithdrawal,
       }),
-    ).toContain("limits.operations[0].fundingWithdrawal: unknown field");
+    ).toContain('limits.operations[0].fundingWithdrawal: unknown field');
   });
 
-  test.each(["assetsPaid", "unitsBought"] as const)(
-    "error: adapter buy requires a positive quote.%s",
+  test.each(['assetsPaid', 'unitsBought'] as const)(
+    'error: adapter buy requires a positive quote.%s',
     (field) => {
       expect(
         fieldErrors({
           ...adapterBuy,
           quote: { ...adapterBuy.quote, [field]: undefined },
         }),
-      ).toContain(
-        `limits.operations[0].quote.${field}: required for "midnightAdapterBuy"`,
-      );
+      ).toContain(`limits.operations[0].quote.${field}: required for "midnightAdapterBuy"`);
     },
   );
 
   test.each([
-    "account",
-    "receiver",
-    "position",
-    "sharePrice",
-    "inputs",
-    "maxReallocationPenaltyBps",
-  ])("error: adapter buy rejects the %s field even when undefined", (key) => {
+    'account',
+    'receiver',
+    'position',
+    'sharePrice',
+    'inputs',
+    'maxReallocationPenaltyBps',
+  ])('error: adapter buy rejects the %s field even when undefined', (key) => {
     expect(fieldErrors({ ...adapterBuy, [key]: undefined })).toContain(
       `limits.operations[0].${key}: unknown field`,
     );
   });
 
-  test("error: an adapter buy requires every transaction to carry zero native value", () => {
+  test('error: an adapter buy requires every transaction to carry zero native value', () => {
     expect(() =>
       parse({
         transactions: [tx({ value: 1n })],
@@ -4097,14 +3889,12 @@ describe("parseRequest — Midnight sells", () => {
       }),
     ).toThrow(
       expect.objectContaining({
-        fieldErrors: [
-          'transactions[0].value: must be zero for "midnightAdapterBuy"',
-        ],
+        fieldErrors: ['transactions[0].value: must be zero for "midnightAdapterBuy"'],
       }),
     );
   });
 
-  const otherMarketId = `0x${"11".repeat(32)}`;
+  const otherMarketId = `0x${'11'.repeat(32)}`;
   const buyFundingErrors = (operations: readonly object[]) => {
     try {
       parse({ transactions: [tx()], limits: { operations } });
@@ -4116,20 +3906,18 @@ describe("parseRequest — Midnight sells", () => {
   };
 
   test.each([
-    ["another funding withdrawal", { adapter: TARGET, marketId: _MARKET_ID }],
-    ["no funding withdrawal", undefined],
+    ['another funding withdrawal', { adapter: TARGET, marketId: _MARKET_ID }],
+    ['no funding withdrawal', undefined],
   ])(
-    "error: buys of one adapter on one market reject %s on the later buy",
+    'error: buys of one adapter on one market reject %s on the later buy',
     (_, fundingWithdrawal) => {
-      expect(
-        buyFundingErrors([adapterBuy, { ...adapterBuy, fundingWithdrawal }]),
-      ).toEqual([
-        "limits.operations[1].fundingWithdrawal: must match limits.operations[0], which buys with the same adapter on the same market",
+      expect(buyFundingErrors([adapterBuy, { ...adapterBuy, fundingWithdrawal }])).toEqual([
+        'limits.operations[1].fundingWithdrawal: must match limits.operations[0], which buys with the same adapter on the same market',
       ]);
     },
   );
 
-  test("behavior: buys of one adapter on one market accept the same funding withdrawal in any case", () => {
+  test('behavior: buys of one adapter on one market accept the same funding withdrawal in any case', () => {
     expect(
       buyFundingErrors([
         adapterBuy,
@@ -4142,31 +3930,24 @@ describe("parseRequest — Midnight sells", () => {
     ).toEqual([]);
   });
 
-  test("behavior: buys on different markets may use different funding", () => {
+  test('behavior: buys on different markets may use different funding', () => {
     const { fundingWithdrawal: _, ...idle } = adapterBuy;
-    expect(
-      buyFundingErrors([adapterBuy, { ...idle, marketId: otherMarketId }]),
-    ).toEqual([]);
+    expect(buyFundingErrors([adapterBuy, { ...idle, marketId: otherMarketId }])).toEqual([]);
   });
 
-  test("error: a buy funding withdrawal rejects the adapter and market of a sell in the request", () => {
-    expect(
-      buyFundingErrors([{ ...adapterSell, vault: SPENDER }, adapterBuy]),
-    ).toEqual([
+  test('error: a buy funding withdrawal rejects the adapter and market of a sell in the request', () => {
+    expect(buyFundingErrors([{ ...adapterSell, vault: SPENDER }, adapterBuy])).toEqual([
       'limits.operations[1].fundingWithdrawal: must not name the adapter and market of the "midnightAdapterSell" at limits.operations[0]; simulate them separately',
     ]);
   });
 
-  test("behavior: a buy funding withdrawal accepts a sell on another market", () => {
+  test('behavior: a buy funding withdrawal accepts a sell on another market', () => {
     expect(
-      buyFundingErrors([
-        { ...adapterSell, vault: SPENDER, marketId: otherMarketId },
-        adapterBuy,
-      ]),
+      buyFundingErrors([{ ...adapterSell, vault: SPENDER, marketId: otherMarketId }, adapterBuy]),
     ).toEqual([]);
   });
 
-  test("error: a buy rejects the vault of a sell in the request, whose proceeds its payment would offset", () => {
+  test('error: a buy rejects the vault of a sell in the request, whose proceeds its payment would offset', () => {
     const { fundingWithdrawal: _, ...idle } = adapterBuy;
     expect(
       buyFundingErrors([
@@ -4178,7 +3959,7 @@ describe("parseRequest — Midnight sells", () => {
     ]);
   });
   const supplyBorrow = {
-    type: "midnightSupplyCollateralTakeBorrow",
+    type: 'midnightSupplyCollateralTakeBorrow',
     marketId: _MARKET_ID,
     quote: {
       collateralSupplies: [{ collateralIndex: 0n, assets: 5n }],
@@ -4187,17 +3968,17 @@ describe("parseRequest — Midnight sells", () => {
     },
   };
 
-  test("behavior: parsed combined collateral quote retains required sides", () => {
+  test('behavior: parsed combined collateral quote retains required sides', () => {
     const request = parse({
       chainId: 8453,
       transactions: [tx()],
       limits: { operations: [supplyBorrow] },
     });
-    expect(request.limits).not.toBe("none");
-    if (request.limits === "none") return;
+    expect(request.limits).not.toBe('none');
+    if (request.limits === 'none') return;
     const operation = request.limits.operations[0];
-    expect(operation?.type).toBe("midnightSupplyCollateralTakeBorrow");
-    if (operation?.type !== "midnightSupplyCollateralTakeBorrow") return;
+    expect(operation?.type).toBe('midnightSupplyCollateralTakeBorrow');
+    if (operation?.type !== 'midnightSupplyCollateralTakeBorrow') return;
     expect(operation.quote.collateralSupplies[0]).toEqual({
       collateralIndex: 0n,
       assets: 5n,
@@ -4206,25 +3987,22 @@ describe("parseRequest — Midnight sells", () => {
     expect(Object.isFrozen(operation.quote.collateralSupplies)).toBe(true);
   });
 
-  test.each([borrow, withdraw, supplyBorrow])(
-    "behavior: accepts required quotes for %s",
-    (op) => {
-      expect(() =>
-        parse({
-          chainId: 8453,
-          transactions: [tx()],
-          limits: { operations: [op] },
-        }),
-      ).not.toThrow();
-    },
-  );
-  test("error: combined supply/take requires a nonempty unique positive collateral quote", () => {
+  test.each([borrow, withdraw, supplyBorrow])('behavior: accepts required quotes for %s', (op) => {
+    expect(() =>
+      parse({
+        chainId: 8453,
+        transactions: [tx()],
+        limits: { operations: [op] },
+      }),
+    ).not.toThrow();
+  });
+  test('error: combined supply/take requires a nonempty unique positive collateral quote', () => {
     expect(
       fieldErrors({
         ...supplyBorrow,
         quote: { ...supplyBorrow.quote, collateralSupplies: [] },
-      }).join("\n"),
-    ).toContain("collateralSupplies");
+      }).join('\n'),
+    ).toContain('collateralSupplies');
     expect(
       fieldErrors({
         ...supplyBorrow,
@@ -4235,8 +4013,8 @@ describe("parseRequest — Midnight sells", () => {
             { collateralIndex: 0n, assets: 5n },
           ],
         },
-      }).join("\n"),
-    ).toContain("duplicate");
+      }).join('\n'),
+    ).toContain('duplicate');
     expect(
       fieldErrors({
         ...supplyBorrow,
@@ -4244,18 +4022,18 @@ describe("parseRequest — Midnight sells", () => {
           ...supplyBorrow.quote,
           collateralSupplies: [{ collateralIndex: 0n, assets: 0n }],
         },
-      }).join("\n"),
-    ).toContain("positive");
+      }).join('\n'),
+    ).toContain('positive');
   });
-  test.each(["account", "assetPaid", "assetReceived"] as const)(
-    "error: combined supply/take rejects %s address overrides",
+  test.each(['account', 'assetPaid', 'assetReceived'] as const)(
+    'error: combined supply/take rejects %s address overrides',
     (field) => {
-      expect(
-        fieldErrors({ ...supplyBorrow, [field]: TARGET }).join("\n"),
-      ).toContain(`limits.operations[0].${field}: unknown field`);
+      expect(fieldErrors({ ...supplyBorrow, [field]: TARGET }).join('\n')).toContain(
+        `limits.operations[0].${field}: unknown field`,
+      );
     },
   );
-  test("error: collateralSupplies is exclusive to the combined operation", () => {
+  test('error: collateralSupplies is exclusive to the combined operation', () => {
     expect(
       fieldErrors({
         ...borrow,
@@ -4268,17 +4046,17 @@ describe("parseRequest — Midnight sells", () => {
       'limits.operations[0].quote.collateralSupplies: cannot be measured for "midnightTakeBorrow"',
     );
   });
-  test("error: combined supply/take collateralSupplies must be an array", () => {
+  test('error: combined supply/take collateralSupplies must be an array', () => {
     expect(
       fieldErrors({
         ...supplyBorrow,
-        quote: { ...supplyBorrow.quote, collateralSupplies: "invalid" },
+        quote: { ...supplyBorrow.quote, collateralSupplies: 'invalid' },
       }),
     ).toContain(
-      "limits.operations[0].quote.collateralSupplies: must be an array of { collateralIndex, assets }",
+      'limits.operations[0].quote.collateralSupplies: must be an array of { collateralIndex, assets }',
     );
   });
-  test("error: combined supply/take requires collateralSupplies", () => {
+  test('error: combined supply/take requires collateralSupplies', () => {
     expect(
       fieldErrors({
         ...supplyBorrow,
@@ -4288,18 +4066,18 @@ describe("parseRequest — Midnight sells", () => {
         },
       }),
     ).toContain(
-      "limits.operations[0].quote.collateralSupplies: must be an array of { collateralIndex, assets }",
+      'limits.operations[0].quote.collateralSupplies: must be an array of { collateralIndex, assets }',
     );
   });
-  test.each([borrow, withdraw])("error: rejects account for %s", (op) => {
+  test.each([borrow, withdraw])('error: rejects account for %s', (op) => {
     expect(fieldErrors({ ...op, account: TARGET })).toContain(
-      "limits.operations[0].account: unknown field",
+      'limits.operations[0].account: unknown field',
     );
     expect(fieldErrors({ ...op, account: undefined })).toContain(
-      "limits.operations[0].account: unknown field",
+      'limits.operations[0].account: unknown field',
     );
   });
-  test("error: takeBorrow requires both position reduction and proceeds", () => {
+  test('error: takeBorrow requires both position reduction and proceeds', () => {
     expect(fieldErrors({ ...borrow, quote: { assetsReceived: 5n } })).toContain(
       'limits.operations[0].quote.unitsSold: required for "midnightTakeBorrow"',
     );
@@ -4307,7 +4085,7 @@ describe("parseRequest — Midnight sells", () => {
       'limits.operations[0].quote.assetsReceived: required for "midnightTakeBorrow"',
     );
   });
-  test("error: combined supply/take requires position reduction and proceeds", () => {
+  test('error: combined supply/take requires position reduction and proceeds', () => {
     expect(
       fieldErrors({
         ...supplyBorrow,
@@ -4331,14 +4109,12 @@ describe("parseRequest — Midnight sells", () => {
       'limits.operations[0].quote.assetsReceived: required for "midnightSupplyCollateralTakeBorrow"',
     );
   });
-  test("error: takeWithdraw requires credit reduction and proceeds", () => {
-    expect(
-      fieldErrors({ ...withdraw, quote: { assetsReceived: 5n } }),
-    ).toContain(
+  test('error: takeWithdraw requires credit reduction and proceeds', () => {
+    expect(fieldErrors({ ...withdraw, quote: { assetsReceived: 5n } })).toContain(
       'limits.operations[0].quote.creditRedeemed: required for "midnightTakeWithdraw"',
     );
   });
-  test("error: position quote fields are exclusive to their sell operation", () => {
+  test('error: position quote fields are exclusive to their sell operation', () => {
     expect(
       fieldErrors({
         ...borrow,
@@ -4357,21 +4133,21 @@ describe("parseRequest — Midnight sells", () => {
     );
   });
   test.each([borrow, withdraw, supplyBorrow])(
-    "error: position bounds are rejected for %s",
+    'error: position bounds are rejected for %s',
     (op) => {
-      expect(
-        fieldErrors({ ...op, position: { maxSupplyShares: 0n } }).join("\n"),
-      ).toContain("limits.operations[0].position");
+      expect(fieldErrors({ ...op, position: { maxSupplyShares: 0n } }).join('\n')).toContain(
+        'limits.operations[0].position',
+      );
     },
   );
   const repayment = {
-    type: "midnightRepayWithdrawCollateral",
+    type: 'midnightRepayWithdrawCollateral',
     marketId: _MARKET_ID,
     quote: { assetsPaid: 10n, debtRepaid: 10n },
   };
 
-  test.each(["account", "assetPaid", "assetReceived"] as const)(
-    "error: rejects %s for midnightRepayWithdrawCollateral",
+  test.each(['account', 'assetPaid', 'assetReceived'] as const)(
+    'error: rejects %s for midnightRepayWithdrawCollateral',
     (field) => {
       expect(fieldErrors({ ...repayment, [field]: TARGET })).toContain(
         `limits.operations[0].${field}: unknown field`,
@@ -4380,15 +4156,15 @@ describe("parseRequest — Midnight sells", () => {
   );
 
   test.each([
-    "0x0000000000000000000000000000000000000001",
-    "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE",
-  ])("error: rejects assetPaid address %s", (assetPaid) => {
+    '0x0000000000000000000000000000000000000001',
+    '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE',
+  ])('error: rejects assetPaid address %s', (assetPaid) => {
     expect(fieldErrors({ ...repayment, assetPaid })).toContain(
-      "limits.operations[0].assetPaid: unknown field",
+      'limits.operations[0].assetPaid: unknown field',
     );
   });
 
-  test("error: rejects assetsReceived and assetReceived on repayment", () => {
+  test('error: rejects assetsReceived and assetReceived on repayment', () => {
     expect(
       fieldErrors({
         ...repayment,
@@ -4398,11 +4174,11 @@ describe("parseRequest — Midnight sells", () => {
       'limits.operations[0].quote.assetsReceived: cannot be measured for "midnightRepayWithdrawCollateral"',
     );
     expect(fieldErrors({ ...repayment, assetReceived: TARGET })).toContain(
-      "limits.operations[0].assetReceived: unknown field",
+      'limits.operations[0].assetReceived: unknown field',
     );
   });
 
-  test("behavior: accepts repayment, withdrawal-only, and exact zero final bounds", () => {
+  test('behavior: accepts repayment, withdrawal-only, and exact zero final bounds', () => {
     expect(fieldErrors(repayment)).toEqual([]);
     expect(
       fieldErrors({
@@ -4429,10 +4205,10 @@ describe("parseRequest — Midnight sells", () => {
 
   const takeRepayment = {
     ...repayment,
-    type: "midnightTakeRepayWithdrawCollateral",
+    type: 'midnightTakeRepayWithdrawCollateral',
   };
 
-  test("behavior: accepts take repayment with withdrawals and a full-debt bound", () => {
+  test('behavior: accepts take repayment with withdrawals and a full-debt bound', () => {
     expect(fieldErrors(takeRepayment)).toEqual([]);
     expect(
       fieldErrors({
@@ -4446,7 +4222,7 @@ describe("parseRequest — Midnight sells", () => {
     ).toEqual([]);
   });
 
-  test("error: take repayment requires the repayment leg", () => {
+  test('error: take repayment requires the repayment leg', () => {
     expect(
       fieldErrors({
         ...takeRepayment,
@@ -4459,12 +4235,12 @@ describe("parseRequest — Midnight sells", () => {
     );
   });
 
-  test("error: rejects account, assetReceived and unmatched maxCollateral on take repayment", () => {
+  test('error: rejects account, assetReceived and unmatched maxCollateral on take repayment', () => {
     expect(fieldErrors({ ...takeRepayment, account: TARGET })).toContain(
-      "limits.operations[0].account: unknown field",
+      'limits.operations[0].account: unknown field',
     );
     expect(fieldErrors({ ...takeRepayment, assetReceived: TARGET })).toContain(
-      "limits.operations[0].assetReceived: unknown field",
+      'limits.operations[0].assetReceived: unknown field',
     );
     expect(
       fieldErrors({
@@ -4472,7 +4248,7 @@ describe("parseRequest — Midnight sells", () => {
         position: { maxCollateral: [{ collateralIndex: 1n, assets: 0n }] },
       }),
     ).toContain(
-      "limits.operations[0].position.maxCollateral[0].collateralIndex: requires a matching quote.collateralWithdrawals entry",
+      'limits.operations[0].position.maxCollateral[0].collateralIndex: requires a matching quote.collateralWithdrawals entry',
     );
   });
 
@@ -4493,38 +4269,30 @@ describe("parseRequest — Midnight sells", () => {
     },
     {
       quote: {
-        collateralWithdrawals: [
-          { collateralIndex: 0n, assets: 1n, unexpected: true },
-        ],
+        collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n, unexpected: true }],
       },
     },
     {
       quote: {
-        collateralWithdrawals: [
-          { collateralIndex: maxUint256 + 1n, assets: 1n },
-        ],
+        collateralWithdrawals: [{ collateralIndex: maxUint256 + 1n, assets: 1n }],
       },
     },
     {
       quote: {
-        collateralWithdrawals: [
-          { collateralIndex: 0n, assets: maxUint256 + 1n },
-        ],
+        collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 + 1n }],
       },
     },
-  ])("error: rejects malformed or inactive legs %#", (fields) => {
+  ])('error: rejects malformed or inactive legs %#', (fields) => {
     expect(fieldErrors({ ...repayment, ...fields })).not.toEqual([]);
   });
 
-  test("error: rejects empty collateral withdrawals with a non-empty-array message", () => {
+  test('error: rejects empty collateral withdrawals with a non-empty-array message', () => {
     expect(
       fieldErrors({
         ...repayment,
         quote: { collateralWithdrawals: [] },
-      }).join("\n"),
-    ).toContain(
-      "limits.operations[0].quote.collateralWithdrawals: must be a non-empty array",
-    );
+      }).join('\n'),
+    ).toContain('limits.operations[0].quote.collateralWithdrawals: must be a non-empty array');
   });
 
   test.each([
@@ -4540,63 +4308,63 @@ describe("parseRequest — Midnight sells", () => {
     { maxCollateral: [{ collateralIndex: 0n, assets: 0n, other: 1n }] },
     { maxCredit: 0n },
     { maxSupplyShares: 0n },
-  ])("error: rejects invalid or unrelated position bounds %#", (position) => {
+  ])('error: rejects invalid or unrelated position bounds %#', (position) => {
     expect(fieldErrors({ ...repayment, position })).not.toEqual([]);
   });
 
-  test("error: requires a quoted withdrawal for each maxCollateral index", () => {
+  test('error: requires a quoted withdrawal for each maxCollateral index', () => {
     expect(
       fieldErrors({
         ...repayment,
         position: { maxCollateral: [{ collateralIndex: 0n, assets: 0n }] },
-      }).join("\n"),
+      }).join('\n'),
     ).toContain(
-      "position.maxCollateral[0].collateralIndex: requires a matching quote.collateralWithdrawals entry",
+      'position.maxCollateral[0].collateralIndex: requires a matching quote.collateralWithdrawals entry',
     );
   });
 
-  test("error: rejects Midnight debt fields on other operation types", () => {
+  test('error: rejects Midnight debt fields on other operation types', () => {
     expect(
       fieldErrors({
-        type: "midnightRedeem",
+        type: 'midnightRedeem',
         marketId: _MARKET_ID,
         quote: { assetsReceived: 1n, creditRedeemed: 1n, debtRepaid: 1n },
-      }).join("\n"),
-    ).toContain("debtRepaid");
+      }).join('\n'),
+    ).toContain('debtRepaid');
     expect(
       fieldErrors({
-        type: "midnightRedeem",
+        type: 'midnightRedeem',
         marketId: _MARKET_ID,
         quote: {
           assetsReceived: 1n,
           creditRedeemed: 1n,
           collateralWithdrawals: [{ collateralIndex: 0n, assets: 1n }],
         },
-      }).join("\n"),
-    ).toContain("collateralWithdrawals");
+      }).join('\n'),
+    ).toContain('collateralWithdrawals');
     expect(
       fieldErrors({
-        type: "blueRepay",
+        type: 'blueRepay',
         marketId: _MARKET_ID,
         quote: { assetsPaid: 1n, sharesBurned: 1n },
         position: { maxDebt: 0n },
-      }).join("\n"),
-    ).toContain("maxDebt");
+      }).join('\n'),
+    ).toContain('maxDebt');
   });
 
-  test("error: sharePrice is not measurable for this operation", () => {
+  test('error: sharePrice is not measurable for this operation', () => {
     expect(
       fieldErrors({
         ...repayment,
         sharePrice: { expected: 10n ** 27n, tolerance: 0n },
-      }).join("\n"),
-    ).toContain("sharePrice");
+      }).join('\n'),
+    ).toContain('sharePrice');
   });
 });
 
-describe("parseRequest — Midnight buys", () => {
+describe('parseRequest — Midnight buys', () => {
   const buy = {
-    type: "midnightTakeLend",
+    type: 'midnightTakeLend',
     marketId: _MARKET_ID,
     quote: { assetsPaid: 5n, unitsBought: 5n },
   };
@@ -4613,7 +4381,7 @@ describe("parseRequest — Midnight buys", () => {
     }
     return [];
   };
-  test("behavior: accepts required spend and net-position quotes", () => {
+  test('behavior: accepts required spend and net-position quotes', () => {
     expect(() =>
       parse({
         chainId: 8453,
@@ -4622,45 +4390,38 @@ describe("parseRequest — Midnight buys", () => {
       }),
     ).not.toThrow();
   });
-  test.each([TARGET, "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"])(
-    "error: rejects assetPaid address %s",
+  test.each([TARGET, '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE'])(
+    'error: rejects assetPaid address %s',
     (assetPaid) => {
       expect(fieldErrors({ ...buy, assetPaid })).toContain(
-        "limits.operations[0].assetPaid: unknown field",
+        'limits.operations[0].assetPaid: unknown field',
       );
     },
   );
-  test.each(["account", "receiver"] as const)(
-    "error: rejects %s address",
-    (field) => {
-      expect(fieldErrors({ ...buy, [field]: TARGET })).toContain(
-        `limits.operations[0].${field}: unknown field`,
-      );
-    },
-  );
-  test("error: rejects assetsReceived quote", () => {
-    expect(
-      fieldErrors({ ...buy, quote: { ...buy.quote, assetsReceived: 5n } }),
-    ).toContain(
+  test.each(['account', 'receiver'] as const)('error: rejects %s address', (field) => {
+    expect(fieldErrors({ ...buy, [field]: TARGET })).toContain(
+      `limits.operations[0].${field}: unknown field`,
+    );
+  });
+  test('error: rejects assetsReceived quote', () => {
+    expect(fieldErrors({ ...buy, quote: { ...buy.quote, assetsReceived: 5n } })).toContain(
       'limits.operations[0].quote.assetsReceived: cannot be measured for "midnightTakeLend"',
     );
   });
-  test("error: rejects assetReceived", () => {
+  test('error: rejects assetReceived', () => {
     expect(fieldErrors({ ...buy, assetReceived: TARGET })).toContain(
-      "limits.operations[0].assetReceived: unknown field",
+      'limits.operations[0].assetReceived: unknown field',
     );
   });
-  test("error: rejects position bounds", () => {
-    expect(
-      fieldErrors({ ...buy, position: { maxSupplyAssets: 1n } }),
-    ).toContain(
+  test('error: rejects position bounds', () => {
+    expect(fieldErrors({ ...buy, position: { maxSupplyAssets: 1n } })).toContain(
       'limits.operations[0].position: cannot be measured for "midnightTakeLend"',
     );
   });
   test.each([
-    ["assetsPaid", { unitsBought: 5n }],
-    ["unitsBought", { assetsPaid: 5n }],
-  ] as const)("error: requires %s", (field, quote) => {
+    ['assetsPaid', { unitsBought: 5n }],
+    ['unitsBought', { assetsPaid: 5n }],
+  ] as const)('error: requires %s', (field, quote) => {
     expect(fieldErrors({ ...buy, quote })).toContain(
       `limits.operations[0].quote.${field}: required for "midnightTakeLend"`,
     );

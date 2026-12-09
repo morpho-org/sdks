@@ -1,55 +1,59 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { AccrualPosition, type Market } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
+import type { Address, Client } from 'viem';
+
+import { MathLib } from '@morpho-org/blue-sdk';
+import { AccrualPosition, type Market } from '@morpho-org/midnight-sdk';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   type MidnightSupplyCollateralTakeBorrowParams,
   midnightSupplyCollateralTakeBorrow,
   parseMidnightSupplyCollateralTakeBorrow,
-} from "../../actions/midnight/supplyCollateralTakeBorrow.js";
+} from '../../actions/midnight/supplyCollateralTakeBorrow.js';
 import {
   type MidnightTakeBorrowParams,
   midnightTakeBorrow,
   parseMidnightTakeBorrow,
-} from "../../actions/midnight/takeBorrow.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { parseMidnightApprovalRequirements } from "../../actions/requirements/midnight/getMidnightApprovalRequirements.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from "../../helpers/constant.js";
-import { validateMidnightPositionBinding } from "../../helpers/parseMidnight.js";
+} from '../../actions/midnight/takeBorrow.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { parseMidnightApprovalRequirements } from '../../actions/requirements/midnight/getMidnightApprovalRequirements.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { MIDNIGHT_TAKE_MAX_DEADLINE_SECONDS } from '../../helpers/constant.js';
+import { validateMidnightPositionBinding } from '../../helpers/parseMidnight.js';
 import {
   validateMidnightBorrowHealth,
   validateMidnightBorrowMaturity,
   validateReferenceTime,
-} from "../../helpers/validate.js";
-import { validateMidnightTakeableOfferFields } from "../../helpers/validateMidnightTakeableOfferFields.js";
-import { validateMidnightTakeFeasibility } from "../../helpers/validateMidnightTakeFeasibility.js";
-import { MidnightTakeDeadlineTooFarError } from "../../types/error.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
+} from '../../helpers/validate.js';
+import { validateMidnightTakeableOfferFields } from '../../helpers/validateMidnightTakeableOfferFields.js';
+import { validateMidnightTakeFeasibility } from '../../helpers/validateMidnightTakeFeasibility.js';
+import { MidnightTakeDeadlineTooFarError } from '../../types/error.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   storedFills,
   storedMarketTuple,
   validateCollateralIndexTypes,
   validateStoredCollateralOrder,
-} from "./market.js";
+} from './market.js';
 import {
   invalidSellTargetType,
   validateMidnightSellPlanAction,
   validateMidnightTargetAmountTypes,
-} from "./validation.js";
+} from './validation.js';
 
 /**
  * Inputs for preparing a fixed-rate borrow from caller-selected lend offers.
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightTakeBorrowPlanParams
-  extends Omit<IntentParams, "supportSignature" | "deployless">,
-    Pick<MidnightTakeBorrowParams, "target" | "takeableOffers"> {
+  extends
+    Omit<IntentParams, 'supportSignature' | 'deployless'>,
+    Pick<MidnightTakeBorrowParams, 'target' | 'takeableOffers'> {
   /** Hydrated market snapshot used to assess fill feasibility and collateral capacity. */
   readonly marketData: Market;
   /** Borrower's position snapshot for the same market. */
@@ -200,11 +204,9 @@ export async function prepareMidnightTakeBorrow(
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightSupplyCollateralTakeBorrowPlanParams
-  extends MidnightTakeBorrowPlanParams,
-    Pick<
-      MidnightSupplyCollateralTakeBorrowParams,
-      "collateralSupplies" | "nativeAmount"
-    > {}
+  extends
+    MidnightTakeBorrowPlanParams,
+    Pick<MidnightSupplyCollateralTakeBorrowParams, 'collateralSupplies' | 'nativeAmount'> {}
 
 /**
  * Prepares an atomic collateral supply and fixed-rate borrow on MidnightBundlesV2.
@@ -355,28 +357,22 @@ export async function prepareMidnightSupplyCollateralTakeBorrow(
   });
 }
 
-const supplyActionId = "midnightSupplyCollateralTakeBorrow";
+const supplyActionId = 'midnightSupplyCollateralTakeBorrow';
 const sellTargetAmounts = {
-  assets: ["assets", "maxUnits"],
-  units: ["units", "minSellerAssets"],
+  assets: ['assets', 'maxUnits'],
+  units: ['units', 'minSellerAssets'],
 } as const;
 
 function parseFundedBorrow(
   borrow: Parameters<typeof parseMidnightTakeBorrow>[0],
-  supply: Pick<
-    MidnightSupplyCollateralTakeBorrowParams,
-    "collateralSupplies" | "nativeAmount"
-  >,
+  supply: Pick<MidnightSupplyCollateralTakeBorrowParams, 'collateralSupplies' | 'nativeAmount'>,
 ) {
   // Throws typed errors before reading entries when a JS caller passes a malformed list.
-  validateStoredSuppliesArray(
-    supply.collateralSupplies,
-    "$.collateralSupplies",
-  );
+  validateStoredSuppliesArray(supply.collateralSupplies, '$.collateralSupplies');
   for (const [index, entry] of supply.collateralSupplies.entries()) {
     getPlanObject(entry, `$.collateralSupplies[${index}]`);
   }
-  validateCollateralIndexTypes("collateralSupplies", supply.collateralSupplies);
+  validateCollateralIndexTypes('collateralSupplies', supply.collateralSupplies);
   return parseMidnightSupplyCollateralTakeBorrow({ ...borrow, ...supply });
 }
 
@@ -389,18 +385,11 @@ async function prepareBorrow(
     readonly params: MidnightTakeBorrowPlanParams;
     readonly supply?: Pick<
       MidnightSupplyCollateralTakeBorrowParams,
-      "collateralSupplies" | "nativeAmount"
+      'collateralSupplies' | 'nativeAmount'
     >;
   },
 ): Promise<TransactionPlan> {
-  const {
-    chainId,
-    account,
-    marketData,
-    positionData,
-    collateralPrices,
-    target,
-  } = params;
+  const { chainId, account, marketData, positionData, collateralPrices, target } = params;
   const now = params.now ?? Time.timestamp();
   // Reject a non-bigint clock so the window sum below cannot throw a generic TypeError.
   validateReferenceTime(now);
@@ -415,8 +404,8 @@ async function prepareBorrow(
       maxDeadline,
     });
   }
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidSellTargetType("$.target");
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidSellTargetType('$.target');
   }
   validateMidnightTargetAmountTypes(target, sellTargetAmounts[target.type]);
 
@@ -433,7 +422,7 @@ async function prepareBorrow(
   const funded = supply && parseFundedBorrow(borrow, supply);
   const parsed = funded ?? parseMidnightTakeBorrow(borrow);
   validateMidnightTakeableOfferFields(parsed.takeableOffers);
-  const bundle = getChainAddress(chainId, "midnightBundlesV2");
+  const bundle = getChainAddress(chainId, 'midnightBundlesV2');
   validateMidnightPositionBinding({
     positionData,
     accountAddress: account,
@@ -446,8 +435,7 @@ async function prepareBorrow(
       )
     : [...positionData.collateral];
   const pulls = new Map<Address, bigint>();
-  for (const { collateralIndex, token, assets } of funded?.collateralSupplies ??
-    []) {
+  for (const { collateralIndex, token, assets } of funded?.collateralSupplies ?? []) {
     const index = Number(collateralIndex);
     collateral[index] = (collateral[index] ?? 0n) + assets;
     pulls.set(token, (pulls.get(token) ?? 0n) + assets);
@@ -457,17 +445,13 @@ async function prepareBorrow(
     collateral,
     collateralPrices,
     debt: positionData.debt,
-    borrowUnits:
-      parsed.target.type === "units"
-        ? parsed.target.units
-        : parsed.target.maxUnits,
+    borrowUnits: parsed.target.type === 'units' ? parsed.target.units : parsed.target.maxUnits,
   });
-  const { credit } = new AccrualPosition(
-    positionData,
-    marketData,
-  ).accrueInterest(MathLib.max(now, positionData.lastAccrual));
+  const { credit } = new AccrualPosition(positionData, marketData).accrueInterest(
+    MathLib.max(now, positionData.lastAccrual),
+  );
   const feasibility = {
-    side: "sell",
+    side: 'sell',
     takeableOffers: parsed.takeableOffers,
     accountAddress: account,
     marketData,
@@ -483,10 +467,7 @@ async function prepareBorrow(
   validateMidnightBorrowMaturity(feasibility);
 
   const requirement = { chainId, account, bundle, pulls };
-  const [approvals, authorization] = await prepareBorrowRequirements(
-    client,
-    requirement,
-  );
+  const [approvals, authorization] = await prepareBorrowRequirements(client, requirement);
   const inputs = {
     chainId,
     account,
@@ -510,7 +491,7 @@ async function prepareBorrow(
       funded
         ? {
             id: supplyActionId,
-            label: "Supply collateral and borrow on Midnight",
+            label: 'Supply collateral and borrow on Midnight',
             action: {
               type: supplyActionId,
               inputs: {
@@ -528,9 +509,9 @@ async function prepareBorrow(
             },
           }
         : {
-            id: "midnightTakeBorrow",
-            label: "Borrow on Midnight",
-            action: { type: "midnightTakeBorrow", inputs },
+            id: 'midnightTakeBorrow',
+            label: 'Borrow on Midnight',
+            action: { type: 'midnightTakeBorrow', inputs },
           },
     ],
     signatureRequests: [],
@@ -549,8 +530,8 @@ async function prepareBorrowRequirements(
     client,
     chainId,
     [
-      { role: "midnightBundlesV2", address: bundle },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnightBundlesV2', address: bundle },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
@@ -591,15 +572,14 @@ async function prepareCollateralApprovals(
         token,
         spender: bundle,
         amount,
-        approvalId: (index) =>
-          `${supplyActionId}:approval:${tokenIndex}:${index}`,
+        approvalId: (index) => `${supplyActionId}:approval:${tokenIndex}:${index}`,
       });
     }),
   );
   return requirements.flatMap(({ approvals }) => approvals);
 }
 
-type TakeBorrowAction = Extract<Action, { type: "midnightTakeBorrow" }>;
+type TakeBorrowAction = Extract<Action, { type: 'midnightTakeBorrow' }>;
 type SupplyBorrowAction = Extract<Action, { type: typeof supplyActionId }>;
 
 function storedBorrowParams({
@@ -611,9 +591,9 @@ function storedBorrowParams({
   deadline,
   referralFeePct,
   referralFeeRecipient,
-}: TakeBorrowAction["inputs"]) {
-  if (target.type !== "assets" && target.type !== "units") {
-    throw invalidSellTargetType("$.inputs.target");
+}: TakeBorrowAction['inputs']) {
+  if (target.type !== 'assets' && target.type !== 'units') {
+    throw invalidSellTargetType('$.inputs.target');
   }
   return {
     chainId,
@@ -630,46 +610,39 @@ function storedBorrowParams({
 function storedSupplyBorrowParams({ inputs }: SupplyBorrowAction) {
   return {
     ...storedBorrowParams(inputs),
-    collateralSupplies: inputs.collateralSupplies.map(
-      ({ collateralIndex, assets }) => ({ collateralIndex, assets }),
-    ),
+    collateralSupplies: inputs.collateralSupplies.map(({ collateralIndex, assets }) => ({
+      collateralIndex,
+      assets,
+    })),
     nativeAmount: inputs.nativeAssets,
   };
 }
 
 /** @internal Encodes the prepared borrow from persisted inputs without state reads. */
-export function buildMidnightTakeBorrow(
-  action: TakeBorrowAction | SupplyBorrowAction,
-) {
+export function buildMidnightTakeBorrow(action: TakeBorrowAction | SupplyBorrowAction) {
   if (action.type !== supplyActionId) {
     return midnightTakeBorrow(storedBorrowParams(action.inputs));
   }
   validateStoredCollateralOrder(
     action.inputs.market.collateralParams,
-    "$.inputs.market.collateralParams",
+    '$.inputs.market.collateralParams',
   );
-  validateStoredSuppliesArray(
-    action.inputs.collateralSupplies,
-    "$.inputs.collateralSupplies",
-  );
+  validateStoredSuppliesArray(action.inputs.collateralSupplies, '$.inputs.collateralSupplies');
   for (const [index, supply] of action.inputs.collateralSupplies.entries()) {
     getPlanObject(supply, `$.inputs.collateralSupplies[${index}]`);
   }
-  const { type } = getPlanObject(action.inputs.target, "$.inputs.target");
-  if (type !== "assets" && type !== "units") {
-    throw invalidSellTargetType("$.inputs.target");
+  const { type } = getPlanObject(action.inputs.target, '$.inputs.target');
+  if (type !== 'assets' && type !== 'units') {
+    throw invalidSellTargetType('$.inputs.target');
   }
   return midnightSupplyCollateralTakeBorrow(storedSupplyBorrowParams(action));
 }
 
-function validateStoredSuppliesArray(
-  value: unknown,
-  path: string,
-): asserts value is unknown[] {
+function validateStoredSuppliesArray(value: unknown, path: string): asserts value is unknown[] {
   if (!Array.isArray(value)) {
     throw new InvalidTransactionPlanError({
       path,
-      reason: "expected an array",
+      reason: 'expected an array',
     });
   }
 }
@@ -687,7 +660,7 @@ export function validateMidnightSupplyCollateralTakeBorrowPlanAction(
   const inputsPath = `${path}.inputs`;
   const inputs = getPlanObject(action.inputs, inputsPath);
   validateStoredCollateralOrder(
-    (inputs.market as SupplyBorrowAction["inputs"]["market"]).collateralParams,
+    (inputs.market as SupplyBorrowAction['inputs']['market']).collateralParams,
     `${inputsPath}.market.collateralParams`,
   );
   const suppliesPath = `${inputsPath}.collateralSupplies`;
@@ -696,23 +669,21 @@ export function validateMidnightSupplyCollateralTakeBorrowPlanAction(
     const supplyPath = `${suppliesPath}[${index}]`;
     validatePlanFields(getPlanObject(supply, supplyPath), {
       path: supplyPath,
-      fields: { collateralIndex: "uint256 bigint", assets: "uint128 bigint" },
+      fields: { collateralIndex: 'uint256 bigint', assets: 'uint128 bigint' },
     });
   }
   if (inputs.nativeAssets !== undefined) {
     validatePlanFields(inputs, {
       path: inputsPath,
-      fields: { nativeAssets: "uint256 bigint" },
+      fields: { nativeAssets: 'uint256 bigint' },
     });
   }
   try {
-    parseMidnightSupplyCollateralTakeBorrow(
-      storedSupplyBorrowParams(action as SupplyBorrowAction),
-    );
+    parseMidnightSupplyCollateralTakeBorrow(storedSupplyBorrowParams(action as SupplyBorrowAction));
   } catch (cause) {
     throw new InvalidTransactionPlanError({
       path: inputsPath,
-      reason: "expected a valid Midnight collateral supply and borrow",
+      reason: 'expected a valid Midnight collateral supply and borrow',
       cause,
     });
   }

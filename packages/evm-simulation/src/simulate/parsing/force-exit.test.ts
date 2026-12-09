@@ -1,41 +1,37 @@
-import type { MarketId } from "@morpho-org/blue-sdk";
-import { blueAbi, vaultV2Abi } from "@morpho-org/morpho-sdk/abis";
+import type { MarketId } from '@morpho-org/blue-sdk';
+
+import { blueAbi, vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
 import {
   type Address,
   encodeAbiParameters,
   encodeEventTopics,
   type Hex,
   parseAbiParameters,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import {
-  InvalidSimulationResponseError,
-  SlippageCheckUnavailableError,
-} from "../../errors.js";
-import type { RawLog } from "../../types.js";
-import { findForceExitFailures, measureForceExit } from "./force-exit.js";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
 
-const owner: Address = "0x0000000000000000000000000000000000000001";
-const vault: Address = "0x0000000000000000000000000000000000000002";
-const morpho: Address = "0x0000000000000000000000000000000000000004";
-const adapter: Address = "0x0000000000000000000000000000000000000005";
-const other: Address = "0x0000000000000000000000000000000000000006";
-const marketId =
-  "0x1111111111111111111111111111111111111111111111111111111111111111" as MarketId;
+import type { RawLog } from '../../types.js';
+
+import { InvalidSimulationResponseError, SlippageCheckUnavailableError } from '../../errors.js';
+import { findForceExitFailures, measureForceExit } from './force-exit.js';
+
+const owner: Address = '0x0000000000000000000000000000000000000001';
+const vault: Address = '0x0000000000000000000000000000000000000002';
+const morpho: Address = '0x0000000000000000000000000000000000000004';
+const adapter: Address = '0x0000000000000000000000000000000000000005';
+const other: Address = '0x0000000000000000000000000000000000000006';
+const marketId = '0x1111111111111111111111111111111111111111111111111111111111111111' as MarketId;
 const otherMarket =
-  "0x2222222222222222222222222222222222222222222222222222222222222222" as MarketId;
+  '0x2222222222222222222222222222222222222222222222222222222222222222' as MarketId;
 
 const vaultWithdraw = (onBehalf: Address): RawLog => ({
   address: vault,
   topics: encodeEventTopics({
     abi: vaultV2Abi,
-    eventName: "Withdraw",
+    eventName: 'Withdraw',
     args: { sender: owner, receiver: owner, onBehalf },
-  }).filter((topic): topic is Hex => typeof topic === "string"),
-  data: encodeAbiParameters(
-    parseAbiParameters("uint256 assets, uint256 shares"),
-    [1000n, 500n],
-  ),
+  }).filter((topic): topic is Hex => typeof topic === 'string'),
+  data: encodeAbiParameters(parseAbiParameters('uint256 assets, uint256 shares'), [1000n, 500n]),
 });
 
 const forceDeallocate = ({
@@ -50,13 +46,11 @@ const forceDeallocate = ({
   address: vault,
   topics: encodeEventTopics({
     abi: vaultV2Abi,
-    eventName: "ForceDeallocate",
+    eventName: 'ForceDeallocate',
     args: { sender: owner, onBehalf },
-  }).filter((topic): topic is Hex => typeof topic === "string"),
+  }).filter((topic): topic is Hex => typeof topic === 'string'),
   data: encodeAbiParameters(
-    parseAbiParameters(
-      "address adapter, uint256 assets, bytes32[] ids, uint256 penaltyAssets",
-    ),
+    parseAbiParameters('address adapter, uint256 assets, bytes32[] ids, uint256 penaltyAssets'),
     [adapter, assets, [marketId], penaltyAssets],
   ),
 });
@@ -75,13 +69,14 @@ const blueWithdraw = ({
   address: emitter,
   topics: encodeEventTopics({
     abi: blueAbi,
-    eventName: "Withdraw",
+    eventName: 'Withdraw',
     args: { id, onBehalf, receiver: vault },
-  }).filter((topic): topic is Hex => typeof topic === "string"),
-  data: encodeAbiParameters(
-    parseAbiParameters("address caller, uint256 assets, uint256 shares"),
-    [adapter, assets, 0n],
-  ),
+  }).filter((topic): topic is Hex => typeof topic === 'string'),
+  data: encodeAbiParameters(parseAbiParameters('address caller, uint256 assets, uint256 shares'), [
+    adapter,
+    assets,
+    0n,
+  ]),
 });
 
 const measure = (
@@ -96,13 +91,13 @@ const measure = (
     vault,
     morpho,
     account: options.account ?? owner,
-    operationType: "vaultV2ForceRedeem",
+    operationType: 'vaultV2ForceRedeem',
     operationIndex: 0,
     requireDeallocations: options.requireDeallocations ?? true,
   });
 
-describe("measureForceExit", () => {
-  test("default: pairs the same-amount withdrawal and ignores a different-amount liquidity withdrawal", () => {
+describe('measureForceExit', () => {
+  test('default: pairs the same-amount withdrawal and ignores a different-amount liquidity withdrawal', () => {
     expect(
       measure([
         [
@@ -118,7 +113,7 @@ describe("measureForceExit", () => {
     });
   });
 
-  test("behavior: matches uppercase event topics", () => {
+  test('behavior: matches uppercase event topics', () => {
     const logs = [
       [
         vaultWithdraw(owner),
@@ -129,21 +124,14 @@ describe("measureForceExit", () => {
     const uppercaseTopics = logs.map((callLogs) =>
       callLogs.map((log) => ({
         ...log,
-        topics: log.topics.map(
-          (topic) => `0x${topic.slice(2).toUpperCase()}` as Hex,
-        ),
+        topics: log.topics.map((topic) => `0x${topic.slice(2).toUpperCase()}` as Hex),
       })),
     );
     expect(measure(uppercaseTopics)).toEqual(measure(logs));
   });
 
-  test("behavior: penalty-only quotes allow an unpaired force deallocation", () => {
-    const logs = [
-      [
-        vaultWithdraw(owner),
-        forceDeallocate({ onBehalf: owner, penaltyAssets: 4n }),
-      ],
-    ];
+  test('behavior: penalty-only quotes allow an unpaired force deallocation', () => {
+    const logs = [[vaultWithdraw(owner), forceDeallocate({ onBehalf: owner, penaltyAssets: 4n })]];
     expect(measure(logs, { requireDeallocations: false })).toEqual({
       penalty: 4n,
       deallocations: [],
@@ -151,40 +139,29 @@ describe("measureForceExit", () => {
     expect(() => measure(logs)).toThrow(SlippageCheckUnavailableError);
   });
 
-  test("error: a positive penalty charged to another account", () => {
+  test('error: a positive penalty charged to another account', () => {
     const measurePenalty = () =>
-      measure(
-        [
-          [
-            vaultWithdraw(owner),
-            forceDeallocate({ onBehalf: other, penaltyAssets: 1n }),
-          ],
-        ],
-        { requireDeallocations: false },
-      );
+      measure([[vaultWithdraw(owner), forceDeallocate({ onBehalf: other, penaltyAssets: 1n })]], {
+        requireDeallocations: false,
+      });
     expect(measurePenalty).toThrow(SlippageCheckUnavailableError);
     expect(measurePenalty).toThrow(
       expect.objectContaining({
         operationIndex: 0,
-        operationType: "vaultV2ForceRedeem",
-        field: "penalty",
-        reason: "accountMismatch",
+        operationType: 'vaultV2ForceRedeem',
+        field: 'penalty',
+        reason: 'accountMismatch',
       }),
     );
   });
 
-  test("behavior: ignores a zero-penalty force deallocation for another account", () => {
+  test('behavior: ignores a zero-penalty force deallocation for another account', () => {
     expect(
-      measure([
-        [
-          vaultWithdraw(owner),
-          forceDeallocate({ onBehalf: other, penaltyAssets: 0n }),
-        ],
-      ]),
+      measure([[vaultWithdraw(owner), forceDeallocate({ onBehalf: other, penaltyAssets: 0n })]]),
     ).toEqual({ penalty: 0n, deallocations: [] });
   });
 
-  test("behavior: does not pair a Blue Withdraw after ForceDeallocate", () => {
+  test('behavior: does not pair a Blue Withdraw after ForceDeallocate', () => {
     const logs = [
       [
         vaultWithdraw(owner),
@@ -201,14 +178,9 @@ describe("measureForceExit", () => {
     });
   });
 
-  test("behavior: account filtering applies to vault withdrawals and force deallocations", () => {
+  test('behavior: account filtering applies to vault withdrawals and force deallocations', () => {
     expect(() =>
-      measure([
-        [
-          vaultWithdraw(other),
-          forceDeallocate({ onBehalf: owner, penaltyAssets: 4n }),
-        ],
-      ]),
+      measure([[vaultWithdraw(other), forceDeallocate({ onBehalf: owner, penaltyAssets: 4n })]]),
     ).toThrow(SlippageCheckUnavailableError);
 
     expect(
@@ -238,7 +210,7 @@ describe("measureForceExit", () => {
     });
   });
 
-  test("behavior: sums force-exit penalties and deallocations in the same market", () => {
+  test('behavior: sums force-exit penalties and deallocations in the same market', () => {
     expect(
       measure([
         [
@@ -263,57 +235,54 @@ describe("measureForceExit", () => {
     });
   });
 
-  test("error: malformed vault Withdraw log", () => {
+  test('error: malformed vault Withdraw log', () => {
     expect(() =>
       measure([
         [
-          { ...vaultWithdraw(owner), data: "0x12" },
+          { ...vaultWithdraw(owner), data: '0x12' },
           forceDeallocate({ onBehalf: owner, penaltyAssets: 1n }),
         ],
       ]),
     ).toThrow(InvalidSimulationResponseError);
   });
 
-  test("error: malformed ForceDeallocate log", () => {
+  test('error: malformed ForceDeallocate log', () => {
     expect(() =>
       measure([
         [
           vaultWithdraw(owner),
           {
             ...forceDeallocate({ onBehalf: owner, penaltyAssets: 1n }),
-            data: "0x12",
+            data: '0x12',
           },
         ],
       ]),
     ).toThrow(InvalidSimulationResponseError);
   });
 
-  test("error: malformed Blue Withdraw log", () => {
+  test('error: malformed Blue Withdraw log', () => {
     expect(() =>
       measure([
         [
           vaultWithdraw(owner),
-          { ...blueWithdraw({ assets: 993n }), data: "0x12" },
+          { ...blueWithdraw({ assets: 993n }), data: '0x12' },
           forceDeallocate({ onBehalf: owner, penaltyAssets: 1n }),
         ],
       ]),
     ).toThrow(InvalidSimulationResponseError);
   });
 
-  test("behavior: Blue withdrawals from a different user call cannot be paired", () => {
+  test('behavior: Blue withdrawals from a different user call cannot be paired', () => {
     expect(() =>
       measure([
         [vaultWithdraw(owner), blueWithdraw({ assets: 993n })],
-        [
-          vaultWithdraw(owner),
-          forceDeallocate({ onBehalf: owner, penaltyAssets: 1n }),
-        ],
+        [vaultWithdraw(owner), forceDeallocate({ onBehalf: owner, penaltyAssets: 1n })],
       ]),
     ).toThrow(SlippageCheckUnavailableError);
   });
 });
 
-test("findForceExitFailures returns all attribution failures in check order", () => {
+test('findForceExitFailures returns all attribution failures in check order', () => {
   const params = {
     logs: [
       [
@@ -324,7 +293,7 @@ test("findForceExitFailures returns all attribution failures in check order", ()
     vault,
     morpho,
     account: owner,
-    operationType: "vaultV2ForceRedeem",
+    operationType: 'vaultV2ForceRedeem',
     operationIndex: 2,
     requireDeallocations: true,
   } as const;
@@ -333,20 +302,20 @@ test("findForceExitFailures returns all attribution failures in check order", ()
     expect.objectContaining({
       operationIndex: 2,
       operationType: params.operationType,
-      field: "penalty",
-      reason: "accountMismatch",
+      field: 'penalty',
+      reason: 'accountMismatch',
     }),
     expect.objectContaining({
       operationIndex: 2,
       operationType: params.operationType,
-      field: "penalty",
-      reason: "missingEvent",
+      field: 'penalty',
+      reason: 'missingEvent',
     }),
     expect.objectContaining({
       operationIndex: 2,
       operationType: params.operationType,
-      field: "deallocations",
-      reason: "unmatchedEvent",
+      field: 'deallocations',
+      reason: 'unmatchedEvent',
     }),
   ]);
   expect(() => measureForceExit(params)).toThrowError(failures[0]);

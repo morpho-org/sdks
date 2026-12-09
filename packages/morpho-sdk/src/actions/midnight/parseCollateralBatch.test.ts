@@ -1,14 +1,12 @@
-import {
-  MarketParams,
-  UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { maxUint128, zeroAddress } from "viem";
-import { expect, expectTypeOf, test } from "vitest";
+import { MarketParams, UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { maxUint128, zeroAddress } from 'viem';
+import { expect, expectTypeOf, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
+} from '../../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   DuplicateMidnightCollateralIndexError,
@@ -16,23 +14,23 @@ import {
   MidnightZeroOnBehalfError,
   MidnightZeroReceiverError,
   NonPositiveInputError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   encodeMidnightSupplyCollateralBatch,
   encodeMidnightWithdrawCollateralBatch,
-} from "./encode.js";
+} from './encode.js';
 import {
   parseMidnightSupplyCollateralBatch,
   parseMidnightWithdrawCollateralBatch,
-} from "./parseCollateralBatch.js";
+} from './parseCollateralBatch.js';
 import {
   type MidnightSupplyCollateralBatchParams,
   midnightSupplyCollateralBatch,
-} from "./supplyCollateralBatch.js";
+} from './supplyCollateralBatch.js';
 import {
   type MidnightWithdrawCollateralBatchParams,
   midnightWithdrawCollateralBatch,
-} from "./withdrawCollateralBatch.js";
+} from './withdrawCollateralBatch.js';
 
 type WithoutWitness<T> = {
   [K in keyof T as K extends symbol ? never : K]: T[K];
@@ -50,10 +48,10 @@ const params = () => ({
     { collateralIndex: 1n, assets: 2n },
     { collateralIndex: 0n, assets: 1n },
   ],
-  metadata: { origin: "a1b2c3d4" },
+  metadata: { origin: 'a1b2c3d4' },
 });
 
-test("only owning complete constructors satisfy the batch encoder boundary", () => {
+test('only owning complete constructors satisfy the batch encoder boundary', () => {
   expectTypeOf<MidnightSupplyCollateralBatchParams>().not.toExtend<
     Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]
   >();
@@ -65,20 +63,16 @@ test("only owning complete constructors satisfy the batch encoder boundary", () 
   >().not.toExtend<Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]>();
   expectTypeOf<
     WithoutWitness<ReturnType<typeof parseMidnightWithdrawCollateralBatch>>
-  >().not.toExtend<
+  >().not.toExtend<Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]>();
+  expectTypeOf<ReturnType<typeof parseMidnightSupplyCollateralBatch>>().not.toExtend<
     Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]
   >();
-  expectTypeOf<
-    ReturnType<typeof parseMidnightSupplyCollateralBatch>
-  >().not.toExtend<
-    Parameters<typeof encodeMidnightWithdrawCollateralBatch>[0]
+  expectTypeOf<ReturnType<typeof parseMidnightWithdrawCollateralBatch>>().not.toExtend<
+    Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]
   >();
-  expectTypeOf<
-    ReturnType<typeof parseMidnightWithdrawCollateralBatch>
-  >().not.toExtend<Parameters<typeof encodeMidnightSupplyCollateralBatch>[0]>();
 });
 
-test("complete batches own entries, ABI calls and metadata without freezing domain classes", () => {
+test('complete batches own entries, ABI calls and metadata without freezing domain classes', () => {
   const raw = params();
   const supply = parseMidnightSupplyCollateralBatch(raw);
   const withdraw = parseMidnightWithdrawCollateralBatch(raw);
@@ -86,24 +80,22 @@ test("complete batches own entries, ABI calls and metadata without freezing doma
   const expectedWithdraw = midnightWithdrawCollateralBatch(raw);
   raw.collateralSupplies[0]!.assets = 99n;
   raw.collateralWithdrawals[0]!.assets = 99n;
-  raw.metadata.origin = "deadbeef";
+  raw.metadata.origin = 'deadbeef';
   Object.assign(raw.market, { maturity: 123n });
   expect(encodeMidnightSupplyCollateralBatch(supply)).toEqual(expectedSupply);
-  expect(encodeMidnightWithdrawCollateralBatch(withdraw)).toEqual(
-    expectedWithdraw,
-  );
+  expect(encodeMidnightWithdrawCollateralBatch(withdraw)).toEqual(expectedWithdraw);
   expect(Object.isFrozen(raw.market)).toBe(false);
   expect(Object.isFrozen(raw.market.collateralParams[0])).toBe(false);
   expect(Object.isFrozen(supply.collateralSupplies[0])).toBe(true);
   expect(Object.isFrozen(withdraw.calls)).toBe(true);
 });
 
-test.each(["supply", "withdraw"] as const)(
-  "%s retains simultaneous-invalid standalone precedence",
+test.each(['supply', 'withdraw'] as const)(
+  '%s retains simultaneous-invalid standalone precedence',
   (operation) => {
     const raw = params();
     const build = (overrides: Partial<ReturnType<typeof params>>) =>
-      operation === "supply"
+      operation === 'supply'
         ? midnightSupplyCollateralBatch({ ...raw, ...overrides })
         : midnightWithdrawCollateralBatch({ ...raw, ...overrides });
     const duplicate = [
@@ -128,10 +120,8 @@ test.each(["supply", "withdraw"] as const)(
       }),
     ).toThrow(ChainIdMismatchError);
     expect(() => build(lists)).toThrow(DuplicateMidnightCollateralIndexError);
-    if (operation === "withdraw") {
-      expect(() => build({ ...lists, receiver: zeroAddress })).toThrow(
-        MidnightZeroReceiverError,
-      );
+    if (operation === 'withdraw') {
+      expect(() => build({ ...lists, receiver: zeroAddress })).toThrow(MidnightZeroReceiverError);
     }
     const badIndexAndAmount = [{ collateralIndex: 99n, assets: 0n }];
     expect(() =>
@@ -141,9 +131,9 @@ test.each(["supply", "withdraw"] as const)(
       }),
     ).toThrow(NonPositiveInputError);
     const badIndex = [{ collateralIndex: 99n, assets: 1n }];
-    expect(() =>
-      build({ collateralSupplies: badIndex, collateralWithdrawals: badIndex }),
-    ).toThrow(UnknownCollateralIndexError);
+    expect(() => build({ collateralSupplies: badIndex, collateralWithdrawals: badIndex })).toThrow(
+      UnknownCollateralIndexError,
+    );
     // Preserve ABI errors from entry zero before an invalid amount on entry one.
     const badMarket = new MarketParams(raw.market);
     Object.assign(badMarket, { maturity: -1n });

@@ -1,27 +1,20 @@
-import { type Address, type Hash, isAddressEqual, zeroAddress } from "viem";
-import { MAX_TREE_HEIGHT } from "../constants.js";
+import { type Address, type Hash, isAddressEqual, zeroAddress } from 'viem';
+
+import type { TreeData } from './treeTypes.js';
+
+import { MAX_TREE_HEIGHT } from '../constants.js';
 import {
   InvalidRatifierV1AddressError,
   InvalidTreeError,
   InvalidTreeHeightError,
   RatifierV1TakerNotAllowedError,
-} from "../errors.js";
-import {
-  type IOffer,
-  Offer,
-  type OfferStruct,
-  OfferUtils,
-} from "../offers/index.js";
-import { assertNonzeroSellReceiver } from "../offers/offerReceiverInternal.js";
-import { GroupUtils } from "./GroupUtils.js";
-import { isZeroAddress } from "./offerStructInternal.js";
-import { TreeUtils } from "./TreeUtils.js";
-import {
-  isPowerOfTwo,
-  nextPowerOfTwo,
-  requireTreeItem,
-} from "./treeMathInternal.js";
-import type { TreeData } from "./treeTypes.js";
+} from '../errors.js';
+import { type IOffer, Offer, type OfferStruct, OfferUtils } from '../offers/index.js';
+import { assertNonzeroSellReceiver } from '../offers/offerReceiverInternal.js';
+import { GroupUtils } from './GroupUtils.js';
+import { isZeroAddress } from './offerStructInternal.js';
+import { isPowerOfTwo, nextPowerOfTwo, requireTreeItem } from './treeMathInternal.js';
+import { TreeUtils } from './TreeUtils.js';
 
 /** @internal Resolves V1 leaf groups mirroring the router's group_identity content ids and validates explicit groups. */
 export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
@@ -56,10 +49,7 @@ export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
     OfferUtils.validateOfferGroup({
       offers: bucketLeaves.map((leaf) => leaf.offer),
     });
-    if (
-      GroupUtils.hash(bucketLeaves.map((leaf) => leaf.offer)).toLowerCase() !==
-      label
-    ) {
+    if (GroupUtils.hash(bucketLeaves.map((leaf) => leaf.offer)).toLowerCase() !== label) {
       continue;
     }
 
@@ -72,14 +62,10 @@ export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
     }
   }
 
-  const finalGroups = new Map<
-    string,
-    { offers: Offer[]; hasExplicitGroup: boolean }
-  >();
+  const finalGroups = new Map<string, { offers: Offer[]; hasExplicitGroup: boolean }>();
   for (const [index, offer] of offers.entries()) {
     const label = offer.group.toLowerCase();
-    const hasExplicitGroup = requireTreeItem(leaves, index).offer
-      .hasExplicitGroup;
+    const hasExplicitGroup = requireTreeItem(leaves, index).offer.hasExplicitGroup;
     const bucket = finalGroups.get(label);
     if (bucket) {
       bucket.offers.push(offer);
@@ -88,10 +74,7 @@ export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
       finalGroups.set(label, { offers: [offer], hasExplicitGroup });
     }
   }
-  for (const {
-    offers: groupOffers,
-    hasExplicitGroup,
-  } of finalGroups.values()) {
+  for (const { offers: groupOffers, hasExplicitGroup } of finalGroups.values()) {
     if (!hasExplicitGroup) {
       continue;
     }
@@ -103,7 +86,7 @@ export function assignRatifierV1Groups<TLeaf extends { readonly offer: Offer }>(
 }
 
 /** @internal Padded V1 ratifier leaf descriptor shared by the V1 ratifier utils. */
-export type RatifierV1Descriptor<TStruct> = Omit<TreeData<TStruct>, "offers">;
+export type RatifierV1Descriptor<TStruct> = Omit<TreeData<TStruct>, 'offers'>;
 
 /**
  * @internal Pads, hash-checks, and roots a V1 ratifier leaf list.
@@ -122,7 +105,7 @@ export function buildRatifierV1Descriptor<TStruct>(params: {
   const { entries, padding, hashLeaf, ratifierOf, label } = params;
   const first = entries[0];
   if (first == null) {
-    throw new InvalidTreeError("Tree must not be empty.");
+    throw new InvalidTreeError('Tree must not be empty.');
   }
 
   const ratifier = ratifierOf(first);
@@ -147,10 +130,7 @@ export function buildRatifierV1Descriptor<TStruct>(params: {
   const paddingCount = isPowerOfTwo(entries.length)
     ? 0
     : nextPowerOfTwo(entries.length) - entries.length;
-  const paddedEntries = [
-    ...entries,
-    ...Array.from({ length: paddingCount }, () => padding),
-  ];
+  const paddedEntries = [...entries, ...Array.from({ length: paddingCount }, () => padding)];
   if (paddingCount > 0) {
     const paddingHash = hashLeaf(padding);
     for (let index = 0; index < paddingCount; index++) {
@@ -187,7 +167,7 @@ export function resolveRatifierV1Tree<
     readonly ratifierOf: (entry: TStruct) => Address;
     readonly validateEntry?: (entry: TStruct) => void;
     readonly label: string;
-    readonly type: "priceV1" | "rateV1";
+    readonly type: 'priceV1' | 'rateV1';
   },
 ): TDescriptor {
   const { buildDescriptor, hashLeaf, isPadding, ratifierOf, label } = helpers;
@@ -196,12 +176,8 @@ export function resolveRatifierV1Tree<
   }
 
   const descriptor = tree as TDescriptor;
-  if (
-    "type" in descriptor &&
-    descriptor.type != null &&
-    descriptor.type !== helpers.type
-  ) {
-    throw new InvalidTreeError("Ratifier route does not match the tree route.");
+  if ('type' in descriptor && descriptor.type != null && descriptor.type !== helpers.type) {
+    throw new InvalidTreeError('Ratifier route does not match the tree route.');
   }
   if (
     !Number.isInteger(descriptor.height) ||
@@ -212,7 +188,7 @@ export function resolveRatifierV1Tree<
   }
 
   if (descriptor.offers.length === 0) {
-    throw new InvalidTreeError("Tree must not be empty.");
+    throw new InvalidTreeError('Tree must not be empty.');
   }
 
   const expectedLength = 2 ** descriptor.height;
@@ -222,7 +198,7 @@ export function resolveRatifierV1Tree<
     expectedLength !== nextPowerOfTwo(descriptor.offers.length)
   ) {
     throw new InvalidTreeError(
-      "Tree entries, leaves, offers, and height describe different trees.",
+      'Tree entries, leaves, offers, and height describe different trees.',
     );
   }
 
@@ -243,9 +219,7 @@ export function resolveRatifierV1Tree<
   // Ratifier-specific entry gates run before any leaf hashing.
   for (const entry of visibleEntries) {
     if (isPadding(entry)) {
-      throw new InvalidTreeError(
-        "Visible offers must not contain tree padding.",
-      );
+      throw new InvalidTreeError('Visible offers must not contain tree padding.');
     }
     helpers.validateEntry?.(entry);
   }
@@ -255,13 +229,10 @@ export function resolveRatifierV1Tree<
   for (const [index, offer] of descriptor.offers.entries()) {
     const entry = requireTreeItem(entries, index);
     if (
-      OfferUtils.hashStruct(
-        OfferUtils.toStruct({ offer: Offer.from(offer) }),
-      ).toLowerCase() !== OfferUtils.hashStruct(entry.offer).toLowerCase()
+      OfferUtils.hashStruct(OfferUtils.toStruct({ offer: Offer.from(offer) })).toLowerCase() !==
+      OfferUtils.hashStruct(entry.offer).toLowerCase()
     ) {
-      throw new InvalidTreeError(
-        "Visible offers do not match the tree entries.",
-      );
+      throw new InvalidTreeError('Visible offers do not match the tree entries.');
     }
     const leafHash = requireTreeItem(computedLeaves, index).toLowerCase();
     if (seen.has(leafHash)) {
@@ -270,29 +241,24 @@ export function resolveRatifierV1Tree<
     seen.add(leafHash);
   }
 
-  if (
-    entries.slice(descriptor.offers.length).some((entry) => !isPadding(entry))
-  ) {
-    throw new InvalidTreeError(
-      "Tree padding contains entries hidden from the visible offer list.",
-    );
+  if (entries.slice(descriptor.offers.length).some((entry) => !isPadding(entry))) {
+    throw new InvalidTreeError('Tree padding contains entries hidden from the visible offer list.');
   }
 
   if (
     computedLeaves.some(
       (leaf, index) =>
-        leaf.toLowerCase() !==
-        requireTreeItem(descriptor.leaves, index).toLowerCase(),
+        leaf.toLowerCase() !== requireTreeItem(descriptor.leaves, index).toLowerCase(),
     )
   ) {
-    throw new InvalidTreeError("Tree leaves do not match its entries.");
+    throw new InvalidTreeError('Tree leaves do not match its entries.');
   }
 
   if (
     TreeUtils.buildRootFromLeaves(descriptor.leaves).root.toLowerCase() !==
     descriptor.root.toLowerCase()
   ) {
-    throw new InvalidTreeError("Tree root does not match its leaves.");
+    throw new InvalidTreeError('Tree root does not match its leaves.');
   }
 
   return descriptor;

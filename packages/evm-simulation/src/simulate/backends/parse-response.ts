@@ -1,12 +1,11 @@
-import { type Hex, isAddress, isHex } from "viem";
-import {
-  InvalidSimulationResponseError,
-  type SimulationPackageError,
-} from "../../errors.js";
-import type { RawLog, SimulationCall } from "../../types.js";
-import { MISSING_LOG_DATA } from "../parsing/transfers.js";
-import type { ExecutionPlan, PlannedCall } from "../plan/plan-execution.js";
-import type { StateRead } from "../state/contract.js";
+import { type Hex, isAddress, isHex } from 'viem';
+
+import type { RawLog, SimulationCall } from '../../types.js';
+import type { ExecutionPlan, PlannedCall } from '../plan/plan-execution.js';
+import type { StateRead } from '../state/contract.js';
+
+import { InvalidSimulationResponseError, type SimulationPackageError } from '../../errors.js';
+import { MISSING_LOG_DATA } from '../parsing/transfers.js';
 
 /** The block coordinates a simulation was pinned to and executed under.
  * @internal
@@ -31,7 +30,7 @@ interface ExecutedCall {
 
 /** One executed state read with its raw return data. @internal */
 export interface ExecutedStateRead {
-  readonly phase: "before" | "after";
+  readonly phase: 'before' | 'after';
   readonly read: StateRead;
   readonly returnData: Hex;
 }
@@ -60,9 +59,7 @@ interface ParsedCall {
   /** The node's `error.data` when it is non-empty hex, otherwise `returnData`. */
   readonly revertData: Hex;
   /** The node's per-call `error` object, kept as the `cause` of a failed call. */
-  readonly error:
-    | { readonly message?: string; readonly data?: unknown }
-    | undefined;
+  readonly error: { readonly message?: string; readonly data?: unknown } | undefined;
   readonly logsMissing: boolean;
 }
 
@@ -76,14 +73,13 @@ export interface ParsedSimulationResponse {
 }
 
 const isQuantity = (value: unknown): value is string =>
-  typeof value === "string" && /^0x[0-9a-fA-F]+$/.test(value);
+  typeof value === 'string' && /^0x[0-9a-fA-F]+$/.test(value);
 const isObject = (value: unknown): value is object =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const readField = (object: object, key: string): unknown =>
-  Reflect.get(object, key);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const readField = (object: object, key: string): unknown => Reflect.get(object, key);
 
 interface RawCallResult {
-  readonly status: "0x0" | "0x1";
+  readonly status: '0x0' | '0x1';
   readonly returnData: Hex;
   readonly gasUsed: string;
   readonly logs?: readonly RawLog[];
@@ -98,16 +94,14 @@ interface RawBlockResult {
   readonly calls: readonly RawCallResult[];
 }
 
-const isSimulateV1Response = (
-  value: unknown,
-): value is readonly [RawBlockResult] =>
+const isSimulateV1Response = (value: unknown): value is readonly [RawBlockResult] =>
   Array.isArray(value) &&
   value.length === 1 &&
   isObject(value[0]) &&
-  isQuantity(readField(value[0], "number")) &&
-  isQuantity(readField(value[0], "timestamp")) &&
-  isHex(readField(value[0], "hash")) &&
-  Array.isArray(readField(value[0], "calls"));
+  isQuantity(readField(value[0], 'number')) &&
+  isQuantity(readField(value[0], 'timestamp')) &&
+  isHex(readField(value[0], 'hash')) &&
+  Array.isArray(readField(value[0], 'calls'));
 
 /**
  * Parse a raw `eth_simulateV1` result into a
@@ -144,17 +138,14 @@ export function parseSimulationResponse(params: {
 
   if (!isSimulateV1Response(blocks)) {
     throw new InvalidSimulationResponseError(
-      "eth_simulateV1 returned an unexpected response shape. Check that the configured endpoint implements eth_simulateV1.",
+      'eth_simulateV1 returned an unexpected response shape. Check that the configured endpoint implements eth_simulateV1.',
     );
   }
 
   const block = blocks[0];
   const blockNumber = BigInt(block.number);
   const blockTimestamp = BigInt(block.timestamp);
-  if (
-    blockNumber !== params.stateBlockNumber &&
-    blockNumber !== params.stateBlockNumber + 1n
-  ) {
+  if (blockNumber !== params.stateBlockNumber && blockNumber !== params.stateBlockNumber + 1n) {
     throw new InvalidSimulationResponseError(
       `eth_simulateV1 reported block ${blockNumber} but the pinned state block is ${params.stateBlockNumber}; the node did not honor the pinned block.`,
     );
@@ -195,7 +186,7 @@ export function parseSimulationResponse(params: {
     try {
       if (
         !isObject(call) ||
-        (call.status !== "0x0" && call.status !== "0x1") ||
+        (call.status !== '0x0' && call.status !== '0x1') ||
         !isHex(call.returnData) ||
         !isQuantity(call.gasUsed) ||
         (call.logs != null && !Array.isArray(call.logs))
@@ -212,9 +203,7 @@ export function parseSimulationResponse(params: {
                 if (
                   !isAddress(log.address) ||
                   !Array.isArray(log.topics) ||
-                  log.topics.some(
-                    (topic: unknown) => !isHex(topic) || topic.length !== 66,
-                  ) ||
+                  log.topics.some((topic: unknown) => !isHex(topic) || topic.length !== 66) ||
                   (log.data !== undefined && !isHex(log.data))
                 ) {
                   throw new InvalidSimulationResponseError(
@@ -224,13 +213,11 @@ export function parseSimulationResponse(params: {
                 return {
                   address: log.address,
                   topics: log.topics,
-                  data: log.data ?? "0x",
-                  ...(log.data === undefined
-                    ? { [MISSING_LOG_DATA]: true }
-                    : {}),
+                  data: log.data ?? '0x',
+                  ...(log.data === undefined ? { [MISSING_LOG_DATA]: true } : {}),
                 };
               }),
-        status: call.status === "0x1",
+        status: call.status === '0x1',
         returnData: call.returnData,
         gasUsed: BigInt(call.gasUsed),
       };
@@ -245,9 +232,7 @@ export function parseSimulationResponse(params: {
     }
     // geth and Anvil return revert data in `error.data`, with `returnData` empty.
     const revertData =
-      isHex(call.error?.data) && call.error.data !== "0x"
-        ? call.error.data
-        : call.returnData;
+      isHex(call.error?.data) && call.error.data !== '0x' ? call.error.data : call.returnData;
     return {
       planned,
       result,

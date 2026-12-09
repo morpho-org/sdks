@@ -4,31 +4,31 @@ import {
   MarketUtils,
   midnightAbi,
   midnightBundlesV2Abi,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress, MathLib } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { decodeFunctionData, type Hex, maxUint128, maxUint256 } from "viem";
-import { describe, expect, test } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress, MathLib } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { decodeFunctionData, type Hex, maxUint128, maxUint256 } from 'viem';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
   midnightChainId,
   midnightMarket,
-} from "../../../test/fixtures/midnight.js";
-import { MidnightMarketAddressMismatchError } from "../../types/index.js";
-import { midnightSetIsAuthorized } from "./authorization.js";
-import { midnightCancelAndMake } from "./cancelAndMake.js";
-import { midnightRedeem } from "./redeem.js";
-import { midnightRepayWithdrawCollateral } from "./repayWithdrawCollateral.js";
-import { midnightSupplyCollateral } from "./supplyCollateral.js";
-import { midnightSupplyCollateralTakeBorrow } from "./supplyCollateralTakeBorrow.js";
-import { midnightTakeBorrow } from "./takeBorrow.js";
-import { midnightTakeLend } from "./takeLend.js";
-import { midnightTakeRepayWithdrawCollateral } from "./takeRepayWithdrawCollateral.js";
-import { midnightTakeWithdraw } from "./takeWithdraw.js";
+} from '../../../test/fixtures/midnight.js';
+import { MidnightMarketAddressMismatchError } from '../../types/index.js';
+import { midnightSetIsAuthorized } from './authorization.js';
+import { midnightCancelAndMake } from './cancelAndMake.js';
+import { midnightRedeem } from './redeem.js';
+import { midnightRepayWithdrawCollateral } from './repayWithdrawCollateral.js';
+import { midnightSupplyCollateral } from './supplyCollateral.js';
+import { midnightSupplyCollateralTakeBorrow } from './supplyCollateralTakeBorrow.js';
+import { midnightTakeBorrow } from './takeBorrow.js';
+import { midnightTakeLend } from './takeLend.js';
+import { midnightTakeRepayWithdrawCollateral } from './takeRepayWithdrawCollateral.js';
+import { midnightTakeWithdraw } from './takeWithdraw.js';
 
-const group =
-  "0x1111111111111111111111111111111111111111111111111111111111111111" as const;
+const group = '0x1111111111111111111111111111111111111111111111111111111111111111' as const;
 const positiveUint128 = fc.bigInt({ min: 1n, max: MAX_OFFER_CAP });
 const positiveTakeUint256 = fc.bigInt({
   min: 1n,
@@ -41,10 +41,10 @@ const inputs = fc.record({
   flag: fc.boolean(),
 });
 
-describe("Midnight calldata encoders", () => {
+describe('Midnight calldata encoders', () => {
   test.each([
     [
-      "redeem",
+      'redeem',
       (market: MarketParams) =>
         midnightRedeem({
           chainId: midnightChainId,
@@ -54,19 +54,19 @@ describe("Midnight calldata encoders", () => {
         }),
     ],
     [
-      "repayWithdrawCollateral",
+      'repayWithdrawCollateral',
       (market: MarketParams) =>
         midnightRepayWithdrawCollateral({
           chainId: midnightChainId,
           market,
-          repay: { type: "assets", assets: 1n },
+          repay: { type: 'assets', assets: 1n },
           collateralWithdrawals: [],
           collateralReceiver: midnightAddresses.taker,
           deadline: 1n,
         }),
     ],
     [
-      "supplyCollateral",
+      'supplyCollateral',
       (market: MarketParams) =>
         midnightSupplyCollateral({
           chainId: midnightChainId,
@@ -76,12 +76,12 @@ describe("Midnight calldata encoders", () => {
         }),
     ],
     [
-      "supplyCollateralTakeBorrow",
+      'supplyCollateralTakeBorrow',
       (market: MarketParams) =>
         midnightSupplyCollateralTakeBorrow({
           chainId: midnightChainId,
           market,
-          target: { type: "assets", assets: 1n, maxUnits: 1n },
+          target: { type: 'assets', assets: 1n, maxUnits: 1n },
           receiver: midnightAddresses.taker,
           collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
           takeableOffers: [midnightApiTake({ buy: true })],
@@ -89,48 +89,48 @@ describe("Midnight calldata encoders", () => {
         }),
     ],
     [
-      "takeBorrow",
+      'takeBorrow',
       (market: MarketParams) =>
         midnightTakeBorrow({
           chainId: midnightChainId,
           market,
-          target: { type: "assets", assets: 1n, maxUnits: 1n },
+          target: { type: 'assets', assets: 1n, maxUnits: 1n },
           receiver: midnightAddresses.taker,
           takeableOffers: [midnightApiTake({ buy: true })],
           deadline: 1n,
         }),
     ],
     [
-      "takeWithdraw",
+      'takeWithdraw',
       (market: MarketParams) =>
         midnightTakeWithdraw({
           chainId: midnightChainId,
           market,
-          target: { type: "assets", assets: 1n, maxUnits: 1n },
+          target: { type: 'assets', assets: 1n, maxUnits: 1n },
           receiver: midnightAddresses.taker,
           takeableOffers: [midnightApiTake({ buy: true })],
           deadline: 1n,
         }),
     ],
     [
-      "takeLend",
+      'takeLend',
       (market: MarketParams) =>
         midnightTakeLend({
           chainId: midnightChainId,
           market,
-          target: { type: "assets", assets: 1n, minUnits: 1n },
+          target: { type: 'assets', assets: 1n, minUnits: 1n },
           takeableOffers: [midnightApiTake({ buy: false })],
           maxContinuousFee: 0n,
           deadline: 1n,
         }),
     ],
     [
-      "takeRepayWithdrawCollateral",
+      'takeRepayWithdrawCollateral',
       (market: MarketParams) =>
         midnightTakeRepayWithdrawCollateral({
           chainId: midnightChainId,
           market,
-          target: { type: "units", units: 1n, maxBuyerAssets: 1n },
+          target: { type: 'units', units: 1n, maxBuyerAssets: 1n },
           takeableOffers: [midnightApiTake({ buy: false })],
           repayEnabled: false,
           collateralWithdrawals: [],
@@ -139,28 +139,23 @@ describe("Midnight calldata encoders", () => {
           deadline: 1n,
         }),
     ],
-  ] as const)(
-    "error: MidnightMarketAddressMismatchError for %s",
-    (_, build) => {
-      const foreignMarket = new MarketParams({
-        ...midnightMarket,
-        midnight: midnightAddresses.taker,
-      });
+  ] as const)('error: MidnightMarketAddressMismatchError for %s', (_, build) => {
+    const foreignMarket = new MarketParams({
+      ...midnightMarket,
+      midnight: midnightAddresses.taker,
+    });
 
-      expect(() => build(foreignMarket)).toThrow(
-        MidnightMarketAddressMismatchError,
-      );
-    },
-  );
+    expect(() => build(foreignMarket)).toThrow(MidnightMarketAddressMismatchError);
+  });
 
-  test("property: preserves bounded primitive inputs through ABI encoding", () => {
+  test('property: preserves bounded primitive inputs through ABI encoding', () => {
     fc.assert(
       fc.property(inputs, ({ assets, units, flag }) => {
         const authorization = decodeFunctionData({
           abi: midnightAbi,
           data: midnightSetIsAuthorized({
             chainId: midnightChainId,
-            authorized: getChainAddress(midnightChainId, "midnightBundlesV2"),
+            authorized: getChainAddress(midnightChainId, 'midnightBundlesV2'),
             onBehalf: midnightAddresses.taker,
             isAuthorized: flag,
           }).data,
@@ -177,7 +172,7 @@ describe("Midnight calldata encoders", () => {
           }).data,
         });
         expect(redemption).toEqual({
-          functionName: "withdraw",
+          functionName: 'withdraw',
           args: [
             MarketUtils.toStruct(midnightMarket),
             units,
@@ -191,17 +186,16 @@ describe("Midnight calldata encoders", () => {
           data: midnightRepayWithdrawCollateral({
             chainId: midnightChainId,
             market: midnightMarket,
-            repay: { type: "assets", assets },
+            repay: { type: 'assets', assets },
             collateralWithdrawals: [{ collateralIndex: 0n, assets: units }],
             collateralReceiver: midnightAddresses.taker,
             deadline: assets,
           }).data,
         });
         if (
-          repayment.functionName !==
-          "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral"
+          repayment.functionName !== 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral'
         ) {
-          throw new TypeError("unexpected repay function");
+          throw new TypeError('unexpected repay function');
         }
         expect(repayment.args.slice(1, 3)).toEqual([assets, assets]);
         expect(repayment.args[6][0]?.assets).toBe(units);
@@ -221,35 +215,29 @@ describe("Midnight calldata encoders", () => {
     );
   });
 
-  test("property: encodes a full repay as targetUnits = maxUint256 with the cap", () => {
+  test('property: encodes a full repay as targetUnits = maxUint256 with the cap', () => {
     fc.assert(
-      fc.property(
-        fc.bigInt({ min: 1n, max: maxUint256 - 1n }),
-        (maxBuyerAssets) => {
-          const repayment = decodeFunctionData({
-            abi: midnightBundlesV2Abi,
-            data: midnightRepayWithdrawCollateral({
-              chainId: midnightChainId,
-              market: midnightMarket,
-              repay: { type: "full", maxBuyerAssets },
-              collateralWithdrawals: [],
-              collateralReceiver: midnightAddresses.taker,
-              deadline: maxUint256,
-            }).data,
-          });
-          expect(repayment.functionName).toBe(
-            "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral",
-          );
-          expect(repayment.args.slice(1, 3)).toEqual([
-            maxUint256,
-            maxBuyerAssets,
-          ]);
-        },
-      ),
+      fc.property(fc.bigInt({ min: 1n, max: maxUint256 - 1n }), (maxBuyerAssets) => {
+        const repayment = decodeFunctionData({
+          abi: midnightBundlesV2Abi,
+          data: midnightRepayWithdrawCollateral({
+            chainId: midnightChainId,
+            market: midnightMarket,
+            repay: { type: 'full', maxBuyerAssets },
+            collateralWithdrawals: [],
+            collateralReceiver: midnightAddresses.taker,
+            deadline: maxUint256,
+          }).data,
+        });
+        expect(repayment.functionName).toBe(
+          'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral',
+        );
+        expect(repayment.args.slice(1, 3)).toEqual([maxUint256, maxBuyerAssets]);
+      }),
     );
   });
 
-  test("property: preserves taker targets through ABI encoding", () => {
+  test('property: preserves taker targets through ABI encoding', () => {
     const target = fc.record({
       byUnits: fc.boolean(),
       amount: positiveTakeUint256,
@@ -259,17 +247,15 @@ describe("Midnight calldata encoders", () => {
     fc.assert(
       fc.property(target, ({ byUnits, amount, bound, deadline }) => {
         // A unit sells for at most one asset, so sell bounds must leave the target reachable.
-        const sellBound = byUnits
-          ? MathLib.min(bound, amount)
-          : MathLib.max(bound, amount);
+        const sellBound = byUnits ? MathLib.min(bound, amount) : MathLib.max(bound, amount);
         const lend = decodeFunctionData({
           abi: midnightBundlesV2Abi,
           data: midnightTakeLend({
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: "units", units: amount, maxBuyerAssets: bound }
-              : { type: "assets", assets: amount, minUnits: bound },
+              ? { type: 'units', units: amount, maxBuyerAssets: bound }
+              : { type: 'assets', assets: amount, minUnits: bound },
             takeableOffers: [midnightApiTake({ buy: false })],
             maxContinuousFee: bound,
             deadline,
@@ -277,8 +263,8 @@ describe("Midnight calldata encoders", () => {
         });
         expect(lend.functionName).toBe(
           byUnits
-            ? "midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral"
-            : "midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral",
+            ? 'midnightBundlesV2BuyWithUnitsTargetAndWithdrawCollateral'
+            : 'midnightBundlesV2BuyWithAssetsTargetAndWithdrawCollateral',
         );
         expect(lend.args.slice(1, 5)).toEqual([amount, bound, false, false]);
         expect(lend.args.slice(10, 12)).toEqual([bound, deadline]);
@@ -289,8 +275,8 @@ describe("Midnight calldata encoders", () => {
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: "units", units: amount, minSellerAssets: sellBound }
-              : { type: "assets", assets: amount, maxUnits: sellBound },
+              ? { type: 'units', units: amount, minSellerAssets: sellBound }
+              : { type: 'assets', assets: amount, maxUnits: sellBound },
             receiver: midnightAddresses.taker,
             collateralSupplies: [{ collateralIndex: 0n, assets: amount }],
             takeableOffers: [midnightApiTake({ buy: true })],
@@ -299,13 +285,11 @@ describe("Midnight calldata encoders", () => {
         });
         expect(borrow.functionName).toBe(
           byUnits
-            ? "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-            : "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            ? 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget'
+            : 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
         );
         expect(borrow.args.slice(1, 4)).toEqual([amount, sellBound, false]);
-        expect(borrow.args[5]).toEqual([
-          { collateralIndex: 0n, assets: amount },
-        ]);
+        expect(borrow.args[5]).toEqual([{ collateralIndex: 0n, assets: amount }]);
         expect(borrow.args[9]).toBe(deadline);
 
         const takeBorrow = decodeFunctionData({
@@ -314,8 +298,8 @@ describe("Midnight calldata encoders", () => {
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: "units", units: amount, minSellerAssets: sellBound }
-              : { type: "assets", assets: amount, maxUnits: sellBound },
+              ? { type: 'units', units: amount, minSellerAssets: sellBound }
+              : { type: 'assets', assets: amount, maxUnits: sellBound },
             receiver: midnightAddresses.taker,
             takeableOffers: [midnightApiTake({ buy: true })],
             deadline,
@@ -323,8 +307,8 @@ describe("Midnight calldata encoders", () => {
         });
         expect(takeBorrow.functionName).toBe(
           byUnits
-            ? "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-            : "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            ? 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget'
+            : 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
         );
         expect(takeBorrow.args.slice(1, 3)).toEqual([amount, sellBound]);
         expect(takeBorrow.args[5]).toEqual([]);
@@ -336,8 +320,8 @@ describe("Midnight calldata encoders", () => {
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: "units", units: amount, minSellerAssets: sellBound }
-              : { type: "assets", assets: amount, maxUnits: sellBound },
+              ? { type: 'units', units: amount, minSellerAssets: sellBound }
+              : { type: 'assets', assets: amount, maxUnits: sellBound },
             receiver: midnightAddresses.taker,
             takeableOffers: [midnightApiTake({ buy: true })],
             deadline,
@@ -345,8 +329,8 @@ describe("Midnight calldata encoders", () => {
         });
         expect(withdraw.functionName).toBe(
           byUnits
-            ? "midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget"
-            : "midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget",
+            ? 'midnightBundlesV2SupplyCollateralAndSellWithUnitsTarget'
+            : 'midnightBundlesV2SupplyCollateralAndSellWithAssetsTarget',
         );
         expect(withdraw.args.slice(1, 4)).toEqual([amount, sellBound, true]);
 
@@ -356,8 +340,8 @@ describe("Midnight calldata encoders", () => {
             chainId: midnightChainId,
             market: midnightMarket,
             target: byUnits
-              ? { type: "units", units: amount, maxBuyerAssets: bound }
-              : { type: "assets", assets: amount, minUnits: bound },
+              ? { type: 'units', units: amount, maxBuyerAssets: bound }
+              : { type: 'assets', assets: amount, minUnits: bound },
             takeableOffers: [midnightApiTake()],
             repayEnabled: byUnits,
             collateralWithdrawals: [{ collateralIndex: 0n, assets: amount }],
@@ -376,10 +360,10 @@ describe("Midnight calldata encoders", () => {
     );
   });
 
-  test("property: preserves cancelAndMake inputs through ABI encoding", () => {
+  test('property: preserves cancelAndMake inputs through ABI encoding', () => {
     const bytes32 = fc
       .uint8Array({ minLength: 32, maxLength: 32 })
-      .map((b) => `0x${Buffer.from(b).toString("hex")}` as Hex)
+      .map((b) => `0x${Buffer.from(b).toString('hex')}` as Hex)
       .filter((h) => BigInt(h) !== 0n);
     fc.assert(
       fc.property(
@@ -391,14 +375,7 @@ describe("Midnight calldata encoders", () => {
           deadline: fc.bigInt({ min: 1n, max: maxUint256 }),
           withCollateral: fc.boolean(),
         }),
-        ({
-          root,
-          cancelled,
-          maxConsumed,
-          assets,
-          deadline,
-          withCollateral,
-        }) => {
+        ({ root, cancelled, maxConsumed, assets, deadline, withCollateral }) => {
           fc.pre(cancelled.toLowerCase() !== group);
           const decoded = decodeFunctionData({
             abi: midnightBundlesV2Abi,
@@ -407,10 +384,10 @@ describe("Midnight calldata encoders", () => {
               cancellations: [{ group: cancelled, maxConsumed }],
               deadline,
               publication: {
-                ratifier: getChainAddress(midnightChainId, "rateRatifierV1"),
+                ratifier: getChainAddress(midnightChainId, 'rateRatifierV1'),
                 root,
                 groups: [group],
-                payload: "0x1234",
+                payload: '0x1234',
                 ...(withCollateral && {
                   collateral: {
                     market: midnightMarket,
@@ -420,9 +397,7 @@ describe("Midnight calldata encoders", () => {
               },
             }).data,
           });
-          expect(decoded.args[4]).toEqual(
-            withCollateral ? [{ collateralIndex: 0n, assets }] : [],
-          );
+          expect(decoded.args[4]).toEqual(withCollateral ? [{ collateralIndex: 0n, assets }] : []);
           expect(decoded.args[6]).toBe(root);
           expect(decoded.args[13]).toEqual([{ group: cancelled, maxConsumed }]);
           expect(decoded.args[15]).toBe(deadline);

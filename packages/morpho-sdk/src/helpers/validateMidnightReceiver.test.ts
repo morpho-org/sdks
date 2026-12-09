@@ -1,28 +1,21 @@
-import { Market } from "@morpho-org/midnight-sdk";
-import { ChainId, getChainAddresses } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  getAddress,
-  InvalidAddressError,
-  zeroAddress,
-} from "viem";
-import { describe, expect, it, test } from "vitest";
-import {
-  midnightAddresses,
-  midnightMarket,
-} from "../../test/fixtures/midnight.js";
+import { Market } from '@morpho-org/midnight-sdk';
+import { ChainId, getChainAddresses } from '@morpho-org/morpho-ts';
+import { type Address, getAddress, InvalidAddressError, zeroAddress } from 'viem';
+import { describe, expect, it, test } from 'vitest';
+
+import { midnightAddresses, midnightMarket } from '../../test/fixtures/midnight.js';
 import {
   MidnightCalldataEncodingError,
   MidnightContractReceiverError,
   MidnightZeroReceiverError,
   ReferralFeeRecipientMissingError,
-} from "../types/index.js";
-import { validateMidnightReceiver } from "./validateMidnightReceiver.js";
+} from '../types/index.js';
+import { validateMidnightReceiver } from './validateMidnightReceiver.js';
 
 const chainId = ChainId.BaseMainnet;
 const eoa = midnightAddresses.taker;
 
-const validate = (receiver: Address, field = "receiver" as const) =>
+const validate = (receiver: Address, field = 'receiver' as const) =>
   validateMidnightReceiver({
     chainId,
     market: midnightMarket,
@@ -30,38 +23,38 @@ const validate = (receiver: Address, field = "receiver" as const) =>
     receiver,
   });
 
-describe("validateMidnightReceiver", () => {
-  test("error: a malformed receiver throws a typed encoding error", () => {
-    const call = () => validate("0x123" as Address);
+describe('validateMidnightReceiver', () => {
+  test('error: a malformed receiver throws a typed encoding error', () => {
+    const call = () => validate('0x123' as Address);
 
     expect(call).toThrow(MidnightCalldataEncodingError);
     expect(call).toThrow(
       expect.objectContaining({
-        input: "receiver",
+        input: 'receiver',
         cause: expect.any(InvalidAddressError),
       }),
     );
   });
 
-  test("error: a malformed loan token throws a typed encoding error", () => {
+  test('error: a malformed loan token throws a typed encoding error', () => {
     const call = () =>
       validateMidnightReceiver({
         chainId,
-        market: { ...midnightMarket, loanToken: "0x123" as Address },
-        field: "receiver",
+        market: { ...midnightMarket, loanToken: '0x123' as Address },
+        field: 'receiver',
         receiver: eoa,
       });
 
     expect(call).toThrow(MidnightCalldataEncodingError);
     expect(call).toThrow(
       expect.objectContaining({
-        input: "market.loanToken",
+        input: 'market.loanToken',
         cause: expect.any(InvalidAddressError),
       }),
     );
   });
 
-  test("error: a malformed collateral token throws a typed encoding error", () => {
+  test('error: a malformed collateral token throws a typed encoding error', () => {
     const call = () =>
       validateMidnightReceiver({
         chainId,
@@ -70,51 +63,49 @@ describe("validateMidnightReceiver", () => {
           collateralParams: [
             {
               ...midnightMarket.collateralParams[0]!,
-              token: "0x123" as Address,
+              token: '0x123' as Address,
             },
           ],
         },
-        field: "receiver",
+        field: 'receiver',
         receiver: eoa,
       });
 
     expect(call).toThrow(MidnightCalldataEncodingError);
     expect(call).toThrow(
       expect.objectContaining({
-        input: "market.collateralParams[0].token",
+        input: 'market.collateralParams[0].token',
         cause: expect.any(InvalidAddressError),
       }),
     );
   });
 
-  test("error: MidnightZeroReceiverError for a zero receiver", () => {
+  test('error: MidnightZeroReceiverError for a zero receiver', () => {
     const call = () => validate(zeroAddress);
 
     expect(call).toThrow(MidnightZeroReceiverError);
-    expect(call).toThrow(expect.objectContaining({ field: "receiver" }));
+    expect(call).toThrow(expect.objectContaining({ field: 'receiver' }));
   });
 
-  test("error: MidnightZeroReceiverError for a zero collateralReceiver", () => {
+  test('error: MidnightZeroReceiverError for a zero collateralReceiver', () => {
     const call = () =>
       validateMidnightReceiver({
         chainId,
         market: midnightMarket,
-        field: "collateralReceiver",
+        field: 'collateralReceiver',
         receiver: zeroAddress,
       });
 
     expect(call).toThrow(MidnightZeroReceiverError);
-    expect(call).toThrow(
-      expect.objectContaining({ field: "collateralReceiver" }),
-    );
+    expect(call).toThrow(expect.objectContaining({ field: 'collateralReceiver' }));
   });
 
-  test("error: ReferralFeeRecipientMissingError for a zero referralFeeRecipient", () => {
+  test('error: ReferralFeeRecipientMissingError for a zero referralFeeRecipient', () => {
     const call = () =>
       validateMidnightReceiver({
         chainId,
         market: midnightMarket,
-        field: "referralFeeRecipient",
+        field: 'referralFeeRecipient',
         receiver: zeroAddress,
       });
 
@@ -124,63 +115,56 @@ describe("validateMidnightReceiver", () => {
 
   const baseAddresses = getChainAddresses(chainId);
   const registryCases = [
-    "midnight",
-    "midnightBundlesV2",
-    "midnightBlueBuyCallbackFactory",
-    "midnightMempool",
-    "ecrecoverRatifier",
-    "ecrecoverAuthorizer",
-    "setterRatifier",
-    "priceRatifierV1",
-    "rateRatifierV1",
+    'midnight',
+    'midnightBundlesV2',
+    'midnightBlueBuyCallbackFactory',
+    'midnightMempool',
+    'ecrecoverRatifier',
+    'ecrecoverAuthorizer',
+    'setterRatifier',
+    'priceRatifierV1',
+    'rateRatifierV1',
   ] as const;
 
-  it.each(registryCases)(
-    "error: MidnightContractReceiverError for the %s contract",
-    (key) => {
-      const contract = baseAddresses[key];
-      expect(contract).toBeDefined();
-      const call = () => validate(contract as Address);
+  it.each(registryCases)('error: MidnightContractReceiverError for the %s contract', (key) => {
+    const contract = baseAddresses[key];
+    expect(contract).toBeDefined();
+    const call = () => validate(contract as Address);
 
-      expect(call).toThrow(MidnightContractReceiverError);
-      expect(call).toThrow(
-        expect.objectContaining({
-          field: "receiver",
-          receiver: contract,
-          contract: key,
-        }),
-      );
-    },
-  );
+    expect(call).toThrow(MidnightContractReceiverError);
+    expect(call).toThrow(
+      expect.objectContaining({
+        field: 'receiver',
+        receiver: contract,
+        contract: key,
+      }),
+    );
+  });
 
-  test("error: MidnightContractReceiverError for a non-checksummed contract address", () => {
+  test('error: MidnightContractReceiverError for a non-checksummed contract address', () => {
     const contract = baseAddresses.midnightBundlesV2;
     expect(contract).toBeDefined();
     const call = () => validate(contract!.toLowerCase() as Address);
 
     expect(call).toThrow(MidnightContractReceiverError);
-    expect(call).toThrow(
-      expect.objectContaining({ contract: "midnightBundlesV2" }),
-    );
+    expect(call).toThrow(expect.objectContaining({ contract: 'midnightBundlesV2' }));
   });
 
-  test("error: MidnightContractReceiverError for the market loanToken", () => {
+  test('error: MidnightContractReceiverError for the market loanToken', () => {
     const call = () => validate(midnightMarket.loanToken);
 
     expect(call).toThrow(MidnightContractReceiverError);
-    expect(call).toThrow(expect.objectContaining({ contract: "loanToken" }));
+    expect(call).toThrow(expect.objectContaining({ contract: 'loanToken' }));
   });
 
-  test("error: MidnightContractReceiverError for a market collateral token", () => {
+  test('error: MidnightContractReceiverError for a market collateral token', () => {
     const call = () => validate(midnightMarket.collateralParams[0]!.token);
 
     expect(call).toThrow(MidnightContractReceiverError);
-    expect(call).toThrow(
-      expect.objectContaining({ contract: "collateralToken[0]" }),
-    );
+    expect(call).toThrow(expect.objectContaining({ contract: 'collateralToken[0]' }));
   });
 
-  test("behavior: a hydrated Market input takes the params branch", () => {
+  test('behavior: a hydrated Market input takes the params branch', () => {
     const market = new Market({
       params: midnightMarket,
       totalUnits: 1_000_000n,
@@ -195,39 +179,34 @@ describe("validateMidnightReceiver", () => {
       validateMidnightReceiver({
         chainId,
         market,
-        field: "receiver",
+        field: 'receiver',
         receiver,
       });
 
     const loanCall = () => hydrated(midnightMarket.loanToken);
     expect(loanCall).toThrow(MidnightContractReceiverError);
-    expect(loanCall).toThrow(
-      expect.objectContaining({ contract: "loanToken" }),
-    );
+    expect(loanCall).toThrow(expect.objectContaining({ contract: 'loanToken' }));
 
-    const collateralCall = () =>
-      hydrated(midnightMarket.collateralParams[0]!.token);
+    const collateralCall = () => hydrated(midnightMarket.collateralParams[0]!.token);
     expect(collateralCall).toThrow(MidnightContractReceiverError);
-    expect(collateralCall).toThrow(
-      expect.objectContaining({ contract: "collateralToken[0]" }),
-    );
+    expect(collateralCall).toThrow(expect.objectContaining({ contract: 'collateralToken[0]' }));
 
     expect(() => hydrated(eoa)).not.toThrow();
   });
 
-  test("behavior: an ordinary account passes", () => {
+  test('behavior: an ordinary account passes', () => {
     expect(() => validate(eoa)).not.toThrow();
     expect(() =>
       validateMidnightReceiver({
         chainId,
         market: midnightMarket,
-        field: "referralFeeRecipient",
+        field: 'referralFeeRecipient',
         receiver: eoa,
       }),
     ).not.toThrow();
   });
 
-  test("behavior: a chain missing some Midnight registry keys accepts an EOA", () => {
+  test('behavior: a chain missing some Midnight registry keys accepts an EOA', () => {
     const sparseAddresses = getChainAddresses(ChainId.TempoMainnet);
     expect(sparseAddresses.ecrecoverRatifier).toBeUndefined();
     expect(sparseAddresses.setterRatifier).toBeUndefined();
@@ -236,7 +215,7 @@ describe("validateMidnightReceiver", () => {
       validateMidnightReceiver({
         chainId: ChainId.TempoMainnet,
         market: midnightMarket,
-        field: "receiver",
+        field: 'receiver',
         receiver: eoa,
       }),
     ).not.toThrow();
@@ -244,7 +223,7 @@ describe("validateMidnightReceiver", () => {
       validateMidnightReceiver({
         chainId: ChainId.TempoMainnet,
         market: midnightMarket,
-        field: "receiver",
+        field: 'receiver',
         receiver: getAddress(sparseAddresses.midnightBundlesV2!),
       }),
     ).toThrow(MidnightContractReceiverError);

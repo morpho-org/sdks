@@ -20,12 +20,12 @@ function prepare(offer: IOffer) {
 Use offers addressed to the intended ratifier deployment. The route tag selects
 SDK behavior; it is not evidence of an onchain deployment's identity or approval.
 
-| Route | Input entries | Normalized entries | Root authorization |
-| --- | --- | --- | --- |
-| `ecrecover` | Standard offers or groups | `OfferStruct` | Ecrecover signature |
-| `setter` | Standard offers or groups | `OfferStruct` | Setter approval |
-| `priceV1` | `{ offer, allowedTaker? }` | `PriceRatifierV1LeafStruct` | Price V1 approval |
-| `rateV1` | `{ offer, rate, allowedTaker? }` | `RateRatifierV1LeafStruct` | Rate V1 approval |
+| Route       | Input entries                    | Normalized entries          | Root authorization  |
+| ----------- | -------------------------------- | --------------------------- | ------------------- |
+| `ecrecover` | Standard offers or groups        | `OfferStruct`               | Ecrecover signature |
+| `setter`    | Standard offers or groups        | `OfferStruct`               | Setter approval     |
+| `priceV1`   | `{ offer, allowedTaker? }`       | `PriceRatifierV1LeafStruct` | Price V1 approval   |
+| `rateV1`    | `{ offer, rate, allowedTaker? }` | `RateRatifierV1LeafStruct`  | Rate V1 approval    |
 
 All trees expose `root`, `height`, `leaves`, `offers`, `entries`, `paddedOffers`,
 `proof(index)`, and `mempoolValidate(options)`. `entries` includes padding and the
@@ -140,10 +140,10 @@ aliases to their canonical namespaces.
 
 Ecrecover and Setter maintain two APIs side by side:
 
-| API | Accepted tree input | Status |
-| --- | --- | --- |
+| API                                              | Accepted tree input                                   | Status                |
+| ------------------------------------------------ | ----------------------------------------------------- | --------------------- |
 | `EcrecoverRatifierUtils` / `SetterRatifierUtils` | Legacy offers, groups, untagged trees and descriptors | Deprecated, preserved |
-| `EcrecoverRatifier` / `SetterRatifier` | Matching tagged tree or `TreeSnapshot` | New API |
+| `EcrecoverRatifier` / `SetterRatifier`           | Matching tagged tree or `TreeSnapshot`                | New API               |
 
 The tree-consuming methods (`typedData`, `digest`, `sign`, `ratifierData`, and
 `ratify`, as applicable) have independent `*Request` types in the new API. The

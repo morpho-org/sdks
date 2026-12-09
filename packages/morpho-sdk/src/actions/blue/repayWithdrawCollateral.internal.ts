@@ -1,8 +1,7 @@
-import {
-  parseBlueMarket,
-  parseNativeFunding,
-  parseUint256,
-} from "../../helpers/parse.js";
+import type { BlueOperationInput } from './common.js';
+import type { BlueRepayWithdrawCollateralParams } from './repayWithdrawCollateral.js';
+
+import { parseBlueMarket, parseNativeFunding, parseUint256 } from '../../helpers/parse.js';
 import {
   type BlueRepayWithdrawCollateralAction,
   InputExceedsMaxError,
@@ -10,19 +9,14 @@ import {
   MutuallyExclusiveRepayAmountsError,
   NonPositiveInputError,
   type Transaction,
-} from "../../types/index.js";
-import type { BlueOperationInput } from "./common.js";
-import {
-  getBlueBundlesV1ReferralFeeAssets,
-  parseBlueBundlesV1Common,
-} from "./common.js";
-import { encodeBlueRepayWithdrawCollateral } from "./encode.js";
-import type { BlueRepayWithdrawCollateralParams } from "./repayWithdrawCollateral.js";
+} from '../../types/index.js';
+import { getBlueBundlesV1ReferralFeeAssets, parseBlueBundlesV1Common } from './common.js';
+import { encodeBlueRepayWithdrawCollateral } from './encode.js';
 import {
   bindBlueRepaySignatures,
   parseBlueRepaySignatureFunding,
   validateBlueRepaySignatureLegs,
-} from "./signatures.js";
+} from './signatures.js';
 
 declare const blueRepayBrand: unique symbol;
 /** Complete repay params, including covered funding and exclusive legs. @internal */
@@ -39,19 +33,14 @@ export interface BlueRepayInput extends BlueOperationInput {
 }
 
 /** Constructs the complete raw repay operation, preserving signature and funding precedence. @internal */
-export const parseBlueRepayWithdrawCollateral = (
-  params: BlueRepayWithdrawCollateralParams,
-) => {
+export const parseBlueRepayWithdrawCollateral = (params: BlueRepayWithdrawCollateralParams) => {
   const marketParams = parseBlueMarket(params.market.marketParams);
   const amounts = {
-    repayAssets: parseUint256("repayAssets", params.args.repayAssets),
-    repayShares: parseUint256("repayShares", params.args.repayShares),
-    maxRepayAssets: parseUint256("maxRepayAssets", params.args.maxRepayAssets),
-    collateralAssets: parseUint256(
-      "collateralAssets",
-      params.args.collateralAssets,
-    ),
-    maxLtv: parseUint256("maxLtv", params.args.maxLtv),
+    repayAssets: parseUint256('repayAssets', params.args.repayAssets),
+    repayShares: parseUint256('repayShares', params.args.repayShares),
+    maxRepayAssets: parseUint256('maxRepayAssets', params.args.maxRepayAssets),
+    collateralAssets: parseUint256('collateralAssets', params.args.collateralAssets),
+    maxLtv: parseUint256('maxLtv', params.args.maxLtv),
   };
   const mode = parseBlueRepayMode(marketParams, amounts);
   const cap = parseBlueRepayCap(mode, amounts.maxRepayAssets);
@@ -76,10 +65,7 @@ export const parseBlueRepayWithdrawCollateral = (
     hasRepay: mode.hasRepay,
     minimumRepayAssets:
       amounts.repayAssets +
-      getBlueBundlesV1ReferralFeeAssets(
-        amounts.repayAssets,
-        normalized.referralFeePct,
-      ),
+      getBlueBundlesV1ReferralFeeAssets(amounts.repayAssets, normalized.referralFeePct),
   };
   const maxRepayAssets = parseBlueRepayCoverage(legs, cap);
   const value = parseNativeFunding({
@@ -118,10 +104,7 @@ export const parseBlueRepayMode = (
   }
   const hasRepay = repayAssets > 0n || repayShares > 0n;
   if (!hasRepay && collateralAssets === 0n) {
-    throw new NonPositiveInputError(
-      "repayAssets, repayShares, or collateralAssets",
-      0n,
-    );
+    throw new NonPositiveInputError('repayAssets, repayShares, or collateralAssets', 0n);
   }
   const result = { hasRepay, collateralAssets };
   return result;
@@ -129,15 +112,15 @@ export const parseBlueRepayMode = (
 
 /** Parses active/inactive funding-cap rules. @internal */
 export const parseBlueRepayCap = (
-  mode: Pick<ReturnType<typeof parseBlueRepayMode>, "hasRepay">,
+  mode: Pick<ReturnType<typeof parseBlueRepayMode>, 'hasRepay'>,
   maxRepayAssets: ReturnType<typeof parseUint256>,
 ) => {
   if (mode.hasRepay && maxRepayAssets === 0n) {
-    throw new NonPositiveInputError("maxRepayAssets", maxRepayAssets);
+    throw new NonPositiveInputError('maxRepayAssets', maxRepayAssets);
   }
   if (!mode.hasRepay && maxRepayAssets > 0n) {
     throw new InputExceedsMaxError({
-      field: "maxRepayAssets",
+      field: 'maxRepayAssets',
       value: maxRepayAssets,
       max: 0n,
     });
@@ -151,10 +134,7 @@ export const parseBlueRepayCoverage = (
   maxRepayAssets: ReturnType<typeof parseBlueRepayCap>,
 ) => {
   if (legs.minimumRepayAssets > maxRepayAssets) {
-    throw new MaxRepayAssetsBelowRepayAssetsError(
-      maxRepayAssets,
-      legs.minimumRepayAssets,
-    );
+    throw new MaxRepayAssetsBelowRepayAssetsError(maxRepayAssets, legs.minimumRepayAssets);
   }
   return maxRepayAssets;
 };
@@ -163,8 +143,8 @@ export const parseBlueRepayCoverage = (
 export const buildBlueRepayWithdrawCollateral = (
   parsed: BlueRepayInput,
   signatures: Pick<
-    BlueRepayWithdrawCollateralParams["args"],
-    "requirementSignature" | "authorizationSignature"
+    BlueRepayWithdrawCollateralParams['args'],
+    'requirementSignature' | 'authorizationSignature'
   > & { readonly signatureFunding?: boolean } = {},
 ): Readonly<Transaction<BlueRepayWithdrawCollateralAction>> => {
   const maxRepayAssets = parseBlueRepaySignatureFunding(parsed, signatures);

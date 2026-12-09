@@ -1,10 +1,11 @@
-import { Market } from "@morpho-org/blue-sdk";
-import { fetchMarket } from "../fetch/index.js";
+import { Market } from '@morpho-org/blue-sdk';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+import { fetchMarket } from '../fetch/index.js';
+
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace Market {
-    let fetch: typeof fetchMarket;
+    export let fetch: typeof fetchMarket;
   }
 }
 

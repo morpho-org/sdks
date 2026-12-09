@@ -1,12 +1,8 @@
-import { getChainAddresses } from "@morpho-org/blue-sdk";
-import { vaultV2FactoryAbi } from "@morpho-org/morpho-sdk/abis";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import solc from "solc";
+import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { vaultV2FactoryAbi } from '@morpho-org/morpho-sdk/abis';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import solc from 'solc';
 import {
   encodeFunctionData,
   erc20Abi,
@@ -15,14 +11,12 @@ import {
   parseAbi,
   parseEventLogs,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { expect } from "vitest";
-import { ConsumerLimitViolationError } from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { expect } from 'vitest';
+
+import { ConsumerLimitViolationError } from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(mainnet, {
   forkUrl: getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
@@ -30,7 +24,7 @@ const test = createViemTest(mainnet, {
   forkBlockNumber: MAINNET_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof mainnet> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
@@ -64,57 +58,54 @@ contract CallerSensitiveToken {
     }
 }`;
 
-test("error: owner observations reject an understated quote for a caller-sensitive deposit asset", async ({
+test('error: owner observations reject an understated quote for a caller-sensitive deposit asset', async ({
   client,
 }) => {
   const output = JSON.parse(
     solc.compile(
       JSON.stringify({
-        language: "Solidity",
-        sources: { "Token.sol": { content: source } },
+        language: 'Solidity',
+        sources: { 'Token.sol': { content: source } },
         settings: {
-          evmVersion: "cancun",
-          outputSelection: { "*": { "*": ["evm.bytecode.object"] } },
+          evmVersion: 'cancun',
+          outputSelection: { '*': { '*': ['evm.bytecode.object'] } },
         },
       }),
     ),
   ) as {
-    contracts: Record<
-      string,
-      Record<string, { evm: { bytecode: { object: string } } }>
-    >;
+    contracts: Record<string, Record<string, { evm: { bytecode: { object: string } } }>>;
   };
   const receipt = await client.deployContractWait({
     abi: [],
     bytecode:
-      `0x${output.contracts["Token.sol"]!.CallerSensitiveToken!.evm.bytecode.object}` as Hex,
+      `0x${output.contracts['Token.sol']!.CallerSensitiveToken!.evm.bytecode.object}` as Hex,
   });
   const token = receipt.contractAddress!;
   const owner = client.account.address;
   const amount = 100n;
   await client.writeContract({
     address: token,
-    abi: parseAbi(["function mint(address account, uint256 amount)"]),
-    functionName: "mint",
+    abi: parseAbi(['function mint(address account, uint256 amount)']),
+    functionName: 'mint',
     args: [owner, amount],
   });
   const hash = await client.writeContract({
     address: getChainAddresses(mainnet.id).vaultV2Factory!,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [owner, token, zeroHash],
   });
   const vaultReceipt = await client.waitForTransactionReceipt({ hash });
   const [created] = parseEventLogs({
     abi: vaultV2FactoryAbi,
-    eventName: "CreateVaultV2",
+    eventName: 'CreateVaultV2',
     logs: vaultReceipt.logs,
   });
   const vault = created!.args.newVaultV2;
   await client.writeContract({
     address: token,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [vault, amount],
   });
   const transaction = {
@@ -122,7 +113,7 @@ test("error: owner observations reject an understated quote for a caller-sensiti
     to: vault,
     data: encodeFunctionData({
       abi: erc4626Abi,
-      functionName: "deposit",
+      functionName: 'deposit',
       args: [amount, owner],
     }),
   };
@@ -132,7 +123,7 @@ test("error: owner observations reject an understated quote for a caller-sensiti
     limits: {
       operations: [
         {
-          type: "vaultV2Deposit" as const,
+          type: 'vaultV2Deposit' as const,
           vault,
           quote: { assetsPaid, sharesMinted: 1n },
           slippageTolerance: 0n,
@@ -148,7 +139,7 @@ test("error: owner observations reject an understated quote for a caller-sensiti
     client.readContract({
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [owner],
       account: owner,
     });

@@ -1,11 +1,11 @@
 const toNumberish = (returnValue: bigint, initialValue: bigint | number) => {
-  if (typeof initialValue === "bigint") {
+  if (typeof initialValue === 'bigint') {
     return returnValue;
   }
   return Number(returnValue);
 };
 
-const UNITS = ["ms", "s", "min", "h", "d", "w", "mo", "y"] as const;
+const UNITS = ['ms', 's', 'min', 'h', 'd', 'w', 'mo', 'y'] as const;
 type TUnit = (typeof UNITS)[number];
 type TPeriod = {
   unit: TUnit;
@@ -14,9 +14,7 @@ type TPeriod = {
 
 type P = {
   /** Converts an integer duration, preserving the number or bigint input kind. */
-  [U in TUnit]: <T extends number | bigint>(
-    value: T,
-  ) => T extends number ? number : bigint;
+  [U in TUnit]: <T extends number | bigint>(value: T) => T extends number ? number : bigint;
 };
 
 type Converters = {
@@ -38,7 +36,6 @@ type Converters = {
  * `Time.mo.from.d(Time.d.from.y(1))` rather than `Time.mo.from.y(1)`.
  * `fromPeriod` follows the same integer-input and rounding rules.
  */
-// biome-ignore lint/complexity/noStaticOnlyClass: namespace-style API for unit converters
 export class Time {
   static ms: Converters;
   static s: Converters;
@@ -56,21 +53,21 @@ function convertFromLargerUnit(
 ) {
   switch (unitFrom) {
     /* v8 ignore next -- unitFrom cannot be ms in this larger-unit conversion branch. */
-    case "ms":
+    case 'ms':
       return value;
-    case "s":
+    case 's':
       return toNumberish(BigInt(value) * 1000n, value);
-    case "min":
+    case 'min':
       return toNumberish(Time[unit].from.s(BigInt(value)) * 60n, value);
-    case "h":
+    case 'h':
       return toNumberish(Time[unit].from.min(BigInt(value)) * 60n, value);
-    case "d":
+    case 'd':
       return toNumberish(Time[unit].from.h(BigInt(value)) * 24n, value);
-    case "w":
+    case 'w':
       return toNumberish(Time[unit].from.d(BigInt(value)) * 7n, value);
-    case "mo":
+    case 'mo':
       return toNumberish(Time[unit].from.d(BigInt(value)) * 31n, value);
-    case "y":
+    case 'y':
       return toNumberish(Time[unit].from.d(BigInt(value)) * 365n, value);
   }
 }
@@ -101,8 +98,7 @@ Object.defineProperties(
               if (iFrom > i) {
                 return [
                   unitFrom,
-                  (value: bigint | number) =>
-                    convertFromLargerUnit(value, { unit, unitFrom }),
+                  (value: bigint | number) => convertFromLargerUnit(value, { unit, unitFrom }),
                 ];
               }
               return [unitFrom, (value: bigint | number) => value];
@@ -147,7 +143,7 @@ export namespace Time {
    * ```
    */
   export function toPeriod(periodLike: PeriodLike): Period {
-    if (typeof periodLike === "object") {
+    if (typeof periodLike === 'object') {
       return periodLike;
     }
     return {

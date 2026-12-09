@@ -2,11 +2,8 @@ import {
   InputExceedsMaxError,
   InvalidBigIntInputError,
   NegativeInputError,
-} from "../types/error.js";
-import {
-  DEFAULT_MAX_REALLOCATION_PENALTY,
-  MAX_REALLOCATION_PENALTY,
-} from "./constant.js";
+} from '../types/error.js';
+import { DEFAULT_MAX_REALLOCATION_PENALTY, MAX_REALLOCATION_PENALTY } from './constant.js';
 
 /**
  * Resolves an omitted reallocation penalty bound and validates its runtime type and range.
@@ -18,17 +15,16 @@ import {
  * @internal
  */
 export const resolveMaxPenalty = (value: unknown): bigint => {
-  const penalty =
-    value === undefined ? DEFAULT_MAX_REALLOCATION_PENALTY : value;
-  if (typeof penalty !== "bigint") {
-    throw new InvalidBigIntInputError("maxPenalty", penalty);
+  const penalty = value === undefined ? DEFAULT_MAX_REALLOCATION_PENALTY : value;
+  if (typeof penalty !== 'bigint') {
+    throw new InvalidBigIntInputError('maxPenalty', penalty);
   }
   if (penalty < 0n) {
-    throw new NegativeInputError("maxPenalty", penalty);
+    throw new NegativeInputError('maxPenalty', penalty);
   }
   if (penalty > MAX_REALLOCATION_PENALTY) {
     throw new InputExceedsMaxError({
-      field: "maxPenalty",
+      field: 'maxPenalty',
       value: penalty,
       max: MAX_REALLOCATION_PENALTY,
     });

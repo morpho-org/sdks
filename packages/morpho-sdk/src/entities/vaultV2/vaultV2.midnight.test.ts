@@ -1,35 +1,33 @@
-import { AccrualVaultV2, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { erc20Abi } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+import { AccrualVaultV2, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { erc20Abi } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   IN_KIND_ADAPTER,
   IN_KIND_USER,
   IN_KIND_VAULT,
   inKindMarketParams,
   inKindVaultV2Data,
-} from "../../../test/fixtures/inKindRedeem.js";
-import { withMidnightAdapter } from "../../../test/fixtures/vaultV2Midnight.js";
-import { morphoViemExtension } from "../../client/index.js";
-import {
-  previewVaultV2ForceWithdraw,
-  previewVaultV2InKindRedeem,
-} from "../../helpers/index.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { withMidnightAdapter } from '../../../test/fixtures/vaultV2Midnight.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { previewVaultV2ForceWithdraw, previewVaultV2InKindRedeem } from '../../helpers/index.js';
 import {
   InputExceedsMaxError,
   VaultV2SingleAdapterRequiredError,
   VaultV2UnsupportedExitAdapterError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 const vaultFor = () =>
   createMockClient(mainnet)
     .client.extend(morphoViemExtension())
     .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
 
-describe("MorphoVaultV2 with a Midnight adapter", () => {
-  test("default: deposit builds when the Midnight adapter is not the liquidity adapter", () => {
+describe('MorphoVaultV2 with a Midnight adapter', () => {
+  test('default: deposit builds when the Midnight adapter is not the liquidity adapter', () => {
     const tx = vaultFor()
       .deposit({
         amount: 100n,
@@ -38,10 +36,10 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       })
       .buildTx();
 
-    expect(tx.to).toBe(getChainAddress(mainnet.id, "bundles.vaultBundlesV1"));
+    expect(tx.to).toBe(getChainAddress(mainnet.id, 'bundles.vaultBundlesV1'));
   });
 
-  test("error: InputExceedsMaxError for a deposit through a Midnight liquidity adapter", () => {
+  test('error: InputExceedsMaxError for a deposit through a Midnight liquidity adapter', () => {
     expect(() =>
       vaultFor().deposit({
         amount: 100n,
@@ -53,19 +51,19 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: InputExceedsMaxError,
-        field: "amount",
+        field: 'amount',
         value: 100n,
         max: 0n,
       }),
     );
   });
 
-  test("error: InputExceedsMaxError tags nativeAmount for a native deposit through a Midnight liquidity adapter", () => {
+  test('error: InputExceedsMaxError tags nativeAmount for a native deposit through a Midnight liquidity adapter', () => {
     const midnightVault = withMidnightAdapter(inKindVaultV2Data(), {
       liquidity: true,
     });
     const vaultData = new AccrualVaultV2(
-      { ...midnightVault, asset: getChainAddress(mainnet.id, "wNative") },
+      { ...midnightVault, asset: getChainAddress(mainnet.id, 'wNative') },
       midnightVault.accrualLiquidityAdapter,
       midnightVault.accrualAdapters,
       midnightVault.assetBalance,
@@ -81,35 +79,32 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: InputExceedsMaxError,
-        field: "nativeAmount",
+        field: 'nativeAmount',
         value: 100n,
         max: 0n,
       }),
     );
   });
 
-  test("behavior: withdraw within idle assets builds through a Midnight liquidity adapter", () => {
+  test('behavior: withdraw within idle assets builds through a Midnight liquidity adapter', () => {
     const tx = vaultFor()
       .withdraw({
         amount: 50n,
         userAddress: IN_KIND_USER,
-        vaultData: withMidnightAdapter(
-          inKindVaultV2Data({ assetBalance: 50n }),
-          {
-            liquidity: true,
-          },
-        ),
+        vaultData: withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+          liquidity: true,
+        }),
       })
       .buildTx();
 
-    expect(tx.to).toBe(getChainAddress(mainnet.id, "bundles.vaultBundlesV1"));
+    expect(tx.to).toBe(getChainAddress(mainnet.id, 'bundles.vaultBundlesV1'));
   });
 
-  test("behavior: withdraw beyond idle assets builds when Blue is the liquidity adapter", () => {
+  test('behavior: withdraw beyond idle assets builds when Blue is the liquidity adapter', () => {
     const vaultData = withMidnightAdapter(
       inKindVaultV2Data({
         assetBalance: 50n,
-        liquidityAdapter: "sole",
+        liquidityAdapter: 'sole',
       }),
     );
     expect(vaultData.liquidityAdapter).toBe(IN_KIND_ADAPTER);
@@ -122,25 +117,22 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       })
       .buildTx();
 
-    expect(tx.to).toBe(getChainAddress(mainnet.id, "bundles.vaultBundlesV1"));
+    expect(tx.to).toBe(getChainAddress(mainnet.id, 'bundles.vaultBundlesV1'));
   });
 
-  test("error: InputExceedsMaxError for a withdraw beyond idle assets through a Midnight liquidity adapter", () => {
+  test('error: InputExceedsMaxError for a withdraw beyond idle assets through a Midnight liquidity adapter', () => {
     expect(() =>
       vaultFor().withdraw({
         amount: 51n,
         userAddress: IN_KIND_USER,
-        vaultData: withMidnightAdapter(
-          inKindVaultV2Data({ assetBalance: 50n }),
-          {
-            liquidity: true,
-          },
-        ),
+        vaultData: withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+          liquidity: true,
+        }),
       }),
     ).toThrow(
       expect.objectContaining({
         constructor: InputExceedsMaxError,
-        field: "amount",
+        field: 'amount',
         value: 51n,
         max: 50n,
       }),
@@ -148,19 +140,15 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
   });
 
   test("behavior: withdraw beyond idle assets builds within the Midnight liquidity market's withdrawable credit", () => {
-    const vaultData = withMidnightAdapter(
-      inKindVaultV2Data({ assetBalance: 50n }),
-      { liquidity: true, credit: 100n, withdrawable: 30n },
-    );
-    expect(
-      vaultData.accrualLiquidityAdapter?.maxWithdraw(vaultData.liquidityData)
-        .value,
-    ).toBe(30n);
+    const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+      liquidity: true,
+      credit: 100n,
+      withdrawable: 30n,
+    });
+    expect(vaultData.accrualLiquidityAdapter?.maxWithdraw(vaultData.liquidityData).value).toBe(30n);
 
-    const tx = vaultFor()
-      .withdraw({ amount: 80n, userAddress: IN_KIND_USER, vaultData })
-      .buildTx();
-    expect(tx.to).toBe(getChainAddress(mainnet.id, "bundles.vaultBundlesV1"));
+    const tx = vaultFor().withdraw({ amount: 80n, userAddress: IN_KIND_USER, vaultData }).buildTx();
+    expect(tx.to).toBe(getChainAddress(mainnet.id, 'bundles.vaultBundlesV1'));
     expect(() =>
       vaultFor().withdraw({
         amount: 81n,
@@ -170,7 +158,7 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: InputExceedsMaxError,
-        field: "amount",
+        field: 'amount',
         value: 81n,
         max: 80n,
       }),
@@ -178,12 +166,13 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
   });
 
   test("behavior: withdrawable credit of a market other than the liquidity data's is not withdrawable", () => {
-    const vaultData = withMidnightAdapter(
-      inKindVaultV2Data({ assetBalance: 50n }),
-      { liquidity: true, credit: 100n, withdrawable: 30n },
-    );
+    const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+      liquidity: true,
+      credit: 100n,
+      withdrawable: 30n,
+    });
     const withOtherData = new AccrualVaultV2(
-      { ...vaultData, liquidityData: "0x" },
+      { ...vaultData, liquidityData: '0x' },
       vaultData.accrualLiquidityAdapter,
       vaultData.accrualAdapters,
       vaultData.assetBalance,
@@ -200,12 +189,13 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
   });
 
   test("behavior: redeem requirements include the Midnight liquidity market's withdrawable credit", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ['Date'] });
     try {
-      const vaultData = withMidnightAdapter(
-        inKindVaultV2Data({ assetBalance: 50n }),
-        { liquidity: true, credit: 100n, withdrawable: 30n },
-      );
+      const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+        liquidity: true,
+        credit: 100n,
+        withdrawable: 30n,
+      });
       vi.setSystemTime(Number(vaultData.lastUpdate) * 1000);
       const handle = createMockClient(mainnet);
       const vault = handle.client
@@ -213,13 +203,13 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
         .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(vaultData);
       const shares = vaultData.toShares(80n);
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: 2n * shares,
       });
 
@@ -229,13 +219,13 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       await expect(
         vault
           .redeem({
-            shares: vaultData.toShares(81n, "Up"),
+            shares: vaultData.toShares(81n, 'Up'),
             userAddress: IN_KIND_USER,
           })
           .getRequirements(),
       ).rejects.toMatchObject({
         constructor: InputExceedsMaxError,
-        field: "shares",
+        field: 'shares',
         max: vaultData.toShares(80n),
       });
     } finally {
@@ -243,29 +233,28 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     }
   });
 
-  test("error: InputExceedsMaxError from redeem requirements beyond idle assets through a Midnight liquidity adapter", async () => {
+  test('error: InputExceedsMaxError from redeem requirements beyond idle assets through a Midnight liquidity adapter', async () => {
     const vault = vaultFor();
-    const vaultData = withMidnightAdapter(
-      inKindVaultV2Data({ assetBalance: 50n }),
-      { liquidity: true },
-    );
+    const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), {
+      liquidity: true,
+    });
     vi.spyOn(
       vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-      "getDataWithChainCheck",
+      'getDataWithChainCheck',
     ).mockResolvedValue(vaultData);
-    const shares = vaultData.toShares(51n, "Up");
+    const shares = vaultData.toShares(51n, 'Up');
 
     await expect(
       vault.redeem({ shares, userAddress: IN_KIND_USER }).getRequirements(),
     ).rejects.toMatchObject({
       constructor: InputExceedsMaxError,
-      field: "shares",
+      field: 'shares',
       value: shares,
       max: vaultData.toShares(50n),
     });
   });
 
-  test("behavior: redeem requirements allow shares worth more than idle assets when Blue is the liquidity adapter", async () => {
+  test('behavior: redeem requirements allow shares worth more than idle assets when Blue is the liquidity adapter', async () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -273,20 +262,20 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     const vaultData = withMidnightAdapter(
       inKindVaultV2Data({
         assetBalance: 50n,
-        liquidityAdapter: "sole",
+        liquidityAdapter: 'sole',
       }),
     );
-    const shares = vaultData.toShares(51n, "Up");
+    const shares = vaultData.toShares(51n, 'Up');
     expect(vaultData.liquidityAdapter).toBe(IN_KIND_ADAPTER);
     expect(vaultData.toAssets(shares)).toBeGreaterThan(vaultData.assetBalance);
     vi.spyOn(
       vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-      "getDataWithChainCheck",
+      'getDataWithChainCheck',
     ).mockResolvedValue(vaultData);
     mockRead(handle, {
       address: IN_KIND_VAULT,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result: shares,
     });
 
@@ -295,8 +284,8 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     ).resolves.toEqual([]);
   });
 
-  test("behavior: redeem requirements accept shares worth exactly the idle assets and reject 1 wei more through a Midnight liquidity adapter", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  test('behavior: redeem requirements accept shares worth exactly the idle assets and reject 1 wei more through a Midnight liquidity adapter', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     try {
       // The clock is frozen at the snapshot's `lastUpdate`, so accrual leaves the share price unchanged.
       const shares = 49n;
@@ -308,27 +297,24 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       mockRead(handle, {
         address: IN_KIND_VAULT,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result: shares,
       });
       const redeemWithIdle = (assetBalance: bigint) => {
-        const vaultData = withMidnightAdapter(
-          inKindVaultV2Data({ assetBalance }),
-          { liquidity: true },
-        );
+        const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance }), {
+          liquidity: true,
+        });
         vi.spyOn(
           vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-          "getDataWithChainCheck",
+          'getDataWithChainCheck',
         ).mockResolvedValue(vaultData);
-        return vault
-          .redeem({ shares, userAddress: IN_KIND_USER })
-          .getRequirements();
+        return vault.redeem({ shares, userAddress: IN_KIND_USER }).getRequirements();
       };
 
       await expect(redeemWithIdle(exactIdle)).resolves.toEqual([]);
       await expect(redeemWithIdle(exactIdle - 1n)).rejects.toMatchObject({
         constructor: InputExceedsMaxError,
-        field: "shares",
+        field: 'shares',
         value: shares,
       });
     } finally {
@@ -336,8 +322,8 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
     }
   });
 
-  test("error: redeem requirements compare idle assets after accruing interest through a Midnight liquidity adapter", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  test('error: redeem requirements compare idle assets after accruing interest through a Midnight liquidity adapter', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     try {
       const base = inKindVaultV2Data({ assetBalance: 50n });
       const stale = new AccrualVaultV2(
@@ -357,7 +343,7 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
       const vault = vaultFor();
       vi.spyOn(
         vault as unknown as { getDataWithChainCheck: typeof vault.getData },
-        "getDataWithChainCheck",
+        'getDataWithChainCheck',
       ).mockResolvedValue(vaultData);
       const shares = vaultData.toShares(50n);
 
@@ -367,7 +353,7 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
         vault.redeem({ shares, userAddress: IN_KIND_USER }).getRequirements(),
       ).rejects.toMatchObject({
         constructor: InputExceedsMaxError,
-        field: "shares",
+        field: 'shares',
         value: shares,
         max: accrued.toShares(accrued.assetBalance),
       });
@@ -378,20 +364,17 @@ describe("MorphoVaultV2 with a Midnight adapter", () => {
 
   test.each([
     {
-      label: "a vault mixing Blue and Midnight adapters",
+      label: 'a vault mixing Blue and Midnight adapters',
       sole: false,
       error: VaultV2SingleAdapterRequiredError,
     },
     {
-      label: "a sole Midnight adapter",
+      label: 'a sole Midnight adapter',
       sole: true,
       error: VaultV2UnsupportedExitAdapterError,
     },
-  ])("error: $error.name from exits on $label", ({ sole, error }) => {
-    const vaultData = withMidnightAdapter(
-      inKindVaultV2Data({ assetBalance: 50n }),
-      { sole },
-    );
+  ])('error: $error.name from exits on $label', ({ sole, error }) => {
+    const vaultData = withMidnightAdapter(inKindVaultV2Data({ assetBalance: 50n }), { sole });
     const vault = vaultFor();
 
     expect(() =>

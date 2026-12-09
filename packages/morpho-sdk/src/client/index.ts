@@ -1,1 +1,1 @@
-export * from "./morphoViemExtension.js";
+export * from './morphoViemExtension.js';

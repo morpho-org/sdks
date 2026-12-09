@@ -7,21 +7,15 @@ import {
   MarketUtils,
   MathLib,
   ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   type Market as MidnightMarket,
   type MarketInput as MidnightMarketInput,
   MarketUtils as MidnightMarketUtils,
-} from "@morpho-org/midnight-sdk";
-import { isDefined, isHexEqual } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  isAddress,
-  isAddressEqual,
-  maxUint128,
-  maxUint256,
-  zeroAddress,
-} from "viem";
+} from '@morpho-org/midnight-sdk';
+import { isDefined, isHexEqual } from '@morpho-org/morpho-ts';
+import { type Address, isAddress, isAddressEqual, maxUint128, maxUint256, zeroAddress } from 'viem';
+
 import {
   AccrualPositionUserMismatchError,
   AddressMismatchError,
@@ -58,17 +52,17 @@ import {
   WithdrawExceedsSupplyError,
   WithdrawMakesPositionUnhealthyError,
   WithdrawSharesExceedSupplyError,
-} from "../types/index.js";
-import { computeMidnightPostWithdrawalCollateral } from "./computeMidnightPostWithdrawalCollateral.js";
+} from '../types/index.js';
+import { computeMidnightPostWithdrawalCollateral } from './computeMidnightPostWithdrawalCollateral.js';
 import {
   MAX_SLIPPAGE_TOLERANCE,
   MIDNIGHT_MIN_BORROW_TIME_TO_MATURITY,
   VAULT_DEPOSIT_MAX_DEADLINE_SECONDS,
-} from "./constant.js";
-import { getExecutionMaxLtv, getLtv, getSafeLtv } from "./ltv.js";
-import { resolveMaxPenalty } from "./reallocationPenalty.js";
-import { validateMidnightAddress } from "./validateMidnightAccount.js";
-import { validateMidnightReferralFeeCap } from "./validateMidnightBounds.js";
+} from './constant.js';
+import { getExecutionMaxLtv, getLtv, getSafeLtv } from './ltv.js';
+import { resolveMaxPenalty } from './reallocationPenalty.js';
+import { validateMidnightAddress } from './validateMidnightAccount.js';
+import { validateMidnightReferralFeeCap } from './validateMidnightBounds.js';
 
 /**
  * Rejects a reference time that is not a bigint, so a serialized timestamp fails with a typed
@@ -79,8 +73,8 @@ import { validateMidnightReferralFeeCap } from "./validateMidnightBounds.js";
  * @internal
  */
 export function validateReferenceTime(now: bigint): void {
-  if (typeof now !== "bigint") {
-    throw new InvalidBigIntInputError("now", now);
+  if (typeof now !== 'bigint') {
+    throw new InvalidBigIntInputError('now', now);
   }
 }
 
@@ -97,10 +91,7 @@ export function validateReferenceTime(now: bigint): void {
  */
 export function validateVaultDepositDeadline(
   deadline: bigint,
-  {
-    now,
-    field = "deadline",
-  }: { now: bigint; field?: "deadline" | "expiresAt" },
+  { now, field = 'deadline' }: { now: bigint; field?: 'deadline' | 'expiresAt' },
 ): void {
   // Reject a non-bigint clock so the window sum below cannot become string concatenation.
   validateReferenceTime(now);
@@ -155,7 +146,7 @@ export const validateUint256Field = (field: string, value: bigint): void => {
  * @internal
  */
 export const validateMarketParamsId = (
-  marketParams: InputMarketParams & Pick<MarketParams, "id">,
+  marketParams: InputMarketParams & Pick<MarketParams, 'id'>,
 ): void => {
   const derivedId = MarketUtils.getMarketId(marketParams);
   if (marketParams.id !== derivedId) {
@@ -176,9 +167,9 @@ export const validateMarketParamsId = (
  */
 export const validateDeadline = (deadline: bigint): void => {
   if (deadline <= 0n) {
-    throw new NonPositiveInputError("deadline", deadline);
+    throw new NonPositiveInputError('deadline', deadline);
   }
-  validateUint256Field("deadline", deadline);
+  validateUint256Field('deadline', deadline);
 };
 
 /**
@@ -206,7 +197,7 @@ export const validateReferralFee = (params: {
 } => {
   const referralFeePct = params.referralFeePct ?? 0n;
   if (referralFeePct < 0n) {
-    throw new NegativeInputError("referralFeePct", referralFeePct);
+    throw new NegativeInputError('referralFeePct', referralFeePct);
   }
   if (referralFeePct >= MathLib.WAD) {
     throw new ReferralFeePctExceededError(referralFeePct);
@@ -236,15 +227,18 @@ export const validateReferralFee = (params: {
  * @example
  * ```ts
  * import { validateMidnightMarketChainId } from "@morpho-org/morpho-sdk";
+ * import type { MarketInput } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import { base } from "viem/chains";
  *
- * validateMidnightMarketChainId(marketParams, 8453);
+ * declare const market: MarketInput; // Midnight market params or hydrated market state.
+ * validateMidnightMarketChainId(market, base.id);
  * ```
  */
 export const validateMidnightMarketChainId = (
   market: MidnightMarketInput,
   chainId: number,
 ): void => {
-  const marketParams = "params" in market ? market.params : market;
+  const marketParams = 'params' in market ? market.params : market;
   validateChainId(Number(marketParams.chainId), chainId);
 };
 
@@ -272,20 +266,14 @@ export const validateMidnightMarketChainId = (
  *   `userAddress`.
  * @example
  * ```ts
- * import { createWalletClient, http } from "viem";
- * import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
- * import { mainnet } from "viem/chains";
+ * import type { Address, WalletClient } from "viem";
  * import { validateUserAddress } from "@morpho-org/morpho-sdk";
  *
- * const account = privateKeyToAccount(generatePrivateKey());
- * const walletClient = createWalletClient({
- *   account,
- *   chain: mainnet,
- *   transport: http(),
- * });
+ * declare const walletClient: WalletClient;
+ * declare const userAddress: Address;
  *
  * // Inside a `sign()` flow, before producing a typed-data signature:
- * validateUserAddress(walletClient.account?.address, account.address);
+ * validateUserAddress(walletClient.account?.address, userAddress);
  * // Passes when the connected account equals the expected signer;
  * // throws if the wallet has no account or signs for a different address.
  * ```
@@ -295,7 +283,7 @@ export function validateUserAddress(
   userAddress: Address,
 ): asserts clientAccountAddress is Address {
   if (clientAccountAddress === undefined) {
-    throw new MissingClientPropertyError("account");
+    throw new MissingClientPropertyError('account');
   }
   if (!isAddressEqual(clientAccountAddress, userAddress)) {
     throw new AddressMismatchError(clientAccountAddress, userAddress);
@@ -408,16 +396,8 @@ export const getMidnightMaxSafeDebt = (params: {
       throw new MissingMarketPriceError(params.market.id);
     }
 
-    const collateralValue = MathLib.mulDivDown(
-      amount,
-      price,
-      ORACLE_PRICE_SCALE,
-    );
-    maxSafeDebt += MathLib.mulDivDown(
-      collateralValue,
-      getSafeLtv(collateral.lltv),
-      MathLib.WAD,
-    );
+    const collateralValue = MathLib.mulDivDown(amount, price, ORACLE_PRICE_SCALE);
+    maxSafeDebt += MathLib.mulDivDown(collateralValue, getSafeLtv(collateral.lltv), MathLib.WAD);
   }
 
   return maxSafeDebt;
@@ -527,24 +507,23 @@ export const validateMidnightRepayWithdrawCollateralPosition = (params: {
 }): void => {
   const { marketData, positionData, repay, collateralWithdrawals } = params;
   const { debt } = positionData;
-  const { postCollateral, withdrawAmount } =
-    computeMidnightPostWithdrawalCollateral({
-      market: marketData.params,
-      marketId: marketData.id,
-      collateral: positionData.collateral,
-      withdrawals: collateralWithdrawals,
-    });
+  const { postCollateral, withdrawAmount } = computeMidnightPostWithdrawalCollateral({
+    market: marketData.params,
+    marketId: marketData.id,
+    collateral: positionData.collateral,
+    withdrawals: collateralWithdrawals,
+  });
   // The bundle must fill the whole assets target and the direct repay is capped at the debt, so a repay above it reverts `OutOfOffers()`.
-  if (repay.type === "assets" && repay.assets > debt) {
+  if (repay.type === 'assets' && repay.assets > debt) {
     throw new MidnightRepayExceedsDebtError({
-      field: "repay.assets",
+      field: 'repay.assets',
       value: repay.assets,
       debt,
     });
   }
-  if (repay.type === "full" && repay.maxBuyerAssets < debt) {
+  if (repay.type === 'full' && repay.maxBuyerAssets < debt) {
     throw new MidnightTakeTargetUnreachableError({
-      field: "repay.maxBuyerAssets",
+      field: 'repay.maxBuyerAssets',
       value: repay.maxBuyerAssets,
       limit: debt,
     });
@@ -556,8 +535,7 @@ export const validateMidnightRepayWithdrawCollateralPosition = (params: {
     market: marketData,
     collateral: postCollateral,
     collateralPrices: params.collateralPrices,
-    debt:
-      repay.type === "assets" && debt > repay.assets ? debt - repay.assets : 0n,
+    debt: repay.type === 'assets' && debt > repay.assets ? debt - repay.assets : 0n,
     withdrawAmount,
   });
 };
@@ -626,14 +604,8 @@ export const getPositionHealthMaxLtv = (params: {
   readonly lltv: bigint;
   readonly unboundedDeadline?: boolean;
 }): bigint => {
-  const {
-    positionData,
-    additionalCollateral,
-    borrowAmount,
-    marketId,
-    lltv,
-    unboundedDeadline,
-  } = params;
+  const { positionData, additionalCollateral, borrowAmount, marketId, lltv, unboundedDeadline } =
+    params;
   const { price } = positionData.market;
 
   if (!price) {
@@ -641,11 +613,7 @@ export const getPositionHealthMaxLtv = (params: {
   }
 
   const totalCollateralAfter = positionData.collateral + additionalCollateral;
-  const collateralValueAfter = MathLib.mulDivDown(
-    totalCollateralAfter,
-    price,
-    ORACLE_PRICE_SCALE,
-  );
+  const collateralValueAfter = MathLib.mulDivDown(totalCollateralAfter, price, ORACLE_PRICE_SCALE);
 
   const safeLtv = getSafeLtv(lltv);
   const maxSafeBorrowAfter = MathLib.wMulDown(collateralValueAfter, safeLtv);
@@ -771,11 +739,11 @@ export const validateMidnightNativeAmount = (params: {
   if (nativeAmount === undefined || nativeAmount === 0n) {
     return { value: 0n, wrappedNative: zeroAddress };
   }
-  if (typeof nativeAmount !== "bigint") {
+  if (typeof nativeAmount !== 'bigint') {
     throw new InvalidMidnightNativeAmountTypeError(nativeAmount);
   }
   if (nativeAmount < 0n) {
-    throw new NegativeInputError("nativeAmount", nativeAmount);
+    throw new NegativeInputError('nativeAmount', nativeAmount);
   }
 
   const { wNative } = getChainAddresses(chainId);
@@ -784,12 +752,11 @@ export const validateMidnightNativeAmount = (params: {
   }
   // Reject a malformed address before viem compares it with wNative.
   for (const pull of pulls) {
-    validateMidnightAddress("token", pull.token);
+    validateMidnightAddress('token', pull.token);
   }
 
   const wNativePulled = pulls.reduce(
-    (total, pull) =>
-      isAddressEqual(pull.token, wNative) ? total + pull.assets : total,
+    (total, pull) => (isAddressEqual(pull.token, wNative) ? total + pull.assets : total),
     0n,
   );
   const firstPull = pulls[0];
@@ -798,7 +765,7 @@ export const validateMidnightNativeAmount = (params: {
   }
   if (nativeAmount > wNativePulled) {
     throw new InputExceedsMaxError({
-      field: "nativeAmount",
+      field: 'nativeAmount',
       value: nativeAmount,
       max: wNativePulled,
     });
@@ -808,10 +775,7 @@ export const validateMidnightNativeAmount = (params: {
 };
 
 /** @internal Validates native funding against a vault's wrapped-native asset. */
-export const validateNativeVaultAsset = (
-  chainId: number,
-  vaultAsset: Address,
-): void => {
+export const validateNativeVaultAsset = (chainId: number, vaultAsset: Address): void => {
   const { wNative } = getChainAddresses(chainId);
   if (!isDefined(wNative)) {
     throw new ChainWNativeMissingError(chainId);
@@ -880,8 +844,7 @@ export const getPositionHealthAfterWithdrawMaxLtv = (params: {
   readonly marketId: MarketId;
   readonly unboundedDeadline?: boolean;
 }): bigint => {
-  const { positionData, withdrawAmount, lltv, marketId, unboundedDeadline } =
-    params;
+  const { positionData, withdrawAmount, lltv, marketId, unboundedDeadline } = params;
 
   if (!isHexEqual(positionData.marketId, marketId)) {
     throw new MarketIdMismatchError(positionData.marketId, marketId);
@@ -906,11 +869,7 @@ export const getPositionHealthAfterWithdrawMaxLtv = (params: {
   }
 
   const collateralAfter = positionData.collateral - withdrawAmount;
-  const collateralValueAfter = MathLib.mulDivDown(
-    collateralAfter,
-    price,
-    ORACLE_PRICE_SCALE,
-  );
+  const collateralValueAfter = MathLib.mulDivDown(collateralAfter, price, ORACLE_PRICE_SCALE);
 
   const safeLtv = getSafeLtv(lltv);
   const maxSafeBorrowAfter = MathLib.wMulDown(collateralValueAfter, safeLtv);
@@ -1013,14 +972,14 @@ export const validateRepayShares = (params: {
 };
 
 /** Plain allocation fields shared by reallocation validation and stored withdrawal plans. @internal */
-export type BlueReallocationInput = Omit<VaultV2BlueReallocation, "from"> & {
+export type BlueReallocationInput = Omit<VaultV2BlueReallocation, 'from'> & {
   readonly from:
     | {
-        readonly type: "market";
+        readonly type: 'market';
         readonly adapter: Address;
         readonly marketParams: Readonly<InputMarketParams>;
       }
-    | Extract<VaultV2BlueReallocation["from"], { type: "idle" }>;
+    | Extract<VaultV2BlueReallocation['from'], { type: 'idle' }>;
 };
 
 /** @internal */
@@ -1046,10 +1005,7 @@ export const validateVaultV2BlueReallocations = (
 
     const penaltyKey = reallocation.vault.toLowerCase();
     const expectedPenalty = penaltyByVault.get(penaltyKey);
-    if (
-      expectedPenalty !== undefined &&
-      expectedPenalty !== reallocation.penalty
-    ) {
+    if (expectedPenalty !== undefined && expectedPenalty !== reallocation.penalty) {
       throw new InconsistentReallocationPenaltyError({
         vault: reallocation.vault,
         expected: expectedPenalty,
@@ -1058,14 +1014,8 @@ export const validateVaultV2BlueReallocations = (
     }
     penaltyByVault.set(penaltyKey, reallocation.penalty);
 
-    if (
-      sourceMarketId !== undefined &&
-      compareMarketIds(sourceMarketId, targetMarketId) === 0
-    ) {
-      throw new ReallocationWithdrawalOnTargetMarketError(
-        reallocation.vault,
-        sourceMarketId,
-      );
+    if (sourceMarketId !== undefined && compareMarketIds(sourceMarketId, targetMarketId) === 0) {
+      throw new ReallocationWithdrawalOnTargetMarketError(reallocation.vault, sourceMarketId);
     }
   }
 };
@@ -1089,7 +1039,7 @@ export const validateVaultV2BlueReallocations = (
  */
 export const validateSlippageTolerance = (slippageTolerance: bigint): void => {
   if (slippageTolerance < 0n) {
-    throw new NegativeInputError("slippageTolerance", slippageTolerance);
+    throw new NegativeInputError('slippageTolerance', slippageTolerance);
   }
   if (slippageTolerance > MAX_SLIPPAGE_TOLERANCE) {
     throw new ExcessiveSlippageToleranceError(slippageTolerance);
@@ -1180,25 +1130,22 @@ function assertReallocationShape(reallocation: BlueReallocationInput): void {
   // `withdrawals`/`fee`) with a typed, instructive error instead of a raw
   // TypeError or a misleading `to.adapter` address error.
   if (
-    typeof reallocation !== "object" ||
+    typeof reallocation !== 'object' ||
     reallocation === null ||
-    "withdrawals" in reallocation ||
-    "fee" in reallocation
+    'withdrawals' in reallocation ||
+    'fee' in reallocation
   ) {
     throw new InvalidVaultV2BlueReallocationShapeError();
   }
-  if (
-    typeof reallocation.vault !== "string" ||
-    !isAddress(reallocation.vault)
-  ) {
-    throw new InvalidReallocationAddressError("vault");
+  if (typeof reallocation.vault !== 'string' || !isAddress(reallocation.vault)) {
+    throw new InvalidReallocationAddressError('vault');
   }
   if (
     reallocation.to == null ||
-    typeof reallocation.to.adapter !== "string" ||
+    typeof reallocation.to.adapter !== 'string' ||
     !isAddress(reallocation.to.adapter)
   ) {
-    throw new InvalidReallocationAddressError("to.adapter");
+    throw new InvalidReallocationAddressError('to.adapter');
   }
 }
 
@@ -1211,13 +1158,13 @@ function resolveReallocationSourceMarketId(
     throw new InvalidReallocationSourceTypeError(undefined);
   }
   const sourceType: string | undefined = source.type;
-  if (sourceType !== "market" && sourceType !== "idle") {
+  if (sourceType !== 'market' && sourceType !== 'idle') {
     throw new InvalidReallocationSourceTypeError(sourceType);
   }
   let sourceMarketId: MarketId | undefined;
-  if (source.type === "market") {
-    if (typeof source.adapter !== "string" || !isAddress(source.adapter)) {
-      throw new InvalidReallocationAddressError("from.adapter");
+  if (source.type === 'market') {
+    if (typeof source.adapter !== 'string' || !isAddress(source.adapter)) {
+      throw new InvalidReallocationAddressError('from.adapter');
     }
     if (
       source.marketParams == null ||
@@ -1225,9 +1172,9 @@ function resolveReallocationSourceMarketId(
       !isAddress(source.marketParams.collateralToken) ||
       !isAddress(source.marketParams.oracle) ||
       !isAddress(source.marketParams.irm) ||
-      typeof source.marketParams.lltv !== "bigint"
+      typeof source.marketParams.lltv !== 'bigint'
     ) {
-      throw new InvalidReallocationSourceTypeError("market", "marketParams");
+      throw new InvalidReallocationSourceTypeError('market', 'marketParams');
     }
     sourceMarketId = MarketUtils.getMarketId(source.marketParams);
   }
@@ -1236,26 +1183,23 @@ function resolveReallocationSourceMarketId(
 }
 
 /** Checks asset ABI bounds and the caller's penalty bound. @internal */
-function assertReallocationAmounts(
-  reallocation: BlueReallocationInput,
-  maxPenalty: bigint,
-): void {
+function assertReallocationAmounts(reallocation: BlueReallocationInput, maxPenalty: bigint): void {
   if (reallocation.penalty < 0n) {
-    throw new NegativeInputError("reallocation.penalty", reallocation.penalty);
+    throw new NegativeInputError('reallocation.penalty', reallocation.penalty);
   }
   if (reallocation.penalty > maxPenalty) {
     throw new InputExceedsMaxError({
-      field: "reallocation.penalty",
+      field: 'reallocation.penalty',
       value: reallocation.penalty,
       max: maxPenalty,
     });
   }
   if (reallocation.assets <= 0n) {
-    throw new NonPositiveInputError("reallocation.assets", reallocation.assets);
+    throw new NonPositiveInputError('reallocation.assets', reallocation.assets);
   }
   if (reallocation.assets > maxUint128) {
     throw new InputExceedsMaxError({
-      field: "reallocation.assets",
+      field: 'reallocation.assets',
       value: reallocation.assets,
       max: maxUint128,
     });

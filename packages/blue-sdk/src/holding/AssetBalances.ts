@@ -1,13 +1,13 @@
-import type { Token } from "../token/Token.js";
+import type { Token } from '../token/Token.js';
 
 /** Balance conversion category for a requested token and related peripheral tokens. */
 export type PeripheralBalanceType =
-  | "base" // The balance of the requested token (ETH for ETH, wstETH for wstETH).
-  | "wrapped" // The balance of the unwrapped token (none for DAI, stETH for wstETH).
-  | "staked-wrapped" // The balance of the unstaked token staked then wrapped (none for WETH, ETH for wstETH).
-  | "vault" // The balance of the underlying token deposited into the vault (none for WETH, WETH for re7WETH).
-  | "wrapped-vault" // The balance of the unwrapped token wrapped then deposited into the vault (none for sparkDAI, ETH for re7WETH).
-  | "unwrapped-staked-wrapped"; // The balance of the wrapped token unwrapped then staked then wrapped (none for sDAI, WETH for wstETH).
+  | 'base' // The balance of the requested token (ETH for ETH, wstETH for wstETH).
+  | 'wrapped' // The balance of the unwrapped token (none for DAI, stETH for wstETH).
+  | 'staked-wrapped' // The balance of the unstaked token staked then wrapped (none for WETH, ETH for wstETH).
+  | 'vault' // The balance of the underlying token deposited into the vault (none for WETH, WETH for re7WETH).
+  | 'wrapped-vault' // The balance of the unwrapped token wrapped then deposited into the vault (none for sparkDAI, ETH for re7WETH).
+  | 'unwrapped-staked-wrapped'; // The balance of the wrapped token unwrapped then staked then wrapped (none for sDAI, WETH for wstETH).
 
 /**
  * Represents the balance of a requested token and the balance quoted in the corresponding source token:
@@ -38,7 +38,7 @@ export interface PeripheralBalance {
 }
 
 /** Constructor input for `AssetBalances`. */
-export interface IAssetBalances extends Omit<PeripheralBalance, "type"> {}
+export interface IAssetBalances extends Omit<PeripheralBalance, 'type'> {}
 
 /** Aggregates balances across a requested token and related peripheral tokens. */
 export class AssetBalances {
@@ -51,13 +51,13 @@ export class AssetBalances {
    * The balance of each type of related tokens and the corresponding underlying balance.
    */
   public allocations: { base: PeripheralBalance } & {
-    [T in Exclude<PeripheralBalanceType, "base">]?: PeripheralBalance;
+    [T in Exclude<PeripheralBalanceType, 'base'>]?: PeripheralBalance;
   };
 
   constructor(balance: IAssetBalances) {
     this.total = balance.dstAmount;
     this.allocations = {
-      base: { ...balance, type: "base" },
+      base: { ...balance, type: 'base' },
     };
   }
 

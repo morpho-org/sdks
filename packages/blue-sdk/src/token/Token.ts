@@ -1,8 +1,9 @@
-import { NATIVE_ADDRESS } from "../addresses.js";
-import { type ChainId, ChainUtils } from "../chain.js";
-import { MathLib, type RoundingDirection } from "../math/index.js";
-import type { Address, BigIntish } from "../types.js";
-import type { Eip5267Domain } from "./Eip5267Domain.js";
+import type { Address, BigIntish } from '../types.js';
+import type { Eip5267Domain } from './Eip5267Domain.js';
+
+import { NATIVE_ADDRESS } from '../addresses.js';
+import { type ChainId, ChainUtils } from '../chain.js';
+import { MathLib, type RoundingDirection } from '../math/index.js';
 
 /** Plain input shape for an ERC-20-like token. */
 export interface IToken {
@@ -52,14 +53,7 @@ export class Token implements IToken {
    */
   public price?: bigint;
 
-  constructor({
-    address,
-    name,
-    symbol,
-    decimals = 0,
-    price,
-    eip5267Domain,
-  }: IToken) {
+  constructor({ address, name, symbol, decimals = 0, price, eip5267Domain }: IToken) {
     this.address = address;
     this.name = name;
     this.symbol = symbol;
@@ -76,17 +70,12 @@ export class Token implements IToken {
    * Returns `undefined` iff the token's price is undefined.
    * @param amount The amount of USD to quote, scaled by WAD.
    */
-  fromUsd(amount: bigint, rounding: RoundingDirection = "Down") {
+  fromUsd(amount: bigint, rounding: RoundingDirection = 'Down') {
     if (this.price == null) {
       return;
     }
 
-    return MathLib.mulDiv(
-      amount,
-      10n ** BigInt(this.decimals),
-      this.price,
-      rounding,
-    );
+    return MathLib.mulDiv(amount, 10n ** BigInt(this.decimals), this.price, rounding);
   }
 
   /**
@@ -94,16 +83,11 @@ export class Token implements IToken {
    * Returns `undefined` iff the token's price is undefined.
    * @param amount The amount of tokens to quote, in the token's base units.
    */
-  toUsd(amount: bigint, rounding: RoundingDirection = "Down") {
+  toUsd(amount: bigint, rounding: RoundingDirection = 'Down') {
     if (this.price == null) {
       return;
     }
 
-    return MathLib.mulDiv(
-      amount,
-      this.price,
-      10n ** BigInt(this.decimals),
-      rounding,
-    );
+    return MathLib.mulDiv(amount, this.price, 10n ** BigInt(this.decimals), rounding);
   }
 }

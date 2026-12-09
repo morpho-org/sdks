@@ -1,4 +1,4 @@
-import { UnsupportedTransactionPlanVersionError } from "./error.js";
+import { UnsupportedTransactionPlanVersionError } from './error.js';
 
 /** @internal Rejects unsupported plan versions before interpreting stored fields. */
 export function validateTransactionPlanVersion(version: number): void {

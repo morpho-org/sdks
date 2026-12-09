@@ -1,19 +1,17 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  isRequirementApproval,
-  morphoViemExtension,
-} from "../../../src/index.js";
-import { SteakhouseUsdcVaultV1 } from "../../fixtures/vaultV1.js";
-import { KeyrockUsdcVaultV2 } from "../../fixtures/vaultV2.js";
-import { testInvariants } from "../../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../../helpers/vaultBundlesV1.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
-describe("Redeem VaultV2", () => {
-  test("should redeem 1K USDC in vaultV2", async ({ client }) => {
-    const shares = parseUnits("1000", 18);
+import { isRequirementApproval, morphoViemExtension } from '../../../src/index.js';
+import { SteakhouseUsdcVaultV1 } from '../../fixtures/vaultV1.js';
+import { KeyrockUsdcVaultV2 } from '../../fixtures/vaultV2.js';
+import { testInvariants } from '../../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../../helpers/vaultBundlesV1.js';
+
+describe('Redeem VaultV2', () => {
+  test('should redeem 1K USDC in vaultV2', async ({ client }) => {
+    const shares = parseUnits('1000', 18);
     await client.deal({
       erc20: KeyrockUsdcVaultV2.address,
       amount: shares,
@@ -39,7 +37,7 @@ describe("Redeem VaultV2", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         const tx = redeem.buildTx();
@@ -48,21 +46,15 @@ describe("Redeem VaultV2", () => {
       },
     });
 
-    expect(finalState.userSharesBalance).toEqual(
-      initialState.userSharesBalance - shares,
-    );
-    expect(finalState.userAssetBalance).toBeGreaterThan(
-      initialState.userAssetBalance,
-    );
-    expect(finalState.morphoAssetBalance).toBeLessThan(
-      initialState.morphoAssetBalance,
-    );
+    expect(finalState.userSharesBalance).toEqual(initialState.userSharesBalance - shares);
+    expect(finalState.userAssetBalance).toBeGreaterThan(initialState.userAssetBalance);
+    expect(finalState.morphoAssetBalance).toBeLessThan(initialState.morphoAssetBalance);
   });
 
-  test("behavior: pays the exact referral fee and leaves the user the net proceeds", async ({
+  test('behavior: pays the exact referral fee and leaves the user the net proceeds', async ({
     client,
   }) => {
-    const shares = parseUnits("1000", 18);
+    const shares = parseUnits('1000', 18);
     const referralFeePct = MathLib.WAD / 10n;
     const referralFeeRecipient = SteakhouseUsdcVaultV1.address;
     await client.deal({
@@ -97,7 +89,7 @@ describe("Redeem VaultV2", () => {
         expect(requirements).toHaveLength(1);
         const approval = requirements[0];
         if (!isRequirementApproval(approval)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approval);
         await client.sendTransaction(redeem.buildTx());
@@ -115,16 +107,11 @@ describe("Redeem VaultV2", () => {
       initialState.morphoAssetBalance -
       finalState.morphoAssetBalance;
     const referralFeeAssets = finalReferralBalance - initialReferralBalance;
-    const netAssets =
-      finalState.userAssetBalance - initialState.userAssetBalance;
+    const netAssets = finalState.userAssetBalance - initialState.userAssetBalance;
 
-    expect(finalState.userSharesBalance).toBe(
-      initialState.userSharesBalance - shares,
-    );
+    expect(finalState.userSharesBalance).toBe(initialState.userSharesBalance - shares);
     expect(referralFeeAssets).toBeGreaterThan(0n);
-    expect(referralFeeAssets).toBe(
-      MathLib.mulDivDown(grossAssets, referralFeePct, MathLib.WAD),
-    );
+    expect(referralFeeAssets).toBe(MathLib.mulDivDown(grossAssets, referralFeePct, MathLib.WAD));
     expect(netAssets).toBe(grossAssets - referralFeeAssets);
   });
 });

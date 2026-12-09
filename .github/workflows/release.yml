@@ -260,15 +260,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PATH: /usr/bin:/bin
-          BASH_ENV: ""
-          ENV: ""
-          LD_PRELOAD: ""
-          LD_LIBRARY_PATH: ""
+          BASH_ENV: ''
+          ENV: ''
+          LD_PRELOAD: ''
+          LD_LIBRARY_PATH: ''
           GIT_CONFIG_GLOBAL: /dev/null
-          GIT_CONFIG_NOSYSTEM: "1"
-          GIT_CONFIG_COUNT: "0"
-          GIT_CONFIG_PARAMETERS: ""
-          GIT_EXEC_PATH: ""
+          GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_COUNT: '0'
+          GIT_CONFIG_PARAMETERS: ''
+          GIT_EXEC_PATH: ''
           GH_CONFIG_DIR: ${{ runner.temp }}/gh-config
           GH_HOST: github.com
         run: |

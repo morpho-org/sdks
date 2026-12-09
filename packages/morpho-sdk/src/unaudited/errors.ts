@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem";
+import type { Address, Hex } from 'viem';
 
 /**
  * Thrown when a Midnight adapter market order names the zero address as its MidnightAdapter or its vault, or as the
@@ -8,8 +8,9 @@ import type { Address, Hex } from "viem";
  *
  * @example
  * ```ts
- * import { MidnightAdapterZeroAddressError, midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterZeroAddressError, midnightAdapterSell, type MidnightAdapterSellParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const params: MidnightAdapterSellParams;
  * try {
  *   midnightAdapterSell(params);
  * } catch (error) {
@@ -24,11 +25,7 @@ export class MidnightAdapterZeroAddressError extends Error {
    *   read as idle funding, or the entity's `userAddress`, which can never be an allocator.
    */
   public constructor(
-    public readonly field:
-      | "adapter"
-      | "vault"
-      | "funding.adapter"
-      | "userAddress" = "adapter",
+    public readonly field: 'adapter' | 'vault' | 'funding.adapter' | 'userAddress' = 'adapter',
   ) {
     super(
       {
@@ -36,13 +33,13 @@ export class MidnightAdapterZeroAddressError extends Error {
           'Midnight adapter "adapter" cannot be the zero address. Provide the MidnightAdapter of the vault.',
         vault:
           'Midnight adapter "vault" cannot be the zero address. Pass the Vault V2 the adapter allocates for.',
-        "funding.adapter":
+        'funding.adapter':
           'Midnight adapter buy "funding.adapter" cannot be the zero address. Use { type: "idle" } to pay from the vault\'s idle assets, or name another adapter of the vault.',
         userAddress:
           'Midnight adapter order "userAddress" cannot be the zero address. Pass the allocator account that will send the transaction.',
       }[field],
     );
-    this.name = "MidnightAdapterZeroAddressError";
+    this.name = 'MidnightAdapterZeroAddressError';
   }
 }
 
@@ -54,8 +51,9 @@ export class MidnightAdapterZeroAddressError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterInvalidVariantError, midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterInvalidVariantError, midnightAdapterSell, type MidnightAdapterSellParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const params: MidnightAdapterSellParams;
  * try {
  *   midnightAdapterSell(params);
  * } catch (error) {
@@ -69,17 +67,17 @@ export class MidnightAdapterInvalidVariantError extends Error {
    * @param value - Runtime value supplied for the field.
    */
   public constructor(
-    public readonly field: "target.type" | "funding.type",
+    public readonly field: 'target.type' | 'funding.type',
     public readonly value: unknown,
   ) {
     super(
       `Midnight adapter "${field}" must be ${
-        field === "target.type"
+        field === 'target.type'
           ? '"assets" or "units"'
           : '"idle", "midnightMarket", "morphoMarketV1Adapter", "morphoVaultV1Adapter" or "midnightAdapter"'
       }, got "${String(value)}". Pick one of the supported variants.`,
     );
-    this.name = "MidnightAdapterInvalidVariantError";
+    this.name = 'MidnightAdapterInvalidVariantError';
   }
 }
 
@@ -92,8 +90,9 @@ export class MidnightAdapterInvalidVariantError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterSelfFundingError, midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterSelfFundingError, midnightAdapterBuy, type MidnightAdapterBuyParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const params: MidnightAdapterBuyParams;
  * try {
  *   midnightAdapterBuy(params);
  * } catch (error) {
@@ -103,7 +102,7 @@ export class MidnightAdapterInvalidVariantError extends Error {
  */
 export class MidnightAdapterSelfFundingError extends Error {
   /** Input field that names the order's own adapter. */
-  public readonly field = "funding.adapter";
+  public readonly field = 'funding.adapter';
 
   /**
    * @param adapter - The order's MidnightAdapter, also named as the funding adapter.
@@ -112,7 +111,7 @@ export class MidnightAdapterSelfFundingError extends Error {
     super(
       `Midnight adapter buy "funding.adapter" is the order's own adapter "${adapter}". Use { type: "midnightMarket" } to withdraw repaid credit from a market of this adapter, or name another adapter of the vault.`,
     );
-    this.name = "MidnightAdapterSelfFundingError";
+    this.name = 'MidnightAdapterSelfFundingError';
   }
 }
 
@@ -124,8 +123,9 @@ export class MidnightAdapterSelfFundingError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterFundingLoanTokenMismatchError, midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterFundingLoanTokenMismatchError, midnightAdapterBuy, type MidnightAdapterBuyParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const params: MidnightAdapterBuyParams;
  * try {
  *   midnightAdapterBuy(params);
  * } catch (error) {
@@ -145,7 +145,7 @@ export class MidnightAdapterFundingLoanTokenMismatchError extends Error {
     super(
       `Midnight adapter buy funding market lends "${actual}", expected the order's loan token "${expected}". Fund the buy from a market of the vault's asset.`,
     );
-    this.name = "MidnightAdapterFundingLoanTokenMismatchError";
+    this.name = 'MidnightAdapterFundingLoanTokenMismatchError';
   }
 }
 
@@ -158,8 +158,9 @@ export class MidnightAdapterFundingLoanTokenMismatchError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterSameMarketFundingError, midnightAdapterBuy } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterSameMarketFundingError, midnightAdapterBuy, type MidnightAdapterBuyParams } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const params: MidnightAdapterBuyParams;
  * try {
  *   midnightAdapterBuy(params);
  * } catch (error) {
@@ -169,7 +170,7 @@ export class MidnightAdapterFundingLoanTokenMismatchError extends Error {
  */
 export class MidnightAdapterSameMarketFundingError extends Error {
   /** Input field that names the order's own market. */
-  public readonly field = "funding.market";
+  public readonly field = 'funding.market';
 
   /**
    * @param marketId - Midnight market id of the order, also named as the funding market.
@@ -178,7 +179,7 @@ export class MidnightAdapterSameMarketFundingError extends Error {
     super(
       `Midnight adapter buy "funding.market" is the order's own market "${marketId}". Use { type: "idle" } or withdraw repaid credit from another market.`,
     );
-    this.name = "MidnightAdapterSameMarketFundingError";
+    this.name = 'MidnightAdapterSameMarketFundingError';
   }
 }
 
@@ -191,8 +192,10 @@ export class MidnightAdapterSameMarketFundingError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterSenderNotAllocatorError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterSenderNotAllocatorError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["sell"]>[0];
  * try {
  *   await entity.sell(params).getRequirements();
  * } catch (error) {
@@ -222,7 +225,7 @@ export class MidnightAdapterSenderNotAllocatorError extends Error {
     super(
       `Sender "${account}" is not an allocator of vault "${vault}" on chain "${chainId}". Send the order from an allocator of the vault, or have its curator add this account as an allocator.`,
     );
-    this.name = "MidnightAdapterSenderNotAllocatorError";
+    this.name = 'MidnightAdapterSenderNotAllocatorError';
     this.vault = vault;
     this.account = account;
     this.chainId = chainId;
@@ -238,8 +241,10 @@ export class MidnightAdapterSenderNotAllocatorError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterBundleNotAllocatorError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterBundleNotAllocatorError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["buy"]>[0];
  * try {
  *   await entity.buy(params).getRequirements();
  * } catch (error) {
@@ -269,7 +274,7 @@ export class MidnightAdapterBundleNotAllocatorError extends Error {
     super(
       `MidnightAdapterBundlesV1 "${account}" is not an allocator of vault "${vault}" on chain "${chainId}". Have the vault's curator make the bundle an allocator before sending the order.`,
     );
-    this.name = "MidnightAdapterBundleNotAllocatorError";
+    this.name = 'MidnightAdapterBundleNotAllocatorError';
     this.vault = vault;
     this.account = account;
     this.chainId = chainId;
@@ -286,8 +291,10 @@ export class MidnightAdapterBundleNotAllocatorError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterNotAllocatorError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterNotAllocatorError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["buy"]>[0];
  * try {
  *   await entity.buy(params).getRequirements();
  * } catch (error) {
@@ -317,7 +324,7 @@ export class MidnightAdapterNotAllocatorError extends Error {
     super(
       `MidnightAdapter "${account}" is not an allocator of vault "${vault}" on chain "${chainId}". Have the vault's curator make the adapter an allocator before sending the order; for a sell, the sentinel role also suffices. A sell meant to fill only at par needs no adapter role: retry it with an empty takeableOffers.`,
     );
-    this.name = "MidnightAdapterNotAllocatorError";
+    this.name = 'MidnightAdapterNotAllocatorError';
     this.vault = vault;
     this.account = account;
     this.chainId = chainId;
@@ -332,8 +339,10 @@ export class MidnightAdapterNotAllocatorError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterVaultMismatchError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterVaultMismatchError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["sell"]>[0];
  * try {
  *   await entity.sell(params).getRequirements();
  * } catch (error) {
@@ -367,7 +376,7 @@ export class MidnightAdapterVaultMismatchError extends Error {
     super(
       `MidnightAdapter "${adapter}" on chain "${chainId}" belongs to vault "${actual}", expected "${expected}". Create the entity with the adapter of the vault you allocate for, or with the adapter's parent vault as "vault".`,
     );
-    this.name = "MidnightAdapterVaultMismatchError";
+    this.name = 'MidnightAdapterVaultMismatchError';
     this.adapter = adapter;
     this.expected = expected;
     this.actual = actual;
@@ -386,8 +395,10 @@ export class MidnightAdapterVaultMismatchError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterInsufficientCreditError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterInsufficientCreditError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["sell"]>[0];
  * try {
  *   await entity.sell(params).getRequirements();
  * } catch (error) {
@@ -426,7 +437,7 @@ export class MidnightAdapterInsufficientCreditError extends Error {
     super(
       `MidnightAdapter "${adapter}" holds ${available} credit units on market "${marketId}" on chain "${chainId}", below the ${required} the sell needs. Sell at most the adapter's credit, or sell from a market where it holds credit.`,
     );
-    this.name = "MidnightAdapterInsufficientCreditError";
+    this.name = 'MidnightAdapterInsufficientCreditError';
     this.adapter = adapter;
     this.marketId = marketId;
     this.required = required;
@@ -445,8 +456,10 @@ export class MidnightAdapterInsufficientCreditError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterInsufficientParLiquidityError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterInsufficientParLiquidityError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["sell"]>[0];
  * try {
  *   await entity.sell({ ...params, takeableOffers: [] }).getRequirements();
  * } catch (error) {
@@ -486,7 +499,7 @@ export class MidnightAdapterInsufficientParLiquidityError extends Error {
     super(
       `MidnightAdapter "${adapter}" can withdraw ${available} credit units at par on market "${marketId}" on chain "${chainId}", below the ${required} the sell needs without offers. Pass takeable offers to sell the rest, or lower the target.`,
     );
-    this.name = "MidnightAdapterInsufficientParLiquidityError";
+    this.name = 'MidnightAdapterInsufficientParLiquidityError';
     this.adapter = adapter;
     this.marketId = marketId;
     this.required = required;
@@ -503,8 +516,10 @@ export class MidnightAdapterInsufficientParLiquidityError extends Error {
  *
  * @example
  * ```ts
- * import { MidnightAdapterInsufficientIdleError } from "@morpho-org/morpho-sdk/unaudited";
+ * import { MidnightAdapterInsufficientIdleError, type MorphoVaultV2MidnightAdapter } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const entity: MorphoVaultV2MidnightAdapter;
+ * declare const params: Parameters<MorphoVaultV2MidnightAdapter["buy"]>[0];
  * try {
  *   await entity.buy(params).getRequirements();
  * } catch (error) {
@@ -542,7 +557,7 @@ export class MidnightAdapterInsufficientIdleError extends Error {
     super(
       `Vault "${vault}" holds ${available} idle "${token}" on chain "${chainId}", below the ${required} the buy pays. Lower target.assets, or fund the buy from another adapter or from repaid credit on another market.`,
     );
-    this.name = "MidnightAdapterInsufficientIdleError";
+    this.name = 'MidnightAdapterInsufficientIdleError';
     this.vault = vault;
     this.token = token;
     this.required = required;

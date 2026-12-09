@@ -1,25 +1,24 @@
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
-import type { Client, Hex } from "viem";
-import {
-  midnightCancelOffers,
-  parseMidnightCancelOffers,
-} from "../../actions/midnight/cancelOffers.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
+import type { Client, Hex } from 'viem';
+
+import { deepFreeze, Time } from '@morpho-org/morpho-ts';
+
 import type {
   MidnightCancelOffersAction,
   ReferenceTimestampParams,
   Transaction,
-} from "../../types/index.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import type { Action, TransactionPlan } from "../types.js";
+} from '../../types/index.js';
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import { validateSignaturelessMidnightAction } from "./authorization.js";
+  midnightCancelOffers,
+  parseMidnightCancelOffers,
+} from '../../actions/midnight/cancelOffers.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { validateSignaturelessMidnightAction } from './authorization.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -36,10 +35,8 @@ import { validateSignaturelessMidnightAction } from "./authorization.js";
  * ```
  */
 export interface MidnightCancelOffersPlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Nonempty list of distinct 32-byte offer groups, cancelled in list order. */
   readonly groups: readonly Hex[];
@@ -124,7 +121,7 @@ export async function prepareMidnightCancelOffers(
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
-    [{ role: "midnight", address: parsed.midnight }],
+    [{ role: 'midnight', address: parsed.midnight }],
     chainCheck,
   );
   return deepFreeze({
@@ -135,10 +132,10 @@ export async function prepareMidnightCancelOffers(
     ...(calldataOrigin && { calldataOrigin }),
     steps: [
       {
-        id: "midnightCancelOffers",
-        label: "Cancel Midnight offers",
+        id: 'midnightCancelOffers',
+        label: 'Cancel Midnight offers',
         action: {
-          type: "midnightCancelOffers",
+          type: 'midnightCancelOffers',
           inputs: { chainId, account, groups: [...parsed.groups] },
         },
       },
@@ -156,12 +153,12 @@ export function validateMidnightCancelOffersPlanAction(
   const inputs = getPlanObject(action.inputs, inputsPath);
   validatePlanFields(inputs, {
     path: inputsPath,
-    fields: { groups: "array" },
+    fields: { groups: 'array' },
   });
   for (const [index, group] of (inputs.groups as unknown[]).entries()) {
     validatePlanField(group, {
       path: `${inputsPath}.groups[${index}]`,
-      type: "bytes32",
+      type: 'bytes32',
     });
   }
   // Midnight never consumes a signature reference.
@@ -170,7 +167,7 @@ export function validateMidnightCancelOffersPlanAction(
 
 /** @internal Encodes the stored cancellation through the same action as `cancelOffers`. */
 export function buildMidnightCancelOffers(
-  action: Extract<Action, { type: "midnightCancelOffers" }>,
+  action: Extract<Action, { type: 'midnightCancelOffers' }>,
 ): Readonly<Transaction<MidnightCancelOffersAction>> {
   const { chainId, account, groups } = action.inputs;
   return midnightCancelOffers({ chainId, groups, onBehalf: account });

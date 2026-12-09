@@ -1,8 +1,8 @@
-import type { BigIntish } from "@morpho-org/morpho-ts";
-import type { Address, Hash, Hex } from "viem";
+import type { BigIntish } from '@morpho-org/morpho-ts';
+import type { Address, Hash, Hex } from 'viem';
 
-import type { OfferStruct } from "../offers/Offer.js";
-import type { Payload } from "../signatures/Payload.js";
+import type { OfferStruct } from '../offers/Offer.js';
+import type { Payload } from '../signatures/Payload.js';
 
 /**
  * Fetch implementation used by Midnight API helpers.
@@ -15,7 +15,7 @@ export type MidnightApiFetch = typeof fetch;
  * The SDK owns `method` and `body`; callers can still pass headers, abort
  * signals, credentials, cache settings, and other fetch options.
  */
-export type MidnightApiRequestOptions = Omit<RequestInit, "method" | "body">;
+export type MidnightApiRequestOptions = Omit<RequestInit, 'method' | 'body'>;
 
 /**
  * Shared configuration for Midnight API calls.
@@ -37,25 +37,24 @@ export type MidnightApiConstructorConfig = string | URL | MidnightApiConfig;
 /**
  * Removes shared instance configuration keys from a parameter union.
  */
-export type MidnightApiClientParams<Params extends MidnightApiConfig> =
-  Params extends unknown ? Omit<Params, keyof MidnightApiConfig> : never;
+export type MidnightApiClientParams<Params extends MidnightApiConfig> = Params extends unknown
+  ? Omit<Params, keyof MidnightApiConfig>
+  : never;
 
 /**
  * Book side accepted by Midnight API book routes.
  */
-export type MidnightApiBookSide = "asks" | "bids";
+export type MidnightApiBookSide = 'asks' | 'bids';
 
 /**
  * Book list sort field accepted by the Midnight API.
  */
-export type MidnightApiBookSortField = "id" | "ask" | "bid" | "maturity";
+export type MidnightApiBookSortField = 'id' | 'ask' | 'bid' | 'maturity';
 
 /**
  * One Midnight API book sort term. Prefix with `-` for descending order.
  */
-export type MidnightApiBookSortTerm =
-  | MidnightApiBookSortField
-  | `-${MidnightApiBookSortField}`;
+export type MidnightApiBookSortTerm = MidnightApiBookSortField | `-${MidnightApiBookSortField}`;
 
 /**
  * Book list sort input. Strings are forwarded as comma-separated API sort keys.
@@ -242,41 +241,41 @@ export interface FetchTakeableOffersParams extends MidnightApiConfig {
  * `MempoolPayloadValidationRule` lists known Midnight mempool validation rules.
  */
 export const MempoolPayloadValidationRule = {
-  MinOfferAssetsUsd: "min_offer_assets_usd",
-  PayloadVersion: "payload_version",
-  PayloadFrame: "payload_frame",
-  PayloadGzipLength: "payload_gzip_length",
-  PayloadSuffixTooLarge: "payload_suffix_too_large",
-  PayloadDecompression: "payload_decompression",
-  PayloadAbiDecode: "payload_abi_decode",
-  EmptyPayload: "empty_payload",
-  MaxOffersPerTree: "max_offers_per_tree",
-  DuplicateOfferHash: "duplicate_offer_hash",
-  UnsupportedChain: "unsupported_chain",
-  MarketChainMismatch: "market_chain_mismatch",
-  Maturity: "maturity",
-  LoanToken: "loan_token",
-  CollateralToken: "collateral_token",
-  Oracle: "oracle",
-  MarketTriplet: "market_triplet",
-  RcfThreshold: "rcf_threshold",
-  CollateralLltv: "collateral_lltv",
-  MaxLif: "max_lif",
-  MaxCollaterals: "max_collaterals",
-  AmountMissing: "amount_missing",
-  AmountConflict: "amount_conflict",
-  MinTick: "min_tick",
-  MaxTick: "max_tick",
-  TickSpacing: "tick_spacing",
-  MinDuration: "min_duration",
-  Ratifier: "ratifier",
-  MixedMaker: "mixed_maker",
-  MixedRatifier: "mixed_ratifier",
-  GroupIdentity: "group_identity",
-  GroupConsistency: "group_consistency",
-  NonEmptyCallback: "non_empty_callback",
-  BuyEmptyCallback: "buy_empty_callback",
-  SellEmptyCallback: "sell_empty_callback",
+  MinOfferAssetsUsd: 'min_offer_assets_usd',
+  PayloadVersion: 'payload_version',
+  PayloadFrame: 'payload_frame',
+  PayloadGzipLength: 'payload_gzip_length',
+  PayloadSuffixTooLarge: 'payload_suffix_too_large',
+  PayloadDecompression: 'payload_decompression',
+  PayloadAbiDecode: 'payload_abi_decode',
+  EmptyPayload: 'empty_payload',
+  MaxOffersPerTree: 'max_offers_per_tree',
+  DuplicateOfferHash: 'duplicate_offer_hash',
+  UnsupportedChain: 'unsupported_chain',
+  MarketChainMismatch: 'market_chain_mismatch',
+  Maturity: 'maturity',
+  LoanToken: 'loan_token',
+  CollateralToken: 'collateral_token',
+  Oracle: 'oracle',
+  MarketTriplet: 'market_triplet',
+  RcfThreshold: 'rcf_threshold',
+  CollateralLltv: 'collateral_lltv',
+  MaxLif: 'max_lif',
+  MaxCollaterals: 'max_collaterals',
+  AmountMissing: 'amount_missing',
+  AmountConflict: 'amount_conflict',
+  MinTick: 'min_tick',
+  MaxTick: 'max_tick',
+  TickSpacing: 'tick_spacing',
+  MinDuration: 'min_duration',
+  Ratifier: 'ratifier',
+  MixedMaker: 'mixed_maker',
+  MixedRatifier: 'mixed_ratifier',
+  GroupIdentity: 'group_identity',
+  GroupConsistency: 'group_consistency',
+  NonEmptyCallback: 'non_empty_callback',
+  BuyEmptyCallback: 'buy_empty_callback',
+  SellEmptyCallback: 'sell_empty_callback',
 } as const satisfies Readonly<Record<string, string>>;
 
 /**
@@ -298,7 +297,7 @@ export type MempoolPayloadValidationRule =
 export type MempoolPayloadValidationIssueDetails =
   | {
       /** Identifies details for the `min_offer_assets_usd` rule. */
-      readonly type: "minOfferAssetsUsd";
+      readonly type: 'minOfferAssetsUsd';
       /** Loan token of the first offer below its configured minimum. */
       readonly loanToken: Address;
       /** Configured minimum in raw loan-token assets. */
@@ -306,7 +305,7 @@ export type MempoolPayloadValidationIssueDetails =
     }
   | {
       /** Identifies details whose schema is not known by this SDK version. */
-      readonly type: "unknown";
+      readonly type: 'unknown';
       /** Unmodified JSON value returned by the API. */
       readonly raw: unknown;
     };
@@ -506,7 +505,7 @@ export interface MidnightApiTakeableOffersResult {
 }
 
 /** @internal HTTP method owned by Midnight API helpers. */
-type ApiMethod = "GET" | "POST";
+type ApiMethod = 'GET' | 'POST';
 
 /** @internal Query values serializable by Midnight API helpers. */
 type QueryValue =

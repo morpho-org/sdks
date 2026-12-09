@@ -1,4 +1,4 @@
-import { maxUint128 } from "viem";
+import { maxUint128 } from 'viem';
 
 /**
  * Centibip scale used by settlement fees.
@@ -176,7 +176,7 @@ export const TIME_TO_MAX_LIF = 60n * 60n;
  * ```
  */
 export const COLLATERAL_PARAMS_TYPEHASH =
-  "0x39ed3f928d24fd00574b1a02aba9c2483abcf5d9a3a366118c9a5aa29885b841";
+  '0x39ed3f928d24fd00574b1a02aba9c2483abcf5d9a3a366118c9a5aa29885b841';
 
 /**
  * HashLib market typehash.
@@ -188,8 +188,7 @@ export const COLLATERAL_PARAMS_TYPEHASH =
  * console.log(MARKET_TYPEHASH);
  * ```
  */
-export const MARKET_TYPEHASH =
-  "0x510b3862f3816a109c9340b76972e8a30984246be06e034ae12ed2934220391a";
+export const MARKET_TYPEHASH = '0x510b3862f3816a109c9340b76972e8a30984246be06e034ae12ed2934220391a';
 
 /**
  * HashLib offer typehash.
@@ -201,8 +200,7 @@ export const MARKET_TYPEHASH =
  * console.log(OFFER_TYPEHASH);
  * ```
  */
-export const OFFER_TYPEHASH =
-  "0x9905214264a9fb7b6cc1b0e33db7a04687c6e4185a84755d29914314aa9d8906";
+export const OFFER_TYPEHASH = '0x9905214264a9fb7b6cc1b0e33db7a04687c6e4185a84755d29914314aa9d8906';
 
 /**
  * HashLib PriceRatifierV1 offer typehash.
@@ -215,7 +213,7 @@ export const OFFER_TYPEHASH =
  * ```
  */
 export const PRICE_RATIFIER_V1_OFFER_TYPEHASH =
-  "0x62a94097fbcb9b56e3cf7b4f7bb075b49540b1364815434ff4b16bc4decb303d";
+  '0x62a94097fbcb9b56e3cf7b4f7bb075b49540b1364815434ff4b16bc4decb303d';
 
 /**
  * HashLib RateRatifierV1 offer typehash.
@@ -228,7 +226,7 @@ export const PRICE_RATIFIER_V1_OFFER_TYPEHASH =
  * ```
  */
 export const RATE_RATIFIER_V1_OFFER_TYPEHASH =
-  "0x8e0f9c17bf7e919b5f22e8c6c4e787905f45864a4be441067bbd2e65b35c3de1";
+  '0x8e0f9c17bf7e919b5f22e8c6c4e787905f45864a4be441067bbd2e65b35c3de1';
 
 /**
  * EcrecoverRatifier EIP-712 domain typehash.
@@ -241,4 +239,4 @@ export const RATE_RATIFIER_V1_OFFER_TYPEHASH =
  * ```
  */
 export const EIP712_DOMAIN_TYPEHASH =
-  "0x47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218";
+  '0x47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218';

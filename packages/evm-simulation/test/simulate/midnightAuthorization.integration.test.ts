@@ -1,17 +1,13 @@
-import { midnightSupplyCollateral } from "@morpho-org/morpho-sdk";
+import { midnightSupplyCollateral } from '@morpho-org/morpho-sdk';
 import {
   midnightAbi,
   midnightBundlesV2Abi,
   midnightEcrecoverAuthorizerAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import { MarketParams } from "@morpho-org/morpho-sdk/midnight/entities";
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/abis';
+import { MarketParams } from '@morpho-org/morpho-sdk/midnight/entities';
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -27,17 +23,12 @@ import {
   toHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  toSimulationLimits,
-  UnexpectedMidnightAuthorizationError,
-} from "../../src/index.js";
-import {
-  simulateOrThrow,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { toSimulationLimits, UnexpectedMidnightAuthorizationError } from '../../src/index.js';
+import { simulateOrThrow, simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -45,26 +36,20 @@ const test = createViemTest(base, {
   forkBlockNumber: BASE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const ecrecoverAuthorizer = getChainAddress(
-  ChainId.BaseMainnet,
-  "ecrecoverAuthorizer",
-);
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const rateRatifier = getChainAddress(ChainId.BaseMainnet, "rateRatifierV1");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const UNKNOWN: Address = "0x0000000000000000000000000000000000000Bad";
-const OTHER_OWNER: Address = "0x8888888888888888888888888888888888888888";
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const ecrecoverAuthorizer = getChainAddress(ChainId.BaseMainnet, 'ecrecoverAuthorizer');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const rateRatifier = getChainAddress(ChainId.BaseMainnet, 'rateRatifierV1');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const UNKNOWN: Address = '0x0000000000000000000000000000000000000Bad';
+const OTHER_OWNER: Address = '0x8888888888888888888888888888888888888888';
 
 const market = new MarketParams({
   chainId: base.id,
@@ -101,7 +86,7 @@ const setIsAuthorized = ({
   to: midnight,
   data: encodeFunctionData({
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [authorized, isAuthorized, onBehalf],
   }),
 });
@@ -112,18 +97,14 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   // Returns a constant 1e36 price.
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
-  await client.deal({ erc20: wNative, amount: parseEther("10") });
+  await client.deal({ erc20: wNative, amount: parseEther('10') });
   await client.writeContract({
     account: client.account,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, maxUint256],
   });
   const seed = midnightSupplyCollateral({
@@ -140,7 +121,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
   const supply = midnightSupplyCollateral({
     chainId: base.id,
     market,
-    assets: parseEther("1"),
+    assets: parseEther('1'),
     onBehalf: user,
   });
   return {
@@ -151,10 +132,7 @@ const setUp = async (client: AnvilTestClient<typeof base>) => {
 };
 
 /** Authorize an operator on-chain before the simulated bundle. */
-const authorizeOnChain = async (
-  client: AnvilTestClient<typeof base>,
-  authorized: Address,
-) => {
+const authorizeOnChain = async (client: AnvilTestClient<typeof base>, authorized: Address) => {
   const tx = setIsAuthorized({
     from: client.account.address,
     authorized: authorized,
@@ -168,11 +146,11 @@ const authorizeOnChain = async (
 
 const authorizationTypes = {
   Authorization: [
-    { name: "authorizer", type: "address" },
-    { name: "authorized", type: "address" },
-    { name: "isAuthorized", type: "bool" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
+    { name: 'authorizer', type: 'address' },
+    { name: 'authorized', type: 'address' },
+    { name: 'isAuthorized', type: 'bool' },
+    { name: 'nonce', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' },
   ],
 } as const;
 
@@ -186,7 +164,7 @@ const typedAuthorization = ({
   readonly authorized?: Address;
 }) => ({
   domain: { chainId: base.id, verifyingContract: ecrecoverAuthorizer },
-  primaryType: "Authorization" as const,
+  primaryType: 'Authorization' as const,
   types: authorizationTypes,
   message: {
     authorizer,
@@ -199,10 +177,7 @@ const typedAuthorization = ({
 
 const expectRejection = async (
   simulation: Promise<unknown>,
-  {
-    onBehalf,
-    authorized,
-  }: { readonly onBehalf: Address; readonly authorized: Address },
+  { onBehalf, authorized }: { readonly onBehalf: Address; readonly authorized: Address },
 ) => {
   const error = await simulation.then(
     () => undefined,
@@ -214,26 +189,19 @@ const expectRejection = async (
   expect(isAddressEqual(error.authorized, authorized)).toBe(true);
 };
 
-describe.sequential("simulate Midnight authorization allowlist — Base fork", () => {
-  test("rejects a direct Midnight grant to an unknown operator", async ({
-    client,
-  }) => {
+describe.sequential('simulate Midnight authorization allowlist — Base fork', () => {
+  test('rejects a direct Midnight grant to an unknown operator', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     await expectRejection(
       simulateOrThrow(configFor(client), {
-        transactions: [
-          supply,
-          setIsAuthorized({ from: user, authorized: UNKNOWN }),
-        ],
+        transactions: [supply, setIsAuthorized({ from: user, authorized: UNKNOWN })],
         limits,
       }),
       { onBehalf: user, authorized: UNKNOWN },
     );
   });
 
-  test("allows a ratifier grant only for a make-borrow collateral limit", async ({
-    client,
-  }) => {
+  test('allows a ratifier grant only for a make-borrow collateral limit', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     const ratifierGrant = setIsAuthorized({
       from: user,
@@ -241,8 +209,8 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     });
     const transactions = [supply, ratifierGrant];
     const operation = limits.operations[0];
-    if (operation?.type !== "midnightSupplyCollateral")
-      throw new Error("Expected a direct collateral-supply limit");
+    if (operation?.type !== 'midnightSupplyCollateral')
+      throw new Error('Expected a direct collateral-supply limit');
     await expectRejection(
       simulateOrThrow(configFor(client), {
         transactions,
@@ -258,7 +226,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
           operations: [
             {
               ...operation,
-              type: "midnightSupplyCollateralMakeBorrow",
+              type: 'midnightSupplyCollateralMakeBorrow',
             },
           ],
         },
@@ -266,11 +234,11 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     ).resolves.toBeDefined();
   });
 
-  test("rejects a sender-made grant on another account", async ({ client }) => {
+  test('rejects a sender-made grant on another account', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     await client.setBalance({
       address: OTHER_OWNER,
-      value: parseEther("1"),
+      value: parseEther('1'),
     });
     await client.impersonateAccount({ address: OTHER_OWNER });
     try {
@@ -303,7 +271,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     );
   });
 
-  test("rejects an unknown ratifier granted through MidnightBundlesV2.cancelAndMake", async ({
+  test('rejects an unknown ratifier granted through MidnightBundlesV2.cancelAndMake', async ({
     client,
   }) => {
     const { user, supply, limits } = await setUp(client);
@@ -312,9 +280,9 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     await client.setCode({
       address: UNKNOWN,
       bytecode: concatHex([
-        "0x7f",
-        keccak256(stringToHex("morpho.midnight.setIsRootRatifiedSuccess")),
-        "0x60005260206000f3",
+        '0x7f',
+        keccak256(stringToHex('morpho.midnight.setIsRootRatifiedSuccess')),
+        '0x60005260206000f3',
       ]),
     });
     const cancelAndMake = {
@@ -322,7 +290,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
       to: midnightBundlesV2,
       data: encodeFunctionData({
         abi: midnightBundlesV2Abi,
-        functionName: "midnightBundlesV2CancelAndMake",
+        functionName: 'midnightBundlesV2CancelAndMake',
         args: [
           {
             loanToken: zeroAddress,
@@ -336,7 +304,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
           market,
           [],
           UNKNOWN,
-          `0x${"11".repeat(32)}`,
+          `0x${'11'.repeat(32)}`,
           0n,
           0n,
           0n,
@@ -344,7 +312,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
           zeroHash,
           zeroHash,
           [],
-          "0x",
+          '0x',
           maxUint256,
           wNative,
         ],
@@ -359,9 +327,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     );
   });
 
-  test("rejects an unknown operator granted through EcrecoverAuthorizer", async ({
-    client,
-  }) => {
+  test('rejects an unknown operator granted through EcrecoverAuthorizer', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     await authorizeOnChain(client, ecrecoverAuthorizer);
     const authorization = {
@@ -371,7 +337,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
       nonce: await client.readContract({
         address: ecrecoverAuthorizer,
         abi: midnightEcrecoverAuthorizerAbi,
-        functionName: "nonce",
+        functionName: 'nonce',
         args: [user],
       }),
       deadline: maxUint256,
@@ -381,7 +347,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
         account: client.account,
         domain: { chainId: base.id, verifyingContract: ecrecoverAuthorizer },
         types: authorizationTypes,
-        primaryType: "Authorization",
+        primaryType: 'Authorization',
         message: authorization,
       }),
     );
@@ -390,7 +356,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
       to: ecrecoverAuthorizer,
       data: encodeFunctionData({
         abi: midnightEcrecoverAuthorizerAbi,
-        functionName: "setIsAuthorized",
+        functionName: 'setIsAuthorized',
         args: [authorization, { v: Number(v), r, s }],
       }),
     };
@@ -403,18 +369,16 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     );
   });
 
-  test("previews an allowlisted EcrecoverAuthorizer grant", async ({
-    client,
-  }) => {
+  test('previews an allowlisted EcrecoverAuthorizer grant', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     const authorization = typedAuthorization({ authorizer: user, nonce: 0n });
     await expect(
       simulateOrThrow(configFor(client), {
-        mode: "preview",
+        mode: 'preview',
         transactions: [supply],
         authorizations: [
           {
-            type: "midnightAuthorizationSignature",
+            type: 'midnightAuthorizationSignature',
             typedData: authorization,
           },
         ],
@@ -422,7 +386,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
           ...limits,
           approvals: [
             {
-              type: "midnightAuthorization",
+              type: 'midnightAuthorization',
               onBehalf: user,
               authorized: UNKNOWN,
             },
@@ -432,17 +396,17 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     ).resolves.toBeDefined();
   });
 
-  test("rejects an unallowlisted EcrecoverAuthorizer grant before simulation", async ({
+  test('rejects an unallowlisted EcrecoverAuthorizer grant before simulation', async ({
     client,
   }) => {
     const { user, supply, limits } = await setUp(client);
     await expectRejection(
       simulateOrThrow(configFor(client), {
-        mode: "preview",
+        mode: 'preview',
         transactions: [supply],
         authorizations: [
           {
-            type: "midnightAuthorizationSignature",
+            type: 'midnightAuthorizationSignature',
             typedData: typedAuthorization({ authorizer: user, nonce: 0n }),
           },
         ],
@@ -452,44 +416,42 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     );
   });
 
-  test("requires a final-mode EcrecoverAuthorizer signature to be submitted", async ({
+  test('requires a final-mode EcrecoverAuthorizer signature to be submitted', async ({
     client,
   }) => {
     const { user } = await setUp(client);
     const nonce = await client.readContract({
       address: ecrecoverAuthorizer,
       abi: midnightEcrecoverAuthorizerAbi,
-      functionName: "nonce",
+      functionName: 'nonce',
       args: [user],
     });
     await expect(
       simulateOrThrow(configFor(client), {
-        mode: "final",
+        mode: 'final',
         transactions: [
           {
             from: user,
             to: ecrecoverAuthorizer,
             data: encodeFunctionData({
               abi: midnightEcrecoverAuthorizerAbi,
-              functionName: "nonce",
+              functionName: 'nonce',
               args: [user],
             }),
           },
         ],
         authorizations: [
           {
-            type: "midnightAuthorizationSignature",
+            type: 'midnightAuthorizationSignature',
             typedData: typedAuthorization({ authorizer: user, nonce }),
           },
         ],
-        limits: "none",
+        limits: 'none',
       }),
-    ).rejects.toMatchObject({ name: "UnusedAuthorizationError" });
+    ).rejects.toMatchObject({ name: 'UnusedAuthorizationError' });
   });
 
-  test("accepts a real final-mode EcrecoverAuthorizer signature", async ({
-    client,
-  }) => {
+  test('accepts a real final-mode EcrecoverAuthorizer signature', async ({ client }) => {
     const { user } = await setUp(client);
     await authorizeOnChain(client, ecrecoverAuthorizer);
     const authorization = typedAuthorization({
@@ -497,7 +459,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
       nonce: await client.readContract({
         address: ecrecoverAuthorizer,
         abi: midnightEcrecoverAuthorizerAbi,
-        functionName: "nonce",
+        functionName: 'nonce',
         args: [user],
       }),
     }).message;
@@ -510,59 +472,51 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
         account: client.account,
         domain: typedData.domain,
         types: authorizationTypes,
-        primaryType: "Authorization",
+        primaryType: 'Authorization',
         message: authorization,
       }),
     );
     await expect(
       simulateOrThrow(configFor(client), {
-        mode: "final",
+        mode: 'final',
         transactions: [
           {
             from: user,
             to: ecrecoverAuthorizer,
             data: encodeFunctionData({
               abi: midnightEcrecoverAuthorizerAbi,
-              functionName: "setIsAuthorized",
+              functionName: 'setIsAuthorized',
               args: [authorization, { v: Number(v), r, s }],
             }),
           },
         ],
         authorizations: [
           {
-            type: "midnightAuthorizationSignature",
+            type: 'midnightAuthorizationSignature',
             typedData,
           },
         ],
-        limits: "none",
+        limits: 'none',
       }),
     ).resolves.toBeDefined();
   });
 
-  test("accepts the derived MidnightBundlesV2 grant and an explicit grant", async ({
-    client,
-  }) => {
+  test('accepts the derived MidnightBundlesV2 grant and an explicit grant', async ({ client }) => {
     const { user, supply, limits } = await setUp(client);
     await expect(
       simulateOrThrow(configFor(client), {
-        transactions: [
-          setIsAuthorized({ from: user, authorized: midnightBundlesV2 }),
-          supply,
-        ],
+        transactions: [setIsAuthorized({ from: user, authorized: midnightBundlesV2 }), supply],
         limits,
       }),
     ).resolves.toBeDefined();
     await expect(
       simulateOrThrow(configFor(client), {
-        transactions: [
-          setIsAuthorized({ from: user, authorized: UNKNOWN }),
-          supply,
-        ],
+        transactions: [setIsAuthorized({ from: user, authorized: UNKNOWN }), supply],
         limits: {
           ...limits,
           approvals: [
             {
-              type: "midnightAuthorization",
+              type: 'midnightAuthorization',
               onBehalf: user,
               authorized: UNKNOWN,
             },
@@ -572,7 +526,7 @@ describe.sequential("simulate Midnight authorization allowlist — Base fork", (
     ).resolves.toBeDefined();
   });
 
-  test("rejects a grant revoked later in the bundle and accepts a revocation", async ({
+  test('rejects a grant revoked later in the bundle and accepts a revocation', async ({
     client,
   }) => {
     const { user, supply, limits } = await setUp(client);

@@ -1,12 +1,15 @@
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
-import type { TransactionPlan } from "../types.js";
-import { prepareMidnightBundleAuthorization } from "./authorization.js";
+import type { Client } from 'viem';
+
+import { deepFreeze } from '@morpho-org/morpho-ts';
+
+import type { TransactionPlan } from '../types.js';
+
+import { prepareMidnightBundleAuthorization } from './authorization.js';
 import {
   type MidnightMakerPublicationPlanParams,
   prepareMidnightMakerPublication,
-} from "./makerPublication.js";
-import { parseMakeBorrowParams } from "./prepare.js";
+} from './makerPublication.js';
+import { parseMakeBorrowParams } from './prepare.js';
 
 /**
  * Inputs for publishing resting Midnight borrow offers without supplying collateral.
@@ -114,10 +117,10 @@ export async function prepareMidnightMakeBorrow(
   params: MidnightMakeBorrowPlanParams,
 ): Promise<TransactionPlan> {
   const { chainId, account } = params;
-  const { inputs, calldataOrigin } = await prepareMidnightMakerPublication(
-    client,
-    { params, parse: parseMakeBorrowParams },
-  );
+  const { inputs, calldataOrigin } = await prepareMidnightMakerPublication(client, {
+    params,
+    parse: parseMakeBorrowParams,
+  });
   const authorization = await prepareMidnightBundleAuthorization(client, {
     chainId,
     account,
@@ -131,9 +134,9 @@ export async function prepareMidnightMakeBorrow(
     steps: [
       ...(authorization === undefined ? [] : [authorization]),
       {
-        id: "midnightMakeBorrow",
-        label: "Publish Midnight borrow offers",
-        action: { type: "midnightMakeBorrow", inputs },
+        id: 'midnightMakeBorrow',
+        label: 'Publish Midnight borrow offers',
+        action: { type: 'midnightMakeBorrow', inputs },
       },
     ],
     signatureRequests: [],

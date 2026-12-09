@@ -1,8 +1,9 @@
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData, type Hex } from "viem";
-import { encodeForceDeallocateCall } from "../../helpers/encodeDeallocation.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, type Hex } from 'viem';
+
+import { encodeForceDeallocateCall } from '../../helpers/encodeDeallocation.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
 import {
   type Deallocation,
   EmptyDeallocationsError,
@@ -10,7 +11,7 @@ import {
   NonPositiveInputError,
   type Transaction,
   type VaultV2ForceRedeemAction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 /**
  * Parameters for {@link vaultV2ForceRedeem}.
@@ -34,10 +35,10 @@ export interface VaultV2ForceRedeemParams {
 declare const vaultV2ForceRedeemInput: unique symbol;
 /** Owned force-redeem inputs whose positive-only checks have completed. @internal */
 export type VaultV2ForceRedeemInput = {
-  readonly vault: Readonly<VaultV2ForceRedeemParams["vault"]>;
+  readonly vault: Readonly<VaultV2ForceRedeemParams['vault']>;
   readonly args: {
     readonly deallocations: readonly Readonly<Deallocation>[];
-    readonly redeem: Readonly<VaultV2ForceRedeemParams["args"]["redeem"]>;
+    readonly redeem: Readonly<VaultV2ForceRedeemParams['args']['redeem']>;
     readonly onBehalf: Address;
   };
   readonly deallocationCalls: readonly Hex[];
@@ -77,14 +78,22 @@ export type VaultV2ForceRedeemInput = {
  *   non-positive.
  * @example
  * ```ts
+ * import { markets } from "@morpho-org/morpho-test";
  * import { vaultV2ForceRedeem } from "@morpho-org/morpho-sdk";
+ * import type { Address } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * declare const owner: Address;
+ * declare const adapter: Address; // The vault's Morpho Market V1 adapter.
+ * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
  * const tx = vaultV2ForceRedeem({
- *   vault: { address: vaultAddress },
+ *   vault: { address: keyrockUsdcVaultV2 },
  *   args: {
- *     deallocations: [{ adapter, marketParams, amount: 1_010_000n }],
- *     redeem: { shares: 1_000_000n, recipient },
- *     onBehalf,
+ *     deallocations: [
+ *       { adapter, marketParams: markets[mainnet.id].usdc_wstEth, amount: 1_010_000n },
+ *     ],
+ *     redeem: { shares: 1_000_000n, recipient: owner },
+ *     onBehalf: owner,
  *   },
  * });
  * // tx satisfies Readonly<Transaction<VaultV2ForceRedeemAction>>
@@ -109,7 +118,7 @@ export const parseVaultV2ForceRedeem = (
     throw new EmptyDeallocationsError(vault.address);
   }
   if (redeem.shares <= 0n) {
-    throw new NonPositiveInputError("redeem.shares", redeem.shares);
+    throw new NonPositiveInputError('redeem.shares', redeem.shares);
   }
   // Encode the same owned entry used in metadata, even for caller-owned getters.
   // Preserve the original per-deallocation validation and ABI error order.
@@ -146,15 +155,13 @@ export const buildVaultV2ForceRedeem = ({
   args: { deallocations, redeem, onBehalf },
   deallocationCalls,
   metadata,
-}: VaultV2ForceRedeemInput): Readonly<
-  Transaction<VaultV2ForceRedeemAction>
-> => {
+}: VaultV2ForceRedeemInput): Readonly<Transaction<VaultV2ForceRedeemAction>> => {
   const calls: Hex[] = [...deallocationCalls];
 
   calls.push(
     encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "redeem",
+      functionName: 'redeem',
       args: [redeem.shares, redeem.recipient, onBehalf],
     }),
   );
@@ -163,7 +170,7 @@ export const buildVaultV2ForceRedeem = ({
     to: vaultAddress,
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "multicall",
+      functionName: 'multicall',
       args: [calls],
     }),
     value: 0n,
@@ -176,7 +183,7 @@ export const buildVaultV2ForceRedeem = ({
   return deepFreeze({
     ...tx,
     action: {
-      type: "vaultV2ForceRedeem",
+      type: 'vaultV2ForceRedeem',
       args: {
         vault: vaultAddress,
         deallocations: deallocations.map((deallocation) => {
@@ -184,7 +191,7 @@ export const buildVaultV2ForceRedeem = ({
           return {
             adapter,
             amount,
-            ...(Object.hasOwn(deallocation, "marketParams") && {
+            ...(Object.hasOwn(deallocation, 'marketParams') && {
               marketParams: marketParams && {
                 loanToken: marketParams.loanToken,
                 collateralToken: marketParams.collateralToken,
@@ -192,8 +199,7 @@ export const buildVaultV2ForceRedeem = ({
                 irm: marketParams.irm,
                 lltv: marketParams.lltv,
                 id: marketParams.id,
-                liquidationIncentiveFactor:
-                  marketParams.liquidationIncentiveFactor,
+                liquidationIncentiveFactor: marketParams.liquidationIncentiveFactor,
               },
             }),
           };

@@ -1,4 +1,4 @@
-import type { BigIntish as SharedBigIntish } from "@morpho-org/morpho-ts";
+import type { BigIntish as SharedBigIntish } from '@morpho-org/morpho-ts';
 
 /**
  * The address of a Contract, or an EOA
@@ -13,7 +13,7 @@ export type Hash = `0x${string}`;
 /**
  * The id of a market used on the Blue contract
  */
-export type MarketId = `0x${string}` & { __TYPE__: "marketId" };
+export type MarketId = `0x${string}` & { __TYPE__: 'marketId' };
 
 /** Primitive values accepted at SDK boundaries and normalized to `bigint`. */
 export type BigIntish = SharedBigIntish;
@@ -22,12 +22,12 @@ export type BigIntish = SharedBigIntish;
  * The possible transaction type on the Blue contract
  */
 export enum TransactionType {
-  Supply = "Supply",
-  SupplyCollateral = "Supply Collateral",
-  Withdraw = "Withdraw",
-  WithdrawCollateral = "Withdraw Collateral",
-  Borrow = "Borrow",
-  Repay = "Repay",
+  Supply = 'Supply',
+  SupplyCollateral = 'Supply Collateral',
+  Withdraw = 'Withdraw',
+  WithdrawCollateral = 'Withdraw Collateral',
+  Borrow = 'Borrow',
+  Repay = 'Repay',
 }
 
 /** Value that may not have been loaded yet. */
@@ -51,4 +51,4 @@ export type Fetchable<T> = Failable<Loadable<T>>;
  * ```
  */
 export const isMarketId = (value: unknown): value is MarketId =>
-  typeof value === "string" && /^0x[0-9A-Fa-f]{64}$/.test(value);
+  typeof value === 'string' && /^0x[0-9A-Fa-f]{64}$/.test(value);

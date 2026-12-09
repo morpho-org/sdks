@@ -1,6 +1,7 @@
-import { concat, type Hash, keccak256 } from "viem";
-import { InvalidOfferGroupError } from "../errors.js";
-import { type IOffer, type OfferStruct, OfferUtils } from "../offers/index.js";
+import { concat, type Hash, keccak256 } from 'viem';
+
+import { InvalidOfferGroupError } from '../errors.js';
+import { type IOffer, type OfferStruct, OfferUtils } from '../offers/index.js';
 
 /**
  * Plain offer group shape accepted by group and tree utilities.
@@ -8,7 +9,7 @@ import { type IOffer, type OfferStruct, OfferUtils } from "../offers/index.js";
  * @example
  * ```ts
  * import { Offer, type IGroup } from "@morpho-org/midnight-sdk";
- * import { zeroAddress } from "viem";
+ * import { zeroAddress, zeroHash } from "viem";
  *
  * const group: IGroup = {
  *   offers: [
@@ -157,7 +158,7 @@ export namespace GroupUtils {
    * ```
    */
   export function isGroupInput(entry: GroupInput): entry is IGroup {
-    return "offers" in entry && !("market" in entry);
+    return 'offers' in entry && !('market' in entry);
   }
 
   /**
@@ -209,9 +210,7 @@ export namespace GroupUtils {
   export function hash(offers: Iterable<IOffer>): Hash {
     const offerInputs = Array.from(offers);
     if (offerInputs.length === 0) {
-      throw new InvalidOfferGroupError(
-        "Provide at least one offer in the group.",
-      );
+      throw new InvalidOfferGroupError('Provide at least one offer in the group.');
     }
 
     return hashMembers(offerInputs.map((offer) => OfferUtils.groupHash(offer)));
@@ -269,9 +268,7 @@ export namespace GroupUtils {
   export function hashMembers(memberHashes: Iterable<Hash>): Hash {
     const hashes = Array.from(memberHashes, (h) => h.toLowerCase() as Hash);
     if (hashes.length === 0) {
-      throw new InvalidOfferGroupError(
-        "Provide at least one member hash in the group.",
-      );
+      throw new InvalidOfferGroupError('Provide at least one member hash in the group.');
     }
 
     const sorted = hashes.length > 1 ? [...hashes].sort() : hashes;
@@ -330,8 +327,6 @@ export namespace GroupUtils {
   export function toStructs(group: IGroup): readonly OfferStruct[] {
     const groupId = hash(group.offers);
 
-    return group.offers.map((offer) =>
-      OfferUtils.toStruct({ offer, group: groupId }),
-    );
+    return group.offers.map((offer) => OfferUtils.toStruct({ offer, group: groupId }));
   }
 }

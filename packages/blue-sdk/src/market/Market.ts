@@ -1,14 +1,12 @@
-import { NegativeValueError, Time, ZERO_ADDRESS } from "@morpho-org/morpho-ts";
-import { BlueErrors, UnsupportedMarketIrmError } from "../errors.js";
-import {
-  AdaptiveCurveIrmLib,
-  MathLib,
-  type RoundingDirection,
-} from "../math/index.js";
-import type { BigIntish } from "../types.js";
-import { type CapacityLimit, CapacityLimitReason } from "../utils.js";
-import { type IMarketParams, MarketParams } from "./MarketParams.js";
-import { MarketUtils } from "./MarketUtils.js";
+import { NegativeValueError, Time, ZERO_ADDRESS } from '@morpho-org/morpho-ts';
+
+import type { BigIntish } from '../types.js';
+
+import { BlueErrors, UnsupportedMarketIrmError } from '../errors.js';
+import { AdaptiveCurveIrmLib, MathLib, type RoundingDirection } from '../math/index.js';
+import { type CapacityLimit, CapacityLimitReason } from '../utils.js';
+import { type IMarketParams, MarketParams } from './MarketParams.js';
+import { MarketUtils } from './MarketUtils.js';
 
 /** Options for max borrow capacity calculations. */
 export interface MaxBorrowOptions {
@@ -112,8 +110,7 @@ export class Market implements IMarket {
     rateAtTarget,
     deadSupplyShares,
   }: IMarket) {
-    this.params =
-      params instanceof MarketParams ? params : new MarketParams(params);
+    this.params = params instanceof MarketParams ? params : new MarketParams(params);
     this.totalSupplyAssets = totalSupplyAssets;
     this.totalBorrowAssets = totalBorrowAssets;
     this.totalSupplyShares = totalSupplyShares;
@@ -275,11 +272,7 @@ export class Market implements IMarket {
 
     return {
       elapsed,
-      ...AdaptiveCurveIrmLib.getBorrowRate(
-        this.utilization,
-        this.rateAtTarget,
-        elapsed,
-      ),
+      ...AdaptiveCurveIrmLib.getBorrowRate(this.utilization, this.rateAtTarget, elapsed),
     };
   }
 
@@ -312,10 +305,7 @@ export class Market implements IMarket {
     const borrowRate = this.getEndBorrowRate(timestamp);
 
     return MarketUtils.rateToApy(
-      MathLib.wMulUp(
-        MathLib.wMulDown(borrowRate, this.utilization),
-        MathLib.WAD - this.fee,
-      ),
+      MathLib.wMulUp(MathLib.wMulDown(borrowRate, this.utilization), MathLib.WAD - this.fee),
     );
   }
 
@@ -347,10 +337,7 @@ export class Market implements IMarket {
     }
     const borrowRate = this.getAvgBorrowRate(timestamp);
 
-    return MathLib.wMulUp(
-      MathLib.wMulDown(borrowRate, this.utilization),
-      MathLib.WAD - this.fee,
-    );
+    return MathLib.wMulUp(MathLib.wMulDown(borrowRate, this.utilization), MathLib.WAD - this.fee);
   }
 
   /**
@@ -393,7 +380,7 @@ export class Market implements IMarket {
    * ```
    */
   public accrueInterest(timestamp: BigIntish = this.lastUpdate) {
-    // biome-ignore lint/style/noParameterAssign: TODO refactor to avoid mutating parameter
+    // oxlint-disable-next-line eslint/no-param-reassign -- TODO refactor to avoid mutating parameter
     timestamp = BigInt(timestamp);
 
     if (timestamp <= this.lastUpdate) {
@@ -407,14 +394,9 @@ export class Market implements IMarket {
       return new Market({ ...this, lastUpdate: timestamp });
     }
 
-    const { elapsed, avgBorrowRate, endRateAtTarget } =
-      this.getAccrualBorrowRates(timestamp);
+    const { elapsed, avgBorrowRate, endRateAtTarget } = this.getAccrualBorrowRates(timestamp);
 
-    const { interest, feeShares } = MarketUtils.getAccruedInterest(
-      avgBorrowRate,
-      this,
-      elapsed,
-    );
+    const { interest, feeShares } = MarketUtils.getAccruedInterest(avgBorrowRate, this, elapsed);
 
     const totals = {
       totalBorrowAssets: this.totalBorrowAssets + interest,
@@ -462,7 +444,7 @@ export class Market implements IMarket {
    * // result.assets === 1_000_000n; result.shares === 1_000_000_000_000n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public supply(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     if ((assets === 0n) === (shares === 0n)) {
       throw new BlueErrors.InconsistentInput(assets, shares);
@@ -474,24 +456,18 @@ export class Market implements IMarket {
     const market = this.accrueInterest(timestamp);
 
     if (normalizedShares === 0n) {
-      normalizedShares = market.toSupplyShares(normalizedAssets, "Down");
+      normalizedShares = market.toSupplyShares(normalizedAssets, 'Down');
     } else {
-      normalizedAssets = market.toSupplyAssets(normalizedShares, "Up");
+      normalizedAssets = market.toSupplyAssets(normalizedShares, 'Up');
     }
 
     market.totalSupplyAssets += normalizedAssets;
     if (market.totalSupplyAssets > MathLib.MAX_UINT_128) {
-      throw new BlueErrors.TotalOverflow(
-        "totalSupplyAssets",
-        market.totalSupplyAssets,
-      );
+      throw new BlueErrors.TotalOverflow('totalSupplyAssets', market.totalSupplyAssets);
     }
     market.totalSupplyShares += normalizedShares;
     if (market.totalSupplyShares > MathLib.MAX_UINT_128) {
-      throw new BlueErrors.TotalOverflow(
-        "totalSupplyShares",
-        market.totalSupplyShares,
-      );
+      throw new BlueErrors.TotalOverflow('totalSupplyShares', market.totalSupplyShares);
     }
 
     return { market, assets: normalizedAssets, shares: normalizedShares };
@@ -526,7 +502,7 @@ export class Market implements IMarket {
    * // result.assets === 500_000n; result.shares === 500_000_000_000n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public withdraw(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     if ((assets === 0n) === (shares === 0n)) {
       throw new BlueErrors.InconsistentInput(assets, shares);
@@ -538,14 +514,14 @@ export class Market implements IMarket {
     const market = this.accrueInterest(timestamp);
 
     if (normalizedShares === 0n) {
-      normalizedShares = market.toSupplyShares(normalizedAssets, "Up");
+      normalizedShares = market.toSupplyShares(normalizedAssets, 'Up');
     } else {
-      normalizedAssets = market.toSupplyAssets(normalizedShares, "Down");
+      normalizedAssets = market.toSupplyAssets(normalizedShares, 'Down');
     }
 
     if (normalizedShares > market.totalSupplyShares) {
       throw new NegativeValueError(
-        "totalSupplyShares",
+        'totalSupplyShares',
         market.totalSupplyShares - normalizedShares,
       );
     }
@@ -589,7 +565,7 @@ export class Market implements IMarket {
    * // result.assets === 10n ** 17n; result.shares === 10n ** 23n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public borrow(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     if ((assets === 0n) === (shares === 0n)) {
       throw new BlueErrors.InconsistentInput(assets, shares);
@@ -601,24 +577,18 @@ export class Market implements IMarket {
     const market = this.accrueInterest(timestamp);
 
     if (normalizedShares === 0n) {
-      normalizedShares = market.toBorrowShares(normalizedAssets, "Up");
+      normalizedShares = market.toBorrowShares(normalizedAssets, 'Up');
     } else {
-      normalizedAssets = market.toBorrowAssets(normalizedShares, "Down");
+      normalizedAssets = market.toBorrowAssets(normalizedShares, 'Down');
     }
 
     market.totalBorrowAssets += normalizedAssets;
     if (market.totalBorrowAssets > MathLib.MAX_UINT_128) {
-      throw new BlueErrors.TotalOverflow(
-        "totalBorrowAssets",
-        market.totalBorrowAssets,
-      );
+      throw new BlueErrors.TotalOverflow('totalBorrowAssets', market.totalBorrowAssets);
     }
     market.totalBorrowShares += normalizedShares;
     if (market.totalBorrowShares > MathLib.MAX_UINT_128) {
-      throw new BlueErrors.TotalOverflow(
-        "totalBorrowShares",
-        market.totalBorrowShares,
-      );
+      throw new BlueErrors.TotalOverflow('totalBorrowShares', market.totalBorrowShares);
     }
 
     if (market.totalBorrowAssets > market.totalSupplyAssets) {
@@ -659,7 +629,7 @@ export class Market implements IMarket {
    * // result.assets === 100_000n; result.shares === 100_000_000_000n
    * ```
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public repay(assets: bigint, shares: bigint, timestamp?: BigIntish) {
     if ((assets === 0n) === (shares === 0n)) {
       throw new BlueErrors.InconsistentInput(assets, shares);
@@ -671,22 +641,19 @@ export class Market implements IMarket {
     const market = this.accrueInterest(timestamp);
 
     if (normalizedShares === 0n) {
-      normalizedShares = market.toBorrowShares(normalizedAssets, "Down");
+      normalizedShares = market.toBorrowShares(normalizedAssets, 'Down');
     } else {
-      normalizedAssets = market.toBorrowAssets(normalizedShares, "Up");
+      normalizedAssets = market.toBorrowAssets(normalizedShares, 'Up');
     }
 
     if (normalizedShares > market.totalBorrowShares) {
       throw new NegativeValueError(
-        "totalBorrowShares",
+        'totalBorrowShares',
         market.totalBorrowShares - normalizedShares,
       );
     }
 
-    market.totalBorrowAssets = MathLib.zeroFloorSub(
-      market.totalBorrowAssets,
-      normalizedAssets,
-    );
+    market.totalBorrowAssets = MathLib.zeroFloorSub(market.totalBorrowAssets, normalizedAssets);
     market.totalBorrowShares -= normalizedShares;
 
     return { market, assets: normalizedAssets, shares: normalizedShares };
@@ -789,10 +756,7 @@ export class Market implements IMarket {
    * `undefined` iff the market's oracle is undefined or reverts.
    * @param position The borrow position to consider.
    */
-  public getMaxBorrowableAssets(position: {
-    collateral: bigint;
-    borrowShares: bigint;
-  }) {
+  public getMaxBorrowableAssets(position: { collateral: bigint; borrowShares: bigint }) {
     return MarketUtils.getMaxBorrowableAssets(position, this, this.params);
   }
 
@@ -802,11 +766,7 @@ export class Market implements IMarket {
    * @param repaidShares The amount of shares hypothetically repaid.
    */
   public getLiquidationSeizedAssets(repaidShares: bigint) {
-    return MarketUtils.getLiquidationSeizedAssets(
-      repaidShares,
-      this,
-      this.params,
-    );
+    return MarketUtils.getLiquidationSeizedAssets(repaidShares, this, this.params);
   }
 
   /**
@@ -815,11 +775,7 @@ export class Market implements IMarket {
    * @param seizedAssets The amount of collateral hypothetically seized, in collateral token base units.
    */
   public getLiquidationRepaidShares(seizedAssets: bigint) {
-    return MarketUtils.getLiquidationRepaidShares(
-      seizedAssets,
-      this,
-      this.params,
-    );
+    return MarketUtils.getLiquidationRepaidShares(seizedAssets, this, this.params);
   }
 
   /**
@@ -827,10 +783,7 @@ export class Market implements IMarket {
    * `undefined` iff the market's oracle is undefined or reverts.
    * @param position The borrow position to consider.
    */
-  public getSeizableCollateral(position: {
-    collateral: bigint;
-    borrowShares: bigint;
-  }) {
+  public getSeizableCollateral(position: { collateral: bigint; borrowShares: bigint }) {
     return MarketUtils.getSeizableCollateral(position, this, this.params);
   }
 
@@ -864,10 +817,7 @@ export class Market implements IMarket {
    * Returns the liquidation price of a given borrow position.
    * @param position The borrow position to consider.
    */
-  public getLiquidationPrice(position: {
-    collateral: bigint;
-    borrowShares: bigint;
-  }) {
+  public getLiquidationPrice(position: { collateral: bigint; borrowShares: bigint }) {
     return MarketUtils.getLiquidationPrice(position, this, this.params);
   }
 
@@ -882,21 +832,14 @@ export class Market implements IMarket {
     collateral: bigint;
     borrowShares: bigint;
   }) {
-    return MarketUtils.getPriceVariationToLiquidationPrice(
-      position,
-      this,
-      this.params,
-    );
+    return MarketUtils.getPriceVariationToLiquidationPrice(position, this, this.params);
   }
 
   /**
    * Returns the health factor of a given borrow position (scaled by WAD).
    * @param position The borrow position to consider.
    */
-  public getHealthFactor(position: {
-    collateral: bigint;
-    borrowShares: bigint;
-  }) {
+  public getHealthFactor(position: { collateral: bigint; borrowShares: bigint }) {
     return MarketUtils.getHealthFactor(position, this, this.params);
   }
 
@@ -912,10 +855,7 @@ export class Market implements IMarket {
    * Returns the usage ratio of the maximum borrow capacity given a certain borrow position (scaled by WAD).
    * @param position The borrow position to consider.
    */
-  public getBorrowCapacityUsage(position: {
-    collateral: bigint;
-    borrowShares: bigint;
-  }) {
+  public getBorrowCapacityUsage(position: { collateral: bigint; borrowShares: bigint }) {
     return MarketUtils.getBorrowCapacityUsage(position, this, this.params);
   }
 
@@ -967,10 +907,7 @@ export class Market implements IMarket {
    * @param borrowShares The position's outstanding borrow shares.
    * @param loanTokenBalance The balance of loan assets available for repayment, in loan token base units.
    */
-  public getRepayCapacityLimit(
-    borrowShares: bigint,
-    loanTokenBalance: bigint,
-  ): CapacityLimit {
+  public getRepayCapacityLimit(borrowShares: bigint, loanTokenBalance: bigint): CapacityLimit {
     const borrowAssets = this.toBorrowAssets(borrowShares);
 
     if (borrowAssets > loanTokenBalance) {
@@ -991,11 +928,7 @@ export class Market implements IMarket {
    * and the market's available liquidity, and the reason for the limit.
    * @param position The supply position to consider.
    */
-  public getWithdrawCapacityLimit({
-    supplyShares,
-  }: {
-    supplyShares: bigint;
-  }): CapacityLimit {
+  public getWithdrawCapacityLimit({ supplyShares }: { supplyShares: bigint }): CapacityLimit {
     const supplyAssets = this.toSupplyAssets(supplyShares);
     const { liquidity } = this;
 
@@ -1025,10 +958,7 @@ export class Market implements IMarket {
     },
     options?: MaxWithdrawCollateralOptions,
   ): CapacityLimit | undefined {
-    const withdrawableCollateral = this.getWithdrawableCollateral(
-      position,
-      options,
-    );
+    const withdrawableCollateral = this.getWithdrawableCollateral(position, options);
     if (withdrawableCollateral == null) {
       return;
     }
@@ -1053,7 +983,7 @@ export class Market implements IMarket {
    * @param loanTokenBalance The balance of loan assets, in loan token base units.
    * @param collateralTokenBalance The balance of collateral assets, in collateral token base units.
    */
-  // biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+  // oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
   public getMaxCapacities(
     position: {
       collateral: bigint;
@@ -1074,10 +1004,7 @@ export class Market implements IMarket {
       },
       withdraw: this.getWithdrawCapacityLimit(position),
       borrow: this.getBorrowCapacityLimit(position, options?.borrow),
-      repay: this.getRepayCapacityLimit(
-        position.borrowShares,
-        loanTokenBalance,
-      ),
+      repay: this.getRepayCapacityLimit(position.borrowShares, loanTokenBalance),
       supplyCollateral: {
         value: collateralTokenBalance,
         limiter: CapacityLimitReason.balance,

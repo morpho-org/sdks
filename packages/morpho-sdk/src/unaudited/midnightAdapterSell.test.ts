@@ -1,20 +1,15 @@
-import { fc, test } from "@fast-check/vitest";
-import { MAX_OFFER_CAP, MarketUtils } from "@morpho-org/midnight-sdk";
+import { fc, test } from '@fast-check/vitest';
+import { MAX_OFFER_CAP, MarketUtils } from '@morpho-org/midnight-sdk';
 import {
   ChainId,
   getChainAddresses,
   registerCustomAddresses,
   UnknownAddressError,
   UnsupportedChainIdError,
-} from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  decodeFunctionData,
-  maxUint128,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { describe, expect } from "vitest";
+} from '@morpho-org/morpho-ts';
+import { type Address, decodeFunctionData, maxUint128, maxUint256, zeroAddress } from 'viem';
+import { describe, expect } from 'vitest';
+
 import {
   midnightAddresses,
   midnightApiTake,
@@ -22,7 +17,7 @@ import {
   midnightMarket,
   midnightMarketId,
   midnightOtherMarket,
-} from "../../test/fixtures/midnight.js";
+} from '../../test/fixtures/midnight.js';
 import {
   ChainIdMismatchError,
   InputExceedsMaxError,
@@ -35,20 +30,14 @@ import {
   NegativeInputError,
   NonPositiveInputError,
   UnboundedMidnightTakeInputError,
-} from "../types/index.js";
-import { midnightAdapterBundlesV1Abi } from "./abis.js";
-import {
-  MidnightAdapterInvalidVariantError,
-  MidnightAdapterZeroAddressError,
-} from "./errors.js";
-import {
-  type MidnightAdapterSellParams,
-  midnightAdapterSell,
-} from "./midnightAdapterSell.js";
+} from '../types/index.js';
+import { midnightAdapterBundlesV1Abi } from './abis.js';
+import { MidnightAdapterInvalidVariantError, MidnightAdapterZeroAddressError } from './errors.js';
+import { type MidnightAdapterSellParams, midnightAdapterSell } from './midnightAdapterSell.js';
 
-const bundle: Address = "0x0000000000000000000000000000000000090000";
-const adapter: Address = "0x000000000000000000000000000000000000ada0";
-const vault: Address = "0x000000000000000000000000000000000000000A";
+const bundle: Address = '0x0000000000000000000000000000000000090000';
+const adapter: Address = '0x000000000000000000000000000000000000ada0';
+const vault: Address = '0x000000000000000000000000000000000000000A';
 
 registerCustomAddresses({
   addresses: {
@@ -66,7 +55,7 @@ const params = {
   vault,
   adapter,
   market: midnightMarket,
-  target: { type: "units", units: 1_000n, minSellerAssets: 990n },
+  target: { type: 'units', units: 1_000n, minSellerAssets: 990n },
   takeableOffers: [midnightApiTake({ buy: true })],
   deadline: 600n,
 } as const satisfies MidnightAdapterSellParams;
@@ -74,15 +63,15 @@ const params = {
 const decode = (data: `0x${string}`) =>
   decodeFunctionData({ abi: midnightAdapterBundlesV1Abi, data });
 
-describe("midnightAdapterSell", () => {
-  test("default: a units target encodes SellWithUnitsTarget to the registered bundle", () => {
+describe('midnightAdapterSell', () => {
+  test('default: a units target encodes SellWithUnitsTarget to the registered bundle', () => {
     const tx = midnightAdapterSell(params);
     const market = MarketUtils.toStruct(midnightMarket);
 
     expect(tx.to).toBe(bundle);
     expect(tx.value).toBe(0n);
     expect(decode(tx.data)).toStrictEqual({
-      functionName: "midnightAdapterBundlesV1SellWithUnitsTarget",
+      functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
       args: [
         adapter,
         market,
@@ -97,7 +86,7 @@ describe("midnightAdapterSell", () => {
       ],
     });
     expect(tx.action).toStrictEqual({
-      type: "midnightAdapterSell",
+      type: 'midnightAdapterSell',
       args: {
         vault,
         adapter,
@@ -111,17 +100,17 @@ describe("midnightAdapterSell", () => {
     expect(Object.isFrozen(tx.action.args.target)).toBe(true);
   });
 
-  test("behavior: an assets target encodes SellWithAssetsTarget", () => {
+  test('behavior: an assets target encodes SellWithAssetsTarget', () => {
     const tx = midnightAdapterSell({
       ...params,
-      target: { type: "assets", assets: 1_000n, maxUnits: 1_100n },
+      target: { type: 'assets', assets: 1_000n, maxUnits: 1_100n },
     });
 
     const { functionName, args } = decode(tx.data);
-    expect(functionName).toBe("midnightAdapterBundlesV1SellWithAssetsTarget");
+    expect(functionName).toBe('midnightAdapterBundlesV1SellWithAssetsTarget');
     expect(args.slice(2, 4)).toStrictEqual([1_000n, 1_100n]);
     expect(tx.action.args.target).toStrictEqual({
-      type: "assets",
+      type: 'assets',
       assets: 1_000n,
       maxUnits: 1_100n,
     });
@@ -130,7 +119,7 @@ describe("midnightAdapterSell", () => {
   test("behavior: units maxUint256 with no offers sells all the adapter's credit", () => {
     const tx = midnightAdapterSell({
       ...params,
-      target: { type: "units", units: maxUint256, minSellerAssets: 1n },
+      target: { type: 'units', units: maxUint256, minSellerAssets: 1n },
       takeableOffers: [],
     });
 
@@ -141,21 +130,21 @@ describe("midnightAdapterSell", () => {
     expect(tx.action.args.takeableOffers).toBe(0);
   });
 
-  test("behavior: an assets target accepts no offers", () => {
+  test('behavior: an assets target accepts no offers', () => {
     const tx = midnightAdapterSell({
       ...params,
-      target: { type: "assets", assets: 1n, maxUnits: 1n },
+      target: { type: 'assets', assets: 1n, maxUnits: 1n },
       takeableOffers: [],
     });
 
     expect(decode(tx.data).args[4]).toStrictEqual([]);
   });
 
-  test("behavior: metadata is appended after the calldata", () => {
+  test('behavior: metadata is appended after the calldata', () => {
     const plain = midnightAdapterSell(params);
     const tx = midnightAdapterSell({
       ...params,
-      metadata: { origin: "a1b2c3d4" },
+      metadata: { origin: 'a1b2c3d4' },
     });
 
     expect(tx.data.startsWith(plain.data)).toBe(true);
@@ -163,8 +152,8 @@ describe("midnightAdapterSell", () => {
     expect(decode(tx.data).args).toStrictEqual(decode(plain.data).args);
   });
 
-  test("behavior: later mutation of caller inputs does not change the transaction", () => {
-    const target = { type: "units" as const, units: 5n, minSellerAssets: 4n };
+  test('behavior: later mutation of caller inputs does not change the transaction', () => {
+    const target = { type: 'units' as const, units: 5n, minSellerAssets: 4n };
     const takeableOffers = [midnightApiTake({ buy: true })];
     const tx = midnightAdapterSell({ ...params, target, takeableOffers });
     const data = tx.data;
@@ -174,25 +163,25 @@ describe("midnightAdapterSell", () => {
 
     expect(tx.data).toBe(data);
     expect(tx.action.args.target).toStrictEqual({
-      type: "units",
+      type: 'units',
       units: 5n,
       minSellerAssets: 4n,
     });
   });
 
-  test("error: UnknownAddressError when the chain has no registered bundle", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, chainId: ChainId.EthMainnet }),
-    ).toThrow(UnknownAddressError);
+  test('error: UnknownAddressError when the chain has no registered bundle', () => {
+    expect(() => midnightAdapterSell({ ...params, chainId: ChainId.EthMainnet })).toThrow(
+      UnknownAddressError,
+    );
   });
 
-  test("error: UnsupportedChainIdError when the chain is not in the registry", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, chainId: 999_999_999 }),
-    ).toThrow(UnsupportedChainIdError);
+  test('error: UnsupportedChainIdError when the chain is not in the registry', () => {
+    expect(() => midnightAdapterSell({ ...params, chainId: 999_999_999 })).toThrow(
+      UnsupportedChainIdError,
+    );
   });
 
-  test("error: ChainIdMismatchError when the market targets another chain", () => {
+  test('error: ChainIdMismatchError when the market targets another chain', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
@@ -201,7 +190,7 @@ describe("midnightAdapterSell", () => {
     ).toThrow(ChainIdMismatchError);
   });
 
-  test("error: MidnightMarketAddressMismatchError when the market targets another Midnight", () => {
+  test('error: MidnightMarketAddressMismatchError when the market targets another Midnight', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
@@ -213,37 +202,35 @@ describe("midnightAdapterSell", () => {
     ).toThrow(MidnightMarketAddressMismatchError);
   });
 
-  test("error: MidnightAdapterZeroAddressError when the adapter is the zero address", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, adapter: zeroAddress }),
-    ).toThrow(MidnightAdapterZeroAddressError);
-    expect(new MidnightAdapterZeroAddressError().field).toBe("adapter");
+  test('error: MidnightAdapterZeroAddressError when the adapter is the zero address', () => {
+    expect(() => midnightAdapterSell({ ...params, adapter: zeroAddress })).toThrow(
+      MidnightAdapterZeroAddressError,
+    );
+    expect(new MidnightAdapterZeroAddressError().field).toBe('adapter');
   });
 
-  test("error: MidnightAdapterZeroAddressError when the vault is the zero address", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, vault: zeroAddress }),
-    ).toThrow(
+  test('error: MidnightAdapterZeroAddressError when the vault is the zero address', () => {
+    expect(() => midnightAdapterSell({ ...params, vault: zeroAddress })).toThrow(
       expect.objectContaining({
         constructor: MidnightAdapterZeroAddressError,
-        field: "vault",
+        field: 'vault',
       }),
     );
   });
 
-  test("error: MidnightCalldataEncodingError when the vault is malformed", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, vault: "0x1234" as Address }),
-    ).toThrow(MidnightCalldataEncodingError);
+  test('error: MidnightCalldataEncodingError when the vault is malformed', () => {
+    expect(() => midnightAdapterSell({ ...params, vault: '0x1234' as Address })).toThrow(
+      MidnightCalldataEncodingError,
+    );
   });
 
-  test("error: MidnightCalldataEncodingError when the adapter is malformed", () => {
-    expect(() =>
-      midnightAdapterSell({ ...params, adapter: "0x1234" as Address }),
-    ).toThrow(MidnightCalldataEncodingError);
+  test('error: MidnightCalldataEncodingError when the adapter is malformed', () => {
+    expect(() => midnightAdapterSell({ ...params, adapter: '0x1234' as Address })).toThrow(
+      MidnightCalldataEncodingError,
+    );
   });
 
-  test("error: MidnightOfferSideMismatchError when an offer is borrow-side", () => {
+  test('error: MidnightOfferSideMismatchError when an offer is borrow-side', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
@@ -252,18 +239,16 @@ describe("midnightAdapterSell", () => {
     ).toThrow(MidnightOfferSideMismatchError);
   });
 
-  test("error: MidnightTakeableOfferMarketMismatchError when an offer is on another market", () => {
+  test('error: MidnightTakeableOfferMarketMismatchError when an offer is on another market', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
-        takeableOffers: [
-          midnightApiTake({ buy: true, market: midnightOtherMarket }),
-        ],
+        takeableOffers: [midnightApiTake({ buy: true, market: midnightOtherMarket })],
       }),
     ).toThrow(MidnightTakeableOfferMarketMismatchError);
   });
 
-  test("error: NegativeInputError when an offer cap is negative", () => {
+  test('error: NegativeInputError when an offer cap is negative', () => {
     const take = midnightApiTake({ buy: true });
     expect(() =>
       midnightAdapterSell({
@@ -274,94 +259,89 @@ describe("midnightAdapterSell", () => {
   });
 
   test.each([
-    { type: "assets", assets: 0n, maxUnits: 1n },
-    { type: "assets", assets: 1n, maxUnits: 0n },
-    { type: "units", units: 0n, minSellerAssets: 1n },
-    { type: "units", units: 1n, minSellerAssets: 0n },
-    { type: "units", units: maxUint256, minSellerAssets: 0n },
-  ] as const)("error: NonPositiveInputError for target %o", (target) => {
-    expect(() => midnightAdapterSell({ ...params, target })).toThrow(
-      NonPositiveInputError,
-    );
+    { type: 'assets', assets: 0n, maxUnits: 1n },
+    { type: 'assets', assets: 1n, maxUnits: 0n },
+    { type: 'units', units: 0n, minSellerAssets: 1n },
+    { type: 'units', units: 1n, minSellerAssets: 0n },
+    { type: 'units', units: maxUint256, minSellerAssets: 0n },
+  ] as const)('error: NonPositiveInputError for target %o', (target) => {
+    expect(() => midnightAdapterSell({ ...params, target })).toThrow(NonPositiveInputError);
   });
 
-  test.each([null, undefined, "units"])(
-    "error: MidnightAdapterInvalidVariantError when target is %s",
+  test.each([null, undefined, 'units'])(
+    'error: MidnightAdapterInvalidVariantError when target is %s',
     (target) => {
       expect(() =>
         midnightAdapterSell({
           ...params,
-          target: target as unknown as MidnightAdapterSellParams["target"],
+          target: target as unknown as MidnightAdapterSellParams['target'],
         }),
       ).toThrow(
         expect.objectContaining({
           constructor: MidnightAdapterInvalidVariantError,
-          field: "target.type",
+          field: 'target.type',
           value: undefined,
         }),
       );
     },
   );
 
-  test("error: MidnightAdapterInvalidVariantError when target.type is unknown", () => {
-    const target = { type: "shares", units: 1n, minSellerAssets: 1n };
+  test('error: MidnightAdapterInvalidVariantError when target.type is unknown', () => {
+    const target = { type: 'shares', units: 1n, minSellerAssets: 1n };
 
     expect(() =>
       midnightAdapterSell({
         ...params,
-        target: target as unknown as MidnightAdapterSellParams["target"],
+        target: target as unknown as MidnightAdapterSellParams['target'],
       }),
     ).toThrow(
       expect.objectContaining({
         constructor: MidnightAdapterInvalidVariantError,
-        field: "target.type",
-        value: "shares",
+        field: 'target.type',
+        value: 'shares',
       }),
     );
   });
 
   test.each([
     {
-      field: "target.assets",
-      patch: { target: { type: "assets", assets: 1, maxUnits: 1n } },
+      field: 'target.assets',
+      patch: { target: { type: 'assets', assets: 1, maxUnits: 1n } },
     },
     {
-      field: "target.maxUnits",
-      patch: { target: { type: "assets", assets: 1n, maxUnits: "1" } },
+      field: 'target.maxUnits',
+      patch: { target: { type: 'assets', assets: 1n, maxUnits: '1' } },
     },
     {
-      field: "target.units",
-      patch: { target: { type: "units", units: 1, minSellerAssets: 1n } },
+      field: 'target.units',
+      patch: { target: { type: 'units', units: 1, minSellerAssets: 1n } },
     },
     {
-      field: "target.minSellerAssets",
-      patch: { target: { type: "units", units: 1n, minSellerAssets: 1 } },
+      field: 'target.minSellerAssets',
+      patch: { target: { type: 'units', units: 1n, minSellerAssets: 1 } },
     },
-    { field: "deadline", patch: { deadline: 600 } },
+    { field: 'deadline', patch: { deadline: 600 } },
     {
-      field: "takeableOffers[0].units",
+      field: 'takeableOffers[0].units',
       patch: {
         takeableOffers: [{ ...midnightApiTake({ buy: true }), units: 1 }],
       },
     },
-  ])(
-    "error: InvalidBigIntInputError when $field is not a bigint",
-    ({ field, patch }) => {
-      expect(() =>
-        midnightAdapterSell({
-          ...params,
-          ...(patch as unknown as Partial<MidnightAdapterSellParams>),
-        }),
-      ).toThrow(
-        expect.objectContaining({
-          constructor: InvalidBigIntInputError,
-          field,
-        }),
-      );
-    },
-  );
+  ])('error: InvalidBigIntInputError when $field is not a bigint', ({ field, patch }) => {
+    expect(() =>
+      midnightAdapterSell({
+        ...params,
+        ...(patch as unknown as Partial<MidnightAdapterSellParams>),
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        constructor: InvalidBigIntInputError,
+        field,
+      }),
+    );
+  });
 
-  test("error: NonPositiveInputError when a fill takes zero units", () => {
+  test('error: NonPositiveInputError when a fill takes zero units', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
@@ -373,75 +353,62 @@ describe("midnightAdapterSell", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: NonPositiveInputError,
-        field: "takeableOffers[1].units",
+        field: 'takeableOffers[1].units',
       }),
     );
   });
 
-  test("behavior: an empty offer list still builds an at-par sell", () => {
-    expect(
-      midnightAdapterSell({ ...params, takeableOffers: [] }).action.args
-        .takeableOffers,
-    ).toBe(0);
+  test('behavior: an empty offer list still builds an at-par sell', () => {
+    expect(midnightAdapterSell({ ...params, takeableOffers: [] }).action.args.takeableOffers).toBe(
+      0,
+    );
   });
 
-  test("error: NonPositiveInputError when the deadline is zero", () => {
-    expect(() => midnightAdapterSell({ ...params, deadline: 0n })).toThrow(
-      NonPositiveInputError,
-    );
+  test('error: NonPositiveInputError when the deadline is zero', () => {
+    expect(() => midnightAdapterSell({ ...params, deadline: 0n })).toThrow(NonPositiveInputError);
   });
 
   test.each([
-    { type: "assets", assets: maxUint128 + 1n, maxUnits: maxUint128 },
-    { type: "assets", assets: 1n, maxUnits: maxUint128 + 1n },
-    { type: "units", units: maxUint128 + 1n, minSellerAssets: 1n },
-    { type: "units", units: maxUint256, minSellerAssets: maxUint128 + 1n },
-  ] as const)("error: InputExceedsMaxError for target %o", (target) => {
-    expect(() => midnightAdapterSell({ ...params, target })).toThrow(
-      InputExceedsMaxError,
-    );
+    { type: 'assets', assets: maxUint128 + 1n, maxUnits: maxUint128 },
+    { type: 'assets', assets: 1n, maxUnits: maxUint128 + 1n },
+    { type: 'units', units: maxUint128 + 1n, minSellerAssets: 1n },
+    { type: 'units', units: maxUint256, minSellerAssets: maxUint128 + 1n },
+  ] as const)('error: InputExceedsMaxError for target %o', (target) => {
+    expect(() => midnightAdapterSell({ ...params, target })).toThrow(InputExceedsMaxError);
   });
 
-  test("error: UnboundedMidnightTakeInputError when maxUnits or the deadline is maxUint256", () => {
+  test('error: UnboundedMidnightTakeInputError when maxUnits or the deadline is maxUint256', () => {
     expect(() =>
       midnightAdapterSell({
         ...params,
-        target: { type: "assets", assets: 1n, maxUnits: maxUint256 },
+        target: { type: 'assets', assets: 1n, maxUnits: maxUint256 },
       }),
     ).toThrow(
       expect.objectContaining({
         constructor: UnboundedMidnightTakeInputError,
-        field: "target.maxUnits",
+        field: 'target.maxUnits',
       }),
     );
-    expect(() =>
-      midnightAdapterSell({ ...params, deadline: maxUint256 }),
-    ).toThrow(
+    expect(() => midnightAdapterSell({ ...params, deadline: maxUint256 })).toThrow(
       expect.objectContaining({
         constructor: UnboundedMidnightTakeInputError,
-        field: "deadline",
+        field: 'deadline',
       }),
     );
   });
 
   test.each([
-    { type: "units", units: 10n, minSellerAssets: 11n },
-    { type: "assets", assets: 11n, maxUnits: 10n },
-  ] as const)(
-    "error: MidnightTakeTargetUnreachableError for target %o",
-    (target) => {
-      expect(() => midnightAdapterSell({ ...params, target })).toThrow(
-        MidnightTakeTargetUnreachableError,
-      );
-    },
-  );
+    { type: 'units', units: 10n, minSellerAssets: 11n },
+    { type: 'assets', assets: 11n, maxUnits: 10n },
+  ] as const)('error: MidnightTakeTargetUnreachableError for target %o', (target) => {
+    expect(() => midnightAdapterSell({ ...params, target })).toThrow(
+      MidnightTakeTargetUnreachableError,
+    );
+  });
 
   test.prop(
     {
-      units: fc.oneof(
-        fc.bigInt({ min: 1n, max: maxUint128 }),
-        fc.constant(maxUint256),
-      ),
+      units: fc.oneof(fc.bigInt({ min: 1n, max: maxUint128 }), fc.constant(maxUint256)),
       assets: fc.bigInt({ min: 1n, max: maxUint128 }),
       bound: fc.bigInt({ min: 0n, max: maxUint128 }),
       assetsTarget: fc.boolean(),
@@ -452,19 +419,18 @@ describe("midnightAdapterSell", () => {
     },
     { numRuns: 200 },
   )(
-    "behavior: build-and-decode round-trips every encoded field",
+    'behavior: build-and-decode round-trips every encoded field',
     ({ units, assets, bound, assetsTarget, offerUnits, deadline }) => {
       const target = assetsTarget
         ? ({
-            type: "assets",
+            type: 'assets',
             assets,
             maxUnits: assets + (bound % (maxUint128 - assets + 1n)),
           } as const)
         : ({
-            type: "units",
+            type: 'units',
             units,
-            minSellerAssets:
-              1n + (bound % (units < maxUint128 ? units : maxUint128)),
+            minSellerAssets: 1n + (bound % (units < maxUint128 ? units : maxUint128)),
           } as const);
       const takeableOffers = offerUnits.map((fillUnits) => ({
         ...midnightApiTake({ buy: true }),
@@ -478,9 +444,8 @@ describe("midnightAdapterSell", () => {
       });
       const decoded = decode(tx.data);
       if (
-        decoded.functionName !==
-          "midnightAdapterBundlesV1SellWithAssetsTarget" &&
-        decoded.functionName !== "midnightAdapterBundlesV1SellWithUnitsTarget"
+        decoded.functionName !== 'midnightAdapterBundlesV1SellWithAssetsTarget' &&
+        decoded.functionName !== 'midnightAdapterBundlesV1SellWithUnitsTarget'
       ) {
         throw new Error(`unexpected selector ${decoded.functionName}`);
       }
@@ -488,13 +453,13 @@ describe("midnightAdapterSell", () => {
 
       expect(functionName).toBe(
         assetsTarget
-          ? "midnightAdapterBundlesV1SellWithAssetsTarget"
-          : "midnightAdapterBundlesV1SellWithUnitsTarget",
+          ? 'midnightAdapterBundlesV1SellWithAssetsTarget'
+          : 'midnightAdapterBundlesV1SellWithUnitsTarget',
       );
       expect(args[0]).toBe(adapter);
       expect(MarketUtils.toId(args[1])).toBe(midnightMarketId);
       expect(args.slice(2, 4)).toStrictEqual(
-        target.type === "assets"
+        target.type === 'assets'
           ? [target.assets, target.maxUnits]
           : [target.units, target.minSellerAssets],
       );

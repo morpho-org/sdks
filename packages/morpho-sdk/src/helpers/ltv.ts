@@ -1,9 +1,6 @@
-import { MathLib, ORACLE_PRICE_SCALE } from "@morpho-org/blue-sdk";
+import { MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 
-import {
-  DEFAULT_EXECUTION_LTV_BUFFER,
-  DEFAULT_LLTV_BUFFER,
-} from "./constant.js";
+import { DEFAULT_EXECUTION_LTV_BUFFER, DEFAULT_LLTV_BUFFER } from './constant.js';
 
 /**
  * Returns the highest LTV a new or changed position may reach: `lltv × (1 − DEFAULT_LLTV_BUFFER)`, rounded down.
@@ -37,11 +34,7 @@ export const getLtv = (params: {
   if (params.borrowAssets === 0n) {
     return 0n;
   }
-  const collateralValue = MathLib.mulDivDown(
-    params.collateral,
-    params.price,
-    ORACLE_PRICE_SCALE,
-  );
+  const collateralValue = MathLib.mulDivDown(params.collateral, params.price, ORACLE_PRICE_SCALE);
   return collateralValue === 0n
     ? MathLib.MAX_UINT_256
     : MathLib.wDivUp(params.borrowAssets, collateralValue);

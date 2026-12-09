@@ -1,8 +1,11 @@
-import { getChainAddresses, User } from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
-import { getChainId, readContract } from "viem/actions";
-import { blueAbi } from "../abis.js";
-import type { FetchParameters } from "../types.js";
+import type { Address, Client } from 'viem';
+
+import { getChainAddresses, User } from '@morpho-org/blue-sdk';
+import { getChainId, readContract } from 'viem/actions';
+
+import type { FetchParameters } from '../types.js';
+
+import { blueAbi } from '../abis.js';
 
 /**
  * Fetches Morpho Blue user nonce state.
@@ -30,7 +33,7 @@ import type { FetchParameters } from "../types.js";
  * const user: User = await fetchUser(address, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchUser(
   address: Address,
   client: Client,
@@ -41,7 +44,7 @@ export async function fetchUser(
     ...parameters,
     address: blue,
     abi: blueAbi,
-    functionName: "nonce",
+    functionName: 'nonce',
     args: [address],
   });
 

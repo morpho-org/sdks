@@ -1,15 +1,16 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueWithdrawAction,
   Metadata,
   Transaction,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { encodeBlueWithdraw } from "./encode.js";
+} from '../../types/index.js';
 
-import { parseBlueWithdraw } from "./withdraw.internal.js";
+import { encodeBlueWithdraw } from './encode.js';
+import { parseBlueWithdraw } from './withdraw.internal.js';
 
 /** Parameters for {@link blueWithdraw}. */
 export interface BlueWithdrawParams {
@@ -112,5 +113,4 @@ export interface BlueWithdrawParams {
 
 export const blueWithdraw = (
   params: BlueWithdrawParams,
-): Readonly<Transaction<BlueWithdrawAction>> =>
-  encodeBlueWithdraw(parseBlueWithdraw(params));
+): Readonly<Transaction<BlueWithdrawAction>> => encodeBlueWithdraw(parseBlueWithdraw(params));

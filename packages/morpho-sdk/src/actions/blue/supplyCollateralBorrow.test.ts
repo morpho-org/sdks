@@ -1,6 +1,6 @@
-import { type MarketId, MarketParams, MathLib } from "@morpho-org/blue-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
+import { type MarketId, MarketParams, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
 import {
   decodeFunctionData,
   getAddress,
@@ -9,10 +9,11 @@ import {
   toHex,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test } from "vitest";
-import { blueBundlesV1Abi } from "../../abis.js";
+} from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../abis.js';
 import {
   type AuthorizationRequirementSignature,
   type BundlesTokenRequirementSignature,
@@ -24,29 +25,27 @@ import {
   ReallocationsRequireBorrowError,
   UnexpectedRequirementSignatureError,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { blueBorrow } from "./borrow.js";
-import { blueSupplyCollateral } from "./supplyCollateral.js";
-import { blueSupplyCollateralBorrow } from "./supplyCollateralBorrow.js";
+} from '../../types/index.js';
+import { blueBorrow } from './borrow.js';
+import { blueSupplyCollateral } from './supplyCollateral.js';
+import { blueSupplyCollateralBorrow } from './supplyCollateralBorrow.js';
 
 const chainId = mainnet.id;
-const userAddress = getAddress("0x00000000000000000000000000000000000000A1");
-const referralFeeRecipient = getAddress(
-  "0x00000000000000000000000000000000000000f1",
-);
+const userAddress = getAddress('0x00000000000000000000000000000000000000A1');
+const referralFeeRecipient = getAddress('0x00000000000000000000000000000000000000f1');
 const marketParamsInput = {
-  loanToken: getAddress("0x0000000000000000000000000000000000000011"),
-  collateralToken: getAddress("0x0000000000000000000000000000000000000012"),
-  oracle: getAddress("0x0000000000000000000000000000000000000013"),
-  irm: getAddress("0x0000000000000000000000000000000000000014"),
+  loanToken: getAddress('0x0000000000000000000000000000000000000011'),
+  collateralToken: getAddress('0x0000000000000000000000000000000000000012'),
+  oracle: getAddress('0x0000000000000000000000000000000000000013'),
+  irm: getAddress('0x0000000000000000000000000000000000000014'),
   lltv: 860000000000000000n,
 } as const;
 const marketParams = new MarketParams(marketParamsInput);
 const market = { chainId, marketParams };
 const maxLtv = 850000000000000000n;
 const deadline = 1_900_000_000n;
-const metadata = { origin: "a1b2c3d4" } as const;
-const emptyPermit = { kind: 0, data: "0x" } as const;
+const metadata = { origin: 'a1b2c3d4' } as const;
+const emptyPermit = { kind: 0, data: '0x' } as const;
 const emptyAuthorization = {
   signature: { v: 0, r: zeroHash, s: zeroHash },
   nonce: 0n,
@@ -55,8 +54,8 @@ const emptyAuthorization = {
 const positiveUint256Arbitrary = fc.bigInt({ min: 1n, max: maxUint256 });
 const ltvArbitrary = fc.bigInt({ min: 0n, max: MathLib.WAD });
 
-describe("blueSupplyCollateralBorrow", () => {
-  test("default", () => {
+describe('blueSupplyCollateralBorrow', () => {
+  test('default', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const plain = blueSupplyCollateralBorrow({
       market,
@@ -84,15 +83,11 @@ describe("blueSupplyCollateralBorrow", () => {
       metadata,
     });
 
-    expect(transaction.to).toBe(
-      getChainAddress(chainId, "bundles.blueBundlesV1"),
-    );
+    expect(transaction.to).toBe(getChainAddress(chainId, 'bundles.blueBundlesV1'));
     expect(transaction.value).toBe(0n);
     expect(transaction.data).toBe(`${plain.data}${metadata.origin}`);
-    expect(
-      decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data }),
-    ).toEqual({
-      functionName: "blueBundlesV1SupplyCollateralAndBorrow",
+    expect(decodeFunctionData({ abi: blueBundlesV1Abi, data: transaction.data })).toEqual({
+      functionName: 'blueBundlesV1SupplyCollateralAndBorrow',
       args: [
         marketParamsInput,
         5n,
@@ -107,7 +102,7 @@ describe("blueSupplyCollateralBorrow", () => {
       ],
     });
     expect(transaction.action).toEqual({
-      type: "blueSupplyCollateralBorrow",
+      type: 'blueSupplyCollateralBorrow',
       args: {
         market: marketParams.id,
         collateralAssets: 5n,
@@ -127,7 +122,7 @@ describe("blueSupplyCollateralBorrow", () => {
     expect(Object.isFrozen(transaction.action.args)).toBe(true);
   });
 
-  test("behavior: calldata round-trips across bounded primitive inputs", () => {
+  test('behavior: calldata round-trips across bounded primitive inputs', () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -156,12 +151,8 @@ describe("blueSupplyCollateralBorrow", () => {
             abi: blueBundlesV1Abi,
             data: transaction.data,
           });
-          if (
-            decoded.functionName !== "blueBundlesV1SupplyCollateralAndBorrow"
-          ) {
-            throw new TypeError(
-              "Unexpected BlueBundlesV1 collateral supply and borrow function",
-            );
+          if (decoded.functionName !== 'blueBundlesV1SupplyCollateralAndBorrow') {
+            throw new TypeError('Unexpected BlueBundlesV1 collateral supply and borrow function');
           }
 
           expect(decoded.args[0]).toEqual(marketParamsInput);
@@ -186,7 +177,7 @@ describe("blueSupplyCollateralBorrow", () => {
     );
   });
 
-  test("behavior: composes either leg independently and normalizes fees", () => {
+  test('behavior: composes either leg independently and normalizes fees', () => {
     const collateralOnly = decodeFunctionData({
       abi: blueBundlesV1Abi,
       data: blueSupplyCollateralBorrow({
@@ -232,8 +223,8 @@ describe("blueSupplyCollateralBorrow", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test.each(["getter", "iterator"] as const)(
-    "rejects zero legs before reading a throwing reallocation %s",
+  test.each(['getter', 'iterator'] as const)(
+    'rejects zero legs before reading a throwing reallocation %s',
     (kind) => {
       let reads = 0;
       const args = {
@@ -243,26 +234,24 @@ describe("blueSupplyCollateralBorrow", () => {
         maxLtv,
         deadline,
         get reallocations(): Iterable<never> {
-          if (kind === "getter") {
+          if (kind === 'getter') {
             reads++;
-            throw new Error("unexpected reallocation read");
+            throw new Error('unexpected reallocation read');
           }
           return {
             [Symbol.iterator](): Iterator<never> {
               reads++;
-              throw new Error("unexpected reallocation iteration");
+              throw new Error('unexpected reallocation iteration');
             },
           };
         },
       };
-      expect(() => blueSupplyCollateralBorrow({ market, args })).toThrow(
-        NonPositiveInputError,
-      );
+      expect(() => blueSupplyCollateralBorrow({ market, args })).toThrow(NonPositiveInputError);
       expect(reads).toBe(0);
     },
   );
 
-  test("error: NegativeInputError for negative operation inputs", () => {
+  test('error: NegativeInputError for negative operation inputs', () => {
     expect(() =>
       blueSupplyCollateralBorrow({
         market,
@@ -301,12 +290,8 @@ describe("blueSupplyCollateralBorrow", () => {
     ).toThrow(NegativeInputError);
   });
 
-  test("error: InputExceedsMaxError when a uint256 argument overflows", () => {
-    for (const field of [
-      "collateralAssets",
-      "borrowAssets",
-      "maxLtv",
-    ] as const) {
+  test('error: InputExceedsMaxError when a uint256 argument overflows', () => {
+    for (const field of ['collateralAssets', 'borrowAssets', 'maxLtv'] as const) {
       expect(() =>
         blueSupplyCollateralBorrow({
           market,
@@ -323,12 +308,12 @@ describe("blueSupplyCollateralBorrow", () => {
     }
   });
 
-  test("behavior: maps Vault V2 reallocations and accounts for rounded-up penalties", () => {
-    const vault = getAddress("0x0000000000000000000000000000000000000031");
-    const adapter = getAddress("0x0000000000000000000000000000000000000032");
+  test('behavior: maps Vault V2 reallocations and accounts for rounded-up penalties', () => {
+    const vault = getAddress('0x0000000000000000000000000000000000000031');
+    const adapter = getAddress('0x0000000000000000000000000000000000000032');
     const reallocation = {
       vault,
-      from: { type: "idle" },
+      from: { type: 'idle' },
       to: { adapter },
       assets: 3n,
       penalty: MathLib.WAD / 2n,
@@ -399,10 +384,10 @@ describe("blueSupplyCollateralBorrow", () => {
     ).toThrow(ReallocationsRequireBorrowError);
   });
 
-  test("behavior: native collateral funding equals the full collateral leg", () => {
+  test('behavior: native collateral funding equals the full collateral leg', () => {
     const nativeMarketParams = new MarketParams({
       ...marketParamsInput,
-      collateralToken: getChainAddress(chainId, "wNative"),
+      collateralToken: getChainAddress(chainId, 'wNative'),
     });
     const nativeMarket = { chainId, marketParams: nativeMarketParams };
 
@@ -434,8 +419,8 @@ describe("blueSupplyCollateralBorrow", () => {
     ).toThrow(NativeFundingAmountMismatchError);
   });
 
-  test("error: UnexpectedRequirementSignatureError for inactive legs", () => {
-    const blueBundlesV1 = getChainAddress(chainId, "bundles.blueBundlesV1");
+  test('error: UnexpectedRequirementSignatureError for inactive legs', () => {
+    const blueBundlesV1 = getChainAddress(chainId, 'bundles.blueBundlesV1');
     const serializedSignature = serializeSignature({
       r: toHex(1n, { size: 32 }),
       s: toHex(2n, { size: 32 }),
@@ -446,12 +431,12 @@ describe("blueSupplyCollateralBorrow", () => {
         owner: userAddress,
         nonce: 1n,
         asset: marketParams.collateralToken,
-        signature: "0x1234",
+        signature: '0x1234',
         amount: 5n,
         deadline,
       },
       action: {
-        type: "permit2SignatureTransfer",
+        type: 'permit2SignatureTransfer',
         args: { spender: blueBundlesV1, amount: 5n, nonce: 1n, deadline },
       },
     } satisfies BundlesTokenRequirementSignature;
@@ -465,7 +450,7 @@ describe("blueSupplyCollateralBorrow", () => {
         signature: serializedSignature,
       },
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: { authorized: blueBundlesV1, isAuthorized: true, deadline },
       },
     } satisfies AuthorizationRequirementSignature;
@@ -499,8 +484,8 @@ describe("blueSupplyCollateralBorrow", () => {
   });
 });
 
-describe("blueSupplyCollateralBorrow — action metadata", () => {
-  test("behavior: referralFeeAssets is the fee deducted from borrow proceeds", () => {
+describe('blueSupplyCollateralBorrow — action metadata', () => {
+  test('behavior: referralFeeAssets is the fee deducted from borrow proceeds', () => {
     const referralFeePct = MathLib.WAD / 10n;
     const transaction = blueSupplyCollateralBorrow({
       market,
@@ -517,12 +502,12 @@ describe("blueSupplyCollateralBorrow — action metadata", () => {
     expect(transaction.action.args.referralFeeAssets).toBe(10n);
   });
 
-  test("behavior: referralFeeAssets is the fee on the penalty-deducted net borrow", () => {
+  test('behavior: referralFeeAssets is the fee on the penalty-deducted net borrow', () => {
     const reallocation = {
-      vault: getAddress("0x0000000000000000000000000000000000000031"),
-      from: { type: "idle" },
+      vault: getAddress('0x0000000000000000000000000000000000000031'),
+      from: { type: 'idle' },
       to: {
-        adapter: getAddress("0x0000000000000000000000000000000000000032"),
+        adapter: getAddress('0x0000000000000000000000000000000000000032'),
       },
       assets: 100n,
       penalty: MathLib.WAD / 10n,
@@ -548,7 +533,7 @@ describe("blueSupplyCollateralBorrow — action metadata", () => {
   });
 });
 
-describe("blueSupplyCollateralBorrow market identity", () => {
+describe('blueSupplyCollateralBorrow market identity', () => {
   const withStaleId = (tuple: MarketParams, id: MarketId): MarketParams =>
     Object.assign(Object.create(MarketParams.prototype), tuple, { id });
   const staleMarket = {
@@ -556,13 +541,13 @@ describe("blueSupplyCollateralBorrow market identity", () => {
     marketParams: withStaleId(
       new MarketParams({
         ...marketParamsInput,
-        oracle: getAddress("0x0000000000000000000000000000000000000023"),
+        oracle: getAddress('0x0000000000000000000000000000000000000023'),
       }),
       marketParams.id,
     ),
   };
 
-  test("error: rejects market params whose id does not hash from the tuple", () => {
+  test('error: rejects market params whose id does not hash from the tuple', () => {
     expect(() =>
       blueSupplyCollateralBorrow({
         market: staleMarket,

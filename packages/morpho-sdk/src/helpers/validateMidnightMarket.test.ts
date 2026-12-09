@@ -1,19 +1,18 @@
-import { MarketParams } from "@morpho-org/midnight-sdk";
-import type { Address } from "viem";
-import { describe, expect, test } from "vitest";
+import type { Address } from 'viem';
+
+import { MarketParams } from '@morpho-org/midnight-sdk';
+import { describe, expect, test } from 'vitest';
+
 import {
   midnightAddresses,
   midnightChainId,
   midnightMarket,
-} from "../../test/fixtures/midnight.js";
-import {
-  ChainIdMismatchError,
-  MidnightMarketAddressMismatchError,
-} from "../types/index.js";
-import { validateMidnightMarket } from "./validateMidnightMarket.js";
+} from '../../test/fixtures/midnight.js';
+import { ChainIdMismatchError, MidnightMarketAddressMismatchError } from '../types/index.js';
+import { validateMidnightMarket } from './validateMidnightMarket.js';
 
-describe("validateMidnightMarket", () => {
-  test("default", () => {
+describe('validateMidnightMarket', () => {
+  test('default', () => {
     expect(() =>
       validateMidnightMarket({
         market: midnightMarket,
@@ -22,7 +21,7 @@ describe("validateMidnightMarket", () => {
     ).not.toThrow();
   });
 
-  test("error: ChainIdMismatchError", () => {
+  test('error: ChainIdMismatchError', () => {
     expect(() =>
       validateMidnightMarket({
         market: new MarketParams({
@@ -34,7 +33,7 @@ describe("validateMidnightMarket", () => {
     ).toThrow(ChainIdMismatchError);
   });
 
-  test("error: MidnightMarketAddressMismatchError", () => {
+  test('error: MidnightMarketAddressMismatchError', () => {
     expect(() =>
       validateMidnightMarket({
         market: new MarketParams({
@@ -46,17 +45,17 @@ describe("validateMidnightMarket", () => {
     ).toThrow(MidnightMarketAddressMismatchError);
   });
 
-  test("error: a malformed market.midnight throws a typed encoding error", () => {
+  test('error: a malformed market.midnight throws a typed encoding error', () => {
     expect(() =>
       validateMidnightMarket({
-        market: { ...midnightMarket, midnight: "0x123" as Address },
+        market: { ...midnightMarket, midnight: '0x123' as Address },
         chainId: midnightChainId,
       }),
     ).toThrow(
       expect.objectContaining({
-        name: "MidnightCalldataEncodingError",
-        input: "market.midnight",
-        cause: expect.objectContaining({ name: "InvalidAddressError" }),
+        name: 'MidnightCalldataEncodingError',
+        input: 'market.midnight',
+        cause: expect.objectContaining({ name: 'InvalidAddressError' }),
       }),
     );
   });

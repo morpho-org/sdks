@@ -1,26 +1,22 @@
-import {
-  AccrualPosition,
-  Position,
-  PreLiquidationPosition,
-} from "@morpho-org/blue-sdk";
+import { AccrualPosition, Position, PreLiquidationPosition } from '@morpho-org/blue-sdk';
 
 import {
   fetchAccrualPosition,
   fetchPosition,
   fetchPreLiquidationPosition,
-} from "../fetch/index.js";
+} from '../fetch/index.js';
 
-declare module "@morpho-org/blue-sdk" {
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+declare module '@morpho-org/blue-sdk' {
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace Position {
-    let fetch: typeof fetchPosition;
+    export let fetch: typeof fetchPosition;
   }
 
-  // biome-ignore lint/suspicious/noShadow: TODO rename to avoid shadowing
+  // oxlint-disable-next-line eslint/no-shadow -- TODO rename to avoid shadowing
   namespace AccrualPosition {
-    let fetch: typeof fetchAccrualPosition;
+    export let fetch: typeof fetchAccrualPosition;
     /** @deprecated Pre-liquidation support is deprecated and will be removed in the next major. */
-    let fetchPreLiquidation: typeof fetchPreLiquidationPosition;
+    export let fetchPreLiquidation: typeof fetchPreLiquidationPosition;
   }
 }
 

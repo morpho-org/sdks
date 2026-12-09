@@ -1,4 +1,5 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+
 import {
   getChainAddresses,
   isZeroExLeverageChain,
@@ -6,7 +7,7 @@ import {
   NATIVE_ADDRESS,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   type Address,
   decodeFunctionData,
@@ -21,14 +22,26 @@ import {
   sliceHex,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
+} from 'viem';
+
+import type {
+  LeverageActionSwapFee,
+  ValidatedZeroExSwap,
+  ValidatedZeroExSwapData,
+  ZeroExLeverageSwapKind,
+  ZeroExQuote,
+  ZeroExQuoteFee,
+  ZeroExQuoteMode,
+  ZeroExSwapFee,
+} from '../types/zeroEx.js';
+
 import {
   zeroExAllowanceHolderAbi,
   zeroExSettlerAbi,
   zeroExSettlerBasicAbi,
   zeroExSettlerOtherEntryPointsAbi,
   zeroExSettlerSelectAbi,
-} from "../abis.js";
+} from '../abis.js';
 import {
   InvalidBigIntInputError,
   LeverageUnsupportedChainError,
@@ -53,6 +66,7 @@ import {
   ZeroExQuoteTxOriginMismatchError,
   ZeroExQuoteTypeMismatchError,
   ZeroExQuoteUndeclaredPayoutError,
+  ZeroExQuoteUnpaidZeroExFeeError,
   ZeroExQuoteUndecodableCalldataError,
   ZeroExQuoteUnsupportedActionError,
   ZeroExSettlerOperatorTargetMismatchError,
@@ -60,22 +74,9 @@ import {
   ZeroExSwapFeePrecisionError,
   ZeroExSwapFeeRecipientMissingError,
   ZeroExUnknownSwapKindError,
-} from "../types/index.js";
-import type {
-  LeverageActionSwapFee,
-  ValidatedZeroExSwap,
-  ValidatedZeroExSwapData,
-  ZeroExLeverageSwapKind,
-  ZeroExQuote,
-  ZeroExQuoteFee,
-  ZeroExQuoteMode,
-  ZeroExSwapFee,
-} from "../types/zeroEx.js";
-import {
-  LEVERAGE_DEADLINE_WINDOW,
-  LEVERAGE_MAX_SWAP_FEE_PCT,
-} from "./constant.js";
-import { validateDeadline, validateUint256Field } from "./validate.js";
+} from '../types/index.js';
+import { LEVERAGE_DEADLINE_WINDOW, LEVERAGE_MAX_SWAP_FEE_PCT } from './constant.js';
+import { validateDeadline, validateUint256Field } from './validate.js';
 
 /**
  * Parts per million: the unit of the 0x `slippagePpm` parameter.
@@ -129,8 +130,8 @@ export function validateZeroExSwapFee(
   if (pct === undefined) {
     return undefined;
   }
-  if (typeof pct !== "bigint") {
-    throw new InvalidBigIntInputError("swapFeePct", pct);
+  if (typeof pct !== 'bigint') {
+    throw new InvalidBigIntInputError('swapFeePct', pct);
   }
   if (pct < 0n || pct > LEVERAGE_MAX_SWAP_FEE_PCT) {
     throw new ZeroExSwapFeePctExceededError({
@@ -145,7 +146,7 @@ export function validateZeroExSwapFee(
     throw new ZeroExSwapFeePrecisionError(pct);
   }
   if (
-    typeof recipient !== "string" ||
+    typeof recipient !== 'string' ||
     !isAddress(recipient, { strict: false }) ||
     isAddressEqual(recipient, zeroAddress) ||
     // A transfer to the bundle reads as a refund, so a fee paid to it could never be matched.
@@ -185,10 +186,8 @@ export const toZeroExSwapFeePpm = (pct: bigint): bigint => pct / WAD_PER_PPM;
  * getZeroExSwapFeeAssets(1_487_328_597n, 10_000_000_000_000_000n); // 14_873_285n
  * ```
  */
-export const getZeroExSwapFeeAssets = (
-  swapInput: bigint,
-  swapFeePct: bigint,
-): bigint => (swapInput * swapFeePct) / MathLib.WAD;
+export const getZeroExSwapFeeAssets = (swapInput: bigint, swapFeePct: bigint): bigint =>
+  (swapInput * swapFeePct) / MathLib.WAD;
 
 /**
  * Returns the `swapFee` entry of a leverage action's `args` for a validated swap: empty without a fee.
@@ -213,7 +212,7 @@ export const leverageActionSwapFee = (
 
 /** @internal Returns a recognized SDK quote mode, rejecting malformed runtime inputs. */
 export function readZeroExQuoteMode(mode: unknown): ZeroExQuoteMode {
-  if (mode !== "exactInput" && mode !== "exactOutput") {
+  if (mode !== 'exactInput' && mode !== 'exactOutput') {
     throw new ZeroExQuoteInvalidModeError(mode);
   }
   return mode;
@@ -246,9 +245,9 @@ export interface ZeroExSwapRoute {
  * loan tokens: Delever either sells an exact amount (`delever`, exact input) or buys exactly the least debt to repay
  * (`deleverExactOutput`, exact output), while Close buys exactly the debt plus its buffer (exact output).
  *
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L60
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L128
- * @see https://github.com/morpho-org/bundles/blob/3bf53141455051f8fc7a85cd00cc15bd89459238/src/leverage/ZeroExLeverageBundlesV1.sol#L159-L161
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L61
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L129
+ * @see https://github.com/morpho-org/bundles/blob/9fc07a30ec2b490dcde8e2289e4e11351bba9f82/src/leverage/ZeroExLeverageBundlesV1.sol#L160-L162
  * @param kind - Swap the action needs.
  * @param marketParams - Market whose tokens the swap trades.
  * @returns The quote mode and the sell and buy tokens.
@@ -264,25 +263,25 @@ export interface ZeroExSwapRoute {
  */
 export function getZeroExSwapRoute(
   kind: ZeroExLeverageSwapKind,
-  marketParams: Pick<MarketParams, "loanToken" | "collateralToken">,
+  marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>,
 ): ZeroExSwapRoute {
   switch (kind) {
-    case "lever":
+    case 'lever':
       return {
-        mode: "exactOutput",
+        mode: 'exactOutput',
         sellToken: marketParams.loanToken,
         buyToken: marketParams.collateralToken,
       };
-    case "closeKeepCollateral":
-    case "deleverExactOutput":
+    case 'closeKeepCollateral':
+    case 'deleverExactOutput':
       return {
-        mode: "exactOutput",
+        mode: 'exactOutput',
         sellToken: marketParams.collateralToken,
         buyToken: marketParams.loanToken,
       };
-    case "delever":
+    case 'delever':
       return {
-        mode: "exactInput",
+        mode: 'exactInput',
         sellToken: marketParams.collateralToken,
         buyToken: marketParams.loanToken,
       };
@@ -305,12 +304,12 @@ export function getZeroExLeverageBundle(chainId: number): Address {
   if (!ZERO_EX_ALLOWANCE_HOLDER_CHAIN_IDS.has(chainId)) {
     throw new LeverageUnsupportedChainError({
       chainId,
-      reason: "noAllowanceHolder",
+      reason: 'noAllowanceHolder',
     });
   }
   const bundle = getChainAddresses(chainId).bundles?.zeroExLeverageBundlesV1;
   if (bundle == null || !isZeroExLeverageChain(chainId)) {
-    throw new LeverageUnsupportedChainError({ chainId, reason: "noBundle" });
+    throw new LeverageUnsupportedChainError({ chainId, reason: 'noBundle' });
   }
   return bundle;
 }
@@ -335,7 +334,7 @@ export function validateZeroExExactOutputPair(params: {
   readonly buyToken: Address;
 }): void {
   const { chainId, mode, sellToken, buyToken } = params;
-  if (mode !== "exactOutput") {
+  if (mode !== 'exactOutput') {
     return;
   }
   const wNative = getChainAddresses(chainId).wNative;
@@ -378,7 +377,7 @@ export function resolveZeroExTxOrigin(
   if (txOrigin === undefined) {
     return userAddress;
   }
-  if (typeof txOrigin !== "string" || !isAddress(txOrigin, { strict: false })) {
+  if (typeof txOrigin !== 'string' || !isAddress(txOrigin, { strict: false })) {
     throw new ZeroExInvalidTxOriginError(txOrigin);
   }
   return txOrigin;
@@ -393,190 +392,160 @@ export function resolveZeroExTxOrigin(
 const SETTLER_ACTIONS: Readonly<
   Record<
     string,
-    readonly [
-      "permit" | "signedOrder" | "timeCheck" | "opaqueCall" | "select" | "amm",
-      string,
-    ]
+    readonly ['permit' | 'signedOrder' | 'timeCheck' | 'opaqueCall' | 'select' | 'amm', string]
   >
 > = Object.fromEntries(
   (
     [
+      ['permit', 'TRANSFER_FROM(address,((address,uint256),uint256,uint256),bytes)'],
+      ['permit', 'UNISWAPV3_VIP(address,((address,uint256),uint256,uint256),bytes,bytes,uint256)'],
       [
-        "permit",
-        "TRANSFER_FROM(address,((address,uint256),uint256,uint256),bytes)",
+        'permit',
+        'UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,bytes,uint256)',
       ],
       [
-        "permit",
-        "UNISWAPV3_VIP(address,((address,uint256),uint256,uint256),bytes,bytes,uint256)",
+        'permit',
+        'BALANCERV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,bytes,uint256)',
       ],
       [
-        "permit",
-        "UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,bytes,uint256)",
+        'permit',
+        'PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,bytes,uint256)',
       ],
       [
-        "permit",
-        "BALANCERV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,bytes,uint256)",
+        'permit',
+        'CURVE_TRICRYPTO_VIP(address,((address,uint256),uint256,uint256),uint80,bytes,uint256)',
       ],
       [
-        "permit",
-        "PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,bytes,uint256)",
+        'permit',
+        'EKUBOV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,bytes,uint256)',
       ],
       [
-        "permit",
-        "CURVE_TRICRYPTO_VIP(address,((address,uint256),uint256,uint256),uint80,bytes,uint256)",
+        'signedOrder',
+        'RFQ(address,((address,uint256),uint256,uint256),address,bytes,address,uint256)',
       ],
       [
-        "permit",
-        "EKUBOV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,bytes,uint256)",
+        'signedOrder',
+        'RFQ_VIP(address,((address,uint256),uint256,uint256),((address,uint256),uint256,uint256),address,bytes,bytes)',
       ],
       [
-        "signedOrder",
-        "RFQ(address,((address,uint256),uint256,uint256),address,bytes,address,uint256)",
+        'signedOrder',
+        'BEBOP(address,address,(uint256,address,uint256,address,uint256,uint256,uint256),(bytes,uint256),uint256)',
+      ],
+      ['signedOrder', 'METATXN_TRANSFER_FROM(address,((address,uint256),uint256,uint256))'],
+      [
+        'signedOrder',
+        'METATXN_RFQ_VIP(address,((address,uint256),uint256,uint256),((address,uint256),uint256,uint256),address,bytes)',
       ],
       [
-        "signedOrder",
-        "RFQ_VIP(address,((address,uint256),uint256,uint256),((address,uint256),uint256,uint256),address,bytes,bytes)",
+        'signedOrder',
+        'METATXN_RFQ_VIP(address,((address,uint256),uint256,uint256),address,bytes,((address,uint256),uint256,uint256))',
       ],
       [
-        "signedOrder",
-        "BEBOP(address,address,(uint256,address,uint256,address,uint256,uint256,uint256),(bytes,uint256),uint256)",
+        'signedOrder',
+        'METATXN_UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_TRANSFER_FROM(address,((address,uint256),uint256,uint256))",
+        'signedOrder',
+        'METATXN_UNISWAPV4_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_RFQ_VIP(address,((address,uint256),uint256,uint256),((address,uint256),uint256,uint256),address,bytes)",
+        'signedOrder',
+        'METATXN_UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_RFQ_VIP(address,((address,uint256),uint256,uint256),address,bytes,((address,uint256),uint256,uint256))",
+        'signedOrder',
+        'METATXN_BALANCERV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_BALANCERV3_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_UNISWAPV4_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_UNISWAPV4_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_PANCAKE_INFINITY_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_BALANCERV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_BALANCERV3_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_UNISWAPV3_VIP(address,((address,uint256),uint256,uint256),bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_UNISWAPV3_VIP(address,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_PANCAKE_INFINITY_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_CURVE_TRICRYPTO_VIP(address,((address,uint256),uint256,uint256),uint80,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_PANCAKE_INFINITY_VIP(address,((address,uint256),uint256,uint256),uint8,bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_CURVE_TRICRYPTO_VIP(address,uint80,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_UNISWAPV3_VIP(address,((address,uint256),uint256,uint256),bytes,uint256)",
+        'signedOrder',
+        'METATXN_EKUBOV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_UNISWAPV3_VIP(address,bytes,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_EKUBOV3_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_CURVE_TRICRYPTO_VIP(address,((address,uint256),uint256,uint256),uint80,uint256)",
+        'signedOrder',
+        'METATXN_MAVERICKV2_VIP(address,bytes32,bool,((address,uint256),uint256,uint256),int32,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_CURVE_TRICRYPTO_VIP(address,uint80,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_MAVERICKV2_VIP(address,((address,uint256),uint256,uint256),bytes32,bool,int32,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_EKUBOV3_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
+        'signedOrder',
+        'METATXN_MAVERICKV2_VIP(address,bytes32,bool,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_EKUBOV3_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)",
+        'signedOrder',
+        'METATXN_EKUBO_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_MAVERICKV2_VIP(address,bytes32,bool,((address,uint256),uint256,uint256),int32,uint256)",
+        'signedOrder',
+        'METATXN_EKUBO_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
       [
-        "signedOrder",
-        "METATXN_MAVERICKV2_VIP(address,((address,uint256),uint256,uint256),bytes32,bool,int32,uint256)",
+        'signedOrder',
+        'METATXN_TSUNAMI_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)',
       ],
-      [
-        "signedOrder",
-        "METATXN_MAVERICKV2_VIP(address,bytes32,bool,((address,uint256),uint256,uint256),uint256)",
-      ],
-      [
-        "signedOrder",
-        "METATXN_EKUBO_VIP(address,bool,uint256,uint256,bytes,((address,uint256),uint256,uint256),uint256)",
-      ],
-      [
-        "signedOrder",
-        "METATXN_EKUBO_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
-      ],
-      [
-        "signedOrder",
-        "METATXN_TSUNAMI_VIP(address,((address,uint256),uint256,uint256),bool,uint256,uint256,bytes,uint256)",
-      ],
-      ["timeCheck", "NATIVE_CHECK(uint256,uint256)"],
-      ["timeCheck", "ATTEST(uint256,bytes32,bytes32)"],
-      ["opaqueCall", "BASIC(address,uint256,address,uint256,bytes)"],
-      ["opaqueCall", "BASIC_PUSH(address,uint256,address,uint256,bytes)"],
-      ["select", "SELECT(uint256,address,uint256[],bytes[][])"],
-      ["amm", "UNISWAPV2(address,address,uint256,address,uint24,uint256)"],
-      ["amm", "UNISWAPV3(address,uint256,bytes,uint256)"],
-      [
-        "amm",
-        "UNISWAPV4(address,address,uint256,uint8,bool,uint256,uint256,bytes,uint256)",
-      ],
-      [
-        "amm",
-        "BALANCERV3(address,address,uint256,bool,uint256,uint256,bytes,uint256)",
-      ],
-      [
-        "amm",
-        "PANCAKE_INFINITY(address,address,uint256,uint8,bool,uint256,uint256,bytes,uint256)",
-      ],
-      [
-        "amm",
-        "EKUBO(address,address,uint256,bool,uint256,uint256,bytes,uint256)",
-      ],
-      [
-        "amm",
-        "EKUBOV3(address,address,uint256,bool,uint256,uint256,bytes,uint256)",
-      ],
-      ["amm", "MAVERICKV2(address,address,uint256,address,bool,int32,uint256)"],
-      ["amm", "VELODROME(address,uint256,address,uint24,uint256)"],
-      ["amm", "DODOV1(address,uint256,address,bool,uint256)"],
-      ["amm", "DODOV2(address,address,uint256,address,bool,uint256)"],
-      ["amm", "MAKERPSM(address,uint256,bool,uint256,address,address)"],
-      ["amm", "FLUXPOOL(address,uint256,bytes32,bool,uint256)"],
-      [
-        "amm",
-        "HANJI(address,uint256,address,uint256,uint256,bool,uint256,uint256)",
-      ],
-      ["amm", "DEEPSTATE(address,uint256,address,uint256,int32,uint256)"],
-      ["amm", "POSITIVE_SLIPPAGE(address,address,uint256,uint256,uint256)"],
-      ["amm", "CHECK_SLIPPAGE(bool)"],
+      ['timeCheck', 'NATIVE_CHECK(uint256,uint256)'],
+      ['timeCheck', 'ATTEST(uint256,bytes32,bytes32)'],
+      ['opaqueCall', 'BASIC(address,uint256,address,uint256,bytes)'],
+      ['opaqueCall', 'BASIC_PUSH(address,uint256,address,uint256,bytes)'],
+      ['select', 'SELECT(uint256,address,uint256[],bytes[][])'],
+      ['amm', 'UNISWAPV2(address,address,uint256,address,uint24,uint256)'],
+      ['amm', 'UNISWAPV3(address,uint256,bytes,uint256)'],
+      ['amm', 'UNISWAPV4(address,address,uint256,uint8,bool,uint256,uint256,bytes,uint256)'],
+      ['amm', 'BALANCERV3(address,address,uint256,bool,uint256,uint256,bytes,uint256)'],
+      ['amm', 'PANCAKE_INFINITY(address,address,uint256,uint8,bool,uint256,uint256,bytes,uint256)'],
+      ['amm', 'EKUBO(address,address,uint256,bool,uint256,uint256,bytes,uint256)'],
+      ['amm', 'EKUBOV3(address,address,uint256,bool,uint256,uint256,bytes,uint256)'],
+      ['amm', 'MAVERICKV2(address,address,uint256,address,bool,int32,uint256)'],
+      ['amm', 'VELODROME(address,uint256,address,uint24,uint256)'],
+      ['amm', 'DODOV1(address,uint256,address,bool,uint256)'],
+      ['amm', 'DODOV2(address,address,uint256,address,bool,uint256)'],
+      ['amm', 'MAKERPSM(address,uint256,bool,uint256,address,address)'],
+      ['amm', 'FLUXPOOL(address,uint256,bytes32,bool,uint256)'],
+      ['amm', 'HANJI(address,uint256,address,uint256,uint256,bool,uint256,uint256)'],
+      ['amm', 'DEEPSTATE(address,uint256,address,uint256,int32,uint256)'],
+      ['amm', 'POSITIVE_SLIPPAGE(address,address,uint256,uint256,uint256)'],
+      ['amm', 'CHECK_SLIPPAGE(bool)'],
     ] as const
   ).map(([kind, signature]) => [
     toFunctionSelector(signature),
-    [kind, signature.slice(0, signature.indexOf("("))] as const,
+    [kind, signature.slice(0, signature.indexOf('('))] as const,
   ]),
 );
 
@@ -650,7 +619,7 @@ function readSettlerSelectCandidates(data: Hex, depth: number) {
     }).args;
   } catch (cause) {
     throw new ZeroExQuoteMalformedCalldataError(
-      { reason: "Settler SELECT does not decode" },
+      { reason: 'Settler SELECT does not decode' },
       { cause },
     );
   }
@@ -687,17 +656,17 @@ function assertSettlerActions(
       throw new ZeroExQuoteUnsupportedActionError({ selector, path: at });
     }
     const [kind, action] = entry;
-    if (kind === "amm") {
+    if (kind === 'amm') {
       continue;
     }
-    if (kind === "signedOrder") {
+    if (kind === 'signedOrder') {
       throw new ZeroExQuoteSignedOrderActionError({ action, path: at });
     }
-    if (kind === "opaqueCall") {
+    if (kind === 'opaqueCall') {
       assertNoShortTimeBound(data, { action, path: at, deadline });
       continue;
     }
-    if (kind === "select") {
+    if (kind === 'select') {
       for (const [candidate, candidateActions] of readSettlerSelectCandidates(
         data,
         depth,
@@ -710,14 +679,14 @@ function assertSettlerActions(
       }
       continue;
     }
-    if (depth > 0 || (kind === "permit" && index > 0)) {
+    if (depth > 0 || (kind === 'permit' && index > 0)) {
       throw new ZeroExQuoteUnsupportedActionError({ selector, path: at });
     }
     const actual = readSettlerWord(data, {
-      word: kind === "permit" ? 4 : 0,
+      word: kind === 'permit' ? 4 : 0,
       action,
     });
-    if (kind === "permit" ? actual !== deadline : actual < deadline) {
+    if (kind === 'permit' ? actual !== deadline : actual < deadline) {
       throw new ZeroExQuoteDeadlineMismatchError({
         expected: deadline,
         actual,
@@ -727,9 +696,7 @@ function assertSettlerActions(
   }
 }
 
-const ERC20_TRANSFER_SELECTOR = toFunctionSelector(
-  getAbiItem({ abi: erc20Abi, name: "transfer" }),
-);
+const ERC20_TRANSFER_SELECTOR = toFunctionSelector(getAbiItem({ abi: erc20Abi, name: 'transfer' }));
 // Offset of the amount in `transfer(address,uint256)` calldata, where Settler writes the share of its balance.
 const ERC20_TRANSFER_AMOUNT_OFFSET = 36n;
 
@@ -738,9 +705,7 @@ const ERC20_TRANSFER_AMOUNT_OFFSET = 36n;
 function readSettlerTokenTransfer(
   data: Hex,
   tokens: readonly Address[],
-):
-  | { token: Address; pool: Address; ppm: bigint; offset: bigint; to: Address }
-  | undefined {
+): { token: Address; pool: Address; ppm: bigint; offset: bigint; to: Address } | undefined {
   let decoded: readonly [Address, bigint, Address, bigint, Hex];
   try {
     decoded = decodeFunctionData({ abi: zeroExSettlerBasicAbi, data }).args;
@@ -757,22 +722,16 @@ function readSettlerTokenTransfer(
   }
   let to: Address;
   try {
-    [to] = decodeFunctionData({ abi: erc20Abi, data: call }).args as [
-      Address,
-      bigint,
-    ];
+    [to] = decodeFunctionData({ abi: erc20Abi, data: call }).args as [Address, bigint];
   } catch (cause) {
     throw new ZeroExQuoteMalformedCalldataError(
-      { reason: "Settler BASIC token transfer does not decode" },
+      { reason: 'Settler BASIC token transfer does not decode' },
       { cause },
     );
   }
   // Settler writes its amount into the call at `offset` unless the action names no sell token (Basic.sol:48-60 at
   // 0x-settler 243fb92): anywhere but the amount argument it would overwrite the selector or the recipient.
-  if (
-    !isAddressEqual(token, zeroAddress) &&
-    offset !== ERC20_TRANSFER_AMOUNT_OFFSET
-  ) {
+  if (!isAddressEqual(token, zeroAddress) && offset !== ERC20_TRANSFER_AMOUNT_OFFSET) {
     throw new ZeroExQuoteMalformedCalldataError({
       reason: `Settler BASIC token transfer writes its amount at offset ${offset}, outside the amount argument`,
     });
@@ -780,7 +739,7 @@ function readSettlerTokenTransfer(
   return { token, pool, ppm, offset, to };
 }
 
-type ExpectedZeroExFee = Pick<ZeroExQuoteFee, "token" | "amount">;
+type ExpectedZeroExFee = Pick<ZeroExQuoteFee, 'token' | 'amount'>;
 
 function pullsWholeSwapInput(
   data: Hex,
@@ -794,48 +753,82 @@ function pullsWholeSwapInput(
     readonly swapInput: bigint;
   },
 ) {
-  const [, action] =
-    SETTLER_ACTIONS[data.slice(0, 10).toLowerCase() as Hex] ?? [];
-  const pull = { word: 0, action: "TRANSFER_FROM" };
+  const [, action] = SETTLER_ACTIONS[data.slice(0, 10).toLowerCase() as Hex] ?? [];
+  const pull = { word: 0, action: 'TRANSFER_FROM' };
   return (
-    action === "TRANSFER_FROM" &&
+    action === 'TRANSFER_FROM' &&
     readSettlerWord(data, pull) === BigInt(settler) &&
     readSettlerWord(data, { ...pull, word: 1 }) === BigInt(sellToken) &&
     readSettlerWord(data, { ...pull, word: 2 }) === swapInput
   );
 }
 
+// Share of a buy-token 0x fee its reported amount may differ by from the calldata rate applied to the quoted output.
+// 0x estimates that amount offchain from a gross output that is not the quote's `buyAmount` plus the fee: across
+// the quotes recorded in test/fixtures/zeroExSwapFeeQuotes the two differ by at most 0.036% of the fee. 1% leaves
+// room for a wider gap between 0x's two estimates while still refusing a calldata rate more than 1% above the
+// reported one (15 ppm at 0x's 1,500 ppm). The check adds one base unit for rounding, which exceeds 1% only on a
+// fee of under 100 base units.
+const ZERO_EX_BUY_FEE_TOLERANCE_DIVISOR = 100n;
+
+// Whether the calldata rate `ppm` is the one the reported 0x fee implies on `assets`, within `tolerance` units.
+// What Settler pays is `ppm` of its balance at execution, whatever amount the quote reports.
 function matchesZeroExFee(
   fee: ExpectedZeroExFee | undefined,
   {
-    sellToken,
-    swapInput,
+    token,
+    assets,
     ppm,
+    tolerance = 1n,
   }: {
-    readonly sellToken: Address;
-    readonly swapInput: bigint;
+    readonly token: Address;
+    readonly assets: bigint;
     readonly ppm: bigint;
+    readonly tolerance?: bigint;
   },
 ) {
   if (
     fee == null ||
-    typeof fee.amount !== "bigint" ||
+    typeof fee.amount !== 'bigint' ||
     fee.amount <= 0n ||
-    typeof fee.token !== "string" ||
+    typeof fee.token !== 'string' ||
     !isAddress(fee.token, { strict: false }) ||
-    !isAddressEqual(fee.token, sellToken)
+    !isAddressEqual(fee.token, token)
   ) {
     return false;
   }
-  const nominal = (swapInput * ppm) / ZERO_EX_SLIPPAGE_PPM;
+  const nominal = (assets * ppm) / ZERO_EX_SLIPPAGE_PPM;
   return (
     ppm > 0n &&
     ppm <= toZeroExSwapFeePpm(LEVERAGE_MAX_SWAP_FEE_PCT) &&
-    fee.amount <=
-      getZeroExSwapFeeAssets(swapInput, LEVERAGE_MAX_SWAP_FEE_PCT) &&
-    nominal <= fee.amount + 1n &&
-    fee.amount <= nominal + 1n
+    fee.amount <= getZeroExSwapFeeAssets(assets, LEVERAGE_MAX_SWAP_FEE_PCT) &&
+    nominal <= fee.amount + tolerance &&
+    fee.amount <= nominal + tolerance
   );
+}
+
+function isBuyTokenFeePosition(
+  actions: readonly Hex[],
+  {
+    index,
+    sellToken,
+    bundle,
+    swapFee,
+  }: { index: number; sellToken: Address; bundle: Address; swapFee: ZeroExSwapFee | undefined },
+) {
+  if (index <= (swapFee === undefined ? 1 : 2)) {
+    return false;
+  }
+  const firstSettlement = actions.findIndex(
+    (data) => SETTLER_ACTIONS[data.slice(0, 10).toLowerCase()]?.[1] === 'CHECK_SLIPPAGE',
+  );
+  if (firstSettlement !== -1) {
+    return index + 1 === firstSettlement;
+  }
+  return actions.slice(index + 1).every((data) => {
+    const transfer = readSettlerTokenTransfer(data, [sellToken]);
+    return transfer !== undefined && isAddressEqual(transfer.to, bundle);
+  });
 }
 
 // Refuses third-party payouts at every depth except the declared integrator fee and one matching 0x fee.
@@ -854,27 +847,20 @@ function assertSettlerPayouts(
     readonly swapInput: bigint;
     readonly swapFee: ZeroExSwapFee | undefined;
     readonly zeroExFee: ExpectedZeroExFee | undefined;
+    readonly buyFeeNetAmount: bigint | undefined;
   },
 ): bigint {
-  const {
-    sellToken,
-    buyToken,
-    bundle,
-    settler,
-    swapInput,
-    swapFee,
-    zeroExFee,
-  } = context;
+  const { sellToken, buyToken, bundle, settler, swapInput, swapFee, zeroExFee } = context;
   let feePaid = false;
+  let zeroExFeePaid = false;
   const walk = (
     list: readonly Hex[],
     { depth, path }: { readonly depth: number; readonly path: string },
   ) => {
     for (const [index, data] of list.entries()) {
       const at = `${path}[${index}]`;
-      const [kind, action] =
-        SETTLER_ACTIONS[data.slice(0, 10).toLowerCase() as Hex] ?? [];
-      if (kind === "select") {
+      const [kind, action] = SETTLER_ACTIONS[data.slice(0, 10).toLowerCase() as Hex] ?? [];
+      if (kind === 'select') {
         for (const [candidate, candidateActions] of readSettlerSelectCandidates(
           data,
           depth,
@@ -886,7 +872,7 @@ function assertSettlerPayouts(
         }
         continue;
       }
-      if (kind !== "opaqueCall") {
+      if (kind !== 'opaqueCall') {
         continue;
       }
       const transfer = readSettlerTokenTransfer(data, [sellToken, buyToken]);
@@ -897,26 +883,36 @@ function assertSettlerPayouts(
       ) {
         continue;
       }
-      const isSellTokenBasic =
-        action === "BASIC" &&
-        isAddressEqual(transfer.token, sellToken) &&
-        isAddressEqual(transfer.pool, sellToken) &&
+      const isTokenBasic =
+        action === 'BASIC' &&
+        isAddressEqual(transfer.token, transfer.pool) &&
         transfer.offset === ERC20_TRANSFER_AMOUNT_OFFSET;
-      if (
-        swapFee === undefined ||
-        !isAddressEqual(transfer.to, swapFee.recipient)
-      ) {
+      const isSellTokenBasic = isTokenBasic && isAddressEqual(transfer.token, sellToken);
+      if (swapFee === undefined || !isAddressEqual(transfer.to, swapFee.recipient)) {
         if (
           depth === 0 &&
-          (swapFee === undefined ? index === 1 : index === 2 && feePaid) &&
-          isSellTokenBasic &&
-          pullsWholeSwapInput(list[0] as Hex, context) &&
-          matchesZeroExFee(zeroExFee, {
-            sellToken,
-            swapInput,
-            ppm: transfer.ppm,
-          })
+          !zeroExFeePaid &&
+          ((isSellTokenBasic &&
+            (swapFee === undefined ? index === 1 : index === 2 && feePaid) &&
+            pullsWholeSwapInput(list[0] as Hex, context) &&
+            matchesZeroExFee(zeroExFee, {
+              token: sellToken,
+              assets: swapInput,
+              ppm: transfer.ppm,
+            })) ||
+            (isTokenBasic &&
+              isAddressEqual(transfer.token, buyToken) &&
+              context.buyFeeNetAmount !== undefined &&
+              typeof zeroExFee?.amount === 'bigint' &&
+              isBuyTokenFeePosition(list, { ...context, index }) &&
+              matchesZeroExFee(zeroExFee, {
+                token: buyToken,
+                assets: context.buyFeeNetAmount + zeroExFee.amount,
+                ppm: transfer.ppm,
+                tolerance: zeroExFee.amount / ZERO_EX_BUY_FEE_TOLERANCE_DIVISOR + 1n,
+              })))
         ) {
+          zeroExFeePaid = true;
           continue;
         }
         throw new ZeroExQuoteUndeclaredPayoutError({
@@ -928,7 +924,7 @@ function assertSettlerPayouts(
       }
       if (feePaid || depth > 0 || index !== 1) {
         throw new ZeroExQuoteSwapFeeMismatchError({
-          field: "calldata",
+          field: 'calldata',
           expected: `one BASIC transfer of ${toZeroExSwapFeePpm(swapFee.pct)} ppm of "${sellToken}" to "${swapFee.recipient}" as the second top-level action`,
           actual: `transfer on "${transfer.pool}" to "${transfer.to}" at ${at}`,
         });
@@ -938,9 +934,9 @@ function assertSettlerPayouts(
       const expected = `BASIC transfer of ${ppm} ppm of "${sellToken}" to "${swapFee.recipient}" after a TRANSFER_FROM of "${swapInput}" to the Settler`;
       if (!pullsWholeInput || !isSellTokenBasic || transfer.ppm !== ppm) {
         throw new ZeroExQuoteSwapFeeMismatchError({
-          field: "calldata",
+          field: 'calldata',
           expected,
-          actual: `${action} transfer on "${transfer.pool}" of ${transfer.ppm} ppm of "${transfer.token}" to "${transfer.to}" at offset ${transfer.offset}${pullsWholeInput ? "" : ", not after a TRANSFER_FROM of the swap input to the Settler"}`,
+          actual: `${action} transfer on "${transfer.pool}" of ${transfer.ppm} ppm of "${transfer.token}" to "${transfer.to}" at offset ${transfer.offset}${pullsWholeInput ? '' : ', not after a TRANSFER_FROM of the swap input to the Settler'}`,
         });
       }
       feePaid = true;
@@ -950,15 +946,22 @@ function assertSettlerPayouts(
     // A transfer to the Settler reads as an internal move, so a fee paid to it could never be matched.
     throw new ZeroExSwapFeeRecipientMissingError(swapFee.recipient);
   }
-  walk(actions, { depth: 0, path: "" });
+  walk(actions, { depth: 0, path: '' });
+  if (typeof zeroExFee?.amount === 'bigint' && zeroExFee.amount > 0n && !zeroExFeePaid) {
+    // A reported fee no checked action pays would be taken somewhere this walk does not read.
+    throw new ZeroExQuoteUnpaidZeroExFeeError({
+      token: zeroExFee.token,
+      amount: zeroExFee.amount,
+    });
+  }
   if (swapFee === undefined) {
     return 0n;
   }
   if (!feePaid) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "calldata",
+      field: 'calldata',
       expected: `BASIC transfer of ${toZeroExSwapFeePpm(swapFee.pct)} ppm of "${sellToken}" to "${swapFee.recipient}"`,
-      actual: "none",
+      actual: 'none',
     });
   }
   return getZeroExSwapFeeAssets(swapInput, swapFee.pct);
@@ -966,9 +969,7 @@ function assertSettlerPayouts(
 
 // Unvalidated quote fields go in an error message only as a string or a bigint: `String()` can throw on anything else.
 const printable = (value: unknown) =>
-  typeof value === "string" || typeof value === "bigint"
-    ? String(value)
-    : "unknown";
+  typeof value === 'string' || typeof value === 'bigint' ? String(value) : 'unknown';
 
 // Refuses a quote requested with another swap fee than the action declares, or with one when it declares none.
 function assertQuoteSwapFee(
@@ -979,30 +980,30 @@ function assertQuoteSwapFee(
   // `null`, a primitive or an array is no fee declaration: refused instead of read as a quote without a fee.
   if (
     quoted !== undefined &&
-    (typeof quoted !== "object" || quoted === null || Array.isArray(quoted))
+    (typeof quoted !== 'object' || quoted === null || Array.isArray(quoted))
   ) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "pct",
-      expected: declared === undefined ? "none" : String(declaredPct),
-      actual: "unknown",
+      field: 'pct',
+      expected: declared === undefined ? 'none' : String(declaredPct),
+      actual: 'unknown',
     });
   }
   const quotedPct = quoted?.pct ?? 0n;
   if (quotedPct !== declaredPct) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "pct",
-      expected: declared === undefined ? "none" : String(declaredPct),
-      actual: quoted === undefined ? "none" : printable(quotedPct),
+      field: 'pct',
+      expected: declared === undefined ? 'none' : String(declaredPct),
+      actual: quoted === undefined ? 'none' : printable(quotedPct),
     });
   }
   if (
     declared !== undefined &&
-    (typeof quoted?.recipient !== "string" ||
+    (typeof quoted?.recipient !== 'string' ||
       !isAddress(quoted.recipient, { strict: false }) ||
       !isAddressEqual(quoted.recipient, declared.recipient))
   ) {
     throw new ZeroExQuoteSwapFeeMismatchError({
-      field: "recipient",
+      field: 'recipient',
       expected: declared.recipient,
       actual: printable(quoted?.recipient),
     });
@@ -1012,18 +1013,18 @@ function assertQuoteSwapFee(
 // Returns the quote's output floor and sell amount (`maxSellAmount` for an exact output), refusing a quote that lacks
 // either before any calldata is decoded, so a swap whose calldata does not decode still carries both.
 function readZeroExQuoteAmounts(quote: ZeroExQuote) {
-  if (typeof quote.buyAmount !== "bigint") {
-    throw new InvalidBigIntInputError("quote.buyAmount", quote.buyAmount);
+  if (typeof quote.buyAmount !== 'bigint') {
+    throw new InvalidBigIntInputError('quote.buyAmount', quote.buyAmount);
   }
-  const exactOutput = quote.mode === "exactOutput";
+  const exactOutput = quote.mode === 'exactOutput';
   const quotedMinAmountOut = exactOutput ? quote.buyAmount : quote.minBuyAmount;
-  if (typeof quotedMinAmountOut !== "bigint") {
-    throw new InvalidBigIntInputError("quote.minBuyAmount", quotedMinAmountOut);
+  if (typeof quotedMinAmountOut !== 'bigint') {
+    throw new InvalidBigIntInputError('quote.minBuyAmount', quotedMinAmountOut);
   }
   const quotedSellAmount = exactOutput ? quote.maxSellAmount : quote.sellAmount;
-  if (typeof quotedSellAmount !== "bigint") {
+  if (typeof quotedSellAmount !== 'bigint') {
     throw new InvalidBigIntInputError(
-      exactOutput ? "quote.maxSellAmount" : "quote.sellAmount",
+      exactOutput ? 'quote.maxSellAmount' : 'quote.sellAmount',
       quotedSellAmount,
     );
   }
@@ -1032,15 +1033,15 @@ function readZeroExQuoteAmounts(quote: ZeroExQuote) {
 
 // Refuses a malformed swap input cap or deadline before any quote field is read.
 function validateZeroExSwapBounds(maxSwapInput: bigint, deadline: bigint) {
-  if (typeof maxSwapInput !== "bigint") {
-    throw new InvalidBigIntInputError("maxSwapInput", maxSwapInput);
+  if (typeof maxSwapInput !== 'bigint') {
+    throw new InvalidBigIntInputError('maxSwapInput', maxSwapInput);
   }
   if (maxSwapInput <= 0n) {
-    throw new NonPositiveInputError("maxSwapInput", maxSwapInput);
+    throw new NonPositiveInputError('maxSwapInput', maxSwapInput);
   }
-  validateUint256Field("maxSwapInput", maxSwapInput);
-  if (typeof deadline !== "bigint") {
-    throw new InvalidBigIntInputError("deadline", deadline);
+  validateUint256Field('maxSwapInput', maxSwapInput);
+  if (typeof deadline !== 'bigint') {
+    throw new InvalidBigIntInputError('deadline', deadline);
   }
   validateDeadline(deadline);
 }
@@ -1098,10 +1099,18 @@ function tryDecodeSettlerExecute(data: Hex) {
  *   guaranteed payout: the Settler's starting balance is not read here, and it pays its share of its balance minus
  *   one unit, so the recipient can receive one unit less, or more when the Settler already holds the token. A missing
  *   or incorrect declared fee, or an additional transfer to its recipient, is refused. Other direct third-party
- *   transfers are refused except one sell-token `BASIC` immediately after the full-input `TRANSFER_FROM` or
- *   the validated integrator fee. It requires an expected sell-token `fees.zeroExFee` whose positive amount is
- *   within one base unit of `floor(swapInput * ppm / 1_000_000)`. The rate and expected amount are capped at
- *   10% of the input. This checks the nominal amount, not the recipient's identity or the exact execution payout.
+ *   transfers are refused except one top-level `BASIC` paying 0x's own fee, which the quote reports as
+ *   `fees.zeroExFee`, for any leverage swap, at a rate of at most 10%. Its recipient is not checked: 0x publishes
+ *   no record of the account it pays, and the rate and the signed bounds limit what the payout takes whoever
+ *   receives it. A sell-token fee follows the full-input pull or the validated
+ *   integrator fee, and the reported amount must be that rate of the swap input within one base unit. A buy-token
+ *   fee sits just before output settlement, and the reported amount must be that rate of the quoted buy amount plus
+ *   the fee within 1% plus one base unit: 0x estimates it offchain from an output the quote does not carry, so it cannot be matched to
+ *   the unit. A calldata rate more than 1% above the reported one refuses, except on a fee of a few base units, where the one-unit allowance dominates. What Settler pays is that rate of its
+ *   balance when the action runs, whatever amount the quote reports; on an exact-output swap that balance is the
+ *   whole output before the excess is swapped back, so the payout is usually above the reported amount. The output
+ *   floor remains net of the fee: Settler checks its balance after the fee, and the bundle checks what it actually
+ *   receives. A reported fee that no such transfer pays refuses with `ZeroExQuoteUnpaidZeroExFeeError`.
  * So every time bound the calldata shows reaches `deadline`, whichever sources 0x routes through; this is the
  * backstop for a short-lived source 0x adds after `ZERO_EX_LEVERAGE_EXCLUDED_SOURCES`. A venue whose validity depends
  * on an offchain keeper, with no time bound in the calldata, is kept out only by the sources `fetchZeroExQuote`
@@ -1158,6 +1167,7 @@ function tryDecodeSettlerExecute(data: Hex) {
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the quote was requested with another fee or recipient than
  *   declared (`pct`, `recipient`), or its calldata does not encode exactly the declared fee (`calldata`).
  * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
+ * @throws {ZeroExQuoteUnpaidZeroExFeeError} when a reported 0x fee is paid by no checked Settler transfer.
  * @throws {ZeroExQuoteNonZeroValueError} when the quote sends native value.
  * @throws {ZeroExQuoteTargetMismatchError} when the quote does not call AllowanceHolder.
  * @throws {ZeroExUnknownSwapKindError} when `kind` is not one of the four leverage swap kinds.
@@ -1230,7 +1240,7 @@ export function validateZeroExQuote(params: {
   readonly quote: ZeroExQuote;
   readonly kind: ZeroExLeverageSwapKind;
   readonly chainId: number;
-  readonly marketParams: Pick<MarketParams, "loanToken" | "collateralToken">;
+  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
   readonly userAddress: Address;
   readonly txOrigin?: Address;
   readonly maxSwapInput: bigint;
@@ -1261,14 +1271,14 @@ export function validateZeroExQuote(params: {
   }
   if (!isAddressEqual(quote.sellToken, route.sellToken)) {
     throw new ZeroExQuoteTokenMismatchError({
-      field: "sellToken",
+      field: 'sellToken',
       expected: route.sellToken,
       actual: quote.sellToken,
     });
   }
   if (!isAddressEqual(quote.buyToken, route.buyToken)) {
     throw new ZeroExQuoteTokenMismatchError({
-      field: "buyToken",
+      field: 'buyToken',
       expected: route.buyToken,
       actual: quote.buyToken,
     });
@@ -1300,8 +1310,7 @@ export function validateZeroExQuote(params: {
     });
   }
   // Checked before decoding, so a quote without a floor or a sell amount is refused whether or not it decodes.
-  const { quotedMinAmountOut, quotedSellAmount } =
-    readZeroExQuoteAmounts(quote);
+  const { quotedMinAmountOut, quotedSellAmount } = readZeroExQuoteAmounts(quote);
   const checked = checkZeroExSwapData({
     swapData,
     bundle,
@@ -1312,6 +1321,10 @@ export function validateZeroExQuote(params: {
     deadline,
     swapFee,
     zeroExFee: quote.fees?.zeroExFee ?? undefined,
+    buyFeeNetAmount: readBuyFeeNetAmount({
+      minAmountOut: quotedMinAmountOut,
+      buyAmount: quote.buyAmount,
+    }),
   });
   return {
     ...quote,
@@ -1323,6 +1336,19 @@ export function validateZeroExQuote(params: {
     swapData,
     ...checked,
   } as ValidatedZeroExSwap;
+}
+
+// Net buy amount a buy-token 0x fee is measured against: the quote's `buyAmount`, never below the signed floor.
+function readBuyFeeNetAmount({
+  minAmountOut,
+  buyAmount,
+}: {
+  minAmountOut: bigint;
+  buyAmount?: bigint | undefined;
+}) {
+  return minAmountOut > 0n && typeof buyAmount === 'bigint' && buyAmount >= minAmountOut
+    ? buyAmount
+    : undefined;
 }
 
 // Decodes swapData's AllowanceHolder exec and Settler execute layers and checks them against the action's route,
@@ -1338,12 +1364,13 @@ function checkZeroExSwapData(params: {
   readonly deadline: bigint;
   readonly swapFee: ZeroExSwapFee | undefined;
   readonly zeroExFee: ExpectedZeroExFee | undefined;
-}): Omit<ValidatedZeroExSwapData, "sellToken"> {
+  readonly buyFeeNetAmount: bigint | undefined;
+}): Omit<ValidatedZeroExSwapData, 'sellToken'> {
   const { bundle, route, maxSwapInput, deadline } = params;
   const exec = tryDecodeAllowanceHolderExec(params.swapData);
   if (exec === undefined) {
     throw new ZeroExQuoteUndecodableCalldataError({
-      layer: "allowanceHolder",
+      layer: 'allowanceHolder',
       bundle,
     });
   }
@@ -1354,7 +1381,7 @@ function checkZeroExSwapData(params: {
   }
   if (!isAddressEqual(token, route.sellToken)) {
     throw new ZeroExQuoteTokenMismatchError({
-      field: "sellToken",
+      field: 'sellToken',
       expected: route.sellToken,
       actual: token,
     });
@@ -1373,12 +1400,12 @@ function checkZeroExSwapData(params: {
   const execute = tryDecodeSettlerExecute(settlerData);
   if (execute === undefined) {
     throw new ZeroExQuoteUndecodableCalldataError({
-      layer: "settler",
+      layer: 'settler',
       bundle,
     });
   }
   const [{ recipient, buyToken, minAmountOut }, actions] = execute;
-  assertSettlerActions(actions, { deadline, depth: 0, path: "" });
+  assertSettlerActions(actions, { deadline, depth: 0, path: '' });
   // Runs last, so an envelope or slippage mismatch is reported before a payout one.
   const checked = () => ({
     settler: operator,
@@ -1392,6 +1419,7 @@ function checkZeroExSwapData(params: {
       swapInput: amount,
       swapFee: params.swapFee,
       zeroExFee: params.zeroExFee,
+      buyFeeNetAmount: params.buyFeeNetAmount,
     }),
   });
   if (
@@ -1409,7 +1437,7 @@ function checkZeroExSwapData(params: {
   }
   if (!isAddressEqual(buyToken, route.buyToken)) {
     throw new ZeroExQuoteTokenMismatchError({
-      field: "buyToken",
+      field: 'buyToken',
       expected: route.buyToken,
       actual: buyToken,
     });
@@ -1453,8 +1481,11 @@ function checkZeroExSwapData(params: {
  * @param params.swapFeePct - Integrator fee the signer agreed to, as `validateZeroExQuote` takes it: WAD-scaled, a
  *   whole number of parts per million, at most `LEVERAGE_MAX_SWAP_FEE_PCT`. Zero or omitted declares no integrator fee.
  * @param params.swapFeeRecipient - Account the fee is paid to; required with a positive `swapFeePct`.
- * @param params.zeroExFee - Expected nominal 0x fee from a separately approved quote (sell token and amount in
- *   base units). When omitted, no direct third-party payout other than the declared integrator fee is allowed.
+ * @param params.zeroExFee - 0x fee reported by a separately approved quote (token and amount in base units). A
+ *   buy-token fee on an exact-input Delever also requires that quote's `buyAmount` and is refused without it: the
+ *   default, the signed minimum, is the quoted buy amount only for a Lever, an exact-output Delever and a Close. The swapData must pay this
+ *   fee; when omitted, no direct third-party payout other than the declared integrator fee
+ *   is allowed.
  * @returns The swap's Settler, input, Settler minimum output and the most its integrator fee takes from that input,
  *   in the sell token.
  * @throws {LeverageUnsupportedChainError} when the chain has no AllowanceHolder at its Cancun address or no registered
@@ -1484,6 +1515,7 @@ function checkZeroExSwapData(params: {
  *   the zero address, the leverage bundle, the swap's Settler or a value that is not an address.
  * @throws {ZeroExQuoteSwapFeeMismatchError} when the calldata is missing or misencodes the declared integrator fee.
  * @throws {ZeroExQuoteUndeclaredPayoutError} when a direct third-party Settler transfer matches neither fee.
+ * @throws {ZeroExQuoteUnpaidZeroExFeeError} when a reported 0x fee is paid by no checked Settler transfer.
  * @example
  * ```ts
  * import { validateZeroExSwapData } from "@morpho-org/morpho-sdk";
@@ -1512,32 +1544,32 @@ export function validateZeroExSwapData(params: {
   readonly swapData: Hex;
   readonly kind: ZeroExLeverageSwapKind;
   readonly chainId: number;
-  readonly marketParams: Pick<MarketParams, "loanToken" | "collateralToken">;
+  readonly marketParams: Pick<MarketParams, 'loanToken' | 'collateralToken'>;
   readonly maxSwapInput: bigint;
   readonly swapInput: bigint;
   readonly minAmountOut: bigint;
   readonly deadline: bigint;
   readonly swapFeePct?: bigint;
   readonly swapFeeRecipient?: Address;
-  readonly zeroExFee?: ExpectedZeroExFee;
+  readonly zeroExFee?: ExpectedZeroExFee & { readonly buyAmount?: bigint };
 }): ValidatedZeroExSwapData {
   const { chainId, maxSwapInput, swapInput, minAmountOut, deadline } = params;
   const bundle = getZeroExLeverageBundle(chainId);
   const swapFee = validateZeroExSwapFee(params, bundle);
   validateZeroExSwapBounds(maxSwapInput, deadline);
-  if (typeof swapInput !== "bigint") {
-    throw new InvalidBigIntInputError("swapInput", swapInput);
+  if (typeof swapInput !== 'bigint') {
+    throw new InvalidBigIntInputError('swapInput', swapInput);
   }
   if (swapInput <= 0n) {
-    throw new NonPositiveInputError("swapInput", swapInput);
+    throw new NonPositiveInputError('swapInput', swapInput);
   }
-  if (typeof minAmountOut !== "bigint") {
-    throw new InvalidBigIntInputError("minAmountOut", minAmountOut);
+  if (typeof minAmountOut !== 'bigint') {
+    throw new InvalidBigIntInputError('minAmountOut', minAmountOut);
   }
   if (minAmountOut <= 0n) {
-    throw new NonPositiveInputError("minAmountOut", minAmountOut);
+    throw new NonPositiveInputError('minAmountOut', minAmountOut);
   }
-  validateUint256Field("minAmountOut", minAmountOut);
+  validateUint256Field('minAmountOut', minAmountOut);
   const route = getZeroExSwapRoute(params.kind, params.marketParams);
   validateZeroExExactOutputPair({ chainId, ...route });
   return {
@@ -1552,6 +1584,13 @@ export function validateZeroExSwapData(params: {
       deadline,
       swapFee,
       zeroExFee: params.zeroExFee,
+      // An exact-input floor is below the quoted buy amount by the slippage, so it cannot stand in for it: without
+      // `buyAmount` a buy-token fee is then refused.
+      buyFeeNetAmount: readBuyFeeNetAmount({
+        minAmountOut,
+        buyAmount:
+          params.zeroExFee?.buyAmount ?? (route.mode === 'exactOutput' ? minAmountOut : undefined),
+      }),
     }),
   };
 }

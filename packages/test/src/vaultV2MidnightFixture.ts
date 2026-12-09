@@ -1,17 +1,19 @@
+import type { base } from 'viem/chains';
+
 import {
   ChainId,
   getChainAddress,
   getChainAddresses,
   MathLib,
   registerCustomAddresses,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 import {
   midnightAdapterAbi,
   midnightAdapterFactoryAbi,
   midnightCollateralParamsAbi,
   vaultV2Abi,
   vaultV2FactoryAbi,
-} from "@morpho-org/morpho-ts/abis";
+} from '@morpho-org/morpho-ts/abis';
 import {
   type Address,
   type ContractFunctionArgs,
@@ -25,21 +27,21 @@ import {
   parseEther,
   zeroAddress,
   zeroHash,
-} from "viem";
-import type { base } from "viem/chains";
-import type { AnvilTestClient } from "./client.js";
+} from 'viem';
+
+import type { AnvilTestClient } from './client.js';
+
 import {
   MidnightAdapterFactoryCodeError,
   MidnightAdapterFactoryDeploymentError,
-} from "./errors.js";
-import { MIDNIGHT_ADAPTER_FACTORY_CREATION_CODE } from "./midnightAdapterFactoryCode.js";
+} from './errors.js';
+import { MIDNIGHT_ADAPTER_FACTORY_CREATION_CODE } from './midnightAdapterFactoryCode.js';
 
 /** Base block used by Midnight adapter fork fixtures. */
 export const BASE_MIDNIGHT_FORK_BLOCK_NUMBER = 52_513_513n;
 
 /** Test-only address where Base fork fixtures install the Midnight adapter factory. */
-export const TEST_MIDNIGHT_ADAPTER_FACTORY =
-  "0x0000000000000000000000000000000000005007";
+export const TEST_MIDNIGHT_ADAPTER_FACTORY = '0x0000000000000000000000000000000000005007';
 
 /** Default duration-cap thresholds, in seconds, given to fixture adapters. */
 export const DEFAULT_MIDNIGHT_ADAPTER_DURATIONS = [
@@ -51,7 +53,7 @@ export const DEFAULT_MIDNIGHT_ADAPTER_DURATIONS = [
 ] as const;
 
 /**
- * Installs vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5 `MidnightAdapterFactory` on the fork:
+ * Installs vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529 `MidnightAdapterFactory` on the fork:
  * deploys it with the registry Midnight, then copies its runtime code (immutables included) to `address`.
  *
  * @param params.client - Base Anvil test client.
@@ -67,8 +69,8 @@ export const installMidnightAdapterFactory = async (params: {
     data: concatHex([
       MIDNIGHT_ADAPTER_FACTORY_CREATION_CODE,
       encodeAbiParameters(
-        [{ type: "address" }],
-        [getChainAddress(ChainId.BaseMainnet, "midnight")],
+        [{ type: 'address' }],
+        [getChainAddress(ChainId.BaseMainnet, 'midnight')],
       ),
     ]),
   });
@@ -133,22 +135,22 @@ type BaseTestClient = AnvilTestClient<typeof base>;
 const submitAndAccept = async (params: {
   readonly client: BaseTestClient;
   readonly address: Address;
-  readonly contract: "vault" | "adapter";
+  readonly contract: 'vault' | 'adapter';
   readonly data: Hex;
 }) => {
   const { client, address, data } = params;
-  if (params.contract === "vault") {
+  if (params.contract === 'vault') {
     await client.writeContract({
       address,
       abi: vaultV2Abi,
-      functionName: "submit",
+      functionName: 'submit',
       args: [data],
     });
   } else {
     await client.writeContract({
       address,
       abi: midnightAdapterAbi,
-      functionName: "submit",
+      functionName: 'submit',
       args: [data],
     });
   }
@@ -174,24 +176,20 @@ export const advanceVaultV2MidnightFixtureTime = async (params: {
  * decodes `(fundingAdapter, fundingData)` from it, so empty data reverts.
  */
 export const MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA = encodeAbiParameters(
-  [{ type: "address" }, { type: "bytes" }],
-  [zeroAddress, "0x"],
+  [{ type: 'address' }, { type: 'bytes' }],
+  [zeroAddress, '0x'],
 );
 
 /** Takes a ratified offer through the fixture adapter's allocator path. */
 export const takeVaultV2MidnightAdapterOffer = async (params: {
   readonly client: BaseTestClient;
   readonly adapter: Address;
-  readonly args: ContractFunctionArgs<
-    typeof midnightAdapterAbi,
-    "nonpayable",
-    "take"
-  >;
+  readonly args: ContractFunctionArgs<typeof midnightAdapterAbi, 'nonpayable', 'take'>;
 }): Promise<void> => {
   await params.client.writeContract({
     address: params.adapter,
     abi: midnightAdapterAbi,
-    functionName: "take",
+    functionName: 'take',
     args: params.args,
   });
 };
@@ -214,30 +212,27 @@ export const configureVaultV2MidnightAdapterCaps = async (params: {
   readonly markets?: readonly MidnightAdapterMarketCap[];
 }): Promise<void> => {
   const capIdData = new Set<Hex>([
-    encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }],
-      ["this", params.adapter],
-    ),
+    encodeAbiParameters([{ type: 'string' }, { type: 'address' }], ['this', params.adapter]),
     ...params.durations.map((duration) =>
       encodeAbiParameters(
-        [{ type: "string" }, { type: "address" }, { type: "uint256" }],
-        ["this/duration", params.adapter, duration],
+        [{ type: 'string' }, { type: 'address' }, { type: 'uint256' }],
+        ['this/duration', params.adapter, duration],
       ),
     ),
     ...(params.markets ?? []).flatMap((market) => [
       encodeAbiParameters(
         [
-          { type: "string" },
+          { type: 'string' },
           {
-            type: "tuple[]",
+            type: 'tuple[]',
             components: midnightCollateralParamsAbi.components,
           },
-          { type: "uint256" },
-          { type: "address" },
-          { type: "address" },
+          { type: 'uint256' },
+          { type: 'address' },
+          { type: 'address' },
         ],
         [
-          "collateralParams/rcfThreshold/liquidatorGate/enterGate",
+          'collateralParams/rcfThreshold/liquidatorGate/enterGate',
           market.collateralParams,
           market.rcfThreshold,
           market.liquidatorGate,
@@ -246,8 +241,8 @@ export const configureVaultV2MidnightAdapterCaps = async (params: {
       ),
       ...market.collateralParams.map((collateral) =>
         encodeAbiParameters(
-          [{ type: "string" }, { type: "address" }],
-          ["collateralToken", collateral.token],
+          [{ type: 'string' }, { type: 'address' }],
+          ['collateralToken', collateral.token],
         ),
       ),
     ]),
@@ -257,20 +252,20 @@ export const configureVaultV2MidnightAdapterCaps = async (params: {
     await submitAndAccept({
       client: params.client,
       address: params.vault,
-      contract: "vault",
+      contract: 'vault',
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseAbsoluteCap",
+        functionName: 'increaseAbsoluteCap',
         args: [idData, maxUint128],
       }),
     });
     await submitAndAccept({
       client: params.client,
       address: params.vault,
-      contract: "vault",
+      contract: 'vault',
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "increaseRelativeCap",
+        functionName: 'increaseRelativeCap',
         args: [idData, MathLib.WAD],
       }),
     });
@@ -280,7 +275,7 @@ export const configureVaultV2MidnightAdapterCaps = async (params: {
 /**
  * Creates a Base-fork Vault V2 and one or more registry-factory Midnight adapters.
  *
- * @remarks Factory code source: morpho-org/vault-v2@600b2ccbcae528d2e75325552f9efecfaa243cb5
+ * @remarks Factory code source: morpho-org/vault-v2@80f67ddec891f5536a6420e94ef6a5b83061c529
  * (main; `take` returns `(buyerAssets, sellerAssets)` since #1430). The fixture installs that factory at the
  * configured address or registers a test-only address for SDK reads on the fork.
  *
@@ -310,12 +305,9 @@ export const createVaultV2MidnightAdapterFixture = async (params: {
   readonly durations?: readonly bigint[];
 }): Promise<VaultV2MidnightAdapterFixture> => {
   const { client } = params;
-  const vaultV2Factory = getChainAddress(ChainId.BaseMainnet, "vaultV2Factory");
-  const { midnightAdapterFactory: configuredFactory } = getChainAddresses(
-    ChainId.BaseMainnet,
-  );
-  const midnightAdapterFactory =
-    configuredFactory ?? TEST_MIDNIGHT_ADAPTER_FACTORY;
+  const vaultV2Factory = getChainAddress(ChainId.BaseMainnet, 'vaultV2Factory');
+  const { midnightAdapterFactory: configuredFactory } = getChainAddresses(ChainId.BaseMainnet);
+  const midnightAdapterFactory = configuredFactory ?? TEST_MIDNIGHT_ADAPTER_FACTORY;
 
   await installMidnightAdapterFactory({
     client,
@@ -326,33 +318,28 @@ export const createVaultV2MidnightAdapterFixture = async (params: {
       addresses: { [ChainId.BaseMainnet]: { midnightAdapterFactory } },
     });
   }
-  await client.deal({ amount: parseEther("1") });
-  const { result: vault, request: createVaultRequest } =
-    await client.simulateContract({
-      address: vaultV2Factory,
-      abi: vaultV2FactoryAbi,
-      functionName: "createVaultV2",
-      args: [
-        client.account.address,
-        params.asset,
-        params.vaultSalt ?? zeroHash,
-      ],
-    });
+  await client.deal({ amount: parseEther('1') });
+  const { result: vault, request: createVaultRequest } = await client.simulateContract({
+    address: vaultV2Factory,
+    abi: vaultV2FactoryAbi,
+    functionName: 'createVaultV2',
+    args: [client.account.address, params.asset, params.vaultSalt ?? zeroHash],
+  });
   await client.writeContract(createVaultRequest);
 
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "setCurator",
+    functionName: 'setCurator',
     args: [client.account.address],
   });
   await submitAndAccept({
     client,
     address: vault,
-    contract: "vault",
+    contract: 'vault',
     data: encodeFunctionData({
       abi: vaultV2Abi,
-      functionName: "setIsAllocator",
+      functionName: 'setIsAllocator',
       args: [client.account.address, true],
     }),
   });
@@ -361,42 +348,41 @@ export const createVaultV2MidnightAdapterFixture = async (params: {
 
   const adapters: VaultV2MidnightAdapterFixtureAdapter[] = [];
   for (const salt of params.salts) {
-    const { result: adapter, request: createAdapterRequest } =
-      await client.simulateContract({
-        address: midnightAdapterFactory,
-        abi: midnightAdapterFactoryAbi,
-        functionName: "createMidnightAdapter",
-        args: [vault, durations, zeroAddress, salt],
-      });
+    const { result: adapter, request: createAdapterRequest } = await client.simulateContract({
+      address: midnightAdapterFactory,
+      abi: midnightAdapterFactoryAbi,
+      functionName: 'createMidnightAdapter',
+      args: [vault, durations, zeroAddress, salt],
+    });
     await client.writeContract(createAdapterRequest);
 
     await submitAndAccept({
       client,
       address: adapter,
-      contract: "adapter",
+      contract: 'adapter',
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "increaseMaxTtm",
+        functionName: 'increaseMaxTtm',
         args: [maxUint32],
       }),
     });
     await submitAndAccept({
       client,
       address: vault,
-      contract: "vault",
+      contract: 'vault',
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setIsAllocator",
+        functionName: 'setIsAllocator',
         args: [adapter, true],
       }),
     });
     await submitAndAccept({
       client,
       address: vault,
-      contract: "vault",
+      contract: 'vault',
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "addAdapter",
+        functionName: 'addAdapter',
         args: [adapter],
       }),
     });

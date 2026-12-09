@@ -1,4 +1,4 @@
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
 import {
   createWalletClient,
   custom,
@@ -8,11 +8,12 @@ import {
   keccak256,
   type Signature,
   stringToHex,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { base, mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
-import { addresses, createFixtures } from "../__test__/fixtures.js";
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { base, mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
+import { addresses, createFixtures } from '../__test__/fixtures.js';
 import {
   COLLATERAL_PARAMS_TYPEHASH,
   EIP712_DOMAIN_TYPEHASH,
@@ -20,7 +21,7 @@ import {
   OFFER_TYPEHASH,
   PRICE_RATIFIER_V1_OFFER_TYPEHASH,
   RATE_RATIFIER_V1_OFFER_TYPEHASH,
-} from "../constants.js";
+} from '../constants.js';
 import {
   ChainIdMismatchError,
   InvalidEcrecoverSignatureError,
@@ -28,47 +29,40 @@ import {
   InvalidTreeError,
   InvalidTreeHeightError,
   InvalidTypedDataSignatureError,
-} from "../errors.js";
-import { EcrecoverRatifierUtils } from "./EcrecoverRatifier.js";
-import { GroupUtils } from "./GroupUtils.js";
-import { Ratifier } from "./Ratifier.js";
-import { Tree } from "./Tree.js";
-import { TreeUtils } from "./TreeUtils.js";
+} from '../errors.js';
+import { EcrecoverRatifierUtils } from './EcrecoverRatifier.js';
+import { GroupUtils } from './GroupUtils.js';
+import { Ratifier } from './Ratifier.js';
+import { Tree } from './Tree.js';
+import { TreeUtils } from './TreeUtils.js';
 
-const root =
-  "0x3333333333333333333333333333333333333333333333333333333333333333" as const;
-const proofNode =
-  "0x4444444444444444444444444444444444444444444444444444444444444444" as const;
-const privateKey =
-  "0x0000000000000000000000000000000000000000000000000000000000000001" as const;
+const root = '0x3333333333333333333333333333333333333333333333333333333333333333' as const;
+const proofNode = '0x4444444444444444444444444444444444444444444444444444444444444444' as const;
+const privateKey = '0x0000000000000000000000000000000000000000000000000000000000000001' as const;
 const wrongPrivateKey =
-  "0x0000000000000000000000000000000000000000000000000000000000000002" as const;
-const ecrecoverRatifier = getChainAddress(
-  ChainId.BaseMainnet,
-  "ecrecoverRatifier",
-);
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
+  '0x0000000000000000000000000000000000000000000000000000000000000002' as const;
+const ecrecoverRatifier = getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
 const { baseMarketParamsInput, baseOffer } = createFixtures({
-  midnight: getChainAddress(ChainId.BaseMainnet, "midnight"),
+  midnight: getChainAddress(ChainId.BaseMainnet, 'midnight'),
   ecrecoverRatifier,
 });
-const invalidSignature = `0x${"00".repeat(65)}` as Hex;
+const invalidSignature = `0x${'00'.repeat(65)}` as Hex;
 const collateralParamsType =
-  "CollateralParams(address token,uint256 lltv,uint256 liquidationCursor,address oracle)";
+  'CollateralParams(address token,uint256 lltv,uint256 liquidationCursor,address oracle)';
 const marketType =
-  "Market(uint256 chainId,address midnight,address loanToken,CollateralParams[] collateralParams,uint256 maturity,uint256 rcfThreshold,address enterGate,address liquidatorGate)";
+  'Market(uint256 chainId,address midnight,address loanToken,CollateralParams[] collateralParams,uint256 maturity,uint256 rcfThreshold,address enterGate,address liquidatorGate)';
 const offerType =
-  "Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)";
-const eip712DomainType =
-  "EIP712Domain(uint256 chainId,address verifyingContract)";
+  'Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)';
+const eip712DomainType = 'EIP712Domain(uint256 chainId,address verifyingContract)';
 const rateRatifierV1OfferType =
-  "RateRatifierV1Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 rate,address allowedTaker,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)";
+  'RateRatifierV1Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 rate,address allowedTaker,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)';
 const priceRatifierV1OfferType =
-  "PriceRatifierV1Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,address allowedTaker,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)";
+  'PriceRatifierV1Offer(Market market,bool buy,address maker,uint256 start,uint256 expiry,uint256 tick,address allowedTaker,bytes32 group,address callback,bytes callbackData,address receiverIfMakerIsSeller,address ratifier,bool reduceOnly,uint128 maxUnits,uint128 maxAssets,uint256 continuousFeeCap)';
 
 const typeHash = (type: string) => keccak256(stringToHex(type));
 const offerTreeType = (height: number) =>
-  `OfferTree(Offer${"[2]".repeat(height)} offerTree)${collateralParamsType}${marketType}${offerType}`;
+  `OfferTree(Offer${'[2]'.repeat(height)} offerTree)${collateralParamsType}${marketType}${offerType}`;
 
 const ecrecoverTree = (offerCount: number) =>
   Tree.create(
@@ -77,16 +71,13 @@ const ecrecoverTree = (offerCount: number) =>
     ),
   );
 
-const signTree = async (
-  tree: Tree,
-  account = privateKeyToAccount(privateKey),
-) =>
-  account.signTypedData<Record<string, unknown>, "OfferTree">(
+const signTree = async (tree: Tree, account = privateKeyToAccount(privateKey)) =>
+  account.signTypedData<Record<string, unknown>, 'OfferTree'>(
     EcrecoverRatifierUtils.typedData({ tree, chainId: BigInt(base.id) }),
   );
 
-describe("EcrecoverRatifierUtils.ratify", () => {
-  test("default", async () => {
+describe('EcrecoverRatifierUtils.ratify', () => {
+  test('default', async () => {
     const account = privateKeyToAccount(privateKey);
     const offer = baseOffer({ maker: account.address, maxAssets: 0n });
     const tree = Tree.create([offer]);
@@ -97,15 +88,11 @@ describe("EcrecoverRatifierUtils.ratify", () => {
       account,
       signature,
     });
-    const decoded = EcrecoverRatifierUtils.decodeRatifierData(
-      items[0]!.ratifierData,
-    );
+    const decoded = EcrecoverRatifierUtils.decodeRatifierData(items[0]!.ratifierData);
 
     expect(items).toHaveLength(1);
     expect(items[0]!.offer).toBe(tree.offers[0]);
-    expect(decoded.signature).toEqual(
-      EcrecoverRatifierUtils.toSignature(signature),
-    );
+    expect(decoded.signature).toEqual(EcrecoverRatifierUtils.toSignature(signature));
     expect(
       TreeUtils.verifyProof({
         offer: items[0]!.offer,
@@ -116,7 +103,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     ).toBe(true);
   });
 
-  test("behavior: ratifies a padded multi-offer tree", async () => {
+  test('behavior: ratifies a padded multi-offer tree', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create(
       [1n, 2n, 3n].map((maxUnits) =>
@@ -133,9 +120,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
 
     expect(items).toHaveLength(3);
     for (const [index, item] of items.entries()) {
-      const decoded = EcrecoverRatifierUtils.decodeRatifierData(
-        item.ratifierData,
-      );
+      const decoded = EcrecoverRatifierUtils.decodeRatifierData(item.ratifierData);
       expect(decoded.leafIndex).toBe(BigInt(index));
       expect(
         TreeUtils.verifyProof({
@@ -148,7 +133,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     }
   });
 
-  test("behavior: accepts plain tree input", async () => {
+  test('behavior: accepts plain tree input', async () => {
     const account = privateKeyToAccount(privateKey);
     const offer = baseOffer({ maker: account.address, maxAssets: 0n });
     const tree = Tree.create([offer]);
@@ -159,16 +144,12 @@ describe("EcrecoverRatifierUtils.ratify", () => {
       account,
       signature,
     });
-    const decoded = EcrecoverRatifierUtils.decodeRatifierData(
-      items[0]!.ratifierData,
-    );
+    const decoded = EcrecoverRatifierUtils.decodeRatifierData(items[0]!.ratifierData);
 
     expect(items).toHaveLength(1);
     expect(items[0]!.offer).not.toBe(offer);
     expect(items[0]!.offer.group).toBe(GroupUtils.hash([offer]));
-    expect(decoded.signature).toEqual(
-      EcrecoverRatifierUtils.toSignature(signature),
-    );
+    expect(decoded.signature).toEqual(EcrecoverRatifierUtils.toSignature(signature));
     expect(
       TreeUtils.verifyProof({
         offer: items[0]!.offer,
@@ -179,29 +160,25 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     ).toBe(true);
   });
 
-  test("behavior: does not revalidate per offer", async () => {
+  test('behavior: does not revalidate per offer', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = ecrecoverTree(3);
     const signature = await signTree(tree, account);
-    const normalize = vi.spyOn(Ratifier, "normalizeRatifierTree");
+    const normalize = vi.spyOn(Ratifier, 'normalizeRatifierTree');
 
     try {
       await EcrecoverRatifierUtils.ratify({ tree, account, signature });
 
-      const calls = normalize.mock.calls.filter(
-        ([params]) => params.tree === tree,
-      );
+      const calls = normalize.mock.calls.filter(([params]) => params.tree === tree);
       expect(calls.length).toBeLessThan(tree.offers.length);
     } finally {
       normalize.mockRestore();
     }
   });
 
-  test("behavior: signs with client and account", async () => {
+  test('behavior: signs with client and account', async () => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       chain: base,
       transport: custom({ request: async () => null }),
@@ -212,9 +189,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
       client,
       account,
     });
-    const decoded = EcrecoverRatifierUtils.decodeRatifierData(
-      items[0]!.ratifierData,
-    );
+    const decoded = EcrecoverRatifierUtils.decodeRatifierData(items[0]!.ratifierData);
 
     expect(items).toHaveLength(1);
     expect(items[0]!.offer).toBe(tree.offers[0]);
@@ -229,7 +204,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     ).toBe(true);
   });
 
-  test("behavior: signs mixed-maker tree with delegate account", async () => {
+  test('behavior: signs mixed-maker tree with delegate account', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create([
       baseOffer({ maxAssets: 0n, maker: addresses.maker }),
@@ -251,7 +226,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     expect(items[1]!.offer.maker).toBe(addresses.taker);
   });
 
-  test("error: InvalidTreeError mixed ratifiers", async () => {
+  test('error: InvalidTreeError mixed ratifiers', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create([
       baseOffer({
@@ -272,18 +247,16 @@ describe("EcrecoverRatifierUtils.ratify", () => {
         account,
         signature: {
           v: 27,
-          r: "0x0000000000000000000000000000000000000000000000000000000000000000",
-          s: "0x0000000000000000000000000000000000000000000000000000000000000000",
+          r: '0x0000000000000000000000000000000000000000000000000000000000000000',
+          s: '0x0000000000000000000000000000000000000000000000000000000000000000',
         },
       }),
     ).rejects.toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTypedDataSignatureError when precomputed signature does not recover to account", async () => {
+  test('error: InvalidTypedDataSignatureError when precomputed signature does not recover to account', async () => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
 
     await expect(
       EcrecoverRatifierUtils.ratify({
@@ -291,18 +264,16 @@ describe("EcrecoverRatifierUtils.ratify", () => {
         account,
         signature: {
           v: 27,
-          r: "0x0000000000000000000000000000000000000000000000000000000000000000",
-          s: "0x0000000000000000000000000000000000000000000000000000000000000000",
+          r: '0x0000000000000000000000000000000000000000000000000000000000000000',
+          s: '0x0000000000000000000000000000000000000000000000000000000000000000',
         },
       }),
     ).rejects.toBeInstanceOf(InvalidTypedDataSignatureError);
   });
 
-  test("error: propagates viem signature verification errors", async () => {
+  test('error: propagates viem signature verification errors', async () => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       chain: base,
       transport: custom({ request: async () => invalidSignature }),
@@ -317,12 +288,10 @@ describe("EcrecoverRatifierUtils.ratify", () => {
     ).rejects.toThrow();
   });
 
-  test("error: InvalidTypedDataSignatureError when client signs with another account", async () => {
+  test('error: InvalidTypedDataSignatureError when client signs with another account', async () => {
     const account = privateKeyToAccount(privateKey);
     const wrongAccount = privateKeyToAccount(wrongPrivateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const typedData = EcrecoverRatifierUtils.typedData({
       tree,
       chainId: BigInt(base.id),
@@ -331,9 +300,7 @@ describe("EcrecoverRatifierUtils.ratify", () => {
       chain: base,
       transport: custom({
         request: async () =>
-          wrongAccount.signTypedData<Record<string, unknown>, "OfferTree">(
-            typedData,
-          ),
+          wrongAccount.signTypedData<Record<string, unknown>, 'OfferTree'>(typedData),
       }),
     });
 
@@ -347,24 +314,24 @@ describe("EcrecoverRatifierUtils.ratify", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.typedData", () => {
-  test("default", () => {
+describe('EcrecoverRatifierUtils.typedData', () => {
+  test('default', () => {
     const tree = Tree.create([baseOffer({ maxAssets: 0n })]);
     const typedData = EcrecoverRatifierUtils.typedData({
       tree,
       chainId: 8453n,
     });
 
-    expect(typedData.primaryType).toBe("OfferTree");
+    expect(typedData.primaryType).toBe('OfferTree');
     expect(typedData.domain.verifyingContract).toBe(tree.offers[0]!.ratifier);
     expect(typedData.types.EIP712Domain).toEqual([
-      { name: "chainId", type: "uint256" },
-      { name: "verifyingContract", type: "address" },
+      { name: 'chainId', type: 'uint256' },
+      { name: 'verifyingContract', type: 'address' },
     ]);
     expect(typedData.types.OfferTree[0].type).toMatchInlineSnapshot(`"Offer"`);
   });
 
-  test("error: InvalidTreeError mixed ratifiers", () => {
+  test('error: InvalidTreeError mixed ratifiers', () => {
     const tree = Tree.create([
       baseOffer({
         maxAssets: 0n,
@@ -376,23 +343,23 @@ describe("EcrecoverRatifierUtils.typedData", () => {
       }),
     ]);
 
-    expect(() =>
-      EcrecoverRatifierUtils.typedData({ tree, chainId: 8453n }),
-    ).toThrow(InvalidTreeError);
+    expect(() => EcrecoverRatifierUtils.typedData({ tree, chainId: 8453n })).toThrow(
+      InvalidTreeError,
+    );
   });
 
-  test("behavior: accepts mixed makers", () => {
+  test('behavior: accepts mixed makers', () => {
     const tree = Tree.create([
       baseOffer({ maxAssets: 0n, maker: addresses.maker }),
       baseOffer({ maxAssets: 0n, maker: addresses.taker }),
     ]);
 
-    expect(
-      EcrecoverRatifierUtils.typedData({ tree, chainId: 8453n }).primaryType,
-    ).toBe("OfferTree");
+    expect(EcrecoverRatifierUtils.typedData({ tree, chainId: 8453n }).primaryType).toBe(
+      'OfferTree',
+    );
   });
 
-  test("behavior: accepts tree-like data without a Tree instance", () => {
+  test('behavior: accepts tree-like data without a Tree instance', () => {
     const tree = Tree.create([
       baseOffer({ maxAssets: 0n, maker: addresses.maker }),
       baseOffer({ maxAssets: 0n, maker: addresses.taker }),
@@ -405,18 +372,18 @@ describe("EcrecoverRatifierUtils.typedData", () => {
       height: tree.height,
     } as const;
 
-    expect(
-      EcrecoverRatifierUtils.digest({ tree: treeLike, chainId: 8453n }),
-    ).toBe(EcrecoverRatifierUtils.digest({ tree, chainId: 8453n }));
+    expect(EcrecoverRatifierUtils.digest({ tree: treeLike, chainId: 8453n })).toBe(
+      EcrecoverRatifierUtils.digest({ tree, chainId: 8453n }),
+    );
   });
 });
 
-describe("EcrecoverRatifierUtils.digest", () => {
+describe('EcrecoverRatifierUtils.digest', () => {
   test.each([
-    { name: "height 0", offerCount: 1, height: 0 },
-    { name: "height 1", offerCount: 2, height: 1 },
-    { name: "height 2", offerCount: 4, height: 2 },
-  ])("behavior: matches hashTypedData for $name", ({ offerCount, height }) => {
+    { name: 'height 0', offerCount: 1, height: 0 },
+    { name: 'height 1', offerCount: 2, height: 1 },
+    { name: 'height 2', offerCount: 4, height: 2 },
+  ])('behavior: matches hashTypedData for $name', ({ offerCount, height }) => {
     const tree = ecrecoverTree(offerCount);
     const params = {
       tree,
@@ -425,26 +392,22 @@ describe("EcrecoverRatifierUtils.digest", () => {
 
     expect(tree.height).toBe(height);
     expect(EcrecoverRatifierUtils.digest(params)).toBe(
-      hashTypedData<Record<string, unknown>, "OfferTree">(
-        EcrecoverRatifierUtils.typedData(params),
-      ),
+      hashTypedData<Record<string, unknown>, 'OfferTree'>(EcrecoverRatifierUtils.typedData(params)),
     );
   });
 
-  test("behavior: pinned EcrecoverRatifierUtils digest fixture", () => {
+  test('behavior: pinned EcrecoverRatifierUtils digest fixture', () => {
     const tree = ecrecoverTree(4);
     const digest = EcrecoverRatifierUtils.digest({ tree, chainId: 8453n });
 
     // Captured from the Solidity EcrecoverRatifierUtils digest formula at
     // morpho-org/midnight@336b924a2bb378d810ef6d35b6dd3486759af8bd.
-    expect(digest).toBe(
-      "0x30fa6f2d2a3c44224e9c3132d392652b0d597ebf6ff76b9283d4718d95c68d9f",
-    );
+    expect(digest).toBe('0x30fa6f2d2a3c44224e9c3132d392652b0d597ebf6ff76b9283d4718d95c68d9f');
   });
 });
 
-describe("EcrecoverRatifierUtils.digestRatifierData", () => {
-  test("behavior: matches tree digest for decoded ratifier data", async () => {
+describe('EcrecoverRatifierUtils.digestRatifierData', () => {
+  test('behavior: matches tree digest for decoded ratifier data', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create([
       baseOffer({ maker: account.address, maxAssets: 0n }),
@@ -467,15 +430,15 @@ describe("EcrecoverRatifierUtils.digestRatifierData", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
-  test("error: malformed recovery preserves cause", async () => {
+describe('EcrecoverRatifierUtils.verifyRatifierData', () => {
+  test('error: malformed recovery preserves cause', async () => {
     const tree = Tree.create([baseOffer({ maxAssets: 0n })]);
     const proof = tree.proof(0n);
     const ratifierData = EcrecoverRatifierUtils.encodeRatifierData({
       signature: {
         v: 27,
-        r: `0x${"00".repeat(32)}`,
-        s: `0x${"00".repeat(32)}`,
+        r: `0x${'00'.repeat(32)}`,
+        s: `0x${'00'.repeat(32)}`,
       },
       root: proof.root,
       leafIndex: proof.leafIndex,
@@ -488,11 +451,11 @@ describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
         ratifierData,
       }),
     ).rejects.toMatchObject({
-      name: "InvalidEcrecoverSignatureError",
+      name: 'InvalidEcrecoverSignatureError',
       cause: expect.any(Error),
     });
   });
-  test("behavior: verifies proof and returns recovered signer", async () => {
+  test('behavior: verifies proof and returns recovered signer', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create([
       baseOffer({ maker: addresses.maker, maxAssets: 0n }),
@@ -516,7 +479,7 @@ describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
     expect(isAddressEqual(verified.signer, account.address)).toBe(true);
   });
 
-  test("error: InvalidTreeError when ratifier data proof does not match offer", async () => {
+  test('error: InvalidTreeError when ratifier data proof does not match offer', async () => {
     const account = privateKeyToAccount(privateKey);
     const tree = Tree.create([
       baseOffer({ maker: account.address, maxAssets: 0n }),
@@ -538,11 +501,9 @@ describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
     ).rejects.toBeInstanceOf(InvalidTreeError);
   });
 
-  test("error: ChainIdMismatchError when observed chain differs from offer chain", async () => {
+  test('error: ChainIdMismatchError when observed chain differs from offer chain', async () => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const signature = await signTree(tree, account);
     const ratifierData = EcrecoverRatifierUtils.ratifierData({
       tree,
@@ -559,14 +520,14 @@ describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
     ).rejects.toBeInstanceOf(ChainIdMismatchError);
   });
 
-  test("error: InvalidEcrecoverSignatureVError when ratifier data uses non-canonical v", async () => {
+  test('error: InvalidEcrecoverSignatureVError when ratifier data uses non-canonical v', async () => {
     const tree = Tree.create([baseOffer({ maxAssets: 0n })]);
     const proof = tree.proof(0n);
     const ratifierData = EcrecoverRatifierUtils.encodeRatifierData({
       signature: {
         v: 29,
-        r: "0x1111111111111111111111111111111111111111111111111111111111111111",
-        s: "0x2222222222222222222222222222222222222222222222222222222222222222",
+        r: '0x1111111111111111111111111111111111111111111111111111111111111111',
+        s: '0x2222222222222222222222222222222222222222222222222222222222222222',
       },
       root: proof.root,
       leafIndex: proof.leafIndex,
@@ -583,12 +544,10 @@ describe("EcrecoverRatifierUtils.verifyRatifierData", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.sign", () => {
-  test("default", async () => {
+describe('EcrecoverRatifierUtils.sign', () => {
+  test('default', async () => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       chain: base,
       transport: custom({ request: async () => null }),
@@ -603,7 +562,7 @@ describe("EcrecoverRatifierUtils.sign", () => {
     expect(signature).toMatch(/^0x[0-9a-f]{130}$/);
   });
 
-  test("error: InvalidTreeError when offers span multiple chain ids", async () => {
+  test('error: InvalidTreeError when offers span multiple chain ids', async () => {
     const account = privateKeyToAccount(privateKey);
     const request = vi.fn(async () => null);
     const tree = Tree.create([
@@ -629,12 +588,10 @@ describe("EcrecoverRatifierUtils.sign", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: ChainIdMismatchError when client chain differs from offer chain", async () => {
+  test('error: ChainIdMismatchError when client chain differs from offer chain', async () => {
     const account = privateKeyToAccount(privateKey);
     const request = vi.fn(async () => null);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       chain: mainnet,
       transport: custom({ request }),
@@ -651,61 +608,47 @@ describe("EcrecoverRatifierUtils.sign", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.treeTypeHash", () => {
-  test("default", () => {
+describe('EcrecoverRatifierUtils.treeTypeHash', () => {
+  test('default', () => {
     for (let height = 0; height <= 20; height++) {
-      expect(EcrecoverRatifierUtils.treeTypeHash(height)).toBe(
-        typeHash(offerTreeType(height)),
-      );
+      expect(EcrecoverRatifierUtils.treeTypeHash(height)).toBe(typeHash(offerTreeType(height)));
     }
   });
 
-  test("error: InvalidTreeHeightError", () => {
-    expect(() => EcrecoverRatifierUtils.treeTypeHash(21)).toThrow(
-      InvalidTreeHeightError,
-    );
+  test('error: InvalidTreeHeightError', () => {
+    expect(() => EcrecoverRatifierUtils.treeTypeHash(21)).toThrow(InvalidTreeHeightError);
   });
 });
 
-describe("EcrecoverRatifierUtils typehash constants", () => {
-  test("default", () => {
+describe('EcrecoverRatifierUtils typehash constants', () => {
+  test('default', () => {
     expect(COLLATERAL_PARAMS_TYPEHASH).toBe(typeHash(collateralParamsType));
-    expect(MARKET_TYPEHASH).toBe(
-      typeHash(`${marketType}${collateralParamsType}`),
-    );
-    expect(OFFER_TYPEHASH).toBe(
-      typeHash(`${offerType}${collateralParamsType}${marketType}`),
-    );
+    expect(MARKET_TYPEHASH).toBe(typeHash(`${marketType}${collateralParamsType}`));
+    expect(OFFER_TYPEHASH).toBe(typeHash(`${offerType}${collateralParamsType}${marketType}`));
     expect(EIP712_DOMAIN_TYPEHASH).toBe(typeHash(eip712DomainType));
     expect(RATE_RATIFIER_V1_OFFER_TYPEHASH).toBe(
-      typeHash(
-        `${rateRatifierV1OfferType}${collateralParamsType}${marketType}`,
-      ),
+      typeHash(`${rateRatifierV1OfferType}${collateralParamsType}${marketType}`),
     );
     expect(PRICE_RATIFIER_V1_OFFER_TYPEHASH).toBe(
-      typeHash(
-        `${priceRatifierV1OfferType}${collateralParamsType}${marketType}`,
-      ),
+      typeHash(`${priceRatifierV1OfferType}${collateralParamsType}${marketType}`),
     );
   });
 });
 
-describe("EcrecoverRatifierUtils.toSignature", () => {
-  test.each([
-    "0x",
-    "0xnot-hex",
-    `0x${"11".repeat(64)}`,
-    `0x${"11".repeat(64)}1d`,
-  ] as const)("error: malformed signature %s", (signature) => {
-    expect(() => EcrecoverRatifierUtils.toSignature(signature)).toThrow(
-      InvalidEcrecoverSignatureError,
-    );
-  });
-  test("default", () => {
+describe('EcrecoverRatifierUtils.toSignature', () => {
+  test.each(['0x', '0xnot-hex', `0x${'11'.repeat(64)}`, `0x${'11'.repeat(64)}1d`] as const)(
+    'error: malformed signature %s',
+    (signature) => {
+      expect(() => EcrecoverRatifierUtils.toSignature(signature)).toThrow(
+        InvalidEcrecoverSignatureError,
+      );
+    },
+  );
+  test('default', () => {
     const signature = {
       yParity: 1,
-      r: "0x1111111111111111111111111111111111111111111111111111111111111111",
-      s: "0x2222222222222222222222222222222222222222222222222222222222222222",
+      r: '0x1111111111111111111111111111111111111111111111111111111111111111',
+      s: '0x2222222222222222222222222222222222222222222222222222222222222222',
     } satisfies Signature;
 
     expect(EcrecoverRatifierUtils.toSignature(signature)).toEqual({
@@ -716,37 +659,33 @@ describe("EcrecoverRatifierUtils.toSignature", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.sign signature verification", () => {
+describe('EcrecoverRatifierUtils.sign signature verification', () => {
   test.each([
-    "0x",
-    "0xnot-hex",
-    `0x${"11".repeat(64)}`,
-    `0x${"00".repeat(64)}1b`,
-    `0x${"11".repeat(64)}1d`,
-  ] as const)("error: malformed wallet signature %s", async (signature) => {
+    '0x',
+    '0xnot-hex',
+    `0x${'11'.repeat(64)}`,
+    `0x${'00'.repeat(64)}1b`,
+    `0x${'11'.repeat(64)}1d`,
+  ] as const)('error: malformed wallet signature %s', async (signature) => {
     const account = privateKeyToAccount(privateKey);
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       account: { ...account, signTypedData: async () => signature as Hex },
       chain: base,
-      transport: custom({ request: async () => "0x" }),
+      transport: custom({ request: async () => '0x' }),
     });
     await expect(
       EcrecoverRatifierUtils.sign({ tree, client, account: client.account }),
     ).rejects.toMatchObject({
-      name: "InvalidTypedDataSignatureError",
+      name: 'InvalidTypedDataSignatureError',
       cause: expect.any(Error),
     });
   });
 
-  test("error: wallet signing failure passes through", async () => {
+  test('error: wallet signing failure passes through', async () => {
     const account = privateKeyToAccount(privateKey);
-    const cause = new TypeError("Signing rejected");
-    const tree = Tree.create([
-      baseOffer({ maker: account.address, maxAssets: 0n }),
-    ]);
+    const cause = new TypeError('Signing rejected');
+    const tree = Tree.create([baseOffer({ maker: account.address, maxAssets: 0n })]);
     const client = createWalletClient({
       account: {
         ...account,
@@ -755,7 +694,7 @@ describe("EcrecoverRatifierUtils.sign signature verification", () => {
         },
       },
       chain: base,
-      transport: custom({ request: async () => "0x" }),
+      transport: custom({ request: async () => '0x' }),
     });
     await expect(
       EcrecoverRatifierUtils.sign({ tree, client, account: client.account }),
@@ -763,8 +702,8 @@ describe("EcrecoverRatifierUtils.sign signature verification", () => {
   });
 });
 
-describe("EcrecoverRatifierUtils.ratifierData", () => {
-  test("behavior: accepts mixed makers", () => {
+describe('EcrecoverRatifierUtils.ratifierData', () => {
+  test('behavior: accepts mixed makers', () => {
     const tree = Tree.create([
       baseOffer({ maxAssets: 0n, maker: addresses.maker }),
       baseOffer({ maxAssets: 0n, maker: addresses.taker }),
@@ -776,35 +715,35 @@ describe("EcrecoverRatifierUtils.ratifierData", () => {
         leafIndex: 0n,
         signature: {
           v: 27,
-          r: "0x0000000000000000000000000000000000000000000000000000000000000000",
-          s: "0x0000000000000000000000000000000000000000000000000000000000000000",
+          r: '0x0000000000000000000000000000000000000000000000000000000000000000',
+          s: '0x0000000000000000000000000000000000000000000000000000000000000000',
         },
-      }).startsWith("0x"),
+      }).startsWith('0x'),
     ).toBe(true);
   });
 });
 
-describe("EcrecoverRatifierUtils.encodeRatifierData", () => {
-  test("default", () => {
+describe('EcrecoverRatifierUtils.encodeRatifierData', () => {
+  test('default', () => {
     const data = EcrecoverRatifierUtils.encodeRatifierData({
       signature: {
         v: 27,
-        r: "0x0000000000000000000000000000000000000000000000000000000000000000",
-        s: "0x0000000000000000000000000000000000000000000000000000000000000000",
+        r: '0x0000000000000000000000000000000000000000000000000000000000000000',
+        s: '0x0000000000000000000000000000000000000000000000000000000000000000',
       },
-      root: "0x0000000000000000000000000000000000000000000000000000000000000000",
+      root: '0x0000000000000000000000000000000000000000000000000000000000000000',
       leafIndex: 0n,
       proof: [],
     });
 
-    expect(data.startsWith("0x")).toBe(true);
+    expect(data.startsWith('0x')).toBe(true);
   });
 
-  test("behavior: decode round trip", () => {
+  test('behavior: decode round trip', () => {
     const signature = {
       v: 28,
-      r: "0x1111111111111111111111111111111111111111111111111111111111111111",
-      s: "0x2222222222222222222222222222222222222222222222222222222222222222",
+      r: '0x1111111111111111111111111111111111111111111111111111111111111111',
+      s: '0x2222222222222222222222222222222222222222222222222222222222222222',
     } as const;
     const data = EcrecoverRatifierUtils.encodeRatifierData({
       signature,
@@ -821,11 +760,11 @@ describe("EcrecoverRatifierUtils.encodeRatifierData", () => {
     });
   });
 
-  test("behavior: accepts viem yParity signature", () => {
+  test('behavior: accepts viem yParity signature', () => {
     const signature = {
       yParity: 1,
-      r: "0x1111111111111111111111111111111111111111111111111111111111111111",
-      s: "0x2222222222222222222222222222222222222222222222222222222222222222",
+      r: '0x1111111111111111111111111111111111111111111111111111111111111111',
+      s: '0x2222222222222222222222222222222222222222222222222222222222222222',
     } satisfies Signature;
     const data = EcrecoverRatifierUtils.encodeRatifierData({
       signature,

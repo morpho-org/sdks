@@ -1,10 +1,6 @@
-import { blueAbi, erc2612Abi, erc5267Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  type MockClientHandle,
-  mockRead,
-} from "@morpho-org/test/mock";
+import { blueAbi, erc2612Abi, erc5267Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, type MockClientHandle, mockRead } from '@morpho-org/test/mock';
 import {
   type Abi,
   type Address,
@@ -21,55 +17,50 @@ import {
   type TypedData,
   toFunctionSelector,
   zeroAddress,
-} from "viem";
-import { signTypedData } from "viem/actions";
-import { mainnet } from "viem/chains";
-import { assert, expect } from "vitest";
-import { blueBundlesV1Abi } from "../../src/abis.js";
+} from 'viem';
+import { signTypedData } from 'viem/actions';
+import { mainnet } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../src/abis.js';
 import {
   applySignatures,
   buildTransaction,
   buildTransactions,
   getPendingSignatureRequests,
   type TransactionPlan,
-} from "../../src/transactionPlan/index.js";
+} from '../../src/transactionPlan/index.js';
 import {
   type ActionRequirement,
   isRequirementApproval,
   isRequirementSignature,
   type RequirementSignature,
   type Transaction,
-} from "../../src/types/index.js";
-import { signerAddress, signerWalletClient } from "./signer.js";
+} from '../../src/types/index.js';
+import { signerAddress, signerWalletClient } from './signer.js';
 
 /** Token allowance state a parity case starts from. */
-export type Spending = "sufficient" | "approval" | "permit";
+export type Spending = 'sufficient' | 'approval' | 'permit';
 
 /** A prerequisite as both paths order it: an approval transaction or a signature. */
-export type RequirementKind = "approval" | "signature";
+export type RequirementKind = 'approval' | 'signature';
 
 /** Whether `args` are exactly the `expected` addresses, compared by address equality. */
-function argsEqual(
-  args: readonly unknown[] | undefined,
-  expected: readonly Address[],
-) {
+function argsEqual(args: readonly unknown[] | undefined, expected: readonly Address[]) {
   return (
     args?.length === expected.length &&
     expected.every(
       (address, index) =>
-        typeof args[index] === "string" &&
-        isAddressEqual(args[index] as Address, address),
+        typeof args[index] === 'string' && isAddressEqual(args[index] as Address, address),
     )
   );
 }
 
 const spendingAbi = parseAbi([
-  "function allowance(address owner, address spender) view returns (uint256)",
-  "function nonces(address owner) view returns (uint256)",
+  'function allowance(address owner, address spender) view returns (uint256)',
+  'function nonces(address owner) view returns (uint256)',
 ]);
-const spendingSelectors = new Set(
-  spendingAbi.map((item) => toFunctionSelector(item)),
-);
+const spendingSelectors = new Set(spendingAbi.map((item) => toFunctionSelector(item)));
 
 /**
  * Serves `token`'s allowance and ERC-2612 nonce for `owner` and `spender` only; any other
@@ -88,20 +79,20 @@ export function mockSpending(
     readonly owner: Address;
     readonly spender: Address;
     readonly allowance: bigint;
-    readonly nonce?: bigint | "revert";
+    readonly nonce?: bigint | 'revert';
   },
 ) {
   mockRead(handle, {
     address: token,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: allowance,
   });
-  if (nonce !== "revert") {
+  if (nonce !== 'revert') {
     mockRead(handle, {
       address: token,
       abi: erc2612Abi,
-      functionName: "nonces",
+      functionName: 'nonces',
       result: nonce,
     });
   }
@@ -113,24 +104,21 @@ export function mockSpending(
       { readonly to?: Address; readonly data?: Hex }?,
     ];
     if (
-      call.method === "eth_call" &&
+      call.method === 'eth_call' &&
       request?.to !== undefined &&
       request.data !== undefined &&
       isAddressEqual(request.to, token) &&
       spendingSelectors.has(request.data.slice(0, 10).toLowerCase() as Hex)
     ) {
       const read = decodeFunctionData({ abi: spendingAbi, data: request.data });
-      const expected =
-        read.functionName === "allowance" ? [owner, spender] : [owner];
+      const expected = read.functionName === 'allowance' ? [owner, spender] : [owner];
       if (!argsEqual(read.args, expected)) {
-        throw new Error(
-          `Unexpected ${token} read ${read.functionName}(${read.args.join(", ")})`,
-        );
+        throw new Error(`Unexpected ${token} read ${read.functionName}(${read.args.join(', ')})`);
       }
-      if (read.functionName === "nonces" && nonce === "revert") {
+      if (read.functionName === 'nonces' && nonce === 'revert') {
         throw new ContractFunctionRevertedError({
           abi: erc2612Abi,
-          functionName: "nonces",
+          functionName: 'nonces',
         });
       }
     }
@@ -138,7 +126,7 @@ export function mockSpending(
   });
 }
 
-const noncesSelector = toFunctionSelector("function nonces(address owner)");
+const noncesSelector = toFunctionSelector('function nonces(address owner)');
 
 /** The calldata of every ERC-2612 `nonces` `eth_call` `handle` received for `token`. */
 export function nonceProbes(handle: MockClientHandle<Chain>, token: Address) {
@@ -146,7 +134,7 @@ export function nonceProbes(handle: MockClientHandle<Chain>, token: Address) {
     const [request] = (call.params ?? []) as readonly [
       { readonly to?: Address; readonly data?: Hex }?,
     ];
-    return call.method === "eth_call" &&
+    return call.method === 'eth_call' &&
       request?.to !== undefined &&
       request.data?.slice(0, 10).toLowerCase() === noncesSelector &&
       isAddressEqual(request.to, token)
@@ -163,94 +151,82 @@ export function nonceProbes(handle: MockClientHandle<Chain>, token: Address) {
  * `"missing"` serves neither a name nor an ERC-5267 domain.
  */
 export type PermitDomain =
-  | "eip712Domain"
-  | "separatorOnly"
-  | "separatorMismatch"
-  | "separatorRevert"
-  | "wrongChain"
-  | "wrongToken"
-  | "extensions"
-  | "missing";
+  | 'eip712Domain'
+  | 'separatorOnly'
+  | 'separatorMismatch'
+  | 'separatorRevert'
+  | 'wrongChain'
+  | 'wrongToken'
+  | 'extensions'
+  | 'missing';
 
-const nameSelector = toFunctionSelector("function name()");
-const eip712DomainSelector = toFunctionSelector("function eip712Domain()");
-const domainSeparatorSelector = toFunctionSelector(
-  "function DOMAIN_SEPARATOR()",
-);
+const nameSelector = toFunctionSelector('function name()');
+const eip712DomainSelector = toFunctionSelector('function eip712Domain()');
+const domainSeparatorSelector = toFunctionSelector('function DOMAIN_SEPARATOR()');
 
 /** Serves `token`'s ERC-20 metadata and the ERC-2612 domain `permitDomain` describes. */
 export function mockPermitDomain(
   handle: MockClientHandle<Chain>,
-  {
-    token,
-    permitDomain,
-  }: { readonly token: Address; readonly permitDomain: PermitDomain },
+  { token, permitDomain }: { readonly token: Address; readonly permitDomain: PermitDomain },
 ) {
   const domain = {
-    name: "Token",
-    version: "1",
+    name: 'Token',
+    version: '1',
     chainId: mainnet.id,
     verifyingContract: token,
   };
   mockRead(handle, {
     address: token,
     abi: erc20Abi,
-    functionName: "name",
+    functionName: 'name',
     result: domain.name,
   });
   mockRead(handle, {
     address: token,
     abi: erc20Abi,
-    functionName: "symbol",
-    result: "TKN",
+    functionName: 'symbol',
+    result: 'TKN',
   });
   mockRead(handle, {
     address: token,
     abi: erc20Abi,
-    functionName: "decimals",
+    functionName: 'decimals',
     result: 18,
   });
   mockRead(handle, {
     address: token,
     abi: erc5267Abi,
-    functionName: "eip712Domain",
+    functionName: 'eip712Domain',
     result: [
-      "0x0f",
+      '0x0f',
       domain.name,
       domain.version,
-      BigInt(permitDomain === "wrongChain" ? 8453 : mainnet.id),
-      permitDomain === "wrongToken" ? zeroAddress : token,
-      `0x${"00".repeat(32)}`,
-      permitDomain === "extensions" ? [1n] : [],
+      BigInt(permitDomain === 'wrongChain' ? 8453 : mainnet.id),
+      permitDomain === 'wrongToken' ? zeroAddress : token,
+      `0x${'00'.repeat(32)}`,
+      permitDomain === 'extensions' ? [1n] : [],
     ],
   });
   mockRead(handle, {
     address: token,
     abi: erc2612Abi,
-    functionName: "DOMAIN_SEPARATOR",
+    functionName: 'DOMAIN_SEPARATOR',
     result:
-      permitDomain === "separatorMismatch"
-        ? `0x${"00".repeat(32)}`
+      permitDomain === 'separatorMismatch'
+        ? `0x${'00'.repeat(32)}`
         : hashDomain<TypedData>({
             domain,
             types: { EIP712Domain: getTypesForEIP712Domain({ domain }) },
           }),
   });
   const key = (selector: Hex) => `${token.toLowerCase()}|${selector}`;
-  if (
-    [
-      "separatorOnly",
-      "separatorMismatch",
-      "separatorRevert",
-      "missing",
-    ].includes(permitDomain)
-  ) {
-    handle.dispatch.set(key(eip712DomainSelector), "0x");
+  if (['separatorOnly', 'separatorMismatch', 'separatorRevert', 'missing'].includes(permitDomain)) {
+    handle.dispatch.set(key(eip712DomainSelector), '0x');
   }
-  if (permitDomain === "missing") {
-    handle.dispatch.set(key(nameSelector), "0x");
+  if (permitDomain === 'missing') {
+    handle.dispatch.set(key(nameSelector), '0x');
   }
-  if (permitDomain === "separatorRevert") {
+  if (permitDomain === 'separatorRevert') {
     const serve = handle.request.getMockImplementation();
     assert(serve);
     handle.request.mockImplementation(async (call) => {
@@ -258,14 +234,14 @@ export function mockPermitDomain(
         { readonly to?: Address; readonly data?: Hex }?,
       ];
       if (
-        call.method === "eth_call" &&
+        call.method === 'eth_call' &&
         request?.to !== undefined &&
         isAddressEqual(request.to, token) &&
         request.data?.startsWith(domainSeparatorSelector)
       ) {
         throw new ContractFunctionRevertedError({
           abi: erc2612Abi,
-          functionName: "DOMAIN_SEPARATOR",
+          functionName: 'DOMAIN_SEPARATOR',
         });
       }
       return serve(call);
@@ -275,15 +251,15 @@ export function mockPermitDomain(
 
 /** The allowance that puts a case in `spending`'s state. */
 function allowanceFor(spending: Spending) {
-  return spending === "sufficient" ? maxUint256 : 0n;
+  return spending === 'sufficient' ? maxUint256 : 0n;
 }
 
 /** The single prerequisite kind `spending` leads to, if any. */
 function kindsFor(spending: Spending): RequirementKind[] {
-  if (spending === "sufficient") {
+  if (spending === 'sufficient') {
     return [];
   }
-  return [spending === "permit" ? "signature" : "approval"];
+  return [spending === 'permit' ? 'signature' : 'approval'];
 }
 
 /**
@@ -292,20 +268,20 @@ function kindsFor(spending: Spending): RequirementKind[] {
  */
 export function caseAllowance(
   {
-    spending = "approval",
+    spending = 'approval',
     allowance,
   }: {
     readonly spending?: Spending;
-    readonly allowance?: bigint | "minimum" | "belowMinimum";
+    readonly allowance?: bigint | 'minimum' | 'belowMinimum';
   },
   minimum: () => bigint,
 ) {
   switch (allowance) {
     case undefined:
       return allowanceFor(spending);
-    case "minimum":
+    case 'minimum':
       return minimum();
-    case "belowMinimum":
+    case 'belowMinimum':
       return minimum() - 1n;
     default:
       return allowance;
@@ -314,7 +290,7 @@ export function caseAllowance(
 
 /** The prerequisites a case expects: its explicit list, else the ones `spending` leads to. */
 export function caseKinds({
-  spending = "approval",
+  spending = 'approval',
   expected,
 }: {
   readonly spending?: Spending;
@@ -329,7 +305,7 @@ export interface IntentCase {
   readonly spending?: Spending;
   readonly referralFee?: { readonly bps: number; readonly recipient: Address };
   /** Unix seconds, or `"default"` to leave both sides on their two-hour default. */
-  readonly deadline?: bigint | "default";
+  readonly deadline?: bigint | 'default';
   readonly calldataOrigin?: Hex;
 }
 
@@ -339,16 +315,10 @@ export interface IntentCase {
  */
 export function intentsFor(
   intent: IntentCase,
-  {
-    now,
-    defaultDeadline,
-  }: { readonly now: bigint; readonly defaultDeadline: bigint },
+  { now, defaultDeadline }: { readonly now: bigint; readonly defaultDeadline: bigint },
 ) {
-  const supportSignature = (intent.spending ?? "approval") === "permit";
-  const deadline =
-    intent.deadline === "default"
-      ? undefined
-      : (intent.deadline ?? defaultDeadline);
+  const supportSignature = (intent.spending ?? 'approval') === 'permit';
+  const deadline = intent.deadline === 'default' ? undefined : (intent.deadline ?? defaultDeadline);
   return {
     plan: {
       now,
@@ -400,24 +370,20 @@ export async function expectBothReject(
     readonly plan: () => Promise<TransactionPlan>;
     readonly entity: () => {
       readonly getRequirements?: () => Promise<readonly ActionRequirement[]>;
-      readonly buildTx: (
-        signatures?: readonly RequirementSignature[],
-      ) => Readonly<Transaction>;
+      readonly buildTx: (signatures?: readonly RequirementSignature[]) => Readonly<Transaction>;
     };
   },
   expected: { readonly entity: ErrorClass; readonly plan: ErrorClass },
 ) {
   const errors = {
-    plan: await rejectionOf(async () =>
-      buildTransactions(await signPlan(await plan())),
-    ),
+    plan: await rejectionOf(async () => buildTransactions(await signPlan(await plan()))),
     entity: await rejectionOf(async () => {
       const output = entity();
       const requirements = (await output.getRequirements?.()) ?? [];
       output.buildTx(await signEntity(requirements));
     }),
   };
-  for (const side of ["entity", "plan"] as const) {
+  for (const side of ['entity', 'plan'] as const) {
     expect(errors[side]).toBeInstanceOf(expected[side]);
     expect((errors[side] as Error).constructor).toBe(expected[side]);
   }
@@ -433,22 +399,18 @@ function planKinds(plan: TransactionPlan) {
   return [
     ...plan.steps
       .slice(0, -1)
-      .map(({ action }) =>
-        action.type === "erc20Approval" ? "approval" : action.type,
-      ),
-    ...getPendingSignatureRequests(plan).map(() => "signature"),
+      .map(({ action }) => (action.type === 'erc20Approval' ? 'approval' : action.type)),
+    ...getPendingSignatureRequests(plan).map(() => 'signature'),
   ];
 }
 
-function entityKinds(
-  requirements: readonly ActionRequirement[],
-): RequirementKind[] {
+function entityKinds(requirements: readonly ActionRequirement[]): RequirementKind[] {
   return requirements.map((requirement) => {
     if (isRequirementSignature(requirement)) {
-      return "signature";
+      return 'signature';
     }
     assert(isRequirementApproval(requirement));
-    return "approval";
+    return 'approval';
   });
 }
 
@@ -477,9 +439,7 @@ export async function signEntity(
   return Promise.all(
     requirements
       .filter(isRequirementSignature)
-      .map((requirement) =>
-        requirement.sign(signerWalletClient, signerAddress),
-      ),
+      .map((requirement) => requirement.sign(signerWalletClient, signerAddress)),
   );
 }
 
@@ -497,9 +457,7 @@ export async function expectParity({
   readonly plan: TransactionPlan;
   readonly entity: {
     readonly getRequirements: () => Promise<readonly ActionRequirement[]>;
-    readonly buildTx: (
-      signatures?: readonly RequirementSignature[],
-    ) => Readonly<Transaction>;
+    readonly buildTx: (signatures?: readonly RequirementSignature[]) => Readonly<Transaction>;
   };
   readonly abi: Abi;
   readonly kinds: readonly RequirementKind[];
@@ -507,12 +465,8 @@ export async function expectParity({
   const requirements = await entity.getRequirements();
   expect(planKinds(plan)).toEqual(kinds);
   expect(entityKinds(requirements)).toEqual(kinds);
-  expect(
-    getPendingSignatureRequests(plan).map(({ typedData }) => typedData),
-  ).toEqual(
-    requirements
-      .filter(isRequirementSignature)
-      .map(({ action }) => action.typedData),
+  expect(getPendingSignatureRequests(plan).map(({ typedData }) => typedData)).toEqual(
+    requirements.filter(isRequirementSignature).map(({ action }) => action.typedData),
   );
   const planTxs = buildTransactions(await signPlan(plan));
   const entityTxs = [
@@ -529,18 +483,14 @@ export async function expectParity({
   expect(planTxs.map(callOf)).toEqual(entityTxs.map(callOf));
 }
 
-const blueBundlesV1 = getChainAddress(mainnet.id, "bundles.blueBundlesV1");
-const morphoBlue = getChainAddress(mainnet.id, "blue");
+const blueBundlesV1 = getChainAddress(mainnet.id, 'bundles.blueBundlesV1');
+const morphoBlue = getChainAddress(mainnet.id, 'blue');
 
 /** A Blue prerequisite as the entity labels it: a token or Morpho call, or a token or Morpho signature. */
-export type BluePrerequisite =
-  | "approve"
-  | "setAuthorization"
-  | "permit"
-  | "authorization";
+export type BluePrerequisite = 'approve' | 'setAuthorization' | 'permit' | 'authorization';
 
 /** A market token a Blue operation pulls from the account through BlueBundlesV1. */
-export type BlueSpentToken = "loanToken" | "collateralToken";
+export type BlueSpentToken = 'loanToken' | 'collateralToken';
 
 /**
  * A mainnet-registry mock client on `chain` serving the account's Morpho authorization and nonce,
@@ -558,7 +508,7 @@ export function mockBlueChain(
     allowance,
     authorized,
     spent,
-    permitDomain = "eip712Domain",
+    permitDomain = 'eip712Domain',
     chain = mainnet,
     servedChainId,
   }: {
@@ -572,8 +522,8 @@ export function mockBlueChain(
 ) {
   const handle = createMockClient(chain);
   for (const [name, token] of [
-    ["loanToken", loanToken],
-    ["collateralToken", collateralToken],
+    ['loanToken', loanToken],
+    ['collateralToken', collateralToken],
   ] as const) {
     const isSpent = spent.includes(name);
     mockSpending(handle, {
@@ -585,33 +535,33 @@ export function mockBlueChain(
     });
     mockPermitDomain(handle, {
       token,
-      permitDomain: isSpent ? permitDomain : "eip712Domain",
+      permitDomain: isSpent ? permitDomain : 'eip712Domain',
     });
   }
   mockRead(handle, {
     address: morphoBlue,
     abi: blueAbi,
-    functionName: "isAuthorized",
+    functionName: 'isAuthorized',
     result: authorized,
   });
   mockRead(handle, {
     address: morphoBlue,
     abi: blueAbi,
-    functionName: "nonce",
+    functionName: 'nonce',
     result: 7n,
   });
   // `mockRead` matches on the selector alone, so reject Morpho reads for any other account or operator.
   const serve = handle.request.getMockImplementation();
   assert(serve);
   handle.request.mockImplementation(async (call) => {
-    if (call.method === "eth_chainId" && servedChainId !== undefined) {
+    if (call.method === 'eth_chainId' && servedChainId !== undefined) {
       return `0x${servedChainId.toString(16)}`;
     }
     const [request] = (call.params ?? []) as readonly [
       { readonly to?: Address; readonly data?: Hex }?,
     ];
     if (
-      call.method === "eth_call" &&
+      call.method === 'eth_call' &&
       request?.to !== undefined &&
       request.data !== undefined &&
       isAddressEqual(request.to, morphoBlue)
@@ -620,11 +570,9 @@ export function mockBlueChain(
       const expected = {
         isAuthorized: [signerAddress, blueBundlesV1],
         nonce: [signerAddress],
-      }[read.functionName as "isAuthorized" | "nonce"];
+      }[read.functionName as 'isAuthorized' | 'nonce'];
       if (expected === undefined || !argsEqual(read.args, expected)) {
-        throw new Error(
-          `Unexpected Morpho read ${read.functionName}(${read.args?.join(", ")})`,
-        );
+        throw new Error(`Unexpected Morpho read ${read.functionName}(${read.args?.join(', ')})`);
       }
     }
     return serve(call);
@@ -653,15 +601,11 @@ export function summarizeBlueTransaction(transaction: Readonly<Transaction>) {
 }
 
 /** The label of an entity Blue prerequisite. */
-export function blueRequirementLabel(
-  requirement: ActionRequirement,
-): BluePrerequisite {
+export function blueRequirementLabel(requirement: ActionRequirement): BluePrerequisite {
   if (isRequirementSignature(requirement)) {
-    return requirement.action.type === "permit" ? "permit" : "authorization";
+    return requirement.action.type === 'permit' ? 'permit' : 'authorization';
   }
-  return isAddressEqual(requirement.to, morphoBlue)
-    ? "setAuthorization"
-    : "approve";
+  return isAddressEqual(requirement.to, morphoBlue) ? 'setAuthorization' : 'approve';
 }
 
 /** An entity Blue prerequisite as its typed data or its summarized transaction. */
@@ -695,27 +639,18 @@ export async function expectBlueParity({
   readonly plan: TransactionPlan;
   readonly entity: {
     readonly getRequirements: () => Promise<readonly ActionRequirement[]>;
-    readonly buildTx: (
-      signatures?: readonly RequirementSignature[],
-    ) => Readonly<Transaction>;
+    readonly buildTx: (signatures?: readonly RequirementSignature[]) => Readonly<Transaction>;
   };
   readonly expected: readonly BluePrerequisite[];
 }) {
   const requirements = await entity.getRequirements();
   expect(requirements.map(blueRequirementLabel)).toEqual(expected);
-  expect(summarizeBluePrerequisites(plan)).toEqual(
-    requirements.map(summarizeBlueRequirement),
-  );
-  expect(
-    getPendingSignatureRequests(plan).map(({ typedData }) => typedData),
-  ).toEqual(
-    requirements
-      .filter(isRequirementSignature)
-      .map(({ action }) => action.typedData),
+  expect(summarizeBluePrerequisites(plan)).toEqual(requirements.map(summarizeBlueRequirement));
+  expect(getPendingSignatureRequests(plan).map(({ typedData }) => typedData)).toEqual(
+    requirements.filter(isRequirementSignature).map(({ action }) => action.typedData),
   );
   expect(plan.steps).toHaveLength(
-    requirements.filter((requirement) => !isRequirementSignature(requirement))
-      .length + 1,
+    requirements.filter((requirement) => !isRequirementSignature(requirement)).length + 1,
   );
   const planTransaction = buildTransactions(await signPlan(plan)).at(-1);
   assert(planTransaction);

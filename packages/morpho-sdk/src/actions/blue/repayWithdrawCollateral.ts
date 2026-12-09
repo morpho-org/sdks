@@ -1,14 +1,16 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
+
 import type {
   AuthorizationRequirementSignature,
   BlueRepayWithdrawCollateralAction,
   BundlesTokenRequirementSignature,
   Metadata,
   Transaction,
-} from "../../types/index.js";
-import { encodeBlueRepayWithdrawCollateral } from "./encode.js";
-import { parseBlueRepayWithdrawCollateral } from "./repayWithdrawCollateral.internal.js";
+} from '../../types/index.js';
+
+import { encodeBlueRepayWithdrawCollateral } from './encode.js';
+import { parseBlueRepayWithdrawCollateral } from './repayWithdrawCollateral.internal.js';
 
 /** Parameters for {@link blueRepayWithdrawCollateral}. */
 export interface BlueRepayWithdrawCollateralParams {

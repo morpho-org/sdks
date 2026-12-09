@@ -1,8 +1,9 @@
-import { MarketParams } from "@morpho-org/blue-sdk";
-import { maxUint256, zeroAddress } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, expectTypeOf, test } from "vitest";
-import { parseBlueMarket } from "../../helpers/parse.js";
+import { MarketParams } from '@morpho-org/blue-sdk';
+import { maxUint256, zeroAddress } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, expectTypeOf, test } from 'vitest';
+
+import { parseBlueMarket } from '../../helpers/parse.js';
 import {
   type AuthorizationRequirementSignature,
   type BundlesTokenRequirementSignature,
@@ -15,50 +16,47 @@ import {
   ReallocationsRequireBorrowError,
   UnexpectedRequirementSignatureError,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { buildBlueBorrow, parseBlueBorrow } from "./borrow.internal.js";
-import { blueBorrow } from "./borrow.js";
-import { parseBlueAllocations } from "./common.js";
-import {
-  buildBlueRefinance,
-  parseBlueRefinance,
-} from "./refinance.internal.js";
-import { blueRefinance } from "./refinance.js";
-import { buildBlueRepay, parseBlueRepay } from "./repay.internal.js";
-import { blueRepay } from "./repay.js";
+} from '../../types/index.js';
+import { buildBlueBorrow, parseBlueBorrow } from './borrow.internal.js';
+import { blueBorrow } from './borrow.js';
+import { parseBlueAllocations } from './common.js';
+import { buildBlueRefinance, parseBlueRefinance } from './refinance.internal.js';
+import { blueRefinance } from './refinance.js';
+import { buildBlueRepay, parseBlueRepay } from './repay.internal.js';
+import { blueRepay } from './repay.js';
 import {
   buildBlueRepayWithdrawCollateral,
   parseBlueRepayWithdrawCollateral,
-} from "./repayWithdrawCollateral.internal.js";
-import { blueRepayWithdrawCollateral } from "./repayWithdrawCollateral.js";
-import { buildBlueSupply, parseBlueSupply } from "./supply.internal.js";
-import { type BlueSupplyParams, blueSupply } from "./supply.js";
+} from './repayWithdrawCollateral.internal.js';
+import { blueRepayWithdrawCollateral } from './repayWithdrawCollateral.js';
+import { buildBlueSupply, parseBlueSupply } from './supply.internal.js';
+import { type BlueSupplyParams, blueSupply } from './supply.js';
 import {
   buildBlueSupplyCollateral,
   parseBlueSupplyCollateral,
-} from "./supplyCollateral.internal.js";
-import { blueSupplyCollateral } from "./supplyCollateral.js";
+} from './supplyCollateral.internal.js';
+import { blueSupplyCollateral } from './supplyCollateral.js';
 import {
   buildBlueSupplyCollateralBorrow,
   parseBlueSupplyCollateralBorrow,
-} from "./supplyCollateralBorrow.internal.js";
-import { blueSupplyCollateralBorrow } from "./supplyCollateralBorrow.js";
+} from './supplyCollateralBorrow.internal.js';
+import { blueSupplyCollateralBorrow } from './supplyCollateralBorrow.js';
 import {
   buildBlueWithdraw,
   parseBlueWithdraw,
   parseBlueWithdrawMode,
   parseBlueWithdrawPenalty,
-} from "./withdraw.internal.js";
-import { blueWithdraw } from "./withdraw.js";
+} from './withdraw.internal.js';
+import { blueWithdraw } from './withdraw.js';
 import {
   buildBlueWithdrawBuyCallback,
   parseBlueWithdrawBuyCallback,
-} from "./withdrawBuyCallback.internal.js";
+} from './withdrawBuyCallback.internal.js';
 import {
   buildBlueWithdrawCollateral,
   parseBlueWithdrawCollateral,
-} from "./withdrawCollateral.internal.js";
-import { blueWithdrawCollateral } from "./withdrawCollateral.js";
+} from './withdrawCollateral.internal.js';
+import { blueWithdrawCollateral } from './withdrawCollateral.js';
 
 const marketParams = new MarketParams({
   loanToken: zeroAddress,
@@ -78,16 +76,16 @@ const args = {
   maxLtv: maxUint256,
 };
 const invalidToken = {
-  action: { type: "permit" },
-  args: { owner: "0x0000000000000000000000000000000000000001" },
+  action: { type: 'permit' },
+  args: { owner: '0x0000000000000000000000000000000000000001' },
 } as unknown as BundlesTokenRequirementSignature;
 const invalidAuthorization = {
-  args: { owner: "0x0000000000000000000000000000000000000001" },
+  args: { owner: '0x0000000000000000000000000000000000000001' },
 } as unknown as AuthorizationRequirementSignature;
 const invalidPlan = [{}] as unknown as readonly VaultV2BlueReallocation[];
 
-describe("Blue parsed input contracts", () => {
-  test("fixed-intent builders reject combined and sibling operation contracts", () => {
+describe('Blue parsed input contracts', () => {
+  test('fixed-intent builders reject combined and sibling operation contracts', () => {
     type CombinedSupply = ReturnType<typeof parseBlueSupplyCollateralBorrow>;
     type CombinedRepay = ReturnType<typeof parseBlueRepayWithdrawCollateral>;
     type SupplyCollateral = Parameters<typeof buildBlueSupplyCollateral>[0];
@@ -103,16 +101,16 @@ describe("Blue parsed input contracts", () => {
     expectTypeOf<WithdrawCollateral>().not.toExtend<Repay>();
     expectTypeOf<CombinedRepay>().not.toExtend<WithdrawCollateral>();
     expectTypeOf<Repay>().not.toExtend<WithdrawCollateral>();
-    expectTypeOf<SupplyCollateral["borrowAssets"]>().toEqualTypeOf<0n>();
-    expectTypeOf<Borrow["collateralAssets"]>().toEqualTypeOf<0n>();
-    expectTypeOf<Repay["collateralAssets"]>().toEqualTypeOf<0n>();
-    expectTypeOf<WithdrawCollateral["repayAssets"]>().toEqualTypeOf<0n>();
-    expectTypeOf<WithdrawCollateral["repayShares"]>().toEqualTypeOf<0n>();
-    expectTypeOf<WithdrawCollateral["maxRepayAssets"]>().toEqualTypeOf<0n>();
-    expectTypeOf<WithdrawCollateral["hasRepay"]>().toEqualTypeOf<false>();
+    expectTypeOf<SupplyCollateral['borrowAssets']>().toEqualTypeOf<0n>();
+    expectTypeOf<Borrow['collateralAssets']>().toEqualTypeOf<0n>();
+    expectTypeOf<Repay['collateralAssets']>().toEqualTypeOf<0n>();
+    expectTypeOf<WithdrawCollateral['repayAssets']>().toEqualTypeOf<0n>();
+    expectTypeOf<WithdrawCollateral['repayShares']>().toEqualTypeOf<0n>();
+    expectTypeOf<WithdrawCollateral['maxRepayAssets']>().toEqualTypeOf<0n>();
+    expectTypeOf<WithdrawCollateral['hasRepay']>().toEqualTypeOf<false>();
   });
 
-  test("fixed-intent raw constructors retain zero legs and complete encoder inputs", () => {
+  test('fixed-intent raw constructors retain zero legs and complete encoder inputs', () => {
     const supply = parseBlueSupplyCollateral({
       market,
       args: { ...args, collateralAssets: 2n },
@@ -140,14 +138,10 @@ describe("Blue parsed input contracts", () => {
       collateralAssets: 2n,
     });
     const cases = [
-      [buildBlueSupplyCollateral(supply), "blueSupplyCollateral", supply],
-      [buildBlueBorrow(borrow), "blueBorrow", borrow],
-      [buildBlueRepay(repay), "blueRepay", repay],
-      [
-        buildBlueWithdrawCollateral(withdraw),
-        "blueWithdrawCollateral",
-        withdraw,
-      ],
+      [buildBlueSupplyCollateral(supply), 'blueSupplyCollateral', supply],
+      [buildBlueBorrow(borrow), 'blueBorrow', borrow],
+      [buildBlueRepay(repay), 'blueRepay', repay],
+      [buildBlueWithdrawCollateral(withdraw), 'blueWithdrawCollateral', withdraw],
     ] as const;
     for (const [tx, type, parsed] of cases) {
       expect(tx.action.type).toBe(type);
@@ -161,7 +155,7 @@ describe("Blue parsed input contracts", () => {
     }
   });
 
-  test("whole raw constructors return every normalized encoder field", () => {
+  test('whole raw constructors return every normalized encoder field', () => {
     const supply = parseBlueSupply({ market, args: { ...args, assets: 2n } });
     expect(supply).toMatchObject({
       assets: 2n,
@@ -170,9 +164,7 @@ describe("Blue parsed input contracts", () => {
       referralFeePct: 0n,
       referralFeeRecipient: zeroAddress,
     });
-    expectTypeOf<typeof supply>().toExtend<
-      Parameters<typeof buildBlueSupply>[0]
-    >();
+    expectTypeOf<typeof supply>().toExtend<Parameters<typeof buildBlueSupply>[0]>();
     expect(Object.isFrozen(supply.marketParams)).toBe(true);
     expect(supply.marketParams).not.toBe(marketParams);
     const withdraw = parseBlueWithdraw({
@@ -186,9 +178,7 @@ describe("Blue parsed input contracts", () => {
       reallocationPenaltyAssets: 0n,
       signedAuthorization: { nonce: 0n, deadline: 0n },
     });
-    expectTypeOf<typeof withdraw>().toExtend<
-      Parameters<typeof buildBlueWithdraw>[0]
-    >();
+    expectTypeOf<typeof withdraw>().toExtend<Parameters<typeof buildBlueWithdraw>[0]>();
     const refinance = parseBlueRefinance({
       market: {
         chainId: mainnet.id,
@@ -203,13 +193,11 @@ describe("Blue parsed input contracts", () => {
       reallocationPenaltyAssets: 0n,
       signedAuthorization: { nonce: 0n, deadline: 0n },
     });
-    expectTypeOf<typeof refinance>().toExtend<
-      Parameters<typeof buildBlueRefinance>[0]
-    >();
+    expectTypeOf<typeof refinance>().toExtend<Parameters<typeof buildBlueRefinance>[0]>();
     expect(Object.isFrozen(refinance.destinationMarketParams)).toBe(true);
   });
 
-  test("combined and callback constructors return complete owned operation inputs", () => {
+  test('combined and callback constructors return complete owned operation inputs', () => {
     const combined = parseBlueSupplyCollateralBorrow({
       market,
       args: { ...args, collateralAssets: 2n, borrowAssets: 1n },
@@ -238,24 +226,22 @@ describe("Blue parsed input contracts", () => {
       market,
       args: {
         userAddress: args.userAddress,
-        callbackAddress: "0x0000000000000000000000000000000000000001",
+        callbackAddress: '0x0000000000000000000000000000000000000001',
         shares: 3n,
       },
     });
     expect(callback).toMatchObject({
       userAddress: args.userAddress,
-      callbackAddress: "0x0000000000000000000000000000000000000001",
+      callbackAddress: '0x0000000000000000000000000000000000000001',
       shares: 3n,
     });
-    expectTypeOf<typeof callback>().toExtend<
-      Parameters<typeof buildBlueWithdrawBuyCallback>[0]
-    >();
+    expectTypeOf<typeof callback>().toExtend<Parameters<typeof buildBlueWithdrawBuyCallback>[0]>();
     expect(Object.isFrozen(callback.marketParams)).toBe(true);
     expect(callback.marketParams).not.toBe(marketParams);
     expect(buildBlueWithdrawBuyCallback(callback).to).toBe(callback.to);
   });
 
-  test("fresh signatures are checked on every build without revisiting raw static params", () => {
+  test('fresh signatures are checked on every build without revisiting raw static params', () => {
     const raw = {
       market,
       args: { ...args, assets: 2n },
@@ -288,9 +274,9 @@ describe("Blue parsed input contracts", () => {
       args,
     });
     // A retained raw object must never be read by the build-time boundary.
-    Object.defineProperty(raw.args, "assets", {
+    Object.defineProperty(raw.args, 'assets', {
       get: () => {
-        throw new Error("static supply input was read again");
+        throw new Error('static supply input was read again');
       },
     });
     const builds = [
@@ -336,7 +322,7 @@ describe("Blue parsed input contracts", () => {
     }
   });
 
-  test("standalone supply positivity precedes invalid common inputs as on main", () => {
+  test('standalone supply positivity precedes invalid common inputs as on main', () => {
     expect(() =>
       blueSupply({
         market,
@@ -345,12 +331,12 @@ describe("Blue parsed input contracts", () => {
     ).toThrow(
       expect.objectContaining({
         constructor: NonPositiveInputError,
-        field: "assets",
+        field: 'assets',
       }),
     );
   });
 
-  test("the raw repay constructor owns mode, cap, fee coverage and funding together", () => {
+  test('the raw repay constructor owns mode, cap, fee coverage and funding together', () => {
     const raw = {
       market,
       args: {
@@ -393,7 +379,7 @@ describe("Blue parsed input contracts", () => {
           repayAssets: 10n,
           maxRepayAssets: 10n,
           referralFeePct: 100_000_000_000_000_000n,
-          referralFeeRecipient: "0x0000000000000000000000000000000000000001",
+          referralFeeRecipient: '0x0000000000000000000000000000000000000001',
         },
       }),
     ).toThrow(MaxRepayAssetsBelowRepayAssetsError);
@@ -411,7 +397,7 @@ describe("Blue parsed input contracts", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("withdraw penalty constraints retain their typed errors", () => {
+  test('withdraw penalty constraints retain their typed errors', () => {
     const parsedMarket = parseBlueMarket(marketParams);
     const allocations = parseBlueAllocations([], {
       marketParams: parsedMarket,
@@ -419,16 +405,16 @@ describe("Blue parsed input contracts", () => {
     const mode = parseBlueWithdrawMode(parsedMarket, {
       withdrawAssets: 1n,
       withdrawShares: 0n,
-      field: "assets",
+      field: 'assets',
     });
     const checked = parseBlueWithdrawPenalty(allocations, mode);
     expect(checked.penaltyAssets).toBe(0n);
-    expect(() =>
-      parseBlueWithdrawPenalty({ ...allocations, penaltyAssets: 2n }, mode),
-    ).toThrow(InputExceedsMaxError);
+    expect(() => parseBlueWithdrawPenalty({ ...allocations, penaltyAssets: 2n }, mode)).toThrow(
+      InputExceedsMaxError,
+    );
   });
 
-  test("withdrawal-only unexpected funding signature precedes an invalid deadline", () => {
+  test('withdrawal-only unexpected funding signature precedes an invalid deadline', () => {
     expect(() =>
       blueRepayWithdrawCollateral({
         market,
@@ -445,16 +431,14 @@ describe("Blue parsed input contracts", () => {
     ).toThrow(UnexpectedRequirementSignatureError);
   });
 
-  test("internal encoders reject unparsed inputs at the type boundary", () => {
-    expectTypeOf<BlueSupplyParams>().not.toExtend<
-      Parameters<typeof buildBlueSupply>[0]
+  test('internal encoders reject unparsed inputs at the type boundary', () => {
+    expectTypeOf<BlueSupplyParams>().not.toExtend<Parameters<typeof buildBlueSupply>[0]>();
+    expectTypeOf<Parameters<typeof blueSupplyCollateralBorrow>[0]>().not.toExtend<
+      Parameters<typeof buildBlueSupplyCollateralBorrow>[0]
     >();
-    expectTypeOf<
-      Parameters<typeof blueSupplyCollateralBorrow>[0]
-    >().not.toExtend<Parameters<typeof buildBlueSupplyCollateralBorrow>[0]>();
-    expectTypeOf<
-      Parameters<typeof blueRepayWithdrawCollateral>[0]
-    >().not.toExtend<Parameters<typeof buildBlueRepayWithdrawCollateral>[0]>();
+    expectTypeOf<Parameters<typeof blueRepayWithdrawCollateral>[0]>().not.toExtend<
+      Parameters<typeof buildBlueRepayWithdrawCollateral>[0]
+    >();
     expectTypeOf<Parameters<typeof blueWithdraw>[0]>().not.toExtend<
       Parameters<typeof buildBlueWithdraw>[0]
     >();
@@ -462,9 +446,7 @@ describe("Blue parsed input contracts", () => {
       Parameters<typeof buildBlueRefinance>[0]
     >();
     expectTypeOf<
-      Parameters<
-        typeof import("./withdrawBuyCallback.js").blueWithdrawBuyCallback
-      >[0]
+      Parameters<typeof import('./withdrawBuyCallback.js').blueWithdrawBuyCallback>[0]
     >().not.toExtend<Parameters<typeof buildBlueWithdrawBuyCallback>[0]>();
     expectTypeOf<Parameters<typeof blueBorrow>[0]>().not.toExtend<
       Parameters<typeof buildBlueSupplyCollateralBorrow>[0]
@@ -479,29 +461,29 @@ describe("Blue parsed input contracts", () => {
       Parameters<typeof buildBlueRepayWithdrawCollateral>[0]
     >();
     // Even fully shaped fields cannot manufacture an operation's private witness.
-    expectTypeOf<
-      Omit<Parameters<typeof buildBlueSupply>[0], symbol>
-    >().not.toExtend<Parameters<typeof buildBlueSupply>[0]>();
-    expectTypeOf<
-      Omit<Parameters<typeof buildBlueWithdraw>[0], symbol>
-    >().not.toExtend<Parameters<typeof buildBlueWithdraw>[0]>();
+    expectTypeOf<Omit<Parameters<typeof buildBlueSupply>[0], symbol>>().not.toExtend<
+      Parameters<typeof buildBlueSupply>[0]
+    >();
+    expectTypeOf<Omit<Parameters<typeof buildBlueWithdraw>[0], symbol>>().not.toExtend<
+      Parameters<typeof buildBlueWithdraw>[0]
+    >();
     expectTypeOf<
       Omit<Parameters<typeof buildBlueSupplyCollateralBorrow>[0], symbol>
     >().not.toExtend<Parameters<typeof buildBlueSupplyCollateralBorrow>[0]>();
     expectTypeOf<
       Omit<Parameters<typeof buildBlueRepayWithdrawCollateral>[0], symbol>
     >().not.toExtend<Parameters<typeof buildBlueRepayWithdrawCollateral>[0]>();
-    expectTypeOf<
-      Omit<Parameters<typeof buildBlueRefinance>[0], symbol>
-    >().not.toExtend<Parameters<typeof buildBlueRefinance>[0]>();
-    expectTypeOf<
-      Omit<Parameters<typeof buildBlueWithdrawBuyCallback>[0], symbol>
-    >().not.toExtend<Parameters<typeof buildBlueWithdrawBuyCallback>[0]>();
+    expectTypeOf<Omit<Parameters<typeof buildBlueRefinance>[0], symbol>>().not.toExtend<
+      Parameters<typeof buildBlueRefinance>[0]
+    >();
+    expectTypeOf<Omit<Parameters<typeof buildBlueWithdrawBuyCallback>[0], symbol>>().not.toExtend<
+      Parameters<typeof buildBlueWithdrawBuyCallback>[0]
+    >();
   });
 
   test.each([
     [
-      "supplyCollateralBorrow",
+      'supplyCollateralBorrow',
       () =>
         blueSupplyCollateralBorrow({
           market,
@@ -515,7 +497,7 @@ describe("Blue parsed input contracts", () => {
         }),
     ],
     [
-      "borrow",
+      'borrow',
       () =>
         blueBorrow({
           market,
@@ -528,7 +510,7 @@ describe("Blue parsed input contracts", () => {
         }),
     ],
     [
-      "withdraw",
+      'withdraw',
       () =>
         blueWithdraw({
           market,
@@ -542,7 +524,7 @@ describe("Blue parsed input contracts", () => {
         }),
     ],
     [
-      "refinance",
+      'refinance',
       () =>
         blueRefinance({
           market: {
@@ -557,16 +539,13 @@ describe("Blue parsed input contracts", () => {
           },
         }),
     ],
-  ] as const)(
-    "%s binds signatures before parsing reallocations",
-    (_name, build) => {
-      expect(build).toThrow(DepositOwnerMismatchError);
-    },
-  );
+  ] as const)('%s binds signatures before parsing reallocations', (_name, build) => {
+    expect(build).toThrow(DepositOwnerMismatchError);
+  });
 
   test.each([
     [
-      "supplyCollateralBorrow",
+      'supplyCollateralBorrow',
       () =>
         blueSupplyCollateralBorrow({
           market,
@@ -580,7 +559,7 @@ describe("Blue parsed input contracts", () => {
         }),
     ],
     [
-      "supplyCollateral",
+      'supplyCollateral',
       () =>
         blueSupplyCollateral({
           market,
@@ -593,7 +572,7 @@ describe("Blue parsed input contracts", () => {
         } as Parameters<typeof blueSupplyCollateral>[0]),
     ],
     [
-      "borrow",
+      'borrow',
       () =>
         blueBorrow({
           market,
@@ -606,7 +585,7 @@ describe("Blue parsed input contracts", () => {
         } as Parameters<typeof blueBorrow>[0]),
     ],
     [
-      "repayWithdrawCollateral",
+      'repayWithdrawCollateral',
       () =>
         blueRepayWithdrawCollateral({
           market,
@@ -622,7 +601,7 @@ describe("Blue parsed input contracts", () => {
         }),
     ],
     [
-      "repay",
+      'repay',
       () =>
         blueRepay({
           market,
@@ -637,7 +616,7 @@ describe("Blue parsed input contracts", () => {
         } as Parameters<typeof blueRepay>[0]),
     ],
     [
-      "withdrawCollateral",
+      'withdrawCollateral',
       () =>
         blueWithdrawCollateral({
           market,
@@ -649,14 +628,11 @@ describe("Blue parsed input contracts", () => {
           },
         } as Parameters<typeof blueWithdrawCollateral>[0]),
     ],
-  ] as const)(
-    "%s rejects inactive signatures before parsing common inputs",
-    (_name, build) => {
-      expect(build).toThrow(UnexpectedRequirementSignatureError);
-    },
-  );
+  ] as const)('%s rejects inactive signatures before parsing common inputs', (_name, build) => {
+    expect(build).toThrow(UnexpectedRequirementSignatureError);
+  });
 
-  test("keeps raw-input precedence for negative amounts, empty legs, and reallocations", () => {
+  test('keeps raw-input precedence for negative amounts, empty legs, and reallocations', () => {
     expect(() =>
       blueSupplyCollateralBorrow({
         market,
@@ -706,8 +682,8 @@ describe("Blue parsed input contracts", () => {
         },
       }),
     ).toThrow(MutuallyExclusiveRepayAmountsError);
-    expect(() =>
-      blueSupply({ market, args: { ...args, assets: 0n, deadline: 0n } }),
-    ).toThrow(NonPositiveInputError);
+    expect(() => blueSupply({ market, args: { ...args, assets: 0n, deadline: 0n } })).toThrow(
+      NonPositiveInputError,
+    );
   });
 });

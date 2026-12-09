@@ -1,4 +1,4 @@
-export { marketParamsAbi } from "@morpho-org/blue-sdk";
+export { marketParamsAbi } from '@morpho-org/blue-sdk';
 export {
   adaptiveCurveIrmAbi,
   blueAbi,
@@ -31,4 +31,4 @@ export {
   whitelistControllerAggregatorV2Abi,
   wrappedBackedTokenAbi,
   wstEthAbi,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';

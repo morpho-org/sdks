@@ -9,4 +9,4 @@ export {
   priceRatifierV1Abi,
   rateRatifierV1Abi,
   setterRatifierAbi,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

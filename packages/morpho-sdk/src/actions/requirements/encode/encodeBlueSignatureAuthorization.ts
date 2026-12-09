@@ -1,12 +1,11 @@
-import type { Address } from "@morpho-org/blue-sdk";
-import { getAuthorizationTypedData } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { type Client, isAddressEqual, type WalletClient } from "viem";
-import { signAndVerifyTypedData } from "../../../helpers/signAndVerifyTypedData.js";
-import {
-  validateDeadline,
-  validateUserAddress,
-} from "../../../helpers/validate.js";
+import type { Address } from '@morpho-org/blue-sdk';
+
+import { getAuthorizationTypedData } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { type Client, isAddressEqual, type WalletClient } from 'viem';
+
+import { signAndVerifyTypedData } from '../../../helpers/signAndVerifyTypedData.js';
+import { validateDeadline, validateUserAddress } from '../../../helpers/validate.js';
 import {
   type AuthorizationRequirementSignature,
   ChainIdMismatchError,
@@ -14,11 +13,10 @@ import {
   type ReferenceTimestampParams,
   type Requirement,
   UnsupportedAuthorizationOperatorError,
-} from "../../../types/index.js";
+} from '../../../types/index.js';
 
 /** Parameters for {@link encodeBlueSignatureAuthorization}. */
-interface EncodeBlueSignatureAuthorizationParams
-  extends ReferenceTimestampParams {
+interface EncodeBlueSignatureAuthorizationParams extends ReferenceTimestampParams {
   /** Account granting the authorization and signing it (the Morpho `authorizer`). */
   owner: Address;
   /** BlueBundlesV1 operator to authorize on Morpho; must be the chain's registered deployment. */
@@ -35,11 +33,10 @@ interface EncodeBlueSignatureAuthorizationParams
 
 declare const blueSignatureAuthorizationInput: unique symbol;
 /** Complete checked authorization signature invocation. @internal */
-export type BlueSignatureAuthorizationInput =
-  Readonly<EncodeBlueSignatureAuthorizationParams> & {
-    readonly isAuthorized: boolean;
-    readonly [blueSignatureAuthorizationInput]: true;
-  };
+export type BlueSignatureAuthorizationInput = Readonly<EncodeBlueSignatureAuthorizationParams> & {
+  readonly isAuthorized: boolean;
+  readonly [blueSignatureAuthorizationInput]: true;
+};
 
 /** Checks the standalone invocation without defaulting the required operator. @internal */
 export const parseBlueSignatureAuthorization = (
@@ -58,12 +55,9 @@ export const parseBlueSignatureAuthorization = (
   if (viemClient.chain?.id !== input.chainId) {
     throw new ChainIdMismatchError(viemClient.chain?.id, input.chainId);
   }
-  const blueBundlesV1 = getChainAddress(input.chainId, "bundles.blueBundlesV1");
+  const blueBundlesV1 = getChainAddress(input.chainId, 'bundles.blueBundlesV1');
   if (!isAddressEqual(blueBundlesV1, input.authorized)) {
-    throw new UnsupportedAuthorizationOperatorError(
-      input.authorized,
-      input.chainId,
-    );
+    throw new UnsupportedAuthorizationOperatorError(input.authorized, input.chainId);
   }
   if (input.deadline != null) {
     validateDeadline(input.deadline);
@@ -115,16 +109,26 @@ export const parseBlueSignatureAuthorization = (
  * @throws {MalformedSignatureError} from `sign()` when the wallet returns a malformed signature.
  * @example
  * ```ts
- * import { createWalletClient, http } from "viem";
+ * import { type Account, type Chain, type Transport, type WalletClient } from "viem";
+ * import { readContract } from "viem/actions";
  * import { mainnet } from "viem/chains";
  * import { encodeBlueSignatureAuthorization } from "@morpho-org/morpho-sdk";
+ * import { blueAbi } from "@morpho-org/morpho-sdk/abis";
+ * import { getChainAddress } from "@morpho-org/morpho-sdk/addresses";
  *
- * const client = createWalletClient({ chain: mainnet, transport: http() });
+ * declare const client: WalletClient<Transport, Chain, Account>;
+ * const owner = client.account.address;
+ * const nonce = await readContract(client, {
+ *   address: getChainAddress(mainnet.id, "blue"),
+ *   abi: blueAbi,
+ *   functionName: "nonce",
+ *   args: [owner],
+ * });
  * const requirement = await encodeBlueSignatureAuthorization(client, {
  *   owner,
- *   authorized: blueBundlesV1,
- *   chainId: 1,
- *   nonce: 0n,
+ *   authorized: getChainAddress(mainnet.id, "bundles.blueBundlesV1"),
+ *   chainId: mainnet.id,
+ *   nonce,
  * });
  * // Inspect the EIP-712 payload (requirement.action.typedData) or sign via requirement.sign(...).
  * ```
@@ -156,8 +160,8 @@ export const encodeParsedBlueSignatureAuthorization = async (
     ),
   );
 
-  const action: Requirement<AuthorizationRequirementSignature>["action"] = {
-    type: "authorization",
+  const action: Requirement<AuthorizationRequirementSignature>['action'] = {
+    type: 'authorization',
     args: { authorized, isAuthorized, deadline },
     typedData,
   };

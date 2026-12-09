@@ -15,9 +15,10 @@ import {
   TimeoutError,
   toHex,
   withTimeout,
-} from "viem";
-import { readContract } from "viem/actions";
-import { isTransportError } from "./utils.js";
+} from 'viem';
+import { readContract } from 'viem/actions';
+
+import { isTransportError } from './utils.js';
 
 /** @internal Maximum duration of the runtime state-override attempt in milliseconds. */
 export const OVERRIDE_TIMEOUT_MS = 5_000;
@@ -35,7 +36,7 @@ const verdictDeadlines = new WeakMap<OverrideVerdict, object>();
 
 /** @internal Stable placement for runtime query bytecode in state overrides. */
 export const QUERY_ADDRESS = getAddress(
-  `0x${keccak256(toHex("morpho-org/blue-sdk-viem/deployless-query")).slice(26)}`,
+  `0x${keccak256(toHex('morpho-org/blue-sdk-viem/deployless-query')).slice(26)}`,
 );
 
 /** @internal Whether an override failure permits retrying via creation bytecode. */
@@ -46,7 +47,7 @@ export function shouldFallbackFromOverride(error: unknown): boolean {
   const verdict = error.walk(
     (cause) =>
       cause instanceof ContractFunctionRevertedError &&
-      (!!cause.data || (!!cause.raw && cause.raw !== "0x")),
+      (!!cause.data || (!!cause.raw && cause.raw !== '0x')),
   );
   if (verdict) {
     return false;
@@ -60,18 +61,13 @@ function sameFailure(first: BaseError, second: unknown): boolean {
     return false;
   }
   const verdict = (error: BaseError) =>
-    error.walk((cause) => cause instanceof ContractFunctionRevertedError) ??
-    error.walk();
+    error.walk((cause) => cause instanceof ContractFunctionRevertedError) ?? error.walk();
   const firstCause = verdict(first);
   const secondCause = verdict(second);
   return (
     firstCause.name === secondCause.name &&
-    (firstCause instanceof BaseError
-      ? firstCause.shortMessage
-      : firstCause.message) ===
-      (secondCause instanceof BaseError
-        ? secondCause.shortMessage
-        : secondCause.message)
+    (firstCause instanceof BaseError ? firstCause.shortMessage : firstCause.message) ===
+      (secondCause instanceof BaseError ? secondCause.shortMessage : secondCause.message)
   );
 }
 
@@ -112,10 +108,7 @@ function watchTimedOutOverride(
   },
 ) {
   const currentVerdict = overridesUnsupportedUntil.get(client);
-  if (
-    currentVerdict !== initialVerdict &&
-    (currentVerdict?.until ?? 0) > Date.now()
-  ) {
+  if (currentVerdict !== initialVerdict && (currentVerdict?.until ?? 0) > Date.now()) {
     const deadline = currentVerdict && verdictDeadlines.get(currentVerdict);
     if (deadline) {
       void override.then(
@@ -138,10 +131,7 @@ function watchTimedOutOverride(
         overridesUnsupportedUntil.get(client) === verdict
       ) {
         const backoff = {
-          until: Math.min(
-            verdict.until,
-            Date.now() + OVERRIDE_TRANSPORT_BACKOFF_MS,
-          ),
+          until: Math.min(verdict.until, Date.now() + OVERRIDE_TRANSPORT_BACKOFF_MS),
         };
         verdictDeadlines.set(backoff, deadline);
         overridesUnsupportedUntil.set(client, backoff);
@@ -151,10 +141,7 @@ function watchTimedOutOverride(
 }
 
 /** Confirms an ambiguous failure only if no other read has replaced the initial verdict. */
-function confirmUnsupportedOverrides(
-  client: Client,
-  initialVerdict: OverrideVerdict | undefined,
-) {
+function confirmUnsupportedOverrides(client: Client, initialVerdict: OverrideVerdict | undefined) {
   if (overridesUnsupportedUntil.get(client) === initialVerdict) {
     rememberUnsupportedOverrides(client);
   }
@@ -185,8 +172,8 @@ function confirmUnsupportedOverrides(
  */
 export async function readDeploylessContract<
   const abi extends Abi,
-  name extends ContractFunctionName<abi, "view" | "pure">,
-  const args extends ContractFunctionArgs<abi, "view" | "pure", name>,
+  name extends ContractFunctionName<abi, 'view' | 'pure'>,
+  const args extends ContractFunctionArgs<abi, 'view' | 'pure', name>,
 >(
   client: Client,
   parameters: ReadContractParameters<abi, name, args> & {
@@ -198,17 +185,13 @@ export async function readDeploylessContract<
   const canCacheOverrideFailure = !params.stateOverride?.length;
   const initialVerdict = overridesUnsupportedUntil.get(client);
   let overrideFailure: BaseError | undefined;
-  let lateOverride:
-    | ReturnType<typeof readContract<Chain | undefined, abi, name, args>>
-    | undefined;
+  let lateOverride: ReturnType<typeof readContract<Chain | undefined, abi, name, args>> | undefined;
   if (
     (initialVerdict?.until ?? 0) <= Date.now() &&
-    !params.stateOverride?.some(({ address }) =>
-      isAddressEqual(address, QUERY_ADDRESS),
-    )
+    !params.stateOverride?.some(({ address }) => isAddressEqual(address, QUERY_ADDRESS))
   ) {
     const overrideTimeout = new TimeoutError({
-      url: "deployless query override",
+      url: 'deployless query override',
       body: {},
     });
     const overrideClient = {
@@ -216,18 +199,15 @@ export async function readDeploylessContract<
       ccipRead: false as const,
       call: undefined,
     };
-    const override = readContract<Chain | undefined, abi, name, args>(
-      overrideClient,
-      {
-        ...params,
-        batch: false,
-        address: QUERY_ADDRESS,
-        stateOverride: [
-          ...(params.stateOverride ?? []),
-          { address: QUERY_ADDRESS, code: deployedCode },
-        ],
-      } as ReadContractParameters<abi, name, args>,
-    );
+    const override = readContract<Chain | undefined, abi, name, args>(overrideClient, {
+      ...params,
+      batch: false,
+      address: QUERY_ADDRESS,
+      stateOverride: [
+        ...(params.stateOverride ?? []),
+        { address: QUERY_ADDRESS, code: deployedCode },
+      ],
+    } as ReadContractParameters<abi, name, args>);
     try {
       const result = await withTimeout(() => override, {
         timeout: OVERRIDE_TIMEOUT_MS,
@@ -235,11 +215,7 @@ export async function readDeploylessContract<
       });
       const currentVerdict = overridesUnsupportedUntil.get(client);
       const deadline = currentVerdict && verdictDeadlines.get(currentVerdict);
-      if (
-        canCacheOverrideFailure &&
-        currentVerdict !== initialVerdict &&
-        deadline
-      ) {
+      if (canCacheOverrideFailure && currentVerdict !== initialVerdict && deadline) {
         // Recover only a deadline installed while this plain probe was in flight.
         clearOverrideVerdict(client, deadline);
       }

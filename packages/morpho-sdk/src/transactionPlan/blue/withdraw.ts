@@ -3,54 +3,40 @@ import {
   type InputMarketParams,
   type MarketId,
   MarketUtils,
-} from "@morpho-org/blue-sdk";
-import { type Client, zeroAddress } from "viem";
-import { getBlueBundlesV1PenaltyAssets } from "../../actions/blue/common.js";
-import { blueWithdraw } from "../../actions/blue/withdraw.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import {
-  validateVaultV2BlueReallocations,
-  validateWithdrawAmount,
-  validateWithdrawShares,
-} from "../../helpers/validate.js";
+} from '@morpho-org/blue-sdk';
+import { type Client, zeroAddress } from 'viem';
+
 import type {
   AssetsOrSharesArgs,
   AuthorizationRequirementSignature,
   VaultV2BlueReallocation,
-} from "../../types/index.js";
+} from '../../types/index.js';
+import type { IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, Step, TransactionPlan } from '../types.js';
+
+import { getBlueBundlesV1PenaltyAssets } from '../../actions/blue/common.js';
+import { blueWithdraw } from '../../actions/blue/withdraw.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import {
+  validateVaultV2BlueReallocations,
+  validateWithdrawAmount,
+  validateWithdrawShares,
+} from '../../helpers/validate.js';
 import {
   InputExceedsMaxError,
   InvalidVaultV2BlueReallocationShapeError,
   MissingAccrualPositionError,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  IncompleteTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import type { IntentParams } from "../intent.js";
-import type {
-  Action,
-  SignatureRequest,
-  Step,
-  TransactionPlan,
-} from "../types.js";
-import {
-  getPlanObject,
-  validatePlanField,
-  validatePlanFields,
-} from "../validation.js";
-import { validateMorphoAuthorizationRequest } from "./authorization.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
+} from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { IncompleteTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
+import { getPlanObject, validatePlanField, validatePlanFields } from '../validation.js';
+import { validateMorphoAuthorizationRequest } from './authorization.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
 import {
   BUNDLES_COMMON_FIELDS,
   validateStoredBlueMarketParams,
   validateStoredReallocations,
-} from "./stored.js";
+} from './stored.js';
 
 /**
  * Caller intent for withdrawing supplied Blue loan assets. Penalties and referral fees reduce proceeds.
@@ -187,14 +173,13 @@ export async function prepareBlueWithdraw(
         ? supplied.map((entry: unknown) => {
             if (
               entry === null ||
-              typeof entry !== "object" ||
-              "withdrawals" in entry ||
-              "fee" in entry
+              typeof entry !== 'object' ||
+              'withdrawals' in entry ||
+              'fee' in entry
             ) {
               return entry as VaultV2BlueReallocation;
             }
-            const { vault, from, to, assets, penalty } =
-              entry as VaultV2BlueReallocation;
+            const { vault, from, to, assets, penalty } = entry as VaultV2BlueReallocation;
             return { vault, from, to, assets, penalty };
           })
         : supplied,
@@ -207,7 +192,7 @@ export async function prepareBlueWithdraw(
   if (snapshot == null) {
     throw new MissingAccrualPositionError(params.marketId);
   }
-  const withdrawals: Step<Extract<Action, { type: "blueWithdraw" }>>[] = [];
+  const withdrawals: Step<Extract<Action, { type: 'blueWithdraw' }>>[] = [];
   const captured = {
     chainId,
     account,
@@ -236,8 +221,8 @@ export async function prepareBlueWithdraw(
         irm: captured.marketData.market.params.irm,
         lltv: captured.marketData.market.params.lltv,
       },
-      withdrawAssets: "assets" in params ? (params.assets ?? 0n) : 0n,
-      withdrawShares: "shares" in params ? (params.shares ?? 0n) : 0n,
+      withdrawAssets: 'assets' in params ? (params.assets ?? 0n) : 0n,
+      withdrawShares: 'shares' in params ? (params.shares ?? 0n) : 0n,
       reallocations,
       ...(maxPenalty !== undefined && { maxPenalty }),
       deadline: intent.deadline,
@@ -246,33 +231,25 @@ export async function prepareBlueWithdraw(
     };
     // Validate all encoding constraints before authorization reads.
     buildBlueWithdraw({
-      type: "blueWithdraw",
+      type: 'blueWithdraw',
       inputs,
       signatureRequestIds: {},
     });
     const max =
       inputs.withdrawAssets > 0n
         ? inputs.withdrawAssets
-        : snapshot.position.market.toSupplyAssets(
-            inputs.withdrawShares,
-            "Down",
-          );
+        : snapshot.position.market.toSupplyAssets(inputs.withdrawShares, 'Down');
     const penalty = getBlueBundlesV1PenaltyAssets(inputs.reallocations);
     if (penalty > max) {
       throw new InputExceedsMaxError({
-        field: "reallocationPenaltyAssets",
+        field: 'reallocationPenaltyAssets',
         value: penalty,
         max,
       });
     }
-    const positionData = new AccrualPosition(
-      snapshot.position,
-      snapshot.position.market,
-    );
+    const positionData = new AccrualPosition(snapshot.position, snapshot.position.market);
     const validateWithdrawal =
-      inputs.withdrawShares > 0n
-        ? validateWithdrawShares
-        : validateWithdrawAmount;
+      inputs.withdrawShares > 0n ? validateWithdrawShares : validateWithdrawAmount;
     // Reject over-withdrawals before requesting Morpho authorization.
     validateWithdrawal({
       positionData,
@@ -281,11 +258,11 @@ export async function prepareBlueWithdraw(
       marketId: captured.marketId,
     });
     withdrawals.push({
-      id: "blueWithdraw",
-      label: "Withdraw from Blue",
-      action: { type: "blueWithdraw", inputs, signatureRequestIds: {} },
+      id: 'blueWithdraw',
+      label: 'Withdraw from Blue',
+      action: { type: 'blueWithdraw', inputs, signatureRequestIds: {} },
     });
-    return { id: "blueWithdraw", needsAuthorization: true };
+    return { id: 'blueWithdraw', needsAuthorization: true };
   });
   return freezePlan(
     {
@@ -294,7 +271,7 @@ export async function prepareBlueWithdraw(
         ...steps,
         ...withdrawals.map((step) => {
           const authorization = signatureRequests.find(
-            (request) => request.kind === "morphoAuthorization",
+            (request) => request.kind === 'morphoAuthorization',
           );
           return authorization === undefined
             ? step
@@ -321,14 +298,14 @@ export async function prepareBlueWithdraw(
 
 /** @internal Binds an inline authorization to the withdrawal that consumes it. */
 export function validateBlueWithdrawAuthorizationRequest(
-  request: Extract<SignatureRequest, { kind: "morphoAuthorization" }>,
-  action: Extract<Action, { type: "blueWithdraw" }>,
+  request: Extract<SignatureRequest, { kind: 'morphoAuthorization' }>,
+  action: Extract<Action, { type: 'blueWithdraw' }>,
 ): void {
   if (
     action.signatureRequestIds.morphoAuthorization !== request.id ||
     action.inputs.authorizationNonce === undefined
   ) {
-    throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+    throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
   }
   // Pin the signature to the prepared withdrawal's account, nonce and deadline.
   validateMorphoAuthorizationRequest(request, {
@@ -347,7 +324,7 @@ export function validateBlueWithdrawAuthorizationRequest(
  * @throws {InputExceedsMaxError} when maxPenalty exceeds WAD or a penalty exceeds maxPenalty (zero by default).
  */
 export function buildBlueWithdraw(
-  action: Extract<Action, { type: "blueWithdraw" }>,
+  action: Extract<Action, { type: 'blueWithdraw' }>,
   requests: readonly SignatureRequest[] = [],
 ) {
   const {
@@ -364,14 +341,14 @@ export function buildBlueWithdraw(
     if (request?.signature === undefined) {
       throw new IncompleteTransactionPlanError(id);
     }
-    if (request.kind !== "morphoAuthorization") {
-      throw new TransactionPlanSignatureMismatchError(id, "reference");
+    if (request.kind !== 'morphoAuthorization') {
+      throw new TransactionPlanSignatureMismatchError(id, 'reference');
     }
     // Reject mismatches before encoding signed authorization into the withdrawal.
     validateBlueWithdrawAuthorizationRequest(request, action);
     authorizationSignature = {
       action: {
-        type: "authorization",
+        type: 'authorization',
         args: {
           authorized: request.args.authorized,
           isAuthorized: true,
@@ -395,7 +372,7 @@ export function buildBlueWithdraw(
   const reallocations = args.reallocations.map((entry) => ({
     ...entry,
     from:
-      entry.from.type === "market"
+      entry.from.type === 'market'
         ? {
             ...entry.from,
             marketParams: toEncoderMarketParams(entry.from.marketParams),
@@ -419,8 +396,7 @@ function toEncoderMarketParams(marketParams: InputMarketParams) {
   return {
     ...tuple,
     id: MarketUtils.getMarketId(tuple),
-    liquidationIncentiveFactor:
-      MarketUtils.getLiquidationIncentiveFactor(tuple),
+    liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(tuple),
   };
 }
 
@@ -433,36 +409,30 @@ export function validateBlueWithdrawPlanAction(
   if (inputs.maxPenalty !== undefined) {
     validatePlanField(inputs.maxPenalty, {
       path: `${path}.inputs.maxPenalty`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
-  const roles = getPlanObject(
-    action.signatureRequestIds,
-    `${path}.signatureRequestIds`,
-  );
+  const roles = getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
   if (roles.morphoAuthorization !== undefined) {
     validatePlanField(roles.morphoAuthorization, {
       path: `${path}.signatureRequestIds.morphoAuthorization`,
-      type: "string",
+      type: 'string',
     });
     validatePlanField(inputs.authorizationNonce, {
       path: `${path}.inputs.authorizationNonce`,
-      type: "uint256 bigint",
+      type: 'uint256 bigint',
     });
   }
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      withdrawAssets: "uint256 bigint",
-      withdrawShares: "uint256 bigint",
+      withdrawAssets: 'uint256 bigint',
+      withdrawShares: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
-      reallocations: "array",
+      reallocations: 'array',
     },
   });
-  validateStoredBlueMarketParams(
-    inputs.marketParams,
-    `${path}.inputs.marketParams`,
-  );
+  validateStoredBlueMarketParams(inputs.marketParams, `${path}.inputs.marketParams`);
   validateStoredReallocations(inputs.reallocations as unknown[], {
     path: `${path}.inputs.reallocations`,
     marketParams: validateStoredBlueMarketParams,

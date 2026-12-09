@@ -1,5 +1,5 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
 import {
   type Address,
   compactSignatureToSignature,
@@ -11,14 +11,12 @@ import {
   type Signature,
   size,
   zeroHash,
-} from "viem";
-import { BundlesPermitKind, bundlesPermitParameters } from "../../abis.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { parseDeadline } from "../../helpers/parse.js";
-import {
-  validateDeadline,
-  validateReferralFee,
-} from "../../helpers/validate.js";
+} from 'viem';
+
+import { BundlesPermitKind, bundlesPermitParameters } from '../../abis.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { parseDeadline } from '../../helpers/parse.js';
+import { validateDeadline, validateReferralFee } from '../../helpers/validate.js';
 import {
   AmbiguousRequirementSignaturesError,
   type BaseAction,
@@ -42,9 +40,9 @@ import {
   type Transaction,
   UnexpectedRequirementSignatureError,
   UnsupportedRequirementSignatureError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
-export { BundlesPermitKind } from "../../abis.js";
+export { BundlesPermitKind } from '../../abis.js';
 
 /** ABI-ready token permit consumed by fixed bundles deposit and funding entrypoints. */
 export interface BundlesTokenPermit {
@@ -92,7 +90,7 @@ export interface NormalizedBundlesCommonParams {
 
 const EMPTY_TOKEN_PERMIT: BundlesTokenPermit = {
   kind: BundlesPermitKind.None,
-  data: "0x",
+  data: '0x',
 };
 
 /**
@@ -142,24 +140,17 @@ export const normalizeBundlesCommonParams = (
 export const resolveBundlesFunding = (
   params: BundlesFundingArgs,
 ): { readonly assets: bigint; readonly value: bigint } => {
-  const amount = "amount" in params ? params.amount : undefined;
-  const nativeAmount =
-    "nativeAmount" in params ? params.nativeAmount : undefined;
+  const amount = 'amount' in params ? params.amount : undefined;
+  const nativeAmount = 'nativeAmount' in params ? params.nativeAmount : undefined;
   if (amount != null && nativeAmount != null) {
     throw new MixedBundlesFundingError();
   }
   const assets = amount ?? nativeAmount ?? 0n;
   if (assets < 0n) {
-    throw new NegativeInputError(
-      amount == null ? "nativeAmount" : "amount",
-      assets,
-    );
+    throw new NegativeInputError(amount == null ? 'nativeAmount' : 'amount', assets);
   }
   if (assets === 0n) {
-    throw new NonPositiveInputError(
-      amount == null ? "nativeAmount" : "amount",
-      assets,
-    );
+    throw new NonPositiveInputError(amount == null ? 'nativeAmount' : 'amount', assets);
   }
   return { assets, value: nativeAmount ?? 0n };
 };
@@ -207,70 +198,50 @@ export const getBundlesTokenPermit = (params: {
     return { ...EMPTY_TOKEN_PERMIT };
   }
   const { type } = requirementSignature.action;
-  if (type !== "permit" && type !== "permit2SignatureTransfer") {
+  if (type !== 'permit' && type !== 'permit2SignatureTransfer') {
     throw new UnsupportedRequirementSignatureError(type);
   }
   if (!isAddressEqual(requirementSignature.args.owner, params.userAddress)) {
-    throw new DepositOwnerMismatchError(
-      params.userAddress,
-      requirementSignature.args.owner,
-    );
+    throw new DepositOwnerMismatchError(params.userAddress, requirementSignature.args.owner);
   }
   if (!isAddressEqual(requirementSignature.args.asset, params.token)) {
-    throw new DepositAssetMismatchError(
-      params.token,
-      requirementSignature.args.asset,
-    );
+    throw new DepositAssetMismatchError(params.token, requirementSignature.args.asset);
   }
   if (
     requirementSignature.args.amount !== params.amount ||
     requirementSignature.action.args.amount !== params.amount
   ) {
-    throw new DepositAmountMismatchError(
-      params.amount,
-      requirementSignature.args.amount,
-    );
+    throw new DepositAmountMismatchError(params.amount, requirementSignature.args.amount);
   }
-  if (
-    !isAddressEqual(requirementSignature.action.args.spender, params.spender)
-  ) {
-    throw new DepositSpenderMismatchError(
-      params.spender,
-      requirementSignature.action.args.spender,
-    );
+  if (!isAddressEqual(requirementSignature.action.args.spender, params.spender)) {
+    throw new DepositSpenderMismatchError(params.spender, requirementSignature.action.args.spender);
   }
-  if (
-    requirementSignature.action.args.deadline !==
-    requirementSignature.args.deadline
-  ) {
+  if (requirementSignature.action.args.deadline !== requirementSignature.args.deadline) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "deadline",
+      field: 'deadline',
       expected: String(requirementSignature.args.deadline),
       actual: String(requirementSignature.action.args.deadline),
     });
   }
   if (
-    requirementSignature.action.type === "permit2SignatureTransfer" &&
+    requirementSignature.action.type === 'permit2SignatureTransfer' &&
     requirementSignature.action.args.nonce !== requirementSignature.args.nonce
   ) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "nonce",
+      field: 'nonce',
       expected: String(requirementSignature.args.nonce),
       actual: String(requirementSignature.action.args.nonce),
     });
   }
 
-  if (requirementSignature.action.type === "permit2SignatureTransfer") {
+  if (requirementSignature.action.type === 'permit2SignatureTransfer') {
     return {
       kind: BundlesPermitKind.Permit2,
-      data: encodeAbiParameters(
-        bundlesPermitParameters[BundlesPermitKind.Permit2],
-        [
-          requirementSignature.args.nonce,
-          requirementSignature.args.deadline,
-          requirementSignature.args.signature,
-        ],
-      ),
+      data: encodeAbiParameters(bundlesPermitParameters[BundlesPermitKind.Permit2], [
+        requirementSignature.args.nonce,
+        requirementSignature.args.deadline,
+        requirementSignature.args.signature,
+      ]),
     };
   }
 
@@ -280,7 +251,7 @@ export const getBundlesTokenPermit = (params: {
   } catch (cause) {
     if (cause instanceof BundlesPermitMismatchError) {
       throw new BundlesRequirementSignatureMismatchError({
-        field: "signature",
+        field: 'signature',
         expected: cause.expected,
         actual: cause.actual,
         cause,
@@ -290,15 +261,12 @@ export const getBundlesTokenPermit = (params: {
   }
   return {
     kind: BundlesPermitKind.ERC2612,
-    data: encodeAbiParameters(
-      bundlesPermitParameters[BundlesPermitKind.ERC2612],
-      [
-        requirementSignature.args.deadline,
-        signature.v,
-        signature.r,
-        signature.s,
-      ],
-    ),
+    data: encodeAbiParameters(bundlesPermitParameters[BundlesPermitKind.ERC2612], [
+      requirementSignature.args.deadline,
+      signature.v,
+      signature.r,
+      signature.s,
+    ]),
   };
 };
 
@@ -318,30 +286,26 @@ export const normalizeBundlesSignature = (
     readonly expected: string;
     readonly actual: Hex;
     readonly cause?: unknown;
-  }) => Error = (details) =>
-    new BundlesPermitMismatchError({ field: "signature", ...details }),
+  }) => Error = (details) => new BundlesPermitMismatchError({ field: 'signature', ...details }),
 ): { readonly v: number; readonly r: Hex; readonly s: Hex } => {
   let parsed: Signature;
   try {
     parsed =
       size(serializedSignature) === 64
-        ? compactSignatureToSignature(
-            parseCompactSignature(serializedSignature),
-          )
+        ? compactSignatureToSignature(parseCompactSignature(serializedSignature))
         : parseSignature(serializedSignature);
   } catch (cause) {
     throw onInvalid({
-      expected: "a 64-byte compact or 65-byte serialized ECDSA signature",
+      expected: 'a 64-byte compact or 65-byte serialized ECDSA signature',
       actual: serializedSignature,
       cause,
     });
   }
   const normalizedV =
-    parsed.v ??
-    (parsed.yParity == null ? undefined : BigInt(parsed.yParity + 27));
+    parsed.v ?? (parsed.yParity == null ? undefined : BigInt(parsed.yParity + 27));
   if (normalizedV == null) {
     throw onInvalid({
-      expected: "a signature containing v or yParity",
+      expected: 'a signature containing v or yParity',
       actual: serializedSignature,
     });
   }
@@ -349,7 +313,7 @@ export const normalizeBundlesSignature = (
 };
 
 const validateBundlesPermitValue = (params: {
-  readonly field: "amount" | "deadline" | "nonce";
+  readonly field: 'amount' | 'deadline' | 'nonce';
   readonly expected: bigint;
   readonly actual: bigint;
 }): void => {
@@ -431,26 +395,23 @@ export const getParsedBundlesSharesPermit = (params: {
   validateDeadline(requirementSignature.args.deadline);
   const validatesOperation =
     params.owner != null || params.spender != null || params.amount != null;
-  if (requirementSignature.action.type !== "permit") {
+  if (requirementSignature.action.type !== 'permit') {
     throw new BundlesPermitMismatchError({
-      field: "type",
-      expected: "permit",
+      field: 'type',
+      expected: 'permit',
       actual: requirementSignature.action.type,
     });
   }
   if (!isAddressEqual(requirementSignature.args.asset, params.vault)) {
     throw new BundlesPermitMismatchError({
-      field: "asset",
+      field: 'asset',
       expected: params.vault,
       actual: requirementSignature.args.asset,
     });
   }
-  if (
-    params.owner != null &&
-    !isAddressEqual(requirementSignature.args.owner, params.owner)
-  ) {
+  if (params.owner != null && !isAddressEqual(requirementSignature.args.owner, params.owner)) {
     throw new BundlesPermitMismatchError({
-      field: "owner",
+      field: 'owner',
       expected: params.owner,
       actual: requirementSignature.args.owner,
     });
@@ -460,7 +421,7 @@ export const getParsedBundlesSharesPermit = (params: {
     !isAddressEqual(requirementSignature.action.args.spender, params.spender)
   ) {
     throw new BundlesPermitMismatchError({
-      field: "spender",
+      field: 'spender',
       expected: params.spender,
       actual: requirementSignature.action.args.spender,
     });
@@ -471,7 +432,7 @@ export const getParsedBundlesSharesPermit = (params: {
       requirementSignature.action.args.amount < params.amount)
   ) {
     throw new BundlesPermitMismatchError({
-      field: "amount",
+      field: 'amount',
       expected: `at least ${params.amount}`,
       actual: String(requirementSignature.args.amount),
     });
@@ -479,13 +440,13 @@ export const getParsedBundlesSharesPermit = (params: {
   if (validatesOperation) {
     // Validation only; checks signed values against their operation descriptors.
     validateBundlesPermitValue({
-      field: "amount",
+      field: 'amount',
       expected: requirementSignature.args.amount,
       actual: requirementSignature.action.args.amount,
     });
     // Validation only; checks the signed deadline against its operation descriptor.
     validateBundlesPermitValue({
-      field: "deadline",
+      field: 'deadline',
       expected: requirementSignature.args.deadline,
       actual: requirementSignature.action.args.deadline,
     });
@@ -493,14 +454,12 @@ export const getParsedBundlesSharesPermit = (params: {
   if (requirementSignature.action.args.nonce != null) {
     // Validation only; checks the optional operation nonce against the signed nonce.
     validateBundlesPermitValue({
-      field: "nonce",
+      field: 'nonce',
       expected: requirementSignature.args.nonce,
       actual: requirementSignature.action.args.nonce,
     });
   }
-  const signature = normalizeBundlesSignature(
-    requirementSignature.args.signature,
-  );
+  const signature = normalizeBundlesSignature(requirementSignature.args.signature);
   return {
     value: requirementSignature.args.amount,
     nonce: requirementSignature.args.nonce,
@@ -541,21 +500,19 @@ export const selectBundlesTokenRequirementSignature = (
   }
   const selected = signatures.filter(
     (signature): signature is BundlesTokenRequirementSignature =>
-      signature.action.type === "permit" ||
-      signature.action.type === "permit2SignatureTransfer",
+      signature.action.type === 'permit' || signature.action.type === 'permit2SignatureTransfer',
   );
   if (selected.length !== signatures.length) {
     const unexpected = signatures.find(
       (signature) =>
-        signature.action.type !== "permit" &&
-        signature.action.type !== "permit2SignatureTransfer",
+        signature.action.type !== 'permit' && signature.action.type !== 'permit2SignatureTransfer',
     );
     throw new UnexpectedRequirementSignatureError(
-      unexpected?.action.type === "authorization" ? "authorization" : "permit",
+      unexpected?.action.type === 'authorization' ? 'authorization' : 'permit',
     );
   }
   if (selected.length > 1) {
-    throw new AmbiguousRequirementSignaturesError("permit", selected.length);
+    throw new AmbiguousRequirementSignaturesError('permit', selected.length);
   }
   const selectedSignature = selected[0];
   if (selectedSignature == null) {
@@ -564,7 +521,7 @@ export const selectBundlesTokenRequirementSignature = (
   const { action } = selectedSignature;
   if (!isAddressEqual(action.args.spender, expected.spender)) {
     throw new BundlesPermitMismatchError({
-      field: "spender",
+      field: 'spender',
       expected: expected.spender,
       actual: action.args.spender,
     });
@@ -575,7 +532,7 @@ export const selectBundlesTokenRequirementSignature = (
       : selectedSignature.args.amount;
   if (actualAmount !== expected.amount) {
     throw new BundlesPermitMismatchError({
-      field: "amount",
+      field: 'amount',
       expected: String(expected.amount),
       actual: String(actualAmount),
     });
@@ -586,17 +543,14 @@ export const selectBundlesTokenRequirementSignature = (
       : selectedSignature.args.deadline;
   if (actualDeadline !== expected.deadline) {
     throw new BundlesPermitMismatchError({
-      field: "deadline",
+      field: 'deadline',
       expected: String(expected.deadline),
       actual: String(actualDeadline),
     });
   }
-  if (
-    action.args.nonce != null &&
-    action.args.nonce !== selectedSignature.args.nonce
-  ) {
+  if (action.args.nonce != null && action.args.nonce !== selectedSignature.args.nonce) {
     throw new BundlesPermitMismatchError({
-      field: "nonce",
+      field: 'nonce',
       expected: String(selectedSignature.args.nonce),
       actual: String(action.args.nonce),
     });
@@ -633,40 +587,37 @@ export const selectBundlesSharesPermitSignature = (
     return undefined;
   }
   const { action } = permit;
-  if (action.type !== "permit") {
+  if (action.type !== 'permit') {
     throw new BundlesPermitMismatchError({
-      field: "type",
-      expected: "permit",
+      field: 'type',
+      expected: 'permit',
       actual: action.type,
     });
   }
   if (!isAddressEqual(action.args.spender, expected.spender)) {
     throw new BundlesPermitMismatchError({
-      field: "spender",
+      field: 'spender',
       expected: expected.spender,
       actual: action.args.spender,
     });
   }
   if (permit.args.amount !== action.args.amount) {
     throw new BundlesPermitMismatchError({
-      field: "amount",
+      field: 'amount',
       expected: String(action.args.amount),
       actual: String(permit.args.amount),
     });
   }
   if (permit.args.amount < expected.amount) {
     throw new BundlesPermitMismatchError({
-      field: "amount",
+      field: 'amount',
       expected: `at least ${expected.amount}`,
       actual: String(permit.args.amount),
     });
   }
-  if (
-    permit.args.deadline !== expected.deadline ||
-    action.args.deadline !== expected.deadline
-  ) {
+  if (permit.args.deadline !== expected.deadline || action.args.deadline !== expected.deadline) {
     throw new BundlesPermitMismatchError({
-      field: "deadline",
+      field: 'deadline',
       expected: String(expected.deadline),
       actual: String(permit.args.deadline),
     });
@@ -675,15 +626,11 @@ export const selectBundlesSharesPermitSignature = (
 };
 
 /** @internal Returns the exact referral fee deducted from a fixed gross asset amount. */
-export const getBundlesReferralFeeAssets = (
-  assets: bigint,
-  referralFeePct: bigint,
-): bigint => MathLib.mulDivDown(assets, referralFeePct, MathLib.WAD);
+export const getBundlesReferralFeeAssets = (assets: bigint, referralFeePct: bigint): bigint =>
+  MathLib.mulDivDown(assets, referralFeePct, MathLib.WAD);
 
 /** @internal Finalizes a direct VaultBundlesV1 transaction with metadata and immutable action data. */
-export const finalizeVaultBundlesV1Transaction = <
-  TAction extends BaseAction,
->(params: {
+export const finalizeVaultBundlesV1Transaction = <TAction extends BaseAction>(params: {
   readonly chainId: number;
   readonly value: bigint;
   readonly data: Hex;
@@ -691,7 +638,7 @@ export const finalizeVaultBundlesV1Transaction = <
   readonly metadata?: Metadata;
 }): Readonly<Transaction<TAction>> => {
   let transaction = {
-    to: getChainAddress(params.chainId, "bundles.vaultBundlesV1"),
+    to: getChainAddress(params.chainId, 'bundles.vaultBundlesV1'),
     value: params.value,
     data: params.data,
   };

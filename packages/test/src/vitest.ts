@@ -1,4 +1,4 @@
-import { setTimeout } from "node:timers/promises";
+import { setTimeout } from 'node:timers/promises';
 import {
   type Chain,
   type Hash,
@@ -7,28 +7,24 @@ import {
   numberToHex,
   type SendTransactionParameters,
   zeroAddress,
-} from "viem";
-import { afterAll, type TestAPI, type TestContext, test } from "vitest";
-import { type AnvilArgs, spawnAnvil } from "./anvil.js";
-import {
-  type AnvilLease,
-  createAnvilTransport,
-  createLeasedClient,
-} from "./anvilLease.js";
-import { type AnvilTestClient, createAnvilTestClient } from "./client.js";
-import { getErpcForkUrl } from "./erpc.js";
+} from 'viem';
+import { afterAll, type TestAPI, type TestContext, test } from 'vitest';
+
+import { type AnvilArgs, spawnAnvil } from './anvil.js';
+import { type AnvilLease, createAnvilTransport, createLeasedClient } from './anvilLease.js';
+import { type AnvilTestClient, createAnvilTestClient } from './client.js';
+import { getErpcForkUrl } from './erpc.js';
 import {
   AnvilCleanupError,
-  type AnvilLeaseClosedError,
   AnvilProcessError,
   AnvilStartupError,
   createAnvilFailureCleanupError,
-} from "./errors.js";
-import { createForkBootstrapBlock } from "./forkProxy.js";
+} from './errors.js';
+import { createForkBootstrapBlock } from './forkProxy.js';
 
 // Vitest needs to serialize BigInts to JSON, so we need to add a toJSON method to BigInt.prototype.
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt#use_within_json
-// @ts-expect-error
+// @ts-expect-error BigInt.prototype does not declare toJSON in lib.esnext
 BigInt.prototype.toJSON = function () {
   return this.toString();
 };
@@ -47,7 +43,7 @@ export interface ViemTestOptions {
    * the latest block is unchanged. A test whose client calls a JSON-RPC method `evm_revert` does
    * not undo, reads the client's RPC URL, leaves a request in flight or fails stops its process
    * instead, and a test that starts while the process is busy gets a fresh one. Calls made through
-   * the client after its test finishes reject with {@link AnvilLeaseClosedError}. Applies only to
+   * the client after its test finishes reject with `AnvilLeaseClosedError`. Applies only to
    * forks pinned with `forkBlockNumber`; interval mining (`blockTime`), random accounts
    * (`mnemonicRandom`), a fixed `port`, `ipc`, `configOut`, a loaded state file (`loadState`) and
    * state persistence (`dumpState`, `state`, `stateInterval`) keep one process per test. A custom
@@ -72,7 +68,7 @@ type FixtureFailure = {
   readonly taskId: string;
 };
 type FixtureLifecycle = ReturnType<typeof createFixtureLifecycle>;
-type FixtureTask = TestContext["task"];
+type FixtureTask = TestContext['task'];
 
 function getAnvilParameters(chain: Chain, parameters: AnvilArgs): AnvilArgs {
   return {
@@ -80,12 +76,11 @@ function getAnvilParameters(chain: Chain, parameters: AnvilArgs): AnvilArgs {
     forkChainId: parameters.forkChainId ?? chain.id,
     forkUrl: parameters.forkUrl ?? chain.rpcUrls.default.http[0],
     autoImpersonate: parameters.autoImpersonate ?? true,
-    order: parameters.order ?? "fifo",
+    order: parameters.order ?? 'fifo',
     stepsTracing: parameters.stepsTracing ?? true,
     pruneHistory: parameters.pruneHistory ?? true,
     retries: parameters.retries ?? (process.env.CI ? 10 : undefined),
-    forkRetryBackoff:
-      parameters.forkRetryBackoff ?? (process.env.CI ? 500 : undefined),
+    forkRetryBackoff: parameters.forkRetryBackoff ?? (process.env.CI ? 500 : undefined),
     gasPrice: parameters.gasPrice ?? 0n,
     blockBaseFeePerGas: parameters.blockBaseFeePerGas ?? 0n,
   };
@@ -147,10 +142,7 @@ function createFixtureLifecycle() {
     },
     removeEarlierFailures({ taskId, attempt }: FixtureFailure) {
       for (const pendingFailure of pendingFixtureFailures) {
-        if (
-          pendingFailure.taskId === taskId &&
-          pendingFailure.attempt < attempt
-        ) {
+        if (pendingFailure.taskId === taskId && pendingFailure.attempt < attempt) {
           pendingFixtureFailures.delete(pendingFailure);
         }
       }
@@ -163,19 +155,16 @@ function createFixtureLifecycle() {
       const failures = [
         ...Array.from(pendingFixtureFailures, ({ failure }) => failure),
         ...cleanupResults.flatMap((result) =>
-          result.status === "rejected" ? [result.reason] : [],
+          result.status === 'rejected' ? [result.reason] : [],
         ),
       ];
       pendingFixtureFailures.clear();
 
       if (failures.length > 0) {
         throw new AnvilCleanupError(
-          "Anvil cleanup failed after Vitest finished. Inspect each failure and stop any remaining process manually before retrying.",
+          'Anvil cleanup failed after Vitest finished. Inspect each failure and stop any remaining process manually before retrying.',
           {
-            cause: new AggregateError(
-              failures,
-              "One or more Vitest Anvil cleanups failed.",
-            ),
+            cause: new AggregateError(failures, 'One or more Vitest Anvil cleanups failed.'),
           },
         );
       }
@@ -222,7 +211,7 @@ function createAnvilPool<chain extends Chain>(
           throw error;
         }
         console.warn(
-          "An idle Anvil process stopped serving its checkpoint, so the next test starts a fresh one.",
+          'An idle Anvil process stopped serving its checkpoint, so the next test starts a fresh one.',
           error,
         );
       });
@@ -234,24 +223,16 @@ function createAnvilPool<chain extends Chain>(
     /** Reverts a finished test's process and keeps it for the next test, if that is safe. */
     async park(
       fixture: Fixture<chain>,
-      {
-        lease,
-        owner,
-      }: { readonly lease: AnvilLease; readonly owner: FixtureTask },
+      { lease, owner }: { readonly lease: AnvilLease; readonly owner: FixtureTask },
     ) {
       const { checkpoint, client } = fixture;
-      if (
-        checkpoint === undefined ||
-        !lease.reusable ||
-        lease.inFlight > 0 ||
-        idle !== undefined
-      ) {
+      if (checkpoint === undefined || !lease.reusable || lease.inFlight > 0 || idle !== undefined) {
         return false;
       }
       // A process that cannot be reset is stopped instead, so its state never reaches another test.
       try {
         const reverted: unknown = await client.request({
-          method: "evm_revert",
+          method: 'evm_revert',
           params: [checkpoint.snapshot],
         });
         if (reverted !== true) {
@@ -262,10 +243,7 @@ function createAnvilPool<chain extends Chain>(
           return false;
         }
         // A revert replaces a custom gas limit with the forked block's.
-        if (
-          gasLimit !== undefined &&
-          !(await restoreGasLimit(client, gasLimit))
-        ) {
+        if (gasLimit !== undefined && !(await restoreGasLimit(client, gasLimit))) {
           return false;
         }
         checkpoint.snapshot = await client.snapshot();
@@ -291,19 +269,17 @@ async function restoreGasLimit<chain extends Chain>(
   gasLimit: bigint,
 ) {
   const restored: unknown = await client.request({
-    method: "evm_setBlockGasLimit",
+    method: 'evm_setBlockGasLimit',
     params: [numberToHex(gasLimit)],
   });
   if (restored !== true) {
     return false;
   }
-  const pending = await client.getBlock({ blockTag: "pending" });
+  const pending = await client.getBlock({ blockTag: 'pending' });
   return pending.gasLimit === gasLimit;
 }
 
-async function configureFixtureClient<chain extends Chain>(
-  client: AnvilTestClient<chain>,
-) {
+async function configureFixtureClient<chain extends Chain>(client: AnvilTestClient<chain>) {
   // Make block timestamp 100% predictable.
   await client.setBlockTimestampInterval({ interval: 1 });
 
@@ -322,20 +298,20 @@ async function configureFixtureClient<chain extends Chain>(
     const auth = await client.signAuthorization({
       account: client.account,
       contractAddress: zeroAddress,
-      executor: "self",
+      executor: 'self',
     });
 
     await client
       .sendTransaction({
         authorizationList: [auth],
         to: client.account.address,
-        data: "0x",
+        data: '0x',
         account: client.account,
       } as SendTransactionParameters<chain>)
       .catch(async (e) => {
         if (
           e.cause.details ===
-          "EIP-7702 authorization lists are not supported before the Prague hardfork"
+          'EIP-7702 authorization lists are not supported before the Prague hardfork'
         ) {
           return;
         }
@@ -344,20 +320,17 @@ async function configureFixtureClient<chain extends Chain>(
   }
 }
 
-async function resolveSetupFailure(
-  failure: unknown,
-  stopAndWait: StopAnvil,
-): Promise<unknown> {
+async function resolveSetupFailure(failure: unknown, stopAndWait: StopAnvil): Promise<unknown> {
   try {
     await stopAndWait();
   } catch (cleanupError) {
     if (cleanupError instanceof AnvilProcessError) {
       return new AnvilProcessError(
-        "Anvil exited while the Vitest fixture was being initialized. Retry the test.",
+        'Anvil exited while the Vitest fixture was being initialized. Retry the test.',
         {
           cause: new AggregateError(
             [failure, cleanupError],
-            "Vitest fixture setup failed because Anvil exited.",
+            'Vitest fixture setup failed because Anvil exited.',
           ),
         },
       );
@@ -366,8 +339,8 @@ async function resolveSetupFailure(
       cleanupError,
       failure,
       message:
-        "The Vitest fixture failed during setup and Anvil cleanup also failed. Inspect both failures and stop the process manually before retrying.",
-      summary: "Vitest fixture setup and Anvil cleanup both failed.",
+        'The Vitest fixture failed during setup and Anvil cleanup also failed. Inspect both failures and stop the process manually before retrying.',
+      summary: 'Vitest fixture setup and Anvil cleanup both failed.',
     });
   }
   return failure;
@@ -375,10 +348,7 @@ async function resolveSetupFailure(
 
 async function waitToRetrySetup(
   attempt: number,
-  {
-    signal,
-    failure,
-  }: { readonly signal: AbortSignal | undefined; readonly failure: unknown },
+  { signal, failure }: { readonly signal: AbortSignal | undefined; readonly failure: unknown },
 ) {
   try {
     if (signal === undefined) {
@@ -387,15 +357,12 @@ async function waitToRetrySetup(
       await setTimeout(attempt * 1_000, undefined, { signal });
     }
   } catch (waitError) {
-    throw new AnvilStartupError(
-      "Anvil setup retry was cancelled. Retry when setup can continue.",
-      {
-        cause: new AggregateError(
-          [failure, waitError],
-          "Vitest fixture setup and retry cancellation both failed.",
-        ),
-      },
-    );
+    throw new AnvilStartupError('Anvil setup retry was cancelled. Retry when setup can continue.', {
+      cause: new AggregateError(
+        [failure, waitError],
+        'Vitest fixture setup and retry cancellation both failed.',
+      ),
+    });
   }
 }
 
@@ -423,10 +390,7 @@ async function initializeFixture<chain extends Chain>(
         bootstrapBlock,
       });
       stopAndWait = anvil.stopAndWait;
-      const client = createAnvilTestClient(
-        createAnvilTransport(anvil.rpcUrl),
-        chain,
-      );
+      const client = createAnvilTestClient(createAnvilTransport(anvil.rpcUrl), chain);
       await configureFixtureClient(client);
       if (!checkpoint) {
         return { client, rpcUrl: anvil.rpcUrl, stopAndWait };
@@ -442,14 +406,8 @@ async function initializeFixture<chain extends Chain>(
       };
     } catch (error) {
       setupFailure =
-        stopAndWait === undefined
-          ? error
-          : await resolveSetupFailure(error, stopAndWait);
-      if (
-        error instanceof AnvilCleanupError ||
-        signal?.aborted ||
-        attempt === maxAttempts
-      ) {
+        stopAndWait === undefined ? error : await resolveSetupFailure(error, stopAndWait);
+      if (error instanceof AnvilCleanupError || signal?.aborted || attempt === maxAttempts) {
         break;
       }
       await waitToRetrySetup(attempt, { signal, failure: setupFailure });
@@ -459,7 +417,7 @@ async function initializeFixture<chain extends Chain>(
 }
 
 function registerFixtureResult(
-  { task, onTestFinished }: Pick<TestContext, "task" | "onTestFinished">,
+  { task, onTestFinished }: Pick<TestContext, 'task' | 'onTestFinished'>,
   lifecycle: FixtureLifecycle,
 ) {
   const cleanupState = {
@@ -476,7 +434,7 @@ function registerFixtureResult(
       lifecycle.removeFailure(cleanupState);
       throw cleanupState.failure;
     }
-    if (!cleanupState.failed && task.result?.state === "pass") {
+    if (!cleanupState.failed && task.result?.state === 'pass') {
       // A passing retry supersedes failures that only belonged to earlier attempts.
       lifecycle.removeEarlierFailures(cleanupState);
     }
@@ -487,20 +445,14 @@ function registerFixtureResult(
 /** Whether the task's whole run, finished hooks included, has ended in a pass. */
 function finishedPassing(task: FixtureTask) {
   const { result } = task;
-  return (
-    result?.duration !== undefined &&
-    result.state === "pass" &&
-    !result.errors?.length
-  );
+  return result?.duration !== undefined && result.state === 'pass' && !result.errors?.length;
 }
 
 function deferFixtureFailure(task: FixtureTask) {
   return (
-    ("pending" in task && task.pending === true) ||
-    (task.result !== undefined &&
-      "pending" in task.result &&
-      task.result.pending === true) ||
-    task.result?.state === "skip"
+    ('pending' in task && task.pending === true) ||
+    (task.result !== undefined && 'pending' in task.result && task.result.pending === true) ||
+    task.result?.state === 'skip'
   );
 }
 
@@ -512,7 +464,7 @@ async function useFixture<chain extends Chain>(
     onTestFinished,
     lifecycle,
     pool,
-  }: Pick<TestContext, "task" | "onTestFinished"> & {
+  }: Pick<TestContext, 'task' | 'onTestFinished'> & {
     readonly use: (client: AnvilTestClient<chain>) => Promise<void>;
     readonly lifecycle: FixtureLifecycle;
     readonly pool: AnvilPool<chain> | undefined;
@@ -520,10 +472,7 @@ async function useFixture<chain extends Chain>(
 ) {
   const { stopAndWait } = fixture;
   const untrackCleanup = lifecycle.trackCleanup(stopAndWait);
-  const cleanupState = registerFixtureResult(
-    { task, onTestFinished },
-    lifecycle,
-  );
+  const cleanupState = registerFixtureResult({ task, onTestFinished }, lifecycle);
   const lease: AnvilLease = { open: true, inFlight: 0, reusable: true };
   try {
     await use(
@@ -557,8 +506,8 @@ async function useFixture<chain extends Chain>(
             cleanupError: error,
             failure: cleanupState.failure,
             message:
-              "The Vitest fixture failed and Anvil cleanup also failed. Inspect both failures and stop the process manually before retrying.",
-            summary: "Vitest fixture and Anvil cleanup both failed.",
+              'The Vitest fixture failed and Anvil cleanup also failed. Inspect both failures and stop the process manually before retrying.',
+            summary: 'Vitest fixture and Anvil cleanup both failed.',
           })
         : error;
       cleanupState.failed = true;
@@ -595,13 +544,11 @@ async function useFixture<chain extends Chain>(
  * });
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: Keep fixture options separate from Anvil startup arguments.
+// oxlint-disable-next-line eslint/max-params -- Keep fixture options separate from Anvil startup arguments.
 export const createViemTest = <chain extends Chain>(
   chain: chain,
   parameters: AnvilArgs = {},
-  {
-    reuseAnvil = process.env.MORPHO_TEST_REUSE_ANVIL === "1",
-  }: ViemTestOptions = {},
+  { reuseAnvil = process.env.MORPHO_TEST_REUSE_ANVIL === '1' }: ViemTestOptions = {},
 ): TestAPI<ViemTestContext<chain>> => {
   const anvilParameters = getAnvilParameters(chain, parameters);
   const bootstrapBlock = getBootstrapBlock(anvilParameters);
@@ -610,9 +557,7 @@ export const createViemTest = <chain extends Chain>(
     reuseAnvil && canReuseAnvil(anvilParameters)
       ? createAnvilPool<chain>(
           lifecycle,
-          anvilParameters.gasLimit === undefined
-            ? undefined
-            : BigInt(anvilParameters.gasLimit),
+          anvilParameters.gasLimit === undefined ? undefined : BigInt(anvilParameters.gasLimit),
         )
       : undefined;
 

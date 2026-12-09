@@ -25,4 +25,4 @@ export {
   TakeAmountsLib,
   TickLib,
   TreeUtils,
-} from "@morpho-org/midnight-sdk";
+} from '@morpho-org/midnight-sdk';

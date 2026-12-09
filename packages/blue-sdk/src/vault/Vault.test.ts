@@ -1,5 +1,8 @@
-import { Time } from "@morpho-org/morpho-ts";
-import { describe, expect, test } from "vitest";
+import { Time } from '@morpho-org/morpho-ts';
+import { describe, expect, test } from 'vitest';
+
+import type { MarketId } from '../types.js';
+
 import {
   accrualPosition,
   marketParams,
@@ -7,14 +10,13 @@ import {
   USER,
   vaultInput,
   vaultMarketConfig,
-} from "../__test__/fixtures.js";
-import { UnknownMarketAllocationError } from "../errors.js";
-import { Market } from "../market/Market.js";
-import { MathLib } from "../math/MathLib.js";
-import { AccrualPosition } from "../position/Position.js";
-import type { MarketId } from "../types.js";
-import { CapacityLimitReason } from "../utils.js";
-import { AccrualVault, Vault } from "./Vault.js";
+} from '../__test__/fixtures.js';
+import { UnknownMarketAllocationError } from '../errors.js';
+import { Market } from '../market/Market.js';
+import { MathLib } from '../math/MathLib.js';
+import { AccrualPosition } from '../position/Position.js';
+import { CapacityLimitReason } from '../utils.js';
+import { AccrualVault, Vault } from './Vault.js';
 
 function accrualVault({
   cap = 200n,
@@ -42,8 +44,8 @@ function accrualVault({
   );
 }
 
-describe("Vault", () => {
-  test("constructor stores all vault fields", () => {
+describe('Vault', () => {
+  test('constructor stores all vault fields', () => {
     const input = vaultInput({ lostAssets: 3n });
     const vault = new Vault(input);
 
@@ -63,12 +65,11 @@ describe("Vault", () => {
     expect(vault.lostAssets).toBe(3n);
   });
 
-  test("totalInterest floors at zero and conversions use vault token math", () => {
+  test('totalInterest floors at zero and conversions use vault token math', () => {
     expect(new Vault(vaultInput()).totalInterest).toBe(100n);
-    expect(
-      new Vault(vaultInput({ totalAssets: 800n, lastTotalAssets: 900n }))
-        .totalInterest,
-    ).toBe(0n);
+    expect(new Vault(vaultInput({ totalAssets: 800n, lastTotalAssets: 900n })).totalInterest).toBe(
+      0n,
+    );
 
     const vault = new Vault(vaultInput());
     expect(vault.toAssets(100n)).toBe(100n);
@@ -76,13 +77,13 @@ describe("Vault", () => {
   });
 });
 
-describe("AccrualVault", () => {
+describe('AccrualVault', () => {
   test.each([
     { lostAssets: 10n, lastTotalAssets: 100n, expected: 110n },
     { lostAssets: 10n, lastTotalAssets: 120n, expected: 120n },
     { lostAssets: 0n, lastTotalAssets: 120n, expected: 120n },
   ])(
-    "constructor includes v1.1 loss accounting: $lostAssets stored, $lastTotalAssets last total",
+    'constructor includes v1.1 loss accounting: $lostAssets stored, $lastTotalAssets last total',
     ({ lostAssets, lastTotalAssets, expected }) => {
       const position = accrualPosition({ supplyShares: 100n });
       const input = vaultInput({
@@ -104,7 +105,7 @@ describe("AccrualVault", () => {
     },
   );
 
-  test("constructor builds ordered allocations and collateral allocation summaries", () => {
+  test('constructor builds ordered allocations and collateral allocation summaries', () => {
     const firstPosition = accrualPosition({ supplyShares: 100n });
     const secondPosition = accrualPosition(
       { supplyShares: 50n },
@@ -143,11 +144,11 @@ describe("AccrualVault", () => {
     ).toBe(MathLib.WAD - 1n);
   });
 
-  test("liquidity sums allocation withdraw capacity", () => {
+  test('liquidity sums allocation withdraw capacity', () => {
     expect(accrualVault().liquidity).toBe(100n);
   });
 
-  test("apy helpers return zero for empty vaults and positive values otherwise", () => {
+  test('apy helpers return zero for empty vaults and positive values otherwise', () => {
     const empty = new AccrualVault(vaultInput({ supplyQueue: [] }), []);
     const funded = accrualVault();
     const zeroUnsupported = accrualPosition(
@@ -170,7 +171,7 @@ describe("AccrualVault", () => {
     expect(withZeroUnsupported.getApy(200n)).toBe(funded.getApy(200n));
   });
 
-  test("APY helpers match known weighted market examples", () => {
+  test('APY helpers match known weighted market examples', () => {
     const timestamp = 1_000_000n;
     const slowMarket = new Market({
       params: marketParams(),
@@ -237,17 +238,17 @@ describe("AccrualVault", () => {
     expect(vault.getNetApy(timestamp - 1n)).toBe(vault.getNetApy(timestamp));
   });
 
-  test("getAllocationProportion handles empty and missing allocations", () => {
+  test('getAllocationProportion handles empty and missing allocations', () => {
     const empty = new AccrualVault(vaultInput({ supplyQueue: [] }), []);
     const vault = accrualVault();
     const marketId = vault.withdrawQueue[0]!;
 
     expect(empty.getAllocationProportion(marketId)).toBe(0n);
-    expect(vault.getAllocationProportion("0x1234" as MarketId)).toBe(0n);
+    expect(vault.getAllocationProportion('0x1234' as MarketId)).toBe(0n);
     expect(vault.getAllocationProportion(marketId)).toBe(MathLib.WAD);
   });
 
-  test("maxDeposit is cap limited or balance limited", () => {
+  test('maxDeposit is cap limited or balance limited', () => {
     expect(accrualVault().maxDeposit(150n)).toStrictEqual({
       value: 100n,
       limiter: CapacityLimitReason.cap,
@@ -256,15 +257,13 @@ describe("AccrualVault", () => {
       value: 50n,
       limiter: CapacityLimitReason.balance,
     });
-    expect(
-      accrualVault({ includeInSupplyQueue: false }).maxDeposit(1n),
-    ).toStrictEqual({
+    expect(accrualVault({ includeInSupplyQueue: false }).maxDeposit(1n)).toStrictEqual({
       value: 0n,
       limiter: CapacityLimitReason.cap,
     });
   });
 
-  test("maxWithdraw is liquidity limited or balance limited", () => {
+  test('maxWithdraw is liquidity limited or balance limited', () => {
     expect(accrualVault().maxWithdraw(100n)).toStrictEqual({
       value: 10n,
       limiter: CapacityLimitReason.balance,
@@ -275,7 +274,7 @@ describe("AccrualVault", () => {
     });
   });
 
-  test("accrueInterest keeps withdraw queue order and mints fee shares", () => {
+  test('accrueInterest keeps withdraw queue order and mints fee shares', () => {
     const vault = accrualVault();
     const accrued = vault.accrueInterest(200n);
 
@@ -286,7 +285,7 @@ describe("AccrualVault", () => {
     expect(accrued.lastTotalAssets).toBe(accrued.totalAssets);
   });
 
-  test("accrueInterest preserves zero-share positions without accruing their unsupported markets", () => {
+  test('accrueInterest preserves zero-share positions without accruing their unsupported markets', () => {
     const position = accrualPosition(
       { supplyShares: 0n },
       { params: marketParams({ irm: RECIPIENT }), rateAtTarget: undefined },
@@ -295,16 +294,14 @@ describe("AccrualVault", () => {
       { config: vaultMarketConfig(position.marketId), position },
     ]);
 
-    const preserved = vault
-      .accrueInterest(200n)
-      .allocations.get(position.marketId)?.position;
+    const preserved = vault.accrueInterest(200n).allocations.get(position.marketId)?.position;
 
     expect(preserved).not.toBe(position);
     expect(preserved).toStrictEqual(position);
   });
 
   test.each([0n, 100n])(
-    "behavior: past accrual preserves market snapshots with %s supply shares",
+    'behavior: past accrual preserves market snapshots with %s supply shares',
     (supplyShares) => {
       const position = accrualPosition(
         { supplyShares },
@@ -320,14 +317,12 @@ describe("AccrualVault", () => {
 
       expect(preserved).not.toBe(position);
       expect(preserved).toStrictEqual(position);
-      expect(accrued).toStrictEqual(
-        vault.accrueInterest(position.market.lastUpdate),
-      );
+      expect(accrued).toStrictEqual(vault.accrueInterest(position.market.lastUpdate));
       expect(vault).toStrictEqual(snapshot);
     },
   );
 
-  test("behavior: accrual preserves newer markets while advancing older ones", () => {
+  test('behavior: accrual preserves newer markets while advancing older ones', () => {
     const older = accrualPosition({ supplyShares: 100n });
     const newer = accrualPosition(
       { supplyShares: 100n },
@@ -345,17 +340,13 @@ describe("AccrualVault", () => {
     const accruedOlder = accrued.allocations.get(older.marketId)?.position;
 
     expect(accruedOlder?.market.lastUpdate).toBe(101n);
-    expect(accruedOlder?.market.totalSupplyAssets).toBeGreaterThan(
-      older.market.totalSupplyAssets,
-    );
-    expect(accrued.allocations.get(newer.marketId)?.position).toStrictEqual(
-      newer,
-    );
+    expect(accruedOlder?.market.totalSupplyAssets).toBeGreaterThan(older.market.totalSupplyAssets);
+    expect(accrued.allocations.get(newer.marketId)?.position).toStrictEqual(newer);
     expect(older.market.lastUpdate).toBe(100n);
     expect(newer.market.lastUpdate).toBe(102n);
   });
 
-  test("accrueInterest does not count fetched lost assets twice", () => {
+  test('accrueInterest does not count fetched lost assets twice', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const allocatedAssets = position.supplyAssets;
     const vault = new AccrualVault(
@@ -378,12 +369,10 @@ describe("AccrualVault", () => {
     expect(accrued.lostAssets).toBe(10n);
     const proportion = accrued.getAllocationProportion(position.marketId);
     expect(proportion).toBe(accrued.getAllocationProportion(position.marketId));
-    expect(proportion).toBe(
-      MathLib.wDivDown(allocatedAssets, allocatedAssets + 10n),
-    );
+    expect(proportion).toBe(MathLib.wDivDown(allocatedAssets, allocatedAssets + 10n));
   });
 
-  test("accrueInterest preserves virtual losses not yet stored on-chain", () => {
+  test('accrueInterest preserves virtual losses not yet stored on-chain', () => {
     const position = accrualPosition({ supplyShares: 100n });
     const allocatedAssets = position.supplyAssets;
     const vault = new AccrualVault(
@@ -406,7 +395,7 @@ describe("AccrualVault", () => {
     expect(accrued.lostAssets).toBe(10n);
   });
 
-  test("accrueInterest lets unstored virtual losses recover before charging fees", () => {
+  test('accrueInterest lets unstored virtual losses recover before charging fees', () => {
     const position = accrualPosition({ supplyShares: 1_000_000n });
     const allocatedBefore = position.supplyAssets;
     const allocatedAfter = position.accrueInterest(200n).supplyAssets;
@@ -435,16 +424,16 @@ describe("AccrualVault", () => {
     expect(accrued.totalSupply).toBe(vault.totalSupply);
   });
 
-  test("accrueInterest accounts for configured lost assets", () => {
+  test('accrueInterest accounts for configured lost assets', () => {
     const accrued = accrualVault({ lostAssets: 1n }).accrueInterest(200n);
 
     expect(accrued.lostAssets).toBeGreaterThanOrEqual(1n);
     expect(accrued.totalAssets).toBeGreaterThanOrEqual(accrued.lastTotalAssets);
   });
 
-  test("accrueInterest throws UnknownMarketAllocationError when withdrawQueue references a market not in allocations", () => {
+  test('accrueInterest throws UnknownMarketAllocationError when withdrawQueue references a market not in allocations', () => {
     const vault = accrualVault();
-    const ghostMarketId = "0x1234" as MarketId;
+    const ghostMarketId = '0x1234' as MarketId;
     // Mutate the public `withdrawQueue` after construction so it references a
     // market that has no corresponding entry in `allocations`. Without this
     // mutation the bug cannot be reached, because the AccrualVault constructor

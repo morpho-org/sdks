@@ -1,45 +1,36 @@
-import type { MarketInput } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { snapshotMidnightTakeParams } from "../actions/midnight/parse.js";
-import type { MidnightTakeableOffer } from "../actions/midnight/types.js";
+import type { MarketInput } from '@morpho-org/midnight-sdk';
+
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+
+import type { MidnightTakeableOffer } from '../actions/midnight/types.js';
+
+import { snapshotMidnightTakeParams } from '../actions/midnight/parse.js';
 import {
   encodeMidnightCalldata,
   encodeMidnightMarketId,
-} from "../helpers/encodeMidnightCalldata.js";
-import { addTransactionMetadata } from "../helpers/index.js";
-import { parseDeadline } from "../helpers/parse.js";
-import { validateMidnightAddress } from "../helpers/validateMidnightAccount.js";
+} from '../helpers/encodeMidnightCalldata.js';
+import { addTransactionMetadata } from '../helpers/index.js';
+import { parseDeadline } from '../helpers/parse.js';
+import { validateMidnightAddress } from '../helpers/validateMidnightAccount.js';
 import {
   validateMidnightTakeableOfferBounds,
   validateMidnightUint128Field,
-} from "../helpers/validateMidnightBounds.js";
-import { validateMidnightMarket } from "../helpers/validateMidnightMarket.js";
-import { validateMidnightSellTargetBounds } from "../helpers/validateMidnightTakeFeasibility.js";
-import { validatePositiveInput } from "../helpers/validatePositiveInput.js";
-import { validateTakeableOffers } from "../helpers/validateTakeableOffers.js";
+} from '../helpers/validateMidnightBounds.js';
+import { validateMidnightMarket } from '../helpers/validateMidnightMarket.js';
+import { validateMidnightSellTargetBounds } from '../helpers/validateMidnightTakeFeasibility.js';
+import { validatePositiveInput } from '../helpers/validatePositiveInput.js';
+import { validateTakeableOffers } from '../helpers/validateTakeableOffers.js';
 import {
   type BaseAction,
   type Metadata,
   type MidnightSellTarget,
   type Transaction,
   UnboundedMidnightTakeInputError,
-} from "../types/index.js";
-import { midnightAdapterBundlesV1Abi } from "./abis.js";
-import {
-  MidnightAdapterInvalidVariantError,
-  MidnightAdapterZeroAddressError,
-} from "./errors.js";
-import {
-  requireAdapterBigInt,
-  validateAdapterFillUnits,
-} from "./validateOrder.js";
+} from '../types/index.js';
+import { midnightAdapterBundlesV1Abi } from './abis.js';
+import { MidnightAdapterInvalidVariantError, MidnightAdapterZeroAddressError } from './errors.js';
+import { requireAdapterBigInt, validateAdapterFillUnits } from './validateOrder.js';
 
 /**
  * Parameters of {@link midnightAdapterSell}: a market order that sells a Vault V2 MidnightAdapter's credit for the vault.
@@ -49,7 +40,14 @@ import {
  * @example
  * ```ts
  * import type { MidnightAdapterSellParams } from "@morpho-org/morpho-sdk/unaudited";
+ * import { maxUint256, type Address } from "viem";
+ * import type { MarketInput } from "@morpho-org/morpho-sdk/midnight/entities";
  *
+ * declare const vault: Address;
+ * declare const adapter: Address;
+ * declare const market: MarketInput;
+ * declare const takeableOffers: MidnightAdapterSellParams["takeableOffers"];
+ * declare const now: bigint; // Latest block timestamp, in seconds.
  * const params: MidnightAdapterSellParams = {
  *   chainId: 8453,
  *   vault,
@@ -92,27 +90,27 @@ export interface MidnightAdapterSellParams {
  *
  * @example
  * ```ts
- * import type { MidnightAdapterSellAction } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { MidnightAdapterSellAction, midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";
  *
+ * declare const tx: ReturnType<typeof midnightAdapterSell>;
  * const { vault, adapter, market, target } = (tx.action satisfies MidnightAdapterSellAction).args;
  * ```
  */
-export interface MidnightAdapterSellAction
-  extends BaseAction<
-    "midnightAdapterSell",
-    {
-      /** Vault V2 the order sells for, which must be the adapter's parent vault. */
-      readonly vault: Address;
-      /** MidnightAdapter whose credit is sold. */
-      readonly adapter: Address;
-      /** Midnight market id. */
-      readonly market: Hex;
-      readonly target: MidnightSellTarget;
-      /** Number of encoded offer fills. */
-      readonly takeableOffers: number;
-      readonly deadline: bigint;
-    }
-  > {}
+export interface MidnightAdapterSellAction extends BaseAction<
+  'midnightAdapterSell',
+  {
+    /** Vault V2 the order sells for, which must be the adapter's parent vault. */
+    readonly vault: Address;
+    /** MidnightAdapter whose credit is sold. */
+    readonly adapter: Address;
+    /** Midnight market id. */
+    readonly market: Hex;
+    readonly target: MidnightSellTarget;
+    /** Number of encoded offer fills. */
+    readonly takeableOffers: number;
+    readonly deadline: bigint;
+  }
+> {}
 
 /**
  * Encodes a MidnightAdapterBundlesV1 sell of a Vault V2 MidnightAdapter's Midnight credit.
@@ -163,8 +161,15 @@ export interface MidnightAdapterSellAction
  * @example
  * ```ts
  * import { maxUint256 } from "viem";
- * import { midnightAdapterSell } from "@morpho-org/morpho-sdk/unaudited";
+ * import { midnightAdapterSell, type MidnightAdapterSellParams } from "@morpho-org/morpho-sdk/unaudited";
+ * import type { Address, PublicClient } from "viem";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
  *
+ * declare const client: PublicClient;
+ * declare const vault: Address;
+ * declare const adapter: Address;
+ * declare const marketData: Market;
+ * declare const takeableOffers: MidnightAdapterSellParams["takeableOffers"];
  * const tx = midnightAdapterSell({
  *   chainId: 8453,
  *   vault,
@@ -184,22 +189,22 @@ export const midnightAdapterSell = (
   params: MidnightAdapterSellParams,
 ): Readonly<Transaction<MidnightAdapterSellAction>> => {
   const { chainId, vault, adapter, market, target, takeableOffers } = params;
-  const bundle = getChainAddress(chainId, "bundles.midnightAdapterBundlesV1");
+  const bundle = getChainAddress(chainId, 'bundles.midnightAdapterBundlesV1');
   // Reject markets from another chain deployment before checking offers against them.
   validateMidnightMarket({ market, chainId });
-  validateMidnightAddress("vault", vault);
+  validateMidnightAddress('vault', vault);
   if (isAddressEqual(vault, zeroAddress)) {
-    throw new MidnightAdapterZeroAddressError("vault");
+    throw new MidnightAdapterZeroAddressError('vault');
   }
-  validateMidnightAddress("adapter", adapter);
+  validateMidnightAddress('adapter', adapter);
   if (isAddressEqual(adapter, zeroAddress)) {
     throw new MidnightAdapterZeroAddressError();
   }
   // A JavaScript caller can pass a missing or non-object target; report it as an unknown variant.
   const targetType: unknown =
-    typeof target === "object" && target !== null ? target.type : undefined;
-  if (targetType !== "assets" && targetType !== "units") {
-    throw new MidnightAdapterInvalidVariantError("target.type", targetType);
+    typeof target === 'object' && target !== null ? target.type : undefined;
+  if (targetType !== 'assets' && targetType !== 'units') {
+    throw new MidnightAdapterInvalidVariantError('target.type', targetType);
   }
   // An empty offer list is valid: the bundle can fill the target from repaid credit withdrawn at par.
   const marketId =
@@ -209,40 +214,37 @@ export const midnightAdapterSell = (
   validateMidnightTakeableOfferBounds(takeableOffers);
   validateAdapterFillUnits(takeableOffers);
 
-  if (target.type === "assets") {
-    requireAdapterBigInt("target.assets", target.assets);
-    requireAdapterBigInt("target.maxUnits", target.maxUnits);
-    validatePositiveInput("target.assets", target.assets);
+  if (target.type === 'assets') {
+    requireAdapterBigInt('target.assets', target.assets);
+    requireAdapterBigInt('target.maxUnits', target.maxUnits);
+    validatePositiveInput('target.assets', target.assets);
     if (target.maxUnits === maxUint256) {
-      throw new UnboundedMidnightTakeInputError("target.maxUnits");
+      throw new UnboundedMidnightTakeInputError('target.maxUnits');
     }
-    validatePositiveInput("target.maxUnits", target.maxUnits);
-    validateMidnightUint128Field("target.assets", target.assets);
-    validateMidnightUint128Field("target.maxUnits", target.maxUnits);
+    validatePositiveInput('target.maxUnits', target.maxUnits);
+    validateMidnightUint128Field('target.assets', target.assets);
+    validateMidnightUint128Field('target.maxUnits', target.maxUnits);
   } else {
-    requireAdapterBigInt("target.units", target.units);
-    requireAdapterBigInt("target.minSellerAssets", target.minSellerAssets);
+    requireAdapterBigInt('target.units', target.units);
+    requireAdapterBigInt('target.minSellerAssets', target.minSellerAssets);
     // `maxUint256` is the bundle's sentinel for all the adapter's credit.
     if (target.units !== maxUint256) {
-      validatePositiveInput("target.units", target.units);
-      validateMidnightUint128Field("target.units", target.units);
+      validatePositiveInput('target.units', target.units);
+      validateMidnightUint128Field('target.units', target.units);
     }
-    validatePositiveInput("target.minSellerAssets", target.minSellerAssets);
-    validateMidnightUint128Field(
-      "target.minSellerAssets",
-      target.minSellerAssets,
-    );
+    validatePositiveInput('target.minSellerAssets', target.minSellerAssets);
+    validateMidnightUint128Field('target.minSellerAssets', target.minSellerAssets);
   }
-  requireAdapterBigInt("deadline", params.deadline);
+  requireAdapterBigInt('deadline', params.deadline);
   if (params.deadline === maxUint256) {
-    throw new UnboundedMidnightTakeInputError("deadline");
+    throw new UnboundedMidnightTakeInputError('deadline');
   }
   const deadline = parseDeadline(params.deadline);
   // The bundle takes no referral fee.
   validateMidnightSellTargetBounds({ target, referralFeePct: 0n });
 
   const snapshot = snapshotMidnightTakeParams({
-    direction: "sell",
+    direction: 'sell',
     market,
     target,
     takeableOffers,
@@ -253,10 +255,10 @@ export const midnightAdapterSell = (
     to: bundle,
     value: 0n,
     data:
-      snapshot.target.type === "assets"
+      snapshot.target.type === 'assets'
         ? encodeMidnightCalldata({
             abi: midnightAdapterBundlesV1Abi,
-            functionName: "midnightAdapterBundlesV1SellWithAssetsTarget",
+            functionName: 'midnightAdapterBundlesV1SellWithAssetsTarget',
             args: [
               adapter, // adapter
               snapshot.market, // market
@@ -267,7 +269,7 @@ export const midnightAdapterSell = (
           })
         : encodeMidnightCalldata({
             abi: midnightAdapterBundlesV1Abi,
-            functionName: "midnightAdapterBundlesV1SellWithUnitsTarget",
+            functionName: 'midnightAdapterBundlesV1SellWithUnitsTarget',
             args: [
               adapter, // adapter
               snapshot.market, // market
@@ -284,7 +286,7 @@ export const midnightAdapterSell = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "midnightAdapterSell",
+      type: 'midnightAdapterSell',
       args: {
         vault,
         adapter,

@@ -1,4 +1,4 @@
-import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
+import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
 
 /**
  * @internal Midnight adapters revert vault-initiated `allocate` (`SelfAllocationOnly`), so a vault
@@ -9,4 +9,4 @@ import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
  * @returns Whether the vault's liquidity adapter is a Midnight adapter.
  */
 export const isMidnightLiquidityAdapter = (vaultData: AccrualVaultV2) =>
-  vaultData.accrualLiquidityAdapter?.type === "VaultV2MidnightAdapter";
+  vaultData.accrualLiquidityAdapter?.type === 'VaultV2MidnightAdapter';

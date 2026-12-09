@@ -1,34 +1,34 @@
-import type { IMarketParams } from "@morpho-org/midnight-sdk";
-import { deepFreeze, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import type { Client } from "viem";
+import type { IMarketParams } from '@morpho-org/midnight-sdk';
+import type { Client } from 'viem';
+
+import { deepFreeze, getChainAddress, Time } from '@morpho-org/morpho-ts';
+
+import type { Action, TransactionPlan } from '../types.js';
+
 import {
   midnightSupplyCollateralWithNative,
   parseMidnightSupplyCollateralWithNative,
-} from "../../actions/midnight/supplyCollateralWithNative.js";
-import { createChainCheck } from "../../actions/requirements/chainCheck.js";
-import { assertRegistryTargetsHaveCode } from "../../entities/requirements/assertContractCode.js";
-import { validateReferenceTime } from "../../helpers/validate.js";
-import {
-  InvalidBigIntInputError,
-  type ReferenceTimestampParams,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { getTokenRequirements } from "../requirements.js";
-import type { Action, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
+} from '../../actions/midnight/supplyCollateralWithNative.js';
+import { createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { assertRegistryTargetsHaveCode } from '../../entities/requirements/assertContractCode.js';
+import { validateReferenceTime } from '../../helpers/validate.js';
+import { InvalidBigIntInputError, type ReferenceTimestampParams } from '../../types/index.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { getTokenRequirements } from '../requirements.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
 import {
   prepareMidnightBundleAuthorization,
   validateSignaturelessMidnightAction,
-} from "./authorization.js";
-import { storedMarketTuple, validateStoredCollateralOrder } from "./market.js";
-import { validateStoredMidnightMarket } from "./validation.js";
+} from './authorization.js';
+import { storedMarketTuple, validateStoredCollateralOrder } from './market.js';
+import { validateStoredMidnightMarket } from './validation.js';
 
 type SupplyCollateralWithNativeAction = Extract<
   Action,
-  { type: "midnightSupplyCollateralWithNative" }
+  { type: 'midnightSupplyCollateralWithNative' }
 >;
-const actionId = "midnightSupplyCollateralWithNative";
+const actionId = 'midnightSupplyCollateralWithNative';
 
 /**
  * Represents an intent to wrap native currency and supply it as wNative collateral to the
@@ -42,10 +42,8 @@ const actionId = "midnightSupplyCollateralWithNative";
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
  */
 export interface MidnightSupplyCollateralWithNativePlanParams
-  extends Pick<
-      IntentParams,
-      "chainId" | "account" | "expiresAt" | "calldataOrigin"
-    >,
+  extends
+    Pick<IntentParams, 'chainId' | 'account' | 'expiresAt' | 'calldataOrigin'>,
     ReferenceTimestampParams {
   /** Market configuration on the target chain. */
   readonly market: IMarketParams;
@@ -153,20 +151,11 @@ export async function prepareMidnightSupplyCollateralWithNative(
     },
     now,
   );
-  if (typeof params.collateralAssets !== "bigint") {
-    throw new InvalidBigIntInputError(
-      "collateralAssets",
-      params.collateralAssets,
-    );
+  if (typeof params.collateralAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('collateralAssets', params.collateralAssets);
   }
-  if (
-    params.collateralIndex !== undefined &&
-    typeof params.collateralIndex !== "bigint"
-  ) {
-    throw new InvalidBigIntInputError(
-      "collateralIndex",
-      params.collateralIndex,
-    );
+  if (params.collateralIndex !== undefined && typeof params.collateralIndex !== 'bigint') {
+    throw new InvalidBigIntInputError('collateralIndex', params.collateralIndex);
   }
   const parsed = parseMidnightSupplyCollateralWithNative(
     {
@@ -178,18 +167,18 @@ export async function prepareMidnightSupplyCollateralWithNative(
       nativeAmount: params.nativeAmount,
       deadline: intent.deadline,
     },
-    "collateralAssets",
+    'collateralAssets',
   );
   const chainCheck = createChainCheck(client, chainId);
   await chainCheck();
-  const spender = getChainAddress(chainId, "midnightBundlesV2");
+  const spender = getChainAddress(chainId, 'midnightBundlesV2');
   // Check deployments before an allowance or authorization read can fail decoding empty data.
   await assertRegistryTargetsHaveCode(
     client,
     chainId,
     [
-      { role: "midnightBundlesV2", address: spender },
-      { role: "midnight", address: getChainAddress(chainId, "midnight") },
+      { role: 'midnightBundlesV2', address: spender },
+      { role: 'midnight', address: getChainAddress(chainId, 'midnight') },
     ],
     chainCheck,
   );
@@ -215,7 +204,7 @@ export async function prepareMidnightSupplyCollateralWithNative(
       ...(authorization === undefined ? [] : [authorization]),
       {
         id: actionId,
-        label: "Supply Midnight collateral with native currency",
+        label: 'Supply Midnight collateral with native currency',
         action: {
           type: actionId,
           inputs: {
@@ -238,26 +227,16 @@ export async function prepareMidnightSupplyCollateralWithNative(
 export function buildMidnightSupplyCollateralWithNative({
   inputs,
 }: SupplyCollateralWithNativeAction) {
-  const {
-    account,
-    chainId,
-    market,
-    collateralIndex,
-    collateralAssets,
-    nativeAssets,
-    deadline,
-  } = inputs;
+  const { account, chainId, market, collateralIndex, collateralAssets, nativeAssets, deadline } =
+    inputs;
   // The action builder defaults a missing index to 0n, which would switch the supplied token.
-  if (typeof collateralIndex !== "bigint") {
+  if (typeof collateralIndex !== 'bigint') {
     throw new InvalidTransactionPlanError({
-      path: "$.inputs.collateralIndex",
-      reason: "expected a bigint",
+      path: '$.inputs.collateralIndex',
+      reason: 'expected a bigint',
     });
   }
-  validateStoredCollateralOrder(
-    market.collateralParams,
-    "$.inputs.market.collateralParams",
-  );
+  validateStoredCollateralOrder(market.collateralParams, '$.inputs.market.collateralParams');
   return midnightSupplyCollateralWithNative({
     chainId,
     market: storedMarketTuple(market),
@@ -279,10 +258,10 @@ export function validateMidnightSupplyCollateralWithNativePlanAction(
   validatePlanFields(inputs, {
     path: inputsPath,
     fields: {
-      collateralAssets: "uint128 bigint",
-      collateralIndex: "uint256 bigint",
-      nativeAssets: "uint128 bigint",
-      deadline: "uint256 bigint",
+      collateralAssets: 'uint128 bigint',
+      collateralIndex: 'uint256 bigint',
+      nativeAssets: 'uint128 bigint',
+      deadline: 'uint256 bigint',
     },
   });
   const marketPath = `${inputsPath}.market`;
@@ -293,18 +272,18 @@ export function validateMidnightSupplyCollateralWithNativePlanAction(
     chainId: inputs.chainId as number,
   });
   const collaterals =
-    market.collateralParams as SupplyCollateralWithNativeAction["inputs"]["market"]["collateralParams"];
+    market.collateralParams as SupplyCollateralWithNativeAction['inputs']['market']['collateralParams'];
   validateStoredCollateralOrder(collaterals, `${marketPath}.collateralParams`);
   if ((inputs.collateralIndex as bigint) >= BigInt(collaterals.length)) {
     throw new InvalidTransactionPlanError({
       path: `${inputsPath}.collateralIndex`,
-      reason: "expected an index configured in the market",
+      reason: 'expected an index configured in the market',
     });
   }
   if (inputs.collateralAssets === 0n) {
     throw new InvalidTransactionPlanError({
       path: `${inputsPath}.collateralAssets`,
-      reason: "expected a positive amount",
+      reason: 'expected a positive amount',
     });
   }
   if (
@@ -313,7 +292,7 @@ export function validateMidnightSupplyCollateralWithNativePlanAction(
   ) {
     throw new InvalidTransactionPlanError({
       path: `${inputsPath}.nativeAssets`,
-      reason: "expected a positive amount at most collateralAssets",
+      reason: 'expected a positive amount at most collateralAssets',
     });
   }
   // Rerun the builder's parse step and bundle lookup so a restored plan can always build its supply step.
@@ -329,13 +308,13 @@ export function validateMidnightSupplyCollateralWithNativePlanAction(
         nativeAmount: stored.inputs.nativeAssets,
         deadline: stored.inputs.deadline,
       },
-      "collateralAssets",
+      'collateralAssets',
     );
-    getChainAddress(stored.inputs.chainId, "midnightBundlesV2");
+    getChainAddress(stored.inputs.chainId, 'midnightBundlesV2');
   } catch (cause) {
     throw new InvalidTransactionPlanError({
       path: inputsPath,
-      reason: "expected a valid Midnight native collateral supply",
+      reason: 'expected a valid Midnight native collateral supply',
       cause,
     });
   }

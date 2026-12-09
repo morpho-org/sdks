@@ -1,4 +1,4 @@
-export type { LocaleParts } from "@morpho-org/morpho-ts";
+export type { LocaleParts } from '@morpho-org/morpho-ts';
 export {
   BaseFormatter,
   CommasFormatter,
@@ -18,4 +18,4 @@ export {
   NumberFormatter,
   PercentFormatter,
   ShortFormatter,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';

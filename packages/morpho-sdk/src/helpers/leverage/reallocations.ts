@@ -6,8 +6,9 @@ import {
   MarketUtils,
   VaultV2BluePublicAllocatorConfigUtils,
   VaultV2MorphoMarketV1AdapterV2,
-} from "@morpho-org/blue-sdk";
-import { type Address, type Hash, isAddressEqual } from "viem";
+} from '@morpho-org/blue-sdk';
+import { type Address, type Hash, isAddressEqual } from 'viem';
+
 import {
   InconsistentReallocationPenaltyError,
   InvalidBigIntInputError,
@@ -20,9 +21,9 @@ import {
   NonPositiveInputError,
   ReallocationLoanTokenMismatchError,
   ReallocationWithdrawalOnTargetMarketError,
-} from "../../types/index.js";
-import { LEVERAGE_MAX_REALLOCATION_PENALTY } from "../constant.js";
-import { validateUint256Field } from "../validate.js";
+} from '../../types/index.js';
+import { LEVERAGE_MAX_REALLOCATION_PENALTY } from '../constant.js';
+import { validateUint256Field } from '../validate.js';
 
 /**
  * One public-allocator call of a ZeroExLeverageBundlesV1 Lever, with the fields the leverage guard
@@ -58,14 +59,11 @@ export interface LeverageAllocatorState {
   readonly publicAllocatorConfigs: Readonly<
     Record<
       Address,
-      | Pick<IVaultV2BluePublicAllocatorConfig, "canPullFromIdle" | "penalty">
-      | undefined
+      Pick<IVaultV2BluePublicAllocatorConfig, 'canPullFromIdle' | 'penalty'> | undefined
     >
   >;
   /** Adapters active for the allocator, per vault. */
-  readonly activeAdapters: Readonly<
-    Record<Address, ReadonlySet<Address> | undefined>
-  >;
+  readonly activeAdapters: Readonly<Record<Address, ReadonlySet<Address> | undefined>>;
   /** Adapter-market allocator configurations, per vault and `adapterMarketCapId`. */
   readonly marketPublicAllocatorConfigs: Readonly<
     Record<
@@ -75,7 +73,7 @@ export interface LeverageAllocatorState {
             Hash,
             | Pick<
                 IVaultV2BlueMarketPublicAllocatorConfig,
-                "vault" | "adapter" | "absoluteCap" | "canPullFromMarket"
+                'vault' | 'adapter' | 'absoluteCap' | 'canPullFromMarket'
               >
             | undefined
           >
@@ -106,15 +104,12 @@ export interface LeverageAllocatorState {
  * ```
  */
 export const computeLeveragePenaltyAssets = (
-  reallocations: readonly Pick<LeverageReallocation, "assets" | "penalty">[],
+  reallocations: readonly Pick<LeverageReallocation, 'assets' | 'penalty'>[],
 ): bigint =>
   reallocations.reduce(
     (total, reallocation) =>
       total +
-      VaultV2BluePublicAllocatorConfigUtils.getPenaltyAssets(
-        reallocation,
-        reallocation.assets,
-      ),
+      VaultV2BluePublicAllocatorConfigUtils.getPenaltyAssets(reallocation, reallocation.assets),
     0n,
   );
 
@@ -170,10 +165,12 @@ export const computeLeveragePenaltyAssets = (
  * @example
  * ```ts
  * import { validateLeverageReallocations } from "@morpho-org/morpho-sdk";
- * import { VaultV2MorphoMarketV1AdapterV2 } from "@morpho-org/morpho-sdk/blue/entities";
- * import { zeroAddress } from "viem";
+ * import { type MarketParams, VaultV2MorphoMarketV1AdapterV2 } from "@morpho-org/morpho-sdk/blue/entities";
+ * import { zeroAddress, type Address } from "viem";
  *
- * // `marketParams` is the Lever's market, `vault` a Vault V2 and `adapter` its MorphoMarketV1AdapterV2.
+ * declare const marketParams: MarketParams; // The Lever's market.
+ * declare const vault: Address; // A Vault V2.
+ * declare const adapter: Address; // The vault's MorphoMarketV1AdapterV2.
  * const capId = VaultV2MorphoMarketV1AdapterV2.adapterMarketCapId(adapter, marketParams);
  *
  * const penalty = 1_000_000_000_000_000n;
@@ -224,47 +221,29 @@ export const validateLeverageReallocations = ({
   readonly maxBorrowAssets: bigint;
 }): void => {
   // A JavaScript caller can omit the cap; refuse it before the aggregate check compares against it.
-  if (typeof maxBorrowAssets !== "bigint") {
-    throw new InvalidBigIntInputError("maxBorrowAssets", maxBorrowAssets);
+  if (typeof maxBorrowAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('maxBorrowAssets', maxBorrowAssets);
   }
-  const market = toMarketParams(marketParams, "marketParams");
+  const market = toMarketParams(marketParams, 'marketParams');
   let total = 0n;
   for (const reallocation of reallocations) {
-    if (typeof reallocation.assets !== "bigint") {
-      throw new InvalidBigIntInputError(
-        "reallocation.assets",
-        reallocation.assets,
-      );
+    if (typeof reallocation.assets !== 'bigint') {
+      throw new InvalidBigIntInputError('reallocation.assets', reallocation.assets);
     }
     if (reallocation.assets <= 0n) {
-      throw new NonPositiveInputError(
-        "reallocation.assets",
-        reallocation.assets,
-      );
+      throw new NonPositiveInputError('reallocation.assets', reallocation.assets);
     }
-    if (typeof reallocation.penalty !== "bigint") {
-      throw new InvalidBigIntInputError(
-        "reallocation.penalty",
-        reallocation.penalty,
-      );
+    if (typeof reallocation.penalty !== 'bigint') {
+      throw new InvalidBigIntInputError('reallocation.penalty', reallocation.penalty);
     }
     if (reallocation.penalty < 0n) {
-      throw new NegativeInputError(
-        "reallocation.penalty",
-        reallocation.penalty,
-      );
+      throw new NegativeInputError('reallocation.penalty', reallocation.penalty);
     }
     // `fromIdle` selects the route to check: a truthy string or a missing field would check the wrong one.
-    if (typeof reallocation.fromIdle !== "boolean") {
-      throw new NonBooleanInputError(
-        "reallocation.fromIdle",
-        reallocation.fromIdle,
-      );
+    if (typeof reallocation.fromIdle !== 'boolean') {
+      throw new NonBooleanInputError('reallocation.fromIdle', reallocation.fromIdle);
     }
-    const targetId = toMarketParams(
-      reallocation.marketParams,
-      "reallocation.marketParams",
-    ).id;
+    const targetId = toMarketParams(reallocation.marketParams, 'reallocation.marketParams').id;
     if (targetId !== market.id) {
       throw new LeverageReallocationMarketMismatchError({
         vault: reallocation.vault,
@@ -295,10 +274,7 @@ export const validateLeverageReallocations = ({
  * a validation helper must leave the registry as it found it, even for a market it refuses.
  * @internal
  */
-const toMarketParams = (
-  params: InputMarketParams,
-  field: string,
-): MarketParams => {
+const toMarketParams = (params: InputMarketParams, field: string): MarketParams => {
   let lltv: bigint;
   try {
     lltv = BigInt(params.lltv);
@@ -315,16 +291,12 @@ const toMarketParams = (
     irm: params.irm,
     lltv,
     id: MarketUtils.getMarketId(params),
-    liquidationIncentiveFactor:
-      MarketUtils.getLiquidationIncentiveFactor(params),
+    liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(params),
   };
 };
 
 /** Reads a vault-indexed record whatever the casing of its address keys. @internal */
-const byAddress = <T>(
-  record: Readonly<Record<Address, T>>,
-  address: Address,
-): T | undefined => {
+const byAddress = <T>(record: Readonly<Record<Address, T>>, address: Address): T | undefined => {
   const key = (Object.keys(record) as Address[]).find((candidate) =>
     isAddressEqual(candidate, address),
   );
@@ -387,10 +359,7 @@ const validateAllocatorRoute = (
   }
   const active = byAddress(allocator.activeAdapters, vault);
   const isActive = (candidate: Address) =>
-    active != null &&
-    [...active].some((activeAdapter) =>
-      isAddressEqual(activeAdapter, candidate),
-    );
+    active != null && [...active].some((activeAdapter) => isAddressEqual(activeAdapter, candidate));
   const target = findMarketConfig(allocator, {
     vault,
     adapter,
@@ -399,7 +368,7 @@ const validateAllocatorRoute = (
   if (
     !isActive(adapter) ||
     target == null ||
-    typeof target.absoluteCap !== "bigint" ||
+    typeof target.absoluteCap !== 'bigint' ||
     target.absoluteCap <= 0n
   ) {
     throw noFlow;
@@ -410,15 +379,9 @@ const validateAllocatorRoute = (
     }
     return;
   }
-  const source = toMarketParams(
-    reallocation.sourceMarketParams,
-    "reallocation.sourceMarketParams",
-  );
+  const source = toMarketParams(reallocation.sourceMarketParams, 'reallocation.sourceMarketParams');
   if (!isAddressEqual(source.loanToken, market.loanToken)) {
-    throw new ReallocationLoanTokenMismatchError(
-      market.loanToken,
-      source.loanToken,
-    );
+    throw new ReallocationLoanTokenMismatchError(market.loanToken, source.loanToken);
   }
   if (source.id === market.id) {
     throw new ReallocationWithdrawalOnTargetMarketError(vault, market.id);

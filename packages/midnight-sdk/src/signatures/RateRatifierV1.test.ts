@@ -1,6 +1,6 @@
-import assert from "node:assert/strict";
-import { MathLib } from "@morpho-org/morpho-ts";
-import * as fc from "fast-check";
+import { MathLib } from '@morpho-org/morpho-ts';
+import * as fc from 'fast-check';
+import assert from 'node:assert/strict';
 import {
   type Address,
   bytesToHex,
@@ -13,10 +13,11 @@ import {
   maxUint256,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import { createFixtures } from "../__test__/fixtures.js";
-import { rateRatifierV1Abi } from "../abis.js";
+} from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { createFixtures } from '../__test__/fixtures.js';
+import { rateRatifierV1Abi } from '../abis.js';
 import {
   InvalidOfferGroupError,
   InvalidRateRatifierV1RateError,
@@ -27,38 +28,37 @@ import {
   InvalidTreeHeightError,
   RateRatifierV1BoundOverflowError,
   RatifierV1TakerNotAllowedError,
-} from "../errors.js";
-import { TickLib } from "../math/index.js";
-import { type IOffer, Offer, OfferUtils } from "../offers/index.js";
-import { Group } from "./Group.js";
-import { GroupUtils } from "./GroupUtils.js";
-import { EMPTY_OFFER_STRUCT, isZeroAddress } from "./offerStructInternal.js";
-import { RateRatifierV1 } from "./RateRatifierV1.js";
-import { Tree } from "./Tree.js";
-import { TreeUtils } from "./TreeUtils.js";
+} from '../errors.js';
+import { TickLib } from '../math/index.js';
+import { type IOffer, Offer, OfferUtils } from '../offers/index.js';
+import { Group } from './Group.js';
+import { GroupUtils } from './GroupUtils.js';
+import { EMPTY_OFFER_STRUCT, isZeroAddress } from './offerStructInternal.js';
+import { RateRatifierV1 } from './RateRatifierV1.js';
+import { Tree } from './Tree.js';
+import { TreeUtils } from './TreeUtils.js';
 
-const rateRatifier = "0x000000000000000000000000000000000000a111" as const;
-const otherRatifier = "0x000000000000000000000000000000000000A222" as const;
-const allowedTaker = "0x000000000000000000000000000000000000A000" as const;
-const explicitGroup =
-  "0x1111111111111111111111111111111111111111111111111111111111111111";
-const midnight = "0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A" as const;
+const rateRatifier = '0x000000000000000000000000000000000000a111' as const;
+const otherRatifier = '0x000000000000000000000000000000000000A222' as const;
+const allowedTaker = '0x000000000000000000000000000000000000A000' as const;
+const explicitGroup = '0x1111111111111111111111111111111111111111111111111111111111111111';
+const midnight = '0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A' as const;
 const { baseMarket, baseOffer } = createFixtures({
   midnight,
-  ecrecoverRatifier: "0x0000000000000000000000000000000000004000",
+  ecrecoverRatifier: '0x0000000000000000000000000000000000004000',
 });
 
 const deterministicOffer: IOffer = {
   market: {
     chainId: 8453,
-    midnight: "0x0000000000000000000000000000000000001000",
-    loanToken: "0x0000000000000000000000000000000000006000",
+    midnight: '0x0000000000000000000000000000000000001000',
+    loanToken: '0x0000000000000000000000000000000000006000',
     collateralParams: [
       {
-        token: "0x0000000000000000000000000000000000007000",
+        token: '0x0000000000000000000000000000000000007000',
         lltv: 770000000000000000n,
         liquidationCursor: 250000000000000000n,
-        oracle: "0x0000000000000000000000000000000000008000",
+        oracle: '0x0000000000000000000000000000000000008000',
       },
     ],
     maturity: 54000n,
@@ -67,15 +67,15 @@ const deterministicOffer: IOffer = {
     liquidatorGate: zeroAddress,
   },
   buy: false,
-  maker: "0x0000000000000000000000000000000000009000",
+  maker: '0x0000000000000000000000000000000000009000',
   start: 0n,
   expiry: 3600n,
   tick: 5000n,
-  group: "0x1111111111111111111111111111111111111111111111111111111111111111",
+  group: '0x1111111111111111111111111111111111111111111111111111111111111111',
   callback: zeroAddress,
-  callbackData: "0x",
+  callbackData: '0x',
   receiverIfMakerIsSeller: zeroAddress,
-  ratifier: "0x0000000000000000000000000000000000004000",
+  ratifier: '0x0000000000000000000000000000000000004000',
   reduceOnly: false,
   maxUnits: 100n,
   maxAssets: 0n,
@@ -89,43 +89,43 @@ const leaf = (overrides: Parameters<typeof baseOffer>[0] = {}, rate = 0n) => ({
 
 const eip712Types = {
   CollateralParams: [
-    { name: "token", type: "address" },
-    { name: "lltv", type: "uint256" },
-    { name: "liquidationCursor", type: "uint256" },
-    { name: "oracle", type: "address" },
+    { name: 'token', type: 'address' },
+    { name: 'lltv', type: 'uint256' },
+    { name: 'liquidationCursor', type: 'uint256' },
+    { name: 'oracle', type: 'address' },
   ],
   Market: [
-    { name: "chainId", type: "uint256" },
-    { name: "midnight", type: "address" },
-    { name: "loanToken", type: "address" },
-    { name: "collateralParams", type: "CollateralParams[]" },
-    { name: "maturity", type: "uint256" },
-    { name: "rcfThreshold", type: "uint256" },
-    { name: "enterGate", type: "address" },
-    { name: "liquidatorGate", type: "address" },
+    { name: 'chainId', type: 'uint256' },
+    { name: 'midnight', type: 'address' },
+    { name: 'loanToken', type: 'address' },
+    { name: 'collateralParams', type: 'CollateralParams[]' },
+    { name: 'maturity', type: 'uint256' },
+    { name: 'rcfThreshold', type: 'uint256' },
+    { name: 'enterGate', type: 'address' },
+    { name: 'liquidatorGate', type: 'address' },
   ],
   RateRatifierV1Offer: [
-    { name: "market", type: "Market" },
-    { name: "buy", type: "bool" },
-    { name: "maker", type: "address" },
-    { name: "start", type: "uint256" },
-    { name: "expiry", type: "uint256" },
-    { name: "rate", type: "uint256" },
-    { name: "allowedTaker", type: "address" },
-    { name: "group", type: "bytes32" },
-    { name: "callback", type: "address" },
-    { name: "callbackData", type: "bytes" },
-    { name: "receiverIfMakerIsSeller", type: "address" },
-    { name: "ratifier", type: "address" },
-    { name: "reduceOnly", type: "bool" },
-    { name: "maxUnits", type: "uint128" },
-    { name: "maxAssets", type: "uint128" },
-    { name: "continuousFeeCap", type: "uint256" },
+    { name: 'market', type: 'Market' },
+    { name: 'buy', type: 'bool' },
+    { name: 'maker', type: 'address' },
+    { name: 'start', type: 'uint256' },
+    { name: 'expiry', type: 'uint256' },
+    { name: 'rate', type: 'uint256' },
+    { name: 'allowedTaker', type: 'address' },
+    { name: 'group', type: 'bytes32' },
+    { name: 'callback', type: 'address' },
+    { name: 'callbackData', type: 'bytes' },
+    { name: 'receiverIfMakerIsSeller', type: 'address' },
+    { name: 'ratifier', type: 'address' },
+    { name: 'reduceOnly', type: 'bool' },
+    { name: 'maxUnits', type: 'uint128' },
+    { name: 'maxAssets', type: 'uint128' },
+    { name: 'continuousFeeCap', type: 'uint256' },
   ],
 } as const;
 
-describe("RateRatifierV1.hashLeaf", () => {
-  test("default", () => {
+describe('RateRatifierV1.hashLeaf', () => {
+  test('default', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       { offer: leaf().offer, rate: 123456789012345n, allowedTaker },
     ]);
@@ -138,29 +138,29 @@ describe("RateRatifierV1.hashLeaf", () => {
           rate: struct.rate,
           allowedTaker: struct.allowedTaker,
         },
-        primaryType: "RateRatifierV1Offer",
+        primaryType: 'RateRatifierV1Offer',
         types: eip712Types,
       }),
     );
   });
 
   // HashLib vectors generated from Midnight commit 11f3d984b53286fd9137eb89e5d1385e23fe1b30.
-  test("behavior: matches HashLib vector", () => {
+  test('behavior: matches HashLib vector', () => {
     const rate = 920000000000000000n;
-    const allowed = "0x0000000000000000000000000000000000009999" as const;
+    const allowed = '0x0000000000000000000000000000000000009999' as const;
     const offer = OfferUtils.toStruct({ offer: deterministicOffer });
     const restricted = { offer, rate, allowedTaker: allowed };
     const unrestricted = { offer, rate, allowedTaker: zeroAddress };
 
     expect(RateRatifierV1.hashLeaf(restricted)).toBe(
-      "0xff5284f177648bada55149e7bf5ea4d1adaa541f3cb2f25cc43781eabec436ee",
+      '0xff5284f177648bada55149e7bf5ea4d1adaa541f3cb2f25cc43781eabec436ee',
     );
     expect(RateRatifierV1.hashLeaf(unrestricted)).toBe(
-      "0x503acc925a83b77fa5fba0433af49dc25e077fe8b1d68dee5c13cc03cccfe281",
+      '0x503acc925a83b77fa5fba0433af49dc25e077fe8b1d68dee5c13cc03cccfe281',
     );
   });
 
-  test("behavior: rate changes the leaf hash", () => {
+  test('behavior: rate changes the leaf hash', () => {
     const offer = OfferUtils.toStruct({ offer: leaf().offer });
     const zero = RateRatifierV1.hashLeaf({
       offer,
@@ -177,8 +177,8 @@ describe("RateRatifierV1.hashLeaf", () => {
   });
 });
 
-describe("RateRatifierV1.buildDescriptor", () => {
-  test("default", () => {
+describe('RateRatifierV1.buildDescriptor', () => {
+  test('default', () => {
     const descriptor = RateRatifierV1.buildDescriptor([leaf()]);
 
     expect(descriptor.height).toBe(0);
@@ -187,7 +187,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     expect(descriptor.root).toBe(descriptor.leaves[0]);
   });
 
-  test("behavior: pads to the next power of two", () => {
+  test('behavior: pads to the next power of two', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf({ maxUnits: 1n }),
       leaf({ maxUnits: 2n }),
@@ -204,7 +204,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     });
   });
 
-  test("error: rejects explicit groups with mixed cap modes", () => {
+  test('error: rejects explicit groups with mixed cap modes', () => {
     const leaves = [
       {
         offer: leaf({
@@ -224,21 +224,17 @@ describe("RateRatifierV1.buildDescriptor", () => {
       },
     ];
 
-    expect(() => RateRatifierV1.buildDescriptor(leaves)).toThrow(
+    expect(() => RateRatifierV1.buildDescriptor(leaves)).toThrow(InvalidOfferGroupError);
+    expect(() => RateRatifierV1.ratify({ tree: leaves })).toThrow(InvalidOfferGroupError);
+    expect(() => RateRatifierV1.buildProof({ tree: leaves, leafIndex: 0n })).toThrow(
       InvalidOfferGroupError,
     );
-    expect(() => RateRatifierV1.ratify({ tree: leaves })).toThrow(
+    expect(() => RateRatifierV1.ratifierData({ tree: leaves, leafIndex: 0n })).toThrow(
       InvalidOfferGroupError,
     );
-    expect(() =>
-      RateRatifierV1.buildProof({ tree: leaves, leafIndex: 0n }),
-    ).toThrow(InvalidOfferGroupError);
-    expect(() =>
-      RateRatifierV1.ratifierData({ tree: leaves, leafIndex: 0n }),
-    ).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: rejects explicit groups with different cap values", () => {
+  test('error: rejects explicit groups with different cap values', () => {
     expect(() =>
       RateRatifierV1.buildDescriptor([
         { ...leaf({ group: explicitGroup, maxUnits: 100n }), rate: 5n },
@@ -247,7 +243,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     ).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: rejects explicit groups with a negative cap", () => {
+  test('error: rejects explicit groups with a negative cap', () => {
     expect(() =>
       RateRatifierV1.buildDescriptor([
         leaf(
@@ -262,7 +258,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     ).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: rejects explicit groups with an overflowing cap", () => {
+  test('error: rejects explicit groups with an overflowing cap', () => {
     expect(() =>
       RateRatifierV1.buildDescriptor([
         leaf(
@@ -277,7 +273,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     ).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: rejects defaulted ids that collide with explicit groups", () => {
+  test('error: rejects defaulted ids that collide with explicit groups', () => {
     const a = leaf({ maxUnits: 100n, maxAssets: 0n }, 5n);
     const b = leaf(
       {
@@ -288,12 +284,10 @@ describe("RateRatifierV1.buildDescriptor", () => {
       5n,
     );
 
-    expect(() => RateRatifierV1.buildDescriptor([a, b])).toThrow(
-      InvalidOfferGroupError,
-    );
+    expect(() => RateRatifierV1.buildDescriptor([a, b])).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: rejects collisions after generic group re-derivation", () => {
+  test('error: rejects collisions after generic group re-derivation', () => {
     const x1 = leaf({ maxUnits: 100n, maxAssets: 0n, tick: 5_000n }, 5n);
     const x2 = leaf({ maxUnits: 100n, maxAssets: 0n, tick: 5_004n }, 6n);
     const groupedOffers = Group.create([x1.offer, x2.offer]).offers;
@@ -316,7 +310,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     );
   });
 
-  test("behavior: keeps a valid explicit group on every offer", () => {
+  test('behavior: keeps a valid explicit group on every offer', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       {
         ...leaf({ group: explicitGroup, maxUnits: 100n, tick: 5_000n }),
@@ -328,17 +322,14 @@ describe("RateRatifierV1.buildDescriptor", () => {
       },
     ]);
 
-    expect(descriptor.offers.map((item) => item.group)).toEqual([
-      explicitGroup,
-      explicitGroup,
-    ]);
+    expect(descriptor.offers.map((item) => item.group)).toEqual([explicitGroup, explicitGroup]);
   });
 
-  test("error: InvalidTreeError when empty", () => {
+  test('error: InvalidTreeError when empty', () => {
     expect(() => RateRatifierV1.buildDescriptor([])).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError on multiple ratifiers", () => {
+  test('error: InvalidTreeError on multiple ratifiers', () => {
     expect(() =>
       RateRatifierV1.buildDescriptor([
         leaf(),
@@ -350,27 +341,25 @@ describe("RateRatifierV1.buildDescriptor", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError on duplicate leaves", () => {
+  test('error: InvalidTreeError on duplicate leaves', () => {
     const l = leaf();
-    expect(() => RateRatifierV1.buildDescriptor([l, { ...l }])).toThrow(
-      InvalidTreeError,
-    );
+    expect(() => RateRatifierV1.buildDescriptor([l, { ...l }])).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidRateRatifierV1RateError on negative rate", () => {
+  test('error: InvalidRateRatifierV1RateError on negative rate', () => {
     expect(() => RateRatifierV1.buildDescriptor([leaf({}, -1n)])).toThrow(
       InvalidRateRatifierV1RateError,
     );
   });
 
-  test("behavior: MIN_TICK is the tick whose price is 0.5 WAD", () => {
+  test('behavior: MIN_TICK is the tick whose price is 0.5 WAD', () => {
     expect(RateRatifierV1.MIN_TICK).toBe(3372n);
     expect(() =>
       RateRatifierV1.buildDescriptor([leaf({ tick: RateRatifierV1.MIN_TICK })]),
     ).not.toThrow();
   });
 
-  test("error: InvalidRateRatifierV1TickError on tick below MIN_TICK", () => {
+  test('error: InvalidRateRatifierV1TickError on tick below MIN_TICK', () => {
     for (const tick of [0n, RateRatifierV1.MIN_TICK - 1n]) {
       expect(() => RateRatifierV1.buildDescriptor([leaf({ tick })])).toThrow(
         InvalidRateRatifierV1TickError,
@@ -378,7 +367,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     }
   });
 
-  test("behavior: does not deep-freeze offer instances", () => {
+  test('behavior: does not deep-freeze offer instances', () => {
     const offer = leaf().offer;
     const descriptor = RateRatifierV1.buildDescriptor([{ offer, rate: 0n }]);
 
@@ -390,7 +379,7 @@ describe("RateRatifierV1.buildDescriptor", () => {
     expect(resolved.hash).toBe(OfferUtils.hash(resolved));
   });
 
-  test("behavior: defaults group to the rate-aware singleton id", () => {
+  test('behavior: defaults group to the rate-aware singleton id', () => {
     const l = leaf({}, 5n);
     const protocolGroup = l.offer.group;
     const [offer] = RateRatifierV1.buildDescriptor([l]).offers;
@@ -407,12 +396,10 @@ describe("RateRatifierV1.buildDescriptor", () => {
     );
     expect(offer!.group).not.toBe(protocolGroup);
     expect(RateRatifierV1.groupId([{ ...l, rate: 6n }])).not.toBe(offer!.group);
-    expect(RateRatifierV1.groupId([{ ...l, allowedTaker }])).not.toBe(
-      offer!.group,
-    );
+    expect(RateRatifierV1.groupId([{ ...l, allowedTaker }])).not.toBe(offer!.group);
   });
 
-  test("behavior: re-derives a materialized generic singleton group", () => {
+  test('behavior: re-derives a materialized generic singleton group', () => {
     const original = leaf({}, 5n);
     const materialized = {
       ...original,
@@ -421,13 +408,11 @@ describe("RateRatifierV1.buildDescriptor", () => {
     const originalTree = RateRatifierV1.buildDescriptor([original]);
     const materializedTree = RateRatifierV1.buildDescriptor([materialized]);
 
-    expect(materializedTree.offers[0]!.group).toBe(
-      RateRatifierV1.groupId([original]),
-    );
+    expect(materializedTree.offers[0]!.group).toBe(RateRatifierV1.groupId([original]));
     expect(materializedTree.root).toBe(originalTree.root);
   });
 
-  test("behavior: re-derives a complete generic group", () => {
+  test('behavior: re-derives a complete generic group', () => {
     const a = leaf({ tick: 5_000n }, 5n);
     const b = leaf({ tick: 5_004n }, 6n);
     const groupedOffers = Group.create([a.offer, b.offer]).offers;
@@ -435,15 +420,14 @@ describe("RateRatifierV1.buildDescriptor", () => {
       { ...a, offer: groupedOffers[0]! },
       { ...b, offer: groupedOffers[1]! },
     ];
-    const [resolvedA, resolvedB] =
-      RateRatifierV1.buildDescriptor(groupLeaves).offers;
+    const [resolvedA, resolvedB] = RateRatifierV1.buildDescriptor(groupLeaves).offers;
     const expectedGroup = RateRatifierV1.groupId(groupLeaves);
 
     expect(resolvedA!.group).toBe(expectedGroup);
     expect(resolvedB!.group).toBe(expectedGroup);
   });
 
-  test("behavior: keeps a partial generic group as-is", () => {
+  test('behavior: keeps a partial generic group as-is', () => {
     const a = leaf({ tick: 5_000n }, 5n);
     const b = leaf({ tick: 5_004n }, 6n);
     const [groupedOffer] = Group.create([a.offer, b.offer]).offers;
@@ -454,38 +438,31 @@ describe("RateRatifierV1.buildDescriptor", () => {
     expect(resolved!.group).not.toBe(RateRatifierV1.groupId([partialLeaf]));
   });
 
-  test("behavior: default group commits the leaf allowedTaker", () => {
+  test('behavior: default group commits the leaf allowedTaker', () => {
     const l = { ...leaf({}, 5n), allowedTaker };
     const [offer] = RateRatifierV1.buildDescriptor([l]).offers;
 
     expect(offer!.group).toBe(RateRatifierV1.groupId([l]));
-    expect(offer!.group).not.toBe(
-      RateRatifierV1.groupId([{ ...l, allowedTaker: zeroAddress }]),
-    );
+    expect(offer!.group).not.toBe(RateRatifierV1.groupId([{ ...l, allowedTaker: zeroAddress }]));
   });
 
-  test("error: InvalidTreeError on default-group leaves differing only by tick", () => {
+  test('error: InvalidTreeError on default-group leaves differing only by tick', () => {
     expect(() =>
-      RateRatifierV1.buildDescriptor([
-        leaf({ tick: 5_000n }, 5n),
-        leaf({ tick: 5_004n }, 5n),
-      ]),
+      RateRatifierV1.buildDescriptor([leaf({ tick: 5_000n }, 5n), leaf({ tick: 5_004n }, 5n)]),
     ).toThrow(InvalidTreeError);
   });
 
-  test("behavior: substitutes the group on a copied offer instance", () => {
+  test('behavior: substitutes the group on a copied offer instance', () => {
     const l = leaf({}, 5n);
     const copy = new Offer(l.offer);
-    const [offer] = RateRatifierV1.buildDescriptor([
-      { ...l, offer: copy },
-    ]).offers;
+    const [offer] = RateRatifierV1.buildDescriptor([{ ...l, offer: copy }]).offers;
 
     expect(copy.hasExplicitGroup).toBe(false);
     expect(offer!.group).toBe(RateRatifierV1.groupId([l]));
   });
 
-  test("behavior: commits an explicit group as-is", () => {
-    const group = keccak256("0x01");
+  test('behavior: commits an explicit group as-is', () => {
+    const group = keccak256('0x01');
     const l = { ...leaf(), offer: { ...leaf().offer, group } };
     const [offer] = RateRatifierV1.buildDescriptor([l]).offers;
 
@@ -494,35 +471,25 @@ describe("RateRatifierV1.buildDescriptor", () => {
     expect(offer.hasExplicitGroup).toBe(true);
   });
 
-  test("behavior: groupId is order-independent across leaves", () => {
+  test('behavior: groupId is order-independent across leaves', () => {
     const a = leaf({}, 1n);
     const b = leaf({ maxUnits: 7n }, 2n);
 
     expect(RateRatifierV1.groupId([a, b])).toBe(RateRatifierV1.groupId([b, a]));
     expect(RateRatifierV1.groupId([a, b])).toBe(
-      GroupUtils.hashMembers([
-        RateRatifierV1.memberHash(a),
-        RateRatifierV1.memberHash(b),
-      ]),
+      GroupUtils.hashMembers([RateRatifierV1.memberHash(a), RateRatifierV1.memberHash(b)]),
     );
     expect(() => RateRatifierV1.groupId([])).toThrow(InvalidOfferGroupError);
   });
 
-  test("error: InvalidRateRatifierV1RateError from memberHash and groupId", () => {
+  test('error: InvalidRateRatifierV1RateError from memberHash and groupId', () => {
     const negative = { offer: baseOffer(), rate: -1n };
-    expect(() => RateRatifierV1.memberHash(negative)).toThrow(
-      InvalidRateRatifierV1RateError,
-    );
-    expect(() => RateRatifierV1.groupId([negative])).toThrow(
-      InvalidRateRatifierV1RateError,
-    );
+    expect(() => RateRatifierV1.memberHash(negative)).toThrow(InvalidRateRatifierV1RateError);
+    expect(() => RateRatifierV1.groupId([negative])).toThrow(InvalidRateRatifierV1RateError);
   });
 
-  test("error: InvalidTreeError for a tampered descriptor root", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for a tampered descriptor root', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
     expect(() =>
       RateRatifierV1.ratify({
@@ -531,11 +498,8 @@ describe("RateRatifierV1.buildDescriptor", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError for a tampered descriptor leaf", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for a tampered descriptor leaf', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
     expect(() =>
       RateRatifierV1.ratify({
@@ -548,50 +512,41 @@ describe("RateRatifierV1.buildDescriptor", () => {
   });
 
   test.each([
-    { slot: "visible", index: 1 },
-    { slot: "padding", index: 3 },
-  ])(
-    "error: InvalidTreeError for a missing $slot snapshot entry",
-    ({ index }) => {
-      const descriptor = RateRatifierV1.buildDescriptor([
-        leaf(),
-        leaf({ maxUnits: 7n }),
-        leaf({ maxUnits: 8n }),
-      ]);
-      const entries = [...descriptor.entries];
-      delete entries[index];
-
-      expect(() =>
-        RateRatifierV1.ratify({ tree: { ...descriptor, entries } }),
-      ).toThrow(InvalidTreeError);
-    },
-  );
-
-  test("error: InvalidTreeError for a null snapshot leaf hash", () => {
+    { slot: 'visible', index: 1 },
+    { slot: 'padding', index: 3 },
+  ])('error: InvalidTreeError for a missing $slot snapshot entry', ({ index }) => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf(),
       leaf({ maxUnits: 7n }),
+      leaf({ maxUnits: 8n }),
     ]);
+    const entries = [...descriptor.entries];
+    delete entries[index];
+
+    expect(() => RateRatifierV1.ratify({ tree: { ...descriptor, entries } })).toThrow(
+      InvalidTreeError,
+    );
+  });
+
+  test('error: InvalidTreeError for a null snapshot leaf hash', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
     const leaves = [...descriptor.leaves];
     leaves[1] = null as unknown as Hex;
 
-    expect(() =>
-      RateRatifierV1.ratify({ tree: { ...descriptor, leaves } }),
-    ).toThrow(InvalidTreeError);
+    expect(() => RateRatifierV1.ratify({ tree: { ...descriptor, leaves } })).toThrow(
+      InvalidTreeError,
+    );
   });
 });
 
-describe("RateRatifierV1 ratifier data", () => {
-  test("default: encode/decode round-trip", () => {
+describe('RateRatifierV1 ratifier data', () => {
+  test('default: encode/decode round-trip', () => {
     fc.assert(
       fc.property(
         fc.uint8Array({ minLength: 32, maxLength: 32 }),
         fc.bigInt({ min: 0n, max: 3n }),
         fc.bigInt({ min: 0n }),
-        fc.constantFrom(
-          "0x0000000000000000000000000000000000000000" as Address,
-          allowedTaker,
-        ),
+        fc.constantFrom('0x0000000000000000000000000000000000000000' as Address, allowedTaker),
         (...args) => {
           const [rootBytes, leafIndex, rate, taker] = args;
           const data = RateRatifierV1.encodeRatifierData({
@@ -612,7 +567,7 @@ describe("RateRatifierV1 ratifier data", () => {
     );
   });
 
-  test("default: ratify items verify against the tree root", () => {
+  test('default: ratify items verify against the tree root', () => {
     const items = RateRatifierV1.ratify({
       tree: [leaf({}, 5n), leaf({ maxUnits: 7n }, 6n)],
     });
@@ -627,7 +582,7 @@ describe("RateRatifierV1 ratifier data", () => {
     }
   });
 
-  test("behavior: ratifies a padded descriptor", () => {
+  test('behavior: ratifies a padded descriptor', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf({ maxUnits: 1n }, 5n),
       leaf({ maxUnits: 2n }, 6n),
@@ -648,7 +603,7 @@ describe("RateRatifierV1 ratifier data", () => {
     }
   });
 
-  test("behavior: accepts any taker when allowedTaker is zero", () => {
+  test('behavior: accepts any taker when allowedTaker is zero', () => {
     const [item] = RateRatifierV1.ratify({ tree: [leaf({}, 0n)] });
 
     expect(
@@ -660,7 +615,7 @@ describe("RateRatifierV1 ratifier data", () => {
     ).toBe(zeroAddress);
   });
 
-  test("error: RatifierV1TakerNotAllowedError for wrong taker", () => {
+  test('error: RatifierV1TakerNotAllowedError for wrong taker', () => {
     const [item] = RateRatifierV1.ratify({
       tree: [{ offer: leaf().offer, rate: 0n, allowedTaker }],
     });
@@ -669,12 +624,12 @@ describe("RateRatifierV1 ratifier data", () => {
       RateRatifierV1.verifyRatifierData({
         offer: item!.offer,
         ratifierData: item!.ratifierData,
-        taker: "0x000000000000000000000000000000000000b000",
+        taker: '0x000000000000000000000000000000000000b000',
       }),
     ).toThrow(RatifierV1TakerNotAllowedError);
   });
 
-  test("behavior: allowed taker verifies", () => {
+  test('behavior: allowed taker verifies', () => {
     const [item] = RateRatifierV1.ratify({
       tree: [{ offer: leaf().offer, rate: 0n, allowedTaker }],
     });
@@ -691,7 +646,7 @@ describe("RateRatifierV1 ratifier data", () => {
     ).toBe(true);
   });
 
-  test("behavior: skips taker check when taker is omitted", () => {
+  test('behavior: skips taker check when taker is omitted', () => {
     const [item] = RateRatifierV1.ratify({
       tree: [{ offer: leaf().offer, rate: 0n, allowedTaker }],
     });
@@ -707,7 +662,7 @@ describe("RateRatifierV1 ratifier data", () => {
     ).toBe(true);
   });
 
-  test("error: InvalidTreeError when the rate does not match the leaf", () => {
+  test('error: InvalidTreeError when the rate does not match the leaf', () => {
     const [item] = RateRatifierV1.ratify({ tree: [leaf({}, 0n)] });
     const tampered = RateRatifierV1.encodeRatifierData({
       ...RateRatifierV1.decodeRatifierData(item!.ratifierData),
@@ -723,12 +678,9 @@ describe("RateRatifierV1 ratifier data", () => {
   });
 });
 
-describe("RateRatifierV1.buildProof", () => {
-  test("default", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf({}, 5n),
-      leaf({ maxUnits: 7n }, 6n),
-    ]);
+describe('RateRatifierV1.buildProof', () => {
+  test('default', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf({}, 5n), leaf({ maxUnits: 7n }, 6n)]);
     const proof = RateRatifierV1.buildProof({
       tree: descriptor,
       leafIndex: 1n,
@@ -749,20 +701,17 @@ describe("RateRatifierV1.buildProof", () => {
     ).toBe(6n);
   });
 
-  test("error: InvalidTreeError for an out-of-range leaf index", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for an out-of-range leaf index', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
-    expect(() =>
-      RateRatifierV1.buildProof({ tree: descriptor, leafIndex: 2n }),
-    ).toThrow(InvalidTreeError);
+    expect(() => RateRatifierV1.buildProof({ tree: descriptor, leafIndex: 2n })).toThrow(
+      InvalidTreeError,
+    );
   });
 });
 
-describe("RateRatifierV1.ratifierData", () => {
-  test("default", () => {
+describe('RateRatifierV1.ratifierData', () => {
+  test('default', () => {
     const tree = RateRatifierV1.buildDescriptor([
       leaf({}, 5n),
       { offer: leaf({ maxUnits: 7n }).offer, rate: 6n, allowedTaker },
@@ -778,33 +727,24 @@ describe("RateRatifierV1.ratifierData", () => {
     expect(isAddressEqual(decoded.allowedTaker, allowedTaker)).toBe(true);
   });
 
-  test("error: InvalidTreeError for an out-of-range leaf index", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for an out-of-range leaf index', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
-    expect(() =>
-      RateRatifierV1.ratifierData({ tree: descriptor, leafIndex: 2n }),
-    ).toThrow(InvalidTreeError);
+    expect(() => RateRatifierV1.ratifierData({ tree: descriptor, leafIndex: 2n })).toThrow(
+      InvalidTreeError,
+    );
   });
 
-  test("error: InvalidTreeHeightError for an unsupported descriptor height", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeHeightError for an unsupported descriptor height', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
-    expect(() =>
-      RateRatifierV1.ratify({ tree: { ...descriptor, height: 21 } }),
-    ).toThrow(InvalidTreeHeightError);
+    expect(() => RateRatifierV1.ratify({ tree: { ...descriptor, height: 21 } })).toThrow(
+      InvalidTreeHeightError,
+    );
   });
 
-  test("error: InvalidTreeError for truncated descriptor leaves", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for truncated descriptor leaves', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
     expect(() =>
       RateRatifierV1.ratify({
@@ -813,11 +753,8 @@ describe("RateRatifierV1.ratifierData", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError for swapped descriptor entries", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for swapped descriptor entries', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
 
     expect(() =>
       RateRatifierV1.ratify({
@@ -829,7 +766,7 @@ describe("RateRatifierV1.ratifierData", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError for a non-padding entry hidden in padding", () => {
+  test('error: InvalidTreeError for a non-padding entry hidden in padding', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf(),
       leaf({ maxUnits: 7n }),
@@ -846,7 +783,7 @@ describe("RateRatifierV1.ratifierData", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("behavior: proves and encodes every leaf of a padded descriptor", () => {
+  test('behavior: proves and encodes every leaf of a padded descriptor', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf({}, 1n),
       leaf({ maxUnits: 7n }, 2n),
@@ -865,9 +802,7 @@ describe("RateRatifierV1.ratifierData", () => {
       expect(decoded.leafIndex).toBe(BigInt(index));
     }
 
-    expect(
-      RateRatifierV1.buildProof({ tree: descriptor, leafIndex: 2n }).leafIndex,
-    ).toBe(2n);
+    expect(RateRatifierV1.buildProof({ tree: descriptor, leafIndex: 2n }).leafIndex).toBe(2n);
     const data = RateRatifierV1.ratifierData({
       tree: descriptor,
       leafIndex: 0n,
@@ -880,7 +815,7 @@ describe("RateRatifierV1.ratifierData", () => {
     ).toBe(1n);
   });
 
-  test("error: InvalidRateRatifierV1TickError for a descriptor tick below MIN_TICK", () => {
+  test('error: InvalidRateRatifierV1TickError for a descriptor tick below MIN_TICK', () => {
     const descriptor = RateRatifierV1.buildDescriptor([leaf()]);
     const entry = {
       ...descriptor.entries[0]!,
@@ -897,38 +832,36 @@ describe("RateRatifierV1.ratifierData", () => {
       root: TreeUtils.buildRootFromLeaves(leaves).root,
     };
 
-    expect(() => RateRatifierV1.ratify({ tree: tampered })).toThrow(
+    expect(() => RateRatifierV1.ratify({ tree: tampered })).toThrow(InvalidRateRatifierV1TickError);
+    expect(() => RateRatifierV1.buildProof({ tree: tampered, leafIndex: 0n })).toThrow(
       InvalidRateRatifierV1TickError,
     );
-    expect(() =>
-      RateRatifierV1.buildProof({ tree: tampered, leafIndex: 0n }),
-    ).toThrow(InvalidRateRatifierV1TickError);
-    expect(() =>
-      RateRatifierV1.ratifierData({ tree: tampered, leafIndex: 0n }),
-    ).toThrow(InvalidRateRatifierV1TickError);
+    expect(() => RateRatifierV1.ratifierData({ tree: tampered, leafIndex: 0n })).toThrow(
+      InvalidRateRatifierV1TickError,
+    );
   });
 
-  test("error: InvalidRateRatifierV1RateError for a descriptor rate below zero", () => {
+  test('error: InvalidRateRatifierV1RateError for a descriptor rate below zero', () => {
     const descriptor = RateRatifierV1.buildDescriptor([leaf()]);
     const tampered = {
       ...descriptor,
       entries: [{ ...descriptor.entries[0]!, rate: -1n }],
     };
 
-    expect(() =>
-      RateRatifierV1.buildProof({ tree: tampered, leafIndex: 0n }),
-    ).toThrow(InvalidRateRatifierV1RateError);
+    expect(() => RateRatifierV1.buildProof({ tree: tampered, leafIndex: 0n })).toThrow(
+      InvalidRateRatifierV1RateError,
+    );
   });
 
-  test("error: InvalidTreeError for an empty descriptor offer list", () => {
+  test('error: InvalidTreeError for an empty descriptor offer list', () => {
     const descriptor = RateRatifierV1.buildDescriptor([leaf()]);
 
-    expect(() =>
-      RateRatifierV1.ratify({ tree: { ...descriptor, offers: [] } }),
-    ).toThrow(InvalidTreeError);
+    expect(() => RateRatifierV1.ratify({ tree: { ...descriptor, offers: [] } })).toThrow(
+      InvalidTreeError,
+    );
   });
 
-  test("error: InvalidTreeError for padding in the visible offer slots", () => {
+  test('error: InvalidTreeError for padding in the visible offer slots', () => {
     const descriptor = RateRatifierV1.buildDescriptor([
       leaf(),
       leaf({ maxUnits: 7n }),
@@ -945,11 +878,8 @@ describe("RateRatifierV1.ratifierData", () => {
     ).toThrow(InvalidTreeError);
   });
 
-  test("error: InvalidTreeError for mixed descriptor ratifiers", () => {
-    const descriptor = RateRatifierV1.buildDescriptor([
-      leaf(),
-      leaf({ maxUnits: 7n }),
-    ]);
+  test('error: InvalidTreeError for mixed descriptor ratifiers', () => {
+    const descriptor = RateRatifierV1.buildDescriptor([leaf(), leaf({ maxUnits: 7n })]);
     const entry = descriptor.entries[1]!;
 
     expect(() =>
@@ -967,7 +897,7 @@ describe("RateRatifierV1.ratifierData", () => {
       }),
     ).toThrow(InvalidTreeError);
   });
-  test("error: InvalidTreeError on snapshots with excess padding", () => {
+  test('error: InvalidTreeError on snapshots with excess padding', () => {
     const descriptor = RateRatifierV1.buildDescriptor([leaf()]);
     const padding = {
       offer: EMPTY_OFFER_STRUCT,
@@ -986,17 +916,15 @@ describe("RateRatifierV1.ratifierData", () => {
       height: 1,
     };
 
-    expect(() => RateRatifierV1.ratify({ tree: tampered })).toThrow(
+    expect(() => RateRatifierV1.ratify({ tree: tampered })).toThrow(InvalidTreeError);
+    expect(() => Tree.fromDescriptor({ ...tampered, type: 'rateV1' as const })).toThrow(
       InvalidTreeError,
     );
-    expect(() =>
-      Tree.fromDescriptor({ ...tampered, type: "rateV1" as const }),
-    ).toThrow(InvalidTreeError);
   });
 });
 
-describe("RateRatifierV1.priceBound", () => {
-  test("default: zero rate or zero time returns WAD", () => {
+describe('RateRatifierV1.priceBound', () => {
+  test('default: zero rate or zero time returns WAD', () => {
     expect(
       RateRatifierV1.priceBound({
         rate: 0n,
@@ -1013,7 +941,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toBe(MathLib.WAD);
   });
 
-  test("behavior: buy rounds down and sell rounds up", () => {
+  test('behavior: buy rounds down and sell rounds up', () => {
     // WAD * WAD / (WAD + 1) = WAD - 1 with a remainder.
     const denominator = MathLib.WAD + 1n;
 
@@ -1033,7 +961,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toBe(MathLib.mulDivUp(MathLib.WAD, MathLib.WAD, denominator));
   });
 
-  test("error: InvalidRateRatifierV1RateError on negative rate", () => {
+  test('error: InvalidRateRatifierV1RateError on negative rate', () => {
     expect(() =>
       RateRatifierV1.priceBound({
         rate: -1n,
@@ -1043,7 +971,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toThrow(InvalidRateRatifierV1RateError);
   });
 
-  test("error: InvalidRateRatifierV1TimeError on negative time to maturity", () => {
+  test('error: InvalidRateRatifierV1TimeError on negative time to maturity', () => {
     expect(() =>
       RateRatifierV1.priceBound({
         rate: 0n,
@@ -1053,7 +981,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toThrow(InvalidRateRatifierV1TimeError);
   });
 
-  test("error: RateRatifierV1BoundOverflowError when rate * time overflows uint256", () => {
+  test('error: RateRatifierV1BoundOverflowError when rate * time overflows uint256', () => {
     for (const buy of [true, false]) {
       expect(() =>
         RateRatifierV1.priceBound({
@@ -1065,7 +993,7 @@ describe("RateRatifierV1.priceBound", () => {
     }
   });
 
-  test("behavior: denominator at maxUint256 is a valid bound for buy offers", () => {
+  test('behavior: denominator at maxUint256 is a valid bound for buy offers', () => {
     expect(
       RateRatifierV1.priceBound({
         rate: maxUint256 - MathLib.WAD,
@@ -1075,7 +1003,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toBe(MathLib.mulDivDown(MathLib.WAD, MathLib.WAD, maxUint256));
   });
 
-  test("error: RateRatifierV1BoundOverflowError on sell numerator overflow", () => {
+  test('error: RateRatifierV1BoundOverflowError on sell numerator overflow', () => {
     expect(() =>
       RateRatifierV1.priceBound({
         rate: maxUint256 - MathLib.WAD,
@@ -1085,7 +1013,7 @@ describe("RateRatifierV1.priceBound", () => {
     ).toThrow(RateRatifierV1BoundOverflowError);
   });
 
-  test("error: RateRatifierV1BoundOverflowError above the denominator bound", () => {
+  test('error: RateRatifierV1BoundOverflowError above the denominator bound', () => {
     for (const buy of [true, false]) {
       expect(() =>
         RateRatifierV1.priceBound({
@@ -1098,11 +1026,11 @@ describe("RateRatifierV1.priceBound", () => {
   });
 });
 
-describe("RateRatifierV1.isPriceAcceptable", () => {
+describe('RateRatifierV1.isPriceAcceptable', () => {
   const input = leaf();
   const offer = input.offer;
 
-  test("default: buy offer at or below the bound is acceptable", () => {
+  test('default: buy offer at or below the bound is acceptable', () => {
     expect(
       RateRatifierV1.isPriceAcceptable({
         offer,
@@ -1112,7 +1040,7 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
     ).toBe(TickLib.tickToPrice(offer.tick) <= MathLib.WAD);
   });
 
-  test("behavior: matured market compares against WAD", () => {
+  test('behavior: matured market compares against WAD', () => {
     const maturedOffer = leaf({
       market: { ...offer.market, maturity: 0n },
     }).offer;
@@ -1127,13 +1055,9 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
     ).toBe(price <= MathLib.WAD);
   });
 
-  test("behavior: sell offer below the bound is rejected", () => {
+  test('behavior: sell offer below the bound is rejected', () => {
     const sellOffer = leaf({ buy: false, maxUnits: 100n, maxAssets: 0n }).offer;
-    const bound = MathLib.mulDivUp(
-      MathLib.WAD,
-      MathLib.WAD,
-      MathLib.WAD + MathLib.WAD * 1n,
-    );
+    const bound = MathLib.mulDivUp(MathLib.WAD, MathLib.WAD, MathLib.WAD + MathLib.WAD * 1n);
     const acceptable = RateRatifierV1.isPriceAcceptable({
       offer: sellOffer,
       rate: MathLib.WAD,
@@ -1143,18 +1067,18 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
     expect(acceptable).toBe(TickLib.tickToPrice(sellOffer.tick) >= bound);
   });
 
-  test("behavior: matches the plain-market result for a hydrated Market entity", () => {
+  test('behavior: matches the plain-market result for a hydrated Market entity', () => {
     const market = baseMarket();
     const entityOffer = leaf({ market }).offer;
     const plainOffer = leaf({ market: market.params }).offer;
     const params = { rate: MathLib.WAD, timestamp: 1n } as const;
 
-    expect(
-      RateRatifierV1.isPriceAcceptable({ offer: entityOffer, ...params }),
-    ).toBe(RateRatifierV1.isPriceAcceptable({ offer: plainOffer, ...params }));
+    expect(RateRatifierV1.isPriceAcceptable({ offer: entityOffer, ...params })).toBe(
+      RateRatifierV1.isPriceAcceptable({ offer: plainOffer, ...params }),
+    );
   });
 
-  test("error: InvalidRateRatifierV1RateError on negative rate", () => {
+  test('error: InvalidRateRatifierV1RateError on negative rate', () => {
     expect(() =>
       RateRatifierV1.isPriceAcceptable({
         offer,
@@ -1164,7 +1088,7 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
     ).toThrow(InvalidRateRatifierV1RateError);
   });
 
-  test("error: InvalidRateRatifierV1TimeError on negative timestamp", () => {
+  test('error: InvalidRateRatifierV1TimeError on negative timestamp', () => {
     expect(() =>
       RateRatifierV1.isPriceAcceptable({
         offer,
@@ -1174,7 +1098,7 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
     ).toThrow(InvalidRateRatifierV1TimeError);
   });
 
-  test("behavior: overflowing bounds are unacceptable", () => {
+  test('behavior: overflowing bounds are unacceptable', () => {
     const sellOffer = leaf({
       buy: false,
       tick: 6744n,
@@ -1191,67 +1115,55 @@ describe("RateRatifierV1.isPriceAcceptable", () => {
   });
 });
 
-describe("RateRatifierV1.encodeSetIsRootRatified", () => {
-  test("default", () => {
+describe('RateRatifierV1.encodeSetIsRootRatified', () => {
+  test('default', () => {
     const call = RateRatifierV1.encodeSetIsRootRatified({
       ratifier: rateRatifier,
-      maker: "0x0000000000000000000000000000000000009000",
+      maker: '0x0000000000000000000000000000000000009000',
       root: zeroHash,
       isRatified: true,
     });
 
     expect(call.to).toBe(rateRatifier);
-    expect(
-      decodeFunctionData({ abi: rateRatifierV1Abi, data: call.data }),
-    ).toEqual({
-      functionName: "setIsRootRatified",
-      args: ["0x0000000000000000000000000000000000009000", zeroHash, true],
+    expect(decodeFunctionData({ abi: rateRatifierV1Abi, data: call.data })).toEqual({
+      functionName: 'setIsRootRatified',
+      args: ['0x0000000000000000000000000000000000009000', zeroHash, true],
     });
   });
 
-  test("behavior: encodes arbitrary arguments that decode identically", () => {
+  test('behavior: encodes arbitrary arguments that decode identically', () => {
     const fcAddress = fc
       .uint8Array({ minLength: 20, maxLength: 20 })
       .map((bytes) => bytesToHex(bytes) as Address);
-    const fcNonZeroAddress = fcAddress.filter(
-      (address) => !isZeroAddress(address),
-    );
+    const fcNonZeroAddress = fcAddress.filter((address) => !isZeroAddress(address));
     const fcBytes32 = fc
       .uint8Array({ minLength: 32, maxLength: 32 })
       .map((bytes) => bytesToHex(bytes) as Hex);
 
     fc.assert(
-      fc.property(
-        fcNonZeroAddress,
-        fcAddress,
-        fcBytes32,
-        fc.boolean(),
-        (...args) => {
-          const [ratifier, maker, root, isRatified] = args;
-          const call = RateRatifierV1.encodeSetIsRootRatified({
-            ratifier,
-            maker,
-            root,
-            isRatified,
-          });
+      fc.property(fcNonZeroAddress, fcAddress, fcBytes32, fc.boolean(), (...args) => {
+        const [ratifier, maker, root, isRatified] = args;
+        const call = RateRatifierV1.encodeSetIsRootRatified({
+          ratifier,
+          maker,
+          root,
+          isRatified,
+        });
 
-          expect(call.to).toBe(ratifier);
-          expect(
-            decodeFunctionData({ abi: rateRatifierV1Abi, data: call.data }),
-          ).toEqual({
-            functionName: "setIsRootRatified",
-            args: [getAddress(maker), root, isRatified],
-          });
-        },
-      ),
+        expect(call.to).toBe(ratifier);
+        expect(decodeFunctionData({ abi: rateRatifierV1Abi, data: call.data })).toEqual({
+          functionName: 'setIsRootRatified',
+          args: [getAddress(maker), root, isRatified],
+        });
+      }),
     );
   });
 
-  test("error: InvalidRatifierV1AddressError for a zero ratifier address", () => {
+  test('error: InvalidRatifierV1AddressError for a zero ratifier address', () => {
     expect(() =>
       RateRatifierV1.encodeSetIsRootRatified({
         ratifier: zeroAddress,
-        maker: "0x0000000000000000000000000000000000009000",
+        maker: '0x0000000000000000000000000000000000009000',
         root: zeroHash,
         isRatified: true,
       }),

@@ -1,15 +1,13 @@
 function formatItemsList(items: string[], lastSeparator: string): string {
   switch (items.length) {
     case 0:
-      return "";
+      return '';
     case 1:
-      return items.join("");
+      return items.join('');
     case 2:
       return `${items[0]} ${lastSeparator} ${items[1]}`;
     default:
-      return `${items.slice(0, -1).join(", ")} ${lastSeparator} ${
-        items[items.length - 1]
-      }`;
+      return `${items.slice(0, -1).join(', ')} ${lastSeparator} ${items[items.length - 1]}`;
   }
 }
 
@@ -28,7 +26,7 @@ function formatItemsList(items: string[], lastSeparator: string): string {
  * ```
  */
 export function formatUnion(items: string[]): string {
-  return formatItemsList(items, "or");
+  return formatItemsList(items, 'or');
 }
 
 /**
@@ -46,5 +44,5 @@ export function formatUnion(items: string[]): string {
  * ```
  */
 export function formatEnumeration(items: string[]): string {
-  return formatItemsList(items, "and");
+  return formatItemsList(items, 'and');
 }

@@ -1,5 +1,5 @@
 /** Root Morpho domain used to derive public service URLs. */
-export const MORPHO_DOMAIN = "morpho.org";
+export const MORPHO_DOMAIN = 'morpho.org';
 
 /**
  * Builds an HTTPS base URL for a Morpho subdomain.
@@ -14,20 +14,16 @@ export const MORPHO_DOMAIN = "morpho.org";
  * // "https://docs.morpho.org"
  * ```
  */
-export const getSubdomainBaseUrl = (subDomain: string) =>
-  `https://${subDomain}.${MORPHO_DOMAIN}`;
+export const getSubdomainBaseUrl = (subDomain: string) => `https://${subDomain}.${MORPHO_DOMAIN}`;
 
 /** Base URL for Morpho documentation. */
-export const DOCS_BASE_URL = getSubdomainBaseUrl("docs");
+export const DOCS_BASE_URL = getSubdomainBaseUrl('docs');
 
 /** Base URL for the Morpho Blue API. */
-export const BLUE_API_BASE_URL = getSubdomainBaseUrl("api");
+export const BLUE_API_BASE_URL = getSubdomainBaseUrl('api');
 
 /** Base URL for Morpho campaigns pages. */
-export const REWARDS_BASE_URL = getSubdomainBaseUrl("campaigns");
+export const REWARDS_BASE_URL = getSubdomainBaseUrl('campaigns');
 
 /** GraphQL endpoint URL for the Morpho Blue API. */
-export const BLUE_API_GRAPHQL_URL = new URL(
-  "/graphql",
-  BLUE_API_BASE_URL,
-).toString();
+export const BLUE_API_GRAPHQL_URL = new URL('/graphql', BLUE_API_BASE_URL).toString();

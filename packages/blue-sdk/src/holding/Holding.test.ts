@@ -1,9 +1,10 @@
-import { describe, expect, test } from "vitest";
-import { RECIPIENT, USER } from "../__test__/fixtures.js";
-import { Holding } from "./Holding.js";
+import { describe, expect, test } from 'vitest';
 
-describe("Holding", () => {
-  test("constructor normalizes allowances and optional fields", () => {
+import { RECIPIENT, USER } from '../__test__/fixtures.js';
+import { Holding } from './Holding.js';
+
+describe('Holding', () => {
+  test('constructor normalizes allowances and optional fields', () => {
     const holding = new Holding({
       user: USER,
       token: RECIPIENT,
@@ -27,7 +28,7 @@ describe("Holding", () => {
     expect(holding.balance).toBe(7n);
   });
 
-  test("balance setter updates the stored balance", () => {
+  test('balance setter updates the stored balance', () => {
     const holding = new Holding({
       user: USER,
       token: RECIPIENT,

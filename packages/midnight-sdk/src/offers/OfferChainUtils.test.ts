@@ -1,12 +1,13 @@
-import { ChainId, getChainAddress, Time } from "@morpho-org/morpho-ts";
-import fc from "fast-check";
-import { formatUnits } from "viem";
-import { describe, expect, test } from "vitest";
-import { addresses, createFixtures } from "../__test__/fixtures.js";
-import { InvalidOfferParameterError } from "../errors.js";
-import { TickLib } from "../math/index.js";
-import { Offer } from "./Offer.js";
-import { OfferChainUtils } from "./OfferChainUtils.js";
+import { ChainId, getChainAddress, Time } from '@morpho-org/morpho-ts';
+import fc from 'fast-check';
+import { formatUnits } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { addresses, createFixtures } from '../__test__/fixtures.js';
+import { InvalidOfferParameterError } from '../errors.js';
+import { TickLib } from '../math/index.js';
+import { Offer } from './Offer.js';
+import { OfferChainUtils } from './OfferChainUtils.js';
 
 const YEAR = Time.s.from.y(1n);
 const DRIFT = 0.1;
@@ -31,51 +32,41 @@ const chainBuilders = {
   lend: OfferChainUtils.buildLendFixedRateOfferChain,
 } as const;
 
-describe("OfferChainUtils fixed-rate offer-chain builders", () => {
-  test.each(["borrow", "lend"] as const)(
-    "behavior: maps spacing-2 %s legs to offers",
-    (side) => {
-      const tickSpacing = 2n;
-      const ratifier = getChainAddress(
-        ChainId.BaseMainnet,
-        "ecrecoverRatifier",
-      );
-      const { baseMarketParamsInput } = createFixtures({
-        midnight: getChainAddress(ChainId.BaseMainnet, "midnight"),
-        ecrecoverRatifier: ratifier,
-      });
-      const legs = chainBuilders[side]({
-        ...defaultParams,
-        targetRate: 0.08,
+describe('OfferChainUtils fixed-rate offer-chain builders', () => {
+  test.each(['borrow', 'lend'] as const)('behavior: maps spacing-2 %s legs to offers', (side) => {
+    const tickSpacing = 2n;
+    const ratifier = getChainAddress(ChainId.BaseMainnet, 'ecrecoverRatifier');
+    const { baseMarketParamsInput } = createFixtures({
+      midnight: getChainAddress(ChainId.BaseMainnet, 'midnight'),
+      ecrecoverRatifier: ratifier,
+    });
+    const legs = chainBuilders[side]({
+      ...defaultParams,
+      targetRate: 0.08,
+      tickSpacing,
+    });
+    expect(legs.some((leg) => leg.tick % 4n !== 0n)).toBe(true);
+    const offers = legs.map((leg) =>
+      Offer.create({
+        market: { ...baseMarketParamsInput(), maturity: MATURITY },
+        maker: addresses.maker,
+        ratifier,
+        maxAssets: 100n,
+        buy: side === 'lend',
+        tick: leg.tick,
         tickSpacing,
-      });
-      expect(legs.some((leg) => leg.tick % 4n !== 0n)).toBe(true);
-      const offers = legs.map((leg) =>
-        Offer.create({
-          market: { ...baseMarketParamsInput(), maturity: MATURITY },
-          maker: addresses.maker,
-          ratifier,
-          maxAssets: 100n,
-          buy: side === "lend",
-          tick: leg.tick,
-          tickSpacing,
-          start: leg.startTimestamp,
-          expiry: leg.expiryTimestamp,
-        }),
-      );
-      expect(offers.map((offer) => offer.tick)).toEqual(
-        legs.map((leg) => leg.tick),
-      );
-    },
-  );
+        start: leg.startTimestamp,
+        expiry: leg.expiryTimestamp,
+      }),
+    );
+    expect(offers.map((offer) => offer.tick)).toEqual(legs.map((leg) => leg.tick));
+  });
 
-  test("default", () => {
+  test('default', () => {
     const chain = OfferChainUtils.buildLendFixedRateOfferChain(defaultParams);
 
     expect(chain.length).toBeGreaterThan(0);
-    expect(chain).toStrictEqual(
-      OfferChainUtils.buildLendFixedRateOfferChain(defaultParams),
-    );
+    expect(chain).toStrictEqual(OfferChainUtils.buildLendFixedRateOfferChain(defaultParams));
     for (const [index, leg] of chain.entries()) {
       expect(leg.tick % defaultParams.tickSpacing).toBe(0n);
       expect(leg.expiryTimestamp).toBeGreaterThan(leg.startTimestamp);
@@ -86,14 +77,13 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     }
   });
 
-  test.each(["borrow", "lend"] as const)(
-    "behavior: recovers target rate at every %s display edge",
+  test.each(['borrow', 'lend'] as const)(
+    'behavior: recovers target rate at every %s display edge',
     (side) => {
       const chain = chainBuilders[side](defaultParams);
 
       for (const leg of chain) {
-        const displayTimestamp =
-          side === "borrow" ? leg.expiryTimestamp : leg.startTimestamp;
+        const displayTimestamp = side === 'borrow' ? leg.expiryTimestamp : leg.startTimestamp;
         const displayRate = rateAt({
           tick: leg.tick,
           maturityTimestamp: defaultParams.maturityTimestamp,
@@ -107,15 +97,14 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     },
   );
 
-  test.each(["borrow", "lend"] as const)(
-    "behavior: uses simple APR for sub-year %s chains",
+  test.each(['borrow', 'lend'] as const)(
+    'behavior: uses simple APR for sub-year %s chains',
     (side) => {
       const chainStartTimestamp = MATURITY - 90n * Time.s.from.d(1n);
-      const chainEndTimestamp =
-        OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
-          maturityTimestamp: MATURITY,
-          chainStartTimestamp,
-        });
+      const chainEndTimestamp = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+        maturityTimestamp: MATURITY,
+        chainStartTimestamp,
+      });
       const targetRate = 0.5;
       const chain = chainBuilders[side]({
         targetRate,
@@ -127,8 +116,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
 
       expect(chain.length).toBeGreaterThan(0);
       for (const leg of chain) {
-        const displayTimestamp =
-          side === "borrow" ? leg.expiryTimestamp : leg.startTimestamp;
+        const displayTimestamp = side === 'borrow' ? leg.expiryTimestamp : leg.startTimestamp;
         expect(
           rateAt({
             tick: leg.tick,
@@ -140,8 +128,8 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     },
   );
 
-  test.each(["borrow", "lend"] as const)(
-    "behavior: keeps %s rates on the maker-favorable side",
+  test.each(['borrow', 'lend'] as const)(
+    'behavior: keeps %s rates on the maker-favorable side',
     (side) => {
       const chain = chainBuilders[side](defaultParams);
 
@@ -157,23 +145,15 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
           timestamp: leg.expiryTimestamp,
         });
 
-        if (side === "borrow") {
+        if (side === 'borrow') {
           expect(startRate).toBeGreaterThanOrEqual(
             defaultParams.targetRate * (1 - DRIFT) - RATE_EPSILON,
           );
-          expect(startRate).toBeLessThanOrEqual(
-            defaultParams.targetRate + RATE_EPSILON,
-          );
-          expect(expiryRate).toBeLessThanOrEqual(
-            defaultParams.targetRate + RATE_EPSILON,
-          );
+          expect(startRate).toBeLessThanOrEqual(defaultParams.targetRate + RATE_EPSILON);
+          expect(expiryRate).toBeLessThanOrEqual(defaultParams.targetRate + RATE_EPSILON);
         } else {
-          expect(startRate).toBeGreaterThanOrEqual(
-            defaultParams.targetRate - RATE_EPSILON,
-          );
-          expect(expiryRate).toBeGreaterThanOrEqual(
-            defaultParams.targetRate - RATE_EPSILON,
-          );
+          expect(startRate).toBeGreaterThanOrEqual(defaultParams.targetRate - RATE_EPSILON);
+          expect(expiryRate).toBeGreaterThanOrEqual(defaultParams.targetRate - RATE_EPSILON);
           expect(expiryRate).toBeLessThanOrEqual(
             defaultParams.targetRate * (1 + DRIFT) + RATE_EPSILON,
           );
@@ -182,7 +162,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     },
   );
 
-  test("behavior: returns an empty chain when the grid cannot represent the rate", () => {
+  test('behavior: returns an empty chain when the grid cannot represent the rate', () => {
     expect(
       OfferChainUtils.buildLendFixedRateOfferChain({
         ...defaultParams,
@@ -193,7 +173,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toStrictEqual([]);
   });
 
-  test("behavior: accepts protocol spacing that does not divide max tick", () => {
+  test('behavior: accepts protocol spacing that does not divide max tick', () => {
     const chain = OfferChainUtils.buildLendFixedRateOfferChain({
       ...defaultParams,
       tickSpacing: 2n,
@@ -204,7 +184,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     }
   });
 
-  test("error: InvalidOfferParameterError", () => {
+  test('error: InvalidOfferParameterError', () => {
     expect(() =>
       OfferChainUtils.buildLendFixedRateOfferChain({
         ...defaultParams,
@@ -220,89 +200,85 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
   });
 
   test.each([
-    ["borrow", OfferChainUtils.buildBorrowFixedRateOfferChain],
-    ["lend", OfferChainUtils.buildLendFixedRateOfferChain],
-  ] as const)(
-    "error: InvalidOfferParameterError for invalid %s inputs",
-    (_, build) => {
-      expect(() =>
-        build({
-          ...defaultParams,
-          targetRate: Number.POSITIVE_INFINITY,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          targetRate: 0,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          tickSpacing: 0n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          tickSpacing: 3n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          tickSpacing: 64n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          maturityTimestamp: -1n,
-          chainStartTimestamp: -2n,
-          chainEndTimestamp: 0n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          chainStartTimestamp: -1n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          chainEndTimestamp: -1n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          maturityTimestamp: NOW,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          chainEndTimestamp: MAX_EXPIRY + 1n,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-      expect(() =>
-        build({
-          ...defaultParams,
-          chainEndTimestamp: NOW,
-        }),
-      ).toThrow(InvalidOfferParameterError);
-    },
-  );
+    ['borrow', OfferChainUtils.buildBorrowFixedRateOfferChain],
+    ['lend', OfferChainUtils.buildLendFixedRateOfferChain],
+  ] as const)('error: InvalidOfferParameterError for invalid %s inputs', (_, build) => {
+    expect(() =>
+      build({
+        ...defaultParams,
+        targetRate: Number.POSITIVE_INFINITY,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        targetRate: 0,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        tickSpacing: 0n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        tickSpacing: 3n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        tickSpacing: 64n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        maturityTimestamp: -1n,
+        chainStartTimestamp: -2n,
+        chainEndTimestamp: 0n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        chainStartTimestamp: -1n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        chainEndTimestamp: -1n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        maturityTimestamp: NOW,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        chainEndTimestamp: MAX_EXPIRY + 1n,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+    expect(() =>
+      build({
+        ...defaultParams,
+        chainEndTimestamp: NOW,
+      }),
+    ).toThrow(InvalidOfferParameterError);
+  });
 
-  test("behavior: returns an empty borrow chain when the rate maps outside the tick range", () => {
+  test('behavior: returns an empty borrow chain when the rate maps outside the tick range', () => {
     const maturityTimestamp = NOW + 10n * YEAR;
-    const chainEndTimestamp =
-      OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
-        maturityTimestamp,
-        chainStartTimestamp: NOW,
-      });
+    const chainEndTimestamp = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+      maturityTimestamp,
+      chainStartTimestamp: NOW,
+    });
 
     expect(
       OfferChainUtils.buildBorrowFixedRateOfferChain({
@@ -315,7 +291,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toEqual([]);
   });
 
-  test("behavior: handles a borrow rate below floating-point precision", () => {
+  test('behavior: handles a borrow rate below floating-point precision', () => {
     expect(
       OfferChainUtils.buildBorrowFixedRateOfferChain({
         ...defaultParams,
@@ -325,7 +301,7 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toEqual([]);
   });
 
-  test("behavior: returns an empty lend chain when the rate is below the tick grid", () => {
+  test('behavior: returns an empty lend chain when the rate is below the tick grid', () => {
     expect(
       OfferChainUtils.buildLendFixedRateOfferChain({
         ...defaultParams,
@@ -335,13 +311,12 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toEqual([]);
   });
 
-  test("behavior: handles a lend rate that maps to the lower tick boundary", () => {
+  test('behavior: handles a lend rate that maps to the lower tick boundary', () => {
     const maturityTimestamp = NOW + 10n * YEAR;
-    const chainEndTimestamp =
-      OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
-        maturityTimestamp,
-        chainStartTimestamp: NOW,
-      });
+    const chainEndTimestamp = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+      maturityTimestamp,
+      chainStartTimestamp: NOW,
+    });
 
     expect(
       OfferChainUtils.buildLendFixedRateOfferChain({
@@ -354,10 +329,10 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toEqual([]);
   });
 
-  test("error: InvalidOfferParameterError for unsafe integer inputs", () => {
+  test('error: InvalidOfferParameterError for unsafe integer inputs', () => {
     expect(() =>
       OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
-        maturityTimestamp: "not-a-bigint",
+        maturityTimestamp: 'not-a-bigint',
         chainStartTimestamp: NOW,
       }),
     ).toThrow(InvalidOfferParameterError);
@@ -369,11 +344,11 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
     ).toThrow(InvalidOfferParameterError);
   });
 
-  test("behavior: property-based chain invariants", () => {
+  test('behavior: property-based chain invariants', () => {
     fc.assert(
       fc.property(
         fc.record({
-          side: fc.constantFrom("borrow", "lend"),
+          side: fc.constantFrom('borrow', 'lend'),
           targetRate: fc.double({
             min: 0.001,
             max: 0.5,
@@ -393,11 +368,10 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
         (input) => {
           const chainStartTimestamp = NOW + BigInt(input.startOffset);
           const maturityTimestamp = chainStartTimestamp + BigInt(input.ttm);
-          const chainEndTimestamp =
-            OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
-              maturityTimestamp,
-              chainStartTimestamp,
-            });
+          const chainEndTimestamp = OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
+            maturityTimestamp,
+            chainStartTimestamp,
+          });
           const chain = chainBuilders[input.side]({
             targetRate: input.targetRate,
             tickSpacing: BigInt(input.tickSpacing),
@@ -408,19 +382,15 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
 
           for (const [index, leg] of chain.entries()) {
             expect(leg.tick % BigInt(input.tickSpacing)).toBe(0n);
-            if (input.side === "borrow") {
-              expect(leg.startTimestamp).toBeGreaterThanOrEqual(
-                chainStartTimestamp,
-              );
+            if (input.side === 'borrow') {
+              expect(leg.startTimestamp).toBeGreaterThanOrEqual(chainStartTimestamp);
             } else {
               expect(leg.expiryTimestamp).toBeGreaterThan(chainStartTimestamp);
             }
             expect(leg.expiryTimestamp).toBeLessThanOrEqual(chainEndTimestamp);
             expect(leg.expiryTimestamp).toBeGreaterThan(leg.startTimestamp);
             if (index > 0) {
-              expect(leg.startTimestamp).toBe(
-                chain[index - 1]!.expiryTimestamp,
-              );
+              expect(leg.startTimestamp).toBe(chain[index - 1]!.expiryTimestamp);
               expect(leg.tick).toBeGreaterThan(chain[index - 1]!.tick);
             }
           }
@@ -431,12 +401,12 @@ describe("OfferChainUtils fixed-rate offer-chain builders", () => {
   });
 });
 
-describe("OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp", () => {
-  test("default", () => {
+describe('OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp', () => {
+  test('default', () => {
     expect(MAX_EXPIRY).toBe(NOW + ((MATURITY - NOW) * 75n) / 100n);
   });
 
-  test("error: InvalidOfferParameterError", () => {
+  test('error: InvalidOfferParameterError', () => {
     expect(() =>
       OfferChainUtils.getMaxFixedRateOfferChainEndTimestamp({
         maturityTimestamp: NOW,
@@ -458,12 +428,6 @@ function rateAt(params: {
   readonly timestamp: bigint;
 }) {
   return Number(
-    formatUnits(
-      TickLib.tickToApr(
-        params.tick,
-        params.maturityTimestamp - params.timestamp,
-      ),
-      18,
-    ),
+    formatUnits(TickLib.tickToApr(params.tick, params.maturityTimestamp - params.timestamp), 18),
   );
 }

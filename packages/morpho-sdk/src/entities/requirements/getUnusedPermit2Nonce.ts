@@ -1,14 +1,12 @@
-import { permit2Abi } from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, type Client, maxUint256 } from "viem";
-import { readContract } from "viem/actions";
-import {
-  type ChainCheck,
-  createChainCheck,
-} from "../../actions/requirements/chainCheck.js";
-import { validateChainId } from "../../helpers/index.js";
-import { validateUint256Field } from "../../helpers/validate.js";
-import { NoUnusedPermit2NonceError } from "../../types/index.js";
+import { permit2Abi } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Client, maxUint256 } from 'viem';
+import { readContract } from 'viem/actions';
+
+import { type ChainCheck, createChainCheck } from '../../actions/requirements/chainCheck.js';
+import { validateChainId } from '../../helpers/index.js';
+import { validateUint256Field } from '../../helpers/validate.js';
+import { NoUnusedPermit2NonceError } from '../../types/index.js';
 
 /**
  * Parameters for {@link getUnusedPermit2Nonce}.
@@ -42,7 +40,7 @@ export const parseUnusedPermit2Nonce = (
   };
   validateChainId(viemClient.chain?.id, input.chainId);
   const startNonce = input.startNonce ?? 0n;
-  validateUint256Field("startNonce", startNonce);
+  validateUint256Field('startNonce', startNonce);
   return { ...input, startNonce } as UnusedPermit2NonceInput;
 };
 
@@ -91,10 +89,7 @@ export const getUnusedPermit2Nonce = async (
   viemClient: Client,
   params: GetUnusedPermit2NonceParams,
 ): Promise<bigint> => {
-  return getParsedUnusedPermit2Nonce(
-    { viemClient },
-    parseUnusedPermit2Nonce(viemClient, params),
-  );
+  return getParsedUnusedPermit2Nonce({ viemClient }, parseUnusedPermit2Nonce(viemClient, params));
 };
 
 /** Scans from the complete checked lookup, preserving registry and RPC ordering. @internal */
@@ -105,18 +100,17 @@ export const getParsedUnusedPermit2Nonce = async (
   }: { readonly viemClient: Client; readonly chainCheck?: ChainCheck },
   params: UnusedPermit2NonceInput,
 ): Promise<bigint> => {
-  const chainCheck =
-    providedChainCheck ?? createChainCheck(viemClient, params.chainId);
+  const chainCheck = providedChainCheck ?? createChainCheck(viemClient, params.chainId);
   const { startNonce } = params;
   await chainCheck();
-  const permit2 = getChainAddress(params.chainId, "permit2");
+  const permit2 = getChainAddress(params.chainId, 'permit2');
 
   const startWord = startNonce >> 8n;
   for (let word = startWord; word <= MAX_PERMIT2_NONCE_WORD; word++) {
     const bitmap = await readContract(viemClient, {
       abi: permit2Abi,
       address: permit2,
-      functionName: "nonceBitmap",
+      functionName: 'nonceBitmap',
       args: [params.owner, word],
     });
     const firstBit = word === startWord ? startNonce & 255n : 0n;

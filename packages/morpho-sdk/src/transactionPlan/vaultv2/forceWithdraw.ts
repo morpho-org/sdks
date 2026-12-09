@@ -1,23 +1,26 @@
-import type { AccrualVaultV2 } from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import type { Address, Client } from "viem";
-import { vaultV2ForceWithdraw } from "../../actions/vaultV2/forceWithdraw.js";
-import { getVaultV2ForceWithdrawRequirements } from "../../entities/requirements/getVaultV2ForceWithdrawRequirements.js";
-import { computeVaultV2ForceWithdrawQuote } from "../../entities/vaultV2/forceWithdrawQuote.js";
-import { validateChainId } from "../../helpers/validate.js";
+import type { AccrualVaultV2 } from '@morpho-org/blue-sdk';
+import type { Address, Client } from 'viem';
+
+import { Time } from '@morpho-org/morpho-ts';
+
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { vaultV2ForceWithdraw } from '../../actions/vaultV2/forceWithdraw.js';
+import { getVaultV2ForceWithdrawRequirements } from '../../entities/requirements/getVaultV2ForceWithdrawRequirements.js';
+import { computeVaultV2ForceWithdrawQuote } from '../../entities/vaultV2/forceWithdrawQuote.js';
+import { validateChainId } from '../../helpers/validate.js';
 import {
   NonPositiveInputError,
   type ReferenceTimestampParams,
   type Transaction,
   type VaultV2ForceWithdrawAction,
-} from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import { InvalidTransactionPlanError } from "../error.js";
-import { type IntentParams, resolveIntent } from "../intent.js";
-import { selectVaultPermit } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { validatePlanFields, validateVaultPlanAction } from "../validation.js";
-import { vaultRequirementSteps } from "../vaultRequirements.js";
+} from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { InvalidTransactionPlanError } from '../error.js';
+import { type IntentParams, resolveIntent } from '../intent.js';
+import { selectVaultPermit } from '../permit.js';
+import { validatePlanFields, validateVaultPlanAction } from '../validation.js';
+import { vaultRequirementSteps } from '../vaultRequirements.js';
 
 /**
  * @experimental TransactionPlan is in beta; breaking changes may ship in minor releases.
@@ -33,8 +36,7 @@ import { vaultRequirementSteps } from "../vaultRequirements.js";
  * ```
  */
 export interface VaultV2ForceWithdrawPlanParams
-  extends Omit<IntentParams, "deployless">,
-    ReferenceTimestampParams {
+  extends Omit<IntentParams, 'deployless'>, ReferenceTimestampParams {
   /** Snapshot fetched by the caller; never stored in the plan. */
   readonly vault: AccrualVaultV2;
   /** Penalty-inclusive assets debited; received assets exclude penalties and referral fees. */
@@ -155,22 +157,24 @@ export async function prepareVaultV2ForceWithdraw(
     supportSignature: intent.supportSignature,
     now,
   });
-  const { approvals, signatureRequests, signatureRequestIds } =
-    vaultRequirementSteps(requirements, {
-      id: "vaultV2ForceWithdraw",
+  const { approvals, signatureRequests, signatureRequestIds } = vaultRequirementSteps(
+    requirements,
+    {
+      id: 'vaultV2ForceWithdraw',
       chainId,
       account,
-    });
+    },
+  );
   return freezePlan(
     {
       ...planHeader({ chainId, account }, intent),
       steps: [
         ...approvals,
         {
-          id: "vaultV2ForceWithdraw",
-          label: "Force withdraw from vault",
+          id: 'vaultV2ForceWithdraw',
+          label: 'Force withdraw from vault',
           action: {
-            type: "vaultV2ForceWithdraw",
+            type: 'vaultV2ForceWithdraw',
             inputs: { ...inputs, assets, chainId, account },
             signatureRequestIds,
           },
@@ -184,12 +188,12 @@ export async function prepareVaultV2ForceWithdraw(
 
 /** @internal Encodes the forced exit from fixed inputs and its referenced vault-share permit. */
 export function buildVaultV2ForceWithdraw(
-  action: Extract<Action, { type: "vaultV2ForceWithdraw" }>,
+  action: Extract<Action, { type: 'vaultV2ForceWithdraw' }>,
   requests: readonly SignatureRequest[],
 ): Readonly<Transaction<VaultV2ForceWithdrawAction>> {
   const { chainId, account, assets, ...args } = action.inputs;
   if (args.minSharePriceE27 <= 0n) {
-    throw new NonPositiveInputError("minSharePriceE27", args.minSharePriceE27);
+    throw new NonPositiveInputError('minSharePriceE27', args.minSharePriceE27);
   }
   const permit = selectVaultPermit(action, requests);
   return vaultV2ForceWithdraw({
@@ -212,15 +216,15 @@ export function validateForceWithdrawPlanAction(
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      adapter: "address",
-      assets: "uint256 bigint",
-      minSharePriceE27: "uint256 bigint",
+      adapter: 'address',
+      assets: 'uint256 bigint',
+      minSharePriceE27: 'uint256 bigint',
     },
   });
   if (inputs.minSharePriceE27 === 0n) {
     throw new InvalidTransactionPlanError({
       path: `${path}.inputs.minSharePriceE27`,
-      reason: "expected a positive share-price floor",
+      reason: 'expected a positive share-price floor',
     });
   }
 }

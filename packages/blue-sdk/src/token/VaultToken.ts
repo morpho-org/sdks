@@ -1,8 +1,9 @@
-import type { RoundingDirection } from "../math/index.js";
-import type { Address, BigIntish } from "../types.js";
-import type { IVaultConfig } from "../vault/VaultConfig.js";
-import { VaultUtils } from "../vault/VaultUtils.js";
-import { WrappedToken } from "./WrappedToken.js";
+import type { RoundingDirection } from '../math/index.js';
+import type { Address, BigIntish } from '../types.js';
+import type { IVaultConfig } from '../vault/VaultConfig.js';
+
+import { VaultUtils } from '../vault/VaultUtils.js';
+import { WrappedToken } from './WrappedToken.js';
 
 /** Plain input shape for ERC-4626-like vault token totals. */
 export interface IVaultToken {

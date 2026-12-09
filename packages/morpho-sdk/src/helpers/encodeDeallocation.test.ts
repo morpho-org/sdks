@@ -1,46 +1,39 @@
-import { MarketParams, marketParamsAbi } from "@morpho-org/blue-sdk";
-import { vaultV2Abi } from "@morpho-org/blue-sdk-viem";
-import {
-  type Address,
-  decodeAbiParameters,
-  decodeFunctionData,
-  parseEther,
-} from "viem";
-import { describe, expect, test } from "vitest";
-import { NonPositiveInputError } from "../types/index.js";
-import { encodeForceDeallocateCall } from "./encodeDeallocation.js";
+import { MarketParams, marketParamsAbi } from '@morpho-org/blue-sdk';
+import { vaultV2Abi } from '@morpho-org/blue-sdk-viem';
+import { type Address, decodeAbiParameters, decodeFunctionData, parseEther } from 'viem';
+import { describe, expect, test } from 'vitest';
 
-const ADAPTER: Address = "0x1111111111111111111111111111111111111111";
-const ON_BEHALF: Address = "0x2222222222222222222222222222222222222222";
+import { NonPositiveInputError } from '../types/index.js';
+import { encodeForceDeallocateCall } from './encodeDeallocation.js';
+
+const ADAPTER: Address = '0x1111111111111111111111111111111111111111';
+const ON_BEHALF: Address = '0x2222222222222222222222222222222222222222';
 
 const FIXTURE_PARAMS = new MarketParams({
-  loanToken: "0x3333333333333333333333333333333333333333",
-  collateralToken: "0x4444444444444444444444444444444444444444",
-  oracle: "0x5555555555555555555555555555555555555555",
-  irm: "0x6666666666666666666666666666666666666666",
-  lltv: parseEther("0.86"),
+  loanToken: '0x3333333333333333333333333333333333333333',
+  collateralToken: '0x4444444444444444444444444444444444444444',
+  oracle: '0x5555555555555555555555555555555555555555',
+  irm: '0x6666666666666666666666666666666666666666',
+  lltv: parseEther('0.86'),
 });
 
-describe("encodeForceDeallocateCall", () => {
-  test("encodes a Vault V1-style deallocation (no marketParams) with empty data", () => {
-    const calldata = encodeForceDeallocateCall(
-      { adapter: ADAPTER, amount: 100n },
-      ON_BEHALF,
-    );
+describe('encodeForceDeallocateCall', () => {
+  test('encodes a Vault V1-style deallocation (no marketParams) with empty data', () => {
+    const calldata = encodeForceDeallocateCall({ adapter: ADAPTER, amount: 100n }, ON_BEHALF);
 
     const decoded = decodeFunctionData({ abi: vaultV2Abi, data: calldata });
-    expect(decoded.functionName).toBe("forceDeallocate");
-    expect(decoded.args).toEqual([ADAPTER, "0x", 100n, ON_BEHALF]);
+    expect(decoded.functionName).toBe('forceDeallocate');
+    expect(decoded.args).toEqual([ADAPTER, '0x', 100n, ON_BEHALF]);
   });
 
-  test("encodes a Morpho Market V1 deallocation (with marketParams) with ABI-encoded data", () => {
+  test('encodes a Morpho Market V1 deallocation (with marketParams) with ABI-encoded data', () => {
     const calldata = encodeForceDeallocateCall(
       { adapter: ADAPTER, marketParams: FIXTURE_PARAMS, amount: 500n },
       ON_BEHALF,
     );
 
     const decoded = decodeFunctionData({ abi: vaultV2Abi, data: calldata });
-    expect(decoded.functionName).toBe("forceDeallocate");
+    expect(decoded.functionName).toBe('forceDeallocate');
 
     const [adapter, data, amount, onBehalf] = decoded.args as readonly [
       Address,
@@ -61,22 +54,22 @@ describe("encodeForceDeallocateCall", () => {
     expect(decodedParams.lltv).toBe(FIXTURE_PARAMS.lltv);
   });
 
-  test("throws NonPositiveInputError on amount=0", () => {
-    expect(() =>
-      encodeForceDeallocateCall({ adapter: ADAPTER, amount: 0n }, ON_BEHALF),
-    ).toThrow(NonPositiveInputError);
+  test('throws NonPositiveInputError on amount=0', () => {
+    expect(() => encodeForceDeallocateCall({ adapter: ADAPTER, amount: 0n }, ON_BEHALF)).toThrow(
+      NonPositiveInputError,
+    );
   });
 
-  test("throws NonPositiveInputError on negative amount", () => {
-    expect(() =>
-      encodeForceDeallocateCall({ adapter: ADAPTER, amount: -1n }, ON_BEHALF),
-    ).toThrow(NonPositiveInputError);
+  test('throws NonPositiveInputError on negative amount', () => {
+    expect(() => encodeForceDeallocateCall({ adapter: ADAPTER, amount: -1n }, ON_BEHALF)).toThrow(
+      NonPositiveInputError,
+    );
   });
 
-  test("error message references the adapter context", () => {
+  test('error message references the adapter context', () => {
     try {
       encodeForceDeallocateCall({ adapter: ADAPTER, amount: 0n }, ON_BEHALF);
-      expect.fail("expected to throw");
+      expect.fail('expected to throw');
     } catch (e) {
       expect(e).toBeInstanceOf(NonPositiveInputError);
       // The thrown message must name the offending adapter so callers

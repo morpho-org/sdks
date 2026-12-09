@@ -4,18 +4,14 @@ import {
   DivisionByZeroError,
   MathLib,
   Time,
-} from "@morpho-org/morpho-ts";
+} from '@morpho-org/morpho-ts';
 
-import {
-  DEFAULT_TICK_SPACING,
-  MAX_TICK,
-  PRICE_ROUNDING_STEP,
-} from "../constants.js";
+import { DEFAULT_TICK_SPACING, MAX_TICK, PRICE_ROUNDING_STEP } from '../constants.js';
 import {
   InvalidTickSpacingError,
   PriceGreaterThanOneError,
   TickOutOfRangeError,
-} from "../errors.js";
+} from '../errors.js';
 
 /**
  * TypeScript port of Midnight `TickLib`.
@@ -78,8 +74,7 @@ export namespace TickLib {
    * console.log(value);
    * ```
    */
-  export const divHalfDownUnchecked = (x: bigint, d: bigint) =>
-    (x + (d - 1n) / 2n) / d;
+  export const divHalfDownUnchecked = (x: bigint, d: bigint) => (x + (d - 1n) / 2n) / d;
 
   /**
    * Asserts that a tick is non-negative and within Midnight's deployed range.
@@ -98,7 +93,7 @@ export namespace TickLib {
    */
   export const assertTickInRange = (tick: BigIntish) => {
     const tickValue = BigInt(tick);
-    assertNonNegative("tick", tickValue);
+    assertNonNegative('tick', tickValue);
     if (tickValue > MAX_TICK) {
       throw new TickOutOfRangeError(tickValue, MAX_TICK);
     }
@@ -157,9 +152,7 @@ export namespace TickLib {
       MathLib.WAD + wExp(exponent),
     );
 
-    return (
-      divHalfDownUnchecked(rawPrice, PRICE_ROUNDING_STEP) * PRICE_ROUNDING_STEP
-    );
+    return divHalfDownUnchecked(rawPrice, PRICE_ROUNDING_STEP) * PRICE_ROUNDING_STEP;
   }
 
   /**
@@ -179,14 +172,11 @@ export namespace TickLib {
    * console.log(tick);
    * ```
    */
-  export function priceToTick(
-    price: BigIntish,
-    spacing: BigIntish = DEFAULT_TICK_SPACING,
-  ) {
+  export function priceToTick(price: BigIntish, spacing: BigIntish = DEFAULT_TICK_SPACING) {
     const priceValue = BigInt(price);
     const spacingValue = BigInt(spacing);
 
-    assertNonNegative("price", priceValue);
+    assertNonNegative('price', priceValue);
     if (priceValue > MathLib.WAD) {
       throw new PriceGreaterThanOneError(priceValue);
     }
@@ -227,10 +217,7 @@ export namespace TickLib {
    * console.log(price);
    * ```
    */
-  export function snapPriceToTick(
-    price: BigIntish,
-    spacing: BigIntish = DEFAULT_TICK_SPACING,
-  ) {
+  export function snapPriceToTick(price: BigIntish, spacing: BigIntish = DEFAULT_TICK_SPACING) {
     return tickToPrice(priceToTick(price, spacing));
   }
 
@@ -252,14 +239,9 @@ export namespace TickLib {
    */
   export function rateToPrice(rate: BigIntish) {
     const rateValue = BigInt(rate);
-    assertNonNegative("rate", rateValue);
+    assertNonNegative('rate', rateValue);
 
-    return MathLib.mulDiv(
-      MathLib.WAD,
-      MathLib.WAD,
-      MathLib.WAD + rateValue,
-      "Down",
-    );
+    return MathLib.mulDiv(MathLib.WAD, MathLib.WAD, MathLib.WAD + rateValue, 'Down');
   }
 
   /**
@@ -283,10 +265,10 @@ export namespace TickLib {
   export function tickToRate(tick: BigIntish) {
     const price = tickToPrice(tick);
     if (price === 0n) {
-      throw new DivisionByZeroError("price");
+      throw new DivisionByZeroError('price');
     }
 
-    return MathLib.mulDiv(MathLib.WAD, MathLib.WAD, price, "Up") - MathLib.WAD;
+    return MathLib.mulDiv(MathLib.WAD, MathLib.WAD, price, 'Up') - MathLib.WAD;
   }
 
   /**
@@ -310,22 +292,14 @@ export namespace TickLib {
    * console.log(apr);
    * ```
    */
-  export function tickToApr(
-    tick: BigIntish,
-    timeToMaturity: BigIntish,
-  ): bigint {
+  export function tickToApr(tick: BigIntish, timeToMaturity: BigIntish): bigint {
     const normalizedTimeToMaturity = BigInt(timeToMaturity);
-    assertNonNegative("timeToMaturity", normalizedTimeToMaturity);
+    assertNonNegative('timeToMaturity', normalizedTimeToMaturity);
     if (normalizedTimeToMaturity === 0n) {
-      throw new DivisionByZeroError("timeToMaturity");
+      throw new DivisionByZeroError('timeToMaturity');
     }
 
-    return MathLib.mulDiv(
-      tickToRate(tick),
-      Time.s.from.y(1n),
-      normalizedTimeToMaturity,
-      "Up",
-    );
+    return MathLib.mulDiv(tickToRate(tick), Time.s.from.y(1n), normalizedTimeToMaturity, 'Up');
   }
 
   /**

@@ -1,6 +1,7 @@
-import type { AccrualPosition, MarketParams } from "@morpho-org/blue-sdk";
-import { MarketIdMismatchError } from "../../types/index.js";
-import { validateMarketParamsId } from "../validate.js";
+import type { AccrualPosition, MarketParams } from '@morpho-org/blue-sdk';
+
+import { MarketIdMismatchError } from '../../types/index.js';
+import { validateMarketParamsId } from '../validate.js';
 
 /**
  * Refuses leverage data whose position carries another market's tuple: the leverage bounds, LTV and oracle price

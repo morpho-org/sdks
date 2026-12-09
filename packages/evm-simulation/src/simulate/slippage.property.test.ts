@@ -1,8 +1,9 @@
-import { fc, test } from "@fast-check/vitest";
-import { MarketUtils } from "@morpho-org/blue-sdk";
-import { describe, expect } from "vitest";
-import { ConsumerLimitViolationError } from "../errors.js";
-import { checkSlippage } from "./slippage.js";
+import { fc, test } from '@fast-check/vitest';
+import { MarketUtils } from '@morpho-org/blue-sdk';
+import { describe, expect } from 'vitest';
+
+import { ConsumerLimitViolationError } from '../errors.js';
+import { checkSlippage } from './slippage.js';
 
 const WAD = 10n ** 18n;
 const expectedAmount = fc.oneof(
@@ -18,7 +19,7 @@ const toleranceWad = fc.oneof(
 // bounds (observed >= expected * (1 - tol), rounded up) and paid assets upper bounds (observed <=
 // expected * (1 + tol), rounded down), both inclusive. Minted shares are lower bounds and burned
 // shares upper bounds by default; with `debtShares: true` the two share fields swap.
-describe("checkSlippage", () => {
+describe('checkSlippage', () => {
   test.prop(
     [
       fc.record({
@@ -43,41 +44,34 @@ describe("checkSlippage", () => {
       ],
     },
   )(
-    "multiple preceding supplies change withdrawal conversion by at most one share wei each",
-    ({
-      totalSupplyAssets,
-      totalSupplyShares,
-      supplied,
-      withdrawn,
-      supplyCount,
-    }) => {
+    'multiple preceding supplies change withdrawal conversion by at most one share wei each',
+    ({ totalSupplyAssets, totalSupplyShares, supplied, withdrawn, supplyCount }) => {
       const before = { totalSupplyAssets, totalSupplyShares };
       let after = before;
       for (let i = 0; i < supplyCount; i++)
         after = {
           totalSupplyAssets: after.totalSupplyAssets + supplied,
           totalSupplyShares:
-            after.totalSupplyShares +
-            MarketUtils.toSupplyShares(supplied, after, "Down"),
+            after.totalSupplyShares + MarketUtils.toSupplyShares(supplied, after, 'Down'),
         };
       const assets = (withdrawn % after.totalSupplyAssets) + 1n;
-      const expected = MarketUtils.toSupplyShares(assets, before, "Up");
-      const actual = MarketUtils.toSupplyShares(assets, after, "Up");
+      const expected = MarketUtils.toSupplyShares(assets, before, 'Up');
+      const actual = MarketUtils.toSupplyShares(assets, after, 'Up');
       expect(actual).toBeLessThanOrEqual(expected);
       expect(actual).toBeGreaterThanOrEqual(expected - BigInt(supplyCount));
       expect(() =>
         checkSlippage({
           operationIndex: 0,
-          label: "withdraw after supply",
+          label: 'withdraw after supply',
           limits: {
-            type: "blueWithdraw",
+            type: 'blueWithdraw',
             inputs: { assets },
             quote: { assetsReceived: assets, sharesBurned: expected },
             slippageTolerance: 0n,
           },
           observed: { assetsReceived: assets, sharesBurned: actual },
-          derivedFields: ["assetsReceived", "sharesBurned"],
-          exactFields: ["assetsReceived"],
+          derivedFields: ['assetsReceived', 'sharesBurned'],
+          exactFields: ['assetsReceived'],
           subjectShareRoundingAllowance: BigInt(supplyCount),
         }),
       ).not.toThrow();
@@ -88,17 +82,17 @@ describe("checkSlippage", () => {
       fc.record({
         side: fc.oneof(
           fc.record({
-            field: fc.constant("assetsReceived" as const),
+            field: fc.constant('assetsReceived' as const),
             debtShares: fc.boolean(),
           }),
           fc.constantFrom(
-            { field: "sharesMinted" as const, debtShares: false },
-            { field: "sharesBurned" as const, debtShares: true },
+            { field: 'sharesMinted' as const, debtShares: false },
+            { field: 'sharesBurned' as const, debtShares: true },
           ),
           // Collateral fields ignore `debtShares` on combined ops: production
           // checks them with `debtShares: true`, and the flag must leave them alone.
           fc.record({
-            field: fc.constant("collateralSupplied" as const),
+            field: fc.constant('collateralSupplied' as const),
             debtShares: fc.boolean(),
           }),
         ),
@@ -108,11 +102,11 @@ describe("checkSlippage", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: outputs accept exactly down to the rounded-up lower bound",
+    'behavior: outputs accept exactly down to the rounded-up lower bound',
     ({ side: { field, debtShares }, expected, tolerance }) => {
       const bound = (expected * (WAD - tolerance) + WAD - 1n) / WAD;
       const limits = {
-        type: "blueSupply" as const,
+        type: 'blueSupply' as const,
         quote: { [field]: expected },
         slippageTolerance: tolerance,
       };
@@ -120,7 +114,7 @@ describe("checkSlippage", () => {
       expect(
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits,
           observed: { [field]: bound },
           debtShares,
@@ -133,7 +127,7 @@ describe("checkSlippage", () => {
         expect(() =>
           checkSlippage({
             operationIndex: 0,
-            label: "Limit operation 0 (vaultV2Deposit)",
+            label: 'Limit operation 0 (vaultV2Deposit)',
             limits,
             observed: { [field]: bound - 1n },
             debtShares,
@@ -148,15 +142,15 @@ describe("checkSlippage", () => {
       fc.record({
         side: fc.oneof(
           fc.record({
-            field: fc.constant("assetsPaid" as const),
+            field: fc.constant('assetsPaid' as const),
             debtShares: fc.boolean(),
           }),
           fc.constantFrom(
-            { field: "sharesBurned" as const, debtShares: false },
-            { field: "sharesMinted" as const, debtShares: true },
+            { field: 'sharesBurned' as const, debtShares: false },
+            { field: 'sharesMinted' as const, debtShares: true },
           ),
           fc.record({
-            field: fc.constant("collateralWithdrawn" as const),
+            field: fc.constant('collateralWithdrawn' as const),
             debtShares: fc.boolean(),
           }),
         ),
@@ -166,11 +160,11 @@ describe("checkSlippage", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: inputs accept exactly up to the rounded-down upper bound",
+    'behavior: inputs accept exactly up to the rounded-down upper bound',
     ({ side: { field, debtShares }, expected, tolerance }) => {
       const bound = (expected * (WAD + tolerance)) / WAD;
       const limits = {
-        type: "blueSupply" as const,
+        type: 'blueSupply' as const,
         quote: { [field]: expected },
         slippageTolerance: tolerance,
       };
@@ -178,7 +172,7 @@ describe("checkSlippage", () => {
       expect(
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits,
           observed: { [field]: bound },
           debtShares,
@@ -190,7 +184,7 @@ describe("checkSlippage", () => {
       expect(() =>
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits,
           observed: { [field]: bound + 1n },
           debtShares,
@@ -218,13 +212,13 @@ describe("checkSlippage", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: sharePrice accepts paid assets exactly up to the rounded bound",
+    'behavior: sharePrice accepts paid assets exactly up to the rounded bound',
     ({ shares, expected, tolerance }) => {
       const bound = (expected * (WAD + tolerance)) / WAD; // wMulDown
       fc.pre((bound * shares) % RAY !== 0n);
       const maxAssets = (bound * shares) / RAY;
       const limits = (assetsPaid: bigint) => ({
-        type: "vaultV2Deposit" as const,
+        type: 'vaultV2Deposit' as const,
         quote: { assetsPaid, sharesMinted: shares },
         slippageTolerance: WAD,
         sharePrice: { expected, tolerance },
@@ -236,7 +230,7 @@ describe("checkSlippage", () => {
       expect(
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits: limits(maxAssets),
           observed: observed(maxAssets),
         }),
@@ -248,7 +242,7 @@ describe("checkSlippage", () => {
       expect(() =>
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits: limits(maxAssets + 1n),
           observed: observed(maxAssets + 1n),
         }),
@@ -266,13 +260,13 @@ describe("checkSlippage", () => {
     ],
     { numRuns: 1000 },
   )(
-    "behavior: sharePrice accepts received assets exactly down to the rounded bound",
+    'behavior: sharePrice accepts received assets exactly down to the rounded bound',
     ({ shares, expected, tolerance }) => {
       const bound = (expected * (WAD - tolerance) + WAD - 1n) / WAD; // wMulUp
       fc.pre((bound * shares) % RAY !== 0n);
       const minAssets = (bound * shares + RAY - 1n) / RAY;
       const limits = (assetsReceived: bigint) => ({
-        type: "vaultV2Redeem" as const,
+        type: 'vaultV2Redeem' as const,
         quote: { assetsReceived, sharesBurned: shares },
         slippageTolerance: WAD,
         sharePrice: { expected, tolerance },
@@ -284,7 +278,7 @@ describe("checkSlippage", () => {
       expect(
         checkSlippage({
           operationIndex: 0,
-          label: "Limit operation 0 (vaultV2Deposit)",
+          label: 'Limit operation 0 (vaultV2Deposit)',
           limits: limits(minAssets),
           observed: observed(minAssets),
         }),
@@ -298,7 +292,7 @@ describe("checkSlippage", () => {
         expect(() =>
           checkSlippage({
             operationIndex: 0,
-            label: "Limit operation 0 (vaultV2Deposit)",
+            label: 'Limit operation 0 (vaultV2Deposit)',
             limits: limits(minAssets - 1n),
             observed: observed(minAssets - 1n),
           }),

@@ -1,8 +1,9 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData, isAddressEqual } from "viem";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { parseUint256 } from "../../helpers/parse.js";
-import { validatePositiveInput } from "../../helpers/validatePositiveInput.js";
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData, isAddressEqual } from 'viem';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { parseUint256 } from '../../helpers/parse.js';
+import { validatePositiveInput } from '../../helpers/validatePositiveInput.js';
 import {
   AmountAndSharesExclusiveError,
   type Erc2612RequirementSignature,
@@ -12,13 +13,13 @@ import {
   VaultAssetMismatchError,
   type VaultV1MigrateToV2Action,
   type VaultV1MigrateToV2AmountArgs,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   finalizeVaultBundlesV1Transaction,
   getBundlesReferralFeeAssets,
   getParsedBundlesSharesPermit,
   normalizeBundlesCommonParams as parseBundlesCommon,
-} from "../bundles/common.js";
+} from '../bundles/common.js';
 
 /** Parameters for {@link vaultV1MigrateToV2}. */
 export interface VaultV1MigrateToV2Params {
@@ -134,10 +135,10 @@ export const vaultV1MigrateToV2 = (
 declare const vaultV1MigrateToV2Input: unique symbol;
 /** Checked source exit and destination deposit fields; signatures remain untrusted. @internal */
 export type VaultV1MigrateToV2Input = {
-  readonly vault: Readonly<VaultV1MigrateToV2Params["vault"]>;
+  readonly vault: Readonly<VaultV1MigrateToV2Params['vault']>;
   readonly args: Omit<
-    VaultV1MigrateToV2Params["args"],
-    "requirementSignature" | "assets" | "shares" | "maxSharePriceVaultV2"
+    VaultV1MigrateToV2Params['args'],
+    'requirementSignature' | 'assets' | 'shares' | 'maxSharePriceVaultV2'
   >;
   readonly bounds: {
     readonly assets?: bigint;
@@ -146,7 +147,7 @@ export type VaultV1MigrateToV2Input = {
   };
   readonly common: ReturnType<typeof parseBundlesCommon>;
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV1MigrateToV2Params["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV1MigrateToV2Params['args']['requirementSignature'];
   readonly [vaultV1MigrateToV2Input]: true;
 };
 
@@ -155,37 +156,28 @@ export const parseVaultV1MigrateToV2 = (
   params: VaultV1MigrateToV2Params,
 ): VaultV1MigrateToV2Input => {
   if (!isAddressEqual(params.vault.asset, params.args.targetAsset)) {
-    throw new VaultAssetMismatchError(
-      params.vault.asset,
-      params.args.targetAsset,
-    );
+    throw new VaultAssetMismatchError(params.vault.asset, params.args.targetAsset);
   }
   if (isAddressEqual(params.vault.address, params.args.targetVault)) {
     throw new SameVaultMigrationError(params.vault.address);
   }
-  const assets = "assets" in params.args ? params.args.assets : undefined;
-  const shares = "shares" in params.args ? params.args.shares : undefined;
+  const assets = 'assets' in params.args ? params.args.assets : undefined;
+  const shares = 'shares' in params.args ? params.args.shares : undefined;
   if ((assets == null) === (shares == null)) {
     throw new AmountAndSharesExclusiveError();
   }
   const selected = assets ?? shares ?? 0n;
-  const amountField = assets == null ? "shares" : "assets";
+  const amountField = assets == null ? 'shares' : 'assets';
   // Validation only; rejects non-positive migration amounts.
   validatePositiveInput(amountField, selected);
   // Validation only; rejects non-positive share-price bounds before either ABI bound.
-  validatePositiveInput(
-    "maxSharePriceVaultV2",
-    params.args.maxSharePriceVaultV2,
-  );
+  validatePositiveInput('maxSharePriceVaultV2', params.args.maxSharePriceVaultV2);
   // ABI bounds follow both positive-only guards, preserving first-error order.
-  parseUint256(assets == null ? "shares" : "assets", selected);
+  parseUint256(assets == null ? 'shares' : 'assets', selected);
   const bounds = {
     assets,
     shares,
-    maxSharePriceVaultV2: parseUint256(
-      "maxSharePriceVaultV2",
-      params.args.maxSharePriceVaultV2,
-    ),
+    maxSharePriceVaultV2: parseUint256('maxSharePriceVaultV2', params.args.maxSharePriceVaultV2),
   };
   const common = parseBundlesCommon(params.args);
 
@@ -212,10 +204,7 @@ export const parseVaultV1MigrateToV2 = (
 /** Encodes parsed migration inputs and validates a fresh share permit. @internal */
 export const buildVaultV1MigrateToV2 = (
   parsed: VaultV1MigrateToV2Input,
-  signatures: Pick<
-    VaultV1MigrateToV2Params["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV1MigrateToV2Params['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV1MigrateToV2Action>> => {
   const {
     common,
@@ -229,10 +218,7 @@ export const buildVaultV1MigrateToV2 = (
       requirementSignature: signatures.requirementSignature,
     },
   };
-  const spender = getChainAddress(
-    params.vault.chainId,
-    "bundles.vaultBundlesV1",
-  );
+  const spender = getChainAddress(params.vault.chainId, 'bundles.vaultBundlesV1');
   const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
@@ -242,15 +228,13 @@ export const buildVaultV1MigrateToV2 = (
     requirementSignature: params.args.requirementSignature,
   });
   const referralFeeAssets =
-    assets == null
-      ? undefined
-      : getBundlesReferralFeeAssets(assets, common.referralFeePct);
+    assets == null ? undefined : getBundlesReferralFeeAssets(assets, common.referralFeePct);
   return finalizeVaultBundlesV1Transaction({
     chainId: params.vault.chainId,
     value: 0n,
     data: encodeFunctionData({
       abi: vaultBundlesV1Abi,
-      functionName: "vaultBundlesV1Migrate",
+      functionName: 'vaultBundlesV1Migrate',
       args: [
         params.vault.address,
         params.args.targetVault,
@@ -264,7 +248,7 @@ export const buildVaultV1MigrateToV2 = (
       ],
     }),
     action: {
-      type: "vaultV1MigrateToV2",
+      type: 'vaultV1MigrateToV2',
       args: {
         sourceVault: params.vault.address,
         targetVault: params.args.targetVault,

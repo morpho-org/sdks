@@ -1,5 +1,7 @@
-import type { Address, Hex } from "viem";
-import { describe, expect, test } from "vitest";
+import type { Address, Hex } from 'viem';
+
+import { describe, expect, test } from 'vitest';
+
 import {
   type ActionRequirement,
   type AnyRequirementSignature,
@@ -12,21 +14,21 @@ import {
   type PermitRequirementSignature,
   type RequirementSignature,
   selectRequirementSignatures,
-} from "./action.js";
+} from './action.js';
 import {
   AmbiguousRequirementSignaturesError,
   UnexpectedRequirementSignatureError,
   UnsupportedRequirementSignatureError,
-} from "./error.js";
+} from './error.js';
 
-const OWNER: Address = "0x1111111111111111111111111111111111111111";
-const SPENDER: Address = "0x2222222222222222222222222222222222222222";
-const TOKEN: Address = "0x3333333333333333333333333333333333333333";
-const SIGNATURE: Hex = `0x${"ab".repeat(65)}`;
+const OWNER: Address = '0x1111111111111111111111111111111111111111';
+const SPENDER: Address = '0x2222222222222222222222222222222222222222';
+const TOKEN: Address = '0x3333333333333333333333333333333333333333';
+const SIGNATURE: Hex = `0x${'ab'.repeat(65)}`;
 
 const permitSignature: PermitRequirementSignature = {
   action: {
-    type: "permit",
+    type: 'permit',
     args: { spender: SPENDER, amount: 1n, deadline: 1_900_000_000n },
   },
   args: {
@@ -39,30 +41,29 @@ const permitSignature: PermitRequirementSignature = {
   },
 };
 
-const permit2SignatureTransferSignature: Permit2SignatureTransferRequirementSignature =
-  {
-    action: {
-      type: "permit2SignatureTransfer",
-      args: {
-        spender: SPENDER,
-        amount: 1n,
-        nonce: 0n,
-        deadline: 1_900_000_000n,
-      },
-    },
+const permit2SignatureTransferSignature: Permit2SignatureTransferRequirementSignature = {
+  action: {
+    type: 'permit2SignatureTransfer',
     args: {
-      owner: OWNER,
-      asset: TOKEN,
+      spender: SPENDER,
       amount: 1n,
       nonce: 0n,
       deadline: 1_900_000_000n,
-      signature: SIGNATURE,
     },
-  };
+  },
+  args: {
+    owner: OWNER,
+    asset: TOKEN,
+    amount: 1n,
+    nonce: 0n,
+    deadline: 1_900_000_000n,
+    signature: SIGNATURE,
+  },
+};
 
 const authorizationSignature: AuthorizationRequirementSignature = {
   action: {
-    type: "authorization",
+    type: 'authorization',
     args: { authorized: SPENDER, isAuthorized: true, deadline: 1_900_000_000n },
   },
   args: {
@@ -75,36 +76,34 @@ const authorizationSignature: AuthorizationRequirementSignature = {
   },
 };
 
-describe("isPermitSignature", () => {
-  test("default: true for permit", () => {
+describe('isPermitSignature', () => {
+  test('default: true for permit', () => {
     expect(isPermitSignature(permitSignature)).toBe(true);
   });
 
-  test("behavior: false for authorization", () => {
+  test('behavior: false for authorization', () => {
     expect(isPermitSignature(authorizationSignature)).toBe(false);
   });
 });
 
-describe("isAuthorizationSignature", () => {
-  test("default: true for authorization", () => {
+describe('isAuthorizationSignature', () => {
+  test('default: true for authorization', () => {
     expect(isAuthorizationSignature(authorizationSignature)).toBe(true);
   });
 
-  test("behavior: false for permit", () => {
+  test('behavior: false for permit', () => {
     expect(isAuthorizationSignature(permitSignature)).toBe(false);
   });
 });
 
-describe("isPermit2SignatureTransferSignature", () => {
-  test("default: true for Permit2 SignatureTransfer", () => {
-    expect(
-      isPermit2SignatureTransferSignature(permit2SignatureTransferSignature),
-    ).toBe(true);
+describe('isPermit2SignatureTransferSignature', () => {
+  test('default: true for Permit2 SignatureTransfer', () => {
+    expect(isPermit2SignatureTransferSignature(permit2SignatureTransferSignature)).toBe(true);
   });
 });
 
-describe("isRequirementSignature", () => {
-  test("default: true when sign is callable", () => {
+describe('isRequirementSignature', () => {
+  test('default: true when sign is callable', () => {
     expect(
       isRequirementSignature({
         sign: async () => permitSignature,
@@ -113,33 +112,33 @@ describe("isRequirementSignature", () => {
     ).toBe(true);
   });
 
-  test("behavior: false for a call requirement or undefined", () => {
+  test('behavior: false for a call requirement or undefined', () => {
     expect(
       isRequirementSignature({
         to: SPENDER,
         value: 0n,
-        data: "0x",
-        action: { type: "erc20Approval", args: {} },
+        data: '0x',
+        action: { type: 'erc20Approval', args: {} },
       } as unknown as ActionRequirement),
     ).toBe(false);
     expect(isRequirementSignature(undefined)).toBe(false);
   });
 });
 
-describe("selectRequirementSignatures", () => {
-  test("behavior: AnyRequirementSignature accepts every signature result", () => {
+describe('selectRequirementSignatures', () => {
+  test('behavior: AnyRequirementSignature accepts every signature result', () => {
     const signatures: readonly AnyRequirementSignature[] = [
       permitSignature,
       authorizationSignature,
     ];
 
     expect(signatures.map((signature) => signature.action.type)).toEqual([
-      "permit",
-      "authorization",
+      'permit',
+      'authorization',
     ]);
   });
 
-  test("default: extracts the single permit and authorization", () => {
+  test('default: extracts the single permit and authorization', () => {
     expect(
       selectRequirementSignatures([permitSignature, authorizationSignature], {
         permit: true,
@@ -152,23 +151,19 @@ describe("selectRequirementSignatures", () => {
     });
   });
 
-  test("behavior: empty object for undefined input", () => {
-    expect(selectRequirementSignatures(undefined, { permit: true })).toEqual(
-      {},
-    );
+  test('behavior: empty object for undefined input', () => {
+    expect(selectRequirementSignatures(undefined, { permit: true })).toEqual({});
   });
 
-  test("behavior: empty slots when nothing matches", () => {
-    expect(
-      selectRequirementSignatures([], { permit: true, authorization: true }),
-    ).toEqual({
+  test('behavior: empty slots when nothing matches', () => {
+    expect(selectRequirementSignatures([], { permit: true, authorization: true })).toEqual({
       permit: undefined,
       permit2SignatureTransfer: undefined,
       authorization: undefined,
     });
   });
 
-  test("behavior: extracts a Permit2 SignatureTransfer", () => {
+  test('behavior: extracts a Permit2 SignatureTransfer', () => {
     expect(
       selectRequirementSignatures([permit2SignatureTransferSignature], {
         permit2SignatureTransfer: true,
@@ -180,7 +175,7 @@ describe("selectRequirementSignatures", () => {
     });
   });
 
-  test("error: UnexpectedRequirementSignatureError on an unconsumed Permit2 SignatureTransfer", () => {
+  test('error: UnexpectedRequirementSignatureError on an unconsumed Permit2 SignatureTransfer', () => {
     expect(() =>
       selectRequirementSignatures([permit2SignatureTransferSignature], {
         authorization: true,
@@ -188,12 +183,12 @@ describe("selectRequirementSignatures", () => {
     ).toThrow(UnexpectedRequirementSignatureError);
   });
 
-  test("error: UnsupportedRequirementSignatureError", () => {
+  test('error: UnsupportedRequirementSignatureError', () => {
     expect(() =>
       selectRequirementSignatures(
         [
           {
-            action: { type: "permit2", args: {} },
+            action: { type: 'permit2', args: {} },
           } as unknown as RequirementSignature,
         ],
         {},
@@ -201,7 +196,7 @@ describe("selectRequirementSignatures", () => {
     ).toThrow(UnsupportedRequirementSignatureError);
   });
 
-  test("error: AmbiguousRequirementSignaturesError on duplicate permits", () => {
+  test('error: AmbiguousRequirementSignaturesError on duplicate permits', () => {
     expect(() =>
       selectRequirementSignatures([permitSignature, permitSignature], {
         permit: true,
@@ -209,24 +204,23 @@ describe("selectRequirementSignatures", () => {
     ).toThrow(AmbiguousRequirementSignaturesError);
   });
 
-  test("error: AmbiguousRequirementSignaturesError on duplicate authorizations", () => {
+  test('error: AmbiguousRequirementSignaturesError on duplicate authorizations', () => {
     expect(() =>
-      selectRequirementSignatures(
-        [authorizationSignature, authorizationSignature],
-        { authorization: true },
-      ),
+      selectRequirementSignatures([authorizationSignature, authorizationSignature], {
+        authorization: true,
+      }),
     ).toThrow(AmbiguousRequirementSignaturesError);
   });
 
-  test("error: UnexpectedRequirementSignatureError when a permit is not consumed", () => {
-    expect(() =>
-      selectRequirementSignatures([permitSignature], { authorization: true }),
-    ).toThrow(UnexpectedRequirementSignatureError);
+  test('error: UnexpectedRequirementSignatureError when a permit is not consumed', () => {
+    expect(() => selectRequirementSignatures([permitSignature], { authorization: true })).toThrow(
+      UnexpectedRequirementSignatureError,
+    );
   });
 
-  test("error: UnexpectedRequirementSignatureError when an authorization is not consumed", () => {
-    expect(() =>
-      selectRequirementSignatures([authorizationSignature], { permit: true }),
-    ).toThrow(UnexpectedRequirementSignatureError);
+  test('error: UnexpectedRequirementSignatureError when an authorization is not consumed', () => {
+    expect(() => selectRequirementSignatures([authorizationSignature], { permit: true })).toThrow(
+      UnexpectedRequirementSignatureError,
+    );
   });
 });

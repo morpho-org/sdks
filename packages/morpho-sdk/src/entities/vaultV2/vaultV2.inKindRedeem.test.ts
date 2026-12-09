@@ -4,13 +4,14 @@ import {
   Market,
   MarketParams,
   MathLib,
-} from "@morpho-org/blue-sdk";
-import { erc2612Abi } from "@morpho-org/blue-sdk-viem";
-import { Time } from "@morpho-org/morpho-ts";
-import { createMockClient, mockRead } from "@morpho-org/test/mock";
-import { type Address, erc20Abi, maxUint256, serializeSignature } from "viem";
-import { arc, mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
+} from '@morpho-org/blue-sdk';
+import { erc2612Abi } from '@morpho-org/blue-sdk-viem';
+import { Time } from '@morpho-org/morpho-ts';
+import { createMockClient, mockRead } from '@morpho-org/test/mock';
+import { type Address, erc20Abi, maxUint256, serializeSignature } from 'viem';
+import { arc, mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
+
 import {
   IN_KIND_ADAPTER,
   IN_KIND_ASSET,
@@ -20,13 +21,10 @@ import {
   inKindMarketParams,
   inKindVaultV2Data,
   secondInKindMarketParams,
-} from "../../../test/fixtures/inKindRedeem.js";
-import {
-  signerAddress,
-  signerWalletClient,
-} from "../../../test/helpers/signer.js";
-import { withChainTimestamp } from "../../../test/helpers/time.js";
-import { morphoViemExtension } from "../../client/index.js";
+} from '../../../test/fixtures/inKindRedeem.js';
+import { signerAddress, signerWalletClient } from '../../../test/helpers/signer.js';
+import { withChainTimestamp } from '../../../test/helpers/time.js';
+import { morphoViemExtension } from '../../client/index.js';
 import {
   type ActionRequirement,
   AdapterNotPartOfVaultError,
@@ -48,11 +46,11 @@ import {
   VaultAddressMismatchError,
   VaultV2SingleAdapterRequiredError,
   VaultV2UnsupportedExitAdapterError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 const answerWrongChain = (handle: ReturnType<typeof createMockClient>) =>
   handle.request.mockImplementation(async ({ method }) => {
-    if (method === "eth_chainId") return "0x2105";
+    if (method === 'eth_chainId') return '0x2105';
     throw new Error(`unexpected ${method}`);
   });
 
@@ -69,19 +67,19 @@ const mockV2Requirements = (
   mockRead(handle, {
     address: vault,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     result: params.allowance ?? 0n,
   });
   mockRead(handle, {
     address: vault,
     abi: erc2612Abi,
-    functionName: "nonces",
+    functionName: 'nonces',
     result: 9n,
   });
   mockRead(handle, {
     address: params.asset ?? IN_KIND_ASSET,
     abi: erc20Abi,
-    functionName: "balanceOf",
+    functionName: 'balanceOf',
     result: params.blueBalance ?? 1_000n,
   });
 };
@@ -103,21 +101,18 @@ const expectInKindAllowanceThreshold = async (
   expect(requirements).toHaveLength(1);
   const [approval] = requirements;
   if (!isRequirementApproval(approval)) {
-    throw new Error("Expected an ERC-20 approval requirement");
+    throw new Error('Expected an ERC-20 approval requirement');
   }
   expect(approval.action.args.amount).toBe(maxUint256);
 
   const permitExit = makeExit(minimum - 1n, true);
   const [requirement] = await permitExit.getRequirements();
-  if (
-    !isRequirementSignature(requirement) ||
-    requirement.action.type !== "permit"
-  ) {
-    throw new Error("Expected a share permit requirement");
+  if (!isRequirementSignature(requirement) || requirement.action.type !== 'permit') {
+    throw new Error('Expected a share permit requirement');
   }
   const signed = await requirement.sign(signerWalletClient, signerAddress);
   if (!isPermitSignature(signed)) {
-    throw new Error("Expected an ERC-2612 permit signature");
+    throw new Error('Expected an ERC-2612 permit signature');
   }
   const undersizedPermit: PermitRequirementSignature = {
     ...signed,
@@ -128,13 +123,11 @@ const expectInKindAllowanceThreshold = async (
     },
   };
 
-  expect(() => permitExit.buildTx([undersizedPermit])).toThrow(
-    BundlesPermitMismatchError,
-  );
+  expect(() => permitExit.buildTx([undersizedPermit])).toThrow(BundlesPermitMismatchError);
 };
 
-describe("MorphoVaultV2.inKindRedeem", () => {
-  test.sequential("explicit chain time reaches the share permit after device-clock expiry", async () => {
+describe('MorphoVaultV2.inKindRedeem', () => {
+  test.sequential('explicit chain time reaches the share permit after device-clock expiry', async () => {
     const now = 1_800_000_000n;
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, { allowance: 0n });
@@ -151,10 +144,10 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         deadline: now + 1_200n,
       }),
     );
-    const clock = vi.spyOn(Time, "timestamp").mockReturnValue(now + 10_800n);
+    const clock = vi.spyOn(Time, 'timestamp').mockReturnValue(now + 10_800n);
     try {
       const [requirement] = await exit.getRequirements();
-      expect(requirement?.action.type).toBe("permit");
+      expect(requirement?.action.type).toBe('permit');
       expect(requirement?.action.args).toMatchObject({
         deadline: now + 1_200n,
       });
@@ -163,7 +156,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       clock.mockRestore();
     }
   });
-  test("error: InputExceedsMaxError before exposing requirements", () => {
+  test('error: InputExceedsMaxError before exposing requirements', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -179,7 +172,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("default", () => {
+  test('default', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -191,10 +184,10 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       userAddress: IN_KIND_USER,
     });
 
-    expect(exit.buildTx().action.type).toBe("vaultV2InKindRedeem");
+    expect(exit.buildTx().action.type).toBe('vaultV2InKindRedeem');
   });
 
-  test("behavior: snapshots the ordered market params", () => {
+  test('behavior: snapshots the ordered market params', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -212,7 +205,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       marketParams as unknown as {
         loanToken: Address;
       }
-    ).loanToken = "0x0000000000000000000000000000000000001999";
+    ).loanToken = '0x0000000000000000000000000000000000001999';
     marketParamsList.length = 0;
 
     const tx = exit.buildTx();
@@ -220,7 +213,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(tx.action.args.marketParamsList[0]?.loanToken).toBe(loanToken);
   });
 
-  test("error: duplicate markets do not double-count coverage", () => {
+  test('error: duplicate markets do not double-count coverage', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -236,7 +229,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(InKindRedeemCoverageError);
   });
 
-  test("behavior: subtracts idle assets before validating market coverage", () => {
+  test('behavior: subtracts idle assets before validating market coverage', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -252,7 +245,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(exit.buildTx().action.args.amount).toBe(1_500n);
   });
 
-  test("error: includes idle assets in the maximum exit amount", () => {
+  test('error: includes idle assets in the maximum exit amount', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -298,7 +291,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       maxExitAssets: 52n,
     },
   ])(
-    "error: reports the exact max exit for $covered covered assets",
+    'error: reports the exact max exit for $covered covered assets',
     ({ supplyShares, amount, covered, maxExitAssets }) => {
       const handle = createMockClient(mainnet);
       const vault = handle.client
@@ -311,7 +304,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       const [adapter] = vaultData.accrualAdapters;
       if (supplyShares === 0n) {
         if (!(adapter instanceof AccrualVaultV2MorphoMarketV1AdapterV2)) {
-          throw new Error("Expected a MorphoMarketV1AdapterV2 fixture");
+          throw new Error('Expected a MorphoMarketV1AdapterV2 fixture');
         }
         adapter.markets[0] = new Market({
           ...adapter.markets[0]!,
@@ -340,7 +333,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     },
   );
 
-  test("error: VaultV2SingleAdapterRequiredError", () => {
+  test('error: VaultV2SingleAdapterRequiredError', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -350,13 +343,13 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       vault.inKindRedeem({
         amount: 1n,
         marketParamsList: [inKindMarketParams],
-        vaultData: inKindVaultV2Data({ adapters: "empty" }),
+        vaultData: inKindVaultV2Data({ adapters: 'empty' }),
         userAddress: IN_KIND_USER,
       }),
     ).toThrow(VaultV2SingleAdapterRequiredError);
   });
 
-  test("error: validates chain and vault snapshot address", () => {
+  test('error: validates chain and vault snapshot address', () => {
     const handle = createMockClient(mainnet);
     const wrongChainVault = handle.client
       .extend(morphoViemExtension())
@@ -378,14 +371,14 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         amount: 1n,
         marketParamsList: [inKindMarketParams],
         vaultData: inKindVaultV2Data({
-          address: "0x0000000000000000000000000000000000001999",
+          address: '0x0000000000000000000000000000000000001999',
         }),
         userAddress: IN_KIND_USER,
       }),
     ).toThrow(VaultAddressMismatchError);
   });
 
-  test("error: validates amount, market list, and deadline", () => {
+  test('error: validates amount, market list, and deadline', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -420,7 +413,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
   // Security invariant (root AGENTS.md §5): the action rejects an out-of-`uint256` deadline, so the
   // handle must too. Without this the documented `getRequirements()`-before-`buildTx()` flow could
   // walk a caller through a vault-share approval or permit for a deadline `buildTx()` cannot encode.
-  test("error: InputExceedsMaxError for a deadline above uint256", () => {
+  test('error: InputExceedsMaxError for a deadline above uint256', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -437,7 +430,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(InputExceedsMaxError);
   });
 
-  test("error: NonPositiveInputError for a zero deadline", () => {
+  test('error: NonPositiveInputError for a zero deadline', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -456,7 +449,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(NonPositiveInputError);
   });
 
-  test("error: ExpiredDeadlineError when deadline expires before requirements", async () => {
+  test('error: ExpiredDeadlineError when deadline expires before requirements', async () => {
     const now = 1_800_000_000n;
     const handle = createMockClient(mainnet);
     const vault = handle.client
@@ -471,14 +464,12 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         deadline: now + 1n,
       }),
     );
-    const requirements = withChainTimestamp(now + 1n, () =>
-      exit.getRequirements(),
-    );
+    const requirements = withChainTimestamp(now + 1n, () => exit.getRequirements());
 
     await expect(requirements).rejects.toBeInstanceOf(ExpiredDeadlineError);
   });
 
-  test("error: InKindRedeemZeroDeallocationError", () => {
+  test('error: InKindRedeemZeroDeallocationError', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -495,7 +486,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     ).toThrow(InKindRedeemZeroDeallocationError);
   });
 
-  test("error: validates the adapter override and implementation", () => {
+  test('error: validates the adapter override and implementation', () => {
     const handle = createMockClient(mainnet);
     const vault = handle.client
       .extend(morphoViemExtension())
@@ -506,22 +497,22 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         marketParamsList: [inKindMarketParams],
         vaultData: inKindVaultV2Data(),
         userAddress: IN_KIND_USER,
-        adapter: "0x0000000000000000000000000000000000001999",
+        adapter: '0x0000000000000000000000000000000000001999',
       }),
     ).toThrow(AdapterNotPartOfVaultError);
     expect(() =>
       vault.inKindRedeem({
         amount: 1n,
         marketParamsList: [inKindMarketParams],
-        vaultData: inKindVaultV2Data({ adapters: "legacy" }),
+        vaultData: inKindVaultV2Data({ adapters: 'legacy' }),
         userAddress: IN_KIND_USER,
       }),
     ).toThrow(VaultV2UnsupportedExitAdapterError);
   });
 
   test.each([
-    { position: "before", order: ["unknown", "listed"] },
-    { position: "after", order: ["listed", "unknown"] },
+    { position: 'before', order: ['unknown', 'listed'] },
+    { position: 'after', order: ['listed', 'unknown'] },
   ] as const)(
     "error: rejects markets absent from the adapter's marketIds ($position a covering market)",
     ({ order }) => {
@@ -531,7 +522,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         .morpho.vaultV2(IN_KIND_VAULT, mainnet.id);
       const unknownMarket = new MarketParams({
         ...inKindMarketParams,
-        collateralToken: "0x0000000000000000000000000000000000001999",
+        collateralToken: '0x0000000000000000000000000000000000001999',
       });
       const markets = { unknown: unknownMarket, listed: inKindMarketParams };
       let thrown: unknown;
@@ -555,7 +546,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     },
   );
 
-  test("behavior: default approve path uses an unlimited share approval", async () => {
+  test('behavior: default approve path uses an unlimited share approval', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle);
     const vault = handle.client
@@ -571,14 +562,14 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       .getRequirements();
 
     expect(approval?.action).toEqual({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: IN_KIND_BUNDLER, amount: maxUint256 },
     });
   });
 
-  test("behavior: resolves requirements on a chain without viem multicall3 (Arc)", async () => {
+  test('behavior: resolves requirements on a chain without viem multicall3 (Arc)', async () => {
     expect(arc.contracts?.multicall3).toBeUndefined();
-    const arcBundler = getChainAddress(arc.id, "bundles.vaultExitBundlesV1");
+    const arcBundler = getChainAddress(arc.id, 'bundles.vaultExitBundlesV1');
     const handle = createMockClient(arc);
     mockV2Requirements(handle);
     const vault = handle.client
@@ -594,20 +585,20 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       .getRequirements();
 
     expect(approval?.action).toEqual({
-      type: "erc20Approval",
+      type: 'erc20Approval',
       args: { spender: arcBundler, amount: maxUint256 },
     });
     expect(handle.request.mock.calls.map(([call]) => call.method)).toEqual([
-      "eth_chainId",
-      "eth_getCode",
-      "eth_getCode",
-      "eth_call",
-      "eth_call",
-      "eth_call",
+      'eth_chainId',
+      'eth_getCode',
+      'eth_getCode',
+      'eth_call',
+      'eth_call',
+      'eth_call',
     ]);
   });
 
-  test("behavior: reuses an allowance above the required shares", async () => {
+  test('behavior: reuses an allowance above the required shares', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, { allowance: 1_000n });
     const vault = handle.client
@@ -625,7 +616,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(requirements).toEqual([]);
   });
 
-  test("behavior: reuses a larger allowance when signatures are supported", async () => {
+  test('behavior: reuses a larger allowance when signatures are supported', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, { allowance: 1_000n });
     const vault = handle.client
@@ -643,8 +634,8 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(requirements).toEqual([]);
   });
 
-  test.each(["spender", "amount", "deadline"] as const)(
-    "error: BundlesPermitMismatchError for a different %s",
+  test.each(['spender', 'amount', 'deadline'] as const)(
+    'error: BundlesPermitMismatchError for a different %s',
     async (field) => {
       const handle = createMockClient(mainnet);
       mockV2Requirements(handle);
@@ -659,8 +650,8 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         deadline: 1_900_000_000n,
       });
       const [requirement] = await exit.getRequirements();
-      if (requirement?.action.type !== "permit") {
-        throw new Error("Expected a permit requirement");
+      if (requirement?.action.type !== 'permit') {
+        throw new Error('Expected a permit requirement');
       }
       const permit: PermitRequirementSignature = {
         args: {
@@ -668,8 +659,8 @@ describe("MorphoVaultV2.inKindRedeem", () => {
           nonce: 9n,
           asset: IN_KIND_VAULT,
           signature: serializeSignature({
-            r: `0x${"11".repeat(32)}`,
-            s: `0x${"22".repeat(32)}`,
+            r: `0x${'11'.repeat(32)}`,
+            s: `0x${'22'.repeat(32)}`,
             yParity: 1,
           }),
           amount: requirement.action.args.amount,
@@ -681,21 +672,16 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         ...permit,
         args: {
           ...permit.args,
-          amount: field === "amount" ? 499n : permit.args.amount,
-          deadline:
-            field === "deadline" ? 1_900_000_001n : permit.args.deadline,
+          amount: field === 'amount' ? 499n : permit.args.amount,
+          deadline: field === 'deadline' ? 1_900_000_001n : permit.args.deadline,
         },
         action: {
           ...permit.action,
           args: {
             ...permit.action.args,
-            spender:
-              field === "spender" ? IN_KIND_USER : permit.action.args.spender,
-            amount: field === "amount" ? 499n : permit.action.args.amount,
-            deadline:
-              field === "deadline"
-                ? 1_900_000_001n
-                : permit.action.args.deadline,
+            spender: field === 'spender' ? IN_KIND_USER : permit.action.args.spender,
+            amount: field === 'amount' ? 499n : permit.action.args.amount,
+            deadline: field === 'deadline' ? 1_900_000_001n : permit.action.args.deadline,
           },
         },
       };
@@ -711,7 +697,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     },
   );
 
-  test("behavior: allows an idle-only exit without markets or Blue callbacks", async () => {
+  test('behavior: allows an idle-only exit without markets or Blue callbacks', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, {
       blueBalance: 0n,
@@ -730,7 +716,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(exit.buildTx().action.args.marketParamsList).toEqual([]);
   });
 
-  test("behavior: signature path emits an unlimited V2 permit", async () => {
+  test('behavior: signature path emits an unlimited V2 permit', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle);
     const vault = handle.client
@@ -746,12 +732,12 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       .getRequirements();
 
     expect(requirement?.action).toMatchObject({
-      type: "permit",
+      type: 'permit',
       args: { spender: IN_KIND_BUNDLER, amount: maxUint256 },
     });
   });
 
-  test("behavior: a signature prepared on one handle finalizes on a fresh handle", async () => {
+  test('behavior: a signature prepared on one handle finalizes on a fresh handle', async () => {
     const makeVault = () => {
       const handle = createMockClient(mainnet);
       mockV2Requirements(handle);
@@ -768,11 +754,8 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     };
     const exitA = makeVault().inKindRedeem(params);
     const [requirement] = await exitA.getRequirements();
-    if (
-      !isRequirementSignature(requirement) ||
-      requirement.action.type !== "permit"
-    ) {
-      throw new Error("Expected a permit requirement");
+    if (!isRequirementSignature(requirement) || requirement.action.type !== 'permit') {
+      throw new Error('Expected a permit requirement');
     }
     const permit = await requirement.sign(signerWalletClient, signerAddress);
 
@@ -780,7 +763,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(exitB.buildTx([permit])).toEqual(exitA.buildTx([permit]));
   });
 
-  test("behavior: allowance threshold includes separately rounded penalty burns", async () => {
+  test('behavior: allowance threshold includes separately rounded penalty burns', async () => {
     const params = {
       amount: 3n,
       marketParamsList: [inKindMarketParams, secondInKindMarketParams],
@@ -804,7 +787,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     await expectInKindAllowanceThreshold(makeExit, 6n);
   });
 
-  test("behavior: current preview bounds interest-driven share-price growth", async () => {
+  test('behavior: current preview bounds interest-driven share-price growth', async () => {
     const now = 1_800_000_000n;
     const totalAssets = 1_000_000_000_000_000_000n;
     const amount = totalAssets / 2n;
@@ -818,15 +801,9 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     });
     const deadlineVault = vaultData.accrueInterest(deadline).vault;
     const previewAllowance = (assets: bigint) =>
-      MathLib.max(
-        vaultData.toShares(assets, "Up"),
-        deadlineVault.toShares(assets, "Up"),
-      );
+      MathLib.max(vaultData.toShares(assets, 'Up'), deadlineVault.toShares(assets, 'Up'));
     const minimum =
-      previewAllowance(1n) +
-      previewAllowance(0n) +
-      previewAllowance(0n) +
-      previewAllowance(amount);
+      previewAllowance(1n) + previewAllowance(0n) + previewAllowance(0n) + previewAllowance(amount);
     const makeExit = (allowance: bigint, supportSignature: boolean) => {
       const handle = createMockClient(mainnet);
       mockV2Requirements(handle, { allowance, blueBalance: totalAssets });
@@ -842,12 +819,10 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         });
     };
 
-    await withChainTimestamp(now, () =>
-      expectInKindAllowanceThreshold(makeExit, minimum),
-    );
+    await withChainTimestamp(now, () => expectInKindAllowanceThreshold(makeExit, minimum));
   });
 
-  test("behavior: deadline preview bounds management-fee dilution", async () => {
+  test('behavior: deadline preview bounds management-fee dilution', async () => {
     const now = 1_800_000_000n;
     const deadline = now + Time.s.from.h(4n);
     const totalAssets = 1_000_000_000_000_000_000n;
@@ -860,15 +835,9 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     });
     const deadlineVault = vaultData.accrueInterest(deadline).vault;
     const previewAllowance = (assets: bigint) =>
-      MathLib.max(
-        vaultData.toShares(assets, "Up"),
-        deadlineVault.toShares(assets, "Up"),
-      );
+      MathLib.max(vaultData.toShares(assets, 'Up'), deadlineVault.toShares(assets, 'Up'));
     const minimum =
-      previewAllowance(1n) +
-      previewAllowance(0n) +
-      previewAllowance(0n) +
-      previewAllowance(amount);
+      previewAllowance(1n) + previewAllowance(0n) + previewAllowance(0n) + previewAllowance(amount);
     const makeExit = (allowance: bigint, supportSignature: boolean) => {
       const handle = createMockClient(mainnet);
       mockV2Requirements(handle, { allowance, blueBalance: totalAssets });
@@ -884,12 +853,10 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         });
     };
 
-    await withChainTimestamp(now, () =>
-      expectInKindAllowanceThreshold(makeExit, minimum),
-    );
+    await withChainTimestamp(now, () => expectInKindAllowanceThreshold(makeExit, minimum));
   });
 
-  test("error: InsufficientBlueBalanceForInKindRedeemError", async () => {
+  test('error: InsufficientBlueBalanceForInKindRedeemError', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, { blueBalance: 499n });
     const vault = handle.client
@@ -904,12 +871,10 @@ describe("MorphoVaultV2.inKindRedeem", () => {
       })
       .getRequirements();
 
-    await expect(requirements).rejects.toBeInstanceOf(
-      InsufficientBlueBalanceForInKindRedeemError,
-    );
+    await expect(requirements).rejects.toBeInstanceOf(InsufficientBlueBalanceForInKindRedeemError);
   });
 
-  test("behavior: Blue balance covers the peak market chunk instead of the total", async () => {
+  test('behavior: Blue balance covers the peak market chunk instead of the total', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, {
       allowance: 1_502n,
@@ -930,7 +895,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
     expect(requirements).toEqual([]);
   });
 
-  test("behavior: a sufficient allowance returns no authorization", async () => {
+  test('behavior: a sufficient allowance returns no authorization', async () => {
     const handle = createMockClient(mainnet);
     mockV2Requirements(handle, { allowance: 501n });
     const vault = handle.client
@@ -947,7 +912,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
 
     expect(requirements).toEqual([]);
   });
-  test("[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId", async () => {
+  test('[INV-05] error: ChainIdMismatchError when the RPC reports another chain via eth_chainId', async () => {
     const handle = createMockClient(mainnet);
     const exit = handle.client
       .extend(morphoViemExtension())
@@ -959,11 +924,7 @@ describe("MorphoVaultV2.inKindRedeem", () => {
         userAddress: IN_KIND_USER,
       });
     answerWrongChain(handle);
-    await expect(exit.getRequirements()).rejects.toBeInstanceOf(
-      ChainIdMismatchError,
-    );
-    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(exit.getRequirements()).rejects.toBeInstanceOf(ChainIdMismatchError);
+    expect(handle.request.mock.calls.map(([{ method }]) => method)).toEqual(['eth_chainId']);
   });
 });

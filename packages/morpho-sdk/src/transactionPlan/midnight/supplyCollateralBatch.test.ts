@@ -1,14 +1,6 @@
-import {
-  MarketParams,
-  MarketUtils,
-  UnknownCollateralIndexError,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  createMockClient,
-  expectReadCall,
-  mockRead,
-} from "@morpho-org/test/mock";
+import { MarketParams, MarketUtils, UnknownCollateralIndexError } from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
 import {
   decodeFunctionData,
   erc20Abi,
@@ -17,14 +9,12 @@ import {
   numberToHex,
   padHex,
   zeroAddress,
-} from "viem";
-import { base, mainnet } from "viem/chains";
-import { assert, describe, expect, test } from "vitest";
-import {
-  midnightAddresses,
-  midnightTwoCollateralMarket,
-} from "../../../test/fixtures/midnight.js";
-import { midnightSupplyCollateralBatch } from "../../actions/midnight/supplyCollateralBatch.js";
+} from 'viem';
+import { base, mainnet } from 'viem/chains';
+import { assert, describe, expect, test } from 'vitest';
+
+import { midnightAddresses, midnightTwoCollateralMarket } from '../../../test/fixtures/midnight.js';
+import { midnightSupplyCollateralBatch } from '../../actions/midnight/supplyCollateralBatch.js';
 import {
   ChainIdMismatchError,
   DuplicateMidnightCollateralIndexError,
@@ -35,19 +25,19 @@ import {
   MidnightCalldataEncodingError,
   MissingContractCodeError,
   NonPositiveInputError,
-} from "../../types/index.js";
-import { InvalidTransactionPlanError, ZeroAccountError } from "../error.js";
-import { buildTransactions } from "../plan.js";
-import { parseTransactionPlan, serializeTransactionPlan } from "../serde.js";
+} from '../../types/index.js';
+import { InvalidTransactionPlanError, ZeroAccountError } from '../error.js';
+import { buildTransactions } from '../plan.js';
+import { parseTransactionPlan, serializeTransactionPlan } from '../serde.js';
 import {
   type MidnightSupplyCollateralBatchPlanParams,
   prepareMidnightSupplyCollateralBatch,
   validateMidnightSupplyCollateralBatchPlanAction,
-} from "./supplyCollateralBatch.js";
+} from './supplyCollateralBatch.js';
 
 const chainId = base.id;
 const account = midnightAddresses.taker;
-const midnight = getChainAddress(chainId, "midnight");
+const midnight = getChainAddress(chainId, 'midnight');
 const market = midnightTwoCollateralMarket;
 const first = market.collateralParams[0]!.token;
 const second = market.collateralParams[1]!.token;
@@ -72,7 +62,7 @@ function clientWith(allowances: { first?: bigint; second?: bigint } = {}) {
     mockRead(handle, {
       address,
       abi: erc20Abi,
-      functionName: "allowance",
+      functionName: 'allowance',
       result,
     });
   }
@@ -166,15 +156,13 @@ const savedSupplyBatch = `{
   "signatureRequests": []
 }`;
 
-describe("prepareMidnightSupplyCollateralBatch", () => {
-  test("default", async () => {
+describe('prepareMidnightSupplyCollateralBatch', () => {
+  test('default', async () => {
     const plan = await prepare();
     const restored = parseTransactionPlan(serializeTransactionPlan(plan));
     expect(restored).toEqual(plan);
     expect(plan.signatureRequests).toEqual([]);
-    expect(plan.steps.map(({ action }) => action.type)).toEqual([
-      "midnightSupplyCollateralBatch",
-    ]);
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['midnightSupplyCollateralBatch']);
     expect(buildTransactions(restored)).toEqual([
       midnightSupplyCollateralBatch({
         chainId,
@@ -185,7 +173,7 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
     ]);
   });
 
-  test("behavior: one entry still builds a multicall", async () => {
+  test('behavior: one entry still builds a multicall', async () => {
     const collateralSupplies = [{ collateralIndex: 0n, assets: 100n }];
     const plan = await prepare({ collateralSupplies });
     const [tx] = buildTransactions(plan);
@@ -201,18 +189,15 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
     expect(tx).toMatchObject({ to: midnight, value: 0n });
   });
 
-  test("behavior: approves only the tokens whose allowance is short, in supply order", async () => {
+  test('behavior: approves only the tokens whose allowance is short, in supply order', async () => {
     const handle = clientWith({ first: 99n, second: 199n });
-    const plan = await prepareMidnightSupplyCollateralBatch(
-      handle.client,
-      params,
-    );
+    const plan = await prepareMidnightSupplyCollateralBatch(handle.client, params);
     expect(
       [first, second].flatMap((address) =>
         expectReadCall(handle, {
           address,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
         }).map(({ args }) => args),
       ),
     ).toEqual([
@@ -220,9 +205,9 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       [account, midnight],
     ]);
     expect(plan.steps.map(({ id }) => id)).toEqual([
-      "midnightSupplyCollateralBatch:approval:0:0",
-      "midnightSupplyCollateralBatch:approval:1:0",
-      "midnightSupplyCollateralBatch",
+      'midnightSupplyCollateralBatch:approval:0:0',
+      'midnightSupplyCollateralBatch:approval:1:0',
+      'midnightSupplyCollateralBatch',
     ]);
     const [secondApproval, firstApproval] = buildTransactions(
       parseTransactionPlan(serializeTransactionPlan(plan)),
@@ -231,21 +216,22 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
     expect(secondApproval.to).toBe(second);
     expect(firstApproval.to).toBe(first);
     for (const approval of [secondApproval, firstApproval]) {
-      expect(
-        decodeFunctionData({ abi: erc20Abi, data: approval.data }),
-      ).toEqual({ functionName: "approve", args: [midnight, maxUint256] });
+      expect(decodeFunctionData({ abi: erc20Abi, data: approval.data })).toEqual({
+        functionName: 'approve',
+        args: [midnight, maxUint256],
+      });
     }
 
     const covered = await prepare({}, { first: 100n, second: 199n });
     expect(covered.steps.map(({ id }) => id)).toEqual([
-      "midnightSupplyCollateralBatch:approval:0:0",
-      "midnightSupplyCollateralBatch",
+      'midnightSupplyCollateralBatch:approval:0:0',
+      'midnightSupplyCollateralBatch',
     ]);
   });
 
   test("behavior: a nonzero USDT allowance below its total is reset before approving, beside another token's approval", async () => {
-    const usdt = "0xdAC17F958D2ee523a2206206994597C13D831ec7";
-    const mainnetMidnight = getChainAddress(mainnet.id, "midnight");
+    const usdt = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+    const mainnetMidnight = getChainAddress(mainnet.id, 'midnight');
     const usdtMarket = new MarketParams({
       ...market,
       chainId: mainnet.id,
@@ -263,7 +249,7 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       mockRead(handle, {
         address,
         abi: erc20Abi,
-        functionName: "allowance",
+        functionName: 'allowance',
         result,
       });
     }
@@ -273,28 +259,24 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       market: usdtMarket,
     });
     expect(plan.steps.map(({ action }) => action.type)).toEqual([
-      "erc20Approval",
-      "erc20Approval",
-      "erc20Approval",
-      "midnightSupplyCollateralBatch",
+      'erc20Approval',
+      'erc20Approval',
+      'erc20Approval',
+      'midnightSupplyCollateralBatch',
     ]);
     const [reset, usdtApproval, firstApproval] = buildTransactions(
       parseTransactionPlan(serializeTransactionPlan(plan)),
     );
     assert(reset && usdtApproval && firstApproval);
-    expect([reset.to, usdtApproval.to, firstApproval.to]).toEqual([
-      usdt,
-      usdt,
-      first,
-    ]);
+    expect([reset.to, usdtApproval.to, firstApproval.to]).toEqual([usdt, usdt, first]);
     expect(
       [reset, usdtApproval, firstApproval].map(({ data }) =>
         decodeFunctionData({ abi: erc20Abi, data }),
       ),
     ).toEqual([
-      { functionName: "approve", args: [mainnetMidnight, 0n] },
-      { functionName: "approve", args: [mainnetMidnight, maxUint256] },
-      { functionName: "approve", args: [mainnetMidnight, maxUint256] },
+      { functionName: 'approve', args: [mainnetMidnight, 0n] },
+      { functionName: 'approve', args: [mainnetMidnight, maxUint256] },
+      { functionName: 'approve', args: [mainnetMidnight, maxUint256] },
     ]);
   });
 
@@ -303,22 +285,17 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       { collateralIndex: 1n, assets: 200n, reservedCollateralAssets: 1_000n },
       { collateralIndex: 0n, assets: 100n, reservedCollateralAssets: 1_000n },
     ];
-    const plan = await prepare(
-      { collateralSupplies: entries },
-      { first: 100n, second: 200n },
-    );
-    expect(plan.steps.map(({ action }) => action.type)).toEqual([
-      "midnightSupplyCollateralBatch",
-    ]);
+    const plan = await prepare({ collateralSupplies: entries }, { first: 100n, second: 200n });
+    expect(plan.steps.map(({ action }) => action.type)).toEqual(['midnightSupplyCollateralBatch']);
   });
 
-  test("error: EmptyMidnightCollateralSuppliesError", async () => {
+  test('error: EmptyMidnightCollateralSuppliesError', async () => {
     await expect(prepare({ collateralSupplies: [] })).rejects.toBeInstanceOf(
       EmptyMidnightCollateralSuppliesError,
     );
   });
 
-  test("error: DuplicateMidnightCollateralIndexError", async () => {
+  test('error: DuplicateMidnightCollateralIndexError', async () => {
     await expect(
       prepare({
         collateralSupplies: [
@@ -329,16 +306,16 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
     ).rejects.toBeInstanceOf(DuplicateMidnightCollateralIndexError);
   });
 
-  test("error: NonPositiveInputError for a zero amount", async () => {
+  test('error: NonPositiveInputError for a zero amount', async () => {
     await expect(
       prepare({ collateralSupplies: [{ collateralIndex: 0n, assets: 0n }] }),
     ).rejects.toMatchObject({
       constructor: NonPositiveInputError,
-      field: "assets",
+      field: 'assets',
     });
   });
 
-  test("error: InputExceedsMaxError above uint128", async () => {
+  test('error: InputExceedsMaxError above uint128', async () => {
     await expect(
       prepare({
         collateralSupplies: [{ collateralIndex: 0n, assets: maxUint128 + 1n }],
@@ -346,7 +323,7 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
     ).rejects.toBeInstanceOf(InputExceedsMaxError);
   });
 
-  test("error: UnknownCollateralIndexError", async () => {
+  test('error: UnknownCollateralIndexError', async () => {
     await expect(
       prepare({ collateralSupplies: [{ collateralIndex: 2n, assets: 1n }] }),
     ).rejects.toBeInstanceOf(UnknownCollateralIndexError);
@@ -354,28 +331,25 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
 
   test.each([
     {
-      field: "collateralSupplies[0].collateralIndex",
+      field: 'collateralSupplies[0].collateralIndex',
       entry: { collateralIndex: 0, assets: 1n },
     },
     {
-      field: "collateralSupplies[0].assets",
+      field: 'collateralSupplies[0].assets',
       entry: { collateralIndex: 0n, assets: 1 },
     },
-  ])(
-    "error: InvalidBigIntInputError for $field before RPC",
-    async ({ field, entry }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightSupplyCollateralBatch(client, {
-          ...params,
-          collateralSupplies: [entry],
-        } as unknown as MidnightSupplyCollateralBatchPlanParams),
-      ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+  ])('error: InvalidBigIntInputError for $field before RPC', async ({ field, entry }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightSupplyCollateralBatch(client, {
+        ...params,
+        collateralSupplies: [entry],
+      } as unknown as MidnightSupplyCollateralBatchPlanParams),
+    ).rejects.toMatchObject({ constructor: InvalidBigIntInputError, field });
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test("error: InvalidBigIntInputError for a numeric now before RPC", async () => {
+  test('error: InvalidBigIntInputError for a numeric now before RPC', async () => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightSupplyCollateralBatch(client, {
@@ -384,45 +358,42 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       } as unknown as MidnightSupplyCollateralBatchPlanParams),
     ).rejects.toMatchObject({
       constructor: InvalidBigIntInputError,
-      field: "now",
+      field: 'now',
     });
     expect(request).not.toHaveBeenCalled();
   });
 
-  test("error: InvalidTransactionPlanError when supplies are not an array", async () => {
+  test('error: InvalidTransactionPlanError when supplies are not an array', async () => {
     await expect(
       prepare({
         collateralSupplies:
-          {} as unknown as MidnightSupplyCollateralBatchPlanParams["collateralSupplies"],
+          {} as unknown as MidnightSupplyCollateralBatchPlanParams['collateralSupplies'],
       }),
     ).rejects.toMatchObject({
       constructor: InvalidTransactionPlanError,
-      path: "$.collateralSupplies",
+      path: '$.collateralSupplies',
     });
   });
 
   test.each([
-    { name: "null", entries: [null] },
-    { name: "a hole", entries: Array.from({ length: 1 }) },
-  ])(
-    "error: InvalidTransactionPlanError for $name entry before RPC",
-    async ({ entries }) => {
-      const { client, request } = createMockClient(base);
-      await expect(
-        prepareMidnightSupplyCollateralBatch(client, {
-          ...params,
-          collateralSupplies:
-            entries as unknown as MidnightSupplyCollateralBatchPlanParams["collateralSupplies"],
-        }),
-      ).rejects.toMatchObject({
-        constructor: InvalidTransactionPlanError,
-        path: "$.collateralSupplies[0]",
-      });
-      expect(request).not.toHaveBeenCalled();
-    },
-  );
+    { name: 'null', entries: [null] },
+    { name: 'a hole', entries: Array.from({ length: 1 }) },
+  ])('error: InvalidTransactionPlanError for $name entry before RPC', async ({ entries }) => {
+    const { client, request } = createMockClient(base);
+    await expect(
+      prepareMidnightSupplyCollateralBatch(client, {
+        ...params,
+        collateralSupplies:
+          entries as unknown as MidnightSupplyCollateralBatchPlanParams['collateralSupplies'],
+      }),
+    ).rejects.toMatchObject({
+      constructor: InvalidTransactionPlanError,
+      path: '$.collateralSupplies[0]',
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
 
-  test("behavior: stores the market checked before the RPC awaits", async () => {
+  test('behavior: stores the market checked before the RPC awaits', async () => {
     const { client, request } = clientWith();
     const mutable = {
       ...MarketUtils.toStruct(midnightTwoCollateralMarket),
@@ -440,42 +411,42 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       market: mutable,
     });
     const step = plan.steps.at(-1);
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     expect(step.action.inputs.market).toEqual(checked);
   });
 
   test.each([
     {
-      name: "a negative amount",
+      name: 'a negative amount',
       changes: { collateralSupplies: [{ collateralIndex: 0n, assets: -1n }] },
       error: NonPositiveInputError,
     },
     {
-      name: "an expired expiresAt",
+      name: 'an expired expiresAt',
       changes: { expiresAt: 999 },
       error: ExpiredDeadlineError,
     },
     {
-      name: "the zero account",
+      name: 'the zero account',
       changes: { account: zeroAddress },
       error: ZeroAccountError,
     },
     {
-      name: "a market on another chain",
+      name: 'a market on another chain',
       changes: { market: new MarketParams({ ...market, chainId: mainnet.id }) },
       error: ChainIdMismatchError,
     },
     {
-      name: "a market gate that cannot be ABI-encoded",
+      name: 'a market gate that cannot be ABI-encoded',
       changes: {
         market: {
           ...MarketUtils.toStruct(market),
-          enterGate: "0x01",
+          enterGate: '0x01',
         } as unknown as MarketParams,
       },
       error: MidnightCalldataEncodingError,
     },
-  ])("error: rejects $name before any request", async ({ changes, error }) => {
+  ])('error: rejects $name before any request', async ({ changes, error }) => {
     const { client, request } = createMockClient(base);
     await expect(
       prepareMidnightSupplyCollateralBatch(client, { ...params, ...changes }),
@@ -499,7 +470,7 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
         mockRead(handle, {
           address: token,
           abi: erc20Abi,
-          functionName: "allowance",
+          functionName: 'allowance',
           result: maxUint256,
         });
       }
@@ -518,66 +489,58 @@ describe("prepareMidnightSupplyCollateralBatch", () => {
       }
       await expect(prepared).rejects.toMatchObject({
         constructor: error,
-        field: "collateralSupplies.length",
+        field: 'collateralSupplies.length',
       });
       expect(handle.request).not.toHaveBeenCalled();
     },
   );
 
-  test("behavior: keeps the expiry and calldata origin through restore and build", async () => {
-    const plan = await prepare({ calldataOrigin: "0x1234" });
+  test('behavior: keeps the expiry and calldata origin through restore and build', async () => {
+    const plan = await prepare({ calldataOrigin: '0x1234' });
     expect(plan.expiresAt).toBe(1_600);
-    expect(plan.calldataOrigin).toBe("0x1234");
+    expect(plan.calldataOrigin).toBe('0x1234');
     const step = plan.steps.at(-1);
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
-    const [tx] = buildTransactions(
-      parseTransactionPlan(serializeTransactionPlan(plan)),
-    );
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
+    const [tx] = buildTransactions(parseTransactionPlan(serializeTransactionPlan(plan)));
     assert(tx);
-    expect(tx.data.endsWith("1234")).toBe(true);
+    expect(tx.data.endsWith('1234')).toBe(true);
     expect(tx.data.slice(0, -4)).toBe(
       buildTransactions({ ...plan, calldataOrigin: undefined })[0]?.data,
     );
   });
 
-  test("error: [INV-05] ChainIdMismatchError for another RPC chain before any read", async () => {
+  test('error: [INV-05] ChainIdMismatchError for another RPC chain before any read', async () => {
     const { client, request } = createMockClient(base);
     request.mockResolvedValueOnce(numberToHex(mainnet.id));
-    await expect(
-      prepareMidnightSupplyCollateralBatch(client, params),
-    ).rejects.toBeInstanceOf(ChainIdMismatchError);
-    expect(request.mock.calls.map(([call]) => call.method)).toEqual([
-      "eth_chainId",
-    ]);
+    await expect(prepareMidnightSupplyCollateralBatch(client, params)).rejects.toBeInstanceOf(
+      ChainIdMismatchError,
+    );
+    expect(request.mock.calls.map(([call]) => call.method)).toEqual(['eth_chainId']);
   });
 
-  test("error: rejects missing Midnight core code before reading allowances", async () => {
+  test('error: rejects missing Midnight core code before reading allowances', async () => {
     const { client, request } = clientWith();
     const defaultRequest = request.getMockImplementation();
     assert(defaultRequest);
     request.mockImplementation(async (args) => {
-      if (args.method === "eth_getCode" && args.params?.[0] === midnight) {
-        return "0x";
+      if (args.method === 'eth_getCode' && args.params?.[0] === midnight) {
+        return '0x';
       }
       return defaultRequest(args);
     });
-    await expect(
-      prepareMidnightSupplyCollateralBatch(client, params),
-    ).rejects.toMatchObject({
+    await expect(prepareMidnightSupplyCollateralBatch(client, params)).rejects.toMatchObject({
       constructor: MissingContractCodeError,
-      role: "midnight",
+      role: 'midnight',
     });
-    expect(request.mock.calls.map(([args]) => args.method)).not.toContain(
-      "eth_call",
-    );
+    expect(request.mock.calls.map(([args]) => args.method)).not.toContain('eth_call');
   });
 });
 
-describe("parseTransactionPlan with Midnight collateral supply batches", () => {
+describe('parseTransactionPlan with Midnight collateral supply batches', () => {
   async function storedWith(overrides: Record<string, unknown>) {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     return serializeTransactionPlan({
       ...plan,
       steps: [
@@ -592,10 +555,10 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     } as typeof plan);
   }
 
-  test("error: a directly built step with reversed collateral cannot switch the supplied tokens", async () => {
+  test('error: a directly built step with reversed collateral cannot switch the supplied tokens', async () => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     const stored = step.action.inputs.market;
     const reversed = {
       ...step,
@@ -612,12 +575,10 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     };
     const build = () => buildTransactions({ ...plan, steps: [reversed] });
     expect(build).toThrow(InvalidTransactionPlanError);
-    expect(build).toThrow(
-      expect.objectContaining({ path: "$.inputs.market.collateralParams" }),
-    );
+    expect(build).toThrow(expect.objectContaining({ path: '$.inputs.market.collateralParams' }));
   });
 
-  test("error: DuplicateMidnightCollateralIndexError when a restored recipe repeats an index", async () => {
+  test('error: DuplicateMidnightCollateralIndexError when a restored recipe repeats an index', async () => {
     const restored = parseTransactionPlan(
       await storedWith({
         collateralSupplies: [
@@ -626,24 +587,22 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
         ],
       }),
     );
-    expect(() => buildTransactions(restored)).toThrow(
-      DuplicateMidnightCollateralIndexError,
-    );
+    expect(() => buildTransactions(restored)).toThrow(DuplicateMidnightCollateralIndexError);
   });
 
-  test("error: a directly built step whose entry has no collateral index cannot fall back to the first collateral", async () => {
+  test('error: a directly built step whose entry has no collateral index cannot fall back to the first collateral', async () => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     const stripped = {
       ...step,
       action: {
         ...step.action,
         inputs: {
           ...step.action.inputs,
-          collateralSupplies: step.action.inputs.collateralSupplies.map(
-            ({ assets }) => ({ assets }),
-          ),
+          collateralSupplies: step.action.inputs.collateralSupplies.map(({ assets }) => ({
+            assets,
+          })),
         },
       },
     };
@@ -655,15 +614,15 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     expect(build).toThrow(
       expect.objectContaining({
         constructor: InvalidBigIntInputError,
-        field: "inputs.collateralSupplies[0].collateralIndex",
+        field: 'inputs.collateralSupplies[0].collateralIndex',
       }),
     );
   });
 
-  test("error: InvalidTransactionPlanError when a restored entry has no collateral index", async () => {
+  test('error: InvalidTransactionPlanError when a restored entry has no collateral index', async () => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     const stored = serializeTransactionPlan({
       ...plan,
       steps: [
@@ -683,20 +642,20 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     expect(parse).toThrow(InvalidTransactionPlanError);
     expect(parse).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.inputs.collateralSupplies[0].collateralIndex",
+        path: '$.steps[0].action.inputs.collateralSupplies[0].collateralIndex',
       }),
     );
   });
 
   test.each([
-    { name: "null", entry: null },
-    { name: "a hole", entry: undefined },
+    { name: 'null', entry: null },
+    { name: 'a hole', entry: undefined },
   ])(
-    "error: a directly built step with a $name entry throws InvalidTransactionPlanError",
+    'error: a directly built step with a $name entry throws InvalidTransactionPlanError',
     async ({ entry }) => {
       const plan = await prepare();
       const step = plan.steps[0];
-      assert(step?.action.type === "midnightSupplyCollateralBatch");
+      assert(step?.action.type === 'midnightSupplyCollateralBatch');
       const collateralSupplies = [...step.action.inputs.collateralSupplies];
       if (entry === null) {
         collateralSupplies[0] = entry as never;
@@ -712,22 +671,18 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
       };
       const build = () => buildTransactions({ ...plan, steps: [malformed] });
       expect(build).toThrow(InvalidTransactionPlanError);
-      expect(build).toThrow(
-        expect.objectContaining({ path: "$.inputs.collateralSupplies[0]" }),
-      );
+      expect(build).toThrow(expect.objectContaining({ path: '$.inputs.collateralSupplies[0]' }));
     },
   );
 
-  test("behavior: a saved recipe restores to its committed calldata", (context) => {
+  test('behavior: a saved recipe restores to its committed calldata', (context) => {
     const [tx] = buildTransactions(parseTransactionPlan(savedSupplyBatch));
     assert(tx);
-    context
-      .expect({
-        to: tx.to,
-        value: tx.value,
-        data: tx.data,
-      })
-      .toMatchInlineSnapshot(`
+    context.expect({
+      to: tx.to,
+      value: tx.value,
+      data: tx.data,
+    }).toMatchInlineSnapshot(`
       {
         "data": "0xac9650d8000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000032000000000000000000000000000000000000000000000000000000000000002a432292d960000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000c8000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000002105000000000000000000000000adedd8ab6de832766fedf0fac4992e5c4d3ea18a0000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000007d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000070000000000000000000000000000000000000000000000000000aaf96eb9d0d000000000000000000000000000000000000000000000000000003782dace9d90000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000071000000000000000000000000000000000000000000000000000aaf96eb9d0d000000000000000000000000000000000000000000000000000003782dace9d9000000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002a432292d96000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000002105000000000000000000000000adedd8ab6de832766fedf0fac4992e5c4d3ea18a0000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000007d0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000070000000000000000000000000000000000000000000000000000aaf96eb9d0d000000000000000000000000000000000000000000000000000003782dace9d90000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000071000000000000000000000000000000000000000000000000000aaf96eb9d0d000000000000000000000000000000000000000000000000000003782dace9d90000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000",
         "to": "0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A",
@@ -736,10 +691,10 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     `);
   });
 
-  test("error: InvalidTransactionPlanError for a signature reference", async () => {
+  test('error: InvalidTransactionPlanError for a signature reference', async () => {
     const plan = await prepare();
     const step = plan.steps[0];
-    assert(step?.action.type === "midnightSupplyCollateralBatch");
+    assert(step?.action.type === 'midnightSupplyCollateralBatch');
     const action = { ...step.action, signatureRequestIds: {} };
     const stored = serializeTransactionPlan({
       ...plan,
@@ -747,60 +702,50 @@ describe("parseTransactionPlan with Midnight collateral supply batches", () => {
     });
     expect(() => parseTransactionPlan(stored)).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.signatureRequestIds",
+        path: '$.steps[0].action.signatureRequestIds',
       }),
     );
     expect(() =>
-      validateMidnightSupplyCollateralBatchPlanAction(
-        action,
-        "$.steps[0].action",
-      ),
+      validateMidnightSupplyCollateralBatchPlanAction(action, '$.steps[0].action'),
     ).toThrow(
       expect.objectContaining({
-        path: "$.steps[0].action.signatureRequestIds",
-        reason: "Midnight steps do not consume signatures",
+        path: '$.steps[0].action.signatureRequestIds',
+        reason: 'Midnight steps do not consume signatures',
       }),
     );
   });
 
   test.each([
-    [{ collateralSupplies: {} }, "collateralSupplies"],
-    [{ collateralSupplies: [null] }, "collateralSupplies[0]"],
+    [{ collateralSupplies: {} }, 'collateralSupplies'],
+    [{ collateralSupplies: [null] }, 'collateralSupplies[0]'],
     [
       { collateralSupplies: [{ collateralIndex: 2n, assets: 1n }] },
-      "collateralSupplies[0].collateralIndex",
+      'collateralSupplies[0].collateralIndex',
     ],
     [
-      { collateralSupplies: [{ collateralIndex: "0", assets: 1n }] },
-      "collateralSupplies[0].collateralIndex",
+      { collateralSupplies: [{ collateralIndex: '0', assets: 1n }] },
+      'collateralSupplies[0].collateralIndex',
     ],
     [
       {
         collateralSupplies: [{ collateralIndex: 0n, assets: maxUint128 + 1n }],
       },
-      "collateralSupplies[0].assets",
+      'collateralSupplies[0].assets',
     ],
-    [
-      { market: { ...MarketUtils.toStruct(market), chainId: 1n } },
-      "market.chainId",
-    ],
+    [{ market: { ...MarketUtils.toStruct(market), chainId: 1n } }, 'market.chainId'],
     [
       {
         market: {
           ...MarketUtils.toStruct(market),
-          collateralParams: [
-            ...MarketUtils.toStruct(market).collateralParams,
-          ].reverse(),
+          collateralParams: [...MarketUtils.toStruct(market).collateralParams].reverse(),
         },
       },
-      "market.collateralParams",
+      'market.collateralParams',
     ],
-  ])("error: InvalidTransactionPlanError for %s", async (overrides, field) => {
+  ])('error: InvalidTransactionPlanError for %s', async (overrides, field) => {
     const json = await storedWith(overrides);
     const parse = () => parseTransactionPlan(json);
     expect(parse).toThrow(InvalidTransactionPlanError);
-    expect(parse).toThrow(
-      expect.objectContaining({ path: `$.steps[0].action.inputs.${field}` }),
-    );
+    expect(parse).toThrow(expect.objectContaining({ path: `$.steps[0].action.inputs.${field}` }));
   });
 });

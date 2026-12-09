@@ -5,20 +5,21 @@
  * client with `morphoViemExtension()` to expose the `client.morpho` namespace.
  */
 
-import { type Address, createWalletClient, http, parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { morphoViemExtension } from "../src/client/index.js";
+import { type Address, createWalletClient, http, parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+
+import { morphoViemExtension } from '../src/client/index.js';
 
 // Example vault address
-const VAULT_ADDRESS: Address = "0xbeeff2C5bF38f90e3482a8b19F12E5a6D2FCa757"; // Example vault address
-const USER_ADDRESS: Address = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"; // Example user address
+const VAULT_ADDRESS: Address = '0xbeeff2C5bF38f90e3482a8b19F12E5a6D2FCa757'; // Example vault address
+const USER_ADDRESS: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266'; // Example user address
 
 async function main() {
   if (!VAULT_ADDRESS) {
-    throw new Error("VAULT_ADDRESS is required");
+    throw new Error('VAULT_ADDRESS is required');
   }
   if (!USER_ADDRESS) {
-    throw new Error("USER_ADDRESS is required");
+    throw new Error('USER_ADDRESS is required');
   }
 
   // Create wallet client
@@ -30,8 +31,8 @@ async function main() {
   // Extend the viem client with the Morpho namespace
   const morpho = walletClient.extend(morphoViemExtension()).morpho;
 
-  console.log("🔷 Morpho SDK Example - viem extension");
-  console.log("====================================\n");
+  console.log('🔷 Morpho SDK Example - viem extension');
+  console.log('====================================\n');
   console.log(`Chain: ${mainnet.name} (${mainnet.id})`);
   console.log(`Vault: ${VAULT_ADDRESS}\n`);
 
@@ -39,8 +40,8 @@ async function main() {
   const vault = morpho.vaultV2(VAULT_ADDRESS, mainnet.id);
 
   // Example 1: Create a deposit transaction
-  console.log("📥 Creating deposit transaction...");
-  const depositAmount = parseUnits("1", 18); // 1 token (18 decimals)
+  console.log('📥 Creating deposit transaction...');
+  const depositAmount = parseUnits('1', 18); // 1 token (18 decimals)
   const vaultData = await vault.getData();
   const deposit = vault.deposit({
     amount: depositAmount,
@@ -49,14 +50,14 @@ async function main() {
   });
   const depositTx = deposit.buildTx();
 
-  console.log("Deposit transaction:", {
+  console.log('Deposit transaction:', {
     to: depositTx.to,
     data: depositTx.data,
     value: depositTx.value,
   });
 
   // Get requirements (e.g., ERC20 approval)
-  console.log("\n📋 Checking requirements...");
+  console.log('\n📋 Checking requirements...');
   const requirements = await deposit.getRequirements();
   console.log(`Found ${requirements.length} requirement(s)`);
   requirements.forEach((req, index) => {
@@ -64,8 +65,8 @@ async function main() {
   });
 
   // Example 2: Create a withdraw transaction
-  console.log("\n📤 Creating withdraw transaction...");
-  const withdrawAmount = parseUnits("1", 18); // 1 token
+  console.log('\n📤 Creating withdraw transaction...');
+  const withdrawAmount = parseUnits('1', 18); // 1 token
   const withdraw = vault.withdraw({
     amount: withdrawAmount,
     userAddress: USER_ADDRESS,
@@ -73,47 +74,45 @@ async function main() {
   });
   const withdrawTx = withdraw.buildTx();
 
-  console.log("Withdraw transaction:", {
+  console.log('Withdraw transaction:', {
     to: withdrawTx.to,
     data: withdrawTx.data,
     value: withdrawTx.value,
   });
 
   // Example 3: Create a redeem transaction
-  console.log("\n💱 Creating redeem transaction...");
-  const redeemShares = parseUnits("1", 18); // 1 share
+  console.log('\n💱 Creating redeem transaction...');
+  const redeemShares = parseUnits('1', 18); // 1 share
   const redeem = vault.redeem({
     shares: redeemShares,
     userAddress: USER_ADDRESS,
   });
   const redeemTx = redeem.buildTx();
 
-  console.log("Redeem transaction:", {
+  console.log('Redeem transaction:', {
     to: redeemTx.to,
     data: redeemTx.data,
     value: redeemTx.value,
   });
 
   // Example 4: Get vault data
-  console.log("\n📊 Fetching vault data...");
+  console.log('\n📊 Fetching vault data...');
   const fetchedVaultData = await vault.getData();
-  console.log("Vault data:", {
+  console.log('Vault data:', {
     address: fetchedVaultData.address,
     asset: fetchedVaultData.asset,
   });
 
-  console.log("\n✅ Examples completed successfully!");
-  console.log(
-    "\n💡 Note: These are example transactions. To actually send them:",
-  );
+  console.log('\n✅ Examples completed successfully!');
+  console.log('\n💡 Note: These are example transactions. To actually send them:');
 }
 
 main()
   .then(() => {
-    console.log("\n✨ Done!");
+    console.log('\n✨ Done!');
     process.exit(0);
   })
   .catch((error) => {
-    console.error("\n❌ Error:", error);
+    console.error('\n❌ Error:', error);
     process.exit(1);
   });

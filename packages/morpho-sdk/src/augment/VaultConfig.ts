@@ -1,9 +1,9 @@
-import { VaultConfig as BlueVaultConfig } from "@morpho-org/blue-sdk";
-import { fetchVaultConfig } from "@morpho-org/blue-sdk-viem";
+import { VaultConfig as BlueVaultConfig } from '@morpho-org/blue-sdk';
+import { fetchVaultConfig } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace VaultConfig {
-    let fetch: typeof fetchVaultConfig;
+    export let fetch: typeof fetchVaultConfig;
   }
 }
 

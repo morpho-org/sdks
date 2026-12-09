@@ -1,5 +1,6 @@
-import { type Address, ethAddress, getAddress, type Hex } from "viem";
-import type { AccountAssetChanges, AssetChange } from "../types.js";
+import { type Address, ethAddress, getAddress, type Hex } from 'viem';
+
+import type { AccountAssetChanges, AssetChange } from '../types.js';
 
 /**
  * A single signed contribution to one account's balance for one token.
@@ -31,9 +32,7 @@ export interface AssetChangeEntry {
  * @internal
  */
 export function normalizeAssetToken(address: Hex): Address {
-  return address.toLowerCase() === ethAddress
-    ? ethAddress
-    : getAddress(address);
+  return address.toLowerCase() === ethAddress ? ethAddress : getAddress(address);
 }
 
 // Locale-independent byte-order compare on lowercased hex, matching `sortTransfers`.
@@ -55,9 +54,7 @@ const compareAddress = (a: Address, b: Address) => {
  * @returns One {@link AccountAssetChanges} per account with a non-zero change.
  * @internal
  */
-export function groupAssetChanges(
-  entries: AssetChangeEntry[],
-): AccountAssetChanges[] {
+export function groupAssetChanges(entries: AssetChangeEntry[]): AccountAssetChanges[] {
   const byAccount = new Map<Address, Map<Address, AssetChange>>();
   for (const entry of entries) {
     if (entry.diff === 0n) {

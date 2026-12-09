@@ -1,3 +1,5 @@
+import type { Address, Client } from 'viem';
+
 import {
   AccrualVaultV2MidnightAdapter,
   type BigIntish,
@@ -7,30 +9,21 @@ import {
   UnknownOfFactory,
   type VaultV2MidnightAdapter,
   VaultV2MidnightAdapter as VaultV2MidnightAdapterEntity,
-} from "@morpho-org/blue-sdk";
-import { midnightCoreReadAbi } from "@morpho-org/morpho-ts/abis/midnight";
-import type { Address, Client } from "viem";
-import { getBlock, getChainId, readContract } from "viem/actions";
-import { midnightAdapterAbi, midnightAdapterFactoryAbi } from "../../abis.js";
-import { readDeploylessContract } from "../../deployless.js";
-import {
-  isUnknownOfFactoryError,
-  UnresolvedBlockNumberError,
-} from "../../error.js";
+} from '@morpho-org/blue-sdk';
+import { midnightCoreReadAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { getBlock, getChainId, readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters, FetchParameters } from '../../types.js';
+
+import { midnightAdapterAbi, midnightAdapterFactoryAbi } from '../../abis.js';
+import { readDeploylessContract } from '../../deployless.js';
+import { isUnknownOfFactoryError, UnresolvedBlockNumberError } from '../../error.js';
 import {
   abi as queryAbi,
   code as queryCode,
   deployedCode as queryDeployedCode,
-} from "../../queries/vault-v2/GetVaultV2MidnightAdapter.js";
-import type {
-  DeploylessFetchParameters,
-  FetchParameters,
-} from "../../types.js";
-import {
-  catchRevertOnly,
-  isTransportError,
-  readContractRestructured,
-} from "../../utils.js";
+} from '../../queries/vault-v2/GetVaultV2MidnightAdapter.js';
+import { catchRevertOnly, isTransportError, readContractRestructured } from '../../utils.js';
 
 type MidnightAdapterResponseMarket = {
   readonly id: Hash;
@@ -80,10 +73,7 @@ type MidnightAccrualAdapterResponseMarket = {
  * @param data - Adapter configuration and market data.
  * @returns The Vault V2 Midnight adapter.
  */
-export function toVaultV2MidnightAdapter(
-  address: Address,
-  data: MidnightAdapterResponse,
-) {
+export function toVaultV2MidnightAdapter(address: Address, data: MidnightAdapterResponse) {
   return new VaultV2MidnightAdapterEntity({
     address,
     parentVault: data.parentVault,
@@ -91,9 +81,7 @@ export function toVaultV2MidnightAdapter(
     asset: data.asset,
     midnight: data.midnight,
     marketIds: data.markets.map(({ id }) => id),
-    marketData: Object.fromEntries(
-      data.markets.map(({ id, marketData }) => [id, marketData]),
-    ),
+    marketData: Object.fromEntries(data.markets.map(({ id, marketData }) => [id, marketData])),
     durations: data.durations,
     durationAllocations: data.durationAllocations,
     enterGateFactory: data.enterGateFactory,
@@ -172,7 +160,7 @@ export function toAccrualVaultV2MidnightAdapter(
  *   250-market query: with `deployless: "force"` it errors; by default it falls back to direct reads.
  *   With `deployless: "force"`, deployless query errors propagate unmapped.
  */
-// biome-ignore lint/complexity/useMaxParams: Mirrors sibling fetchers.
+// oxlint-disable-next-line eslint/max-params -- Mirrors sibling fetchers.
 export async function fetchVaultV2MidnightAdapter(
   address: Address,
   client: Client,
@@ -191,13 +179,13 @@ export async function fetchVaultV2MidnightAdapter(
         abi: queryAbi,
         code: queryCode,
         deployedCode: queryDeployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [address, midnightAdapterFactory],
       });
 
       return toVaultV2MidnightAdapter(address, response);
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
       if (isUnknownOfFactoryError(error)) {
@@ -213,7 +201,7 @@ export async function fetchVaultV2MidnightAdapter(
       : undefined;
   const blockNumber = parameters.blockNumber ?? block?.number;
   if (blockNumber == null) {
-    throw new UnresolvedBlockNumberError(blockTag ?? "latest");
+    throw new UnresolvedBlockNumberError(blockTag ?? 'latest');
   }
   const blockParameters = { ...readParameters, blockNumber };
 
@@ -245,7 +233,7 @@ export async function fetchVaultV2MidnightAdapter(
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "durationAllocations",
+      functionName: 'durationAllocations',
       args: [BigInt(durations.length)],
     }),
     Promise.all(
@@ -254,7 +242,7 @@ export async function fetchVaultV2MidnightAdapter(
           ...blockParameters,
           address,
           abi: midnightAdapterAbi,
-          functionName: "marketIds",
+          functionName: 'marketIds',
           args: [BigInt(index)],
         }),
       ),
@@ -267,7 +255,7 @@ export async function fetchVaultV2MidnightAdapter(
         ...blockParameters,
         address,
         abi: midnightAdapterAbi,
-        functionName: "marketData",
+        functionName: 'marketData',
         args: [id],
       });
       return { id, marketData };
@@ -332,7 +320,7 @@ export async function fetchVaultV2MidnightAdapter(
  * const assets = adapter.realAssets(timestamp);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: Mirrors sibling fetchers.
+// oxlint-disable-next-line eslint/max-params -- Mirrors sibling fetchers.
 export async function fetchAccrualVaultV2MidnightAdapter(
   address: Address,
   client: Client,
@@ -351,19 +339,16 @@ export async function fetchAccrualVaultV2MidnightAdapter(
         abi: queryAbi,
         code: queryCode,
         deployedCode: queryDeployedCode,
-        functionName: "query",
+        functionName: 'query',
         args: [address, midnightAdapterFactory],
       });
 
-      return toAccrualVaultV2MidnightAdapter(
-        toVaultV2MidnightAdapter(address, response),
-        {
-          markets: response.markets,
-          lastUpdate: response.timestamp,
-        },
-      );
+      return toAccrualVaultV2MidnightAdapter(toVaultV2MidnightAdapter(address, response), {
+        markets: response.markets,
+        lastUpdate: response.timestamp,
+      });
     } catch (error) {
-      if (deployless === "force" || isTransportError(error)) {
+      if (deployless === 'force' || isTransportError(error)) {
         throw error;
       }
       if (isUnknownOfFactoryError(error)) {
@@ -372,20 +357,14 @@ export async function fetchAccrualVaultV2MidnightAdapter(
     }
   }
 
-  const {
-    blockNumber: requestedBlockNumber,
-    blockTag,
-    ...readParameters
-  } = parameters;
+  const { blockNumber: requestedBlockNumber, blockTag, ...readParameters } = parameters;
   const requestedTag = blockTag == null ? {} : { blockTag };
   const block = await getBlock(
     client,
-    requestedBlockNumber == null
-      ? requestedTag
-      : { blockNumber: requestedBlockNumber },
+    requestedBlockNumber == null ? requestedTag : { blockNumber: requestedBlockNumber },
   );
   if (block.number == null) {
-    throw new UnresolvedBlockNumberError(blockTag ?? "latest");
+    throw new UnresolvedBlockNumberError(blockTag ?? 'latest');
   }
   const blockParameters = { ...readParameters, blockNumber: block.number };
   const adapter = await fetchVaultV2MidnightAdapter(address, client, {
@@ -399,14 +378,14 @@ export async function fetchAccrualVaultV2MidnightAdapter(
           ...blockParameters,
           address: adapter.midnight,
           abi: midnightCoreReadAbi,
-          functionName: "position",
+          functionName: 'position',
           args: [id, address],
         }),
         readContractRestructured(client, {
           ...blockParameters,
           address: adapter.midnight,
           abi: midnightCoreReadAbi,
-          functionName: "marketState",
+          functionName: 'marketState',
           args: [id],
         }),
       ]);
@@ -443,74 +422,74 @@ function fetchMidnightAdapterState(
       ...blockParameters,
       address: midnightAdapterFactory,
       abi: midnightAdapterFactoryAbi,
-      functionName: "isCreated",
+      functionName: 'isCreated',
       args: [address],
     }).catch(catchRevertOnly(false)),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "parentVault",
+      functionName: 'parentVault',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "asset",
+      functionName: 'asset',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "skimRecipient",
+      functionName: 'skimRecipient',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "midnight",
+      functionName: 'midnight',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "enterGateFactory",
+      functionName: 'enterGateFactory',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "maxTtm",
+      functionName: 'maxTtm',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "minNetBuyRate",
+      functionName: 'minNetBuyRate',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "maxNetSellRate",
+      functionName: 'maxNetSellRate',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "shortfallAllowance",
+      functionName: 'shortfallAllowance',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "durations",
+      functionName: 'durations',
     }),
     readContract(client, {
       ...blockParameters,
       address,
       abi: midnightAdapterAbi,
-      functionName: "marketIdsLength",
+      functionName: 'marketIdsLength',
     }),
   ]);
 }

@@ -1,11 +1,8 @@
-import {
-  type Address,
-  type ChainId,
-  getChainAddress,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import type { TypedDataDefinition } from "viem";
-import { Permit2ExpirationOutOfRangeError } from "../error.js";
+import type { TypedDataDefinition } from 'viem';
+
+import { type Address, type ChainId, getChainAddress, MathLib } from '@morpho-org/blue-sdk';
+
+import { Permit2ExpirationOutOfRangeError } from '../error.js';
 
 /** Message fields for Permit2 allowance typed data. */
 export interface Permit2PermitArgs {
@@ -29,15 +26,15 @@ export interface Permit2TransferFromArgs {
 
 const permit2PermitTypes = {
   PermitSingle: [
-    { name: "details", type: "PermitDetails" },
-    { name: "spender", type: "address" },
-    { name: "sigDeadline", type: "uint256" },
+    { name: 'details', type: 'PermitDetails' },
+    { name: 'spender', type: 'address' },
+    { name: 'sigDeadline', type: 'uint256' },
   ],
   PermitDetails: [
-    { name: "token", type: "address" },
-    { name: "amount", type: "uint160" },
-    { name: "expiration", type: "uint48" },
-    { name: "nonce", type: "uint48" },
+    { name: 'token', type: 'address' },
+    { name: 'amount', type: 'uint160' },
+    { name: 'expiration', type: 'uint48' },
+    { name: 'nonce', type: 'uint48' },
   ],
 };
 
@@ -70,7 +67,7 @@ const permit2PermitTypes = {
 export const getPermit2PermitTypedData = (
   args: Permit2PermitArgs,
   chainId: ChainId,
-): TypedDataDefinition<typeof permit2PermitTypes, "PermitSingle"> => {
+): TypedDataDefinition<typeof permit2PermitTypes, 'PermitSingle'> => {
   if (
     args.expiration != null &&
     (!Number.isInteger(args.expiration) ||
@@ -82,9 +79,9 @@ export const getPermit2PermitTypedData = (
 
   return {
     domain: {
-      name: "Permit2",
+      name: 'Permit2',
       chainId: chainId,
-      verifyingContract: getChainAddress(chainId, "permit2"),
+      verifyingContract: getChainAddress(chainId, 'permit2'),
     },
     types: {
       PermitSingle: permit2PermitTypes.PermitSingle.map((field) => ({
@@ -99,29 +96,26 @@ export const getPermit2PermitTypedData = (
         token: args.erc20,
         amount: MathLib.min(args.allowance, MathLib.MAX_UINT_160),
         // An unlimited expiration most closely mimics a standard approval.
-        expiration:
-          args.expiration == null
-            ? MathLib.MAX_UINT_48
-            : BigInt(args.expiration),
+        expiration: args.expiration == null ? MathLib.MAX_UINT_48 : BigInt(args.expiration),
         nonce: args.nonce,
       },
       spender: args.spender,
       sigDeadline: args.deadline,
     },
-    primaryType: "PermitSingle",
+    primaryType: 'PermitSingle',
   };
 };
 
 const permit2TransferFromTypes = {
   PermitTransferFrom: [
-    { name: "permitted", type: "TokenPermissions" },
-    { name: "spender", type: "address" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
+    { name: 'permitted', type: 'TokenPermissions' },
+    { name: 'spender', type: 'address' },
+    { name: 'nonce', type: 'uint256' },
+    { name: 'deadline', type: 'uint256' },
   ],
   TokenPermissions: [
-    { name: "token", type: "address" },
-    { name: "amount", type: "uint256" },
+    { name: 'token', type: 'address' },
+    { name: 'amount', type: 'uint256' },
   ],
 };
 
@@ -153,23 +147,18 @@ const permit2TransferFromTypes = {
 export const getPermit2TransferFromTypedData = (
   args: Permit2TransferFromArgs,
   chainId: ChainId,
-): TypedDataDefinition<
-  typeof permit2TransferFromTypes,
-  "PermitTransferFrom"
-> => {
+): TypedDataDefinition<typeof permit2TransferFromTypes, 'PermitTransferFrom'> => {
   return {
     domain: {
-      name: "Permit2",
+      name: 'Permit2',
       chainId,
-      verifyingContract: getChainAddress(chainId, "permit2"),
+      verifyingContract: getChainAddress(chainId, 'permit2'),
     },
     types: {
-      PermitTransferFrom: permit2TransferFromTypes.PermitTransferFrom.map(
-        (field) => ({ ...field }),
-      ),
-      TokenPermissions: permit2TransferFromTypes.TokenPermissions.map(
-        (field) => ({ ...field }),
-      ),
+      PermitTransferFrom: permit2TransferFromTypes.PermitTransferFrom.map((field) => ({
+        ...field,
+      })),
+      TokenPermissions: permit2TransferFromTypes.TokenPermissions.map((field) => ({ ...field })),
     },
     message: {
       permitted: {
@@ -180,6 +169,6 @@ export const getPermit2TransferFromTypedData = (
       nonce: args.nonce,
       deadline: args.deadline,
     },
-    primaryType: "PermitTransferFrom",
+    primaryType: 'PermitTransferFrom',
   };
 };

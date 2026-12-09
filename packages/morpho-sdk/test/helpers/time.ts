@@ -4,10 +4,7 @@
  * The override is restored before the JavaScript event loop can yield, so concurrent async tests
  * can use different fork timestamps without sharing a fake clock across RPC calls.
  */
-export const withChainTimestamp = <result>(
-  timestamp: bigint,
-  callback: () => result,
-): result => {
+export const withChainTimestamp = <result>(timestamp: bigint, callback: () => result): result => {
   const dateNow = Date.now;
   Date.now = () => Number(timestamp) * 1_000;
 

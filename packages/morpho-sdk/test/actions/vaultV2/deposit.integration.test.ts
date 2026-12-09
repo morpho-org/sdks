@@ -1,19 +1,17 @@
-import { MathLib } from "@morpho-org/blue-sdk";
-import { parseUnits } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect } from "vitest";
-import {
-  isRequirementApproval,
-  morphoViemExtension,
-} from "../../../src/index.js";
-import { SteakhouseUsdcVaultV1 } from "../../fixtures/vaultV1.js";
-import { KeyrockUsdcVaultV2 } from "../../fixtures/vaultV2.js";
-import { testInvariants } from "../../helpers/invariants.js";
-import { vaultBundlesV1Test as test } from "../../helpers/vaultBundlesV1.js";
+import { MathLib } from '@morpho-org/blue-sdk';
+import { parseUnits } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect } from 'vitest';
 
-describe("DepositVaultV2", () => {
-  test("should deposit 1K USDC in vaultV2", async ({ client }) => {
-    const amount = parseUnits("1000", 6);
+import { isRequirementApproval, morphoViemExtension } from '../../../src/index.js';
+import { SteakhouseUsdcVaultV1 } from '../../fixtures/vaultV1.js';
+import { KeyrockUsdcVaultV2 } from '../../fixtures/vaultV2.js';
+import { testInvariants } from '../../helpers/invariants.js';
+import { vaultBundlesV1Test as test } from '../../helpers/vaultBundlesV1.js';
+
+describe('DepositVaultV2', () => {
+  test('should deposit 1K USDC in vaultV2', async ({ client }) => {
+    const amount = parseUnits('1000', 6);
     await client.deal({
       erc20: KeyrockUsdcVaultV2.asset,
       amount: amount,
@@ -43,10 +41,10 @@ describe("DepositVaultV2", () => {
 
         const approveTx = requirements[0];
         if (!approveTx) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         if (!isRequirementApproval(approveTx)) {
-          throw new Error("Approve transaction is not an approval transaction");
+          throw new Error('Approve transaction is not an approval transaction');
         }
 
         await client.sendTransaction(approveTx);
@@ -54,27 +52,15 @@ describe("DepositVaultV2", () => {
       },
     });
 
-    expect(finalState.userAssetBalance).toEqual(
-      initialState.userAssetBalance - amount,
-    );
-    expect(finalState.morphoAssetBalance).toEqual(
-      initialState.morphoAssetBalance + amount,
-    );
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalState.userAssetBalance).toEqual(initialState.userAssetBalance - amount);
+    expect(finalState.morphoAssetBalance).toEqual(initialState.morphoAssetBalance + amount);
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
   });
 
-  test("behavior: pays the exact referral fee and deposits only net assets", async ({
-    client,
-  }) => {
-    const amount = parseUnits("1000", 6);
+  test('behavior: pays the exact referral fee and deposits only net assets', async ({ client }) => {
+    const amount = parseUnits('1000', 6);
     const referralFeePct = MathLib.WAD / 10n;
-    const referralFeeAssets = MathLib.mulDivDown(
-      amount,
-      referralFeePct,
-      MathLib.WAD,
-    );
+    const referralFeeAssets = MathLib.mulDivDown(amount, referralFeePct, MathLib.WAD);
     const netAssets = amount - referralFeeAssets;
     const referralFeeRecipient = SteakhouseUsdcVaultV1.address;
     await client.deal({
@@ -110,7 +96,7 @@ describe("DepositVaultV2", () => {
         const requirements = await deposit.getRequirements();
         const approveTx = requirements[0];
         if (!isRequirementApproval(approveTx)) {
-          throw new Error("Approve transaction not found");
+          throw new Error('Approve transaction not found');
         }
         await client.sendTransaction(approveTx);
         await client.sendTransaction(deposit.buildTx());
@@ -121,18 +107,10 @@ describe("DepositVaultV2", () => {
       owner: referralFeeRecipient,
     });
 
-    expect(finalReferralBalance - initialReferralBalance).toBe(
-      referralFeeAssets,
-    );
-    expect(finalState.userAssetBalance).toBe(
-      initialState.userAssetBalance - amount,
-    );
-    expect(finalState.morphoAssetBalance).toBe(
-      initialState.morphoAssetBalance + netAssets,
-    );
-    expect(finalState.userSharesBalance).toBeGreaterThan(
-      initialState.userSharesBalance,
-    );
+    expect(finalReferralBalance - initialReferralBalance).toBe(referralFeeAssets);
+    expect(finalState.userAssetBalance).toBe(initialState.userAssetBalance - amount);
+    expect(finalState.morphoAssetBalance).toBe(initialState.morphoAssetBalance + netAssets);
+    expect(finalState.userSharesBalance).toBeGreaterThan(initialState.userSharesBalance);
     expect(finalState.userSharesBalanceInAssets).toBe(netAssets - 1n);
   });
 });

@@ -1,28 +1,25 @@
-import { type Address, Eip5267Domain, Token } from "@morpho-org/blue-sdk";
-import { getPermitTypedData } from "@morpho-org/blue-sdk-viem";
-import { deepFreeze, Time } from "@morpho-org/morpho-ts";
-import { maxUint256, type WalletClient, zeroHash } from "viem";
-import { signAndVerifyTypedData } from "../../../helpers/signAndVerifyTypedData.js";
-import {
-  validateDeadline,
-  validateUserAddress,
-} from "../../../helpers/validate.js";
-import { validateRequirementSpender } from "../../../helpers/validateRequirementSpender.js";
+import { type Address, Eip5267Domain, Token } from '@morpho-org/blue-sdk';
+import { getPermitTypedData } from '@morpho-org/blue-sdk-viem';
+import { deepFreeze, Time } from '@morpho-org/morpho-ts';
+import { maxUint256, type WalletClient, zeroHash } from 'viem';
+
+import { signAndVerifyTypedData } from '../../../helpers/signAndVerifyTypedData.js';
+import { validateDeadline, validateUserAddress } from '../../../helpers/validate.js';
+import { validateRequirementSpender } from '../../../helpers/validateRequirementSpender.js';
 import {
   type Erc2612RequirementSignature,
   ExpiredDeadlineError,
   type PermitRequirementSignature,
   type ReferenceTimestampParams,
   type Requirement,
-} from "../../../types/index.js";
+} from '../../../types/index.js';
 
 /** Parameters for {@link encodeVaultSharesPermit}. */
-export interface EncodeVaultSharesPermitParams
-  extends ReferenceTimestampParams {
+export interface EncodeVaultSharesPermitParams extends ReferenceTimestampParams {
   /** Vault share token, including V1 permit-domain metadata when available. */
   readonly vault: Token;
   /** Vault generation, which selects the standard V1 or two-field V2 domain. */
-  readonly version: "vaultV1" | "vaultV2";
+  readonly version: 'vaultV1' | 'vaultV2';
   /** Registered fixed vault bundles spender. */
   readonly spender: Address;
   /** Account that owns the vault shares. */
@@ -77,15 +74,31 @@ export type VaultSharesPermitInput = Readonly<EncodeVaultSharesPermitParams> & {
  * @example
  * ```ts
  * import { encodeVaultSharesPermit } from "@morpho-org/morpho-sdk";
+ * import { erc2612Abi } from "@morpho-org/morpho-sdk/abis";
+ * import { getChainAddress } from "@morpho-org/morpho-sdk/addresses";
+ * import { fetchToken } from "@morpho-org/morpho-sdk/fetch";
+ * import { createPublicClient, http, type Account, type Chain, type Transport, type WalletClient } from "viem";
+ * import { mainnet } from "viem/chains";
  *
+ * const keyrockUsdcVaultV2 = "0x04422053aDDbc9bB2759b248B574e3FCA76Bc145";
+ * declare const walletClient: WalletClient<Transport, Chain, Account>;
+ * const owner = walletClient.account.address;
+ * const client = createPublicClient({ chain: mainnet, transport: http() });
+ * const { timestamp } = await client.getBlock();
+ * const nonce = await client.readContract({
+ *   address: keyrockUsdcVaultV2,
+ *   abi: erc2612Abi,
+ *   functionName: "nonces",
+ *   args: [owner],
+ * });
  * const requirement = encodeVaultSharesPermit({
- *   vault: vaultData,
+ *   vault: await fetchToken(keyrockUsdcVaultV2, client),
  *   version: "vaultV2",
- *   spender: vaultExitBundlesV1,
+ *   spender: getChainAddress(mainnet.id, "bundles.vaultExitBundlesV1"),
  *   owner,
- *   chainId: 1,
- *   nonce: 0n,
- *   deadline,
+ *   chainId: mainnet.id,
+ *   nonce,
+ *   deadline: timestamp + 3_600n,
  * });
  * const signature = await requirement.sign(walletClient, owner);
  * // signature satisfies PermitRequirementSignature
@@ -114,12 +127,12 @@ export const parseVaultSharesPermit = (
   const { vault: inputVault, version, spender, chainId, deadline } = input;
   const inputDomain = inputVault.eip5267Domain;
   let eip5267Domain: Eip5267Domain | undefined;
-  if (version === "vaultV2") {
+  if (version === 'vaultV2') {
     eip5267Domain = new Eip5267Domain({
       // Only the bitmap-selected fields enter Vault V2's domain separator.
-      fields: "0x0c",
-      name: "",
-      version: "",
+      fields: '0x0c',
+      name: '',
+      version: '',
       chainId: BigInt(chainId),
       verifyingContract: inputVault.address,
       salt: zeroHash,
@@ -146,7 +159,7 @@ export const parseVaultSharesPermit = (
   validateRequirementSpender({
     chainId,
     spender,
-    allowed: ["vaultExitBundlesV1", "vaultBundlesV1"],
+    allowed: ['vaultExitBundlesV1', 'vaultBundlesV1'],
   });
 
   // Validate the explicit deadline: this exported encoder can be called independently of the
@@ -182,8 +195,8 @@ export const encodeParsedVaultSharesPermit = (
     domain: { ...permitTypedData.domain },
   });
 
-  const action: Requirement<Erc2612RequirementSignature>["action"] = {
-    type: "permit",
+  const action: Requirement<Erc2612RequirementSignature>['action'] = {
+    type: 'permit',
     args: {
       spender,
       amount: maxUint256,

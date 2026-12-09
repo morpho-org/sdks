@@ -3,52 +3,38 @@ import {
   MarketParams,
   MarketUtils,
   midnightAbi,
-} from "@morpho-org/midnight-sdk";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { BASE_FORK_BLOCK, getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  type Address,
-  concatHex,
-  decodeFunctionData,
-  erc20Abi,
-  toHex,
-  zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { assert, expect } from "vitest";
+} from '@morpho-org/midnight-sdk';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { type Address, concatHex, decodeFunctionData, erc20Abi, toHex, zeroAddress } from 'viem';
+import { base } from 'viem/chains';
+import { assert, expect } from 'vitest';
+
 import {
   buildTransactions,
   parseTransactionPlan,
   prepareMidnightSupplyCollateralBatch,
   serializeTransactionPlan,
-} from "../../../src/index.js";
+} from '../../../src/index.js';
 
 const test = createViemTest(base, {
-  forkUrl:
-    process.env.BASE_RPC_URL ??
-    getErpcForkUrl(base.id, process.env.ERPC_SECRET),
+  forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_FORK_BLOCK,
   stepsTracing: false,
 });
 
-test("executes a restored Midnight collateral supply batch", async ({
-  client,
-}) => {
+test('executes a restored Midnight collateral supply batch', async ({ client }) => {
   const chainId = base.id;
   const account = client.account.address;
-  const midnight = getChainAddress(chainId, "midnight");
-  const usdc = getChainAddress(chainId, "usdc");
-  const wNative = getChainAddress(chainId, "wNative");
-  const oracle = "0x0000000000000000000000000000000000080001";
+  const midnight = getChainAddress(chainId, 'midnight');
+  const usdc = getChainAddress(chainId, 'usdc');
+  const wNative = getChainAddress(chainId, 'wNative');
+  const oracle = '0x0000000000000000000000000000000000080001';
   const block = await client.getBlock();
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      toHex(10n ** 36n, { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', toHex(10n ** 36n, { size: 32 }), '0x60005260206000f3']),
   });
   const market = new MarketParams({
     chainId,
@@ -73,7 +59,7 @@ test("executes a restored Midnight collateral supply batch", async ({
     client.readContract({
       address: token,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [account],
     });
   await client.deal({ erc20: token0, account, amount: 300n });
@@ -92,9 +78,9 @@ test("executes a restored Midnight collateral supply batch", async ({
   });
   const restored = parseTransactionPlan(serializeTransactionPlan(plan));
   expect(restored.steps.map(({ action }) => action.type)).toEqual([
-    "erc20Approval",
-    "erc20Approval",
-    "midnightSupplyCollateralBatch",
+    'erc20Approval',
+    'erc20Approval',
+    'midnightSupplyCollateralBatch',
   ]);
   expect(restored.signatureRequests).toEqual([]);
   const transactions = buildTransactions(restored);
@@ -102,9 +88,9 @@ test("executes a restored Midnight collateral supply batch", async ({
   const supply = transactions.at(-1);
   assert(supply);
   expect(supply).toMatchObject({ to: midnight, value: 0n });
-  expect(
-    decodeFunctionData({ abi: midnightAbi, data: supply.data }).functionName,
-  ).toBe("multicall");
+  expect(decodeFunctionData({ abi: midnightAbi, data: supply.data }).functionName).toBe(
+    'multicall',
+  );
 
   for (const tx of transactions) {
     const hash = await client.sendTransaction({
@@ -114,7 +100,7 @@ test("executes a restored Midnight collateral supply batch", async ({
       value: tx.value,
     });
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
   }
   const position = await fetchAccrualPosition(client, {
     marketId: MarketUtils.toId(market),
@@ -131,7 +117,5 @@ test("executes a restored Midnight collateral supply batch", async ({
     collateralSupplies: [{ collateralIndex: 0n, assets: 1n }],
     now: (await client.getBlock()).timestamp,
   });
-  expect(again.steps.map(({ action }) => action.type)).toEqual([
-    "midnightSupplyCollateralBatch",
-  ]);
+  expect(again.steps.map(({ action }) => action.type)).toEqual(['midnightSupplyCollateralBatch']);
 });

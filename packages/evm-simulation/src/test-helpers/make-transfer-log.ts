@@ -1,8 +1,10 @@
-import type { Address } from "viem";
-import { TRANSFER_TOPIC } from "../simulate/parsing/transfers.js";
-import type { RawLog } from "../types.js";
-import { encodeUint256 } from "./encode-uint256.js";
-import { padAddress } from "./pad-address.js";
+import type { Address } from 'viem';
+
+import type { RawLog } from '../types.js';
+
+import { TRANSFER_TOPIC } from '../simulate/parsing/transfers.js';
+import { encodeUint256 } from './encode-uint256.js';
+import { padAddress } from './pad-address.js';
 
 /**
  * Build a `RawLog` shaped like an ERC20 Transfer event, for use as a spec

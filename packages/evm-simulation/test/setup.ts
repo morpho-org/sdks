@@ -1,30 +1,16 @@
-import type {
-  AccrualVaultV2,
-  Market,
-  MarketId,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import {
-  InsufficientDeadSharesError,
-  validateVaultV2DeadShares,
-} from "@morpho-org/morpho-sdk";
-import { blueAbi, vaultV2FactoryAbi } from "@morpho-org/morpho-sdk/abis";
-import { getChainAddresses } from "@morpho-org/morpho-sdk/addresses";
+import type { AccrualVaultV2, Market, MarketId, MarketParams } from '@morpho-org/blue-sdk';
+
+import { InsufficientDeadSharesError, validateVaultV2DeadShares } from '@morpho-org/morpho-sdk';
+import { blueAbi, vaultV2FactoryAbi } from '@morpho-org/morpho-sdk/abis';
+import { getChainAddresses } from '@morpho-org/morpho-sdk/addresses';
 import {
   DEAD_ADDRESS,
   MIN_DEAD_SHARES,
   MIN_VAULT_V2_DEAD_ASSETS,
-} from "@morpho-org/morpho-sdk/constants";
-import {
-  fetchBlueMarket,
-  fetchBlueMarketParams,
-} from "@morpho-org/morpho-sdk/fetch";
-import {
-  type AnvilTestClient,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk/constants';
+import { fetchBlueMarket, fetchBlueMarketParams } from '@morpho-org/morpho-sdk/fetch';
+import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   erc4626Abi,
@@ -33,8 +19,8 @@ import {
   maxUint256,
   parseEventLogs,
   zeroHash,
-} from "viem";
-import { mainnet } from "viem/chains";
+} from 'viem';
+import { mainnet } from 'viem/chains';
 
 /**
  * Fork-test fixture pinned to a known `mainnet` block.
@@ -51,7 +37,7 @@ export const test = createViemTest(mainnet, {
   client: async ({ client }, use) => {
     // The test account carries EIP-7702 delegation code at this block; wipe it
     // so it behaves as a plain EOA during simulation.
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
@@ -65,7 +51,7 @@ export async function seededMarketData(
   target: MarketParams | { readonly getMarketData: () => Promise<Market> },
 ): Promise<Market> {
   const current =
-    "getMarketData" in target
+    'getMarketData' in target
       ? await target.getMarketData()
       : await fetchBlueMarket(target.id, client);
   const marketParams = current.params;
@@ -80,8 +66,8 @@ export async function seededMarketData(
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "supply",
-    args: [marketParams, 0n, MIN_DEAD_SHARES, DEAD_ADDRESS, "0x"],
+    functionName: 'supply',
+    args: [marketParams, 0n, MIN_DEAD_SHARES, DEAD_ADDRESS, '0x'],
   });
   await client.deal({ erc20: marketParams.loanToken, amount: balance });
   return fetchBlueMarket(marketParams.id, client);
@@ -91,25 +77,22 @@ export async function seededMarketData(
  * Deploys a Vault V2 with no adapters and the dead deposit required by SDK
  * builders. Use it when a test only needs idle vault assets and shares.
  */
-export async function deployIdleVaultV2(
-  client: AnvilTestClient,
-  asset: Address,
-): Promise<Address> {
+export async function deployIdleVaultV2(client: AnvilTestClient, asset: Address): Promise<Address> {
   const { vaultV2Factory } = getChainAddresses(client.chain.id);
-  if (!vaultV2Factory) throw new Error("Missing Vault V2 factory");
+  if (!vaultV2Factory) throw new Error('Missing Vault V2 factory');
   const hash = await client.writeContract({
     address: vaultV2Factory,
     abi: vaultV2FactoryAbi,
-    functionName: "createVaultV2",
+    functionName: 'createVaultV2',
     args: [client.account.address, asset, zeroHash],
   });
   const { logs } = await client.waitForTransactionReceipt({ hash });
   const [created] = parseEventLogs({
     abi: vaultV2FactoryAbi,
-    eventName: "CreateVaultV2",
+    eventName: 'CreateVaultV2',
     logs,
   });
-  if (!created) throw new Error("Missing CreateVaultV2 event");
+  if (!created) throw new Error('Missing CreateVaultV2 event');
   const vault = created.args.newVaultV2;
 
   const balance = await client.balanceOf({ erc20: asset });
@@ -124,7 +107,7 @@ export async function deployIdleVaultV2(
   await client.writeContract({
     address: vault,
     abi: erc4626Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [MIN_VAULT_V2_DEAD_ASSETS, DEAD_ADDRESS],
   });
   return vault;
@@ -152,7 +135,7 @@ export async function seededVaultData(
         const asset = await client.readContract({
           address: failing,
           abi: erc4626Abi,
-          functionName: "asset",
+          functionName: 'asset',
         });
         const balance = await client.balanceOf({ erc20: asset });
         await client.deal({ erc20: asset, amount: maxUint128 });
@@ -160,25 +143,22 @@ export async function seededVaultData(
         await client.writeContract({
           address: failing,
           abi: erc4626Abi,
-          ...(error.reason === "deadShares"
-            ? { functionName: "mint", args: [MIN_DEAD_SHARES, DEAD_ADDRESS] }
+          ...(error.reason === 'deadShares'
+            ? { functionName: 'mint', args: [MIN_DEAD_SHARES, DEAD_ADDRESS] }
             : {
-                functionName: "deposit",
+                functionName: 'deposit',
                 args: [MIN_VAULT_V2_DEAD_ASSETS, DEAD_ADDRESS],
               }),
         });
         await client.approve({ address: asset, args: [failing, 0n] });
         await client.deal({ erc20: asset, amount: balance });
       } else
-        await seededMarketData(
-          client,
-          await fetchBlueMarketParams(failing as MarketId, client),
-        );
+        await seededMarketData(client, await fetchBlueMarketParams(failing as MarketId, client));
     }
   }
   throw new InsufficientDeadSharesError({
     entity: [(await vault.getData()).address],
-    reason: "deadShares",
+    reason: 'deadShares',
     observed: 0n,
     required: MIN_DEAD_SHARES,
   });

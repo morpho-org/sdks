@@ -1,23 +1,5 @@
-import { assertNonNegative, MathLib } from "@morpho-org/morpho-ts";
-import {
-  InvalidMidnightApiQuoteTargetError,
-  InvalidMidnightApiResponseError,
-} from "../errors.js";
-import { TakeAmountsLib } from "../math/index.js";
-import { Payload } from "../signatures/Payload.js";
-import {
-  buildBookPath,
-  mapBoundBookMarket,
-  mapBoundBooks,
-  mapBoundTakeableOffers,
-  mapPriceLevels,
-  parseResponseCursor,
-  parseValidationResponse,
-  requestMidnightApi,
-  requireBigIntString,
-  requireObject,
-  requireResponseEnvelope,
-} from "./helpers.js";
+import { assertNonNegative, MathLib } from '@morpho-org/morpho-ts';
+
 import type {
   ApiBookResponse,
   ApiBooksResponse,
@@ -45,7 +27,24 @@ import type {
   MidnightApiTakeableOffersResult,
   ValidateMempoolItemsParams,
   ValidateMempoolPayloadParams,
-} from "./types.js";
+} from './types.js';
+
+import { InvalidMidnightApiQuoteTargetError, InvalidMidnightApiResponseError } from '../errors.js';
+import { TakeAmountsLib } from '../math/index.js';
+import { Payload } from '../signatures/Payload.js';
+import {
+  buildBookPath,
+  mapBoundBookMarket,
+  mapBoundBooks,
+  mapBoundTakeableOffers,
+  mapPriceLevels,
+  parseResponseCursor,
+  parseValidationResponse,
+  requestMidnightApi,
+  requireBigIntString,
+  requireObject,
+  requireResponseEnvelope,
+} from './helpers.js';
 
 interface QuoteSettlement {
   readonly side: MidnightApiBookSide;
@@ -54,9 +53,7 @@ interface QuoteSettlement {
   readonly takeableOffers: readonly MidnightApiTake[];
 }
 
-function requirePositiveQuoteTarget(
-  value: NonNullable<FetchBookQuoteParams["units"]>,
-): bigint {
+function requirePositiveQuoteTarget(value: NonNullable<FetchBookQuoteParams['units']>): bigint {
   let target: bigint;
   try {
     target = BigInt(value);
@@ -84,15 +81,10 @@ function computeQuoteFillByUnits(
       { offer: take.offer, settlementFee },
       rawGuard,
     );
-    const price = side === "asks" ? buyerPrice : sellerPrice;
+    const price = side === 'asks' ? buyerPrice : sellerPrice;
     const filled = take.units < remainingUnits ? take.units : remainingUnits;
     filledUnits += filled;
-    filledAssets += MathLib.mulDiv(
-      filled,
-      price,
-      MathLib.WAD,
-      side === "asks" ? "Up" : "Down",
-    );
+    filledAssets += MathLib.mulDiv(filled, price, MathLib.WAD, side === 'asks' ? 'Up' : 'Down');
     remainingUnits -= filled;
   }
   return { filledUnits, filledAssets };
@@ -113,22 +105,17 @@ function computeQuoteFillByAssets(
       { offer: take.offer, settlementFee },
       rawGuard,
     );
-    const makerPrice = side === "asks" ? sellerPrice : buyerPrice;
-    const settlementPrice = side === "asks" ? buyerPrice : sellerPrice;
+    const makerPrice = side === 'asks' ? sellerPrice : buyerPrice;
+    const settlementPrice = side === 'asks' ? buyerPrice : sellerPrice;
     const takeMakerAssets =
-      side === "asks"
+      side === 'asks'
         ? MathLib.mulDivUp(take.units, makerPrice, MathLib.WAD)
         : MathLib.mulDivDown(take.units, makerPrice, MathLib.WAD);
 
     const fillsEntireTake = takeMakerAssets <= remainingAssets;
     const filled = fillsEntireTake
       ? take.units
-      : MathLib.mulDiv(
-          remainingAssets,
-          MathLib.WAD,
-          makerPrice,
-          side === "asks" ? "Down" : "Up",
-        );
+      : MathLib.mulDiv(remainingAssets, MathLib.WAD, makerPrice, side === 'asks' ? 'Down' : 'Up');
     if (filled === 0n) {
       continue;
     }
@@ -138,7 +125,7 @@ function computeQuoteFillByAssets(
       filled,
       settlementPrice,
       MathLib.WAD,
-      side === "asks" ? "Up" : "Down",
+      side === 'asks' ? 'Up' : 'Down',
     );
     remainingAssets = fillsEntireTake ? remainingAssets - takeMakerAssets : 0n;
   }
@@ -184,13 +171,10 @@ export type {
   MidnightApiTakeableOffersResult,
   ValidateMempoolItemsParams,
   ValidateMempoolPayloadParams,
-} from "./types.js";
-export { MempoolPayloadValidationRule } from "./types.js";
+} from './types.js';
+export { MempoolPayloadValidationRule } from './types.js';
 
-function quoteGuardPrices(
-  params: Parameters<typeof TakeAmountsLib.prices>[0],
-  raw: boolean,
-) {
+function quoteGuardPrices(params: Parameters<typeof TakeAmountsLib.prices>[0], raw: boolean) {
   const prices = TakeAmountsLib.prices(params);
   return raw ? TakeAmountsLib.prices({ ...params, settlementFee: 0n }) : prices;
 }
@@ -245,9 +229,7 @@ export class MidnightApi {
    */
   public constructor(config: MidnightApiConstructorConfig = {}) {
     this.config =
-      typeof config === "string" || config instanceof URL
-        ? { baseUrl: config }
-        : { ...config };
+      typeof config === 'string' || config instanceof URL ? { baseUrl: config } : { ...config };
   }
 
   /**
@@ -280,14 +262,12 @@ export class MidnightApi {
    * console.log(books.data.length);
    * ```
    */
-  public static async fetchBooks(
-    params: FetchBooksParams = {},
-  ): Promise<MidnightApiBooksResult> {
+  public static async fetchBooks(params: FetchBooksParams = {}): Promise<MidnightApiBooksResult> {
     const input = params;
     const response = await requestMidnightApi<ApiBooksResponse>({
       ...input,
-      method: "GET",
-      path: "books",
+      method: 'GET',
+      path: 'books',
       query: {
         sort: input.sort,
         maturities: input.maturities,
@@ -300,9 +280,9 @@ export class MidnightApi {
       },
     });
 
-    const envelope = requireResponseEnvelope(response, "books");
+    const envelope = requireResponseEnvelope(response, 'books');
     return {
-      cursor: parseResponseCursor(envelope.cursor, "books"),
+      cursor: parseResponseCursor(envelope.cursor, 'books'),
       data: mapBoundBooks(envelope.data, {
         marketIds: input.marketIds,
         chainIds: input.chainIds,
@@ -336,13 +316,11 @@ export class MidnightApi {
    * console.log(book.data.marketId);
    * ```
    */
-  public static async fetchBook(
-    params: FetchBookParams,
-  ): Promise<MidnightApiBookResult> {
+  public static async fetchBook(params: FetchBookParams): Promise<MidnightApiBookResult> {
     const input = params;
     const response = await requestMidnightApi<ApiBookResponse>({
       ...input,
-      method: "GET",
+      method: 'GET',
       path: buildBookPath({ marketId: input.marketId }),
       query: {
         depth: input.depth,
@@ -350,10 +328,7 @@ export class MidnightApi {
     });
 
     return {
-      data: mapBoundBookMarket(
-        requireResponseEnvelope(response, "book").data,
-        input.marketId,
-      ),
+      data: mapBoundBookMarket(requireResponseEnvelope(response, 'book').data, input.marketId),
     };
   }
 
@@ -388,7 +363,7 @@ export class MidnightApi {
     const input = params;
     const response = await requestMidnightApi<ApiPriceLevelsResponse>({
       ...input,
-      method: "GET",
+      method: 'GET',
       path: buildBookPath({ marketId: input.marketId, side: input.side }),
       query: {
         depth: input.depth,
@@ -396,10 +371,7 @@ export class MidnightApi {
     });
 
     return {
-      data: mapPriceLevels(
-        requireResponseEnvelope(response, "price levels").data,
-        input.side,
-      ),
+      data: mapPriceLevels(requireResponseEnvelope(response, 'price levels').data, input.side),
     };
   }
 
@@ -433,22 +405,19 @@ export class MidnightApi {
     const input = params;
     const response = await requestMidnightApi<ApiBookTakeableOffersResponse>({
       ...input,
-      method: "GET",
+      method: 'GET',
       path: buildBookPath({
         marketId: input.marketId,
         side: input.side,
-        suffix: "takeable-offers",
+        suffix: 'takeable-offers',
       }),
     });
 
     return {
-      data: mapBoundTakeableOffers(
-        requireResponseEnvelope(response, "takeable offers").data,
-        {
-          marketId: input.marketId,
-          side: input.side,
-        },
-      ),
+      data: mapBoundTakeableOffers(requireResponseEnvelope(response, 'takeable offers').data, {
+        marketId: input.marketId,
+        side: input.side,
+      }),
     };
   }
 
@@ -503,19 +472,17 @@ export class MidnightApi {
     if ((input.units == null) === (input.assets == null)) {
       throw new InvalidMidnightApiQuoteTargetError();
     }
-    const targetKind = input.units == null ? "assets" : "units";
-    const target = requirePositiveQuoteTarget(
-      input.units ?? input.assets ?? 0n,
-    );
+    const targetKind = input.units == null ? 'assets' : 'units';
+    const target = requirePositiveQuoteTarget(input.units ?? input.assets ?? 0n);
     const settlementFee = BigInt(input.settlementFee ?? 0n);
-    assertNonNegative("settlementFee", settlementFee);
+    assertNonNegative('settlementFee', settlementFee);
     const response = await requestMidnightApi<ApiQuoteResponse>({
       ...input,
-      method: "GET",
+      method: 'GET',
       path: buildBookPath({
         marketId: input.marketId,
         side: input.side,
-        suffix: "quote",
+        suffix: 'quote',
       }),
       query: {
         average_worst_price: input.averageWorstPrice,
@@ -526,35 +493,26 @@ export class MidnightApi {
       },
     });
 
-    const data = requireObject(
-      requireResponseEnvelope(response, "quote").data,
-      "quote data",
-    );
+    const data = requireObject(requireResponseEnvelope(response, 'quote').data, 'quote data');
     const averageBestPrice = requireBigIntString(
       data.average_best_price,
-      "quote average_best_price",
+      'quote average_best_price',
     );
     const responseAverageWorstPrice = requireBigIntString(
       data.average_worst_price,
-      "quote average_worst_price",
+      'quote average_worst_price',
     );
-    const availableAssets = requireBigIntString(
-      data.available_assets,
-      "quote available_assets",
-    );
-    const availableUnits = requireBigIntString(
-      data.available_units,
-      "quote available_units",
-    );
+    const availableAssets = requireBigIntString(data.available_assets, 'quote available_assets');
+    const availableUnits = requireBigIntString(data.available_units, 'quote available_units');
     const takeableOffers = mapBoundTakeableOffers(data.takeable_offers, {
       marketId: input.marketId,
       side: input.side,
       taker: input.taker,
     });
     let guard: bigint | undefined;
-    if ("averageWorstPrice" in input && input.averageWorstPrice != null) {
+    if ('averageWorstPrice' in input && input.averageWorstPrice != null) {
       guard = BigInt(input.averageWorstPrice);
-    } else if ("slippage" in input && input.slippage != null) {
+    } else if ('slippage' in input && input.slippage != null) {
       guard = BigInt(responseAverageWorstPrice);
     }
     const rawGuard = input.averageWorstPrice == null && input.slippage != null;
@@ -566,7 +524,7 @@ export class MidnightApi {
         takeableOffers,
       };
       const { filledUnits, filledAssets } =
-        targetKind === "units"
+        targetKind === 'units'
           ? computeQuoteFillByUnits(settlement, target)
           : computeQuoteFillByAssets(settlement, target);
       if (filledUnits > 0n) {
@@ -574,10 +532,9 @@ export class MidnightApi {
           filledAssets,
           MathLib.WAD,
           filledUnits,
-          input.side === "asks" ? "Up" : "Down",
+          input.side === 'asks' ? 'Up' : 'Down',
         );
-        const violatesGuard =
-          input.side === "asks" ? averagePrice > guard : averagePrice < guard;
+        const violatesGuard = input.side === 'asks' ? averagePrice > guard : averagePrice < guard;
         if (violatesGuard) {
           throw new InvalidMidnightApiResponseError(
             `Midnight API quote takeable offers imply average price "${averagePrice}" outside average_worst_price guard "${guard}".`,
@@ -629,8 +586,8 @@ export class MidnightApi {
     const input = params;
     const response = await requestMidnightApi<ApiTakeableOffersResponse>({
       ...input,
-      method: "GET",
-      path: "takeable-offers",
+      method: 'GET',
+      path: 'takeable-offers',
       query: {
         maker: input.maker,
         market_ids: input.marketIds,
@@ -640,9 +597,9 @@ export class MidnightApi {
       },
     });
 
-    const envelope = requireResponseEnvelope(response, "takeable offers");
+    const envelope = requireResponseEnvelope(response, 'takeable offers');
     return {
-      cursor: parseResponseCursor(envelope.cursor, "takeable offers"),
+      cursor: parseResponseCursor(envelope.cursor, 'takeable offers'),
       data: mapBoundTakeableOffers(envelope.data, {
         maker: input.maker,
         marketIds: input.marketIds,
@@ -687,8 +644,8 @@ export class MidnightApi {
     const input = params;
     const response = await requestMidnightApi({
       ...input,
-      method: "POST",
-      path: "mempool/validate",
+      method: 'POST',
+      path: 'mempool/validate',
       query: {
         timestamp: input.timestamp,
       },

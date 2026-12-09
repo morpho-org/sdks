@@ -1,19 +1,20 @@
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { vaultBundlesV1Abi } from "../../abis.js";
-import { parseUint256 } from "../../helpers/parse.js";
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import { vaultBundlesV1Abi } from '../../abis.js';
+import { parseUint256 } from '../../helpers/parse.js';
 import {
   type Erc2612RequirementSignature,
   type Metadata,
   NonPositiveInputError,
   type Transaction,
   type VaultV2RedeemAction,
-} from "../../types/index.js";
+} from '../../types/index.js';
 import {
   finalizeVaultBundlesV1Transaction,
   getParsedBundlesSharesPermit,
   normalizeBundlesCommonParams as parseBundlesCommon,
-} from "../bundles/common.js";
+} from '../bundles/common.js';
 
 /** Parameters for {@link vaultV2Redeem}. */
 export interface VaultV2RedeemParams {
@@ -48,17 +49,17 @@ export interface VaultV2RedeemParams {
 declare const parsedVaultV2Redeem: unique symbol;
 /** Validated redeem inputs, independent of signatures. @internal */
 export type VaultV2RedeemInput = {
-  readonly vault: Readonly<VaultV2RedeemParams["vault"]>;
+  readonly vault: Readonly<VaultV2RedeemParams['vault']>;
   readonly args: Omit<
-    VaultV2RedeemParams["args"],
-    "requirementSignature" | "shares" | "deadline"
+    VaultV2RedeemParams['args'],
+    'requirementSignature' | 'shares' | 'deadline'
   > & {
     readonly shares: bigint;
-    readonly deadline: ReturnType<typeof parseBundlesCommon>["deadline"];
+    readonly deadline: ReturnType<typeof parseBundlesCommon>['deadline'];
   };
   readonly common: ReturnType<typeof parseBundlesCommon>;
   readonly metadata?: Metadata;
-  readonly requirementSignature?: VaultV2RedeemParams["args"]["requirementSignature"];
+  readonly requirementSignature?: VaultV2RedeemParams['args']['requirementSignature'];
   readonly [parsedVaultV2Redeem]: true;
 };
 
@@ -106,17 +107,14 @@ export type VaultV2RedeemInput = {
  */
 export const vaultV2Redeem = (
   params: VaultV2RedeemParams,
-): Readonly<Transaction<VaultV2RedeemAction>> =>
-  buildVaultV2Redeem(parseVaultV2Redeem(params));
+): Readonly<Transaction<VaultV2RedeemAction>> => buildVaultV2Redeem(parseVaultV2Redeem(params));
 
 /** Parses the amount and common fields in standalone order. @internal */
-export const parseVaultV2Redeem = (
-  params: VaultV2RedeemParams,
-): VaultV2RedeemInput => {
+export const parseVaultV2Redeem = (params: VaultV2RedeemParams): VaultV2RedeemInput => {
   if (params.args.shares <= 0n) {
-    throw new NonPositiveInputError("shares", params.args.shares);
+    throw new NonPositiveInputError('shares', params.args.shares);
   }
-  const shares = parseUint256("shares", params.args.shares);
+  const shares = parseUint256('shares', params.args.shares);
   const common = parseBundlesCommon(params.args);
 
   return {
@@ -131,10 +129,7 @@ export const parseVaultV2Redeem = (
 /** Encodes parsed inputs and validates a fresh share signature. @internal */
 export const buildVaultV2Redeem = (
   parsed: VaultV2RedeemInput,
-  signatures: Pick<
-    VaultV2RedeemParams["args"],
-    "requirementSignature"
-  > = parsed,
+  signatures: Pick<VaultV2RedeemParams['args'], 'requirementSignature'> = parsed,
 ): Readonly<Transaction<VaultV2RedeemAction>> => {
   const { common } = parsed;
   const params = {
@@ -144,10 +139,7 @@ export const buildVaultV2Redeem = (
       requirementSignature: signatures.requirementSignature,
     },
   };
-  const spender = getChainAddress(
-    params.vault.chainId,
-    "bundles.vaultBundlesV1",
-  );
+  const spender = getChainAddress(params.vault.chainId, 'bundles.vaultBundlesV1');
   const sharesPermit = getParsedBundlesSharesPermit({
     vault: params.vault.address,
     deadline: common.deadline,
@@ -161,7 +153,7 @@ export const buildVaultV2Redeem = (
     value: 0n,
     data: encodeFunctionData({
       abi: vaultBundlesV1Abi,
-      functionName: "vaultBundlesV1Withdraw",
+      functionName: 'vaultBundlesV1Withdraw',
       args: [
         params.vault.address,
         0n,
@@ -173,7 +165,7 @@ export const buildVaultV2Redeem = (
       ],
     }),
     action: {
-      type: "vaultV2Redeem",
+      type: 'vaultV2Redeem',
       args: {
         vault: params.vault.address,
         shares: params.args.shares,

@@ -1,9 +1,9 @@
-import { MarketParams as BlueMarketParams } from "@morpho-org/blue-sdk";
-import { fetchMarketParams } from "@morpho-org/blue-sdk-viem";
+import { MarketParams as BlueMarketParams } from '@morpho-org/blue-sdk';
+import { fetchMarketParams } from '@morpho-org/blue-sdk-viem';
 
-declare module "@morpho-org/blue-sdk" {
+declare module '@morpho-org/blue-sdk' {
   namespace MarketParams {
-    let fetch: typeof fetchMarketParams;
+    export let fetch: typeof fetchMarketParams;
   }
 }
 

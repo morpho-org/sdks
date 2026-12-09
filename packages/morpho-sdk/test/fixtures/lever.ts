@@ -1,14 +1,11 @@
-import {
-  AccrualPosition,
-  MarketParams,
-  MathLib,
-  ORACLE_PRICE_SCALE,
-} from "@morpho-org/blue-sdk";
-import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from "@morpho-org/morpho-ts";
-import { type Address, zeroAddress } from "viem";
-import type { BlueLeverData } from "../../src/actions/blue/lever.js";
-import type { ZeroExExactOutputQuote } from "../../src/types/index.js";
-import { encodeZeroExSwapData, zeroExFixture } from "./zeroExQuote.js";
+import { AccrualPosition, MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/morpho-ts';
+import { type Address, zeroAddress } from 'viem';
+
+import type { BlueLeverData } from '../../src/actions/blue/lever.js';
+import type { ZeroExExactOutputQuote } from '../../src/types/index.js';
+
+import { encodeZeroExSwapData, zeroExFixture } from './zeroExQuote.js';
 
 /** Leverage data block timestamp of the Lever fixtures. */
 export const LEVER_TIMESTAMP = 1_800_000_000n;
@@ -17,27 +14,25 @@ export const LEVER_BLOCK = 38_123_456n;
 /** 0.5% slippage, WAD-scaled. */
 export const LEVER_SLIPPAGE = 5_000_000_000_000_000n;
 /** 100,000 USDC per cbBTC at Morpho's oracle scale (6 and 8 decimals). */
-const CBBTC_USDC_PRICE =
-  (100_000n * 10n ** 6n * ORACLE_PRICE_SCALE) / 10n ** 8n;
+const CBBTC_USDC_PRICE = (100_000n * 10n ** 6n * ORACLE_PRICE_SCALE) / 10n ** 8n;
 
 /** cbBTC/USDC market on the fixture's chain, built from the 0x fixture tokens. */
 export const leverMarketParams = new MarketParams({
   loanToken: zeroExFixture.loanToken,
   collateralToken: zeroExFixture.collateralToken,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
 
 /** 3,000 USDC per WETH at Morpho's oracle scale (6 and 18 decimals). */
-export const WETH_USDC_PRICE =
-  (3_000n * 10n ** 6n * ORACLE_PRICE_SCALE) / 10n ** 18n;
+export const WETH_USDC_PRICE = (3_000n * 10n ** 6n * ORACLE_PRICE_SCALE) / 10n ** 18n;
 
 /** WETH/USDC market on the fixture's chain, whose collateral is the chain's wNative. */
 export const wNativeLeverMarketParams = new MarketParams({
   loanToken: zeroExFixture.loanToken,
   collateralToken: zeroExFixture.wNative,
-  oracle: "0x0000000000000000000000000000000000000001",
+  oracle: '0x0000000000000000000000000000000000000001',
   irm: zeroAddress,
   lltv: 860_000_000_000_000_000n,
 });
@@ -53,14 +48,13 @@ export const makeLeverData = (
     readonly liquidity?: bigint;
     readonly price?: bigint;
     readonly user?: Address;
-    readonly reallocationData?: BlueLeverData["reallocationData"];
+    readonly reallocationData?: BlueLeverData['reallocationData'];
     readonly marketParams?: MarketParams;
   } = {},
 ): BlueLeverData => {
   const debt = params.debt ?? 0n;
   const totalBorrowAssets = debt + 10n ** 12n;
-  const totalSupplyAssets =
-    totalBorrowAssets + (params.liquidity ?? totalBorrowAssets);
+  const totalSupplyAssets = totalBorrowAssets + (params.liquidity ?? totalBorrowAssets);
   return {
     chainId: zeroExFixture.chainId,
     block: { number: LEVER_BLOCK, timestamp: LEVER_TIMESTAMP },
@@ -109,12 +103,10 @@ export const makeLeverQuote = (
   } = {},
 ): ZeroExExactOutputQuote => {
   const buyAmount = params.buyAmount ?? 1_000_000n;
-  const estimatedNetSellAmount =
-    params.estimatedNetSellAmount ?? 1_000_000_000n;
+  const estimatedNetSellAmount = params.estimatedNetSellAmount ?? 1_000_000_000n;
   const slippage = params.slippage ?? LEVER_SLIPPAGE;
   const maxSellAmount =
-    params.maxSellAmount ??
-    MathLib.wMulDown(estimatedNetSellAmount, MathLib.WAD + slippage);
+    params.maxSellAmount ?? MathLib.wMulDown(estimatedNetSellAmount, MathLib.WAD + slippage);
   const settler = params.settler ?? zeroExFixture.settler;
   const buyToken = params.buyToken ?? zeroExFixture.collateralToken;
   return {
@@ -125,7 +117,7 @@ export const makeLeverQuote = (
     sellToken: zeroExFixture.loanToken,
     buyToken,
     blockNumber: LEVER_BLOCK,
-    zid: "0x0123456789abcdef01234567",
+    zid: '0x0123456789abcdef01234567',
     transaction: {
       to: ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
       data: encodeZeroExSwapData({
@@ -147,7 +139,7 @@ export const makeLeverQuote = (
       value: 0n,
     },
     ...(params.swapFee !== undefined && { swapFee: params.swapFee }),
-    mode: "exactOutput",
+    mode: 'exactOutput',
     buyAmount,
     maxSellAmount,
     estimatedNetSellAmount,

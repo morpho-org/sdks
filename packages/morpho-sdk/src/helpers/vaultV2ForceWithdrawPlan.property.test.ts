@@ -1,28 +1,25 @@
-import { fc, test } from "@fast-check/vitest";
-import { MathLib } from "@morpho-org/blue-sdk";
-import { describe, expect } from "vitest";
-import { inKindVaultV2Data } from "../../test/fixtures/inKindRedeem.js";
-import { MAX_SLIPPAGE_TOLERANCE } from "./constant.js";
-import { computeMinForceWithdrawSharePrice } from "./slippage.js";
+import { fc, test } from '@fast-check/vitest';
+import { MathLib } from '@morpho-org/blue-sdk';
+import { describe, expect } from 'vitest';
+
+import { inKindVaultV2Data } from '../../test/fixtures/inKindRedeem.js';
+import { MAX_SLIPPAGE_TOLERANCE } from './constant.js';
+import { computeMinForceWithdrawSharePrice } from './slippage.js';
 import {
   computeVaultV2ForceWithdrawMinSharesBurnt,
   computeVaultV2ForceWithdrawPlan,
   computeVaultV2ForceWithdrawSharesBurnt,
   resolveVaultV2ForceWithdrawEligibility,
-} from "./vaultV2ForceWithdrawPlan.js";
+} from './vaultV2ForceWithdrawPlan.js';
 
 const { WAD, mulDivDown, mulDivUp, min } = MathLib;
 const RAY = 10n ** 27n;
 const MAX = 10n ** 30n;
 // morpho-blue SharesMathLib: VIRTUAL_SHARES = 1e6, VIRTUAL_ASSETS = 1.
-const toAssetsDown = (
-  shares: bigint,
-  market: { assets: bigint; shares: bigint },
-) => mulDivDown(shares, market.assets + 1n, market.shares + 10n ** 6n);
-const toSharesUp = (
-  assets: bigint,
-  market: { assets: bigint; shares: bigint },
-) => mulDivUp(assets, market.shares + 10n ** 6n, market.assets + 1n);
+const toAssetsDown = (shares: bigint, market: { assets: bigint; shares: bigint }) =>
+  mulDivDown(shares, market.assets + 1n, market.shares + 10n ** 6n);
+const toSharesUp = (assets: bigint, market: { assets: bigint; shares: bigint }) =>
+  mulDivUp(assets, market.shares + 10n ** 6n, market.assets + 1n);
 
 interface MarketState {
   assets: bigint;
@@ -30,8 +27,7 @@ interface MarketState {
   borrow: bigint;
   adapterShares: bigint;
 }
-const available = (m: MarketState) =>
-  min(toAssetsDown(m.adapterShares, m), m.assets - m.borrow);
+const available = (m: MarketState) => min(toAssetsDown(m.adapterShares, m), m.assets - m.borrow);
 // Morpho.withdraw(assets, 0): burns toSharesUp(assets) from the adapter.
 const withdrawFrom = (m: MarketState, assets: bigint) => {
   const burnt = toSharesUp(assets, m);
@@ -41,8 +37,7 @@ const withdrawFrom = (m: MarketState, assets: bigint) => {
   m.borrow = min(m.borrow, m.assets);
 };
 
-const amount = (max: bigint) =>
-  fc.oneof(fc.constantFrom(0n, 1n, max), fc.bigInt({ min: 0n, max }));
+const amount = (max: bigint) => fc.oneof(fc.constantFrom(0n, 1n, max), fc.bigInt({ min: 0n, max }));
 const scenario = fc.record({
   marketTotalAssets: fc.oneof(fc.constantFrom(1n, 1_000n), amount(MAX)),
   borrowBps: fc.oneof(fc.constantFrom(0n, 9_000n, 10_000n), amount(10_000n)),
@@ -51,13 +46,9 @@ const scenario = fc.record({
   // vault-v2 ConstantsLib.sol MAX_FORCE_DEALLOCATE_PENALTY = 0.02e18.
   penalty: fc.oneof(fc.constantFrom(0n, WAD / 50n), amount(WAD / 50n)),
   supplyRatioBps: fc.bigInt({ min: 1n, max: 100_000n }),
-  liquidityAdapter: fc.constantFrom("none", "sole") as fc.Arbitrary<
-    "none" | "sole"
-  >,
+  liquidityAdapter: fc.constantFrom('none', 'sole') as fc.Arbitrary<'none' | 'sole'>,
   additionalMarket: fc.boolean(),
-  liquidityMarket: fc.constantFrom("first", "second") as fc.Arbitrary<
-    "first" | "second"
-  >,
+  liquidityMarket: fc.constantFrom('first', 'second') as fc.Arbitrary<'first' | 'second'>,
   exitRaw: fc.bigInt({ min: 1n, max: 2n * MAX }),
   tolerance: fc.bigInt({ min: 0n, max: MAX_SLIPPAGE_TOLERANCE }),
   // vault-v2 VaultV2.sol constructor: virtualShares = 10 ** max(0, 18 - asset decimals).
@@ -69,7 +60,7 @@ const scenario = fc.record({
 // (exit - assetsToWithdraw).mulDivDown(WAD, WAD + penalty); loop the prefetched markets taking
 // min(available, remaining) and forceDeallocate (penalty assets.mulDivUp(penalty, WAD), VaultV2.sol);
 // every VaultV2.withdraw burns assets.mulDivUp(totalSupply + virtualShares, totalAssets + 1).
-describe("computeVaultV2ForceWithdrawPlan", () => {
+describe('computeVaultV2ForceWithdrawPlan', () => {
   test.prop([scenario], { numRuns: 1_000 })(
     "behavior: matches the contract's split, coverage, penalty and share burn",
     (s) => {
@@ -88,15 +79,11 @@ describe("computeVaultV2ForceWithdrawPlan", () => {
         adapterShares: 500_000_000n,
       };
       const markets = s.additionalMarket ? [first, second] : [first];
-      const adapterAssets = markets.reduce(
-        (sum, m) => sum + toAssetsDown(m.adapterShares, m),
-        0n,
-      );
+      const adapterAssets = markets.reduce((sum, m) => sum + toAssetsDown(m.adapterShares, m), 0n);
       const totalAssets = s.assetBalance + adapterAssets;
       fc.pre(totalAssets > 0n);
       const totalSupply = (totalAssets * s.supplyRatioBps) / 10_000n + 1n;
-      const liquidityMarket =
-        s.additionalMarket && s.liquidityMarket === "second" ? second : first;
+      const liquidityMarket = s.additionalMarket && s.liquidityMarket === 'second' ? second : first;
       const vaultData = inKindVaultV2Data({
         supplyShares: first.adapterShares,
         penalty: s.penalty,
@@ -109,10 +96,10 @@ describe("computeVaultV2ForceWithdrawPlan", () => {
         marketTotalSupplyShares: first.shares,
         additionalMarket: s.additionalMarket,
         liquidityAdapter: s.liquidityAdapter,
-        liquidityMarket: s.additionalMarket ? s.liquidityMarket : "first",
+        liquidityMarket: s.additionalMarket ? s.liquidityMarket : 'first',
       });
       const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData);
-      if (eligibility.type !== "eligible") throw new Error(eligibility.type);
+      if (eligibility.type !== 'eligible') throw new Error(eligibility.type);
       const exitAssets = 1n + ((s.exitRaw - 1n) % (totalAssets + 1n));
       const plan = computeVaultV2ForceWithdrawPlan({
         vaultData,
@@ -123,14 +110,9 @@ describe("computeVaultV2ForceWithdrawPlan", () => {
       });
 
       const withdrawable =
-        s.assetBalance +
-        (s.liquidityAdapter === "sole" ? available(liquidityMarket) : 0n);
+        s.assetBalance + (s.liquidityAdapter === 'sole' ? available(liquidityMarket) : 0n);
       const assetsToWithdraw = min(exitAssets, withdrawable);
-      const assetsToDeallocate = mulDivDown(
-        exitAssets - assetsToWithdraw,
-        WAD,
-        WAD + s.penalty,
-      );
+      const assetsToDeallocate = mulDivDown(exitAssets - assetsToWithdraw, WAD, WAD + s.penalty);
       expect(plan.assetsToWithdraw).toBe(assetsToWithdraw);
       expect(plan.assetsToDeallocate).toBe(assetsToDeallocate);
       expect(plan.withdrawnAssets).toBe(assetsToWithdraw + assetsToDeallocate);
@@ -162,11 +144,7 @@ describe("computeVaultV2ForceWithdrawPlan", () => {
       let vaultAssets = totalAssets;
       let sharesBurnt = 0n;
       for (const assets of legs) {
-        const burnt = mulDivUp(
-          assets,
-          supply + s.virtualShares,
-          vaultAssets + 1n,
-        );
+        const burnt = mulDivUp(assets, supply + s.virtualShares, vaultAssets + 1n);
         supply -= burnt;
         vaultAssets -= assets;
         sharesBurnt += burnt;
@@ -177,28 +155,22 @@ describe("computeVaultV2ForceWithdrawPlan", () => {
         plan,
       });
       expect(sharesBurnt).toBeLessThanOrEqual(maxSharesBurnt);
-      expect(
-        computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan }),
-      ).toBeLessThanOrEqual(sharesBurnt);
+      expect(computeVaultV2ForceWithdrawMinSharesBurnt({ vaultData, plan })).toBeLessThanOrEqual(
+        sharesBurnt,
+      );
 
       // The slippage floor from the burn upper bound never reverts the faithful exit.
       const withdrawn = plan.withdrawnAssets;
       fc.pre(
         sharesBurnt > 0n &&
-          mulDivDown(
-            withdrawn,
-            (WAD - s.tolerance) * 10n ** 9n,
-            maxSharesBurnt,
-          ) > 0n,
+          mulDivDown(withdrawn, (WAD - s.tolerance) * 10n ** 9n, maxSharesBurnt) > 0n,
       );
       const minSharePriceE27 = computeMinForceWithdrawSharePrice({
         withdrawnAssets: withdrawn,
         sharesBurnt: maxSharesBurnt,
         slippageTolerance: s.tolerance,
       });
-      expect(mulDivDown(withdrawn, RAY, sharesBurnt)).toBeGreaterThanOrEqual(
-        minSharePriceE27,
-      );
+      expect(mulDivDown(withdrawn, RAY, sharesBurnt)).toBeGreaterThanOrEqual(minSharePriceE27);
     },
   );
 });

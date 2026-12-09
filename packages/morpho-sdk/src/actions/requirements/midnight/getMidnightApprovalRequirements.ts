@@ -1,21 +1,21 @@
-import type { Address, Client } from "viem";
-import { erc20Abi } from "viem";
-import { readContract } from "viem/actions";
-import {
-  validateChainId,
-  validateRequirementSpender,
-} from "../../../helpers/index.js";
-import { validateUint256Field } from "../../../helpers/validate.js";
+import type { Address, Client } from 'viem';
+
+import { erc20Abi } from 'viem';
+import { readContract } from 'viem/actions';
+
+import type { ERC20ApprovalAction, Transaction } from '../../../types/index.js';
+
+import { validateChainId, validateRequirementSpender } from '../../../helpers/index.js';
+import { validateUint256Field } from '../../../helpers/validate.js';
 import {
   validateMidnightAccount,
   validateMidnightAddress,
-} from "../../../helpers/validateMidnightAccount.js";
-import type { ERC20ApprovalAction, Transaction } from "../../../types/index.js";
-import { type ChainCheck, createChainCheck } from "../chainCheck.js";
+} from '../../../helpers/validateMidnightAccount.js';
+import { type ChainCheck, createChainCheck } from '../chainCheck.js';
 import {
   getParsedRequirementsApproval,
   parseRequirementsApproval,
-} from "../getRequirementsApproval.js";
+} from '../getRequirementsApproval.js';
 
 /** Parameters for {@link getMidnightApprovalRequirements}. */
 export interface GetMidnightApprovalRequirementsParams {
@@ -29,10 +29,9 @@ export interface GetMidnightApprovalRequirementsParams {
 
 declare const midnightApprovalRequirementsInput: unique symbol;
 /** Complete checked Midnight allowance resolver invocation. @internal */
-export type MidnightApprovalRequirementsInput =
-  Readonly<GetMidnightApprovalRequirementsParams> & {
-    readonly [midnightApprovalRequirementsInput]: true;
-  };
+export type MidnightApprovalRequirementsInput = Readonly<GetMidnightApprovalRequirementsParams> & {
+  readonly [midnightApprovalRequirementsInput]: true;
+};
 
 /** Owns the complete invocation's account, address, chain, amount and target checks. @internal */
 export const parseMidnightApprovalRequirements = (
@@ -46,15 +45,15 @@ export const parseMidnightApprovalRequirements = (
     spender: params.spender,
     amount: params.amount,
   };
-  validateMidnightAccount("owner", input.owner);
-  validateMidnightAddress("token", input.token);
-  validateMidnightAddress("spender", input.spender);
+  validateMidnightAccount('owner', input.owner);
+  validateMidnightAddress('token', input.token);
+  validateMidnightAddress('spender', input.spender);
   validateChainId(input.viemClient.chain?.id, input.chainId);
-  validateUint256Field("amount", input.amount);
+  validateUint256Field('amount', input.amount);
   validateRequirementSpender({
     chainId: input.chainId,
     spender: input.spender,
-    allowed: ["midnight", "midnightBundlesV2"],
+    allowed: ['midnight', 'midnightBundlesV2'],
   });
   return { ...input } as MidnightApprovalRequirementsInput;
 };
@@ -92,8 +91,15 @@ export const parseMidnightApprovalRequirements = (
  * import {
  *   getMidnightApprovalRequirements,
  *   midnightTakeLend,
+ *   type MidnightTakeLendParams,
  * } from "@morpho-org/morpho-sdk";
+ * import { createPublicClient, http, type Address } from "viem";
+ * import { base } from "viem/chains";
  *
+ * declare const loanToken: Address;
+ * declare const user: Address;
+ * declare const takeParams: MidnightTakeLendParams;
+ * const client = createPublicClient({ chain: base, transport: http() });
  * const chainId = 8453;
  * const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
  * const approvals = await getMidnightApprovalRequirements({
@@ -112,9 +118,7 @@ export const parseMidnightApprovalRequirements = (
 export const getMidnightApprovalRequirements = async (
   params: GetMidnightApprovalRequirementsParams,
 ): Promise<readonly Readonly<Transaction<ERC20ApprovalAction>>[]> => {
-  return getParsedMidnightApprovalRequirements(
-    parseMidnightApprovalRequirements(params),
-  );
+  return getParsedMidnightApprovalRequirements(parseMidnightApprovalRequirements(params));
 };
 
 /** Consumes the complete checked allowance invocation, retaining all RPC checks. @internal */
@@ -130,7 +134,7 @@ export const getParsedMidnightApprovalRequirements = async (
   const allowance = await readContract(params.viemClient, {
     address: params.token,
     abi: erc20Abi,
-    functionName: "allowance",
+    functionName: 'allowance',
     args: [params.owner, params.spender],
   });
 

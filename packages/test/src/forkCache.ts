@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from 'node:crypto';
 import {
   cp,
   mkdir,
@@ -10,22 +10,22 @@ import {
   rmdir,
   stat,
   writeFile,
-} from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
-import { isDeepStrictEqual } from "node:util";
-import * as zlib from "node:zlib";
+} from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
+import * as zlib from 'node:zlib';
 
 const supportsZstd = () => {
   try {
     if (
-      typeof zlib.zstdCompressSync !== "function" ||
-      typeof zlib.zstdDecompressSync !== "function"
+      typeof zlib.zstdCompressSync !== 'function' ||
+      typeof zlib.zstdDecompressSync !== 'function'
     ) {
       return false;
     }
-    zlib.zstdDecompressSync(zlib.zstdCompressSync("{}"));
+    zlib.zstdDecompressSync(zlib.zstdCompressSync('{}'));
     return true;
   } catch {
     return false;
@@ -41,14 +41,14 @@ type Cache = {
 };
 
 const record = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const readCache = async (path: string): Promise<Cache> => {
   const value: unknown = JSON.parse(
     zlib.zstdDecompressSync(await readFile(path)).toString(),
     (_key, entry: unknown) => {
-      if (typeof entry === "number" && !Number.isSafeInteger(entry)) {
-        throw new RangeError("Unsupported cache number");
+      if (typeof entry === 'number' && !Number.isSafeInteger(entry)) {
+        throw new RangeError('Unsupported cache number');
       }
       return entry;
     },
@@ -62,26 +62,23 @@ const readCache = async (path: string): Promise<Cache> => {
     !record(value.block_hashes) ||
     value.block_hash_cache_version !== 1 ||
     !record(value.meta.block_env) ||
-    typeof value.meta.fork_hash !== "string" ||
-    typeof value.meta.source_id !== "string" ||
-    typeof value.meta.account_fetch_policy !== "string"
+    typeof value.meta.fork_hash !== 'string' ||
+    typeof value.meta.source_id !== 'string' ||
+    typeof value.meta.account_fetch_policy !== 'string'
   ) {
-    throw new TypeError("Unsupported fork cache");
+    throw new TypeError('Unsupported fork cache');
   }
   return value as Cache;
 };
 
 const compatibleMeta = (left: Cache, right: Cache) =>
-  ["block_env", "fork_hash", "source_id", "account_fetch_policy"].every((key) =>
+  ['block_env', 'fork_hash', 'source_id', 'account_fetch_policy'].every((key) =>
     isDeepStrictEqual(left.meta[key], right.meta[key]),
   );
 
 // Snapshots of one pinned block can disagree on a key Anvil wrote locally (such as an EIP-4788
 // beacon root). Keep the shared value for that key and still merge the snapshot's other keys.
-const union = (
-  left: Record<string, unknown>,
-  right: Record<string, unknown>,
-) => ({
+const union = (left: Record<string, unknown>, right: Record<string, unknown>) => ({
   ...right,
   ...left,
 });
@@ -101,7 +98,7 @@ function mergeCache(existing: Cache, incoming: Cache): Cache {
 
 const directoryEntries = (root: string) =>
   readdir(root, { withFileTypes: true }).catch((error) => {
-    if (["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code)) {
+    if (['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(error.code)) {
       return [];
     }
     throw error;
@@ -116,9 +113,7 @@ const files = async (root: string): Promise<string[]> => {
           return [];
         }
         if (entry.isDirectory()) {
-          return (await files(join(root, entry.name))).map((path) =>
-            join(entry.name, path),
-          );
+          return (await files(join(root, entry.name))).map((path) => join(entry.name, path));
         }
         return entry.isFile() ? [entry.name] : [];
       }),
@@ -127,16 +122,16 @@ const files = async (root: string): Promise<string[]> => {
 };
 
 const digest = async (path: string) =>
-  createHash("sha256")
+  createHash('sha256')
     .update(await readFile(path))
-    .digest("hex");
+    .digest('hex');
 
 const acquireLock = async (lock: string) => {
   const owner = `owner-${randomUUID()}`;
   const pending = `${lock}.${owner}`;
   await mkdir(pending);
   try {
-    await writeFile(join(pending, owner), "");
+    await writeFile(join(pending, owner), '');
     for (let attempt = 0; attempt < 500; attempt++) {
       const owners = await readdir(lock).catch(() => undefined);
       if (owners === undefined) {
@@ -182,7 +177,7 @@ const acquireLock = async (lock: string) => {
  * ```
  */
 export const isolateForkCache = async (
-  shared = join(homedir(), ".foundry/cache/rpc"),
+  shared = join(homedir(), '.foundry/cache/rpc'),
   block?: number | bigint,
 ) => {
   if (!supportsZstd()) {
@@ -190,33 +185,30 @@ export const isolateForkCache = async (
   }
   let home: string | undefined;
   try {
-    home = await mkdtemp(join(tmpdir(), "anvil-cache-"));
+    home = await mkdtemp(join(tmpdir(), 'anvil-cache-'));
     const privateHome = home;
-    const isolated = join(privateHome, ".foundry/cache/rpc");
+    const isolated = join(privateHome, '.foundry/cache/rpc');
     await mkdir(isolated, { recursive: true });
     const seeded = new Map<string, string>();
     const directories =
       block !== undefined && block >= 0
         ? (await directoryEntries(shared))
-            .filter(
-              (entry) =>
-                entry.isDirectory() && !/\.lock(?:\.|$)/.test(entry.name),
-            )
+            .filter((entry) => entry.isDirectory() && !/\.lock(?:\.|$)/.test(entry.name))
             .map((entry) => join(entry.name, String(block)))
-        : [""];
+        : [''];
     for (const directory of directories) {
       for (const file of await files(join(shared, directory))) {
         const path = join(directory, file);
         try {
-          await mkdir(join(isolated, path, ".."), { recursive: true });
+          await mkdir(join(isolated, path, '..'), { recursive: true });
           await cp(join(shared, path), join(isolated, path));
           seeded.set(path, await digest(join(isolated, path)));
         } catch (error) {
           if (
             !(
               error instanceof Error &&
-              "code" in error &&
-              ["ENOENT", "EACCES", "EPERM"].includes(String(error.code))
+              'code' in error &&
+              ['ENOENT', 'EACCES', 'EPERM'].includes(String(error.code))
             )
           ) {
             throw error;
@@ -240,7 +232,7 @@ export const isolateForkCache = async (
               let release: (() => Promise<void>) | undefined;
               let temporary: string | undefined;
               try {
-                await mkdir(join(target, ".."), { recursive: true });
+                await mkdir(join(target, '..'), { recursive: true });
                 release = await acquireLock(lock);
                 if (!release) {
                   continue;
@@ -248,7 +240,7 @@ export const isolateForkCache = async (
                 let incoming: Cache;
                 try {
                   if (!/storage-[a-f0-9]{64}\.json$/.test(path)) {
-                    throw new TypeError("Unsupported cache filename");
+                    throw new TypeError('Unsupported cache filename');
                   }
                   incoming = await readCache(join(isolated, path));
                 } catch {
@@ -269,10 +261,7 @@ export const isolateForkCache = async (
                 }
                 const merged = mergeCache(existing, incoming);
                 temporary = `${target}.${randomUUID()}.tmp`;
-                await writeFile(
-                  temporary,
-                  zlib.zstdCompressSync(JSON.stringify(merged)),
-                );
+                await writeFile(temporary, zlib.zstdCompressSync(JSON.stringify(merged)));
                 await rename(temporary, target);
               } catch {
               } finally {
@@ -284,9 +273,7 @@ export const isolateForkCache = async (
             }
           } catch {
           } finally {
-            await rm(privateHome, { recursive: true, force: true }).catch(
-              () => {},
-            );
+            await rm(privateHome, { recursive: true, force: true }).catch(() => {});
           }
         })()),
     };

@@ -1,6 +1,7 @@
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
-import { marketInput, marketParams, USER } from "../__test__/fixtures.js";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
+import { marketInput, marketParams, USER } from '../__test__/fixtures.js';
 import {
   ceilDiv,
   collateralValue,
@@ -15,11 +16,8 @@ import {
   VIRTUAL_ASSETS,
   VIRTUAL_SHARES,
   WAD,
-} from "../__test__/morphoModel.js";
-import {
-  PreLiquidationParams,
-  PreLiquidationPosition,
-} from "./PreLiquidationPosition.js";
+} from '../__test__/morphoModel.js';
+import { PreLiquidationParams, PreLiquidationPosition } from './PreLiquidationPosition.js';
 
 const preLiquidationParamsCase = (maxPreLCF2: bigint) =>
   fc
@@ -36,8 +34,7 @@ const preLiquidationParamsCase = (maxPreLCF2: bigint) =>
         preLCF1: fc.constant(preLCF1),
         preLCF2: fc.bigInt({
           min: preLCF1,
-          max:
-            preLCF1 + 4n * WAD < maxPreLCF2 ? preLCF1 + 4n * WAD : maxPreLCF2,
+          max: preLCF1 + 4n * WAD < maxPreLCF2 ? preLCF1 + 4n * WAD : maxPreLCF2,
         }),
         preLIF1: fc.bigInt({ min: WAD, max: maxPreLif }),
       });
@@ -84,7 +81,6 @@ const preLiquidationPositionUniformCase = (maxPreLCF2: bigint) =>
 
 const quotient = fc.bigInt({ min: 0n, max: WAD });
 
-// biome-ignore lint/complexity/useMaxParams: The reference follows the protocol formula inputs.
 const interpolate = (first: bigint, second: bigint, q: bigint) =>
   first + (q * (second - first)) / WAD;
 
@@ -149,17 +145,11 @@ function preLiquidationReference(input: {
     input.totalBorrowAssets,
     input.totalBorrowShares,
   );
-  const collateralValueInLoanAssets = collateralValue(
-    input.collateral,
-    input.price,
-  );
+  const collateralValueInLoanAssets = collateralValue(input.collateral, input.price);
   const baseMaxBorrow = (collateralValueInLoanAssets * input.params.lltv) / WAD;
-  const preMaxBorrow =
-    (collateralValueInLoanAssets * input.params.preLltv) / WAD;
-  const isLiquidatable =
-    debtAssets <= baseMaxBorrow && debtAssets > preMaxBorrow;
-  const positionIsHealthy =
-    debtAssets > baseMaxBorrow ? undefined : debtAssets <= preMaxBorrow;
+  const preMaxBorrow = (collateralValueInLoanAssets * input.params.preLltv) / WAD;
+  const isLiquidatable = debtAssets <= baseMaxBorrow && debtAssets > preMaxBorrow;
+  const positionIsHealthy = debtAssets > baseMaxBorrow ? undefined : debtAssets <= preMaxBorrow;
 
   if (!isLiquidatable)
     return {
@@ -171,31 +161,19 @@ function preLiquidationReference(input: {
     };
 
   const ltv = ceilDiv(debtAssets * WAD, collateralValueInLoanAssets);
-  const q =
-    ((ltv - input.params.preLltv) * WAD) /
-    (input.params.lltv - input.params.preLltv);
+  const q = ((ltv - input.params.preLltv) * WAD) / (input.params.lltv - input.params.preLltv);
   const preLCF = interpolate(input.params.preLCF1, input.params.preLCF2, q);
   const preLIF = interpolate(input.params.preLIF1, input.params.preLIF2, q);
   const uncappedRepayableShares = (input.borrowShares * preLCF) / WAD;
   const repayableShares =
-    uncappedRepayableShares < input.borrowShares
-      ? uncappedRepayableShares
-      : input.borrowShares;
+    uncappedRepayableShares < input.borrowShares ? uncappedRepayableShares : input.borrowShares;
   const repayableAssets =
-    (toAssetsDown(
-      repayableShares,
-      input.totalBorrowAssets,
-      input.totalBorrowShares,
-    ) *
-      preLIF) /
+    (toAssetsDown(repayableShares, input.totalBorrowAssets, input.totalBorrowShares) * preLIF) /
     WAD;
 
-  const uncappedSeizedCollateral =
-    (repayableAssets * ORACLE_PRICE_SCALE) / input.price;
+  const uncappedSeizedCollateral = (repayableAssets * ORACLE_PRICE_SCALE) / input.price;
   const seizedCollateral =
-    uncappedSeizedCollateral < input.collateral
-      ? uncappedSeizedCollateral
-      : input.collateral;
+    uncappedSeizedCollateral < input.collateral ? uncappedSeizedCollateral : input.collateral;
 
   return {
     isHealthy: positionIsHealthy,
@@ -228,9 +206,7 @@ function postRepayIsHealthy(
     input.totalBorrowShares,
   );
   const totalBorrowAssets =
-    input.totalBorrowAssets > repaidAssets
-      ? input.totalBorrowAssets - repaidAssets
-      : 0n;
+    input.totalBorrowAssets > repaidAssets ? input.totalBorrowAssets - repaidAssets : 0n;
   const totalBorrowShares = input.totalBorrowShares - expected.repayableShares;
 
   return isHealthy(
@@ -252,9 +228,7 @@ function isExecutable(input: Parameters<typeof createPosition>[0]) {
 // A smaller repayment can still succeed when the market oracle is above the
 // PreLiquidation oracle; update this model if the SDK is changed to return a
 // partial seizure.
-function fullQuoteOrNothingSeizedCollateral(
-  input: Parameters<typeof createPosition>[0],
-) {
+function fullQuoteOrNothingSeizedCollateral(input: Parameters<typeof createPosition>[0]) {
   const quote = seizableQuote(input);
 
   return isExecutable(input) ? quote : 0n;
@@ -388,26 +362,21 @@ const sdk1397RealisticCase = {
 };
 
 // pre-liquidation src/PreLiquidation.sol
-describe("PreLiquidationParams.getCloseFactor", () => {
+describe('PreLiquidationParams.getCloseFactor', () => {
   test.prop([preLiquidationParamsCase(5n * WAD), quotient], { numRuns: 1000 })(
-    "default",
+    'default',
     (params, q) => {
       const instance = new PreLiquidationParams({
         ...params,
         preLiquidationOracle: USER,
       });
 
-      expect(instance.getCloseFactor(q)).toBe(
-        interpolate(params.preLCF1, params.preLCF2, q),
-      );
+      expect(instance.getCloseFactor(q)).toBe(interpolate(params.preLCF1, params.preLCF2, q));
     },
   );
 
-  test.prop(
-    [preLiquidationParamsCase(5n * WAD), fc.tuple(quotient, quotient)],
-    { numRuns: 1000 },
-  )(
-    "behavior: stays within bounds and is non-decreasing in the quotient",
+  test.prop([preLiquidationParamsCase(5n * WAD), fc.tuple(quotient, quotient)], { numRuns: 1000 })(
+    'behavior: stays within bounds and is non-decreasing in the quotient',
     (params, [first, second]) => {
       const instance = new PreLiquidationParams({
         ...params,
@@ -428,26 +397,21 @@ describe("PreLiquidationParams.getCloseFactor", () => {
 });
 
 // pre-liquidation src/PreLiquidation.sol
-describe("PreLiquidationParams.getIncentiveFactor", () => {
+describe('PreLiquidationParams.getIncentiveFactor', () => {
   test.prop([preLiquidationParamsCase(5n * WAD), quotient], { numRuns: 1000 })(
-    "default",
+    'default',
     (params, q) => {
       const instance = new PreLiquidationParams({
         ...params,
         preLiquidationOracle: USER,
       });
 
-      expect(instance.getIncentiveFactor(q)).toBe(
-        interpolate(params.preLIF1, params.preLIF2, q),
-      );
+      expect(instance.getIncentiveFactor(q)).toBe(interpolate(params.preLIF1, params.preLIF2, q));
     },
   );
 
-  test.prop(
-    [preLiquidationParamsCase(5n * WAD), fc.tuple(quotient, quotient)],
-    { numRuns: 1000 },
-  )(
-    "behavior: stays within bounds and is non-decreasing in the quotient",
+  test.prop([preLiquidationParamsCase(5n * WAD), fc.tuple(quotient, quotient)], { numRuns: 1000 })(
+    'behavior: stays within bounds and is non-decreasing in the quotient',
     (params, [first, second]) => {
       const instance = new PreLiquidationParams({
         ...params,
@@ -468,85 +432,68 @@ describe("PreLiquidationParams.getIncentiveFactor", () => {
 });
 
 // pre-liquidation src/PreLiquidation.sol
-describe("PreLiquidationPosition.isLiquidatable", () => {
-  test.prop([preLiquidationPositionCase(5n * WAD)], { numRuns: 1000 })(
-    "default",
-    (input) => {
-      const expected = preLiquidationReference(input);
+describe('PreLiquidationPosition.isLiquidatable', () => {
+  test.prop([preLiquidationPositionCase(5n * WAD)], { numRuns: 1000 })('default', (input) => {
+    const expected = preLiquidationReference(input);
 
-      expect(createPosition(input).isLiquidatable).toBe(
-        expected.isLiquidatable,
-      );
-    },
-  );
+    expect(createPosition(input).isLiquidatable).toBe(expected.isLiquidatable);
+  });
 });
 
 // pre-liquidation src/PreLiquidation.sol
-describe("PreLiquidationPosition.isHealthy", () => {
-  test.prop([preLiquidationPositionCase(5n * WAD)], { numRuns: 1000 })(
-    "default",
-    (input) => {
-      const expected = preLiquidationReference(input);
+describe('PreLiquidationPosition.isHealthy', () => {
+  test.prop([preLiquidationPositionCase(5n * WAD)], { numRuns: 1000 })('default', (input) => {
+    const expected = preLiquidationReference(input);
 
-      expect(createPosition(input).isHealthy).toBe(expected.isHealthy);
-    },
-  );
+    expect(createPosition(input).isHealthy).toBe(expected.isHealthy);
+  });
 });
 
 // pre-liquidation src/PreLiquidation.sol _preLiquidate
-describe("PreLiquidationPosition.seizableCollateral", () => {
-  test.prop([preLiquidationPositionCase(WAD)], { numRuns: 1000 })(
-    "default",
-    (input) => {
-      const expected = preLiquidationReference(input);
-      const quote = seizableQuote(input);
-      fc.pre(!expected.isLiquidatable || isExecutable(input));
-      const actualSeizableCollateral =
-        createPosition(input).seizableCollateral!;
+describe('PreLiquidationPosition.seizableCollateral', () => {
+  test.prop([preLiquidationPositionCase(WAD)], { numRuns: 1000 })('default', (input) => {
+    const expected = preLiquidationReference(input);
+    const quote = seizableQuote(input);
+    fc.pre(!expected.isLiquidatable || isExecutable(input));
+    const actualSeizableCollateral = createPosition(input).seizableCollateral!;
 
-      if (expected.isLiquidatable) {
-        expect(expected.quotient).toBeGreaterThanOrEqual(0n);
-        expect(expected.quotient).toBeLessThanOrEqual(WAD);
-      } else {
-        expect(actualSeizableCollateral).toBe(0n);
-      }
+    if (expected.isLiquidatable) {
+      expect(expected.quotient).toBeGreaterThanOrEqual(0n);
+      expect(expected.quotient).toBeLessThanOrEqual(WAD);
+    } else {
+      expect(actualSeizableCollateral).toBe(0n);
+    }
 
-      expect(actualSeizableCollateral).toBe(quote);
-      expect(actualSeizableCollateral).toBeLessThanOrEqual(input.collateral);
-    },
-  );
+    expect(actualSeizableCollateral).toBe(quote);
+    expect(actualSeizableCollateral).toBeLessThanOrEqual(input.collateral);
+  });
 
   test.prop([preLiquidationPositionCase(5n * WAD)], {
     numRuns: 1000,
     examples: [[sdk1397ShrunkCase], [sdk1397RealisticCase]],
-  })(
-    "behavior: equals the collateral one preLiquidate call can seize",
-    (input) => {
-      const expected = preLiquidationReference(input);
-      const quote = seizableQuote(input);
-      fc.pre(!expected.isLiquidatable || isExecutable(input));
-      const actualSeizableCollateral =
-        createPosition(input).seizableCollateral!;
+  })('behavior: equals the collateral one preLiquidate call can seize', (input) => {
+    const expected = preLiquidationReference(input);
+    const quote = seizableQuote(input);
+    fc.pre(!expected.isLiquidatable || isExecutable(input));
+    const actualSeizableCollateral = createPosition(input).seizableCollateral!;
 
-      expect(actualSeizableCollateral).toBe(quote);
-    },
-  );
+    expect(actualSeizableCollateral).toBe(quote);
+  });
 
   test.prop([preLiquidationPositionCase(WAD)], {
     numRuns: 1000,
     examples: [[postRepayHealthShrunkCase], [postRepayHealthRealisticCase]],
   })(
-    "behavior: seizable collateral is the full quote when it passes the post-repay health check, else zero",
+    'behavior: seizable collateral is the full quote when it passes the post-repay health check, else zero',
     (input) => {
       const expected = fullQuoteOrNothingSeizedCollateral(input);
-      const actualSeizableCollateral =
-        createPosition(input).seizableCollateral!;
+      const actualSeizableCollateral = createPosition(input).seizableCollateral!;
 
       expect(actualSeizableCollateral).toBe(expected);
     },
   );
 
-  test("behavior: post-repay health uses the market oracle", () => {
+  test('behavior: post-repay health uses the market oracle', () => {
     expect(
       postRepayIsHealthy(postRepayHealthRealisticCase, {
         oraclePrice: postRepayHealthRealisticCase.marketPrice,

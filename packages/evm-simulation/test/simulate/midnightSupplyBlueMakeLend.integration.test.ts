@@ -2,29 +2,18 @@ import {
   MarketParams as BlueMarketParams,
   MarketUtils as BlueMarketUtils,
   type MarketId,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   getMidnightBlueBuyCallbackAddress,
   getMidnightBlueBuyCallbackData,
   isRequirementSignature,
   morphoViemExtension,
-} from "@morpho-org/morpho-sdk";
-import {
-  blueAbi,
-  midnightBlueBuyCallbackFactoryAbi,
-} from "@morpho-org/morpho-sdk/abis";
-import {
-  MarketParams,
-  Offer,
-  Tree,
-} from "@morpho-org/morpho-sdk/midnight/entities";
-import { ChainId, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-} from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/morpho-sdk';
+import { blueAbi, midnightBlueBuyCallbackFactoryAbi } from '@morpho-org/morpho-sdk/abis';
+import { MarketParams, Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
+import { ChainId, getChainAddress } from '@morpho-org/morpho-ts';
+import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -37,19 +26,18 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   ConsumerLimitViolationError,
   simulate,
   toSimulationLimits,
-} from "../../src/index.js";
-import {
-  simulateOrThrowFirst,
-  simulationClientFor,
-} from "../../src/test-helpers/index.js";
-import { seededMarketData } from "../setup.js";
+  UnexpectedMorphoAuthorizationError,
+} from '../../src/index.js';
+import { simulateOrThrowFirst, simulationClientFor } from '../../src/test-helpers/index.js';
+import { seededMarketData } from '../setup.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -58,35 +46,29 @@ const test = createViemTest(base, {
   stepsTracing: false,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await client.setCode({ address: client.account.address, bytecode: "0x" });
+    await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const midnightBundlesV2 = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBundlesV2",
-);
-const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, "rateRatifierV1");
-const blue = getChainAddress(ChainId.BaseMainnet, "blue");
-const callbackFactory = getChainAddress(
-  ChainId.BaseMainnet,
-  "midnightBlueBuyCallbackFactory",
-);
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const oracle: Address = "0x0000000000000000000000000000000000080000";
-const callbackSalt = `0x${"cc".repeat(32)}` as Hex;
-const groupA = `0x${"aa".repeat(32)}` as Hex;
-const groupB = `0x${"bb".repeat(32)}` as Hex;
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const midnightBundlesV2 = getChainAddress(ChainId.BaseMainnet, 'midnightBundlesV2');
+const rateRatifierV1 = getChainAddress(ChainId.BaseMainnet, 'rateRatifierV1');
+const blue = getChainAddress(ChainId.BaseMainnet, 'blue');
+const callbackFactory = getChainAddress(ChainId.BaseMainnet, 'midnightBlueBuyCallbackFactory');
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const oracle: Address = '0x0000000000000000000000000000000000080000';
+const callbackSalt = `0x${'cc'.repeat(32)}` as Hex;
+const groupA = `0x${'aa'.repeat(32)}` as Hex;
+const groupB = `0x${'bb'.repeat(32)}` as Hex;
 
 const validation = {
-  apiUrl: "https://api.example/base/",
+  apiUrl: 'https://api.example/base/',
   fetch: async () =>
     new Response(JSON.stringify({ data: { issues: [] } }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { 'Content-Type': 'application/json' },
     }),
 };
 
@@ -94,7 +76,7 @@ const blueMarketFor = (loanToken: Address) => ({
   loanToken,
   collateralToken: loanToken === usdc ? wNative : usdc,
   oracle,
-  irm: getChainAddress(ChainId.BaseMainnet, "adaptiveCurveIrm"),
+  irm: getChainAddress(ChainId.BaseMainnet, 'adaptiveCurveIrm'),
   lltv: 860000000000000000n,
 });
 
@@ -127,7 +109,7 @@ const rateTree = (
   },
 ) =>
   Tree.create({
-    type: "rateV1",
+    type: 'rateV1',
     entries: [
       {
         offer: Offer.create({
@@ -142,7 +124,7 @@ const rateTree = (
           receiverIfMakerIsSeller: zeroAddress,
           reduceOnly: false,
           maxUnits: 0n,
-          maxAssets: parseUnits("1", 6),
+          maxAssets: parseUnits('1', 6),
           callback: params.callback,
           callbackData: getMidnightBlueBuyCallbackData(params.blueMarket),
         }),
@@ -157,28 +139,19 @@ const entityFor = (client: AnvilTestClient<typeof base>) =>
 const installTestOracle = (client: AnvilTestClient<typeof base>) =>
   client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(10n ** 36n), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(10n ** 36n), { size: 32 }), '0x60005260206000f3']),
   });
 
-type ParkingOutput = Awaited<
-  ReturnType<ReturnType<typeof entityFor>["supplyBlueMakeLend"]>
->;
-type ParkingTransaction = ReturnType<ParkingOutput["buildTx"]> & {
+type ParkingOutput = Awaited<ReturnType<ReturnType<typeof entityFor>['supplyBlueMakeLend']>>;
+type ParkingTransaction = ReturnType<ParkingOutput['buildTx']> & {
   readonly callback: Address;
   readonly marketId: MarketId;
 };
 
-const fulfilRequirements = async (
-  client: AnvilTestClient<typeof base>,
-  output: ParkingOutput,
-) => {
+const fulfilRequirements = async (client: AnvilTestClient<typeof base>, output: ParkingOutput) => {
   for (const requirement of await output.getRequirements()) {
     if (isRequirementSignature(requirement)) {
-      throw new Error("expected only onchain requirements");
+      throw new Error('expected only onchain requirements');
     }
     await client.sendTransaction(requirement);
   }
@@ -196,7 +169,7 @@ const createBlueMarket = async (
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "createMarket",
+    functionName: 'createMarket',
     args: [params.market],
   });
   await client.deal({
@@ -207,14 +180,14 @@ const createBlueMarket = async (
   await client.writeContract({
     address: params.market.loanToken,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [blue, params.seedAssets],
   });
   await client.writeContract({
     address: blue,
     abi: blueAbi,
-    functionName: "supply",
-    args: [params.market, params.seedAssets, 0n, client.account.address, "0x"],
+    functionName: 'supply',
+    args: [params.market, params.seedAssets, 0n, client.account.address, '0x'],
   });
   await seededMarketData(
     // Base's chain type narrows block fields the generic Anvil client does not.
@@ -246,7 +219,7 @@ const parkingTransaction = async (
   const { result: callback } = await client.simulateContract({
     address: callbackFactory,
     abi: midnightBlueBuyCallbackFactoryAbi,
-    functionName: "createBlueBuyCallback",
+    functionName: 'createBlueBuyCallback',
     args: [user, params.salt ?? callbackSalt],
   });
   const blueMarket = market;
@@ -288,10 +261,7 @@ const measureSupplySharesDeltas = async (
   params: {
     readonly marketId: MarketId;
     readonly accounts: readonly Address[];
-    readonly transactions: readonly Pick<
-      ParkingTransaction,
-      "to" | "data" | "value"
-    >[];
+    readonly transactions: readonly Pick<ParkingTransaction, 'to' | 'data' | 'value'>[];
   },
 ) => {
   const snapshot = await client.snapshot();
@@ -301,7 +271,7 @@ const measureSupplySharesDeltas = async (
         const [shares] = await client.readContract({
           address: blue,
           abi: blueAbi,
-          functionName: "position",
+          functionName: 'position',
           args: [params.marketId, account],
         });
         return shares;
@@ -340,22 +310,20 @@ const verify = async (
       owner: params.user,
       expected: {
         sharesMinted: params.expectedShares ?? actualShares,
-        ...(params.expected === undefined
-          ? {}
-          : { assetsPaid: params.expected }),
+        ...(params.expected === undefined ? {} : { assetsPaid: params.expected }),
       },
     }),
   });
 };
 
-describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
-  test("measures a non-native loan-token debit", async ({ client }) => {
+describe.sequential('midnightSupplyBlueMakeLend limits — Base fork', () => {
+  test('measures a non-native loan-token debit', async ({ client }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("2", 6);
+    const assetsToPark = parseUnits('2', 6);
     const user = client.account.address;
     const tx = await parkingTransaction(client, { market, assetsToPark });
     const callback = getMidnightBlueBuyCallbackAddress({
@@ -376,7 +344,7 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       expectedShares: callbackShares,
     });
     expect(result.verification.operations[0]).toMatchObject({
-      operation: "midnightSupplyBlueMakeLend",
+      operation: 'midnightSupplyBlueMakeLend',
       loanToken: usdc,
       account: user,
       checkedLimits: {
@@ -385,13 +353,13 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     });
   });
 
-  test("measures the full parked amount across partial native and wNative debits", async ({
+  test('measures the full parked amount across partial native and wNative debits', async ({
     client,
   }) => {
     const market = blueMarketFor(wNative);
-    await createBlueMarket(client, { market, seedAssets: parseEther("1") });
-    const assetsToPark = parseEther("1");
-    const nativeAmount = parseEther("0.4");
+    await createBlueMarket(client, { market, seedAssets: parseEther('1') });
+    const assetsToPark = parseEther('1');
+    const nativeAmount = parseEther('0.4');
     const tx = await parkingTransaction(client, {
       market,
       assetsToPark,
@@ -410,12 +378,10 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     });
   });
 
-  test("measures the full parked amount for fully native funding", async ({
-    client,
-  }) => {
+  test('measures the full parked amount for fully native funding', async ({ client }) => {
     const market = blueMarketFor(wNative);
-    await createBlueMarket(client, { market, seedAssets: parseEther("1") });
-    const assetsToPark = parseEther("1");
+    await createBlueMarket(client, { market, seedAssets: parseEther('1') });
+    const assetsToPark = parseEther('1');
     const user = client.account.address;
     const tx = await parkingTransaction(client, {
       market,
@@ -431,7 +397,7 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     await client.deal({
       erc20: wNative,
       account: user,
-      amount: parseEther("0.1"),
+      amount: parseEther('0.1'),
     });
     const [callbackShares = 0n] = await measureSupplySharesDeltas(client, {
       marketId: tx.marketId,
@@ -447,8 +413,8 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
             to: wNative,
             data: encodeFunctionData({
               abi: erc20Abi,
-              functionName: "transfer",
-              args: [blue, parseEther("0.1")],
+              functionName: 'transfer',
+              args: [blue, parseEther('0.1')],
             }),
             value: 0n,
           },
@@ -461,15 +427,13 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   });
 
-  test("rejects a mismatched loan-token subject after successful execution", async ({
-    client,
-  }) => {
+  test('rejects a mismatched loan-token subject after successful execution', async ({ client }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("1", 6);
+    const assetsToPark = parseUnits('1', 6);
     const user = client.account.address;
     const tx = await parkingTransaction(client, { market, assetsToPark });
     const [callbackShares = 0n] = await measureSupplySharesDeltas(client, {
@@ -482,8 +446,8 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       expected: { assetsPaid: assetsToPark, sharesMinted: callbackShares },
     });
     const operation = limits.operations[0];
-    if (operation?.type !== "midnightSupplyBlueMakeLend")
-      throw new Error("expected a Midnight Blue parking limit");
+    if (operation?.type !== 'midnightSupplyBlueMakeLend')
+      throw new Error('expected a Midnight Blue parking limit');
     const report = await simulate(
       configFor(client),
       {
@@ -497,24 +461,20 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     expect(report.ok).toBe(false);
     const error = report.ok
       ? undefined
-      : report.failures.find(
-          (failure) => failure instanceof ConsumerLimitViolationError,
-        );
+      : report.failures.find((failure) => failure instanceof ConsumerLimitViolationError);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("midnightSupplyBlueMakeLend");
-    expect((error as Error).message).toContain("assetsPaid");
+    expect((error as Error).message).toContain('midnightSupplyBlueMakeLend');
+    expect((error as Error).message).toContain('assetsPaid');
     expect((error as Error).message).toContain(wNative);
   });
 
-  test("requires exact debit equality for under- and over-quotes", async ({
-    client,
-  }) => {
+  test('requires exact debit equality for under- and over-quotes', async ({ client }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("1", 6);
+    const assetsToPark = parseUnits('1', 6);
     const tx = await parkingTransaction(client, { market, assetsToPark });
     for (const offset of [-1n, 1n]) {
       await expect(
@@ -527,13 +487,13 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     }
   });
 
-  test("rejects overquoted callback supply shares", async ({ client }) => {
+  test('rejects overquoted callback supply shares', async ({ client }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("1", 6);
+    const assetsToPark = parseUnits('1', 6);
     const user = client.account.address;
     const tx = await parkingTransaction(client, { market, assetsToPark });
     const [callbackShares] = await measureSupplySharesDeltas(client, {
@@ -548,20 +508,20 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       expectedShares: callbackShares! * 2n,
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("sharesMinted");
+    expect((error as Error).message).toContain('sharesMinted');
     expect((error as Error).message).toContain(`got "${callbackShares}"`);
   });
 
-  test("excludes a same-market wallet Blue supply from callback sharesMinted", async ({
+  test('excludes a same-market wallet Blue supply from callback sharesMinted', async ({
     client,
   }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("1", 6);
-    const extraSupply = parseUnits("2", 6);
+    const assetsToPark = parseUnits('1', 6);
+    const extraSupply = parseUnits('2', 6);
     const user = client.account.address;
     const tx = await parkingTransaction(client, { market, assetsToPark });
     await client.deal({
@@ -572,7 +532,7 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     await client.writeContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [blue, extraSupply],
     });
     const blueSupply = {
@@ -580,17 +540,16 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       to: blue,
       data: encodeFunctionData({
         abi: blueAbi,
-        functionName: "supply",
-        args: [market, extraSupply, 0n, user, "0x"],
+        functionName: 'supply',
+        args: [market, extraSupply, 0n, user, '0x'],
       }),
       value: 0n,
     };
-    const [callbackDelta = 0n, userDelta = 0n] =
-      await measureSupplySharesDeltas(client, {
-        marketId: tx.marketId,
-        accounts: [tx.callback, user],
-        transactions: [tx, blueSupply],
-      });
+    const [callbackDelta = 0n, userDelta = 0n] = await measureSupplySharesDeltas(client, {
+      marketId: tx.marketId,
+      accounts: [tx.callback, user],
+      transactions: [tx, blueSupply],
+    });
     expect(userDelta).toBeGreaterThan(callbackDelta);
     const error = await simulateOrThrowFirst(configFor(client), {
       transactions: [asTransaction(user, tx), blueSupply],
@@ -603,19 +562,17 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       }),
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConsumerLimitViolationError);
-    expect((error as Error).message).toContain("sharesMinted");
+    expect((error as Error).message).toContain('sharesMinted');
     expect((error as Error).message).toContain(`got "${callbackDelta}"`);
   });
 
-  test("rejects a quote for one parking action when two execute", async ({
-    client,
-  }) => {
+  test('rejects a quote for one parking action when two execute', async ({ client }) => {
     const market = blueMarketFor(usdc);
     await createBlueMarket(client, {
       market,
-      seedAssets: parseUnits("1", 6),
+      seedAssets: parseUnits('1', 6),
     });
-    const assetsToPark = parseUnits("1", 6);
+    const assetsToPark = parseUnits('1', 6);
     const user = client.account.address;
     const first = await parkingTransaction(client, {
       market,
@@ -627,7 +584,7 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       market,
       assetsToPark,
       group: groupB,
-      salt: `0x${"dd".repeat(32)}` as Hex,
+      salt: `0x${'dd'.repeat(32)}` as Hex,
     });
     expect(first.callback).not.toBe(second.callback);
     await client.deal({
@@ -635,12 +592,11 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
       account: user,
       amount: assetsToPark * 2n,
     });
-    const [firstShares = 0n, secondShares = 0n] =
-      await measureSupplySharesDeltas(client, {
-        marketId: first.marketId,
-        accounts: [first.callback, second.callback],
-        transactions: [first, second],
-      });
+    const [firstShares = 0n, secondShares = 0n] = await measureSupplySharesDeltas(client, {
+      marketId: first.marketId,
+      accounts: [first.callback, second.callback],
+      transactions: [first, second],
+    });
     expect(firstShares).toBeGreaterThan(0n);
     expect(secondShares).toBeGreaterThan(0n);
     await client.deal({
@@ -651,16 +607,34 @@ describe.sequential("midnightSupplyBlueMakeLend limits — Base fork", () => {
     await client.writeContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnightBundlesV2, assetsToPark * 2n],
     });
-    await expect(
+    const limits = toSimulationLimits(first.action, {
+      owner: user,
+      expected: { sharesMinted: firstShares },
+    });
+    const run = (selectedLimits: typeof limits) =>
       simulateOrThrowFirst(configFor(client), {
         transactions: [asTransaction(user, first), asTransaction(user, second)],
-        limits: toSimulationLimits(first.action, {
-          owner: user,
-          expected: { sharesMinted: firstShares },
-        }),
+        limits: selectedLimits,
+      });
+    // The undeclared callback's deployment grant to the sender is rejected first.
+    await expect(run(limits)).rejects.toMatchObject({
+      constructor: UnexpectedMorphoAuthorizationError,
+      authorizer: second.callback,
+      authorized: user,
+    });
+    await expect(
+      run({
+        ...limits,
+        approvals: [
+          {
+            type: 'morphoAuthorization',
+            authorizer: second.callback,
+            authorized: user,
+          },
+        ],
       }),
     ).rejects.toBeInstanceOf(ConsumerLimitViolationError);
   });

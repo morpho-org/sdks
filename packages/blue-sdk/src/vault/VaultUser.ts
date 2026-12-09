@@ -1,4 +1,4 @@
-import type { Address } from "../types.js";
+import type { Address } from '../types.js';
 
 /** Plain input shape for a user's MetaMorpho vault state. */
 export interface IVaultUser {

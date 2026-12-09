@@ -1,3 +1,5 @@
+import type { Tree } from '@morpho-org/morpho-sdk/midnight/entities';
+
 import {
   buildTransactions,
   InputExceedsMaxError,
@@ -18,26 +20,12 @@ import {
   serializeTransactionPlan,
   type TransactionPlan,
   validateClientChainId,
-} from "@morpho-org/morpho-sdk";
-import type { Tree } from "@morpho-org/morpho-sdk/midnight/entities";
-import { RatifierV1TakerNotAllowedError } from "@morpho-org/morpho-sdk/midnight/errors";
-import {
-  fetchAccrualPosition,
-  fetchMarket,
-} from "@morpho-org/morpho-sdk/midnight/fetch";
-import {
-  MarketUtils,
-  OfferUtils,
-  PriceRatifierV1,
-} from "@morpho-org/morpho-sdk/midnight/utils";
-import {
-  type Client,
-  type Hex,
-  isAddressEqual,
-  maxUint256,
-  zeroAddress,
-} from "viem";
-import { getBlock, getBlockNumber } from "viem/actions";
+} from '@morpho-org/morpho-sdk';
+import { RatifierV1TakerNotAllowedError } from '@morpho-org/morpho-sdk/midnight/errors';
+import { fetchAccrualPosition, fetchMarket } from '@morpho-org/morpho-sdk/midnight/fetch';
+import { MarketUtils, OfferUtils, PriceRatifierV1 } from '@morpho-org/morpho-sdk/midnight/utils';
+import { type Client, type Hex, isAddressEqual, maxUint256, zeroAddress } from 'viem';
+import { getBlock, getBlockNumber } from 'viem/actions';
 
 type SupplyParams = Parameters<typeof prepareMidnightSupplyCollateral>[1];
 type BorrowParams = Parameters<typeof prepareMidnightMakeBorrow>[1];
@@ -128,9 +116,9 @@ export async function* prepareMidnightLifecycle({
 }: {
   maker: Client;
   taker: Client;
-  supply: Omit<SupplyParams, "now">;
-  borrow: { offers: Tree<"priceV1">; validation?: BorrowParams["validation"] };
-  lend: Pick<LendParams, "account" | "target" | "maxContinuousFee"> & {
+  supply: Omit<SupplyParams, 'now'>;
+  borrow: { offers: Tree<'priceV1'>; validation?: BorrowParams['validation'] };
+  lend: Pick<LendParams, 'account' | 'target' | 'maxContinuousFee'> & {
     fillUnits: bigint;
     offerIndex?: number;
   };
@@ -141,34 +129,30 @@ export async function* prepareMidnightLifecycle({
   const makerIntent = { chainId, account };
   const { account: lendAccount, fillUnits, offerIndex = 0, target } = lend;
   const tree = borrow.offers;
-  if (typeof fillUnits !== "bigint") {
-    throw new InvalidBigIntInputError("lend.fillUnits", fillUnits);
+  if (typeof fillUnits !== 'bigint') {
+    throw new InvalidBigIntInputError('lend.fillUnits', fillUnits);
   }
   if (fillUnits <= 0n) {
-    throw new NonPositiveInputError("lend.fillUnits", fillUnits);
+    throw new NonPositiveInputError('lend.fillUnits', fillUnits);
   }
-  if (typeof maxRepayAssets !== "bigint") {
-    throw new InvalidBigIntInputError("maxRepayAssets", maxRepayAssets);
+  if (typeof maxRepayAssets !== 'bigint') {
+    throw new InvalidBigIntInputError('maxRepayAssets', maxRepayAssets);
   }
   if (maxRepayAssets <= 0n) {
-    throw new NonPositiveInputError("maxRepayAssets", maxRepayAssets);
+    throw new NonPositiveInputError('maxRepayAssets', maxRepayAssets);
   }
   if (maxRepayAssets >= maxUint256) {
     throw new InputExceedsMaxError({
-      field: "maxRepayAssets",
+      field: 'maxRepayAssets',
       value: maxRepayAssets,
       max: maxUint256 - 1n,
     });
   }
   const fills = priceRatifiedFills(tree, fillUnits);
   const fill = fills[offerIndex];
-  if (!fill)
-    throw new RangeError("lend.offerIndex is outside the published tree");
+  if (!fill) throw new RangeError('lend.offerIndex is outside the published tree');
   const { allowedTaker } = tree.entries[offerIndex]!;
-  if (
-    !isAddressEqual(allowedTaker, zeroAddress) &&
-    !isAddressEqual(allowedTaker, lendAccount)
-  ) {
+  if (!isAddressEqual(allowedTaker, zeroAddress) && !isAddressEqual(allowedTaker, lendAccount)) {
     throw new RatifierV1TakerNotAllowedError({
       taker: lendAccount,
       allowedTaker,
@@ -193,18 +177,18 @@ export async function* prepareMidnightLifecycle({
   }
   if (isAddressEqual(lendAccount, account)) {
     throw new MidnightTakeableOffersNotFillableError(
-      fills.map((_, index) => ({ index, reason: "selfTake" })),
+      fills.map((_, index) => ({ index, reason: 'selfTake' })),
     );
   }
   const requiredUnits =
-    target.type === "units"
+    target.type === 'units'
       ? target.units
       : target.assets > target.minUnits
         ? target.assets
         : target.minUnits;
   if (fillUnits < requiredUnits) {
     throw new MidnightTakeTargetUnreachableError({
-      field: "takeableOffers",
+      field: 'takeableOffers',
       value: fillUnits,
       limit: requiredUnits,
     });
@@ -267,7 +251,7 @@ export async function* prepareMidnightLifecycle({
     marketData: borrower.market,
     positionData: borrower,
     collateralPrices: [],
-    repay: { type: "full", maxBuyerAssets: maxRepayAssets },
+    repay: { type: 'full', maxBuyerAssets: maxRepayAssets },
     collateralWithdrawals: [{ collateralIndex, assets: maxUint256 }],
     now: repayBlock.timestamp,
   });
@@ -308,10 +292,7 @@ export async function* prepareMidnightLifecycle({
  */
 export async function getBlockAtLeast(
   client: Client,
-  {
-    minBlockNumber,
-    maxAttempts,
-  }: { minBlockNumber: bigint; maxAttempts?: number },
+  { minBlockNumber, maxAttempts }: { minBlockNumber: bigint; maxAttempts?: number },
 ) {
   const budget = readBudget(client, maxAttempts);
   for (let attempt = 1; ; attempt++) {
@@ -334,15 +315,12 @@ export async function getBlockAtLeast(
  * @throws {NonIntegerInputError} If the budget is not a safe integer.
  * @throws {NonPositiveInputError} If the budget is not positive.
  */
-function readBudget(
-  client: Client,
-  maxAttempts = Math.ceil(60_000 / client.pollingInterval),
-) {
+function readBudget(client: Client, maxAttempts = Math.ceil(60_000 / client.pollingInterval)) {
   if (!Number.isSafeInteger(maxAttempts)) {
-    throw new NonIntegerInputError("maxAttempts", maxAttempts);
+    throw new NonIntegerInputError('maxAttempts', maxAttempts);
   }
   if (maxAttempts <= 0) {
-    throw new NonPositiveInputError("maxAttempts", BigInt(maxAttempts));
+    throw new NonPositiveInputError('maxAttempts', BigInt(maxAttempts));
   }
   return maxAttempts;
 }
@@ -354,7 +332,7 @@ function readBudget(
  * @returns One ABI-ready fill per offer, in tree order.
  */
 export function priceRatifiedFills(
-  tree: Parameters<typeof PriceRatifierV1.ratify>[0]["tree"],
+  tree: Parameters<typeof PriceRatifierV1.ratify>[0]['tree'],
   units: bigint,
 ) {
   return PriceRatifierV1.ratify({ tree }).map(({ offer, ratifierData }) => ({

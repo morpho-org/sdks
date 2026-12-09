@@ -1,15 +1,14 @@
-import { fc, test } from "@fast-check/vitest";
-import { describe, expect } from "vitest";
-import {
-  SECONDS_PER_YEAR,
-  WAD,
-} from "../../__test__/adaptiveCurveIrmReference.js";
-import { edgeBiased } from "../../__test__/arbitraries.js";
-import { vaultV2AdapterInput, vaultV2Input } from "../../__test__/fixtures.js";
-import { MathLib } from "../../math/MathLib.js";
-import { CapacityLimitReason } from "../../utils.js";
-import { AccrualVaultV2 } from "./VaultV2.js";
-import type { IAccrualVaultV2Adapter } from "./VaultV2Adapter.js";
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect } from 'vitest';
+
+import type { IAccrualVaultV2Adapter } from './VaultV2Adapter.js';
+
+import { SECONDS_PER_YEAR, WAD } from '../../__test__/adaptiveCurveIrmReference.js';
+import { edgeBiased } from '../../__test__/arbitraries.js';
+import { vaultV2AdapterInput, vaultV2Input } from '../../__test__/fixtures.js';
+import { MathLib } from '../../math/MathLib.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { AccrualVaultV2 } from './VaultV2.js';
 
 const MAX_MAX_RATE = 2_000000000000000000n / SECONDS_PER_YEAR;
 const MAX_PERFORMANCE_FEE = 500_000000000000000n;
@@ -90,7 +89,7 @@ function accrueVault(
   timestamp?: bigint,
 ) {
   const adapter: IAccrualVaultV2Adapter = {
-    ...vaultV2AdapterInput({ type: "AccrualAdapter" }),
+    ...vaultV2AdapterInput({ type: 'AccrualAdapter' }),
     realAssets: () => state.realAssets,
     maxDeposit: (_data, assets) => ({
       value: BigInt(assets),
@@ -110,10 +109,8 @@ function accrueVault(
       lastUpdate: 100n,
       performanceFee: state.performanceFee,
       managementFee: state.managementFee,
-      performanceFeeRecipientCanReceiveShares:
-        state.performanceFeeRecipientCanReceiveShares,
-      managementFeeRecipientCanReceiveShares:
-        state.managementFeeRecipientCanReceiveShares,
+      performanceFeeRecipientCanReceiveShares: state.performanceFeeRecipientCanReceiveShares,
+      managementFeeRecipientCanReceiveShares: state.managementFeeRecipientCanReceiveShares,
     }),
     undefined,
     [adapter],
@@ -141,31 +138,22 @@ function accrueVaultRef(state: {
 }) {
   const realAssets = state.assetBalance + state.realAssets;
   const maxTotalAssets =
-    state.totalAssets +
-    (state.totalAssets * state.elapsed * state.maxRate) / WAD;
+    state.totalAssets + (state.totalAssets * state.elapsed * state.maxRate) / WAD;
   const totalAssets = realAssets < maxTotalAssets ? realAssets : maxTotalAssets;
-  const interest =
-    totalAssets > state.totalAssets ? totalAssets - state.totalAssets : 0n;
+  const interest = totalAssets > state.totalAssets ? totalAssets - state.totalAssets : 0n;
   const performanceFeeAssets =
-    interest > 0n &&
-    state.performanceFee > 0n &&
-    state.performanceFeeRecipientCanReceiveShares
+    interest > 0n && state.performanceFee > 0n && state.performanceFeeRecipientCanReceiveShares
       ? (interest * state.performanceFee) / WAD
       : 0n;
   const managementFeeAssets =
-    state.elapsed > 0n &&
-    state.managementFee > 0n &&
-    state.managementFeeRecipientCanReceiveShares
+    state.elapsed > 0n && state.managementFee > 0n && state.managementFeeRecipientCanReceiveShares
       ? (totalAssets * state.elapsed * state.managementFee) / WAD
       : 0n;
-  const assetsAfterFees =
-    totalAssets - performanceFeeAssets - managementFeeAssets;
+  const assetsAfterFees = totalAssets - performanceFeeAssets - managementFeeAssets;
   const performanceFeeShares =
-    (performanceFeeAssets * (state.totalSupply + state.virtualShares)) /
-    (assetsAfterFees + 1n);
+    (performanceFeeAssets * (state.totalSupply + state.virtualShares)) / (assetsAfterFees + 1n);
   const managementFeeShares =
-    (managementFeeAssets * (state.totalSupply + state.virtualShares)) /
-    (assetsAfterFees + 1n);
+    (managementFeeAssets * (state.totalSupply + state.virtualShares)) / (assetsAfterFees + 1n);
 
   return {
     totalAssets,
@@ -177,10 +165,9 @@ function accrueVaultRef(state: {
 }
 
 // vault-v2 src/VaultV2.sol accrueInterestView, accrueInterest
-describe("VaultV2.accrueInterest", () => {
-  test.prop([forwardCaseArb], { numRuns: 1_000 })("default", (state) => {
-    const { vault, performanceFeeShares, managementFeeShares } =
-      accrueVault(state);
+describe('VaultV2.accrueInterest', () => {
+  test.prop([forwardCaseArb], { numRuns: 1_000 })('default', (state) => {
+    const { vault, performanceFeeShares, managementFeeShares } = accrueVault(state);
     const expected = accrueVaultRef(state);
 
     expect({
@@ -192,20 +179,16 @@ describe("VaultV2.accrueInterest", () => {
     }).toStrictEqual(expected);
   });
 
-  test.prop([v2CaseArb], { numRuns: 1_000 })(
-    "behavior: growth is capped by maxRate",
-    (state) => {
-      const result = accrueVault(state);
-      const maxTotalAssets =
-        state.totalAssets +
-        (state.totalAssets * state.elapsed * state.maxRate) / WAD;
+  test.prop([v2CaseArb], { numRuns: 1_000 })('behavior: growth is capped by maxRate', (state) => {
+    const result = accrueVault(state);
+    const maxTotalAssets =
+      state.totalAssets + (state.totalAssets * state.elapsed * state.maxRate) / WAD;
 
-      expect(result.vault._totalAssets).toBeLessThanOrEqual(maxTotalAssets);
-    },
-  );
+    expect(result.vault._totalAssets).toBeLessThanOrEqual(maxTotalAssets);
+  });
 
   test.prop([v2CaseArb], { numRuns: 1_000 })(
-    "behavior: zero fees and disabled recipients mint no fee shares",
+    'behavior: zero fees and disabled recipients mint no fee shares',
     (state) => {
       const zeroPerformanceFee = accrueVault({
         ...state,
@@ -231,14 +214,9 @@ describe("VaultV2.accrueInterest", () => {
     },
   );
 
-  test.prop(
-    [
-      v2CaseArb.chain((state) =>
-        edgeBiased(1n, 100n).map((d) => ({ ...state, d })),
-      ),
-    ],
-    { numRuns: 1_000 },
-  )("behavior: accrual before lastUpdate is unchanged", (state) => {
+  test.prop([v2CaseArb.chain((state) => edgeBiased(1n, 100n).map((d) => ({ ...state, d })))], {
+    numRuns: 1_000,
+  })('behavior: accrual before lastUpdate is unchanged', (state) => {
     const result = accrueVault(state, 100n - state.d);
 
     expect(result.vault._totalAssets).toBe(state.totalAssets);
@@ -249,21 +227,19 @@ describe("VaultV2.accrueInterest", () => {
   });
 
   test.prop([noLossCaseArb], { numRuns: 1_000 })(
-    "behavior: no-loss accrual does not decrease total assets",
+    'behavior: no-loss accrual does not decrease total assets',
     (state) => {
       const result = accrueVault(state);
       const expected = accrueVaultRef(state);
 
       expect(result.vault._totalAssets).toBe(expected.totalAssets);
-      expect(result.vault._totalAssets).toBeGreaterThanOrEqual(
-        state.totalAssets,
-      );
+      expect(result.vault._totalAssets).toBeGreaterThanOrEqual(state.totalAssets);
     },
   );
 
   test.prop([noLossCaseArb.map((state) => ({ ...state, elapsed: 0n }))], {
     numRuns: 1_000,
-  })("behavior: elapsed 0 without losses is unchanged", (state) => {
+  })('behavior: elapsed 0 without losses is unchanged', (state) => {
     const result = accrueVault(state);
 
     expect(result.vault._totalAssets).toBe(state.totalAssets);
@@ -274,7 +250,7 @@ describe("VaultV2.accrueInterest", () => {
   });
 
   test.prop([elapsedZeroLossCaseArb], { numRuns: 1_000 })(
-    "behavior: accrual at elapsed 0 with a loss does not throw",
+    'behavior: accrual at elapsed 0 with a loss does not throw',
     (state) => {
       expect(() => accrueVault(state)).not.toThrow();
     },
@@ -299,7 +275,7 @@ describe("VaultV2.accrueInterest", () => {
         },
       ],
     ],
-  })("behavior: elapsed 0 with a loss matches accrueInterestView", (state) => {
+  })('behavior: elapsed 0 with a loss matches accrueInterestView', (state) => {
     const result = accrueVault(state);
     const expected = accrueVaultRef(state);
 

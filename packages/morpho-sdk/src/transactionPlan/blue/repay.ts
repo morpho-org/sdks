@@ -1,36 +1,23 @@
-import {
-  AccrualPosition,
-  type MarketId,
-  MarketParams,
-} from "@morpho-org/blue-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { type Client, maxUint256 } from "viem";
-import { getBlueBundlesV1ReferralFeeAssets } from "../../actions/blue/common.js";
-import { blueRepay } from "../../actions/blue/repay.js";
-import { validateClientChainId } from "../../actions/requirements/validateClientChainId.js";
-import { parseNativeFunding } from "../../helpers/parse.js";
-import { quoteBlueRepayFunding } from "../../helpers/quoteBlueRepay.js";
-import { validateReferralFee } from "../../helpers/validate.js";
-import { NonPositiveInputError } from "../../types/index.js";
-import { freezePlan, planHeader } from "../assemble.js";
-import {
-  InvalidTransactionPlanError,
-  TransactionPlanSignatureMismatchError,
-} from "../error.js";
-import type { Funding, IntentParams } from "../intent.js";
-import { getVaultPermit, validateTokenPermitRequest } from "../permit.js";
-import type { Action, SignatureRequest, TransactionPlan } from "../types.js";
-import { getPlanObject, validatePlanFields } from "../validation.js";
-import {
-  type BlueMarketSnapshot,
-  type BluePositionSnapshot,
-  prepareBlue,
-} from "./prepare.js";
-import {
-  BUNDLES_COMMON_FIELDS,
-  signatureRoles,
-  validateStoredBlueMarketParams,
-} from "./stored.js";
+import { AccrualPosition, type MarketId, MarketParams } from '@morpho-org/blue-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { type Client, maxUint256 } from 'viem';
+
+import type { Funding, IntentParams } from '../intent.js';
+import type { Action, SignatureRequest, TransactionPlan } from '../types.js';
+
+import { getBlueBundlesV1ReferralFeeAssets } from '../../actions/blue/common.js';
+import { blueRepay } from '../../actions/blue/repay.js';
+import { validateClientChainId } from '../../actions/requirements/validateClientChainId.js';
+import { parseNativeFunding } from '../../helpers/parse.js';
+import { quoteBlueRepayFunding } from '../../helpers/quoteBlueRepay.js';
+import { validateReferralFee } from '../../helpers/validate.js';
+import { NonPositiveInputError } from '../../types/index.js';
+import { freezePlan, planHeader } from '../assemble.js';
+import { InvalidTransactionPlanError, TransactionPlanSignatureMismatchError } from '../error.js';
+import { getVaultPermit, validateTokenPermitRequest } from '../permit.js';
+import { getPlanObject, validatePlanFields } from '../validation.js';
+import { type BlueMarketSnapshot, type BluePositionSnapshot, prepareBlue } from './prepare.js';
+import { BUNDLES_COMMON_FIELDS, signatureRoles, validateStoredBlueMarketParams } from './stored.js';
 
 /**
  * Intent for repaying Blue debt using caller-fetched market and position snapshots.
@@ -47,9 +34,9 @@ export interface BlueRepayPlanParams extends IntentParams {
   readonly marketData: BlueMarketSnapshot;
   readonly positionData: BluePositionSnapshot;
   readonly mode:
-    | { readonly type: "assets"; readonly amount: bigint }
-    | { readonly type: "shares"; readonly amount: bigint }
-    | { readonly type: "full" };
+    | { readonly type: 'assets'; readonly amount: bigint }
+    | { readonly type: 'shares'; readonly amount: bigint }
+    | { readonly type: 'full' };
   readonly funding?: Funding;
   readonly now?: bigint;
 }
@@ -122,28 +109,27 @@ export async function prepareBlueRepay(
     deployless,
     now,
   };
-  let inputs: Extract<Action, { type: "blueRepay" }>["inputs"] | undefined;
+  let inputs: Extract<Action, { type: 'blueRepay' }>['inputs'] | undefined;
   const {
     intent: resolvedIntent,
     steps,
     signatureRequests,
   } = await prepareBlue({ client, params }, (intent) => {
-    const { referralFeePct, referralFeeRecipient } =
-      validateReferralFee(intent);
+    const { referralFeePct, referralFeeRecipient } = validateReferralFee(intent);
     const position = new AccrualPosition(
       params.positionData.position,
       params.positionData.position.market,
     );
-    const repayAssets = params.mode.type === "assets" ? params.mode.amount : 0n;
+    const repayAssets = params.mode.type === 'assets' ? params.mode.amount : 0n;
     let repayShares = 0n;
-    if (params.mode.type === "full") {
+    if (params.mode.type === 'full') {
       repayShares = maxUint256;
     }
-    if (params.mode.type === "shares") {
+    if (params.mode.type === 'shares') {
       repayShares = params.mode.amount;
     }
-    if (params.mode.type !== "full" && params.mode.amount <= 0n) {
-      throw new NonPositiveInputError("amount", params.mode.amount);
+    if (params.mode.type !== 'full' && params.mode.amount <= 0n) {
+      throw new NonPositiveInputError('amount', params.mode.amount);
     }
     const expectedRepayAssets = quoteBlueRepayFunding({
       positionData: position,
@@ -154,12 +140,9 @@ export async function prepareBlueRepay(
       now,
     });
     const maxRepayAssets =
-      expectedRepayAssets +
-      getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
-    const nativeAmount =
-      params.funding?.type === "native" ? maxRepayAssets : undefined;
-    const { loanToken, collateralToken, oracle, irm, lltv } =
-      params.marketData.market.params;
+      expectedRepayAssets + getBlueBundlesV1ReferralFeeAssets(expectedRepayAssets, referralFeePct);
+    const nativeAmount = params.funding?.type === 'native' ? maxRepayAssets : undefined;
+    const { loanToken, collateralToken, oracle, irm, lltv } = params.marketData.market.params;
     inputs = {
       chainId: params.chainId,
       account: params.account,
@@ -187,7 +170,7 @@ export async function prepareBlueRepay(
       nativeAmount,
     });
     return {
-      id: "blueRepay",
+      id: 'blueRepay',
       ...(native === 0n && {
         tokenPull: {
           token: inputs.marketParams.loanToken,
@@ -199,23 +182,20 @@ export async function prepareBlueRepay(
   await validateClientChainId(client, params.chainId);
   if (inputs === undefined) {
     throw new InvalidTransactionPlanError({
-      path: "inputs",
-      reason: "expected resolved repayment inputs",
+      path: 'inputs',
+      reason: 'expected resolved repayment inputs',
     });
   }
   return freezePlan(
     {
-      ...planHeader(
-        { chainId: params.chainId, account: params.account },
-        resolvedIntent,
-      ),
+      ...planHeader({ chainId: params.chainId, account: params.account }, resolvedIntent),
       steps: [
         ...steps,
         {
-          id: "blueRepay",
-          label: "Repay Blue debt",
+          id: 'blueRepay',
+          label: 'Repay Blue debt',
           action: {
-            type: "blueRepay",
+            type: 'blueRepay',
             inputs,
             signatureRequestIds: signatureRoles({
               tokenPermit: signatureRequests[0]?.id,
@@ -231,17 +211,17 @@ export async function prepareBlueRepay(
 
 /** @internal Checks a repayment permit against the fixed token pull. */
 export function validateBlueRepayPermit(
-  request: Extract<SignatureRequest, { kind: "permit" }>,
-  action: Extract<Action, { type: "blueRepay" }>,
+  request: Extract<SignatureRequest, { kind: 'permit' }>,
+  action: Extract<Action, { type: 'blueRepay' }>,
 ): void {
   if (action.signatureRequestIds.tokenPermit !== request.id) {
-    throw new TransactionPlanSignatureMismatchError(request.id, "reference");
+    throw new TransactionPlanSignatureMismatchError(request.id, 'reference');
   }
   validateTokenPermitRequest(request, {
     chainId: action.inputs.chainId,
     account: action.inputs.account,
     deadline: action.inputs.deadline,
-    bundler: "bundles.blueBundlesV1",
+    bundler: 'bundles.blueBundlesV1',
     asset: action.inputs.marketParams.loanToken,
     amount: action.inputs.maxRepayAssets,
     exact: true,
@@ -250,11 +230,10 @@ export function validateBlueRepayPermit(
 
 /** @internal Encodes a stored repayment using only fixed inputs and referenced signatures. */
 export function buildBlueRepay(
-  action: Extract<Action, { type: "blueRepay" }>,
+  action: Extract<Action, { type: 'blueRepay' }>,
   requests: readonly SignatureRequest[],
 ) {
-  const { chainId, account, marketParams, nativeAssets, ...args } =
-    action.inputs;
+  const { chainId, account, marketParams, nativeAssets, ...args } = action.inputs;
   return blueRepay({
     market: { chainId, marketParams: new MarketParams(marketParams) },
     args: {
@@ -271,29 +250,23 @@ export function buildBlueRepay(
 }
 
 /** @internal Validates the stored repayment's structural fields. */
-export function validateBlueRepayPlanAction(
-  action: Record<string, unknown>,
-  path: string,
-): void {
+export function validateBlueRepayPlanAction(action: Record<string, unknown>, path: string): void {
   const inputs = getPlanObject(action.inputs, `${path}.inputs`);
   validatePlanFields(inputs, {
     path: `${path}.inputs`,
     fields: {
-      repayAssets: "uint256 bigint",
-      repayShares: "uint256 bigint",
-      maxRepayAssets: "uint256 bigint",
+      repayAssets: 'uint256 bigint',
+      repayShares: 'uint256 bigint',
+      maxRepayAssets: 'uint256 bigint',
       ...BUNDLES_COMMON_FIELDS,
     },
   });
   if (inputs.nativeAssets !== undefined) {
     validatePlanFields(inputs, {
       path: `${path}.inputs`,
-      fields: { nativeAssets: "uint256 bigint" },
+      fields: { nativeAssets: 'uint256 bigint' },
     });
   }
-  validateStoredBlueMarketParams(
-    inputs.marketParams,
-    `${path}.inputs.marketParams`,
-  );
+  validateStoredBlueMarketParams(inputs.marketParams, `${path}.inputs.marketParams`);
   getPlanObject(action.signatureRequestIds, `${path}.signatureRequestIds`);
 }

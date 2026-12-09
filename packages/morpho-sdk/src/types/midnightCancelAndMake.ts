@@ -1,11 +1,12 @@
-import type { MarketInput } from "@morpho-org/midnight-sdk";
-import type { Address, Hex } from "viem";
+import type { MarketInput } from '@morpho-org/midnight-sdk';
+import type { Address, Hex } from 'viem';
+
 import type {
   MidnightBlueSupply,
   MidnightCollateralTransfer,
   MidnightGroupCancellation,
-} from "./action.js";
-import type { Metadata } from "./metadata.js";
+} from './action.js';
+import type { Metadata } from './metadata.js';
 
 /**
  * Delegated root-activation signature passed to the ratifier's `setIsRootRatifiedWithSig`.

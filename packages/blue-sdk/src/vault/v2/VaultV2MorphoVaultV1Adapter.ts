@@ -1,21 +1,19 @@
-import type { Address, Hex } from "viem";
-import { VaultV2Errors } from "../../errors.js";
-import { MathLib } from "../../math/MathLib.js";
-import type { BigIntish, Hash } from "../../types.js";
-import { CapacityLimitReason } from "../../utils.js";
-import type { AccrualVault } from "../Vault.js";
-import type { IVaultV2Allocation } from "./VaultV2.js";
-import type {
-  IAccrualVaultV2Adapter,
-  IVaultV2Adapter,
-} from "./VaultV2Adapter.js";
-import { VaultV2Adapter } from "./VaultV2Adapter.js";
-import { VaultV2Utils } from "./VaultV2Utils.js";
+import type { Address, Hex } from 'viem';
+
+import type { BigIntish, Hash } from '../../types.js';
+import type { AccrualVault } from '../Vault.js';
+import type { IVaultV2Allocation } from './VaultV2.js';
+import type { IAccrualVaultV2Adapter, IVaultV2Adapter } from './VaultV2Adapter.js';
+
+import { VaultV2Errors } from '../../errors.js';
+import { MathLib } from '../../math/MathLib.js';
+import { CapacityLimitReason } from '../../utils.js';
+import { VaultV2Adapter } from './VaultV2Adapter.js';
+import { VaultV2Utils } from './VaultV2Utils.js';
 
 /** Plain input shape for a Vault V2 adapter investing in a MetaMorpho V1 vault. */
-export interface IVaultV2MorphoVaultV1Adapter
-  extends Omit<IVaultV2Adapter, "adapterId" | "type"> {
-  type?: "VaultV2MorphoVaultV1Adapter";
+export interface IVaultV2MorphoVaultV1Adapter extends Omit<IVaultV2Adapter, 'adapterId' | 'type'> {
+  type?: 'VaultV2MorphoVaultV1Adapter';
   morphoVaultV1: Address;
   /**
    * Parent Vault V2 allocation for this adapter, when available.
@@ -30,7 +28,7 @@ export class VaultV2MorphoVaultV1Adapter
   extends VaultV2Adapter
   implements IVaultV2MorphoVaultV1Adapter
 {
-  public declare readonly type: "VaultV2MorphoVaultV1Adapter";
+  declare public readonly type: 'VaultV2MorphoVaultV1Adapter';
 
   /**
    * Returns the adapter-wide allocation-cap id.
@@ -65,10 +63,8 @@ export class VaultV2MorphoVaultV1Adapter
   }: IVaultV2MorphoVaultV1Adapter) {
     super({
       ...vaultV2Adapter,
-      type: "VaultV2MorphoVaultV1Adapter",
-      adapterId: VaultV2MorphoVaultV1Adapter.adapterCapId(
-        vaultV2Adapter.address,
-      ),
+      type: 'VaultV2MorphoVaultV1Adapter',
+      adapterId: VaultV2MorphoVaultV1Adapter.adapterCapId(vaultV2Adapter.address),
     });
 
     this.morphoVaultV1 = morphoVaultV1;
@@ -99,8 +95,7 @@ export class VaultV2MorphoVaultV1Adapter
 }
 
 /** Plain input shape for an accrued Vault V2 MetaMorpho V1 adapter. */
-export interface IAccrualVaultV2MorphoVaultV1Adapter
-  extends IVaultV2MorphoVaultV1Adapter {}
+export interface IAccrualVaultV2MorphoVaultV1Adapter extends IVaultV2MorphoVaultV1Adapter {}
 
 /** Represents the accrued state of a MorphoVaultV1Adapter wrapping Vault V1 or Vault V2. */
 export class AccrualVaultV2MorphoVaultV1Adapter
@@ -112,24 +107,24 @@ export class AccrualVaultV2MorphoVaultV1Adapter
    *
    * @throws {VaultV2Errors.UnderlyingVaultIsVaultV2} when the adapter wraps a Vault V2 instead.
    */
-  public declare accrualVaultV1: AccrualVault;
+  declare public accrualVaultV1: AccrualVault;
 
   /** Onchain adapter asset value at the fetched block, defined only when wrapping Vault V2. */
   public readonly underlyingVaultV2Assets: bigint | undefined;
 
-  // biome-ignore lint/complexity/useMaxParams: preserves the canonical public constructor
+  // oxlint-disable-next-line eslint/max-params -- preserves the canonical public constructor
   constructor(
     adapter: IAccrualVaultV2MorphoVaultV1Adapter,
     underlyingVault: AccrualVault | bigint,
     public shares: bigint,
   ) {
     super(adapter);
-    if (typeof underlyingVault === "bigint") {
+    if (typeof underlyingVault === 'bigint') {
       this.underlyingVaultV2Assets = underlyingVault;
       const rejectVaultV1Access = () => {
         throw new VaultV2Errors.UnderlyingVaultIsVaultV2(this.morphoVaultV1);
       };
-      Object.defineProperty(this, "accrualVaultV1", {
+      Object.defineProperty(this, 'accrualVaultV1', {
         get: rejectVaultV1Access,
         set: rejectVaultV1Access,
       });
@@ -308,13 +303,8 @@ export class AccrualVaultV2MorphoVaultV1Adapter
    * ) ?? 0n;
    * ```
    */
-  pendingAllocationIncrease(
-    _data: Hex,
-    allocations: readonly IVaultV2Allocation[],
-  ): bigint {
-    const recorded = allocations.find(
-      (allocation) => allocation.id === this.adapterId,
-    );
+  pendingAllocationIncrease(_data: Hex, allocations: readonly IVaultV2Allocation[]): bigint {
+    const recorded = allocations.find((allocation) => allocation.id === this.adapterId);
     if (recorded == null || this.shares === 0n) {
       return 0n;
     }

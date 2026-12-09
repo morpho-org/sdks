@@ -1,5 +1,5 @@
-import type { MarketParams } from "@morpho-org/blue-sdk";
-import type { Address } from "viem";
+import type { MarketParams } from '@morpho-org/blue-sdk';
+import type { Address } from 'viem';
 
 /**
  * A single deallocation entry for a `forceDeallocate` call.

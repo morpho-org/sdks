@@ -1,11 +1,10 @@
-import { _try, type BigIntish, MathLib } from "@morpho-org/morpho-ts";
-import type { Address, Hash } from "viem";
-import {
-  InvalidMarketParameterError,
-  UnknownCollateralIndexError,
-} from "../errors.js";
-import { type IMarket, Market } from "../market/Market.js";
-import { PositionUtils } from "./PositionUtils.js";
+import type { Address, Hash } from 'viem';
+
+import { _try, type BigIntish, MathLib } from '@morpho-org/morpho-ts';
+
+import { InvalidMarketParameterError, UnknownCollateralIndexError } from '../errors.js';
+import { type IMarket, Market } from '../market/Market.js';
+import { PositionUtils } from './PositionUtils.js';
 
 /**
  * Plain input accepted by {@link Position}.
@@ -137,7 +136,7 @@ export class Position implements IPosition {
 }
 
 /** Plain input shape for a Midnight position paired with hydrated market state. */
-export interface IAccrualPosition extends Omit<IPosition, "marketId"> {}
+export interface IAccrualPosition extends Omit<IPosition, 'marketId'> {}
 
 /**
  * Midnight position paired with its hydrated market.
@@ -206,17 +205,16 @@ export class AccrualPosition extends Position implements IAccrualPosition {
    */
   public constructor(position: IAccrualPosition, market: IMarket | Market) {
     const _market = Market.from(market);
-    const carriedMarketId =
-      "marketId" in position ? position.marketId : undefined;
+    const carriedMarketId = 'marketId' in position ? position.marketId : undefined;
     if (
       carriedMarketId !== undefined &&
-      (typeof carriedMarketId !== "string" ||
+      (typeof carriedMarketId !== 'string' ||
         carriedMarketId.toLowerCase() !== _market.id.toLowerCase())
     ) {
       throw new InvalidMarketParameterError({
-        parameter: "marketId",
+        parameter: 'marketId',
         value: carriedMarketId,
-        instruction: "Pair the position with the market it was read from.",
+        instruction: 'Pair the position with the market it was read from.',
       });
     }
     super({ ...position, marketId: _market.id });
@@ -353,10 +351,8 @@ export class AccrualPosition extends Position implements IAccrualPosition {
   public getCollateralBalanceByIndex(index: BigIntish) {
     const normalizedIndex = BigInt(index);
     if (
-      _try(
-        () => this.market.getCollateralByIndex(normalizedIndex),
-        UnknownCollateralIndexError,
-      ) == null
+      _try(() => this.market.getCollateralByIndex(normalizedIndex), UnknownCollateralIndexError) ==
+      null
     ) {
       return undefined;
     }

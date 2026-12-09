@@ -1,13 +1,11 @@
-import {
-  isSimulationPackageError,
-  UnexpectedSimulationError,
-} from "../errors.js";
-import type { SimulateInputParams, SimulateParams } from "../params.js";
-import type { SimulationInputReport, SimulationReport } from "../result.js";
-import type { SimulationClient, SimulationOptions } from "../types.js";
-import { toFailureReport } from "./failure-report.js";
-import { parseRequest } from "./request/index.js";
-import { runSimulation } from "./run-simulation.js";
+import type { SimulateInputParams, SimulateParams } from '../params.js';
+import type { SimulationInputReport, SimulationReport } from '../result.js';
+import type { SimulationClient, SimulationOptions } from '../types.js';
+
+import { isSimulationPackageError, UnexpectedSimulationError } from '../errors.js';
+import { toFailureReport } from './failure-report.js';
+import { parseRequest } from './request/index.js';
+import { runSimulation } from './run-simulation.js';
 
 /**
  * A copy of the caller's client with CCIP-Read off, so an `OffchainLookup`
@@ -22,7 +20,7 @@ import { runSimulation } from "./run-simulation.js";
 function withCcipReadDisabled(client: SimulationClient): SimulationClient {
   const copy: SimulationClient = { ...client, ccipRead: false };
   for (const [key, value] of Object.entries(copy)) {
-    if (typeof value === "function" && key !== "request" && key !== "extend") {
+    if (typeof value === 'function' && key !== 'request' && key !== 'extend') {
       Reflect.deleteProperty(copy, key);
     }
   }
@@ -73,8 +71,8 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  * signed `authorizer`, `authorized`, `isAuthorized`, and `nonce`.
  * `mode: "preview"` accepts typed authorization descriptors, which the pipeline
  * prepares as simulated approval calls. Pending permissions are checked before
- * execution and sender-granted permissions are checked in all preparation and
- * user-call logs.
+ * execution, and sender-granted permissions and Morpho authorizations from
+ * any authorizer are checked in all preparation and user-call logs.
  * Preparations emitting asset-transfer logs fail closed; simulate those
  * authorizations as transactions in final mode to check their asset flows.
  * `limits` is required: per-operation quotes, typed `inputs`, validated control
@@ -154,8 +152,8 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *   the signed `authorizer`, `authorized`, `isAuthorized`, and `nonce`.
  * - `UnexpectedTokenApprovalError`: when a sender-granted token, permit,
  *   Permit2, or NFT approval is outside the derived and explicit allowlist.
- * - `UnexpectedMorphoAuthorizationError`: when a sender-granted Morpho
- *   authorization is outside the derived and explicit allowlist.
+ * - `UnexpectedMorphoAuthorizationError`: when a Morpho authorization from
+ *   any authorizer is outside the derived and explicit allowlist.
  * - `UnexpectedMidnightAuthorizationError`: when a sender-granted Midnight
  *   authorization is outside the derived and explicit allowlist, or a Midnight
  *   signature's `verifyingContract` is not the registered EcrecoverAuthorizer
@@ -281,8 +279,8 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  *   adverse bounds. Only explicit quote sides use percentage tolerance. The
  *   simulator derives an approval allowlist from the operations and pinned
  *   subject-token reads, then unions it with `limits.approvals`. Pending
- *   preview authorizations and sender-granted approval events are checked
- *   against that allowlist.
+ *   preview authorizations, sender-granted approval events and Morpho
+ *   authorization events from any authorizer are checked against that allowlist.
  * @param params.blockNumber - Optional pinned block number or `BlockTag` other
  *   than `"pending"`.
  *   Defaults to `latest` (`finalized` on Monad, whose `latest` block is not
@@ -364,7 +362,7 @@ function withCcipReadDisabled(client: SimulationClient): SimulationClient {
  * }
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulate(
   client: SimulationClient,
   params: SimulateParams,
@@ -438,19 +436,19 @@ export function simulate(
  * // report: SimulationInputReport
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulate(
   client: SimulationClient,
   params: SimulateInputParams,
   options?: SimulationOptions,
 ): Promise<SimulationInputReport>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export function simulate(
   client: SimulationClient,
   params: SimulateParams,
   options?: SimulationOptions,
 ): Promise<SimulationReport>;
-// biome-ignore lint/complexity/useMaxParams: The approved 9.0 API is simulate(client, params, options?).
+// oxlint-disable-next-line eslint/max-params -- The approved 9.0 API is simulate(client, params, options?).
 export async function simulate(
   client: SimulationClient,
   params: SimulateInputParams,
@@ -467,7 +465,7 @@ export async function simulate(
     if (isSimulationPackageError(cause)) {
       return toFailureReport([cause]);
     }
-    throw new UnexpectedSimulationError("Simulation failed unexpectedly.", {
+    throw new UnexpectedSimulationError('Simulation failed unexpectedly.', {
       cause,
     });
   }

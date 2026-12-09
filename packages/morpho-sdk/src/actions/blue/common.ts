@@ -1,21 +1,13 @@
-import { MarketUtils, MathLib } from "@morpho-org/blue-sdk";
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import {
-  type Address,
-  type Hex,
-  isAddressEqual,
-  zeroAddress,
-  zeroHash,
-} from "viem";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import { computeLeveragePenaltyAssets } from "../../helpers/leverage/reallocations.js";
-import type { BlueMarket } from "../../helpers/parse.js";
-import {
-  parseBlueMarket,
-  parseDeadline,
-  parseReferralFee,
-} from "../../helpers/parse.js";
-import { validateVaultV2BlueReallocations } from "../../helpers/validate.js";
+import { MarketUtils, MathLib } from '@morpho-org/blue-sdk';
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, type Hex, isAddressEqual, zeroAddress, zeroHash } from 'viem';
+
+import type { BlueMarket } from '../../helpers/parse.js';
+
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { computeLeveragePenaltyAssets } from '../../helpers/leverage/reallocations.js';
+import { parseBlueMarket, parseDeadline, parseReferralFee } from '../../helpers/parse.js';
+import { validateVaultV2BlueReallocations } from '../../helpers/validate.js';
 import {
   AmbiguousRequirementSignaturesError,
   type AuthorizationRequirementSignature,
@@ -29,12 +21,9 @@ import {
   selectRequirementSignatures,
   type Transaction,
   type VaultV2BlueReallocation,
-} from "../../types/index.js";
-import { normalizeBundlesSignature } from "../bundles/common.js";
-import {
-  type BundlesTokenPermit,
-  getBundlesTokenPermit,
-} from "../bundles/index.js";
+} from '../../types/index.js';
+import { normalizeBundlesSignature } from '../bundles/common.js';
+import { type BundlesTokenPermit, getBundlesTokenPermit } from '../bundles/index.js';
 
 /** Normalized clock-free common fields; only complete operations carry a witness. @internal */
 interface BlueCommonInput {
@@ -108,7 +97,7 @@ export const getBlueBundlesV1TokenPermit = (params: {
   return getBundlesTokenPermit({
     userAddress: params.userAddress,
     token: params.token,
-    spender: getChainAddress(params.chainId, "bundles.blueBundlesV1"),
+    spender: getChainAddress(params.chainId, 'bundles.blueBundlesV1'),
     amount: params.amount,
     requirementSignature: params.requirementSignature,
   });
@@ -125,49 +114,41 @@ export const getBlueBundlesV1SignedAuthorization = (params: {
     return EMPTY_SIGNED_AUTHORIZATION;
   }
 
-  const authorized = getChainAddress(params.chainId, "bundles.blueBundlesV1");
+  const authorized = getChainAddress(params.chainId, 'bundles.blueBundlesV1');
   if (!isAddressEqual(authorizationSignature.args.owner, params.userAddress)) {
-    throw new DepositOwnerMismatchError(
-      params.userAddress,
-      authorizationSignature.args.owner,
-    );
+    throw new DepositOwnerMismatchError(params.userAddress, authorizationSignature.args.owner);
   }
   if (!isAddressEqual(authorizationSignature.args.authorized, authorized)) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "authorized",
+      field: 'authorized',
       expected: authorized,
       actual: authorizationSignature.args.authorized,
     });
   }
-  if (
-    !isAddressEqual(authorizationSignature.action.args.authorized, authorized)
-  ) {
+  if (!isAddressEqual(authorizationSignature.action.args.authorized, authorized)) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "authorized",
+      field: 'authorized',
       expected: authorized,
       actual: authorizationSignature.action.args.authorized,
     });
   }
   if (!authorizationSignature.args.isAuthorized) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "isAuthorized",
-      expected: "true",
+      field: 'isAuthorized',
+      expected: 'true',
       actual: String(authorizationSignature.args.isAuthorized),
     });
   }
   if (!authorizationSignature.action.args.isAuthorized) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "isAuthorized",
-      expected: "true",
+      field: 'isAuthorized',
+      expected: 'true',
       actual: String(authorizationSignature.action.args.isAuthorized),
     });
   }
-  if (
-    authorizationSignature.action.args.deadline !==
-    authorizationSignature.args.deadline
-  ) {
+  if (authorizationSignature.action.args.deadline !== authorizationSignature.args.deadline) {
     throw new BundlesRequirementSignatureMismatchError({
-      field: "deadline",
+      field: 'deadline',
       expected: String(authorizationSignature.args.deadline),
       actual: String(authorizationSignature.action.args.deadline),
     });
@@ -177,7 +158,7 @@ export const getBlueBundlesV1SignedAuthorization = (params: {
     authorizationSignature.args.signature,
     (details) =>
       new BundlesRequirementSignatureMismatchError({
-        field: "signature",
+        field: 'signature',
         ...details,
       }),
   );
@@ -203,9 +184,9 @@ export const parseBlueAllocations = (
   const snapshots = reallocations.map((reallocation) => {
     if (
       reallocation === null ||
-      typeof reallocation !== "object" ||
-      "withdrawals" in reallocation ||
-      "fee" in reallocation
+      typeof reallocation !== 'object' ||
+      'withdrawals' in reallocation ||
+      'fee' in reallocation
     ) {
       return reallocation;
     }
@@ -229,38 +210,30 @@ export const parseBlueAllocations = (
     id: MarketUtils.getMarketId(idle),
     liquidationIncentiveFactor: MarketUtils.getLiquidationIncentiveFactor(idle),
   });
-  const publicAllocations: BlueAllocations["publicAllocations"] = snapshots.map(
-    (reallocation) => {
-      if (
-        reallocation.from.type === "market" &&
-        !isAddressEqual(
-          reallocation.from.marketParams.loanToken,
-          targetMarketParams.loanToken,
-        )
-      ) {
-        throw new ReallocationLoanTokenMismatchError(
-          targetMarketParams.loanToken,
-          reallocation.from.marketParams.loanToken,
-        );
-      }
-      return {
-        vault: reallocation.vault,
-        adapter: reallocation.to.adapter,
-        marketParams: targetMarketParams,
-        fromIdle: reallocation.from.type === "idle",
-        sourceAdapter:
-          reallocation.from.type === "market"
-            ? reallocation.from.adapter
-            : zeroAddress,
-        sourceMarketParams:
-          reallocation.from.type === "market"
-            ? parseBlueMarket(reallocation.from.marketParams)
-            : idleMarketParams,
-        assets: reallocation.assets,
-        penalty: reallocation.penalty,
-      };
-    },
-  );
+  const publicAllocations: BlueAllocations['publicAllocations'] = snapshots.map((reallocation) => {
+    if (
+      reallocation.from.type === 'market' &&
+      !isAddressEqual(reallocation.from.marketParams.loanToken, targetMarketParams.loanToken)
+    ) {
+      throw new ReallocationLoanTokenMismatchError(
+        targetMarketParams.loanToken,
+        reallocation.from.marketParams.loanToken,
+      );
+    }
+    return {
+      vault: reallocation.vault,
+      adapter: reallocation.to.adapter,
+      marketParams: targetMarketParams,
+      fromIdle: reallocation.from.type === 'idle',
+      sourceAdapter: reallocation.from.type === 'market' ? reallocation.from.adapter : zeroAddress,
+      sourceMarketParams:
+        reallocation.from.type === 'market'
+          ? parseBlueMarket(reallocation.from.marketParams)
+          : idleMarketParams,
+      assets: reallocation.assets,
+      penalty: reallocation.penalty,
+    };
+  });
   const result = {
     publicAllocations,
     penaltyAssets: getBlueBundlesV1PenaltyAssets(publicAllocations),
@@ -277,10 +250,7 @@ export const getBlueBundlesV1PenaltyAssets = (
 ): bigint => computeLeveragePenaltyAssets(reallocations);
 
 /** @internal */
-export const getBlueBundlesV1ReferralFeeAssets = (
-  assets: bigint,
-  referralFeePct: bigint,
-): bigint =>
+export const getBlueBundlesV1ReferralFeeAssets = (assets: bigint, referralFeePct: bigint): bigint =>
   referralFeePct === 0n
     ? 0n
     : MathLib.mulDivDown(assets, referralFeePct, MathLib.WAD - referralFeePct);
@@ -293,14 +263,16 @@ export const selectBlueBundlesV1RequirementSignatures = (
   token?: BundlesTokenRequirementSignature;
   authorization?: AuthorizationRequirementSignature;
 } => {
-  const { permit, permit2SignatureTransfer, authorization } =
-    selectRequirementSignatures(signatures, {
+  const { permit, permit2SignatureTransfer, authorization } = selectRequirementSignatures(
+    signatures,
+    {
       permit: accepts.token,
       permit2SignatureTransfer: accepts.token,
       authorization: accepts.authorization,
-    });
+    },
+  );
   if (permit != null && permit2SignatureTransfer != null) {
-    throw new AmbiguousRequirementSignaturesError("permit", 2);
+    throw new AmbiguousRequirementSignaturesError('permit', 2);
   }
   return {
     token: permit ?? permit2SignatureTransfer,
@@ -309,16 +281,14 @@ export const selectBlueBundlesV1RequirementSignatures = (
 };
 
 /** @internal */
-export const finalizeBlueBundlesV1Transaction = <
-  TAction extends BaseAction,
->(params: {
+export const finalizeBlueBundlesV1Transaction = <TAction extends BaseAction>(params: {
   common: BlueBundlesV1CommonParams;
   value: bigint;
   data: Hex;
   action: TAction;
 }): Readonly<Transaction<TAction>> => {
   let transaction = {
-    to: getChainAddress(params.common.chainId, "bundles.blueBundlesV1"),
+    to: getChainAddress(params.common.chainId, 'bundles.blueBundlesV1'),
     value: params.value,
     data: params.data,
   };

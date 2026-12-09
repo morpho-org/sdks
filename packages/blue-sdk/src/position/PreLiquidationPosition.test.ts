@@ -1,17 +1,15 @@
-import { parseEther, parseUnits } from "viem";
-import { describe, expect, test } from "vitest";
-import { market, ORACLE, RECIPIENT, USER } from "../__test__/fixtures.js";
-import { addresses } from "../addresses.js";
-import { ChainId } from "../chain.js";
-import { ORACLE_PRICE_SCALE } from "../constants.js";
-import { Market } from "../market/Market.js";
-import { MarketParams } from "../market/MarketParams.js";
-import { MathLib } from "../math/MathLib.js";
-import { CapacityLimitReason } from "../utils.js";
-import {
-  PreLiquidationParams,
-  PreLiquidationPosition,
-} from "./PreLiquidationPosition.js";
+import { parseEther, parseUnits } from 'viem';
+import { describe, expect, test } from 'vitest';
+
+import { market, ORACLE, RECIPIENT, USER } from '../__test__/fixtures.js';
+import { addresses } from '../addresses.js';
+import { ChainId } from '../chain.js';
+import { ORACLE_PRICE_SCALE } from '../constants.js';
+import { Market } from '../market/Market.js';
+import { MarketParams } from '../market/MarketParams.js';
+import { MathLib } from '../math/MathLib.js';
+import { CapacityLimitReason } from '../utils.js';
+import { PreLiquidationParams, PreLiquidationPosition } from './PreLiquidationPosition.js';
 
 const preLiquidationParams = new PreLiquidationParams({
   preLltv: 800_000_000_000_000_000n,
@@ -31,16 +29,9 @@ function preLiquidationPosition(
     totalBorrowShares?: bigint;
   } = {},
 ) {
-  const {
-    borrowShares = 83n,
-    collateral = 100n,
-    totalBorrowAssets,
-    totalBorrowShares,
-  } = options;
+  const { borrowShares = 83n, collateral = 100n, totalBorrowAssets, totalBorrowShares } = options;
   const preLiquidationOraclePrice =
-    "preLiquidationOraclePrice" in options
-      ? options.preLiquidationOraclePrice
-      : market().price;
+    'preLiquidationOraclePrice' in options ? options.preLiquidationOraclePrice : market().price;
   const baseMarket = market({
     ...(totalBorrowAssets == null ? {} : { totalBorrowAssets }),
     ...(totalBorrowShares == null ? {} : { totalBorrowShares }),
@@ -64,9 +55,9 @@ const mainnetAddresses = addresses[ChainId.EthMainnet]!;
 const mainnetMarketParams = new MarketParams({
   loanToken: mainnetAddresses.usdc!,
   collateralToken: mainnetAddresses.wstEth!,
-  oracle: "0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2",
+  oracle: '0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2',
   irm: mainnetAddresses.adaptiveCurveIrm!,
-  lltv: parseUnits("86", 16),
+  lltv: parseUnits('86', 16),
 });
 const mainnetMarket = new Market({
   params: mainnetMarketParams,
@@ -97,10 +88,10 @@ const mainnetPositionInput = {
   collateral: 200_000_000_000n,
 };
 
-describe("PreLiquidationParams", () => {
-  test("constructor normalizes BigIntish fields", () => {
+describe('PreLiquidationParams', () => {
+  test('constructor normalizes BigIntish fields', () => {
     const params = new PreLiquidationParams({
-      preLltv: "1",
+      preLltv: '1',
       preLCF1: 2,
       preLCF2: 3n,
       preLIF1: true,
@@ -116,24 +107,16 @@ describe("PreLiquidationParams", () => {
     expect(params.preLiquidationOracle).toBe(ORACLE);
   });
 
-  test("close factor and incentive factor interpolate by quotient", () => {
-    expect(preLiquidationParams.getCloseFactor(0n)).toBe(
-      preLiquidationParams.preLCF1,
-    );
-    expect(preLiquidationParams.getCloseFactor(MathLib.WAD)).toBe(
-      preLiquidationParams.preLCF2,
-    );
-    expect(preLiquidationParams.getIncentiveFactor(0n)).toBe(
-      preLiquidationParams.preLIF1,
-    );
-    expect(preLiquidationParams.getIncentiveFactor(MathLib.WAD)).toBe(
-      preLiquidationParams.preLIF2,
-    );
+  test('close factor and incentive factor interpolate by quotient', () => {
+    expect(preLiquidationParams.getCloseFactor(0n)).toBe(preLiquidationParams.preLCF1);
+    expect(preLiquidationParams.getCloseFactor(MathLib.WAD)).toBe(preLiquidationParams.preLCF2);
+    expect(preLiquidationParams.getIncentiveFactor(0n)).toBe(preLiquidationParams.preLIF1);
+    expect(preLiquidationParams.getIncentiveFactor(MathLib.WAD)).toBe(preLiquidationParams.preLIF2);
   });
 });
 
-describe("PreLiquidationPosition", () => {
-  test("constructor preserves pre-liquidation metadata and exposes the base market", () => {
+describe('PreLiquidationPosition', () => {
+  test('constructor preserves pre-liquidation metadata and exposes the base market', () => {
     const position = preLiquidationPosition();
 
     expect(position.preLiquidationParams).toStrictEqual(preLiquidationParams);
@@ -142,7 +125,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.market.params.lltv).toBe(market().params.lltv);
   });
 
-  test("price-dependent states are undefined when the pre-liquidation oracle price is missing", () => {
+  test('price-dependent states are undefined when the pre-liquidation oracle price is missing', () => {
     const position = preLiquidationPosition({
       preLiquidationOraclePrice: undefined,
     });
@@ -153,7 +136,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBeUndefined();
   });
 
-  test("healthy positions are not pre-liquidatable", () => {
+  test('healthy positions are not pre-liquidatable', () => {
     const position = preLiquidationPosition({ borrowShares: 50n });
 
     expect(position.isHealthy).toBe(true);
@@ -161,7 +144,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBe(0n);
   });
 
-  test("positions liquidatable on the base market return undefined health and zero pre-liquidation seizure", () => {
+  test('positions liquidatable on the base market return undefined health and zero pre-liquidation seizure', () => {
     const position = preLiquidationPosition({ borrowShares: 90n });
 
     expect(position.isHealthy).toBeUndefined();
@@ -169,7 +152,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBe(0n);
   });
 
-  test("pre-liquidatable positions expose seizable collateral", () => {
+  test('pre-liquidatable positions expose seizable collateral', () => {
     const position = preLiquidationPosition({ borrowShares: 83n });
 
     expect(position.isHealthy).toBe(false);
@@ -177,7 +160,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBeGreaterThan(0n);
   });
 
-  test("mainnet no-borrow positions stay healthy with infinite health factor", () => {
+  test('mainnet no-borrow positions stay healthy with infinite health factor', () => {
     const position = new PreLiquidationPosition(
       { ...mainnetPositionInput, borrowShares: 0n },
       mainnetMarket,
@@ -188,19 +171,18 @@ describe("PreLiquidationPosition", () => {
     expect(position.liquidationPrice).toBeNull();
   });
 
-  test("mainnet pre-liquidatable positions expose exact limits", () => {
+  test('mainnet pre-liquidatable positions expose exact limits', () => {
     const position = new PreLiquidationPosition(
       { ...mainnetPositionInput, borrowShares: 170_000_000_000_000_000n },
       mainnetMarket,
     );
     const borrowCapacityLimit = position.getBorrowCapacityLimit();
-    const withdrawCollateralCapacityLimit =
-      position.getWithdrawCollateralCapacityLimit();
+    const withdrawCollateralCapacityLimit = position.getWithdrawCollateralCapacityLimit();
 
     expect(position.isHealthy).toBe(false);
     expect(position.seizableCollateral).toBe(120_189_999_998n);
-    expect(position.healthFactor).toBeLessThan(parseEther("1"));
-    expect(position.borrowCapacityUsage).toBeGreaterThan(parseEther("1"));
+    expect(position.healthFactor).toBeLessThan(parseEther('1'));
+    expect(position.borrowCapacityUsage).toBeGreaterThan(parseEther('1'));
     expect(borrowCapacityLimit).toStrictEqual({
       limiter: CapacityLimitReason.collateral,
       value: 0n,
@@ -211,7 +193,7 @@ describe("PreLiquidationPosition", () => {
     });
   });
 
-  test("seizable collateral is undefined when ltv is unavailable", () => {
+  test('seizable collateral is undefined when ltv is unavailable', () => {
     const position = preLiquidationPosition({
       borrowShares: 1n,
       collateral: 250n,
@@ -224,7 +206,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBeUndefined();
   });
 
-  test("seizable collateral is undefined when remaining debt needs an unavailable market oracle", () => {
+  test('seizable collateral is undefined when remaining debt needs an unavailable market oracle', () => {
     const position = new PreLiquidationPosition(
       { ...mainnetPositionInput, borrowShares: 170_000_000_000_000_000n },
       { ...mainnetMarket, price: undefined },
@@ -234,7 +216,7 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBeUndefined();
   });
 
-  test("full repayment does not require the market oracle", () => {
+  test('full repayment does not require the market oracle', () => {
     const position = new PreLiquidationPosition(
       {
         ...mainnetPositionInput,
@@ -252,16 +234,14 @@ describe("PreLiquidationPosition", () => {
     expect(position.seizableCollateral).toBeGreaterThan(0n);
   });
 
-  test("accrueInterest preserves pre-liquidation semantics", () => {
+  test('accrueInterest preserves pre-liquidation semantics', () => {
     const position = preLiquidationPosition();
     const accrued = position.accrueInterest(200n);
 
     expect(accrued).toBeInstanceOf(PreLiquidationPosition);
     expect(accrued.preLiquidationParams).toStrictEqual(preLiquidationParams);
     expect(accrued.preLiquidation).toBe(RECIPIENT);
-    expect(accrued.preLiquidationOraclePrice).toBe(
-      position.preLiquidationOraclePrice,
-    );
+    expect(accrued.preLiquidationOraclePrice).toBe(position.preLiquidationOraclePrice);
     expect(accrued.market.lastUpdate).toBe(200n);
   });
 });

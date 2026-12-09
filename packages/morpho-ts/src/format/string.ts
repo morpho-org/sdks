@@ -17,7 +17,7 @@ export function formatLongString(str: string, maxLength?: number) {
     return str;
   }
   if (maxLength <= 3) {
-    return "...";
+    return '...';
   }
 
   const nChar = maxLength - 3;

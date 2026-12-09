@@ -1,13 +1,15 @@
-import type { MarketInput } from "@morpho-org/midnight-sdk";
-import type { Address } from "viem";
+import type { MarketInput } from '@morpho-org/midnight-sdk';
+import type { Address } from 'viem';
+
 import type {
   Metadata,
   MidnightCollateralTransfer,
   MidnightSupplyCollateralBatchAction,
   Transaction,
-} from "../../types/index.js";
-import { encodeMidnightSupplyCollateralBatch } from "./encode.js";
-import { parseMidnightSupplyCollateralBatch } from "./parseCollateralBatch.js";
+} from '../../types/index.js';
+
+import { encodeMidnightSupplyCollateralBatch } from './encode.js';
+import { parseMidnightSupplyCollateralBatch } from './parseCollateralBatch.js';
 
 /** Parameters for an atomic direct Midnight collateral supply batch. */
 export interface MidnightSupplyCollateralBatchParams {
@@ -39,6 +41,12 @@ export interface MidnightSupplyCollateralBatchParams {
  * @throws {MidnightCalldataEncodingError} when an address or ABI input is malformed.
  * @example
  * ```ts
+ * import { midnightSupplyCollateralBatch } from "@morpho-org/morpho-sdk";
+ * import type { Market } from "@morpho-org/morpho-sdk/midnight/entities";
+ * import type { Address } from "viem";
+ *
+ * declare const marketData: Market;
+ * declare const user: Address;
  * const tx = midnightSupplyCollateralBatch({
  *   chainId: 8453, market: marketData.params, onBehalf: user,
  *   collateralSupplies: [{ collateralIndex: 0n, assets: 100n }],
@@ -48,6 +56,4 @@ export interface MidnightSupplyCollateralBatchParams {
 export const midnightSupplyCollateralBatch = (
   params: MidnightSupplyCollateralBatchParams,
 ): Readonly<Transaction<MidnightSupplyCollateralBatchAction>> =>
-  encodeMidnightSupplyCollateralBatch(
-    parseMidnightSupplyCollateralBatch(params),
-  );
+  encodeMidnightSupplyCollateralBatch(parseMidnightSupplyCollateralBatch(params));

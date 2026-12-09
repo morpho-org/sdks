@@ -1,10 +1,7 @@
-import {
-  type AccrualVaultV2,
-  DEFAULT_SLIPPAGE_TOLERANCE,
-  MathLib,
-} from "@morpho-org/blue-sdk";
-import { _try, Time } from "@morpho-org/morpho-ts";
-import { type Address, maxUint256 } from "viem";
+import { type AccrualVaultV2, DEFAULT_SLIPPAGE_TOLERANCE, MathLib } from '@morpho-org/blue-sdk';
+import { _try, Time } from '@morpho-org/morpho-ts';
+import { type Address, maxUint256 } from 'viem';
+
 import {
   computeMinForceWithdrawSharePrice,
   computeVaultV2ForceWithdrawFeeSharesMinted,
@@ -14,12 +11,9 @@ import {
   MAX_SLIPPAGE_TOLERANCE,
   resolveVaultV2ForceWithdrawEligibility,
   validateSlippageTolerance,
-} from "../../helpers/index.js";
-import { parseReferralFee } from "../../helpers/parse.js";
-import {
-  validateDeadline,
-  validateUint256Field,
-} from "../../helpers/validate.js";
+} from '../../helpers/index.js';
+import { parseReferralFee } from '../../helpers/parse.js';
+import { validateDeadline, validateUint256Field } from '../../helpers/validate.js';
 import {
   AdapterNotPartOfVaultError,
   ExpiredDeadlineError,
@@ -34,7 +28,7 @@ import {
   VaultV2UndecodableLiquidityDataError,
   VaultV2UnsupportedExitAdapterError,
   VaultV2UnsupportedLiquidityAdapterError,
-} from "../../types/index.js";
+} from '../../types/index.js';
 
 const VAULT_V2_FEE_PROJECTION_HORIZON = Time.s.from.y(1n);
 
@@ -48,26 +42,23 @@ function resolveForceWithdrawAdapter({
   readonly adapterOverride: Address | undefined;
   readonly vault: Address;
 }) {
-  const eligibility = resolveVaultV2ForceWithdrawEligibility(
-    vaultData,
-    adapterOverride,
-  );
+  const eligibility = resolveVaultV2ForceWithdrawEligibility(vaultData, adapterOverride);
   switch (eligibility.type) {
-    case "eligible":
+    case 'eligible':
       return eligibility;
-    case "adapterCount":
+    case 'adapterCount':
       throw new VaultV2SingleAdapterRequiredError(vault, eligibility.adapters);
-    case "adapterMismatch":
+    case 'adapterMismatch':
       throw new AdapterNotPartOfVaultError(vault, eligibility.adapter);
-    case "unsupportedAdapter":
+    case 'unsupportedAdapter':
       throw new VaultV2UnsupportedExitAdapterError(eligibility.adapter);
-    case "unsupportedLiquidityAdapter":
+    case 'unsupportedLiquidityAdapter':
       throw new VaultV2UnsupportedLiquidityAdapterError({
         vault: vault,
         liquidityAdapter: eligibility.liquidityAdapter,
         adapter: eligibility.adapter,
       });
-    case "undecodableLiquidityData":
+    case 'undecodableLiquidityData':
       throw new VaultV2UndecodableLiquidityDataError({
         vault: vault,
         liquidityAdapter: eligibility.liquidityAdapter,
@@ -95,7 +86,7 @@ function resolveForceWithdrawDeadline({
   const maxDeadline = now + VAULT_V2_FEE_PROJECTION_HORIZON;
   if (deadline > maxDeadline) {
     throw new InputExceedsMaxError({
-      field: "deadline",
+      field: 'deadline',
       value: deadline,
       max: maxDeadline,
     });
@@ -135,23 +126,20 @@ export function computeVaultV2ForceWithdrawQuote({
   readonly vault: Address;
 }) {
   if (exitAssets <= 0n) {
-    throw new NonPositiveInputError("exitAssets", exitAssets);
+    throw new NonPositiveInputError('exitAssets', exitAssets);
   }
-  validateUint256Field("exitAssets", exitAssets);
+  validateUint256Field('exitAssets', exitAssets);
   validateSlippageTolerance(slippageTolerance);
   const referral = parseReferralFee({ referralFeePct, referralFeeRecipient });
   if (minSharePriceE27Override != null) {
     // An unbounded override reopens the exact hole this path closes: the contract reads
     // `minSharePriceE27 == 0` as "no bound".
     if (minSharePriceE27Override <= 0n) {
-      throw new NonPositiveInputError(
-        "minSharePriceE27",
-        minSharePriceE27Override,
-      );
+      throw new NonPositiveInputError('minSharePriceE27', minSharePriceE27Override);
     }
     // And an override the uint256 slot cannot hold must fail here rather than after
     // `getRequirements()` has already asked for an approval or a permit signature.
-    validateUint256Field("minSharePriceE27", minSharePriceE27Override);
+    validateUint256Field('minSharePriceE27', minSharePriceE27Override);
   }
 
   const deadline = resolveForceWithdrawDeadline({ deadlineOverride, now });
@@ -196,9 +184,7 @@ export function computeVaultV2ForceWithdrawQuote({
   // larger *net* burn of the two endpoints — the raw snapshot mints no fee shares, the `now`
   // accrual mints `feeSharesNow` — so it never exceeds either, and use the projected deadline
   // accrual for the fee-mint guard.
-  const { vault: nowVaultData } = vaultData.accrueInterest(
-    MathLib.max(now, vaultData.lastUpdate),
-  );
+  const { vault: nowVaultData } = vaultData.accrueInterest(MathLib.max(now, vaultData.lastUpdate));
   const { vault: projectedVaultData } = vaultData.accrueInterest(
     MathLib.max(projectionTimestamp, vaultData.lastUpdate),
   );
@@ -227,10 +213,7 @@ export function computeVaultV2ForceWithdrawQuote({
     plan,
   });
   // When fee shares are minted, the projected pair bounds every execution time in the window.
-  if (
-    feeSharesProjected > 0n &&
-    feeSharesProjected >= minSharesBurntProjected
-  ) {
+  if (feeSharesProjected > 0n && feeSharesProjected >= minSharesBurntProjected) {
     throw new VaultV2ForceWithdrawFeeSharesExceedBurnError({
       vault: vault,
       userAddress,
@@ -239,10 +222,7 @@ export function computeVaultV2ForceWithdrawQuote({
     });
   }
   // sharesBurntNow ≥ minSharesBurntNow ≥ minSharesBurntProjected > feeSharesProjected ≥ feeSharesNow
-  const sharesBurntForFloor = MathLib.max(
-    sharesBurntRaw,
-    sharesBurntNow - feeSharesNow,
-  );
+  const sharesBurntForFloor = MathLib.max(sharesBurntRaw, sharesBurntNow - feeSharesNow);
   if (minSharePriceE27Override != null) {
     // The maximum-slippage threshold only bounds the override; unlike the transaction floor it
     // may round to zero, in which case every positive override is acceptable.
@@ -274,17 +254,13 @@ export function computeVaultV2ForceWithdrawQuote({
   // lowering a lower bound weakens it, so any vault whose share price grew past that would be left
   // with no real protection. Its two sibling `computeMin*SharePrice` helpers cap nothing either —
   // only the `computeMax*` ones do, where capping relaxes an upper bound and is safe.
-  validateUint256Field("minSharePriceE27", minSharePriceE27);
+  validateUint256Field('minSharePriceE27', minSharePriceE27);
   // This is the minimum allowance needed for successful execution, not an exit cap: the bundle
   // independently rejects a realized share price below `minSharePriceE27`. Include the fee
   // shares minted by the first withdrawal and enough headroom for the configured tolerance.
   const allowanceSharePriceE27 = MathLib.max(
     MathLib.min(
-      MathLib.mulDivDown(
-        minSharePriceE27,
-        MathLib.WAD - slippageTolerance,
-        MathLib.WAD,
-      ),
+      MathLib.mulDivDown(minSharePriceE27, MathLib.WAD - slippageTolerance, MathLib.WAD),
       minSharePriceE27 - 1n,
     ),
     1n,

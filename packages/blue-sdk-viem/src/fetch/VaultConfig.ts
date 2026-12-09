@@ -1,9 +1,12 @@
-import { VaultConfig } from "@morpho-org/blue-sdk";
-import type { Address, Client } from "viem";
-import { readContract } from "viem/actions";
-import { metaMorphoAbi } from "../abis.js";
-import type { DeploylessFetchParameters } from "../types.js";
-import { fetchToken } from "./Token.js";
+import type { Address, Client } from 'viem';
+
+import { VaultConfig } from '@morpho-org/blue-sdk';
+import { readContract } from 'viem/actions';
+
+import type { DeploylessFetchParameters } from '../types.js';
+
+import { metaMorphoAbi } from '../abis.js';
+import { fetchToken } from './Token.js';
 
 /**
  * Fetches immutable and token-derived MetaMorpho vault configuration.
@@ -45,7 +48,7 @@ import { fetchToken } from "./Token.js";
  * const config: VaultConfig = await fetchVaultConfig(vault, client);
  * ```
  */
-// biome-ignore lint/complexity/useMaxParams: TODO refactor to ≤2 params
+// oxlint-disable-next-line eslint/max-params -- TODO refactor to ≤2 params
 export async function fetchVaultConfig(
   address: Address,
   client: Client,
@@ -57,13 +60,13 @@ export async function fetchVaultConfig(
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "asset",
+      functionName: 'asset',
     }),
     readContract(client, {
       ...parameters,
       address,
       abi: metaMorphoAbi,
-      functionName: "DECIMALS_OFFSET",
+      functionName: 'DECIMALS_OFFSET',
     }),
   ]);
 

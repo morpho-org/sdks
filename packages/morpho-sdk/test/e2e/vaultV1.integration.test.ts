@@ -1,32 +1,22 @@
-import { getChainAddresses, type MarketParams } from "@morpho-org/blue-sdk";
-import type { E2eScenario } from "@morpho-org/morpho-test";
-import { wrapE2eNative } from "@morpho-org/morpho-test";
-import type { AnvilTestClient } from "@morpho-org/test";
-import {
-  type Address,
-  type Chain,
-  erc4626Abi,
-  maxUint256,
-  parseEther,
-  zeroHash,
-} from "viem";
-import { expect } from "vitest";
-import { metaMorphoAbi, metaMorphoFactoryAbi } from "../../src/blue/abis.js";
-import { isRequirementApproval, morphoViemExtension } from "../../src/index.js";
-import { satisfyBlueBundlesV1Requirements } from "../helpers/blueBundlesV1.js";
-import { createE2eMarket, describeE2e, seedE2eDeadDeposits } from "./setup.js";
+import type { E2eScenario } from '@morpho-org/morpho-test';
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { getChainAddresses, type MarketParams } from '@morpho-org/blue-sdk';
+import { wrapE2eNative } from '@morpho-org/morpho-test';
+import { type Address, type Chain, erc4626Abi, maxUint256, parseEther, zeroHash } from 'viem';
+import { expect } from 'vitest';
+
+import { metaMorphoAbi, metaMorphoFactoryAbi } from '../../src/blue/abis.js';
+import { isRequirementApproval, morphoViemExtension } from '../../src/index.js';
+import { satisfyBlueBundlesV1Requirements } from '../helpers/blueBundlesV1.js';
+import { createE2eMarket, describeE2e, seedE2eDeadDeposits } from './setup.js';
 
 const scenario: E2eScenario = {
-  name: "vaultV1",
-  requires: [
-    "blue",
-    "adaptiveCurveIrm",
-    "metaMorphoFactory",
-    "bundles.vaultBundlesV1",
-  ],
+  name: 'vaultV1',
+  requires: ['blue', 'adaptiveCurveIrm', 'metaMorphoFactory', 'bundles.vaultBundlesV1'],
 };
 
-const depositAssets = parseEther("10");
+const depositAssets = parseEther('10');
 
 /**
  * Deploys a zero-timelock MetaMorpho vault owned by the test account and supplying into a fresh
@@ -43,41 +33,34 @@ const setUpVault = async (
   const { result: vault, request } = await client.simulateContract({
     address: metaMorphoFactory,
     abi: metaMorphoFactoryAbi,
-    functionName: "createMetaMorpho",
-    args: [
-      client.account.address,
-      0n,
-      market.loanToken,
-      "E2E Vault V1",
-      "e2eV1",
-      zeroHash,
-    ],
+    functionName: 'createMetaMorpho',
+    args: [client.account.address, 0n, market.loanToken, 'E2E Vault V1', 'e2eV1', zeroHash],
   });
   await client.writeContract(request);
   // A zero timelock lets the owner accept the cap in the same block it is submitted.
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "submitCap",
+    functionName: 'submitCap',
     args: [market, depositAssets * 10n],
   });
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "acceptCap",
+    functionName: 'acceptCap',
     args: [market],
   });
   await client.writeContract({
     address: vault,
     abi: metaMorphoAbi,
-    functionName: "setSupplyQueue",
+    functionName: 'setSupplyQueue',
     args: [[market.id]],
   });
   await seedE2eDeadDeposits(client, { chainId: params.chainId, market, vault });
   const deadAssets = await client.readContract({
     address: vault,
     abi: erc4626Abi,
-    functionName: "totalAssets",
+    functionName: 'totalAssets',
   });
   if (params.seed) {
     await wrapE2eNative(client, {
@@ -91,7 +74,7 @@ const setUpVault = async (
     await client.writeContract({
       address: vault,
       abi: erc4626Abi,
-      functionName: "deposit",
+      functionName: 'deposit',
       args: [depositAssets, client.account.address],
     });
   }
@@ -108,12 +91,12 @@ const getState = async (
   totalAssets: await client.readContract({
     address: params.vault,
     abi: erc4626Abi,
-    functionName: "totalAssets",
+    functionName: 'totalAssets',
   }),
 });
 
 describeE2e(scenario, (test, { chainId }) => {
-  test("deposit: approves the market asset and supplies it through the supply queue", async ({
+  test('deposit: approves the market asset and supplies it through the supply queue', async ({
     client,
   }) => {
     const { market, vault, deadAssets } = await setUpVault(client, {
@@ -124,9 +107,7 @@ describeE2e(scenario, (test, { chainId }) => {
       wNative: market.loanToken,
       amount: depositAssets,
     });
-    const vaultV1 = client
-      .extend(morphoViemExtension())
-      .morpho.vaultV1(vault, chainId);
+    const vaultV1 = client.extend(morphoViemExtension()).morpho.vaultV1(vault, chainId);
 
     const deposit = vaultV1.deposit({
       amount: depositAssets,
@@ -139,7 +120,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const previewedShares = await client.readContract({
       address: vault,
       abi: erc4626Abi,
-      functionName: "previewDeposit",
+      functionName: 'previewDeposit',
       args: [depositAssets],
     });
     await client.sendTransaction(deposit.buildTx());
@@ -150,14 +131,12 @@ describeE2e(scenario, (test, { chainId }) => {
     expect(after.userShares).toBe(previewedShares);
   });
 
-  test("withdraw: approves vault shares and withdraws assets from the market", async ({
+  test('withdraw: approves vault shares and withdraws assets from the market', async ({
     client,
   }) => {
     const { market, vault } = await setUpVault(client, { chainId, seed: true });
-    const assets = parseEther("4");
-    const vaultV1 = client
-      .extend(morphoViemExtension())
-      .morpho.vaultV1(vault, chainId);
+    const assets = parseEther('4');
+    const vaultV1 = client.extend(morphoViemExtension()).morpho.vaultV1(vault, chainId);
     const before = await getState(client, { vault, market });
 
     const withdraw = vaultV1.withdraw({
@@ -171,7 +150,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const previewedShares = await client.readContract({
       address: vault,
       abi: erc4626Abi,
-      functionName: "previewWithdraw",
+      functionName: 'previewWithdraw',
       args: [assets],
     });
     await client.sendTransaction(withdraw.buildTx());
@@ -182,16 +161,12 @@ describeE2e(scenario, (test, { chainId }) => {
     expect(after.userShares).toBe(before.userShares - previewedShares);
   });
 
-  test("redeem: approves vault shares and redeems all of them", async ({
-    client,
-  }) => {
+  test('redeem: approves vault shares and redeems all of them', async ({ client }) => {
     const { market, vault, deadAssets } = await setUpVault(client, {
       chainId,
       seed: true,
     });
-    const vaultV1 = client
-      .extend(morphoViemExtension())
-      .morpho.vaultV1(vault, chainId);
+    const vaultV1 = client.extend(morphoViemExtension()).morpho.vaultV1(vault, chainId);
     const before = await getState(client, { vault, market });
 
     const redeem = vaultV1.redeem({

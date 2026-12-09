@@ -1,23 +1,15 @@
-import {
-  blueAbi,
-  fetchAccrualPosition,
-  fetchMarket,
-} from "@morpho-org/blue-sdk-viem";
-import { getChainAddress } from "@morpho-org/morpho-ts";
-import { getErpcForkUrl } from "@morpho-org/test";
-import { createViemTest } from "@morpho-org/test/vitest";
-import {
-  decodeFunctionData,
-  encodeFunctionData,
-  maxUint256,
-  parseEther,
-} from "viem";
-import { signTypedData } from "viem/actions";
-import { mainnet } from "viem/chains";
-import { assert, describe, expect } from "vitest";
-import { blueBundlesV1Abi } from "../../../src/abis.js";
-import { blueSupplyCollateralBorrow } from "../../../src/actions/blue/supplyCollateralBorrow.js";
-import { getExecutionMaxLtv, getSafeLtv } from "../../../src/helpers/ltv.js";
+import { blueAbi, fetchAccrualPosition, fetchMarket } from '@morpho-org/blue-sdk-viem';
+import { getChainAddress } from '@morpho-org/morpho-ts';
+import { getErpcForkUrl } from '@morpho-org/test';
+import { createViemTest } from '@morpho-org/test/vitest';
+import { decodeFunctionData, encodeFunctionData, maxUint256, parseEther } from 'viem';
+import { signTypedData } from 'viem/actions';
+import { mainnet } from 'viem/chains';
+import { assert, describe, expect } from 'vitest';
+
+import { blueBundlesV1Abi } from '../../../src/abis.js';
+import { blueSupplyCollateralBorrow } from '../../../src/actions/blue/supplyCollateralBorrow.js';
+import { getExecutionMaxLtv, getSafeLtv } from '../../../src/helpers/ltv.js';
 import {
   applySignatures,
   buildTransactions,
@@ -28,39 +20,36 @@ import {
   prepareBlueSupplyCollateralBorrow,
   serializeTransactionPlan,
   TransactionPlanSignatureMismatchError,
-} from "../../../src/index.js";
-import { WethUsdsBlue, WstethWethBlue } from "../../fixtures/blue.js";
-import { supplyLoan } from "../../helpers/blue.js";
+} from '../../../src/index.js';
+import { WethUsdsBlue, WstethWethBlue } from '../../fixtures/blue.js';
+import { supplyLoan } from '../../helpers/blue.js';
 
 const test = createViemTest(mainnet, {
-  forkUrl:
-    process.env.MAINNET_RPC_URL ??
-    getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
+  forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
   forkBlockNumber: 25_832_676n,
 });
 
-describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => {
+describe('Blue supplyCollateralBorrow plans at mainnet block 25,832,676', () => {
   test.for([
-    { funding: "allowance", authorized: true, supportSignature: true },
-    { funding: "approval", authorized: true, supportSignature: false },
-    { funding: "allowance", authorized: false, supportSignature: false },
-    { funding: "allowance", authorized: false, supportSignature: true },
-    { funding: "permit", authorized: false, supportSignature: true },
-    { funding: "native", authorized: false, supportSignature: true },
+    { funding: 'allowance', authorized: true, supportSignature: true },
+    { funding: 'approval', authorized: true, supportSignature: false },
+    { funding: 'allowance', authorized: false, supportSignature: false },
+    { funding: 'allowance', authorized: false, supportSignature: true },
+    { funding: 'permit', authorized: false, supportSignature: true },
+    { funding: 'native', authorized: false, supportSignature: true },
   ] as const)(
-    "funding=$funding authorized=$authorized signatures=$supportSignature",
+    'funding=$funding authorized=$authorized signatures=$supportSignature',
     async ({ funding, authorized, supportSignature }, { client }) => {
-      await client.setCode({ address: client.account.address, bytecode: "0x" });
+      await client.setCode({ address: client.account.address, bytecode: '0x' });
       await client.setBalance({
         address: client.account.address,
-        value: parseEther("100"),
+        value: parseEther('100'),
       });
-      const marketParams = funding === "permit" ? WstethWethBlue : WethUsdsBlue;
+      const marketParams = funding === 'permit' ? WstethWethBlue : WethUsdsBlue;
       const chainId = client.chain.id;
-      const spender = getChainAddress(chainId, "bundles.blueBundlesV1");
-      const collateralAssets = parseEther("10");
-      const borrowAssets =
-        funding === "permit" ? parseEther("0.01") : parseEther("100");
+      const spender = getChainAddress(chainId, 'bundles.blueBundlesV1');
+      const collateralAssets = parseEther('10');
+      const borrowAssets = funding === 'permit' ? parseEther('0.01') : parseEther('100');
       await supplyLoan({
         client,
         chainId,
@@ -73,14 +62,14 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
       });
       await client.approve({
         address: marketParams.collateralToken,
-        args: [spender, funding === "allowance" ? maxUint256 : 0n],
+        args: [spender, funding === 'allowance' ? maxUint256 : 0n],
       });
       if (authorized) {
         await client.sendTransaction({
-          to: getChainAddress(chainId, "blue"),
+          to: getChainAddress(chainId, 'blue'),
           data: encodeFunctionData({
             abi: blueAbi,
-            functionName: "setAuthorization",
+            functionName: 'setAuthorization',
             args: [spender, authorized],
           }),
         });
@@ -101,44 +90,42 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
         positionData: { chainId, position: positionData },
         collateralAssets,
         borrowAssets,
-        funding: { type: funding === "native" ? "native" : "erc20" },
+        funding: { type: funding === 'native' ? 'native' : 'erc20' },
         supportSignature,
         now,
         expiresAt,
       });
       const operation = plan.steps.at(-1)!;
-      assert(operation.action.type === "blueSupplyCollateralBorrow");
-      expect(
-        plan.steps.filter((step) => step.action.type === "erc20Approval"),
-      ).toHaveLength(funding === "approval" ? 1 : 0);
+      assert(operation.action.type === 'blueSupplyCollateralBorrow');
+      expect(plan.steps.filter((step) => step.action.type === 'erc20Approval')).toHaveLength(
+        funding === 'approval' ? 1 : 0,
+      );
       for (const step of plan.steps) {
-        if (step.action.type === "erc20Approval") {
+        if (step.action.type === 'erc20Approval') {
           expect(step.action.inputs).toMatchObject({
             spender,
             assets: maxUint256,
           });
         }
       }
+      expect(plan.signatureRequests.filter((request) => request.kind === 'permit')).toHaveLength(
+        funding === 'permit' ? 1 : 0,
+      );
+      expect(plan.steps.filter((step) => step.action.type === 'morphoAuthorization')).toHaveLength(
+        !authorized && !supportSignature ? 1 : 0,
+      );
       expect(
-        plan.signatureRequests.filter((request) => request.kind === "permit"),
-      ).toHaveLength(funding === "permit" ? 1 : 0);
-      expect(
-        plan.steps.filter((step) => step.action.type === "morphoAuthorization"),
-      ).toHaveLength(!authorized && !supportSignature ? 1 : 0);
-      expect(
-        plan.signatureRequests.filter(
-          (request) => request.kind === "morphoAuthorization",
-        ),
+        plan.signatureRequests.filter((request) => request.kind === 'morphoAuthorization'),
       ).toHaveLength(!authorized && supportSignature ? 1 : 0);
       const authorizationRequest = plan.signatureRequests.find(
-        (request) => request.kind === "morphoAuthorization",
+        (request) => request.kind === 'morphoAuthorization',
       );
       expect(operation.action.signatureRequestIds.morphoAuthorization).toBe(
         authorizationRequest?.id,
       );
       for (const step of plan.steps) {
-        if (step.action.type === "morphoAuthorization") {
-          expect(step.action).not.toHaveProperty("signatureRequestIds");
+        if (step.action.type === 'morphoAuthorization') {
+          expect(step.action).not.toHaveProperty('signatureRequestIds');
           expect(step).not.toBe(operation);
         }
       }
@@ -152,7 +139,7 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
           }),
         })),
       );
-      if (funding === "permit") {
+      if (funding === 'permit') {
         await expect(
           prepareBlueSupplyCollateralBorrow(client, {
             chainId,
@@ -162,22 +149,18 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
             positionData: { chainId, position: positionData },
             collateralAssets,
             borrowAssets,
-            funding: { type: "native" },
+            funding: { type: 'native' },
             now,
             expiresAt,
           }),
         ).rejects.toBeInstanceOf(NativeAmountOnNonWNativeAssetError);
-        expect(Object.keys(operation.action.signatureRequestIds)).toHaveLength(
-          2,
-        );
+        expect(Object.keys(operation.action.signatureRequestIds)).toHaveLength(2);
         for (const missing of signatures) {
           const partial = applySignatures(
             plan,
             signatures.filter(({ id }) => id !== missing.id),
           );
-          expect(() => buildTransactions(partial)).toThrow(
-            IncompleteTransactionPlanError,
-          );
+          expect(() => buildTransactions(partial)).toThrow(IncompleteTransactionPlanError);
           expect(() => buildTransactions(partial)).toThrow(
             expect.objectContaining({ id: missing.id }),
           );
@@ -185,7 +168,7 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
         const misbound = {
           ...plan,
           signatureRequests: plan.signatureRequests.map((request) =>
-            request.kind === "morphoAuthorization"
+            request.kind === 'morphoAuthorization'
               ? {
                   ...request,
                   args: { ...request.args, nonce: request.args.nonce + 1n },
@@ -200,9 +183,7 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
               : request,
           ),
         };
-        expect(() => applySignatures(misbound, [])).toThrow(
-          TransactionPlanSignatureMismatchError,
-        );
+        expect(() => applySignatures(misbound, [])).toThrow(TransactionPlanSignatureMismatchError);
       }
       plan = applySignatures(plan, signatures);
       const restored = parseTransactionPlan(serializeTransactionPlan(plan));
@@ -211,8 +192,8 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
         abi: blueBundlesV1Abi,
         data: transactions.at(-1)!.data,
       });
-      assert(decoded.functionName === "blueBundlesV1SupplyCollateralAndBorrow");
-      if (authorizationRequest?.kind === "morphoAuthorization") {
+      assert(decoded.functionName === 'blueBundlesV1SupplyCollateralAndBorrow');
+      if (authorizationRequest?.kind === 'morphoAuthorization') {
         expect(decoded.args[5]).toMatchObject({
           nonce: authorizationRequest.args.nonce,
           deadline: authorizationRequest.args.deadline,
@@ -222,20 +203,19 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
         expect(decoded.args[5].signature.v).toBe(0);
       }
       if (!authorized && !supportSignature) {
-        expect(transactions[0]?.to).toBe(getChainAddress(chainId, "blue"));
-        expect(
-          decodeFunctionData({ abi: blueAbi, data: transactions[0]!.data }),
-        ).toEqual({ functionName: "setAuthorization", args: [spender, true] });
+        expect(transactions[0]?.to).toBe(getChainAddress(chainId, 'blue'));
+        expect(decodeFunctionData({ abi: blueAbi, data: transactions[0]!.data })).toEqual({
+          functionName: 'setAuthorization',
+          args: [spender, true],
+        });
       }
       expect(buildTransactions(plan)).toEqual(transactions);
-      const permit = restored.signatureRequests.find(
-        (request) => request.kind === "permit",
-      );
+      const permit = restored.signatureRequests.find((request) => request.kind === 'permit');
       const authorization = restored.signatureRequests.find(
-        (request) => request.kind === "morphoAuthorization",
+        (request) => request.kind === 'morphoAuthorization',
       );
       const signedStep = restored.steps.at(-1);
-      assert(signedStep?.action.type === "blueSupplyCollateralBorrow");
+      assert(signedStep?.action.type === 'blueSupplyCollateralBorrow');
       const signedMaxLtv = signedStep.action.inputs.maxLtv;
       expect(signedMaxLtv).toBeLessThanOrEqual(
         getExecutionMaxLtv({
@@ -250,14 +230,14 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
           collateralAssets,
           borrowAssets,
           maxLtv: signedMaxLtv,
-          nativeAmount: funding === "native" ? collateralAssets : undefined,
+          nativeAmount: funding === 'native' ? collateralAssets : undefined,
           deadline: BigInt(expiresAt),
           requirementSignature:
             permit?.signature === undefined
               ? undefined
               : {
                   action: {
-                    type: "permit" as const,
+                    type: 'permit' as const,
                     args: permit.args,
                     typedData: permit.typedData,
                   },
@@ -273,7 +253,7 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
               ? undefined
               : {
                   action: {
-                    type: "authorization" as const,
+                    type: 'authorization' as const,
                     args: {
                       authorized: authorization.args.authorized,
                       isAuthorized: true,
@@ -296,25 +276,18 @@ describe("Blue supplyCollateralBorrow plans at mainnet block 25,832,676", () => 
       });
       for (const transaction of transactions) {
         const hash = await client.sendTransaction(transaction);
-        expect((await client.waitForTransactionReceipt({ hash })).status).toBe(
-          "success",
-        );
+        expect((await client.waitForTransactionReceipt({ hash })).status).toBe('success');
       }
-      const after = await fetchAccrualPosition(
-        client.account.address,
-        marketParams.id,
-        client,
-      );
+      const after = await fetchAccrualPosition(client.account.address, marketParams.id, client);
       expect(after.collateral - positionData.collateral).toBe(collateralAssets);
       expect(after.borrowShares).toBeGreaterThan(positionData.borrowShares);
       expect(after.supplyShares).toBe(positionData.supplyShares);
-      expect(
-        (await client.balanceOf({ erc20: marketParams.loanToken })) -
-          balanceBefore,
-      ).toBe(borrowAssets);
-      expect(
-        await client.balanceOf({ erc20: marketParams.collateralToken }),
-      ).toBe(funding === "native" ? collateralAssets : 0n);
+      expect((await client.balanceOf({ erc20: marketParams.loanToken })) - balanceBefore).toBe(
+        borrowAssets,
+      );
+      expect(await client.balanceOf({ erc20: marketParams.collateralToken })).toBe(
+        funding === 'native' ? collateralAssets : 0n,
+      );
     },
   );
 });

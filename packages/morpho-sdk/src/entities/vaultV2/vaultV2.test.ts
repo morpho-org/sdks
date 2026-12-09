@@ -1,20 +1,21 @@
-import { MarketParams } from "@morpho-org/blue-sdk";
-import { createPublicClient, http } from "viem";
-import { mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vitest";
-import { WethUsdsBlue } from "../../../test/fixtures/blue.js";
-import { KeyrockUsdcVaultV2 } from "../../../test/fixtures/vaultV2.js";
-import { morphoViemExtension } from "../../client/index.js";
-import { ChainIdMismatchError } from "../../types/index.js";
+import { MarketParams } from '@morpho-org/blue-sdk';
+import { createPublicClient, http } from 'viem';
+import { mainnet } from 'viem/chains';
+import { describe, expect, test, vi } from 'vitest';
 
-test("chain deadline remains valid with a fast device clock", () => {
+import { WethUsdsBlue } from '../../../test/fixtures/blue.js';
+import { KeyrockUsdcVaultV2 } from '../../../test/fixtures/vaultV2.js';
+import { morphoViemExtension } from '../../client/index.js';
+import { ChainIdMismatchError } from '../../types/index.js';
+
+test('chain deadline remains valid with a fast device clock', () => {
   const chainNow = 1_800_000_000n;
   vi.useFakeTimers();
   vi.setSystemTime(Number(chainNow + 10_800n) * 1_000);
   try {
     const vault = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     })
       .extend(morphoViemExtension())
       .morpho.vaultV2(KeyrockUsdcVaultV2.address, mainnet.id);
@@ -33,11 +34,11 @@ test("chain deadline remains valid with a fast device clock", () => {
   }
 });
 
-describe("MorphoVaultV2 chain validation", () => {
-  test("getData throws ChainIdMismatchError when client chain differs", async () => {
+describe('MorphoVaultV2 chain validation', () => {
+  test('getData throws ChainIdMismatchError when client chain differs', async () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const vault = publicClient
       .extend(morphoViemExtension())
@@ -46,9 +47,9 @@ describe("MorphoVaultV2 chain validation", () => {
     await expect(vault.getData()).rejects.toThrow(ChainIdMismatchError);
   });
 
-  test("error: ChainIdMismatchError when the client has no chain", async () => {
+  test('error: ChainIdMismatchError when the client has no chain', async () => {
     const publicClient = createPublicClient({
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const vault = publicClient
       .extend(morphoViemExtension())
@@ -57,10 +58,10 @@ describe("MorphoVaultV2 chain validation", () => {
     await expect(vault.getData()).rejects.toThrow(ChainIdMismatchError);
   });
 
-  test("deposit throws ChainIdMismatchError when client chain differs", () => {
+  test('deposit throws ChainIdMismatchError when client chain differs', () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const vault = publicClient
       .extend(morphoViemExtension())
@@ -75,10 +76,10 @@ describe("MorphoVaultV2 chain validation", () => {
     ).toThrow(ChainIdMismatchError);
   });
 
-  test("withdraw, redeem, forceWithdraw, and forceRedeem throw ChainIdMismatchError when client chain differs", () => {
+  test('withdraw, redeem, forceWithdraw, and forceRedeem throw ChainIdMismatchError when client chain differs', () => {
     const publicClient = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     });
     const vault = publicClient
       .extend(morphoViemExtension())
@@ -91,9 +92,9 @@ describe("MorphoVaultV2 chain validation", () => {
         vaultData: {} as never,
       }),
     ).toThrow(ChainIdMismatchError);
-    expect(() =>
-      vault.redeem({ shares: 1n, userAddress: KeyrockUsdcVaultV2.address }),
-    ).toThrow(ChainIdMismatchError);
+    expect(() => vault.redeem({ shares: 1n, userAddress: KeyrockUsdcVaultV2.address })).toThrow(
+      ChainIdMismatchError,
+    );
     expect(() =>
       vault.forceWithdraw({
         exitAssets: 1n,
@@ -111,11 +112,11 @@ describe("MorphoVaultV2 chain validation", () => {
   });
 });
 
-describe("MorphoVaultV2.forceRedeem", () => {
-  test("copies inputs when creating a handle", () => {
+describe('MorphoVaultV2.forceRedeem', () => {
+  test('copies inputs when creating a handle', () => {
     const vault = createPublicClient({
       chain: mainnet,
-      transport: http("https://rpc.example"),
+      transport: http('https://rpc.example'),
     })
       .extend(morphoViemExtension())
       .morpho.vaultV2(KeyrockUsdcVaultV2.address, mainnet.id);
@@ -134,8 +135,7 @@ describe("MorphoVaultV2.forceRedeem", () => {
     const before = handle.buildTx();
 
     firstDeallocation.amount = 99n;
-    (firstDeallocation.marketParams as { lltv: bigint }).lltv =
-      945_000_000_000_000_000n;
+    (firstDeallocation.marketParams as { lltv: bigint }).lltv = 945_000_000_000_000_000n;
     expect(handle.buildTx().data).toBe(before.data);
     firstDeallocation.marketParams = new MarketParams({
       ...WethUsdsBlue,

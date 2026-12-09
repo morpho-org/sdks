@@ -99,3 +99,4 @@ This change ships in `evm-simulation` 8.4.0 as a minor release, with no migratio
 ## References
 
 - [ADR-2026-10-01: EVM simulation — caller-quoted slippage limits](./ADR-2026-10-01-evm-simulation-quoted-slippage-limits.md) — this decision partially supersedes its no-permission-checks stance.
+- Sender-only Morpho authorization rule superseded by ADR-2026-12-09-evm-simulation-morpho-authorizations-from-any-authorizer.

@@ -5,13 +5,13 @@ import {
   MathLib,
   ORACLE_PRICE_SCALE,
   VaultV2MidnightAdapter,
-} from "@morpho-org/blue-sdk";
+} from '@morpho-org/blue-sdk';
 import {
   fetchAccrualVaultV2,
   fetchAccrualVaultV2Adapter,
   midnightAdapterAbi,
   vaultV2Abi,
-} from "@morpho-org/blue-sdk-viem";
+} from '@morpho-org/blue-sdk-viem';
 import {
   DEFAULT_TICK_SPACING,
   MAX_TICK,
@@ -24,19 +24,19 @@ import {
   setterRatifierAbi,
   TickLib,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { Time } from "@morpho-org/morpho-ts";
-import { midnightMarketAbi } from "@morpho-org/morpho-ts/abis/midnight";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
-import { testAccount } from "@morpho-org/test/fixtures";
+} from '@morpho-org/midnight-sdk';
+import { Time } from '@morpho-org/morpho-ts';
+import { midnightMarketAbi } from '@morpho-org/morpho-ts/abis/midnight';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { testAccount } from '@morpho-org/test/fixtures';
 import {
   advanceVaultV2MidnightFixtureTime,
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
   MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
   takeVaultV2MidnightAdapterOffer,
-} from "@morpho-org/test/midnight";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/test/midnight';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   concatHex,
@@ -54,10 +54,11 @@ import {
   parseUnits,
   toHex,
   zeroAddress,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
-import { submitAndAcceptVaultV2Call } from "../../helpers/vaultV2.js";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
+import { submitAndAcceptVaultV2Call } from '../../helpers/vaultV2.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
@@ -67,13 +68,13 @@ const test = createViemTest(base, {
 
 type TestClient = AnvilTestClient<typeof base>;
 
-const usdc = getChainAddress(ChainId.BaseMainnet, "usdc");
-const wNative = getChainAddress(ChainId.BaseMainnet, "wNative");
-const midnight = getChainAddress(ChainId.BaseMainnet, "midnight");
-const setterRatifier = getChainAddress(ChainId.BaseMainnet, "setterRatifier");
-const oracle = "0x0000000000000000000000000000000000080000";
-const COLLATERAL = parseEther("10");
-const UNITS = parseUnits("1", 6);
+const usdc = getChainAddress(ChainId.BaseMainnet, 'usdc');
+const wNative = getChainAddress(ChainId.BaseMainnet, 'wNative');
+const midnight = getChainAddress(ChainId.BaseMainnet, 'midnight');
+const setterRatifier = getChainAddress(ChainId.BaseMainnet, 'setterRatifier');
+const oracle = '0x0000000000000000000000000000000000080000';
+const COLLATERAL = parseEther('10');
+const UNITS = parseUnits('1', 6);
 const TICK = 5_000n;
 
 const midnightMarket = (maturity: bigint) =>
@@ -98,11 +99,7 @@ const midnightMarket = (maturity: bigint) =>
 const setOraclePrice = async (client: TestClient, price: bigint) => {
   await client.setCode({
     address: oracle,
-    bytecode: concatHex([
-      "0x7f",
-      padHex(toHex(price), { size: 32 }),
-      "0x60005260206000f3",
-    ]),
+    bytecode: concatHex(['0x7f', padHex(toHex(price), { size: 32 }), '0x60005260206000f3']),
   });
 };
 
@@ -119,11 +116,11 @@ const takeOffer = async (params: {
     account: maker,
     address: setterRatifier,
     abi: setterRatifierAbi,
-    functionName: "setIsRootRatified",
+    functionName: 'setIsRootRatified',
     args: [maker.address, tree.root, true],
   });
   const item = SetterRatifierUtils.ratify({ tree })[0];
-  if (item === undefined) throw new Error("Expected a ratified offer");
+  if (item === undefined) throw new Error('Expected a ratified offer');
   await takeVaultV2MidnightAdapterOffer({
     client,
     adapter,
@@ -132,7 +129,7 @@ const takeOffer = async (params: {
       item.ratifierData,
       units,
       // The adapter buys from sell offers, funded from idle; `onSell` requires empty data.
-      offer.buy ? "0x" : MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
+      offer.buy ? '0x' : MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
     ],
   });
 };
@@ -146,7 +143,7 @@ const collateralize = async (params: {
   const { client, maker, market } = params;
   await client.setBalance({
     address: maker.address,
-    value: parseEther("1"),
+    value: parseEther('1'),
   });
   await client.deal({
     erc20: wNative,
@@ -157,49 +154,45 @@ const collateralize = async (params: {
     account: maker,
     address: wNative,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, COLLATERAL],
   });
   await client.writeContract({
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(market), 0n, COLLATERAL, maker.address],
   });
   await client.writeContract({
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, maker.address],
   });
 };
 
 /** Funds `lender` with enough `usdc` to buy `units` of credit at par. */
-const fundLender = async (params: {
-  client: TestClient;
-  lender: LocalAccount;
-  units: bigint;
-}) => {
+const fundLender = async (params: { client: TestClient; lender: LocalAccount; units: bigint }) => {
   const { client, lender, units } = params;
   await client.setBalance({
     address: lender.address,
-    value: parseEther("1"),
+    value: parseEther('1'),
   });
   await client.deal({ erc20: usdc, account: lender.address, amount: units });
   await client.writeContract({
     account: lender,
     address: usdc,
     abi: erc20Abi,
-    functionName: "approve",
+    functionName: 'approve',
     args: [midnight, units],
   });
   await client.writeContract({
     account: lender,
     address: midnight,
     abi: midnightAbi,
-    functionName: "setIsAuthorized",
+    functionName: 'setIsAuthorized',
     args: [setterRatifier, true, lender.address],
   });
 };
@@ -247,32 +240,21 @@ const submitAndAcceptAdapterCall = async (params: {
   await client.writeContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "submit",
+    functionName: 'submit',
     args: [data],
   });
   const hash = await client.sendTransaction({ to: adapter, data });
   await client.waitForTransactionReceipt({ hash });
 };
 
-const readMarketData = async (params: {
-  client: TestClient;
-  adapter: Address;
-  marketId: Hash;
-}) => {
-  const [
-    netCredit,
-    netRate,
-    maturity,
-    index,
-    forceSellable,
-    forceRemoved,
-    minForceSellPrice,
-  ] = await params.client.readContract({
-    address: params.adapter,
-    abi: midnightAdapterAbi,
-    functionName: "marketData",
-    args: [params.marketId],
-  });
+const readMarketData = async (params: { client: TestClient; adapter: Address; marketId: Hash }) => {
+  const [netCredit, netRate, maturity, index, forceSellable, forceRemoved, minForceSellPrice] =
+    await params.client.readContract({
+      address: params.adapter,
+      abi: midnightAdapterAbi,
+      functionName: 'marketData',
+      args: [params.marketId],
+    });
   return {
     netCredit,
     netRate,
@@ -287,22 +269,18 @@ const readMarketData = async (params: {
 const fetchMidnightAdapter = async (client: TestClient, adapter: Address) => {
   const sdkAdapter = await fetchAccrualVaultV2Adapter(adapter, client);
   if (!(sdkAdapter instanceof AccrualVaultV2MidnightAdapter))
-    throw new Error("Expected a Midnight accrual adapter");
+    throw new Error('Expected a Midnight accrual adapter');
   return sdkAdapter;
 };
 
-const depositToVault = async (params: {
-  client: TestClient;
-  vault: Address;
-  assets: bigint;
-}) => {
+const depositToVault = async (params: { client: TestClient; vault: Address; assets: bigint }) => {
   const { client, vault, assets } = params;
   await client.deal({ erc20: usdc, amount: assets });
   await client.approve({ address: usdc, args: [vault, assets] });
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [assets, client.account.address],
   });
 };
@@ -322,90 +300,84 @@ const expectAdapterMatchesChain = async (params: {
   const { client, vault, adapter, markets } = params;
   const timestamp = await client.timestamp();
   const [sdkDeployless, sdkMulticall] = await Promise.all([
-    fetchAccrualVaultV2Adapter(adapter, client, { deployless: "force" }),
+    fetchAccrualVaultV2Adapter(adapter, client, { deployless: 'force' }),
     fetchAccrualVaultV2Adapter(adapter, client, { deployless: false }),
   ]);
   const snapshots: AccrualVaultV2MidnightAdapter[] = [];
   for (const snapshot of [sdkDeployless, sdkMulticall]) {
     if (!(snapshot instanceof AccrualVaultV2MidnightAdapter))
-      throw new Error("Expected a Midnight accrual adapter");
+      throw new Error('Expected a Midnight accrual adapter');
     snapshots.push(snapshot);
   }
 
   const onchainRealAssets = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "realAssets",
+    functionName: 'realAssets',
   });
   const marketIdsLength = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "marketIdsLength",
+    functionName: 'marketIdsLength',
   });
   const onchainMarketIds: Hash[] = [];
-  const onchainMarketData = new Map<
-    Hash,
-    Awaited<ReturnType<typeof readMarketData>>
-  >();
+  const onchainMarketData = new Map<Hash, Awaited<ReturnType<typeof readMarketData>>>();
   for (let i = 0; i < Number(marketIdsLength); i++) {
     const marketId = await client.readContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "marketIds",
+      functionName: 'marketIds',
       args: [BigInt(i)],
     });
     onchainMarketIds.push(marketId);
-    onchainMarketData.set(
-      marketId,
-      await readMarketData({ client, adapter, marketId }),
-    );
+    onchainMarketData.set(marketId, await readMarketData({ client, adapter, marketId }));
   }
   const onchainDurationsLength = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "durationsLength",
+    functionName: 'durationsLength',
   });
   const onchainDurations = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "durations",
+    functionName: 'durations',
   });
   expect(BigInt(onchainDurations.length)).toBe(onchainDurationsLength);
   const onchainDurationAllocations = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "durationAllocations",
+    functionName: 'durationAllocations',
     args: [onchainDurationsLength],
   });
   const onchainMinRate = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "minNetBuyRate",
+    functionName: 'minNetBuyRate',
   });
   const onchainMaxTtm = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "maxTtm",
+    functionName: 'maxTtm',
   });
   const onchainMaxNetSellRate = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "maxNetSellRate",
+    functionName: 'maxNetSellRate',
   });
   const onchainShortfallAllowance = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "shortfallAllowance",
+    functionName: 'shortfallAllowance',
   });
   const onchainEnterGateFactory = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "enterGateFactory",
+    functionName: 'enterGateFactory',
   });
   const onchainSkimRecipient = await client.readContract({
     address: adapter,
     abi: midnightAdapterAbi,
-    functionName: "skimRecipient",
+    functionName: 'skimRecipient',
   });
 
   for (const sdkAdapter of snapshots) {
@@ -415,8 +387,7 @@ const expectAdapterMatchesChain = async (params: {
     for (const marketId of onchainMarketIds) {
       const onchain = onchainMarketData.get(marketId)!;
       const stored = sdkAdapter.marketData[marketId];
-      if (stored === undefined)
-        throw new Error(`Missing SDK marketData for ${marketId}`);
+      if (stored === undefined) throw new Error(`Missing SDK marketData for ${marketId}`);
       expect(stored.netCredit).toBe(onchain.netCredit);
       expect(stored.netRate).toBe(onchain.netRate);
       expect(stored.maturity).toBe(BigInt(onchain.maturity));
@@ -426,15 +397,11 @@ const expectAdapterMatchesChain = async (params: {
       expect(stored.minForceSellPrice).toBe(onchain.minForceSellPrice);
     }
     expect([...sdkAdapter.durations]).toEqual([...onchainDurations]);
-    expect([...sdkAdapter.durationAllocations]).toEqual([
-      ...onchainDurationAllocations,
-    ]);
+    expect([...sdkAdapter.durationAllocations]).toEqual([...onchainDurationAllocations]);
     expect(sdkAdapter.minNetBuyRate).toBe(BigInt(onchainMinRate));
     expect(sdkAdapter.maxTtm).toBe(BigInt(onchainMaxTtm));
     expect(sdkAdapter.maxNetSellRate).toBe(BigInt(onchainMaxNetSellRate));
-    expect(sdkAdapter.shortfallAllowance).toBe(
-      BigInt(onchainShortfallAllowance),
-    );
+    expect(sdkAdapter.shortfallAllowance).toBe(BigInt(onchainShortfallAllowance));
     expect(sdkAdapter.enterGateFactory).toBe(onchainEnterGateFactory);
     expect(sdkAdapter.skimRecipient).toBe(onchainSkimRecipient);
 
@@ -446,24 +413,20 @@ const expectAdapterMatchesChain = async (params: {
       const onchainIds = await client.readContract({
         address: adapter,
         abi: midnightAdapterAbi,
-        functionName: "ids",
+        functionName: 'ids',
         args: [MarketUtils.toStruct(market)],
       });
       expect([...sdkAdapter.ids(market)]).toEqual([...onchainIds]);
-      const netCredit =
-        sdkAdapter.marketData[MarketUtils.toId(market)]?.netCredit ?? 0n;
+      const netCredit = sdkAdapter.marketData[MarketUtils.toId(market)]?.netCredit ?? 0n;
       for (const id of onchainIds) {
-        expectedAllocations.set(
-          id,
-          (expectedAllocations.get(id) ?? 0n) + netCredit,
-        );
+        expectedAllocations.set(id, (expectedAllocations.get(id) ?? 0n) + netCredit);
       }
     }
     for (const [id, expected] of expectedAllocations) {
       const allocation = await client.readContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "allocation",
+        functionName: 'allocation',
         args: [id],
       });
       expect(allocation).toBe(expected);
@@ -472,13 +435,13 @@ const expectAdapterMatchesChain = async (params: {
   expect(snapshots[1]).toStrictEqual(snapshots[0]);
 
   const [sdkVault, sdkVaultFallback] = await Promise.all([
-    fetchAccrualVaultV2(vault, client, { deployless: "force" }),
+    fetchAccrualVaultV2(vault, client, { deployless: 'force' }),
     fetchAccrualVaultV2(vault, client, { deployless: false }),
   ]);
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "accrueInterest",
+    functionName: 'accrueInterest',
   });
   const { timestamp: accrualTimestamp } = await client.getBlock();
   const accruedDeployless = sdkVault.accrueInterest(accrualTimestamp).vault;
@@ -486,14 +449,14 @@ const expectAdapterMatchesChain = async (params: {
   const onchainTotalAssets = await client.readContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "totalAssets",
+    functionName: 'totalAssets',
   });
   const probeShares = accruedDeployless.totalSupply / 2n;
   expect(probeShares).toBeGreaterThan(0n);
   const onchainPreviewRedeem = await client.readContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "previewRedeem",
+    functionName: 'previewRedeem',
     args: [probeShares],
   });
   for (const accrued of [accruedDeployless, accruedDirect]) {
@@ -506,10 +469,8 @@ const expectAdapterMatchesChain = async (params: {
   return { sdkAdapter: snapshots[0]!, accruedVault };
 };
 
-describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
-  test("buys credit on three markets with different maturities", async ({
-    client,
-  }) => {
+describe('Vault V2 Midnight adapter on-chain parity on Base', () => {
+  test('buys credit on three markets with different maturities', async ({ client }) => {
     const timestamp = await client.timestamp();
     const markets = [
       midnightMarket(timestamp + Time.s.from.d(2n)),
@@ -524,7 +485,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
 
     const borrowers = [testAccount(1), testAccount(2), testAccount(3)];
     for (const [i, market] of markets.entries()) {
@@ -544,13 +505,10 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       });
       const events = parseEventLogs({
         abi: [...midnightAdapterAbi, ...vaultV2Abi],
-        eventName: ["Buy", "Allocate"],
+        eventName: ['Buy', 'Allocate'],
         logs,
       });
-      expect(events.map(({ eventName }) => eventName)).toEqual([
-        "Buy",
-        "Allocate",
-      ]);
+      expect(events.map(({ eventName }) => eventName)).toEqual(['Buy', 'Allocate']);
       const { sdkAdapter } = await expectAdapterMatchesChain({
         client,
         vault,
@@ -558,9 +516,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         markets,
       });
       expect(sdkAdapter.marketIds).toHaveLength(i + 1);
-      expect(sdkAdapter.marketData[MarketUtils.toId(market)]!.index).toBe(
-        BigInt(i),
-      );
+      expect(sdkAdapter.marketData[MarketUtils.toId(market)]!.index).toBe(BigInt(i));
     }
 
     // Cumulative duration totals: a market counts toward every duration
@@ -571,17 +527,14 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       const expected = markets
         .filter((market) => market.maturity - now >= duration)
         .reduce(
-          (total, market) =>
-            total + sdkAdapter.marketData[MarketUtils.toId(market)]!.netCredit,
+          (total, market) => total + sdkAdapter.marketData[MarketUtils.toId(market)]!.netCredit,
           0n,
         );
       expect(sdkAdapter.durationAllocations[i]).toBe(expected);
     }
   });
 
-  test("stays consistent before, mid-life and past maturity", async ({
-    client,
-  }) => {
+  test('stays consistent before, mid-life and past maturity', async ({ client }) => {
     const timestamp = await client.timestamp();
     const market = midnightMarket(timestamp + Time.s.from.d(10n));
     const { vault, adapters } = await createVaultV2MidnightAdapterFixture({
@@ -592,7 +545,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(4);
     await collateralize({ client, maker: borrower, market });
     await takeOffer({
@@ -631,9 +584,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
   });
 
-  test("sells credit partially then fully on the middle market", async ({
-    client,
-  }) => {
+  test('sells credit partially then fully on the middle market', async ({ client }) => {
     const timestamp = await client.timestamp();
     const markets = [
       midnightMarket(timestamp + Time.s.from.d(2n)),
@@ -648,7 +599,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
 
     const borrowers = [testAccount(1), testAccount(2), testAccount(3)];
     for (const [i, market] of markets.entries()) {
@@ -705,7 +656,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const continuousFee = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "continuousFee",
+      functionName: 'continuousFee',
       args: [middleId],
     });
     expect(continuousFee).toBe(0);
@@ -745,9 +696,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     expect(sdkAfter.marketIds[1]).toBe(movedId);
   });
 
-  test("a loss sale below the amortized value lowers the stored rate", async ({
-    client,
-  }) => {
+  test('a loss sale below the amortized value lowers the stored rate', async ({ client }) => {
     const timestamp = await client.timestamp();
     const market = midnightMarket(timestamp + Time.s.from.d(30n));
     const { vault, adapters } = await createVaultV2MidnightAdapterFixture({
@@ -758,7 +707,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(5);
     await collateralize({ client, maker: borrower, market });
     // Buy at a modest discount so the stored rate is positive yet a 0.9 sale
@@ -780,10 +729,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     expect(before.netRate).toBeGreaterThan(0n);
 
     // Allow discounted sales and absorb their shortfall.
-    for (const functionName of [
-      "increaseMaxNetSellRate",
-      "increaseShortfallAllowance",
-    ] as const)
+    for (const functionName of ['increaseMaxNetSellRate', 'increaseShortfallAllowance'] as const)
       await submitAndAcceptAdapterCall({
         client,
         adapter,
@@ -795,10 +741,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       });
     const lender = testAccount(11);
     await fundLender({ client, lender, units: before.netCredit });
-    const discountedTick = TickLib.priceToTick(
-      900_000_000_000_000_000n,
-      DEFAULT_TICK_SPACING,
-    );
+    const discountedTick = TickLib.priceToTick(900_000_000_000_000_000n, DEFAULT_TICK_SPACING);
     await takeOffer({
       client,
       adapter,
@@ -823,9 +766,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     expect(sdkAdapter.marketData[marketId]?.netRate).toBe(after.netRate);
   });
 
-  test("repays the borrower then deallocate returns credit to idle", async ({
-    client,
-  }) => {
+  test('repays the borrower then deallocate returns credit to idle', async ({ client }) => {
     const timestamp = await client.timestamp();
     const market = midnightMarket(timestamp + Time.s.from.d(30n));
     const { vault, adapters } = await createVaultV2MidnightAdapterFixture({
@@ -836,7 +777,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(6);
     await collateralize({ client, maker: borrower, market });
     await takeOffer({
@@ -852,33 +793,27 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const debt = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, borrower.address],
     });
     await client.setBalance({
       address: borrower.address,
-      value: parseEther("1"),
+      value: parseEther('1'),
     });
     await client.deal({ erc20: usdc, account: borrower.address, amount: debt });
     await client.writeContract({
       account: borrower,
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, debt],
     });
     await client.writeContract({
       account: borrower,
       address: midnight,
       abi: midnightAbi,
-      functionName: "repay",
-      args: [
-        MarketUtils.toStruct(market),
-        debt,
-        borrower.address,
-        zeroAddress,
-        "0x",
-      ],
+      functionName: 'repay',
+      args: [MarketUtils.toStruct(market), debt, borrower.address, zeroAddress, '0x'],
     });
     await expectAdapterMatchesChain({
       client,
@@ -890,70 +825,57 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const idleBefore = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
     });
     // A vault exit through the Midnight liquidity adapter withdraws repaid credit to the vault.
-    const liquidityData = encodeAbiParameters(
-      [midnightMarketAbi],
-      [MarketUtils.toStruct(market)],
-    );
+    const liquidityData = encodeAbiParameters([midnightMarketAbi], [MarketUtils.toStruct(market)]);
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "setLiquidityAdapterAndData",
+      functionName: 'setLiquidityAdapterAndData',
       args: [adapter, liquidityData],
     });
     const [credit] = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "updatePositionView",
+      functionName: 'updatePositionView',
       args: [MarketUtils.toStruct(market), marketId, adapter],
     });
     const [, , withdrawable] = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "marketState",
+      functionName: 'marketState',
       args: [marketId],
     });
     const liquidityVault = await fetchAccrualVaultV2(vault, client, {
-      deployless: "force",
+      deployless: 'force',
     });
     const adapterLiquidity =
       liquidityVault.accrualLiquidityAdapter?.maxWithdraw(liquidityData).value;
-    expect(adapterLiquidity).toBe(
-      credit < withdrawable ? credit : withdrawable,
-    );
+    expect(adapterLiquidity).toBe(credit < withdrawable ? credit : withdrawable);
     expect(adapterLiquidity).toBeGreaterThan(0n);
     // An exit beyond idle assets withdraws the remainder from Midnight through the adapter.
     const fromAdapter = adapterLiquidity! / 2n;
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "withdraw",
-      args: [
-        idleBefore + fromAdapter,
-        client.account.address,
-        client.account.address,
-      ],
+      functionName: 'withdraw',
+      args: [idleBefore + fromAdapter, client.account.address, client.account.address],
     });
     const [creditAfter] = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "updatePositionView",
+      functionName: 'updatePositionView',
       args: [MarketUtils.toStruct(market), marketId, adapter],
     });
     expect(creditAfter).toBe(credit - fromAdapter);
     const exitedVault = await fetchAccrualVaultV2(vault, client, {
-      deployless: "force",
+      deployless: 'force',
     });
     expect(exitedVault.assetBalance).toBe(0n);
-    expect(
-      exitedVault.accrualLiquidityAdapter?.maxWithdraw(liquidityData).value,
-    ).toBe(
-      creditAfter < withdrawable - fromAdapter
-        ? creditAfter
-        : withdrawable - fromAdapter,
+    expect(exitedVault.accrualLiquidityAdapter?.maxWithdraw(liquidityData).value).toBe(
+      creditAfter < withdrawable - fromAdapter ? creditAfter : withdrawable - fromAdapter,
     );
     await expectAdapterMatchesChain({
       client,
@@ -965,7 +887,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const idleBeforeDeallocate = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
     });
     const stored = await readMarketData({ client, adapter, marketId });
@@ -973,13 +895,10 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "deallocate",
+      functionName: 'deallocate',
       args: [
         adapter,
-        encodeAbiParameters(
-          [midnightMarketAbi],
-          [MarketUtils.toStruct(market)],
-        ),
+        encodeAbiParameters([midnightMarketAbi], [MarketUtils.toStruct(market)]),
         stored.netCredit,
       ],
     });
@@ -993,14 +912,14 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const idleAfter = await client.readContract({
       address: usdc,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [vault],
     });
     expect(idleAfter).toBeGreaterThan(idleBeforeDeallocate);
     expect(idleAfter - idleBeforeDeallocate).toBe(stored.netCredit);
   });
 
-  test("forceDeallocate buys the adapter credit at face and burns penalty shares", async ({
+  test('forceDeallocate buys the adapter credit at face and burns penalty shares', async ({
     client,
   }) => {
     const timestamp = await client.timestamp();
@@ -1013,7 +932,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(7);
     await collateralize({ client, maker: borrower, market });
     await takeOffer({
@@ -1029,7 +948,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       vault,
       data: encodeFunctionData({
         abi: vaultV2Abi,
-        functionName: "setForceDeallocatePenalty",
+        functionName: 'setForceDeallocatePenalty',
         args: [adapter, MathLib.WAD / 50n],
       }),
     });
@@ -1042,7 +961,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const forceDeallocateCaller = testAccount(16);
     await client.setBalance({
       address: forceDeallocateCaller.address,
-      value: parseEther("1"),
+      value: parseEther('1'),
     });
     const sharesToTransfer = await client.balanceOf({ erc20: vault });
     expect(sharesToTransfer).toBeGreaterThan(0n);
@@ -1050,7 +969,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       account: client.account,
       address: vault,
       abi: erc20Abi,
-      functionName: "transfer",
+      functionName: 'transfer',
       args: [forceDeallocateCaller.address, sharesToTransfer],
     });
     // The adapter takes on Midnight on behalf of the caller.
@@ -1058,21 +977,17 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       account: forceDeallocateCaller,
       address: midnight,
       abi: midnightAbi,
-      functionName: "setIsAuthorized",
+      functionName: 'setIsAuthorized',
       args: [adapter, true, forceDeallocateCaller.address],
     });
     const blockTimestamp = (await client.getBlock()).timestamp + 1n;
     const settlementFee = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "settlementFee",
+      functionName: 'settlementFee',
       args: [marketId, market.maturity - blockTimestamp],
     });
-    const settlementFeeAssets = MathLib.mulDivUp(
-      assets,
-      settlementFee,
-      MathLib.WAD,
-    );
+    const settlementFeeAssets = MathLib.mulDivUp(assets, settlementFee, MathLib.WAD);
     await client.deal({
       erc20: usdc,
       account: forceDeallocateCaller.address,
@@ -1087,17 +1002,17 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       client.readContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "owner",
+        functionName: 'owner',
       }),
       client.readContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "curator",
+        functionName: 'curator',
       }),
       client.readContract({
         address: vault,
         abi: vaultV2Abi,
-        functionName: "isAllocator",
+        functionName: 'isAllocator',
         args: [forceDeallocateCaller.address],
       }),
     ]);
@@ -1119,27 +1034,27 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const penalty = await client.readContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "forceDeallocatePenalty",
+      functionName: 'forceDeallocatePenalty',
       args: [adapter],
     });
     expect(penalty).toBe(MathLib.WAD / 50n);
     const penaltyAssets = MathLib.mulDivUp(assets, penalty, MathLib.WAD);
     const sdkVault = await fetchAccrualVaultV2(vault, client, {
-      deployless: "force",
+      deployless: 'force',
     });
     const expectedPenaltyShares = sdkVault
       .accrueInterest(blockTimestamp)
-      .vault.toShares(penaltyAssets, "Up");
+      .vault.toShares(penaltyAssets, 'Up');
     await client.setNextBlockTimestamp({ timestamp: blockTimestamp });
     await client.writeContract({
       account: forceDeallocateCaller,
       address: vault,
       abi: vaultV2Abi,
-      functionName: "forceDeallocate",
+      functionName: 'forceDeallocate',
       args: [
         adapter,
         encodeAbiParameters(
-          [midnightMarketAbi, { type: "address" }],
+          [midnightMarketAbi, { type: 'address' }],
           [MarketUtils.toStruct(market), forceDeallocateCaller.address],
         ),
         assets,
@@ -1153,9 +1068,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       adapter,
       markets: [market],
     });
-    expect(sdkAdapter.marketData[marketId]?.netCredit).toBe(
-      stored.netCredit - assets,
-    );
+    expect(sdkAdapter.marketData[marketId]?.netCredit).toBe(stored.netCredit - assets);
     // Penalty shares were burned from the caller; the vault keeps the assets.
     const penaltyShares =
       sharesBefore -
@@ -1173,9 +1086,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     expect(spent).toBe(assets + settlementFeeAssets);
   });
 
-  test("config setters are reflected and their guards revert", async ({
-    client,
-  }) => {
+  test('config setters are reflected and their guards revert', async ({ client }) => {
     const timestamp = await client.timestamp();
     const market = midnightMarket(timestamp + Time.s.from.d(30n));
     const marketShort = midnightMarket(timestamp + Time.s.from.d(2n));
@@ -1187,7 +1098,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(8);
     await collateralize({ client, maker: borrower, market });
     await collateralize({ client, maker: borrower, market: marketShort });
@@ -1203,16 +1114,16 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
 
     // Relaxing allocator guardrails requires submission, even with a zero timelock.
     for (const [functionName, value] of [
-      ["increaseMinNetBuyRate", 1_000n],
-      ["increaseMaxNetSellRate", 2_000n],
-      ["increaseShortfallAllowance", 3_000n],
+      ['increaseMinNetBuyRate', 1_000n],
+      ['increaseMaxNetSellRate', 2_000n],
+      ['increaseShortfallAllowance', 3_000n],
     ] as const) {
       const data = encodeFunctionData({
         abi: midnightAdapterAbi,
         functionName,
         args: [value],
       });
-      if (functionName === "increaseMinNetBuyRate") {
+      if (functionName === 'increaseMinNetBuyRate') {
         await client.sendTransaction({ to: adapter, data });
       } else {
         await submitAndAcceptAdapterCall({ client, adapter, data });
@@ -1227,28 +1138,24 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       adapter,
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "increaseShortfallAllowance",
+        functionName: 'increaseShortfallAllowance',
         args: [1_000n],
       }),
     });
-    expect(
-      (await fetchMidnightAdapter(client, adapter)).shortfallAllowance,
-    ).toBe(4_000n);
+    expect((await fetchMidnightAdapter(client, adapter)).shortfallAllowance).toBe(4_000n);
     await client.writeContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "decreaseShortfallAllowance",
+      functionName: 'decreaseShortfallAllowance',
       args: [1_000n],
     });
-    expect(
-      (await fetchMidnightAdapter(client, adapter)).shortfallAllowance,
-    ).toBe(3_000n);
+    expect((await fetchMidnightAdapter(client, adapter)).shortfallAllowance).toBe(3_000n);
     await submitAndAcceptAdapterCall({
       client,
       adapter,
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "setSkimRecipient",
+        functionName: 'setSkimRecipient',
         args: [testAccount(20).address],
       }),
     });
@@ -1274,7 +1181,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         offer: belowFaceOffer,
         units: UNITS / 10n,
       }),
-    ).rejects.toThrow("NetSellRateTooHigh");
+    ).rejects.toThrow('NetSellRateTooHigh');
 
     // With `maxNetSellRate` lifted, the same below-amortized sale exceeds the
     // remaining `shortfallAllowance` instead.
@@ -1283,7 +1190,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       adapter,
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "increaseMaxNetSellRate",
+        functionName: 'increaseMaxNetSellRate',
         args: [maxUint64],
       }),
     });
@@ -1295,30 +1202,27 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         offer: belowFaceOffer,
         units: UNITS / 10n,
       }),
-    ).rejects.toThrow("ShortfallAllowanceExceeded");
+    ).rejects.toThrow('ShortfallAllowanceExceeded');
     await client.writeContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "decreaseMaxNetSellRate",
+      functionName: 'decreaseMaxNetSellRate',
       args: [2_000n],
     });
-    expect((await fetchMidnightAdapter(client, adapter)).maxNetSellRate).toBe(
-      2_000n,
-    );
+    expect((await fetchMidnightAdapter(client, adapter)).maxNetSellRate).toBe(2_000n);
 
     await submitAndAcceptAdapterCall({
       client,
       adapter,
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "setForceSellable",
+        functionName: 'setForceSellable',
         args: [marketId],
       }),
     });
-    expect(
-      (await fetchMidnightAdapter(client, adapter)).marketData[marketId]
-        ?.forceSellable,
-    ).toBe(true);
+    expect((await fetchMidnightAdapter(client, adapter)).marketData[marketId]?.forceSellable).toBe(
+      true,
+    );
 
     // Buying on a forceSellable market is rejected. `maxUnits` differs from
     // the consumed offer so this is a fresh, ratified offer.
@@ -1330,13 +1234,13 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         offer: sellOffer({ maker: borrower, market, units: UNITS + 1n }),
         units: UNITS,
       }),
-    ).rejects.toThrow("UnauthorizedBuy");
+    ).rejects.toThrow('UnauthorizedBuy');
 
     // A buy whose implied net rate is below `minNetBuyRate` is rejected.
     await client.writeContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "increaseMinNetBuyRate",
+      functionName: 'increaseMinNetBuyRate',
       args: [maxUint64],
     });
     await expect(
@@ -1351,30 +1255,26 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         }),
         units: UNITS,
       }),
-    ).rejects.toThrow("NetBuyRateTooLow");
+    ).rejects.toThrow('NetBuyRateTooLow');
     await submitAndAcceptAdapterCall({
       client,
       adapter,
       data: encodeFunctionData({
         abi: midnightAdapterAbi,
-        functionName: "decreaseMinNetBuyRate",
+        functionName: 'decreaseMinNetBuyRate',
         args: [0n],
       }),
     });
-    expect((await fetchMidnightAdapter(client, adapter)).minNetBuyRate).toBe(
-      0n,
-    );
+    expect((await fetchMidnightAdapter(client, adapter)).minNetBuyRate).toBe(0n);
 
     // maxTtm is checked before the other guards, so it is lowered last.
     await client.writeContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "decreaseMaxTtm",
+      functionName: 'decreaseMaxTtm',
       args: [Time.s.from.d(20n)],
     });
-    expect((await fetchMidnightAdapter(client, adapter)).maxTtm).toBe(
-      Time.s.from.d(20n),
-    );
+    expect((await fetchMidnightAdapter(client, adapter)).maxTtm).toBe(Time.s.from.d(20n));
 
     // A fresh buy on the 30-day market now exceeds the 20-day maxTtm.
     await expect(
@@ -1385,11 +1285,11 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         offer: sellOffer({ maker: borrower, market, units: UNITS + 2n }),
         units: UNITS,
       }),
-    ).rejects.toThrow("BuyTtmTooHigh");
+    ).rejects.toThrow('BuyTtmTooHigh');
     await expectAdapterMatchesChain({ client, vault, adapter, markets });
   });
 
-  test("a duration absolute cap reverts oversized buys but not shorter ones", async ({
+  test('a duration absolute cap reverts oversized buys but not shorter ones', async ({
     client,
   }) => {
     const timestamp = await client.timestamp();
@@ -1397,16 +1297,15 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const marketLong2 = midnightMarket(timestamp + Time.s.from.d(11n));
     const marketShort = midnightMarket(timestamp + Time.s.from.h(1n));
     const markets = [marketLong, marketLong2, marketShort];
-    const { vault, adapters, durations } =
-      await createVaultV2MidnightAdapterFixture({
-        client,
-        asset: usdc,
-        salts: [padHex(toHex(81n), { size: 32 })],
-        markets,
-      });
+    const { vault, adapters, durations } = await createVaultV2MidnightAdapterFixture({
+      client,
+      asset: usdc,
+      salts: [padHex(toHex(81n), { size: 32 })],
+      markets,
+    });
     const adapter = adapters[0]!.address;
     await setOraclePrice(client, ORACLE_PRICE_SCALE);
-    await depositToVault({ client, vault, assets: parseUnits("10", 6) });
+    await depositToVault({ client, vault, assets: parseUnits('10', 6) });
     const borrower = testAccount(9);
     for (const market of markets) {
       await collateralize({ client, maker: borrower, market });
@@ -1424,20 +1323,20 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     // further buy with time to maturity above it breaches the cap.
     const sdkBefore = await fetchMidnightAdapter(client, adapter);
     const durationIdData = encodeAbiParameters(
-      [{ type: "string" }, { type: "address" }, { type: "uint256" }],
-      ["this/duration", adapter, durations[0]!],
+      [{ type: 'string' }, { type: 'address' }, { type: 'uint256' }],
+      ['this/duration', adapter, durations[0]!],
     );
     await client.writeContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "decreaseAbsoluteCap",
+      functionName: 'decreaseAbsoluteCap',
       args: [durationIdData, sdkBefore.durationAllocations[0]!],
     });
 
     const absoluteCap = await client.readContract({
       address: vault,
       abi: vaultV2Abi,
-      functionName: "absoluteCap",
+      functionName: 'absoluteCap',
       args: [VaultV2MidnightAdapter.durationCapId(adapter, durations[0]!)],
     });
     expect(absoluteCap).toBe(sdkBefore.durationAllocations[0]);
@@ -1455,7 +1354,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         }),
         units: UNITS,
       }),
-    ).rejects.toThrow("DurationAbsoluteCapExceeded");
+    ).rejects.toThrow('DurationAbsoluteCapExceeded');
 
     // A buy maturing before the first duration bucket is unaffected.
     await takeOffer({
@@ -1471,23 +1370,21 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       adapter,
       markets,
     });
-    expect(
-      sdkAdapter.marketData[MarketUtils.toId(marketShort)]?.netCredit,
-    ).toBeGreaterThan(0n);
+    expect(sdkAdapter.marketData[MarketUtils.toId(marketShort)]?.netCredit).toBeGreaterThan(0n);
   });
 
   test.for([
-    { name: "partial loss", units: UNITS, totalLoss: false },
-    { name: "total loss of one wei", units: 1n, totalLoss: true },
-    { name: "total loss of odd credit", units: 3n, totalLoss: true },
-    { name: "partial loss of odd credit", units: 7n, totalLoss: false },
+    { name: 'partial loss', units: UNITS, totalLoss: false },
+    { name: 'total loss of one wei', units: 1n, totalLoss: true },
+    { name: 'total loss of odd credit', units: 3n, totalLoss: true },
+    { name: 'partial loss of odd credit', units: 7n, totalLoss: false },
     {
-      name: "partial loss at uint64 maximum",
+      name: 'partial loss at uint64 maximum',
       units: maxUint64,
       totalLoss: false,
     },
-    { name: "total loss at uint64 maximum", units: maxUint64, totalLoss: true },
-  ])("Midnight bad debt: $name", async ({ units, totalLoss }, { client }) => {
+    { name: 'total loss at uint64 maximum', units: maxUint64, totalLoss: true },
+  ])('Midnight bad debt: $name', async ({ units, totalLoss }, { client }) => {
     const timestamp = await client.timestamp();
     const market = midnightMarket(timestamp + Time.s.from.d(30n));
     const { vault, adapters } = await createVaultV2MidnightAdapterFixture({
@@ -1512,7 +1409,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const realAssetsBefore = await client.readContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "realAssets",
+      functionName: 'realAssets',
     });
     const { accruedVault: accruedBefore } = await expectAdapterMatchesChain({
       client,
@@ -1522,14 +1419,11 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     });
 
     // Seizing all collateral writes off all debt at zero price, or roughly half otherwise.
-    await setOraclePrice(
-      client,
-      totalLoss ? 0n : (units * ORACLE_PRICE_SCALE) / (2n * COLLATERAL),
-    );
+    await setOraclePrice(client, totalLoss ? 0n : (units * ORACLE_PRICE_SCALE) / (2n * COLLATERAL));
     const liquidator = testAccount(15);
     await client.setBalance({
       address: liquidator.address,
-      value: parseEther("1"),
+      value: parseEther('1'),
     });
     await client.deal({
       erc20: usdc,
@@ -1540,14 +1434,14 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
       account: liquidator,
       address: usdc,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, units],
     });
     await client.writeContract({
       account: liquidator,
       address: midnight,
       abi: midnightAbi,
-      functionName: "liquidate",
+      functionName: 'liquidate',
       args: [
         MarketUtils.toStruct(market),
         0n,
@@ -1557,14 +1451,14 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
         false,
         liquidator.address,
         zeroAddress,
-        "0x",
+        '0x',
       ],
     });
 
     const lossFactor = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "lossFactor",
+      functionName: 'lossFactor',
       args: [marketId],
     });
     expect(lossFactor).toBeGreaterThan(0n);
@@ -1572,7 +1466,7 @@ describe("Vault V2 Midnight adapter on-chain parity on Base", () => {
     const realAssetsAfter = await client.readContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "realAssets",
+      functionName: 'realAssets',
     });
     expect(realAssetsAfter).toBeLessThan(realAssetsBefore);
     if (totalLoss) expect(realAssetsAfter).toBe(0n);

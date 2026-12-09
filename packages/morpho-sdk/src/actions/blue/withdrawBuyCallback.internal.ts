@@ -1,16 +1,18 @@
-import { deepFreeze, getChainAddress } from "@morpho-org/morpho-ts";
-import { type Address, encodeFunctionData } from "viem";
-import { blueAbi } from "../../abis.js";
-import { addTransactionMetadata } from "../../helpers/index.js";
-import type { BlueMarket } from "../../helpers/parse.js";
-import { parseBlueMarket, parseUint256 } from "../../helpers/parse.js";
+import { deepFreeze, getChainAddress } from '@morpho-org/morpho-ts';
+import { type Address, encodeFunctionData } from 'viem';
+
+import type { BlueMarket } from '../../helpers/parse.js';
+import type { BlueWithdrawBuyCallbackParams } from './withdrawBuyCallback.js';
+
+import { blueAbi } from '../../abis.js';
+import { addTransactionMetadata } from '../../helpers/index.js';
+import { parseBlueMarket, parseUint256 } from '../../helpers/parse.js';
 import {
   type BlueWithdrawBuyCallbackAction,
   type Metadata,
   NonPositiveInputError,
   type Transaction,
-} from "../../types/index.js";
-import type { BlueWithdrawBuyCallbackParams } from "./withdrawBuyCallback.js";
+} from '../../types/index.js';
 
 declare const blueWithdrawBuyCallbackBrand: unique symbol;
 /** Validated direct callback withdrawal inputs. @internal */
@@ -25,15 +27,13 @@ export interface BlueWithdrawBuyCallbackInput {
 }
 
 /** Parses the direct callback withdrawal without reading chain state. @internal */
-export const parseBlueWithdrawBuyCallback = (
-  params: BlueWithdrawBuyCallbackParams,
-) => {
+export const parseBlueWithdrawBuyCallback = (params: BlueWithdrawBuyCallbackParams) => {
   const marketParams = parseBlueMarket(params.market.marketParams);
   const { chainId } = params.market;
   const { callbackAddress, userAddress } = params.args;
-  const shares = parseUint256("shares", params.args.shares);
+  const shares = parseUint256('shares', params.args.shares);
   if (shares === 0n) {
-    throw new NonPositiveInputError("shares", shares);
+    throw new NonPositiveInputError('shares', shares);
   }
   const result: Omit<BlueWithdrawBuyCallbackInput, symbol> = {
     metadata: params.metadata,
@@ -41,7 +41,7 @@ export const parseBlueWithdrawBuyCallback = (
     callbackAddress,
     userAddress,
     shares,
-    to: getChainAddress(chainId, "blue"),
+    to: getChainAddress(chainId, 'blue'),
   };
   return result as BlueWithdrawBuyCallbackInput;
 };
@@ -50,14 +50,13 @@ export const parseBlueWithdrawBuyCallback = (
 export const buildBlueWithdrawBuyCallback = (
   parsed: ReturnType<typeof parseBlueWithdrawBuyCallback>,
 ): Readonly<Transaction<BlueWithdrawBuyCallbackAction>> => {
-  const { metadata, marketParams, callbackAddress, userAddress, shares, to } =
-    parsed;
+  const { metadata, marketParams, callbackAddress, userAddress, shares, to } = parsed;
   let tx = {
     to,
     value: 0n,
     data: encodeFunctionData({
       abi: blueAbi,
-      functionName: "withdraw",
+      functionName: 'withdraw',
       args: [marketParams, 0n, shares, callbackAddress, userAddress],
     }),
   };
@@ -67,7 +66,7 @@ export const buildBlueWithdrawBuyCallback = (
   return deepFreeze({
     ...tx,
     action: {
-      type: "blueWithdrawBuyCallback",
+      type: 'blueWithdrawBuyCallback',
       args: {
         market: marketParams.id,
         shares,

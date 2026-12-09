@@ -4,9 +4,5 @@
     "outDir": "lib",
     "rootDir": "."
   },
-  "exclude": [
-    "src/**/__test__/**",
-    "src/**/__mocks__/**",
-    "src/**/__fixtures__/**"
-  ]
+  "exclude": ["src/**/__test__/**", "src/**/__mocks__/**", "src/**/__fixtures__/**"]
 }

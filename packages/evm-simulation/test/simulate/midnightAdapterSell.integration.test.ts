@@ -1,38 +1,32 @@
-import { vaultV2Abi } from "@morpho-org/morpho-sdk/abis";
-import {
-  midnightAbi,
-  midnightEventsAbi,
-} from "@morpho-org/morpho-sdk/midnight/abis";
-import { MAX_TICK } from "@morpho-org/morpho-sdk/midnight/constants";
-import { Offer, Tree } from "@morpho-org/morpho-sdk/midnight/entities";
-import { MarketUtils } from "@morpho-org/morpho-sdk/midnight/utils";
-import {
-  midnightAdapterBundlesV1Abi,
-  midnightAdapterSell,
-} from "@morpho-org/morpho-sdk/unaudited";
-import { wrapE2eNative } from "@morpho-org/morpho-test";
+import { vaultV2Abi } from '@morpho-org/morpho-sdk/abis';
+import { midnightAbi, midnightEventsAbi } from '@morpho-org/morpho-sdk/midnight/abis';
+import { MAX_TICK } from '@morpho-org/morpho-sdk/midnight/constants';
+import { Offer, Tree } from '@morpho-org/morpho-sdk/midnight/entities';
+import { MarketUtils } from '@morpho-org/morpho-sdk/midnight/utils';
+import { midnightAdapterBundlesV1Abi, midnightAdapterSell } from '@morpho-org/morpho-sdk/unaudited';
+import { wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
+} from '@morpho-org/morpho-test/midnight';
 import {
   etchMidnightAdapterBundle,
   registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
-} from "@morpho-org/morpho-test/midnightAdapterBundle";
-import { getChainAddress, Time } from "@morpho-org/morpho-ts";
-import { midnightAdapterAbi } from "@morpho-org/morpho-ts/abis";
-import { type AnvilTestClient, getErpcForkUrl } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnightAdapterBundle';
+import { getChainAddress, Time } from '@morpho-org/morpho-ts';
+import { midnightAdapterAbi } from '@morpho-org/morpho-ts/abis';
+import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import {
   BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   createVaultV2MidnightAdapterFixture,
   MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
   takeVaultV2MidnightAdapterOffer,
-} from "@morpho-org/test/midnight";
-import { createViemTest } from "@morpho-org/test/vitest";
+} from '@morpho-org/test/midnight';
+import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   BaseError,
@@ -46,33 +40,31 @@ import {
   parseEventLogs,
   zeroAddress,
   zeroHash,
-} from "viem";
-import { base } from "viem/chains";
-import { describe, expect } from "vitest";
+} from 'viem';
+import { base } from 'viem/chains';
+import { describe, expect } from 'vitest';
+
 import {
   AdapterVaultMismatchError,
   ConsumerLimitViolationError,
   SimulationRevertedError,
   simulate,
   toSimulationLimits,
-} from "../../src/index.js";
-import { simulationClientFor } from "../../src/test-helpers/index.js";
+} from '../../src/index.js';
+import { simulationClientFor } from '../../src/test-helpers/index.js';
 
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   forkBlockNumber: BASE_MIDNIGHT_FORK_BLOCK_NUMBER,
   redactForkUrl: true,
 });
-const bundle: Address = "0x0000000000000000000000000000000000090000";
-const units = parseEther("1");
+const bundle: Address = '0x0000000000000000000000000000000000090000';
+const units = parseEther('1');
 const repaid = units / 2n;
 const { A: borrower, B: lender } = E2E_MIDNIGHT_WALLETS;
 registerMidnightAdapterBundlesV1(base.id, bundle);
 
-async function fixture(
-  client: AnvilTestClient<typeof base>,
-  lendTick = MAX_TICK,
-) {
+async function fixture(client: AnvilTestClient<typeof base>, lendTick = MAX_TICK) {
   const fork = client as AnvilTestClient;
   const { params: market } = await createE2eMidnightMarket(fork, base.id, {
     maturity: (await client.timestamp()) + Time.s.from.d(30n),
@@ -92,7 +84,7 @@ async function fixture(
   await client.writeContract({
     address: vault,
     abi: vaultV2Abi,
-    functionName: "deposit",
+    functionName: 'deposit',
     args: [units, client.account.address],
   });
   await fundE2eMidnightWallets(fork, {
@@ -108,7 +100,7 @@ async function fixture(
     account: borrower,
     address: market.midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [marketStruct, 0n, 4n * units, borrower],
   });
   async function postOffer(maker: Address, buy: boolean) {
@@ -120,7 +112,7 @@ async function fixture(
         expiry: market.maturity,
         tick: buy ? lendTick : 5_000n,
         maxUnits: units,
-        ratifier: getChainAddress(base.id, "setterRatifier"),
+        ratifier: getChainAddress(base.id, 'setterRatifier'),
       }),
     ]);
     await postE2eSetterTree(fork, { chainId: base.id, maker, tree });
@@ -130,19 +122,14 @@ async function fixture(
   await takeVaultV2MidnightAdapterOffer({
     client,
     adapter,
-    args: [
-      borrow!.offer,
-      borrow!.ratifierData,
-      units,
-      MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA,
-    ],
+    args: [borrow!.offer, borrow!.ratifierData, units, MIDNIGHT_ADAPTER_IDLE_FUNDING_DATA],
   });
   await client.writeContract({
     account: borrower,
     address: market.midnight,
     abi: midnightAbi,
-    functionName: "repay",
-    args: [marketStruct, repaid, borrower, zeroAddress, "0x"],
+    functionName: 'repay',
+    args: [marketStruct, repaid, borrower, zeroAddress, '0x'],
   });
 
   const marketId = MarketUtils.toId(market);
@@ -151,13 +138,13 @@ async function fixture(
       .readContract({
         address: market.midnight,
         abi: midnightAbi,
-        functionName: "updatePositionView",
+        functionName: 'updatePositionView',
         args: [marketStruct, marketId, adapter],
       })
       .then(([currentCredit]) => currentCredit);
   const takeableOffers = await postOffer(lender, true);
   const deadline = (await client.timestamp()) + 600n;
-  const sell = (target: Parameters<typeof midnightAdapterSell>[0]["target"]) =>
+  const sell = (target: Parameters<typeof midnightAdapterSell>[0]['target']) =>
     midnightAdapterSell({
       chainId: base.id,
       vault,
@@ -168,21 +155,19 @@ async function fixture(
       deadline,
     });
   const tx = sell({
-    type: "units",
+    type: 'units',
     units: maxUint256,
     minSellerAssets: repaid,
   });
   return { tx, sell, vault, adapter, market, marketId, credit };
 }
 
-describe("midnightAdapterSell on Base", () => {
-  test("sells all credit, withdrawing the repaid part at par and filling a ratified lend offer for the rest", async ({
+describe('midnightAdapterSell on Base', () => {
+  test('sells all credit, withdrawing the repaid part at par and filling a ratified lend offer for the rest', async ({
     client,
   }) => {
-    const { tx, vault, market, marketId, adapter, credit } =
-      await fixture(client);
-    const balance = () =>
-      client.balanceOf({ erc20: market.loanToken, owner: vault });
+    const { tx, vault, market, marketId, adapter, credit } = await fixture(client);
+    const balance = () => client.balanceOf({ erc20: market.loanToken, owner: vault });
     const idleBefore = await balance();
     const creditBefore = await credit();
     expect(creditBefore).toBeGreaterThan(repaid);
@@ -191,9 +176,7 @@ describe("midnightAdapterSell on Base", () => {
       abi: midnightAdapterBundlesV1Abi,
       data: tx.data,
     });
-    expect.assert(
-      functionName === "midnightAdapterBundlesV1SellWithUnitsTarget",
-    );
+    expect.assert(functionName === 'midnightAdapterBundlesV1SellWithUnitsTarget');
     const unauthorized = await client
       .simulateContract({
         address: tx.to,
@@ -208,7 +191,7 @@ describe("midnightAdapterSell on Base", () => {
       (error) => error instanceof ContractFunctionRevertedError,
     );
     expect(revert).toBeInstanceOf(ContractFunctionRevertedError);
-    expect(revert).toMatchObject({ data: { errorName: "Unauthorized" } });
+    expect(revert).toMatchObject({ data: { errorName: 'Unauthorized' } });
 
     const hash = await client.sendTransaction({
       to: tx.to,
@@ -216,15 +199,15 @@ describe("midnightAdapterSell on Base", () => {
       value: tx.value,
     });
     const receipt = await client.waitForTransactionReceipt({ hash });
-    expect(receipt.status).toBe("success");
+    expect(receipt.status).toBe('success');
     const withdrawn = parseEventLogs({
       abi: midnightEventsAbi,
-      eventName: "Withdraw",
+      eventName: 'Withdraw',
       logs: receipt.logs,
     });
     const fills = parseEventLogs({
       abi: midnightEventsAbi,
-      eventName: "Take",
+      eventName: 'Take',
       logs: receipt.logs,
     });
     expect(withdrawn).toMatchObject([
@@ -241,9 +224,7 @@ describe("midnightAdapterSell on Base", () => {
       },
     ]);
     expect(fills[0]!.args.sellerAssets).toBeGreaterThan(0n);
-    expect((await balance()) - idleBefore).toBe(
-      repaid + fills[0]!.args.sellerAssets,
-    );
+    expect((await balance()) - idleBefore).toBe(repaid + fills[0]!.args.sellerAssets);
     expect(await credit()).toBe(0n);
   });
 
@@ -258,9 +239,7 @@ describe("midnightAdapterSell on Base", () => {
       simulate(
         simulationClient,
         {
-          transactions: [
-            { from: owner, to: tx.to, data: tx.data, value: tx.value },
-          ],
+          transactions: [{ from: owner, to: tx.to, data: tx.data, value: tx.value }],
           limits: toSimulationLimits(tx.action, {
             owner,
             expected: { creditRedeemed },
@@ -277,7 +256,7 @@ describe("midnightAdapterSell on Base", () => {
         verification: {
           operations: [
             {
-              operation: "midnightAdapterSell",
+              operation: 'midnightAdapterSell',
               adapter,
               marketId,
               account: adapter,
@@ -297,8 +276,8 @@ describe("midnightAdapterSell on Base", () => {
       warnings: [],
       failures: [
         {
-          operationType: "midnightAdapterSell",
-          field: "creditRedeemed",
+          operationType: 'midnightAdapterSell',
+          field: 'creditRedeemed',
           expected: repaid,
           observed: creditBefore,
         },
@@ -317,9 +296,7 @@ describe("midnightAdapterSell on Base", () => {
     const report = await simulate(
       simulationClientFor(client.transport.url, base),
       {
-        transactions: [
-          { from: owner, to: tx.to, data: tx.data, value: tx.value },
-        ],
+        transactions: [{ from: owner, to: tx.to, data: tx.data, value: tx.value }],
         limits: toSimulationLimits(
           { ...tx.action, args: { ...tx.action.args, vault: owner } },
           {
@@ -335,7 +312,7 @@ describe("midnightAdapterSell on Base", () => {
       ok: false,
       failures: [
         {
-          code: "ADAPTER_VAULT_MISMATCH",
+          code: 'ADAPTER_VAULT_MISMATCH',
           operationIndex: 0,
           adapter,
           expected: owner,
@@ -348,45 +325,43 @@ describe("midnightAdapterSell on Base", () => {
     }
   });
 
-  test("sells an assets target through the par withdrawal and a below-par offer fill, and reverts below the units it needs", async ({
+  test('sells an assets target through the par withdrawal and a below-par offer fill, and reverts below the units it needs', async ({
     client,
   }) => {
     // A lend offer below par but above the borrow offer's tick makes the fill
     // cost more units than assets without selling under the amortized value,
     // so a cap between units and assets passes the builder.
-    const { tx, sell, vault, market, marketId, adapter, credit } =
-      await fixture(client, 5_500n);
+    const { tx, sell, vault, market, marketId, adapter, credit } = await fixture(client, 5_500n);
     const owner = client.account.address;
     // The adapter refuses below-par sales until the curator lifts its cap.
     const liftSellRate = encodeFunctionData({
       abi: midnightAdapterAbi,
-      functionName: "increaseMaxNetSellRate",
+      functionName: 'increaseMaxNetSellRate',
       args: [maxUint128],
     });
     await client.writeContract({
       address: adapter,
       abi: midnightAdapterAbi,
-      functionName: "submit",
+      functionName: 'submit',
       args: [liftSellRate],
     });
     await client.waitForTransactionReceipt({
       hash: await client.sendTransaction({ to: adapter, data: liftSellRate }),
     });
-    const balance = () =>
-      client.balanceOf({ erc20: market.loanToken, owner: vault });
+    const balance = () => client.balanceOf({ erc20: market.loanToken, owner: vault });
     const execute = async (to: Address, data: Hex) => {
       const hash = await client.sendTransaction({ to, data, value: 0n });
       const receipt = await client.waitForTransactionReceipt({ hash });
-      expect(receipt.status).toBe("success");
+      expect(receipt.status).toBe('success');
       return {
         withdrawn: parseEventLogs({
           abi: midnightEventsAbi,
-          eventName: "Withdraw",
+          eventName: 'Withdraw',
           logs: receipt.logs,
         }),
         fills: parseEventLogs({
           abi: midnightEventsAbi,
-          eventName: "Take",
+          eventName: 'Take',
           logs: receipt.logs,
         }),
       };
@@ -396,9 +371,7 @@ describe("midnightAdapterSell on Base", () => {
       simulate(
         simulationClient,
         {
-          transactions: [
-            { from: owner, to: sale.to, data: sale.data, value: sale.value },
-          ],
+          transactions: [{ from: owner, to: sale.to, data: sale.data, value: sale.value }],
           limits: toSimulationLimits(sale.action, {
             owner,
             slippageTolerance: 0n,
@@ -416,7 +389,7 @@ describe("midnightAdapterSell on Base", () => {
     } = await execute(tx.to, tx.data);
     await client.revert({ id: priced });
     const assets = repaid + fullFill!.args.sellerAssets / 2n;
-    const generous = sell({ type: "assets", assets, maxUnits: creditBefore });
+    const generous = sell({ type: 'assets', assets, maxUnits: creditBefore });
 
     expect(await check(generous)).toMatchObject({
       ok: true,
@@ -425,7 +398,7 @@ describe("midnightAdapterSell on Base", () => {
         verification: {
           operations: [
             {
-              operation: "midnightAdapterSell",
+              operation: 'midnightAdapterSell',
               adapter,
               marketId,
               account: adapter,
@@ -445,9 +418,7 @@ describe("midnightAdapterSell on Base", () => {
     expect(withdrawn).toMatchObject([
       { args: { id_: marketId, onBehalf: adapter, units: repaid } },
     ]);
-    expect(fills).toMatchObject([
-      { args: { id_: marketId, taker: adapter, maker: lender } },
-    ]);
+    expect(fills).toMatchObject([{ args: { id_: marketId, taker: adapter, maker: lender } }]);
     const filledUnits = fills[0]!.args.units;
     expect(filledUnits).toBeGreaterThan(0n);
     expect(filledUnits).toBeLessThan(creditBefore - repaid);
@@ -457,7 +428,7 @@ describe("midnightAdapterSell on Base", () => {
     expect(unitsSold).toBeGreaterThan(assets);
     await client.revert({ id: executed });
 
-    const tight = sell({ type: "assets", assets, maxUnits: unitsSold - 1n });
+    const tight = sell({ type: 'assets', assets, maxUnits: unitsSold - 1n });
     const reverted = await check(tight);
     expect(reverted).toMatchObject({
       ok: false,
@@ -467,9 +438,7 @@ describe("midnightAdapterSell on Base", () => {
       abi: midnightAdapterBundlesV1Abi,
       data: tight.data,
     });
-    expect.assert(
-      functionName === "midnightAdapterBundlesV1SellWithAssetsTarget",
-    );
+    expect.assert(functionName === 'midnightAdapterBundlesV1SellWithAssetsTarget');
     const onchain = await client
       .simulateContract({
         address: tight.to,
@@ -481,9 +450,7 @@ describe("midnightAdapterSell on Base", () => {
       .catch((error: unknown) => error);
     expect(onchain).toBeInstanceOf(BaseError);
     expect(
-      (onchain as BaseError).walk(
-        (error) => error instanceof ContractFunctionRevertedError,
-      ),
-    ).toMatchObject({ data: { errorName: "UnitsTooHigh" } });
+      (onchain as BaseError).walk((error) => error instanceof ContractFunctionRevertedError),
+    ).toMatchObject({ data: { errorName: 'UnitsTooHigh' } });
   });
 });

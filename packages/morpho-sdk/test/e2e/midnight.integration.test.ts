@@ -1,5 +1,7 @@
-import { ORACLE_PRICE_SCALE } from "@morpho-org/blue-sdk";
-import { blueAbi, fetchMarket } from "@morpho-org/blue-sdk-viem";
+import type { AnvilTestClient } from '@morpho-org/test';
+
+import { ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
+import { blueAbi, fetchMarket } from '@morpho-org/blue-sdk-viem';
 import {
   type MarketParams,
   MarketUtils,
@@ -12,8 +14,8 @@ import {
   rateRatifierV1Abi,
   TickLib,
   Tree,
-} from "@morpho-org/midnight-sdk";
-import { type E2eScenario, wrapE2eNative } from "@morpho-org/morpho-test";
+} from '@morpho-org/midnight-sdk';
+import { type E2eScenario, wrapE2eNative } from '@morpho-org/morpho-test';
 import {
   createE2eMidnightMarket,
   E2E_MIDNIGHT_WALLETS,
@@ -21,9 +23,8 @@ import {
   fundE2eMidnightWallets,
   getE2eTakeableOffers,
   postE2eSetterTree,
-} from "@morpho-org/morpho-test/midnight";
-import { getChainAddress, MathLib, Time } from "@morpho-org/morpho-ts";
-import type { AnvilTestClient } from "@morpho-org/test";
+} from '@morpho-org/morpho-test/midnight';
+import { getChainAddress, MathLib, Time } from '@morpho-org/morpho-ts';
 import {
   type Address,
   BaseError,
@@ -37,9 +38,11 @@ import {
   maxUint256,
   parseEther,
   zeroAddress,
-} from "viem";
-import { expect } from "vitest";
-import type { MidnightActionOutput } from "../../src/entities/midnight/types.js";
+} from 'viem';
+import { expect } from 'vitest';
+
+import type { MidnightActionOutput } from '../../src/entities/midnight/types.js';
+
 import {
   type ActionRequirement,
   type BaseAction,
@@ -49,18 +52,13 @@ import {
   isRequirementSignature,
   MidnightOfferNotReduceOnlyError,
   morphoViemExtension,
-} from "../../src/index.js";
-import { withChainTimestamp } from "../helpers/time.js";
-import { createE2eMarket, describeE2e, seedE2eDeadDeposits } from "./setup.js";
+} from '../../src/index.js';
+import { withChainTimestamp } from '../helpers/time.js';
+import { createE2eMarket, describeE2e, seedE2eDeadDeposits } from './setup.js';
 
 const scenario: E2eScenario = {
-  name: "midnight",
-  requires: [
-    "midnight",
-    "midnightBundlesV2",
-    "setterRatifier",
-    "priceRatifierV1",
-  ],
+  name: 'midnight',
+  requires: ['midnight', 'midnightBundlesV2', 'setterRatifier', 'priceRatifierV1'],
 };
 
 const priceTreeFor = (params: {
@@ -74,7 +72,7 @@ const priceTreeFor = (params: {
   readonly maxAssets: bigint;
 }) =>
   Tree.create({
-    type: "priceV1",
+    type: 'priceV1',
     entries: [
       {
         offer: Offer.create({
@@ -83,7 +81,7 @@ const priceTreeFor = (params: {
           maker: params.maker,
           expiry: params.market.maturity,
           tick: params.tick ?? 5_000n,
-          ratifier: getChainAddress(params.chainId, "priceRatifierV1"),
+          ratifier: getChainAddress(params.chainId, 'priceRatifierV1'),
           receiverIfMakerIsSeller: params.buy ? zeroAddress : params.maker,
           reduceOnly: params.reduceOnly,
           maxUnits: params.maxUnits,
@@ -107,8 +105,8 @@ const decodePublishedOffers = async (data: Hex) => {
     abi: midnightBundlesV2Abi,
     data,
   });
-  if (decoded.functionName !== "midnightBundlesV2CancelAndMake") {
-    throw new Error("expected a MidnightBundlesV2 maker publication");
+  if (decoded.functionName !== 'midnightBundlesV2CancelAndMake') {
+    throw new Error('expected a MidnightBundlesV2 maker publication');
   }
   return Payload.decode(decoded.args[14]);
 };
@@ -128,7 +126,7 @@ const ratifyOffer = async (
     maker?: Address;
   },
 ) => {
-  const units = parseEther("1");
+  const units = parseEther('1');
   const tree = Tree.create([
     Offer.create({
       market: params,
@@ -136,13 +134,13 @@ const ratifyOffer = async (
       maker,
       expiry: params.maturity,
       tick: offerTick,
-      ratifier: getChainAddress(chainId, "setterRatifier"),
+      ratifier: getChainAddress(chainId, 'setterRatifier'),
       maxUnits: 2n * units,
     }),
   ]);
   await postE2eSetterTree(client, { chainId, maker, tree });
   const ratifiedOffer = getE2eTakeableOffers({ tree, units })[0];
-  if (!ratifiedOffer) throw new Error("Expected a ratified takeable offer");
+  if (!ratifiedOffer) throw new Error('Expected a ratified takeable offer');
 
   return ratifiedOffer;
 };
@@ -152,7 +150,7 @@ const setupMidnight = async (
   {
     chainId,
     buy,
-    maker: makerName = "A",
+    maker: makerName = 'A',
     maturity,
   }: {
     chainId: number;
@@ -161,31 +159,17 @@ const setupMidnight = async (
     maturity?: bigint;
   },
 ) => {
-  const midnight = getChainAddress(chainId, "midnight");
-  const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
-  const { params, marketData } = await createE2eMidnightMarket(
-    client,
-    chainId,
-    { maturity },
-  );
+  const midnight = getChainAddress(chainId, 'midnight');
+  const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
+  const { params, marketData } = await createE2eMidnightMarket(client, chainId, { maturity });
   const loanToken = params.loanToken;
   const collateralToken = params.collateralParams[0]!.token;
   const maker = E2E_MIDNIGHT_WALLETS[makerName];
-  const units = parseEther("1");
-  const collateralAssets = parseEther("10");
+  const units = parseEther('1');
+  const collateralAssets = parseEther('10');
   const offerPrice = TickLib.tickToPrice(offerTick);
-  const expectedSellerAssets = MathLib.mulDiv(
-    units,
-    offerPrice,
-    MathLib.WAD,
-    "Down",
-  );
-  const expectedBuyerAssets = MathLib.mulDiv(
-    units,
-    offerPrice,
-    MathLib.WAD,
-    "Up",
-  );
+  const expectedSellerAssets = MathLib.mulDiv(units, offerPrice, MathLib.WAD, 'Down');
+  const expectedBuyerAssets = MathLib.mulDiv(units, offerPrice, MathLib.WAD, 'Up');
 
   await fundE2eMidnightWallets(client, {
     market: params,
@@ -196,7 +180,7 @@ const setupMidnight = async (
     account: maker,
     address: midnight,
     abi: midnightAbi,
-    functionName: "supplyCollateral",
+    functionName: 'supplyCollateral',
     args: [MarketUtils.toStruct(params), 0n, collateralAssets, maker],
   });
   const ratifiedOffer = await ratifyOffer(client, {
@@ -240,8 +224,7 @@ const executeTake = async (
   },
 ) => {
   for (const requirement of await take.getRequirements()) {
-    if (!("to" in requirement))
-      throw new Error("Expected an onchain requirement");
+    if (!('to' in requirement)) throw new Error('Expected an onchain requirement');
     await client.sendTransaction({ ...requirement, account });
   }
   const tx = take.buildTx();
@@ -250,17 +233,9 @@ const executeTake = async (
 };
 
 describeE2e(scenario, (test, { chainId }) => {
-  test("take-lend routes through MidnightBundlesV2 and credits the lender", async ({
-    client,
-  }) => {
-    const {
-      midnight,
-      midnightBundlesV2,
-      units,
-      params,
-      marketData,
-      ratifiedOffer,
-    } = await setupMidnight(client, { chainId, buy: false });
+  test('take-lend routes through MidnightBundlesV2 and credits the lender', async ({ client }) => {
+    const { midnight, midnightBundlesV2, units, params, marketData, ratifiedOffer } =
+      await setupMidnight(client, { chainId, buy: false });
     const taker = E2E_MIDNIGHT_WALLETS.B;
 
     await fundE2eMidnightWallets(client, {
@@ -273,7 +248,7 @@ describeE2e(scenario, (test, { chainId }) => {
       .takeLend({
         marketData,
         accountAddress: taker,
-        target: { type: "units", units, maxBuyerAssets: units },
+        target: { type: 'units', units, maxBuyerAssets: units },
         takeableOffers: [
           {
             units,
@@ -293,13 +268,13 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [MarketUtils.toId(params), taker],
       }),
     ).resolves.toBe(units);
   });
 
-  test("L2-14 full loan: A lends to B, B repays part, then at maturity repays the rest, A redeems and B withdraws collateral", async ({
+  test('L2-14 full loan: A lends to B, B repays part, then at maturity repays the rest, A redeems and B withdraws collateral', async ({
     client,
   }) => {
     // Fork time, not wall time, keeps the market id and the storage slots keyed by it identical
@@ -320,7 +295,7 @@ describeE2e(scenario, (test, { chainId }) => {
     } = await setupMidnight(client, {
       chainId,
       buy: false,
-      maker: "B",
+      maker: 'B',
       maturity,
     });
     const lender = E2E_MIDNIGHT_WALLETS.A;
@@ -328,23 +303,18 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
     const collateralTokenBalance = (account: Address) =>
       client.readContract({
         address: collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [account],
       });
-    const [
-      borrowerCollateralBalanceAfterSetup,
-      midnightCollateralBalanceAfterSetup,
-    ] = await Promise.all([
-      collateralTokenBalance(borrower),
-      collateralTokenBalance(midnight),
-    ]);
+    const [borrowerCollateralBalanceAfterSetup, midnightCollateralBalanceAfterSetup] =
+      await Promise.all([collateralTokenBalance(borrower), collateralTokenBalance(midnight)]);
     await fundE2eMidnightWallets(client, {
       market: params,
       wallets: { A: { loanAssets: units } },
@@ -353,7 +323,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const claimableSettlementFeeBefore = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "claimableSettlementFee",
+      functionName: 'claimableSettlementFee',
       args: [loanToken],
     });
     const [
@@ -368,13 +338,11 @@ describeE2e(scenario, (test, { chainId }) => {
       loanTokenBalance(midnightBundlesV2),
     ]);
 
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const take = midnightEntity.takeLend({
       marketData,
       accountAddress: lender,
-      target: { type: "units", units, maxBuyerAssets: units },
+      target: { type: 'units', units, maxBuyerAssets: units },
       takeableOffers: [
         {
           units,
@@ -396,7 +364,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, lender],
       }),
     ).resolves.toBe(units);
@@ -404,7 +372,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, borrower],
       }),
     ).resolves.toBe(units);
@@ -419,7 +387,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const debtBeforePartialRepay = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, borrower],
     });
     const partialRepay = midnightEntity.repayWithdrawCollateral({
@@ -427,7 +395,7 @@ describeE2e(scenario, (test, { chainId }) => {
       marketData: marketDataAfterLend,
       positionData: borrowerPositionAfterLend,
       collateralPrices: [],
-      repay: { type: "assets", assets: units / 2n },
+      repay: { type: 'assets', assets: units / 2n },
       deadline: maxUint256,
     });
     await executeTake(client, {
@@ -438,32 +406,29 @@ describeE2e(scenario, (test, { chainId }) => {
     const debtAfterPartialRepay = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "debt",
+      functionName: 'debt',
       args: [marketId, borrower],
     });
     expect(debtAfterPartialRepay).toBe(debtBeforePartialRepay - units / 2n);
 
     await client.setNextBlockTimestamp({ timestamp: maturity });
     await client.mine({ blocks: 1 });
-    expect((await client.getBlock()).timestamp).toBeGreaterThanOrEqual(
-      maturity,
-    );
+    expect((await client.getBlock()).timestamp).toBeGreaterThanOrEqual(maturity);
 
-    const [marketDataAtMaturity, borrowerPositionAtMaturity] =
-      await Promise.all([
-        midnightEntity.getMarketData(marketId),
-        midnightEntity.getPositionData({
-          marketId,
-          accountAddress: borrower,
-        }),
-      ]);
+    const [marketDataAtMaturity, borrowerPositionAtMaturity] = await Promise.all([
+      midnightEntity.getMarketData(marketId),
+      midnightEntity.getPositionData({
+        marketId,
+        accountAddress: borrower,
+      }),
+    ]);
     const fullRepay = midnightEntity.repayWithdrawCollateral({
       accountAddress: borrower,
       marketData: marketDataAtMaturity,
       positionData: borrowerPositionAtMaturity,
       collateralPrices: [],
       repay: {
-        type: "full",
+        type: 'full',
         maxBuyerAssets: borrowerPositionAtMaturity.debt,
       },
       deadline: maxUint256,
@@ -477,7 +442,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, borrower],
       }),
     ).resolves.toBe(0n);
@@ -499,25 +464,24 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, lender],
       }),
     ).resolves.toBe(0n);
 
-    const [marketDataForCollateralWithdrawal, borrowerPositionForWithdrawal] =
-      await Promise.all([
-        midnightEntity.getMarketData(marketId),
-        midnightEntity.getPositionData({
-          marketId,
-          accountAddress: borrower,
-        }),
-      ]);
+    const [marketDataForCollateralWithdrawal, borrowerPositionForWithdrawal] = await Promise.all([
+      midnightEntity.getMarketData(marketId),
+      midnightEntity.getPositionData({
+        marketId,
+        accountAddress: borrower,
+      }),
+    ]);
     const withdrawCollateral = midnightEntity.repayWithdrawCollateral({
       accountAddress: borrower,
       marketData: marketDataForCollateralWithdrawal,
       positionData: borrowerPositionForWithdrawal,
       collateralPrices: [ORACLE_PRICE_SCALE],
-      repay: { type: "assets", assets: 0n },
+      repay: { type: 'assets', assets: 0n },
       collateralWithdrawals: [{ collateralIndex: 0n, assets: maxUint256 }],
       deadline: maxUint256,
     });
@@ -531,7 +495,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, borrower, 0n],
       }),
     ).resolves.toBe(0n);
@@ -554,27 +518,19 @@ describeE2e(scenario, (test, { chainId }) => {
       loanTokenBalance(midnightBundlesV2),
     ]);
     const lenderLoanDelta = lenderLoanBalanceAfter - lenderLoanBalanceBefore;
-    const borrowerLoanDelta =
-      borrowerLoanBalanceAfter - borrowerLoanBalanceBefore;
-    const midnightLoanDelta =
-      midnightLoanBalanceAfter - midnightLoanBalanceBefore;
+    const borrowerLoanDelta = borrowerLoanBalanceAfter - borrowerLoanBalanceBefore;
+    const midnightLoanDelta = midnightLoanBalanceAfter - midnightLoanBalanceBefore;
     const bundlesLoanDelta = bundlesLoanBalanceAfter - bundlesLoanBalanceBefore;
     const finalMarketData = await midnightEntity.getMarketData(marketId);
     const claimableSettlementFeeAfter = await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "claimableSettlementFee",
+      functionName: 'claimableSettlementFee',
       args: [loanToken],
     });
-    const settlementFeeDelta =
-      claimableSettlementFeeAfter - claimableSettlementFeeBefore;
+    const settlementFeeDelta = claimableSettlementFeeAfter - claimableSettlementFeeBefore;
 
-    expect(
-      lenderLoanDelta +
-        borrowerLoanDelta +
-        midnightLoanDelta +
-        bundlesLoanDelta,
-    ).toBe(0n);
+    expect(lenderLoanDelta + borrowerLoanDelta + midnightLoanDelta + bundlesLoanDelta).toBe(0n);
     expect(bundlesLoanDelta).toBe(0n);
     expect(midnightLoanDelta).toBeGreaterThanOrEqual(0n);
     expect(
@@ -584,19 +540,16 @@ describeE2e(scenario, (test, { chainId }) => {
     expect(lenderLoanDelta).toBeGreaterThan(0n);
   });
 
-  test("L1-M6 cancels a setter-ratified offer group", async ({ client }) => {
-    const midnight = getChainAddress(chainId, "midnight");
-    const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
-    const setterRatifier = getChainAddress(chainId, "setterRatifier");
+  test('L1-M6 cancels a setter-ratified offer group', async ({ client }) => {
+    const midnight = getChainAddress(chainId, 'midnight');
+    const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
+    const setterRatifier = getChainAddress(chainId, 'setterRatifier');
     const maker = E2E_MIDNIGHT_WALLETS.A;
     const taker = E2E_MIDNIGHT_WALLETS.B;
-    const units = parseEther("1");
+    const units = parseEther('1');
     const takeAssets = units / 2n;
-    const collateralAssets = parseEther("10");
-    const { params, marketData } = await createE2eMidnightMarket(
-      client,
-      chainId,
-    );
+    const collateralAssets = parseEther('10');
+    const { params, marketData } = await createE2eMidnightMarket(client, chainId);
     await fundE2eMidnightWallets(client, {
       market: params,
       wallets: { A: { collateralAssets }, B: { loanAssets: units } },
@@ -606,7 +559,7 @@ describeE2e(scenario, (test, { chainId }) => {
       account: maker,
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
+      functionName: 'supplyCollateral',
       args: [MarketUtils.toStruct(params), 0n, collateralAssets, maker],
     });
 
@@ -625,16 +578,14 @@ describeE2e(scenario, (test, { chainId }) => {
     const takeableOffers = getE2eTakeableOffers({ tree, units });
     const offerGroup = takeableOffers[0]?.offer.group;
     if (offerGroup === undefined) {
-      throw new Error("expected a takeable offer");
+      throw new Error('expected a takeable offer');
     }
 
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const take = midnightEntity.takeLend({
       marketData,
       accountAddress: taker,
-      target: { type: "assets", assets: takeAssets, minUnits: 1n },
+      target: { type: 'assets', assets: takeAssets, minUnits: 1n },
       takeableOffers,
       maxContinuousFee: maxUint256,
       deadline: Time.timestamp() + 600n,
@@ -659,10 +610,8 @@ describeE2e(scenario, (test, { chainId }) => {
     await expect(cancellation.getRequirements()).resolves.toEqual([]);
     const cancelTx = cancellation.buildTx();
     expect(cancelTx.to).toBe(midnight);
-    expect(
-      decodeFunctionData({ abi: midnightAbi, data: cancelTx.data }),
-    ).toEqual({
-      functionName: "setConsumed",
+    expect(decodeFunctionData({ abi: midnightAbi, data: cancelTx.data })).toEqual({
+      functionName: 'setConsumed',
       args: [offerGroup, maxUint128, maker],
     });
     await client.sendTransaction({
@@ -674,7 +623,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, offerGroup],
       }),
     ).resolves.toBe(maxUint128);
@@ -690,32 +639,28 @@ describeE2e(scenario, (test, { chainId }) => {
       );
     expect(cancelledTakeError).toBeInstanceOf(BaseError);
     if (!(cancelledTakeError instanceof BaseError)) {
-      throw new Error("expected the cancelled offer take to revert");
+      throw new Error('expected the cancelled offer take to revert');
     }
     const revert = cancelledTakeError.walk(
-      (error) => typeof (error as { data?: unknown }).data === "string",
+      (error) => typeof (error as { data?: unknown }).data === 'string',
     ) as { data: Hex } | null;
     if (revert === null) {
-      throw new Error(
-        `expected Midnight revert data, got: ${cancelledTakeError.shortMessage}`,
-      );
+      throw new Error(`expected Midnight revert data, got: ${cancelledTakeError.shortMessage}`);
     }
     expect(
       decodeErrorResult({
         abi: midnightBundlesV2Abi,
         data: revert.data,
       }).errorName,
-    ).toBe("OutOfOffers");
+    ).toBe('OutOfOffers');
   });
 
-  test("L1-M7 cancels and replaces a lend offer in one publication", async ({
-    client,
-  }) => {
-    const midnight = getChainAddress(chainId, "midnight");
-    const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
-    const priceRatifierV1 = getChainAddress(chainId, "priceRatifierV1");
+  test('L1-M7 cancels and replaces a lend offer in one publication', async ({ client }) => {
+    const midnight = getChainAddress(chainId, 'midnight');
+    const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
+    const priceRatifierV1 = getChainAddress(chainId, 'priceRatifierV1');
     const maker = E2E_MIDNIGHT_WALLETS.A;
-    const units = parseEther("1");
+    const units = parseEther('1');
     const { params } = await createE2eMidnightMarket(client, chainId, {
       maturity: await tomorrowAtFifteenUtc(client),
     });
@@ -724,9 +669,7 @@ describeE2e(scenario, (test, { chainId }) => {
       wallets: { A: { loanAssets: 2n * units } },
       approve: midnight,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
 
     const first = await midnightEntity.makeLend({
       accountAddress: maker,
@@ -754,7 +697,7 @@ describeE2e(scenario, (test, { chainId }) => {
     expect(firstOffers).toHaveLength(1);
     const firstGroup = firstOffers[0]?.offer.group;
     if (firstGroup === undefined) {
-      throw new Error("expected a published first offer");
+      throw new Error('expected a published first offer');
     }
     await client.sendTransaction({
       ...firstTx,
@@ -764,7 +707,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, firstGroup],
       }),
     ).resolves.toBe(0n);
@@ -793,12 +736,12 @@ describeE2e(scenario, (test, { chainId }) => {
     });
     const replacementTx = replacement.buildTx();
     expect(replacementTx.to).toBe(midnightBundlesV2);
-    expect(replacementTx.action.type).toBe("midnightCancelAndMake");
+    expect(replacementTx.action.type).toBe('midnightCancelAndMake');
     const publishedOffers = await decodePublishedOffers(replacementTx.data);
     expect(publishedOffers).toHaveLength(1);
     const replacementGroup = publishedOffers[0]?.offer.group;
     if (replacementGroup === undefined) {
-      throw new Error("expected a published replacement offer");
+      throw new Error('expected a published replacement offer');
     }
     expect(replacementGroup).not.toBe(firstGroup);
     await client.sendTransaction({
@@ -810,7 +753,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, replacementGroup],
       }),
     ).resolves.toBe(0n);
@@ -818,7 +761,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "consumed",
+        functionName: 'consumed',
         args: [maker, firstGroup],
       }),
     ).resolves.toBe(maxUint128);
@@ -826,30 +769,24 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: priceRatifierV1,
         abi: priceRatifierV1Abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [maker, replacement.root],
       }),
     ).resolves.toBe(true);
   });
 
-  test("L1-M8 publishes reduce-only withdraw and repay offers", async ({
-    client,
-  }) => {
-    const midnight = getChainAddress(chainId, "midnight");
-    const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
-    const priceRatifierV1 = getChainAddress(chainId, "priceRatifierV1");
-    const setterRatifier = getChainAddress(chainId, "setterRatifier");
+  test('L1-M8 publishes reduce-only withdraw and repay offers', async ({ client }) => {
+    const midnight = getChainAddress(chainId, 'midnight');
+    const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
+    const priceRatifierV1 = getChainAddress(chainId, 'priceRatifierV1');
+    const setterRatifier = getChainAddress(chainId, 'setterRatifier');
     const maker = E2E_MIDNIGHT_WALLETS.A;
     const lender = E2E_MIDNIGHT_WALLETS.B;
-    const units = parseEther("1");
-    const collateralAssets = parseEther("10");
-    const { params, marketData } = await createE2eMidnightMarket(
-      client,
-      chainId,
-      {
-        maturity: await tomorrowAtFifteenUtc(client),
-      },
-    );
+    const units = parseEther('1');
+    const collateralAssets = parseEther('10');
+    const { params, marketData } = await createE2eMidnightMarket(client, chainId, {
+      maturity: await tomorrowAtFifteenUtc(client),
+    });
     await fundE2eMidnightWallets(client, {
       market: params,
       wallets: {
@@ -862,7 +799,7 @@ describeE2e(scenario, (test, { chainId }) => {
       account: maker,
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
+      functionName: 'supplyCollateral',
       args: [MarketUtils.toStruct(params), 0n, collateralAssets, maker],
     });
 
@@ -882,15 +819,13 @@ describeE2e(scenario, (test, { chainId }) => {
       maker,
       tree: setterTree,
     });
-    const midnightEntity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const midnightEntity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const { timestamp } = await client.getBlock();
     const take = withChainTimestamp(timestamp, () =>
       midnightEntity.takeLend({
         marketData,
         accountAddress: lender,
-        target: { type: "units", units, maxBuyerAssets: units },
+        target: { type: 'units', units, maxBuyerAssets: units },
         takeableOffers: getE2eTakeableOffers({
           tree: setterTree,
           units,
@@ -909,7 +844,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [MarketUtils.toId(params), lender],
       }),
     ).resolves.toBe(units);
@@ -917,7 +852,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [MarketUtils.toId(params), maker],
       }),
     ).resolves.toBe(units);
@@ -943,12 +878,8 @@ describeE2e(scenario, (test, { chainId }) => {
     });
     const withdrawTx = withdraw.buildTx();
     expect(withdrawTx.to).toBe(midnightBundlesV2);
-    const publishedWithdrawOffers = await decodePublishedOffers(
-      withdrawTx.data,
-    );
-    expect(
-      publishedWithdrawOffers.map(({ offer }) => offer.reduceOnly),
-    ).toEqual([true]);
+    const publishedWithdrawOffers = await decodePublishedOffers(withdrawTx.data);
+    expect(publishedWithdrawOffers.map(({ offer }) => offer.reduceOnly)).toEqual([true]);
     await client.sendTransaction({
       ...withdrawTx,
       account: lender,
@@ -957,7 +888,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: priceRatifierV1,
         abi: priceRatifierV1Abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [lender, withdraw.root],
       }),
     ).resolves.toBe(true);
@@ -1004,9 +935,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const repayTx = repay.buildTx();
     expect(repayTx.to).toBe(midnightBundlesV2);
     const publishedRepayOffers = await decodePublishedOffers(repayTx.data);
-    expect(publishedRepayOffers.map(({ offer }) => offer.reduceOnly)).toEqual([
-      true,
-    ]);
+    expect(publishedRepayOffers.map(({ offer }) => offer.reduceOnly)).toEqual([true]);
     await client.sendTransaction({
       ...repayTx,
       account: maker,
@@ -1015,7 +944,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: priceRatifierV1,
         abi: priceRatifierV1Abi,
-        functionName: "isRootRatified",
+        functionName: 'isRootRatified',
         args: [maker, repay.root],
       }),
     ).resolves.toBe(true);
@@ -1041,7 +970,7 @@ describeE2e(scenario, (test, { chainId }) => {
     ).rejects.toBeInstanceOf(MidnightOfferNotReduceOnlyError);
   });
 
-  test("L1-T2 supplyCollateralTakeBorrow supplies collateral and opens debt", async ({
+  test('L1-T2 supplyCollateralTakeBorrow supplies collateral and opens debt', async ({
     client,
   }) => {
     const {
@@ -1056,9 +985,7 @@ describeE2e(scenario, (test, { chainId }) => {
       expectedSellerAssets,
     } = await setupMidnight(client, { chainId, buy: true });
     const accountAddress = client.account.address;
-    const entity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const entity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const marketId = MarketUtils.toId(params);
     await client.deal({
       erc20: collateralToken,
@@ -1074,7 +1001,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const before = await client.readContract({
       address: loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [accountAddress],
     });
     const take = entity.supplyCollateralTakeBorrow({
@@ -1083,7 +1010,7 @@ describeE2e(scenario, (test, { chainId }) => {
       positionData,
       collateralPrices: [ORACLE_PRICE_SCALE],
       collateralSupplies: [{ collateralIndex: 0n, assets: collateralAssets }],
-      target: { type: "units", units, minSellerAssets: expectedSellerAssets },
+      target: { type: 'units', units, minSellerAssets: expectedSellerAssets },
       takeableOffers: [
         {
           units,
@@ -1095,13 +1022,13 @@ describeE2e(scenario, (test, { chainId }) => {
     });
     await executeTake(client, {
       take,
-      expectedTarget: getChainAddress(chainId, "midnightBundlesV2"),
+      expectedTarget: getChainAddress(chainId, 'midnightBundlesV2'),
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, accountAddress, 0n],
       }),
     ).resolves.toBe(collateralAssets);
@@ -1109,7 +1036,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(units);
@@ -1117,15 +1044,13 @@ describeE2e(scenario, (test, { chainId }) => {
       await client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).toBe(before + expectedSellerAssets);
   });
 
-  test("L1-T3 takeBorrow borrows against existing collateral", async ({
-    client,
-  }) => {
+  test('L1-T3 takeBorrow borrows against existing collateral', async ({ client }) => {
     const {
       midnight,
       loanToken,
@@ -1138,9 +1063,7 @@ describeE2e(scenario, (test, { chainId }) => {
       expectedSellerAssets,
     } = await setupMidnight(client, { chainId, buy: true });
     const accountAddress = client.account.address;
-    const entity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const entity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const marketId = MarketUtils.toId(params);
     await client.deal({
       erc20: collateralToken,
@@ -1150,19 +1073,14 @@ describeE2e(scenario, (test, { chainId }) => {
     await client.writeContract({
       address: collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(params),
-        0n,
-        collateralAssets,
-        accountAddress,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(params), 0n, collateralAssets, accountAddress],
     });
     const positionData = await entity.getPositionData({
       marketId,
@@ -1172,7 +1090,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const before = await client.readContract({
       address: loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [accountAddress],
     });
     const take = entity.takeBorrow({
@@ -1180,7 +1098,7 @@ describeE2e(scenario, (test, { chainId }) => {
       marketData,
       positionData,
       collateralPrices: [ORACLE_PRICE_SCALE],
-      target: { type: "units", units, minSellerAssets: expectedSellerAssets },
+      target: { type: 'units', units, minSellerAssets: expectedSellerAssets },
       takeableOffers: [
         {
           units,
@@ -1192,13 +1110,13 @@ describeE2e(scenario, (test, { chainId }) => {
     });
     await executeTake(client, {
       take,
-      expectedTarget: getChainAddress(chainId, "midnightBundlesV2"),
+      expectedTarget: getChainAddress(chainId, 'midnightBundlesV2'),
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, accountAddress, 0n],
       }),
     ).resolves.toBe(collateralAssets);
@@ -1206,7 +1124,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(units);
@@ -1214,37 +1132,28 @@ describeE2e(scenario, (test, { chainId }) => {
       await client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).toBe(before + expectedSellerAssets);
   });
 
-  test("L1-T4 takeWithdraw sells lender credit for loan tokens", async ({
-    client,
-  }) => {
-    const {
-      midnight,
-      loanToken,
-      units,
-      params,
-      marketData,
-      ratifiedOffer,
-      expectedSellerAssets,
-    } = await setupMidnight(client, { chainId, buy: false });
+  test('L1-T4 takeWithdraw sells lender credit for loan tokens', async ({ client }) => {
+    const { midnight, loanToken, units, params, marketData, ratifiedOffer, expectedSellerAssets } =
+      await setupMidnight(client, { chainId, buy: false });
     const accountAddress = client.account.address;
     const marketId = MarketUtils.toId(params);
     await wrapE2eNative(client, { wNative: loanToken, amount: units });
     await client.writeContract({
       address: loanToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, units],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "take",
+      functionName: 'take',
       args: [
         OfferUtils.toStruct({ offer: ratifiedOffer.offer }),
         ratifiedOffer.ratifierData,
@@ -1252,14 +1161,14 @@ describeE2e(scenario, (test, { chainId }) => {
         accountAddress,
         zeroAddress,
         zeroAddress,
-        "0x",
+        '0x',
       ],
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(units);
@@ -1267,7 +1176,7 @@ describeE2e(scenario, (test, { chainId }) => {
     const before = await client.readContract({
       address: loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [accountAddress],
     });
     const take = client
@@ -1276,7 +1185,7 @@ describeE2e(scenario, (test, { chainId }) => {
       .takeWithdraw({
         accountAddress,
         marketData,
-        target: { type: "units", units, minSellerAssets: expectedSellerAssets },
+        target: { type: 'units', units, minSellerAssets: expectedSellerAssets },
         takeableOffers: [
           {
             units,
@@ -1288,13 +1197,13 @@ describeE2e(scenario, (test, { chainId }) => {
       });
     await executeTake(client, {
       take,
-      expectedTarget: getChainAddress(chainId, "midnightBundlesV2"),
+      expectedTarget: getChainAddress(chainId, 'midnightBundlesV2'),
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(0n);
@@ -1303,7 +1212,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, buyOffer.offer.maker],
       }),
     ).resolves.toBe(0n);
@@ -1311,13 +1220,13 @@ describeE2e(scenario, (test, { chainId }) => {
       await client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).toBe(before + expectedSellerAssets);
   });
 
-  test("L1-T5 takeRepayWithdrawCollateral clears debt and returns collateral", async ({
+  test('L1-T5 takeRepayWithdrawCollateral clears debt and returns collateral', async ({
     client,
   }) => {
     const {
@@ -1340,24 +1249,19 @@ describeE2e(scenario, (test, { chainId }) => {
     await client.writeContract({
       address: collateralToken,
       abi: erc20Abi,
-      functionName: "approve",
+      functionName: 'approve',
       args: [midnight, collateralAssets],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "supplyCollateral",
-      args: [
-        MarketUtils.toStruct(params),
-        0n,
-        collateralAssets,
-        accountAddress,
-      ],
+      functionName: 'supplyCollateral',
+      args: [MarketUtils.toStruct(params), 0n, collateralAssets, accountAddress],
     });
     await client.writeContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "take",
+      functionName: 'take',
       args: [
         OfferUtils.toStruct({ offer: ratifiedOffer.offer }),
         ratifiedOffer.ratifierData,
@@ -1365,14 +1269,14 @@ describeE2e(scenario, (test, { chainId }) => {
         accountAddress,
         accountAddress,
         zeroAddress,
-        "0x",
+        '0x',
       ],
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(units);
@@ -1385,18 +1289,16 @@ describeE2e(scenario, (test, { chainId }) => {
     const loanBalanceBefore = await client.readContract({
       address: loanToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [accountAddress],
     });
     const before = await client.readContract({
       address: collateralToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [accountAddress],
     });
-    const entity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const entity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const positionData = await entity.getPositionData({
       marketId,
       accountAddress,
@@ -1406,12 +1308,10 @@ describeE2e(scenario, (test, { chainId }) => {
       marketData: positionData.market,
       positionData,
       collateralPrices: [ORACLE_PRICE_SCALE],
-      target: { type: "units", units, maxBuyerAssets: expectedBuyerAssets },
+      target: { type: 'units', units, maxBuyerAssets: expectedBuyerAssets },
       // The sell offer fills the entire debt; direct repayment fallback is disabled.
       repayEnabled: false,
-      collateralWithdrawals: [
-        { collateralIndex: 0n, assets: collateralAssets },
-      ],
+      collateralWithdrawals: [{ collateralIndex: 0n, assets: collateralAssets }],
       takeableOffers: [
         {
           units,
@@ -1424,13 +1324,13 @@ describeE2e(scenario, (test, { chainId }) => {
     });
     await executeTake(client, {
       take,
-      expectedTarget: getChainAddress(chainId, "midnightBundlesV2"),
+      expectedTarget: getChainAddress(chainId, 'midnightBundlesV2'),
     });
     await expect(
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "debt",
+        functionName: 'debt',
         args: [marketId, accountAddress],
       }),
     ).resolves.toBe(0n);
@@ -1438,7 +1338,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, accountAddress, 0n],
       }),
     ).resolves.toBe(0n);
@@ -1446,7 +1346,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "credit",
+        functionName: 'credit',
         args: [marketId, sellOffer.offer.maker],
       }),
     ).resolves.toBe(0n);
@@ -1454,7 +1354,7 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).resolves.toBe(before + collateralAssets);
@@ -1462,24 +1362,24 @@ describeE2e(scenario, (test, { chainId }) => {
       client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [accountAddress],
       }),
     ).resolves.toBe(loanBalanceBefore - expectedBuyerAssets);
   });
 
-  test("authorization: authorizes midnightBundlesV2 on Midnight from fork state", async ({
+  test('authorization: authorizes midnightBundlesV2 on Midnight from fork state', async ({
     client,
   }) => {
     const owner = E2E_MIDNIGHT_WALLETS.A;
     await fundE2eMidnightWallets(client, { wallets: { A: {} } });
-    const midnight = getChainAddress(chainId, "midnight");
-    const authorized = getChainAddress(chainId, "midnightBundlesV2");
+    const midnight = getChainAddress(chainId, 'midnight');
+    const authorized = getChainAddress(chainId, 'midnightBundlesV2');
     // The registered operator must be bound to this chain's Midnight.
     const operatorMidnight = await client.readContract({
       address: authorized,
       abi: midnightBundlesV2Abi,
-      functionName: "MIDNIGHT",
+      functionName: 'MIDNIGHT',
     });
     expect(isAddressEqual(operatorMidnight, midnight)).toBe(true);
 
@@ -1487,7 +1387,7 @@ describeE2e(scenario, (test, { chainId }) => {
       await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [owner, authorized],
       }),
     ).toBe(false);
@@ -1499,15 +1399,15 @@ describeE2e(scenario, (test, { chainId }) => {
       authorized,
     });
     if (requirement == null)
-      throw new Error("Expected a midnightBundlesV2 authorization requirement");
-    expect(requirement.action.type).toBe("midnightAuthorization");
+      throw new Error('Expected a midnightBundlesV2 authorization requirement');
+    expect(requirement.action.type).toBe('midnightAuthorization');
     await client.sendTransaction({ ...requirement, account: owner });
 
     expect(
       await client.readContract({
         address: midnight,
         abi: midnightAbi,
-        functionName: "isAuthorized",
+        functionName: 'isAuthorized',
         args: [owner, authorized],
       }),
     ).toBe(true);
@@ -1524,49 +1424,39 @@ describeE2e(scenario, (test, { chainId }) => {
 });
 
 const makerScenario: E2eScenario = {
-  name: "midnight-make",
+  name: 'midnight-make',
   requires: [
-    "midnight",
-    "midnightBundlesV2",
-    "priceRatifierV1",
-    "rateRatifierV1",
-    "midnightBlueBuyCallbackFactory",
-    "blue",
-    "adaptiveCurveIrm",
+    'midnight',
+    'midnightBundlesV2',
+    'priceRatifierV1',
+    'rateRatifierV1',
+    'midnightBlueBuyCallbackFactory',
+    'blue',
+    'adaptiveCurveIrm',
   ],
 };
 
-const ratifierTypes = ["priceV1", "rateV1"] as const;
+const ratifierTypes = ['priceV1', 'rateV1'] as const;
 type RatifierType = (typeof ratifierTypes)[number];
 
-const offerAssets = parseEther("1");
-const collateralAssets = parseEther("10");
+const offerAssets = parseEther('1');
+const collateralAssets = parseEther('10');
 
 const createMidnightMarket = async (
   client: AnvilTestClient<Chain>,
-  {
-    chainId,
-    maturity,
-  }: { readonly chainId: number; readonly maturity?: bigint },
+  { chainId, maturity }: { readonly chainId: number; readonly maturity?: bigint },
 ) => {
   let marketMaturity = maturity;
   if (marketMaturity === undefined) {
     const block = await client.getBlock();
     const targetMaturity = block.timestamp + 365n * 86_400n;
-    const maturityAtFifteenUtc =
-      (targetMaturity / 86_400n) * 86_400n + 15n * 3_600n;
+    const maturityAtFifteenUtc = (targetMaturity / 86_400n) * 86_400n + 15n * 3_600n;
     marketMaturity =
-      maturityAtFifteenUtc > targetMaturity
-        ? maturityAtFifteenUtc
-        : maturityAtFifteenUtc + 86_400n;
+      maturityAtFifteenUtc > targetMaturity ? maturityAtFifteenUtc : maturityAtFifteenUtc + 86_400n;
   }
-  const { params, marketData } = await createE2eMidnightMarket(
-    client,
-    chainId,
-    {
-      maturity: marketMaturity,
-    },
-  );
+  const { params, marketData } = await createE2eMidnightMarket(client, chainId, {
+    maturity: marketMaturity,
+  });
   return {
     market: marketData,
     params,
@@ -1583,7 +1473,7 @@ const makeOfferTree = ({
   buy,
   group,
   callback = zeroAddress,
-  callbackData = "0x",
+  callbackData = '0x',
 }: {
   readonly chainId: number;
   readonly market: MarketParams;
@@ -1604,16 +1494,13 @@ const makeOfferTree = ({
     callback,
     callbackData,
     receiverIfMakerIsSeller: buy ? zeroAddress : maker,
-    ratifier: getChainAddress(
-      chainId,
-      type === "priceV1" ? "priceRatifierV1" : "rateRatifierV1",
-    ),
+    ratifier: getChainAddress(chainId, type === 'priceV1' ? 'priceRatifierV1' : 'rateRatifierV1'),
     reduceOnly: false,
     maxUnits: buy ? 0n : offerAssets,
     maxAssets: buy ? offerAssets : 0n,
     continuousFeeCap: 0n,
   });
-  return type === "priceV1"
+  return type === 'priceV1'
     ? Tree.create({ type, entries: [{ offer }] })
     : Tree.create({
         type,
@@ -1633,7 +1520,7 @@ const sendRequirements = async (
 ) => {
   for (const requirement of requirements) {
     if (isRequirementSignature(requirement))
-      throw new Error("expected an onchain call requirement");
+      throw new Error('expected an onchain call requirement');
     await client.sendTransaction({ ...requirement, account });
   }
 };
@@ -1651,17 +1538,17 @@ const assertPublished = async ({
   readonly ratifierType: RatifierType;
   readonly root: Hex;
 }) => {
-  const midnight = getChainAddress(chainId, "midnight");
-  const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
+  const midnight = getChainAddress(chainId, 'midnight');
+  const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
   const ratifier = getChainAddress(
     chainId,
-    ratifierType === "priceV1" ? "priceRatifierV1" : "rateRatifierV1",
+    ratifierType === 'priceV1' ? 'priceRatifierV1' : 'rateRatifierV1',
   );
   expect(
     await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       args: [maker, ratifier],
     }),
   ).toBe(true);
@@ -1669,15 +1556,15 @@ const assertPublished = async ({
     await client.readContract({
       address: midnight,
       abi: midnightAbi,
-      functionName: "isAuthorized",
+      functionName: 'isAuthorized',
       args: [maker, midnightBundlesV2],
     }),
   ).toBe(true);
   expect(
     await client.readContract({
       address: ratifier,
-      abi: ratifierType === "priceV1" ? priceRatifierV1Abi : rateRatifierV1Abi,
-      functionName: "isRootRatified",
+      abi: ratifierType === 'priceV1' ? priceRatifierV1Abi : rateRatifierV1Abi,
+      functionName: 'isRootRatified',
       args: [maker, root],
     }),
   ).toBe(true);
@@ -1692,8 +1579,8 @@ describeE2e(makerScenario, (test, { chainId }) => {
         chainId,
       });
       const maker = client.account.address;
-      const midnight = getChainAddress(chainId, "midnight");
-      const midnightBundlesV2 = getChainAddress(chainId, "midnightBundlesV2");
+      const midnight = getChainAddress(chainId, 'midnight');
+      const midnightBundlesV2 = getChainAddress(chainId, 'midnightBundlesV2');
       await wrapE2eNative(client, { wNative: loanToken, amount: offerAssets });
       const tree = makeOfferTree({
         chainId,
@@ -1701,21 +1588,19 @@ describeE2e(makerScenario, (test, { chainId }) => {
         maker,
         type: ratifierType,
         buy: true,
-        group: `0x${"11".repeat(32)}` as Hex,
+        group: `0x${'11'.repeat(32)}` as Hex,
       });
       const balancesBefore = await Promise.all(
         [maker, midnight, midnightBundlesV2].map((account) =>
           client.readContract({
             address: loanToken,
             abi: erc20Abi,
-            functionName: "balanceOf",
+            functionName: 'balanceOf',
             args: [account],
           }),
         ),
       );
-      const entity = client
-        .extend(morphoViemExtension())
-        .morpho.midnight(chainId);
+      const entity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
       const output = await entity.makeLend({
         accountAddress: maker,
         offers: tree,
@@ -1737,7 +1622,7 @@ describeE2e(makerScenario, (test, { chainId }) => {
             client.readContract({
               address: loanToken,
               abi: erc20Abi,
-              functionName: "balanceOf",
+              functionName: 'balanceOf',
               args: [account],
             }),
           ),
@@ -1753,9 +1638,7 @@ describeE2e(makerScenario, (test, { chainId }) => {
     });
 
   for (const ratifierType of ratifierTypes)
-    test(`supplyBlueMakeLend parks loan assets for a ${ratifierType} offer`, async ({
-      client,
-    }) => {
+    test(`supplyBlueMakeLend parks loan assets for a ${ratifierType} offer`, async ({ client }) => {
       const { params, loanToken } = await createMidnightMarket(client, {
         chainId,
       });
@@ -1763,7 +1646,7 @@ describeE2e(makerScenario, (test, { chainId }) => {
       const blueMarket = await createE2eMarket(client, chainId);
       await seedE2eDeadDeposits(client, { chainId, market: blueMarket });
       const seedAssets = offerAssets;
-      const blue = getChainAddress(chainId, "blue");
+      const blue = getChainAddress(chainId, 'blue');
       await wrapE2eNative(client, {
         wNative: loanToken,
         amount: seedAssets + offerAssets,
@@ -1776,10 +1659,10 @@ describeE2e(makerScenario, (test, { chainId }) => {
         account: client.account,
         address: blue,
         abi: blueAbi,
-        functionName: "supply",
-        args: [blueMarket, seedAssets, 0n, maker, "0x"],
+        functionName: 'supply',
+        args: [blueMarket, seedAssets, 0n, maker, '0x'],
       });
-      const callbackSalt = `0x${"22".repeat(32)}` as Hex;
+      const callbackSalt = `0x${'22'.repeat(32)}` as Hex;
       const callback = getMidnightBlueBuyCallbackAddress({
         chainId,
         owner: maker,
@@ -1791,14 +1674,14 @@ describeE2e(makerScenario, (test, { chainId }) => {
         maker,
         type: ratifierType,
         buy: true,
-        group: `0x${"22".repeat(32)}` as Hex,
+        group: `0x${'22'.repeat(32)}` as Hex,
         callback,
         callbackData: getMidnightBlueBuyCallbackData(blueMarket),
       });
       const before = await client.readContract({
         address: loanToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [maker],
       });
       const output = await client
@@ -1825,19 +1708,17 @@ describeE2e(makerScenario, (test, { chainId }) => {
         await client.readContract({
           address: loanToken,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [maker],
         }),
       ).toBe(before - offerAssets);
       const [callbackSupplyShares] = await client.readContract({
-        address: getChainAddress(chainId, "blue"),
+        address: getChainAddress(chainId, 'blue'),
         abi: blueAbi,
-        functionName: "position",
+        functionName: 'position',
         args: [blueMarket.id, callback],
       });
-      expect(callbackSupplyShares).toBe(
-        blueSnapshot.toSupplyShares(offerAssets, "Down"),
-      );
+      expect(callbackSupplyShares).toBe(blueSnapshot.toSupplyShares(offerAssets, 'Down'));
       await assertPublished({
         client,
         chainId,
@@ -1866,12 +1747,12 @@ describeE2e(makerScenario, (test, { chainId }) => {
         maker,
         type: ratifierType,
         buy: false,
-        group: `0x${"33".repeat(32)}` as Hex,
+        group: `0x${'33'.repeat(32)}` as Hex,
       });
       const before = await client.readContract({
         address: collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [maker],
       });
       const output = await client
@@ -1897,15 +1778,15 @@ describeE2e(makerScenario, (test, { chainId }) => {
         await client.readContract({
           address: collateralToken,
           abi: erc20Abi,
-          functionName: "balanceOf",
+          functionName: 'balanceOf',
           args: [maker],
         }),
       ).toBe(before - collateralAssets);
       expect(
         await client.readContract({
-          address: getChainAddress(chainId, "midnight"),
+          address: getChainAddress(chainId, 'midnight'),
           abi: midnightAbi,
-          functionName: "collateral",
+          functionName: 'collateral',
           args: [MarketUtils.toId(params), maker, 0n],
         }),
       ).toBe(collateralAssets);
@@ -1918,22 +1799,17 @@ describeE2e(makerScenario, (test, { chainId }) => {
       });
     });
 
-  test("makeBorrow publishes a rateV1 offer without moving supplied collateral", async ({
+  test('makeBorrow publishes a rateV1 offer without moving supplied collateral', async ({
     client,
   }) => {
-    const { market, params, collateralToken } = await createMidnightMarket(
-      client,
-      { chainId },
-    );
+    const { market, params, collateralToken } = await createMidnightMarket(client, { chainId });
     const maker = client.account.address;
     await client.deal({
       erc20: collateralToken,
       account: maker,
       amount: collateralAssets,
     });
-    const entity = client
-      .extend(morphoViemExtension())
-      .morpho.midnight(chainId);
+    const entity = client.extend(morphoViemExtension()).morpho.midnight(chainId);
     const supply = entity.supplyCollateral({
       accountAddress: maker,
       marketData: market,
@@ -1945,24 +1821,24 @@ describeE2e(makerScenario, (test, { chainId }) => {
     await client.sendTransaction(supply.buildTx());
     const marketId = MarketUtils.toId(params);
     const positionBefore = await client.readContract({
-      address: getChainAddress(chainId, "midnight"),
+      address: getChainAddress(chainId, 'midnight'),
       abi: midnightAbi,
-      functionName: "collateral",
+      functionName: 'collateral',
       args: [marketId, maker, 0n],
     });
     const balanceBefore = await client.readContract({
       address: collateralToken,
       abi: erc20Abi,
-      functionName: "balanceOf",
+      functionName: 'balanceOf',
       args: [maker],
     });
     const tree = makeOfferTree({
       chainId,
       market: params,
       maker,
-      type: "rateV1",
+      type: 'rateV1',
       buy: false,
-      group: `0x${"44".repeat(32)}` as Hex,
+      group: `0x${'44'.repeat(32)}` as Hex,
     });
     const output = await entity.makeBorrow({
       accountAddress: maker,
@@ -1971,16 +1847,16 @@ describeE2e(makerScenario, (test, { chainId }) => {
       validation: false,
     });
     expect(output.root).toBe(tree.root);
-    expect(output.ratifierType).toBe("rateV1");
+    expect(output.ratifierType).toBe('rateV1');
     await sendRequirements(client, {
       requirements: await output.getRequirements(),
     });
     await client.sendTransaction(output.buildTx());
     expect(
       await client.readContract({
-        address: getChainAddress(chainId, "midnight"),
+        address: getChainAddress(chainId, 'midnight'),
         abi: midnightAbi,
-        functionName: "collateral",
+        functionName: 'collateral',
         args: [marketId, maker, 0n],
       }),
     ).toBe(positionBefore);
@@ -1988,7 +1864,7 @@ describeE2e(makerScenario, (test, { chainId }) => {
       await client.readContract({
         address: collateralToken,
         abi: erc20Abi,
-        functionName: "balanceOf",
+        functionName: 'balanceOf',
         args: [maker],
       }),
     ).toBe(balanceBefore);
@@ -1996,7 +1872,7 @@ describeE2e(makerScenario, (test, { chainId }) => {
       client,
       chainId,
       maker,
-      ratifierType: "rateV1",
+      ratifierType: 'rateV1',
       root: tree.root,
     });
   });

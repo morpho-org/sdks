@@ -9,4 +9,4 @@ export {
   midnightAdapterBundlesV1Bytecode,
   registerMidnightAdapterBundlesV1,
   setMidnightAdapterBundleAllocator,
-} from "./e2e/midnightAdapterBundle.js";
+} from './e2e/midnightAdapterBundle.js';
