@@ -94,10 +94,10 @@ describe('findLeverOracleBounds', () => {
   });
 
   test('behavior: finds nothing on a chain without the leverage bundle', () => {
-    expect(isZeroExLeverageChain(ChainId.EthMainnet)).toBe(false);
+    expect(isZeroExLeverageChain(ChainId.InkMainnet)).toBe(false);
     expect(
       findLeverOracleBounds({
-        chainId: ChainId.EthMainnet,
+        chainId: ChainId.InkMainnet,
         transactions: [tx(encodeZeroExLever({ swapData: SWAP }))],
       }),
     ).toEqual([]);

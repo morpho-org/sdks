@@ -1,12 +1,11 @@
-import { addressesRegistry, ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import { ChainId } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { getChainAddress } from '@morpho-org/morpho-ts';
 import { createMockClient, expectReadCall, mockRead } from '@morpho-org/test/mock';
-import { type Address, erc20Abi, getAddress, maxUint256 } from 'viem';
-import { arbitrum, base } from 'viem/chains';
-import { describe, expect, test, vi } from 'vitest';
+import { type Address, erc20Abi, maxUint256 } from 'viem';
+import { arbitrum, base, ink } from 'viem/chains';
+import { describe, expect, test } from 'vitest';
 
-import { shipZeroExLeverageBundle } from '../../../../test/helpers/shippedZeroExLeverageBundle.js';
 import {
   ChainIdMismatchError,
   InputExceedsMaxError,
@@ -16,30 +15,11 @@ import {
 } from '../../../types/index.js';
 import { getLeverageRequirements } from './getLeverageRequirements.js';
 
-// Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
-vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
-  const { withShippedZeroExLeverageBundles } =
-    await import('../../../../test/helpers/shippedZeroExLeverageBundle.js');
-  return withShippedZeroExLeverageBundles(await importOriginal());
-});
-
-const bundle = getAddress('0x000000000000000000000000000000000000bE01');
+const bundle = getChainAddress(ChainId.BaseMainnet, 'bundles.zeroExLeverageBundlesV1');
 const user: Address = '0x1111111111111111111111111111111111111111';
 const loanToken: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const collateralToken: Address = '0x4200000000000000000000000000000000000006';
 const marketParams = { loanToken, collateralToken };
-
-registerCustomAddresses({
-  addresses: {
-    [ChainId.BaseMainnet]: {
-      bundles: {
-        ...addressesRegistry[ChainId.BaseMainnet].bundles,
-        zeroExLeverageBundlesV1: bundle,
-      },
-    },
-  },
-});
-shipZeroExLeverageBundle(ChainId.BaseMainnet, bundle);
 
 const blue = getChainAddress(ChainId.BaseMainnet, 'blue');
 
@@ -552,8 +532,8 @@ describe('getLeverageRequirements', () => {
   test('error: LeverageUnsupportedChainError without a registered bundle', async () => {
     await expect(
       getLeverageRequirements({
-        viemClient: createMockClient(arbitrum).client,
-        chainId: ChainId.ArbitrumMainnet,
+        viemClient: createMockClient(ink).client,
+        chainId: ChainId.InkMainnet,
         userAddress: user,
         marketParams,
         operation: { type: 'close' },

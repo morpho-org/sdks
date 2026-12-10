@@ -2,7 +2,7 @@ import { MarketParams } from '@morpho-org/blue-sdk';
 import { markets } from '@morpho-org/morpho-test';
 import { createMockClient } from '@morpho-org/test/mock';
 import { type Address, toHex, zeroAddress } from 'viem';
-import { abstract, arbitrum, mainnet, polygon } from 'viem/chains';
+import { abstract, arbitrum, ink, mainnet } from 'viem/chains';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { registerTestZeroExLeverageBundle } from '../../../test/helpers/leverage.js';
@@ -33,17 +33,17 @@ beforeAll(() => {
 
 describe('MorphoBlue.getLeverageData', () => {
   test('error: LeverageUnsupportedChainError (noBundle) before any RPC request', async () => {
-    const handle = createMockClient(polygon);
+    const handle = createMockClient(ink);
     const market = handle.client
       .extend(morphoViemExtension())
-      .morpho.blue(otherMarketParams, polygon.id);
+      .morpho.blue(otherMarketParams, ink.id);
 
     const error = await market
       .getLeverageData({ userAddress })
       .catch((failure: unknown) => failure);
 
     expect(error).toBeInstanceOf(LeverageUnsupportedChainError);
-    expect(error).toMatchObject({ chainId: polygon.id, reason: 'noBundle' });
+    expect(error).toMatchObject({ chainId: ink.id, reason: 'noBundle' });
     expect(handle.request).not.toHaveBeenCalled();
   });
 

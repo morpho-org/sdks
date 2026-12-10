@@ -1,5 +1,6 @@
 import { registerZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import {
+  getChainAddresses,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
 } from '@morpho-org/morpho-ts';
@@ -165,15 +166,18 @@ interface Tx {
 }
 
 /**
- * Registers the recording's substitute bundle as the chain's ZeroExLeverageBundlesV1, so the SDK targets the
- * address the recorded quotes name as taker and recipient, and treats it as the bundle the SDK ships (see
- * `shipZeroExLeverageBundle`).
+ * Makes the recording's substitute bundle the chain's ZeroExLeverageBundlesV1, so the SDK targets the address the
+ * recorded quotes name as taker and recipient, and treats it as the bundle the SDK ships (see
+ * `shipZeroExLeverageBundle`, which also overrides a bundle the registry ships). It is registered only where the
+ * registry ships none, since a registration cannot replace a shipped one.
  *
  * @param chainId - Chain to register the bundle on.
  */
 export const registerRecordedZeroExLeverageBundle = (chainId: number) => {
   shipZeroExLeverageBundle(chainId, zeroExRecording.bundle);
-  registerZeroExLeverageBundle(chainId, zeroExRecording.bundle);
+  if (getChainAddresses(chainId).bundles?.zeroExLeverageBundlesV1 == null) {
+    registerZeroExLeverageBundle(chainId, zeroExRecording.bundle);
+  }
 };
 
 /**

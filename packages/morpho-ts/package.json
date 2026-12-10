@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/morpho-ts",
-  "version": "4.6.1",
+  "version": "4.7.0",
   "description": "Framework-free TypeScript helpers and shared Morpho primitives: addresses, ABIs, math, typed errors, time and formatting utilities.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

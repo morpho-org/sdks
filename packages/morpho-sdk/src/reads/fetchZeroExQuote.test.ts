@@ -67,9 +67,9 @@ const leverRequest = {
 };
 
 describe('ZERO_EX_LEVERAGE_EXCLUDED_SOURCES', () => {
-  test('default: excludes the sources 0x confirmed short-lived, and Kipseli', () => {
+  test('default: excludes short-lived RFQ and propAMM sources', () => {
     expect(ZERO_EX_LEVERAGE_EXCLUDED_SOURCES).toBe(
-      '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2',
+      '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi',
     );
   });
 });
@@ -92,7 +92,7 @@ describe('fetchZeroExQuote', () => {
       recipient: bundle,
       txOrigin: user,
       slippagePpm: '10000',
-      excludedSources: '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2',
+      excludedSources: '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi',
       deadline: '1800003600',
     });
     expect(init?.headers).toEqual({

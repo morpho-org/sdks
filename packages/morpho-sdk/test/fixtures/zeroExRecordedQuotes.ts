@@ -3,10 +3,10 @@ import { getAddress } from 'viem';
 
 /**
  * Real 0x allowance-holder quotes recorded on 2026-11-27 from `GET /swap/allowance-holder/quote` (0x-version v2,
- * slippagePpm 5000), stored verbatim. No ZeroExLeverageBundlesV1 is deployed yet, so the quotes were requested with
- * a substitute bundle as taker and recipient and a substitute user as txOrigin. Tests that replay them resolve that
- * substitute as the chain's bundle through a test-local registry, so they keep working once a real bundle is
- * registered. The responses carry no API key.
+ * slippagePpm 5000), stored verbatim. No ZeroExLeverageBundlesV1 was deployed then, so the quotes were requested
+ * with a substitute bundle as taker and recipient and a substitute user as txOrigin. Tests that replay them resolve
+ * that substitute as the chain's bundle through a test-local registry, in place of the bundle the registry ships.
+ * The responses carry no API key.
  *
  * Each chain's `settler` is the Settler every recorded quote routes through: the 0x registry's `prev(2)` at the
  * quotes' blocks (Ethereum 26508232, Base 63062145 and 63062146).

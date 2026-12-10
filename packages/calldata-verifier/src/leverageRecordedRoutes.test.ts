@@ -13,11 +13,7 @@ import {
   zeroExSettlerAbi,
 } from '@morpho-org/morpho-sdk/abis';
 import { AccrualPosition, MarketParams } from '@morpho-org/morpho-sdk/blue/entities';
-import {
-  addressesRegistry,
-  getChainAddresses,
-  registerCustomAddresses,
-} from '@morpho-org/morpho-ts';
+import { getChainAddress, getChainAddresses } from '@morpho-org/morpho-ts';
 import { readFileSync } from 'node:fs';
 import {
   type Address,
@@ -38,8 +34,8 @@ import { sdkCall } from './test/sdkCall.js';
 
 /**
  * Real Base 0x allowance-holder quotes recorded for morpho-sdk's leverage round trips, read from morpho-sdk's
- * fixtures so both packages replay the same bytes. Each names the recording's substitute bundle as taker and
- * recipient and its substitute user as txOrigin.
+ * fixtures. Each names the recording's substitute bundle `0x1111…1111` as taker and recipient and its substitute user as
+ * txOrigin; {@link readRecorded} swaps that bundle for the one the registry ships on Base.
  */
 interface RecordedQuote {
   readonly blockNumber: string;
@@ -54,32 +50,23 @@ interface RecordedQuote {
   readonly transaction: { readonly to: Address; readonly data: Hex };
 }
 
+const chainId = 8453;
+const bundle = getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1');
+
+/** Reads a recording, with its substitute bundle replaced by {@link bundle} in the same 20-byte slots. */
 const readRecorded = (name: string): RecordedQuote =>
   JSON.parse(
     readFileSync(
       new URL(`../../morpho-sdk/test/fixtures/zeroExRecordedQuotes/${name}.json`, import.meta.url),
       'utf8',
-    ),
+    ).replaceAll('1111111111111111111111111111111111111111', bundle.slice(2).toLowerCase()),
   );
 
-const chainId = 8453;
-const bundle = getAddress('0x1111111111111111111111111111111111111111');
 const user = getAddress('0x2222222222222222222222222222222222222222');
 const slippage = 5_000_000_000_000_000n;
 const wNative = getChainAddresses(chainId).wNative as Address;
 const usdc = getAddress('0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
 const wstEth = getAddress('0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452');
-
-registerCustomAddresses({
-  addresses: {
-    [chainId]: {
-      bundles: {
-        ...addressesRegistry[chainId].bundles,
-        zeroExLeverageBundlesV1: bundle,
-      },
-    },
-  },
-});
 
 /** Base WETH to wstETH exact output: buys 10 wstETH with at most about 12.57 WETH. */
 const leverQuote = readRecorded('b-wsteth-weth-out');

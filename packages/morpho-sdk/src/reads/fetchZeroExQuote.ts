@@ -41,24 +41,21 @@ const ZERO_EX_QUOTE_URL = 'https://api.0x.org/swap/allowance-holder/quote';
 const ZERO_EX_API_VERSION = 'v2';
 /**
  * 0x liquidity sources `fetchZeroExQuote` excludes from every leverage quote, on every chain, as the `excludedSources`
- * request parameter. 0x (2026-12-02) confirmed that `0x_RFQ`, `Bebop`, `Swaap_V2` and `Native_V2` are its only
- * request-for-quote or otherwise short-lived sources, and that the `deadline` parameter does not filter them: their
- * fills carry the maker's own expiry. `Kipseli` is not on 0x's list, but recorded quotes through it carry the quote
- * block's timestamp as a time bound that `validateZeroExQuote` refuses, so it is excluded too. `Metric_V2` is excluded
- * on our own fork evidence: it is an oracle-fed venue whose calldata carries no time bound, and a replayed Base quote
- * routed through it reverts with `FeedStalled()` from ten seconds after the quote. A source 0x adds later is not
- * excluded here: `validateZeroExQuote` still refuses any signed-order fill or short time bound the calldata shows, but
- * not a venue that, like `Metric_V2`, goes stale without one.
+ * request parameter. The `deadline` parameter does not filter RFQ and other short-lived sources (`0x_RFQ`, `Bebop`,
+ * `Swaap_V2` and `Native_V2`): their fills carry the maker's own expiry. 0x also confirmed that the propAMMs
+ * `Kipseli`, `Metric_V2` and `TideFi` update prices each block and their quotes can expire within seconds, before a
+ * user can sign and submit the transaction. `validateZeroExQuote` refuses signed orders and short time bounds it can
+ * read from calldata, but cannot detect expiry for venues that go stale without encoding a time bound.
  *
  * @example
  * ```ts
  * import { ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from "@morpho-org/morpho-sdk";
  *
- * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2"
+ * ZERO_EX_LEVERAGE_EXCLUDED_SOURCES; // "0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi"
  * ```
  */
 export const ZERO_EX_LEVERAGE_EXCLUDED_SOURCES =
-  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2';
+  '0x_RFQ,Bebop,Swaap_V2,Native_V2,Kipseli,Metric_V2,TideFi';
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -279,8 +276,8 @@ function parseJson(text: string): unknown {
  * slippage passed to 0x (rounded down to 0x's parts-per-million) as the tolerance 0x should quote with: a nonzero
  * slippage below one part per million (under 1e12, WAD-scaled) is sent as `slippagePpm` 0 without an error, so 0x
  * quotes it with no tolerance. It always sends {@link ZERO_EX_LEVERAGE_EXCLUDED_SOURCES} as `excludedSources`, the
- * sources 0x confirmed are request-for-quote or otherwise short-lived, plus Kipseli for its recorded time bound and
- * Metric_V2 for its oracle-fed fork evidence. It sends `deadline`, which 0x writes as the deadline of the permit its
+ * listed RFQ and other short-lived sources, including propAMMs whose quotes can expire within seconds. It sends
+ * `deadline`, which 0x writes as the deadline of the permit its
  * Settler actions pull the sell token with, instead of its default of the quote block's timestamp plus 300 seconds,
  * and as the router deadlines of its AMM calls. Neither request parameter is
  * the guarantee on its own: `validateZeroExQuote` refuses a quote whose Settler actions fill a signed order or show a
@@ -360,9 +357,10 @@ function parseJson(text: string): unknown {
  * // Deadline the action signs, in seconds: the leverage builders sign the leverage data's block timestamp plus one hour.
  * declare const deadline: bigint;
  *
- * // Leverage needs a ZeroExLeverageBundlesV1 registered on the chain. None ships yet: register a verified
- * // address with `registerCustomAddresses` first, or the call throws LeverageUnsupportedChainError before any request.
- * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base yet.");
+ * // Leverage needs a ZeroExLeverageBundlesV1 registered on the chain. Base ships one; on a chain that ships none,
+ * // register a verified one with `registerCustomAddresses` first, or the call throws LeverageUnsupportedChainError
+ * // before any request.
+ * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base.");
  * const quote = await fetchZeroExQuote({
  *   chainId: 8453,
  *   kind: "delever",

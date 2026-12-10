@@ -47,13 +47,14 @@ describe('0x constants', () => {
 
 describe('isZeroExLeverageChain', () => {
   test('default', () => {
-    for (const chainId of values(ChainId)) {
-      if (typeof chainId !== 'number') {
-        continue;
-      }
+    const eligible = values(ChainId).filter(
+      (chainId): chainId is ChainId =>
+        typeof chainId === 'number' && isZeroExLeverageChain(chainId),
+    );
 
-      expect(isZeroExLeverageChain(chainId)).toBe(false);
-    }
+    expect(eligible.sort((a, b) => a - b)).toEqual([
+      1, 10, 130, 137, 143, 480, 999, 4217, 4663, 5042, 8453, 42161,
+    ]);
   });
 
   test('behavior: unknown chains are not eligible', () => {
@@ -64,17 +65,17 @@ describe('isZeroExLeverageChain', () => {
     const fresh = await loadFreshRegistry();
     fresh.registerCustomAddresses({
       addresses: {
-        [ChainId.BaseMainnet]: {
+        [ChainId.InkMainnet]: {
           bundles: {
-            ...fresh.addressesRegistry[ChainId.BaseMainnet].bundles,
+            vaultExitBundlesV1: vaultExitBundle,
             zeroExLeverageBundlesV1: leverageBundle,
           },
         },
       },
     });
 
-    expect(fresh.isZeroExLeverageChain(ChainId.BaseMainnet)).toBe(true);
-    expect(isZeroExLeverageChain(ChainId.BaseMainnet)).toBe(false);
+    expect(fresh.isZeroExLeverageChain(ChainId.InkMainnet)).toBe(true);
+    expect(isZeroExLeverageChain(ChainId.InkMainnet)).toBe(false);
   });
 
   test('behavior: a non-plain bundles registration is not eligible, as getChainAddress refuses it', async () => {
@@ -100,17 +101,17 @@ describe('isZeroExLeverageChain', () => {
     const fresh = await loadFreshRegistry();
     fresh.registerCustomAddresses({
       addresses: {
-        [ChainId.BaseMainnet]: {
+        [ChainId.InkMainnet]: {
           bundles: {
-            ...fresh.addressesRegistry[ChainId.BaseMainnet].bundles,
+            vaultExitBundlesV1: vaultExitBundle,
             zeroExLeverageBundlesV1: leverageBundle,
           },
         },
       },
     });
 
-    expect(fresh.isZeroExLeverageChain(ChainId.BaseMainnet)).toBe(true);
-    expect(fresh.isZeroExLeverageChain(ChainId.EthMainnet)).toBe(false);
+    expect(fresh.isZeroExLeverageChain(ChainId.InkMainnet)).toBe(true);
+    expect(fresh.isZeroExLeverageChain(ChainId.LineaMainnet)).toBe(false);
   });
 
   test('behavior: a registered bundle on a chain without AllowanceHolder at its Cancun address is refused', async () => {
@@ -140,31 +141,31 @@ describe('isZeroExLeverageChain', () => {
     const fresh = await loadFreshRegistry();
     fresh.registerCustomAddresses({
       addresses: {
-        [ChainId.ArbitrumMainnet]: {
+        [ChainId.BscMainnet]: {
           bundles: {
-            ...fresh.addressesRegistry[ChainId.ArbitrumMainnet].bundles,
+            vaultExitBundlesV1: vaultExitBundle,
             zeroExLeverageBundlesV1: ZERO_ADDRESS,
           },
         },
       },
     });
 
-    expect(fresh.isZeroExLeverageChain(ChainId.ArbitrumMainnet)).toBe(false);
+    expect(fresh.isZeroExLeverageChain(ChainId.BscMainnet)).toBe(false);
   });
 
   test('behavior: a non-string bundle registration is not a registered bundle', async () => {
     const fresh = await loadFreshRegistry();
     fresh.registerCustomAddresses({
       addresses: {
-        [ChainId.OptimismMainnet]: {
+        [ChainId.InkMainnet]: {
           bundles: {
-            ...fresh.addressesRegistry[ChainId.OptimismMainnet].bundles,
+            vaultExitBundlesV1: vaultExitBundle,
             zeroExLeverageBundlesV1: 1 as unknown as `0x${string}`,
           },
         },
       },
     });
 
-    expect(fresh.isZeroExLeverageChain(ChainId.OptimismMainnet)).toBe(false);
+    expect(fresh.isZeroExLeverageChain(ChainId.InkMainnet)).toBe(false);
   });
 });

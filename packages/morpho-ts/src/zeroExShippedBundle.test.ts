@@ -1,30 +1,11 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
+import { shippedAddressesRegistry } from './addresses.js';
 import { ChainId } from './chain.js';
 import { isShippedZeroExLeverageBundle } from './zeroEx.js';
 
-const { shipped, custom } = vi.hoisted(
-  () =>
-    ({
-      shipped: '0xABcdEFABcdEFabcdEfAbCdefabcdeFABcDEFabCD',
-      custom: '0x2222222222222222222222222222222222222222',
-    }) as const,
-);
-
-vi.mock(import('./addresses.js'), async (importOriginal) => {
-  const actual = await importOriginal();
-  const base = actual.shippedAddressesRegistry[8453];
-  return {
-    ...actual,
-    shippedAddressesRegistry: {
-      ...actual.shippedAddressesRegistry,
-      8453: {
-        ...base,
-        bundles: { ...base.bundles, zeroExLeverageBundlesV1: shipped },
-      },
-    } as typeof actual.shippedAddressesRegistry,
-  };
-});
+const shipped = shippedAddressesRegistry[ChainId.BaseMainnet].bundles.zeroExLeverageBundlesV1;
+const custom = '0x2222222222222222222222222222222222222222';
 
 describe('isShippedZeroExLeverageBundle', () => {
   test('default: the shipped bundle is shipped, in any letter case', () => {

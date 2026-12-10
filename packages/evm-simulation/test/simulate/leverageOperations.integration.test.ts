@@ -1,4 +1,4 @@
-import { getChainAddresses, MathLib } from '@morpho-org/blue-sdk';
+import { getChainAddress, getChainAddresses, MathLib } from '@morpho-org/blue-sdk';
 import {
   computeDeleverLimits,
   computeLeverLimits,
@@ -13,10 +13,7 @@ import {
   zeroExLeverageBundlesV1Abi,
 } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
-import {
-  etchZeroExLeverageBundle,
-  registerZeroExLeverageBundle,
-} from '@morpho-org/morpho-test/leverage';
+import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
@@ -30,7 +27,7 @@ import {
   parseEther,
 } from 'viem';
 import { base } from 'viem/chains';
-import { beforeAll, describe, expect } from 'vitest';
+import { describe, expect } from 'vitest';
 
 import {
   type LeverageOperationLimit,
@@ -39,7 +36,7 @@ import {
 } from '../../src/index.js';
 import { simulationClientFor } from '../../src/test-helpers/index.js';
 
-const BUNDLE = getAddress('0x4444444444444444444444444444444444444444');
+const BUNDLE = getChainAddress(base.id, 'bundles.zeroExLeverageBundlesV1');
 const OTHER_BUNDLE = getAddress('0x4545454545454545454545454545454545454545');
 const SETTLER = getAddress('0x5555555555555555555555555555555555555555');
 const SINK = getAddress('0x000000000000000000000000000000000000dEaD');
@@ -369,10 +366,6 @@ const deleverOf = async (
   );
   return { limit, signedMaxLtv: signed.maxLtv, transactions: [delever] };
 };
-
-beforeAll(() => {
-  registerZeroExLeverageBundle(base.id, BUNDLE);
-});
 
 describe('simulate: leverage operations on the shared bundle deploy', () => {
   test('default: a Lever, with its approval and Morpho authorization, passes its limit', async ({

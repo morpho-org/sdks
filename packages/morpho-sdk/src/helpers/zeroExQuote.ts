@@ -1212,9 +1212,10 @@ function tryDecodeSettlerExecute(data: Hex) {
  * // Deadline the action signs, in seconds: the leverage builders sign the leverage data's block timestamp plus one hour.
  * declare const deadline: bigint;
  *
- * // Leverage needs a ZeroExLeverageBundlesV1 registered on the chain. None ships yet: register a verified
- * // address with `registerCustomAddresses` first, or the call throws LeverageUnsupportedChainError before any request.
- * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base yet.");
+ * // Leverage needs a ZeroExLeverageBundlesV1 registered on the chain. Base ships one; on a chain that ships none,
+ * // register a verified one with `registerCustomAddresses` first, or the call throws LeverageUnsupportedChainError
+ * // before any request.
+ * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base.");
  * const quote = await fetchZeroExQuote({
  *   chainId: 8453,
  *   kind: "lever",

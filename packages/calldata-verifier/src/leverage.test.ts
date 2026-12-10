@@ -49,14 +49,14 @@ import {
   wNative,
 } from './test/leverage.fixtures.js';
 
-// No ZeroExLeverageBundlesV1 ships yet: tests of the shipped-bundle approval rule mark the fixture bundle as shipped.
-const shipped = vi.hoisted(() => ({ bundle: undefined as string | undefined }));
+// The fixture bundle is the one shipped on Base. Tests of the custom-bundle approval rule mark it as custom.
+const shipped = vi.hoisted(() => ({ custom: undefined as string | undefined }));
 vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@morpho-org/morpho-ts')>();
   return {
     ...actual,
     isShippedZeroExLeverageBundle: (id: number, address: string) =>
-      shipped.bundle?.toLowerCase() === address.toLowerCase() ||
+      shipped.custom?.toLowerCase() !== address.toLowerCase() &&
       actual.isShippedZeroExLeverageBundle(id, address),
   };
 });
@@ -200,9 +200,14 @@ describe('blue.lever', () => {
   test.each([10_000_001n, maxUint256])(
     'error: CalldataAmountError on an approval of %s above the pull to a custom-registered bundle',
     (amount) => {
-      expect(() =>
-        verifyCalldata(leverIntent, [approve(cbBtc, { amount }), authorize(), leverCall()]),
-      ).toThrow(error(CalldataAmountError, 'approval.amount'));
+      shipped.custom = bundle;
+      try {
+        expect(() =>
+          verifyCalldata(leverIntent, [approve(cbBtc, { amount }), authorize(), leverCall()]),
+        ).toThrow(error(CalldataAmountError, 'approval.amount'));
+      } finally {
+        shipped.custom = undefined;
+      }
     },
   );
 
@@ -234,19 +239,14 @@ describe('blue.lever', () => {
   });
 
   test('behavior: the shipped bundle may receive an unlimited approval, as the SDK requests', () => {
-    shipped.bundle = bundle;
-    try {
-      expect(
-        verifyCalldata(leverIntent, [
-          approve(cbBtc, { amount: maxUint256 }),
-          approve(usdc, { amount: maxUint256 }),
-          authorize(),
-          leverCall(),
-        ]),
-      ).toHaveLength(4);
-    } finally {
-      shipped.bundle = undefined;
-    }
+    expect(
+      verifyCalldata(leverIntent, [
+        approve(cbBtc, { amount: maxUint256 }),
+        approve(usdc, { amount: maxUint256 }),
+        authorize(),
+        leverCall(),
+      ]),
+    ).toHaveLength(4);
   });
 
   test('behavior: the Lever selector is 0xa4cb68e2', () => {

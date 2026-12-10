@@ -36,7 +36,8 @@ import { getRequirementsApproval } from '../getRequirementsApproval.js';
  * import { getLeverageRequirementsApproval } from "@morpho-org/morpho-sdk";
  *
  * const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
- * // None ships yet: register a verified zeroExLeverageBundlesV1 address with `registerCustomAddresses` first.
+ * // Base ships a zeroExLeverageBundlesV1; on a chain that ships none, register a verified one with
+ * // `registerCustomAddresses` first.
  * const txs = getLeverageRequirementsApproval({
  *   chainId: 8453,
  *   token: USDC,

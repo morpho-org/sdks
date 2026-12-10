@@ -6,10 +6,7 @@ import {
   zeroExLeverageBundlesV1Abi,
 } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
-import {
-  etchZeroExLeverageBundle,
-  registerZeroExLeverageBundle,
-} from '@morpho-org/morpho-test/leverage';
+import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { readFileSync } from 'node:fs';
@@ -26,7 +23,7 @@ import {
   parseUnits,
 } from 'viem';
 import { base } from 'viem/chains';
-import { assert, beforeAll, describe, expect } from 'vitest';
+import { assert, describe, expect, vi } from 'vitest';
 
 import {
   type LeverageOperationLimit,
@@ -62,6 +59,17 @@ const settlerErrorsAbi = parseAbi([
 ]);
 
 const BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
+
+// The recorded quotes name BUNDLE as taker and recipient, so the registry resolves it as Base's bundle.
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withZeroExLeverageBundle } =
+    await import('../../src/test-helpers/zero-ex-leverage-registry.js');
+  return withZeroExLeverageBundle({
+    actual: await importOriginal(),
+    chainId: 8453,
+    bundle: '0x1111111111111111111111111111111111111111',
+  });
+});
 const USER = getAddress('0x2222222222222222222222222222222222222222');
 const MOVER = getAddress('0x3333333333333333333333333333333333333333');
 const market = markets[base.id].usdc_eth;
@@ -75,10 +83,6 @@ const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   chainId: base.id,
   forkBlockNumber: BigInt(userQuote.blockNumber),
-});
-
-beforeAll(() => {
-  registerZeroExLeverageBundle(base.id, BUNDLE);
 });
 
 /** Sends `txs` from `from`, impersonated, one per block. */

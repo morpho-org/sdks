@@ -315,21 +315,12 @@ export interface BlueActions {
    * @example
    * ```ts
    * import { markets } from "@morpho-org/morpho-test";
-   * import { createPublicClient, http, zeroAddress, type Address } from "viem";
+   * import { createPublicClient, http, zeroAddress } from "viem";
    * import { base } from "viem/chains";
    * import { morphoViemExtension } from "@morpho-org/morpho-sdk";
-   * import { addressesRegistry, registerCustomAddresses } from "@morpho-org/morpho-sdk/addresses";
    *
-   * // The ZeroExLeverageBundlesV1 you deployed and verified on Base; no bundle ships for Base in this release.
-   * declare const verifiedBaseLeverageBundle: Address;
-   * registerCustomAddresses({
-   *   addresses: {
-   *     [base.id]: {
-   *       bundles: { ...addressesRegistry[base.id].bundles, zeroExLeverageBundlesV1: verifiedBaseLeverageBundle },
-   *     },
-   *   },
-   * });
-   *
+   * // Base ships a ZeroExLeverageBundlesV1 in the registry; on a chain that ships none, register one you deployed
+   * // and verified with `registerCustomAddresses` first.
    * const client = createPublicClient({ chain: base, transport: http() })
    *   .extend(morphoViemExtension());
    * const market = client.morpho.blue(markets[base.id].usdc_eth, base.id);
@@ -420,7 +411,7 @@ export interface BlueActions {
    *
    * // Close needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
    * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
-   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base yet.");
+   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base.");
    *
    * const client = createPublicClient({ chain: base, transport: http() })
    *   .extend(morphoViemExtension());
@@ -569,7 +560,7 @@ export interface BlueActions {
    *
    * // Lever needs a ZeroExLeverageBundlesV1 registered on the chain (built in, or added with
    * // `registerCustomAddresses`); without one the leverage data read throws LeverageUnsupportedChainError.
-   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base yet.");
+   * if (!isBlueZeroExLeverageChain(base.id)) throw new Error("No leverage bundle is registered on Base.");
    *
    * const client = createPublicClient({ chain: base, transport: http() })
    *   .extend(morphoViemExtension());
@@ -691,7 +682,7 @@ export interface BlueActions {
    *
    * // Delever needs a ZeroExLeverageBundlesV1 registered on the chain; without one the leverage data read
    * // throws LeverageUnsupportedChainError.
-   * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base yet.");
+   * if (!isBlueZeroExLeverageChain(8453)) throw new Error("No leverage bundle is registered on Base.");
    * declare const userAddress: Address; // owner of the position to delever
    * const marketParams = markets[base.id].usdc_eth;
    * const client = createPublicClient({ chain: base, transport: http() });

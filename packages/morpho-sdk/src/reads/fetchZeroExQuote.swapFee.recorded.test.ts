@@ -14,7 +14,7 @@ import {
   ZeroExQuoteSwapFeeMismatchError,
   ZeroExQuoteUndeclaredPayoutError,
 } from '../types/index.js';
-import { fetchZeroExQuote } from './fetchZeroExQuote.js';
+import { fetchZeroExQuote, ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from './fetchZeroExQuote.js';
 
 vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('@morpho-org/morpho-ts')>();
@@ -309,7 +309,7 @@ describe('fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
     ['sdk-close-ppm10000', 'closeKeepCollateral'],
     ['sdk-close-ppm10000', 'deleverExactOutput'],
   ] as const)(
-    'default: %s was recorded with the request fetchZeroExQuote builds for a %s, and its quote pays the declared fee',
+    'default: %s matches the quote request for a %s apart from source exclusions, and pays the declared fee',
     async (name, kind) => {
       const recorded = readZeroExSwapFeeQuote(name, kind);
       const fee = recordedFee(recorded);
@@ -333,7 +333,10 @@ describe('fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
       });
 
       // Every query parameter, the fee's included: `swapFeePpm`, with the sell token as `swapFeeToken`.
-      expect(Object.fromEntries((urls[0] as URL).searchParams.entries())).toEqual(recorded.request);
+      expect(Object.fromEntries((urls[0] as URL).searchParams.entries())).toEqual({
+        ...recorded.request,
+        excludedSources: ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
+      });
       expect(recorded.request).toMatchObject({
         swapFeePpm: String(recorded.ppm),
         swapFeeToken: recorded.request.sellToken,
@@ -373,7 +376,10 @@ describe('fetchZeroExQuote and validateZeroExQuote on the 2026-12-07 recorded 0x
     });
 
     expect(recorded.ppm).toBeUndefined();
-    expect(Object.fromEntries((urls[0] as URL).searchParams.entries())).toEqual(recorded.request);
+    expect(Object.fromEntries((urls[0] as URL).searchParams.entries())).toEqual({
+      ...recorded.request,
+      excludedSources: ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
+    });
     expect(Object.keys(recorded.request).filter((key) => key.startsWith('swapFee'))).toEqual([]);
   });
 

@@ -1,5 +1,11 @@
 # @morpho-org/morpho-ts
 
+## 4.7.0
+
+### Minor Changes
+
+- Register the deployed `bundles.zeroExLeverageBundlesV1` address on Ethereum, Base, Arbitrum, Optimism, Polygon, World Chain, Unichain, HyperEVM, Katana, Monad, Tempo, Robinhood, Arc and X Layer, from morpho-org/deployments' address book. The Stable and Alpen deployments are not registered: 0x AllowanceHolder has no code on those chains. `isZeroExLeverageChain` now returns `true` on the chains among these where 0x AllowanceHolder is deployed: Ethereum, Base, Arbitrum, Optimism, Polygon, World Chain, Unichain, HyperEVM, Monad, Tempo, Robinhood and Arc. On those addresses, `@morpho-org/morpho-sdk`'s `lever`, `delever` and `close` take the shipped-bundle rules: no bundle code check and unlimited token approvals. Calling `registerCustomAddresses` with a different `zeroExLeverageBundlesV1` on one of these 14 chains now throws `RegistryValueAlreadyRegisteredError`: drop that registration and use the shipped bundle. Keep the old address: a revoke without `operator` now clears the shipped bundle, so revoke the old one with `encodeLeverageAuthorization({ chainId, isAuthorized: false, operator: oldBundle })`.
+
 ## 4.6.1
 
 ### Patch Changes

@@ -609,7 +609,7 @@ describe.sequential('simulate: leverage operations', () => {
 
   test('behavior: a leverage operation on a chain without a registered bundle is unsupported', async () => {
     stubChain();
-    const report = await run([leverCall()], ChainId.EthMainnet);
+    const report = await run([leverCall()], ChainId.InkMainnet);
     expect(report.ok ? [] : report.failures.map(({ code }) => code)).toEqual(['UNSUPPORTED_CHAIN']);
   });
 });

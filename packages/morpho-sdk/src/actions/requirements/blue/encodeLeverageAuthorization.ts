@@ -32,8 +32,8 @@ import { getZeroExLeverageBundle } from '../../../helpers/zeroExQuote.js';
  * import type { Address } from "viem";
  *
  * declare const oldBundle: Address; // A previously authorized leverage bundle.
- * // None ships yet: register a verified zeroExLeverageBundlesV1 address with `registerCustomAddresses` first,
- * // otherwise it throws `LeverageUnsupportedChainError` with `reason: "noBundle"`.
+ * // Base ships a zeroExLeverageBundlesV1. On a chain that ships none, register a verified one with
+ * // `registerCustomAddresses` first, otherwise it throws `LeverageUnsupportedChainError` with `reason: "noBundle"`.
  * const grant = encodeLeverageAuthorization({ chainId: 8453, isAuthorized: true });
  * // grant.action.args satisfies { authorized: zeroExLeverageBundlesV1, isAuthorized: true }
  * const revokeOld = encodeLeverageAuthorization({ chainId: 8453, isAuthorized: false, operator: oldBundle });

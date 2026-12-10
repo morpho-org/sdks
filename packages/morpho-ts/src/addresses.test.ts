@@ -363,6 +363,28 @@ describe('addressesRegistry', () => {
   );
 
   test.each([
+    [ChainId.EthMainnet, '0x6E9Ad40D9340B6115354b219eB77e438B9F48D60'],
+    [ChainId.BaseMainnet, '0xb693602B277174b5D5808395820885d4C5Ae75FB'],
+    [ChainId.ArbitrumMainnet, '0xe9c4452E0714e59bdDC0474fF81794187c21c898'],
+    [ChainId.OptimismMainnet, '0xf5Ca1102fd22114880A1aF3f4232965202deb69a'],
+    [ChainId.PolygonMainnet, '0x91F08A83ED2797a7b13a9bDb3Ad78E736f9e2B01'],
+    [ChainId.WorldChainMainnet, '0xfcef5D65AE34ae92eaDa71CA090cbe9b43c2eef5'],
+    [ChainId.Unichain, '0x96FD2f50C35138ff015bF49532Df5326f90B8aD4'],
+    [ChainId.HyperliquidMainnet, '0x4F25D704efe0057480432a63Ec64d0A5E20349B1'],
+    [ChainId.KatanaMainnet, '0x8Bb6290212479Bca00247D63bdDD709dfE34FadA'],
+    [ChainId.MonadMainnet, '0x511E19598b77bc24cC6cD287d0E8E2Dc9b6011D2'],
+    [ChainId.TempoMainnet, '0xC5fca573ebC999303Eeab7BAFBfA337f96895851'],
+    [ChainId.RobinhoodMainnet, '0x5Af16646729D2b652D3A399F1b94a286C6C6FB0D'],
+    [ChainId.ArcMainnet, '0xEF1b00d3b8878335d647fe7E687783E6Fd0f2127'],
+    [ChainId.XLayerMainnet, '0x10d901550589B1aF4F46d8f2332Ded50e6f7aD5d'],
+  ] as const)(
+    'behavior: exposes the deployed ZeroExLeverageBundlesV1 on chain %s',
+    (...[chainId, address]) => {
+      expect(getChainAddress(chainId, 'bundles.zeroExLeverageBundlesV1')).toBe(address);
+    },
+  );
+
+  test.each([
     [ChainId.EthMainnet, '0x02912516d49dE997db75B9D7858faAE59209650B'],
     [ChainId.BaseMainnet, '0x2B08A911f48dE25A7e305D910Afb5597aBE8ea7B'],
     [ChainId.ArbitrumMainnet, '0x5afAb0B2414E30c92a708234ea1b383Ce6317ED5'],

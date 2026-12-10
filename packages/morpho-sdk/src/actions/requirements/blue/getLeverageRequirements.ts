@@ -154,8 +154,8 @@ const needsAuthorization = (operation: LeverageRequirementsOperation): boolean =
  * const client = createPublicClient({ chain: base, transport: http() });
  * // `leverTx`: the built Lever transaction; its args carry the amounts the Lever signs.
  * const { collateralAssets, loanAssets, maxBorrowAssets } = leverTx.action.args;
- * // None ships yet: register a verified zeroExLeverageBundlesV1 address with `registerCustomAddresses` first,
- * // otherwise it throws `LeverageUnsupportedChainError` with `reason: "noBundle"`.
+ * // Base ships a zeroExLeverageBundlesV1. On a chain that ships none, register a verified one with
+ * // `registerCustomAddresses` first, otherwise it throws `LeverageUnsupportedChainError` with `reason: "noBundle"`.
  * const requirements = await getLeverageRequirements({
  *   viemClient: client,
  *   chainId: base.id,

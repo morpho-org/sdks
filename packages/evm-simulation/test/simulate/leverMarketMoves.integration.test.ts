@@ -2,10 +2,7 @@ import { getChainAddresses, type MarketParams, SharesMath } from '@morpho-org/bl
 import { DEFAULT_LLTV_BUFFER } from '@morpho-org/morpho-sdk';
 import { blueAbi, blueOracleAbi, zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
-import {
-  etchZeroExLeverageBundle,
-  registerZeroExLeverageBundle,
-} from '@morpho-org/morpho-test/leverage';
+import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { readFileSync } from 'node:fs';
@@ -25,7 +22,7 @@ import {
   zeroAddress,
 } from 'viem';
 import { base } from 'viem/chains';
-import { assert, beforeAll, beforeEach, describe, expect } from 'vitest';
+import { assert, beforeEach, describe, expect, vi } from 'vitest';
 
 import {
   type Assertion,
@@ -70,6 +67,17 @@ const MOVED_POOL_USER = readQuote('b-s29-lever-user');
 const MOVED_POOL_MOVER = readQuote('b-s29-lever-mover');
 
 const BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
+
+// The recorded quotes name BUNDLE as taker and recipient, so the registry resolves it as Base's bundle.
+vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
+  const { withZeroExLeverageBundle } =
+    await import('../../src/test-helpers/zero-ex-leverage-registry.js');
+  return withZeroExLeverageBundle({
+    actual: await importOriginal(),
+    chainId: 8453,
+    bundle: '0x1111111111111111111111111111111111111111',
+  });
+});
 const USER = getAddress('0x2222222222222222222222222222222222222222');
 const MOVER = getAddress('0x3333333333333333333333333333333333333333');
 const UNISWAP_V3_SWAP_ROUTER = getAddress('0x2626664c2603336E57B271c5C0b26F421741e481');
@@ -256,10 +264,6 @@ const readOraclePrice = (client: AnvilTestClient<typeof base>, marketParams: Mar
     abi: blueOracleAbi,
     functionName: 'price',
   });
-
-beforeAll(() => {
-  registerZeroExLeverageBundle(base.id, BUNDLE);
-});
 
 beforeEach(() => {
   methods.length = 0;

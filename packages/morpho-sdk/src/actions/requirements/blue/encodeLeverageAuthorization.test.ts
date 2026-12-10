@@ -1,4 +1,4 @@
-import { addressesRegistry, ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import { ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { getChainAddress } from '@morpho-org/morpho-ts';
 import { type Address, decodeFunctionData, getAddress, zeroAddress } from 'viem';
@@ -7,31 +7,26 @@ import { describe, expect, test } from 'vitest';
 import { LeverageUnsupportedChainError } from '../../../types/index.js';
 import { encodeLeverageAuthorization } from './encodeLeverageAuthorization.js';
 
-const bundle = getAddress('0x000000000000000000000000000000000000bE01');
+const bundle = getChainAddress(ChainId.BaseMainnet, 'bundles.zeroExLeverageBundlesV1');
+const vaultExitBundle = getAddress('0x000000000000000000000000000000000000BE02');
 
 registerCustomAddresses({
   addresses: {
-    [ChainId.BaseMainnet]: {
+    [ChainId.BscMainnet]: {
       bundles: {
-        ...addressesRegistry[ChainId.BaseMainnet].bundles,
-        zeroExLeverageBundlesV1: bundle,
-      },
-    },
-    [ChainId.PolygonMainnet]: {
-      bundles: {
-        ...addressesRegistry[ChainId.PolygonMainnet].bundles,
+        vaultExitBundlesV1: vaultExitBundle,
         zeroExLeverageBundlesV1: zeroAddress,
       },
     },
-    [ChainId.OptimismMainnet]: {
+    [ChainId.LineaMainnet]: {
       bundles: {
-        ...addressesRegistry[ChainId.OptimismMainnet].bundles,
+        vaultExitBundlesV1: vaultExitBundle,
         zeroExLeverageBundlesV1: 42 as unknown as Address,
       },
     },
     [ChainId.AbstractMainnet]: {
       bundles: {
-        vaultExitBundlesV1: getAddress('0x000000000000000000000000000000000000BE02'),
+        vaultExitBundlesV1: vaultExitBundle,
         zeroExLeverageBundlesV1: bundle,
       },
     },
@@ -63,7 +58,7 @@ describe('encodeLeverageAuthorization', () => {
   test('error: LeverageUnsupportedChainError without a registered bundle', () => {
     expect(() =>
       encodeLeverageAuthorization({
-        chainId: ChainId.EthMainnet,
+        chainId: ChainId.InkMainnet,
         isAuthorized: true,
       }),
     ).toThrow(LeverageUnsupportedChainError);
@@ -93,7 +88,7 @@ describe('encodeLeverageAuthorization', () => {
   });
 
   test('error: LeverageUnsupportedChainError (noBundle) revoking without an operator on a chain with no bundle, the zero address or a non-address registered', () => {
-    for (const chainId of [ChainId.EthMainnet, ChainId.PolygonMainnet, ChainId.OptimismMainnet]) {
+    for (const chainId of [ChainId.InkMainnet, ChainId.BscMainnet, ChainId.LineaMainnet]) {
       expect(() => encodeLeverageAuthorization({ chainId, isAuthorized: false })).toThrow(
         expect.objectContaining({
           constructor: LeverageUnsupportedChainError,
@@ -106,7 +101,7 @@ describe('encodeLeverageAuthorization', () => {
   test('behavior: revokes an operator the registry no longer lists', () => {
     const delisted = getAddress('0x000000000000000000000000000000000000Be03');
 
-    for (const chainId of [ChainId.EthMainnet, ChainId.BaseMainnet]) {
+    for (const chainId of [ChainId.InkMainnet, ChainId.BaseMainnet]) {
       const tx = encodeLeverageAuthorization({
         chainId,
         isAuthorized: false,

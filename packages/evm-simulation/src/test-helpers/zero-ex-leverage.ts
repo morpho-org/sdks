@@ -1,4 +1,9 @@
-import { addressesRegistry, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import {
+  addressesRegistry,
+  ChainId,
+  getChainAddress,
+  registerCustomAddresses,
+} from '@morpho-org/blue-sdk';
 import {
   zeroExAllowanceHolderAbi,
   zeroExLeverageBundlesV1Abi,
@@ -6,8 +11,11 @@ import {
 } from '@morpho-org/morpho-sdk/abis';
 import { type Address, encodeFunctionData, type Hex, zeroAddress, zeroHash } from 'viem';
 
-/** Test adapter: the leverage bundle address the unit tests register on Base. */
-export const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address = '0x4444444444444444444444444444444444444444';
+/** Test adapter: the ZeroExLeverageBundlesV1 the registry ships on Base, which the unit tests target. */
+export const TEST_ZERO_EX_LEVERAGE_BUNDLE: Address = getChainAddress(
+  ChainId.BaseMainnet,
+  'bundles.zeroExLeverageBundlesV1',
+);
 
 /** Test adapter: registers `bundle` as `chainId`'s ZeroExLeverageBundlesV1. */
 export const registerTestZeroExLeverageBundle = (

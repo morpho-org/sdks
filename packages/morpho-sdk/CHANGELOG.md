@@ -1,5 +1,13 @@
 # @morpho-org/morpho-sdk
 
+## 10.9.1
+
+### Patch Changes
+
+- Exclude TideFi from 0x leverage quotes so Lever, Delever, and Close do not use TideFi prices that can expire within seconds of quoting.
+- Updated dependencies
+  - @morpho-org/morpho-ts@4.7.0
+
 ## 10.9.0
 
 ### Minor Changes

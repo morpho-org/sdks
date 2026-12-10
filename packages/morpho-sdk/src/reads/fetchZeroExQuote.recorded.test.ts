@@ -291,7 +291,10 @@ describe('fetchZeroExQuote on live quotes requested with their own deadline', ()
         },
       });
 
-      expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual(request);
+      expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual({
+        ...request,
+        excludedSources: ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
+      });
       expect(deadline).toBe(BigInt(requestedAt) + 3_600n);
       expect(readZeroExPermitDeadline(quote.transaction.data)).toBe(deadline);
       if (quote.mode !== 'exactOutput') {

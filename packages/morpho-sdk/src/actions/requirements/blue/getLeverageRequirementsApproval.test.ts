@@ -1,5 +1,5 @@
 import { fc, test as propTest } from '@fast-check/vitest';
-import { addressesRegistry, ChainId, registerCustomAddresses } from '@morpho-org/blue-sdk';
+import { ChainId, getChainAddress, registerCustomAddresses } from '@morpho-org/blue-sdk';
 import {
   type Address,
   decodeFunctionData,
@@ -30,41 +30,23 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
-const bundle = getAddress('0x000000000000000000000000000000000000bE01');
+const bundle = getChainAddress(ChainId.BaseMainnet, 'bundles.zeroExLeverageBundlesV1');
+const ethBundle = getChainAddress(ChainId.EthMainnet, 'bundles.zeroExLeverageBundlesV1');
+const vaultExitBundle = getAddress('0x000000000000000000000000000000000000BE02');
 const usdc: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const usdt: Address = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
 const uni: Address = '0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984';
 
 registerCustomAddresses({
   addresses: {
-    [ChainId.BaseMainnet]: {
-      bundles: {
-        ...addressesRegistry[ChainId.BaseMainnet].bundles,
-        zeroExLeverageBundlesV1: bundle,
-      },
-    },
-    [ChainId.EthMainnet]: {
-      bundles: {
-        ...addressesRegistry[ChainId.EthMainnet].bundles,
-        zeroExLeverageBundlesV1: bundle,
-      },
-    },
-    [ChainId.OptimismMainnet]: {
-      bundles: {
-        ...addressesRegistry[ChainId.OptimismMainnet].bundles,
-        zeroExLeverageBundlesV1: zeroAddress,
-      },
+    [ChainId.BscMainnet]: {
+      bundles: { vaultExitBundlesV1: vaultExitBundle, zeroExLeverageBundlesV1: zeroAddress },
     },
     [ChainId.AbstractMainnet]: {
-      bundles: {
-        vaultExitBundlesV1: getAddress('0x000000000000000000000000000000000000BE02'),
-        zeroExLeverageBundlesV1: bundle,
-      },
+      bundles: { vaultExitBundlesV1: vaultExitBundle, zeroExLeverageBundlesV1: bundle },
     },
   },
 });
-shipZeroExLeverageBundle(ChainId.BaseMainnet, bundle);
-shipZeroExLeverageBundle(ChainId.EthMainnet, bundle);
 shipZeroExLeverageBundle(ChainId.AbstractMainnet, bundle);
 
 const decodeApproval = (data: `0x${string}`) => decodeFunctionData({ abi: erc20Abi, data }).args;
@@ -120,8 +102,8 @@ describe('getLeverageRequirementsApproval', () => {
     });
 
     expect(txs.map(({ data }) => decodeApproval(data))).toEqual([
-      [bundle, 0n],
-      [bundle, maxUint256],
+      [ethBundle, 0n],
+      [ethBundle, maxUint256],
     ]);
   });
 
@@ -133,7 +115,7 @@ describe('getLeverageRequirementsApproval', () => {
       allowance: 0n,
     });
 
-    expect(txs.map(({ data }) => decodeApproval(data))).toEqual([[bundle, maxUint96]]);
+    expect(txs.map(({ data }) => decodeApproval(data))).toEqual([[ethBundle, maxUint96]]);
   });
 
   test.each([maxUint96, maxUint256])(
@@ -162,7 +144,7 @@ describe('getLeverageRequirementsApproval', () => {
       getRequirementsApproval({
         address: usdt,
         chainId: ChainId.EthMainnet,
-        args: { spendAmount: 5n, spender: bundle },
+        args: { spendAmount: 5n, spender: ethBundle },
         allowances: 1n,
       }),
     );
@@ -224,7 +206,7 @@ describe('getLeverageRequirementsApproval', () => {
   test('error: LeverageUnsupportedChainError when the zero address is registered', () => {
     expect(() =>
       getLeverageRequirementsApproval({
-        chainId: ChainId.OptimismMainnet,
+        chainId: ChainId.BscMainnet,
         token: usdc,
         amount: 1n,
         allowance: 0n,
@@ -240,7 +222,7 @@ describe('getLeverageRequirementsApproval', () => {
   test('error: LeverageUnsupportedChainError without a registered bundle', () => {
     expect(() =>
       getLeverageRequirementsApproval({
-        chainId: ChainId.ArbitrumMainnet,
+        chainId: ChainId.InkMainnet,
         token: usdc,
         amount: 1n,
         allowance: 0n,
@@ -289,11 +271,11 @@ describe('[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1', () => {
         return;
       }
       expect(txs.at(-1)?.action.args).toEqual({
-        spender: bundle,
+        spender: ethBundle,
         amount: maxUint256,
       });
       for (const { data, action } of txs) {
-        expect(decodeApproval(data)).toEqual([bundle, action.args.amount]);
+        expect(decodeApproval(data)).toEqual([ethBundle, action.args.amount]);
         expect([0n, maxUint256]).toContain(action.args.amount);
       }
     },
@@ -313,7 +295,7 @@ describe('[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1', () => {
         token: usdc,
         spender: bundle,
         amount: maxUint256,
-        chainId: ChainId.ArbitrumMainnet,
+        chainId: ChainId.InkMainnet,
       }),
     ).toThrow(UnsupportedErc20ApprovalSpenderError);
   });
@@ -321,7 +303,7 @@ describe('[INV-06] Authorization: approvals to ZeroExLeverageBundlesV1', () => {
   test.each([
     {
       reason: 'the zero address is registered',
-      chainId: ChainId.OptimismMainnet,
+      chainId: ChainId.BscMainnet,
       spender: zeroAddress,
     },
     {

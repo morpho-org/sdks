@@ -139,6 +139,7 @@
         "@morpho-org/morpho-test": "workspace:^",
         "@morpho-org/test": "workspace:^",
         "fast-check": "catalog:",
+        "solc": "0.8.36",
         "typescript": "catalog:",
         "viem": "^2.55.10",
         "vitest": "catalog:",

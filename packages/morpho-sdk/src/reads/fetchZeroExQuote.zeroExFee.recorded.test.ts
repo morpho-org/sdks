@@ -21,7 +21,7 @@ import {
   ZeroExQuoteUndeclaredPayoutError,
   ZeroExQuoteUnpaidZeroExFeeError,
 } from '../types/index.js';
-import { fetchZeroExQuote } from './fetchZeroExQuote.js';
+import { fetchZeroExQuote, ZERO_EX_LEVERAGE_EXCLUDED_SOURCES } from './fetchZeroExQuote.js';
 
 vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('@morpho-org/morpho-ts')>();
@@ -218,8 +218,11 @@ describe('validateZeroExQuote on the 2026-12-09 recorded quotes that pay 0x its 
     async ({ recorded }) => {
       const { quote, swap, request } = await validate(recorded);
 
-      // The recording is the answer to the query fetchZeroExQuote sends.
-      expect(request).toEqual(recorded.request);
+      // The recorded query matches the current request apart from the source exclusions.
+      expect(request).toEqual({
+        ...recorded.request,
+        excludedSources: ZERO_EX_LEVERAGE_EXCLUDED_SOURCES,
+      });
       // One payout to 0x's recipient, of 1,500 ppm of the token the quote reports its fee in.
       const fee = reportedFee(recorded);
       expect(readZeroExFeePayouts(swap.swapData)).toEqual([
