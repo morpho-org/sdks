@@ -1,3 +1,5 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import { MarketParams, VaultV2MorphoMarketV1AdapterV2 } from '@morpho-org/blue-sdk';
 import {
   adaptiveCurveIrmAbi,
@@ -8,12 +10,6 @@ import {
 } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
 import { getChainAddress, getChainAddresses } from '@morpho-org/morpho-ts';
-import {
-  type AnvilTestClient,
-  BASE_FORK_BLOCK,
-  getErpcForkUrl,
-  MAINNET_FORK_BLOCK,
-} from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
@@ -32,6 +28,7 @@ import { morphoViemExtension } from '../../../src/index.js';
 import { CbbtcUsdcBlue } from '../../fixtures/blue.js';
 import { borrow, supplyCollateral, supplyLoan } from '../../helpers/blue.js';
 import { registerTestZeroExLeverageBundle } from '../../helpers/leverage.js';
+import { leverageFork } from '../../helpers/leverageFork.js';
 import { setUpSingleAdapterVaultV2, submitAndAcceptVaultV2Call } from '../../helpers/vaultV2.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
@@ -59,28 +56,20 @@ const expectPositionAtBlock = async <chain extends Chain>(
   expect(leverageData.position.collateral).toBe(collateral);
 };
 
-const mainnetTest = createViemTest(mainnet, {
-  forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
-  chainId: mainnet.id,
-  forkBlockNumber: MAINNET_FORK_BLOCK,
-}).extend<{ client: AnvilTestClient<typeof mainnet> }>({
+const mainnetTest = createViemTest(mainnet, leverageFork[mainnet.id].options).extend<{
+  client: AnvilTestClient<typeof mainnet>;
+}>({
   client: async ({ client }, use) => {
     await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);
   },
 });
 
-const baseTest = createViemTest(base, {
-  forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
-  chainId: base.id,
-  forkBlockNumber: BASE_FORK_BLOCK,
-});
+const baseTest = createViemTest(base, leverageFork[base.id].options);
 
 // Keeps the state of every mined block so a read can target a block below the head.
 const baseHistoryTest = createViemTest(base, {
-  forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
-  chainId: base.id,
-  forkBlockNumber: BASE_FORK_BLOCK,
+  ...leverageFork[base.id].options,
   pruneHistory: false,
 });
 

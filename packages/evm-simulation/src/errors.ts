@@ -5,6 +5,8 @@ import type { SimulationAuthorization } from './authorizations.js';
 import type { LeverageOperationType, OperationType, SlippageQuote } from './limits.js';
 import type { Assertion, LogAssertion, RawLog } from './types.js';
 
+import { classifySimulationRevert, type SimulationRevertReason } from './revert-reason.js';
+
 /** Stable error codes thrown by this package, part of the public API. */
 export const SIMULATION_ERROR_CODES = [
   'VALIDATION_ERROR',
@@ -158,7 +160,8 @@ export class UnusedAuthorizationError extends SimulationExecutionError {
 /**
  * A preparation call, transaction, or bundle reverted. Never bypassable.
  * Read `message` for the decoded error and every argument; use `revertData`
- * with a contract ABI for programmatic inspection. Messages are not stable codes.
+ * with a contract ABI for programmatic inspection. Use `reason` for recognized
+ * swap-bound reverts. Messages are not stable codes.
  *
  * Extends {@link SimulationExecutionError}.
  * @example
@@ -173,6 +176,9 @@ export class UnusedAuthorizationError extends SimulationExecutionError {
 export class SimulationRevertedError extends SimulationExecutionError {
   override readonly name = 'SimulationRevertedError';
   readonly code = 'SIMULATION_REVERTED';
+
+  /** Stable reason for a recognized revert; absent when not classified. */
+  declare readonly reason?: SimulationRevertReason;
 
   /** Zero-based index in the caller's transactions; absent for preparation or node-level reverts. */
   readonly transactionIndex?: number;
@@ -190,6 +196,10 @@ export class SimulationRevertedError extends SimulationExecutionError {
     options?: ErrorOptions & { readonly transactionIndex?: number },
   ) {
     super(message, options);
+    const reason = classifySimulationRevert(revertData);
+    if (reason !== undefined) {
+      this.reason = reason;
+    }
     this.transactionIndex = options?.transactionIndex;
   }
 }

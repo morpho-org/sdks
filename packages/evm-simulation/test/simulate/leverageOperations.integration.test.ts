@@ -14,7 +14,7 @@ import {
 } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
 import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
-import { type AnvilTestClient, BASE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
+import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
@@ -59,10 +59,11 @@ const MOCK_SETTLER_CODE: Hex =
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   chainId: base.id,
-  forkBlockNumber: BASE_FORK_BLOCK,
+  forkBlockNumber: BASE_LEVERAGE_FORK_BLOCK,
 }).extend<{ client: AnvilTestClient<typeof base> }>({
   client: async ({ client }, use) => {
-    await etchZeroExLeverageBundle(client as unknown as AnvilTestClient, BUNDLE);
+    // The registry's bundle is deployed at the leverage fork block: the tests run its code, not an etched copy.
+    expect((await client.getCode({ address: BUNDLE }))?.length ?? 0).toBeGreaterThan(2);
     await client.setCode({ address: SETTLER, bytecode: MOCK_SETTLER_CODE });
     await client.setBalance({ address: USER, value: parseEther('10') });
     await use(client);

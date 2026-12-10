@@ -1,5 +1,7 @@
 export type { SimulationErrorResponse } from './error-response.js';
 export { toSimulationErrorResponse } from './error-response.js';
+export type { SimulationRevertReason } from './revert-reason.js';
+export { classifySimulationRevert } from './revert-reason.js';
 export { version } from './version.js';
 // Public fns (via feature-folder barrels)
 

@@ -8,7 +8,6 @@ import {
   vaultV2BluePublicAllocatorAbi,
 } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import {
   getChainAddresses,
   isShippedZeroExLeverageBundle,
@@ -38,7 +37,9 @@ import {
   zeroAddress,
 } from 'viem';
 import { base, mainnet } from 'viem/chains';
-import { assert, beforeAll, describe, expect, vi } from 'vitest';
+import { assert, beforeAll, describe, expect, onTestFinished, vi } from 'vitest';
+
+import type { RecordedZeroExRoute } from '../../fixtures/zeroExRecordedRoutes.js';
 
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import {
@@ -68,11 +69,11 @@ import {
   zeroExMovedPoolUserFee,
 } from '../../fixtures/zeroExMovedPool.js';
 import { readZeroExPermitDeadline } from '../../fixtures/zeroExQuote.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
-  type RecordedZeroExRoute,
-  recordedZeroExRoutes,
-} from '../../fixtures/zeroExRecordedRoutes.js';
+  readZeroExRegistryQuote,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
+import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
@@ -80,8 +81,10 @@ import {
 import { setUpSingleAdapterVaultV2, submitAndAcceptVaultV2Call } from '../../helpers/vaultV2.js';
 import {
   baseLeverageForkUrl,
+  deployedZeroExLeverageBundle,
+  leverageFork,
+  type LeverageForkChainId,
   leverageRoundTripTimeout,
-  liveBaseForkBlock,
   liveLeverageDeadline,
   mineLeverageDataBlock,
   pauseTakerSettler,
@@ -99,10 +102,14 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
-const { bundle, user, slippage } = zeroExRecording;
-const leverRoute = recordedZeroExRoutes.find(
-  (route) => route.label === 'Base WETH to wstETH exact output',
-) as RecordedZeroExRoute;
+const { user, slippage } = zeroExRegistryRecording;
+/** The registry's deployed bundle on Base, where every test but the Ethereum replays runs. */
+const { bundle } = zeroExRegistryRecording[base.id];
+/** The registry's deployed bundle on the fork's chain. */
+const bundleOn = (client: AnvilTestClient) =>
+  zeroExRegistryRecording[client.chain.id as LeverageForkChainId].bundle;
+/** Base exact-output quote buying 10 wstETH with WETH. */
+const leverRoute = readZeroExRegistryQuote('b-wsteth-weth-out', 'lever');
 const marketParams = markets[base.id].eth_wstEth;
 const deposit = parseUnits('5', 18);
 
@@ -113,11 +120,13 @@ const forkAt = (forkBlockNumber: bigint | undefined) =>
     forkBlockNumber,
   });
 
-const recordedTest = forkAt(BigInt(leverRoute.response.blockNumber));
-const movedPoolTest = forkAt(BigInt(zeroExMovedPoolQuotes.lever.mover.blockNumber));
+// One fork block for every recorded Base quote of this file: the Base leverage fork block.
+const recordedTest = createViemTest(base, leverageFork[base.id].options);
+const movedPoolTest = recordedTest;
 const liveTest = forkAt(liveBaseForkBlock);
+// The one exception: the high-impact quote predates the deployed bundle and forks its own block (see its fixture).
 const highImpactTest = forkAt(BigInt(zeroExHighImpactQuotes.highImpact.blockNumber));
-const highImpactControlTest = forkAt(BigInt(zeroExHighImpactQuotes.control.blockNumber));
+const highImpactControlTest = recordedTest;
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(base.id);
@@ -132,14 +141,19 @@ const prepareLever = async (
     vaultAddresses,
     params = marketParams,
     collateralAssets = deposit,
+    bundleDeployed = true,
   }: {
     readonly params?: MarketParams;
     readonly quoteFor: (deadline: bigint) => Promise<ZeroExQuote>;
     readonly vaultAddresses?: readonly Address[];
     readonly collateralAssets?: bigint;
+    /** Whether the fork is at or after the leverage fork block, where the registry's bundle is deployed. */
+    readonly bundleDeployed?: boolean;
   },
 ) => {
-  await etchZeroExLeverageBundle(client, bundle);
+  if (bundleDeployed) {
+    await deployedZeroExLeverageBundle(client);
+  }
   await client.impersonateAccount({ address: user });
   await client.setBalance({ address: user, value: parseUnits('1', 18) });
   await client.deal({
@@ -199,7 +213,7 @@ const readLeverState = async (client: AnvilTestClient, params = marketParams) =>
       args: [params.id, user],
     }),
     user: await balances(user),
-    bundle: await balances(bundle),
+    bundle: await balances(bundleOn(client)),
   };
 };
 
@@ -527,16 +541,19 @@ const sendLever = async (
   const hash = hashes.at(-1);
   assert(hash != null);
   const receipt = await client.getTransactionReceipt({ hash });
-  expect(receipt.to != null && isAddressEqual(receipt.to, bundle)).toBe(true);
+  expect(receipt.to != null && isAddressEqual(receipt.to, bundleOn(client))).toBe(true);
   return parseEventLogs({ abi: [...blueAbi, ...erc20Abi], logs: receipt.logs });
 };
 
 /** Loan-token transfers between the bundle's approval of AllowanceHolder and its reset exclude Blue and allocator flows. */
-const swapSpend = (logs: Awaited<ReturnType<typeof sendLever>>, loanToken: Address) => {
+const swapSpend = (
+  logs: Awaited<ReturnType<typeof sendLever>>,
+  { loanToken, spender }: { readonly loanToken: Address; readonly spender: Address },
+) => {
   const tokenLogs = logs.filter((log) => isAddressEqual(log.address, loanToken));
   const approvalAmount = (log: (typeof tokenLogs)[number]) =>
     log.eventName === 'Approval' &&
-    isAddressEqual(log.args.owner, bundle) &&
+    isAddressEqual(log.args.owner, spender) &&
     isAddressEqual(log.args.spender, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS)
       ? log.args.value
       : undefined;
@@ -550,8 +567,8 @@ const swapSpend = (logs: Awaited<ReturnType<typeof sendLever>>, loanToken: Addre
     const { from, to, value } = log.args;
     return (
       spent +
-      (isAddressEqual(from, bundle) ? value : 0n) -
-      (isAddressEqual(to, bundle) ? value : 0n)
+      (isAddressEqual(from, spender) ? value : 0n) -
+      (isAddressEqual(to, spender) ? value : 0n)
     );
   }, 0n);
 };
@@ -598,7 +615,10 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
         const debt = await userDebt(fork, ethereumMarket);
         expect(debt).toBeLessThanOrEqual(tx.action.args.maxBorrowAssets);
         const { position } = await readLeverState(fork, ethereumMarket);
-        const spent = swapSpend(logs, ethereumMarket.loanToken);
+        const spent = swapSpend(logs, {
+          loanToken: ethereumMarket.loanToken,
+          spender: bundleOn(fork),
+        });
         expect(spent).toBeGreaterThan(0n);
         const expectedDebt = spent + tx.action.args.penaltyAssets;
         expect(expectedDebt).toBeLessThan(tx.action.args.maxBorrowAssets);
@@ -625,7 +645,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       const usdcEth = markets[base.id].usdc_eth;
       const { user: userQuote, mover } = zeroExMovedPoolQuotes.lever;
       const { blue } = getChainAddresses(base.id);
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       await anvilClient.impersonateAccount({ address: user });
       await anvilClient.setBalance({
         address: user,
@@ -728,7 +748,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       const userCollateral = parseUnits('1', 18);
       const { user: userQuote } = zeroExMovedPoolQuotes.lever;
       const { blue } = getChainAddresses(base.id);
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       await anvilClient.impersonateAccount({ address: user });
       await anvilClient.setBalance({
         address: user,
@@ -812,13 +832,13 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       const unmovedDebt = await debt();
       await anvilClient.revert({ id: snapshot });
 
-      // 5,000 USDC bought from the quote's own pool makes the Lever's swap cost about 0.28% more (its debt goes from
-      // 81,087,876 to 81,317,292 USDC units), less than the quote's 0.5% slippage (maxSellAmount 81,509,682).
+      // 1,000 USDC bought from the quote's own pool makes the Lever's swap cost about 0.23% more (its debt goes from
+      // 73,246,663 to 73,416,108 USDC units), less than the quote's 0.5% slippage (maxSellAmount 73,627,677).
       await executeUniswapV3PoolMover(anvilClient, {
         tokenIn: usdcEth.loanToken,
         tokenOut: usdcEth.collateralToken,
         fee: zeroExMovedPoolUserFee,
-        amountIn: parseUnits('5000', 6),
+        amountIn: parseUnits('1000', 6),
       });
       const bundleBefore = await bundleBalances();
       const routerBefore = await routerBalances();
@@ -851,9 +871,14 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
       // Enough collateral for the worst fill to pass Blue's health check and maxLtv, which the builder checks
       // before the oracle deviation.
       const collateralAssets = parseUnits('200', 18);
+      // The quote names the recording's substitute bundle as taker: the SDK resolves it as Base's bundle for this
+      // build only, and nothing is sent to it.
+      shipZeroExLeverageBundle(base.id, zeroExHighImpactQuotes.highImpactBundle);
+      onTestFinished(() => registerRecordedZeroExLeverageBundle(base.id));
       const { quote, leverageData, leverWith } = await prepareLever(anvilClient, {
         quoteFor: recordedQuote(zeroExHighImpactQuotes.highImpact),
         collateralAssets,
+        bundleDeployed: false,
       });
       assert(quote.mode === 'exactOutput');
       const before = await readLeverState(anvilClient);
@@ -903,7 +928,7 @@ describe.sequential('MorphoBlue.lever round trip through 0x on Base and Ethereum
   );
 
   highImpactControlTest(
-    '[INV-16] default: a normal-size quote on the same market one block later passes the oracle check and levers onchain',
+    '[INV-16] default: a normal-size quote on the same market passes the oracle check and levers onchain',
     async ({ client }) => {
       const { tx } = await leverRoundTrip(client as AnvilTestClient, {
         quoteFor: recordedQuote(zeroExHighImpactQuotes.control),

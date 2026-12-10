@@ -1,41 +1,41 @@
 import type { AnvilTestClient } from '@morpho-org/test';
 
-import { readFileSync } from 'node:fs';
 import { type Address, encodeFunctionData, erc20Abi, getAddress, parseAbi } from 'viem';
 
 import type { RecordedZeroExRoute } from './zeroExRecordedRoutes.js';
 
 import { sendInNextBlockAs } from '../helpers/zeroExLeverageFork.js';
+import { readZeroExRegistryResponse, zeroExRegistryRecording } from './zeroExRegistryQuotes.js';
 
-const readMovedPool = (name: string): RecordedZeroExRoute['response'] =>
-  JSON.parse(readFileSync(new URL(`./zeroExRecordedQuotes/${name}.json`, import.meta.url), 'utf8'));
+const readMovedPool = readZeroExRegistryResponse;
 
 /** Taker, recipient and txOrigin of the mover quotes: an account unrelated to the leverage user. */
-const zeroExPoolMover: Address = getAddress('0x3333333333333333333333333333333333333333');
+const zeroExPoolMover: Address = zeroExRegistryRecording.mover;
 
 /**
- * Base quote pairs for S-29, fetched back to back with every source but Uniswap_V3 excluded (slippagePpm 5000), so
- * each mover fills from the pool its user quote fills from. Executed first on a fork at the mover's block, the
- * mover moves that pool past the user quote's slippage. The user quotes take `zeroExRecording`'s bundle and user.
+ * Base quote pairs for S-29, from the recordings of `zeroExRegistryQuotes.ts`: fetched with every source but
+ * Uniswap_V3 excluded (slippagePpm 5000), so each mover fills from the pool its user quote fills from. Executed first
+ * on the Base leverage fork, the mover moves that pool past the user quote's slippage. The user quotes take the
+ * registry's deployed bundle as taker and the recording's user as txOrigin.
  */
 export const zeroExMovedPoolQuotes = {
-  /** Block 64312070: exact output of 0.05 WETH for USDC, and a 1,500,000 USDC sell for WETH that raises its price. */
+  /** Exact output of 0.05 WETH for USDC, and a 1,500,000 USDC sell for WETH that raises its price. */
   lever: {
     user: readMovedPool('b-s29-lever-user'),
     mover: readMovedPool('b-s29-lever-mover'),
   },
-  /** Blocks 64313230 and 64313231: exact input of 0.05 WETH for USDC, and a 2,000 WETH sell that lowers its price. */
+  /** Exact input of 0.05 WETH for USDC, and a 2,000 WETH sell that lowers its price. */
   delever: {
     user: readMovedPool('b-s29-delever-user'),
     mover: readMovedPool('b-s29-delever-mover'),
   },
   /**
-   * Block 65652479: exact output of 100 USDC for WETH, the swap of a Delever sized by its repay, and a 2,000 WETH sell
-   * that lowers its price past the user quote's slippage.
+   * Exact output of 100 USDC for WETH, the swap of a Delever sized by its repay, and the same 2,000 WETH sell, which
+   * lowers its price past the user quote's slippage.
    */
   deleverExactOutput: {
     user: readMovedPool('b-s29-delever-exact-output-user'),
-    mover: readMovedPool('b-s29-delever-exact-output-mover-2000weth'),
+    mover: readMovedPool('b-s29-delever-mover'),
   },
 } as const;
 
@@ -76,13 +76,16 @@ export const executeZeroExPoolMover = async (
   });
 };
 
-/** Base Uniswap V3 SwapRouter02. */
-const uniswapV3SwapRouter: Address = getAddress('0x2626664c2603336E57B271c5C0b26F421741e481');
+/** Uniswap V3 SwapRouter02 per chain. */
+const uniswapV3SwapRouters: Record<number, Address> = {
+  1: getAddress('0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45'),
+  8453: getAddress('0x2626664c2603336E57B271c5C0b26F421741e481'),
+};
 
 /**
- * Fee tier of the Base USDC/WETH Uniswap V3 pool the S-29 lever user quote fills from: at block 64312070, Uniswap's
- * QuoterV2 prices 0.05 WETH at 81,087,791 USDC in the 0.01% pool, 84 units from the quote's estimatedNetSellAmount;
- * the 0.05%, 0.3% and 1% pools price it at 81,120,832, 81,433,094 and 82,615,882.
+ * Fee tier of the Base USDC/WETH Uniswap V3 pool the S-29 lever user quote fills from: at the Base leverage fork
+ * block, USDC sold into the 0.01% pool raises what the user's Lever borrows (500 USDC by 0.12%, 1,000 USDC by 0.23%),
+ * while up to 200,000 USDC sold into the 0.05% pool, or 5,000 USDC into the 0.3% pool, leaves it unchanged.
  */
 export const zeroExMovedPoolUserFee = 100;
 
@@ -104,6 +107,10 @@ export const executeUniswapV3PoolMover = async (
     readonly amountIn: bigint;
   },
 ) => {
+  const uniswapV3SwapRouter = uniswapV3SwapRouters[client.chain.id];
+  if (uniswapV3SwapRouter === undefined) {
+    throw new TypeError(`No Uniswap V3 SwapRouter02 is known on chain ${client.chain.id}.`);
+  }
   await client.impersonateAccount({ address: zeroExPoolMover });
   await client.setBalance({ address: zeroExPoolMover, value: 10n ** 18n });
   await client.deal({

@@ -1,5 +1,11 @@
 # @morpho-org/morpho-sdk
 
+## 10.10.0
+
+### Minor Changes
+
+- Report `reason: "slippage"` on `SimulationRevertedError` and its JSON response for recognized leverage bundle or 0x Settler swap-bound reverts. The error code and raw bytes are unchanged. Export `classifySimulationRevert` to classify the same payloads from traces, and pin the 0x Settler `TooMuchSlippage` error ABI in morpho-sdk.
+
 ## 10.9.1
 
 ### Patch Changes

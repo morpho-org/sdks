@@ -67,6 +67,23 @@ describe('toSimulationErrorResponse', () => {
     },
   );
 
+  test('behavior: preserves the slippage reason alongside the original revert fields', () => {
+    const error = new SimulationRevertedError(
+      'Transaction 0 reverted: ExcessiveInput()',
+      '0xbd750b82',
+      {
+        transactionIndex: 0,
+      },
+    );
+    expect(JSON.parse(JSON.stringify(toSimulationErrorResponse(error)))).toEqual({
+      code: 'SIMULATION_REVERTED',
+      message: error.message,
+      reason: 'slippage',
+      revertData: '0xbd750b82',
+      transactionIndex: 0,
+    });
+  });
+
   test('behavior: omits bigint diagnostics, stack, and cyclic causes', () => {
     const cause: { self?: unknown } = {};
     cause.self = cause;

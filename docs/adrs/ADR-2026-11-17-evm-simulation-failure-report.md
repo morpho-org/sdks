@@ -332,3 +332,7 @@ that duplicate error fields stands. Revert reasons stay unclassified.
 - ADR-2026-10-01-evm-simulation-retire-tenderly-without-deprecation — its per-chain URL,
   `timeoutMs` abort signal and no-fallback guarantee are superseded; `eth_simulateV1` as the only execution method
   stands.
+- The rule that revert reasons stay unclassified, and the rule and invariant that the JSON
+  response and its test expectations stay unchanged, superseded only for the optional `reason`
+  on known swap-bound reverts by
+  [ADR-2026-12-10-evm-simulation-swap-bound-revert-reason](./ADR-2026-12-10-evm-simulation-swap-bound-revert-reason.md).

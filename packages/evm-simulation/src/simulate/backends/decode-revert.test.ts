@@ -40,6 +40,10 @@ describe('formatRevert', () => {
     [custom('error InvalidNonce()'), 'InvalidNonce()'],
     [custom('error AdapterNotPartOfVault()'), 'AdapterNotPartOfVault()'],
     [
+      custom('error TooMuchSlippage(address,uint256,uint256)', [zeroAddress, 100n, 99n]),
+      `TooMuchSlippage(token="${zeroAddress}", expected=100, actual=99)`,
+    ],
+    [
       custom('error Error(string)', ['insufficient collateral']),
       'Error(message="insufficient collateral")',
     ],

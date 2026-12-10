@@ -2,10 +2,8 @@ import type { AnvilTestClient } from '@morpho-org/test';
 
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { getChainAddresses } from '@morpho-org/morpho-ts';
 import { createViemTest } from '@morpho-org/test/vitest';
-import { readFileSync } from 'node:fs';
 import {
   type Address,
   BaseError,
@@ -25,9 +23,13 @@ import { assert, beforeAll, describe, expect, vi } from 'vitest';
 import { zeroExLeverageBundlesV1Abi } from '../../../src/abis.js';
 import { fetchZeroExQuote, leverageDeadline, morphoViemExtension } from '../../../src/index.js';
 import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
-  baseLeverageForkUrl,
+  readZeroExRegistryResponse,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
+import {
+  deployedZeroExLeverageBundle,
+  leverageFork,
   leverageRoundTripTimeout,
   readSwapRouterBalances,
   recordedZeroExFetch,
@@ -43,34 +45,24 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
 });
 
 /**
- * Real 0x allowance-holder quote recorded on 2026-11-30 (Base block 64222376, slippagePpm 5000, AMM sources only)
- * buying exactly 100 USDC with WETH, with the recording's bundle as taker and recipient and its user as txOrigin. A
- * Delever sized by its repay asks 0x for the same swap as a keep-collateral Close, so the Close's recording serves.
+ * Real 0x allowance-holder quote (slippagePpm 5000, AMM sources only) buying exactly 100 USDC with WETH, from the
+ * recordings of `zeroExRegistryQuotes.ts`: the registry's deployed bundle is its taker and recipient, the recording's
+ * user its txOrigin. A Delever sized by its repay asks 0x for the same swap as a keep-collateral Close, so the
+ * Close's recording serves.
  */
-const repayResponse = JSON.parse(
-  readFileSync(
-    new URL('../../fixtures/zeroExRecordedQuotes/b-weth-usdc-close-out.json', import.meta.url),
-    'utf8',
-  ),
-);
-const { bundle, user, slippage } = zeroExRecording;
+const repayResponse = readZeroExRegistryResponse('b-weth-usdc-close-out');
+const { user, slippage } = zeroExRegistryRecording;
+const { bundle } = zeroExRegistryRecording[base.id];
 const marketParams = markets[base.id].usdc_eth;
 const collateral = parseUnits('1', 18);
 const debt = parseUnits('500', 6);
 const repayAmount = BigInt(repayResponse.buyAmount);
 
-const test = createViemTest(base, {
-  forkUrl: baseLeverageForkUrl,
-  chainId: base.id,
-  forkBlockNumber: BigInt(repayResponse.blockNumber),
-});
+// One fork block for every recorded quote of this file: the Base leverage fork block.
+const test = createViemTest(base, leverageFork[base.id].options);
 
 const movedPoolQuotes = zeroExMovedPoolQuotes.deleverExactOutput;
-const movedPoolTest = createViemTest(base, {
-  forkUrl: baseLeverageForkUrl,
-  chainId: base.id,
-  forkBlockNumber: BigInt(movedPoolQuotes.user.blockNumber),
-});
+const movedPoolTest = test;
 /** Base's Uniswap V3 SwapRouter02 and the 0.01% WETH/USDC pool's fee: the pool the moved-pool user quote fills from. */
 const swapRouter02: Address = '0x2626664c2603336E57B271c5C0b26F421741e481';
 const userPoolFee = 100;
@@ -78,7 +70,7 @@ const userPoolFee = 100;
  * WETH the within-cap case sells into the user quote's pool, tuned at the fork block so the Delever then sells
  * above the quote's estimate × (1 + slippage) and within its `maxSellAmount` (S-29's succeeding fill).
  */
-const withinCapSell = parseUnits('2.19', 18);
+const withinCapSell = parseUnits('2.94', 18);
 const swapRouterAbi = parseAbi([
   'function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) payable returns (uint256)',
 ]);
@@ -178,7 +170,7 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
     'replays a recorded exact-output quote: repays exactly buyAmount, supplies the unsold collateral back and ends within maxLtv',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       await openPosition(anvilClient);
       const market = anvilClient.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
       const leverageData = await market.getLeverageData({ userAddress: user });
@@ -264,7 +256,7 @@ describe.sequential('MorphoBlue.delever with an exact-output quote on a Base for
  * its `buyAmount` of USDC; then grants the Delever's requirements in their own block.
  */
 const prepareMovedPoolDelever = async (client: AnvilTestClient) => {
-  await etchZeroExLeverageBundle(client, bundle);
+  await deployedZeroExLeverageBundle(client);
   await openPosition(client);
   const market = client.extend(morphoViemExtension()).morpho.blue(marketParams, base.id);
   const leverageData = await market.getLeverageData({ userAddress: user });

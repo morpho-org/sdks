@@ -1,9 +1,14 @@
-import { getChainAddresses, type MarketParams, SharesMath } from '@morpho-org/blue-sdk';
+import {
+  getChainAddress,
+  getChainAddresses,
+  type MarketParams,
+  SharesMath,
+} from '@morpho-org/blue-sdk';
 import { DEFAULT_LLTV_BUFFER } from '@morpho-org/morpho-sdk';
 import { blueAbi, blueOracleAbi, zeroExLeverageBundlesV1Abi } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
 import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -34,7 +39,7 @@ import { simulationClientFor } from '../../src/test-helpers/index.js';
 
 /**
  * A real 0x quote recorded for morpho-sdk's Lever round trips, read from its fixtures so both packages replay the
- * same bytes. Taker and recipient are `BUNDLE`, txOrigin is `USER`.
+ * same bytes. txOrigin is `USER`.
  */
 type RecordedQuote = {
   readonly blockNumber: string;
@@ -46,38 +51,62 @@ type RecordedQuote = {
   readonly transaction: { readonly to: Address; readonly data: Hex };
 };
 
+/** A recording whose taker and recipient is the registry's deployed bundle, replayed at the Base leverage fork block. */
 const readQuote = (name: string): RecordedQuote =>
-  JSON.parse(
-    readFileSync(
-      new URL(
-        `../../../morpho-sdk/test/fixtures/zeroExRecordedQuotes/${name}.json`,
-        import.meta.url,
+  (
+    JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../morpho-sdk/test/fixtures/zeroExRegistryQuotes/${name}.json`,
+          import.meta.url,
+        ),
+        'utf8',
       ),
-      'utf8',
-    ),
-  );
+    ) as { readonly response: RecordedQuote }
+  ).response;
 
-/** Base, 100 wstETH for at most 186.83 WETH: about 49% above the `eth_wstEth` oracle, from price impact alone. */
-const HIGH_IMPACT = readQuote('b-lever-high-impact');
-/** Base, 1 wstETH for at most 1.2566 WETH, recorded one block after {@link HIGH_IMPACT}. */
+/**
+ * Base block 65652957, 100 wstETH for at most 186.83 WETH: about 49% above the `eth_wstEth` oracle, from price impact
+ * alone. The one recording that predates the deployed bundle (0x no longer returns such a quote, see morpho-sdk's
+ * `zeroExHighImpactQuotes.ts`): its taker and recipient are `SUBSTITUTE_BUNDLE`, and its test forks its own block.
+ */
+const HIGH_IMPACT: RecordedQuote = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../morpho-sdk/test/fixtures/zeroExRecordedQuotes/b-lever-high-impact.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+);
+/** Base, 1 wstETH for at most 1.2567 WETH. */
 const CONTROL = readQuote('b-lever-high-impact-control');
-/** Base block 64312070, 0.05 WETH for at most 81.51 USDC, filled from the USDC/WETH 0.01% Uniswap V3 pool alone. */
+/** 0.05 WETH for at most 73.63 USDC, filled from the USDC/WETH 0.01% Uniswap V3 pool alone. */
 const MOVED_POOL_USER = readQuote('b-s29-lever-user');
-/** Same block: a 1,500,000 USDC sell for WETH that moves that pool past the user quote's 0.5% slippage. */
+/** A 1,500,000 USDC sell for WETH that moves that pool past the user quote's 0.5% slippage. */
 const MOVED_POOL_MOVER = readQuote('b-s29-lever-mover');
 
-const BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
+/** The registry's deployed bundle on Base, taker and recipient of every recording but `HIGH_IMPACT`. */
+const BUNDLE = getChainAddress(base.id, 'bundles.zeroExLeverageBundlesV1');
+const SUBSTITUTE_BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
 
-// The recorded quotes name BUNDLE as taker and recipient, so the registry resolves it as Base's bundle.
+/** Whether the registry resolves `SUBSTITUTE_BUNDLE` as Base's bundle: only while the `HIGH_IMPACT` test runs. */
+const registry = vi.hoisted(() => ({ substitute: false }));
 vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   const { withZeroExLeverageBundle } =
     await import('../../src/test-helpers/zero-ex-leverage-registry.js');
-  return withZeroExLeverageBundle({
-    actual: await importOriginal(),
+  const actual = await importOriginal<typeof import('@morpho-org/morpho-ts')>();
+  const substituted = withZeroExLeverageBundle({
+    actual,
     chainId: 8453,
     bundle: '0x1111111111111111111111111111111111111111',
   });
+  return new Proxy(actual, {
+    get: (target, key) => Reflect.get(registry.substitute ? substituted : target, key),
+  });
 });
+/** The bundle the running test's quote names. */
+const bundle = () => (registry.substitute ? SUBSTITUTE_BUNDLE : BUNDLE);
 const USER = getAddress('0x2222222222222222222222222222222222222222');
 const MOVER = getAddress('0x3333333333333333333333333333333333333333');
 const UNISWAP_V3_SWAP_ROUTER = getAddress('0x2626664c2603336E57B271c5C0b26F421741e481');
@@ -90,21 +119,43 @@ const MOVED_POOL_TEST_TIMEOUT = 4 * SIMULATION_TIMEOUT_MS + 60_000;
 const WST_ETH_MARKET = markets[base.id].eth_wstEth;
 const USDC_ETH_MARKET = markets[base.id].usdc_eth;
 
-const forkAt = (quote: RecordedQuote) =>
+const forkAt = (forkBlockNumber: bigint) =>
   createViemTest(base, {
     forkUrl: process.env.BASE_RPC_URL ?? getErpcForkUrl(base.id, process.env.ERPC_SECRET),
     chainId: base.id,
-    forkBlockNumber: BigInt(quote.blockNumber),
-  }).extend<{ client: AnvilTestClient<typeof base> }>({
-    client: async ({ client }, use) => {
-      await etchZeroExLeverageBundle(client as unknown as AnvilTestClient, BUNDLE);
-      for (const account of [USER, MOVER]) {
-        await client.impersonateAccount({ address: account });
-        await client.setBalance({ address: account, value: 10n ** 18n });
-      }
-      await use(client);
-    },
+    forkBlockNumber,
   });
+
+const fundAccounts = async (client: AnvilTestClient<typeof base>) => {
+  for (const account of [USER, MOVER]) {
+    await client.impersonateAccount({ address: account });
+    await client.setBalance({ address: account, value: 10n ** 18n });
+  }
+};
+
+/** The Base leverage fork, where the registry's bundle is deployed: the tests run its code, not an etched copy. */
+const leverageForkTest = forkAt(BASE_LEVERAGE_FORK_BLOCK).extend<{
+  client: AnvilTestClient<typeof base>;
+}>({
+  client: async ({ client }, use) => {
+    expect((await client.getCode({ address: BUNDLE }))?.length ?? 0).toBeGreaterThan(2);
+    await fundAccounts(client);
+    await use(client);
+  },
+});
+
+/** The `HIGH_IMPACT` quote's own block, before any bundle was deployed: the fixture bundle is etched at its taker. */
+const highImpactTest = forkAt(BigInt(HIGH_IMPACT.blockNumber)).extend<{
+  client: AnvilTestClient<typeof base>;
+}>({
+  client: async ({ client }, use) => {
+    await etchZeroExLeverageBundle(client as unknown as AnvilTestClient, SUBSTITUTE_BUNDLE);
+    await fundAccounts(client);
+    registry.substitute = true;
+    await use(client);
+    registry.substitute = false;
+  },
+});
 
 type RpcBody = { readonly method: string };
 
@@ -224,7 +275,7 @@ const grantLever = async (
     txs: [
       approve({
         token: marketParams.collateralToken,
-        spender: BUNDLE,
+        spender: bundle(),
         amount: collateralAssets,
       }),
       {
@@ -232,7 +283,7 @@ const grantLever = async (
         data: encodeFunctionData({
           abi: blueAbi,
           functionName: 'setAuthorization',
-          args: [BUNDLE, true],
+          args: [bundle(), true],
         }),
       },
     ],
@@ -253,7 +304,7 @@ const simulateLever = (
     }),
     {
       limits: 'none',
-      transactions: [{ from: USER, to: BUNDLE, data, assertAfter }],
+      transactions: [{ from: USER, to: bundle(), data, assertAfter }],
     },
     { timeoutMs: SIMULATION_TIMEOUT_MS },
   );
@@ -270,7 +321,7 @@ beforeEach(() => {
 });
 
 describe.sequential('simulate: a real 0x Lever quote after price impact', () => {
-  forkAt(HIGH_IMPACT)(
+  highImpactTest(
     'error: LeverageOracleDeviationError before eth_simulateV1 for Lever calldata encoded around the builder from a quote whose price impact puts its worst price about 49% above the oracle',
     async ({ client }) => {
       const data = await leverData(client, {
@@ -295,8 +346,8 @@ describe.sequential('simulate: a real 0x Lever quote after price impact', () => 
     TEST_TIMEOUT,
   );
 
-  forkAt(CONTROL)(
-    "default: the same market's normal-size quote one block later simulates without a failure or a warning",
+  leverageForkTest(
+    "default: the same market's normal-size quote simulates without a failure or a warning",
     async ({ client }) => {
       const collateralAssets = parseUnits('5', 18);
       await grantLever(client, {
@@ -321,7 +372,7 @@ describe.sequential('simulate: a real 0x Lever quote after price impact', () => 
 
 describe.sequential('simulate: a real 0x Lever quote after its pool moves', () => {
   const collateralAssets = parseUnits('1', 18);
-  const movedPoolTest = forkAt(MOVED_POOL_USER);
+  const movedPoolTest = leverageForkTest;
 
   /**
    * Simulates the S-29 Lever and returns its report and the user's debt right after it, read in the simulated
@@ -416,6 +467,7 @@ describe.sequential('simulate: a real 0x Lever quote after its pool moves', () =
       expect(methods).toContain('eth_simulateV1');
       const reverted = failures.find((failure) => failure instanceof SimulationRevertedError);
       assert(reverted instanceof SimulationRevertedError);
+      expect(reverted.reason).toBe('slippage');
       expect(reverted.transactionIndex).toBe(0);
       assert(reverted.revertData !== undefined);
       const { errorName, args } = decodeErrorResult({
@@ -436,9 +488,9 @@ describe.sequential('simulate: a real 0x Lever quote after its pool moves', () =
     "behavior: still simulates once a smaller swap moves the same pool within the quote's slippage",
     async ({ client }) => {
       const { data, unmovedDebt } = await prepareMovedPoolLever(client);
-      // 5,000 USDC bought from the user quote's pool makes the Lever's swap cost about 0.28% more (its debt goes from
-      // 81,087,876 to 81,317,292 USDC units), less than the quote's 0.5% slippage (maxSellAmount 81,509,682).
-      const amountIn = parseUnits('5000', 6);
+      // 1,000 USDC bought from the user quote's pool makes the Lever's swap cost about 0.23% more (its debt goes from
+      // 73,246,663 to 73,416,108 USDC units), less than the quote's 0.5% slippage (maxSellAmount 73,627,677).
+      const amountIn = parseUnits('1000', 6);
       await client.deal({
         erc20: USDC_ETH_MARKET.loanToken,
         account: MOVER,

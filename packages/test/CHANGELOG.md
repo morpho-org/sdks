@@ -1,5 +1,11 @@
 # @morpho-org/test
 
+## 2.18.0
+
+### Minor Changes
+
+- Add `MAINNET_LEVERAGE_FORK_BLOCK` and `BASE_LEVERAGE_FORK_BLOCK`, the Ethereum and Base blocks the leverage fork tests pin, both after the deployment of the registry's ZeroExLeverageBundlesV1.
+
 ## 2.17.0
 
 ### Minor Changes

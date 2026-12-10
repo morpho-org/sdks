@@ -1,6 +1,6 @@
 {
   "name": "@morpho-org/morpho-sdk",
-  "version": "10.9.1",
+  "version": "10.10.0",
   "description": "Abstraction layer for Morpho's complexity.",
   "homepage": "https://github.com/morpho-org/sdks",
   "bugs": {

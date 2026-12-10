@@ -1721,6 +1721,23 @@ export const zeroExSettlerAbi = [
 ] as const satisfies Abi;
 
 /**
+ * Pinned ABI fragment for the 0x Settler revert when a swap receives less than its minimum output.
+ *
+ * @see https://github.com/0xProject/0x-settler/blob/f7340e6237146b2dfd40a40b3efeea527e4eb689/src/core/SettlerErrors.sol#L40-L49
+ */
+export const zeroExSettlerErrorsAbi = [
+  {
+    type: 'error',
+    name: 'TooMuchSlippage',
+    inputs: [
+      { name: 'token', type: 'address', internalType: 'contract IERC20' },
+      { name: 'expected', type: 'uint256', internalType: 'uint256' },
+      { name: 'actual', type: 'uint256', internalType: 'uint256' },
+    ],
+  },
+] as const satisfies Abi;
+
+/**
  * Pinned ABI fragments for the 0x Settler entry points ZeroExLeverageBundlesV1 cannot use: `executeWithPermit` and
  * `executeMetaTxn`. Calldata that decodes as one of them is a decoded inconsistency, which `validateZeroExQuote`
  * refuses, not an undecodable layer.

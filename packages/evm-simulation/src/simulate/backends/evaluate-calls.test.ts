@@ -778,6 +778,30 @@ describe('evaluateCalls', () => {
     expect(error).toMatchObject({ revertData: SLIPPAGE_REVERT_DATA });
   });
 
+  test.each([
+    ['0xbb2875c3', 'InsufficientOutput', 'slippage'],
+    ['0xbd750b82', 'ExcessiveInput', 'slippage'],
+    ['0x8c0fe5c3', 'LtvExceeded', undefined],
+    ['0x70f65caa', 'DeadlinePassed', undefined],
+  ] as const)(
+    'user revert reason: classifies %s separately from the message',
+    (data, name, reason) => {
+      const error = userRevertError(makePlan(), { errorData: data });
+      expect(error).toBeInstanceOf(SimulationRevertedError);
+      expect(error).toMatchObject({
+        code: 'SIMULATION_REVERTED',
+        message: `Transaction 0 reverted: ${name}()`,
+        revertData: data,
+        transactionIndex: 0,
+      });
+      if (reason === undefined) {
+        expect(error).not.toHaveProperty('reason');
+      } else {
+        expect(error).toHaveProperty('reason', reason);
+      }
+    },
+  );
+
   test('user revert reason: falls back to returnData when error.data is absent', () => {
     const error = userRevertError(makePlan(), {
       data: SLIPPAGE_REVERT_DATA,

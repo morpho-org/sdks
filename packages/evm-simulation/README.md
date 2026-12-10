@@ -1634,9 +1634,14 @@ Decoded contract strings and arguments remain intact.
 
 `revertData` preserves the original node-returned bytes, including unknown or
 malformed payloads. `"0x"` means empty data; `undefined` means unavailable data.
-Decode these bytes with your contract ABI for contract-specific handling. No
-public typed-revert union or semantic `reasonCode` is exposed, and message text
-is not a stable discriminator. Original node exceptions remain on `cause`.
+For the leverage bundle's `InsufficientOutput()` and `ExcessiveInput()`, and
+0x Settler's `TooMuchSlippage(address,uint256,uint256)`, `reason` is
+`"slippage"`. It is undefined for other reverts, including LTV and deadline
+failures. Use `classifySimulationRevert(revertData)` to apply the same
+classification to raw bytes from a transaction trace. It does not unwrap
+nested errors or identify the emitting contract. Decode the bytes with your
+contract ABI for contract-specific handling; message text is not a stable
+discriminator. Original node exceptions remain on `cause`.
 
 Custom error definitions come from every pinned ABI exported by
 `@morpho-org/morpho-sdk/abis`. The decoder also understands Solidity reason strings and
@@ -1930,7 +1935,7 @@ other unexpected failure, including a local viem error, rejects with
 
 Use `toSimulationErrorResponse(failure)` on each reported failure, or on a caught
 `UnexpectedSimulationError`, to select JSON-safe fields: `code`,
-`message`, and optional `revertData` and `transactionIndex`. It omits stack, cause, and specialized
+`message`, and optional `revertData`, `reason`, and `transactionIndex`. It omits stack, cause, and specialized
 fields that may contain bigint values. RPC failures receive a generic message
 with `RPC_TRANSPORT_ERROR`. Unrecognized
 and unexpected failures use `UNEXPECTED_SIMULATION_ERROR`. Domain messages are

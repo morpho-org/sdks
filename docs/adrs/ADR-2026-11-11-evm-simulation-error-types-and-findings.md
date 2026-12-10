@@ -225,3 +225,7 @@ signature or response field is removed or retyped.
   ADR-2026-11-17-evm-simulation-failure-report; they stay optional.
 - The rule that the shape-based guard accepts an error from an older copy that lacks a newer field
   superseded by ADR-2026-11-17-evm-simulation-failure-report.
+- The rule and invariant that revert reasons stay unclassified, and the rule and invariant that
+  the JSON response and its test expectations stay unchanged, superseded only for the optional
+  `reason` on known swap-bound reverts by
+  [ADR-2026-12-10-evm-simulation-swap-bound-revert-reason](./ADR-2026-12-10-evm-simulation-swap-bound-revert-reason.md).

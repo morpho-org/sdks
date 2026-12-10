@@ -1,4 +1,8 @@
-import { installStructuredLimitViolationCheck } from '../src/test-helpers/structured-limit-violation.js';
+import { beforeAll } from 'vitest';
 
 // Every caught limit violation or unavailable check must carry its structured fields.
-installStructuredLimitViolationCheck();
+beforeAll(async () => {
+  const { installStructuredLimitViolationCheck } =
+    await import('../src/test-helpers/structured-limit-violation.js');
+  installStructuredLimitViolationCheck();
+});

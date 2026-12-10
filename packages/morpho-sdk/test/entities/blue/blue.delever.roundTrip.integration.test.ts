@@ -1,9 +1,9 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import { MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { getChainAddresses, isShippedZeroExLeverageBundle } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
@@ -34,19 +34,21 @@ import {
 } from '../../../src/index.js';
 import { executeZeroExPoolMover, zeroExMovedPoolQuotes } from '../../fixtures/zeroExMovedPool.js';
 import { readZeroExPermitDeadline } from '../../fixtures/zeroExQuote.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
-  type RecordedZeroExRoute,
-  recordedZeroExRoutes,
-} from '../../fixtures/zeroExRecordedRoutes.js';
+  readZeroExRegistryQuote,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
+import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
 } from '../../helpers/shippedZeroExLeverageBundle.js';
 import {
   baseLeverageForkUrl,
+  deployedZeroExLeverageBundle,
+  leverageFork,
+  type LeverageForkChainId,
   leverageRoundTripTimeout,
-  liveBaseForkBlock,
   liveLeverageDeadline,
   mineLeverageDataBlock,
   pauseTakerSettler,
@@ -63,10 +65,14 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
   return withShippedZeroExLeverageBundles(await importOriginal());
 });
 
-const { bundle, user, slippage } = zeroExRecording;
-const deleverRoute = recordedZeroExRoutes.find(
-  (route) => route.label === 'Base WETH to USDC small exact input',
-) as RecordedZeroExRoute;
+const { user, slippage } = zeroExRegistryRecording;
+/** The registry's deployed bundle on Base, where every test but the Ethereum WBTC replay runs. */
+const { bundle } = zeroExRegistryRecording[base.id];
+/** The registry's deployed bundle on the fork's chain. */
+const bundleOn = (client: AnvilTestClient) =>
+  zeroExRegistryRecording[client.chain.id as LeverageForkChainId].bundle;
+/** Base exact-input quote selling 0.001 WETH for USDC. */
+const deleverRoute = readZeroExRegistryQuote('b-weth-usdc-in-small', 'delever');
 const marketParams = markets[base.id].usdc_eth;
 const collateral = parseUnits('1', 18);
 const debt = parseUnits('100', 6);
@@ -78,25 +84,15 @@ const forkAt = (forkBlockNumber: bigint | undefined) =>
     forkBlockNumber,
   });
 
-const recordedTest = forkAt(BigInt(deleverRoute.response.blockNumber));
-const wbtcDeleverRoute = recordedZeroExRoutes.find(
-  (route) => route.label === 'Ethereum WBTC to USDC exact input (5 fills)',
-) as RecordedZeroExRoute;
-/**
- * Ethereum fork at the recorded WBTC route's block. Base's cbBTC to USDC recording does not replay: its Kipseli fill
- * reverts with "return too low" inside the Settler on the fork, whatever the bundle does.
- */
-const wbtcRecordedTest = createViemTest(mainnet, {
-  forkUrl:
-    process.env.MAINNET_RPC_URL ??
-    getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET) ??
-    'https://gateway.tenderly.co/public/mainnet',
-  chainId: mainnet.id,
-  forkBlockNumber: BigInt(wbtcDeleverRoute.response.blockNumber),
-});
+// One fork block for every recorded Base quote of this file: the Base leverage fork block.
+const recordedTest = createViemTest(base, leverageFork[base.id].options);
+/** Ethereum exact-input quote selling 0.1 WBTC for USDC. */
+const wbtcDeleverRoute = readZeroExRegistryQuote('m-wbtc-usdc-in', 'delever');
+/** The Ethereum leverage fork, where the recorded WBTC route replays. */
+const wbtcRecordedTest = createViemTest(mainnet, leverageFork[mainnet.id].options);
 /** Ethereum WBTC (8 decimals) / USDC (6 decimals) Blue market, the pair the recorded WBTC route sells. */
 const wbtcUsdcMarketParams = new MarketParams({
-  loanToken: zeroExRecording[mainnet.id].usdc,
+  loanToken: zeroExRegistryRecording[mainnet.id].usdc,
   collateralToken: getAddress('0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599'),
   oracle: '0xDddd770BADd886dF3864029e4B377B5F6a2B6b83',
   irm: '0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC',
@@ -104,7 +100,7 @@ const wbtcUsdcMarketParams = new MarketParams({
 });
 /** Second account of the cross-account tests, unrelated to the recording's user. */
 const otherUser = getAddress('0x3333333333333333333333333333333333333333');
-const movedPoolTest = forkAt(BigInt(zeroExMovedPoolQuotes.delever.mover.blockNumber));
+const movedPoolTest = recordedTest;
 const liveTest = forkAt(liveBaseForkBlock);
 
 beforeAll(() => {
@@ -225,7 +221,7 @@ const buildDelever = async (
       functionName: 'price',
     }),
   );
-  await etchZeroExLeverageBundle(client, bundle);
+  await deployedZeroExLeverageBundle(client);
   await openPosition(client, {
     account: user,
     borrowed,
@@ -340,7 +336,7 @@ const readBundleBalances = (client: AnvilTestClient, params: MarketParams = mark
         address: token,
         abi: erc20Abi,
         functionName: 'balanceOf',
-        args: [bundle],
+        args: [bundleOn(client)],
       }),
     ),
   );
@@ -789,7 +785,7 @@ describe.sequential('MorphoBlue.delever round trip through 0x on Base and Ethere
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       // Debt between the quote's minBuyAmount and buyAmount: the fill repays all of it and leaves a surplus.
-      const smallDebt = 1_655_000n;
+      const smallDebt = 1_461_000n;
       const { quote, delever } = await buildDelever(anvilClient, {
         quoteFor: recordedDeleverQuote,
         debtFor: () => smallDebt,

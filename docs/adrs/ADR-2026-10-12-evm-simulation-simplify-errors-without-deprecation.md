@@ -92,3 +92,6 @@ external consumers such as the Actions API must stop forwarding `reasonCode`.
 - [Retire Tenderly](./ADR-2026-10-01-evm-simulation-retire-tenderly-without-deprecation.md)
 - [Deprecation lifecycle](./ADR-2026-05-13-sdk-package-deprecation-lifecycle.md)
 - Base-error field set superseded by ADR-2026-11-11-evm-simulation-error-types-and-findings.
+- Prohibitions on public `reason` and on a typed decoded-revert API or category mapping
+  superseded only for the known swap-bound revert allowlist by
+  [ADR-2026-12-10-evm-simulation-swap-bound-revert-reason](./ADR-2026-12-10-evm-simulation-swap-bound-revert-reason.md).

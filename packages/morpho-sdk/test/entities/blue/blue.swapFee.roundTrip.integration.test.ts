@@ -1,14 +1,15 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import { MarketParams, SharesMath } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
-import { getChainAddresses } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { getChainAddresses, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS } from '@morpho-org/morpho-ts';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
   encodeFunctionData,
   erc20Abi,
   type Hex,
+  isAddressEqual,
   parseAbi,
   parseUnits,
   zeroAddress,
@@ -26,12 +27,14 @@ import {
   ZeroExQuoteSwapFeeMismatchError,
 } from '../../../src/index.js';
 import { ethereumMarket } from '../../fixtures/ethereumLeverageFork.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
-  readZeroExSwapFeeQuote,
-  zeroExSwapFeeRecording,
-} from '../../fixtures/zeroExSwapFeeQuotes.js';
+  readZeroExRegistryQuote,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
+import { zeroExSwapFeeRecording } from '../../fixtures/zeroExSwapFeeQuotes.js';
 import {
+  deployedZeroExLeverageBundle,
+  leverageFork,
   leverageRoundTripTimeout,
   recordedZeroExFetch,
   registerRecordedZeroExLeverageBundle,
@@ -46,25 +49,17 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
 });
 
 /**
- * Real 0x quotes recorded on 2026-12-07 at Ethereum block 26579856 with a 1% or 10% integrator fee in the sell token,
- * and their no-fee controls fetched seconds before (see `zeroExSwapFeeQuotes.ts`). Each test replays a fee quote and
- * its control from the same fork state, so the difference between the two runs is what the fee costs the user.
+ * Real 0x quotes recorded at the Ethereum leverage fork block with a 1% or 10% integrator fee in the sell token, and
+ * their no-fee controls from the same block (see `zeroExRegistryQuotes.ts`), executed by the registry's deployed
+ * bundle. Each test replays a fee quote and its control from the same fork state. The two quotes can take different
+ * routes, so what the fee costs the user is measured inside each run, from that run's own transfers (see
+ * `readSwapFlows`); the comparison between the two runs is only a lower-bound sanity check.
  */
-const { bundle, user, slippage } = zeroExRecording;
-const { recipient } = zeroExSwapFeeRecording;
+const { user, slippage, feeRecipient: recipient } = zeroExRegistryRecording;
 const onePercent = parseUnits('0.01', 18);
 const { blue } = getChainAddresses(mainnet.id);
 
-const test = createViemTest(mainnet, {
-  forkUrl:
-    process.env.MAINNET_RPC_URL ??
-    getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET) ??
-    'https://gateway.tenderly.co/public/mainnet',
-  chainId: mainnet.id,
-  forkBlockNumber: BigInt(
-    readZeroExSwapFeeQuote('m-weth-usdc-lever-nofee', 'lever').response.blockNumber,
-  ),
-});
+const test = createViemTest(mainnet, leverageFork[mainnet.id].options);
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(mainnet.id);
@@ -101,8 +96,52 @@ const readPosition = async (client: AnvilTestClient, params: MarketParams) => {
   };
 };
 
+/**
+ * Flows of `token`, the token the swap sells, in the latest block. `spent` is what the swap kept of it: what left the
+ * bundle between its approval of AllowanceHolder and the reset of that approval, less what came back in that window
+ * and less the fee when the swap pays it there. A transfer outside the window, such as a refund sent to the wrong
+ * account, is never swap spend. `fromBlue` is what the bundle took from Blue, net of what it returned. Measured in
+ * one run, `spent` separates the swap's cost from the fee without comparing two quotes, whose routes differ.
+ */
+const readSwapFlows = async (client: AnvilTestClient, token: Address) => {
+  const { bundle } = zeroExRegistryRecording[mainnet.id];
+  const blockNumber = await client.getBlockNumber({ cacheTime: 0 });
+  const logs = await client.getContractEvents({
+    address: token,
+    abi: erc20Abi,
+    fromBlock: blockNumber,
+    toBlock: blockNumber,
+    strict: true,
+  });
+  const approvalAmount = (log: (typeof logs)[number]) =>
+    log.eventName === 'Approval' &&
+    isAddressEqual(log.args.owner, bundle) &&
+    isAddressEqual(log.args.spender, ZERO_EX_ALLOWANCE_HOLDER_ADDRESS)
+      ? log.args.value
+      : undefined;
+  const start = logs.findIndex((log) => (approvalAmount(log) ?? 0n) > 0n);
+  const end = logs.findLastIndex((log) => approvalAmount(log) === 0n);
+  assert(start >= 0 && end > start);
+  let spent = 0n;
+  let fromBlue = 0n;
+  for (const [index, log] of logs.entries()) {
+    if (log.eventName !== 'Transfer') {
+      continue;
+    }
+    const { from, to, value } = log.args;
+    if (index > start && index < end) {
+      if (isAddressEqual(from, bundle)) spent += value;
+      if (isAddressEqual(to, bundle)) spent -= value;
+      if (isAddressEqual(to, recipient) && !isAddressEqual(from, bundle)) spent -= value;
+    }
+    if (isAddressEqual(from, blue) && isAddressEqual(to, bundle)) fromBlue += value;
+    if (isAddressEqual(from, bundle) && isAddressEqual(to, blue)) fromBlue -= value;
+  }
+  return { spent, fromBlue };
+};
+
 const setUpUser = async (client: AnvilTestClient) => {
-  await etchZeroExLeverageBundle(client, bundle);
+  await deployedZeroExLeverageBundle(client);
   await client.impersonateAccount({ address: user });
   await client.setBalance({ address: user, value: parseUnits('1', 18) });
   // The recording's fee recipient holds WETH on mainnet: start it from zero so its balance is the fee it received.
@@ -133,7 +172,7 @@ const recordedQuote = (
   },
   fee: { readonly swapFeePct?: bigint; readonly swapFeeRecipient?: Address },
 ) => {
-  const recorded = readZeroExSwapFeeQuote(name, kind);
+  const recorded = readZeroExRegistryQuote(name, kind);
   return fetchZeroExQuote({
     chainId: mainnet.id,
     kind,
@@ -299,6 +338,7 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
         return {
           args: tx.action.args,
           paid,
+          ...(await readSwapFlows(fork, params.loanToken)),
           ...(await readPosition(fork, params)),
         };
       };
@@ -319,17 +359,24 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
         assets: getZeroExSwapFeeAssets(maxSwapIn, onePercent),
         pct: onePercent,
       });
-      expect(swapFee.assets).toBe(14_873_285n);
+      expect(swapFee.assets).toBe(15_031_595n);
       expect(charged.paid).toBe(swapFee.assets);
       // The signed bounds hold with the fee inside them.
       expect(charged.debt).toBeLessThanOrEqual(maxBorrowAssets);
       expect(maxBorrowAssets).toBe(maxSwapIn);
       expect(charged.collateral).toBeGreaterThanOrEqual(deposit + minCollateralToBuy);
-      // Same collateral bought as without a fee, and the extra debt is the fee: never more, and within 0.1% of it
-      // (the two quotes route their refund differently, which here saves the user 6,065 units).
+      // Same collateral bought as without a fee. In each run what the bundle borrows is what the swap kept plus the
+      // fee, to the unit, and the debt is that borrow, which Blue rounds up by at most one unit: the fee is the user's
+      // only cost beyond the swap. The two quotes route their exact output differently, so the extra debt between the
+      // runs has no upper bound to assert; it is only checked not to fall more than 0.1% short of the fee.
       expect(charged.collateral).toBe(control.collateral);
+      expect(control.fromBlue - control.spent).toBe(0n);
+      expect(charged.fromBlue - charged.spent).toBe(swapFee.assets);
+      for (const { debt, fromBlue } of [control, charged]) {
+        expect(debt - fromBlue).toBeGreaterThanOrEqual(0n);
+        expect(debt - fromBlue).toBeLessThanOrEqual(1n);
+      }
       const extraDebt = charged.debt - control.debt;
-      expect(extraDebt).toBeLessThanOrEqual(swapFee.assets);
       expect(extraDebt).toBeGreaterThanOrEqual(swapFee.assets - swapFee.assets / 1000n);
     },
     leverageRoundTripTimeout,
@@ -533,6 +580,7 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
           }),
           sold: before.collateral - after.collateral,
           repaid: before.debt - after.debt,
+          ...(await readSwapFlows(fork, params.collateralToken)),
         };
       };
 
@@ -544,15 +592,20 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
       expect(control.paid).toBe(0n);
       const { swapFee, maxCollateralToSell, minRepayAssets } = charged.args;
       assert(swapFee != null);
-      expect(swapFee.assets).toBe(7_069_055_737_095_309n);
+      expect(swapFee.assets).toBe(7_003_289_745_165_654n);
       expect(swapFee.assets).toBe(getZeroExSwapFeeAssets(maxCollateralToSell, onePercent));
       expect(charged.paid).toBe(swapFee.assets);
       expect(charged.sold).toBeLessThanOrEqual(maxCollateralToSell);
       // Both runs repay exactly the 1,000 USDC the quote buys.
       expect(charged.repaid).toBe(minRepayAssets);
       expect(charged.repaid).toBe(control.repaid);
+      // In each run the collateral sold is what the swap took plus the fee, to the wei: the fee is the user's only
+      // cost beyond the swap. The two quotes route their exact output differently, so their swaps do not take the
+      // same amount.
+      expect(control.sold - control.spent).toBe(0n);
+      expect(charged.sold - charged.spent).toBe(swapFee.assets);
       const extraSold = charged.sold - control.sold;
-      expect(extraSold).toBeLessThanOrEqual(swapFee.assets);
+      expect(extraSold - swapFee.assets).toBe(charged.spent - control.spent);
       expect(extraSold).toBeGreaterThanOrEqual(swapFee.assets - swapFee.assets / 1000n);
     },
     leverageRoundTripTimeout,
@@ -615,6 +668,7 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
           }),
           loanGained: loan - (walletBefore[0] as bigint),
           collateralReturned: returned - (walletBefore[1] as bigint),
+          ...(await readSwapFlows(fork, params.collateralToken)),
         };
       };
 
@@ -626,7 +680,7 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
       expect(control.paid).toBe(0n);
       const { swapFee, maxCollateralIn } = charged.args;
       assert(swapFee != null);
-      expect(swapFee.assets).toBe(7_069_055_737_095_309n);
+      expect(swapFee.assets).toBe(7_003_289_745_165_654n);
       expect(swapFee.assets).toBe(getZeroExSwapFeeAssets(maxCollateralIn, onePercent));
       expect(charged.paid).toBe(swapFee.assets);
       // The user keeps the one unit of interest buffer in both runs, and gets back at least the collateral the swap
@@ -634,8 +688,13 @@ describe.sequential('integrator swap fee on leverage round trips through 0x on a
       expect(charged.loanGained).toBe(1n);
       expect(control.loanGained).toBe(1n);
       expect(charged.collateralReturned).toBeGreaterThanOrEqual(collateral - maxCollateralIn);
+      // In each run the collateral the user does not get back is what the swap took plus the fee, to the wei: the
+      // fee is the user's only cost beyond the swap. The two quotes route their exact output differently, so their
+      // swaps do not take the same amount.
+      expect(collateral - control.collateralReturned - control.spent).toBe(0n);
+      expect(collateral - charged.collateralReturned - charged.spent).toBe(swapFee.assets);
       const extraSold = control.collateralReturned - charged.collateralReturned;
-      expect(extraSold).toBeLessThanOrEqual(swapFee.assets);
+      expect(extraSold - swapFee.assets).toBe(charged.spent - control.spent);
       expect(extraSold).toBeGreaterThanOrEqual(swapFee.assets - swapFee.assets / 1000n);
     },
     leverageRoundTripTimeout,

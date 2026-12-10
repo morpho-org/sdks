@@ -1,5 +1,7 @@
 import { type Hex, isHex } from 'viem';
 
+import type { SimulationRevertReason } from './revert-reason.js';
+
 import { isSimulationPackageError, type SimulationErrorCode } from './errors.js';
 
 /** JSON-safe public failure fields. Stack, cause, and specialized diagnostic fields are omitted. */
@@ -10,6 +12,8 @@ export interface SimulationErrorResponse {
   readonly message: string;
   /** Original revert bytes when available. */
   readonly revertData?: Hex;
+  /** Stable reason for a recognized simulation revert. */
+  readonly reason?: SimulationRevertReason;
   /** Zero-based caller transaction index for a transaction revert, assertion, effect or Lever oracle failure; omitted when unknown. */
   readonly transactionIndex?: number;
 }
@@ -46,6 +50,9 @@ export function toSimulationErrorResponse(error: unknown): SimulationErrorRespon
     message: error.message,
     ...(error.code === 'SIMULATION_REVERTED' && 'revertData' in error && isHex(error.revertData)
       ? { revertData: error.revertData }
+      : {}),
+    ...(error.code === 'SIMULATION_REVERTED' && 'reason' in error && error.reason === 'slippage'
+      ? { reason: error.reason }
       : {}),
     ...((error.code === 'SIMULATION_REVERTED' ||
       error.code === 'SIMULATION_ASSERT_FAILED' ||

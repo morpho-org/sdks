@@ -1,10 +1,9 @@
-import { registerZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
-  getChainAddresses,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
 } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import {
   type Address,
   createPublicClient,
@@ -26,36 +25,14 @@ import { expect } from 'vitest';
 
 import { zeroExAllowanceHolderAbi, zeroExSettlerAbi } from '../../src/abis.js';
 import { LEVERAGE_DEADLINE_WINDOW } from '../../src/index.js';
-import { zeroExRecording } from '../fixtures/zeroExRecordedQuotes.js';
+import { zeroExRegistryRecording } from '../fixtures/zeroExRegistryQuotes.js';
+import { baseLeverageForkUrl, type LeverageForkChainId } from './leverageFork.js';
 import { shipZeroExLeverageBundle } from './shippedZeroExLeverageBundle.js';
+
+export { baseLeverageForkUrl, leverageFork, type LeverageForkChainId } from './leverageFork.js';
 
 /** Per-test timeout of the leverage round trips: a cold fork can take minutes to serve a 0x route's state. */
 export const leverageRoundTripTimeout = 300_000;
-
-/** Base RPC the leverage round trips fork: `BASE_RPC_URL`, else eRPC when `ERPC_SECRET` is set, else a public node. */
-export const baseLeverageForkUrl =
-  process.env.BASE_RPC_URL ??
-  getErpcForkUrl(base.id, process.env.ERPC_SECRET) ??
-  'https://base-rpc.publicnode.com';
-
-/**
- * Latest Base block when `ZEROEX_API_KEY` is set, where the live round trips' fork starts; the fork harness needs a
- * block number. A live round trip whose quote amount is fixed resets the fork to its quote's own `blockNumber`; one
- * whose amount depends on the state opened on the fork runs at this block. Undefined without the key, or when the lookup fails or takes over 10 s: the
- * live variants skip on it, and the recorded replays in the same file still collect and run.
- */
-export const liveBaseForkBlock =
-  process.env.ZEROEX_API_KEY == null
-    ? undefined
-    : await createPublicClient({
-        chain: base,
-        transport: http(baseLeverageForkUrl, {
-          retryCount: 0,
-          timeout: 10_000,
-        }),
-      })
-        .getBlockNumber()
-        .catch(() => undefined);
 
 /**
  * Rewrites the deadline of a recorded 0x quote's `transaction.data` as 0x writes the `deadline` a request sends: in
@@ -166,18 +143,28 @@ interface Tx {
 }
 
 /**
- * Makes the recording's substitute bundle the chain's ZeroExLeverageBundlesV1, so the SDK targets the address the
- * recorded quotes name as taker and recipient, and treats it as the bundle the SDK ships (see
- * `shipZeroExLeverageBundle`, which also overrides a bundle the registry ships). It is registered only where the
- * registry ships none, since a registration cannot replace a shipped one.
+ * Marks the ZeroExLeverageBundlesV1 the registry ships on `chainId` in the test-local registry of
+ * `shipZeroExLeverageBundle`, which changes nothing by itself: the SDK already targets that bundle, the taker and
+ * recipient of the recorded quotes. A test of the custom-bundle rules then calls `unshipZeroExLeverageBundle` to
+ * run the same deployed bundle as one only registered with `registerCustomAddresses`.
  *
- * @param chainId - Chain to register the bundle on.
+ * @param chainId - Chain whose registry bundle to mark.
  */
-export const registerRecordedZeroExLeverageBundle = (chainId: number) => {
-  shipZeroExLeverageBundle(chainId, zeroExRecording.bundle);
-  if (getChainAddresses(chainId).bundles?.zeroExLeverageBundlesV1 == null) {
-    registerZeroExLeverageBundle(chainId, zeroExRecording.bundle);
-  }
+export const registerRecordedZeroExLeverageBundle = (chainId: LeverageForkChainId) => {
+  shipZeroExLeverageBundle(chainId, zeroExRegistryRecording[chainId].bundle);
+};
+
+/**
+ * Returns the ZeroExLeverageBundlesV1 the registry ships on the fork's chain, after checking that the fork holds its
+ * deployed code: the leverage fork tests run the deployed bundle, never bytecode etched for the test.
+ *
+ * @param client - Fork client at the chain's leverage fork block or later.
+ */
+export const deployedZeroExLeverageBundle = async (client: AnvilTestClient) => {
+  const { bundle } = zeroExRegistryRecording[client.chain.id as LeverageForkChainId];
+  const code = await client.getCode({ address: bundle });
+  expect(code?.length ?? 0, `no ZeroExLeverageBundlesV1 code at ${bundle}`).toBeGreaterThan(2);
+  return bundle;
 };
 
 /**

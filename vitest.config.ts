@@ -132,6 +132,7 @@ export default defineConfig({
             'packages/morpho-sdk/src/**/*.test.ts',
             // Unit tests for test-only support modules stay beside those modules.
             'packages/morpho-sdk/test/helpers/**/*.test.ts',
+            'packages/morpho-sdk/test/fixtures/**/*.test.ts',
             'packages/morpho-sdk/test/e2e/**/*.test.ts',
             'packages/morpho-sdk/test/parity/**/*.test.ts',
             // Unit tests for consumer examples stay beside the example.

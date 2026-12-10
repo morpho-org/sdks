@@ -1,4 +1,4 @@
-import { getChainAddresses } from '@morpho-org/blue-sdk';
+import { getChainAddress, getChainAddresses } from '@morpho-org/blue-sdk';
 import { computeDeleverLimits, morphoViemExtension } from '@morpho-org/morpho-sdk';
 import {
   blueAbi,
@@ -6,8 +6,7 @@ import {
   zeroExLeverageBundlesV1Abi,
 } from '@morpho-org/morpho-sdk/abis';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
+import { type AnvilTestClient, BASE_LEVERAGE_FORK_BLOCK, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -23,7 +22,7 @@ import {
   parseUnits,
 } from 'viem';
 import { base } from 'viem/chains';
-import { assert, describe, expect, vi } from 'vitest';
+import { assert, describe, expect } from 'vitest';
 
 import {
   type LeverageOperationLimit,
@@ -42,34 +41,33 @@ interface RecordedQuote {
 }
 
 const readQuote = (name: string): RecordedQuote =>
-  JSON.parse(
-    readFileSync(new URL(`../fixtures/zeroExMovedPool/${name}.json`, import.meta.url), 'utf8'),
-  );
+  (
+    JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../morpho-sdk/test/fixtures/zeroExRegistryQuotes/${name}.json`,
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as { readonly response: RecordedQuote }
+  ).response;
 
 /**
- * Real Base 0x allowance-holder quotes recorded at block 65652479 with every source but Uniswap_V3 excluded
- * (slippagePpm 5000): the user's exact-output quote buying 100 USDC with WETH, taken by the bundle at 0x1111… for
- * the user 0x2222…, and a 2,000 WETH sell from 0x3333… that moves the same pool past the user quote's slippage.
+ * Real Base 0x allowance-holder quotes with every source but Uniswap_V3 excluded (slippagePpm 5000), read from
+ * morpho-sdk's fixtures so both packages replay the same bytes at the Base leverage fork block: the user's
+ * exact-output quote buying 100 USDC with WETH, taken by the registry's deployed bundle for the user 0x2222…, and a
+ * 2,000 WETH sell from 0x3333… that moves the same pool past the user quote's slippage.
  */
 const userQuote = readQuote('b-s29-delever-exact-output-user');
-const moverQuote = readQuote('b-s29-delever-exact-output-mover-2000weth');
+const moverQuote = readQuote('b-s29-delever-mover');
 
 const settlerErrorsAbi = parseAbi([
   'error TooMuchSlippage(address token, uint256 expected, uint256 actual)',
 ]);
 
-const BUNDLE = getAddress('0x1111111111111111111111111111111111111111');
-
-// The recorded quotes name BUNDLE as taker and recipient, so the registry resolves it as Base's bundle.
-vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
-  const { withZeroExLeverageBundle } =
-    await import('../../src/test-helpers/zero-ex-leverage-registry.js');
-  return withZeroExLeverageBundle({
-    actual: await importOriginal(),
-    chainId: 8453,
-    bundle: '0x1111111111111111111111111111111111111111',
-  });
-});
+/** The registry's deployed bundle on Base, taker and recipient of the recorded quotes. */
+const BUNDLE = getChainAddress(base.id, 'bundles.zeroExLeverageBundlesV1');
 const USER = getAddress('0x2222222222222222222222222222222222222222');
 const MOVER = getAddress('0x3333333333333333333333333333333333333333');
 const market = markets[base.id].usdc_eth;
@@ -82,7 +80,7 @@ const DEBT = parseUnits('500', 6);
 const test = createViemTest(base, {
   forkUrl: getErpcForkUrl(base.id, process.env.ERPC_SECRET),
   chainId: base.id,
-  forkBlockNumber: BigInt(userQuote.blockNumber),
+  forkBlockNumber: BASE_LEVERAGE_FORK_BLOCK,
 });
 
 /** Sends `txs` from `from`, impersonated, one per block. */
@@ -124,7 +122,8 @@ describe('simulate: an exact-output Delever whose 0x pool moves after the quote'
   test("S-29 error: a pool move past the quote's slippage is reported as a revert", async ({
     client,
   }) => {
-    await etchZeroExLeverageBundle(client as unknown as AnvilTestClient, BUNDLE);
+    // The registry's bundle is deployed at the leverage fork block: the test runs its code, not an etched copy.
+    expect((await client.getCode({ address: BUNDLE }))?.length ?? 0).toBeGreaterThan(2);
     await client.deal({ erc20: WETH, account: USER, amount: COLLATERAL });
     await sendAs(client, {
       from: USER,

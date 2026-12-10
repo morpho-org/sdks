@@ -10,6 +10,7 @@ import {
   zeroExLeverageBundlesV1Abi,
   zeroExSettlerAbi,
   zeroExSettlerBasicAbi,
+  zeroExSettlerErrorsAbi,
   zeroExSettlerOtherEntryPointsAbi,
   zeroExSettlerRegistryAbi,
   zeroExSettlerSelectAbi,
@@ -169,6 +170,9 @@ describe('0x ABI fragments', () => {
         'struct AllowedSlippage { address recipient; address buyToken; uint256 minAmountOut; }',
         'function execute(AllowedSlippage slippage, bytes[] actions, bytes32) payable returns (bool)',
       ]),
+    );
+    expect(withoutInternalTypes(zeroExSettlerErrorsAbi)).toEqual(
+      parseAbi(['error TooMuchSlippage(address token, uint256 expected, uint256 actual)']),
     );
     expect(withoutInternalTypes(zeroExSettlerOtherEntryPointsAbi)).toEqual(
       parseAbi([

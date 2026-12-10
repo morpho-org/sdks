@@ -1,9 +1,10 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import {
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
   ZERO_EX_SETTLER_REGISTRY_ADDRESS,
   ZERO_EX_TAKER_SUBMITTED_SETTLER_FEATURE,
 } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl, MAINNET_FORK_BLOCK } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import { type Address, parseUnits } from 'viem';
 import { mainnet } from 'viem/chains';
@@ -21,6 +22,7 @@ import { CbbtcUsdcBlue } from '../../fixtures/blue.js';
 import { encodeZeroExSwapData } from '../../fixtures/zeroExQuote.js';
 import { borrow, supplyCollateral } from '../../helpers/blue.js';
 import { registerTestZeroExLeverageBundle } from '../../helpers/leverage.js';
+import { leverageFork } from '../../helpers/leverageFork.js';
 
 // Tests of the shipped-bundle path treat their fixture bundle as shipped; see shipZeroExLeverageBundle.
 vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
@@ -31,11 +33,9 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
 
 const userAddress: Address = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
-const mainnetTest = createViemTest(mainnet, {
-  forkUrl: process.env.MAINNET_RPC_URL ?? getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET),
-  chainId: mainnet.id,
-  forkBlockNumber: MAINNET_FORK_BLOCK,
-}).extend<{ client: AnvilTestClient<typeof mainnet> }>({
+const mainnetTest = createViemTest(mainnet, leverageFork[mainnet.id].options).extend<{
+  client: AnvilTestClient<typeof mainnet>;
+}>({
   client: async ({ client }, use) => {
     await client.setCode({ address: client.account.address, bytecode: '0x' });
     await use(client);

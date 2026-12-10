@@ -3,14 +3,12 @@ import type { AnvilTestClient } from '@morpho-org/test';
 import { MarketParams, MathLib, ORACLE_PRICE_SCALE } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import {
   getChainAddresses,
   isShippedZeroExLeverageBundle,
   ZERO_EX_ALLOWANCE_HOLDER_ADDRESS,
 } from '@morpho-org/morpho-ts';
 import { createViemTest } from '@morpho-org/test/vitest';
-import { readFileSync } from 'node:fs';
 import {
   type Address,
   BaseError,
@@ -50,15 +48,21 @@ import {
   ethereumResponse,
   ethereumTest,
 } from '../../fixtures/ethereumLeverageFork.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
+import {
+  readZeroExRegistryResponse,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
+import { liveBaseForkBlock } from '../../helpers/liveBaseFork.js';
 import {
   shipZeroExLeverageBundle,
   unshipZeroExLeverageBundle,
 } from '../../helpers/shippedZeroExLeverageBundle.js';
 import {
   baseLeverageForkUrl,
+  deployedZeroExLeverageBundle,
+  leverageFork,
+  type LeverageForkChainId,
   leverageRoundTripTimeout,
-  liveBaseForkBlock,
   readSwapRouterBalances,
   recordedZeroExFetch,
   registerRecordedZeroExLeverageBundle,
@@ -73,16 +77,14 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
 });
 
 /**
- * Real 0x allowance-holder quote recorded on 2026-11-30 (Base block 64222376, slippagePpm 5000, AMM sources only)
- * buying exactly 100 USDC with WETH, with the recording's bundle as taker and recipient and its user as txOrigin.
+ * Real 0x allowance-holder quote (slippagePpm 5000, AMM sources only) buying exactly 100 USDC with WETH, from the
+ * recordings of `zeroExRegistryQuotes.ts`: the registry's deployed bundle is its taker and recipient, the recording's
+ * user its txOrigin.
  */
-const closeResponse = JSON.parse(
-  readFileSync(
-    new URL('../../fixtures/zeroExRecordedQuotes/b-weth-usdc-close-out.json', import.meta.url),
-    'utf8',
-  ),
-);
-const { bundle, user, slippage } = zeroExRecording;
+const closeResponse = readZeroExRegistryResponse('b-weth-usdc-close-out');
+const { user, slippage } = zeroExRegistryRecording;
+/** The registry's deployed bundle on Base, where every test but the Ethereum replay runs. */
+const { bundle } = zeroExRegistryRecording[base.id];
 const marketParams = markets[base.id].usdc_eth;
 const collateral = parseUnits('1', 18);
 const closeBuyAmount = BigInt(closeResponse.buyAmount);
@@ -94,7 +96,8 @@ const forkAt = (forkBlockNumber: bigint | undefined) =>
     forkBlockNumber,
   });
 
-const recordedTest = forkAt(BigInt(closeResponse.blockNumber));
+// One fork block for every recorded Base quote of this file: the Base leverage fork block.
+const recordedTest = createViemTest(base, leverageFork[base.id].options);
 const liveTest = forkAt(liveBaseForkBlock);
 
 beforeAll(() => {
@@ -186,7 +189,7 @@ const prepareClose = async (
   },
 ) => {
   const target = closeBuyAmount;
-  await etchZeroExLeverageBundle(client, bundle);
+  await deployedZeroExLeverageBundle(client);
   const opened = await openPositionClosableFor(client, target);
   const { market } = opened;
   let { leverageData } = opened;
@@ -224,6 +227,24 @@ const recordedCloseQuote = (amount: bigint, deadline: bigint) =>
     deadline,
     apiKey: 'recorded',
     fetch: recordedZeroExFetch(closeResponse),
+  });
+
+/**
+ * The same swap from the recording that excludes every source but Uniswap V3. The default recording fills from a
+ * source that stops quoting ("inactive pair") once the fork's clock is an hour past its block, so the Close sent at
+ * its deadline replays this one.
+ */
+const recordedUniswapCloseQuote = (amount: bigint, deadline: bigint) =>
+  fetchZeroExQuote({
+    chainId: base.id,
+    kind: 'closeKeepCollateral',
+    marketParams,
+    userAddress: user,
+    amount,
+    slippage,
+    deadline,
+    apiKey: 'recorded',
+    fetch: recordedZeroExFetch(readZeroExRegistryResponse('b-s29-delever-exact-output-user')),
   });
 
 /** An account's loan-token and collateral-token balances. */
@@ -412,6 +433,7 @@ const closeRoundTrip = async (
  * holding its Repay: an Anvil that automines puts it in its own block before the empty block a send mines after it.
  */
 const readCloseFlows = async (client: AnvilTestClient, params = marketParams) => {
+  const { bundle: chainBundle } = zeroExRegistryRecording[client.chain.id as LeverageForkChainId];
   const { blue } = getChainAddresses(client.chain.id);
   const latest = await client.getBlockNumber({ cacheTime: 0 });
   const repays = await client.getContractEvents({
@@ -447,7 +469,7 @@ const readCloseFlows = async (client: AnvilTestClient, params = marketParams) =>
     transfers(params.loanToken),
   ]);
   const fromBundle = (to: (to: Address) => boolean) => (from: Address, recipient: Address) =>
-    isAddressEqual(from, bundle) && to(recipient);
+    isAddressEqual(from, chainBundle) && to(recipient);
   const toUser = (to: Address) => isAddressEqual(to, user);
   const notUser = (to: Address) => !isAddressEqual(to, user);
   return {
@@ -455,12 +477,12 @@ const readCloseFlows = async (client: AnvilTestClient, params = marketParams) =>
       sum(collateralTransfers, fromBundle(notUser)) -
       sum(
         collateralTransfers,
-        (from, to) => isAddressEqual(to, bundle) && !isAddressEqual(from, blue),
+        (from, to) => isAddressEqual(to, chainBundle) && !isAddressEqual(from, blue),
       ),
     collateralToUser: sum(collateralTransfers, fromBundle(toUser)),
     loanBought: sum(
       loanTransfers,
-      (from, to) => isAddressEqual(to, bundle) && !isAddressEqual(from, user),
+      (from, to) => isAddressEqual(to, chainBundle) && !isAddressEqual(from, user),
     ),
     loanToUser: sum(loanTransfers, fromBundle(toUser)),
     repaid: repay.args.assets,
@@ -863,7 +885,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     async ({ client }) => {
       const fork = client as AnvilTestClient;
       const { blue, params, price, target, supplied, debt } = await openEthereumClosePosition(fork);
-      await etchZeroExLeverageBundle(fork, bundle);
+      const ethereumBundle = await deployedZeroExLeverageBundle(fork);
       const market = fork.extend(morphoViemExtension()).morpho.blue(params, mainnet.id);
       const leverageData = await market.getLeverageData({ userAddress: user });
       const quote = await fetchZeroExQuote({
@@ -891,7 +913,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
       const balances = (account: Address) => readBalances(fork, { account, params });
       const routerBalances = () => readSwapRouterBalances(fork, { tokens, settler });
       const userBefore = await balances(user);
-      const bundleBefore = await balances(bundle);
+      const bundleBefore = await balances(ethereumBundle);
       const routerBefore = await routerBalances();
       await sendInNextBlockAs(fork, {
         from: user,
@@ -919,7 +941,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
         userBefore[0] + flows.loanBought - debt,
         userBefore[1] + supplied - flows.collateralSold,
       ]);
-      expect(await balances(bundle)).toEqual(bundleBefore);
+      expect(await balances(ethereumBundle)).toEqual(bundleBefore);
       expect(await routerBalances()).toEqual(routerBefore);
     },
     leverageRoundTripTimeout,
@@ -928,7 +950,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     'error: a debt-free Close is refused with LeverageCloseWithoutDebtError, and the same Close encoded by hand reverts in its AllowanceHolder swap with nothing moved',
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       await openDebtFreePosition(anvilClient, {
         account: user,
         amount: collateral,
@@ -1093,7 +1115,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { blue } = getChainAddresses(base.id);
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       const { market } = await openPositionClosableFor(anvilClient, closeBuyAmount);
       // PUSH1 0, PUSH1 0, REVERT: every oracle read reverts, as Blue's own would.
       await anvilClient.setCode({
@@ -1278,7 +1300,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     "S-31 behavior: another account's Close cannot withdraw the collateral of a debt-free user who authorized the bundle",
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
-      await etchZeroExLeverageBundle(anvilClient, bundle);
+      await deployedZeroExLeverageBundle(anvilClient);
       await openDebtFreePosition(anvilClient, {
         account: user,
         amount: collateral,
@@ -1447,7 +1469,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
       const { close, leverageData } = await prepareClose(anvilClient, {
         quoteFor: recordedCloseQuote,
       });
-      // A deployed bundle holds no tokens; on the fork this address does, and the bundle would cover a shortfall from them.
+      // The bundle would cover a shortfall from any loan token it held: start it from none.
       await anvilClient.deal({
         erc20: marketParams.loanToken,
         account: bundle,
@@ -1484,7 +1506,7 @@ describe.sequential('MorphoBlue.close round trip through 0x on Base and Ethereum
     async ({ client }) => {
       const anvilClient = client as AnvilTestClient;
       const { close, leverageData, quote } = await prepareClose(anvilClient, {
-        quoteFor: recordedCloseQuote,
+        quoteFor: recordedUniswapCloseQuote,
       });
       await anvilClient.deal({
         erc20: marketParams.loanToken,

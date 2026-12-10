@@ -1,9 +1,9 @@
+import type { AnvilTestClient } from '@morpho-org/test';
+
 import { MarketParams, SharesMath } from '@morpho-org/blue-sdk';
 import { blueAbi } from '@morpho-org/blue-sdk-viem';
 import { markets } from '@morpho-org/morpho-test';
-import { etchZeroExLeverageBundle } from '@morpho-org/morpho-test/leverage';
 import { getChainAddresses } from '@morpho-org/morpho-ts';
-import { type AnvilTestClient, getErpcForkUrl } from '@morpho-org/test';
 import { createViemTest } from '@morpho-org/test/vitest';
 import {
   type Address,
@@ -26,13 +26,14 @@ import {
   type ZeroExLeverageSwapKind,
 } from '../../../src/index.js';
 import { ethereumMarket } from '../../fixtures/ethereumLeverageFork.js';
-import { zeroExRecording } from '../../fixtures/zeroExRecordedQuotes.js';
 import {
-  readZeroExSwapFeeQuote,
-  zeroExSwapFeeRecording,
-} from '../../fixtures/zeroExSwapFeeQuotes.js';
+  readZeroExRegistryQuote,
+  zeroExRegistryRecording,
+} from '../../fixtures/zeroExRegistryQuotes.js';
 import {
-  baseLeverageForkUrl,
+  deployedZeroExLeverageBundle,
+  leverageFork,
+  type LeverageForkChainId,
   leverageRoundTripTimeout,
   recordedZeroExFetch,
   registerRecordedZeroExLeverageBundle,
@@ -47,41 +48,26 @@ vi.mock('@morpho-org/morpho-ts', async (importOriginal) => {
 });
 
 /**
- * Real 0x quotes recorded on 2026-12-09 with a key 0x charges its own volume fee (the `zx-*` files of
- * `zeroExSwapFeeQuotes.ts`), built through the SDK and executed on a fork at each quote's block. 0x's fee is one
- * Settler transfer of 1,500 ppm of the Settler's balance to `zeroExFeeRecipient`: in the buy token on every exit and on
- * the wstETH Lever, in the sell token on the USDC-sold Lever.
+ * Real 0x quotes recorded with a key 0x charges its own volume fee (the `zx-*` files of `zeroExRegistryQuotes.ts`),
+ * built through the SDK and executed by the registry's deployed bundle on the chain's leverage fork. 0x's fee is one
+ * Settler transfer of 1,500 ppm of the Settler's balance to `zeroExFeeRecipient`: in the buy token on every exit and
+ * on the wstETH Lever, in the sell token on the USDC-sold Lever.
  */
-const { bundle, user, slippage } = zeroExRecording;
-const { recipient } = zeroExSwapFeeRecording;
+const { user, slippage, feeRecipient: recipient } = zeroExRegistryRecording;
 const zeroExFeeRecipient = getAddress('0xaD01C20d5886137e056775af56915de824c8fCe5');
 const integratorFee = { swapFeePct: parseUnits('0.0025', 18), swapFeeRecipient: recipient };
 
-const forks = {
-  [mainnet.id]: {
-    chain: mainnet,
-    forkUrl:
-      process.env.MAINNET_RPC_URL ??
-      getErpcForkUrl(mainnet.id, process.env.ERPC_SECRET) ??
-      'https://gateway.tenderly.co/public/mainnet',
-    // Deployed WETH-collateral/USDC-loan market whose oracle prices the fork-only exit market.
-    reference: ethereumMarket,
-  },
-  [base.id]: {
-    chain: base,
-    forkUrl: baseLeverageForkUrl,
-    reference: markets[base.id].usdc_eth,
-  },
+/** Deployed market whose tokens, LLTV and oracle price the fork-only exit market takes. */
+const references = {
+  // Deployed WETH-collateral/USDC-loan market.
+  [mainnet.id]: ethereumMarket,
+  [base.id]: markets[base.id].usdc_eth,
 } as const;
-type ForkChainId = keyof typeof forks;
+type ForkChainId = LeverageForkChainId;
 
-/** A fork of `chainId` at the block the recording `name` was quoted at. */
-const forkAt = (chainId: ForkChainId, name: string) =>
-  createViemTest(forks[chainId].chain, {
-    forkUrl: forks[chainId].forkUrl,
-    chainId,
-    forkBlockNumber: BigInt(readZeroExSwapFeeQuote(name, 'lever').response.blockNumber),
-  });
+/** The chain's leverage fork. */
+const forkAt = (chainId: ForkChainId) =>
+  createViemTest(leverageFork[chainId].chain, leverageFork[chainId].options);
 
 beforeAll(() => {
   registerRecordedZeroExLeverageBundle(mainnet.id);
@@ -121,7 +107,7 @@ const readPosition = async (client: AnvilTestClient, params: MarketParams) => {
 };
 
 const setUpUser = async (client: AnvilTestClient) => {
-  await etchZeroExLeverageBundle(client, bundle);
+  await deployedZeroExLeverageBundle(client);
   await client.impersonateAccount({ address: user });
   await client.setBalance({ address: user, value: parseUnits('1', 18) });
 };
@@ -138,7 +124,7 @@ const openPosition = async (
   client: AnvilTestClient,
   { collateral, debt }: { readonly collateral: bigint; readonly debt: bigint },
 ) => {
-  const { reference } = forks[client.chain.id as ForkChainId];
+  const reference = references[client.chain.id as ForkChainId];
   const { blue } = getChainAddresses(client.chain.id);
   const params = new MarketParams({
     loanToken: reference.loanToken,
@@ -224,7 +210,7 @@ const recordedQuote = async (
     readonly marketParams: MarketParams;
   },
 ) => {
-  const recorded = readZeroExSwapFeeQuote(name, kind);
+  const recorded = readZeroExRegistryQuote(name, kind);
   const quote = await fetchZeroExQuote({
     chainId: client.chain.id,
     kind,
@@ -320,7 +306,7 @@ const exits: readonly ExitScenario[] = [
 
 describe.sequential('0x own fee on leverage round trips through 0x on Ethereum and Base forks', () => {
   for (const { chainId, name, kind, collateral, debt } of exits) {
-    forkAt(chainId, name)(
+    forkAt(chainId)(
       `[INV-14] ${name} as ${kind}: 0x is paid its buy-token fee and the user still gets the signed minimum`,
       async ({ client }) => {
         const fork = client as AnvilTestClient;
@@ -396,7 +382,7 @@ describe.sequential('0x own fee on leverage round trips through 0x on Ethereum a
     { name: 'zx-m-wsteth-weth-lever', params: markets[mainnet.id].eth_wstEth },
   ];
   for (const { name, params } of levers) {
-    forkAt(mainnet.id, name)(
+    forkAt(mainnet.id)(
       `[INV-14] ${name}: 0x is paid its fee and the Lever stays inside its signed bounds`,
       async ({ client }) => {
         const fork = client as AnvilTestClient;
